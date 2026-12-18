@@ -227,10 +227,29 @@ const mintCatalog = async (
   };
 };
 
+/** The cards the buyer ticks on the gallery, by catalog name. */
+type JourneySelection = {
+  packages: string[];
+  listings: string[];
+  date?: string;
+};
+
+export type OrderJourneySpec = {
+  catalog: JourneyCatalogSpec;
+  /** The cards the buyer ticks on the gallery, by catalog name. */
+  select: JourneySelection;
+  /** The booking form's fields (quantities, contact overrides, …). */
+  form: (catalog: JourneyCatalog) => Record<string, string>;
+  /** Complete the checkout through the payment provider. */
+  paid?: boolean;
+  /** The rows the stored order must hold after booking. */
+  rows: (catalog: JourneyCatalog) => StoredOrderRow[];
+};
+
 /** The gallery's GET-form serialisation for the journey's picks. */
 const selectionUrl = (
   catalog: JourneyCatalog,
-  select: { packages: string[]; listings: string[]; date?: string },
+  select: JourneySelection,
 ): string => {
   const picks = [
     ...select.packages.map(
@@ -271,17 +290,9 @@ export const completePaidCheckout = async (
 
 /** Run one order journey end to end and verify the stored rows. Returns the
  * ctx so tests can go on to assert admin pages, money, or anything else. */
-export const runOrderJourney = async (spec: {
-  catalog: JourneyCatalogSpec;
-  /** The cards the buyer ticks on the gallery, by catalog name. */
-  select: { packages: string[]; listings: string[]; date?: string };
-  /** The booking form's fields (quantities, contact overrides, …). */
-  form: (catalog: JourneyCatalog) => Record<string, string>;
-  /** Complete the checkout through the payment provider. */
-  paid?: boolean;
-  /** The rows the stored order must hold after booking. */
-  rows: (catalog: JourneyCatalog) => StoredOrderRow[];
-}): Promise<OrderJourneyCtx> => {
+export const runOrderJourney = async (
+  spec: OrderJourneySpec,
+): Promise<OrderJourneyCtx> => {
   await enablePublicSite();
   await settings.update.orderEnabled(true);
   if (spec.paid) await setupStripe();

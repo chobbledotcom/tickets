@@ -9,9 +9,10 @@
  *
  *   deno task test:files test/integration/server-balance-webhook.test.ts
  *   deno task test:files test/shared/dates.test.ts --filter "formats date"
+ *   deno task test:files specs/payments/capacity-after-payment.feature
  *
- * Arguments are forwarded verbatim to `deno test`, so paths, directories, and
- * flags such as `--filter` all work. At least one argument is required.
+ * Feature paths and `--tags` route to Cucumber; direct test paths and flags
+ * such as `--filter` go to `deno test`. At least one argument is required.
  */
 
 import { focusedTargets } from "./specs/options.ts";
@@ -20,7 +21,7 @@ import { runFocusedTargets, withTestHarness } from "./test-harness.ts";
 const main = async (): Promise<void> => {
   if (Deno.args.length === 0) {
     console.error(
-      "Usage: deno task test:files <test-file> [<test-file>...] [--filter <name>]",
+      "Usage: deno task test:files <test-file|feature>... [--tags <expression>] [--filter <name>]",
     );
     Deno.exit(1);
   }

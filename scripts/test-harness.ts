@@ -312,7 +312,7 @@ const runDirectTests = async (
   );
 };
 
-const runSuiteSpecs = async (
+export const runSuiteSpecs = async (
   useCoverage: boolean,
   options: RunSpecsOptions = {},
 ): Promise<number> => {

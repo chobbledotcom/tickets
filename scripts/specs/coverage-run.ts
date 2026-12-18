@@ -10,58 +10,46 @@
  */
 
 import { join } from "node:path";
-import * as v from "valibot";
-import { withTempDirectory } from "#scripts/cleanup.ts";
+import {
+  removeTreeIfPresent,
+  waitForAll,
+  withTempDirectory,
+} from "#scripts/cleanup.ts";
 import { COVERAGE_OUTPUT_DIR } from "#scripts/coverage-output.ts";
+import { denoEnvWithout } from "#scripts/environment-values.ts";
+import { namesInDirectory } from "#scripts/not-found.ts";
 import { denoCommand } from "#scripts/process.ts";
 import { projectRoot } from "#scripts/project-root.ts";
 import { readParsedJson, writeJsonFile } from "#scripts/read-json.ts";
 import { shardRoundRobin } from "#scripts/test-groups.ts";
-import { stringRecordSchema } from "#shared/validation/stored-json.ts";
+import type { SpecRunEnvironment } from "./batch.ts";
+import type { SpecCoverageJob } from "./coverage-worker-job.ts";
 import {
   mergeWorkerSummaries,
-  summarizeWorkerMessages,
+  reportSpecOutcome,
+  type SpecRunSummary,
   type WorkerMessageSummary,
+  WorkerMessageSummarySchema,
 } from "./messages.ts";
 import { shouldCheckUnusedSteps } from "./options.ts";
 import {
   DEFAULT_SPEC_ENVIRONMENT,
   prepareSpecSelection,
   type RunSpecsOptions,
-  runSpecBatch,
-  type SpecRunEnvironment,
-  type SpecRunSummary,
 } from "./run.ts";
 
 const WORKER_SCRIPT = "scripts/specs/coverage-worker.ts";
+const SPEC_COVERAGE_DIR = /^specs-\d+$/;
 
-const stringList = v.array(v.string());
+type RunCoverageWorker = (
+  jobPath: string,
+  workerCoverageDir: string,
+  env: Record<string, string> | undefined,
+) => Promise<{ code: number; success: boolean }>;
 
-const SpecCoverageJobSchema = v.object({
-  env: v.optional(stringRecordSchema),
-  paths: stringList,
-  reportDir: v.string(),
-  reports: v.boolean(),
-  summaryPath: v.string(),
-  support: stringList,
-});
-
-const WorkerMessageSummarySchema = v.object({
-  definedSteps: stringList,
-  failures: stringList,
-  issues: stringList,
-  resultSuccess: v.boolean(),
-  startedCases: v.number(),
-  usedSteps: stringList,
-});
-
-export interface SpecCoverageControls {
+interface SpecCoverageControls {
   coverageDir?: string;
-  runWorker?: (
-    jobPath: string,
-    coverageDir: string,
-  ) => Promise<{ code: number; success: boolean }>;
-  workers?: number;
+  runWorker?: RunCoverageWorker;
 }
 
 interface WorkerRunContext {
@@ -69,39 +57,15 @@ interface WorkerRunContext {
   environment: SpecRunEnvironment;
   jobDir: string;
   reports: boolean;
-  runWorker: NonNullable<SpecCoverageControls["runWorker"]>;
+  runWorker: RunCoverageWorker;
   workerCount: number;
 }
 
-/** Run one Cucumber worker batch described by `jobPath` and write its summary. */
-export const runSpecWorkerFromFile = async (jobPath: string): Promise<void> => {
-  const job = await readParsedJson(jobPath, SpecCoverageJobSchema);
-  const environment: SpecRunEnvironment = {
-    ...(job.env === undefined ? {} : { env: job.env }),
-    reportDir: job.reportDir,
-    support: job.support,
-  };
-  const { messages, success } = await runSpecBatch(
-    { paths: job.paths, reports: job.reports, tags: "" },
-    environment,
-  );
-  await writeJsonFile(
-    job.summaryPath,
-    summarizeWorkerMessages(messages, success),
-  );
-};
-
-const workerProcessEnv = (): Record<string, string> =>
-  Object.fromEntries(
-    Object.entries(Deno.env.toObject()).filter(
-      ([key]) => key !== "DENO_COVERAGE_DIR",
-    ),
-  );
-
-const spawnCoverageWorker = async (
-  jobPath: string,
-  workerCoverageDir: string,
-): Promise<{ code: number; success: boolean }> => {
+const spawnCoverageWorker: RunCoverageWorker = async (
+  jobPath,
+  workerCoverageDir,
+  env,
+) => {
   const result = await denoCommand(
     [
       "run",
@@ -112,13 +76,24 @@ const spawnCoverageWorker = async (
       jobPath,
     ],
     {
+      clearEnv: true,
       cwd: projectRoot,
-      env: workerProcessEnv(),
+      env: { ...denoEnvWithout("DENO_COVERAGE_DIR"), ...env },
       stderr: "inherit",
       stdout: "inherit",
     },
   ).output();
   return { code: result.code, success: result.success };
+};
+
+const clearOldSpecCoverage = async (coverageDir: string): Promise<void> => {
+  const dirs = await namesInDirectory(
+    coverageDir,
+    (entry) => entry.isDirectory && SPEC_COVERAGE_DIR.test(entry.name),
+  );
+  await waitForAll(
+    dirs.map((name) => removeTreeIfPresent(join(coverageDir, name))),
+  );
 };
 
 const runWorkerJob = async (
@@ -132,33 +107,38 @@ const runWorkerJob = async (
     context.workerCount === 1
       ? context.environment.reportDir
       : join(context.environment.reportDir, `worker-${index}`);
-  await writeJsonFile(jobPath, {
-    ...(context.environment.env === undefined
-      ? {}
-      : { env: context.environment.env }),
+  const job: SpecCoverageJob = {
     paths: shard,
     reportDir,
     reports: context.reports,
     summaryPath,
     support: context.environment.support,
-  });
+  };
+  await writeJsonFile(jobPath, job);
   const outcome = await context.runWorker(
     jobPath,
     join(context.coverageDir, `specs-${index}`),
+    context.environment.env,
   );
   if (!outcome.success) {
     throw new Error(
       `Spec coverage worker ${index} exited with code ${outcome.code}`,
     );
   }
-  return await readParsedJson(summaryPath, WorkerMessageSummarySchema);
+  const summary = await readParsedJson(summaryPath, WorkerMessageSummarySchema);
+  if (summary.resultSuccess && summary.startedCases !== shard.length) {
+    throw new Error(
+      `Spec coverage worker ${index} started ${summary.startedCases} of ${shard.length} assigned scenario(s)`,
+    );
+  }
+  return summary;
 };
 
 /**
  * Run selected Cucumber scenarios across parallel Deno subprocesses, writing
- * V8 coverage profiles into `<coverageDir>/specs-<i>`. Callers own clearing
- * stale coverage output before starting a fresh run; this function appends so
- * it can merge with direct `deno test` coverage.
+ * V8 coverage profiles into `<coverageDir>/specs-<i>`. Existing `specs-*`
+ * subdirectories in `coverageDir` are cleared first while preserving direct
+ * `deno test` coverage files so both merge cleanly.
  */
 export const runSpecsWithCoverage = async (
   options: RunSpecsOptions,
@@ -170,20 +150,16 @@ export const runSpecsWithCoverage = async (
     environment,
   );
   if (selectedPaths.length === 0) {
-    const issue = "Cucumber selected no scenarios";
-    console.error(issue);
-    return { failures: [issue], success: false };
+    return reportSpecOutcome(mergeWorkerSummaries([], false));
   }
-  const shards = shardRoundRobin(
-    selectedPaths,
-    Math.max(1, controls.workers ?? defaultWorkers),
-  );
+  const shards = shardRoundRobin(selectedPaths, defaultWorkers);
   const coverageDir = controls.coverageDir ?? COVERAGE_OUTPUT_DIR;
+  await clearOldSpecCoverage(coverageDir);
   const runWorker = controls.runWorker ?? spawnCoverageWorker;
   const summaries = await withTempDirectory(
     { prefix: "tickets-spec-coverage-" },
     (jobDir) =>
-      Promise.all(
+      waitForAll(
         shards.map((shard, index) =>
           runWorkerJob(index, shard, {
             coverageDir,
@@ -196,10 +172,7 @@ export const runSpecsWithCoverage = async (
         ),
       ),
   );
-  const merged = mergeWorkerSummaries(
-    summaries,
-    shouldCheckUnusedSteps(options),
+  return reportSpecOutcome(
+    mergeWorkerSummaries(summaries, shouldCheckUnusedSteps(options)),
   );
-  for (const issue of merged.issues) console.error(issue);
-  return { failures: merged.failures, success: merged.success };
 };

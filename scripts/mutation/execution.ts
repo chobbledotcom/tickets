@@ -1,5 +1,5 @@
 import { compact, lazyRef, partition } from "#fp";
-import { throwCollectedErrors } from "#scripts/cleanup.ts";
+import { waitForAll } from "#scripts/cleanup.ts";
 import { commandExitCode } from "#scripts/deno-command.ts";
 import { projectRoot } from "#scripts/project-root.ts";
 import { isFeaturePath } from "#scripts/specs/paths.ts";
@@ -272,19 +272,6 @@ const batchOutcome = (
   return entries.some((entry) => entry.outcome === "cancelled")
     ? { outcome: "cancelled" }
     : { outcome: "passed" };
-};
-
-/** Wait for every promise to settle, then raise every rejection collected. */
-export const waitForAll = async <T>(work: Promise<T>[]): Promise<T[]> => {
-  const settled = await Promise.allSettled(work);
-  const errors = settled.flatMap((result) =>
-    result.status === "rejected" ? [result.reason] : [],
-  );
-  const values = settled.flatMap((result) =>
-    result.status === "fulfilled" ? [result.value] : [],
-  );
-  throwCollectedErrors(errors);
-  return values;
 };
 
 export const runTests = async (

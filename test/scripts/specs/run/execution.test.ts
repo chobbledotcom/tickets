@@ -11,9 +11,7 @@ import {
 import { withEnv } from "#test-utils/env.ts";
 import {
   collectComplaints,
-  createOutlineFixture,
   type OutlineFixture,
-  removeOutlineFixture,
   WORKING_OUTLINE_STEPS,
   withOutline,
 } from "./outline-fixture.ts";
@@ -82,11 +80,8 @@ describe("Cucumber execution", () => {
   });
 
   it("runs one selected Outline row through lifecycle controls", async () => {
-    const fixture = await createOutlineFixture(
-      "test/scripts/specs/fixtures/selected.steps.ts",
-    );
     const lifecycle: string[] = [];
-    try {
+    await withOutline(async (fixture) => {
       expect(
         await runSpecs(
           {
@@ -126,9 +121,7 @@ describe("Cucumber execution", () => {
       expect(selectedPickles).toEqual([
         expect.objectContaining({ name: "Payment result second" }),
       ]);
-    } finally {
-      await removeOutlineFixture(fixture);
-    }
+    });
   });
 
   it("runs Outline rows concurrently in separate workers", async () => {
@@ -136,10 +129,7 @@ describe("Cucumber execution", () => {
     // Each row's step waits for the other row to start, so the run can only
     // succeed when both rows really are in flight together. Rows taken one
     // after another leave the first waiting and the run fails.
-    const fixture = await createOutlineFixture(
-      "test/scripts/specs/fixtures/concurrent-support.ts",
-    );
-    try {
+    await withOutline(async (fixture) => {
       expect(
         await runSpecs({ paths: [fixture.featurePath] }, fixture.environment),
       ).toEqual({ failures: [], success: true });
@@ -160,9 +150,7 @@ describe("Cucumber execution", () => {
       expect(new Set(starts.map(({ workerId }) => workerId)).size).toBe(
         CONCURRENT_ROWS,
       );
-    } finally {
-      await removeOutlineFixture(fixture);
-    }
+    }, "test/scripts/specs/fixtures/concurrent-support.ts");
   });
 
   it("fails when a stable case filter matches no catalog case", async () => {
@@ -216,12 +204,16 @@ describe("Cucumber execution", () => {
 
   it("runs a failing case once instead of trying it again", async () => {
     await withOutline(async (fixture) => {
-      const { complaints } = await collectComplaints(() =>
+      const { complaints, result } = await collectComplaints(() =>
         runOutline(fixture, { tags: "@case:payment.selection-first" }, [
           "test/scripts/specs/fixtures/failing.steps.ts",
         ]),
       );
 
+      expect(result).toEqual({
+        failures: [expect.stringContaining("this example was meant to fail")],
+        success: false,
+      });
       // A second attempt would be reported as a retry, which we never allow.
       expect(complaints).toEqual([]);
       const messages = await readMessages(fixture.environment.reportDir);

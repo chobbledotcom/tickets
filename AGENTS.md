@@ -774,8 +774,9 @@ automatic.
   the tests the name matches (see the filter rules below)
 - `deno task test:coverage` — run the full suite with coverage
 - `deno task test:files <file>...` — run only the given files with the full
-  runner's setup. Arguments go through to `deno test`, so Feature files work.
-  The runner takes `--filter` for itself and prunes by test name
+  runner's setup. Feature paths and `--tags` route to Cucumber. Direct test
+  paths and flags go to `deno test`. The runner takes `--filter` for itself and
+  prunes by test name
 - `deno task cov:files <file>... [--only <part>]` — same setup as `test:files`
   (accepts direct tests, Feature files, and `--tags`), then print the lines and
   branches this run left uncovered

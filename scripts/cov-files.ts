@@ -30,7 +30,7 @@ import { runFocusedTargets, withTestHarness } from "./test-harness.ts";
 
 const usage = (): never => {
   console.error(
-    "Usage: deno task cov:files <test-file>... [--only <path-part>]...",
+    "Usage: deno task cov:files <test-file|feature>... [--tags <expression>] [--only <path-part>]...",
   );
   Deno.exit(1);
 };
@@ -47,7 +47,7 @@ const onlyPart = (value: string | undefined): string => {
   return part;
 };
 
-/** The `--only` parts that focus the report, plus the args for `deno test`. */
+/** The `--only` parts that focus the report, plus the focused test/spec args. */
 const scopedArgs = (args: string[]): ScopedArgs => {
   const { rest, values } = splitFlagValues(args, "--only");
   return { only: values.map(onlyPart), testArgs: rest };

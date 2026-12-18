@@ -6,6 +6,7 @@ import {
   releaseWhenStarted,
   removeIfPresent,
   runCleanups,
+  waitForAll,
   withCleanup,
   withTempDirectory,
 } from "#scripts/cleanup.ts";
@@ -301,5 +302,28 @@ describe("releaseWhenStarted", () => {
     await expect(
       withCleanup(() => Promise.resolve("done"), [cleanup]),
     ).rejects.toThrow("could not stop the mock");
+  });
+
+  it("waits for all work in waitForAll and raises every collected rejection", async () => {
+    expect(
+      await waitForAll([Promise.resolve("a"), Promise.resolve("b")]),
+    ).toEqual(["a", "b"]);
+
+    const later = Promise.withResolvers<string>();
+    const settledOrder: string[] = [];
+    const finishLater = async (): Promise<string> => {
+      const value = await later.promise;
+      // single-assignment-ignore: records sibling settlement order in test
+      settledOrder.push(value);
+      return value;
+    };
+    const pending = waitForAll([
+      Promise.reject(new Error("first")),
+      finishLater(),
+    ]);
+    await Promise.resolve();
+    later.resolve("second");
+    await expect(pending).rejects.toThrow("first");
+    expect(settledOrder).toEqual(["second"]);
   });
 });

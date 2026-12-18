@@ -17,8 +17,9 @@ export interface OutlineFixture {
   runsPath: string;
 }
 
-export const createOutlineFixture = async (
+const createOutlineFixture = async (
   support: string,
+  stepLine: string,
 ): Promise<OutlineFixture> => {
   const directory = await Deno.makeTempDir();
   const featurePath = `${directory}/outline.feature`;
@@ -37,7 +38,7 @@ Feature: Select a payment example
     Only the requested example is run.
 
     Scenario Outline: Payment result <label>
-      Given a selected example runs
+      ${stepLine}
 
       Examples:
         | case_id                  | label  |
@@ -57,22 +58,17 @@ Feature: Select a payment example
   };
 };
 
-export const removeOutlineFixture = async (
-  fixture: OutlineFixture,
-): Promise<void> => {
-  await Deno.remove(fixture.directory, { recursive: true });
-};
-
 /** Run `body` against a temporary Outline fixture, cleaning it up afterwards. */
 export const withOutline = async (
   body: (fixture: OutlineFixture) => Promise<void>,
   support = WORKING_OUTLINE_STEPS,
+  stepLine = "Given a selected example runs",
 ): Promise<void> => {
-  const fixture = await createOutlineFixture(support);
+  const fixture = await createOutlineFixture(support, stepLine);
   try {
     await body(fixture);
   } finally {
-    await removeOutlineFixture(fixture);
+    await Deno.remove(fixture.directory, { recursive: true });
   }
 };
 

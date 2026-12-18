@@ -21,19 +21,19 @@ export const shouldRunFocusedSpecs = (targets: FocusedTargets): boolean =>
   (targets.specPaths.length > 0 || targets.tags !== undefined) &&
   extractNameFilter(targets.testArgs).nameFilter === undefined;
 
+export interface SpecSelection {
+  paths?: string[];
+  tags?: string;
+}
+
 /** Build RunSpecsOptions fields from parsed paths and an optional tag expression. */
 export const specRunOptions = (
   paths: string[],
   tags?: string,
-): { paths?: string[]; tags?: string } => ({
+): SpecSelection => ({
   ...(paths.length > 0 ? { paths } : {}),
   ...(tags === undefined ? {} : { tags }),
 });
-
-interface SpecSelection {
-  paths?: readonly string[];
-  tags?: string;
-}
 
 export const shouldCheckUnusedSteps = (selection: SpecSelection): boolean =>
   selection.paths === undefined && selection.tags === undefined;
@@ -82,6 +82,7 @@ const parseTaggedArgs =
     build: (
       tagFields: { tags?: string },
       valuesOf: (kind: Kind) => string[],
+      pieces: readonly TaggedPiece<Kind>[],
     ) => Result,
   ) =>
   (args: string[]): Result => {
@@ -103,7 +104,11 @@ const parseTaggedArgs =
       pieces.flatMap((piece) => (piece.kind === kind ? piece.values : []));
     // Like repeated flags anywhere, the last --tags value wins.
     const tags = valuesOf("tags").at(-1);
-    return build(tags === undefined ? {} : { tags }, (kind) => valuesOf(kind));
+    return build(
+      tags === undefined ? {} : { tags },
+      (kind) => valuesOf(kind),
+      pieces,
+    );
   };
 
 const singlePiece = <Kind extends string>(
@@ -119,7 +124,8 @@ export const parseSpecArgs: (args: string[]) => SpecCliOptions =
   parseTaggedArgs<"coverage" | "path", SpecCliOptions>(
     (_all, index, arg) => {
       if (arg === "--coverage") return singlePiece(index, "coverage", "1");
-      if (arg.startsWith("--")) throw new Error(`Unknown specs option ${arg}`);
+      if (arg.startsWith("-")) throw new Error(`Unknown specs option ${arg}`);
+      if (arg.length === 0) throw new Error("Spec path must not be empty");
       return singlePiece(index, "path", arg);
     },
     (tagFields, valuesOf) => ({
@@ -130,27 +136,39 @@ export const parseSpecArgs: (args: string[]) => SpecCliOptions =
   );
 
 export const focusedTargets: (args: string[]) => FocusedTargets =
-  parseTaggedArgs<"spec" | "test", FocusedTargets>(
+  parseTaggedArgs<"directFlag" | "directPath" | "spec", FocusedTargets>(
     (all, index, arg) => {
       const directCount = directArgumentCount(all, index);
       if (directCount > 0) {
         return {
           next: index + directCount,
           value: {
-            kind: "test",
+            kind: "directFlag",
             values: all.slice(index, index + directCount),
           },
         };
       }
       return singlePiece(
         index,
-        isFeaturePath(arg) || isSpecPath(arg) ? "spec" : "test",
+        isFeaturePath(arg) || isSpecPath(arg) ? "spec" : "directPath",
         arg,
       );
     },
-    (tagFields, valuesOf) => ({
-      ...tagFields,
-      specPaths: valuesOf("spec"),
-      testArgs: valuesOf("test"),
-    }),
+    (tagFields, valuesOf, pieces) => {
+      const specPaths = valuesOf("spec");
+      const directPaths = valuesOf("directPath");
+      const directFlags = valuesOf("directFlag");
+      const hasSpecs = specPaths.length > 0 || tagFields.tags !== undefined;
+      if (hasSpecs && directFlags.length > 0 && directPaths.length === 0) {
+        throw new Error(
+          "Direct deno test options require a direct test path when paired with Feature paths or --tags (use --tags to filter Cucumber stories)",
+        );
+      }
+      const testArgs = pieces.flatMap((piece) =>
+        piece.kind === "directFlag" || piece.kind === "directPath"
+          ? piece.values
+          : [],
+      );
+      return { ...tagFields, specPaths, testArgs };
+    },
   );

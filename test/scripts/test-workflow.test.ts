@@ -1,11 +1,11 @@
 import { assertStringIncludes } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-
-const TEST_WORKFLOW_PATH = ".github/workflows/test.yml";
-
-const readWorkflow = (): Promise<string> =>
-  Deno.readTextFile(TEST_WORKFLOW_PATH);
+import {
+  readTestWorkflow,
+  TEST_WORKFLOW_PATH,
+  workflowJobBody,
+} from "./test-workflow.ts";
 
 /** The `on:` block, which ends at the next top-level key. */
 const triggers = (workflow: string): string => {
@@ -22,7 +22,7 @@ describe("Test workflow triggers", () => {
     // for `push` and again for `merge_group`. A stalled duplicate once timed
     // the queue out an hour after the real run had passed.
     assertStringIncludes(
-      triggers(await readWorkflow()),
+      triggers(await readTestWorkflow()),
       'branches-ignore: [main, "gh-readonly-queue/**"]',
     );
   });
@@ -32,20 +32,27 @@ describe("Test workflow triggers", () => {
     // (ruleset 21611101, required as of issue #2295). Once checks are
     // required, a queue branch with no `merge_group` run reports nothing,
     // and the queue waits for a check that never arrives.
-    assertStringIncludes(triggers(await readWorkflow()), "merge_group:");
+    assertStringIncludes(triggers(await readTestWorkflow()), "merge_group:");
   });
 
   it("still runs on every branch a person pushes", async () => {
-    assertStringIncludes(triggers(await readWorkflow()), "push:");
+    assertStringIncludes(triggers(await readTestWorkflow()), "push:");
   });
 
   it("merges Cucumber spec coverage into the test gate job", async () => {
-    const workflow = await readWorkflow();
-    expectIncludesAll(workflow, [
+    const workflow = await readTestWorkflow();
+    expectIncludesAll(workflowJobBody(workflow, "specs"), [
       "run: deno task specs --coverage",
+      "run: tar -czf coverage-specs.tar.gz -C coverage .",
       "name: coverage-specs",
+      "path: coverage-specs.tar.gz",
+    ]);
+    expectIncludesAll(workflowJobBody(workflow, "test"), [
       "needs: [test-shards, specs]",
+      "name: coverage-specs",
+      "path: coverage-specs",
       "tar -xzf coverage-specs/coverage-specs.tar.gz -C coverage",
+      "needs.test-shards.result == 'success' && needs.specs.result == 'success'",
     ]);
   });
 });
