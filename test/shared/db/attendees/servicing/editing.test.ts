@@ -330,6 +330,42 @@ describeWithEnv(
       );
     });
 
+    it("rejects inside the write guard when a hold's type and parent path drift together", async () => {
+      const [hall, studio] = await createDailyListingPair("Hall", "Studio");
+      const event = await createAnnualInspectionEvent(hall, studio);
+      const revision = servicingStateRevision(event);
+      using _race = aroundDbRead(readsAtomicEditLines, async (read) => {
+        const result = await read();
+        await getDb().execute(
+          sql`UPDATE listings SET listing_type = 'standard' WHERE id = ${hall.id}`,
+        );
+        await getDb().execute(
+          sql`UPDATE listing_attendees SET parent_listing_id = ${studio.id}
+               WHERE attendee_id = ${event.id} AND listing_id = ${hall.id}`,
+        );
+        return result;
+      });
+      const reason = await updateServicingEvent(
+        event.id,
+        { bookings: event.bookings, name: "Renamed" },
+        revision,
+      ).then(
+        () => {
+          throw new Error("Expected the edit to be refused");
+        },
+        (error: unknown) => error as StaleServicingEditError,
+      );
+      expect(reason).toBeInstanceOf(StaleServicingEditError);
+      expect(reason.current.listingTypes.get(hall.id)).toBe("standard");
+      expect(
+        reason.current.bookings.find(({ listingId }) => listingId === hall.id)
+          ?.parentListingId,
+      ).toBe(studio.id);
+      expect((await getServicingEvent(event.id))?.name).toBe(
+        "Annual Inspection",
+      );
+    });
+
     it("edits the hold in the chosen package, not the separate hold for the same day", () => {
       const span = {
         end_at: "2099-07-02T00:00:00Z",
