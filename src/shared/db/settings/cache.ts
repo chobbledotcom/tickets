@@ -42,7 +42,7 @@ export const settingsQuery = (
 ): SqlStatement =>
   sql`SELECT key, value FROM settings WHERE key IN (${isSqlStatement(keys) ? keys : sqlList(keys)})`;
 
-type SettingRow = { key: string; value: string };
+export type SettingRow = { key: string; value: string };
 type OpeningRow = SettingRow | { key: null; value: string | null };
 
 const takeSettings = mapNotNullish(({ key, value }: OpeningRow) => {
