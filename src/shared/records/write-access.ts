@@ -4,6 +4,7 @@
  *  answer. */
 
 import { pick } from "@std/collections/pick";
+import { identity } from "#fp";
 import { isDemoMode } from "#shared/demo/mode.ts";
 import { withoutKeys } from "#shared/fp-records.ts";
 import {
@@ -18,7 +19,7 @@ import { siteFeatures } from "#shared/site-features.ts";
 import type { AdminLevel } from "#types";
 
 /** The features of this site that a field can need. */
-export const fieldFeatures = (): WriteAccess["features"] =>
+const fieldFeatures = (): WriteAccess["features"] =>
   pick(siteFeatures(), FIELD_FEATURES);
 
 /** What a writer of this level can set on this site now. */
@@ -39,9 +40,13 @@ export const closedFieldsFor = (
   adminLevel: AdminLevel | undefined,
 ): ClosedFields => closedFields(fields, writeAccessFor(adminLevel));
 
-/** One API answer without the keys whose feature is off on this site now. */
-export const withoutHiddenKeys = (
+/** The list header and every row must use the same feature snapshot. */
+export const fieldProjection = (
   fields: readonly KeyAccess[],
-  row: object,
-): Record<string, unknown> =>
-  withoutKeys(new Set(featureClosedKeys(fields, fieldFeatures())))(row);
+  privateKeys: readonly string[] = [],
+) => {
+  const features = fieldFeatures();
+  const hidden = [...featureClosedKeys(fields, features), ...privateKeys];
+  const project = hidden.length === 0 ? identity : withoutKeys(new Set(hidden));
+  return { features, project };
+};

@@ -14,9 +14,16 @@ import { type AuthSession, recordPageGuardFor } from "#routes/auth.ts";
 import { applyFlash } from "#routes/csrf.ts";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";
 import { getBaseUrl } from "#routes/url.ts";
-import type { AdminRouteIntent } from "#shared/admin-surface/definitions.ts";
+import type {
+  AdminRouteIntent,
+  AdminSurfaceContext,
+} from "#shared/admin-surface/definitions.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import { adminDestination, adminRecordPath } from "#shared/admin-surface.ts";
+import {
+  adminDestination,
+  adminDestinationAllowed,
+  adminRecordPath,
+} from "#shared/admin-surface.ts";
 import {
   type DangerTagged,
   type FlankingNav,
@@ -24,8 +31,7 @@ import {
   splitActions,
   tabPath,
 } from "#shared/entity-pages/core.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
-import { isDestinationAllowed } from "#shared/site-features.ts";
+import { adminSurfaceContext } from "#shared/site-features.ts";
 import type { AdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import {
   entityPageView,
@@ -52,6 +58,7 @@ export interface PageCtx {
   /** The canonical URL of the active tab — what sub-actions return to. */
   returnUrl: string;
   session: AuthSession;
+  surface: AdminSurfaceContext;
   /** Mint a sibling tab's URL (for example, an Overview preview linking to the full
    * Activity tab). The only sanctioned way to build a tab URL. */
   tabHref: (slug: string) => string;
@@ -80,7 +87,11 @@ export type SlotLoader<E> = (
 export interface AdminGatedItem<E> {
   intent?: AdminRouteIntent;
   labelKey: string;
-  visible?: (entity: E, session: AuthSession) => boolean;
+  visible?: (
+    entity: E,
+    session: AuthSession,
+    surface: AdminSurfaceContext,
+  ) => boolean;
 }
 
 /** An operator action. Its destination's declaration gives the action its
@@ -195,8 +206,8 @@ const resolveActions = <E>(
   actions
     .filter(
       (action) =>
-        isDestinationAllowed(action.destination, ctx.session.adminLevel) &&
-        action.visible?.(entity, ctx.session) !== false,
+        adminDestinationAllowed(action.destination, ctx.surface) &&
+        action.visible?.(entity, ctx.session, ctx.surface) !== false,
     )
     .map((action) => ({
       descriptionKey: action.descriptionKey,
@@ -308,12 +319,12 @@ export const defineEntityPage = <E, Id extends EntityId = number>(
     const entity = await def.load(id, session);
     if (!entity) return notFoundResponse();
     const base = basePath(id);
-    const readOnly = isReadOnly();
+    const surface = adminSurfaceContext(session.adminLevel);
     const tab = resolveTabsOrNull(
       def.tabs,
       (tab) =>
-        !(readOnly && tab.intent === "write-form") &&
-        tab.visible?.(entity, session) !== false,
+        !(surface.isReadOnly && tab.intent === "write-form") &&
+        tab.visible?.(entity, session, surface) !== false,
       requestedTab,
       base,
     );
@@ -324,6 +335,7 @@ export const defineEntityPage = <E, Id extends EntityId = number>(
       query: opts.query ?? new URLSearchParams(),
       returnUrl: tabPath(base, tab.active.slug),
       session,
+      surface,
       tabHref: (slug) => tabPath(base, slug),
     };
     const [sections, banner, proseExtra, titleNav] = await Promise.all([

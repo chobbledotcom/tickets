@@ -5,6 +5,7 @@
  * `admin-surface/areas.ts`.
  */
 
+import { hasRequiredFeatures } from "#shared/admin-features.ts";
 import { ADMIN_AREAS } from "#shared/admin-surface/areas.ts";
 import {
   type AdminDestinationDef,
@@ -164,7 +165,7 @@ export const adminDestinationAllowed = (
     route.audience.some((level) => level === ctx.adminLevel) &&
     !(ctx.isReadOnly && route.intent === "write-form") &&
     (route.features === undefined ||
-      route.features.every((feature) => ctx.features[feature]))
+      hasRequiredFeatures(route.features, ctx.features))
   );
 };
 

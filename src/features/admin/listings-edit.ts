@@ -32,7 +32,7 @@ import {
 import { entityPageById } from "#routes/entity.ts";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
-import { adminLandingPath, entityReturnPath } from "#shared/admin-pages.ts";
+import { entityReturnPath } from "#shared/admin-pages.ts";
 import { toMinorUnits } from "#shared/currency.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { currentGuideVideos } from "#shared/guide-videos.ts";
@@ -309,7 +309,7 @@ export const handleCreateListing: TypedRouteHandler<"POST /admin/listing"> =
     const createdRedirect =
       session.adminLevel === "editor"
         ? entityReturnPath("/admin/listings", result.row.id)
-        : adminLandingPath(session.adminLevel);
+        : "/admin";
     return processUploadsAndRedirect(
       formData,
       result.row.id,

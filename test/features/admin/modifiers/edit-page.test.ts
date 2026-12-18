@@ -13,7 +13,7 @@ import {
   adminGet,
   createTestManagerSession,
 } from "#test-utils/session.ts";
-import { useFeatures } from "#test-utils/settings.ts";
+import { enableFeature, useFeatures } from "#test-utils/settings.ts";
 import { createData, lastModifier } from "./helpers.ts";
 
 describeWithEnv("server (admin modifiers)", { db: true }, () => {
@@ -88,9 +88,11 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
         'name="totalRevenue"',
         "This adds a correction to Money.",
       ]);
+      expect(html).not.toContain("/admin/ledger");
     });
 
     it("shows the owner-only modifier ledger section", async () => {
+      await enableFeature("money");
       await adminFormPost(
         "/admin/modifiers",
         createData({ name: "Helmet hire" }),
@@ -107,6 +109,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
     });
 
     it("omits the ledger section for managers", async () => {
+      await enableFeature("money");
       await adminFormPost(
         "/admin/modifiers",
         createData({ name: "Manager visible" }),
@@ -118,8 +121,10 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       const html = await response.text();
       expect(response.status).toBe(200);
       assertStringIncludes(html, "Manager visible");
+      assertStringIncludes(html, "Current revenue");
       assert(!html.includes("<h2>Money</h2>"));
       assert(!html.includes(`/admin/ledger/modifier/${id}/add`));
+      expect(html).not.toContain(`action="/admin/modifiers/${id}/revenue"`);
     });
 
     it("shows delete only on the Actions tab", async () => {

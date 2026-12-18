@@ -17,6 +17,7 @@ import {
 import {
   addListing,
   openApi,
+  openFeaturePage,
   type SeededListing,
 } from "#test/blackbox/seed.ts";
 
@@ -57,14 +58,16 @@ export const addQuestion = async (
   answerLevel: AnswerLevel,
   askedOn?: SeededListing,
 ): Promise<number> => {
-  if ((await owner.get("/admin/questions/new")).status === 404) {
-    await owner.submit("/admin/features/questions", { enabled: "true" });
-  }
-  const added = await owner.submit(
+  const form = await openFeaturePage(
+    owner,
+    "questions",
     "/admin/questions/new",
-    { answerLevel, displayType: "free_text", text },
-    "/admin/questions",
   );
+  const added = await owner.submitPage(form, "/admin/questions", {
+    answerLevel,
+    displayType: "free_text",
+    text,
+  });
   const id = Number(added.location?.match(/\/admin\/questions\/(\d+)/)?.[1]);
   expect(id).toBeGreaterThan(0);
   const page = `/admin/questions/${id}`;

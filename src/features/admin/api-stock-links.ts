@@ -51,9 +51,7 @@ import { wireKitSummary } from "#shared/stock/wire.ts";
 const itemPolicy = recordJsonPolicy(stockItemRecord.list);
 const itemExistsPrimary = stockRowExistsPrimary(tables.stock_items);
 
-const wireLink = <Row extends StockItemAccessory | StockItemListing>(
-  link: Row,
-) => recordWireRow(link, []) as Record<string, unknown>;
+const wireLink = recordWireRow([]);
 
 const itemNotFound = (): Response =>
   apiFailureResponse(stockItemRecord.api.label, { kind: "not-found" });

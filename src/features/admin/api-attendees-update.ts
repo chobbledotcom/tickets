@@ -25,7 +25,7 @@ import { newReceiptLegs } from "#shared/receipt-replay.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { answerParsed, apiEntityGate } from "#shared/rest/crud-parsers.ts";
 import { confirmedTaxSavePlanOrNull } from "#shared/tax/save.ts";
-import { toApiAttendee } from "./api-attendees.ts";
+import { attendeeProjection } from "./api-attendees.ts";
 import {
   type AttendeeToUpdate,
   type ParsedApiUpdate,
@@ -89,7 +89,7 @@ const updateFromParsed = async (
     await loadAttendeeToUpdate(attendee.id),
     "Customer vanished after its update",
   );
-  return jsonResponse({ attendee: toApiAttendee(stored.attendee) });
+  return jsonResponse({ attendee: attendeeProjection()(stored.attendee) });
 };
 
 const attendeeGate = apiEntityGate(loadAttendeeToUpdate, "Customer", ADMIN_API);

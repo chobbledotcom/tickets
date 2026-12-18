@@ -87,7 +87,7 @@ src/shared/db/attendees/select.ts::whereConditions~0zb4tlc  ?? → || audited:0u
 src/shared/db/attendees/select.ts::attendeeStatement.join~02qy6z7  ?? → || audited:0unvoy7 # Both "inner" and "left" are non-empty. Only undefined selects the default.
 src/shared/db/attendees/select.ts::attendeeStatement~16aknr8  ?? → || audited:0unvoy7 # Both "attendee" and "booking" are non-empty. Only undefined selects the default.
 
-src/features/admin/api-keys.ts::apiKeyPage.load~0lkrqs4  ?? → || audited:069hc64 # entity-page load: find() returns a key row object or undefined — a row object is always truthy, so `?? null` and `|| null` agree on every input
+src/features/admin/api-keys.ts::apiKeyPage.load~0lkrqs4  ?? → || audited:1pvvs9w # entity-page load: find() returns a key row object or undefined — a row object is always truthy, so `?? null` and `|| null` agree on every input
 
 src/shared/db/activity-log.ts::logActivity~078kit2  Activity log row missing → "" audited:1938nnu # logActivities returns one row per activity it was given, so the single-activity call always has its row and requireValue never raises this message
 

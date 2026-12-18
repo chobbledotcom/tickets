@@ -141,13 +141,6 @@ export const AREAS_A_L = {
       bookingOptions: "/admin/bookings/options",
     },
   },
-  builder: {
-    audience: OWNER_AUDIENCE,
-    feature: "builder",
-    view: {
-      builder: "/admin/builder",
-    },
-  },
   builtSites: recordArea({
     audience: OWNER_AUDIENCE,
     basePath: "/admin/built-sites",
@@ -261,15 +254,6 @@ export const AREAS_A_L = {
     },
     write: {
       deliveriesMark: openInReadOnly("/admin/deliveries/mark"),
-    },
-  },
-  // The owner's read-only view of where their records also appear. The admin
-  // API writes this directory. The page only shows what the database holds.
-  externalSources: {
-    audience: OWNER_AUDIENCE,
-    feature: "externalSources",
-    view: {
-      externalSources: "/admin/external-sources",
     },
   },
   // The group-wide actions the group page's Actions tab links to. Each writes
@@ -407,6 +391,13 @@ export const AREAS_A_L = {
       },
     },
   },
+  ...onePageAreas(OWNER_AUDIENCE, {
+    builder: { feature: "builder", pattern: "/admin/builder" },
+    externalSources: {
+      feature: "externalSources",
+      pattern: "/admin/external-sources",
+    },
+  }),
   ...onePageAreas(STAFF_ADMIN_LEVELS, {
     contactHistory: "/admin/history/:hmac",
   }),

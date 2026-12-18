@@ -30,7 +30,7 @@ import {
 import { parseFormData } from "#routes/csrf.ts";
 import { redirect } from "#routes/response.ts";
 import { parseCookies } from "#routes/url.ts";
-import { adminLandingPath } from "#shared/admin-pages.ts";
+import { adminLandingPathOrNull } from "#shared/admin-pages.ts";
 import {
   buildSessionCookie,
   clearSessionCookie,
@@ -40,6 +40,7 @@ import { verifySignedCsrfToken } from "#shared/csrf.ts";
 import { nowMs } from "#shared/now.ts";
 import { getRequestClientIp } from "#shared/request-context.ts";
 import { fail, ok } from "#shared/response.ts";
+import { adminSurfaceContext } from "#shared/site-features.ts";
 import { getSkipLoginDelay } from "#shared/test-overrides.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 import { adminLogoutPage } from "#templates/admin/logout.tsx";
@@ -52,12 +53,13 @@ const randomDelay = (): Promise<void> =>
     ? Promise.resolve()
     : new Promise((resolve) => setTimeout(resolve, 100 + Math.random() * 100));
 
-/** Create a session and redirect to the page login is returning to, or to the
- * user's landing page when there is no safe target. Delivery agents go to
- * their run sheet, editors to listings, staff to the dashboard. When the
- * user holds a DATA_KEY, the session wraps it under the session token, so the
- * private key can be derived later. The keyless editor gets a null wrap and so
- * can never derive the private key. */
+/** A saved return address cannot send an agent back to a disabled run sheet. */
+const loginTarget = (level: AdminLevel, returnPath: string | null): string => {
+  const landing = adminLandingPathOrNull(adminSurfaceContext(level));
+  return landing === null ? "/admin" : (returnPath ?? landing);
+};
+
+/** The session wraps the data key under its token. Editors have no key. */
 const createLoginSession = async (
   dataKey: CryptoKey | null,
   userId: number,
@@ -74,7 +76,7 @@ const createLoginSession = async (
   await createSession(token, csrfToken, expires, wrappedDataKey, userId);
 
   return redirect(
-    returnPath ?? adminLandingPath(adminLevel),
+    loginTarget(adminLevel, returnPath),
     t("success.logged_in"),
     true,
     {
@@ -205,7 +207,10 @@ const handleAdminLogout = (request: Request): Promise<Response> =>
 const handleLoginGet = (request: Request): Promise<Response> =>
   withOptionalSession(request, (session) =>
     session
-      ? ok(adminLandingPath(session.adminLevel), t("success.already_logged_in"))
+      ? ok(
+          loginTarget(session.adminLevel, null),
+          t("success.already_logged_in"),
+        )
       : loginResponse(request),
   );
 

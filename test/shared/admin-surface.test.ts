@@ -1,11 +1,5 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import {
-  parseEnabledFeatures,
-  type SiteFeature,
-  type SiteFeatures,
-} from "#shared/admin-features.ts";
-import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import {
   ADMIN_SURFACE,
@@ -19,24 +13,7 @@ import {
   afterSavePath,
   oneServedPath,
 } from "#shared/admin-surface.ts";
-import type { AdminLevel } from "#types";
-
-const surfaceCtx = (
-  adminLevel: AdminLevel,
-  isReadOnly: boolean,
-  ...on: readonly SiteFeature[]
-): AdminSurfaceContext => ({
-  adminLevel,
-  features: {
-    ...parseEnabledFeatures(""),
-    builder: false,
-    domains: false,
-    storage: false,
-    support: false,
-    ...Object.fromEntries(on.map((key) => [key, true])),
-  } as SiteFeatures,
-  isReadOnly,
-});
+import { surfaceCtx } from "#test-utils/admin-surface.ts";
 
 describe("the pattern a route declares", () => {
   it("is the one the surface holds, for every route", () => {
@@ -142,6 +119,12 @@ describe("admin surface paths", () => {
       adminDestinationAllowed(
         "stockItemAttributes",
         surfaceCtx("manager", false, "warehouse"),
+      ),
+    ).toBe(false);
+    expect(
+      adminDestinationAllowed(
+        "stockItemAttributes",
+        surfaceCtx("manager", false, "attributes"),
       ),
     ).toBe(false);
     expect(

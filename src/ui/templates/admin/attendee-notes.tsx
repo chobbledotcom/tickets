@@ -15,7 +15,9 @@ import { groupNotesByTargetId } from "#db/notes/target.ts";
 import type { SystemNote } from "#db/notes/types.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
+import { adminDestinationAllowed } from "#shared/admin-surface.ts";
 import { formatRecordDate } from "#shared/date-labels.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
@@ -24,6 +26,7 @@ import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { renderMarkdown, withoutLinksTo } from "#shared/markdown.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
+import { adminSurfaceContext } from "#shared/site-features.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { ConfirmPage } from "#templates/admin/confirm-page.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
@@ -55,35 +58,31 @@ const deleteNoteUrl = (note: SystemNote, returnUrl: string): string =>
   withReturnUrl(noteDeleteAction(note), returnUrl);
 
 type NoteViewProps = {
-  isOwner: boolean;
   note: SystemNote;
+  surface: AdminSurfaceContext;
 };
 
-/** A collection of notes plus whether the viewer is an owner. Shared by the
- * note section, the summary, and the attendee banner so the `{ notes, isOwner }`
- * pair has one declared shape. */
 export type NotesViewProps = {
   notes: SystemNote[];
-  isOwner: boolean;
+  surface: AdminSurfaceContext;
 };
 
-/** True when a link target is an owner-only page — the standalone ledger routes
- * (`/admin/ledger…`) and the attendee page's ledger tab
- * (`/admin/attendees/:id/ledger`). A non-owner's note renders the words without
- * the link, since a rendered link is a promise that it works. */
-const isOwnerOnlyLink = (href: string): boolean =>
-  href.startsWith("/admin/ledger") ||
-  (href.startsWith("/admin/attendees/") && href.includes("/ledger"));
+/** The customer tab stays open to owners even when Money is off. */
+const noteText = ({ note, surface }: NoteViewProps): string => {
+  if (adminDestinationAllowed("ledger", surface)) return note.note;
+  if (isOwnerRole(surface.adminLevel)) {
+    return withoutLinksTo(note.note, "/admin/ledger");
+  }
+  return withoutLinksTo(
+    note.note,
+    (href) =>
+      href.startsWith("/admin/ledger") ||
+      (href.startsWith("/admin/attendees/") && href.includes("/ledger")),
+  );
+};
 
-/** Render a note's body as safe markdown (HTML escaped), resolving img#N
- * references through the request's page-image slot. Strips owner-only ledger
- * links to plain text for non-owners. */
-const NoteBody = ({ isOwner, note }: NoteViewProps): JSX.Element => (
-  <Raw
-    html={renderMarkdown(
-      isOwner ? note.note : withoutLinksTo(note.note, isOwnerOnlyLink),
-    )}
-  />
+const NoteBody = (props: NoteViewProps): JSX.Element => (
+  <Raw html={renderMarkdown(noteText(props))} />
 );
 
 const NoteActions = ({
@@ -108,7 +107,7 @@ const NoteActions = ({
 const NoteBox = ({
   createdLabel,
   deleteHref,
-  isOwner,
+  surface,
   note,
 }: NoteViewProps & {
   createdLabel: string;
@@ -135,7 +134,7 @@ const NoteBox = ({
       {isSystem && (
         <span class="system-note-tag">{t("notes.system_label")}</span>
       )}
-      <NoteBody isOwner={isOwner} note={note} />
+      <NoteBody note={note} surface={surface} />
       <p class="muted small">{createdLabel}</p>
     </div>
   );
@@ -151,7 +150,7 @@ export const NotesSection = ({
   deleteHref,
   formatDate = formatDatetimeShort,
   notes,
-  isOwner,
+  surface,
 }: NotesViewProps & {
   /** Mint one note's are-you-sure delete URL, returning to the record page.
    *  Omitted when the viewer's role cannot delete notes on this record. */
@@ -164,8 +163,8 @@ export const NotesSection = ({
         <NoteBox
           createdLabel={formatDate(note.created)}
           deleteHref={deleteHref}
-          isOwner={isOwner}
           note={note}
+          surface={surface}
         />
       ))}
     </section>
@@ -175,13 +174,13 @@ export const NotesSection = ({
  * attendee's own delete URLs. */
 export const AttendeeNotesSection = ({
   notes,
-  isOwner,
+  surface,
 }: NotesViewProps): JSX.Element | null =>
   NotesSection({
     deleteHref: (note) => deleteNoteUrl(note, attendeeUrl(note.entityId)),
     formatDate: formatRecordDate,
-    isOwner,
     notes,
+    surface,
   });
 
 /**
@@ -243,7 +242,7 @@ export const AttendeeAlertsSummary = <Alert,>({
 export const AttendeeNotesSummary = ({
   notes,
   names,
-  isOwner,
+  surface,
   summary = (count) => t("notes.summary", { count }),
 }: NotesViewProps & {
   names: Map<number, string>;
@@ -254,7 +253,7 @@ export const AttendeeNotesSummary = ({
     names,
     render: (note: SystemNote) => (
       <div class="system-note">
-        <NoteBody isOwner={isOwner} note={note} />
+        <NoteBody note={note} surface={surface} />
       </div>
     ),
     summary,
@@ -349,7 +348,10 @@ export const adminNoteDeletePage = ({
             : "system-note"
         }
       >
-        <NoteBody isOwner={isOwnerRole(session.adminLevel)} note={note} />
+        <NoteBody
+          note={note}
+          surface={adminSurfaceContext(session.adminLevel)}
+        />
       </div>
     ),
     returnUrl,

@@ -13,6 +13,7 @@
  */
 
 import { t } from "#i18n";
+import { adminPath } from "#shared/admin-surface.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { sortByName } from "#shared/name-order.ts";
 import { SELECT_PREFIX, START_DATE_FIELD } from "#shared/order-select.ts";
@@ -88,9 +89,11 @@ const availabilityTable = defineTable(availabilityColumns);
  * pre-fill it and show accurate availability.
  */
 export const AvailabilityChecker = ({
+  canCreateServiceEvent,
   rows,
   date,
 }: {
+  canCreateServiceEvent: boolean;
   rows: AvailabilityRow[];
   date: string | null;
 }): JSX.Element => (
@@ -120,16 +123,18 @@ export const AvailabilityChecker = ({
                 label={t("availability.create_attendee")}
               />
             </button>
-            <button
-              class="order-cart"
-              formaction="/admin/servicing/new"
-              type="submit"
-            >
-              <OrderCartButtonBody
-                icon="hammer"
-                label={t("availability.create_service_event")}
-              />
-            </button>
+            {canCreateServiceEvent && (
+              <button
+                class="order-cart"
+                formaction={adminPath("servicingNew", {})}
+                type="submit"
+              >
+                <OrderCartButtonBody
+                  icon="hammer"
+                  label={t("availability.create_service_event")}
+                />
+              </button>
+            )}
           </div>
         </AdminGetForm>
       )}

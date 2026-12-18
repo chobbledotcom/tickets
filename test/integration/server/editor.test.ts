@@ -89,7 +89,6 @@ describeWithEnv("server (editor role)", { db: true }, () => {
         const response = await getAs(path, cookie);
         expect(response.status, `editor ${label} (${path})`).toBe(200);
       }
-      // The pages CRUD is SITE_FORM-gated, so an editor's POST goes through.
       const created = await postFormAs("/admin/site/pages", cookie, {
         name: "By Editor",
         slug: "by-editor",

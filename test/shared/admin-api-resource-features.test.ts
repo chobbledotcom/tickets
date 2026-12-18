@@ -7,27 +7,37 @@ import {
 } from "#shared/admin-api-resources.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminDestination } from "#shared/admin-surface.ts";
+import { apiRecord } from "#shared/records/api-surfaces.ts";
+import { recordSurfaceOf } from "#shared/rest/record-surface.ts";
 
-/** Admin surface list destination backing each JSON API resource, when one exists. */
-const RESOURCE_DESTINATION: Partial<
-  Record<AdminApiResourceName, AdminDestinationId>
-> = {
-  "attendee-statuses": "statuses",
-  attendees: "attendees",
-  attributes: "attributes",
-  categories: "categories",
-  "external-sources": "externalSources",
-  groups: "groups",
-  holidays: "holidays",
-  images: "images",
-  listings: "listings",
-  questions: "questions",
-  redirects: "redirects",
-  settings: "settings",
-  "site-pages": "sitePages",
-  "stock-items": "stockItems",
-  "stock-locations": "stockLocations",
-  warehouse: "settingsWarehouse",
+type RecordName = Parameters<typeof apiRecord>[0];
+
+/** Resources without a record. Item links only supply choices to other forms. */
+const CUSTOM_DESTINATIONS = {
+  attendees: ["attendeeNew", "attendeeEdit"],
+  "item-links": [],
+  settings: ["settingsAppearance"],
+  warehouse: ["stockScanner", "stockLabels", "settingsWarehouse"],
+} as const satisfies Record<
+  Exclude<AdminApiResourceName, RecordName>,
+  readonly AdminDestinationId[]
+>;
+
+const isNonRecord = (
+  name: AdminApiResourceName,
+): name is keyof typeof CUSTOM_DESTINATIONS =>
+  Object.hasOwn(CUSTOM_DESTINATIONS, name);
+
+const expectPageGates = (
+  api: AdminApiResource,
+  destinations: readonly AdminDestinationId[],
+) => {
+  const expected = api.feature === undefined ? undefined : [api.feature];
+  for (const id of destinations) {
+    expect(adminDestination(id).features, `${api.path}: ${id}`).toEqual(
+      api.path === "reviews" ? ["site"] : expected,
+    );
+  }
 };
 
 describe("resource features", () => {
@@ -60,23 +70,17 @@ describe("resource features", () => {
     });
   });
 
-  it("matches the admin surface feature gate for every paired HTML destination", () => {
-    const mismatches = (
-      Object.entries(RESOURCE_DESTINATION) as [
-        AdminApiResourceName,
-        AdminDestinationId,
-      ][]
-    ).flatMap(([resourceName, destinationId]) => {
-      const apiFeature = (ADMIN_API_RESOURCES[resourceName] as AdminApiResource)
-        .feature;
-      const htmlFeatures = adminDestination(destinationId).features;
-      const expected = apiFeature === undefined ? undefined : [apiFeature];
-      return JSON.stringify(htmlFeatures) === JSON.stringify(expected)
-        ? []
-        : [
-            `${resourceName} (${apiFeature ?? "none"}) != ${destinationId} (${htmlFeatures?.join("+") ?? "none"})`,
-          ];
-    });
-    expect(mismatches).toEqual([]);
+  it("matches each record's page gates except for the independent Reviews API", () => {
+    for (const entry of Object.values(ADMIN_API_RESOURCES)) {
+      const name = entry.path;
+      if (isNonRecord(name)) {
+        expectPageGates(entry, CUSTOM_DESTINATIONS[name]);
+        continue;
+      }
+      const { api, surface } = apiRecord(name);
+      const { list, detail, deleteDestination } = recordSurfaceOf(surface);
+      expectPageGates(api, [list, deleteDestination]);
+      if (detail !== undefined) expectPageGates(api, [detail]);
+    }
   });
 });

@@ -32,7 +32,7 @@ import { apiErrorResponse } from "#routes/api/cors.ts";
 import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
-import { snakeCaseKeys } from "#shared/column-names.ts";
+import { type SnakeCased, snakeCaseKeys } from "#shared/column-names.ts";
 import { withoutKey } from "#shared/fp-records.ts";
 import { itemLinkOptions } from "#shared/item-links/options.ts";
 import { toggleListingActive } from "#shared/listings-actions.ts";
@@ -45,10 +45,7 @@ import {
   type ListingInput,
 } from "#shared/records/listing-fields.ts";
 import { listingRecord } from "#shared/records/listings.ts";
-import {
-  fieldFeatures,
-  withoutHiddenKeys,
-} from "#shared/records/write-access.ts";
+import { fieldProjection } from "#shared/records/write-access.ts";
 import type {
   HydratedRows,
   SideEffectCall,
@@ -58,7 +55,7 @@ import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { AdminListing, ListingWithCount } from "#types";
-import { handleCreateAttendee, toApiAttendee } from "./api-attendees.ts";
+import { attendeeProjection, handleCreateAttendee } from "./api-attendees.ts";
 import { handleUpdateAttendee } from "./api-attendees-update.ts";
 import { bodyToCreateInput, bodyToUpdateInput } from "./api-listing-body.ts";
 import {
@@ -135,7 +132,7 @@ const hydrateListingJoins = async (
 const toApiListing = async (
   row: ListingWithCount,
 ): Promise<Record<string, unknown>> =>
-  withoutHiddenKeys(LISTING_WRITE_KEYS, {
+  fieldProjection(LISTING_WRITE_KEYS).project({
     ...snakeCaseKeys(toAdminListing(row)),
     ...(await hydrateListingJoins([row])).get(row.id),
   });
@@ -165,7 +162,7 @@ const handleListingAttendees: RouteHandlerFn = (request, { listingId }) =>
             result.attendeesRaw,
             await requireRequestPrivateKey(),
           )
-        ).map(toApiAttendee),
+        ).map(attendeeProjection()),
       }),
     listingStaffPolicy,
   );
@@ -195,6 +192,15 @@ const prepareApiListingJoins = async ({
   });
 };
 
+// The webhook URL can hold credentials. Only staff can see it or the totals.
+const STAFF_FIELDS = [
+  "cost",
+  "income",
+  "profit",
+  "use_defaults",
+  "webhook_url",
+] as const satisfies readonly (keyof SnakeCased<AdminListing>)[];
+
 const listingApiRoutes = recordApi(listingRecord, {
   customHandlers: {
     attendees: handleListingAttendees,
@@ -202,30 +208,19 @@ const listingApiRoutes = recordApi(listingRecord, {
     reactivate: toggleActiveRoute(true),
   },
   hydrate: hydrateListingJoins,
-  // The features tell a caller which listing keys this site takes.
-  listExtras: (session) => ({
-    admin_level: session.adminLevel,
-    currency: settingsRead.currency,
-    features: fieldFeatures(),
-  }),
-  /** The dashboard's editor table is money-free (listing-table.tsx), so the
-   *  editor's API answers hide the staff-only money totals too. The editor
-   *  form also hides webhook_url and use_defaults. The write parser freezes
-   *  both: the stored webhook receives attendee PII, and its URL can carry
-   *  credentials or query tokens. Every answer leaves out the keys whose
-   *  feature is off. */
-  projectResponse: (full, session) => {
-    const row = withoutHiddenKeys(LISTING_WRITE_KEYS, full);
-    if (session.adminLevel !== "editor") return row;
-    const {
-      cost: _cost,
-      income: _income,
-      profit: _profit,
-      use_defaults: _useDefaults,
-      webhook_url: _webhookUrl,
-      ...rest
-    } = row;
-    return rest;
+  response: ({ adminLevel }) => {
+    const { features, project } = fieldProjection(
+      LISTING_WRITE_KEYS,
+      adminLevel === "editor" ? STAFF_FIELDS : [],
+    );
+    return {
+      listExtras: () => ({
+        admin_level: adminLevel,
+        currency: settingsRead.currency,
+        features,
+      }),
+      project,
+    };
   },
   sideEffect: {
     persist: persistListingJoins,

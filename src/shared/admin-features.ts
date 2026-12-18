@@ -118,6 +118,11 @@ export type SiteFeature = AdminFeatureKey | HostCapability;
 /** Live on/off state of every admin feature and host capability. */
 export type SiteFeatures = Readonly<Record<SiteFeature, boolean>>;
 
+export const hasRequiredFeatures = (
+  required: readonly SiteFeature[],
+  active: SiteFeatures,
+): boolean => required.every((feature) => active[feature]);
+
 type AdminFeaturesByKey = {
   [Feature in AdminFeatureDefinition as Feature["key"]]: Feature;
 };

@@ -4,14 +4,17 @@ import { t } from "#i18n";
 import { renderGuideSections } from "#templates/admin/guide/components.tsx";
 import { emailSections } from "#templates/admin/guide/email.tsx";
 import { LOOP_EXAMPLE } from "#templates/components/email-template-reference.tsx";
+import { surfaceCtx } from "#test-utils/admin-surface.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
   expectVariablesShown,
   shown,
 } from "#test-utils/email-template-reference.ts";
 
+const owner = surfaceCtx("owner", false);
+
 const renderEmailGuide = (): string =>
-  String(renderGuideSections(emailSections()));
+  String(renderGuideSections(emailSections(), owner));
 
 const hostWithEmail = {
   builderEnabled: false,
@@ -36,7 +39,9 @@ describe("guide > email sections", () => {
   });
 
   it("the host email note renders with its links and joins intact", () => {
-    const html = String(renderGuideSections(emailSections(hostWithEmail)));
+    const html = String(
+      renderGuideSections(emailSections(hostWithEmail), owner),
+    );
     expectIncludesAll(html, [
       "using <strong>Host Mail</strong> and the address <code>host@example.com</code>. You can use your own company instead",
       'enter it in <a href="/admin/settings/emails#settings-email">Email settings</a>. Your own settings come first',

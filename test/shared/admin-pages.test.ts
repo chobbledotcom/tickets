@@ -2,12 +2,7 @@ import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
-  parseEnabledFeatures,
-  type SiteFeature,
-  type SiteFeatures,
-} from "#shared/admin-features.ts";
-import {
-  adminLandingPath,
+  adminLandingPathOrNull,
   adminNavigation,
   entityReturnPath,
   readOnlyGetRoutePatterns,
@@ -21,26 +16,10 @@ import type { NavActive } from "#shared/admin-surface/faces.ts";
 import { ADMIN_SURFACE } from "#shared/admin-surface.ts";
 import { normalizePath } from "#shared/path.ts";
 import type { NavNode } from "#shared/site-pages/types.ts";
+import { surfaceCtx, withFeatures } from "#test-utils/admin-surface.ts";
 import { type AdminLevel, ALL_ADMIN_LEVELS } from "#types";
 
-const DEFAULT_FEATURES: SiteFeatures = {
-  ...parseEnabledFeatures(""),
-  builder: false,
-  domains: false,
-  storage: false,
-  support: false,
-};
-
-const withFeatures = (...on: readonly SiteFeature[]): SiteFeatures => ({
-  ...DEFAULT_FEATURES,
-  ...Object.fromEntries(on.map((key) => [key, true])),
-});
-
-const baseContext: AdminSurfaceContext = {
-  adminLevel: "owner",
-  features: DEFAULT_FEATURES,
-  isReadOnly: false,
-};
+const baseContext = surfaceCtx("owner", false);
 
 const navigation = (active: NavActive, context: AdminSurfaceContext) =>
   adminNavigation(active, context, (key) => key);
@@ -202,7 +181,7 @@ describe("Settings collections", () => {
   it("hides the collection and its Add submenu when the feature is off", () => {
     const disabled: AdminSurfaceContext = {
       ...context,
-      features: DEFAULT_FEATURES,
+      features: withFeatures(),
     };
     expect(submenuPaths("/admin/settings", disabled)).not.toContain(list);
     expect(navigation(add, disabled).levels).toEqual([]);
@@ -210,7 +189,14 @@ describe("Settings collections", () => {
   });
 });
 
-describe("adminLandingPath", () => {
+describe("adminLandingPathOrNull", () => {
+  const landing = (level: AdminLevel) =>
+    adminLandingPathOrNull(surfaceCtx(level, false, "logistics"));
+
+  it("gives agents no run sheet when Logistics is off", () => {
+    expect(adminLandingPathOrNull(surfaceCtx("agent", false))).toBeNull();
+  });
+
   /** The route that serves an address a visitor can type. Request paths drop
    * a trailing slash, so the dashboard serves "/admin" for "/admin/". */
   const routeServingAt = (path: string): AdminDestinationDef => {
@@ -223,25 +209,24 @@ describe("adminLandingPath", () => {
 
   it("lands every role on a route that role can open", () => {
     for (const adminLevel of ALL_ADMIN_LEVELS) {
-      assertArrayIncludes(
-        routeServingAt(adminLandingPath(adminLevel)).audience,
-        [adminLevel],
-      );
+      const path = landing(adminLevel);
+      assert(path !== null);
+      assertArrayIncludes(routeServingAt(path).audience, [adminLevel]);
     }
   });
 
   it("keeps each role's landing page", () => {
-    expect(adminLandingPath("agent")).toBe("/admin/deliveries");
-    expect(adminLandingPath("editor")).toBe("/admin/listings");
-    expect(adminLandingPath("scanner")).toBe("/admin/scanner");
-    expect(adminLandingPath("owner")).toBe("/admin");
-    expect(adminLandingPath("manager")).toBe("/admin");
+    expect(landing("agent")).toBe("/admin/deliveries");
+    expect(landing("editor")).toBe("/admin/listings");
+    expect(landing("scanner")).toBe("/admin/scanner");
+    expect(landing("owner")).toBe("/admin");
+    expect(landing("manager")).toBe("/admin");
   });
 
   it("says which role has no landing", () => {
     // Reached only past the types, which is how a role the declaration does
     // not cover shows itself.
-    expect(() => adminLandingPath("spectator" as AdminLevel)).toThrow(
+    expect(() => landing("spectator" as AdminLevel)).toThrow(
       'No admin landing is declared for "spectator"',
     );
   });

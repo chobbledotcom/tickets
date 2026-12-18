@@ -14,9 +14,9 @@ import {
 } from "#db/external-sources/types.ts";
 import { records } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { withinCaps } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
+import { apiRecord } from "#shared/records/api-surfaces.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -45,11 +45,7 @@ const sourceRule = (
 export const externalSourceRecord = defineNamedRowRecord<
   RecordShapeOf<ExternalSource, ExternalSourceInput>
 >()({
-  api: ADMIN_API_RESOURCES["external-sources"],
-  // The owner's page is the one route this record declares. Its audience is
-  // the directory's audience at both doors. The page is read-only and declares
-  // no delete route. The JSON delete therefore answers the page's audience too
-  // rather than inventing a page the surface does not have.
+  ...apiRecord("external-sources"),
   getAll: getAllExternalSources,
   load: records.external_sources.find,
   // Read-your-writes: the create and update answers re-read the row from the
@@ -57,6 +53,5 @@ export const externalSourceRecord = defineNamedRowRecord<
   loadAfterWrite: records.external_sources.findPrimary,
   onDelete: (id) => deleteExternalSource(id),
   rule: sourceRule,
-  surface: { deleteDestination: "externalSources", list: "externalSources" },
   table: tables.external_sources,
 });

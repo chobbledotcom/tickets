@@ -7,7 +7,7 @@ import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { LISTING_WRITE_KEYS } from "#shared/records/listing-fields.ts";
 import {
   closedFieldsFor,
-  withoutHiddenKeys,
+  fieldProjection,
   writeAccessFor,
 } from "#shared/records/write-access.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -58,7 +58,7 @@ describeWithEnv("write access", { db: true }, () => {
       },
       locks: { demo: false, editor: false, nonOwner: false },
     });
-    expect(withoutHiddenKeys(LISTING_WRITE_KEYS, ROW)).toEqual(ROW);
+    expect(fieldProjection(LISTING_WRITE_KEYS).project(ROW)).toEqual(ROW);
     expect([...closedFieldsFor(LISTING_WRITE_KEYS, "owner")]).toEqual([]);
   });
 
@@ -116,7 +116,13 @@ describeWithEnv("write access", { db: true }, () => {
     using _env = withEnv({ CAN_BUILD_SITES: undefined });
     settings.setForTest(featureSetting());
 
-    expect(withoutHiddenKeys(LISTING_WRITE_KEYS, ROW)).toEqual({
+    const bare = fieldProjection(LISTING_WRITE_KEYS);
+    settings.setForTest(featureSetting("categories"));
+    const enabled = fieldProjection(LISTING_WRITE_KEYS);
+    expect(bare.features).toEqual(NONE);
+    expect(bare.project(ROW)).toEqual({ group_ids: [2], name: "Walk" });
+    expect(enabled.project(ROW)).toEqual({
+      category_ids: [3],
       group_ids: [2],
       name: "Walk",
     });

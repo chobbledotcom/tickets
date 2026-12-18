@@ -11,6 +11,7 @@ import {
 import { operationsSections } from "#templates/admin/guide/operations.tsx";
 import { listingTable } from "#templates/admin/listing-table.tsx";
 import { attendeeTable } from "#templates/attendee-table/columns.tsx";
+import { surfaceCtx } from "#test-utils/admin-surface.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 const sections = operationsSections();
@@ -111,7 +112,8 @@ describe("operations guide schema", () => {
   });
 
   it("states the run sheet's template link and its service events", () => {
-    const html = String(renderGuideSections(sections));
+    const owner = surfaceCtx("owner", false, "logistics");
+    const html = String(renderGuideSections(sections, owner));
     expectIncludesAll(html, [
       "A service event that uses an agent also shows on the sheet",
       "<strong>Edit template</strong> at the top of the sheet",

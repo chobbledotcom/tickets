@@ -11,19 +11,13 @@ import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminRecordPath } from "#shared/admin-surface.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import type { ItemLinkType } from "#shared/item-links/target.ts";
-import { isStorageEnabled } from "#shared/storage/config.ts";
 import {
   defineEditEntityPage,
   type EditEntityPage,
+  imagesTab,
   submittedValueProps,
-  writeFormTab,
 } from "./entity-write-tab.ts";
 import { loadItemImagesPanel } from "./item-images.ts";
-
-/** The Edit (and Items) tabs mutate the entity, so they hide in read-only
- * mode. Their POSTs bounce to /read-only there, so a bare-URL default must
- * not resolve onto an un-editable form. */
-const imagesVisible = (): boolean => isStorageEnabled();
 
 /** One Site content editor's page definition. `E` is the stored entity (it
  * carries its own numeric `id`). `extraTabs` slot in between Edit and Images
@@ -47,16 +41,12 @@ export interface SiteContentPageDef<E extends { id: number; name: string }> {
 export const defineSiteContentPage = <E extends { id: number; name: string }>(
   def: SiteContentPageDef<E>,
 ): EditEntityPage<E> => {
-  const imagesTab = writeFormTab<E>(
-    "images",
-    "entity.tab.images",
-    (entity) =>
-      loadItemImagesPanel(
-        def.itemType,
-        entity.id,
-        adminRecordPath(def.destination, entity.id),
-      ),
-    imagesVisible,
+  const images = imagesTab<E>((entity) =>
+    loadItemImagesPanel(
+      def.itemType,
+      entity.id,
+      adminRecordPath(def.destination, entity.id),
+    ),
   );
   return defineEditEntityPage<E>({
     deleteDestination: def.deleteDestination,
@@ -64,7 +54,7 @@ export const defineSiteContentPage = <E extends { id: number; name: string }>(
     destination: def.destination,
     edit: (entity, _ctx, rejected) =>
       Promise.resolve(def.editPanel(entity, submittedValueProps(rejected))),
-    extraTabs: [...(def.extraTabs ?? []), imagesTab],
+    extraTabs: [...(def.extraTabs ?? []), images],
     guide: true,
     load: def.load,
     navRoute: def.navRoute,

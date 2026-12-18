@@ -6,15 +6,11 @@ import type { PaymentSummary } from "#accounting/attendee-payments.ts";
 import { t } from "#i18n";
 import { isCancellable } from "#payment/subscription-machine-spec.ts";
 import type { AuthSession } from "#routes/auth.ts";
-import {
-  type AdminDestinationId,
-  adminPath,
-  adminRecordPath,
-} from "#shared/admin-surface.ts";
+import { adminPath, adminRecordPath } from "#shared/admin-surface.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
-import { isDestinationAllowed } from "#shared/site-features.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   RECURRING_CHARGE_KEYS,
   SUBSCRIPTION_STATUS_LABEL_KEYS,
@@ -38,7 +34,7 @@ export type SubscriberRow = {
   bookingId: number;
   interval: RecurringInterval;
   name: string;
-  payments: PaymentSummary;
+  payments: PaymentSummary | null;
   price: number;
   status: SubscriptionStatus;
   stripeId: string;
@@ -74,6 +70,9 @@ const subscriberTable = defineTable<SubscriberRow>([
   ),
 ]);
 
+const paymentOf = (row: SubscriberRow): PaymentSummary =>
+  requireValue(row.payments, "The payment columns require payment totals.");
+
 /** What each subscriber paid. Only an owner sees money from the ledger, so the
  * count links to the subscriber's ledger statement. */
 const paymentTable = defineTable<SubscriberRow>([
@@ -85,19 +84,18 @@ const paymentTable = defineTable<SubscriberRow>([
           ref: String(row.attendeeId),
           type: ATTENDEE,
         }),
-      (row) => String(row.payments.count),
+      (row) => String(paymentOf(row).count),
     ),
   ),
   translatedTableColumn("subscriptions.column.total_paid", (row) =>
-    formatCurrency(row.payments.total),
+    formatCurrency(paymentOf(row).total),
   ),
-  translatedTableColumn(
-    "subscriptions.column.last_payment",
-    ({ payments: { lastPaidAt } }) =>
-      lastPaidAt === null
-        ? t("subscriptions.no_payment")
-        : formatDatetimeShort(lastPaidAt),
-  ),
+  translatedTableColumn("subscriptions.column.last_payment", (row) => {
+    const { lastPaidAt } = paymentOf(row);
+    return lastPaidAt === null
+      ? t("subscriptions.no_payment")
+      : formatDatetimeShort(lastPaidAt);
+  }),
 ]);
 
 /** A subscription that ended has nothing left to cancel. */
@@ -116,20 +114,21 @@ const cancelTable = defineTable<SubscriberRow>([
 ]);
 
 export const adminSubscriptionsPage = ({
+  canCancel,
   flash,
   session,
+  showPayments,
   subscribers,
 }: {
+  canCancel: boolean;
   flash: FlashFields;
   session: AuthSession;
+  showPayments: boolean;
   subscribers: SubscriberRow[];
 }): string => {
-  const allowed = (destination: AdminDestinationId) =>
-    isDestinationAllowed(destination, session.adminLevel);
-  const canCancel = allowed("subscriptionCancel");
   const columns = [
     ...subscriberTable.columns,
-    ...(allowed("ledgerAccount") ? paymentTable.columns : []),
+    ...(showPayments ? paymentTable.columns : []),
     ...(canCancel ? cancelTable.columns : []),
   ];
   return renderAdminPageSpec({

@@ -40,7 +40,7 @@ const link = (
 });
 
 const pageOf = (entries: readonly ExternalSourceEntry[]): string =>
-  adminExternalSourcesPage(mockSession, entries);
+  adminExternalSourcesPage(mockSession, { canEditReviews: false, entries });
 
 describeWithEnv("external sources page", { encryptionKey: true }, () => {
   useSetting(featureSetting("externalSources"));

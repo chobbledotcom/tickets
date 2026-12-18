@@ -7,6 +7,7 @@
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
+import { adminSurfaceContext } from "#shared/site-features.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { accountsSections } from "#templates/admin/guide/accounts.tsx";
 import {
@@ -92,7 +93,10 @@ export const adminGuidePage = (
     heading: t("guide.title"),
     proseExtra: <p class="search-hint">{t("guide.search_hint")}</p>,
     route: "guide",
-    sections: renderGuideSections(guideSections(hostConfig)),
+    sections: renderGuideSections(
+      guideSections(hostConfig),
+      adminSurfaceContext(adminSession.adminLevel),
+    ),
     session: adminSession,
     title: t("guide.title"),
   });

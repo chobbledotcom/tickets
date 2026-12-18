@@ -9,7 +9,7 @@ import {
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 const render = (rows: AvailabilityRow[], date: string | null): string =>
-  String(<AvailabilityChecker date={date} rows={rows} />);
+  String(<AvailabilityChecker canCreateServiceEvent date={date} rows={rows} />);
 
 describe("AvailabilityChecker", () => {
   it("renders the empty state without selection actions", () => {

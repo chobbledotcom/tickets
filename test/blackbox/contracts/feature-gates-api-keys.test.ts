@@ -184,9 +184,9 @@ describeWithEnv(
           AttendeesEnvelope,
         );
         expect("split_logistics_agents" in bookedOn.attendee).toBe(true);
-        expect("split_logistics_agents" in attendeesOn.attendees[0]!).toBe(
-          true,
-        );
+        expect(
+          attendeesOn.attendees.map((row) => "split_logistics_agents" in row),
+        ).toEqual([true, true]);
       }
 
       // Turning on all features + CAN_BUILD_SITES exposes every listing feature key, accepts attribute_option_ids, and documents every word.
@@ -214,6 +214,23 @@ describeWithEnv(
         );
         expect(createdWithAttrs.listing.attribute_option_ids).toEqual([]);
         expect(featureKeysOf(createdWithAttrs.listing)).toEqual(FEATURE_KEYS);
+
+        const all = expectJson(
+          await api.get("/api/admin/listings"),
+          200,
+          ListingsEnvelope,
+        );
+        expect(all.features).toEqual({
+          attributes: true,
+          builder: true,
+          categories: true,
+          logistics: true,
+          subscriptions: true,
+        });
+        expect(all.listings.map(featureKeysOf)).toEqual([
+          FEATURE_KEYS,
+          FEATURE_KEYS,
+        ]);
 
         const docsOn = (await app.get("/admin/api-keys/docs")).html;
         expect(FEATURE_WORDS.filter((word) => docsOn.includes(word))).toEqual(

@@ -25,7 +25,7 @@ import {
 } from "#shared/checkout-complete.ts";
 import { listPriceOrder, type PricedOrder } from "#shared/checkout-pricing.ts";
 import { ATTENDEE_FEATURE_KEYS } from "#shared/records/attendee-answer-keys.ts";
-import { withoutHiddenKeys } from "#shared/records/write-access.ts";
+import { fieldProjection } from "#shared/records/write-access.ts";
 import { answerParsed } from "#shared/rest/crud-parsers.ts";
 import { featureOffResponse } from "#shared/rest/resource-feature.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
@@ -42,23 +42,17 @@ import {
 import { logLinkActivity } from "./api-external-sources.ts";
 import { saveAttendeeCreate } from "./attendee-create-save.ts";
 
-/** One attendee booking row as the admin API answers with it: the decrypted
- * roster row minus the sealed PII blob and its blind index. Storage details go
- * the same way slug_index goes from listing responses. */
-export type AdminApiAttendee = Omit<
-  Attendee,
-  "parent_listing_id" | "pii_blob" | "ticket_token_index"
->;
+const PRIVATE_KEYS = [
+  "parent_listing_id",
+  "pii_blob",
+  "ticket_token_index",
+] as const satisfies readonly (keyof Attendee)[];
 
-/** One attendee as the API answers with it. The answer leaves out the
- *  sealed fields, and each key whose feature is off. */
-export const toApiAttendee = ({
-  parent_listing_id: ___,
-  pii_blob: _,
-  ticket_token_index: __,
-  ...attendee
-}: Attendee): Record<string, unknown> =>
-  withoutHiddenKeys(ATTENDEE_FEATURE_KEYS, attendee);
+export type AdminApiAttendee = Omit<Attendee, (typeof PRIVATE_KEYS)[number]>;
+
+/** The roster never exposes the sealed fields or their index. */
+export const attendeeProjection = (): ((row: Attendee) => object) =>
+  fieldProjection(ATTENDEE_FEATURE_KEYS, PRIVATE_KEYS).project;
 
 /** The gross ledger order for an API-created booking. Every line is at the
  *  listing's list price unless the caller agreed a per-unit price for it. It
@@ -83,7 +77,7 @@ const existingAttendeeResponse = async (
   existing: Attendee,
 ): Promise<Response> =>
   jsonResponse({
-    attendee: toApiAttendee(
+    attendee: attendeeProjection()(
       await decryptAttendeeFields(existing, await requireRequestPrivateKey()),
     ),
   });
@@ -174,7 +168,10 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
       externalLink.source,
     );
   }
-  return jsonResponse({ attendee: toApiAttendee(outcome.attendee) }, 201);
+  return jsonResponse(
+    { attendee: attendeeProjection()(outcome.attendee) },
+    201,
+  );
 };
 
 /** Handle POST /api/admin/attendees. Staff-only, matching the dashboard's

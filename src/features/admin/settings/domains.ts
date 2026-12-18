@@ -1,6 +1,5 @@
 /**
  * Admin domain settings routes - custom domain and host subdomain management
- * Owner-only access enforced via settingsPageRoute
  */
 
 import { logActivity } from "#db/activity-log.ts";
@@ -9,10 +8,8 @@ import { t } from "#i18n";
 import {
   type ErrorPageFn,
   formTask,
-  settingsPageOk,
-  settingsPageResultOk,
-  settingsPageRoute,
-  withSettingsFields,
+  settingsEndpointOk,
+  settingsPost,
 } from "#routes/admin/settings/helpers.ts";
 import {
   checkSubdomainAvailable,
@@ -23,10 +20,8 @@ import { isBunnyCdnEnabled, isBunnyDnsEnabled } from "#shared/config.ts";
 import { DOMAIN_PATTERN } from "#shared/embed-hosts.ts";
 import { existingPaymentProviderState } from "#shared/existing-payment-provider.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { fail } from "#shared/response.ts";
-import { settingsPagePath } from "#shared/settings/pages.ts";
-
-const DOMAINS_PATH = settingsPagePath("domains");
+import type { ResponseHandler } from "#shared/response-steps.ts";
+import { settingsFormId } from "#shared/settings/endpoints.ts";
 
 const orErrorPage = <S extends { ok: true }, R>(
   result: S | { ok: false; error: string },
@@ -41,10 +36,28 @@ const requireSetting =
   (errorPage: ErrorPageFn, formId: string): ReturnType<ErrorPageFn> | null =>
     ready() ? null : errorPage(t(errorKey), formId);
 
-const requireBunnyCdn = requireSetting(
-  isBunnyCdnEnabled,
-  "error.bunny_cdn_not_configured",
-);
+const domainPost = (
+  endpoint: "customDomain" | "customDomainValidate" | "hostSubdomain",
+) => {
+  const formId = settingsFormId(endpoint);
+  const requireService =
+    endpoint === "hostSubdomain"
+      ? requireSetting(
+          isBunnyDnsEnabled,
+          "settings.subdomain.flash.not_configured",
+        )
+      : requireSetting(isBunnyCdnEnabled, "error.bunny_cdn_not_configured");
+  return (
+    save: ResponseHandler<
+      [form: FormParams, errorPage: ErrorPageFn, formId: string]
+    >,
+  ) =>
+    settingsPost({ endpoint })(
+      (form, errorPage) =>
+        requireService(errorPage, formId) ?? save(form, errorPage, formId),
+    );
+};
+
 const requireRecovery = requireSetting(
   () => existingPaymentProviderState().recoveryChoices.length === 0,
   "error.payment_provider_recovery_required",
@@ -80,32 +93,26 @@ const runBunnyDomainTask = <T extends { ok: true }>(
   );
 
 /** Handle POST /admin/settings/custom-domain - save custom domain */
-export const handleCustomDomainPost = settingsPageRoute("domains")(
-  withSettingsFields("customDomain", async (form, errorPage) => {
-    const cdnError = requireBunnyCdn(errorPage, "settings-custom-domain");
-    if (cdnError) return cdnError;
+export const handleCustomDomainPost = domainPost("customDomain")(
+  (form, errorPage, formId) => {
     const raw = form.getString("customDomain").toLowerCase();
 
     if (raw !== "" && !DOMAIN_PATTERN.test(raw)) {
-      return errorPage(
-        t("error.invalid_domain_format"),
-        "settings-custom-domain",
-      );
+      return errorPage(t("error.invalid_domain_format"), formId);
     }
 
     return runGuardedTask(
       "custom-domain",
-      "settings-custom-domain",
+      formId,
       errorPage,
       form,
       async () => {
         if (raw === "") {
           await settings.update.customDomain("");
           await logActivity("Custom domain cleared");
-          return settingsPageOk(
-            "domains",
+          return settingsEndpointOk(
+            "customDomain",
             t("success.custom_domain_cleared"),
-            "settings-custom-domain",
           );
         }
         await settings.update.customDomain(raw);
@@ -116,88 +123,62 @@ export const handleCustomDomainPost = settingsPageRoute("domains")(
         if (result.ok) {
           await settings.update.customDomainLastValidated();
           await logActivity(`Custom domain validated: ${raw}`);
-          return settingsPageOk(
-            "domains",
+          return settingsEndpointOk(
+            "customDomain",
             t("success.custom_domain_saved_validated"),
-            "settings-custom-domain",
           );
         }
 
-        return fail(
-          DOMAINS_PATH,
+        return errorPage(
           t("settings.advanced.custom_domain_saved_unvalidated", {
             error: result.error,
           }),
-          { formId: "settings-custom-domain" },
-        );
-      },
-    );
-  }),
-);
-
-/** Handle POST /admin/settings/custom-domain/validate - validate with Bunny CDN */
-export const handleCustomDomainValidatePost = settingsPageRoute("domains")(
-  (form, errorPage) => {
-    const cdnError = requireBunnyCdn(
-      errorPage,
-      "settings-custom-domain-validate",
-    );
-    if (cdnError) return cdnError;
-
-    const customDomain = settings.customDomain;
-    if (!customDomain) {
-      return errorPage(
-        t("error.no_custom_domain"),
-        "settings-custom-domain-validate",
-      );
-    }
-
-    return runBunnyDomainTask(
-      "custom-domain-validate",
-      "settings-custom-domain-validate",
-      errorPage,
-      form,
-      () => validateCustomDomain(customDomain),
-      async () => {
-        await settings.update.customDomainLastValidated();
-        await logActivity(`Custom domain validated: ${customDomain}`);
-        return settingsPageOk(
-          "domains",
-          t("success.custom_domain_validated"),
-          "settings-custom-domain-validate",
+          formId,
         );
       },
     );
   },
 );
 
+/** Handle POST /admin/settings/custom-domain/validate - validate with Bunny CDN */
+export const handleCustomDomainValidatePost = domainPost(
+  "customDomainValidate",
+)((form, errorPage, formId) => {
+  const customDomain = settings.customDomain;
+  if (!customDomain) {
+    return errorPage(t("error.no_custom_domain"), formId);
+  }
+
+  return runBunnyDomainTask(
+    "custom-domain-validate",
+    formId,
+    errorPage,
+    form,
+    () => validateCustomDomain(customDomain),
+    async () => {
+      await settings.update.customDomainLastValidated();
+      await logActivity(`Custom domain validated: ${customDomain}`);
+      return settingsEndpointOk(
+        "customDomainValidate",
+        t("success.custom_domain_validated"),
+      );
+    },
+  );
+});
+
 /** Valid subdomain: lowercase letters, digits, hyphens, no edge hyphen. */
 const SUBDOMAIN_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
-const FORM_ID_HOST_SUBDOMAIN = "settings-host-subdomain";
-
 /** Handle POST /admin/settings/host-subdomain - preview or register subdomain */
-export const handleHostSubdomainPost = settingsPageRoute("domains")(
-  withSettingsFields("hostSubdomain", async (form, errorPage) => {
-    if (!isBunnyDnsEnabled()) {
-      return errorPage(
-        t("settings.subdomain.flash.not_configured"),
-        FORM_ID_HOST_SUBDOMAIN,
-      );
-    }
+export const handleHostSubdomainPost = domainPost("hostSubdomain")(
+  async (form, errorPage, formId) => {
     if (settings.bunnySubdomain) {
-      return errorPage(
-        t("settings.subdomain.flash.already_set"),
-        FORM_ID_HOST_SUBDOMAIN,
-      );
+      return errorPage(t("settings.subdomain.flash.already_set"), formId);
     }
 
     const raw = form.getString("subdomain").toLowerCase().trim();
     if (!raw || !SUBDOMAIN_PATTERN.test(raw)) {
-      return errorPage(
-        t("settings.subdomain.flash.invalid"),
-        FORM_ID_HOST_SUBDOMAIN,
-      );
+      return errorPage(t("settings.subdomain.flash.invalid"), formId);
     }
 
     const save = form.getString("save");
@@ -206,39 +187,37 @@ export const handleHostSubdomainPost = settingsPageRoute("domains")(
       // Preview: check availability only
       const check = await checkSubdomainAvailable(raw);
       if (!check.ok) {
-        return errorPage(check.error, FORM_ID_HOST_SUBDOMAIN);
+        return errorPage(check.error, formId);
       }
       if (!check.available) {
         return errorPage(
           t("settings.subdomain.flash.taken", { name: raw }),
-          FORM_ID_HOST_SUBDOMAIN,
+          formId,
         );
       }
-      return settingsPageResultOk(
-        "domains",
+      return settingsEndpointOk(
+        "hostSubdomain",
         t("settings.subdomain.flash.available", { domain: check.fullDomain }),
-        FORM_ID_HOST_SUBDOMAIN,
         `${raw}\n${check.fullDomain}`,
       );
     }
 
     return runBunnyDomainTask(
       "host-subdomain",
-      FORM_ID_HOST_SUBDOMAIN,
+      formId,
       errorPage,
       form,
       () => registerBunnySubdomain(raw),
       async (ok_) => {
         await settings.update.bunnySubdomain(ok_.fullDomain);
         await logActivity(`Host subdomain set to ${ok_.fullDomain}`);
-        return settingsPageOk(
-          "domains",
+        return settingsEndpointOk(
+          "hostSubdomain",
           t("settings.subdomain.flash.registered", {
             domain: ok_.fullDomain,
           }),
-          FORM_ID_HOST_SUBDOMAIN,
         );
       },
     );
-  }),
+  },
 );

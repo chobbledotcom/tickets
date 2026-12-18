@@ -14,6 +14,7 @@ import {
   renderGuideSections,
 } from "#templates/admin/guide/components.tsx";
 import { integrationsSections } from "#templates/admin/guide/integrations.tsx";
+import { surfaceCtx } from "#test-utils/admin-surface.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
 /** What a `<code>` body shows: JSX escapes double quotes as entities. */
@@ -90,7 +91,8 @@ describe("guide integrations section", () => {
   });
 
   it("the guide's links, anchors, and inline-code joins stay intact", () => {
-    const html = String(renderGuideSections(integrationsSections()));
+    const owner = surfaceCtx("owner", false);
+    const html = String(renderGuideSections(integrationsSections(), owner));
     // Links the sections are reachable through.
     expectIncludesAll(html, [
       '<a href="https://sms-gate.app">',

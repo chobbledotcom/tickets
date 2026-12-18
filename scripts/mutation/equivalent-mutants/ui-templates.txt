@@ -22,7 +22,7 @@ src/ui/templates/attendee-table/columns.tsx::email.cell~1c5tvxb  || → ?? audit
 # calendar page detail table — the rows the calendar builds are the attendees
 # count row plus at least one checked-in row, so sharedRows.length is 0 or >= 2
 # and `> 0` and `> 1` agree on both.
-src/ui/templates/admin/calendar.tsx::adminCalendarPage.body~1bmsecb  0→1 audited:094szfg # sharedRows is buildSharedDetailRows output without skipAttendees: one attendee-count row plus buildCheckedInRows (always at least one row), so the length is 0 or at least 2 — `> 0` and `> 1` pick the same branch on both
+src/ui/templates/admin/calendar.tsx::adminCalendarPage.body~1bmsecb  0→1 audited:0qy84d6 # sharedRows is buildSharedDetailRows output without skipAttendees: one attendee-count row plus buildCheckedInRows (always at least one row), so the length is 0 or at least 2 — `> 0` and `> 1` pick the same branch on both
 
 src/ui/templates/admin/settings/logistics.tsx::LogisticsAgentEditPanel.html~01ax7pa  ?? → || audited:1h8woep # values is a form-values object or undefined, and an object is always truthy, so || keeps exactly what ?? keeps
 src/ui/templates/admin/site-content.tsx::contentEntityEditPanel~1bqq4sr ??→|| audited:16syhks # submitted.values is a Record<string, string> or undefined, and an object is always truthy, so || keeps exactly what ?? keeps
@@ -46,7 +46,7 @@ src/ui/templates/admin/attendee-form/listing-editor.tsx::pathLabel.name~0i58gz8 
 
 # servicing pages (features/admin/servicing) — fallbacks whose left side can
 # never be falsy-but-non-null.
-src/features/admin/servicing/cost-table.tsx::costListingDisplay.name~0u6nohx  ?? → || audited:133r581 # Both the business label and saved listing names are non-empty. Only a deleted listing has no name.
+src/features/admin/servicing/cost-table.tsx::costListingDisplay.name~0u6nohx  ?? → || audited:1mtngmr # Both the business label and saved listing names are non-empty. Only a deleted listing has no name.
 
 # bulk-email compose draft fallbacks: the draft body and marketing flag are a
 # string and a boolean, so `??` and `||` pick the same fallback on every input.

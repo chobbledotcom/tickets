@@ -77,6 +77,7 @@ import {
   handleStockItemMove,
   handleWarehouseInspect,
   STOCK_PRIVATE_KEYS,
+  wireStockItem,
 } from "./api-stock-scanner.ts";
 import { STOCK_EDITS } from "./stock-edit.ts";
 
@@ -114,6 +115,7 @@ const transitionRoute = <
   },
 ): RouteHandlerFn => {
   const responseKey = record.api.label.toLowerCase();
+  const wireRow = recordWireRow(spec.stripKeys);
   return stockRowBodyRoute(
     {
       exists: spec.exists,
@@ -138,7 +140,7 @@ const transitionRoute = <
       );
       return jsonResponse({
         [responseKey]: {
-          ...recordWireRow(row, spec.stripKeys),
+          ...wireRow(row),
           ...(extra ?? {}),
         },
         replayed,
@@ -258,13 +260,10 @@ const handleStockItemList = warehouseReadRoute(async (request) => {
   );
   return jsonResponse({
     "stock-items": result.items.map((item) =>
-      recordWireRow(
-        {
-          ...item,
-          attributeOptionIds: requiredMapValue(optionIdsByItem, item.id),
-        },
-        STOCK_PRIVATE_KEYS.stock_item,
-      ),
+      wireStockItem({
+        ...item,
+        attributeOptionIds: requiredMapValue(optionIdsByItem, item.id),
+      }),
     ),
     summary: wireStockSummary(result.summary),
   });

@@ -328,7 +328,7 @@ export const attendeeBanner = ({
   attendee,
   statuses,
   notes,
-  isOwner,
+  surface,
   returnUrl,
   warnings,
 }: {
@@ -359,7 +359,7 @@ export const attendeeBanner = ({
         returnUrl={returnUrl}
         {...warnings}
       />
-      <AttendeeNotesSection isOwner={isOwner} notes={notes} />
+      <AttendeeNotesSection notes={notes} surface={surface} />
     </PageBlock>
   );
 };

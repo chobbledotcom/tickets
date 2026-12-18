@@ -4,6 +4,7 @@ import { t } from "#i18n";
 import { isBuilderEnabled } from "#shared/config.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import { inferTemplate } from "#shared/listing-templates.ts";
+import { isDestinationAllowed } from "#shared/site-features.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import { RunningTotalsSection } from "#templates/admin/aggregate-owners.tsx";
 import { MoneyAdjustSection } from "#templates/admin/money-adjust-section.tsx";
@@ -186,6 +187,7 @@ export const ListingEditPanel = ({
       {showFinancials && (
         <MoneyAdjustSection
           action={`/admin/listing/${listing.id}/income`}
+          canAdjust={isDestinationAllowed("listingIncome", session.adminLevel)}
           currentLabel={t("listings_table.adjust_income_current")}
           currentValue={listing.income}
           inputId="income"

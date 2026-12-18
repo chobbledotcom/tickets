@@ -10,8 +10,8 @@ import {
 import { t } from "#i18n";
 import {
   destinationWriteTab,
+  imagesTab,
   panelTab,
-  writeFormTab,
 } from "#routes/admin/entity-write-tab.ts";
 import { destinationRoutes } from "#routes/admin/route-tables.ts";
 import { createIdEntityHandler, type EntityLoader } from "#routes/entity.ts";
@@ -21,7 +21,6 @@ import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import { formRevisionOrNull } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
-import { isStorageEnabled } from "#shared/storage/config.ts";
 import { RecordAttributesPanel } from "#templates/admin/settings/attributes.tsx";
 import { StockLabelPanel } from "#templates/admin/stock/labels.tsx";
 import { isOwnerRole } from "#types";
@@ -63,11 +62,8 @@ export const stockRecordExtras = <
     ),
   );
 
-  const imagesTab = writeFormTab<Row>(
-    "images",
-    "entity.tab.images",
-    (row) => loadItemImagesPanel(kind, row.id, `${meta.basePath}/${row.id}`),
-    () => isStorageEnabled(),
+  const images = imagesTab<Row>((row) =>
+    loadItemImagesPanel(kind, row.id, `${meta.basePath}/${row.id}`),
   );
 
   const attributesTab = destinationWriteTab<Row>(
@@ -121,7 +117,7 @@ export const stockRecordExtras = <
   return {
     pageConfig: {
       banner: notes.page.banner,
-      extraTabs: [labelTab, imagesTab, attributesTab],
+      extraTabs: [labelTab, images, attributesTab],
       proseExtra: notes.page.noteLinkFor((row: Row) => row),
     },
     routes,

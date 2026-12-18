@@ -53,6 +53,9 @@ export const STOCK_PRIVATE_KEYS = {
   stock_location: ["path_index", "scan_token_index"],
 } as const;
 
+export const wireStockItem = recordWireRow(STOCK_PRIVATE_KEYS.stock_item);
+const wireStockLocation = recordWireRow(STOCK_PRIVATE_KEYS.stock_location);
+
 const InspectKindSpec = requiredSingle(
   StockTargetKindSchema,
   oneOfRule(StockTargetKindSchema),
@@ -94,7 +97,7 @@ const wireInspectedRecord = (
         canSendItemEvent(staff, event),
       ),
       attributes: inspected.attributes,
-      item: recordWireRow(inspected.item, STOCK_PRIVATE_KEYS.stock_item),
+      item: wireStockItem(inspected.item),
       kind: "stock_item",
       kitSummary: wireKitSummary(inspected.kitRollup),
       location: inspected.location,
@@ -107,7 +110,7 @@ const wireInspectedRecord = (
     expectedItems: inspected.expectedItems,
     kind: "stock_location",
     location: {
-      ...recordWireRow(inspected.location, STOCK_PRIVATE_KEYS.stock_location),
+      ...wireStockLocation(inspected.location),
       capacity,
     },
   });
@@ -144,7 +147,7 @@ export const handleStockItemMove: RouteHandlerFn = stockRowBodyRoute(
     }
     return jsonResponse(
       wireMoveResponse({
-        item: recordWireRow(moved.value.item, STOCK_PRIVATE_KEYS.stock_item),
+        item: wireStockItem(moved.value.item),
         locationCapacity: wireLocationCapacity(moved.value.locationCapacity),
         movedAccessories: moved.value.movedAccessories,
         replayed: moved.value.replayed,

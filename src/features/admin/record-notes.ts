@@ -44,7 +44,7 @@ import {
   adminNoteNewPage,
   NotesSection,
 } from "#templates/admin/attendee-notes.tsx";
-import { isOwnerRole, isStaffRole } from "#types";
+import { isStaffRole } from "#types";
 import { resolveAuth } from "./confirmation.ts";
 
 export interface RecordNoteRoutesConfig<Record extends { id: number }> {
@@ -322,13 +322,12 @@ export const recordNoteFeature = <Record extends { id: number }>(
     page: {
       banner: async (entity, ctx) => {
         if (!staffSession(ctx)) return null;
-        const isOwner = isOwnerRole(ctx.session.adminLevel);
         return NotesSection({
           deleteHref: deleteAudience.includes(ctx.session.adminLevel)
             ? noteDeleteUrl
             : undefined,
-          isOwner,
           notes: await notesFor(entity, ctx.session),
+          surface: ctx.surface,
         });
       },
       noteDeleteUrl,

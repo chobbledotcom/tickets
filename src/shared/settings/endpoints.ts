@@ -21,12 +21,13 @@ import {
 } from "#shared/settings/pages.ts";
 
 type SettingsEndpointSpec = {
-  /** Site feature required for this endpoint to serve. */
-  readonly feature?: SiteFeature;
   /** Set only where the page uses an id that the slug cannot give. */
   readonly formId?: string;
   readonly slug: string;
-} & ({ readonly page: SettingsPageKey } | { readonly returnTo: string });
+} & (
+  | { readonly page: SettingsPageKey; readonly returnTo?: string }
+  | { readonly feature: SiteFeature; readonly returnTo: string }
+);
 
 /* jscpd:ignore-start -- static data, not code */
 export const SETTINGS_ENDPOINTS = {
@@ -42,11 +43,13 @@ export const SETTINGS_ENDPOINTS = {
   email: { page: "emails", slug: "email" },
   emailTemplatesAdmin: {
     formId: "settings-email-tpl-admin",
+    page: "emails",
     returnTo: EMAILS_ADMIN_PATH,
     slug: "email-templates/admin",
   },
   emailTemplatesConfirmation: {
     formId: "settings-email-tpl-confirmation",
+    page: "emails",
     returnTo: EMAILS_CONFIRMATION_PATH,
     slug: "email-templates/confirmation",
   },

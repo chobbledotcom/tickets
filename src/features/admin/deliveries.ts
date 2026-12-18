@@ -27,9 +27,9 @@ import { userAgents } from "#db/user-agents.ts";
 import { byId, fieldById, requiredMapValue, unique, uniqueBy } from "#fp";
 import { t } from "#i18n";
 import { getDateFilter, getMonthFilter } from "#routes/admin/actions.ts";
-import { type AuthSession, withAuth } from "#routes/auth.ts";
+import type { AuthSession } from "#routes/auth.ts";
 import { adminRedirect } from "#routes/response.ts";
-import { authPageAt, formPolicyAt } from "#routes/route-gates.ts";
+import { authPageAt, gatedPostAt } from "#routes/route-gates.ts";
 import { addDays } from "#shared/dates.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -250,8 +250,8 @@ const markDateAllowed = (session: AuthSession, date: string): boolean => {
 
 /** Handle POST /admin/deliveries/mark — toggle a leg done, scoped to the
  * agent's own logistics agents and to the run-sheet day it was shown on. */
-const handleDeliveriesMark = (request: Request): Promise<Response> =>
-  withAuth(request, formPolicyAt("deliveriesMark"), async (session, form) => {
+const handleDeliveriesMark = gatedPostAt("deliveriesMark")(
+  async (session, form) => {
     const attendeeId = form.getOptionalInt("attendeeId");
     const listingId = form.getOptionalInt("listingId");
     const kind = form.getString("kind");
@@ -289,7 +289,8 @@ const handleDeliveriesMark = (request: Request): Promise<Response> =>
       done ? t("deliveries.marked_done") : t("deliveries.marked_not_done"),
       true,
     );
-  });
+  },
+);
 
 export const adminHandlers = defineAdminRoutes({
   "GET /admin/deliveries": handleDeliveriesGet,

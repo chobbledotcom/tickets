@@ -3,7 +3,7 @@ import { it } from "@std/testing/bdd";
 import { addReview, withReviews } from "#test/blackbox/reviews/support.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createLink, createSource } from "#test-utils/external-sources.ts";
-import { useFeatures } from "#test-utils/settings.ts";
+import { disablePublicSite, useFeatures } from "#test-utils/settings.ts";
 
 describeWithEnv("external review links", { db: true }, () => {
   useFeatures("externalSources");
@@ -28,5 +28,11 @@ describeWithEnv("external review links", { db: true }, () => {
       const edit = await app.get(reviewEdit);
       expect(edit.status).toBe(200);
       expect(edit.html).toContain("Linked reviewer");
+
+      await disablePublicSite();
+      const hidden = await app.get("/admin/external-sources");
+      expect(hidden.html).toContain("Review 1");
+      expect(hidden.html).not.toContain(`href="${reviewEdit}"`);
+      expect(hidden.html).toContain('href="https://example.com/reviews/1"');
     }));
 });

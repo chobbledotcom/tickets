@@ -146,7 +146,7 @@ describe("the derived record area writes", () => {
       invoicePreview: "/admin/invoices/preview",
     });
     expect(users.write).toEqual({
-      userAgents: "/admin/users/:id/agents",
+      userAgents: { feature: "logistics", pattern: "/admin/users/:id/agents" },
       userDelete: { pattern: "/admin/users/:id/delete" },
       userNew: "/admin/users/new",
     });

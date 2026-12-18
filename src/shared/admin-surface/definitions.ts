@@ -39,7 +39,7 @@ export const openInReadOnly = <Pattern extends string>(pattern: Pattern) =>
 /** Areas that each serve one page, keyed by the page id they share. */
 type OnePageAreas<
   Audience extends AdminAudience,
-  Pages extends Readonly<Record<string, string>>,
+  Pages extends AdminRouteGroup,
 > = {
   readonly [Id in keyof Pages]: {
     readonly audience: Audience;
@@ -49,16 +49,13 @@ type OnePageAreas<
 
 const onePageArea = (
   audience: AdminAudience,
-  [id, pattern]: [string, string],
-): [string, { audience: AdminAudience; view: Record<string, string> }] => {
-  const view = { [id]: pattern };
-  return [id, { audience, view }];
-};
+  [id, spec]: [string, AdminDestinationSpec],
+): [string, AdminAreaWithRoutes] => [id, { audience, view: { [id]: spec } }];
 
 /** Declare one area per page for pages that share an audience. */
 export const onePageAreas = <
   const Audience extends AdminAudience,
-  const Pages extends Readonly<Record<string, string>>,
+  const Pages extends AdminRouteGroup,
 >(
   audience: Audience,
   pages: Pages,
@@ -128,53 +125,33 @@ export const adminPathSegment = (path: string): string =>
   path.split("/")[2] ?? "";
 
 const mergeFeatures = (
-  areaFeature: SiteFeature | undefined,
-  routeFeature: SiteFeature | undefined,
+  area: SiteFeature | undefined,
+  route: SiteFeature | undefined,
 ): readonly SiteFeature[] | undefined => {
-  const combined = [
-    ...new Set(
-      [areaFeature, routeFeature].filter(
-        (feature): feature is SiteFeature => feature !== undefined,
-      ),
-    ),
-  ];
-  return combined.length === 0 ? undefined : combined;
-};
-
-const destinationOptions = (
-  object: Exclude<AdminDestinationSpec, string>,
-  areaFeature: SiteFeature | undefined,
-): Pick<
-  AdminDestinationDef,
-  "afterSave" | "features" | "readOnlyGet" | "readOnlyWrite"
-> => {
-  const features = mergeFeatures(areaFeature, object.feature);
-  return {
-    ...(object.afterSave === undefined ? {} : { afterSave: object.afterSave }),
-    ...(features === undefined ? {} : { features }),
-    ...(object.readOnlyGet === true ? { readOnlyGet: true } : {}),
-    ...(object.readOnlyWrite === undefined
-      ? {}
-      : { readOnlyWrite: object.readOnlyWrite }),
-  };
+  if (area === undefined) return route === undefined ? undefined : [route];
+  return route === undefined || route === area ? [area] : [area, route];
 };
 
 const groupDestinations = (
   area: string,
-  areaAudience: AdminAudience,
-  areaFeature: SiteFeature | undefined,
+  defaults: AdminAreaBase,
   intent: AdminRouteIntent,
   group: AdminRouteGroup | undefined,
 ): AdminDestinationDef[] =>
   Object.entries(group ?? {}).map(([id, spec]) => {
-    const object = typeof spec === "string" ? { pattern: spec } : spec;
+    const {
+      feature,
+      audience = defaults.audience,
+      ...route
+    } = typeof spec === "string" ? { pattern: spec } : spec;
+    const features = mergeFeatures(defaults.feature, feature);
     return {
+      ...route,
       area,
-      audience: object.audience ?? areaAudience,
+      audience,
+      ...(features === undefined ? {} : { features }),
       id,
-      ...destinationOptions(object, areaFeature),
       intent,
-      pattern: object.pattern,
     };
   });
 
@@ -220,20 +197,8 @@ const foldArea = (
     return { destinations: [], segments: declaredSegments };
   }
   const areaDestinations = [
-    ...groupDestinations(
-      areaId,
-      area.audience,
-      area.feature,
-      "view",
-      area.view,
-    ),
-    ...groupDestinations(
-      areaId,
-      area.audience,
-      area.feature,
-      "write-form",
-      area.write,
-    ),
+    ...groupDestinations(areaId, area, "view", area.view),
+    ...groupDestinations(areaId, area, "write-form", area.write),
   ];
   return {
     destinations: areaDestinations,

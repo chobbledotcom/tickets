@@ -5,14 +5,15 @@ import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import {
   addressPageHtml,
-  describeCustomDomain,
+  DNS_ONLY,
+  describeDomains,
 } from "#test/features/admin/settings-domains/support.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { mockRequestWithHost } from "#test-utils/request.ts";
 import { testCookie } from "#test-utils/session.ts";
 
-describeCustomDomain("custom domain settings page", (enable) => {
+describeDomains("custom domain settings page", "cdn", (enable) => {
   it("returns 404 when neither Bunny CDN nor Bunny DNS is configured", async () => {
     const response = await handleRequest(
       mockRequestWithHost("/admin/settings/domains", "localhost", {
@@ -23,12 +24,10 @@ describeCustomDomain("custom domain settings page", (enable) => {
   });
 
   it("hides the custom domain form when only Bunny DNS is configured", async () => {
-    using _env = withEnv({
-      BUNNY_API_KEY: "bunny-key",
-      BUNNY_DNS_SUBDOMAIN_SUFFIX: ".tickets.test",
-      BUNNY_DNS_ZONE_ID: "zone-id",
-    });
-    assert(!(await addressPageHtml()).includes('id="settings-custom-domain"'));
+    using _env = withEnv(DNS_ONLY);
+    const html = await addressPageHtml();
+    assertStringIncludes(html, 'id="settings-host-subdomain"');
+    assert(!html.includes('id="settings-custom-domain"'));
   });
 
   it("shows the custom domain form when Bunny CDN is configured", async () => {
@@ -38,11 +37,7 @@ describeCustomDomain("custom domain settings page", (enable) => {
   });
 
   it("leads with the host subdomain section, above the custom domain section", async () => {
-    enable();
-    using _env = withEnv({
-      BUNNY_DNS_SUBDOMAIN_SUFFIX: ".tickets.test",
-      BUNNY_DNS_ZONE_ID: "zone-id",
-    });
+    enable("both");
     const html = await addressPageHtml();
     assertStringIncludes(html, 'id="settings-host-subdomain"');
     expect(html.indexOf('id="settings-host-subdomain"')).toBeLessThan(

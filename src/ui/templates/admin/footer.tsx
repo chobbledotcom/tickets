@@ -20,14 +20,19 @@ import {
 import { compact, reduce } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
+import {
+  adminDestinationAllowed,
+  adminPattern,
+} from "#shared/admin-surface.ts";
 import { type CacheStat, getAllCacheStats } from "#shared/cache-registry.ts";
 import {
   currentRequestStore,
   storeSlot,
   withRequestStore,
 } from "#shared/request-context.ts";
+import { adminSurfaceContext } from "#shared/site-features.ts";
 import { getUptimeSeconds } from "#shared/uptime.ts";
-import { type AdminLevel, isStaffRole } from "#types";
+import type { AdminLevel } from "#types";
 
 /** Data passed to the debug-details renderer */
 export type DebugFooterData = {
@@ -123,17 +128,18 @@ export const debugDetailsHtml = (data: DebugFooterData): string => {
   );
 };
 
-/** The footer's right-hand utility links, gated by role so none is a dead link.
- * The activity log and guide are staff-only (the guide links to owner and staff
- * pages). Logout is for everyone. */
-const footerLinks = (adminLevel: AdminLevel): string =>
-  compact([
-    isStaffRole(adminLevel) ? `<a href="/admin/log">${t("nav.log")}</a>` : null,
-    isStaffRole(adminLevel)
-      ? `<a href="/admin/guide">${t("nav.guide")}</a>`
-      : null,
-    `<a href="/admin/logout">${t("nav.logout")}</a>`,
+const footerLinks = (adminLevel: AdminLevel): string => {
+  const viewer = adminSurfaceContext(adminLevel);
+  const link = (id: "log" | "guide", labelKey: string) =>
+    adminDestinationAllowed(id, viewer)
+      ? `<a href="${adminPattern(id)}">${t(labelKey)}</a>`
+      : null;
+  return compact([
+    link("log", "nav.log"),
+    link("guide", "nav.guide"),
+    `<a href="${adminPattern("logout")}">${t("nav.logout")}</a>`,
   ]).join(" &middot; ");
+};
 
 /** Build the admin footer: Chobble link (plus the debug menu when present) on
  * the left, role-gated utility links on the right. */

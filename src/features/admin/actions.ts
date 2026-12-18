@@ -10,14 +10,7 @@ import {
 } from "#db/attendees/queries.ts";
 import { getListingWithAttendeesRaw } from "#db/listings/attendees.ts";
 import { listingNamesByIds } from "#db/listings/records.ts";
-import {
-  type AuthPolicy,
-  type AuthSession,
-  formPolicyFor,
-  multipartPolicyFor,
-  pageGuardFor,
-  withAuth,
-} from "#routes/auth.ts";
+import type { AuthSession } from "#routes/auth.ts";
 import {
   downloadResponse,
   encodeBody,
@@ -25,7 +18,7 @@ import {
   notFoundResponse,
   redirect,
 } from "#routes/response.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
+import { gatedPostAt, pageGuardRun } from "#routes/route-gates.ts";
 import type { AttendeeLinkRefs } from "#shared/attendee-links.ts";
 import { errorMessage } from "#shared/error-message.ts";
 import type { FormParams } from "#shared/form-data.ts";
@@ -123,7 +116,7 @@ export const withListingAttendeesAuth = (
   listingId: number,
   handler: ListingAttendeesHandler,
 ): Promise<Response> =>
-  pageGuardFor(adminDestinationAt(pattern))(request, (session) =>
+  pageGuardRun(pattern, request, (session) =>
     withDecryptedAttendees(session, listingId, handler),
   );
 
@@ -140,54 +133,33 @@ export type ErrorMapper = (error: Error) => Response;
  * function that computes one from the request and execution output. `Result`
  * is what the function returns — a bare/awaitable string for a required value,
  * or `string | undefined` when the value is optional. */
-type SessionFormValue<TSession, Result, TOutput = void> =
+type SessionFormValue<Result, TOutput> =
   | string
-  | ((session: TSession, form: FormParams, output: TOutput) => Result);
+  | ((session: AuthSession, form: FormParams, output: TOutput) => Result);
 
-type SessionFormString<TSession, TOutput = void> = SessionFormValue<
-  TSession,
-  string | Promise<string>,
-  TOutput
->;
-
-type SessionFormOptionalString<TSession, TOutput = void> = SessionFormValue<
-  TSession,
-  string | undefined,
-  TOutput
->;
-
-/** Configuration for createActionHandler */
-export type ActionHandlerConfig<TSession = AuthSession, TResult = void> = {
-  /** The route this handler serves. Its declaration gives the policy its
-   * roles, so the audience is never written here a second time. */
+export type ActionHandlerConfig<TResult = void> = {
   pattern: string;
-  /** CSRF body mode: "form" (default) or "multipart" */
-  bodyMode?: "form" | "multipart";
-  /** Executor: receives session and parsed form, returns an optional result */
-  execute: (session: TSession, form: FormParams) => Promise<TResult>;
+  execute: (session: AuthSession, form: FormParams) => Promise<TResult>;
   /** Optional listing/resource id for activity logging context */
   listingId?: number | ((form: FormParams) => number | undefined);
   /** Message used for both flash and activity log */
-  message: SessionFormString<TSession, TResult>;
-  /** Redirect URL on success */
-  successRedirect: string | ((session: TSession, form: FormParams) => string);
+  message: SessionFormValue<string | Promise<string>, TResult>;
+  successRedirect: string;
   /** Optional custom error mapping (falls back to errorRedirect with message) */
   onError?: ErrorMapper;
   /** Set-Cookie for the success redirect, built fresh on every request. */
   cookie?: () => string;
   /** Secret to redact from the activity log (for example, an API key shown in
    * the flash but not logged) */
-  redactedSecret?: SessionFormOptionalString<TSession, TResult>;
+  redactedSecret?: SessionFormValue<string | undefined, TResult>;
 };
 
 /** Run the configured action and turn only its failure into the route's error
  * response. Later message and activity-log failures still propagate. */
-const executeActionOrError = async <TSession, TResult>(
-  execute: ActionHandlerConfig<TSession, TResult>["execute"],
-  onError: ErrorMapper | undefined,
-  session: TSession,
+const executeActionOrError = async <TResult>(
+  { execute, onError, successRedirect }: ActionHandlerConfig<TResult>,
+  session: AuthSession,
   form: FormParams,
-  redirectUrl: string,
 ): Promise<
   { ok: true; value: TResult } | { ok: false; response: Response }
 > => {
@@ -200,7 +172,7 @@ const executeActionOrError = async <TSession, TResult>(
       ok: false,
       response: onError
         ? onError(error)
-        : errorRedirect(redirectUrl, error.message),
+        : errorRedirect(successRedirect, error.message),
     };
   }
 };
@@ -209,85 +181,25 @@ const executeActionOrError = async <TSession, TResult>(
  * Composable factory for POST action handlers.
  * Encapsulates the common lifecycle: auth + CSRF, execute, log activity, redirect.
  */
-export const createActionHandler = <TSession = AuthSession, TResult = void>(
-  config: ActionHandlerConfig<TSession, TResult>,
-): ((request: Request) => Promise<Response>) => {
-  const route = adminDestinationAt(config.pattern);
-  const policy: AuthPolicy<"form" | "multipart"> =
-    config.bodyMode === "multipart"
-      ? multipartPolicyFor(route)
-      : formPolicyFor(route);
+export const createActionHandler = <TResult = void>(
+  config: ActionHandlerConfig<TResult>,
+): ((request: Request) => Promise<Response>) =>
+  gatedPostAt(config.pattern)(async (session, form) => {
+    const outcome = await executeActionOrError(config, session, form);
+    if (!outcome.ok) return outcome.response;
 
-  const resolveListingId = (form: FormParams): number | undefined => {
-    if (config.listingId === undefined) return;
-    return typeof config.listingId === "function"
-      ? config.listingId(form)
-      : config.listingId;
-  };
-
-  // A field on the config is either a ready value or a function of the session,
-  // form, and execution output (possibly async). Resolving one calls it when
-  // it is a function, otherwise uses it as-is.
-  type ResolvableFn<T, TOutput> = (
-    session: TSession,
-    form: FormParams,
-    output: TOutput,
-  ) => T | Promise<T>;
-
-  const resolveValue = async <T, TOutput>(
-    value: T | ResolvableFn<T, TOutput>,
-    session: TSession,
-    form: FormParams,
-    output: TOutput,
-  ): Promise<T> =>
-    typeof value === "function"
-      ? await (value as ResolvableFn<T, TOutput>)(session, form, output)
-      : value;
-
-  return (request: Request) => {
-    // Evaluate the cookie thunk per request so domain-dependent state (for
-    // example the __Host- prefix) is resolved at request time, not module
-    // load time.
-    const successOpts = config.cookie ? { cookie: config.cookie() } : undefined;
-    return withAuth(request, policy, async (session, body) => {
-      const form = body as FormParams;
-      // The success redirect depends only on the session and form, never on
-      // what execute did. Resolve it once and reuse it on both the error
-      // and success paths.
-      const redirectUrl = await resolveValue(
-        config.successRedirect,
-        session as TSession,
-        form,
-        undefined,
-      );
-      const outcome = await executeActionOrError(
-        config.execute,
-        config.onError,
-        session as TSession,
-        form,
-        redirectUrl,
-      );
-      if (!outcome.ok) return outcome.response;
-
-      const msg = await resolveValue(
-        config.message,
-        session as TSession,
-        form,
-        outcome.value,
-      );
-      // A blank string or an absent value both mean "no secret to redact".
-      const secret = config.redactedSecret
-        ? await resolveValue(
-            config.redactedSecret,
-            session as TSession,
-            form,
-            outcome.value,
-          )
-        : undefined;
-      const logMsg = secret ? msg.replaceAll(secret, "***") : msg;
-      await logActivity(logMsg, resolveListingId(form));
-
-      return redirect(redirectUrl, msg, true, successOpts);
-    });
-  };
-};
+    const resolve = <T>(value: SessionFormValue<T, TResult>) =>
+      typeof value === "function" ? value(session, form, outcome.value) : value;
+    const message = await resolve(config.message);
+    const secret = config.redactedSecret && resolve(config.redactedSecret);
+    const listingId =
+      typeof config.listingId === "function"
+        ? config.listingId(form)
+        : config.listingId;
+    await logActivity(
+      secret ? message.replaceAll(secret, "***") : message,
+      listingId,
+    );
+    const options = config.cookie ? { cookie: config.cookie() } : undefined;
+    return redirect(config.successRedirect, message, true, options);
+  });

@@ -76,10 +76,12 @@ export const reviewApiRoutes = recordApi(reviewRecord, {
   hydrate: reviewExtras,
   hydrateAfterWrite: (rows) =>
     reviewExtras(rows, getItemTargetsForReviewsOnPrimary),
-  listExtras: ({ adminLevel }) =>
-    adminLevel === "owner" && settingsRead.features.externalSources
-      ? { external_ids_enabled: true }
-      : {},
+  response: ({ adminLevel }) => ({
+    listExtras: () =>
+      adminLevel === "owner" && settingsRead.features.externalSources
+        ? { external_ids_enabled: true }
+        : {},
+  }),
   stripKeys: ["url_index"],
   toCreateInput: inputForCreate,
   toUpdateInput: (body, existing) =>

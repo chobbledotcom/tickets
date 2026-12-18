@@ -1,6 +1,6 @@
 /**
- * Admin attributes HTML surface: empty state, create with feature auto-enable,
- * edit/empty-scope/scope-refusal/404 handling, and delete confirmation.
+ * Admin attributes: feature access, empty state, creation, scope changes and
+ * delete confirmation.
  */
 
 import { expect } from "@std/expect";
@@ -17,6 +17,7 @@ import { addListing, openApi } from "#test/blackbox/seed.ts";
 import {
   activityLog,
   boxText,
+  expectFeatureTab,
   followed,
   formToken,
   idFromRedirect,
@@ -41,7 +42,7 @@ describeWithEnv("blackbox > admin attributes", { db: true }, () => {
       (await app.postRaw(ADMIN_ATTRIBUTES, { csrfToken, name: "Blocked" }))
         .status,
     ).toBe(404);
-    expect((await app.get(listingTab)).status).toBe(404);
+    await expectFeatureTab(app, listingTab, false);
     expect(
       (await app.postRaw(listingTab, { csrfToken, optionIds: "1" })).status,
     ).toBe(404);
@@ -101,7 +102,7 @@ describeWithEnv("blackbox > admin attributes", { db: true }, () => {
     );
     expect(detail.html).not.toContain(`href="${ADMIN_ATTRIBUTES}/new"`);
     expect(detail.html).not.toContain('href="/admin/listing/');
-    expect((await app.get(listingTab)).status).toBe(200);
+    await expectFeatureTab(app, listingTab, true);
 
     // Second attribute -> list shows columns, nav active, option counts, and order.
     const secondSent = await app.submit(

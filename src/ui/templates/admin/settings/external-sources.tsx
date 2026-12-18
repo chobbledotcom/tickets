@@ -49,12 +49,19 @@ const recordPath = (link: ExternalSourceLink): string => {
   return adminPath("listing", { id: link.linkId });
 };
 
-/** The record a link names, opening its own admin page. */
-const recordLink = (link: ExternalSourceLink): Child => (
-  <a href={recordPath(link)}>
-    {`${RECORD_KIND[link.linkType]} ${link.linkId}`}
-  </a>
-);
+type Directory = {
+  canEditReviews: boolean;
+  entries: readonly ExternalSourceEntry[];
+};
+
+const recordLink = (
+  { link }: ExternalLinkMatch,
+  canEditReviews: boolean,
+): Child => {
+  const label = `${RECORD_KIND[link.linkType]} ${link.linkId}`;
+  if (link.linkType === "review" && !canEditReviews) return label;
+  return <a href={recordPath(link)}>{label}</a>;
+};
 
 /** The address the source's pattern gives this link, or the site's word for a
  *  record the other system has not named yet. */
@@ -67,10 +74,8 @@ const addressCell = ({ link, source }: ExternalLinkMatch): Child => {
   );
 };
 
-const linkColumns: TableColumn<ExternalLinkMatch>[] = [
-  translatedTableColumn("features.external_sources.record", ({ link }) =>
-    recordLink(link),
-  ),
+const linkColumns: TableColumn<ExternalLinkMatch, boolean>[] = [
+  translatedTableColumn("features.external_sources.record", recordLink),
   translatedTableColumn(
     "features.external_sources.external_id",
     ({ link }) => link.externalId ?? t("features.external_sources.not_named"),
@@ -85,7 +90,10 @@ const linkColumns: TableColumn<ExternalLinkMatch>[] = [
 const linkTable = defineTable(linkColumns);
 
 /** One source: what it stores, and the rows that name it. */
-const sourceSection = ({ links, source }: ExternalSourceEntry): Child => (
+const sourceSection = (
+  { links, source }: ExternalSourceEntry,
+  canEditReviews: boolean,
+): Child => (
   <section>
     <h2>{source.name}</h2>
     <p>
@@ -101,6 +109,7 @@ const sourceSection = ({ links, source }: ExternalSourceEntry): Child => (
       renderTable(
         linkTable,
         links.map((link) => ({ link, source })),
+        { context: canEditReviews },
       )
     )}
   </section>
@@ -109,12 +118,12 @@ const sourceSection = ({ links, source }: ExternalSourceEntry): Child => (
 export const adminExternalSourcesPage = dataPageRenderer(
   "externalSources",
   "features.external_sources.name",
-  (entries: readonly ExternalSourceEntry[]) => (
+  ({ canEditReviews, entries }: Directory) => (
     <div class="prose">
       {entries.length === 0 ? (
         <p>{t("features.external_sources.empty")}</p>
       ) : (
-        entries.map(sourceSection)
+        entries.map((entry) => sourceSection(entry, canEditReviews))
       )}
     </div>
   ),

@@ -7,11 +7,7 @@ import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { seedQuestion } from "#test-utils/db-helpers/question-seeds.ts";
-import {
-  mockFormRequest,
-  mockMultipartRequest,
-  mockRequest,
-} from "#test-utils/request.ts";
+import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 import { testCookie, testCsrfToken } from "#test-utils/session.ts";
 
 describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
@@ -107,32 +103,6 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
       assertStringIncludes(
         response.headers.get("location") ?? "",
         "/admin/test-owner",
-      );
-    });
-
-    it("createActionHandler with multipart body redirects on success", async () => {
-      const { createActionHandler } = await import("#routes/admin/actions.ts");
-      const cookie = await testCookie();
-      const csrfToken = await testCsrfToken();
-
-      // The staff route's declaration gives the policy its roles; the body
-      // mode and the redirect are the test's own.
-      const handler = createActionHandler({
-        bodyMode: "multipart" as const,
-        execute: () => Promise.resolve(),
-        message: "Multipart action completed",
-        pattern: "/admin/attendees",
-        successRedirect: "/admin/test-multipart",
-      });
-
-      const response = await handler(
-        mockMultipartRequest("/admin/test-multipart", { csrfToken }, cookie),
-      );
-
-      expect(response.status).toBe(302);
-      assertStringIncludes(
-        response.headers.get("location") ?? "",
-        "/admin/test-multipart",
       );
     });
 

@@ -12,6 +12,7 @@ import type { AttendeeStatus } from "#db/attendee-statuses.ts";
 import type { OrderSummary } from "#db/attendees/balance.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import {
   type AccountLedgerData,
@@ -36,8 +37,7 @@ export type AttendeeLedgerView = {
   ledger: AccountLedgerData;
   /** Where the statement's edit/add links return to (this tab). */
   returnUrl: string;
-  /** The standalone full-ledger statement for this account. */
-  fullLedgerHref: string;
+  surface: AdminSurfaceContext;
   /** Where to create an invoice for the outstanding balance, or null when no
    *  invoice can be made (nothing owing, or an open invoice exists). */
   invoiceHref: string | null;
@@ -195,9 +195,10 @@ export const AttendeeLedgerPanel = (view: AttendeeLedgerView): JSX.Element => (
     </div>
 
     <AccountStatementSection
-      fullLedgerHref={view.fullLedgerHref}
+      embedded
       ledger={view.ledger}
       returnUrl={view.returnUrl}
+      surface={view.surface}
     />
 
     <CollectBalance view={view} />

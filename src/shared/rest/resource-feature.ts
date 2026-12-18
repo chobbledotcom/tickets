@@ -5,7 +5,6 @@
 
 import { mapEntries } from "@std/collections/map-entries";
 import { mapValues } from "@std/collections/map-values";
-import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
@@ -17,6 +16,7 @@ import {
   ADMIN_FEATURES_BY_KEY,
   type AdminFeatureKey,
 } from "#shared/admin-features.ts";
+import { siteFeatures } from "#shared/site-features.ts";
 
 /** The name of one feature as a sentence holds it. */
 const featureName = (key: AdminFeatureKey): string =>
@@ -42,7 +42,7 @@ export const gatedByFeature = (
     routes,
     (handler): RouteHandlerFn =>
       (request, params) =>
-        settingsRead.features[feature]
+        siteFeatures()[feature]
           ? handler(request, params)
           : featureOffResponse(feature),
   );

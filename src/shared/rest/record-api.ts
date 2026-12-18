@@ -96,12 +96,14 @@ export type RecordApiConfig<
   >;
   hydrate?: (rows: FullRowOf<Shape>[]) => Promise<HydratedRows>;
   hydrateAfterWrite?: (rows: FullRowOf<Shape>[]) => Promise<HydratedRows>;
-  listExtras?: (session: AdminSession) => Record<string, unknown>;
+  /** Prepare the viewer's field rules once for the whole response. */
+  response?: (session: AdminSession) => {
+    listExtras?: () => Record<string, unknown>;
+    project?: (
+      row: SnakeCased<FullRowOf<Shape>> & Record<string, unknown>,
+    ) => Record<string, unknown>;
+  };
   stripKeys?: readonly (keyof SnakeCased<FullRowOf<Shape>>)[];
-  projectResponse?: (
-    row: SnakeCased<FullRowOf<Shape>> & Record<string, unknown>,
-    session: AdminSession,
-  ) => Record<string, unknown>;
 };
 
 /** The JSON API admits API keys and sessions with the destination's roles. */
@@ -115,12 +117,14 @@ export const recordJsonPolicy = (
 
 /** The row as the JSON API sends it: under its column names, without the
  *  keys that the resource keeps private. */
-export const recordWireRow = <Row extends object>(
-  row: Row,
-  keys: readonly string[],
-): SnakeCased<Row> & Record<string, unknown> =>
-  withoutKeys(new Set(keys))(snakeCaseKeys(row)) as SnakeCased<Row> &
-    Record<string, unknown>;
+export const recordWireRow = (keys: readonly string[]) => {
+  const strip = keys.length === 0 ? undefined : withoutKeys(new Set(keys));
+  return <Row extends object>(row: Row) => {
+    const wire = snakeCaseKeys(row);
+    return (strip ? strip(wire) : wire) as SnakeCased<Row> &
+      Record<string, unknown>;
+  };
+};
 
 /** The records a resource declares for one kind of route, keyed the way the
  * table declares them. */
@@ -199,21 +203,22 @@ export const recordApi = <
   const nameField = record.nameField;
   const lookup = (id: number, session: AuthSession) =>
     record.load(id, { session });
-  const stripKeys = config.stripKeys ?? [];
+  const wireRow = recordWireRow(config.stripKeys ?? []);
 
-  const responseRow = (
-    row: FullRowOf<Shape>,
+  const responseFor = async (
+    rows: FullRowOf<Shape>[],
     session: AdminSession,
-    extraById?: ReadonlyMap<number, Record<string, unknown>>,
-  ): Record<string, unknown> => {
-    const extra = extraById?.get(row.id);
-    const full = {
-      ...recordWireRow(row, stripKeys),
-      ...(extra === undefined ? {} : extra),
+    hydrate = config.hydrate,
+  ) => {
+    const { project, listExtras } = config.response?.(session) ?? {};
+    const extraById = await hydrate?.(rows);
+    const item = (row: FullRowOf<Shape>): Record<string, unknown> => {
+      const wire = wireRow(row);
+      const extra = extraById?.get(row.id);
+      const full = extra === undefined ? wire : { ...wire, ...extra };
+      return project ? project(full) : full;
     };
-    return config.projectResponse
-      ? config.projectResponse(full, session)
-      : full;
+    return { item, listExtras };
   };
 
   const toResponse = async (
@@ -221,26 +226,15 @@ export const recordApi = <
     session: AdminSession,
     hydrate = config.hydrate,
   ): Promise<Record<string, unknown>> => {
-    const extraById = await hydrate?.([row]);
-    return responseRow(row, session, extraById);
-  };
-
-  const listItems = async (
-    rows: FullRowOf<Shape>[],
-    session: AdminSession,
-  ): Promise<Record<string, unknown>[]> => {
-    const extraById = await config.hydrate?.(rows);
-    return rows.map((row) => responseRow(row, session, extraById));
+    const { item } = await responseFor([row], session, hydrate);
+    return item(row);
   };
 
   const handleList: RouteHandlerFn = (request) =>
     withAuth(request, readPolicy, async (session) => {
       const rows = await record.getAll({ session });
-      const extras = config.listExtras ? config.listExtras(session) : {};
-      return jsonResponse({
-        [name]: await listItems(rows, session),
-        ...extras,
-      });
+      const { item, listExtras } = await responseFor(rows, session);
+      return jsonResponse({ [name]: rows.map(item), ...listExtras?.() });
     });
 
   const respondWithRow = async (

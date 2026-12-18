@@ -11,7 +11,10 @@ import {
   postAttendeePayment,
   seededSale,
 } from "#test/integration/server/ledger/helpers.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
+import {
+  expectHtmlResponse,
+  expectIncludesAll,
+} from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -19,7 +22,7 @@ import { withEnv } from "#test-utils/env.ts";
 import { postAttendeeRefund, postModifierLeg, tx } from "#test-utils/ledger.ts";
 import { createServicingHold } from "#test-utils/servicing.ts";
 import { adminGet } from "#test-utils/session.ts";
-import { useFeatures } from "#test-utils/settings.ts";
+import { disableFeature, useFeatures } from "#test-utils/settings.ts";
 import { testStatus } from "#test-utils/status-tests.ts";
 
 describeWithEnv(
@@ -42,6 +45,27 @@ describeWithEnv(
         `<a href="/admin/listing/${listingId}">Gala</a>`,
       ]);
       assert(!html.includes(`/admin/ledger?listing=${listingId}`));
+    });
+
+    it("keeps the customer's payment visible without disabled Money actions", async () => {
+      const { attendeeId } = await seededSale();
+      await postAttendeePayment(attendeeId);
+      const path = `/admin/attendees/${attendeeId}/ledger`;
+      const linked = await expectHtmlResponse(await adminGet(path), 200);
+      expectIncludesAll(linked, [
+        `href="/admin/ledger/attendee/${attendeeId}"`,
+        `/admin/ledger/attendee/${attendeeId}/add?`,
+        "/admin/ledger/entries/",
+      ]);
+
+      await disableFeature("money");
+      const unlinked = await expectHtmlResponse(await adminGet(path), 200);
+      expectIncludesAll(unlinked, [
+        "£12.34",
+        "Other side",
+        `/admin/attendees/${attendeeId}/activity`,
+      ]);
+      expect(unlinked).not.toContain("/admin/ledger");
     });
 
     it("renders a revenue listing's statement", async () => {

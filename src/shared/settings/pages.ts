@@ -50,11 +50,18 @@ export type SettingsPagePath<Key extends SettingsPageKey> = SettingsSubPath<
   (typeof SETTINGS_PAGES)[Key]["slug"]
 >;
 
-type SettingsDestinationEntry<Pattern extends string, Spec> = Spec extends {
-  readonly feature: infer Feature extends SiteFeature;
+type SettingsOwner<Spec> = Spec extends {
+  readonly page: infer Key extends SettingsPageKey;
 }
-  ? { readonly feature: Feature; readonly pattern: Pattern }
-  : Pattern;
+  ? (typeof SETTINGS_PAGES)[Key]
+  : Spec;
+
+type SettingsDestinationEntry<Pattern extends string, Spec> =
+  SettingsOwner<Spec> extends {
+    readonly feature: infer Feature extends SiteFeature;
+  }
+    ? { readonly feature: Feature; readonly pattern: Pattern }
+    : Pattern;
 
 type SettingsDestinationsFor<
   Table extends Readonly<Record<Names, SettingsSlugSpec>>,
@@ -89,6 +96,15 @@ export const settingsDestinationId = <Name extends string>(
 /** The URL path of one settings page. */
 export const settingsPagePath = settingsSlugPath(SETTINGS_PAGES);
 
+/** A form on a settings page inherits that page's gate. */
+const settingsFeature = (
+  spec: SettingsSlugSpec & { readonly page?: SettingsPageKey },
+): SiteFeature | undefined => {
+  const owner: SettingsSlugSpec =
+    spec.page === undefined ? spec : SETTINGS_PAGES[spec.page];
+  return owner.feature;
+};
+
 /** Map settings keys to their admin destination id and destination spec. */
 export const settingsDestinationMap = <
   Table extends { readonly [Key in keyof Table]: SettingsSlugSpec },
@@ -96,19 +112,19 @@ export const settingsDestinationMap = <
 >(
   table: Table,
   names: readonly Names[],
-): SettingsDestinationsFor<Table, Names> =>
-  Object.fromEntries(
+): SettingsDestinationsFor<Table, Names> => {
+  const path = settingsSlugPath(table);
+  return Object.fromEntries(
     names.map((name) => {
-      const entry = table[name];
-      const pattern = `/admin/settings/${entry.slug}`;
+      const pattern = path(name);
+      const feature = settingsFeature(table[name]);
       return [
         settingsDestinationId(name),
-        entry.feature === undefined
-          ? pattern
-          : { feature: entry.feature, pattern },
+        feature === undefined ? pattern : { feature, pattern },
       ];
     }),
   ) as SettingsDestinationsFor<Table, Names>;
+};
 
 /** The view destinations declared by the flat settings pages. */
 export const SETTINGS_PAGE_DESTINATIONS = settingsDestinationMap(

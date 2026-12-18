@@ -21,6 +21,7 @@ import {
   loadListingQuestionsPanel,
 } from "#routes/admin/listing-page-management-panels.ts";
 import type { AuthSession } from "#routes/auth.ts";
+import { surfaceCtx } from "#test-utils/admin-surface.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -46,6 +47,7 @@ const CTX: PageCtx = {
   query: new URLSearchParams(),
   returnUrl: "/admin/listings/1",
   session: SESSION,
+  surface: surfaceCtx(SESSION.adminLevel, false),
   tabHref: (slug: string) => `/admin/listings/1/${slug}`,
 };
 

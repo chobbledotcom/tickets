@@ -147,6 +147,14 @@ describeWithEnv("server (admin subscriptions)", { db: true }, () => {
       );
     });
 
+    it("keeps cancellation available without links to disabled Money pages", async () => {
+      await subscribe("Ada", MONTHLY);
+      const html = await pageHtml("/admin/subscriptions");
+      expect(html).toContain("Cancel subscription");
+      expect(html).not.toContain("<th>Payments</th>");
+      expect(html).not.toContain("/admin/ledger/");
+    });
+
     it("shows the owner a cancel button only for a subscription that still charges", async () => {
       const ada = await subscribe("Ada", MONTHLY);
       await subscribe("Bob", { ...MONTHLY, status: "canceled" });

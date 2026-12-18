@@ -17,6 +17,7 @@ import {
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
 import { LOGISTICS_AGENT_FIELDS } from "#shared/records/logistics-agent-fields.ts";
+import { firstOf } from "#shared/required-value.ts";
 import { blankThenPicklistOptions } from "#templates/fields/picklist-options.ts";
 import { fieldsForm } from "#templates/fields/record-fields.ts";
 import {
@@ -366,10 +367,14 @@ export const getSquareWebhookFields = (): Field[] => [
   }),
 ];
 
-/**
- * Invite user form field definitions (per-request builder)
- */
-const getInviteUserFields = () =>
+const rolesWithoutAgents = {
+  options: firstOf(
+    AdminLevelSchema.options.filter((role) => role !== "agent"),
+    "An owner must have a role to invite",
+  ),
+};
+
+const getInviteUserFields = (canInviteAgent: boolean) =>
   [
     {
       ...getUsernameFieldBase(),
@@ -386,7 +391,7 @@ const getInviteUserFields = () =>
       name: "adminLevel",
       options: blankThenPicklistOptions(
         t("fields.user.role_placeholder"),
-        AdminLevelSchema,
+        canInviteAgent ? AdminLevelSchema : rolesWithoutAgents,
         "fields.user",
       ),
       required: true,

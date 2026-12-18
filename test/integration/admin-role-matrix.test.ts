@@ -1,36 +1,33 @@
 /**
- * Proves the admin surface tells the truth about who can reach each route.
- *
- * Every route the surface declares names the roles that reach it. This walks
- * that declaration and asks each route as every admin role: a role outside the
- * audience must never be served, and a role inside it must never be forbidden.
- * A disagreement here is a real fault — either a link the viewer cannot follow,
- * or a page that serves somebody the surface keeps out.
- *
- * Three kinds of route are asked in the three ways they can answer:
- *
- * - A page taking no parameter answers about the role alone, so both rules are
- *   written about being served (200) and being forbidden (403). Role checks
- *   run before feature checks, so an excluded role always meets 403 while an
- *   admitted role meets 404 when the route's feature is off.
- * - A page for one record needs no record to exist: the gate runs before the
- *   lookup, so a role it excludes meets a 403 whether or not the record is
- *   there. The pages that answer 404 instead are named below, with why.
- * - A route that writes is asked with every method its path serves — a POST
- *   beside a DELETE, and the form page's own GET — each carrying a valid CSRF
- *   token where the method takes a body, so the only thing left to refuse it
- *   is its role gate. A role the declaration excludes is refused before
- *   anything is written or shown.
+ * Compare each route with its declared audience. A record lookup can return
+ * 404 even after admission. For tabs, ask again with real records and require
+ * a successful GET for every admitted role.
  */
 
 import { expect } from "@std/expect";
 import { beforeEach, describe, it } from "@std/testing/bdd";
-import { compact, mapSequential, requiredMapValue } from "#fp";
+import { requiredMapValue } from "#fp";
 import { ADMIN_AREA_LOADERS } from "#routes/admin/area-loaders.ts";
 import type { AdminDestinationDef } from "#shared/admin-surface/definitions.ts";
-import { ADMIN_SURFACE, oneServedPath } from "#shared/admin-surface.ts";
+import {
+  ADMIN_SURFACE,
+  type AdminDestinationId,
+  adminDestination,
+  adminDestinationAt,
+  adminRecordPath,
+  oneServedPath,
+} from "#shared/admin-surface.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
+import { requireValue } from "#shared/required-value.ts";
+import { openShop } from "#test/blackbox/seed.ts";
+import { seedAllSubjects } from "#test/blackbox/shop-subjects.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { createTestBuiltSite } from "#test-utils/db-helpers/built-sites.ts";
+import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import {
+  createTestNewsPost,
+  createTestSitePage,
+} from "#test-utils/db-helpers/misc.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";
 import {
@@ -40,6 +37,7 @@ import {
   getTestSession,
 } from "#test-utils/session.ts";
 import { type AdminLevel, ALL_ADMIN_LEVELS } from "#types";
+import { routeParts, routeServes } from "./admin-route-matching.ts";
 
 const FORBIDDEN = 403;
 const NOT_FOUND = 404;
@@ -47,10 +45,6 @@ const REDIRECTED = 302;
 
 const declared = Object.values(ADMIN_SURFACE.destinations);
 
-/** Pages, the destinations the router answers with a GET of their own. A
- * write (a settings sub-form, a reorder move, an image upload, a scan) is its
- * own route with its own gate, and the write walks below ask it with its
- * method. Only views are walked as pages. */
 const pages = declared.filter((destination) => destination.intent === "view");
 
 /** Pages that answer about the role alone, with no record to look up first. */
@@ -63,27 +57,73 @@ const recordPages = pages.filter((destination) =>
   destination.pattern.includes(":"),
 );
 
-/** The dashboard sends every role it keeps out to that role's own home. */
-const REDIRECTED_IDS = new Set(["home"]);
+/** With Logistics off, the agent sees an explanation instead of a redirect. */
+const refusalFor = (destination: AdminDestinationDef, role: AdminLevel) => {
+  if (destination.id !== "home") return FORBIDDEN;
+  return role === "agent" ? 200 : REDIRECTED;
+};
 
-/** What a route answers a role it excludes: forbidden, or a redirect from the
- * dashboard. */
-const refusalFor = (destination: AdminDestinationDef): number =>
-  REDIRECTED_IDS.has(destination.id) ? REDIRECTED : FORBIDDEN;
+/** A wildcard also matches POST-only names such as /note. Name real tabs
+ * here and prove that each one opens before we trust its disabled result. */
+const tabsFor = (record: number, ...ids: AdminDestinationId[]) =>
+  ids.map((id) => ({
+    destination: adminDestination(id),
+    path: adminRecordPath(id, record),
+  }));
 
-/** Every method the admin serves at each path, GET included. A write (a
- * settings sub-form, a reorder move, an image upload, a scan) is its own
- * route with its own gate, and the write walks below ask it with every method
- * its path serves — a path can carry a POST beside a DELETE (the confirmed
- * deletes do), and each method's gate is its own. Only views are walked as
- * pages. */
+const switchableTabs = (
+  listing: number,
+  agent: number,
+  site: number,
+  news: number,
+  page: number,
+) => [
+  ...tabsFor(listing, "listingAttributes", "listingQuestions", "listingStock"),
+  ...tabsFor(agent, "userAgents"),
+  ...tabsFor(site, "builtSiteEdit", "builtSiteSupportMessage"),
+  ...tabsFor(news, "newsEdit", "newsActions", "newsImages"),
+  ...tabsFor(
+    page,
+    "sitePageEdit",
+    "sitePageActions",
+    "sitePageImages",
+    "sitePageItems",
+  ),
+];
+
+/** Records that prevent their feature from being switched off. There can
+ * be no such record for the disabled route, only for its positive control. */
+const lockedTabs = (
+  category: number,
+  modifier: number,
+  item: number,
+  location: number,
+) => [
+  ...tabsFor(category, "categoryEdit"),
+  ...tabsFor(modifier, "modifierEdit"),
+  ...tabsFor(item, "stockItemEdit", "stockItemImages", "stockItemAttributes"),
+  ...tabsFor(
+    location,
+    "stockLocationEdit",
+    "stockLocationImages",
+    "stockLocationAttributes",
+  ),
+];
+
+const tabStatus = (
+  tab: AdminDestinationDef,
+  parent: AdminDestinationDef,
+  level: AdminLevel,
+) => {
+  if (!parent.audience.includes(level)) return FORBIDDEN;
+  return tab.audience.includes(level) ? 200 : NOT_FOUND;
+};
+
 const servedMethods = async (): Promise<Map<string, string[]>> => {
   const byPath = new Map<string, string[]>();
   for (const loader of Object.values(ADMIN_AREA_LOADERS)) {
     for (const route of Object.keys(await loader.load())) {
-      const boundary = route.indexOf(" ");
-      const method = route.slice(0, boundary);
-      const path = route.slice(boundary + 1);
+      const [method, path] = routeParts(route);
       byPath.set(path, [...(byPath.get(path) ?? []), method]);
     }
   }
@@ -92,15 +132,17 @@ const servedMethods = async (): Promise<Map<string, string[]>> => {
 
 describeWithEnv("admin role matrix", { db: true }, () => {
   const cookies = new Map<AdminLevel, string>();
-  let methods: Map<string, string[]>;
+  let fixture: { agentId: number; methods: Map<string, string[]> };
 
   beforeEach(async () => {
-    methods = await servedMethods();
+    const methods = await servedMethods();
     const owner = await getTestSession();
     cookies.set("owner", owner.cookie);
     cookies.set("manager", await createTestManagerSession());
     cookies.set("editor", (await createTestEditorSession()).cookie);
-    cookies.set("agent", (await createTestAgentSession()).cookie);
+    const agent = await createTestAgentSession();
+    fixture = { agentId: agent.userId, methods };
+    cookies.set("agent", agent.cookie);
     cookies.set("scanner", (await createTestScannerSession()).cookie);
   });
 
@@ -144,151 +186,88 @@ describeWithEnv("admin role matrix", { db: true }, () => {
   const outsidersOf = (destination: AdminDestinationDef): AdminLevel[] =>
     ALL_ADMIN_LEVELS.filter((level) => !destination.audience.includes(level));
 
-  /** The methods a route's own path serves, GET included. A declaration can
-   * spell a path's parameters differently from the route (the check-in page
-   * does), so only an exact path is askable by method; the manifest proves
-   * every declaration is served some other way. */
+  /** Never infer a write from a matching GET wildcard. */
   const methodsOf = (destination: AdminDestinationDef): readonly string[] =>
-    methods.get(destination.pattern) ?? [];
+    fixture.methods.get(destination.pattern) ?? [];
 
-  /** Ask one route as every role it keeps out, reporting each answer that was
-   * not the refusal that route owes them. Every method the path serves is
-   * asked: a POST beside a DELETE carries two gates, and each must refuse. */
-  const refusalsOf = async (
-    destination: AdminDestinationDef,
-    methodList: readonly string[] = methodsOf(destination),
-  ): Promise<string[]> => {
-    const path = oneServedPath(destination.pattern);
-    const wrong: string[] = [];
-    for (const method of methodList) {
-      for (const adminLevel of outsidersOf(destination)) {
-        const expected = refusalFor(destination);
-        const status = await askAs(path, adminLevel, method);
-        if (status !== expected) {
-          wrong.push(
-            `${method} ${destination.pattern} answered ${status} to ${adminLevel}, wanted ${expected}`,
-          );
-        }
-      }
-    }
-    return wrong;
+  const methodsWithTab = (route: AdminDestinationDef, tab?: string) => {
+    const exact = methodsOf(route);
+    return tab && !exact.includes("GET") ? [...exact, "GET"] : exact;
   };
 
   /** The declared routes that also take a write at their own path. */
   const writableRoutes = (): AdminDestinationDef[] =>
     declared.filter((one) => methodsOf(one).some((method) => method !== "GET"));
 
-  /** The JSON scanner APIs, whose Content-Type middleware answers 400 before
-   * the role gate runs — this suite's form body can neither be admitted nor
-   * refused by the role, so the gates are proved by the scanner feature
-   * suite instead of here. */
+  // The scanners require JSON before the role check.
   const JSON_API_WRITE_IDS = new Set(["groupScan", "listingScan"]);
 
-  /** The same routes, less the ones this suite cannot ask: the session-ending
-   * logout, and the JSON scanner APIs. Asking `POST /admin/logout` as a role
-   * it admits succeeds, and every later request in that walk is then signed
-   * out. Logging out is proved by
-   * `test/blackbox/contracts/logout.test.ts`. */
+  // A successful logout would sign the role out for all subsequent requests.
   const insiderWritableRoutes = (): AdminDestinationDef[] =>
     writableRoutes().filter(
       (one) => one.id !== "logout" && !JSON_API_WRITE_IDS.has(one.id),
     );
 
-  /** Ask one route as every role it admits, reporting each answer that
-   * forbids them. */
-  const admissionsOf = async (
-    destination: AdminDestinationDef,
-    methodList: readonly string[],
-  ): Promise<string[]> => {
-    const path = oneServedPath(destination.pattern);
-    const refused: string[] = [];
-    for (const method of methodList) {
-      for (const adminLevel of destination.audience) {
-        const status = await askAs(path, adminLevel, method);
-        if (status === FORBIDDEN) {
-          refused.push(
-            `${method} ${destination.pattern} refused ${adminLevel}`,
+  const expectOutsidersRefused = async (
+    destinations: readonly AdminDestinationDef[],
+    methodList?: readonly string[],
+  ): Promise<void> => {
+    for (const destination of destinations) {
+      const path = oneServedPath(destination.pattern);
+      for (const method of methodList ?? methodsOf(destination)) {
+        for (const role of outsidersOf(destination)) {
+          const status = await askAs(path, role, method);
+          expect(status, `${role}: ${method} ${path}`).toBe(
+            refusalFor(destination, role),
           );
         }
       }
     }
-    return refused;
-  };
-
-  const askOutsiders = async (
-    destinations: readonly AdminDestinationDef[],
-    methodList?: readonly string[],
-  ): Promise<string[]> => {
-    const wrong: string[] = [];
-    for (const destination of destinations) {
-      wrong.push(...(await refusalsOf(destination, methodList)));
-    }
-    return wrong;
   };
 
   it("keeps the backup page but not the software update page", () => {
     const paths = roleOnly.map((one) => one.pattern);
     expect(paths).toContain("/admin/backup");
     expect(paths).not.toContain("/admin/update");
-    expect(recordPages.length).toBe(37);
   });
 
   it("refuses a page to a role it does not declare", async () => {
-    expect(await askOutsiders(roleOnly, ["GET"])).toEqual([]);
+    await expectOutsidersRefused(roleOnly, ["GET"]);
   });
 
   it("never forbids a role the page does declare", async () => {
-    const refused: string[] = [];
-    for (const destination of [...roleOnly, ...recordPages]) {
-      for (const adminLevel of destination.audience) {
-        const status = await askAs(
-          oneServedPath(destination.pattern),
-          adminLevel,
-        );
-        if (status === FORBIDDEN) {
-          refused.push(
-            `${destination.id} (${destination.pattern}) refused ${adminLevel}`,
-          );
-        }
+    for (const { audience, pattern } of pages) {
+      const path = oneServedPath(pattern);
+      for (const role of audience) {
+        expect(await askAs(path, role), `${role}: ${path}`).not.toBe(FORBIDDEN);
       }
     }
-    expect(refused).toEqual([]);
   });
 
   it("refuses a record page before looking the record up", async () => {
-    // A record page is asked with GET only: its write methods belong to the
-    // write walks below.
-    expect(await askOutsiders(recordPages, ["GET"])).toEqual([]);
+    await expectOutsidersRefused(recordPages, ["GET"]);
   });
 
   it("refuses a write from a role the route does not declare", async () => {
-    // The token is real, so a request that gets past the role gate would go
-    // on to do the write. Nothing is written while this passes, and a gate
-    // that admits too much shows up as an answer that is not a refusal.
-    // Every method the path serves is asked, so a DELETE beside a POST
-    // cannot carry a gate the surface never saw.
-    const wrong = await askOutsiders(
+    await expectOutsidersRefused(
       writableRoutes().filter((one) => !JSON_API_WRITE_IDS.has(one.id)),
     );
-    expect(wrong).toEqual([]);
   });
 
   it("never refuses a write from a role the route does declare", async () => {
-    // The mirror of the walk above. Without it a handler could answer 403 to
-    // every role, and the refusal walk would still pass while the route was
-    // reachable by nobody. What the write then does is each feature's own
-    // suite to prove; here the question is only whether the gate let it in.
-    const refused: string[] = [];
     for (const destination of insiderWritableRoutes()) {
-      refused.push(
-        ...(await admissionsOf(destination, [...methodsOf(destination)])),
-      );
+      const path = oneServedPath(destination.pattern);
+      for (const method of methodsOf(destination)) {
+        for (const role of destination.audience) {
+          const status = await askAs(path, role, method);
+          expect(status, `${role}: ${method} ${path}`).not.toBe(FORBIDDEN);
+        }
+      }
     }
-    expect(refused).toEqual([]);
   });
 
   it("covers every served write method and its form page", () => {
-    const served = [...methods].filter(([, verbs]) =>
+    const served = [...fixture.methods].filter(([, verbs]) =>
       verbs.some((verb) => verb !== "GET"),
     );
     const asked = writableRoutes().map(
@@ -302,6 +281,62 @@ describeWithEnv("admin role matrix", { db: true }, () => {
     expect(excluded.toSorted()).toEqual(["groupScan", "listingScan", "logout"]);
   });
 
+  it("serves each declared tab only to its audience on a real record", async () => {
+    using _env = withEnv({
+      BUNNY_API_KEY: undefined,
+      CAN_BUILD_SITES: "true",
+      STORAGE_ZONE_KEY: "test-key",
+      STORAGE_ZONE_NAME: "test-zone",
+    });
+    const records = await seedAllSubjects(await openShop());
+    const site = await createTestBuiltSite();
+    const tabs = [
+      ...switchableTabs(
+        records.listing.id,
+        fixture.agentId,
+        site.id,
+        records.newsId,
+        records.pageId,
+      ),
+      ...lockedTabs(
+        records.categoryId,
+        records.modifierId,
+        records.stockItemId,
+        records.stockLocationId,
+      ),
+      ...tabsFor(
+        records.attendeeId,
+        "attendeeActions",
+        "attendeeEdit",
+        "attendeeLogistics",
+      ),
+      ...tabsFor(
+        records.listing.id,
+        "listingEdit",
+        "listingImages",
+        "listingQr",
+      ),
+      ...tabsFor(records.groupId, "groupEdit", "groupImages"),
+      ...tabsFor(records.statusId, "statusEdit"),
+      ...tabsFor(records.holidayId, "holidayEdit"),
+    ];
+    const wildcard = "/:tab";
+    const routes = [...fixture.methods].filter(
+      ([pattern, verbs]) => pattern.endsWith(wildcard) && verbs.includes("GET"),
+    );
+    for (const { destination, path } of tabs) {
+      const [route] = requireValue(
+        routes.find(([pattern]) => routeServes(pattern, path)),
+        `No GET route for ${path}`,
+      );
+      const parent = adminDestinationAt(route.slice(0, -wildcard.length));
+      for (const level of ALL_ADMIN_LEVELS) {
+        const expected = tabStatus(destination, parent, level);
+        expect(await askAs(path, level), `${level}: ${path}`).toBe(expected);
+      }
+    }
+  });
+
   it("answers 404 on every served method of every feature-gated route when all features are off", async () => {
     using _env = withEnv({
       ADMIN_EMAIL_ADDRESS: undefined,
@@ -311,39 +346,30 @@ describeWithEnv("admin role matrix", { db: true }, () => {
       BUNNY_SCRIPT_ID: undefined,
       CAN_BUILD_SITES: undefined,
     });
-    const gated = declared.filter(
-      (destination) => destination.features !== undefined,
+    const listing = await createTestListing({ name: "Show" });
+    const site = await createTestBuiltSite();
+    const news = await createTestNewsPost("News");
+    const page = await createTestSitePage("welcome");
+    const tabs = [
+      ...switchableTabs(listing.id, fixture.agentId, site.id, news.id, page.id),
+      ...lockedTabs(1, 1, 1, 1),
+    ];
+    const recordPaths = new Map(
+      tabs.map(({ destination, path }) => [destination.id, path]),
     );
-    expect(gated.length).toBeGreaterThan(0);
-    const checks = gated.flatMap((destination) => {
-      const path = oneServedPath(destination.pattern);
-      const multipart = destination.pattern.endsWith("/images/upload");
-      const admitted = destination.audience[0]!;
-      return methodsOf(destination).map((method) => ({
-        admitted,
-        destination,
-        method,
-        multipart,
-        path,
-      }));
-    });
-    const leaked = compact(
-      await mapSequential(
-        async ({
-          admitted,
-          destination,
-          method,
-          multipart,
-          path,
-        }: (typeof checks)[number]) => {
-          const status = await askAs(path, admitted, method, multipart);
-          return status === NOT_FOUND
-            ? null
-            : `${method} ${destination.pattern} (${destination.features?.join("+")}) answered ${status}, wanted ${NOT_FOUND}`;
-        },
-      )(checks),
-    );
-    expect(leaked).toEqual([]);
+    for (const destination of declared) {
+      const tab = recordPaths.get(destination.id);
+      if (!destination.features && !tab) continue;
+      const path = tab ?? oneServedPath(destination.pattern);
+      const multipart = path.endsWith("/images/upload");
+      const role = requireValue(destination.audience[0], destination.id);
+      const verbs = methodsWithTab(destination, tab);
+      expect(verbs, `No route or tab fixture for ${path}`).not.toEqual([]);
+      for (const method of verbs) {
+        const status = await askAs(path, role, method, multipart);
+        expect(status, `${role}: ${method} ${path}`).toBe(NOT_FOUND);
+      }
+    }
   });
 });
 

@@ -15,17 +15,16 @@ import {
 } from "#routes/admin/entity-pages.ts";
 import {
   destinationWriteTab,
+  imagesTab,
   panelTab,
   writeFormTab,
 } from "#routes/admin/entity-write-tab.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
-import { isStorageEnabled } from "#shared/storage/config.ts";
 import { ListingBanner } from "#templates/admin/listings/overview.tsx";
 import {
   CONTENT_ADMIN_LEVELS,
   isContentRole,
-  isOwnerRole,
   isPaidListing,
   isStaffRole,
 } from "#types";
@@ -123,8 +122,7 @@ const overview = {
   ...overviewTab<LoadedListing>([
     {
       kind: "custom",
-      load: (entity, ctx) =>
-        loadListingOverviewPanel(entity, isOwnerRole(ctx.session.adminLevel)),
+      load: (entity, ctx) => loadListingOverviewPanel(entity, ctx.surface),
     },
   ]),
   visible: staffOnly,
@@ -138,8 +136,8 @@ const loadBanner: SlotLoader<LoadedListing> = async ({ listing }, ctx) => {
   return ListingBanner({
     active: listing.active,
     deleteHref: listingNoteFeature.page.noteDeleteUrl,
-    isOwner: isOwnerRole(ctx.session.adminLevel),
     notes,
+    surface: ctx.surface,
   });
 };
 
@@ -180,9 +178,7 @@ export const listingPage: EntityPage<LoadedListing> = defineEntityPage({
     writeFormTab("edit", "entity.tab.edit", (entity, ctx) =>
       loadListingEditPanel(entity, ctx),
     ),
-    writeFormTab("images", "entity.tab.images", loadListingImagesPanel, () =>
-      isStorageEnabled(),
-    ),
+    imagesTab(loadListingImagesPanel),
     destinationWriteTab(
       "listingAttributes",
       "entity.tab.attributes",

@@ -15,7 +15,6 @@ import type { WrappedKey } from "#crypto/sealed.ts";
 import { generateSecureToken } from "#crypto/utils.ts";
 import { logActivity } from "#db/activity-log.ts";
 import { logisticsAgents } from "#db/logistics-agents.ts";
-import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
 import {
   createInvitedUser,
@@ -37,6 +36,7 @@ import {
   summarySection,
   type TabDef,
 } from "#routes/admin/entity-pages.ts";
+import { destinationWriteTab } from "#routes/admin/entity-write-tab.ts";
 import { type AuthSession, formPolicyFor } from "#routes/auth.ts";
 import { entityFormById } from "#routes/entity.ts";
 import { adminRedirect, htmlResponse, redirect } from "#routes/response.ts";
@@ -50,6 +50,7 @@ import { nowMs } from "#shared/now.ts";
 import { defineRecord, type RecordShapeOf } from "#shared/rest/record.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { selectedIdsFromForm } from "#shared/selected-ids.ts";
+import { isDestinationAllowed } from "#shared/site-features.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 import { flashProps } from "#templates/admin/admin-page-spec.tsx";
 import {
@@ -70,11 +71,9 @@ import type { LogisticsAgent, User } from "#types";
 /** Invite link expiry: 7 days */
 const INVITE_EXPIRY_MS = 7 * DAY_MS;
 
-/** The logistics agents an owner can assign — only when logistics is enabled. */
-const loadAssignableAgents = (): Promise<LogisticsAgent[]> =>
-  settingsRead.features.logistics
-    ? logisticsAgents.getAll()
-    : Promise.resolve([]);
+/** Only invite a delivery agent if they can open their run sheet. */
+const canInviteAgent = (): boolean =>
+  isDestinationAllowed("deliveries", "agent");
 
 /** Wrap the shared DATA_KEY under a new invitee's single-use invite code for the
  * keyed roles (owner/manager/agent). Returns an error Response when the inviting
@@ -94,12 +93,12 @@ const wrapInviteDataKey = async (
   return wrapKeyWithToken(dataKey, inviteCode);
 };
 
-/** Map of assignable logistics-agent id → name, for resolving agent users'
- * assignments to display names. */
-const loadAgentNameById = async (): Promise<Map<number, string>> => {
-  const agents = await loadAssignableAgents();
-  return fieldById("name")(agents);
-};
+/** With Logistics off, omit assignments rather than report an empty list. */
+const loadAgentNameByIdOrNull = async (): Promise<Map<
+  number,
+  string
+> | null> =>
+  canInviteAgent() ? fieldById("name")(await logisticsAgents.getAll()) : null;
 
 /** Resolve the chosen `agentIds` from a form down to the ids that are real
  * logistics agents, dropping anything unknown. */
@@ -114,7 +113,7 @@ const saveAgentSelection = async (
   userId: number,
   form: FormParams,
 ): Promise<void> => {
-  const agentIds = parseAssignedAgentIds(form, await loadAssignableAgents());
+  const agentIds = parseAssignedAgentIds(form, await logisticsAgents.getAll());
   await userAgents.setIds(userId, agentIds);
 };
 
@@ -124,7 +123,7 @@ const saveAgentSelection = async (
  */
 const toDisplayUser = async (
   user: User,
-  agentNameById?: Map<number, string>,
+  agentNameById: Map<number, string> | null,
 ): Promise<DisplayUser> => {
   const adminLevel = await decryptAdminLevel(user);
   const agentNames =
@@ -154,7 +153,7 @@ const toDisplayUser = async (
 const loadDisplayUsers = async (): Promise<DisplayUser[]> => {
   const [users, agentNameById] = await Promise.all([
     getAllUsers(),
-    loadAgentNameById(),
+    loadAgentNameByIdOrNull(),
   ]);
   return Promise.all(users.map((user) => toDisplayUser(user, agentNameById)));
 };
@@ -182,7 +181,7 @@ const userPageOpts = (): { error?: string; success?: string } => {
 /** Load and decrypt one user, including assignment names for agent users. */
 const loadDisplayUser = async (id: number): Promise<DisplayUser | null> => {
   const user = await getUserById(id);
-  return user ? toDisplayUser(user, await loadAgentNameById()) : null;
+  return user ? toDisplayUser(user, await loadAgentNameByIdOrNull()) : null;
 };
 
 const userOverviewTab: TabDef<DisplayUser> = overviewTab([
@@ -190,11 +189,11 @@ const userOverviewTab: TabDef<DisplayUser> = overviewTab([
     Promise.resolve([
       { labelKey: "users.col.role", value: user.adminLevel },
       { labelKey: "common.status", value: userStatus(user) },
-      ...(user.adminLevel === "agent"
+      ...(user.agentNames !== undefined
         ? [
             {
               labelKey: "users.agents.legend",
-              value: agentNamesDisplay(user),
+              value: agentNamesDisplay(user.agentNames),
             },
           ]
         : []),
@@ -213,29 +212,23 @@ const userPage: EntityPage<DisplayUser> = defineEntityPage({
   load: (id) => loadDisplayUser(id),
   tabs: [
     userOverviewTab,
-    {
-      intent: "write-form",
-      labelKey: "users.agents.edit_link",
-      sections: [
-        {
-          kind: "custom",
-          load: async (user) => {
-            const [agents, selectedIds] = await Promise.all([
-              loadAssignableAgents(),
-              userAgents.getIds(user.id),
-            ]);
-            return UserAgentsPanel({
-              action: userPage.path(user.id, "agents"),
-              agents,
-              selectedIds: new Set(selectedIds),
-              user,
-            });
-          },
-        },
-      ],
-      slug: "agents",
-      visible: (user) => user.adminLevel === "agent",
-    },
+    destinationWriteTab<DisplayUser>(
+      "userAgents",
+      "users.agents.edit_link",
+      async (user) => {
+        const [agents, selectedIds] = await Promise.all([
+          logisticsAgents.getAll(),
+          userAgents.getIds(user.id),
+        ]);
+        return UserAgentsPanel({
+          action: userPage.path(user.id, "agents"),
+          agents,
+          selectedIds: new Set(selectedIds),
+          user,
+        });
+      },
+      (user) => user.adminLevel === "agent",
+    ),
     userActionsTab,
   ],
   titleOf: (user) => user.username,
@@ -245,7 +238,7 @@ const userPage: EntityPage<DisplayUser> = defineEntityPage({
 const handleUsersPost = createAuthedFormRoute<InviteUserFormValues>({
   auth: formPolicyFor(adminDestinationAt("/admin/users")),
   form: {
-    validate: (form) => getInviteUserForm().validate(form),
+    validate: (form) => getInviteUserForm(canInviteAgent()).validate(form),
   },
   onInvalid: ({ error }) => adminRedirect("userNew", {}, error, false),
   onValid: async ({ values, form, session }) => {
@@ -341,7 +334,11 @@ const pages = recordPages(userRecord, {
       inviteLink: getSearchParam(request, "invite"),
     }),
   renderNew: async (session, error) =>
-    adminUserNewPage(session, await loadAssignableAgents(), error),
+    adminUserNewPage(
+      session,
+      canInviteAgent() ? await logisticsAgents.getAll() : null,
+      error,
+    ),
 });
 
 export const adminHandlers = defineAdminRoutes({

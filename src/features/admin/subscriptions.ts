@@ -16,8 +16,9 @@ import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { createIdEntityHandler } from "#routes/entity.ts";
 import { adminRedirect, errorRedirect } from "#routes/response.ts";
 import { authPageAt, formGuardAt } from "#routes/route-gates.ts";
-import { adminPath } from "#shared/admin-surface.ts";
+import { adminDestinationAllowed, adminPath } from "#shared/admin-surface.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { adminSurfaceContext } from "#shared/site-features.ts";
 import {
   cancelOwnerSubscription,
   type OwnerCancel,
@@ -37,19 +38,20 @@ const idsOf = (
  * ticket was removed. */
 const subscriberRows = async (
   rows: SubscribedRow[],
+  showPayments: boolean,
 ): Promise<SubscriberRow[]> => {
   const attendeeIds = idsOf(rows, (row) => row.attendeeId);
   const [names, tickets, payments] = await Promise.all([
     getAttendeeNamesByIds(attendeeIds, await requireRequestPrivateKey()),
     listingNamesByIds(idsOf(rows, (row) => row.listingId)),
-    paymentSummaries(attendeeIds),
+    showPayments ? paymentSummaries(attendeeIds) : null,
   ]);
   return rows.map((row) => ({
     attendeeId: row.attendeeId,
     bookingId: row.id,
     interval: row.recurringInterval,
     name: requiredMapValue(names, row.attendeeId),
-    payments: requiredMapValue(payments, row.attendeeId),
+    payments: payments && requiredMapValue(payments, row.attendeeId),
     price: row.recurringPrice,
     status: row.subscriptionStatus,
     stripeId: row.subscriptionId,
@@ -62,12 +64,20 @@ const subscriberRows = async (
 };
 
 const handleSubscriptionsGet = authPageAt("subscriptions")(
-  async (session, _request, flash) =>
-    adminSubscriptionsPage({
+  async (session, _request, flash) => {
+    const surface = adminSurfaceContext(session.adminLevel);
+    const showPayments = adminDestinationAllowed("ledgerAccount", surface);
+    return adminSubscriptionsPage({
+      canCancel: adminDestinationAllowed("subscriptionCancel", surface),
       flash,
       session,
-      subscribers: await subscriberRows(await getSubscribedRows()),
-    }),
+      showPayments,
+      subscribers: await subscriberRows(
+        await getSubscribedRows(),
+        showPayments,
+      ),
+    });
+  },
 );
 
 /** What the owner reads after each cancel result, and whether this request

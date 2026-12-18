@@ -262,7 +262,6 @@
   "test/features/admin/scanner/scanner-counts.test.ts": 1,
   "test/features/admin/scanner/scanner-role.test.ts": 1,
   "test/features/admin/servicing/page.test.ts": 1,
-  "test/features/admin/settings-domains.test.ts": 2,
   "test/features/admin/settings-domains/custom-page.test.ts": 1,
   "test/features/admin/settings-domains/custom-save.test.ts": 1,
   "test/features/admin/settings-domains/custom-validate.test.ts": 2,

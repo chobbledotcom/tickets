@@ -11,7 +11,7 @@ import {
   defineAdminRoutes,
   entityTabRoutes,
 } from "#routes/admin/route-tables.ts";
-import { type AuthSession, pageGuardFor } from "#routes/auth.ts";
+import { pageGuardFor } from "#routes/auth.ts";
 import { htmlResponse } from "#routes/response.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { apiDocs } from "#shared/admin-api-example.ts";
@@ -31,7 +31,7 @@ import {
  * Handle POST /admin/api-keys (create new API key)
  */
 const handleApiKeysPost: TypedRouteHandler<"POST /admin/api-keys"> =
-  createActionHandler<AuthSession, string>({
+  createActionHandler({
     execute: async (session, form) => {
       const verdict = await apiKeyRecord.create(
         { name: form.getString("name") },

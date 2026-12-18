@@ -21,7 +21,7 @@ import {
 import { normalizePath } from "#shared/path.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { NavLevel, NavNode } from "#shared/site-pages/types.ts";
-import type { AdminLevel, LabeledLink } from "#types";
+import type { LabeledLink } from "#types";
 
 interface AdminNavigation {
   readonly levels: readonly NavLevel[];
@@ -113,10 +113,12 @@ export const visibleSettingsIndex = (
   return { entries, footer };
 };
 
-/** Where a role lands after signing in: the page its section names, or the
- * first section whose landing route admits the role. The declaration writes
- * the dashboard as "/admin/". The app addresses it as "/admin". */
-export const adminLandingPath = (adminLevel: AdminLevel): string => {
+/** A role can lose access to its only page when the owner turns off a feature.
+ * In that case the admin root explains why the page is unavailable. */
+export const adminLandingPathOrNull = (
+  ctx: AdminSurfaceContext,
+): string | null => {
+  const { adminLevel } = ctx;
   const section = ADMIN_SURFACE.sections.find(
     (candidate) =>
       candidate.landingFor?.[adminLevel] !== undefined ||
@@ -125,9 +127,10 @@ export const adminLandingPath = (adminLevel: AdminLevel): string => {
   if (!section) {
     throw new Error(`No admin landing is declared for "${adminLevel}"`);
   }
-  return normalizePath(
-    adminDestination(section.landingFor?.[adminLevel] ?? section.id).pattern,
-  );
+  const id = section.landingFor?.[adminLevel] ?? section.id;
+  return adminDestinationAllowed(id, ctx)
+    ? normalizePath(adminDestination(id).pattern)
+    : null;
 };
 
 /** Where a reader lands after acting on one of a section's records. It lands

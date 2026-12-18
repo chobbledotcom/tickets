@@ -15,12 +15,13 @@ import type {
   AttendeeSort,
 } from "#shared/attendee-list-controls.ts";
 import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
+import { adminSurfaceContext } from "#shared/site-features.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { AttendeeNotesSummary } from "#templates/admin/attendee-notes.tsx";
 import { AttendeeWarningsSummary } from "#templates/admin/attendee-warnings.tsx";
 import { FilteredAttendeeTable } from "#templates/attendee-table/controls.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
-import { type AdminSession, isOwnerRole } from "#types";
+import type { AdminSession } from "#types";
 
 export type AttendeesListPageProps = {
   session: AdminSession;
@@ -51,10 +52,10 @@ export const adminAttendeesListPage = (props: AttendeesListPageProps): string =>
           warnings={props.warnings}
         />
         <AttendeeNotesSummary
-          isOwner={isOwnerRole(props.session.adminLevel)}
           names={props.names}
           notes={props.systemNotes}
           summary={(count) => t("notes.summary_page", { count })}
+          surface={adminSurfaceContext(props.session.adminLevel)}
         />
 
         <FilteredAttendeeTable

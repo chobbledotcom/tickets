@@ -1,5 +1,6 @@
 // effects: pure
 import { isServicing } from "#db/attendees/kind.ts";
+import { adminRecordPath } from "#shared/admin-surface.ts";
 
 export type AttendeeLinkTarget = {
   id: number;
@@ -15,6 +16,11 @@ export type AttendeeLinkRefs = {
   names: Map<number, string>;
 };
 
+export const attendeeDestination = (
+  kind: AttendeeLinkTarget["kind"],
+): "servicingEdit" | "attendee" =>
+  isServicing(kind) ? "servicingEdit" : "attendee";
+
 /** Admin detail path for an attendee-like row. */
 export const attendeeAdminPath = ({ id, kind }: AttendeeLinkTarget): string =>
-  isServicing(kind) ? `/admin/servicing/${id}` : `/admin/attendees/${id}`;
+  adminRecordPath(attendeeDestination(kind), id);

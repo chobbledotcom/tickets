@@ -1,4 +1,5 @@
 import { assertStringIncludes } from "@std/assert";
+import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -7,6 +8,7 @@ import {
   createDailyTestListing,
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
+import { enableFeature } from "#test-utils/settings.ts";
 import {
   bookDailyTicket,
   fetchCalendarHtml,
@@ -23,6 +25,13 @@ describeWithEnv(
           maxAttendees: 5,
           name: "Avail Listing",
         });
+        const withoutServicing = await fetchCalendarHtml();
+        expect(withoutServicing).not.toContain("/admin/servicing/new");
+        expectIncludesAll(withoutServicing, [
+          "Create Customer",
+          'action="/admin/attendees/new"',
+        ]);
+        await enableFeature("servicing");
         const html = await fetchCalendarHtml();
         expectIncludesAll(html, [
           "Check availability",

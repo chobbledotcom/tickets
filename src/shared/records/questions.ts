@@ -19,7 +19,7 @@ import {
 import { type QuestionInput, questionsOrder } from "#db/questions/tables.ts";
 import { tables } from "#db/select/tables.ts";
 import { t } from "#i18n";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { apiRecord } from "#shared/records/api-surfaces.ts";
 import { QUESTION_FIELDS } from "#shared/records/question-fields.ts";
 import { defineRecord, type RecordShapeOf } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -59,7 +59,7 @@ export const questionRule = (
 export const questionRecord = defineRecord<
   RecordShapeOf<Question, QuestionInput, QuestionWithAnswers>
 >()({
-  api: ADMIN_API_RESOURCES.questions,
+  ...apiRecord("questions"),
   fields: QUESTION_FIELDS,
   logName: (input) => input.text,
   nameField: "text",
@@ -74,6 +74,5 @@ export const questionRecord = defineRecord<
   },
   rule: questionRule,
   saveLanding: "question",
-  surface: "questions",
   table: tables.questions,
 });

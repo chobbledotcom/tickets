@@ -18,6 +18,7 @@ import {
   agentFilterOptions,
   agentFilterParam,
 } from "#shared/logistics-filter.ts";
+import { isDestinationAllowed } from "#shared/site-features.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import {
   AvailabilityChecker,
@@ -147,7 +148,14 @@ export const adminCalendarPage = (
               <strong>{formatDateLabel(dateFilter)}</strong>
             </p>
           )}
-          <AvailabilityChecker date={dateFilter} rows={availabilityRows} />
+          <AvailabilityChecker
+            canCreateServiceEvent={isDestinationAllowed(
+              "servicingNew",
+              session.adminLevel,
+            )}
+            date={dateFilter}
+            rows={availabilityRows}
+          />
           {sharedRows.length > 0 && <DetailTable rows={sharedRows} />}
           {agents.length > 0 && (
             <FilterBar

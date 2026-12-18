@@ -1,5 +1,5 @@
 /**
- * Admin questions HTML surface: feature gate and auto-enable, list columns,
+ * Admin questions HTML surface: feature access, list columns,
  * create/edit validation and display-type locks, listing assignment from both
  * the question page and the listing Questions tab, read-only detail filtering,
  * Actions tab, and multi-line delete confirmation.
@@ -23,6 +23,7 @@ import { addListing, openApi } from "#test/blackbox/seed.ts";
 import {
   activityLog,
   boxText,
+  expectFeatureTab,
   followed,
   followTo,
   formToken,
@@ -61,7 +62,7 @@ describeWithEnv("blackbox > admin questions", { db: true }, () => {
         })
       ).status,
     ).toBe(404);
-    expect((await app.get(listingTab)).status).toBe(404);
+    await expectFeatureTab(app, listingTab, false);
     expect(
       (await app.postRaw(listingTab, { csrfToken, questionIds: "1" })).status,
     ).toBe(404);
@@ -117,7 +118,7 @@ describeWithEnv("blackbox > admin questions", { db: true }, () => {
       "<legend>Linked listings:</legend>",
       "Spring Gig",
     ]);
-    expect((await app.get(listingTab)).status).toBe(200);
+    await expectFeatureTab(app, listingTab, true);
 
     // Exact textarea cap create via HTML persists displayType="select", and empty answerLevel defaults to "booking".
     const cappedSent = await app.submit(

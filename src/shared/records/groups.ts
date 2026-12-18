@@ -27,7 +27,7 @@ import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { deleteFrom } from "#db/write.ts";
 import { t } from "#i18n";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { apiRecord } from "#shared/records/api-surfaces.ts";
 import { GROUP_FIELDS, type GroupInput } from "#shared/records/group-fields.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
@@ -132,7 +132,7 @@ export const groupRecord = defineNamedRowRecord<
     );
     await categoryGroupLinks.setItemCategoriesTx(tx, id, input.categoryIds);
   },
-  api: ADMIN_API_RESOURCES.groups,
+  ...apiRecord("groups"),
   deleteRefusal: soldHiddenPackageError,
   fields: GROUP_FIELDS,
   getAll: () => groups.getAll(),
@@ -142,6 +142,5 @@ export const groupRecord = defineNamedRowRecord<
   readState: readPackageFlagsTxOrNull,
   rule: groupRule,
   saveLanding: "group",
-  surface: "groups",
   table: tables.groups,
 });

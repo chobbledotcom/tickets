@@ -7,11 +7,10 @@ import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
 import {
   formTask,
-  settingsPageRoute,
-  testRoute,
-  withSettingsFields,
+  settingsEndpointOk,
+  settingsPost,
 } from "#routes/admin/settings/helpers.ts";
-import { redirect } from "#routes/response.ts";
+import { jsonResponse } from "#routes/response.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import {
   processSecretField,
@@ -20,10 +19,7 @@ import {
 import { paymentProviderHasCredentials } from "#shared/payment-provider-status.ts";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import { settingsFormId } from "#shared/settings/endpoints.ts";
-import { settingsPagePath } from "#shared/settings/pages.ts";
 import type { PaymentProviderType } from "#types";
-
-const PAYMENT_PATH = settingsPagePath("payment");
 
 /**
  * Config for a payment provider's credential-save route. It collapses the
@@ -97,8 +93,8 @@ export const defineProviderCredentialsRoute = <T>(
   test: (request: Request) => Promise<Response>;
 } => {
   const formId = settingsFormId(cfg.provider);
-  const save = settingsPageRoute("payment")(
-    withSettingsFields(cfg.provider, async (form, errorPage) => {
+  const save = settingsPost({ endpoint: cfg.provider })(
+    async (form, errorPage) => {
       const activateFromMissing = !paymentProviderHasCredentials(cfg.provider);
       const secret = processSecretField(
         form,
@@ -107,9 +103,6 @@ export const defineProviderCredentialsRoute = <T>(
       // A provider without extra fields carries no fields: it declares
       // `T = undefined` (see stripeRoutes), so the assertion is exact there.
       const fields = cfg.extraFields ? cfg.extraFields(form) : (undefined as T);
-
-      const settingsFlash = (message: string): Response =>
-        redirect(PAYMENT_PATH, message, true, { formId });
 
       // Provider validation + the "secret required unless already stored" guard.
       const invalid = await cfg.validate(fields, secret);
@@ -123,7 +116,7 @@ export const defineProviderCredentialsRoute = <T>(
 
       // A secret-only provider with no new secret is a genuine no-op.
       if (cfg.unchangedMessage && secret.action !== "provided") {
-        return settingsFlash(cfg.unchangedMessage);
+        return settingsEndpointOk(cfg.provider, cfg.unchangedMessage);
       }
 
       const task = await formTask(
@@ -138,12 +131,14 @@ export const defineProviderCredentialsRoute = <T>(
           );
           if (saveError) return errorPage(saveError, formId);
           await logActivity(cfg.logMessage);
-          return settingsFlash(cfg.successMessage);
+          return settingsEndpointOk(cfg.provider, cfg.successMessage);
         },
       );
       return task.ok ? task.value : errorPage(task.error, formId);
-    }),
+    },
   );
-
-  return { save, test: testRoute(cfg.testFn) };
+  const test = settingsPost({ endpoint: `${cfg.provider}Test` })(async () =>
+    jsonResponse(await cfg.testFn()),
+  );
+  return { save, test };
 };

@@ -52,10 +52,8 @@ const AgentSelector = ({
 );
 
 /** Comma-joined assigned agent names, or the "none assigned" fallback. */
-export const agentNamesDisplay = (user: DisplayUser): string =>
-  user.agentNames && user.agentNames.length > 0
-    ? user.agentNames.join(", ")
-    : t("users.agents.none_assigned");
+export const agentNamesDisplay = (names: readonly string[]): string =>
+  names.length > 0 ? names.join(", ") : t("users.agents.none_assigned");
 
 /** Status label for a user */
 export const userStatus = (user: DisplayUser): string => {
@@ -76,10 +74,10 @@ const usersTable = defineTable<DisplayUser>([
     cell: (user) => (
       <>
         {user.adminLevel}
-        {user.adminLevel === "agent" && (
+        {user.agentNames !== undefined && (
           <>
             <br />
-            <small>{agentNamesDisplay(user)}</small>
+            <small>{agentNamesDisplay(user.agentNames)}</small>
           </>
         )}
       </>
@@ -137,19 +135,19 @@ export const adminUserDeletePage = recordDeletePage("userDelete", {
  */
 export const adminUserNewPage = (
   session: AdminSession,
-  agents: LogisticsAgent[],
+  agents: LogisticsAgent[] | null,
   error?: string,
 ): string =>
   renderAdminPageSpec({
     body: (
       <NewResourceForm
         action="/admin/users"
-        fieldsHtml={getInviteUserForm().render()}
+        fieldsHtml={getInviteUserForm(agents !== null).render()}
         submitIcon="user-plus"
         submitLabel={t("users.invite.submit")}
         title={t("users.invite.heading")}
       >
-        {agents.length > 0 && (
+        {agents !== null && agents.length > 0 && (
           <AgentSelector agents={agents} selected={new Set()} />
         )}
       </NewResourceForm>

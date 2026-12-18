@@ -17,6 +17,7 @@ import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { tx } from "#test-utils/ledger.ts";
 import { adminGet, createTestManagerSession } from "#test-utils/session.ts";
+import { enableFeature } from "#test-utils/settings.ts";
 import { usableInputsOfKind } from "#test-utils/test-browser/forms.ts";
 import { theWayToPost } from "#test-utils/test-browser/pressing.ts";
 
@@ -34,6 +35,7 @@ describeWithEnv(
 
     describe("GET /admin/groups/:id — detail & sharing", () => {
       it("accessible to managers", async () => {
+        await enableFeature("money");
         const group = await createTestGroup({
           name: "Detail Allow",
           slug: "detail-allow",
@@ -53,6 +55,7 @@ describeWithEnv(
       });
 
       it("shows group detail with listings and embed options", async () => {
+        await enableFeature("money");
         const group = await createTestGroup({
           name: "Detail Group",
           slug: "detail-group",
@@ -244,13 +247,17 @@ describeWithEnv(
           }),
         ]);
 
-        const html = await (await adminGet(`/admin/groups/${group.id}`)).text();
-
-        expectIncludesAll(html, [
+        const path = `/admin/groups/${group.id}`;
+        const ledger = `href="/admin/ledger?group=${group.id}"`;
+        const html = await expectHtmlResponse(
+          await adminGet(path),
+          200,
           "Costs paid outside checkout",
           "−£30",
-          `href="/admin/ledger?group=${group.id}"`,
-        ]);
+        );
+        assert(!html.includes(ledger));
+        await enableFeature("money");
+        await expectHtmlResponse(await adminGet(path), 200, ledger, "−£30");
       });
 
       it("shows hidden status on detail page when group is hidden", async () => {

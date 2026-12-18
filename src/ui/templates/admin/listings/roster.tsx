@@ -17,7 +17,7 @@ import {
   calculateTotalRevenue,
   getCheckedInStats,
 } from "#templates/admin/detail-rows.tsx";
-import { type Attendee, isPaidListing } from "#types";
+import { type Attendee, isOwnerRole, isPaidListing } from "#types";
 import {
   AddAttendeeSection,
   AttendeesSection,
@@ -121,16 +121,16 @@ export const ListingRosterPanel = (opts: ListingPanelOptions): JSX.Element => {
         warnings={opts.warnings}
       />
       <AttendeeNotesSummary
-        isOwner={opts.isOwner}
         names={names}
         notes={systemNotes}
+        surface={opts.surface}
       />
       <AttendeesSection
         allowedDomain={allowedDomain}
         emailDayHref={emailDayHrefFor(
           listing.id,
           v.dateFilter,
-          opts.isOwner,
+          isOwnerRole(opts.surface.adminLevel),
           attendees,
         )}
         list={list}

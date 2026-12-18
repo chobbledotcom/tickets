@@ -12,6 +12,7 @@
 
 import type { QueryLogState } from "#db/query-log-read.ts";
 import type { AuditState } from "#db/settings-audit.ts";
+import type { SiteFeatures } from "#shared/admin-features.ts";
 import type { FlashStore } from "#shared/flash-context.ts";
 import type { SavedFormState } from "#shared/forms/saved-data.ts";
 import type { PublicPageClock } from "#shared/public-page-deadline.ts";
@@ -55,6 +56,10 @@ export type RequestStore = {
   /** Session memoisation, allocated when the session resolves
    * (src/shared/session-context.ts). */
   session?: SessionState;
+  /** A settings write can change the switches within a request.
+   * @unread-fields dynamic-read: storeSlot reads and writes the slot field by key.
+   */
+  siteFeatures?: (stored: string) => SiteFeatures;
   /** The most recently minted CSRF token, for synchronous JSX rendering
    * (src/shared/csrf.ts). */
   csrfToken?: string;

@@ -11,12 +11,12 @@ import {
   getListingWithCountPrimary,
 } from "#db/listings/records.ts";
 import { tables } from "#db/select/tables.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
   performListingDelete,
   refuseUndatedListingSwitch,
   validateListingInput,
 } from "#shared/listings-actions.ts";
+import { apiRecord } from "#shared/records/api-surfaces.ts";
 import {
   LISTING_FIELDS,
   type ListingInput,
@@ -50,9 +50,7 @@ export const listingRecord = defineNamedRowRecord<
   RecordShapeOf<Listing, ListingInput, ListingWithCount>
 >()({
   afterCommit: syncListingPrices,
-  api: ADMIN_API_RESOURCES.listings,
-  // The listing delete, deactivate, and reactivate routes are staff-only, the
-  // same audience the dashboard's lifecycle controls declare.
+  ...apiRecord("listings"),
   checkTx: refuseUndatedListingSwitch,
   deleteRow: async (listing) => {
     const refusal = await performListingDelete(listing);
@@ -68,6 +66,5 @@ export const listingRecord = defineNamedRowRecord<
   logAfterCommit: true,
   nameLabel: "listings_table.name_label",
   rule: listingRule,
-  surface: { deleteDestination: "listingDelete", list: "listings" },
   table: tables.listings,
 });

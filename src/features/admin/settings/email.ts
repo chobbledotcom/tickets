@@ -1,14 +1,14 @@
 /**
  * Admin email settings routes - provider configuration and test send.
- * Owner-only access enforced via settingsHandler / settingsPageRoute.
  */
 
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import {
   saveSecret,
+  settingsEndpointOk,
   settingsHandler,
-  settingsPageRoute,
+  settingsPost,
 } from "#routes/admin/settings/helpers.ts";
 import {
   getEmailConfig,
@@ -19,11 +19,7 @@ import {
   processSecretField,
   type SecretFieldResult,
 } from "#shared/forms/secret.ts";
-import { ok } from "#shared/response.ts";
-import { settingsPagePath } from "#shared/settings/pages.ts";
 import { isValidEmail, parseEmail } from "#shared/validation/email.ts";
-
-const EMAILS_PATH = settingsPagePath("emails");
 
 /** Handle POST /admin/settings/email - owner only */
 type EmailFormData = {
@@ -65,7 +61,7 @@ export const handleEmailPost = settingsHandler<EmailFormData>({
 });
 
 /** Handle POST /admin/settings/email/test - send test email to business email */
-export const handleEmailTestPost = settingsPageRoute("emails")(
+export const handleEmailTestPost = settingsPost({ endpoint: "emailTest" })(
   async (_form, errorPage) => {
     const config = await getEmailConfig();
     if (!config) {
@@ -77,10 +73,9 @@ export const handleEmailTestPost = settingsPageRoute("emails")(
     }
     const delivery = await sendTestEmail(config, businessEmail);
     if (delivery.delivered) {
-      return ok(
-        EMAILS_PATH,
+      return settingsEndpointOk(
+        "emailTest",
         t("success.test_email_sent", { status: delivery.status }),
-        { formId: "settings-email-test" },
       );
     }
     if (delivery.status === undefined) {

@@ -325,7 +325,9 @@ export const AREAS_M_Z = {
   users: recordArea({
     audience: OWNER_AUDIENCE,
     editPage: false,
-    extraWrites: { userAgents: "/admin/users/:id/agents" },
+    extraWrites: {
+      userAgents: { feature: "logistics", pattern: "/admin/users/:id/agents" },
+    },
     name: "users",
     singular: "user",
   }),

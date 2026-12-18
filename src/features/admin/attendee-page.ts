@@ -130,18 +130,18 @@ const actionWhen =
     action: AttendeeActionName,
     allowed: ActionVisibility = alwaysAllow,
   ): ActionVisibility =>
-  (entity, session) =>
+  (entity, session, surface) =>
     attendeeActions[action].isAvailable(hasBooking(entity)) &&
-    allowed(entity, session);
+    allowed(entity, session, surface);
 
 /** Show an owner action for one named durable payment state. The owner gate
  * comes from the action's destination. This keeps only the state check. */
 const ownerPaymentStatusWhen =
   (status: PaymentWorkStatus, allowed: ActionVisibility): ActionVisibility =>
-  (entity, _session) =>
+  (entity, session, surface) =>
     entity.paymentMove !== "not_loaded" &&
     entity.paymentMove.work.status === status &&
-    allowed(entity, _session);
+    allowed(entity, session, surface);
 
 /** Gate an attendee route on its action scope and durable payment state. */
 const ownerPaymentWhen = (
@@ -303,10 +303,10 @@ const loadAttendeeBanner = async (entity: AttendeePageEntity, ctx: PageCtx) => {
       : await loadOtherTabBannerData(entity, ctx);
   return attendeeBanner({
     attendee: entity.attendee,
-    isOwner: isOwnerRole(ctx.session.adminLevel),
     notes,
     returnUrl: ctx.returnUrl,
     statuses,
+    surface: ctx.surface,
     warnings,
   });
 };
@@ -333,18 +333,12 @@ export const attendeePage: EntityPage<AttendeePageEntity> = defineEntityPage({
         {
           kind: "custom",
           load: ({ attendee }, ctx) =>
-            loadAttendeeLedgerPanel(
-              attendee.id,
-              ctx.baseUrl,
-              ctx.returnUrl,
-              ctx.tabHref("activity"),
-            ),
+            loadAttendeeLedgerPanel(attendee.id, ctx),
         },
       ],
       slug: "ledger",
-      // The ledger exposes money movements and the customer pay link, so it is
-      // owner-only — matching the standalone /admin/ledger* routes.
-      visible: (_entity, session) => session.adminLevel === "owner",
+      // Owners can collect a balance even when Money is off.
+      visible: (_entity, session) => isOwnerRole(session.adminLevel),
     },
     {
       labelKey: "entity.tab.activity",

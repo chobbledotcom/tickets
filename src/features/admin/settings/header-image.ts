@@ -1,18 +1,25 @@
 /**
  * Admin header image settings routes - upload and delete the public-site
- * header image. Owner-only access enforced via settingsPageRoute / OWNER_MULTIPART.
+ * header image.
  */
 
 import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
-import { settingsPageRoute } from "#routes/admin/settings/helpers.ts";
-import { OWNER_MULTIPART, withAuth } from "#routes/auth.ts";
+import {
+  settingsEndpointOk,
+  settingsPost,
+} from "#routes/admin/settings/helpers.ts";
+import { gatedPost, multipartPolicyFor } from "#routes/auth.ts";
 import { errorRedirect } from "#routes/response.ts";
+import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { FULL_IMAGE_TARGET } from "#shared/images/targets.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
-import { fail, ok } from "#shared/response.ts";
-import { settingsPagePath } from "#shared/settings/pages.ts";
+import {
+  settingsEndpointPath,
+  settingsEndpointReturnPath,
+  settingsFormId,
+} from "#shared/settings/endpoints.ts";
 import {
   deleteFile,
   IMAGE_ERROR_MESSAGES,
@@ -22,7 +29,17 @@ import {
 } from "#shared/storage.ts";
 import { tryDeleteFile } from "#shared/storage-cleanup.ts";
 
-const APPEARANCE_PATH = settingsPagePath("appearance");
+type HeaderEndpoint = "headerImage" | "headerImageDelete";
+
+const headerError = (
+  message: string,
+  endpoint: HeaderEndpoint = "headerImage",
+) =>
+  errorRedirect(
+    settingsEndpointReturnPath(endpoint),
+    message,
+    settingsFormId(endpoint),
+  );
 
 /** Run a storage mutation for the header image and redirect with a flash. */
 const applyHeaderImageChange = async <T>(
@@ -32,7 +49,7 @@ const applyHeaderImageChange = async <T>(
     errorCode: (typeof ErrorCode)[keyof typeof ErrorCode];
     failLogPrefix: string;
     failMessage: string;
-    formId: string;
+    endpoint: HeaderEndpoint;
     nextUrl: (value: T) => string;
     okMessage: string;
   },
@@ -41,90 +58,73 @@ const applyHeaderImageChange = async <T>(
   if (result.status === "fulfilled") {
     await settings.update.headerImageUrl(opts.nextUrl(result.value));
     await logActivity(opts.activity);
-    return ok(APPEARANCE_PATH, opts.okMessage, { formId: opts.formId });
+    return settingsEndpointOk(opts.endpoint, opts.okMessage);
   }
   logError({
     code: opts.errorCode,
     detail: `${opts.failLogPrefix}: ${String(result.reason)}`,
   });
-  return fail(APPEARANCE_PATH, opts.failMessage, { formId: opts.formId });
+  return headerError(opts.failMessage, opts.endpoint);
 };
 
+const headerUpload = adminDestinationAt(settingsEndpointPath("headerImage"));
+
 /** Handle POST /admin/settings/header-image - owner only (multipart) */
-export const handleHeaderImagePost = (request: Request): Promise<Response> =>
-  withAuth(request, OWNER_MULTIPART, async (_session, formData) => {
-    if (!isStorageEnabled()) {
-      return errorRedirect(
-        APPEARANCE_PATH,
-        t("error.image_storage_not_configured"),
-        "settings-header-image",
-      );
-    }
+export const handleHeaderImagePost = gatedPost(
+  multipartPolicyFor(headerUpload),
+)(async (_session, formData) => {
+  if (!isStorageEnabled()) {
+    return headerError(t("error.image_storage_not_configured"));
+  }
 
-    const entry = formData.get("headerImage");
-    if (!(entry instanceof File) || entry.size === 0) {
-      return errorRedirect(
-        APPEARANCE_PATH,
-        t("error.no_image_provided"),
-        "settings-header-image",
-      );
-    }
+  const entry = formData.get("headerImage");
+  if (!(entry instanceof File) || entry.size === 0) {
+    return headerError(t("error.no_image_provided"));
+  }
 
-    const data = new Uint8Array(await entry.arrayBuffer());
-    const validation = validateImage(data, entry.type);
-    if (!validation.valid) {
-      return errorRedirect(
-        APPEARANCE_PATH,
-        IMAGE_ERROR_MESSAGES[validation.error],
-        "settings-header-image",
-      );
-    }
+  const data = new Uint8Array(await entry.arrayBuffer());
+  const validation = validateImage(data, entry.type);
+  if (!validation.valid) {
+    return headerError(IMAGE_ERROR_MESSAGES[validation.error]);
+  }
 
-    // Delete the old header image when one exists (best-effort: a failure
-    // here does not block the new upload)
-    const existingUrl = settings.headerImageUrl;
-    if (existingUrl) {
-      await tryDeleteFile(
-        existingUrl,
-        undefined,
-        `header image: ${existingUrl}`,
-      );
-    }
+  // Delete the old header image when one exists (best-effort: a failure
+  // here does not block the new upload)
+  const existingUrl = settings.headerImageUrl;
+  if (existingUrl) {
+    await tryDeleteFile(existingUrl, undefined, `header image: ${existingUrl}`);
+  }
 
-    return applyHeaderImageChange(
-      () =>
-        uploadImageTargets(data, validation.detectedType, [FULL_IMAGE_TARGET]),
-      {
-        activity: "Header image uploaded",
-        errorCode: ErrorCode.STORAGE_UPLOAD,
-        failLogPrefix: "Header image upload failed",
-        failMessage: t("success.header_image_upload_failed"),
-        formId: "settings-header-image",
-        nextUrl: (urls) => urls[0] as string,
-        okMessage: t("success.header_image_uploaded"),
-      },
-    );
-  });
+  return applyHeaderImageChange(
+    () =>
+      uploadImageTargets(data, validation.detectedType, [FULL_IMAGE_TARGET]),
+    {
+      activity: "Header image uploaded",
+      endpoint: "headerImage",
+      errorCode: ErrorCode.STORAGE_UPLOAD,
+      failLogPrefix: "Header image upload failed",
+      failMessage: t("success.header_image_upload_failed"),
+      nextUrl: (urls) => urls[0] as string,
+      okMessage: t("success.header_image_uploaded"),
+    },
+  );
+});
 
 /** Handle POST /admin/settings/header-image/delete - owner only */
-export const handleHeaderImageDeletePost = settingsPageRoute("appearance")(
-  async (_form, _errorPage) => {
-    if (!settings.headerImageUrl) {
-      return errorRedirect(
-        APPEARANCE_PATH,
-        t("error.no_header_image"),
-        "settings-header-image",
-      );
-    }
+export const handleHeaderImageDeletePost = settingsPost({
+  endpoint: "headerImageDelete",
+})(async (_form, _errorPage) => {
+  if (!settings.headerImageUrl) {
+    return headerError(t("error.no_header_image"));
+  }
 
-    return applyHeaderImageChange(() => deleteFile(settings.headerImageUrl), {
-      activity: "Header image removed",
-      errorCode: ErrorCode.STORAGE_DELETE,
-      failLogPrefix: "Header image removal failed",
-      failMessage: t("success.header_image_removal_failed"),
-      formId: "settings-header-image-delete",
-      nextUrl: () => "",
-      okMessage: t("success.header_image_removed"),
-    });
-  },
-);
+  return applyHeaderImageChange(() => deleteFile(settings.headerImageUrl), {
+    activity: "Header image removed",
+    endpoint: "headerImageDelete",
+    errorCode: ErrorCode.STORAGE_DELETE,
+    failLogPrefix: "Header image removal failed",
+    failMessage: t("success.header_image_removal_failed"),
+    nextUrl: () => "",
+    okMessage: t("success.header_image_removed"),
+  });
+});

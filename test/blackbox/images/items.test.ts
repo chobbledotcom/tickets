@@ -16,6 +16,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
 import type { App, Page } from "#test/blackbox/driver.ts";
+import { uploadMultipart } from "#test/blackbox/images/upload.ts";
 import { activityLogEntries } from "#test/blackbox/record-pages.ts";
 import {
   addGroup,
@@ -34,7 +35,6 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withStorageDisabled } from "#test-utils/mocks.ts";
 import { pageRoot } from "#test-utils/test-browser/page.ts";
-import { makeTestPng } from "#test-utils/test-image.ts";
 
 type ImageKind = keyof typeof IMAGE_ORDERS;
 
@@ -44,26 +44,6 @@ interface ImageSubject {
   name: string;
   recordPath: string;
 }
-
-/** Send a multipart PNG upload through `app`, preserving session and flash cookies. */
-const uploadMultipart = async (
-  app: App,
-  path: string,
-  csrfToken: string,
-  name: string,
-): Promise<Page> => {
-  const form = new FormData();
-  form.append("csrfToken", csrfToken);
-  form.append("name", name);
-  form.append("altText", `Alt ${name}`);
-  form.append(
-    "image",
-    new File([new Uint8Array(await makeTestPng(80, 60))], `${name}.png`, {
-      type: "image/png",
-    }),
-  );
-  return app.postMultipart(path, form);
-};
 
 /** Seed one record of every `IMAGE_ORDERS` kind in `shop`. */
 const seedAllImageSubjects = async ({

@@ -1,8 +1,7 @@
 /**
  * Admin superuser settings route - POST /admin/settings/superuser.
  * Lets the owner decline recovery (self-managed) or enable a recovery
- * superuser, generating credentials and emailing them. Owner-only access
- * enforced via settingsPageRoute.
+ * superuser, generating credentials and emailing them.
  */
 
 import { unwrapSessionDataKey } from "#crypto/keys.ts";
@@ -12,8 +11,8 @@ import { deleteUser } from "#db/users.ts";
 import { t } from "#i18n";
 import {
   type ErrorPageFn,
-  settingsPageOk,
-  settingsPageRoute,
+  settingsEndpointOk,
+  settingsPost,
 } from "#routes/admin/settings/helpers.ts";
 import { getActiveEmailConfig } from "#shared/email.ts";
 import { errorMessage } from "#shared/error-message.ts";
@@ -48,7 +47,7 @@ const rollbackSuperuser = async (
 /**
  * Handle POST /admin/settings/superuser - owner only
  */
-export const handleSuperuserPost = settingsPageRoute("account")(
+export const handleSuperuserPost = settingsPost({ endpoint: "superuser" })(
   async (form, errorPage, session) => {
     const superuser = await getSuperuserState();
     if (!superuser.available) {
@@ -71,11 +70,7 @@ export const handleSuperuserPost = settingsPageRoute("account")(
     if (choice === "self-managed") {
       await settings.update.superuserChoice("self-managed");
       await logActivity("Superuser recovery declined");
-      return settingsPageOk(
-        "account",
-        t("success.superuser_declined"),
-        "settings-superuser",
-      );
+      return settingsEndpointOk("superuser", t("success.superuser_declined"));
     }
 
     // Confirm email config
@@ -114,10 +109,6 @@ export const handleSuperuserPost = settingsPageRoute("account")(
 
     await settings.update.superuserChoice("enabled");
     await logActivity(`Superuser '${superuser.username}' enabled`);
-    return settingsPageOk(
-      "account",
-      t("success.superuser_enabled"),
-      "settings-superuser",
-    );
+    return settingsEndpointOk("superuser", t("success.superuser_enabled"));
   },
 );

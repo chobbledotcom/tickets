@@ -29,7 +29,6 @@ import { records } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { refuseTheWriteOn } from "#db/transaction.ts";
 import { t } from "#i18n";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
   byNameThenUpload,
   type ImageAccessBlock,
@@ -47,6 +46,7 @@ import {
 } from "#shared/item-links/target.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { sortByName } from "#shared/name-order.ts";
+import { apiRecord } from "#shared/records/api-surfaces.ts";
 import { IMAGE_FIELDS } from "#shared/records/image-fields.ts";
 import { fieldsTooLongErrorOrNull } from "#shared/rest/field-caps.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
@@ -357,13 +357,12 @@ const destroyImage = async (
 export const imageRecord = defineNamedRowRecord<
   RecordShapeOf<Image, ImageWriteInput>
 >()({
-  api: ADMIN_API_RESOURCES.images,
+  ...apiRecord("images"),
   fields: IMAGE_FIELDS,
   getAll: async () => sortByName(await getAllImages(), byNameThenUpload),
   load: records.images.find,
   nameLabel: "images.delete.confirm_label",
   rule: imageRule,
-  surface: { deleteDestination: "imageDelete", list: "images" },
   table: tables.images,
   write: resultWrites<Image, ImageWriteInput, string, DeleteVerdict>({
     create: (input) => insertUploadedImage(input),

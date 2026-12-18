@@ -24,7 +24,7 @@ import {
 import { groupRecord } from "#shared/records/groups.ts";
 import {
   closedFieldsFor,
-  withoutHiddenKeys,
+  fieldProjection,
 } from "#shared/records/write-access.ts";
 import { sluggedBodyMappers } from "#shared/rest/field-reads.ts";
 import {
@@ -97,7 +97,7 @@ export const groupApiRoutes = recordApi(groupRecord, {
       };
     })(rows);
   },
-  projectResponse: (full) => withoutHiddenKeys(GROUP_WRITE_KEYS, full),
+  response: () => fieldProjection(GROUP_WRITE_KEYS),
   ...sluggedBodyMappers(
     GROUP_FIELDS,
     generateUniqueGroupSlug,
