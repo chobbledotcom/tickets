@@ -3,11 +3,16 @@ import { unfold } from "#scripts/fp.ts";
 import { extractNameFilter } from "#scripts/name-filter.ts";
 import { isFeaturePath, isSpecPath } from "./paths.ts";
 
-export interface SpecCliOptions {
-  coverage?: boolean;
+interface SpecCliBase {
+  harness?: false;
   paths: string[];
+  reports?: false;
   tags?: string;
 }
+
+export type SpecCliOptions =
+  | (SpecCliBase & { coverage: true; failFast?: never })
+  | (SpecCliBase & { coverage?: false; failFast?: boolean });
 
 export interface FocusedTargets {
   specPaths: string[];
@@ -35,8 +40,13 @@ export const specRunOptions = (
   ...(tags === undefined ? {} : { tags }),
 });
 
-export const shouldCheckUnusedSteps = (selection: SpecSelection): boolean =>
-  selection.paths === undefined && selection.tags === undefined;
+export const shouldCheckUnusedSteps = (
+  selection: SpecSelection & { failFast?: boolean },
+  succeeded = true,
+): boolean =>
+  selection.paths === undefined &&
+  selection.tags === undefined &&
+  !(Boolean(selection.failFast) && !succeeded);
 
 const TAGS_ERROR = "--tags needs a tag expression";
 
@@ -57,8 +67,11 @@ const DIRECT_OPTIONS_WITH_VALUES = new Set([
   "-c",
 ]);
 
-const directArgumentCount = (args: string[], index: number): number => {
-  const arg = args[index]!;
+const directArgumentCount = (
+  args: string[],
+  index: number,
+  arg: string,
+): number => {
   if (arg === "--") return args.length - index;
   if (!arg.startsWith("-")) return 0;
   if (!DIRECT_OPTIONS_WITH_VALUES.has(arg)) return 1;
@@ -120,25 +133,46 @@ const singlePiece = <Kind extends string>(
   value: { kind, values: [value] },
 });
 
+type SpecFlag = "coverage" | "failFast" | "noHarness" | "noReports";
+
+const SPEC_FLAGS: ReadonlyMap<string, SpecFlag> = new Map([
+  ["--coverage", "coverage"],
+  ["--fail-fast", "failFast"],
+  ["--no-harness", "noHarness"],
+  ["--no-reports", "noReports"],
+]);
+
 export const parseSpecArgs: (args: string[]) => SpecCliOptions =
-  parseTaggedArgs<"coverage" | "path", SpecCliOptions>(
+  parseTaggedArgs<SpecFlag | "path", SpecCliOptions>(
     (_all, index, arg) => {
-      if (arg === "--coverage") return singlePiece(index, "coverage", "1");
+      const flag = SPEC_FLAGS.get(arg);
+      if (flag !== undefined) return singlePiece(index, flag, "1");
       if (arg.startsWith("-")) throw new Error(`Unknown specs option ${arg}`);
       if (arg.length === 0) throw new Error("Spec path must not be empty");
       return singlePiece(index, "path", arg);
     },
-    (tagFields, valuesOf) => ({
-      ...(valuesOf("coverage").length > 0 ? { coverage: true } : {}),
-      ...tagFields,
-      paths: valuesOf("path"),
-    }),
+    (tagFields, valuesOf) => {
+      const coverage = valuesOf("coverage").length > 0;
+      const failFast = valuesOf("failFast").length > 0;
+      if (coverage && failFast) {
+        throw new Error("--fail-fast cannot be combined with --coverage");
+      }
+      const base: SpecCliBase = {
+        ...(valuesOf("noHarness").length > 0 ? { harness: false } : {}),
+        ...(valuesOf("noReports").length > 0 ? { reports: false } : {}),
+        ...tagFields,
+        paths: valuesOf("path"),
+      };
+      return coverage
+        ? { ...base, coverage: true }
+        : { ...base, ...(failFast ? { failFast: true } : {}) };
+    },
   );
 
 export const focusedTargets: (args: string[]) => FocusedTargets =
   parseTaggedArgs<"directFlag" | "directPath" | "spec", FocusedTargets>(
     (all, index, arg) => {
-      const directCount = directArgumentCount(all, index);
+      const directCount = directArgumentCount(all, index, arg);
       if (directCount > 0) {
         return {
           next: index + directCount,

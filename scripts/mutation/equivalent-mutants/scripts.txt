@@ -38,7 +38,7 @@ scripts/unit-tests-report-imports.ts::stem~1b6v82q   → "mutated" audited:1kjd3
 # Test-tree scan: the subject lookup's default for an unselected path.
 
 # Mutation test map: null-coalescing on a mirror prefix.
-scripts/mutation/test-map.ts::mirrorOwnerOrNull~0tdqf2c  ?? → || audited:1vrq27a # the value is a mirror prefix taken from testPrefix(), which always yields a non-empty path string, so the only falsy value it can take is the undefined of an empty match — where ?? and || agree
+scripts/mutation/test-map.ts::mirrorOwnerOrNull~0tdqf2c  ?? → || audited:1vnde6a # the value is a mirror prefix taken from testPrefix(), which always yields a non-empty path string, so the only falsy value it can take is the undefined of an empty match — where ?? and || agree
 
 # Script cleanup: the second length check can never see a single error.
 scripts/cleanup.ts::throwCollectedErrors~0ppty15  1 → 0 audited:07d1fcw # the line above already throws when there is exactly one error, so this check only ever runs with 0 or 2+ errors, where > 1 and > 0 agree
@@ -59,7 +59,7 @@ scripts/lock-file.ts::openLockFile.read~1kby7vv  true → false audited:0i1rab1 
 
 # Cucumber runs: telling Cucumber to be strict, when we already reject the
 # statuses strictness is about.
-scripts/specs/batch.ts::cucumberConfiguration.provided.strict~1w2j4s2  true → false audited:17nzbgf # strict only changes how Cucumber treats undefined and pending steps, and summarizeWorkerMessages rejects exactly those two statuses (REJECTED_STATUSES in scripts/specs/messages.ts), so a run containing either fails on the issues whatever strict says, and a run containing neither is unaffected by it
+scripts/specs/batch.ts::cucumberConfiguration.provided.strict~1w2j4s2  true → false audited:04v90i9 # strict only changes how Cucumber treats undefined and pending steps, and summarizeWorkerMessages rejects exactly those two statuses (REJECTED_STATUSES in scripts/specs/messages.ts), so a run containing either fails on the issues whatever strict says, and a run containing neither is unaffected by it
 src/shared/crypto/encryption.ts::importKey~1usmfin  false → true audited:1b95q4f # importKey is module-private and the CryptoKey it returns never leaves this file, which only encrypts and decrypts with it — nothing can call exportKey on it, so extractable is unobservable
 
 # Comment checks: a scan starting on a character no comment can begin with.

@@ -1,6 +1,7 @@
 import type { Envelope } from "@cucumber/messages";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { stateCell } from "#scripts/fp.ts";
 import { runSpecs } from "#scripts/specs/run.ts";
 import type { SpecCatalog } from "#scripts/specs/types.ts";
 import { CONCURRENT_ROWS } from "#test/scripts/specs/fixtures/concurrent.steps.ts";
@@ -27,7 +28,7 @@ const runOutline = async (
   fixture: OutlineFixture,
   options: Parameters<typeof runSpecs>[0],
   support: string[] = [WORKING_OUTLINE_STEPS],
-): Promise<{ success: boolean }> =>
+): Promise<{ failures: string[]; success: boolean }> =>
   await runSpecs(
     { paths: [fixture.featurePath], ...options },
     { reportDir: fixture.environment.reportDir, support },
@@ -220,6 +221,71 @@ describe("Cucumber execution", () => {
       expect(
         messages.filter(({ testCaseStarted }) => testCaseStarted),
       ).toHaveLength(1);
+    });
+  });
+
+  it("stops after the first failing case with failFast and runs every case without it", async () => {
+    const runBothRows = async (failFast: boolean, supportPath: string) => {
+      const captured = stateCell({
+        failures: [] as string[],
+        statuses: [] as string[],
+        success: true,
+      });
+      await withOutline(async (fixture) => {
+        const { result } = await collectComplaints(() =>
+          runOutline(fixture, { failFast }, [supportPath]),
+        );
+        const messages = await readMessages(fixture.environment.reportDir);
+        captured.write({
+          failures: result.failures,
+          statuses: messages.flatMap(({ testStepFinished }) =>
+            testStepFinished ? [testStepFinished.testStepResult.status] : [],
+          ),
+          success: result.success,
+        });
+      });
+      return captured.get();
+    };
+
+    const fast = await runBothRows(
+      true,
+      "test/scripts/specs/fixtures/fail-fast.steps.ts",
+    );
+    expect(fast.success).toBe(false);
+    expect(fast.statuses).toEqual(["FAILED", "SKIPPED"]);
+    expect(fast.failures).toContainEqual(
+      expect.stringContaining("this example was meant to fail"),
+    );
+
+    const full = await runBothRows(
+      false,
+      "test/scripts/specs/fixtures/fail-all.steps.ts",
+    );
+    expect(full.success).toBe(false);
+    expect(full.statuses).toEqual(["FAILED", "FAILED"]);
+    expect(
+      full.failures.filter((line) =>
+        line.includes("this example was meant to fail"),
+      ),
+    ).toHaveLength(2);
+  });
+
+  it("leaves reportDir untouched when reports are disabled", async () => {
+    await withOutline(async (fixture) => {
+      await Deno.mkdir(fixture.environment.reportDir, { recursive: true });
+      const sentinel = `${fixture.environment.reportDir}/keep.txt`;
+      await Deno.writeTextFile(sentinel, "preserved");
+
+      const result = await runOutline(fixture, { reports: false }, [
+        "test/scripts/specs/fixtures/no-reports.steps.ts",
+      ]);
+
+      expect(result).toEqual({ failures: [], success: true });
+      expect(await Deno.readTextFile(sentinel)).toBe("preserved");
+      const entries = (
+        await Array.fromAsync(Deno.readDir(fixture.environment.reportDir))
+      ).map((entry) => entry.name);
+      expect(entries).toEqual(["keep.txt"]);
     });
   });
 

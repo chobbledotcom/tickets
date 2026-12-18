@@ -1,9 +1,10 @@
 import { resolve } from "@std/path";
 import { withCleanup } from "#scripts/cleanup.ts";
-import { stateCell } from "#scripts/fp.ts";
+import { type StateCell, stateCell } from "#scripts/fp.ts";
 import { dim, yellow } from "#scripts/precommit/colors.ts";
 import { projectRoot, rel } from "#scripts/project-root.ts";
 import type { StaticAssetBuild } from "#scripts/static-assets/session.ts";
+import { measureSpecBaseline, type SpecBaselineOutcome } from "./baseline.ts";
 import {
   mutantTestEnv,
   runTests,
@@ -15,12 +16,13 @@ import {
   type MutationPhase,
   measurePhase,
   type PhaseTiming,
-  runSteps,
   runTestStages,
+  type StageOutcome,
+  type TestStagePhase,
   type TestStageResult,
 } from "./phases.ts";
 import { type PlannedRun, timeLimit } from "./plan.ts";
-import type { EvaluationStatus, FrozenTestRun } from "./summary.ts";
+import type { EvaluationStatus } from "./summary.ts";
 import {
   createMutantTestState,
   type MutantTestStateResult,
@@ -40,14 +42,17 @@ export interface FileMutationPlan {
   rebuildTestState: boolean;
 }
 
-export interface MutantEvaluation {
-  detectedBy: MutationPhase | null;
-  /** Set when the per-batch limit stopped a batch while this mutant ran. The
-   *  status is then cancelled: the tests gave no verdict. */
-  frozen?: FrozenTestRun;
-  status: EvaluationStatus;
-  timings: PhaseTiming[];
+export interface SpecSuite {
+  baselineLimit: StateCell<number | null>;
+  files: readonly [string, ...string[]];
 }
+
+export interface BroadTestSuites {
+  integrationTestFiles: string[];
+  specs?: SpecSuite;
+}
+
+export type MutantEvaluation = StageOutcome<MutationPhase>;
 
 export interface EvaluationDeps {
   createState: typeof createMutantTestState;
@@ -76,7 +81,7 @@ const detectedByKill = <Phase extends MutationPhase>(
 ): Phase | null => (status === "killed" ? phase : null);
 
 const testStatus = (
-  phase: "direct-tests" | "integration-tests",
+  phase: TestStagePhase,
   result: Awaited<ReturnType<typeof runTests>>,
 ): TestStageResult => {
   const status = toStatus(result.outcome);
@@ -120,56 +125,134 @@ const confirmAssetMutation = async (
   return "killed";
 };
 
-const runTestFiles = (
+const testFilesStage = (
   { deps, run, signal }: MutantRunContext,
-  phase: "direct-tests" | "integration-tests",
+  phase: TestStagePhase,
   testFiles: string[],
   env: Record<string, string>,
-): Promise<TestStageResult> => {
-  const planned: readonly PlannedRun[] =
-    run.plan === undefined
-      ? [{ files: testFiles, ms: 0 }]
-      : run.plan(testFiles);
-  return runSteps<PlannedRun, PhaseTiming[], TestStageResult>(
-    planned,
-    [],
-    async (plannedRun, timings) => {
-      const result = await deps.runTests(
-        {
-          ...run,
-          env,
-          limitMs: run.plan === undefined ? run.limitMs : timeLimit(plannedRun),
-          testFiles: [...plannedRun.files],
-        },
-        signal,
+): (() => Promise<TestStageResult>)[] => {
+  if (testFiles.length === 0) return [];
+  return [
+    () => {
+      const planned: readonly PlannedRun[] =
+        run.plan === undefined
+          ? [{ files: testFiles, ms: 0 }]
+          : run.plan(testFiles);
+      return runTestStages(
+        planned.map(
+          (plannedRun) => async () =>
+            testStatus(
+              phase,
+              await deps.runTests(
+                {
+                  ...run,
+                  env,
+                  limitMs:
+                    run.plan === undefined
+                      ? run.limitMs
+                      : timeLimit(plannedRun),
+                  testFiles: [...plannedRun.files],
+                },
+                signal,
+              ),
+            ),
+        ),
       );
-      const nextTimings = [
-        ...timings,
-        { durationMs: result.durationMs, phase },
-      ];
-      return result.outcome === "passed"
-        ? { done: false, next: nextTimings }
-        : {
-            done: true,
-            value: { ...testStatus(phase, result), timings: nextTimings },
-          };
     },
-    (timings) => ({ detectedBy: null, status: "survived", timings }),
+  ];
+};
+
+const establishSpecBaseline = async (
+  { deps, plan, run, signal }: MutantRunContext,
+  specs: SpecSuite,
+  mutantText: string,
+): Promise<SpecBaselineOutcome> => {
+  const cached = specs.baselineLimit.get();
+  if (cached !== null) return { limitMs: cached, ms: 0, status: "passed" };
+  await deps.write(plan.file, plan.original);
+  if (plan.assets) await plan.assets.restore();
+  const measured = await measureSpecBaseline(
+    specs.files,
+    { env: run.env, signal },
+    { runTest: deps.runTests },
+  );
+  if (measured.status !== "passed") return measured;
+  specs.baselineLimit.write(measured.limitMs);
+  console.log(
+    dim(
+      `\n  Spec baseline passed in ${Math.round(measured.ms)}ms ` +
+        `(limit ${Math.round(measured.limitMs)}ms).`,
+    ),
+  );
+  await deps.write(plan.file, mutantText);
+  if (plan.assets && !(await plan.assets.rebuild())) {
+    if (signal.aborted) return { status: "cancelled" };
+    throw new Error(
+      `Browser bundle rebuild failed while re-applying mutant for ${rel(plan.file)}.`,
+    );
+  }
+  return measured;
+};
+
+const runSpecTestStage = async (
+  context: MutantRunContext,
+  specs: SpecSuite,
+  env: Record<string, string>,
+  mutantText: string,
+): Promise<TestStageResult> => {
+  const baseline = await establishSpecBaseline(context, specs, mutantText);
+  if (baseline.status === "cancelled") {
+    return { detectedBy: null, status: "cancelled", timings: [] };
+  }
+  if (baseline.status === "failed") {
+    return {
+      baselineFailure: baseline.failure,
+      detectedBy: null,
+      status: "cancelled",
+      timings: [],
+    };
+  }
+  return testStatus(
+    "spec-tests",
+    await context.deps.runTests(
+      {
+        ...context.run,
+        env,
+        limitMs: baseline.limitMs,
+        testFiles: [...specs.files],
+      },
+      context.signal,
+    ),
   );
 };
 
-const runIntegrationTestStage = async (
-  context: MutantRunContext,
-  testFiles: string[],
-): Promise<TestStageResult> => {
+interface BroadStageInput {
+  broad: BroadTestSuites;
+  context: MutantRunContext;
+  mutantText: string;
+}
+
+const runBroadStages = async ({
+  broad,
+  context,
+  mutantText,
+}: BroadStageInput): Promise<TestStageResult> => {
   const { deps, plan, run, signal } = context;
+  const { specs } = broad;
+  const runWithEnv = (env: Record<string, string>): Promise<TestStageResult> =>
+    runTestStages([
+      ...testFilesStage(
+        context,
+        "integration-tests",
+        broad.integrationTestFiles,
+        env,
+      ),
+      ...(specs === undefined
+        ? []
+        : [() => runSpecTestStage(context, specs, env, mutantText)]),
+    ]);
   if (!plan.rebuildTestState) {
-    return runTestFiles(
-      context,
-      "integration-tests",
-      testFiles,
-      mutantTestEnv(run.env, false),
-    );
+    return runWithEnv(mutantTestEnv(run.env, false));
   }
   const measured = await measurePhase("test-state", () =>
     deps.createState(run.env, signal),
@@ -184,34 +267,29 @@ const runIntegrationTestStage = async (
     };
   }
   return await withCleanup(async () => {
-    const tested = await runTestFiles(
-      context,
-      "integration-tests",
-      testFiles,
-      state.state.env,
-    );
+    const tested = await runWithEnv(state.state.env);
     // Carry the batch's whole result: the timings are the only field this
     // stage adds. A field copied by hand can go missing.
     return { ...tested, timings: [measured.timing, ...tested.timings] };
   }, [() => state.state.cleanup()]);
 };
 
-const runTestStage =
-  (context: MutantRunContext) =>
-  async (
-    phase: "direct-tests" | "integration-tests",
-    testFiles: string[],
-  ): Promise<TestStageResult> => {
-    if (phase === "direct-tests") {
-      return runTestFiles(
-        context,
-        phase,
-        testFiles,
-        mutantTestEnv(context.run.env, context.plan.rebuildTestState),
-      );
-    }
-    return runIntegrationTestStage(context, testFiles);
-  };
+const runMutantStages = (
+  context: MutantRunContext,
+  broad: BroadTestSuites,
+  mutantText: string,
+): Promise<TestStageResult> =>
+  runTestStages([
+    ...testFilesStage(
+      context,
+      "direct-tests",
+      context.plan.directTestFiles,
+      mutantTestEnv(context.run.env, context.plan.rebuildTestState),
+    ),
+    ...(broad.integrationTestFiles.length > 0 || broad.specs !== undefined
+      ? [() => runBroadStages({ broad, context, mutantText })]
+      : []),
+  ]);
 
 /** Run the plan's direct tests against the original text, with the same env
  * the mutants' direct stage uses. The reproof sweep runs this once per file
@@ -239,12 +317,13 @@ export const evaluateMutantTests = async (
   plan: FileMutationPlan,
   mutant: Mutant,
   run: TestRunConfig,
-  integrationTestFiles: string[],
+  broad: BroadTestSuites,
   signal: AbortSignal,
   staticTimings: PhaseTiming[],
   deps: EvaluationDeps = realDeps,
 ): Promise<MutantEvaluation> => {
-  await deps.write(plan.file, applyMutant(plan.original, mutant));
+  const mutantText = applyMutant(plan.original, mutant);
+  await deps.write(plan.file, mutantText);
   const context = { deps, plan, run, signal };
   const timings = stateCell<readonly PhaseTiming[]>(staticTimings);
   return withCleanup(async () => {
@@ -262,11 +341,7 @@ export const evaluateMutantTests = async (
           };
         }
       }
-      const stages = await runTestStages(
-        plan.directTestFiles,
-        integrationTestFiles,
-        runTestStage(context),
-      );
+      const stages = await runMutantStages(context, broad, mutantText);
       return { ...stages, timings: [...timings.get(), ...stages.timings] };
     } catch (error) {
       if (signal.aborted) {

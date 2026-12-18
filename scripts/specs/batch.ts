@@ -27,6 +27,7 @@ export interface SpecRunEnvironment {
 }
 
 export interface CucumberRunOptions {
+  failFast: boolean;
   parallel: number;
   paths: string[];
   reports: boolean;
@@ -53,6 +54,7 @@ const cucumberConfiguration = async (
     {
       file: false,
       provided: {
+        failFast: options.failFast,
         format: reportFormats(options.reports, environment.reportDir),
         import: environment.support,
         order: "defined",
@@ -97,7 +99,7 @@ export const runSpecBatch = async (
     await Deno.mkdir(environment.reportDir, { recursive: true });
   }
   return await executeCucumber(
-    { ...options, parallel: 0, tags: "" },
+    { ...options, failFast: false, parallel: 0, tags: "" },
     environment,
     undefined,
   );

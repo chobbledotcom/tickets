@@ -35,7 +35,7 @@ import { shouldCheckUnusedSteps } from "./options.ts";
 import {
   DEFAULT_SPEC_ENVIRONMENT,
   prepareSpecSelection,
-  type RunSpecsOptions,
+  type SpecRunBaseOptions,
 } from "./run.ts";
 
 const WORKER_SCRIPT = "scripts/specs/coverage-worker.ts";
@@ -141,7 +141,7 @@ const runWorkerJob = async (
  * `deno test` coverage files so both merge cleanly.
  */
 export const runSpecsWithCoverage = async (
-  options: RunSpecsOptions,
+  options: SpecRunBaseOptions,
   environment: SpecRunEnvironment = DEFAULT_SPEC_ENVIRONMENT,
   controls: SpecCoverageControls = {},
 ): Promise<SpecRunSummary> => {

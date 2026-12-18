@@ -28,11 +28,16 @@ const MIRRORS: Record<string, [string[], string[], string[]]> = {
     ["src/ui/templates/page.tsx"],
     ["src/ui/templates/page.tsx"],
   ],
-  "nothing for a deleted test that mirrors no source, or a deleted document": [
-    ["test/integration/flow.test.ts", "docs/guide.md"],
-    [],
-    [],
-  ],
+  "nothing for a deleted test that mirrors no source, a deleted Feature, or a deleted document":
+    [
+      [
+        "test/integration/flow.test.ts",
+        "specs/payments/capacity.feature",
+        "docs/guide.md",
+      ],
+      [],
+      [],
+    ],
   "the nearest source above a deleted test in a mirror folder": [
     ["test/features/admin/settings-domains/custom-save.test.ts"],
     ["src/features/admin/settings-domains.ts"],

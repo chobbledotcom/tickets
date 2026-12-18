@@ -14,14 +14,16 @@
  * named. That clock never decides the mutant it stopped beside.
  *
  * Tests under `test/blackbox/` run in the integration stage, after the direct
- * tests, and only for a mutant that the direct tests miss. A source with no
- * mirror test can stand on them alone, and a survivor still fails the run. The
- * precommit step also mutates the source that each deleted test mirrored (see
- * `scripts/precommit/mutation-step.ts`).
+ * tests, and Cucumber Features under `specs/` run in the spec stage after that,
+ * only for a mutant that earlier stages miss. A source with no mirror test can
+ * stand on either acceptance surface alone, and a survivor still fails the run.
+ * The precommit step also mutates the source that each deleted test mirrored
+ * (see `scripts/precommit/mutation-step.ts`).
  */
 
 import { lazyRef, mapSequential } from "#fp";
 import { shortHash } from "#scripts/checksum.ts";
+import { stateCell } from "#scripts/fp.ts";
 import { dim, red, yellow } from "#scripts/precommit/colors.ts";
 import { write } from "#scripts/precommit/write.ts";
 import { rel } from "#scripts/project-root.ts";
@@ -31,11 +33,7 @@ import {
   onTerminationSignals,
 } from "#scripts/termination-signals.ts";
 import { withTestHarness } from "#scripts/test-harness.ts";
-import {
-  type BaselineFailure,
-  timeTestFiles,
-  verifyGroupedRuns,
-} from "./baseline.ts";
+import { establishBaseline, reportBaselineFailures } from "./baseline.ts";
 import { createFilePlan, type FileMutationPlan } from "./evaluate.ts";
 import { createStaticGates, runTests, testEnv } from "./execution.ts";
 import { generateMutants } from "./generate.ts";
@@ -45,7 +43,6 @@ import {
   mutantKey,
   unconfirmedEntries,
 } from "./ignore.ts";
-import { planFor, quickestFirst, type TimedTest } from "./plan.ts";
 import {
   type FileRunOptions,
   type MutantLoopContext,
@@ -65,7 +62,7 @@ import {
   writeStepSummary,
 } from "./summary.ts";
 import {
-  blackboxTestsOf,
+  acceptanceTestsOf,
   buildMutationTestMap,
   type MutationTestMap,
   requireDirectMutationTests,
@@ -143,92 +140,6 @@ const unfinishedRunExit = (
   return ended.code;
 };
 
-/** How the baseline ended: a run it stopped, or every file's own timing. */
-type BaselineOutcome =
-  | { code: number; status: "stopped" }
-  | { status: "passed"; timings: TimedTest[] };
-
-/** A duration such as "1.5 s". */
-const seconds = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
-
-/** Print why the baseline stopped, and what to do about it. */
-const reportBaselineFailures = (failures: readonly BaselineFailure[]): void => {
-  for (const failure of failures) {
-    console.error(dim(`\n${failure.message}`));
-    if (failure.output !== undefined && failure.output.trim() !== "") {
-      console.error(dim(failure.output));
-    }
-  }
-  console.error(red("\nBaseline tests did not pass."));
-  console.error(
-    "Mutation testing needs a green baseline. Fix the tests, or add --harness",
-  );
-  console.error(
-    "if these tests import the app / Stripe and need stripe-mock + built assets.",
-  );
-};
-
-/**
- * Run the baseline (unmutated) tests. Returns a stop code when the run must end
- * here (the guard stopped it, an interrupt, or a non-green baseline), or every
- * test file's own timing when mutation can proceed.
- *
- * Each file runs on its own, so its duration gives the fastest test that can
- * catch a mutant. The files that share a plan are then checked together, where
- * that plan holds more than one: a test that fails anyway would "kill" every
- * mutant and prove nothing.
- */
-const establishBaseline = async (
-  opts: RunMutantsOptions,
-  plans: readonly FileMutationPlan[],
-): Promise<BaselineOutcome> => {
-  const { abortSignal, batchJobs, integrationTestFiles, testFiles } = opts;
-  const options = { batchJobs, env: testEnv(), signal: abortSignal };
-  const deps = { runTest: runTests };
-  console.log(dim("Running baseline (unmutated) tests, one file at a time…"));
-  const measured = await timeTestFiles(testFiles, options, deps);
-  // The guard can fire here too, and a run it stopped is a failure to report
-  // rather than an operator changing their mind. Nothing else can cancel a
-  // baseline, so the message below only ever reports tests that really failed.
-  const stopped = unfinishedRunExit(opts, 0, plans);
-  if (stopped !== null) return { code: stopped, status: "stopped" };
-  if (measured.status === "failed") {
-    reportBaselineFailures([measured.failure]);
-    return { code: 1, status: "stopped" };
-  }
-  const testSets = [
-    integrationTestFiles,
-    ...plans.map((plan) => plan.directTestFiles),
-  ].filter((files) => files.length > 0);
-  const groupFailures = await verifyGroupedRuns(
-    testSets,
-    measured.result.timings,
-    options,
-    deps,
-  );
-  const stoppedAfterGroups = unfinishedRunExit(opts, 0, plans);
-  if (stoppedAfterGroups !== null) {
-    return { code: stoppedAfterGroups, status: "stopped" };
-  }
-  if (groupFailures.length > 0) {
-    reportBaselineFailures(groupFailures);
-    return { code: 1, status: "stopped" };
-  }
-  for (const test of measured.result.timings.toSorted(quickestFirst)) {
-    console.log(dim(`  ${seconds(test.ms).padStart(8)}  ${test.file}`));
-  }
-  const runs = Math.max(
-    1,
-    ...testSets.map((files) => planFor(files, measured.result.timings).length),
-  );
-  console.log(
-    dim(`Baseline passed in ${Math.round(measured.result.durationMs)}ms.`),
-  );
-  console.log(dim(`${runs} run(s) per mutant at most, cheapest first.`));
-  console.log(dim(`Using up to ${batchJobs} concurrent test batch(es).`));
-  return { status: "passed", timings: measured.result.timings };
-};
-
 /**
  * Re-check the ignore-list against the run's results and report any stale
  * entries, returning the final exit code. The ignore-list is location-based, so
@@ -288,10 +199,19 @@ const runOnePlan = async (
   const stopped = unfinishedRunExit(opts, opts.results.length, plans);
   if (stopped !== null) return stopped;
   if (dirty) return 1;
-  await runFileMutants(plan, opts, ctx);
-  const frozen = ctx.frozen.current;
-  if (frozen === null) return null;
-  const lines = frozenLoopReport(frozen, opts.results.length, ctx.totalMutants);
+  const stopCause = await runFileMutants(plan, opts, ctx);
+  const stoppedAfterRun = unfinishedRunExit(opts, opts.results.length, plans);
+  if (stoppedAfterRun !== null) return stoppedAfterRun;
+  if (stopCause === null) return null;
+  if (stopCause.kind === "baseline") {
+    reportBaselineFailures([stopCause.failure]);
+    return 1;
+  }
+  const lines = frozenLoopReport(
+    stopCause.frozen,
+    opts.results.length,
+    ctx.totalMutants,
+  );
   for (const line of lines) console.error(line);
   return 1;
 };
@@ -318,25 +238,28 @@ const runMutants = async (opts: RunMutantsOptions): Promise<number> => {
   // from the stale snapshot, so those files run without the state env var.
   const stateBuilderFiles = await collectStateBuilderFiles();
   const plans = await mapSequential(
-    async (target: MutationTestMap["targets"][number]) => {
-      const plan = await createFilePlan(
+    (target: MutationTestMap["targets"][number]) =>
+      createFilePlan(
         rebuilder,
         stateBuilderFiles,
         exhaustive,
         target.sourceFile,
         target.directTestFiles,
-      );
-      requireDirectMutationTests(
-        plan.file,
-        plan.mutants.length,
-        plan.directTestFiles,
-        blackboxTestsOf(opts.testMap),
-      );
-      return plan;
-    },
+      ),
   )(opts.testMap.targets);
 
-  const baseline = await establishBaseline(opts, plans);
+  const baseline = await establishBaseline(
+    {
+      batchJobs: opts.batchJobs,
+      directTestSets: plans.map((plan) => plan.directTestFiles),
+      env: testEnv(),
+      integrationTestFiles: opts.integrationTestFiles,
+      signal: opts.abortSignal,
+      specTestFiles: opts.specTestFiles,
+      unfinishedExit: () => unfinishedRunExit(opts, 0, plans),
+    },
+    { runTest: runTests },
+  );
   if (baseline.status === "stopped") return baseline.code;
   // The stamps are judged against the same file text the run mutates, so a
   // proof recorded before the current text is unconfirmed for this run.
@@ -361,8 +284,8 @@ const runMutants = async (opts: RunMutantsOptions): Promise<number> => {
     };
     const context: MutantLoopContext = {
       counts,
-      frozen: { current: null },
       gates,
+      specBaselineLimit: stateCell<number | null>(null),
       timings: baseline.timings,
       totalMutants,
       unconfirmedKeys,
@@ -446,6 +369,7 @@ const mutate = async (
       restoreAll,
       results,
       sourceFiles,
+      specTestFiles: testMap.specTestFiles,
       staticAssets,
       staticJobs: defaultStaticJobs(),
       staticWorkerParent: staticWorkerParent(),
@@ -476,15 +400,18 @@ export const runMutationTesting = async (
   options: MutationOptions,
 ): Promise<number> => {
   const testMap = buildMutationTestMap(options.sourceFiles, options.testFiles);
-  for (const target of testMap.targets) {
-    if (target.directTestFiles.length > 0) continue;
-    const source = await Deno.readTextFile(target.sourceFile);
-    requireDirectMutationTests(
-      target.sourceFile,
-      generateMutants(source, target.sourceFile, options.exhaustive).length,
-      target.directTestFiles,
-      blackboxTestsOf(testMap),
-    );
+  const acceptanceTests = acceptanceTestsOf(testMap);
+  if (acceptanceTests.length === 0) {
+    for (const target of testMap.targets) {
+      if (target.directTestFiles.length > 0) continue;
+      const source = await Deno.readTextFile(target.sourceFile);
+      requireDirectMutationTests(
+        target.sourceFile,
+        generateMutants(source, target.sourceFile, options.exhaustive).length,
+        target.directTestFiles,
+        acceptanceTests,
+      );
+    }
   }
   return options.useHarness
     ? withTestHarness(({ staticAssets }) =>

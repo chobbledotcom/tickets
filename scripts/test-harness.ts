@@ -33,7 +33,7 @@ import {
   shouldRunFocusedSpecs,
   specRunOptions,
 } from "./specs/options.ts";
-import type { RunSpecsOptions } from "./specs/run.ts";
+import type { RunSpecsOptions, SpecRunBaseOptions } from "./specs/run.ts";
 import { prepareStaticAssets } from "./static-assets/prepare.ts";
 import type { StaticAssetBuild } from "./static-assets/session.ts";
 import { startStripeMock, stripeMockEnv } from "./stripe-mock.ts";
@@ -312,17 +312,29 @@ const runDirectTests = async (
   );
 };
 
-export const runSuiteSpecs = async (
+export function runSuiteSpecs(
+  useCoverage: true,
+  options?: SpecRunBaseOptions,
+): Promise<number>;
+export function runSuiteSpecs(
+  useCoverage: false,
+  options?: RunSpecsOptions,
+): Promise<number>;
+export function runSuiteSpecs(
+  useCoverage: boolean,
+  options?: SpecRunBaseOptions,
+): Promise<number>;
+export async function runSuiteSpecs(
   useCoverage: boolean,
   options: RunSpecsOptions = {},
-): Promise<number> => {
+): Promise<number> {
   if (useCoverage) {
     const { runSpecsWithCoverage } = await import("./specs/coverage-run.ts");
     return (await runSpecsWithCoverage(options)).success ? 0 : 1;
   }
   const { runSpecs } = await import("./specs/run.ts");
   return (await runSpecs(options)).success ? 0 : 1;
-};
+}
 
 /** Run focused direct tests and/or Cucumber targets inside an active harness. */
 export const runFocusedTargets = async (
