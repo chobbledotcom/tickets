@@ -3,9 +3,20 @@ import { describe, it } from "@std/testing/bdd";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import { resolveSharedDates } from "#routes/admin/attendee-form-dates.ts";
 import {
+  desiredLineFor,
+  isRetainedLine,
+  type ParsedAttendeeForm,
   toCreateInput,
-  toDesiredLines,
 } from "#routes/admin/attendee-form-model.ts";
+
+const toDesiredLines = (
+  parsed: ParsedAttendeeForm,
+  preserveStoredDates = false,
+) =>
+  parsed.lines
+    .filter(isRetainedLine)
+    .map((entry) => desiredLineFor(entry, parsed, preserveStoredDates));
+
 import { validateParsedForm } from "#routes/admin/attendee-form-validation.ts";
 import {
   line,

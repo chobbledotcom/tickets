@@ -11,11 +11,11 @@ import {
   type AttendeeStatus,
   publicDefaultStatusOf,
 } from "#db/attendee-statuses.ts";
+import type { DesiredListingLine, ListingBooking } from "#db/attendee-types.ts";
 import type {
-  DesiredListingLine,
-  ListingAttendeeRow,
-  ListingBooking,
-} from "#db/attendee-types.ts";
+  BookingSnapshot,
+  StoredBooking,
+} from "#db/attendees/booking-review.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { bookingDurationDays } from "#routes/admin/attendee-form-dates.ts";
 import {
@@ -78,9 +78,11 @@ export type AttendeeFormLine = {
   /** Resolved listing reference (null when the id is unknown). */
   listing: ListingWithCount | null;
   /** Existing booking row, when the attendee already books this listing. */
-  existingBooking: ListingAttendeeRow | null;
-  /** Stable key of the existing row (`${listingId}|${startAt}`). Empty when new. */
+  existingBooking: StoredBooking | null;
+  /** Slot of the control, not proof that the row in the slot is unchanged. */
   key: string;
+  /** Absent on a fresh form or a direct post. Null means an incomplete review. */
+  reviewed?: BookingSnapshot | null | undefined;
   /** Line-level validation error (set by validateParsedForm). */
   error: string | null;
 };
@@ -150,7 +152,7 @@ export const resolveStatusId = (
 export const parseAttendeeForm = (
   form: FormParams,
   listingsById: Map<number, ListingWithCount>,
-  existingByKey: Map<string, ListingAttendeeRow> = new Map(),
+  existingByKey: Map<string, StoredBooking> = new Map(),
   packagesByListingId: PackagePricesByListingId = new Map(),
   fallbackDayCount = 1,
 ): ParsedAttendeeForm => {
@@ -258,37 +260,26 @@ export const toLedgerOrder = (parsed: ParsedAttendeeForm): PricedOrder =>
     settingsRead.tax,
   );
 
-/**
- * Desired final-state lines for the atomic edit — one per retained editor
- * line. The editor renders one line per booking PATH (every stored row plus
- * the blank standalone/package lines), so the retained set IS the complete
- * desired state. A line that already has a row keeps that row's key (an
- * in-place UPDATE, even across a date move). A blank line given a quantity
- * INSERTs on its chosen path. A stored row whose line was zeroed or omitted
- * falls out and is deleted.
- */
-export const toDesiredLines = (
+/** Build the desired booking line for one retained editor line. */
+export const desiredLineFor = (
+  line: ResolvedFormLine,
   parsed: ParsedAttendeeForm,
   preserveStoredDates = false,
-): DesiredListingLine[] =>
-  // Retained lines, not just booked lines: a checked quantity-0 line must
-  // persist (become/stay a quantity-0 row) rather than fall out and be
-  // deleted.
-  parsed.lines.filter(isRetainedLine).map((line): DesiredListingLine => {
-    const stored =
-      preserveStoredDates && countsPerDate(line.listing.listingType)
-        ? line.existingBooking
-        : null;
-    return {
-      ...lineBookingFields(line, parsed),
-      ...(stored?.start_at
-        ? {
-            date: stored.start_at.slice(0, 10),
-            durationDays: bookingDurationDays(stored),
-          }
-        : {}),
-      exists: Boolean(line.existingBooking),
-      key: line.key,
-      parentListingId: line.parentListingId,
-    };
-  });
+): DesiredListingLine => {
+  const stored =
+    preserveStoredDates && countsPerDate(line.listing.listingType)
+      ? line.existingBooking
+      : null;
+  return {
+    ...lineBookingFields(line, parsed),
+    ...(stored?.start_at
+      ? {
+          date: stored.start_at.slice(0, 10),
+          durationDays: bookingDurationDays(stored),
+        }
+      : {}),
+    exists: Boolean(line.existingBooking),
+    key: line.key,
+    parentListingId: line.parentListingId,
+  };
+};

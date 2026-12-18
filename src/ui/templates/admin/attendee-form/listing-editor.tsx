@@ -1,6 +1,14 @@
+import {
+  bookingSnapshot,
+  reviewForDisplay,
+} from "#db/attendees/booking-review.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import {
+  LINE_EXPECTED_END_PREFIX,
+  LINE_EXPECTED_ID_PREFIX,
+  LINE_EXPECTED_QTY_PREFIX,
+  LINE_EXPECTED_START_PREFIX,
   LINE_KEY_PREFIX,
   LINE_LISTING_PREFIX,
   LINE_PACKAGE_PREFIX,
@@ -15,6 +23,7 @@ import {
 } from "#routes/admin/attendee-form-model.ts";
 import { toMajorUnits } from "#shared/currency.ts";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
+import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { requireValue } from "#shared/required-value.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
@@ -112,8 +121,20 @@ const listingDatesCell = listingCell((listing) => (
   </span>
 ));
 
+const displayReview = (line: AttendeeFormLine) =>
+  reviewForDisplay(
+    line.reviewed ?? null,
+    line.existingBooking === null
+      ? null
+      : bookingSnapshot(line.existingBooking),
+  );
+
+const isVisibleByDefault = (line: AttendeeFormLine): boolean =>
+  isRetainedLine(line) || Boolean(line.existingBooking) || Boolean(line.error);
+
 const listingQuantityCell = listingCell((listing, line, _data, index) => {
   const paymentLocked = isPaymentLockedLine(line);
+  const review = displayReview(line);
   return (
     <>
       <input
@@ -149,6 +170,14 @@ const listingQuantityCell = listingCell((listing, line, _data, index) => {
         type="hidden"
         value={line.key}
       />
+      {review === null
+        ? null
+        : hiddenInputs([
+            [`${LINE_EXPECTED_ID_PREFIX}${index}`, String(review.id)],
+            [`${LINE_EXPECTED_START_PREFIX}${index}`, review.startAt ?? ""],
+            [`${LINE_EXPECTED_QTY_PREFIX}${index}`, String(review.quantity)],
+            [`${LINE_EXPECTED_END_PREFIX}${index}`, review.endAt ?? ""],
+          ])}
       {line.packageGroupId > 0 ? (
         <input
           name={`${LINE_PACKAGE_PREFIX}${index}`}
@@ -163,24 +192,24 @@ const listingQuantityCell = listingCell((listing, line, _data, index) => {
 const listingNoticesCell = (
   line: AttendeeFormLine,
   data: AttendeeFormTemplateData,
-): JSX.Element => (
-  <>
-    {line.existingBooking?.start_at ? (
-      <div class="muted small">
-        {formatDateRangeLabel(
-          line.existingBooking.start_at,
-          line.existingBooking.end_at,
-        )}
-      </div>
-    ) : null}
-    {line.error ? <ErrorAlert>{line.error}</ErrorAlert> : null}
-    {(data.lineWarnings.get(line.listingId) ?? []).map((warning) => (
-      <div class="warning small" role="alert">
-        {warning}
-      </div>
-    ))}
-  </>
-);
+): JSX.Element => {
+  const reviewed = displayReview(line);
+  return (
+    <>
+      {reviewed?.startAt ? (
+        <div class="muted small">
+          {formatDateRangeLabel(reviewed.startAt, reviewed.endAt)}
+        </div>
+      ) : null}
+      {line.error ? <ErrorAlert>{line.error}</ErrorAlert> : null}
+      {(data.lineWarnings.get(line.listingId) ?? []).map((warning) => (
+        <div class="warning small" role="alert">
+          {warning}
+        </div>
+      ))}
+    </>
+  );
+};
 
 /** The usual per-unit price of a row: its package path's, or the listing's. */
 const usualPrice = (line: AttendeeFormLine): number =>
@@ -244,10 +273,7 @@ const editorRowAttrs = (
   line: AttendeeFormLine,
   data: AttendeeFormTemplateData,
 ) => ({
-  class: lineRowClass(
-    line,
-    isRetainedLine(line) || Boolean(line.existingBooking),
-  ),
+  class: lineRowClass(line, isVisibleByDefault(line)),
   ...(data.mode === "create"
     ? {
         "data-listing-id": String(line.listingId),
@@ -273,11 +299,9 @@ const RunningTotal = ({ data }: AttendeeFormProps): JSX.Element | null =>
 
 /** The fixed listing editor with one quantity box per booking path. */
 export const ListingEditor = ({ data }: AttendeeFormProps): JSX.Element => {
-  const hasBookedLines = data.parsed.lines.some(
-    (line) => isRetainedLine(line) || Boolean(line.existingBooking),
-  );
+  const hasBookedLines = data.parsed.lines.some(isVisibleByDefault);
   const hasPackagePathLines = data.parsed.lines.some(
-    (line) => !line.existingBooking && line.packageGroupId > 0,
+    (line) => !isVisibleByDefault(line) && line.packageGroupId > 0,
   );
   return (
     <div

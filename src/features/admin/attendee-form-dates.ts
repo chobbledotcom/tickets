@@ -40,9 +40,12 @@ export type AttendeeBooking = {
   parentListingId: number;
 };
 
+/** The row fields a stored booking's day span comes from. */
+export type BookingDates = Pick<ListingAttendeeRow, "start_at" | "end_at">;
+
 /** Whole-day span of a stored booking row. A row with no range, or a range
  * shorter than one day, spans one day. */
-export const bookingDurationDays = (booking: ListingAttendeeRow): number => {
+export const bookingDurationDays = (booking: BookingDates): number => {
   if (!booking.start_at || !booking.end_at) return 1;
   const ms =
     new Date(booking.end_at).getTime() - new Date(booking.start_at).getTime();
