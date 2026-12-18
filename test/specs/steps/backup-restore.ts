@@ -69,6 +69,9 @@ Given(
 
 Given(
   "the organiser has taken a backup of a Summer Concert listing with a booking for Jane Doe",
+  // Seeding, zipping the database backup, and downloading it can exceed the
+  // five-second default on a busy CI runner.
+  { timeout: 15_000 },
   async function (this: TicketsWorld): Promise<void> {
     useLocalBackupStorage(this);
     await seedListingWithBooking(this);
@@ -93,6 +96,9 @@ Given(
 // definition serves both keywords.
 Given(
   "the site is emptied and set up again",
+  // Dropping every table, re-running all migrations, and completing the setup
+  // wizard with password hashing can exceed the five-second default on CI.
+  { timeout: 15_000 },
   function (this: TicketsWorld): Promise<void> {
     return emptyAndSetUpAgain(this);
   },
@@ -100,6 +106,9 @@ Given(
 
 When(
   "the organiser restores the backup",
+  // Restoring replays the full database archive, so it needs headroom over the
+  // five-second default.
+  { timeout: 15_000 },
   async function (this: TicketsWorld): Promise<void> {
     // A real restore runs out of band, as the console task does: a whole
     // database cannot be written back inside one edge request.
