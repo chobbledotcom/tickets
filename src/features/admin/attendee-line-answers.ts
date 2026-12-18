@@ -23,7 +23,10 @@ export type LineAnswerRow = {
  * is the text that the answer has now, or null when only the original is
  * left. */
 export type KeyedLineAnswerRow = LineAnswerRow &
-  Pick<BookedLineAnswer, "bookingRowId" | "questionId" | "stringId" | "unit">;
+  Pick<
+    BookedLineAnswer,
+    "bookingRowId" | "hidden" | "questionId" | "stringId" | "unit"
+  >;
 
 /** A removed line already shows its original as the answer, not as a change. */
 const lineAnswerNotes = (answer: BookedLineAnswer): string[] => [
@@ -51,6 +54,7 @@ export const buildLineAnswerRows = async (
     return {
       answer: text ?? t("attendee_form.no_answer"),
       bookingRowId: answer.bookingRowId,
+      hidden: answer.hidden,
       name: datedTicketAnswerName(
         { answerLevel: answer.answerLevel, text: wording },
         { slot: answer, startAt: answer.startAt, unit: answer.unit },
