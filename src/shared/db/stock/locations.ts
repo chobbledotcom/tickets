@@ -9,7 +9,7 @@
 import * as v from "valibot";
 import { hmacHash } from "#crypto/hashing.ts";
 import { resultRows, type TxScope } from "#db/client.ts";
-import { readBatchPrimary, readRows } from "#db/read.ts";
+import { readBatch, readBatchPrimary, readRows } from "#db/read.ts";
 import { existsOn, recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
@@ -17,7 +17,11 @@ import {
   readStockSnapshots,
   stockSnapshotOn,
 } from "#db/stock/attribute-snapshot.ts";
-import { getLocationCapacityMap } from "#db/stock/query.ts";
+import {
+  capacityItemReads,
+  getLocationCapacityMap,
+  LOCATION_CAPACITY_COLUMNS,
+} from "#db/stock/query.ts";
 import {
   clearStockRecordLinks,
   deleteStoredRow,
@@ -30,11 +34,13 @@ import {
   saveStockAttributesOn,
   statusCommand,
 } from "#db/stock/revision-writes.ts";
-import { requestCachedTable } from "#db/table-cache.ts";
 import { deleteFrom } from "#db/write.ts";
 import { requiredMapValue } from "#fp";
 import { okResult, type Result } from "#shared/result.ts";
-import type { LocationCapacity } from "#shared/stock/calculators.ts";
+import {
+  type LocationCapacity,
+  locationCapacities,
+} from "#shared/stock/calculators.ts";
 import type {
   StockLocationSaveFailure,
   StockLocationTransition,
@@ -67,8 +73,20 @@ export type StockLocation = DecodedRowOf<"stock_locations"> & {
   readonly parentPath: string;
 };
 
+const LOCATION_LIST_COLUMNS = [
+  ...LOCATION_CAPACITY_COLUMNS,
+  "kind",
+  "name",
+  "path",
+  "revision",
+  "status",
+] as const;
+
 /** A location row with its live subtree capacity for the list page. */
-export type StockLocationWithCapacity = StockLocation & {
+export type StockLocationWithCapacity = Pick<
+  StockLocation,
+  (typeof LOCATION_LIST_COLUMNS)[number] | "code"
+> & {
   readonly capacity: LocationCapacity;
 };
 
@@ -84,20 +102,20 @@ const withPathParts = <Row extends DecodedRowOf<"stock_locations">>(
   parentPath: parentPathOf(row.path),
 });
 
-const allRows = requestCachedTable(table, "id");
-
 /** Every location in tree order with live subtree capacity, for the list page. */
 export const getAllStockLocations = async (): Promise<
   StockLocationWithCapacity[]
 > => {
-  const [rows, capacities] = await Promise.all([
-    allRows.getAll(),
-    getLocationCapacityMap(),
+  const [rows, items, links] = await readBatch([
+    from(table).pick(...LOCATION_LIST_COLUMNS),
+    ...capacityItemReads(),
   ]);
+  const capacities = locationCapacities(rows, items, links);
   return inTreeOrder(
     rows.map((row) => ({
-      ...withPathParts(row),
+      ...row,
       capacity: requiredMapValue(capacities, row.id),
+      code: codeOf(row.path),
     })),
   );
 };
@@ -106,7 +124,10 @@ export const getAllStockLocations = async (): Promise<
 export const getStockLocationCapacity = async (
   id: number,
 ): Promise<LocationCapacity> =>
-  requiredMapValue(await getLocationCapacityMap(readBatchPrimary), id);
+  requiredMapValue(
+    await getLocationCapacityMap(readBatchPrimary, new Set([id])),
+    id,
+  );
 
 /** The JSON list includes the choices stored with each location revision. */
 export const getStockLocationSnapshots = async (id?: number) =>

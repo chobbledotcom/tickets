@@ -18,18 +18,13 @@ import {
   StockScannerWordsSchema,
   stockScannerWording,
 } from "#shared/stock/scanner.ts";
+import { stockCapacityLocation } from "#test/shared/stock/stock-measure-fixtures.ts";
 
 const makeLoc = (
   id: number,
   overrides: Partial<OverloadCheckLocation> = {},
 ): OverloadCheckLocation => ({
-  id,
-  innerHeightMm: null,
-  innerLengthMm: null,
-  innerWidthMm: null,
-  maxVolumeCm3: null,
-  maxWeightG: null,
-  parentId: null,
+  ...stockCapacityLocation(id),
   path: `L${id}`,
   ...overrides,
 });
@@ -127,7 +122,7 @@ describe("shared > stock > scanner", () => {
     ];
     const siblingRes = findMoveOverload(locations, siblingItems, [], [14], 3);
     expect(siblingRes.overload).toBeNull();
-    expect(siblingRes.after.get(3)?.weightG.used).toBe(350);
+    expect(siblingRes.locationCapacity.weightG.used).toBe(350);
 
     // Moving packed-inside accessory along with parent does not double-count packed volume.
     const packedParent = makeItem(20, 4, {
@@ -159,7 +154,29 @@ describe("shared > stock > scanner", () => {
       3,
     );
     expect(packedRes.overload).toBeNull();
-    expect(packedRes.after.get(3)?.volumeCm3.used).toBe(100);
+    expect(packedRes.locationCapacity.volumeCm3.used).toBe(100);
+  });
+
+  it("warns when a move adds to a parent whose load already exceeds the API range", () => {
+    const locations = [
+      makeLoc(1, { maxWeightG: 100 }),
+      makeLoc(2, { parentId: 1 }),
+      makeLoc(3),
+    ];
+    const items = [
+      makeItem(1, 1, {
+        quantity: 10_000_000,
+        trackingMode: "bulk",
+        weightG: 1_000_000_000,
+      }),
+      makeItem(2, 3, { weightG: 1 }),
+    ];
+    const move = findMoveOverload(locations, items, [], [2], 2);
+    expect(move.overload).toMatchObject({
+      locationId: 1,
+      projectedWeightG: Number.MAX_SAFE_INTEGER,
+    });
+    expect(move.locationCapacity.weightG.used).toBe(1);
   });
 
   it("partitions reachable kit accessories across movable and all four skip reasons, deduplicating diamond DAGs", () => {
