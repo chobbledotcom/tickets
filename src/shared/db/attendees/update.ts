@@ -22,7 +22,7 @@ import {
   type TxScope,
   useTransaction,
 } from "#db/client.ts";
-import { executeBatchOn } from "#db/on-tx.ts";
+import { executeBatchOn, executeOn } from "#db/on-tx.ts";
 import { records } from "#db/record-table.ts";
 import { equal, notEqual, plus, valued } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
@@ -100,18 +100,18 @@ export const updateAttendeePII = async (
 export const recomputeListingBookingRanges = async (
   listingId: number,
   durationDays: number,
+  tx?: TxScope,
 ): Promise<void> => {
   const duration = clampDurationDays(durationDays);
-  await execute(
-    update(tables.listing_attendees, (line) => ({
-      endAt: valued<string>(
-        sql`REPLACE(datetime(${line.startAt}, '+' || ${duration} || ' days'), ' ', 'T') || '.000Z'`,
-      ),
-    })).where((line) => [
-      equal(line.listingId, listingId),
-      notEqual(line.startAt, null),
-    ]),
-  );
+  const statement = update(tables.listing_attendees, (line) => ({
+    endAt: valued<string>(
+      sql`REPLACE(datetime(${line.startAt}, '+' || ${duration} || ' days'), ' ', 'T') || '.000Z'`,
+    ),
+  })).where((line) => [
+    equal(line.listingId, listingId),
+    notEqual(line.startAt, null),
+  ]);
+  await executeOn(statement, tx);
 };
 
 /** A booking's day range as [start, end) YYYY-MM-DD strings (day-aligned —
