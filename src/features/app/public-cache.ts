@@ -18,6 +18,7 @@ import {
   currentRequestStore,
   getCurrentCsrfToken,
   getLocale,
+  openingRevisionOrNull,
   writeRequestField,
 } from "#shared/request-context.ts";
 
@@ -62,18 +63,17 @@ const notModified = (
   validator,
 });
 
-/** A private response or an incomplete settings read cannot prove a revision. */
+/** Only anonymous, successful pages can reuse the opening revision. */
 const shareableRevisionOrNull = (response: Response): string | null => {
-  const opening = currentRequestStore()?.publicPageOpening;
+  const revision = openingRevisionOrNull();
   if (
-    opening === "pending" ||
     response.status !== 200 ||
     response.headers.has("set-cookie") ||
     getCurrentCsrfToken()
   ) {
     return null;
   }
-  return opening?.revision ?? null;
+  return revision;
 };
 
 const tagContext = (variant: string, revision: string) =>
@@ -129,6 +129,7 @@ export const servePublicPage = async (
   const context =
     check === "pending" ? tagContext(variant, revision) : check.context;
   const validator = { deadline, tag: publicPageTag(context, deadline) };
+  currentRequestStore()?.saveVerifiedHomeMenu?.();
   return condition?.trim() === "*"
     ? notModified(validator, maintain)
     : { maintain, response, validator };

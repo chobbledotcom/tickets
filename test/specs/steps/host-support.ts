@@ -14,11 +14,11 @@ import {
 } from "#test/specs/support/attendee-images.ts";
 import {
   adminBrowser,
-  ORGANISER,
   openAdminPage,
   rememberBrowser,
   scenarioBrowser,
 } from "#test/specs/support/browser.ts";
+import { expectFlashBanner } from "#test/specs/support/flash.ts";
 import {
   HOST_ADDRESS,
   hostCannotTakeMessages,
@@ -34,7 +34,6 @@ import { managerBrowser } from "#test/specs/support/staff-accounts.ts";
 import {
   requiredWorldValue,
   type TicketsWorld,
-  whatTheyWereTold,
 } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { Given, Then, When } from "#test-utils/cucumber.ts";
@@ -248,23 +247,28 @@ Then(
 Then(
   "the owner is told the message was sent",
   function (this: TicketsWorld): void {
-    assertStringIncludes(whatTheyWereTold(this, ORGANISER), SENT);
+    expectFlashBanner(scenarioBrowser(this), SUPPORT_PAGE, "success", SENT);
   },
 );
 
 Then(
   "the owner is told it could not be sent",
   function (this: TicketsWorld): void {
-    const told = whatTheyWereTold(this, ORGANISER);
-    assertStringIncludes(told, MESSAGE_SEND_FAILED);
-    assert(!told.includes(SENT));
+    const browser = scenarioBrowser(this);
+    expectFlashBanner(browser, SUPPORT_PAGE, "error", MESSAGE_SEND_FAILED);
+    assert(!browser.pageText.includes(SENT));
   },
 );
 
 Then(
   "the owner is told to enter a message",
   function (this: TicketsWorld): void {
-    assertStringIncludes(whatTheyWereTold(this, ORGANISER), ENTER_A_MESSAGE);
+    expectFlashBanner(
+      scenarioBrowser(this),
+      SUPPORT_PAGE,
+      "error",
+      ENTER_A_MESSAGE,
+    );
   },
 );
 

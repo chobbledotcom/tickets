@@ -11,6 +11,7 @@ import { t } from "#i18n";
 import { REGISTRATION_CLOSED_SUBMIT_MESSAGE } from "#routes/public/types.ts";
 import { closesOn } from "#test/specs/support/booking-closes.ts";
 import { openAsNewcomer } from "#test/specs/support/browser.ts";
+import { expectFlashBanner } from "#test/specs/support/flash.ts";
 import { whyValueCannotBeSent } from "#test/specs/support/form-controls/rules.ts";
 import {
   listingNamed,
@@ -87,6 +88,7 @@ Then(
   "the customer opening the {word} page is told registration is closed",
   async function (this: TicketsWorld, name: string): Promise<void> {
     const browser = await openBookingPage(listingNamed(this, name));
+    expect(browser.answered).toBe(200);
     assertStringIncludes(
       browser.pageText,
       t("public.ticket.registration_closed"),
@@ -98,6 +100,7 @@ Then(
   "the page offers no way to book",
   async function (this: TicketsWorld): Promise<void> {
     const browser = await openBookingPage(listingNamed(this, "Trip"));
+    expect(browser.answered).toBe(200);
     assert(!browser.currentHtml.includes("Continue"));
   },
 );
@@ -140,12 +143,13 @@ const tripRowOn = (html: string, mugField: string): string => {
 Then(
   "the page selling both says the Trip is closed",
   async function (this: TicketsWorld): Promise<void> {
-    const { currentHtml } = await openTripAndMugPage(this);
+    const browser = await openTripAndMugPage(this);
+    expect(browser.answered).toBe(200);
     const mugField = `name="${quantityFieldName(
       listingNamed(this, "Mug").id,
     )}"`;
     assertStringIncludes(
-      tripRowOn(currentHtml, mugField),
+      tripRowOn(browser.currentHtml, mugField),
       t("public.registration_closed"),
     );
   },
@@ -155,7 +159,9 @@ Then(
   "the page still lets the customer book the Mug",
   async function (this: TicketsWorld): Promise<void> {
     const browser = await openTripAndMugPage(this);
+    expect(browser.answered).toBe(200);
     const mug = listingNamed(this, "Mug");
+    assertStringIncludes(browser.pageText, mug.name);
     expect(
       whyValueCannotBeSent(browser.currentHtml, quantityFieldName(mug.id), "1"),
     ).toBeNull();
@@ -165,7 +171,9 @@ Then(
 Then(
   "the page selling both is closed to booking",
   async function (this: TicketsWorld): Promise<void> {
-    const { currentHtml } = await openTripAndMugPage(this);
+    const browser = await openTripAndMugPage(this);
+    expect(browser.answered).toBe(200);
+    const { currentHtml } = browser;
     assertStringIncludes(currentHtml, t("public.ticket.registration_closed"));
     // Closed to booking means nothing to book with: no count for either
     // thing, and no button to send anything.
@@ -183,8 +191,10 @@ Then(
 Then(
   "the customer is told registration closed while they were submitting",
   function (this: TicketsWorld): void {
-    assertStringIncludes(
-      sentOrder(this).browser.pageText,
+    expectFlashBanner(
+      sentOrder(this).browser,
+      "/ticket/",
+      "error",
       REGISTRATION_CLOSED_SUBMIT_MESSAGE,
     );
   },

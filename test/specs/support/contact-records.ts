@@ -5,6 +5,7 @@
  * the story names and lets the site work that code out.
  */
 
+import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { base64ToBase64Url } from "#crypto/utils.ts";
 import {
@@ -21,6 +22,7 @@ import type {
   ReadAboutOneThing,
   TicketsWorld,
 } from "#test/specs/support/world.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { controlsIn } from "#test-utils/test-browser/forms.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
@@ -86,7 +88,11 @@ export const openRecord: ReadAboutOneThing<TestBrowser> = async (
     ["contact-record", "record-put-right"],
     recordPath(code),
   );
-  return openAdminPage(world, recordPath(code));
+  const browser = await openAdminPage(world, recordPath(code));
+  expect(browser.answered).toBe(200);
+  expectIncludesAll(browser.currentHtml, ["Contact record", code]);
+  assert(!browser.currentHtml.includes('class="entity-tabs"'));
+  return browser;
 };
 
 /** The boxes on the page, by the words this file uses for them. */

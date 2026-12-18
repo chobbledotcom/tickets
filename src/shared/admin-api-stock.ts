@@ -189,11 +189,11 @@ const stockResource = <
   Status extends v.GenericSchema,
   const Target extends keyof typeof STOCK_SYSTEM.targets,
   TransitionBody extends v.GenericSchema,
-  Extra extends v.ObjectEntries = Record<never, never>,
+  Extra extends v.ObjectEntries,
   ExtraBody extends Parameters<typeof apiBodyPair>[0] = Record<never, never>,
 >(spec: {
   extraBodyFields?: ExtraBody;
-  extraRow?: Extra;
+  extraRow: Extra;
   fields: Specs;
   status: Status;
   target: Target;
@@ -209,7 +209,6 @@ const stockResource = <
     },
     UPDATE_READS_REVISION,
   );
-  const extra = (spec.extraRow ?? {}) as Extra;
   return {
     api: {
       access: [
@@ -230,7 +229,7 @@ const stockResource = <
     } as const,
     row: idRow({
       ...fieldViews(views, "create"),
-      ...extra,
+      ...spec.extraRow,
       attribute_option_ids: v.optional(v.array(PositiveWholeNumber)),
       revision: RevisionSchema,
       scan_token: StockScanTokenSchema,
@@ -263,6 +262,8 @@ const itemResource = stockResource({
       update: v.never(FORBIDDEN_LISTING_ID_MESSAGE),
     },
   },
+  // The entry limit does not apply to batches already in stock.
+  extraRow: { quantity: v.optional(integerAtLeast(0)) },
   fields: STOCK_SYSTEM.fields.item,
   status: StockItemStatusSchema,
   target: "stock_item",

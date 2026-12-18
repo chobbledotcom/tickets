@@ -1,14 +1,7 @@
-import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { queryOne } from "#db/client.ts";
-import {
-  hashEmail,
-  isHashUnsubscribed,
-  unsubscribeHash,
-} from "#db/contact-preferences.ts";
+import { hashEmail, isHashUnsubscribed } from "#db/contact-preferences.ts";
 import { settings } from "#db/settings.ts";
-import { sql } from "#db/sql.ts";
 import { resetI18nForTest, t } from "#i18n";
 import { handleRequest } from "#routes";
 import { signCsrfToken } from "#shared/csrf.ts";
@@ -31,51 +24,11 @@ const postUnsubscribe = async (
   );
 };
 
-/** Whether a contact_preferences row exists for the hash at all. Every
- * production read answers the same for "no row" and "a zeroed row", and the
- * forget pin's claim is precisely that the row is gone. */
-const rowExists = async (hash: string): Promise<boolean> =>
-  (await queryOne<{ present: number }>(
-    sql`SELECT 1 AS present FROM contact_preferences WHERE contact_hash = ${hash}`,
-  )) !== null;
-
-// The GET renders and POST actions are told in the customer's terms by the
-// story `attendees.asking-to-be-left-alone`; these pins own the direct
-// coverage of each branch, which a Cucumber journey may never be the only
-// cover of.
+// Sits beside `@story:attendees.asking-to-be-left-alone`, which owns the
+// customer's GET renders and POST actions; these own the website-title render,
+// I18N_REPLACEMENTS rebrand, and crafted POST guards.
 describeWithEnv("routes (unsubscribe)", { db: true }, () => {
   describe("GET /unsubscribe", () => {
-    it("shows the subscribed state for a known hash", async () => {
-      const hash = await hashEmail("reader@example.com");
-      const response = await getUnsubscribe(
-        `?email=${encodeURIComponent(hash)}`,
-      );
-      await expectHtmlResponse(
-        response,
-        200,
-        "Email preferences",
-        "currently subscribed",
-        "Unsubscribe",
-        "Delete my data",
-        "one-way code",
-        "Other contact details from past orders",
-      );
-    });
-
-    it("shows the unsubscribed state once opted out", async () => {
-      const hash = await hashEmail("gone@example.com");
-      await unsubscribeHash(hash);
-      const response = await getUnsubscribe(
-        `?email=${encodeURIComponent(hash)}`,
-      );
-      await expectHtmlResponse(response, 200, "unsubscribed", "Resubscribe");
-    });
-
-    it("explains an invalid link with no hash", async () => {
-      const response = await getUnsubscribe();
-      await expectHtmlResponse(response, 200, "invalid or incomplete");
-    });
-
     it("includes the website title when one is set", async () => {
       settings.setForTest({ website_title: "Acme Tickets" });
       const response = await getUnsubscribe();
@@ -88,64 +41,6 @@ describeWithEnv("routes (unsubscribe)", { db: true }, () => {
   });
 
   describe("POST /unsubscribe", () => {
-    it("unsubscribes the hash and confirms with an info flash", async () => {
-      const hash = await hashEmail("leaver@example.com");
-      const response = await postUnsubscribe({
-        action: "unsubscribe",
-        email: hash,
-      });
-      // The redirect carries the hash back, so the page still knows them.
-      expectRedirect(
-        response,
-        "/unsubscribe",
-        `email=${encodeURIComponent(hash)}`,
-      );
-      expect(await isHashUnsubscribed(hash)).toBe(true);
-
-      const followed = await followRedirectWithFlash(response, handleRequest);
-      const html = await expectHtmlResponse(
-        followed,
-        200,
-        t("unsubscribe.unsubscribed_flash"),
-      );
-      assertStringIncludes(html, 'class="info"');
-      assert(!html.includes('class="success"'));
-    });
-
-    it("resubscribes the hash and confirms with a success flash", async () => {
-      const hash = await hashEmail("returner@example.com");
-      await unsubscribeHash(hash);
-      const response = await postUnsubscribe({
-        action: "resubscribe",
-        email: hash,
-      });
-      expectRedirect(
-        response,
-        "/unsubscribe",
-        `email=${encodeURIComponent(hash)}`,
-      );
-      expect(await isHashUnsubscribed(hash)).toBe(false);
-
-      const followed = await followRedirectWithFlash(response, handleRequest);
-      const html = await expectHtmlResponse(
-        followed,
-        200,
-        t("unsubscribe.resubscribed_flash"),
-      );
-      assertStringIncludes(html, 'class="success"');
-      assert(!html.includes('class="info"'));
-    });
-
-    it("forgetting deletes the contact row outright", async () => {
-      const hash = await hashEmail("forgetme@example.com");
-      await unsubscribeHash(hash);
-      expect(await rowExists(hash)).toBe(true);
-
-      const response = await postUnsubscribe({ action: "forget", email: hash });
-      expectRedirect(response, "/unsubscribe");
-      expect(await rowExists(hash)).toBe(false);
-    });
-
     it("explains a POST with no hash instead of acting", async () => {
       // Unreachable through the rendered page (its forms always carry the
       // hash), so this stays a direct contract with no story scenario.

@@ -2,7 +2,7 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { defaultEmailTemplate } from "#templates/email/defaults.ts";
 import type { EmailContent } from "#templates/email/shared.ts";
-import { ORGANISER, openAdminPage } from "#test/specs/support/browser.ts";
+import { openAdminPage, scenarioBrowser } from "#test/specs/support/browser.ts";
 import { settingsCopy } from "#test/specs/support/email-provider.ts";
 import {
   BOXES_WITH_A_DEFAULT,
@@ -17,10 +17,10 @@ import {
   wordingKeptFor,
   wordingTheBoxesWouldSend,
 } from "#test/specs/support/email-wording.ts";
+import { expectFormFlashBanner } from "#test/specs/support/flash.ts";
 import {
   requiredWorldValue,
   type TicketsWorld,
-  whatTheyWereTold,
 } from "#test/specs/support/world.ts";
 import { Given, Then, When } from "#test-utils/cucumber.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
@@ -151,12 +151,26 @@ Then(
   },
 );
 
+const TEMPLATE_SAVED_COPY: Record<WhichEmail, string> = {
+  admin: "Admin notification email template updated",
+  confirmation: "Confirmation email template updated",
+};
+
 Then(
   "the {word} email is kept exactly as it was written",
   async function (this: TicketsWorld, which: WhichEmail): Promise<void> {
+    const email = WHICH_EMAIL[which];
+    const told = expectFormFlashBanner(
+      scenarioBrowser(this),
+      `settings-email-tpl-${email}`,
+      templatePagePath(email),
+      "success",
+      TEMPLATE_SAVED_COPY[email],
+    );
+    expect(told).toBe(TEMPLATE_SAVED_COPY[email]);
     // Whatever the last table said, read back out of the store. Comparing all
     // three parts at once means a subject kept without its bodies fails.
-    expect(await wordingKeptFor(WHICH_EMAIL[which])).toEqual(
+    expect(await wordingKeptFor(email)).toEqual(
       requiredWorldValue(this.wordingWritten, "the wording written"),
     );
   },
@@ -188,9 +202,12 @@ Then(
 Then(
   "the owner is told the template syntax is wrong",
   function (this: TicketsWorld): void {
-    assertStringIncludes(
-      whatTheyWereTold(this, ORGANISER),
-      "Invalid template syntax",
+    expectFormFlashBanner(
+      scenarioBrowser(this),
+      "settings-email-tpl-confirmation",
+      templatePagePath("confirmation"),
+      "error",
+      "Invalid template syntax in subject",
     );
   },
 );

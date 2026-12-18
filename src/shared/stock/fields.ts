@@ -7,6 +7,7 @@
 import type { FieldsInput, FormField } from "#shared/rest/field-specs.ts";
 import {
   MAX_DIMENSION_MM,
+  MAX_STOCK_QUANTITY,
   MAX_WEIGHT_G,
   STOCK_ITEM_DEFAULTS,
   StockItemKindSchema,
@@ -175,6 +176,7 @@ export const STOCK_ITEM_FIELDS = [
     key: "quantity",
     kind: "count",
     label: "stock.item.quantity",
+    max: MAX_STOCK_QUANTITY,
     section: ITEM_PLACE,
   },
   {

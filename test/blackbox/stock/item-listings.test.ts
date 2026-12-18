@@ -46,15 +46,21 @@ describeWithEnv("blackbox > stock item listing links", { db: true }, () => {
     });
     const cables = await addBulkItem(room);
 
-    const first = await room.api.post(`${PATH}/${cables.id}/listings`, {
+    const path = `${PATH}/${cables.id}/listings`;
+    const refused = await room.api.post(path, {
       listing_id: room.listing.id,
-      quantity_required: 2,
+      quantity_required: 10_001,
+    });
+    expect(refused.status).toBe(400);
+    const first = await room.api.post(path, {
+      listing_id: room.listing.id,
+      quantity_required: 10_000,
     });
     expect(first.status).toBe(201);
     expect(first.body).toEqual({
       listing: {
         listing_id: room.listing.id,
-        quantity_required: 2,
+        quantity_required: 10_000,
         stock_item_id: cables.id,
       },
     });
@@ -73,6 +79,11 @@ describeWithEnv("blackbox > stock item listing links", { db: true }, () => {
     });
     expect(errorOf(duplicate)).toEqual(linkRefusal("listing_already_attached"));
 
+    const tooMany = await room.api.put(`${path}/${room.listing.id}`, {
+      quantity_required: 10_001,
+    });
+    expect(tooMany.status).toBe(400);
+
     // GET lists all linked listings sorted by listing_id.
     const listed = await room.api.get(`${PATH}/${cables.id}/listings`);
     expect(listed.status).toBe(200);
@@ -80,7 +91,7 @@ describeWithEnv("blackbox > stock item listing links", { db: true }, () => {
       listings: [
         {
           listing_id: room.listing.id,
-          quantity_required: 2,
+          quantity_required: 10_000,
           stock_item_id: cables.id,
         },
         {
@@ -304,7 +315,7 @@ describeWithEnv("blackbox > stock item listing links", { db: true }, () => {
     // Invalid quantity redirects with error flash.
     const badQty = await room.app.submitPage(initial, `${itemUrl}/listings`, {
       listingId: String(room.listing.id),
-      quantityRequired: "0",
+      quantityRequired: "10001",
     });
     expect(badQty.status).toBe(302);
     expect((await room.app.get(badQty.location ?? "")).html).toContain(

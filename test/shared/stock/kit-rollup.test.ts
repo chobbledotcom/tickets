@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { byId } from "#fp";
-import { kitRollupFor, kitsOf } from "#shared/stock/kit-rollup.ts";
+import { kitReadinessFor, kitRollupFor } from "#shared/stock/kit-rollup.ts";
 import {
   stockKitLink,
   stockMeasureItem,
@@ -116,6 +116,31 @@ describe("stock kit rollup", () => {
     });
   });
 
+  it("raises an error when four valid links produce an unsafe kit count", () => {
+    const items = byId(
+      [1, 2, 3, 4, 5].map((id) =>
+        stockMeasureItem(id, { trackingMode: "bulk" }),
+      ),
+    );
+    const links = [1, 2, 3, 4].map((id) =>
+      stockKitLink(id, id + 1, { quantityRequired: 10_000 }),
+    );
+    expect(
+      kitRollupFor(2, items, links, false).readiness.blocking,
+    ).toContainEqual(
+      expect.objectContaining({
+        itemId: 5,
+        requiredQuantity: 1_000_000_000_000,
+      }),
+    );
+    const message =
+      "The kit quantity for stock item 5 exceeds the safe integer limit";
+    expect(() => kitRollupFor(1, items, links, false)).toThrow(message);
+    expect(() => kitReadinessFor(items, links, false)([{ id: 1 }])).toThrow(
+      message,
+    );
+  });
+
   it("shows a kit as short when it needs an item that is tracked one by one more than once", () => {
     const root = stockMeasureItem(1, { weightG: 1000 });
     const trays = stockMeasureItem(2, {
@@ -161,6 +186,8 @@ describe("stock kit rollup", () => {
     ];
     const rollup = (quantity: number) =>
       kitRollupFor(1, byId([root, bag, { ...cables, quantity }]), links, false);
+    const readiness = kitReadinessFor(byId([bag, cables]), links, false);
+    expect(readiness([root]).get(1)).toBe("complete");
     const full = rollup(2);
     expect(full.weightG.total).toBe(7000);
     expect(full.readiness).toEqual({
@@ -274,8 +301,9 @@ describe("stock kit rollup", () => {
       };
     });
 
-    const kits = kitsOf(items, links, false);
-    const kinds = [...items.keys()].map((id) => kits.readiness(id).kind);
+    const readiness = kitReadinessFor(items, links, false);
+    const states = readiness(items.values());
+    const kinds = [...states.values()];
     const readsForAll = reads.parent;
 
     // One pass groups the links. The work does not grow with the items.
@@ -286,14 +314,15 @@ describe("stock kit rollup", () => {
     expect(kinds.filter((kind) => kind === "no_accessories")).toHaveLength(
       items.size - kitCount,
     );
+    const relaxed = kitReadinessFor(items, links, true)(items.values());
     for (const id of [1, 2, 7, 1000]) {
-      expect(kits.readiness(id)).toEqual(
-        kitRollupFor(id, items, links, false).readiness,
+      expect(states.get(id)).toBe(
+        kitRollupFor(id, items, links, false).readiness.kind,
       );
-      expect(kits.rollup(id)).toEqual(kitRollupFor(id, items, links, false));
+      expect(relaxed.get(id)).toBe(
+        kitRollupFor(id, items, links, true).readiness.kind,
+      );
     }
-    expect(kits.readiness(999_999)).toEqual(
-      kitRollupFor(999_999, items, links, false).readiness,
-    );
+    expect(readiness([{ id: 999_999 }]).get(999_999)).toBe("no_accessories");
   });
 });

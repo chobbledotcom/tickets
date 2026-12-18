@@ -27,7 +27,7 @@ export type PublicListingsNav =
 
 /** Everything {@link PublicNav} renders: the settings-driven page flags, the
  *  news and reviews flags, the Listings/category nav state, and the site-pages
- *  tree (built per request by `publicNavProps`, site-nav.ts). */
+ *  tree. The template translates the fixed labels for each request. */
 export type PublicNavProps = {
   hasTerms: boolean;
   hasContact: boolean;

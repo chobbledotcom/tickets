@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { afterEach, beforeEach, it } from "@std/testing/bdd";
+import { identity, mapBy, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { configureSite, type SitePlan } from "#scripts/preview/configure.ts";
 import {
@@ -11,15 +12,21 @@ import {
   PREVIEW_LISTINGS_PAGE,
   PREVIEW_PAGE,
   PREVIEW_ROOT_CATEGORIES,
+  PREVIEW_STOCK_ACCESSORIES,
   PREVIEW_STOCK_ITEMS,
   PREVIEW_STOCK_LISTINGS,
   PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
 import { seedSite } from "#scripts/preview/seed.ts";
-import { createSiteClient } from "#scripts/preview/site-client.ts";
+import {
+  createSiteClient,
+  transportFor,
+} from "#scripts/preview/site-client.ts";
 import type { Pace } from "#scripts/preview/steps.ts";
 import { planStatusTrail } from "#scripts/preview/warehouse.ts";
+import { adminApiList } from "#shared/admin-api-client.ts";
 import { serviceExamples } from "#shared/admin-api-example/service-fixtures.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { codeOf, depthOf, inTreeOrder } from "#shared/stock/hierarchy.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
@@ -201,6 +208,8 @@ describeWithEnv(
         t("stock.listings.attach"),
         t("stock.kit.accessories_heading"),
         "CBL-XLR",
+        "MIC-01",
+        "12 on hand, 13 needed",
         "STND-01",
       ]);
 
@@ -216,6 +225,7 @@ describeWithEnv(
         t("stock.kit.parents_heading"),
         "PA-01",
         "AMP-01",
+        "MIC-01",
       ]);
 
       const ampHref = (await owner.get("/admin/stock/items")).html.match(
@@ -312,47 +322,38 @@ describeWithEnv(
       const client = createSiteClient(ORIGIN, inProcess);
       await client.submit("/admin/", PLAN.owner, "/admin/login");
       const csrf = await client.csrfToken("/admin/stock/items");
-      const itemsBody = (await client.json("GET", "/api/admin/stock-items"))
-        .body as {
-        "stock-items": {
-          id: number;
-          name: string;
-          revision: number;
-          sku: string;
-        }[];
-      };
-      const listingsBody = (await client.json("GET", "/api/admin/listings"))
-        .body as { listings: { id: number; name: string }[] };
-      const itemBySku = new Map(
-        itemsBody["stock-items"].map((item) => [item.sku, item]),
+      const transport = transportFor(client, csrf);
+      const { "stock-items": items } = await adminApiList(
+        transport,
+        ADMIN_API_RESOURCES["stock-items"],
       );
-      const listingByName = new Map(
-        listingsBody.listings.map((listing) => [listing.name, listing.id]),
+      const { listings: shows } = await adminApiList(
+        transport,
+        ADMIN_API_RESOURCES.listings,
       );
-      const pa = itemBySku.get("PA-01")!;
-      const amp = itemBySku.get("AMP-01")!;
-      const cables = itemBySku.get("CBL-XLR")!;
-      const bigShowId = listingByName.get("Big Show")!;
-      const acousticId = listingByName.get("Acoustic Night")!;
-
-      for (const [path, confirmIdentifier] of [
-        [
-          `/api/admin/stock-items/${cables.id}/listings/${bigShowId}`,
-          "Big Show",
-        ],
-        [
-          `/api/admin/stock-items/${cables.id}/listings/${acousticId}`,
-          "Acoustic Night",
-        ],
-        [
-          `/api/admin/stock-items/${pa.id}/accessories/${cables.id}`,
-          cables.name,
-        ],
-        [
-          `/api/admin/stock-items/${amp.id}/accessories/${cables.id}`,
-          cables.name,
-        ],
-      ] as const) {
+      const itemBySku = mapBy("sku", identity<(typeof items)[number]>)(items);
+      const listingByName = mapBy(
+        "name",
+        (show: (typeof shows)[number]) => show.id,
+      )(shows);
+      const amp = requiredMapValue(itemBySku, "AMP-01");
+      const cables = requiredMapValue(itemBySku, "CBL-XLR");
+      const itemsPath = "/api/admin/stock-items";
+      const listings = PREVIEW_STOCK_LISTINGS.filter(
+        (link) => link.itemSku === cables.sku,
+      ).map(({ listingName }) => {
+        const id = requiredMapValue(listingByName, listingName);
+        const path = `${itemsPath}/${cables.id}/listings/${id}`;
+        return [path, listingName] as const;
+      });
+      const kits = PREVIEW_STOCK_ACCESSORIES.filter(
+        (link) => link.accessorySku === cables.sku,
+      ).map(({ parentSku }) => {
+        const { id } = requiredMapValue(itemBySku, parentSku);
+        const path = `${itemsPath}/${id}/accessories/${cables.id}`;
+        return [path, cables.name] as const;
+      });
+      for (const [path, confirmIdentifier] of [...listings, ...kits]) {
         const detached = await client.json(
           "DELETE",
           path,
@@ -364,7 +365,7 @@ describeWithEnv(
       for (const item of [cables, amp]) {
         const retired = await client.json(
           "POST",
-          `/api/admin/stock-items/${item.id}/transition`,
+          `${itemsPath}/${item.id}/transition`,
           { event: "retire", revision: item.revision },
           csrf,
         );
@@ -387,6 +388,7 @@ describeWithEnv(
         "Warning: Listing link CBL-XLR -> Acoustic Night skipped while a stock item is retired.",
         "Warning: Kit link PA-01 -> CBL-XLR skipped while a stock item is retired.",
         "Warning: Kit link AMP-01 -> CBL-XLR skipped while a stock item is retired.",
+        "Warning: Kit link MIC-01 -> CBL-XLR skipped while a stock item is retired.",
       ]);
     });
 

@@ -282,9 +282,10 @@ their medians and call the result an end-to-end production observation.
   migration history and build markers. It also gets the settings for the
   route and their version. After a migration or history repair, the page
   reads the settings again.
-- A public `GET /` without `If-None-Match` takes three database calls on a
-  current, idle site. The first call reads the revision with the settings.
-  The second gets the menu and image names. The last checks the revision
-  again. A valid tag still needs only one revision read.
+- On a current, idle site, a public `GET /` reads the revision with the
+  settings. It checks the revision again after the page renders. These two
+  calls suffice when the server has the menu and image URLs for that revision.
+  A cold start or a change to the revision adds one call for both. A valid
+  tag still needs only one revision read.
 - Production startup logs still report runtime/bundle load, request wait, boot
   setup, and Sentry separately.

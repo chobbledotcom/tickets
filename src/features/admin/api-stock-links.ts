@@ -28,6 +28,7 @@ import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
 import { DeleteBodySchema } from "#shared/admin-api-resources.ts";
 import { stockItemApi } from "#shared/admin-api-stock.ts";
+import { camelCaseKeys } from "#shared/column-names.ts";
 import {
   stockItemAccessoryRefusals,
   stockItemListingRefusals,
@@ -41,10 +42,7 @@ import {
 } from "#shared/rest/record-command.ts";
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import type { Result } from "#shared/result.ts";
-import {
-  kitOptionsFromWire,
-  type StockAccessoryFailure,
-} from "#shared/stock/accessories.ts";
+import type { StockAccessoryFailure } from "#shared/stock/accessories.ts";
 import type { StockItemListingFailure } from "#shared/stock/item-listings.ts";
 import { wireKitSummary } from "#shared/stock/wire.ts";
 
@@ -258,20 +256,13 @@ export const stockItemLinkApi = {
     >({
       child: "accessories",
       create: (itemId, parsed) =>
-        attachStockItemAccessory(itemId, {
-          accessoryItemId: parsed.accessory_item_id,
-          ...kitOptionsFromWire(parsed),
-        }),
+        attachStockItemAccessory(itemId, camelCaseKeys(parsed)),
       detach: kitLinkOps.detachConfirmed,
       label: "Accessory name",
       refusals: stockItemAccessoryRefusals,
       responseKey: "accessory",
       update: (itemId, accessoryId, parsed) =>
-        updateStockItemAccessory(
-          itemId,
-          accessoryId,
-          kitOptionsFromWire(parsed),
-        ),
+        updateStockItemAccessory(itemId, accessoryId, camelCaseKeys(parsed)),
     }),
     listings: itemChildHandlers<
       "listings",

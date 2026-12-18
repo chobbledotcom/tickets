@@ -239,6 +239,7 @@ const forgettingTheEmail =
 export const organiserForgetsAStranger =
   forgettingTheEmail("nobody@example.com");
 
-/** The organiser presses delete having typed nothing at all. The box is not a
- * required one, so this is a send a real browser would let them make. */
-export const organiserForgetsNobodyInParticular = forgettingTheEmail("");
+/** The organiser presses delete having typed only spaces. The box is not a
+ * required one, so a real browser lets this send through, and trimming must
+ * still reject it as blank. */
+export const organiserForgetsNobodyInParticular = forgettingTheEmail("   ");

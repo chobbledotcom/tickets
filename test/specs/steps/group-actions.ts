@@ -1,4 +1,6 @@
+import { assert } from "@std/assert";
 import { expect } from "@std/expect";
+import { t } from "#i18n";
 import { ORGANISER, openAdminPage } from "#test/specs/support/browser.ts";
 import {
   findOrCreateGroup,
@@ -14,6 +16,11 @@ import { deactivateTestListing } from "#test-utils/db-helpers/listings.ts";
 /** The group whose Actions tab was opened, so the `Then` steps can build
  *  the action-link hrefs from its id rather than parsing the browser URL. */
 const actionsGroup = new WeakMap<TicketsWorld, string>();
+
+const ACTION_DESC_KEYS = {
+  deactivate: "group_actions.action_deactivate_group_desc",
+  reactivate: "group_actions.action_reactivate_group_desc",
+} as const;
 
 Given(
   "the site has a group called {string} with no listings",
@@ -34,6 +41,7 @@ When(
   async function (this: TicketsWorld, groupName: string): Promise<void> {
     const group = await groupNamed(groupName);
     const browser = await openAdminPage(this, groupActionsPath(group.id));
+    expect(browser.answered).toBe(200);
     this.things.remember("browser", ORGANISER, browser);
     actionsGroup.set(this, groupName);
   },
@@ -50,6 +58,12 @@ const assertOffered = async (
   const browser = world.things.require("browser", ORGANISER);
   const href = groupActionPath(action)(group.id);
   expect(browser.links.some((l) => l.href === href)).toBe(expected);
+  if (!expected) assert(!browser.currentHtml.includes(href));
+  if (action !== "duplicate") {
+    expect(browser.pageText.includes(t(ACTION_DESC_KEYS[action]))).toBe(
+      expected,
+    );
+  }
 };
 
 Then(

@@ -6,7 +6,6 @@ import { getEffectiveDomain } from "#shared/config.ts";
 import {
   seedDraft,
   seedListingWithAttendees,
-  seedMarketingDraftWithUnsubscriber,
   seedSingleAttendeeListing,
   useResend,
 } from "#test/integration/server/bulk-email/helpers.ts";
@@ -186,38 +185,6 @@ describeWithEnv("server bulk email > preview", { db: true }, () => {
       );
     });
 
-    it("shows the picture in the message preview", async () => {
-      useResend();
-      const image = await makeImage("Poster");
-      const listing = await seedSingleAttendeeListing();
-      const html = await postPreviewHtml({
-        body: `![Poster](img#${image.id})`,
-        listingId: String(listing.id),
-        subject: "Big news",
-      });
-      // The page resolves the reference to the picture's address on the site.
-      assertStringIncludes(html, `src="/image/${image.filename}"`);
-    });
-
-    it("keeps a reference inside code as code in the mailto draft", async () => {
-      useResend();
-      const image = await makeImage("Poster");
-      const listing = await seedSingleAttendeeListing();
-      const html = await postPreviewHtml({
-        body: `Write \`![Poster](img#${image.id})\` by hand: ![Poster](img#${image.id})`,
-        listingId: String(listing.id),
-        subject: "Big news",
-      });
-      // The code span is text the owner wrote as code, so the draft keeps it
-      // written. The real reference still names the picture's address.
-      expectIncludesAll(html, [
-        encodeURIComponent(`Write \`![Poster](img#${image.id})\` by hand:`),
-        encodeURIComponent(
-          `![Poster](https://${getEffectiveDomain()}/image/${image.filename})`,
-        ),
-      ]);
-    });
-
     it("omits the address list when there are no recipients", async () => {
       useResend();
       const html = await staleListingDraftHtml();
@@ -253,41 +220,6 @@ describeWithEnv("server bulk email > preview", { db: true }, () => {
         "1 recipient",
       ]);
       assert(!html.includes("1 recipients"));
-    });
-
-    /**
-     * The skipped-count the preview only renders when somebody is being left
-     * out. The story `attendees.writing-to-the-people-who-booked` tells the
-     * same thing in the owner's terms; this owns the direct cover of the
-     * branch, which a Cucumber journey may never be the only one of.
-     */
-    it("notes how many unsubscribed recipients are skipped", async () => {
-      useResend();
-      await seedMarketingDraftWithUnsubscriber();
-      const html = await getPreviewHtml();
-      expectIncludesAll(html, [
-        "1 unsubscribed will be skipped",
-        // The other attendee is still sendable, so the send is not empty.
-        "1 recipient",
-      ]);
-    });
-
-    it("skips nobody when the same audience gets a plain send", async () => {
-      useResend();
-      const listing = await seedMarketingDraftWithUnsubscriber();
-      // Same audience, same unsubscriber, but not marketing. The
-      // unsubscribed list does not apply, so nobody is left out.
-      await seedDraft({
-        body: "Body",
-        marketing: false,
-        subject: "Subject",
-        target: { kind: "listing", listingId: listing.id },
-      });
-
-      const html = await getPreviewHtml();
-
-      assert(!html.includes("will be skipped"));
-      assertStringIncludes(html, "2 recipients");
     });
 
     it("labels a target whose listing has since been deleted", async () => {

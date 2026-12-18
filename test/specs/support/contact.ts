@@ -6,7 +6,11 @@
 
 import { settings } from "#db/settings.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { openAsNewcomer } from "#test/specs/support/browser.ts";
+import {
+  browserSeenBy,
+  openAsNewcomer,
+  rememberBrowser,
+} from "#test/specs/support/browser.ts";
 import { fillInAndSend } from "#test/specs/support/form-controls.ts";
 import {
   answersHosts,
@@ -14,13 +18,12 @@ import {
   outgoingWatch,
 } from "#test/specs/support/outgoing.ts";
 import {
-  keepWhatTheyWereTold,
   requiredWorldValue,
   type TicketsWorld,
-  whatTheyWereTold,
 } from "#test/specs/support/world.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { activateContactForm } from "#test-utils/settings.ts";
+import type { TestBrowser } from "#test-utils/test-browser.ts";
 
 /** The person writing in. Everything the site says back is said to them. */
 const VISITOR = "the visitor";
@@ -133,13 +136,13 @@ export const visitorWrites = async (
 ): Promise<string> => {
   const browser = await openAsNewcomer(CONTACT_PAGE);
   await fillInAndSend(browser, { email: from, message }, SEND);
-  keepWhatTheyWereTold(world, VISITOR, browser.pageText);
+  rememberBrowser(world, VISITOR, browser);
   return browser.pageText;
 };
 
-/** What the visitor was told the last time they wrote. */
-export const whatVisitorWasTold = (world: TicketsWorld): string =>
-  whatTheyWereTold(world, VISITOR);
+/** The window the visitor ended on the last time they wrote. */
+export const visitorBrowser = (world: TicketsWorld): TestBrowser =>
+  browserSeenBy(world, VISITOR);
 
 /** Whether the site asked the spam checker anything at all. */
 export const spamCheckWasAsked = (world: TicketsWorld): boolean =>

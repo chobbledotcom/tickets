@@ -81,6 +81,10 @@ const REFUSED_ADDS: readonly (readonly [Fields, string])[] = [
   ],
   [{ locationId: "" }, "Location is required"],
   [{ quantity: "" }, "Quantity is required"],
+  [
+    { quantity: "1000001", trackingMode: "bulk" },
+    "Quantity must be 1000000 or fewer",
+  ],
   [{ sku: "" }, "SKU is required"],
   [{ weightG: "-1" }, "Weight (grams) must be 0 or greater"],
   [{ lengthMm: "1.5" }, "Length (mm) must be a whole number"],
@@ -148,7 +152,7 @@ describeWithEnv("stock items", { db: true }, () => {
       await add(room.app, {
         locationId: String(room.bin.id),
         name: "Pegs",
-        quantity: "40",
+        quantity: "1000000",
         sku: "peg",
         trackingMode: "bulk",
       });
@@ -170,7 +174,16 @@ describeWithEnv("stock items", { db: true }, () => {
           "No kit",
           "Tent",
         ],
-        ["PEG", "Pegs", "B1", "Available", "40", "Main item", "No kit", "—"],
+        [
+          "PEG",
+          "Pegs",
+          "B1",
+          "Available",
+          "1000000",
+          "Main item",
+          "No kit",
+          "—",
+        ],
       ]);
       const overview = await room.app.get(`${LIST}/${tent!.id}`);
       const identity = pageRegion(
