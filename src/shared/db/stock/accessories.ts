@@ -61,19 +61,23 @@ export const hasMultiUnitAccessoryLink = multiUnitLinkCheck(
   (link) => link.accessoryItemId,
 );
 
-/** Narrow columns read by stock measurement calculators and kit rollups. */
-export const STOCK_MEASURE_COLUMNS = [
+/** Capacity checks do not need to decrypt names or SKUs. */
+export const STOCK_PHYSICAL_COLUMNS = [
   "heightMm",
   "id",
   "lengthMm",
   "locationId",
-  "name",
   "quantity",
-  "sku",
   "status",
-  "trackingMode",
   "weightG",
   "widthMm",
+] as const;
+
+export const STOCK_MEASURE_COLUMNS = [
+  ...STOCK_PHYSICAL_COLUMNS,
+  "name",
+  "sku",
+  "trackingMode",
 ] as const;
 
 /** Item measurements and labels for kit rollups. */

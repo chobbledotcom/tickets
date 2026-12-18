@@ -28,6 +28,7 @@ import {
   allKitLinksQuery,
   packedKitLinksQuery,
   STOCK_MEASURE_COLUMNS,
+  STOCK_PHYSICAL_COLUMNS,
 } from "#db/stock/accessories.ts";
 import { allItemListingLinksQuery } from "#db/stock/item-listings.ts";
 import { listingChoicesQuery } from "#db/stock/items.ts";
@@ -48,6 +49,7 @@ import {
   facetedAttributeFilterGroups,
   filterByAttributes,
 } from "#shared/attribute-filter.ts";
+import { idSet } from "#shared/fp-records.ts";
 import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
 import {
   type LocationCapacity,
@@ -73,39 +75,36 @@ export const parseStockRequestFilters = (request: Request) =>
     attributesEnabled: settingsRead.features.attributes,
   });
 
-const locationCapacityQuery = () =>
-  from(tables.stock_locations).pick(
-    "id",
-    "innerHeightMm",
-    "innerLengthMm",
-    "innerWidthMm",
-    "maxVolumeCm3",
-    "maxWeightG",
-    "parentId",
-    "path",
-  );
+export const LOCATION_CAPACITY_COLUMNS = [
+  "id",
+  "innerHeightMm",
+  "innerLengthMm",
+  "innerWidthMm",
+  "maxVolumeCm3",
+  "maxWeightG",
+  "parentId",
+] as const;
 
 const onHandMeasureItemsQuery = () =>
   from(tables.stock_items)
     .where((item) => among(item.status, STOCK_ITEM_ON_HAND_STATUSES))
-    .pick(...STOCK_MEASURE_COLUMNS);
+    .pick(...STOCK_PHYSICAL_COLUMNS);
 
-/** The three reads that `locationCapacities` takes: the locations, the
- *  items on hand, and the packed kit links. */
+export const capacityItemReads = () =>
+  [onHandMeasureItemsQuery(), packedKitLinksQuery()] as const;
+
 export const capacityReads = () =>
   [
-    locationCapacityQuery(),
-    onHandMeasureItemsQuery(),
-    packedKitLinksQuery(),
+    from(tables.stock_locations).pick(...LOCATION_CAPACITY_COLUMNS),
+    ...capacityItemReads(),
   ] as const;
 
-/** Compute live subtree capacities for all warehouse locations in one batch.
- *  `read` names where the batch runs: a replica, the primary, or an open
- *  transaction. */
+/** Read the tree and its contents in the same batch. */
 export const getLocationCapacityMap = async (
-  read: typeof readBatch = readBatch,
+  read: typeof readBatch,
+  targetIds: ReadonlySet<number>,
 ): Promise<ReadonlyMap<number, LocationCapacity>> =>
-  locationCapacities(...(await read(capacityReads())));
+  locationCapacities(...(await read(capacityReads())), targetIds);
 
 /** Hydrate snake_case `capacity` onto stock location JSON API rows. */
 export const hydrateLocationCapacity =
@@ -114,6 +113,7 @@ export const hydrateLocationCapacity =
     if (rows.length === 0) return new Map();
     const capacities = await getLocationCapacityMap(
       primary ? readBatchPrimary : readBatch,
+      idSet(rows),
     );
     return mapById((row: { readonly id: number }) => ({
       capacity: wireLocationCapacity(requiredMapValue(capacities, row.id)),

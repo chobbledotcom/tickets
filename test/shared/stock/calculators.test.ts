@@ -2,7 +2,6 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
   locationCapacities,
-  type StockCapacityLocation,
   summarizeStockCollection,
 } from "#shared/stock/calculators.ts";
 import { formatAreaCm2 } from "#shared/stock/format.ts";
@@ -15,23 +14,10 @@ import {
   type StockItemStatus,
 } from "#shared/stock/machines.ts";
 import {
+  stockCapacityLocation,
   stockKitLink,
   stockMeasureItem,
 } from "#test/shared/stock/stock-measure-fixtures.ts";
-
-const loc = (
-  id: number,
-  overrides: Partial<StockCapacityLocation> = {},
-): StockCapacityLocation => ({
-  id,
-  innerHeightMm: null,
-  innerLengthMm: null,
-  innerWidthMm: null,
-  maxVolumeCm3: null,
-  maxWeightG: null,
-  parentId: null,
-  ...overrides,
-});
 
 const cube = (sideMm: number) => ({
   heightMm: sideMm,
@@ -59,7 +45,7 @@ describe("stock calculators", () => {
     expect(oneOdd.volumeCm3.total).toBe(2);
     expect(oneOdd.footprintCm2.total).toBe(2);
 
-    const bin = loc(1, {
+    const bin = stockCapacityLocation(1, {
       innerHeightMm: 100,
       innerLengthMm: 100,
       innerWidthMm: 100,
@@ -217,15 +203,19 @@ describe("stock calculators", () => {
 
   it("computes location subtree capacity meters, overload flags, zero caps, and excludes away items", () => {
     const locations = [
-      loc(1, { maxWeightG: 20_000 }),
-      loc(2, {
+      stockCapacityLocation(1, { maxWeightG: 20_000 }),
+      stockCapacityLocation(2, {
         innerHeightMm: 200,
         innerLengthMm: 200,
         innerWidthMm: 200,
         maxWeightG: 10_000,
         parentId: 1,
       }),
-      loc(3, { maxVolumeCm3: 0, maxWeightG: 0, parentId: 1 }),
+      stockCapacityLocation(3, {
+        maxVolumeCm3: 0,
+        maxWeightG: 0,
+        parentId: 1,
+      }),
     ];
     const items = [
       stockMeasureItem(1, { locationId: 2, weightG: 12_000 }),
@@ -303,8 +293,8 @@ describe("stock calculators", () => {
 
   it("tells a full location from an overloaded one, and unknown load from zero load", () => {
     const locations = [
-      loc(1, { maxWeightG: 1000 }),
-      loc(2, { maxWeightG: 1000 }),
+      stockCapacityLocation(1, { maxWeightG: 1000 }),
+      stockCapacityLocation(2, { maxWeightG: 1000 }),
     ];
     const caps = locationCapacities(
       locations,
@@ -336,9 +326,9 @@ describe("stock calculators", () => {
 
   it("packs in place only when parent and accessory are at the same location and both on hand or both away, preserving subtree additivity", () => {
     const locations = [
-      loc(1),
-      loc(2, { parentId: 1 }),
-      loc(3, { parentId: 1 }),
+      stockCapacityLocation(1),
+      stockCapacityLocation(2, { parentId: 1 }),
+      stockCapacityLocation(3, { parentId: 1 }),
     ];
     const tent = stockMeasureItem(1, { ...cube(200), locationId: 2 });
     const pegsOtherBin = stockMeasureItem(2, { ...cube(100), locationId: 3 });
@@ -383,6 +373,9 @@ describe("stock calculators", () => {
         [stockKitLink(3, 5, { packedInsideParent: true })],
       ).volumeCm3,
     ).toMatchObject({ packedInside: 1000, total: 8000 });
+    expect(
+      summarizeStockCollection([tent, pegsOtherBin], links).volumeCm3,
+    ).toMatchObject({ packedInside: 0, total: 9000 });
     expect(
       summarizeStockCollection([tent, pegsOtherBin], links, "assembled")
         .volumeCm3,
