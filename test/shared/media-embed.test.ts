@@ -265,7 +265,7 @@ describe("media embed shortcode and validation", () => {
 
   it("expands media embeds in renderPageMarkdown and records CSP origins", async () => {
     const source =
-      "Intro\n\n[embed:https://www.youtube.com/embed/abc:16/9]\n\n[embed:https://www.youtube.com/embed/def:16/9]\n\n[embed:https://player.vimeo.com/video/42:4/3]";
+      "Intro\n\n[embed:https://www.youtube.com/watch?v=c7UTo_5LEYg:16/9]\n\n[embed:https://www.youtube.com/embed/def:16/9]\n\n[embed:https://vimeo.com/42:4/3]";
     const result = await withRequestContext(() => ({
       html: renderPageMarkdown(source),
       origins: getEmbedFrameOrigins(),
@@ -273,7 +273,10 @@ describe("media embed shortcode and validation", () => {
     expect(result.html).toContain(
       '<div class="media-embed" data-aspect-ratio="16/9" data-media-embed><iframe',
     );
-    expect(result.html).toContain('src="https://www.youtube.com/embed/abc"');
+    expect(result.html).toContain(
+      'src="https://www.youtube.com/embed/c7UTo_5LEYg"',
+    );
+    expect(result.html).toContain('src="https://player.vimeo.com/video/42"');
     expect(result.html).toContain('data-aspect-ratio="4/3"');
     expect(result.origins).toEqual([
       "https://www.youtube.com",

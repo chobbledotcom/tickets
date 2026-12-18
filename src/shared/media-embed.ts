@@ -70,6 +70,25 @@ const providerUrlSchema = (matches: (url: URL) => boolean, message: string) =>
 const hostsUrlSchema = (allowed: readonly string[], message: string) =>
   providerUrlSchema((url) => hostIs(url.hostname, allowed), message);
 
+const SOUNDCLOUD_HOSTS = [
+  "soundcloud.com",
+  "www.soundcloud.com",
+  "w.soundcloud.com",
+] as const;
+
+const SPOTIFY_HOSTS = ["open.spotify.com", "play.spotify.com"] as const;
+
+const VIMEO_HOSTS = ["vimeo.com", "www.vimeo.com", "player.vimeo.com"] as const;
+
+const YOUTUBE_HOSTS = [
+  "youtube.com",
+  "www.youtube.com",
+  "m.youtube.com",
+  "youtu.be",
+  "youtube-nocookie.com",
+  "www.youtube-nocookie.com",
+] as const;
+
 /** Valibot URL schemas for each supported embed provider. */
 export const EMBED_URL_SCHEMAS = {
   bandcamp: providerUrlSchema(
@@ -80,28 +99,12 @@ export const EMBED_URL_SCHEMAS = {
   ),
   other: providerUrlSchema(() => true, "Enter a valid HTTPS embed URL"),
   soundcloud: hostsUrlSchema(
-    ["soundcloud.com", "www.soundcloud.com", "w.soundcloud.com"],
+    SOUNDCLOUD_HOSTS,
     "Enter a valid SoundCloud HTTPS URL",
   ),
-  spotify: hostsUrlSchema(
-    ["open.spotify.com", "play.spotify.com"],
-    "Enter a valid Spotify HTTPS URL",
-  ),
-  vimeo: hostsUrlSchema(
-    ["vimeo.com", "www.vimeo.com", "player.vimeo.com"],
-    "Enter a valid Vimeo HTTPS URL",
-  ),
-  youtube: hostsUrlSchema(
-    [
-      "youtube.com",
-      "www.youtube.com",
-      "m.youtube.com",
-      "youtu.be",
-      "youtube-nocookie.com",
-      "www.youtube-nocookie.com",
-    ],
-    "Enter a valid YouTube HTTPS URL",
-  ),
+  spotify: hostsUrlSchema(SPOTIFY_HOSTS, "Enter a valid Spotify HTTPS URL"),
+  vimeo: hostsUrlSchema(VIMEO_HOSTS, "Enter a valid Vimeo HTTPS URL"),
+  youtube: hostsUrlSchema(YOUTUBE_HOSTS, "Enter a valid YouTube HTTPS URL"),
 } as const;
 
 const normalizeYouTubeUrl = (url: URL): string => {
@@ -114,8 +117,8 @@ const normalizeYouTubeUrl = (url: URL): string => {
     const id = url.searchParams.get("v");
     return id ? `https://www.youtube.com/embed/${id}` : url.toString();
   }
-  const shorts = /^\/shorts\/([^/]+)/.exec(url.pathname)?.[1];
-  return shorts ? `https://www.youtube.com/embed/${shorts}` : url.toString();
+  const clip = /^\/(?:shorts|live)\/([^/]+)/.exec(url.pathname)?.[1];
+  return clip ? `https://www.youtube.com/embed/${clip}` : url.toString();
 };
 
 const normalizeVimeoUrl = (url: URL): string => {
@@ -138,16 +141,21 @@ const normalizeSoundCloudUrl = (url: URL): string =>
     ? url.toString()
     : `https://w.soundcloud.com/player/?url=${encodeURIComponent(url.toString())}`;
 
-const normalizeProviderUrl = (
-  provider: MediaEmbedProvider,
-  raw: string,
-): string => {
+const URL_NORMALIZERS: readonly (readonly [
+  readonly string[],
+  (url: URL) => string,
+])[] = [
+  [YOUTUBE_HOSTS, normalizeYouTubeUrl],
+  [VIMEO_HOSTS, normalizeVimeoUrl],
+  [SPOTIFY_HOSTS, normalizeSpotifyUrl],
+  [SOUNDCLOUD_HOSTS, normalizeSoundCloudUrl],
+];
+
+/** Normalize known provider watch or share URLs into embeddable iframe URLs. */
+const normalizeEmbedUrl = (raw: string): string => {
   const url = new URL(raw);
-  if (provider === "youtube") return normalizeYouTubeUrl(url);
-  if (provider === "vimeo") return normalizeVimeoUrl(url);
-  if (provider === "spotify") return normalizeSpotifyUrl(url);
-  if (provider === "soundcloud") return normalizeSoundCloudUrl(url);
-  return url.toString();
+  const entry = URL_NORMALIZERS.find(([hosts]) => hostIs(url.hostname, hosts));
+  return entry ? entry[1](url) : url.toString();
 };
 
 export type MediaEmbedValidation =
@@ -177,7 +185,7 @@ export const validateMediaEmbed = (input: {
   return {
     aspectRatio: ratio.output,
     ok: true,
-    url: normalizeProviderUrl(input.provider, urlResult.output),
+    url: normalizeEmbedUrl(urlResult.output),
   };
 };
 
@@ -236,7 +244,7 @@ export const mediaEmbedExtension = (
     },
     prefix: "embed",
     render: (token) => {
-      const url = String(token.url);
+      const url = normalizeEmbedUrl(String(token.url));
       const aspectRatio = String(token.aspectRatio);
       onOrigin(new URL(url).origin);
       return renderMediaEmbedIframe({ aspectRatio, url }, title());
