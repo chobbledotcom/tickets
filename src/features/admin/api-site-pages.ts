@@ -17,7 +17,6 @@ import { TransactionValidationError } from "#db/transaction.ts";
 import { mapById } from "#fp";
 import { t } from "#i18n";
 import { apiErrorResponse } from "#routes/api/cors.ts";
-import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
@@ -29,6 +28,7 @@ import {
 } from "#shared/admin-api-site-pages.ts";
 import { sitePageRecord } from "#shared/records/site-pages.ts";
 import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
+import { apiBodyRoute } from "#shared/rest/crud-parsers.ts";
 import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { okResult } from "#shared/result.ts";
 import { pageParentMapFromEdges } from "#shared/site-pages/core.ts";
@@ -92,19 +92,7 @@ const fixedPageResponse = (page: FixedPage, content: string): Response =>
         : { content, name: page.name },
   });
 
-/** A fixed-page route's body handler: the parsed JSON body in, the response
- *  out. */
-type FixedPageBodyHandler = (
-  body: Record<string, unknown>,
-) => Promise<Response>;
-
-/** A fixed-page route: authenticate the request under SITE_API, then run
- *  `handle` with the parsed JSON body. The fixed-page handlers share the
- *  auth and body wiring. */
-const fixedPageRoute =
-  (handle: FixedPageBodyHandler): RouteHandlerFn =>
-  (request) =>
-    withAuth(request, SITE_API, (_session, body) => handle(body));
+const fixedPageRoute = apiBodyRoute(SITE_API);
 
 /** GET /api/admin/site-pages/:name — read one fixed page. */
 const handleFixedGet = (page: FixedPage): RouteHandlerFn =>

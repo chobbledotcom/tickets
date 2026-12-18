@@ -10,6 +10,7 @@ import {
   createHttpSession,
   type Send,
 } from "#scripts/http-session.ts";
+import type { AdminApiTransport } from "#shared/admin-api-client.ts";
 import { decodeHtmlEntities } from "#shared/html-entities.ts";
 
 /** What one request gave back. `location` is null when the answer names no
@@ -39,13 +40,21 @@ export interface SiteClient {
    * action defaults to `path`. */
   submit(path: string, fields: Fields, action?: string): Promise<Page>;
   /** Find the form with `action` in already-fetched `html`, and send it. */
-  submitHtml(
-    html: string,
-    fields: Fields,
-    action: string,
-    formId?: string,
-  ): Promise<Page>;
+  submitHtml(html: string, fields: Fields, action: string): Promise<Page>;
 }
+
+/** The owner session sends the CSRF token only on writes. */
+export const transportFor =
+  (client: SiteClient, csrfToken: string): AdminApiTransport =>
+  async ({ method, path, body }) => {
+    const answer = await client.json(
+      method,
+      path,
+      body,
+      method === "GET" ? undefined : csrfToken,
+    );
+    return { data: answer.body, status: answer.status };
+  };
 
 const FORM_PATTERN = /<form\b[^>]*>[\s\S]*?<\/form>/gi;
 const INPUT_PATTERN = /<input\b[^>]*>/gi;
@@ -65,26 +74,13 @@ const actionOf = (form: string): string | undefined =>
 const formsIn = (html: string): string[] => html.match(FORM_PATTERN) ?? [];
 
 /** The form of the page that posts to `action`, or null when the page has none. */
-const findFormOrNull = (
-  html: string,
-  action: string,
-  formId?: string,
-): string | null =>
-  formsIn(html).find(
-    (form) =>
-      actionOf(form) === action &&
-      (formId === undefined ||
-        attributeOf(form.slice(0, form.indexOf(">")), "id") === formId),
-  ) ?? null;
+const findFormOrNull = (html: string, action: string): string | null =>
+  formsIn(html).find((form) => actionOf(form) === action) ?? null;
 
 /** The form of the page that posts to `action`. A miss lists the actions that
  * the page does offer. */
-const formWithAction = (
-  html: string,
-  action: string,
-  formId?: string,
-): string => {
-  const found = findFormOrNull(html, action, formId);
+const formWithAction = (html: string, action: string): string => {
+  const found = findFormOrNull(html, action);
   if (found !== null) return found;
   const offered = formsIn(html)
     .map((form) => actionOf(form) ?? "(none)")
@@ -138,13 +134,8 @@ export const createSiteClient = (origin: string, send: Send): SiteClient => {
     };
   };
 
-  const submitHtml: SiteClient["submitHtml"] = (
-    html,
-    fields,
-    action,
-    formId,
-  ) => {
-    const form = formWithAction(html, action, formId);
+  const submitHtml: SiteClient["submitHtml"] = (html, fields, action) => {
+    const form = formWithAction(html, action);
     if (/<form\b[^>]*\senctype="multipart\/form-data"/i.test(form)) {
       throw new Error(`The form with action "${action}" needs multipart.`);
     }

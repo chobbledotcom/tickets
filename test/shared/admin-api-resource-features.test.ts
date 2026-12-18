@@ -25,6 +25,8 @@ describe("resource features", () => {
       listings: undefined,
       questions: "questions",
       redirects: undefined,
+      "service-costs": "servicing",
+      "service-events": "servicing",
       "site-pages": "site",
       "stock-items": "warehouse",
       "stock-locations": "warehouse",

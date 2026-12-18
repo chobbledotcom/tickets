@@ -52,6 +52,8 @@ describe("CLI describe", () => {
       "questions",
       "redirects",
       "reviews",
+      "service-costs",
+      "service-events",
       "settings",
       "site-pages",
       "stock-items",
@@ -64,6 +66,13 @@ describe("CLI describe", () => {
       create: { body: { kind: "server" } },
       update: { body: { kind: "server" } },
     });
+    expect(doc.resources["service-costs"]!.verbs.update).toEqual(
+      fieldsBody(
+        ["amount", "number", true],
+        ["event_id", "number", true],
+        ["revision", "number", true],
+      ),
+    );
     const attributes = doc.resources.attributes!;
     expect(attributes.label).toBe("Attribute");
     expect(attributes.verbs.create).toEqual({

@@ -12,15 +12,12 @@ import {
   PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
 import {
-  PREVIEW_SERVICING_EVENTS,
-  servicingLine,
-} from "#scripts/preview/servicing-plan.ts";
-import {
   groupLinksBySku,
   planStatusTrail,
   stockLinkLine,
   warehouseRecordLine,
 } from "#scripts/preview/warehouse.ts";
+import { serviceExamples } from "#shared/admin-api-example/service-fixtures.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { AnyRow } from "./fake-seed-rows.ts";
@@ -143,9 +140,11 @@ export const seedLines = (
       .map(({ accessorySku, parentSku }) =>
         stockLinkLine("Kit link", parentSku, accessorySku, created),
       ),
-    ...PREVIEW_SERVICING_EVENTS.flatMap((event) => [
-      servicingLine("event", event.name, created),
-      ...event.costs.map((cost) => servicingLine("cost", cost.memo, created)),
+    ...serviceExamples(2).flatMap(({ event, costs }) => [
+      `Service event ${event.name} ${mode}.`,
+      ...costs(1).map(
+        ({ memo }) => `Service cost ${memo} ${created ? "recorded" : "kept"}.`,
+      ),
     ]),
   ];
 };

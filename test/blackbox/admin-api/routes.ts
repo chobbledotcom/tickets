@@ -102,5 +102,9 @@ export const missingPath = (route: DeclaredRoute): string =>
   route.pattern.replaceAll(/:\w+/g, MISSING_ID);
 
 /** The body a write route accepts before it looks its record up. */
-export const bodyFor = (route: DeclaredRoute): unknown =>
-  route.method === "DELETE" ? { confirm_identifier: "missing" } : {};
+export const bodyFor = (route: DeclaredRoute): unknown => {
+  if (route.entry.path === "service-costs" && route.method === "PUT") {
+    return { amount: 0, event_id: Number(MISSING_ID), revision: 1 };
+  }
+  return route.method === "DELETE" ? { confirm_identifier: "missing" } : {};
+};

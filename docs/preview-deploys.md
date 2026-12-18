@@ -89,6 +89,11 @@ The command turns on every admin feature. It then adds the example records:
 The command runs on every deploy and keeps each record that already has the
 same name, path, or SKU. A later deploy therefore does not add a second copy.
 
+If two service events have the same example name, the log shows a warning.
+The deploy skips that event and its costs. Other examples still load.
+Give each event a different name before the next deploy to select the example.
+A new deploy keeps cost corrections and reversals.
+
 The seed moves warehouse statuses only for records that it creates in that run.
 If a status move fails, the job stops. A later run does not replay moves on
 existing records. It cannot tell an unfinished move from an operator change.
