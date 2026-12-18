@@ -9,6 +9,13 @@ import { integerAtLeast, parseSignedInt } from "#shared/validation/number.ts";
 /** A whole number of at least 1, used for ids and link quantities. */
 export const PositiveWholeNumber = integerAtLeast(1);
 
+export const MAX_STOCK_QUANTITY = 1_000_000;
+export const MAX_STOCK_LINK_QUANTITY = 10_000;
+export const StockLinkQuantitySchema = v.pipe(
+  PositiveWholeNumber,
+  v.maxValue(MAX_STOCK_LINK_QUANTITY),
+);
+
 /** The largest length of one side: 100 m. The volume of a box with three such
  *  sides is 10^15 mm³, which a JavaScript whole number holds exactly. */
 export const MAX_DIMENSION_MM = 100_000;

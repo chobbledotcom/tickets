@@ -13,6 +13,7 @@ import {
   kitOptionsFromWire,
   readAttachAccessoryForm,
   STOCK_ACCESSORY_FAILURE_STATUS,
+  StockItemAccessoryRowSchema,
   UpdateAccessoryBodySchema,
   updateAccessoryRefusalOrNull,
 } from "#shared/stock/accessories.ts";
@@ -190,21 +191,31 @@ describe("stock item kit accessory rules", () => {
     });
   });
 
-  it("accepts positive safe ids and quantities through the largest safe integer", () => {
+  it("limits new quantities without limiting IDs or old accessory links", () => {
     const maximum = Number.MAX_SAFE_INTEGER;
     expect(
       v.parse(AttachAccessoryBodySchema, {
         accessory_item_id: maximum,
-        quantity_required: maximum,
+        quantity_required: 10_000,
       }),
-    ).toMatchObject({ accessory_item_id: maximum, quantity_required: maximum });
+    ).toMatchObject({ accessory_item_id: maximum, quantity_required: 10_000 });
     expect(
-      v.parse(UpdateAccessoryBodySchema, { quantity_required: maximum }),
-    ).toEqual({ quantity_required: maximum });
+      v.parse(UpdateAccessoryBodySchema, { quantity_required: 10_000 }),
+    ).toEqual({ quantity_required: 10_000 });
+    const stored = {
+      accessory_item_id: 2,
+      packed_inside_parent: false,
+      parent_item_id: 1,
+      quantity_required: 10_001,
+      required_in_kit: true,
+    };
+    expect(v.parse(StockItemAccessoryRowSchema, stored)).toEqual(stored);
     for (const invalid of [-1, 0, 1.5, maximum + 1]) {
       expect(
         v.is(AttachAccessoryBodySchema, { accessory_item_id: invalid }),
       ).toBe(false);
+    }
+    for (const invalid of [-1, 0, 1.5, 10_001]) {
       expect(
         v.is(AttachAccessoryBodySchema, {
           accessory_item_id: 1,

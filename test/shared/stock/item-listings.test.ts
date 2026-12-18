@@ -93,7 +93,7 @@ describe("stock item listing link rules", () => {
     });
   });
 
-  it("validates create, update, and row wire schemas through MAX_SAFE_INTEGER", () => {
+  it("limits new quantities without limiting IDs or old listing links", () => {
     const maximum = Number.MAX_SAFE_INTEGER;
     expect(v.parse(AttachItemListingBodySchema, { listing_id: 3 })).toEqual({
       listing_id: 3,
@@ -102,23 +102,25 @@ describe("stock item listing link rules", () => {
     expect(
       v.parse(AttachItemListingBodySchema, {
         listing_id: maximum,
-        quantity_required: maximum,
+        quantity_required: 10_000,
       }),
-    ).toEqual({ listing_id: maximum, quantity_required: maximum });
+    ).toEqual({ listing_id: maximum, quantity_required: 10_000 });
     expect(
-      v.parse(UpdateItemListingBodySchema, { quantity_required: maximum }),
-    ).toEqual({ quantity_required: maximum });
+      v.parse(UpdateItemListingBodySchema, { quantity_required: 10_000 }),
+    ).toEqual({ quantity_required: 10_000 });
     expect(
       v.parse(StockItemListingRowSchema, {
         listing_id: 3,
-        quantity_required: 2,
+        quantity_required: 10_001,
         stock_item_id: 7,
       }),
-    ).toEqual({ listing_id: 3, quantity_required: 2, stock_item_id: 7 });
+    ).toEqual({ listing_id: 3, quantity_required: 10_001, stock_item_id: 7 });
     for (const invalid of [-1, 0, 1.5, maximum + 1]) {
       expect(v.is(AttachItemListingBodySchema, { listing_id: invalid })).toBe(
         false,
       );
+    }
+    for (const invalid of [-1, 0, 1.5, 10_001]) {
       expect(
         v.is(AttachItemListingBodySchema, {
           listing_id: 1,

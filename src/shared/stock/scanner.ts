@@ -226,7 +226,6 @@ const SCANNER_PAGE_WORDS = {
   editRecord: { holes: [], key: "stock.scanner.edit_record" },
   itemLabel: { holes: [], key: "stock.scanner.item_label" },
   kitLabel: { holes: [], key: "stock.kit.readiness" },
-  kitOverflow: { holes: [], key: "stock.kit.overflow" },
   kitReady: { holes: ["ready", "total"], key: "stock.scanner.kit_ready" },
   locationLabel: { holes: [], key: "stock.scanner.location_label" },
   movedOk: { holes: ["path", "sku"], key: "stock.scanner.moved_ok" },

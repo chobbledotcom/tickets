@@ -39,7 +39,6 @@ export const KitReadinessKindSchema = v.picklist([
   "complete",
   "incomplete",
   "no_accessories",
-  "quantity_overflow",
 ]);
 export type KitReadinessKind = v.InferOutput<typeof KitReadinessKindSchema>;
 
@@ -57,7 +56,7 @@ type KitCounts = {
 type KitReadiness =
   | {
       readonly blocking: readonly [];
-      readonly kind: "no_accessories" | "quantity_overflow";
+      readonly kind: "no_accessories";
       readonly optionalCount: 0;
       readonly ready: 0;
       readonly reservedCount: 0;
@@ -83,11 +82,12 @@ export type KitStatusItem = Pick<
 >;
 
 type Demand = {
-  readonly all: bigint;
-  readonly required: bigint;
+  readonly all: number;
+  readonly required: number;
 };
 
-const ONE_KIT: Demand = { all: 1n, required: 1n };
+const ONE_KIT: Demand = { all: 1, required: 1 };
+const NO_PARTS: ReadonlyMap<number, Demand> = new Map();
 
 /** Optional paths add to the assembled load but never to the required count. */
 const addPath = (
@@ -95,12 +95,19 @@ const addPath = (
   parent: Demand,
   link: StockKitLink,
 ): Demand => {
-  const units = BigInt(link.quantityRequired);
+  const units = link.quantityRequired;
+  const all = (current?.all ?? 0) + parent.all * units;
+  // Required paths form a subset of all paths, and all quantities are positive.
+  if (!Number.isSafeInteger(all)) {
+    throw new RangeError(
+      `The kit quantity for stock item ${link.accessoryItemId} exceeds the safe integer limit`,
+    );
+  }
   return {
-    all: (current?.all ?? 0n) + parent.all * units,
+    all,
     required:
-      (current?.required ?? 0n) +
-      (link.requiredInKit ? parent.required * units : 0n),
+      (current?.required ?? 0) +
+      (link.requiredInKit ? parent.required * units : 0),
   };
 };
 
@@ -113,7 +120,7 @@ const countKit = (
   const visited = new Set<number>();
   const children = (id: number) =>
     linksFrom(id).map((link) => link.accessoryItemId);
-  const visit = (id: number) => {
+  for (const id of finishOrder([rootId], children)) {
     // single-assignment-ignore: A link to a visited item proves a loop.
     visited.add(id);
     const parent = id === rootId ? ONE_KIT : requiredMapValue(demand, id);
@@ -122,32 +129,26 @@ const countKit = (
       if (visited.has(child)) {
         throw new Error(`The kit links of stock item ${rootId} form a loop`);
       }
-      const total = addPath(demand.get(child), parent, link);
-      // All counts are positive. Required paths form a subset of all paths.
-      if (total.all > Number.MAX_SAFE_INTEGER) return false;
       // single-assignment-ignore: Keep one exact total per reachable item.
-      demand.set(child, total);
+      demand.set(child, addPath(demand.get(child), parent, link));
     }
-    return true;
-  };
-  return finishOrder([rootId], children).every(visit)
-    ? demand
-    : "quantity_overflow";
+  }
+  return demand;
 };
 
 const kitDemandOf = (links: readonly StockKitLink[]) => {
   const outgoing = Map.groupBy(links, (link) => link.parentItemId);
   const linksFrom = (id: number) => outgoing.get(id) ?? [];
   return (rootId: number) =>
-    outgoing.has(rootId) ? countKit(rootId, linksFrom) : "no_accessories";
+    outgoing.has(rootId) ? countKit(rootId, linksFrom) : NO_PARTS;
 };
 
 const blockerReasonOrNull = (
   item: KitStatusItem,
-  required: bigint,
+  required: number,
   reservedCountsAsReady: boolean,
 ): KitBlockerReason | null => {
-  if (required === 0n) return null;
+  if (required === 0) return null;
   if (!isStockItemReadyForKit(item, reservedCountsAsReady)) return "status";
   return item.quantity < required ? "short_quantity" : null;
 };
@@ -161,7 +162,7 @@ export const kitReadinessKindOf = (
   const demandOf = kitDemandOf(links);
   return (rootId: number): KitReadinessKind => {
     const demand = demandOf(rootId);
-    if (typeof demand === "string") return demand;
+    if (demand.size === 0) return "no_accessories";
     for (const [id, { required }] of demand) {
       const item = requiredMapValue(accessories, id);
       if (blockerReasonOrNull(item, required, reservedCountsAsReady) !== null) {
@@ -174,7 +175,7 @@ export const kitReadinessKindOf = (
 
 type KitMember = {
   readonly item: StockMeasureItem;
-  readonly required: bigint;
+  readonly required: number;
 };
 
 const blockerOrNull = (
@@ -189,7 +190,7 @@ const blockerOrNull = (
         availableQuantity: item.quantity,
         itemId: item.id,
         reason,
-        requiredQuantity: Number(required),
+        requiredQuantity: required,
       };
 };
 
@@ -206,7 +207,7 @@ const readinessOf = (
   members: readonly KitMember[],
   reservedCountsAsReady: boolean,
 ): KitReadiness => {
-  const required = members.filter((member) => member.required > 0n);
+  const required = members.filter((member) => member.required > 0);
   const blocking = mapNotNullish((member: KitMember) =>
     blockerOrNull(member, reservedCountsAsReady),
   )(required).toSorted((a, b) => a.itemId - b.itemId);
@@ -246,20 +247,11 @@ export const kitRollupFor = (
   const root = itemsById.get(rootId);
   if (root === undefined) return EMPTY_KIT_ROLLUP;
   const demand = kitDemandOf(links)(rootId);
-  if (demand === "quantity_overflow") {
-    return {
-      ...EMPTY_KIT_ROLLUP,
-      readiness: { ...NO_ACCESSORIES_READINESS, kind: demand },
-    };
-  }
-  const members =
-    demand === "no_accessories"
-      ? []
-      : Array.from(demand, ([id, { all, required }]) => ({
-          item: requiredMapValue(itemsById, id),
-          quantity: Number(all),
-          required,
-        }));
+  const members = Array.from(demand, ([id, { all, required }]) => ({
+    item: requiredMapValue(itemsById, id),
+    quantity: all,
+    required,
+  }));
   const summary = summarizeStockCollection(
     [
       { ...root, quantity: UNIT_QUANTITY },

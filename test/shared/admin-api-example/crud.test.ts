@@ -9,6 +9,7 @@ import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { compact } from "#fp";
 import type { EndpointDoc } from "#shared/admin-api-example/endpoint-doc.ts";
+import { StockItemRowSchema } from "#shared/admin-api-stock.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { CategoryRowSchema } from "#shared/records/category-body.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
@@ -44,6 +45,16 @@ describe("documented admin CRUD endpoints", () => {
     expect(
       added.fields?.find(({ key }) => key === "location_id")?.required,
     ).toBe(true);
+    expect(added.fields?.find(({ key }) => key === "quantity")?.value).toEqual({
+      form: "whole_number_range",
+      max: 1_000_000,
+      min: 0,
+    });
+    const previous = {
+      ...JSON.parse(added.response).item,
+      quantity: 1_000_001,
+    };
+    expect(v.parse(StockItemRowSchema, previous)).toEqual(previous);
     const changed = adminDoc("PUT", "/api/admin/stock-items/:itemId");
     expect(
       changed.fields?.find(({ key }) => key === "revision")?.required,

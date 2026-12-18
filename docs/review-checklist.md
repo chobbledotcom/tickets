@@ -198,3 +198,8 @@ the state or input that exposes the problem, its effect, and the preferred fix.
     `existsOn`, `txIdSet`, or an existing factory already does the job? Merge
     near-identical implementations into one shared helper instead of keeping
     two paths.
+53. **Design for real use.** What plausible input causes the failure, and what
+    does the user lose? For numeric limits, show the units and the calculation.
+    Set a practical limit at the point of entry. If a result can still exceed
+    the safe range, prefer one clear error. Require a separate recovery flow
+    only when a real user needs it.

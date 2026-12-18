@@ -213,18 +213,15 @@ const attributesRow = (
 const kitRow = (
   data: InspectWireItem,
   wording: StockWording,
-): DetailRow | null => {
-  if (data.accessories.length === 0) return null;
-  const { readiness } = data.kit_summary;
-  const summary =
-    readiness.kind === "quantity_overflow"
-      ? wording.word("kitOverflow")
-      : wording.format("kitReady", readiness);
-  const parts = data.accessories
-    .map((a) => `${a.sku} [${wording.word(`itemStatus_${a.status}`)}]`)
-    .join(", ");
-  return [wording.word("kitLabel"), `${summary} (${parts})`];
-};
+): DetailRow | null =>
+  data.accessories.length === 0
+    ? null
+    : [
+        wording.word("kitLabel"),
+        `${wording.format("kitReady", data.kit_summary.readiness)} (${data.accessories
+          .map((a) => `${a.sku} [${wording.word(`itemStatus_${a.status}`)}]`)
+          .join(", ")})`,
+      ];
 
 /** The card of a stock item, with its quick transition buttons. */
 const itemCard = (

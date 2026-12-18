@@ -79,7 +79,7 @@ describe("stock item filter parser", () => {
       {
         code: "choice",
         message:
-          "kit_state must be one of: complete, incomplete, no_accessories, quantity_overflow",
+          "kit_state must be one of: complete, incomplete, no_accessories",
         param: "kit_state",
       },
       {

@@ -280,9 +280,6 @@ export const KitSummaryPanel = ({
 }): JSX.Element | null => {
   const { readiness } = kitRollup;
   if (readiness.kind === "no_accessories") return null;
-  if (readiness.kind === "quantity_overflow") {
-    return <p role="alert">{t("stock.kit.overflow")}</p>;
-  }
   const headline = [
     `${kitReadinessLabel(readiness.kind)} (${readiness.ready}/${readiness.total} ${t("stock.kit.required_ready")})`,
     ...kitCountNotes(readiness),

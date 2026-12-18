@@ -129,7 +129,7 @@ describeWithEnv("blackbox > listing Stock tab", { db: true }, () => {
     // Link both items from the listing Stock tab; once all non-retired items
     // are linked, the attach form hides.
     const linkedFirst = await room.app.submitPage(initial, stockTabUrl, {
-      quantityRequired: "3",
+      quantityRequired: "10000",
       stockItemId: String(cables.id),
     });
     expect(linkedFirst.status).toBe(302);
@@ -151,7 +151,7 @@ describeWithEnv("blackbox > listing Stock tab", { db: true }, () => {
     const rows = await listRows(room.app, stockTabUrl);
     expect(rows.map((row) => row.slice(0, 5))).toEqual([
       ["TENT-01", "Bell Tent", "Available", "B1", "1"],
-      ["CBL-01", "Stage Cables", "Available", "B1", "3"],
+      ["CBL-01", "Stage Cables", "Available", "B1", "10000"],
     ]);
     expect(afterSecond.html).not.toContain(`action="${stockTabUrl}"`);
 

@@ -174,21 +174,6 @@ export const ITEM_INSPECT = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-export const oversizedKit = () => {
-  const { kit_summary } = ITEM_INSPECT();
-  return ITEM_INSPECT({
-    kit_summary: {
-      ...kit_summary,
-      readiness: {
-        ...kit_summary.readiness,
-        kind: "quantity_overflow",
-        ready: 0,
-        total: 0,
-      },
-    },
-  });
-};
-
 export const LOC_INSPECT = (id = 2, path = "B2") => ({
   allowed_events: ["mark_full", "retire"],
   capacity: CAP(false, 1000),

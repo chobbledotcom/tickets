@@ -17,6 +17,7 @@ import {
   parseAttachLinkBody,
   quantityExceedsUnit,
   readOptionalQuantityField,
+  StockLinkQuantitySchema,
   type TrackingMode,
   UNIT_QUANTITY,
 } from "#shared/stock/primitives.ts";
@@ -80,14 +81,14 @@ export const StockItemAccessoryRowSchema = v.object({
 export const AttachAccessoryBodySchema = v.object({
   accessory_item_id: PositiveWholeNumber,
   packed_inside_parent: v.optional(v.boolean(), false),
-  quantity_required: v.optional(PositiveWholeNumber, UNIT_QUANTITY),
+  quantity_required: v.optional(StockLinkQuantitySchema, UNIT_QUANTITY),
   required_in_kit: v.optional(v.boolean(), false),
 });
 
 /** The body of a request that updates the options of one kit link. */
 export const UpdateAccessoryBodySchema = v.object({
   packed_inside_parent: v.optional(v.boolean()),
-  quantity_required: v.optional(PositiveWholeNumber),
+  quantity_required: v.optional(StockLinkQuantitySchema),
   required_in_kit: v.optional(v.boolean()),
 });
 

@@ -284,8 +284,16 @@ export const FIELD_KINDS = {
   },
   count: {
     ...DECLARED_NUMBER,
-    docs: (field) => ({ form: "whole_number", min: field.min ?? 0 }),
-    value: (message, field) => integerAtLeast(field.min ?? 0, message),
+    docs: ({ min = 0, max }) =>
+      max === undefined
+        ? { form: "whole_number", min }
+        : { form: "whole_number_range", max, min },
+    value: (message, { min = 0, max }): v.GenericSchema<number> => {
+      const count = integerAtLeast(min, message);
+      return max === undefined
+        ? count
+        : v.pipe(count, v.maxValue(max, message));
+    },
   },
   date: {
     ...PLAIN_VALUE,

@@ -62,71 +62,27 @@ describeWithEnv("stock accessory quantities", { db: true }, () => {
     expectIncludesAll(list.html, ["<td>TENT-01</td>", "<td>Ready</td>"]);
   });
 
-  it("keeps a kit with an unsafe total visible for repair on every read", async () => {
-    const room = await stockRoom();
-    const kit = await bulk(room, "KIT");
-    const bag = await bulk(room, "BAG");
-    const cable = await bulk(room, "CABLE");
-    const path = `${PATH}/${kit.id}/accessories`;
-    await attachPart(room, kit.id, bag.id, 100_000_000);
-    await attachPart(room, bag.id, cable.id, 100_000_000);
-
-    const filter = "?kit_state=quantity_overflow";
-    const list = await room.app.get(LIST + filter);
-    expect(list.status).toBe(200);
-    expectIncludesAll(list.html, ["<td>KIT</td>", "Check the quantities"]);
-    expect(list.html).not.toContain("<td>BAG</td>");
-    expect((await room.api.get(PATH + filter)).body).toMatchObject({
-      "stock-items": [{ id: kit.id }],
-    });
-    const page = await room.app.get(`${LIST}/${kit.id}`);
-    expectIncludesAll(page.html, [
-      "This kit is too large to count.",
-      "<td>100000000</td>",
-    ]);
-    const inspect = `/api/admin/warehouse/inspect?kind=stock_item&id=${kit.id}`;
-    for (const url of [path, inspect]) {
-      expect((await room.api.get(url)).body).toMatchObject({
-        kit_summary: { readiness: { blocking: [], kind: "quantity_overflow" } },
-      });
-    }
-
-    const repair = await room.api.put(`${path}/${bag.id}`, {
-      quantity_required: 1,
-    });
-    expect(repair.status).toBe(200);
-    expect((await room.api.get(PATH + filter)).body).toMatchObject({
-      "stock-items": [],
-    });
-    expect((await room.api.get(path)).body).toMatchObject({
-      kit_summary: { readiness: { kind: "incomplete", total: 2 } },
-    });
-  });
-
-  it("rejects unsafe quantities before they can make a stock page unreadable", async () => {
+  it("accepts 10,000 per link and keeps the saved count after a larger edit", async () => {
     const room = await stockRoom();
     const parent = await addItem(room.api, itemBody(room));
-    const bulk = await addItem(
-      room.api,
-      itemBody(room, { name: "Cable", sku: "CABLE", tracking_mode: "bulk" }),
-    );
+    const cables = await bulk(room, "CABLE");
     const path = `${PATH}/${parent.id}/accessories`;
-    const limit = Number.MAX_SAFE_INTEGER;
+    const limit = 10_000;
     const attach = (quantity: number) =>
       room.api.post(path, {
-        accessory_item_id: bulk.id,
+        accessory_item_id: cables.id,
         quantity_required: quantity,
       });
     expect((await attach(limit + 1)).status).toBe(400);
     expect((await attach(limit)).status).toBe(201);
-    const update = await room.api.put(`${path}/${bulk.id}`, {
+    const update = await room.api.put(`${path}/${cables.id}`, {
       quantity_required: limit + 1,
     });
     expect(update.status).toBe(400);
     expect((await room.api.get(path)).body).toEqual({
       accessories: [
         {
-          accessory_item_id: bulk.id,
+          accessory_item_id: cables.id,
           packed_inside_parent: false,
           parent_item_id: parent.id,
           quantity_required: limit,

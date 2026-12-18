@@ -12,6 +12,7 @@ import {
   parseAttachLinkBody,
   quantityExceedsUnit,
   readOptionalQuantityField,
+  StockLinkQuantitySchema,
   UNIT_QUANTITY,
 } from "#shared/stock/primitives.ts";
 import { parseSignedInt } from "#shared/validation/number.ts";
@@ -45,12 +46,12 @@ export const StockItemListingRowSchema = v.object({
 /** The body of a request that links a listing to a stock item. */
 export const AttachItemListingBodySchema = v.object({
   listing_id: PositiveWholeNumber,
-  quantity_required: v.optional(PositiveWholeNumber, UNIT_QUANTITY),
+  quantity_required: v.optional(StockLinkQuantitySchema, UNIT_QUANTITY),
 });
 
 /** The body of a request that updates the required quantity of a listing link. */
 export const UpdateItemListingBodySchema = v.object({
-  quantity_required: PositiveWholeNumber,
+  quantity_required: StockLinkQuantitySchema,
 });
 
 /** Use the API rules for the selected record and the optional quantity. */

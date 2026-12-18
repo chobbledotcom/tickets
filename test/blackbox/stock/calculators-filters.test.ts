@@ -86,20 +86,20 @@ describeWithEnv(
         height_mm: 100_000,
         length_mm: 100_000,
         location_id: bin.id,
-        quantity: 100_000_000,
+        quantity: 1_000_000,
         weight_g: 1_000_000_000,
         width_mm: 100_000,
       });
       const max = Number.MAX_SAFE_INTEGER;
       const rows = await listed(room.api);
       expect(rows.find((row) => row.id === bin.id)?.capacity).toMatchObject({
-        footprint_cm2: { total: max },
+        footprint_cm2: { total: 100_000_000_000_000 },
         volume_cm3: { used: max },
         weight_g: {
           overloaded: true,
           percent: max,
-          remaining: Number.MIN_SAFE_INTEGER,
-          used: max,
+          remaining: -999_999_999_999_999,
+          used: 1_000_000_000_000_000,
         },
       });
     });
