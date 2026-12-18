@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { afterEach, beforeEach, it } from "@std/testing/bdd";
+import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { configureSite, type SitePlan } from "#scripts/preview/configure.ts";
 import {
@@ -11,6 +12,7 @@ import {
   PREVIEW_LISTINGS_PAGE,
   PREVIEW_PAGE,
   PREVIEW_ROOT_CATEGORIES,
+  PREVIEW_STOCK_ACCESSORIES,
   PREVIEW_STOCK_ITEMS,
   PREVIEW_STOCK_LISTINGS,
   PREVIEW_STOCK_LOCATIONS,
@@ -201,6 +203,8 @@ describeWithEnv(
         t("stock.listings.attach"),
         t("stock.kit.accessories_heading"),
         "CBL-XLR",
+        "MIC-01",
+        "12 on hand, 13 needed",
         "STND-01",
       ]);
 
@@ -216,6 +220,7 @@ describeWithEnv(
         t("stock.kit.parents_heading"),
         "PA-01",
         "AMP-01",
+        "MIC-01",
       ]);
 
       const ampHref = (await owner.get("/admin/stock/items")).html.match(
@@ -329,30 +334,24 @@ describeWithEnv(
       const listingByName = new Map(
         listingsBody.listings.map((listing) => [listing.name, listing.id]),
       );
-      const pa = itemBySku.get("PA-01")!;
-      const amp = itemBySku.get("AMP-01")!;
-      const cables = itemBySku.get("CBL-XLR")!;
-      const bigShowId = listingByName.get("Big Show")!;
-      const acousticId = listingByName.get("Acoustic Night")!;
-
-      for (const [path, confirmIdentifier] of [
-        [
-          `/api/admin/stock-items/${cables.id}/listings/${bigShowId}`,
-          "Big Show",
-        ],
-        [
-          `/api/admin/stock-items/${cables.id}/listings/${acousticId}`,
-          "Acoustic Night",
-        ],
-        [
-          `/api/admin/stock-items/${pa.id}/accessories/${cables.id}`,
-          cables.name,
-        ],
-        [
-          `/api/admin/stock-items/${amp.id}/accessories/${cables.id}`,
-          cables.name,
-        ],
-      ] as const) {
+      const amp = requiredMapValue(itemBySku, "AMP-01");
+      const cables = requiredMapValue(itemBySku, "CBL-XLR");
+      const itemsPath = "/api/admin/stock-items";
+      const listings = PREVIEW_STOCK_LISTINGS.filter(
+        (link) => link.itemSku === cables.sku,
+      ).map(({ listingName }) => {
+        const id = requiredMapValue(listingByName, listingName);
+        const path = `${itemsPath}/${cables.id}/listings/${id}`;
+        return [path, listingName] as const;
+      });
+      const kits = PREVIEW_STOCK_ACCESSORIES.filter(
+        (link) => link.accessorySku === cables.sku,
+      ).map(({ parentSku }) => {
+        const { id } = requiredMapValue(itemBySku, parentSku);
+        const path = `${itemsPath}/${id}/accessories/${cables.id}`;
+        return [path, cables.name] as const;
+      });
+      for (const [path, confirmIdentifier] of [...listings, ...kits]) {
         const detached = await client.json(
           "DELETE",
           path,
@@ -387,6 +386,7 @@ describeWithEnv(
         "Warning: Listing link CBL-XLR -> Acoustic Night skipped while a stock item is retired.",
         "Warning: Kit link PA-01 -> CBL-XLR skipped while a stock item is retired.",
         "Warning: Kit link AMP-01 -> CBL-XLR skipped while a stock item is retired.",
+        "Warning: Kit link MIC-01 -> CBL-XLR skipped while a stock item is retired.",
       ]);
     });
 
