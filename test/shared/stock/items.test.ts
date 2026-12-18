@@ -3,6 +3,9 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
+  allowedItemEventsWithAllocations,
+  itemAllocationHold,
+  itemTransitionBlockedByAllocations,
   movementPlace,
   STOCK_ITEM_FAILURE_STATUS,
   type StockItemFacts,
@@ -164,11 +167,56 @@ const CASES: readonly (readonly [
     { hasMultiUnitListingLink: true, location: null },
     "listing_quantity_unit",
   ],
+  [
+    "a missing pool refuses before every other check",
+    { location: null, poolMissing: true, quantity: 2 },
+    "pool_missing",
+  ],
+  [
+    "switching tracking mode with active allocations is refused",
+    {
+      activeAllocationCount: 1,
+      quantity: 5,
+      storedTrackingMode: "unit",
+      trackingMode: "bulk",
+    },
+    "has_active_allocations",
+  ],
+  [
+    "switching tracking mode without active allocations is permitted",
+    {
+      quantity: 5,
+      storedTrackingMode: "unit",
+      trackingMode: "bulk",
+    },
+    null,
+  ],
+  [
+    "lowering bulk quantity below peak active allocation is refused",
+    {
+      peakAllocatedQuantity: 4,
+      quantity: 3,
+      storedTrackingMode: "bulk",
+      trackingMode: "bulk",
+    },
+    "quantity_below_allocated",
+  ],
+  [
+    "lowering bulk quantity to exact peak active allocation is permitted",
+    {
+      peakAllocatedQuantity: 4,
+      quantity: 4,
+      storedTrackingMode: "bulk",
+      trackingMode: "bulk",
+    },
+    null,
+  ],
 ];
 
 /** The status of each reason. This table is independent of production. */
 const STATUSES = {
   accessory_quantity_unit: 400,
+  has_active_allocations: 409,
   has_kit_links: 409,
   has_listing_links: 409,
   idempotency_conflict: 409,
@@ -178,6 +226,8 @@ const STATUSES = {
   not_movable: 409,
   not_retired: 409,
   notFound: 404,
+  pool_missing: 400,
+  quantity_below_allocated: 409,
   quantity_unit: 400,
   refused: 409,
   sku_taken: 400,
@@ -277,5 +327,73 @@ describe("stock item rules", () => {
   it("refuses a blank kind and a blank count mode, and fills neither", () => {
     expect(() => stockItemValues({ itemKind: "" })).toThrow();
     expect(() => stockItemValues({ trackingMode: "" })).toThrow();
+  });
+
+  const reserved = { status: "reserved" } as const;
+  const checkedOut = { status: "checked_out" } as const;
+  const terminal = [
+    { status: "returned" },
+    { status: "cancelled" },
+    { status: "lost" },
+  ] as const;
+
+  it("offers manual events in button order for each allocation hold", () => {
+    const cases = [
+      ["checked_out", [checkedOut], []],
+      ["available", [reserved, checkedOut], []],
+      [
+        "reserved",
+        [reserved, reserved],
+        ["start_maintenance", "report_damaged", "report_missing"],
+      ],
+      [
+        "maintenance",
+        [reserved],
+        ["finish_maintenance", "report_damaged", "report_missing"],
+      ],
+      ["missing", [reserved], ["check_in"]],
+      [
+        "checked_out",
+        [reserved],
+        ["check_in", "start_maintenance", "report_damaged", "report_missing"],
+      ],
+      ["missing", [], ["check_in", "retire"]],
+      ["missing", terminal, ["check_in", "retire"]],
+    ] as const;
+    for (const [status, active, events] of cases) {
+      const hold = itemAllocationHold(active);
+      expect(allowedItemEventsWithAllocations(status, hold)).toEqual(events);
+    }
+  });
+
+  it("blocks only manual commands that conflict with an allocation", () => {
+    const cases = [
+      ["available", [checkedOut], "start_maintenance", true],
+      ["checked_out", [reserved], "check_in", false],
+      ["available", [reserved], "retire", true],
+      ["missing", [checkedOut, reserved], "check_in", true],
+      ["available", [], "retire", false],
+      ["available", terminal, "retire", false],
+    ] as const;
+    for (const [status, active, event, blocked] of cases) {
+      const hold = itemAllocationHold(active);
+      expect(itemTransitionBlockedByAllocations(status, hold, event)).toBe(
+        blocked,
+      );
+    }
+  });
+
+  it("allows keeping or raising quantity during a post-loss bulk deficit", () => {
+    const deficit = {
+      ...GOOD,
+      peakAllocatedQuantity: 8,
+      storedQuantity: 4,
+      trackingMode: "bulk" as const,
+    };
+    expect(stockItemRefusalOrNull({ ...deficit, quantity: 4 })).toBe(null);
+    expect(stockItemRefusalOrNull({ ...deficit, quantity: 6 })).toBe(null);
+    expect(stockItemRefusalOrNull({ ...deficit, quantity: 3 })).toBe(
+      "quantity_below_allocated",
+    );
   });
 });

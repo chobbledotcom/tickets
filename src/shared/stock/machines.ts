@@ -4,7 +4,11 @@
  *  operator fires, and where each event moves each status. A cell that a
  *  table leaves out is a declared refusal. */
 
-import type * as v from "valibot";
+import * as v from "valibot";
+import {
+  type TrackingMode,
+  UNIT_TRACKING_MODE,
+} from "#shared/stock/primitives.ts";
 import {
   type StatusState,
   statusMachine,
@@ -74,8 +78,6 @@ export const STOCK_LOCATION_MACHINE = statusMachine({
 export const STOCK_ITEM_MACHINE = statusMachine({
   atlasId: "stock_items",
   eventIds: [
-    "reserve",
-    "release",
     "check_out",
     "check_in",
     "dispatch_transfer",
@@ -89,9 +91,10 @@ export const STOCK_ITEM_MACHINE = statusMachine({
   facts: {
     deletable: false,
     kitReady: false,
-    kitReadyWhenReserved: false,
     movable: false,
     outOfUse: false,
+    reserved: false,
+    usable: false,
   },
   moves: {
     available: {
@@ -99,7 +102,6 @@ export const STOCK_ITEM_MACHINE = statusMachine({
       dispatch_transfer: "in_transit",
       report_damaged: "damaged",
       report_missing: "missing",
-      reserve: "reserved",
       retire: "retired",
       start_maintenance: "maintenance",
     },
@@ -125,18 +127,21 @@ export const STOCK_ITEM_MACHINE = statusMachine({
     reserved: {
       check_out: "checked_out",
       dispatch_transfer: "in_transit",
-      release: "available",
       report_damaged: "damaged",
       report_missing: "missing",
+      start_maintenance: "maintenance",
     },
     retired: {},
   },
   start: "available",
   statusFacts: {
-    available: { kitReady: true, movable: true },
+    available: { kitReady: true, movable: true, usable: true },
+    checked_out: { usable: true },
     damaged: { movable: true, outOfUse: true },
+    in_transit: {},
     maintenance: { movable: true, outOfUse: true },
-    reserved: { kitReadyWhenReserved: true, movable: true },
+    missing: {},
+    reserved: { movable: true, reserved: true, usable: true },
     retired: { deletable: true },
   },
   statusIds: [
@@ -201,10 +206,9 @@ const stockItemAlwaysKitReady = STOCK_ITEM_MACHINE.where(
   (node) => node.kitReady,
 );
 
-/** Whether a stock item has the status that the warehouse setting can count
- *  as ready in a kit. */
+/** Whether a stock item currently holds the `reserved` status. */
 export const isStockItemReserved = STOCK_ITEM_MACHINE.where(
-  (node) => node.kitReadyWhenReserved,
+  (node) => node.reserved,
 );
 
 /** Whether a stock item status counts as ready in a kit under the site's
@@ -215,3 +219,97 @@ export const isStockItemReadyForKit = (
 ): boolean =>
   stockItemAlwaysKitReady(state) ||
   (reservedCountsAsReady && isStockItemReserved(state));
+
+const stockItemStatusUsable = STOCK_ITEM_MACHINE.where((node) => node.usable);
+
+/** Status and tracking mode pair that governs whether stock counts as usable. */
+export type StockItemAvailability = {
+  readonly status: StockItemStatus;
+  readonly trackingMode: TrackingMode;
+};
+
+/** Whether a stock item counts as usable supply for orders. Single units are
+ *  usable in `available`, `reserved`, or `checked_out`. Batch items are usable
+ *  in `available` only. */
+export const isStockItemUsable = (item: StockItemAvailability): boolean =>
+  item.trackingMode === UNIT_TRACKING_MODE
+    ? stockItemStatusUsable(item)
+    : item.status === "available";
+
+/** Whether a non-retired stock item is unavailable for order hire. */
+export const isStockItemOutOfService = (item: StockItemAvailability): boolean =>
+  !STOCK_ITEM_MACHINE.deletable(item) && !isStockItemUsable(item);
+
+/* jscpd:ignore-start -- static data, not code */
+/** The machine of a stock allocation on a customer booking. `active` says that
+ *  the row still holds stock on the booking dates. `deletable` says that the
+ *  row is terminal and a booking or item delete can prune it. */
+export const STOCK_ALLOCATION_MACHINE = statusMachine({
+  atlasId: "stock_allocations",
+  eventIds: ["check_out", "return", "mark_lost", "cancel"],
+  facts: {
+    active: false,
+    deletable: false,
+  },
+  moves: {
+    cancelled: {},
+    checked_out: { mark_lost: "lost", return: "returned" },
+    lost: {},
+    reserved: { cancel: "cancelled", check_out: "checked_out" },
+    returned: {},
+  },
+  start: "reserved",
+  statusFacts: {
+    cancelled: { deletable: true },
+    checked_out: { active: true },
+    lost: { deletable: true },
+    reserved: { active: true },
+    returned: { deletable: true },
+  },
+  statusIds: ["reserved", "checked_out", "returned", "cancelled", "lost"],
+  what: "stock allocation",
+});
+/* jscpd:ignore-end */
+
+export const StockAllocationStatusSchema =
+  STOCK_ALLOCATION_MACHINE.StatusSchema;
+export type StockAllocationStatus = v.InferOutput<
+  typeof StockAllocationStatusSchema
+>;
+export type StockAllocationEvent = v.InferOutput<
+  typeof STOCK_ALLOCATION_MACHINE.EventSchema
+>;
+
+/** The statuses in which an allocation still holds stock on its booking. */
+export const ACTIVE_ALLOCATION_STATUSES =
+  STOCK_ALLOCATION_MACHINE.statusesWhere((node) => node.active);
+
+/** Whether an allocation still holds stock on its booking. */
+export const isAllocationActive = STOCK_ALLOCATION_MACHINE.where(
+  (node) => node.active,
+);
+
+/** The active statuses that a new allocation can start in. */
+export const ALLOCATION_CREATE_STATUSES = ["reserved", "checked_out"] as const;
+export const AllocationCreateStatusSchema = v.picklist(
+  ALLOCATION_CREATE_STATUSES,
+);
+export type AllocationCreateStatus = v.InferOutput<
+  typeof AllocationCreateStatusSchema
+>;
+
+/** Allocation transitions that commit directly without a loss-impact preview. */
+export const DirectAllocationTransitionEventSchema = v.picklist([
+  "check_out",
+  "return",
+  "cancel",
+]);
+
+/** The allocation transitions a delivery agent can trigger on a run sheet. */
+export const DeliveryAllocationEventSchema = v.picklist([
+  "check_out",
+  "return",
+]);
+export type DeliveryAllocationEvent = v.InferOutput<
+  typeof DeliveryAllocationEventSchema
+>;

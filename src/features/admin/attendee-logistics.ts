@@ -14,6 +14,7 @@ import {
 } from "#db/logistics.ts";
 import { logisticsAgents } from "#db/logistics-agents.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import type { ActiveBookingAllocation } from "#db/stock/allocations/reads.ts";
 import { requiredMapValue, uniqueBy } from "#fp";
 import {
   type AttendeeFormLine,
@@ -70,6 +71,8 @@ export type AttendeeLogisticsTabData = LogisticsFormErrors & {
   logistics: AttendeeLogisticsData | undefined;
   /** Other attendees booked on overlapping dates (empty ⇒ section hidden). */
   others: OtherAttendeeLine[];
+  /** Active allocated warehouse stock when warehouse feature is on. */
+  stockAllocations: readonly ActiveBookingAllocation[];
 };
 
 /** Start-agent select field name. With a listing id it is the split
@@ -87,7 +90,7 @@ export const startTimeField = boxNameOfKind("logisticsStartTime");
 export const endTimeField = boxNameOfKind("logisticsEndTime");
 
 /** A logistics listing the attendee books, with its current assignment. */
-export type LogisticsLine = {
+type LogisticsLine = {
   listingId: number;
   name: string;
   assignment: LogisticsAssignment;

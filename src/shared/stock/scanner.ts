@@ -10,24 +10,29 @@ import { byId, mapNotNullish, partition, requiredMapValue } from "#fp";
 import { parentChain } from "#shared/graph.ts";
 import { defineWordTable, labelWords } from "#shared/scanner-words.ts";
 import { type KitEdge, kitDescendantIds } from "#shared/stock/accessories.ts";
+import { addsLocationOverload } from "#shared/stock/allocations/return-overload.ts";
 import {
   type LocationCapacity,
   locationCapacities,
   type StockCapacityLocation,
   type StockKitLink,
   type StockMeasureItem,
+  type StockPhysicalItem,
 } from "#shared/stock/calculators.ts";
-import { itemIsMovable, locationTakes } from "#shared/stock/items.ts";
+import { canMoveStock, locationTakes } from "#shared/stock/items.ts";
 import {
   STOCK_ITEM_MACHINE,
   StockItemStatusSchema,
   type StockLocationState,
   StockLocationStatusSchema,
 } from "#shared/stock/machines.ts";
-import type { SkippedAccessoryReason } from "#shared/stock/primitives.ts";
+import type { SkippedAccessory } from "#shared/stock/move-receipt.ts";
+import {
+  type SkippedAccessoryReason,
+  SkippedAccessoryReasonSchema,
+} from "#shared/stock/primitives.ts";
 import type {
   AuditItemSummary,
-  SkippedAccessory,
   StockLocationOverload,
 } from "#shared/stock/wire.ts";
 
@@ -44,53 +49,53 @@ export const StockScanModeSchema = v.picklist(STOCK_SCAN_MODES);
 export type StockScanMode = v.InferOutput<typeof StockScanModeSchema>;
 /* jscpd:ignore-end */
 
-/** Location row with path plus capacity bounds, for overload projection. */
-export type OverloadCheckLocation = StockCapacityLocation & {
-  readonly path: string;
-};
-
-const addsOverload = (
-  before: LocationCapacity,
-  after: LocationCapacity,
-): boolean =>
-  (after.weightG.overloaded && after.weightG.used > before.weightG.used) ||
-  (after.volumeCm3.overloaded && after.volumeCm3.used > before.volumeCm3.used);
-
-/** Project location capacities after moving `movingItemIds` into `destinationId`
- *  and find the nearest destination/ancestor location whose weight or volume
- *  limit is newly or further exceeded. Reuses `locationCapacities` directly. */
 export const findMoveOverload = (
-  locations: readonly OverloadCheckLocation[],
-  items: readonly StockMeasureItem[],
+  locations: readonly StockCapacityLocation[],
+  items: readonly StockPhysicalItem[],
   packedLinks: readonly StockKitLink[],
   movingItemIds: readonly number[],
   destinationId: number,
+  checkedOutByItem: ReadonlyMap<number, number>,
 ): {
   readonly after: ReadonlyMap<number, LocationCapacity>;
-  readonly overload: StockLocationOverload | null;
+  readonly overload: Omit<StockLocationOverload, "locationPath"> | null;
 } => {
-  const before = locationCapacities(locations, items, packedLinks);
+  const locationsById = byId(locations);
+  const chain = parentChain(
+    destinationId,
+    (id) => locationsById.get(id)?.parentId,
+  );
+  const chainSet = new Set(chain);
+  const before = locationCapacities(
+    locations,
+    items,
+    packedLinks,
+    checkedOutByItem,
+    chainSet,
+  );
   const moving = new Set(movingItemIds);
   const projectedItems = items.map((item) =>
     moving.has(item.id) ? { ...item, locationId: destinationId } : item,
   );
-  const after = locationCapacities(locations, projectedItems, packedLinks);
-  const locationsById = byId(locations);
-
-  const overloadedId = parentChain(
-    destinationId,
-    (id) => locationsById.get(id)?.parentId,
-  ).find((id) =>
-    addsOverload(requiredMapValue(before, id), requiredMapValue(after, id)),
+  const after = locationCapacities(
+    locations,
+    projectedItems,
+    packedLinks,
+    checkedOutByItem,
+    chainSet,
+  );
+  const overloadedId = chain.find((id) =>
+    addsLocationOverload(
+      requiredMapValue(before, id),
+      requiredMapValue(after, id),
+    ),
   );
   if (overloadedId === undefined) return { after, overload: null };
-  const loc = requiredMapValue(locationsById, overloadedId);
   const cap = requiredMapValue(after, overloadedId);
   return {
     after,
     overload: {
-      locationId: loc.id,
-      locationPath: loc.path,
+      locationId: overloadedId,
       maxVolumeCm3: cap.volumeCm3.max,
       maxWeightG: cap.weightG.max,
       projectedVolumeCm3: cap.volumeCm3.used,
@@ -102,17 +107,18 @@ export const findMoveOverload = (
 /** One candidate accessory considered for `include_accessories` on a move. */
 export type MovableAccessoryCandidate = Pick<
   StockMeasureItem,
-  "id" | "locationId" | "name" | "sku" | "status"
+  "id" | "locationId" | "name" | "quantity" | "sku" | "status" | "trackingMode"
 >;
 
 const accessorySkipReason = (
   item: MovableAccessoryCandidate,
   fromLocationId: number,
   destination: StockLocationState & { readonly id: number },
+  checkedOut: number,
 ): SkippedAccessoryReason | null => {
   if (item.locationId === destination.id) return "already_there";
   if (item.locationId !== fromLocationId) return "different_location";
-  if (!itemIsMovable(item)) return "not_movable";
+  if (!canMoveStock(item, checkedOut)) return "not_movable";
   if (!locationTakes(destination, item.status)) return "location_closed";
   return null;
 };
@@ -125,6 +131,7 @@ export const planAccessoryMoves = <Item extends MovableAccessoryCandidate>(
   destination: StockLocationState & { readonly id: number },
   itemsById: ReadonlyMap<number, Item>,
   kitLinks: readonly KitEdge[],
+  checkedOut: ReadonlyMap<number, number>,
 ): {
   readonly skipped: readonly SkippedAccessory[];
   readonly toMove: readonly Item[];
@@ -133,7 +140,12 @@ export const planAccessoryMoves = <Item extends MovableAccessoryCandidate>(
     kitDescendantIds(kitLinks, parentId),
   ).map((item) => ({
     item,
-    reason: accessorySkipReason(item, fromLocationId, destination),
+    reason: accessorySkipReason(
+      item,
+      fromLocationId,
+      destination,
+      checkedOut.get(item.id) ?? 0,
+    ),
   }));
   const [moving, staying] = partition(
     (entry: (typeof judged)[number]) => entry.reason === null,
@@ -216,10 +228,22 @@ const SCANNER_PAGE_WORDS = {
   capacityItems: { holes: ["count"], key: "stock.scanner.capacity_items" },
   capacityLabel: { holes: [], key: "stock.location.capacity_heading" },
   editRecord: { holes: [], key: "stock.scanner.edit_record" },
+  inspectItemAction: { holes: [], key: "stock.scanner.inspect_item_action" },
   itemLabel: { holes: [], key: "stock.scanner.item_label" },
   kitLabel: { holes: [], key: "stock.kit.readiness" },
+  kitOverflow: { holes: [], key: "stock.kit.overflow" },
   kitReady: { holes: ["ready", "total"], key: "stock.scanner.kit_ready" },
+  kitShort: {
+    holes: ["available", "required", "short"],
+    key: "stock.kit.short_quantity",
+  },
   locationLabel: { holes: [], key: "stock.scanner.location_label" },
+  manualHold: { holes: [], key: "stock.scanner.manual_hold" },
+  movedLegacyUnknown: {
+    holes: ["path", "sku"],
+    key: "stock.scanner.moved_legacy_unknown",
+  },
+  movedNowAt: { holes: ["path"], key: "stock.scanner.moved_now_at" },
   movedOk: { holes: ["path", "sku"], key: "stock.scanner.moved_ok" },
   movedReplayed: {
     holes: ["path", "sku"],
@@ -227,13 +251,21 @@ const SCANNER_PAGE_WORDS = {
   },
   moveHere: { holes: [], key: "stock.scanner.move_here" },
   networkError: { holes: [], key: "stock.scanner.network_error" },
+  noneHere: { holes: [], key: "stock.item.error.not_movable" },
   ofLimit: { holes: ["limit", "load"], key: "stock.metrics.of_limit" },
+  onHand: { holes: [], key: "stock.metrics.on_hand" },
   onHandHere: { holes: [], key: "stock.scanner.on_hand_here" },
+  orderReserved: { holes: [], key: "stock.scanner.order_reserved" },
   overloadConfirm: {
     holes: ["details", "path"],
     key: "stock.scanner.overload_confirm",
   },
   pageError: { holes: [], key: "stock.scanner.page_error" },
+  partialMove: { holes: ["count", "out"], key: "stock.item.partial_move" },
+  partialReceipt: {
+    holes: ["count", "out", "sku"],
+    key: "stock.scanner.partial_receipt",
+  },
   putawayLocked: { holes: ["path"], key: "stock.scanner.putaway_locked" },
   putawayNeedLocation: {
     holes: [],
@@ -242,6 +274,7 @@ const SCANNER_PAGE_WORDS = {
   quantityLabel: { holes: [], key: "stock.item.quantity" },
   reportMissing: { holes: [], key: "stock.scanner.report_missing" },
   retryAction: { holes: [], key: "stock.scanner.retry_action" },
+  serverError: { holes: [], key: "stock.scanner.server_error" },
   statusLabel: { holes: [], key: "stock.item.status" },
   statusNeedItem: { holes: [], key: "stock.scanner.status_need_item" },
   statusUpdated: {
@@ -249,7 +282,7 @@ const SCANNER_PAGE_WORDS = {
     key: "stock.scanner.status_updated",
   },
   statusUpdatedReplayed: {
-    holes: ["sku", "status"],
+    holes: ["event", "sku", "status"],
     key: "stock.scanner.status_updated_replayed",
   },
   volumeLabel: { holes: [], key: "stock.metrics.volume" },
@@ -269,6 +302,11 @@ const SCANNER_PAGE_WORDS = {
  *  words, and the label of each status and each item event. */
 export const STOCK_SCANNER_WORDS = {
   ...SCANNER_PAGE_WORDS,
+  ...labelWords(
+    "skip_",
+    "stock.scanner.skip",
+    SkippedAccessoryReasonSchema.options,
+  ),
   ...labelWords(
     "itemEvent_",
     "stock.item.event",

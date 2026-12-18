@@ -20,8 +20,12 @@ export const recordRows = (scope: PageScope) =>
   })).filter(({ cells }) => cells.length > 0);
 
 /** Cell text keeps adjacent inline fragments together, as in a unit of measure. */
+export const pageRows = (scope: PageScope): string[][] =>
+  recordRows(scope).map(({ cells }) => cells.map(cellText));
+
+/** Cell text of every data row on `path`. */
 export const listRows = async (app: App, path: string): Promise<string[][]> =>
-  recordRows(await app.get(path)).map(({ cells }) => cells.map(cellText));
+  pageRows(await app.get(path));
 
 /** The labelled facts in the record rail, apart from its task panels. */
 export const recordFacts = (scope: PageScope): Record<string, string> =>

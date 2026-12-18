@@ -1,15 +1,29 @@
 // effects: pure
 /** Pure graph and tree checks for warehouse schema anomaly scans. */
 
-import { byId, mapNotNullish, requiredMapValue } from "#fp";
+import {
+  byId,
+  mapNotNullish,
+  range,
+  requiredMapValue,
+  sortedNumbers,
+} from "#fp";
 import { strongComponents } from "#shared/graph.ts";
 import type {
   SchemaAnomalyKey,
   SchemaScanReport,
 } from "#shared/schema-atlas/types.ts";
 import type { KitEdge } from "#shared/stock/accessories.ts";
+import { peakOverlappingQuantity } from "#shared/stock/allocations/custody-calendar.ts";
+import {
+  type AllocationDateRow,
+  groupAllocationsByItem,
+} from "#shared/stock/allocations/rules.ts";
 import { parentPathOf, type TreeLocation } from "#shared/stock/hierarchy.ts";
-import { STOCK_LOCATION_RANK } from "#shared/stock/primitives.ts";
+import {
+  STOCK_LOCATION_RANK,
+  UNIT_QUANTITY,
+} from "#shared/stock/primitives.ts";
 
 type Endpoint<Row> = (row: Row) => number | null;
 type EdgeEnds<Row> = readonly [from: Endpoint<Row>, to: Endpoint<Row>];
@@ -41,7 +55,7 @@ const inSameComponent = (
 ) => requiredMapValue(components, left) === requiredMapValue(components, right);
 
 /** The stored location fields that tree integrity checks read. */
-export type LocationTreeCheckRow = Omit<TreeLocation, "status">;
+type LocationTreeCheckRow = Omit<TreeLocation, "status">;
 
 /** Location ids whose `parent_id` is missing, cycles, breaks rank order, or
  *  disagrees with the stored `path`. */
@@ -68,7 +82,7 @@ export const invalidStockLocationParentIds = (
 };
 
 /** Pure rule metadata for a bounded graph anomaly check. */
-export type BoundedGraphRule<Row> = {
+type BoundedGraphRule<Row> = {
   readonly check: SchemaScanReport["incomplete"][number];
   readonly findAnomalies: (
     rows: readonly Row[],
@@ -126,4 +140,39 @@ export const ACCESSORY_CYCLE_RULE: BoundedGraphRule<KitEdge> = {
   findAnomalies: stockAccessoryCycleRecords,
   key: "stock_accessory_cycle",
   prefix: "stock_accessory",
+};
+
+/** Unit item ids whose active allocations overlap or exceed quantity 1. */
+export const unitAllocationOverlapRule = (
+  timezone: string,
+): BoundedGraphRule<AllocationDateRow> => ({
+  check: "allocations",
+  findAnomalies: (rows) =>
+    sortedNumbers(
+      [...groupAllocationsByItem(rows, timezone).entries()].flatMap(
+        ([itemId, intervals]) =>
+          peakOverlappingQuantity(intervals, null).peak > UNIT_QUANTITY
+            ? [itemId]
+            : [],
+      ),
+    ),
+  key: "stock_allocation_overlap",
+  prefix: "stock_item",
+});
+
+/** Interleave sorted buckets round-robin up to `limit` so one large bucket
+ *  cannot hide records from the other buckets. */
+export const interleaveCapped = <T>(
+  buckets: readonly (readonly T[])[],
+  limit: number,
+): T[] => {
+  const maxLen = Math.max(0, ...buckets.map((bucket) => bucket.length));
+  return range(0, maxLen)
+    .flatMap((index) =>
+      buckets.flatMap((bucket) => {
+        const entry = bucket[index];
+        return entry === undefined ? [] : [entry];
+      }),
+    )
+    .slice(0, limit);
 };

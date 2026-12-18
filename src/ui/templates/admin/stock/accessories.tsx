@@ -1,20 +1,20 @@
+// effects: pure
 /** Kit readiness, accessories, and parent items on a stock item Overview. */
 
 import type { StockItemKitMember } from "#db/stock/accessories.ts";
-import type { StockItemOverview } from "#db/stock/items.ts";
+import type { StockItemOverview } from "#db/stock/item-reads.ts";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
+import { stockItemLabel } from "#shared/stock/format.ts";
 import {
   detachLinkColumn,
-  formatStockItemChoice,
   LinkSection,
   type LinkSectionLabels,
   stockLinkTable,
   stockMemberColumns,
+  TablePanel,
 } from "#templates/admin/stock/link-section.tsx";
 import { KitSummaryPanel } from "#templates/admin/stock/metrics.tsx";
-import { Panel } from "#templates/components/dashboard.tsx";
-import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 
 const yesNoText = (flag: boolean): string =>
@@ -29,17 +29,21 @@ const KIT_LINK_LABELS: LinkSectionLabels = {
   emptyKey: "stock.kit.none",
   heading: "stock.kit.accessories_heading",
 };
+
+const KIT_FLAGS = [
+  ["requiredInKit", "stock.kit.required_in_kit"],
+  ["packedInsideParent", "stock.kit.packed_inside"],
+] as const;
 /* jscpd:ignore-end */
 
 const kitMemberTable = (fromSide: "accessory" | "parent") =>
   stockLinkTable<StockItemKitMember>(
     [
-      ...stockMemberColumns<StockItemKitMember>(),
-      translatedTableColumn("stock.kit.required_in_kit", (row) =>
-        yesNoText(row.requiredInKit),
-      ),
-      translatedTableColumn("stock.kit.packed_inside", (row) =>
-        yesNoText(row.packedInsideParent),
+      ...stockMemberColumns,
+      ...KIT_FLAGS.map(([key, labelKey]) =>
+        translatedTableColumn(labelKey, (row: StockItemKitMember) =>
+          yesNoText(row[key]),
+        ),
       ),
     ],
     detachLinkColumn(
@@ -54,6 +58,17 @@ const kitMemberTable = (fromSide: "accessory" | "parent") =>
 
 const accessoriesTable = kitMemberTable("parent");
 const parentsTable = kitMemberTable("accessory");
+
+const kitFlagFields = (): JSX.Element => (
+  <>
+    {KIT_FLAGS.map(([name, labelKey]) => (
+      <label>
+        <input name={name} type="checkbox" value="true" />
+        {t(labelKey)}
+      </label>
+    ))}
+  </>
+);
 
 /** The kit and each parent that uses this item. */
 export const StockItemKitPanel = ({
@@ -72,19 +87,8 @@ export const StockItemKitPanel = ({
     <LinkSection
       attachAction={adminPath("stockItemAccessoryAttach", { id: itemId })}
       choices={attachableChoices}
-      extraFields={
-        <>
-          <label>
-            <input name="requiredInKit" type="checkbox" value="true" />
-            {t("stock.kit.required_in_kit")}
-          </label>
-          <label>
-            <input name="packedInsideParent" type="checkbox" value="true" />
-            {t("stock.kit.packed_inside")}
-          </label>
-        </>
-      }
-      formatChoice={formatStockItemChoice}
+      extraFields={kitFlagFields()}
+      formatChoice={stockItemLabel}
       labels={KIT_LINK_LABELS}
       rows={accessories}
       table={accessoriesTable()}
@@ -92,9 +96,11 @@ export const StockItemKitPanel = ({
       <KitSummaryPanel kitRollup={kitRollup} />
     </LinkSection>
     {parents.length === 0 ? null : (
-      <Panel title={t("stock.kit.parents_heading")}>
-        {renderTable(parentsTable(), parents)}
-      </Panel>
+      <TablePanel
+        rows={parents}
+        table={parentsTable()}
+        titleKey="stock.kit.parents_heading"
+      />
     )}
   </>
 );

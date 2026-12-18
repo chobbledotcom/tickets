@@ -66,6 +66,21 @@ export const concatFactTables = <
     keys.map((key) => [key, groups.flatMap((group) => group[key])]),
   ) as Tables;
 
+/** Expand state fields into paired `before*` and `after*` TLA schema fields. */
+export const beforeAfterFields = <
+  const State extends Readonly<Record<string, "Bool" | "Int" | "Str">>,
+>(
+  state: State,
+) =>
+  ({
+    ...mapKeys(state, (key) => `before${key}`),
+    ...mapKeys(state, (key) => `after${key}`),
+  }) as {
+    readonly [Key in keyof State & string as `before${Key}`]: State[Key];
+  } & {
+    readonly [Key in keyof State & string as `after${Key}`]: State[Key];
+  };
+
 /** A data source that builds one fixed data module. Every model generator
  *  uses it, so no generator re-declares the curried factory. */
 export const modelDataFor =
@@ -266,6 +281,20 @@ export const tlaRecordModuleFor =
         tlaRecords(table, schema, rows[index]!),
       ),
     );
+
+/** Build a single-table TLA+ data module with extra constant header lines. */
+export const tlaFactModuleFor =
+  <Schema extends TlaRecordSchema>(
+    moduleName: string,
+    factSet: string,
+    schema: Schema,
+    headerLines: (facts: readonly TlaFact<Schema>[]) => readonly string[],
+  ) =>
+  (facts: readonly TlaFact<Schema>[]): string =>
+    tlaModule(moduleName, [
+      ...headerLines(facts),
+      tlaRecords(factSet, schema, facts),
+    ]);
 
 /** The checker type note for one valibot field type. A field type outside the
  *  table has no checker note, so the generator stops instead of writing a

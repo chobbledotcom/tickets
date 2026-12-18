@@ -50,12 +50,14 @@ import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
 import {
   STOCK_ITEM_FIELDS,
   STOCK_LOCATION_FIELDS,
+  STOCK_POOL_FIELDS,
 } from "#shared/stock/fields.ts";
 import type {
   RecurringIntervalChoice,
   SubscriptionStatus,
 } from "#shared/subscriptions/plan.ts";
 import { TaxAssessmentSchema } from "#shared/tax/types.ts";
+import type { DateString } from "#shared/validation/date-string.ts";
 import type { NonEmptyString } from "#shared/validation/string.ts";
 import type { SitePageItemType } from "#types";
 
@@ -195,6 +197,11 @@ export const CODECS = {
   },
   site_page_items: { item_type: typed<SitePageItemType>() },
   site_pages: { ...SEALED_PAGE_TEXT, hidden: yesNo },
+  stock_holds: {
+    first_day: typed<DateString>(),
+    held_for: sealed,
+    last_day: typed<DateString>(),
+  },
   stock_item_accessories: {
     packed_inside_parent: yesNo,
     required_in_kit: yesNo,
@@ -224,6 +231,13 @@ export const CODECS = {
     path_index: typed<BlindIndex>(),
     scan_token: sealed,
     scan_token_index: typed<BlindIndex>(),
+  },
+  stock_movements: {
+    receipt_json: nullable(sealed),
+  },
+  stock_pools: {
+    ...fieldCodecs("stock_pools", STOCK_POOL_FIELDS),
+    name_index: typed<BlindIndex>(),
   },
   system_notes: { note: typed<EnvKeyEncrypted | OwnerKeyEncrypted>() },
   users: {

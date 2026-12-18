@@ -2,9 +2,13 @@
 /** Warehouse tables: the places that hold stock, and the stock. */
 
 import { sql, sqlLiteral, sqlName } from "#db/sql.ts";
+import { StockHoldOutcomeSchema } from "#shared/stock/holds.ts";
 import {
+  ALLOCATION_CREATE_STATUSES,
+  STOCK_ALLOCATION_MACHINE,
   STOCK_ITEM_MACHINE,
   STOCK_LOCATION_MACHINE,
+  StockAllocationStatusSchema,
   StockItemStatusSchema,
   StockLocationStatusSchema,
 } from "#shared/stock/machines.ts";
@@ -44,6 +48,43 @@ const optionalLimit = <const Name extends string>(name: Name) =>
     ),
   ] as const;
 
+const scanTokenColumns = [
+  ["scan_token", textStartingBlank],
+  ["scan_token_index", textStartingBlank],
+] as const;
+
+const scanTokenIndex = (name: string) => ({
+  ...uniqueIndex(name, "scan_token_index"),
+  where: sql`scan_token_index <> ''`,
+});
+
+const requiredQuantity = [
+  "quantity_required",
+  checked(sql`quantity_required >= 1`)(wholeNumberStartingAtOne),
+] as const;
+
+const listingLinks = <
+  Name extends "stock_item_listings" | "stock_pool_listings",
+  Parent extends "stock_item_id" | "pool_id",
+>(
+  name: Name,
+  parent: Parent,
+) =>
+  [
+    name,
+    {
+      columns: [
+        [parent, wholeNumber],
+        ["listing_id", wholeNumber],
+        requiredQuantity,
+      ],
+      indexes: [
+        uniqueIndex(`idx_${name}_pair`, parent, "listing_id"),
+        plainIndex(`idx_${name}_listing`, "listing_id"),
+      ],
+    },
+  ] as const;
+
 /* jscpd:ignore-start -- static table schema data, not code */
 export const stockTables = declaredTables([
   [
@@ -81,17 +122,27 @@ export const stockTables = declaredTables([
         optionalLimit("inner_height_mm"),
         optionalLimit("max_volume_cm3"),
         ["revision", wholeNumberStartingAtOne],
-        ["scan_token", textStartingBlank],
-        ["scan_token_index", textStartingBlank],
+        ...scanTokenColumns,
       ],
       indexes: [
         plainIndex("idx_stock_locations_parent", "parent_id"),
         uniqueIndex("idx_stock_locations_path", "path_index"),
-        {
-          ...uniqueIndex("idx_stock_locations_scan_token", "scan_token_index"),
-          where: sql`scan_token_index <> ''`,
-        },
+        scanTokenIndex("idx_stock_locations_scan_token"),
       ],
+    },
+  ],
+  [
+    // One named pool of interchangeable stock items, such as five identical
+    // bell tents. `name` is sealed text and `name_index` is its blind index,
+    // so no two pools share a name.
+    "stock_pools",
+    {
+      columns: [
+        ["id", rowId],
+        ["name", text],
+        ["name_index", text],
+      ],
+      indexes: [uniqueIndex("idx_stock_pools_name", "name_index")],
     },
   ],
   [
@@ -141,16 +192,14 @@ export const stockTables = declaredTables([
           )(defaulted(text, STOCK_ITEM_MACHINE.start)),
         ],
         ["revision", wholeNumberStartingAtOne],
-        ["scan_token", textStartingBlank],
-        ["scan_token_index", textStartingBlank],
+        ...scanTokenColumns,
+        ["pool_id", wholeNumberStartingAtNull],
       ],
       indexes: [
         plainIndex("idx_stock_items_location", "location_id"),
+        plainIndex("idx_stock_items_pool", "pool_id"),
         uniqueIndex("idx_stock_items_sku", "sku_index"),
-        {
-          ...uniqueIndex("idx_stock_items_scan_token", "scan_token_index"),
-          where: sql`scan_token_index <> ''`,
-        },
+        scanTokenIndex("idx_stock_items_scan_token"),
       ],
     },
   ],
@@ -182,6 +231,7 @@ export const stockTables = declaredTables([
           )(wholeNumberStartingAtNull),
         ],
         ["idempotency_key", textStartingAtNull],
+        ["receipt_json", textStartingAtNull],
       ],
       indexes: [
         plainIndex("idx_stock_movements_item", "stock_item_id"),
@@ -205,10 +255,7 @@ export const stockTables = declaredTables([
           "accessory_item_id",
           checked(sql`accessory_item_id <> parent_item_id`)(wholeNumber),
         ],
-        [
-          "quantity_required",
-          checked(sql`quantity_required >= 1`)(wholeNumberStartingAtOne),
-        ],
+        requiredQuantity,
         [
           "packed_inside_parent",
           checked(sql`packed_inside_parent IN (0, 1)`)(
@@ -237,27 +284,99 @@ export const stockTables = declaredTables([
       ],
     },
   ],
+  listingLinks("stock_item_listings", "stock_item_id"),
+  listingLinks("stock_pool_listings", "pool_id"),
   [
-    // One link between a stock item and a listing that it fulfills. One item
-    // can fulfill many listings, and one listing can draw from many items.
-    // `quantity_required` is how many units one booking of the listing needs.
-    "stock_item_listings",
+    // One concrete assignment of a stock item to a customer booking line.
+    // Active rows hold `reserved` or `checked_out`. Terminal rows hold
+    // `returned`, `cancelled`, or `lost`. `revision` grows with each status
+    // change so a stale page or retry is refused.
+    "stock_allocations",
     {
       columns: [
+        ...datedRowColumns,
         ["stock_item_id", wholeNumber],
-        ["listing_id", wholeNumber],
+        ["listing_attendee_id", wholeNumber],
+        ["quantity", checked(sql`quantity >= 1`)(wholeNumberStartingAtOne)],
         [
-          "quantity_required",
-          checked(sql`quantity_required >= 1`)(wholeNumberStartingAtOne),
+          "initial_status",
+          oneOf(
+            "initial_status",
+            ALLOCATION_CREATE_STATUSES,
+          )(defaulted(text, STOCK_ALLOCATION_MACHINE.start)),
+        ],
+        [
+          "status",
+          oneOf(
+            "status",
+            StockAllocationStatusSchema.options,
+          )(defaulted(text, STOCK_ALLOCATION_MACHINE.start)),
+        ],
+        ["revision", wholeNumberStartingAtOne],
+        ["updated_at", text],
+        ["idempotency_key", textStartingAtNull],
+      ],
+      indexes: [
+        plainIndex("idx_stock_allocations_item", "stock_item_id", "status"),
+        plainIndex(
+          "idx_stock_allocations_booking",
+          "listing_attendee_id",
+          "status",
+        ),
+        {
+          ...plainIndex(
+            "idx_stock_allocations_active",
+            "status",
+            "stock_item_id",
+          ),
+          where: sql`status IN ('reserved', 'checked_out')`,
+        },
+        {
+          ...uniqueIndex(
+            "idx_stock_allocations_idempotency",
+            "idempotency_key",
+          ),
+          where: sql`idempotency_key IS NOT NULL`,
+        },
+      ],
+    },
+  ],
+  [
+    // A hold starts on the site day of the write. Keep the creation key and
+    // outcome after expiry so that a retry cannot create a second hold.
+    "stock_holds",
+    {
+      columns: [
+        ["id", rowId],
+        ["stock_item_id", wholeNumber],
+        ["held_for", text],
+        ["quantity", checked(sql`quantity >= 1`)(wholeNumber)],
+        ["first_day", text],
+        ["last_day", checked(sql`last_day >= first_day`)(text)],
+        ["revision", wholeNumberStartingAtOne],
+        ["idempotency_key", text],
+        ["outcome", oneOf("outcome", StockHoldOutcomeSchema.options)(text)],
+        [
+          "allocation_id",
+          checked(sql`(outcome = 'transferred') = (allocation_id IS NOT NULL)`)(
+            wholeNumberStartingAtNull,
+          ),
         ],
       ],
       indexes: [
-        uniqueIndex(
-          "idx_stock_item_listings_pair",
+        plainIndex(
+          "idx_stock_holds_item_days",
           "stock_item_id",
-          "listing_id",
+          "outcome",
+          "last_day",
+          "first_day",
         ),
-        plainIndex("idx_stock_item_listings_listing", "listing_id"),
+        {
+          ...plainIndex("idx_stock_holds_open", "last_day"),
+          where: sql`outcome = 'open'`,
+        },
+        uniqueIndex("idx_stock_holds_idempotency", "idempotency_key"),
+        uniqueIndex("idx_stock_holds_allocation", "allocation_id"),
       ],
     },
   ],

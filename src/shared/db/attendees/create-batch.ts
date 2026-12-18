@@ -13,14 +13,13 @@ import {
   type TxScope,
   withTransaction,
 } from "#db/client.ts";
-import { abortUnless } from "#db/guarded-writes.ts";
+import { abortUnless, isBookingWriteGuardFailure } from "#db/guarded-writes.ts";
 import {
   allModifiersInStockCondition,
   type ModifierUsage,
   usageInsert,
 } from "#db/modifier-usage.ts";
 import { batchFinalizeStatements } from "#db/payment-finalize.ts";
-import { notNullGuardFailure } from "#db/query.ts";
 import { type Expr, valued } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, sqlJoin, sqlList } from "#db/sql.ts";
@@ -81,10 +80,7 @@ const bookingWriteGuard = abortUnless(
 /** A trigger on an ordinary write can fail the same constraint. The caller
  * must also match the failed statement to the guard that it sent. */
 export const bookingGuardIndex = (error: unknown): number => {
-  if (
-    error instanceof LibsqlBatchError &&
-    notNullGuardFailure(error, "listing_attendees.listing_id")
-  ) {
+  if (error instanceof LibsqlBatchError && isBookingWriteGuardFailure(error)) {
     return error.statementIndex;
   }
   throw error;

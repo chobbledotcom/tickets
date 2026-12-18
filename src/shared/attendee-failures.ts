@@ -2,10 +2,6 @@
 import * as v from "valibot";
 import { t } from "#i18n";
 
-const NoLinesFailureReasonSchema = v.literal("no_lines");
-const SubscriptionLiveFailureReasonSchema = v.literal("subscription_live");
-const AnswersHeldFailureReasonSchema = v.literal("answers_held");
-
 /** Reasons an atomic attendee creation can reject a booking. */
 export const AttendeeCreationFailureReasonSchema =
   v.literal("capacity_exceeded");
@@ -13,25 +9,21 @@ export type AttendeeCreationFailureReason = v.InferOutput<
   typeof AttendeeCreationFailureReasonSchema
 >;
 
+const AttendeeEditOnlyFailureReasonSchema = v.picklist([
+  "no_lines",
+  "subscription_live",
+  "answers_held",
+  "booking_changed",
+  "stock_allocated",
+]);
+
 /** Reasons an atomic attendee edit can reject its desired booking lines. */
 export const AttendeeUpdateFailureReasonSchema = v.union([
   AttendeeCreationFailureReasonSchema,
-  NoLinesFailureReasonSchema,
-  SubscriptionLiveFailureReasonSchema,
-  AnswersHeldFailureReasonSchema,
-  v.literal("booking_changed"),
+  AttendeeEditOnlyFailureReasonSchema,
 ]);
 export type AttendeeUpdateFailureReason = v.InferOutput<
   typeof AttendeeUpdateFailureReasonSchema
->;
-
-/** Every attendee write failure understood by the shared message formatter. */
-export const AttendeeFailureReasonSchema = v.union([
-  AttendeeCreationFailureReasonSchema,
-  AttendeeUpdateFailureReasonSchema,
-]);
-export type AttendeeFailureReason = v.InferOutput<
-  typeof AttendeeFailureReasonSchema
 >;
 
 type AttendeeFailureMessages = {
@@ -50,18 +42,19 @@ const capacityMessage: FailureMessageBuilder = (messages, listingName) =>
 const fallbackMessage: FailureMessageBuilder = (messages) => messages.fallback;
 
 const FAILURE_MESSAGE_BUILDERS: Record<
-  AttendeeFailureReason,
+  AttendeeUpdateFailureReason,
   FailureMessageBuilder
 > = {
   answers_held: fallbackMessage,
   booking_changed: () => t("error.booking_changed"),
   capacity_exceeded: capacityMessage,
   no_lines: fallbackMessage,
+  stock_allocated: () => t("error.stock_allocated"),
   subscription_live: () => t("error.subscription_live"),
 };
 
 export type AttendeeFailureFormatter = (
-  reason: AttendeeFailureReason,
+  reason: AttendeeUpdateFailureReason,
   listingName?: string,
 ) => string;
 

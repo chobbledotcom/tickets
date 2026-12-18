@@ -32,6 +32,19 @@ export const idOptions = <T extends { id: number }, Label extends Child>(
     value: String(record.id),
   }));
 
+/** Leading blank choice followed by id-backed options. */
+export const blankThenIdOptions = <
+  T extends { id: number },
+  Label extends Child,
+>(
+  blankLabel: Label,
+  records: readonly T[],
+  labelOf: (record: T) => Label,
+): [{ value: string; label: Label }, ...{ value: string; label: Label }[]] => [
+  { label: blankLabel, value: "" },
+  ...idOptions(records, labelOf),
+];
+
 export const SelectField = ({
   name,
   id,

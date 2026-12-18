@@ -5,18 +5,27 @@
  */
 
 import { pick } from "@std/collections/pick";
+import { queryIdColumn } from "#db/client.ts";
 import { readOneRow, readRows } from "#db/read.ts";
 import { among } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { allKitLinksQuery } from "#db/stock/accessories.ts";
+import { kitIds } from "#db/stock/accessories.ts";
+import { locationTreeQuery } from "#db/stock/link-writes.ts";
+import { itemsAtLocations } from "#db/stock/listing-links.ts";
 import { listedStockItems, queryFilteredStockItems } from "#db/stock/query.ts";
-import { byId, compact, fieldById, requiredMapValue, unique } from "#fp";
+import {
+  byId,
+  compact,
+  fieldById,
+  requiredMapValue,
+  sortedNumbers,
+  unique,
+} from "#fp";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { generateQrSvg } from "#shared/qr.ts";
 import { okResult, type Result } from "#shared/result.ts";
-import { kitDescendantIds } from "#shared/stock/accessories.ts";
 import { inTreeOrder, locationSubtreeIds } from "#shared/stock/hierarchy.ts";
 import {
   labelPageCount,
@@ -87,7 +96,7 @@ const LOCATION_LABEL_FIELDS = [
 
 const loadItemRowsWithPath = (ids: readonly number[]) =>
   readRows(
-    from(tables.stock_items, { location: {} })
+    itemsAtLocations()
       .where((item) => among(item.id, [...ids]))
       .select((item) => ({
         id: item.id,
@@ -98,12 +107,9 @@ const loadItemRowsWithPath = (ids: readonly number[]) =>
       })),
   );
 
-const locationTreeQuery = () =>
-  from(tables.stock_locations).sortedBy("id").pick("id", "parentId", "path");
-
 const kitMemberIds = async (rootId: number): Promise<number[]> => {
-  const links = await readRows(allKitLinksQuery());
-  return [rootId, ...kitDescendantIds(links, rootId)];
+  const ids = await queryIdColumn(kitIds(rootId, "accessories"));
+  return [rootId, ...sortedNumbers(ids.filter((id) => id !== rootId))];
 };
 
 /** The labels of one page, and the count of labels on every page. */

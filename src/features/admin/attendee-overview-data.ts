@@ -40,6 +40,11 @@ import {
   openBookedAnswers,
   openBookedLineAnswers,
 } from "#db/questions/attendee-answers/at-booking.ts";
+import { settingsRead } from "#db/settings/read.ts";
+import {
+  type ActiveBookingAllocation,
+  attendeeActiveAllocationsQuery,
+} from "#db/stock/allocations/reads.ts";
 import {
   buildLineAnswerRows,
   type KeyedLineAnswerRow,
@@ -77,14 +82,15 @@ export type AttendeeOverviewBundle = {
   readonly pastOrderValue: number;
   readonly previousBookings: PreviousBooking[];
   readonly statuses: AttendeeStatus[];
+  readonly stockAllocations: readonly ActiveBookingAllocation[];
   readonly warnings: AttendeePageWarnings;
 };
 
 const batchRows = <Row>(result: RowsResult<Row> | undefined): Row[] =>
   resultRows<Row>(requireValue(result, "Overview batch missing result"));
 
-/** Run the Round trip 2 batch, appending optional contact-preference and
- * built-site statements only when the attendee needs them. */
+/** Run the Round trip 2 batch, appending optional contact-preference,
+ * built-site, and warehouse allocation statements only when needed. */
 const fetchOverviewBatchRows = async (
   attendeeId: number,
   contactHashes: readonly string[],
@@ -92,6 +98,7 @@ const fetchOverviewBatchRows = async (
 ) => {
   const hasContacts = contactHashes.length > 0;
   const hasPlans = planIds.length > 0;
+  const hasWarehouse = settingsRead.features.warehouse;
   const [
     activityRes,
     noteRes,
@@ -111,9 +118,13 @@ const fetchOverviewBatchRows = async (
     ...(hasPlans
       ? [assignedBuiltSiteExistsStatement(attendeeId, planIds)]
       : []),
+    ...(hasWarehouse ? [attendeeActiveAllocationsQuery(attendeeId)] : []),
   ]);
+  const contactOffset = Number(hasContacts);
+  const planOffset = contactOffset + Number(hasPlans);
   const contactRes = hasContacts ? optional[0] : undefined;
-  const siteRes = hasPlans ? optional.at(-1) : undefined;
+  const siteRes = hasPlans ? optional[contactOffset] : undefined;
+  const stockRes = hasWarehouse ? optional[planOffset] : undefined;
   return {
     activityRows: batchRows<StoredActivityLogEntry>(activityRes),
     bookedRows: batchRows<ComparedRow>(bookedRes),
@@ -123,6 +134,9 @@ const fetchOverviewBatchRows = async (
     noteRows: batchRows<SystemNoteRow>(noteRes),
     parentChildren: batchRows<AttendeeParentChildRow>(parentRes),
     statuses: batchRows<AttendeeStatus>(statusRes),
+    stockAllocations: stockRes
+      ? resultRows<ActiveBookingAllocation>(stockRes)
+      : [],
   };
 };
 
@@ -150,18 +164,41 @@ export const loadAttendeeOverviewBatch = async (
   const knownListingNames = bookedListingNames(bookedListings);
   const keyReader = () => Promise.resolve(privateKey);
 
+  const openNotesWithImages = async (): Promise<SystemNote[]> => {
+    const notes = await openNotes(fetched.noteRows, privateKey);
+    await addNoteImageUrls(notes);
+    return notes;
+  };
+  const openAndBuildLineAnswers = async () => {
+    const allLineAnswers = await openBookedLineAnswers(
+      fetched.lineRows,
+      keyReader,
+    );
+    const [lineAnswers, hiddenAnswers] = await Promise.all([
+      buildLineAnswerRows(
+        allLineAnswers.filter((answer) => !answer.hidden),
+        knownListingNames,
+      ),
+      buildLineAnswerRows(
+        allLineAnswers.filter((answer) => answer.hidden),
+        knownListingNames,
+      ),
+    ]);
+    return { hiddenAnswers, lineAnswers };
+  };
+
   const [
     activity,
     notes,
     atBooking,
-    allLineAnswers,
+    { hiddenAnswers, lineAnswers },
     contactRecords,
     pastOrders,
   ] = await Promise.all([
     decryptLogRows(fetched.activityRows),
-    openNotes(fetched.noteRows, privateKey),
+    openNotesWithImages(),
     openBookedAnswers(fetched.bookedRows, keyReader),
-    openBookedLineAnswers(fetched.lineRows, keyReader),
+    openAndBuildLineAnswers(),
     decodeContactRecordsFromRows(hashes, contactRowsByHash, privateKey),
     loadPreviousBookingsFromRows(
       attendee.ticket_token,
@@ -169,19 +206,6 @@ export const loadAttendeeOverviewBatch = async (
       contactRowsByHash,
       privateKey,
       fetched.statuses,
-    ),
-  ]);
-
-  await addNoteImageUrls(notes);
-
-  const [lineAnswers, hiddenAnswers] = await Promise.all([
-    buildLineAnswerRows(
-      allLineAnswers.filter((answer) => !answer.hidden),
-      knownListingNames,
-    ),
-    buildLineAnswerRows(
-      allLineAnswers.filter((answer) => answer.hidden),
-      knownListingNames,
     ),
   ]);
 
@@ -193,6 +217,7 @@ export const loadAttendeeOverviewBatch = async (
     notes,
     ...pastOrders,
     statuses: fetched.statuses,
+    stockAllocations: fetched.stockAllocations,
     warnings: buildAttendeePageWarnings(entity, {
       hasAssignedPlanSite: fetched.hasAssignedPlanSite,
       hiddenAnswers,

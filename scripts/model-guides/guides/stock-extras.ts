@@ -23,7 +23,7 @@ export const stockRecordExtras: ModelGuide = {
     {
       code: [
         {
-          path: "scripts/verify-models/stock-extras.ts",
+          path: "scripts/verify-models/stock/extras.ts",
           symbol: "stockRecordExtrasData",
         },
       ],

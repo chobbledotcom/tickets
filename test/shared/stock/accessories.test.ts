@@ -10,7 +10,6 @@ import {
   attachableAccessoryChoices,
   type KitItemSummary,
   type KitLinkOptions,
-  kitOptionsFromWire,
   readAttachAccessoryForm,
   STOCK_ACCESSORY_FAILURE_STATUS,
   UpdateAccessoryBodySchema,
@@ -190,21 +189,24 @@ describe("stock item kit accessory rules", () => {
     });
   });
 
-  it("accepts positive safe ids and quantities through the largest safe integer", () => {
+  it("accepts positive safe ids and bounded link quantities", () => {
     const maximum = Number.MAX_SAFE_INTEGER;
+    const maxQty = 10_000;
     expect(
       v.parse(AttachAccessoryBodySchema, {
         accessory_item_id: maximum,
-        quantity_required: maximum,
+        quantity_required: maxQty,
       }),
-    ).toMatchObject({ accessory_item_id: maximum, quantity_required: maximum });
+    ).toMatchObject({ accessory_item_id: maximum, quantity_required: maxQty });
     expect(
-      v.parse(UpdateAccessoryBodySchema, { quantity_required: maximum }),
-    ).toEqual({ quantity_required: maximum });
+      v.parse(UpdateAccessoryBodySchema, { quantity_required: maxQty }),
+    ).toEqual({ quantity_required: maxQty });
     for (const invalid of [-1, 0, 1.5, maximum + 1]) {
       expect(
         v.is(AttachAccessoryBodySchema, { accessory_item_id: invalid }),
       ).toBe(false);
+    }
+    for (const invalid of [-1, 0, 1.5, maxQty + 1]) {
       expect(
         v.is(AttachAccessoryBodySchema, {
           accessory_item_id: 1,
@@ -268,17 +270,6 @@ describe("stock item kit accessory rules", () => {
         ),
       ),
     ).toEqual({ error: "quantity_invalid", ok: false });
-    expect(
-      kitOptionsFromWire({
-        packed_inside_parent: true,
-        quantity_required: 2,
-        required_in_kit: false,
-      }),
-    ).toEqual({
-      packedInsideParent: true,
-      quantityRequired: 2,
-      requiredInKit: false,
-    });
   });
 
   it("assigns every accessory failure an HTTP status", () => {
@@ -289,6 +280,7 @@ describe("stock item kit accessory rules", () => {
       accessory_retired: 409,
       already_packed: 409,
       kit_cycle: 400,
+      kit_quantity_overflow: 400,
       notFound: 404,
       parent_retired: 409,
     });

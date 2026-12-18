@@ -1,4 +1,8 @@
-import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
+import * as v from "valibot";
+import {
+  defineAdminRoutes,
+  destinationRoutes,
+} from "#routes/admin/route-tables.ts";
 
 /**
  * Delivery run sheet routes.
@@ -23,24 +27,34 @@ import {
   setLegDone,
 } from "#db/logistics-run-sheet.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import {
+  type OrderStockLine,
+  readDeliveryStock,
+} from "#db/stock/allocations/handover.ts";
 import { userAgents } from "#db/user-agents.ts";
 import { byId, fieldById, requiredMapValue, unique, uniqueBy } from "#fp";
 import { t } from "#i18n";
 import { getDateFilter, getMonthFilter } from "#routes/admin/actions.ts";
-import {
-  type AuthSession,
-  DELIVERY_FORM,
-  deliveryPage,
-  withAuth,
-} from "#routes/auth.ts";
-import { adminRedirect } from "#routes/response.ts";
+import { applyAllocationTransitionRedirect } from "#routes/admin/stock/link-actions.ts";
+import { type AuthSession, deliveryPage } from "#routes/auth.ts";
+import { redirect } from "#routes/response.ts";
+import { gatedPostAt } from "#routes/route-gates.ts";
+import { adminPath } from "#shared/admin-surface.ts";
 import { addDays } from "#shared/dates.ts";
 import { getFlash } from "#shared/flash-context.ts";
+import type { FormParams } from "#shared/form-data.ts";
+import { formatAllocateError } from "#shared/records/stock-allocations.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import { todayInTz } from "#shared/timezone.ts";
+import { readAllocationTransitionForm } from "#shared/stock/allocations/wire.ts";
+import {
+  type DeliveryAllocationEvent,
+  DeliveryAllocationEventSchema,
+} from "#shared/stock/machines.ts";
+import { todayDateInTz } from "#shared/timezone.ts";
 import {
   type DateString,
+  parseDateString,
   parseDateStringOrThrow,
 } from "#shared/validation/date-string.ts";
 import {
@@ -60,6 +74,7 @@ import { type Attendee, isStaffRole } from "#types";
 
 /** Lookups used to flesh out a bare run-sheet leg into a display row. */
 type LegLookups = {
+  stockByLine: ReadonlyMap<number, OrderStockLine>;
   attendeeById: Map<number, Attendee>;
   listingNameById: Map<number, string>;
   agentNameById: Map<number, string>;
@@ -80,6 +95,36 @@ const toDeliveryLegView = (
   time: leg.time,
 });
 
+const bookingRowIds = (legs: readonly AgentRunLeg[]) =>
+  unique(legs.flatMap((leg) => leg.listingAttendeeIds));
+
+const bookingStockLines = (
+  bookingLegs: readonly AgentRunLeg[],
+  lookups: LegLookups,
+) => {
+  const rowIds = bookingRowIds(bookingLegs).filter((rowId) =>
+    lookups.stockByLine.has(rowId),
+  );
+  if (rowIds.length === 0) return [];
+  const startRows = new Set(
+    bookingLegs
+      .filter((leg) => leg.kind === "start")
+      .flatMap((leg) => leg.listingAttendeeIds),
+  );
+  const endRows = new Set(
+    bookingLegs
+      .filter((leg) => leg.kind === "end")
+      .flatMap((leg) => leg.listingAttendeeIds),
+  );
+  return rowIds.map((rowId) => {
+    const allowedEvents: DeliveryAllocationEvent[] = [
+      ...(startRows.has(rowId) ? (["check_out"] as const) : []),
+      ...(endRows.has(rowId) ? (["return"] as const) : []),
+    ];
+    return { ...requiredMapValue(lookups.stockByLine, rowId), allowedEvents };
+  });
+};
+
 const toBookingView = (
   bookingLegs: readonly AgentRunLeg[],
   lookups: LegLookups,
@@ -96,6 +141,7 @@ const toBookingView = (
     listingId: first.listingId,
     listingName: requiredMapValue(lookups.listingNameById, first.listingId),
     phone: attendee.phone,
+    stockLines: bookingStockLines(bookingLegs, lookups),
     ticketToken: attendee.ticket_token,
   };
 };
@@ -143,16 +189,38 @@ const editTemplateHref = (session: AuthSession): string | null =>
     ? "/admin/logistics/run-sheet"
     : null;
 
+const EMPTY_LEG_LOOKUPS: LegLookups = {
+  agentNameById: new Map(),
+  attendeeById: new Map(),
+  listingNameById: new Map(),
+  stockByLine: new Map(),
+};
+
+const deliveryStock = async (legs: AgentRunLeg[], today: DateString) => {
+  if (!settingsRead.features.warehouse)
+    return new Map<number, OrderStockLine>();
+  return readDeliveryStock({
+    lineIds: bookingRowIds(legs),
+    listingIds: unique(legs.map((leg) => leg.listingId)),
+    timezone: settingsRead.timezone,
+    today,
+  });
+};
+
 const loadLegLookups = async (
   legs: AgentRunLeg[],
-  privateKey: CryptoKey,
+  today: DateString,
 ): Promise<LegLookups> => {
+  if (legs.length === 0) return EMPTY_LEG_LOOKUPS;
   const attendeeIds = unique(legs.map((leg) => leg.attendeeId));
-  const [rawAttendees, listings, agents] = await Promise.all([
-    getAttendeesByIds(attendeeIds, "attendee-or-servicing"),
-    getAllListings(),
-    logisticsAgents.getAll(),
-  ]);
+  const [rawAttendees, listings, agents, stockByLine, privateKey] =
+    await Promise.all([
+      getAttendeesByIds(attendeeIds, "attendee-or-servicing"),
+      getAllListings(),
+      logisticsAgents.getAll(),
+      deliveryStock(legs, today),
+      requireRequestPrivateKey(),
+    ]);
   const decrypted = await decryptAttendees(rawAttendees, privateKey);
   const attendeeById = byId(
     uniqueBy((attendee: Attendee) => attendee.id)(decrypted),
@@ -161,6 +229,7 @@ const loadLegLookups = async (
     agentNameById: fieldById("name")(agents),
     attendeeById,
     listingNameById: fieldById("name")(listings),
+    stockByLine,
   };
 };
 
@@ -177,6 +246,8 @@ const buildDateNav = async (
   const availableDates: DatePickerDate[] = selectableDates(deliveryDates);
   return { availableDates, selected, today, viewMonth };
 };
+
+const deliveryToday = () => todayDateInTz(settingsRead.timezone);
 
 /** Handle GET /admin/deliveries. The date scope is the module header's agent
  * pin for agents and the calendar picker for staff. */
@@ -198,10 +269,7 @@ const handleDeliveriesGet = deliveryPage(async (session, request) => {
     );
   }
 
-  const today = parseDateStringOrThrow(
-    todayInTz(settingsRead.timezone),
-    "the configured timezone's clock",
-  );
+  const today = deliveryToday();
   // Only staff can open a different date. An agent's date and month params
   // are ignored, so a driver always sees just today and tomorrow.
   const selected = staff ? getDateFilter(request) : null;
@@ -212,26 +280,26 @@ const handleDeliveriesGet = deliveryPage(async (session, request) => {
     ? parseDateStringOrThrow(selected, "the deliveries date filter")
     : today;
   const tomorrow = addDays(baseDate, 1);
-  const legs = await getAgentRunSheet(agentIds, [baseDate, tomorrow]);
-
-  const privateKey = await requireRequestPrivateKey();
-  const lookups = await loadLegLookups(legs, privateKey);
+  const [legs, dateNav] = await Promise.all([
+    getAgentRunSheet(agentIds, [baseDate, tomorrow]),
+    staff ? buildDateNav(agentIds, today, selected, viewMonth) : null,
+  ]);
+  const lookups = await loadLegLookups(legs, today);
   const groups = buildGroups(legs, baseDate, tomorrow, lookups);
   const days = await renderRunSheetDays(groups, {
     bodyTemplate: settingsRead.logisticsRunSheetBody,
     headingTemplate: settingsRead.logisticsRunSheetHeading,
     phonePrefix: settingsRead.phonePrefix,
+    selectedDate: selected ? baseDate : null,
     today,
   });
-  const dateNav = staff
-    ? await buildDateNav(agentIds, today, selected, viewMonth)
-    : null;
   return agentDeliveriesPage(
     days,
     {
       editTemplateHref: editTemplateHref(session),
       error: flash.error,
       noAgents: false,
+      showReturnLocations: staff && settingsRead.features.warehouse,
       success: flash.success,
     },
     session,
@@ -245,17 +313,46 @@ const handleDeliveriesGet = deliveryPage(async (session, request) => {
  * the query's per-day scoping (and agent ownership) to police. */
 const markDateAllowed = (session: AuthSession, date: string): boolean => {
   if (isStaffRole(session.adminLevel)) return true;
-  const today = parseDateStringOrThrow(
-    todayInTz(settingsRead.timezone),
-    "the configured timezone's clock",
-  );
+  const today = deliveryToday();
   return date === today || date === addDays(today, 1);
 };
 
+const selectedDateFor = (
+  session: AuthSession,
+  form: FormParams,
+): DateString | null =>
+  isStaffRole(session.adminLevel)
+    ? parseDateString(form.getString("selectedDate"))
+    : null;
+
+const deliveriesPath = (selectedDate: DateString | null): string => {
+  const base = adminPath("deliveries", {});
+  return selectedDate === null ? base : `${base}?date=${selectedDate}`;
+};
+
+const deliveriesRedirect = (
+  ok: boolean,
+  message: string,
+  selectedDate: DateString | null,
+): Response => redirect(deliveriesPath(selectedDate), message, ok);
+
+const deliveryPost = (
+  route: "deliveriesMark" | "deliveriesStock",
+  run: (
+    session: AuthSession,
+    form: FormParams,
+    selectedDate: DateString | null,
+  ) => Promise<Response>,
+) =>
+  gatedPostAt(route)((session, form) =>
+    run(session, form, selectedDateFor(session, form)),
+  );
+
 /** Handle POST /admin/deliveries/mark — toggle a leg done, scoped to the
  * agent's own logistics agents and to the run-sheet day it was shown on. */
-const handleDeliveriesMark = (request: Request): Promise<Response> =>
-  withAuth(request, DELIVERY_FORM, async (session, form) => {
+const handleDeliveriesMark = deliveryPost(
+  "deliveriesMark",
+  async (session, form, selectedDate) => {
     const attendeeId = form.getOptionalInt("attendeeId");
     const listingId = form.getOptionalInt("listingId");
     const kind = form.getString("kind");
@@ -267,11 +364,10 @@ const handleDeliveriesMark = (request: Request): Promise<Response> =>
       (kind !== "start" && kind !== "end") ||
       !markDateAllowed(session, date)
     ) {
-      return adminRedirect(
-        "deliveries",
-        {},
-        t("deliveries.invalid_request"),
+      return deliveriesRedirect(
         false,
+        t("deliveries.invalid_request"),
+        selectedDate,
       );
     }
 
@@ -285,17 +381,51 @@ const handleDeliveriesMark = (request: Request): Promise<Response> =>
       agentIds,
     );
     if (!updated) {
-      return adminRedirect("deliveries", {}, t("deliveries.not_yours"), false);
+      return deliveriesRedirect(false, t("deliveries.not_yours"), selectedDate);
     }
-    return adminRedirect(
-      "deliveries",
-      {},
-      done ? t("deliveries.marked_done") : t("deliveries.marked_not_done"),
+    return deliveriesRedirect(
       true,
+      done ? t("deliveries.marked_done") : t("deliveries.marked_not_done"),
+      selectedDate,
     );
-  });
+  },
+);
 
-export const adminHandlers = defineAdminRoutes({
-  "GET /admin/deliveries": handleDeliveriesGet,
-  "POST /admin/deliveries/mark": handleDeliveriesMark,
-});
+const handleDeliveriesStock = deliveryPost(
+  "deliveriesStock",
+  (session, form, selectedDate) => {
+    const date = parseDateString(form.getString("date"));
+    const read = readAllocationTransitionForm(form);
+    if (date === null || !markDateAllowed(session, date) || !read.ok) {
+      return Promise.resolve(
+        deliveriesRedirect(
+          false,
+          t("deliveries.invalid_request"),
+          selectedDate,
+        ),
+      );
+    }
+    const { event, targets } = read.value;
+    if (!v.is(DeliveryAllocationEventSchema, event)) {
+      return Promise.resolve(
+        deliveriesRedirect(false, t("deliveries.not_yours"), selectedDate),
+      );
+    }
+    return applyAllocationTransitionRedirect(
+      { deliveryScope: { date, userId: session.userId }, event, targets },
+      deliveriesPath(selectedDate),
+      (error) =>
+        error.code === "not_yours"
+          ? t("deliveries.not_yours")
+          : formatAllocateError(error),
+    );
+  },
+);
+
+export const adminHandlers = defineAdminRoutes(
+  destinationRoutes({
+    deliveries: { get: handleDeliveriesGet },
+    deliveriesMark: { post: handleDeliveriesMark },
+    deliveriesStock: { post: handleDeliveriesStock },
+  }),
+);

@@ -45,3 +45,13 @@ export const formatVolumeCm3 = laddered(
 
 /** An area in square centimetres, shown in cm² or m². */
 export const formatAreaCm2 = laddered([[10_000, "m²"]], "cm²", spaced);
+
+/** Minimum identifying fields formatted together by {@link stockItemLabel}. */
+export type StockItemLabel = {
+  readonly name: string;
+  readonly sku: string;
+};
+
+/** Format a stock item's SKU and name together for labels, choices, and lists. */
+export const stockItemLabel = ({ name, sku }: StockItemLabel): string =>
+  `${sku} — ${name}`;

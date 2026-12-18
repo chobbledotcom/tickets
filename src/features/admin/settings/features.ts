@@ -4,6 +4,7 @@ import {
   setAdminFeatureEnabled,
 } from "#db/admin-features.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { loadWarehouseBlockingOrders } from "#db/stock/allocations/reads.ts";
 import { t } from "#i18n";
 import { pageGuardFor, withAuth } from "#routes/auth.ts";
 import { applyFlash } from "#routes/csrf.ts";
@@ -22,7 +23,13 @@ import {
 } from "#shared/admin-features.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { adminFeaturePage } from "#templates/admin/settings/features.tsx";
+
+const inUseHelpKey = (feature: AdminFeatureDefinition): string =>
+  feature.key === "warehouse"
+    ? "features.warehouse.in_use_help"
+    : "features.in_use_help";
 
 const withAdminFeature = (
   slug: string,
@@ -32,6 +39,11 @@ const withAdminFeature = (
   return feature ? use(feature) : Promise.resolve(notFoundResponse());
 };
 
+const inUseRedirect = (
+  path: string,
+  feature: AdminFeatureDefinition,
+): Response => errorRedirect(path, t(inUseHelpKey(feature)));
+
 /** Validate and save one feature choice from its detail form. */
 const saveFeatureChoice = async (
   feature: AdminFeatureDefinition,
@@ -40,10 +52,10 @@ const saveFeatureChoice = async (
   const path = `/admin/features/${feature.slug}`;
   const enabled = form.getString("enabled") === "true";
   if (!enabled && (await getAdminFeatureUsage())[feature.key]) {
-    return errorRedirect(path, t("features.in_use_help"));
+    return inUseRedirect(path, feature);
   }
   if (!(await setAdminFeatureEnabled(feature.key, enabled))) {
-    return errorRedirect(path, t("features.in_use_help"));
+    return inUseRedirect(path, feature);
   }
   const message = t(
     enabled ? "features.enabled_success" : "features.disabled_success",
@@ -61,16 +73,22 @@ export const handleFeatureGet: TypedRouteHandler<
     (session) =>
       withAdminFeature(slug, async (feature) => {
         const usage = await getAdminFeatureUsage();
+        const inUse = usage[feature.key];
         const enabled = enabledFeaturesWithUsage(settingsRead.features, usage)[
           feature.key
         ];
+        const blockingOrders =
+          feature.key === "warehouse" && inUse
+            ? await loadWarehouseBlockingOrders(requireRequestPrivateKey)
+            : undefined;
         const flash = applyFlash(request);
         return htmlResponse(
           adminFeaturePage({
+            blockingOrders,
             enabled,
             error: flash.error,
             feature,
-            inUse: usage[feature.key],
+            inUse,
             session,
             success: flash.success,
             theme: settingsRead.theme,

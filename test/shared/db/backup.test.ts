@@ -2,6 +2,7 @@ import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
+import { FakeTime } from "@std/testing/time";
 import {
   type BackupManifest,
   backupBudget,
@@ -28,6 +29,7 @@ import {
   withSubrequestAllowance,
 } from "#shared/subrequest-budget.ts";
 import { unzipSync, zipSync } from "#shared/zip.ts";
+import { heldCables } from "#test/blackbox/stock/hold-calendar.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createTestListing,
@@ -323,6 +325,17 @@ describeWithEnv("backup", { db: true }, () => {
   });
 
   describe("restoreFromZip", () => {
+    it("restores a sealed hold and its original retry key", async () => {
+      using _clock = new FakeTime("2026-12-19T10:00:00Z");
+      const { command, place, placed } = await heldCables();
+      const zip = await createBackupZip();
+      const dump = new TextDecoder().decode(unzipSync(zip)["stock_holds.sql"]);
+      expect(dump).not.toContain(command.held_for);
+      await restoreFromZip(zip);
+      const replay = await place();
+      expect(replay.status).toBe(200);
+      expect(replay.body).toEqual({ ...placed, replayed: true });
+    });
     it("round-trips backup and restore", async () => {
       await createTestListing({ name: "Zip Restore Test" });
       const zip = await createBackupZip();

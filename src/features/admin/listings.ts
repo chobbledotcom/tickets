@@ -17,6 +17,10 @@ import { adminPattern } from "#shared/admin-surface.ts";
 
 import { listingOrder } from "#db/listings/order.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
+import {
+  listingStockAttach,
+  listingStockPoolAttach,
+} from "#routes/admin/stock/link-actions.ts";
 import { orderedListRoutes } from "#shared/ordered-list-routes.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { loadSortedListings } from "#shared/sort-listings.ts";
@@ -39,7 +43,6 @@ import {
 } from "./listings-recalculate.ts";
 import { handleAttachmentDelete } from "./listings-uploads.ts";
 import { bindNoteRoutes } from "./record-notes.ts";
-import { listingStockAttach } from "./stock-link-actions.ts";
 
 /** Move a listing on the listings page. The move works on the whole order,
  *  so a listing that a filter hides keeps its place beside its neighbours. */
@@ -77,5 +80,8 @@ export const adminHandlers = defineAdminRoutes({
   "POST /admin/listing/:id/income": handleAdminListingIncomePost,
   ...listingOrderRoutes,
   "POST /admin/listings/recalculate/:listingId": handleListingRecalculatePost,
-  ...destinationRoutes({ listingStock: { post: listingStockAttach } }),
+  ...destinationRoutes({
+    listingStock: { post: listingStockAttach },
+    listingStockPoolAttach: { post: listingStockPoolAttach },
+  }),
 });

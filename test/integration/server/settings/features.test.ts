@@ -15,11 +15,23 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
+import { FakeTime } from "@std/testing/time";
 import { setAdminFeatureEnabled } from "#db/admin-features.ts";
 import { getDb, queryOne } from "#db/client.ts";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
+import { lazyRef } from "#fp";
 import { parseEnabledFeatures } from "#shared/admin-features.ts";
+import { StockForecastResponseSchema } from "#shared/stock/forecast/wire.ts";
+import { expectJson } from "#test/blackbox/api.ts";
+import {
+  addPool,
+  linkPoolListing,
+  SAT,
+  SUN,
+} from "#test/blackbox/stock/allocations/helpers.ts";
+import { heldCables } from "#test/blackbox/stock/hold-calendar.ts";
+import { HOLD_API, holdBody, releaseHold } from "#test/blackbox/stock/holds.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
@@ -239,22 +251,22 @@ describeAdminSettings(() => {
   it("keeps a feature enabled when its first record appears during disable", async () => {
     await setAdminFeatureEnabled("modifiers", true);
     const db = getDb();
-    const originalExecute = db.execute.bind(db);
+    const originalBatch = db.batch.bind(db);
     let inserted = false;
     {
-      using _executeStub = stub(
-        db,
-        "execute",
-        async (statement: SqlStatement) => {
-          const result = await originalExecute(statement);
-          const sql = statement.sql;
-          if (!inserted && sql.includes("SELECT json_object")) {
-            inserted = true;
-            await saveAModifier();
-          }
-          return result;
-        },
-      );
+      using _batchStub = stub(db, "batch", async (statements, mode) => {
+        const result = await originalBatch(statements, mode);
+        if (
+          !inserted &&
+          statements.some((statement) =>
+            statement.sql.includes("SELECT json_object"),
+          )
+        ) {
+          inserted = true;
+          await saveAModifier();
+        }
+        return result;
+      });
       const { response } = await adminFormPost("/admin/features/modifiers", {
         enabled: "false",
       });
@@ -275,5 +287,90 @@ describeAdminSettings(() => {
 
     expect(await storedFeatureEnabled("invoices")).toBe(false);
     expect(await storedFeatureEnabled("logistics")).toBe(true);
+  });
+
+  it("refuses claims and replay if Warehouse switches off after auth", async () => {
+    using _clock = new FakeTime("2026-12-16T10:00:00.000Z");
+    const { place, placed, room } = await heldCables();
+    const pool = await addPool(room.api, "Tx Race Pool");
+    const unit = await room.unit("TX-RACE-1", { pool_id: pool.id });
+    expect(
+      (await linkPoolListing(room.api, pool.id, room.daily.id, 1)).status,
+    ).toBe(201);
+    const order = await room.book("Tx Buyer", SAT);
+
+    const forecast = expectJson(
+      await room.api.get(`/api/admin/warehouse/forecast?from=${SAT}&to=${SUN}`),
+      200,
+      StockForecastResponseSchema,
+    );
+    const plan = forecast.plan_groups[0];
+    expect(plan?.result.kind).toBe("suggested");
+
+    const db = getDb();
+    const originalTransaction = db.transaction.bind(db);
+    const disableBeforeTx = () => {
+      const [disabled, setDisabled] = lazyRef(() => false);
+      return stub(db, "transaction", async (mode) => {
+        if (!disabled()) {
+          setDisabled(true);
+          await db.execute(
+            sql`UPDATE settings SET value = json_set(value, '$.warehouse', json('false')) WHERE key = ${CONFIG_KEYS.ENABLED_FEATURES}`,
+          );
+        }
+        return originalTransaction(mode);
+      });
+    };
+
+    {
+      using _txStub = disableBeforeTx();
+      const allocRes = await room.api.post("/api/admin/stock-allocations", {
+        listing_attendee_id: order.listingAttendeeId,
+        stock_item_id: unit.id,
+      });
+      expect(allocRes.status).toBe(403);
+      expect(allocRes.body).toMatchObject({
+        code: "warehouse_disabled",
+      });
+    }
+
+    await setAdminFeatureEnabled("warehouse", true);
+    {
+      using _txStub = disableBeforeTx();
+      const approveRes = await room.api.post(
+        "/api/admin/warehouse/forecast/approve",
+        {
+          booking_ids: plan?.booking_ids,
+          idempotency_key: "tx-race-approve-1",
+          picks: plan?.result.kind === "suggested" ? plan.result.picks : [],
+          review: plan?.review,
+        },
+      );
+      expect(approveRes.status).toBe(403);
+      expect(approveRes.body).toMatchObject({
+        code: "warehouse_disabled",
+      });
+    }
+
+    const fresh = holdBody(unit, "New hold", SAT);
+    for (const attempt of [
+      () => room.api.post(HOLD_API, fresh),
+      place,
+      () => releaseHold(room.api, placed.hold),
+    ]) {
+      await setAdminFeatureEnabled("warehouse", true);
+      using _txStub = disableBeforeTx();
+      const result = await attempt();
+      expect(result.status).toBe(403);
+      expect(result.body).toMatchObject({ code: "warehouse_disabled" });
+    }
+    expect(await queryOne(sql`SELECT outcome FROM stock_holds`)).toEqual({
+      outcome: "open",
+    });
+
+    expect(await storedFeatureEnabled("warehouse")).toBe(false);
+    expect(
+      await queryOne(sql`SELECT id FROM stock_allocations LIMIT 1`),
+    ).toBeNull();
   });
 });

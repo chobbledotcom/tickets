@@ -5,6 +5,7 @@ import { datetimeDayLabel } from "#shared/date-labels.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import type { ColumnKind } from "#templates/components/table-columns.ts";
+import { catalogLabel } from "#templates/fields/picklist-options.ts";
 
 /** Read one translated table heading in the active request. */
 export const translatedTableHeader =
@@ -39,7 +40,6 @@ const columnOfKind =
 
 export const quantityColumn = columnOfKind("quantity");
 export const statusColumn = columnOfKind("status");
-export const invoiceColumn = columnOfKind("invoice");
 
 /** Makes a fixed table column that reads a value and renders it through `format`. */
 const mappedColumn =
@@ -53,6 +53,25 @@ const mappedColumn =
       (row) => format(read(row)),
       kind === undefined ? {} : { class: kind },
     );
+
+/** Build translated table columns that each read one string or number field. */
+export const propertyColumns = <Key extends string>(
+  entries: readonly (readonly [string, Key])[],
+): TableColumn<Readonly<Record<Key, number | string>>>[] =>
+  entries.map(([headerKey, key]) =>
+    translatedTableColumn(headerKey, (row) => row[key]),
+  );
+
+/** A column that shows the catalog word for one field of a row. `stem` is the
+ *  catalog key before the word. */
+export const wordColumn = <Key extends string>(
+  label: string,
+  stem: string,
+  key: Key,
+): TableColumn<Readonly<Record<Key, string>>> => {
+  const word = catalogLabel(stem);
+  return translatedTableColumn(label, (row) => word(row[key]));
+};
 
 /** A fixed table column that shows the day of one ISO datetime. */
 export const dateLabelColumn = mappedColumn(datetimeDayLabel);

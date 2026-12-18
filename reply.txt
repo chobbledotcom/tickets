@@ -1,0 +1,375 @@
+PR #3442 — reply to the warehouse review
+Code reviewed: c63875205. The original report stops at 5bcc26429.
+
+I would hold the merge for the booking write race (#2) and the route that skips
+loss confirmation (#3). Both let a write proceed without a fact that the operator
+relies on. I would also fix the stale edit and scanner paths (#4–7) and the
+forecast counts (#9–11) before staff rely on them. A green CI run does not rule
+out any of these cases.
+
+I checked the report against the source, tests, models and CI records. The
+numbered verdicts refer to the original report. [INFERENCE] marks outcomes I
+derived from the code, not new HTTP, browser, concurrency or model runs.
+
+CI and merge status
+
+• Accurate at 5bcc26429, resolved now. Run 49855479469 had 43 successful jobs
+  and one failure. Merged coverage missed the alternate capture in
+  test/blackbox/bookings/edit-lines.ts:13–15. c63875205 uses the shared
+  attendeeLineIndex helper instead. At that head, 47 checks passed, two skipped
+  and none failed.
+  https://github.com/chobbledotcom/tickets/actions/runs/49855479469
+  https://github.com/chobbledotcom/tickets/actions/runs/49859451594
+• Out of date. 3ddbb676e completed the merge. No unmerged paths remain locally.
+  GitHub reported MERGEABLE and CLEAN for c63875205.
+
+Request validation, booking edits and scanner
+
+1. Confirmed — strict top-level keys disappear before validation.
+   src/shared/rest/crud-parsers.ts:210–223 rebuilds the object from declared
+   entries. Both handlers in src/features/admin/stock/api-allocations.ts:146–174,
+   280–282 use it. The strict schemas never see an extra top-level field. This
+   does not strip fields inside nested objects. The test at
+   test/shared/stock/allocations/wire.test.ts:365–369 calls Valibot directly.
+   [INFERENCE] On a valid new transfer, status: "checked_out" can therefore
+   yield 201 and a reservation, not a checkout. writes.ts:491 sets reserved.
+   Keep the original keys when supplying missing fields. Check both endpoints
+   for a refusal and no change to stock, including the original manual hold.
+
+2. Confirmed — the insert does not test that the slot is still empty.
+   src/shared/db/attendees/atomic-update.ts:215–230,391–421 checks duplicates
+   within one request. The insert checks capacity, not occupancy of this slot.
+   The index in migrations/schema/tables-attendees.ts:160–168 includes raw
+   start_at. SQLite treats two NULLs as distinct in a unique index.
+   https://www.sqlite.org/lang_createindex.html#unique_indexes
+   [INFERENCE] With spare capacity and both reads complete before either write,
+   both undated inserts can commit. The second dated insert can instead raise
+   UNIQUE. guarded-writes.ts:10–12 recognises the deliberate NOT NULL failure,
+   not UNIQUE, so the exception can reach the server as a 500.
+   The two submits at test/blackbox/bookings/edit-concurrency.test.ts:245–255
+   run in sequence. They do not exercise this interval. Guard the destination
+   inside the write batch for inserts and moves. Compare NULLs as equal, exclude
+   the row that moves and keep slot conflicts distinct from lack of capacity.
+   Expect one winner, one 409 booking_changed and one stored row in both cases.
+
+3. Confirmed — an authorised form submission can skip the loss preview.
+   src/features/admin/stock/items.ts:285–297 accepts the full machine event set
+   from allocations/wire.ts:408–429. transition-sync.ts:140–152 checks the
+   preview only if supplied. A valid single or bulk mark_lost can take that
+   path. This bypasses confirmation, not authentication or the status rules.
+   Restrict the generic HTML route to its own events. Keep loss on the dedicated
+   route in stock/mark-lost.ts:70–76. Decide the JSON contract separately.
+
+4. Partly confirmed — the path can be lost. The wrong blank is not inevitable.
+   src/features/admin/attendee-form-lines.ts:50–61,109–134 loses the parent if
+   the old key no longer resolves. A package falls back to zero only if the
+   submitted package is no longer valid. attendee-form-review.ts:213–250 can
+   then miss the moved row or match a different path. Crucially,
+   attendee-page-data.ts:236–245 suppresses a standalone blank if ANY existing
+   row has that listing and package zero. A moved folded child can therefore
+   lose the proposal entirely, rather than put it on a blank.
+   Match a move by the reviewed row ID and listing first. Use the full original
+   slot to distinguish replacement from deletion. Never turn a missing child
+   or package into a new standalone order line without the operator's choice.
+
+5. Confirmed, conditional — a conflict can be hidden by default.
+   attendee-form-review.ts:286–308 can put the removal error on a zero-place
+   row with no stored booking. ui/templates/admin/attendee-form/listing-editor.tsx:
+   266–274 ignores the error for visibility. ui/static/_logistics.scss:12–21
+   hides empty rows when another line remains and the operator has not expanded
+   the list. The message exists in HTML, but staff can miss it. Keep rows with
+   errors visible through both ordinary and package filters. Check visibility,
+   not just the presence of the text.
+
+6. Confirmed — a new daily line can use obsolete shared dates.
+   attendee-form-review.ts:95–141,168–201 preserves an unchanged live line but
+   checks a blank addition only at the proposed slot. attendee-form-model.ts:
+   264–281 takes the submitted dates for the new line. [INFERENCE] Move D1 to
+   Sunday, then add D2 from Saturday's form. D1 can stay on Sunday while D2
+   starts on Saturday. The same issue applies to a change of stay length.
+   Check the reviewed shared range and any newly occupied path across dates
+   before adding a daily line. Do not prohibit legitimate mixed-date orders or
+   reject an unrelated edit to a standard line.
+
+7. Confirmed in three parts, with limits.
+   • Clear: src/ui/client/stock-scanner.ts:316–354 invalidates pending work on
+     a mode change but not on Clear. stock-scanner-modes.ts:108–148 retains the
+     target across awaits. A late response can restore the label, and a changed
+     path can restore the target. A retry can reuse the old bin. Invalidate the
+     sequence and discard pending retries and ambiguous choices on Clear. This
+     cannot undo a move that the server already committed.
+   • Replay: db/stock/items.ts:384–415 returns the current item. The message in
+     stock.json:320 describes that status as a past move. stock-scanner-api.ts:
+     367–381 supplies no Inspect action. Inspect mode itself does refresh the
+     item. The audit callback in stock-scanner.ts:157–164 removes it even when
+     a replay shows it is available again. Report the earlier action separately
+     from the current status. Refresh the bin before changing the audit list.
+   • Failures: stock-scanner-api.ts:39–48,91–115 catches fetch failures, not a
+     failed body read. A malformed success can throw from v.parse under a void
+     handler. Report the unknown result. A retry of the same command must keep
+     its key. A bad response is not evidence that the write failed.
+
+8. Confirmed as limits of the evidence, not as two false claims of SQL proof.
+   • StockBookingGuards: scripts/verify-models/stock/booking-guards-observed.ts:
+     277–289,344–349,405–423 and booking-edits.ts:60–80 exercise the display
+     and edit decisions. The validation step does not render the form. The name
+     correction does not call reconciliation or write the edit. Unchanged SQL
+     quantity cannot prove that a real correction preserved it. The stale batch
+     uses stale.row, not the review after the error. StockBookingGuards.tla:
+     119–120 fixes the expected verdict at preserve. The state comparison still
+     checks staleQty and can catch a review that advanced. It is not vacuous
+     throughout. The guide at stock-booking-guards.ts:28–31 excludes HTML and
+     contact fields. The browser and black-box tests exercise the real retry.
+   • StockAllocations: allocations-observed.ts:438–454 combines two real rows
+     into a synthetic approval receipt. This checks stockCommandOutcome, not
+     approveStockPlan. The supply observer calls decidePlanApproval, not SQL.
+     The guide at scripts/model-guides/guides/stock-allocations.ts:55 explicitly
+     states this limit. test/blackbox/stock/forecast/approval-replay.test.ts:
+     29–57 does approve, cancel one reservation and retry through the real route.
+     Extend the observers if the model must cover those writes. Do not describe
+     the production paths as untested.
+
+Planner, forecast and approval
+
+9. Confirmed by tracing the arithmetic — one missing unit can appear twice.
+   [INFERENCE] Direct A needs accessory B. The order also needs one pool member.
+   B is the only member and there is one B. The forecast gives that B to the
+   item and shows the pool short by one. The root check sees remDirect, not the
+   unavoidable kit demand in baseRem. The leaf requires two Bs and proves one
+   missing. The forecast applies that proof to B as well as the pool shortage.
+   See src/shared/stock/plan/groups.ts:92–117, plan/explain.ts:216–258 and
+   forecast/compute.ts:413–446. Use the same outstanding mandatory quantities
+   for the root proof, search pruning and supply split. Keep the final exact
+   kit check. This is a misleading shortage, not proof of an unsafe approval.
+
+10. Confirmed — the forecast can change what a fixed unit counts towards.
+    [INFERENCE] Require two pool units. Hold one B and propose A, which needs
+    one more B. A feasible example needs at least two units of B. The planner
+    credits the held B to the pool first. The forecast reconstructs demand from
+    the proposed kit, then credits the held B to the accessory first. Totals can
+    agree while the two rows disagree about what is already assigned.
+    See forecast/pool-credits.ts:63–92, plan/groups.ts:180–213,
+    forecast/demand.ts:136–159 and forecast/compute.ts:224–238. Carry the fixed
+    credit split from the planner. Do not assign it again from proposed totals.
+
+11. Confirmed — surplus member selection depends on input order.
+    For one pool place and two fixed members with different kits, neither a
+    dependency of the other, the first credit determines the required kit.
+    forecast/pool-credits.ts:63–90 depends on map order. db/stock/allocations/
+    guards.ts:100–101 and forecast/reads.ts:320–332 give no ordering guarantee.
+    The claimed SQLite status order is possible, not guaranteed. Define a stable
+    tie-break in the pure rule after dependency and fixed-credit priorities.
+    Reverse the same inputs in a test. SQL ordering alone cannot protect every
+    caller, and a global sort on every read is not necessary for this fix.
+
+12. Confirmed with a narrower consequence — incomplete explanation after drift.
+    plan/discovery.ts:75–78,133–155 expands from the first target. All targets
+    remain in scope. plan/approval.ts:47–60,85–99 chooses the first reviewed
+    booking. Reordering an unchanged connected group is harmless. If it splits,
+    discovery can miss new competitors on the other side and the diff can omit
+    them. This does not establish that an invalid plan can commit.
+    db/stock/forecast/plan-approve.ts:161–175 loads the snapshot before checking
+    scope consistency. Malformed JSON is not the case here. Use one seed and
+    reject inconsistent but schema-valid scopes after permission and replay
+    checks, before the expensive read.
+
+13. Confirmed — avoidable round trip, not a loss of atomicity.
+    plan-approve.ts:110–145 can build the item writes before it receives saved
+    allocations. When there are item writes, pass them as extraGuards to the
+    same writtenBatchOn call. db/stock/tx-writes.ts:80–97 checks both sets and
+    returns only the allocation rows. Both calls already share one transaction.
+
+14. Confirmed for the incremental shortage, not for every broken item.
+    plan/explain.ts:104–145 counts active plus proposed minus capacity. With an
+    unusable accessory, one active reservation on a refunded order and one new
+    need, the leaf reports two rather than one. A reservation permits maintenance
+    (stock/items.ts:208–226). A refund removes demand, not the active hold.
+    This matters when the leaf supplies the proof. Compare proposed demand with
+    max(0, capacity - active). Keep the old hold in the alerts, not new demand.
+
+15. Incorrect premise — keep the directed graph helper.
+    src/shared/stock/anomalies.ts:31–49 supplies separate forward and reverse
+    neighbours. plan/groups.ts:171 supplies the same function twice. Replacing
+    the shared algorithm with one undirected walk would break cycle detection.
+    In graph.ts:106–114 a nonempty stack cannot underflow. Current callers do
+    not push undefined, but the generic type alone does not exclude that value.
+    This is at most a small type or clarity issue.
+
+Attendee edits and listing guards
+
+16. Confirmed — the POST preflight is eligible for a replica read.
+    attendee-form-routes.ts:132–144,249–260,282–285 loads the context through
+    attendee-page-data.ts:84 and db/attendees/page-read.ts:201. readBatch can
+    use a replica unless the request forces primary reads. atomic-update.ts:418
+    accepts the supplied lines. A replica is not guaranteed on every request.
+    Use primary reads for the POST context. The 409 path at routes:178 already
+    reloads existing lines separately. Keep the write guards in either case.
+
+17. Confirmed for a direct POST with non-default dates.
+    attendee-form-lines.ts:91–93 distinguishes undefined (absent) from null
+    (invalid). attendee-form-review.ts:318–321 excludes only null. Without any
+    review it compares against an empty start and one day. A non-default range
+    can look deliberately edited. Not every direct POST sets the flag. Require
+    an actual review as well as no invalid review before inferring intent.
+
+18. Confirmed — an exact key does not verify the submitted listing ID.
+    attendee-form-review.ts:231,299–308 can put B's proposed quantity on A's
+    row after a mismatched submission gets a 409. This is a retry-page defect,
+    not proof that the first POST wrote B's quantity to A. Require both listing
+    and key. Test a swapped key without a preceding correct match.
+
+19. Confirmed issue, incorrect quotation.
+    attendee-form-review.ts:205–211,290 uses stock.allocation.undated. The text
+    in stock.json:378 is "No date", not "Undated". A concurrent addition is
+    not a date change. Use booking copy such as "Someone added this listing in
+    another tab. The current quantity is 1." Keep the proposal visible beside it.
+
+20. Confirmed at the review boundary.
+    db/attendees/booking-review.ts:16–26 validates each endpoint separately.
+    A blank start can become null while the end remains dated. Equal or reversed
+    endpoints also pass the individual checks. This is not evidence that a
+    literal JSON null passes or that these rows reach storage. Accept two absent
+    dates or two valid instants with end after start, as in capacity/range.ts.
+
+21. Partly confirmed — duplicate code, conditional collision, no proven bad end.
+    db/listings/daily-switch.ts:76–88,133–149,176–195 rebuilds a key and tests
+    the guard error locally. Reuse the common helpers. Valid undated rows have
+    no end. The null pin is consistent with that rule, not by itself a defect.
+    [INFERENCE] A UNIQUE error can escape if the same attendee already owns the
+    same listing, parent and package on the target date and capacity still fits.
+    A dated row for some other attendee is not enough. I did not establish an
+    ordinary sequence that creates that precise starting state. Do not call the
+    500 reproduced. The destination guard in #2 can cover this move too.
+
+22. Partly confirmed — similar conversions, not interchangeable functions.
+    Compare attendee-form-review.ts:33–45 and attendee-form-dates.ts:52–58 with
+    db/attendees/servicing-rules.ts:99–105,168–180. The missing-date default
+    and duration bounds differ. Share the per-row conversion where the policies
+    agree. The proposed preserveStoredDates shortcut is not equivalent: without
+    reviews, with uniform unchanged dates, the current condition is false and
+    the replacement is true. Do not change direct POST behaviour as cleanup.
+
+Returns, scanner and copy
+
+23. Confirmed — two guide corrections.
+    locales/en/guide-operations.json:92,102 should name "Also move attached
+    accessories" (stock.json:283). The overload flash is plain text. Direct
+    staff to Move stock on the location Overview page, not a link in the flash.
+    See stock/link-actions.ts:271–276 and templates/admin/stock/metrics.tsx:239.
+
+24. Confirmed behaviour — an API consistency gap, not a broken documented field.
+    allocations/wire.ts:181–184,204 and stock/api-allocations.ts:184–206 accept
+    an expected bin ID, not an expected path. Moving its parent can leave that ID
+    unchanged. The domain comparison in allocations/rules.ts:226–253 supports
+    both. A refused transition uses apiRefusalResponse (rest/record-failure.ts:
+    13–26), so this 409 has an error message but no code. The conflict schema
+    also omits refused. Update the schema, examples and handler together if the
+    API must offer the same review and recovery options as the form.
+
+25. Confirmed risks, not a guaranteed double write.
+    • stock-scanner-api.ts:39–48,96–104 and stock.json:311 tell staff to check
+      their connection even when the server returned a 5xx. Distinguish these.
+    • stock-scanner.ts:63–68 and stock-scanner-api.ts:242–250 give separate
+      taps separate keys. [INFERENCE] The first can commit, its response can be
+      ignored and the second can show a stale revision. Lock that action until
+      it completes. Keep the same key for a retry of the same intent.
+    • stock-scanner.ts:137–152 updates the target and the moved item. The view
+      prints each row's location_path (stock-scanner-view.ts:359). Refresh the
+      affected bin. Do not relabel unexpected items that are in other bins.
+
+26. Confirmed, while the manual hold still exists.
+    allocations/writes.ts:381–382 can return booking_no_quantity. stock/items.ts:
+    408–415 redirects to review, whose read excludes zero places (transfer-hold-
+    reads.ts:95–105). The GET at items.ts:346–351 redirects again as if the line
+    were missing. Send staff straight to the item with the zero-place reason.
+    checks.ts:206 compares the item revision. The stale message in stock.json:
+    474 names an assignment instead. Name the stock item for this operation.
+
+27. Different predicates, no demonstrated defect.
+    transition-sync.ts:98,333–340 does not repeat the status test when it lists
+    returned unit IDs. The allocation must already be checked out. The unit
+    follows checkout, and stock/items.ts:216–226 blocks manual status changes
+    while that allocation is out. return-overload.ts:65–82 uses the IDs to
+    distinguish unit from bulk occupancy. Removing an ID could put a unit into
+    the bulk calculation. I would not add the filter without a reachable case.
+
+28. Confirmed for the export, not the whole declaration.
+    Only test/shared/stock/allocations/wire.test.ts:185 imports the schema from
+    outside its module. allocations/wire.ts:255 uses it locally for InferOutput.
+    Remove the public export and test the real command schemas. Preserve the
+    shared field type or infer it from a production schema.
+
+Models and verifiers
+
+29. Mostly confirmed. These are separate limits on what the checks prove.
+    • StockAllocations.tla:281–304 checks the return path before status. The
+      production code in allocations/transitions.ts:171–178,266–290 checks the
+      transition first. Add a case where both facts are wrong. The replay and
+      reserve branches are deterministic, not unconstrained. They assume the
+      trail's inputs: a non-cancelled review falls through to reserved, a new
+      reviewed reservation does not distinguish an existing key, and the move
+      fallback assumes B3. Make those preconditions explicit or add cases.
+    • scripts/verify-models/stock/approval.ts:50–82 records acceptance and unit
+      counts, not the refusal code. CompleteApproval cannot tell invalid_plan
+      from plan_changed. The HTTP tests do distinguish them in cross-order-
+      planner.test.ts:288–314. Add the code to each negative model fact.
+    • allocations-review.ts:71–101 uses the keyed write result for a transfer.
+      StockAllocations.tla:317–318 expects replayed, not the original action and
+      current status. It cannot detect a wrong replayed_transferred_cancelled
+      report. manual-hold-transfer.test.ts:397–402 checks that message in HTML.
+    • booking-guards-observed.ts:271–275 fixes the replacement at Friday.
+      booking-guards.ts:69–72 first moves to Friday, captures and replaces again.
+      The present trail really tests the same slot. The helper depends on that
+      order. Derive the replacement date from the row to make the case portable.
+
+30. Counts confirmed — not a gate failure.
+    scripts/verify-models/stock/supply-conservation.ts has 498 lines and
+    allocations-observed.ts has 494. Both exceed the 400-line aim, not the
+    500-line limit. Split by responsibility before extending the observers.
+
+Tests and wording
+
+• Browser navigation: flakiness not established. The clicks at
+  test/ui/client/admin/warehouse-review-browser.contract.ts:39–41,50–53,88–89
+  are awaited. Playwright waits for navigation that a click initiates unless
+  noWaitAfter is set. That does not cover a separate asynchronous fetch. An
+  explicit success or destination assertion would improve the evidence, but
+  the next goto alone does not prove a race. Lines 118 and 121 do hard-code
+  English. Use the catalogue message and current status counts.
+  https://playwright.dev/docs/api/class-locator#locator-click
+
+• test/specs/steps/attendee-editing.ts:173–176 checks the name error, not the
+  visible quantity before correction. Accurate for this step, not the suite.
+  The browser contract at :47 and edit-concurrency.test.ts:52 assert "1".
+
+• test/specs/steps/warehouse/group-discovery.ts:10–46 counts three booking
+  entries, but does not prove there is one group or tie each name, status and
+  quantity to its own row. Assert the group count and scope each fact to its row.
+
+• test/blackbox/bookings/edit-concurrency.test.ts:112 can find "2" anywhere.
+  Lines 113–118 separately check the proposed, stored and confirmed quantities.
+  Only the displayed current value lacks a precise assertion. Lines 216–223
+  check only 409. Assert the reason and unchanged order for each missing field.
+
+• test/blackbox/stock/allocations/manual-hold-transfer.test.ts:372–373 checks
+  both the redirect status and that the bulk hold stays reserved. The report
+  missed the latter. Lines 432–453 check only 302 for each failure. Check the
+  destination, flash and unchanged hold or allocation list for each case.
+
+• plan/approval.ts:120 really can log "1 items". picks.length counts assignment
+  lines, not physical units. Name the count accurately and use singular for one.
+
+• stock.json:470 exposes "idempotency key". Explain that the previous request
+  was for a different assignment. At :478 name the new bin and ask staff to
+  check it before they retry. Do not assume a button called Return. At :403
+  the browser title uses title case. The heading at :404 is already sentence case.
+
+• Model summaries: partly accurate. The allocation guide already covers stored
+  move receipts, but its summary omits the reviewed return and mixed plan replay.
+  The booking guide covers stale writes, but not the distinction between the
+  same slot and the same row after a validation error. The supply guide and
+  StockSupplyConservation.tla:1–22 omit CompleteApproval, which the model checks
+  at :94–98,126–127. The detailed guide steps do cover these cases. See
+  scripts/model-guides/guides/stock-allocations.ts:216, stock-booking-guards.ts:
+  98–100 and stock-supply-conservation.ts:123–154. Update the summaries without
+  implying that a pure decision proves a SQL transaction.

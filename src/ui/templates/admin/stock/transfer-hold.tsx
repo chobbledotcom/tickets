@@ -1,0 +1,209 @@
+// effects: pure
+/** Confirmation and order-selection page for transferring a manual hold
+ *  on a stock item directly to a named customer order. */
+
+import type {
+  TransferHoldBookingView,
+  TransferHoldItemView,
+} from "#db/stock/allocations/transfer-hold-reads.ts";
+import { t } from "#i18n";
+import { adminPath } from "#shared/admin-surface.ts";
+import { REVISION_FIELD } from "#shared/stock/revision.ts";
+import { defineTable } from "#shared/tables/definition.ts";
+import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
+import { TableOrEmpty } from "#templates/admin/stock/link-section.tsx";
+import {
+  allocationDateText,
+  reviewedOrderHiddenInputs,
+} from "#templates/admin/stock/shared.tsx";
+import { ParagraphLink } from "#templates/admin/writable-only.tsx";
+import { ActionButton, SubmitButton } from "#templates/components/actions.tsx";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
+import { KeyValueList, Panel } from "#templates/components/dashboard.tsx";
+import {
+  propertyColumns,
+  translatedTableColumn,
+} from "#templates/components/translated-table-column.ts";
+import type { AdminSession } from "#types";
+
+/** Build the GET URL for reviewing one item's manual-hold transfer to an order. */
+export const transferHoldReviewHref = (params: {
+  readonly attendeeId: number;
+  readonly holdId: number;
+  readonly itemId: number;
+  readonly listingAttendeeId: number;
+  readonly returnTo: string;
+}): string => {
+  const query = new URLSearchParams({
+    attendeeId: String(params.attendeeId),
+    holdId: String(params.holdId),
+    listingAttendeeId: String(params.listingAttendeeId),
+    returnTo: params.returnTo,
+  });
+  return `${adminPath("stockItemTransferHold", { id: params.itemId })}?${query.toString()}`;
+};
+
+const dateLabelOf = (booking: TransferHoldBookingView): string =>
+  allocationDateText(booking) || t("stock.allocation.undated");
+
+const TransferConfirmPanel = ({
+  booking,
+  idempotencyKey,
+  item,
+  returnTo,
+}: {
+  readonly booking: TransferHoldBookingView;
+  readonly idempotencyKey: string;
+  readonly item: TransferHoldItemView;
+  readonly returnTo: string;
+}) => {
+  const extraHidden: readonly (readonly [string, string])[] = [
+    [REVISION_FIELD, String(item.revision)],
+    ["returnUrl", returnTo],
+    ["holdId", String(item.hold.id)],
+    ["holdRevision", String(item.hold.revision)],
+    ["quantity", String(item.hold.quantity)],
+  ];
+  const summaryRows: readonly (readonly [string, string])[] = [
+    ["stock.item.sku", item.sku],
+    ["common.name", item.name],
+    ["stock.item.location", item.locationPath],
+    ["stock.hold.held_for", item.hold.heldFor],
+    ["stock.item.quantity", String(item.hold.quantity)],
+    ["stock.hold.last_day", item.hold.lastDay],
+    ["terms.attendee", booking.attendeeName],
+    ["terms.listing", `${booking.listingName} ×${booking.orderQuantity}`],
+    ["stock.allocation.dates", dateLabelOf(booking)],
+  ];
+  return (
+    <Panel title={t("stock.allocation.transfer_hold_heading")}>
+      <p>{t("stock.allocation.transfer_hold_explain")}</p>
+      <KeyValueList
+        items={summaryRows.map(([key, value]) => ({ label: t(key), value }))}
+      />
+      <AdminPostForm
+        action={adminPath("stockItemTransferHold", { id: item.id })}
+        layout="sections"
+      >
+        {reviewedOrderHiddenInputs(
+          "transfer_hold",
+          idempotencyKey,
+          booking,
+          extraHidden,
+        )}
+        <label for="transfer-hold-kit">
+          <input
+            checked={item.hasRequiredKit}
+            id="transfer-hold-kit"
+            name="includeKit"
+            type="checkbox"
+            value="1"
+          />
+          {t("stock.allocation.include_kit")}
+        </label>
+        <div class="actions">
+          <SubmitButton icon="arrow-right">
+            {t("stock.allocation.transfer_hold_confirm")}
+          </SubmitButton>
+          <a href={returnTo}>{t("common.cancel")}</a>
+        </div>
+      </AdminPostForm>
+    </Panel>
+  );
+};
+
+const TransferPickOrderPanel = ({
+  bookings,
+  item,
+  returnTo,
+}: {
+  readonly bookings: readonly TransferHoldBookingView[];
+  readonly item: TransferHoldItemView;
+  readonly returnTo: string;
+}) => {
+  const table = defineTable<TransferHoldBookingView>([
+    ...propertyColumns([
+      ["terms.attendee", "attendeeName"],
+      ["terms.listing", "listingName"],
+      ["stock.item.quantity", "orderQuantity"],
+    ]),
+    translatedTableColumn("stock.allocation.dates", dateLabelOf),
+    translatedTableColumn("stock.allocation.actions", (row) => (
+      <ActionButton
+        href={transferHoldReviewHref({
+          attendeeId: row.attendeeId,
+          holdId: item.hold.id,
+          itemId: item.id,
+          listingAttendeeId: row.listingAttendeeId,
+          returnTo,
+        })}
+        icon="arrow-right"
+      >
+        {t("stock.allocation.transfer_hold_review")}
+      </ActionButton>
+    )),
+  ]);
+  return (
+    <Panel title={t("stock.allocation.transfer_hold_pick_heading")}>
+      <p>
+        {t("stock.allocation.transfer_hold_pick_intro", {
+          name: item.name,
+          sku: item.sku,
+        })}
+      </p>
+      <p>
+        {t("stock.hold.held_for")}: {item.hold.heldFor} ×{item.hold.quantity}
+      </p>
+      <TableOrEmpty
+        emptyKey="stock.allocation.transfer_hold_no_orders"
+        rows={bookings}
+        table={table}
+      />
+      <ParagraphLink href={returnTo}>{t("common.cancel")}</ParagraphLink>
+    </Panel>
+  );
+};
+
+export type TransferHoldPageProps = {
+  readonly error?: string | undefined;
+  readonly item: TransferHoldItemView;
+  readonly returnTo: string;
+  readonly session: AdminSession;
+} & (
+  | {
+      readonly booking: TransferHoldBookingView;
+      readonly idempotencyKey: string;
+      readonly kind: "confirm";
+    }
+  | {
+      readonly bookings: readonly TransferHoldBookingView[];
+      readonly kind: "pick";
+    }
+);
+
+/** Manual-hold transfer page: either the order picker from item Overview or the
+ *  confirmation screen showing SKU, customer, order line, and dates. */
+export const stockItemTransferHoldPage = (
+  props: TransferHoldPageProps,
+): string =>
+  renderAdminPageSpec({
+    body:
+      props.kind === "confirm" ? (
+        <TransferConfirmPanel
+          booking={props.booking}
+          idempotencyKey={props.idempotencyKey}
+          item={props.item}
+          returnTo={props.returnTo}
+        />
+      ) : (
+        <TransferPickOrderPanel
+          bookings={props.bookings}
+          item={props.item}
+          returnTo={props.returnTo}
+        />
+      ),
+    flash: { error: props.error },
+    route: "stockItemTransferHold",
+    session: props.session,
+    title: t("stock.allocation.transfer_hold_title"),
+  });

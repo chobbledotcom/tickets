@@ -77,7 +77,7 @@ const EXPECTED_FEATURES = [
     "warehouse",
     "warehouse",
     "warehouse",
-    "EXISTS (SELECT 1 FROM stock_locations AS stockLocation) OR EXISTS (SELECT 1 FROM stock_items AS stockItem)",
+    "EXISTS (SELECT 1 FROM stock_allocations AS stockAllocation WHERE stockAllocation.status IN (?1, ?2))",
   ],
 ] as const;
 /* jscpd:ignore-end */

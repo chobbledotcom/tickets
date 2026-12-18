@@ -7,51 +7,77 @@ import type { FormParams } from "#shared/form-data.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import type { KitItemSummary } from "#shared/stock/accessories.ts";
 import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
+import { STOCK_POOL_LISTING_FAILURE_STATUS } from "#shared/stock/pools.ts";
 import {
+  listingLinkRowSchema,
   PositiveWholeNumber,
-  parseAttachLinkBody,
+  parseFormWithSchema,
   quantityExceedsUnit,
   readOptionalQuantityField,
+  StockQuantitySchema,
   UNIT_QUANTITY,
 } from "#shared/stock/primitives.ts";
 import { parseSignedInt } from "#shared/validation/number.ts";
 
-/** Why a stock item listing link command writes nothing. */
-export type StockItemListingFailure =
-  | "item_retired"
-  | "listing_already_attached"
-  | "listing_missing"
-  | "listing_quantity_unit"
-  | "notFound";
-
 /* jscpd:ignore-start -- static data, not code */
 /** The HTTP status of each reason that a listing link command writes nothing. */
 export const STOCK_ITEM_LISTING_FAILURE_STATUS = {
+  ...STOCK_POOL_LISTING_FAILURE_STATUS,
   item_retired: 409,
-  listing_already_attached: 409,
-  listing_missing: 400,
   listing_quantity_unit: 400,
-  notFound: 404,
-} as const satisfies Record<StockItemListingFailure, number>;
+} as const;
 /* jscpd:ignore-end */
 
+/** Why a stock item listing link command writes nothing. */
+export type StockItemListingFailure =
+  keyof typeof STOCK_ITEM_LISTING_FAILURE_STATUS;
+
+/** One listing link row carrying its resolved listing name for Overview tables. */
+export type NamedListingLink = {
+  readonly listingId: number;
+  readonly listingName: string;
+};
+
 /** One item-to-listing link as the admin API answers with it. */
-export const StockItemListingRowSchema = v.object({
-  listing_id: PositiveWholeNumber,
-  quantity_required: PositiveWholeNumber,
-  stock_item_id: PositiveWholeNumber,
-});
+export const StockItemListingRowSchema = listingLinkRowSchema("stock_item_id");
 
 /** The body of a request that links a listing to a stock item. */
 export const AttachItemListingBodySchema = v.object({
+  confirm_impact: v.optional(v.string()),
   listing_id: PositiveWholeNumber,
-  quantity_required: v.optional(PositiveWholeNumber, UNIT_QUANTITY),
+  quantity_required: v.optional(StockQuantitySchema, UNIT_QUANTITY),
 });
 
 /** The body of a request that updates the required quantity of a listing link. */
 export const UpdateItemListingBodySchema = v.object({
-  quantity_required: PositiveWholeNumber,
+  confirm_impact: v.optional(v.string()),
+  quantity_required: StockQuantitySchema,
 });
+
+/** Shared Admin API child contract for parent-to-listing link endpoints. */
+export const listingLinkChildApi = <RowSchema extends v.GenericSchema>(
+  rowSchema: RowSchema,
+) =>
+  ({
+    createBodySchema: AttachItemListingBodySchema,
+    idParam: "listingId",
+    path: "listings",
+    responseSchema: v.looseObject({ listing: rowSchema }),
+    updateBodySchema: UpdateItemListingBodySchema,
+  }) as const;
+
+export const listingLinkListApi = <
+  const Id extends string,
+  Row extends v.GenericSchema,
+>(
+  id: Id,
+  row: Row,
+) =>
+  ({
+    method: "GET",
+    responseSchema: v.object({ listings: v.array(row) }),
+    subpath: `:${id}/listings`,
+  }) as const;
 
 /** Use the API rules for the selected record and the optional quantity. */
 export const readLinkTargetForm =
@@ -62,18 +88,19 @@ export const readLinkTargetForm =
     { readonly id: number; readonly quantityRequired: number },
     Missing | "quantity_invalid"
   > => {
-    const parsed = parseAttachLinkBody(
+    const parsed = parseFormWithSchema(
       AttachItemListingBodySchema,
       {
         listing_id: parseSignedInt(form.getString(field)),
         quantity_required: readOptionalQuantityField(form),
       },
+      { quantity_required: "quantity_invalid" },
       missing,
     );
     return parsed.ok
       ? okResult({
-          id: parsed.value.listing_id,
-          quantityRequired: parsed.value.quantity_required,
+          id: parsed.value.listingId,
+          quantityRequired: parsed.value.quantityRequired,
         })
       : parsed;
   };
@@ -98,10 +125,16 @@ export const attachItemListingRefusalOrNull = (facts: {
   return updateItemListingRefusalOrNull(facts);
 };
 
-/** The listings not yet linked to this stock item. */
-export const attachableListingChoices = <
+/** Reverse chronological attachable listings not already present in `linked`. */
+export const attachableListingChoicesFor = <
   Listing extends { readonly id: number },
 >(
-  listings: readonly Listing[],
-  linkedListingIds: ReadonlySet<number>,
-): Listing[] => listings.filter((listing) => !linkedListingIds.has(listing.id));
+  allListings: readonly Listing[] | undefined,
+  linked: readonly { readonly listingId: number }[],
+): Listing[] => {
+  if (!allListings) return [];
+  const linkedIds = new Set(linked.map((link) => link.listingId));
+  return allListings
+    .toReversed()
+    .filter((listing) => !linkedIds.has(listing.id));
+};

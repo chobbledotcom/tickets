@@ -56,8 +56,11 @@ describe("CLI describe", () => {
       "service-events",
       "settings",
       "site-pages",
+      "stock-allocations",
+      "stock-holds",
       "stock-items",
       "stock-locations",
+      "stock-pools",
       "warehouse",
     ]);
     // The attendee resource describes only the create and the update verbs.
@@ -120,6 +123,7 @@ describe("CLI describe", () => {
       textChildDoc("answerId", "answers"),
     );
     const kitOptions = [
+      ["confirm_impact", "string", false],
       ["packed_inside_parent", "boolean", false],
       ["quantity_required", "number", false],
       ["required_in_kit", "boolean", false],

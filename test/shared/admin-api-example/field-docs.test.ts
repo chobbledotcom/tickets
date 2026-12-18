@@ -446,6 +446,26 @@ describe("documented request fields", () => {
     expect(missing).toEqual([]);
   });
 
+  it("documents the loss token without requiring it for a return", () => {
+    const rows = rowsOf(
+      "POST",
+      "/api/admin/stock-allocations/:allocationId/transition",
+    );
+    expect(rowOf(rows, "event")).toMatchObject({
+      required: true,
+      value: {
+        form: "one_of",
+        names: ["check_out", "cancel", "return", "mark_lost"],
+      },
+    });
+    expect(rowOf(rows, "preview_token")).toMatchObject({
+      required: false,
+      value: TEXT,
+    });
+    expect(rowOf(rows, "revision").required).toBe(true);
+    expect(rowOf(rows, "expected_location_path").required).toBe(false);
+  });
+
   it("a bounded whole-number schema documents its range", () => {
     expect(
       schemaRows(

@@ -162,6 +162,18 @@ describe("admin api resource table", () => {
       "site-pages": declared("Page", "site-pages", {
         custom: FIXED_PAGE_ROUTES,
       }),
+      "stock-allocations": declared("Allocation", "stock-allocations", {
+        custom: {
+          lossPreview: route("GET", ":allocationId/loss-preview"),
+          transferHold: route("POST", "transfer-hold"),
+          transition: route("POST", ":allocationId/transition"),
+        },
+        serves: { create: true, get: true, list: true },
+      }),
+      "stock-holds": declared("Hold", "stock-holds", {
+        custom: { release: route("POST", ":holdId/release") },
+        serves: { create: true },
+      }),
       "stock-items": declared("Item", "stock-items", {
         children: {
           accessories: { idParam: "accessoryId", path: "accessories" },
@@ -177,8 +189,18 @@ describe("admin api resource table", () => {
       "stock-locations": declared("Location", "stock-locations", {
         custom: warehouseRoutes("locationId"),
       }),
+      "stock-pools": declared("Pool", "stock-pools", {
+        children: {
+          listings: { idParam: "listingId", path: "listings" },
+        },
+        custom: {
+          listings: route("GET", ":poolId/listings"),
+        },
+      }),
       warehouse: declared("Warehouse", "warehouse", {
         custom: {
+          approveForecast: route("POST", "forecast/approve"),
+          forecast: route("GET", "forecast"),
           inspect: route("GET", "inspect"),
           labels: route("GET", "labels"),
           scan: route("GET", "scan"),

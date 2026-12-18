@@ -1,0 +1,714 @@
+WAREHOUSE: ONE ACCOUNT OF WHAT WE CAN PROMISE
+=============================================
+
+Design for PR #3442, against 042df11ba. The owner chose the five rules below.
+The implementation details and delivery order remain proposals for review.
+
+A member of staff must be able to answer three questions without arithmetic:
+
+  What does this customer still need?
+  What can I hand over now, and where is it?
+  If I make this change, whose order will it affect?
+
+The first useful change is small. The Stock tab and Forecast must agree about
+which part of a kit an existing assignment covers. That helps staff even if
+no later change ships. Do not start with a file move or a new database.
+
+PRODUCT DECISIONS
+
+  1. Record who each hold is for, how many items it covers and when it ends.
+  2. Accept harmless changes. Ask again only if the decision changes.
+  3. Let staff assign part of an order or choose other equipment. Show gaps.
+  4. Say 'Ready to collect' only when staff can hand over the whole order now.
+  5. Require a loss preview and a separate confirmation on the site and API.
+
+DESIGN PRINCIPLE
+
+Keep the timed hire system. Do not build a general warehouse management system.
+Keep the protections for custody, the last available item and complete kits.
+Remove independent calculations of the same fact. Allow a refresh instead of a
+conflict when a change cannot alter the decision that the operator made.
+
+Use the weekend rehearsal as the design test. Alice has Speaker A on Saturday.
+Bob has it on Sunday. On Friday the speaker is on the shelf. Bob still cannot
+take it: Alice needs it on Saturday. On Sunday, if Alice still has it, Bob has
+a reservation and a problem. Do not erase his reservation or promise a handover.
+Show who must act, the item, the date and the next permitted action.
+
+This distinction is the reason to keep a calendar, a physical stock count and
+an order view. It is not a reason to maintain three reservation engines.
+
+Scope and evidence
+
+The size report in the PR describes aedccd38a, not the later fixes. At that
+point 22,086 of 43,253 changed lines were in src/. Of those source lines,
+9,819 changed existing files, including moves and deletions. Test helpers and
+model observers accounted for 4,058 lines outside src/. These are measures of
+change, not estimates of waste. Do not set a deletion target.
+
+59ba33791 and 042df11ba are part of the baseline. Preserve their fixes. In
+particular, do not propose a second fix for fixed pool credits, review scope,
+scanner replies, blank-line conflicts or the model observations. Prove that
+those behaviours survive each simplification.
+
+External comparisons informed three choices:
+
+  InvenTree locks the stock that two orders can share. Keep the equivalent
+  guarantee in libSQL, not its Django lock syntax. See order/serializers.py
+  and order/test_sales_order.py under src/backend/InvenTree at ebd1c041.
+  https://github.com/inventree/InvenTree/tree/ebd1c04108660ec4a6a62685f17a86491496902b/src/backend/InvenTree/order
+
+  ERPNext protects even the first reservation, when no prior row exists.
+  It restricts edits after fulfilment. Protect an empty slot and decline an
+  unsafe change rather than guess a replacement.
+  https://github.com/frappe/erpnext/blob/edfe1444576effff11c0e0f56afc97b9fe831488/erpnext/stock/doctype/stock_reservation_entry/stock_reservation_entry.py#L939-L980
+
+  Odoo can consolidate duplicate quantity records. That does not mean two
+  promises for one speaker are safe. Recompute reports, not ownership.
+  https://github.com/odoo/odoo/blob/95906182bf2a18bb830db4d1159dec295d94d0e1/addons/stock/models/stock_quant.py#L1218-L1268
+
+These examples show design choices, not the frequency of races. None proves
+that a shipment system can solve a hire across several dates.
+
+
+1. GIVE EACH FACT ONE OWNER
+===========================
+
+Fact                      Authority                         Never infer it from
+------------------------  --------------------------------  --------------------
+Order identity and dates  Booking line and listing          Last rendered form
+Demand                    Listing links, kit rules, order   Stock already held
+Pool membership           Item's current pool               Similar name or SKU
+Stock and condition       Item, tracking mode, quantity     Number of bookings
+Home location             Item and current location tree    Last scanner receipt
+Order commitment          Active allocation and its line    Item badge alone
+Physical custody          Checkout or check-in facts        Scheduled return
+Manual hold               Hold record and expiry            Item status alone
+Suggested stock           Verified proposal for this read   Saved assignments
+Past action               Stored receipt or initial status  Current item status
+Permission                Current role, scope and features  Visible button
+
+Capture the site timezone and calendar day once per calculation. Read a
+consistent set of facts. Pass the day to pure code. A write takes a new view
+on the primary inside its transaction. A prior page is never authority.
+
+Keep three questions separate even for a single item:
+
+  On hand now: physical quantity at the location. Damaged stock can be here.
+  Free for these dates: usable capacity after all claims over the interval.
+  Assigned to this order: saved claims, with any unusable ones flagged.
+
+Example: five cables, two out today, two reserved for tomorrow. Three are on
+hand now. If today's two return on time, three remain free tomorrow. If they
+are overdue tomorrow, only one remains free. The reservation did not change.
+
+Trust boundaries
+
+  Parse JSON, form fields, QR input, dates, identifiers, quantities, revisions,
+  retry keys and preview data as untrusted input. Use strict Valibot variants
+  for commands. Preserve unknown keys until strict validation can reject them.
+  Reject duplicate targets, invalid date pairs and unsafe quantity products.
+  A null reviewed window means undated. A missing review is not an undated one.
+
+  Use the existing codecs for stored rows. Check joins where the data enters.
+  A missing required row in an internal result is a fault, not zero stock.
+  A record that disappeared since review is a normal conflict or not found.
+  A receipt proves a past action only. If a fresh read fails, do not invent
+  a current location or say that the earlier action failed.
+
+  Keep names, addresses and notes out of the planner and review payload.
+  Attach names only for an authorised view. Never log the submitted snapshot.
+
+Design rule: schemas describe facts, machines describe permitted changes,
+and the database protects writes. None substitutes for the other two.
+
+
+2. RECORD HOLDS AND COUNT EACH CLAIM ONCE
+=========================================
+
+Keep the item, location and allocation machines in src/shared/stock/machines.ts.
+An order allocation needs a booking line. A hold can exist before any order.
+One item status cannot identify two people who each hold part of a batch.
+Do not invent orders or weaken stock_allocations.listing_attendee_id.
+
+Proposed storage: add stock_holds in src/shared/db/migrations/schema/tables-stock.ts.
+Use the existing record, encryption, migration, backup and restore conventions.
+Each row needs an ID, stock item ID, sealed 'Held for' name, positive quantity,
+first day, last day, revision, creation key and outcome. Keep the allocation
+ID on transfer. Index by item and active dates. A unit has quantity one.
+The name identifies the recipient, not the staff member who made the entry.
+Require the name even if the recipient has no order. It grants no access.
+
+Proposed expiry rule: start today. Staff choose 'Hold through' in the site's
+calendar. Show 'Hold ends after Sunday', not 'Free on Monday'. Reject a
+past end date. Use [first day, day after last day) in the existing calendar.
+At the start of the next site day the hold stops consuming capacity. No job,
+status update or first visit is necessary. Do not cache availability across
+that boundary. Expiry never records a physical return. Another order can
+still need the item on Monday.
+
+Declare the hold moves once: create -> open, open -> released or transferred.
+Derive expired from an open row and the site day. Only a live hold permits
+release or transfer. Keep the recorded outcome after the end date. Derive
+the permitted actions and refusal tests from this rule. Do not use reserve
+or release on the item machine as a second way to create or remove a hold.
+
+Use a pure projection for each item's current claims. The following is a
+shape, not a second wire format:
+
+  Claim = manual { itemId, holdId, revision, quantity, window }
+        | order  { itemId, allocationId, revision, lineId, quantity,
+                   window, status: reserved | checked_out }
+
+  projectItem(item, allActiveClaims, today)
+    -> { claims, onHand, condition, custodySpans, nextActions }
+
+Use v.variant('kind', ...) at a boundary that needs both cases. Infer the
+output type. Inside the application, construct it from decoded facts. Do not
+parse the same object on each visit to a day, kit or search candidate.
+
+Replace hasManualHold, manualReservationOf and item-ID exclusion sets with
+dated quantities. Do not put 'Held for' into the shared calculation. A hold
+does not move stock, change its condition or mean that a customer took it.
+Keep direct checkout without an order separate. It must respect live claims.
+An item with no known return date cannot fulfil another promise by assumption.
+
+Before the cutover, identify any item marked reserved without an active order
+across all dates. The old flag cannot supply a name, quantity or end date.
+If any exist, require staff to resolve them before cutover. Do not fabricate
+details or silently free stock. Test an empty upgrade, an unresolved flag,
+a future order reservation and a backup round trip. Remove the old inference
+once the records take over. Do not keep two sources of manual holds.
+
+Use the projection in item-reads.ts, scanner-inspect.ts, transfer-hold-reads.ts,
+attendee-reads.ts, the planner and the writer. Read hold quantities and dates
+in the existing batches. A scanner needs counts, not recipient names.
+
+Command contract:
+
+  Place a hold          Require usable stock over the full interval. Check
+                        orders, other holds and custody in one transaction.
+  Release               Match the hold ID and revision. Free only its quantity.
+  Transfer to order     Show recipient and target order together. Staff choose
+                        the order explicitly. Never match a name automatically.
+                        Match hold and item revisions and the reviewed order.
+                        Replace the selected hold with a reservation for its
+                        full quantity. Check the actual hire dates and kit.
+                        Exclude only that hold from the capacity check.
+                        If any part fails, the hold stays intact.
+  Assign                Reserve or check out now, subject to the live guards.
+  Cancel                End a reservation. Never restore a transferred hold.
+  Check out             Convert a reservation to custody. Do not count it twice.
+  Return                End custody. Retain future claims. Report bin overload.
+  Mark lost             End custody. Mark a unit missing or reduce batch stock
+                        once. Retain evidence of affected reservations.
+  Damage or repair      Preserve claims. Show affected orders and holds.
+                        Never substitute silently.
+  Retire or reduce      Refuse if the change would discard a live hold or
+                        leave less stock than staff already promised.
+  Move or check in      Apply the item machine and the current custody guards.
+                        Move only what is on hand. Keep the return destination.
+
+Treat returned, cancelled and lost as terminal. Keep current history and delete
+rules. Do not restore a terminal row on retry. A return can leave a unit reserved
+for tomorrow. For a batch, do not change the whole item's status for two cables.
+Keep item status synchronisation in one calculation over the post-command facts.
+No page or handler writes a convenient status to make a badge look right.
+
+Proof C1: hold -> failed kit transfer -> successful transfer -> cancel -> retry.
+The first attempt leaves the hold. The last shows the cancelled assignment.
+Neither creates a second accessory. Also check a future reservation, independent
+checkout, maintenance and a return with another hire tomorrow.
+Hold two of five cables for Alice through Sunday and one for Bob through
+Saturday. Two are free on Saturday, three on Sunday and five on Monday.
+Check the exact date boundary across a clock change. Race two holds for the
+last cable. Race release against transfer. A transfer after expiry must fail.
+Replay an earlier successful transfer after expiry without a second write.
+
+
+3. CALCULATE COVERAGE ONCE
+==========================
+
+Start with forecast/demand.ts, forecast/pool-credits.ts, plan/verify.ts and
+plan/groups.ts under src/shared/stock. Today bookingRequirementsOf and
+creditAndExpandBooking serve related but different purposes. A lower bound
+for an unknown pool member is not its exact kit. Share the arithmetic, not
+an assumption that these answers are interchangeable.
+
+Make the difference explicit in the pure input:
+
+  basis = committed | proposed { picks }
+  coverBooking(index, booking, fixedClaims, basis)
+    -> requirements, credits, outstanding, unusableClaims, unresolvedPools
+
+A credit identifies the line, physical item, demand key, quantity and source
+(committed or proposed). Only add an explanation when a consumer needs it.
+Keep enough information to answer 'Why does Alice need three cables?' without
+another traversal. Do not store these derived rows in the database.
+
+Calculate in this order:
+
+  1. Scale direct and pool requirements by the order quantity. A refund adds
+     no new demand. Existing custody remains real until return or loss.
+  2. Expand required kit links only. Packed inside affects movement and space,
+     not whether the order needs an accessory. Preserve overflow checks.
+  3. Attribute usable fixed stock before proposed stock. Visit parents before
+     their accessories. Break ties by numeric item ID, never SQL row order.
+  4. Count the same explicit item and implied kit need with the existing rule:
+
+       exact[i] = max(direct[i], requiredByKits[i]) + poolRoots[i]
+
+     Sum requirements from distinct kits before the maximum. Surplus stock
+     creates no extra demand. One unit cannot fill a pool slot and also serve
+     as another root's accessory. A proposed member cannot steal a fixed credit.
+  5. Use the shared minimum kit for unresolved slots. Mark it as a lower bound.
+     Use the actual kit for fixed or proposed members. Never add the minimum
+     again after selection. A suggestion does not increase Assigned.
+  6. Keep the item's date capacity separate from order credit. A spare or
+     refunded assignment can still occupy a physical item. Count each claim
+     once, even if both a direct link and a pool mention it.
+  7. An off-list assignment consumes capacity. Credit it only if it meets a
+     real requirement, such as membership of the requested pool. Otherwise
+     show it separately. A hold never counts as an order assignment.
+
+Use bookingWindowOf and custody-calendar.ts for all dates. Adjacent [start,end)
+windows can share stock. An undated order claim blocks every window. A hold
+uses its quantity only on its own dates. Early checkout extends custody to
+today. An overdue loan blocks future use until return.
+Use existing interval arithmetic, not a row per item per day.
+
+Consumers and deletions:
+
+  Order Stock and catalogue impact: consume committed coverage. Compare before
+  and after the proposed catalogue edit with the same function.
+  Forecast: total committed credits by date. Add a separately labelled proposal.
+  Remove the second attribution of fixed stock after suggestedExpectedByBooking.
+  Planner: use residual quantities and exact candidate kits from the same core.
+  Approval: check the submitted picks, not a fresh solution. Keep an independent
+  small-case test oracle that does not import the production credit algorithm.
+
+Keep indexed lookups per snapshot. Reuse lazy kit expansion. Do not run search
+for a Stock tab, picker, receipt or approval. Resolve forced choices directly
+when that is safe for the whole group. Search only ambiguous groups. Never
+commit a greedy choice that leaves a later, more constrained order short.
+
+Retain PlanResultSchema: suggested, short, incompatible and not_verified.
+Only a proof can name a shortage. A search or discovery limit means 'Needs
+manual check', not 'Short'. An exhaustive failure without a single proven
+resource deficit means that no combination works. Do not invent a missing SKU.
+
+Proof C2: Alice can use A or B. Bob needs A. A uses two cables and B uses three.
+With five cables, propose B for Alice and A for Bob. With four, report one
+missing cable once. Also test a fixed B that A needs as an accessory, two
+surplus members in opposite orders, nested kits and an out-of-service item
+held after a refund. Compare order, forecast, impact and approval on one fixture.
+For an order that needs two speakers, assign one matching speaker and one
+off-list model. Show one of two covered and one extra item. A valid second
+pool member closes the gap. Neither the extra nor a suggestion closes it.
+
+
+4. USE ONE WAY TO SAVE NEW ASSIGNMENTS
+======================================
+
+There are two insertion sites today: db/stock/allocations/writes.ts and
+db/stock/forecast/plan-approve.ts under src/shared. transitions.ts already
+owns one-or-many changes to existing rows. Keep it separate from creation.
+
+Share the validated write set, not a flag-filled handler. The routes retain
+these different contracts:
+
+  Direct assignment   Staff can select a partial quantity or another item.
+                      Preserve Include required kit accessories and immediate
+                      checkout. Do not require a complete suggested plan.
+  Transfer            Require hold ID, hold revision and item revision in
+                      both form and API. Always start reserved. Bind the
+                      transfer key to that hold and the selected order.
+  Plan approval       Require the exact outstanding group and all picks.
+                      Always start reserved. No extra or missing items.
+
+Validate each intent into concrete rows. Each row carries a booking line,
+item, quantity, initial state and the key data for that operation. Distinguish
+root and accessory where the receipt needs them. Do not collapse two orders
+that use the same item on different dates. Combine item effects once per item.
+
+One outer transaction per user command:
+
+  Authorise -> check feature and replay -> load live facts -> validate the
+  complete set -> save allocations, hold outcome, item changes, movements
+  and activity together.
+
+Use the existing TxScope and batch helpers. Keep a dependent insert when an
+accessory key needs the saved root ID. Do not loop over single-item transactions.
+Keep plan writes in one independent batch where possible. No search, external
+IO or UI rendering inside the write transaction. On a refusal, write nothing.
+On a database error, roll back and let the error propagate. No repair worker.
+
+Proof C3: race two customers for the last unit. Exactly one creation succeeds,
+one conflicts and one row exists. Repeat for the last shared cable across
+direct assignment and approval. Force a movement write to fail. Assert no
+root, accessory, item change, movement or success activity survives.
+
+
+5. REVIEW THE DECISION, NOT THE ENTIRE CATALOGUE
+=================================================
+
+The current PlanReviewSnapshotSchema carries bookings, allocations, links,
+items and today. Approval also takes booking_ids and picks. The current code
+already validates scope before discovery and checks picks without a new search.
+Keep both properties. Compare consequences, not raw record revisions.
+
+Make one canonical review from the facts that staff see. Derive the internal
+scope once from the reviewed lines. Keep the public booking_ids field as a
+strict cross-check while it is part of the API. Never trust a client list to
+exclude another affected order. Rebuild the connected group from the same
+seed on the primary. Saturday can pull in Monday through Sunday's order.
+
+  Ask again if the affected orders, identity, quantities, dates, eligibility,
+  required kit, relevant commitments or selected equipment change. Include
+  displayed SKUs and any shortage or substitution that affects the decision.
+  Show before and after. If the exact plan is no longer safe, write nothing.
+
+  Refresh without a veto if: only unrelated notes, unused alternatives or an
+  allocation outside the relevant interval changed. This exception applies
+  only when the live group, choice, consequences and feasibility still match.
+  Recalculate at midnight. A day change alone does not cancel approval.
+  Expiry or overdue custody can change what staff can promise. Compare the
+  resulting facts. Never accept a plan on the basis of age alone.
+
+  Always recheck: authority, feature, complete membership, physical custody,
+  usable quantities, kit links, date capacity and every exact proposed pick.
+  Never silently run a replacement plan. A hidden value is not authorisation.
+
+First implement the decision comparison over the existing snapshot. Reduce
+wire data only after paired tests prove what can be omitted. Keep a readable
+diff, not a hash alone. Change forms, JSON, schemas, examples and clients in
+one cutover if the public shape changes. Do not keep two comparison paths.
+
+Apply a different fence to each action. A return needs the reviewed location
+and full parent path. A loss needs the reviewed impact, not just availability.
+An order edit needs the line identity and original values. Do not relax these
+checks because a plan can tolerate an unrelated note.
+
+Proof C4: change a note and approve the same choices. Repeat across midnight
+with no effect. Then change a selected kit, add a connected order outside
+the visible dates, hold the last available unit or damage the only speaker.
+Test a new day that makes a return overdue and prevents the proposed hire.
+Assert the exact reason and zero writes for each affected command. Distinguish
+invalid_plan from plan_changed. A shelf move still invalidates a reviewed return.
+
+
+6. KEEP BOOKING POLICY OUT OF WAREHOUSE
+=======================================
+
+The attendee editor owns intent. It compares reviewed, proposed and live lines.
+The stock guard answers only whether an affected claim permits the change.
+The database must still protect the row or empty destination at commit time.
+
+  Untouched line: preserve a concurrent edit. A contact correction must not
+  undo another person's quantity. A validation error retains the first review.
+  Changed or removed line: if its reviewed facts drift, show a conflict on
+  that line. Preserve safe input. Do not guess which value to keep.
+  New or moved line: protect the destination even when the date is null.
+  Check shared date and duration drift for a new daily line. Preserve listing,
+  folded parent and package identity. Never attach a conflict to a blank peer.
+  Active assignment: guard deletion, merge, replacement and effective date
+  changes across forms and API. A clock change on the same site day is not a
+  date move. Retain the existing policy for quantity changes and refunds.
+
+Keep booking-review.ts, booking-slot.ts, atomic-update.ts and the listing
+schedule rules authoritative. Keep contact, capacity, payment and merge policy
+in their existing owners. Do not use stock as an excuse to redesign them.
+Review general authentication, image form and submit-button changes separately.
+Keep a shared change only when an existing caller and regression test need it.
+
+Proof C5: two simultaneous blank inserts, daily and standard. One wins, one
+gets booking_changed, neither yields a server error. Repeat a name-only edit
+after validation, a date move and a folded child conflict with Warehouse off.
+Race assignment against deletion, a schedule change and feature disablement.
+No interleaving can strand a new claim on a removed or changed hire.
+
+
+7. DESIGN AROUND THE NEXT TASK
+==============================
+
+Use the existing Overview page layout and table components. Show exceptions
+first, then the work for the chosen day. Keep Items, Locations and Pools for
+configuration and search. Do not add a second dashboard or saved pick list.
+
+Derive separate answers, not one status with every possible combination:
+
+  Resource supply     Short by N / Enough for demand / Needs manual check.
+  Order coverage      N of M assigned, by resource. Show suggestions separately.
+  Handover            Ready to collect / Blocked with reason / Partly checked
+                      out / Checked out. A future claim alone is not readiness.
+  Attention           Overdue, out of service or refund with stock still out.
+
+Use 'Ready to collect' only for an order with stock to hand over. Require
+actual assignments for all needs, including required accessories. Check that
+staff can hand over the complete set now. A previous customer who still has
+the equipment blocks handover, even if the next order has a reservation.
+After a partial handover, show 'Partly checked out' and what remains. Do not
+offer checkout twice. Never sum unlike quantities into one completion figure.
+
+  Forecast: 'Alice needs one speaker. Speaker B and three cables are free.'
+  Offer Review suggestion. Show every included date and order before approval.
+  Use 'Enough for demand' only when the supply check supports it. If stock
+  is sufficient but nobody picked it, show 'Still needs assigning'.
+
+  Item Overview: show held quantities and the next release date beside free
+  stock. Staff can open a hold to see who it is for, release it or transfer
+  it to an order. Show what will remain free before staff save a new hold.
+
+  Stock: put what the order needs beside what staff assigned. Show the SKU,
+  location, dates, quantity and reason for a blocker. If another order prevents
+  checkout, identify the day. Link to that order only for an authorised role.
+
+  Deliveries: use the same facts and actions for the assigned job and day.
+  Check out, Return and Mark done remain distinct physical confirmations.
+
+  Return: show the full destination before submission. If it changed, ask again.
+  If the bin exceeds its limit, accept the return and name the bin. Link to its
+  Overview where permitted. Do not tell staff that the physical return failed.
+
+  Loss: separate the lost quantity, affected holds, future shortages, past
+  unresolved orders and undated claims. Show the same impact on the site and
+  API. An ordinary form, bulk button or driver action cannot skip this step.
+
+  Proposed API contract for /api/admin/stock-allocations/:allocationId:
+
+    GET /loss-preview       Authorise and read the current impact. Return the
+                            revision, affected quantities, dates and preview
+                            token. Do not change stock.
+    POST /transition        For mark_lost, require the reviewed revision and
+                            preview_token. Reject a revision alone. Do not
+                            accept a loss token for other events.
+
+  Use a strict event variant in allocations/wire.ts. Require proof of review
+  in the shared loss command, not only in the HTTP handlers. Reuse the site's
+  impact calculation and token check. Bind the token to the allocation,
+  revision and impact. Recheck access and recompute impact inside the write
+  transaction. A missing token is invalid input. A stale or mismatched token
+  requires a fresh preview and a new confirmation. Never auto-confirm.
+  Update API schemas, examples, clients and operator guidance in one change.
+  This deliberately ends one-request API loss reports.
+
+  Scanner: retain a clear mode and target. On retry show 'Moved to B2. Now in
+  B3.' Keep original counts and reasons for accessories left behind. Clear or
+  change mode invalidates old responses and retry controls, not a saved move.
+  Show a visible recovery action for network, server and unreadable replies.
+
+Keep copy in src/locales/en. Use an exhaustive mapping from outcome to label,
+reason and permitted next action. Keep colour secondary to text. Preserve focus,
+keyboard access, input and visible errors. Update the admin guide and preview
+fixtures with the same change. Use the existing weekend equipment, not a second
+example catalogue. Update assertions on 'Ready' to check the actual distinction.
+
+Security and privacy
+
+  Use admin-surface declarations, not role tests inside the projection. Staff
+  and owners can manage stock and approve plans. Preserve owner-only deletes.
+  Scanner access grants permitted floor actions, not customer names or orders.
+  Drivers can only check out and return for their own jobs on permitted days.
+  Recheck the target on POST even if the page hid the action. A retry key does
+  not grant access. Apply the API policy, feature and ownership checks too.
+  Only authorised staff and owners can see hold names. Seal names at rest.
+  Do not expose them in QR results, forecast payloads, logs or loss tokens.
+  Do not disable Warehouse while allocations or live holds remain. Expired
+  holds do not block it. Keep hidden stock guards effective. Owners can see
+  how to restore access. Other roles get no details.
+
+Proof C6: browser checks for each role, zero shortage with unassigned stock,
+a partial handover, stale return path, overload, interrupted move, late reply
+after Clear and a double tap. Wait for the completed operation before another
+navigation. Check both the visible result and the resulting business state.
+Test the two API requests independently. Refuse a loss without a preview.
+Reject another item's token and a change in impact at the same revision.
+A fresh confirmation succeeds once. A retry cannot reduce a batch twice.
+
+
+8. PROVE THE RIGHT THINGS
+=========================
+
+Failure, retry and race contract
+
+  Boundary or overlap          Result and retry owner
+  ---------------------------  ------------------------------------------------
+  Invalid or extra input       Reject at the boundary. No expensive discovery.
+                               The caller corrects the request.
+  Permission or feature lost   Refuse, including replay. Reveal no hidden data.
+  Duplicate hold creation      Same key and details return the same hold and
+                               current outcome. Never extend its expiry.
+  Exact keyed create/transfer  Return initial action and surviving current rows.
+                               Match mode, line, item, quantity, initial state
+                               and hold identity for a transfer.
+  Hold expiry during review    Check the site day again in the transaction.
+                               A new transfer needs a live hold. Check a prior
+                               success before any new attempt.
+  Exact keyed approval         Match whole scope and canonical picks. Return the
+                               current statuses. Never recreate cancelled rows.
+  Key reused for other work    Return idempotency_conflict. No second write.
+  Unkeyed API create           No automatic retry. Inspect current assignments
+                               after an uncertain reply. Do not promise replay.
+  Repeated transition          Match allocation ID, status and revision. Refuse
+                               a stale retry. Refresh before another decision.
+  Scanner reply lost           Staff retry the same intent with the same key.
+                               The stored receipt and live state stay distinct.
+  Partial or bad response      Say the result is uncertain. Offer verification
+                               or a safe keyed retry. Never mint a retry key.
+  Stale loss or return         Refresh the impact or destination. Confirm again.
+  One invalid bulk target      Reject the entire command. Other orders remain
+                               actionable. No partial success or silent skip.
+  SQL failure before commit    Roll back the command. Log the fault. No success.
+  Reply lost after commit      Read through the replay policy above, not a new
+                               command. No background retry or compensation.
+  Same last unit or cable      Validate on the primary in the write transaction.
+                               Only compatible claims can both succeed.
+  Return vs loss               Same revision fence. Exactly one terminal effect.
+  Stock edit vs approval       Recompute relevant live facts or require review.
+  Disable vs new claim         Refuse one side. No disabled site with a new
+                               allocation or hold.
+
+The hold records need a schema migration. No external payment, callback,
+scheduler, new secret or repair queue is necessary. Keep loss confirmation
+separate from ordinary transitions. A stock operation never moves money or
+marks a delivery complete.
+
+Test ownership
+
+  Pure tests: cover arithmetic, every permitted and refused machine edge,
+  boundary dates, empty groups and permutations. Verify that a change in row
+  order cannot change a recommendation or shortage. Keep coverage complete.
+
+  Database and HTTP: run C1-C6 through real public commands. Include independent
+  competing requests and the durable result. Assert codes, affected identities,
+  statuses, quantities, activity and unchanged rows, not just 302 or 409.
+  Extend test/blackbox/stock/allocations/{api,guards,manual-hold-transfer,
+  warehouse-off-guards}.test.ts, stock/forecast/approval.test.ts and
+  test/blackbox/bookings/edit-concurrency.test.ts where the behaviour belongs.
+
+  Cucumber: reuse specs/records/warehouse-stock.feature. Preserve case IDs.
+  Use weekend-rehearsal-handoffs as the release journey. Keep the smaller
+  five-cable, four-cable, connected dates, transfer, scanner and Warehouse-off
+  cases for diagnosis. Pair harmless and material edits in approval tests.
+  Add a named hold that expires while an order needs stock. Show how partial
+  assignment differs from a complete handover. Keep token errors in HTTP tests.
+
+  Browser: prove C6 and the actual feedback after validation or replay. Do not
+  rely on screenshots to establish the database result.
+
+  Models: retain the three registered models. Each must reject a deliberately
+  broken control. Keep fixtures reusable, but calculate expected outcomes
+  independently from production. Do not generate both sides from one rule.
+
+    StockSupplyConservation: compare small inventories with exhaustive feasible
+    sets. A suggested plan is feasible. A proven shortage is real. A fixed
+    credit cannot serve a second role. Count live holds only over their own
+    intervals. An unknown result makes no proof claim.
+
+    StockAllocations: no command creates excess custody. Refusal preserves the
+    state. Replay cannot cause a second effect. A late return or physical loss
+    can expose an existing deficit. Do not assert that deficits never exist.
+    A transfer consumes one live hold or none. Expiry releases only the
+    quantity held. Loss requires a matching review of the current impact.
+
+    StockBookingGuards: old intent cannot change an unrelated live line or
+    detach an active assignment. Exercise the production edit and SQL guard.
+
+  Keep exact verdicts, real approval writes and negative controls in the model
+  observers. A model is not evidence for HTTP permissions, SQLite isolation or
+  browser timing. Share setup and decoders before adding observer code. Do not
+  add a model for copy, a button, or a second way to reach the same command.
+
+Evidence of improvement
+
+  Record before and after on the same small fixtures: direct-only hire, five
+  cables, impossible kit and a Saturday-to-Monday group. Count SQL round trips,
+  solver visits, review payload bytes and time inside the write transaction.
+  Compare a one-day and a 90-day view. No per-day or per-pick IO. No search on
+  approval. Keep existing limits until measurements justify a change. If a
+  simplification increases transaction work, explain why before acceptance.
+
+  Report changed and net source lines and tokens against each parent. Separate
+  production, tests, helpers and model support. Name each duplicate calculation
+  or write path removed. A move or shorter file is not an architectural win.
+
+
+DELIVERY ORDER AND REVIEW GATES
+===============================
+
+The sections above describe responsibilities, not eight horizontal rewrites.
+Use two short stacks after the baseline is stable. Each entry below is a
+complete behaviour. Budgets are proposed ceilings for changed src/ lines, not
+predictions. Count additions and removals. Compare against the direct parent.
+
+Stack A: same answer, same physical effect
+
+ A1  Fixed credits agree everywhere (C2). 850 lines. Start with the hardest
+     arithmetic. In forecast/{demand,pool-credits,compute,catalog-impact}.ts,
+     plan/{groups,verify}.ts and allocations/attendee-reads.ts, replace separate
+     fixed-credit attribution. Ship the Stock tab and Forecast together.
+ A2  One custody calculation (C1,C2). 600 lines. Replace independent capacity
+     checks in allocations/rules.ts, item and scanner reads, candidate selection
+     and plan/verify.ts. Preserve direct item operations. Do not add unused
+     fields for future holds.
+ A3  One reservation write set (C1,C3). 850 lines. Replace the duplicate inserts
+     and unit effects in allocations/writes.ts and forecast/plan-approve.ts.
+     Retain the transaction owner and receipt keys for each entry point.
+ A4  Return, loss and subsequent claims agree (C1,C3,C6). 650 lines. Use
+     allocations/{transitions,transition-sync}.ts and the existing item machine.
+     Remove separate derivations of the post-return state and movement effects.
+ A5  Named holds for whole items (C1,C4,C6). 950 lines. Add stock_holds,
+     expiry, creation, release and transfer. Replace the status-only route
+     and flag inference together. Include item forms, API, staff permissions,
+     restore and feature guards. Use dated quantities for all capacity checks
+     from the start. Retire the whole-item exclusion sets in the same change.
+ A6  Part of a batch can stay free (C1,C2,C3). 850 lines. Let staff specify
+     a quantity up to the free stock. Support several recipients on one batch.
+     Show the separate holds, their expiry dates and the remaining quantity.
+     Include the five-cable example in the guide and preview.
+
+Stack B: operations that staff can understand
+
+ B1  Recheck decisions, not incidental revisions (C4). 850 lines. Replace broad
+     diff rules in plan/{review,approval,result}.ts. Update the Forecast form,
+     API and approval transaction together. Keep independent live verification.
+ B2  Isolate the stock guard (C5). 600 lines. Use attendees/{booking-review,
+     atomic-update}.ts, attendee-form-review.ts and stock/allocations/guards.ts.
+     Remove only duplicate stock policy. If no duplicate remains, omit this PR.
+ B3  Show the next job (C2,C6). 850 lines. Replace the shortage-only badge in
+     stock/forecast.tsx. Use the Stock tab and deliveries/run-sheet.tsx to show
+     the same coverage and handover facts. Include guide, locales and preview.
+ B4  Keep receipts and recovery consistent (C6). 500 lines. Use stock-scanner.ts,
+     stock-scanner-api.ts and shared outcomes. Remove duplicate interpretations
+     of success. Omit if the baseline already satisfies the contract.
+ B5  Require two-step loss reports in the API (C3,C6). 700 lines. Replace
+     revision-only loss in allocations/wire.ts, api-allocations.ts and
+     transitions.ts. Share the preview and confirmation with the site.
+
+Budgets: zero provider calls. For existing requests, target zero additional
+DB round trips against the parent on the same fixture. Batch hold reads with
+the existing queries. A new hold or release uses one transaction with a
+batched read and guarded writes. B5 adds one explicit preview request. Reuse
+the live impact read at confirmation. No new effect roots. Keep calculations
+in pure modules. If extraction is necessary, move the rule with its callers and mark
+only the data-only destination // effects: pure. Record the exact marker and
+import changes in that slice. No blind module moves or test-only exports.
+
+Ship proof with each change. Do not defer the models to a final test PR. Read
+docs/review-checklist.md and docs/model-verification.md. Run the affected direct
+files and feature, effects and contract checks, model controls for changed laws,
+focused mutation tests for new branches and the repository light gates. Use
+hosted CI for the full precommit. Keep the existing coverage and mutation bars.
+
+Stop if two consumers need different definitions of one fact, or if a change
+needs a new optional field with two meanings. Redraw the invariant before more
+patches. If a slice exceeds its budget, split by a smaller complete behaviour.
+If a later slice adds no user benefit or removes no real duplication, omit it.
+
+
+IMPLEMENTATION REVIEW
+=====================
+
+The five product decisions above are settled. The proposed details include
+an inclusive last day for holds, whole-hold transfers and the API shape in
+section 7. Review those details and the two stacks before implementation.

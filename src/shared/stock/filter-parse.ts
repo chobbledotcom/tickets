@@ -26,6 +26,7 @@ import {
   EMPTY_STOCK_FILTERS,
   type StockItemFilterState,
   StockMeasuredFilterSchema,
+  StockQuantityFilterSchema,
 } from "#shared/stock/filters.ts";
 import { KitReadinessKindSchema } from "#shared/stock/kit-rollup.ts";
 import { StockItemStatusSchema } from "#shared/stock/machines.ts";
@@ -66,6 +67,7 @@ export const STOCK_FILTER_WORDS: PageFaultWords<StockFilterErrorCode> = {
     measured: "stock.filter.measured",
     min_weight_g: "stock.filter.min_weight_g",
     q: "stock.filter.search",
+    quantity: "stock.item.quantity",
     status: "stock.item.status",
     tracking_mode: "stock.item.tracking_mode",
   },
@@ -94,14 +96,27 @@ const filterSpec = <Value>(
   fallback: Value,
 ): FilterSpec<Value> => ({ ...spec, fallback });
 
-/** One optional filter. A blank value turns the filter off. */
-const optional = <Value>(
-  spec: ParamSpec<Value | null, StockFilterErrorCode>,
-): FilterSpec<Value | null> => filterSpec(spec, null);
+/** One optional positive integer filter using `blank` when omitted or invalid. */
+export const positiveIdFilter = <Blank extends null | undefined>(
+  blank: Blank,
+): FilterSpec<number | Blank> =>
+  filterSpec(
+    singleOr(PositiveIntSchema, POSITIVE_WHOLE_NUMBER_RULE, blank),
+    blank,
+  );
+
+/** One optional picklist filter using `blank` when omitted or invalid. */
+export const picklistFilter = <
+  Option extends string,
+  Blank extends null | undefined,
+>(
+  schema: v.PicklistSchema<readonly Option[], undefined>,
+  blank: Blank,
+): FilterSpec<Option | Blank> => filterSpec(picklistOr(schema, blank), blank);
 
 const optionalPicklist = <Option extends string>(
   schema: v.PicklistSchema<readonly Option[], undefined>,
-): FilterSpec<Option | null> => optional(picklistOr(schema, null));
+): FilterSpec<Option | null> => picklistFilter(schema, null);
 
 const StatusesParamSchema = v.pipe(
   v.array(v.string()),
@@ -119,10 +134,8 @@ const StatusesParamSchema = v.pipe(
 );
 
 const SublocationsSchema = v.picklist(["0", "1"]);
-const PositiveIdSpec = optional(
-  singleOr(PositiveIntSchema, POSITIVE_WHOLE_NUMBER_RULE, null),
-);
-const WeightSpec = optional(
+const PositiveIdSpec = positiveIdFilter(null);
+const WeightSpec = filterSpec(
   codedAs("weight")(
     singleOr(
       v.pipe(NonNegativeIntSchema, v.maxValue(MAX_WEIGHT_G)),
@@ -130,6 +143,7 @@ const WeightSpec = optional(
       null,
     ),
   ),
+  null,
 );
 
 const PARAM_SPECS = {
@@ -154,6 +168,7 @@ const PARAM_SPECS = {
   measured: ["measured", optionalPicklist(StockMeasuredFilterSchema)],
   minWeightG: ["min_weight_g", WeightSpec],
   q: ["q", filterSpec(paramSpec(SingleTextParamSchema, ""), "")],
+  quantity: ["quantity", optionalPicklist(StockQuantityFilterSchema)],
   statuses: [
     "status",
     filterSpec(
@@ -222,10 +237,23 @@ const readAttributeFilters = (
   };
 };
 
-type ParsedFilterValues = {
-  readonly [Key in keyof typeof PARAM_SPECS]: v.InferOutput<
-    (typeof PARAM_SPECS)[Key][1]["schema"]
-  >;
+type FilterEntry = readonly [string, FilterSpec<unknown>];
+
+/** Both the item page and the allocation API use the declared parameter order. */
+export const readStockFilters = <Specs extends Record<string, FilterEntry>>(
+  params: URLSearchParams,
+  specs: Specs,
+) => {
+  const parsed = mapValues(specs, ([key, spec]: FilterEntry) =>
+    readFilter(params, key, spec),
+  );
+  const values = mapValues(parsed, (entry) => entry.value) as {
+    [Key in keyof Specs]: v.InferOutput<Specs[Key][1]["schema"]>;
+  };
+  const errors = mapNotNullish(
+    (entry: (typeof parsed)[keyof typeof parsed]) => entry.error,
+  )(Object.values(parsed));
+  return { errors, values };
 };
 
 /** Parse all declared stock filter query parameters. Returns the parsed
@@ -238,15 +266,7 @@ export const parseStockItemFilters = (
   readonly filters: StockItemFilterState;
 } => {
   const attributes = readAttributeFilters(params, options.attributesEnabled);
-  const parsed = mapValues(
-    PARAM_SPECS,
-    ([param, spec]: readonly [string, FilterSpec<unknown>]) =>
-      readFilter(params, param, spec),
-  );
-  const values = mapValues(
-    parsed,
-    (entry) => entry.value,
-  ) as ParsedFilterValues;
+  const { errors, values } = readStockFilters(params, PARAM_SPECS);
   const rangeError =
     values.minWeightG !== null &&
     values.maxWeightG !== null &&
@@ -259,9 +279,7 @@ export const parseStockItemFilters = (
       : null;
   return {
     errors: [
-      ...mapNotNullish(
-        (entry: (typeof parsed)[keyof typeof parsed]) => entry.error,
-      )(Object.values(parsed)),
+      ...errors,
       ...attributes.errors,
       ...(rangeError === null ? [] : [rangeError]),
     ],

@@ -64,6 +64,7 @@ import {
   invoiceCreatePath,
 } from "./attendee-invoice-link.ts";
 import { attendeeNoteFeature } from "./attendee-notes.ts";
+import { loadAttendeeStockPanel } from "./attendee-stock-panel.ts";
 import { loadAttendeePageWarnings } from "./attendee-warnings.ts";
 
 type AttendeePageEntity = LoadedAttendee & {
@@ -232,14 +233,17 @@ const loadEditPanel = async (
   ctx: PageCtx,
 ): Promise<JSX.Element> => {
   const { attendee, existing } = entity;
-  const renderListings = await getRenderListings(existing);
+  const [renderListings, packagePaths, questionData] = await Promise.all([
+    getRenderListings(existing),
+    loadPackagePaths(),
+    loadQuestionsForExisting(attendee.id, existing),
+  ]);
   const { parsed, hasMixedTimings } = buildEditFormFromAttendee(
     attendee,
     existing,
     renderListings,
-    await loadPackagePaths(),
+    packagePaths,
   );
-  const questionData = await loadQuestionsForExisting(attendee.id, existing);
   const data = await buildTemplateData("edit", parsed, attendee, {
     ...questionData,
     hasMixedTimings,
@@ -271,6 +275,7 @@ const overview: TabDef<AttendeePageEntity> = overviewTab([
         entity.paymentReferences,
       ),
       previousBookings: data.previousBookings,
+      stockAllocations: data.stockAllocations,
       ...attendeeSummaryRows({
         allowedDomain: getEffectiveDomain(),
         attendee: entity.attendee,
@@ -326,6 +331,12 @@ export const attendeePage: EntityPage<AttendeePageEntity> = defineEntityPage({
       "logistics",
       "entity.tab.logistics",
       loadLogisticsPanel,
+    ),
+    writeFormTab<AttendeePageEntity>(
+      "stock",
+      "entity.tab.stock",
+      loadAttendeeStockPanel,
+      () => settingsRead.features.warehouse,
     ),
     {
       labelKey: "entity.tab.ledger",

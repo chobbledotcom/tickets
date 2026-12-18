@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { MAX_STOCK_LINK_QUANTITY } from "#shared/stock/primitives.ts";
 import {
   addItem,
   itemBody,
@@ -18,7 +19,7 @@ describeWithEnv("stock accessory quantities", { db: true }, () => {
       itemBody(room, { name: "Cable", sku: "CABLE", tracking_mode: "bulk" }),
     );
     const path = `${PATH}/${parent.id}/accessories`;
-    const limit = Number.MAX_SAFE_INTEGER;
+    const limit = MAX_STOCK_LINK_QUANTITY;
     const attach = (quantity: number) =>
       room.api.post(path, {
         accessory_item_id: bulk.id,

@@ -4,7 +4,21 @@ import { execute } from "#db/client.ts";
 import { scanSchemaAnomalies } from "#db/schema-anomaly-scan.ts";
 import { sql } from "#db/sql.ts";
 import type { SchemaAnomalyKey } from "#shared/schema-atlas/types.ts";
-import { addItem, itemBody, stockRoom } from "#test/blackbox/stock/items.ts";
+import {
+  addPool,
+  allocations,
+  hire,
+  linkPoolListing,
+  SAT,
+  SUN,
+} from "#test/blackbox/stock/allocations/helpers.ts";
+import { placeHold } from "#test/blackbox/stock/holds.ts";
+import {
+  addBulkItem,
+  addItem,
+  itemBody,
+  stockRoom,
+} from "#test/blackbox/stock/items.ts";
 import { addLocation } from "#test/blackbox/stock/locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { plantSumupRecoveryRow } from "#test-utils/sumup.ts";
@@ -181,6 +195,26 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
         recordId: `stock_location:${orphanLoc.id}`,
       },
       {
+        key: "stock_accessory_cycle",
+        recordId: `stock_accessory:${pa.id}->${cables.id}`,
+      },
+      {
+        key: "stock_accessory_cycle",
+        recordId: `stock_accessory:${cables.id}->${pa.id}`,
+      },
+      {
+        key: "stock_dangling_link",
+        recordId: `stock_accessory:777->${cables.id}`,
+      },
+      {
+        key: "stock_dangling_link",
+        recordId: `stock_listing:${pa.id}->555`,
+      },
+      {
+        key: "stock_dangling_link",
+        recordId: `stock_listing:${retiredLinked.id}->555`,
+      },
+      {
         key: "stock_location_retired_non_empty",
         recordId: `stock_location:${retiredSite.id}`,
         state: "retired",
@@ -194,30 +228,10 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
         recordId: `stock_item:${retiredLinked.id}`,
         state: "retired",
       },
-      {
-        key: "stock_accessory_cycle",
-        recordId: `stock_accessory:${pa.id}->${cables.id}`,
-      },
-      {
-        key: "stock_accessory_cycle",
-        recordId: `stock_accessory:${cables.id}->${pa.id}`,
-      },
       { key: "stock_unit_link_quantity", recordId: `stock_item:${pa.id}` },
       {
         key: "stock_unit_link_quantity",
         recordId: `stock_item:${inRetired.id}`,
-      },
-      {
-        key: "stock_dangling_link",
-        recordId: `stock_accessory:777->${cables.id}`,
-      },
-      {
-        key: "stock_dangling_link",
-        recordId: `stock_listing:${pa.id}->555`,
-      },
-      {
-        key: "stock_dangling_link",
-        recordId: `stock_listing:${retiredLinked.id}->555`,
       },
       {
         key: "stock_missing_scan_token",
@@ -235,5 +249,191 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
     expect(schemaHtml).toContain(`stock_item:${retiredLinked.id}`);
     // Keep site referenced to avoid unused variable warning.
     expect(site.id).toBeGreaterThan(0);
+  });
+
+  it("reports every impossible stock pool and allocation state and passes clean rows", async () => {
+    const room = await stockRoom();
+    const pool = await addPool(room.api, "Tents");
+    const unit = await addItem(
+      room.api,
+      itemBody(room, { pool_id: pool.id, sku: "UNIT-1" }),
+    );
+    const bulk = await addBulkItem(room, {
+      name: "Straps",
+      quantity: 2,
+      sku: "STRAP-1",
+    });
+    expect(
+      (await linkPoolListing(room.api, pool.id, room.listing.id)).status,
+    ).toBe(201);
+    const att = await execute(
+      sql`INSERT INTO attendees (created, kind, pii_blob) VALUES ('2026-12-19T10:00:00Z', 'attendee', '')`,
+    );
+    const line = await execute(
+      sql`INSERT INTO listing_attendees (listing_id, attendee_id, quantity) VALUES (${room.listing.id}, ${Number(att.lastInsertRowid)}, 1)`,
+    );
+    const lineId = Number(line.lastInsertRowid);
+    await allocations(room.api).reserve({ listingAttendeeId: lineId }, unit);
+    expect(await scanSchemaAnomalies()).toEqual({
+      anomalies: [],
+      incomplete: [],
+    });
+
+    const badPoolItem = await addItem(
+      room.api,
+      itemBody(room, { sku: "BAD-POOL" }),
+    );
+    const retiredAllocItem = await addItem(
+      room.api,
+      itemBody(room, { sku: "RET-ALLOC" }),
+    );
+    const availReservedItem = await addItem(
+      room.api,
+      itemBody(room, { sku: "AVAIL-RES" }),
+    );
+    await execute(
+      sql`UPDATE stock_items SET pool_id = 999 WHERE id = ${badPoolItem.id}`,
+    );
+    await execute(
+      sql`INSERT INTO stock_pool_listings (pool_id, listing_id, quantity_required)
+          VALUES (${pool.id}, 666, 1)`,
+    );
+    await execute(
+      sql`UPDATE stock_items SET status = 'retired' WHERE id = ${retiredAllocItem.id}`,
+    );
+    await execute(
+      sql`UPDATE stock_items SET status = 'missing' WHERE id = ${bulk.id}`,
+    );
+    const badItemAlloc = await execute(
+      sql`INSERT INTO stock_allocations (listing_attendee_id, stock_item_id, quantity, status, created, updated_at)
+          VALUES (${lineId}, 777, 1, 'reserved', '2026-12-19T10:00:00Z', '2026-12-19T10:00:00Z')`,
+    );
+    const badLineAlloc = await execute(
+      sql`INSERT INTO stock_allocations (listing_attendee_id, stock_item_id, quantity, status, created, updated_at)
+          VALUES (888, ${unit.id}, 1, 'returned', '2026-12-19T10:00:00Z', '2026-12-19T10:00:00Z')`,
+    );
+    await execute(
+      sql`INSERT INTO stock_allocations (listing_attendee_id, stock_item_id, quantity, status, created, updated_at)
+          VALUES (${lineId}, ${retiredAllocItem.id}, 1, 'reserved', '2026-12-19T10:00:00Z', '2026-12-19T10:00:00Z'),
+                 (${lineId}, ${availReservedItem.id}, 1, 'reserved', '2026-12-19T10:00:00Z', '2026-12-19T10:00:00Z'),
+                 (${lineId}, ${unit.id}, 1, 'checked_out', '2026-12-19T10:00:00Z', '2026-12-19T10:00:00Z'),
+                 (${lineId}, ${bulk.id}, 3, 'checked_out', '2026-12-19T10:00:00Z', '2026-12-19T10:00:00Z')`,
+    );
+
+    expect((await scanSchemaAnomalies()).anomalies).toEqual([
+      {
+        key: "stock_dangling_link",
+        recordId: `stock_pool_listing:${pool.id}->666`,
+      },
+      {
+        key: "stock_allocation_dangling_ref",
+        recordId: `stock_allocation:${Number(badItemAlloc.lastInsertRowid)}`,
+        state: "reserved",
+      },
+      {
+        key: "stock_allocation_dangling_ref",
+        recordId: `stock_allocation:${Number(badLineAlloc.lastInsertRowid)}`,
+        state: "returned",
+      },
+      {
+        key: "stock_item_missing_pool",
+        recordId: `stock_item:${badPoolItem.id}`,
+      },
+      {
+        key: "stock_allocation_over_checked_out",
+        recordId: `stock_item:${bulk.id}`,
+        state: "missing",
+      },
+      {
+        key: "stock_allocation_status_mismatch",
+        recordId: `stock_item:${unit.id}`,
+        state: "reserved",
+      },
+      {
+        key: "stock_allocation_status_mismatch",
+        recordId: `stock_item:${bulk.id}`,
+        state: "missing",
+      },
+      {
+        key: "stock_allocation_status_mismatch",
+        recordId: `stock_item:${retiredAllocItem.id}`,
+        state: "retired",
+      },
+      {
+        key: "stock_allocation_status_mismatch",
+        recordId: `stock_item:${availReservedItem.id}`,
+        state: "available",
+      },
+      {
+        key: "stock_allocation_overlap",
+        recordId: `stock_item:${unit.id}`,
+      },
+    ]);
+    const schemaHtml = (await room.app.get("/admin/schema")).html;
+    expect(schemaHtml).toContain(`stock_item:${badPoolItem.id}`);
+    expect(schemaHtml).toContain(`stock_pool_listing:${pool.id}-&gt;666`);
+    expect(schemaHtml).toContain(
+      `stock_allocation:${Number(badItemAlloc.lastInsertRowid)}`,
+    );
+    expect(schemaHtml).toContain(`stock_item:${unit.id}`);
+    // A dangling pool-listing link whose listing vanished can still be detached.
+    const detachDangling = await room.api.del(
+      `/api/admin/stock-pools/${pool.id}/listings/666`,
+      { confirm_identifier: "#666" },
+    );
+    expect(detachDangling.status).toBe(200);
+    expect(
+      (await scanSchemaAnomalies()).anomalies.some(
+        (a) => a.recordId === `stock_pool_listing:${pool.id}->666`,
+      ),
+    ).toBe(false);
+  });
+
+  it("flags reserved units without active orders but accepts transfers and future reservations", async () => {
+    const room = await hire("Anomaly Sound");
+    const legacy = await room.unit("LEG-01");
+    const cancelled = await room.unit("OLD-01");
+    const transferred = await room.unit("TRN-01");
+    const normal = await room.unit("NRM-01");
+    const alice = await room.book("Alice", SAT);
+
+    const previous = await room.reserve(alice, cancelled);
+    await room.move(previous, "cancel");
+    await execute(
+      sql`UPDATE stock_items SET status = 'reserved'
+          WHERE id IN (${legacy.id}, ${cancelled.id})`,
+    );
+
+    const held = await placeHold(room.api, transferred, "Alice", SAT);
+    const transferRes = await room.api.post(
+      "/api/admin/stock-allocations/transfer-hold",
+      {
+        attendee_id: alice.attendeeId,
+        expected_dates: { end_day: SUN, start_day: SAT },
+        expected_order_quantity: 1,
+        hold_id: held.id,
+        hold_revision: held.revision,
+        idempotency_key: "clean-transfer-1",
+        include_kit: false,
+        kind: "transfer_hold",
+        listing_attendee_id: alice.listingAttendeeId,
+        quantity: 1,
+        revision: transferred.revision,
+        stock_item_id: transferred.id,
+      },
+    );
+    expect(transferRes.status).toBe(201);
+    await room.reserve(alice, normal);
+
+    expect((await scanSchemaAnomalies()).anomalies).toEqual(
+      [legacy, cancelled].map(({ id }) => ({
+        key: "stock_reserved_unit_without_allocation",
+        recordId: `stock_item:${id}`,
+        state: "reserved",
+      })),
+    );
+    expect((await room.app.get("/admin/schema")).html).toContain(
+      "A single item is reserved but has no active order.",
+    );
   });
 });

@@ -214,6 +214,38 @@ describe("form submit protection", () => {
       requireElement(document, "button").getAttribute("aria-busy"),
     ).toBeNull();
   });
+
+  it("blocks a rapid duplicate POST submit before requestAnimationFrame fires and unlocks on bfcache return", () => {
+    const { flush, window } = page();
+    initFormSubmitDisable();
+    const form = requireElement<HTMLFormElement>(document, "form");
+    const first = new window.Event("submit", {
+      bubbles: true,
+      cancelable: true,
+    });
+    const second = new window.Event("submit", {
+      bubbles: true,
+      cancelable: true,
+    });
+    fireEvent(form, first);
+    fireEvent(form, second);
+
+    expect(first.defaultPrevented).toBe(false);
+    expect(second.defaultPrevented).toBe(true);
+
+    flush();
+    fireEvent(
+      window,
+      Object.assign(new window.Event("pageshow"), { persisted: true }),
+    );
+    expect(form.getAttribute("aria-busy")).toBeNull();
+    const third = new window.Event("submit", {
+      bubbles: true,
+      cancelable: true,
+    });
+    fireEvent(form, third);
+    expect(third.defaultPrevented).toBe(false);
+  });
 });
 
 describe("delayed page navigation loading indicator", () => {

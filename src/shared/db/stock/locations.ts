@@ -9,15 +9,21 @@
 import * as v from "valibot";
 import { hmacHash } from "#crypto/hashing.ts";
 import { resultRows, type TxScope } from "#db/client.ts";
-import { readBatchPrimary, readRows } from "#db/read.ts";
-import { existsOn, recordsOf } from "#db/record-table.ts";
-import { from } from "#db/select/query.ts";
+import {
+  readBatch,
+  readBatchOn,
+  readBatchPrimary,
+  readRows,
+} from "#db/read.ts";
+import { recordsOf } from "#db/record-table.ts";
+import { from, fromWhereEqual } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
+import { checkedOutMapOf } from "#db/stock/allocations/on-hand.ts";
 import {
   readStockSnapshots,
-  stockSnapshotOn,
+  savedSnapshotResultOn,
 } from "#db/stock/attribute-snapshot.ts";
-import { getLocationCapacityMap } from "#db/stock/query.ts";
+import { capacityItemReads, getLocationCapacityMap } from "#db/stock/query.ts";
 import {
   clearStockRecordLinks,
   deleteStoredRow,
@@ -30,11 +36,13 @@ import {
   saveStockAttributesOn,
   statusCommand,
 } from "#db/stock/revision-writes.ts";
-import { requestCachedTable } from "#db/table-cache.ts";
 import { deleteFrom } from "#db/write.ts";
 import { requiredMapValue } from "#fp";
-import { okResult, type Result } from "#shared/result.ts";
-import type { LocationCapacity } from "#shared/stock/calculators.ts";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
+import {
+  type LocationCapacity,
+  locationCapacities,
+} from "#shared/stock/calculators.ts";
 import type {
   StockLocationSaveFailure,
   StockLocationTransition,
@@ -67,8 +75,26 @@ export type StockLocation = DecodedRowOf<"stock_locations"> & {
   readonly parentPath: string;
 };
 
+const LOCATION_LIST_COLUMNS = [
+  "id",
+  "innerHeightMm",
+  "innerLengthMm",
+  "innerWidthMm",
+  "kind",
+  "maxVolumeCm3",
+  "maxWeightG",
+  "name",
+  "parentId",
+  "path",
+  "revision",
+  "status",
+] as const;
+
 /** A location row with its live subtree capacity for the list page. */
-export type StockLocationWithCapacity = StockLocation & {
+export type StockLocationWithCapacity = Pick<
+  StockLocation,
+  (typeof LOCATION_LIST_COLUMNS)[number] | "code" | "parentPath"
+> & {
   readonly capacity: LocationCapacity;
 };
 
@@ -76,7 +102,8 @@ export type StockLocationWithCapacity = StockLocation & {
  *  A create names none. */
 export type StockLocationInput = StockLocationFieldsInput & RevisionChecked;
 
-const withPathParts = <Row extends DecodedRowOf<"stock_locations">>(
+/** Attach parsed `code` and `parentPath` segments onto a stock location row. */
+export const withPathParts = <Row extends { readonly path: string }>(
   row: Row,
 ) => ({
   ...row,
@@ -84,16 +111,34 @@ const withPathParts = <Row extends DecodedRowOf<"stock_locations">>(
   parentPath: parentPathOf(row.path),
 });
 
-const allRows = requestCachedTable(table, "id");
+/** Direct child locations under `parentId` (concrete or correlated id). */
+export const locationChildrenQuery = fromWhereEqual(
+  table,
+  (loc) => loc.parentId,
+);
+
+/** Stock items placed directly in `locationId` (concrete or correlated id). */
+export const locationItemsQuery = fromWhereEqual(
+  tables.stock_items,
+  (item) => item.locationId,
+);
 
 /** Every location in tree order with live subtree capacity, for the list page. */
 export const getAllStockLocations = async (): Promise<
   StockLocationWithCapacity[]
 > => {
-  const [rows, capacities] = await Promise.all([
-    allRows.getAll(),
-    getLocationCapacityMap(),
+  const [rows, items, links, checkedOut] = await readBatch([
+    from(table)
+      .sortedBy("id")
+      .pick(...LOCATION_LIST_COLUMNS),
+    ...capacityItemReads(),
   ]);
+  const capacities = locationCapacities(
+    rows,
+    items,
+    links,
+    checkedOutMapOf(checkedOut),
+  );
   return inTreeOrder(
     rows.map((row) => ({
       ...withPathParts(row),
@@ -106,7 +151,10 @@ export const getAllStockLocations = async (): Promise<
 export const getStockLocationCapacity = async (
   id: number,
 ): Promise<LocationCapacity> =>
-  requiredMapValue(await getLocationCapacityMap(readBatchPrimary), id);
+  requiredMapValue(
+    await getLocationCapacityMap(readBatchPrimary, new Set([id])),
+    id,
+  );
 
 /** The JSON list includes the choices stored with each location revision. */
 export const getStockLocationSnapshots = async (id?: number) =>
@@ -233,16 +281,23 @@ export const stockLocationWrites = revisionWrites({
       input.attributeRefusalMessage,
     );
     await writeMovedPaths(tx, placed.value.moved);
-    return okResult(
-      await stockSnapshotOn(tx, "stock_location", withPathParts(saved.value)),
+    return savedSnapshotResultOn("stock_location")(
+      tx,
+      withPathParts(saved.value),
+      id,
+      input,
     );
   },
 });
 
 /** Whether a location holds another location or a stock item. */
-const holdsAnything = async (tx: TxScope, id: number): Promise<boolean> =>
-  (await existsOn(tx, from(table).where({ parentId: id }))) ||
-  existsOn(tx, from(tables.stock_items).where({ locationId: id }));
+const holdsAnything = async (tx: TxScope, id: number): Promise<boolean> => {
+  const [children, items] = await readBatchOn(tx, [
+    locationChildrenQuery(id).probe(),
+    locationItemsQuery(id).probe(),
+  ]);
+  return children.length > 0 || items.length > 0;
+};
 
 /** Apply one status command against the row inside the write transaction. */
 const moveStockLocation = statusCommand({
@@ -250,8 +305,8 @@ const moveStockLocation = statusCommand({
   check: async (tx, id, next) =>
     STOCK_LOCATION_EMPTY_STATUSES.includes(next.status) &&
     (await holdsAnything(tx, id))
-      ? "not_empty"
-      : null,
+      ? errorResult("not_empty" as const)
+      : okResult(undefined),
   machine: STOCK_LOCATION_MACHINE,
   rows: recordsOf(table),
   target: "stock_location",

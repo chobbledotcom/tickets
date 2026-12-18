@@ -5,8 +5,12 @@ import { isNotNullish } from "#fp";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { type AuthPolicy, type AuthSession, withAuth } from "#routes/auth.ts";
 import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
+import { adminApiIdParam } from "#shared/admin-api-resources.ts";
+import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { objectEntries, trimText } from "#shared/rest/api-body-fields.ts";
+import { jsonAudienceFor } from "#shared/rest/record.ts";
+import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import {
   type AsyncResult,
   errorResult,
@@ -195,7 +199,12 @@ export const parseApiBody = <Schema extends v.GenericSchema>(
   const supplied =
     entries === null
       ? body
-      : Object.fromEntries(Object.keys(entries).map((key) => [key, body[key]]));
+      : {
+          ...Object.fromEntries(
+            Object.keys(entries).map((key) => [key, undefined]),
+          ),
+          ...body,
+        };
   const parsed = v.safeParse(schema, supplied);
   return parsed.success
     ? okResult(parsed.output)
@@ -280,4 +289,51 @@ export const apiEntityGate =
       notFoundLabel,
       withSession(handler),
       policy,
+    );
+
+/** Parse a JSON body for one ID-addressed API route under `policy`. Answers
+ *  404 when the row is missing so invalid input cannot mask a 404. */
+export const apiRowBodyRoute = <Schema extends v.GenericSchema>(
+  spec: {
+    readonly exists: (id: number, session: AuthSession) => Promise<boolean>;
+    readonly label: string;
+    readonly policy: AuthPolicy<"json">;
+    readonly schema: Schema;
+  },
+  run: (
+    id: number,
+    parsed: v.InferOutput<Schema>,
+    params: RouteParams,
+    session: AuthSession,
+  ) => Response | Promise<Response>,
+): RouteHandlerFn => {
+  const idParam = adminApiIdParam(spec.label);
+  const missing = () => apiFailureResponse(spec.label, { kind: "not-found" });
+  return (request, params) =>
+    withAuth(request, spec.policy, async (session, body) => {
+      const id = params[idParam] as number;
+      const parsed = parseApiBody(spec.schema, body);
+      if (!parsed.ok) {
+        return (await spec.exists(id, session))
+          ? apiErrorResponse(parsed.error)
+          : missing();
+      }
+      return await run(id, parsed.value, params, session);
+    });
+};
+
+/** Authenticated JSON read route using a declared destination's roles. */
+export const jsonReadRoute =
+  (
+    destination: AdminDestinationId,
+    run: (
+      request: Request,
+      session: AuthSession,
+    ) => Response | Promise<Response>,
+  ): RouteHandlerFn =>
+  (request) =>
+    withAuth(
+      request,
+      { allowApiKey: true, body: "json", roles: jsonAudienceFor(destination) },
+      (session) => run(request, session),
     );

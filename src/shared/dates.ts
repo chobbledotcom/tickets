@@ -15,6 +15,7 @@ import {
   formatDatetimeInTz,
   formatDatetimeShortInTz,
   localToUtc,
+  todayDateInTz,
   todayInTz,
   utcToZoned,
 } from "#shared/timezone.ts";
@@ -88,13 +89,17 @@ export const addDays = (dateStr: DateString, days: number): DateString =>
 
 /** Whole days from one YYYY-MM-DD day to another (negative when `to` is
  * earlier). Both days are read at midnight UTC, so the division is exact. */
-const wholeDaysBetween = (from: string, to: string): number =>
+export const wholeDaysBetween = (from: string, to: string): number =>
   Math.round((dayStartMs(to) - dayStartMs(from)) / DAY_MS);
+
+/** UTC day of week (0 = Sunday .. 6 = Saturday) for a YYYY-MM-DD day. */
+export const utcWeekday = (dateStr: string): number =>
+  utcDay(dateStr).getUTCDay();
 
 /** Get the day name for a YYYY-MM-DD date string */
 const getDayName = (dateStr: string): string =>
   requireValue(
-    DAY_NAMES[utcDay(dateStr).getUTCDay()],
+    DAY_NAMES[utcWeekday(dateStr)],
     `Invalid date string: ${dateStr}`,
   );
 
@@ -119,10 +124,7 @@ interface BookingWindow {
 
 /** Compute bookable date range for a daily listing */
 const bookableRange = (listing: SortableListing): BookingWindow => {
-  const today = parseDateStringOrThrow(
-    todayInTz(settingsRead.timezone),
-    "the configured timezone's clock",
-  );
+  const today = todayDateInTz(settingsRead.timezone);
   const start = addDays(today, listing.minimumDaysBefore);
   const maxDays =
     listing.maximumDaysAfter === 0 ? MAX_FUTURE_DAYS : listing.maximumDaysAfter;
@@ -359,15 +361,38 @@ export const formatTimeAgo = (
   return relativeTime().format(-count, unit);
 };
 
+/** Earliest start and latest end across a non-empty list of date/time intervals. */
+export const intervalBounds = <Item, Bound extends string>(
+  items: readonly Item[],
+  startOf: (item: Item) => Bound,
+  endOf: (item: Item) => Bound,
+): { readonly end: Bound; readonly start: Bound } => {
+  const starts = items.map(startOf).toSorted();
+  const ends = items.map(endOf).toSorted();
+  return {
+    end: requireValue(ends.at(-1), "Intervals are non-empty"),
+    start: requireValue(starts[0], "Intervals are non-empty"),
+  };
+};
+
+/** Convert a UTC ISO datetime to a YYYY-MM-DD calendar day in `timezone`. */
+export const zonedCalendarDay = (
+  utcIso: string,
+  timezone: string,
+): DateString =>
+  parseDateStringOrThrow(
+    utcToZoned(utcIso, timezone).toPlainDate().toString(),
+    "a stored listing date",
+  );
+
 /**
- * Convert a UTC ISO datetime to a YYYY-MM-DD calendar date in the given timezone.
+ * Convert a UTC ISO datetime to a YYYY-MM-DD calendar date in the site timezone.
  * Returns null if the input is empty or invalid.
- * Used by the calendar view to map standard listing dates to calendar days.
  */
 export const listingDateToCalendarDate = (utcIso: string): string | null => {
   if (!utcIso) return null;
   try {
-    return utcToZoned(utcIso, settingsRead.timezone).toPlainDate().toString();
+    return zonedCalendarDay(utcIso, settingsRead.timezone);
   } catch {
     return null;
   }

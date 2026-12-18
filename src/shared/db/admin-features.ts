@@ -3,7 +3,6 @@ import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { enabledFeaturesAreValidSql } from "#db/admin-feature-sql.ts";
 import {
   executeBatchWithoutCacheInvalidation,
-  queryOne,
   queryOnePrimary,
   requireOnePrimary,
   resultRows,
@@ -11,6 +10,7 @@ import {
 import { abortUnless } from "#db/guarded-writes.ts";
 import { invalidateListingsCache } from "#db/listings/records.ts";
 import { notNullGuardFailure } from "#db/query.ts";
+import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsVersionIncrement } from "#db/settings/cache.ts";
 import {
@@ -22,8 +22,10 @@ import {
   publishStoredSetting,
   syncStoredSetting,
 } from "#db/settings/raw-writes.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { setSnapshotField } from "#db/settings/snapshot.ts";
 import { type SqlStatement, sql, sqlCommas, sqlLiteral } from "#db/sql.ts";
+import { liveHoldRows } from "#db/stock/hold-reads.ts";
 import { update } from "#db/write.ts";
 import { range } from "#fp";
 import {
@@ -42,6 +44,7 @@ import {
 } from "#shared/listing-defaults.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
+import { todayDateInTz } from "#shared/timezone.ts";
 
 const JSON_WRITE_ATTEMPTS = 8;
 
@@ -66,15 +69,21 @@ const featureField = (
     enabled,
   );
 
+const featureUsageSql = (feature: AdminFeatureDefinition) => {
+  if (feature.key !== "warehouse") return feature.inUseSql;
+  const holds = liveHoldRows(todayDateInTz(settingsRead.timezone));
+  return sql`${feature.inUseSql} OR ${holds.exists()}`;
+};
+
 const usageJsonEntry = (feature: AdminFeatureDefinition): SqlStatement =>
-  sql`${sqlLiteral(feature.key)}, json(IIF(${feature.inUseSql ?? sql`FALSE`}, 'true', 'false'))`;
+  sql`${sqlLiteral(feature.key)}, json(IIF(${featureUsageSql(feature) ?? sql`FALSE`}, 'true', 'false'))`;
 
 /** Read every feature's usage in one database round trip. Money deliberately
  * has no usage rule: its switch only controls display and is always changeable. */
 export const getAdminFeatureUsage = async (): Promise<EnabledFeatures> =>
   parseEnabledFeatures(
     parseStoredValue(
-      await queryOne<unknown>(
+      await queryOnePrimary<unknown>(
         sql`SELECT json_object(${sqlCommas(ADMIN_FEATURES.map(usageJsonEntry))}) AS value`,
       ),
     ),
@@ -93,9 +102,9 @@ const writeAdminFeatureEnabled = async (
   key: AdminFeatureKey,
   enabled: boolean,
 ): Promise<boolean> => {
-  const inUseSql = ADMIN_FEATURES_BY_KEY[key].inUseSql;
+  const inUseSql = enabled ? null : featureUsageSql(ADMIN_FEATURES_BY_KEY[key]);
   const stored = await featureField(key, enabled).write(
-    !enabled && inUseSql ? sql`NOT (${inUseSql})` : sql`TRUE`,
+    inUseSql === null ? sql`TRUE` : sql`NOT (${inUseSql})`,
     parseEnabledFeatures,
   );
   if (stored === null) return false;
@@ -228,6 +237,18 @@ const disableLogisticsFeature = async (): Promise<boolean> => {
   }
   throw new Error("Listing defaults changed too often to disable Logistics");
 };
+
+/** Read the stored enabled-features JSON inside a transaction so writes
+ *  serialize against a concurrent feature switch. */
+export const enabledFeaturesSettingQuery = () =>
+  from(tables.settings)
+    .where({ key: CONFIG_KEYS.ENABLED_FEATURES })
+    .pick("value");
+
+/** Whether Warehouse is enabled according to `enabledFeaturesSettingQuery`. */
+export const isWarehouseEnabledFromRows = (
+  rows: readonly { readonly value: string }[],
+): boolean => parseEnabledFeatures(rows[0]?.value ?? "").warehouse;
 
 /** Change one feature without replacing other feature choices that were
  * saved at the same time. Logistics also removes its listing default in the

@@ -7,7 +7,7 @@
  */
 
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
-import type { BookingSlotValues } from "#db/attendees/booking-slot.ts";
+import { repointMergedBookingRows } from "#db/attendees/booking-rows.ts";
 import {
   type AttendeeCreationWork,
   attendeeByToken,
@@ -172,30 +172,14 @@ export const answersCreationWork = async (
 };
 
 /** Move the original answers onto the new rows of a merged booking. */
-export const moveLineAnswerHistory = (
-  sourceId: number,
-  targetId: number,
-  slots: readonly BookingSlotValues[],
-): SqlStatement =>
-  sql`WITH moved(listing_id, start_at, parent_listing_id, package_group_id) AS (
-        VALUES ${sqlRows(slots)}
-      )
-      UPDATE answers_at_booking AS original
-      SET attendee_id = ${targetId}, booking_row_id = target_line.id
-      FROM listing_attendees AS source_line
-      INNER JOIN listing_attendees AS target_line
-        ON target_line.attendee_id = ${targetId}
-        AND target_line.listing_id = source_line.listing_id
-        AND target_line.start_at IS source_line.start_at
-        AND target_line.parent_listing_id = source_line.parent_listing_id
-        AND target_line.package_group_id = source_line.package_group_id
-      INNER JOIN moved ON moved.listing_id = source_line.listing_id
-        AND moved.start_at IS source_line.start_at
-        AND moved.parent_listing_id = source_line.parent_listing_id
-        AND moved.package_group_id = source_line.package_group_id
-      WHERE original.attendee_id = ${sourceId}
-        AND source_line.attendee_id = original.attendee_id
-        AND source_line.id = original.booking_row_id`;
+export const moveLineAnswerHistory = repointMergedBookingRows(
+  (sourceId, targetId) => [
+    sql`UPDATE answers_at_booking AS original
+      SET attendee_id = ${targetId}, booking_row_id = target_line.id`,
+    sql`original.attendee_id = ${sourceId}
+        AND source_line.id = original.booking_row_id`,
+  ],
+);
 
 /** Move the original answers of the source's removed lines to the target as
  * history. The line ids never return, so they stay unique on the target. */

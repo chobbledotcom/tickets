@@ -10,8 +10,10 @@
  */
 
 import { associateBy } from "@std/collections/associate-by";
-import type { EnabledFeatures } from "#shared/admin-features.ts";
-import { bindFirst } from "#shared/fp-bind.ts";
+import type {
+  AdminFeatureKey,
+  EnabledFeatures,
+} from "#shared/admin-features.ts";
 import { firstDuplicateOrNull } from "#shared/seen-before.ts";
 import type { AdminLevel } from "#types";
 
@@ -44,31 +46,50 @@ export const openInReadOnly = <Pattern extends string>(pattern: Pattern) =>
 type OnePageAreas<
   Audience extends AdminAudience,
   Pages extends Readonly<Record<string, string>>,
+  Feature extends AdminFeatureKey | undefined = undefined,
 > = {
   readonly [Id in keyof Pages]: {
     readonly audience: Audience;
     readonly view: { readonly [Page in Id]: Pages[Id] };
-  };
+  } & (Feature extends AdminFeatureKey
+    ? { readonly feature: Feature }
+    : object);
 };
 
 const onePageArea = (
   audience: AdminAudience,
+  feature: AdminFeatureKey | undefined,
   [id, pattern]: [string, string],
-): [string, { audience: AdminAudience; view: Record<string, string> }] => {
-  const view = { [id]: pattern };
-  return [id, { audience, view }];
-};
+): [
+  string,
+  {
+    audience: AdminAudience;
+    feature?: AdminFeatureKey;
+    view: Record<string, string>;
+  },
+] => [
+  id,
+  {
+    audience,
+    ...(feature === undefined ? {} : { feature }),
+    view: { [id]: pattern },
+  },
+];
 
-/** Declare one area per page for pages that share an audience. */
+/** Declare one area per page for pages that share an audience (and optional feature). */
 export const onePageAreas = <
   const Audience extends AdminAudience,
   const Pages extends Readonly<Record<string, string>>,
+  const Feature extends AdminFeatureKey | undefined = undefined,
 >(
   audience: Audience,
   pages: Pages,
-): OnePageAreas<Audience, Pages> => {
-  const areas = Object.entries(pages).map(bindFirst(onePageArea)(audience));
-  return Object.fromEntries(areas) as OnePageAreas<Audience, Pages>;
+  feature?: Feature,
+): OnePageAreas<Audience, Pages, Feature> => {
+  const areas = Object.entries(pages).map((entry) =>
+    onePageArea(audience, feature, entry),
+  );
+  return Object.fromEntries(areas) as OnePageAreas<Audience, Pages, Feature>;
 };
 
 export const featureVisible =
@@ -86,6 +107,7 @@ export type AdminDestinationSpec =
        * A landing can name at most one record parameter. */
       readonly afterSave?: string;
       readonly audience?: AdminAudience;
+      readonly feature?: AdminFeatureKey;
       readonly pattern: string;
       readonly readOnlyGet?: true;
       readonly readOnlyWrite?: ReadOnlyWrite;
@@ -93,9 +115,10 @@ export type AdminDestinationSpec =
 
 type AdminRouteGroup = Readonly<Record<string, AdminDestinationSpec>>;
 
-/** The audience and extra segments every area with routes declares. */
+/** Each area with routes must name its audience. */
 export type AdminAreaBase = {
   readonly audience: AdminAudience;
+  readonly feature?: AdminFeatureKey;
   readonly segments?: readonly string[];
 };
 
@@ -116,6 +139,8 @@ export type AdminDestinationDef = {
   readonly afterSave?: string;
   readonly area: string;
   readonly audience: AdminAudience;
+  /** Feature flag that must be enabled for insiders to reach this route. */
+  readonly feature?: AdminFeatureKey;
   readonly id: string;
   /** The GET this write route serves is not a form: read-only mode keeps
    * serving it instead of redirecting it. */
@@ -133,14 +158,17 @@ export const adminPathSegment = (path: string): string =>
 const groupDestinations = (
   area: string,
   areaAudience: AdminAudience,
+  areaFeature: AdminFeatureKey | undefined,
   intent: AdminRouteIntent,
   group: AdminRouteGroup | undefined,
 ): AdminDestinationDef[] =>
   Object.entries(group ?? {}).map(([id, spec]) => {
     const object = typeof spec === "string" ? { pattern: spec } : spec;
+    const feature = object.feature ?? areaFeature;
     return {
       area,
       audience: object.audience ?? areaAudience,
+      ...(feature === undefined ? {} : { feature }),
       id,
       ...(object.afterSave === undefined
         ? {}
@@ -196,8 +224,20 @@ const foldArea = (
     return { destinations: [], segments: declaredSegments };
   }
   const areaDestinations = [
-    ...groupDestinations(areaId, area.audience, "view", area.view),
-    ...groupDestinations(areaId, area.audience, "write-form", area.write),
+    ...groupDestinations(
+      areaId,
+      area.audience,
+      area.feature,
+      "view",
+      area.view,
+    ),
+    ...groupDestinations(
+      areaId,
+      area.audience,
+      area.feature,
+      "write-form",
+      area.write,
+    ),
   ];
   return {
     destinations: areaDestinations,

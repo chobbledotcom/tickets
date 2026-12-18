@@ -6,7 +6,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { StockLocationRowSchema } from "#shared/admin-api-stock.ts";
+import { stockApiResources } from "#shared/admin-api-stock.ts";
 import { StockItemSummarySchema } from "#shared/stock/wire.ts";
 import {
   addItem,
@@ -141,9 +141,10 @@ describeWithEnv(
       // Verify location capacities on API list, detail, and transition.
       const locList = await room.api.get("/api/admin/stock-locations");
       expect(locList.status).toBe(200);
-      const locations = (locList.body as { "stock-locations": unknown[] })[
-        "stock-locations"
-      ].map((row) => v.parse(StockLocationRowSchema, row));
+      const locations = v.parse(
+        stockApiResources["stock-locations"].listSchema,
+        locList.body,
+      )["stock-locations"];
       const shelfRow = locations.find((l) => l.id === shelf.id);
       const binRow = locations.find((l) => l.id === bin.id);
       expect(shelfRow?.capacity.weight_g).toEqual({
@@ -173,9 +174,9 @@ describeWithEnv(
       expect(movedBin.status).toBe(200);
       expect(
         v.parse(
-          StockLocationRowSchema,
-          (movedBin.body as { location: unknown }).location,
-        ).capacity.weight_g.overloaded,
+          stockApiResources["stock-locations"].singleSchema,
+          movedBin.body,
+        ).location.capacity.weight_g.overloaded,
       ).toBe(true);
 
       // Verify HTML location list, detail, and listing Stock tab render meters & summaries.
@@ -187,14 +188,14 @@ describeWithEnv(
         "Not known · no limit",
         "1 missing weight",
         "Over limit",
-        `/admin/stock/items?location_id=${shelf.id}&amp;status=available%2Creserved%2Cmaintenance%2Cdamaged"`,
+        `/admin/stock/items?location_id=${shelf.id}&amp;quantity=on_hand"`,
       ]);
       const shelfHtml = (
         await room.app.get(`/admin/stock/locations/${shelf.id}`)
       ).html;
       expectIncludesAll(shelfHtml, ["Capacity", "14 kg of 20 kg (70%)"]);
       const stockHref = shelfHtml.match(
-        /href="([^"]+)">View stock here<\/a>/,
+        /href="([^"]+)"><span>View stock here<\/span><\/a>/,
       )?.[1];
       if (!stockHref) throw new Error("Expected the shelf stock link.");
       const shelfStock = await room.app.get(stockHref.replaceAll("&amp;", "&"));

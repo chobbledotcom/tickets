@@ -1,5 +1,5 @@
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
-import { bookingRowDelete } from "#db/attendees/booking-rows.ts";
+import { inBookingSlot } from "#db/attendees/booking-rows.ts";
 import { bookingSlotKey, slotOfRow } from "#db/attendees/booking-slot.ts";
 import {
   moveLineAnswerHistory,
@@ -7,6 +7,10 @@ import {
 } from "#db/questions/attendee-answers/at-booking.ts";
 import { tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
+import {
+  deleteBookingRowWithTerminalAllocations,
+  repointMergedAllocations,
+} from "#db/stock/allocations/guards.ts";
 import { insertInto } from "#db/write.ts";
 import type { AttendeeMergeDiffBookingItem } from "#shared/merge/attendee-merge-types.ts";
 import { copiedBookingColumns } from "#shared/merge/booking-copy.ts";
@@ -54,21 +58,25 @@ export const mergeBookingWrites = (
     move: bookingMoveOf(item, copiesSource),
     row: item.sourceBooking,
   }));
-  const kinds = moves.map(({ move }) => move);
   const replaced = moves.filter(({ move }) => move === "replaced");
   const copied = moves.filter(({ move }) => move !== "skipped");
   const movedSlots = copied.map(({ row }) => slotOfRow(row));
   return {
-    bookingsMoved: kinds.filter((kind) => kind === "moved").length,
+    bookingsMoved: copied.length - replaced.length,
     bookingsReplacedTarget: replaced.length,
-    bookingsSkipped: kinds.filter((kind) => kind === "skipped").length,
+    bookingsSkipped: items.length - copied.length,
     copiedRows: new Set(movedSlots.map((slot) => bookingSlotKey(...slot))),
     rowStatements: [
       moveRemovedLineAnswerHistory(sourceId, targetId),
-      ...replaced.map(({ row }) => bookingRowDelete(targetId, row)),
+      ...replaced.flatMap(({ row }) =>
+        deleteBookingRowWithTerminalAllocations(inBookingSlot(targetId, row)),
+      ),
       ...copied.map(({ row }) => bookingInsertStatement(targetId, row)),
       ...(movedSlots.length > 0
-        ? [moveLineAnswerHistory(sourceId, targetId, movedSlots)]
+        ? [
+            moveLineAnswerHistory(sourceId, targetId, movedSlots),
+            repointMergedAllocations(sourceId, targetId, movedSlots),
+          ]
         : []),
     ],
   };

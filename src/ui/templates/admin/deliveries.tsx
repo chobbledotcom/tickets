@@ -18,6 +18,7 @@ import {
   renderAdminPageSpec,
 } from "#templates/admin/admin-page-spec.tsx";
 import type { RunSheetDay } from "#templates/admin/deliveries/run-sheet.tsx";
+import { ReturnLocations } from "#templates/admin/stock/shared.tsx";
 import { DatePicker, type DatePickerDate } from "#templates/date-picker.tsx";
 import type { AdminSession } from "#types";
 
@@ -62,6 +63,7 @@ export interface DeliveriesPageOpts {
   error?: string | undefined;
   /** True when the user has no logistics agents assigned to them. */
   noAgents: boolean;
+  showReturnLocations?: boolean;
   success?: string | undefined;
 }
 
@@ -80,6 +82,7 @@ export const agentDeliveriesPage = (
     body: (
       <>
         <Flash {...flashProps(opts.error, opts.success)} />
+        {opts.showReturnLocations && <ReturnLocations />}
         {dateNav && <DeliveriesDatePicker nav={dateNav} />}
         {opts.editTemplateHref && (
           <p class="muted">

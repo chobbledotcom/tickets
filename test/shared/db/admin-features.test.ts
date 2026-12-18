@@ -1,7 +1,9 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { FakeTime } from "@std/testing/time";
 import {
   getAdminFeatureUsage,
+  isWarehouseEnabledFromRows,
   setAdminFeatureEnabled,
 } from "#db/admin-features.ts";
 import { execute, queryOne } from "#db/client.ts";
@@ -9,6 +11,7 @@ import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import { sql, sqlLiteral, sqlName } from "#db/sql.ts";
 import { LIVE_STATUSES } from "#payment/subscription-machine-spec.ts";
 import { parseEnabledFeatures } from "#shared/admin-features.ts";
+import { heldCables } from "#test/blackbox/stock/hold-calendar.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";
 import {
@@ -37,6 +40,16 @@ const saveAnInvoice = (): Promise<unknown> =>
 describeWithEnv("db > admin features", { db: true, triggers: true }, () => {
   it("reports every feature unused in an empty database", async () => {
     expect(await getAdminFeatureUsage()).toEqual(featuresOn());
+  });
+
+  it("fences the Warehouse write against a new hold until it expires", async () => {
+    using clock = new FakeTime("2026-12-19T23:59:55Z");
+    await heldCables();
+    expect(await setAdminFeatureEnabled("warehouse", false)).toBe(false);
+    expect((await storedFeatures()).warehouse).toBe(true);
+    clock.tick(5000);
+    expect(await setAdminFeatureEnabled("warehouse", false)).toBe(true);
+    expect((await storedFeatures()).warehouse).toBe(false);
   });
 
   it("finds every feature with saved records in one usage result", async () => {
@@ -428,5 +441,6 @@ describeWithEnv("db > admin features", { db: true, triggers: true }, () => {
     expect(await setAdminFeatureEnabled("logistics", false)).toBe(true);
 
     expect(settings.publicKey).toBe(publicKeyBefore);
+    expect(isWarehouseEnabledFromRows([])).toBe(false);
   });
 });

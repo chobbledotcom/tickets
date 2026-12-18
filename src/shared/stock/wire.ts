@@ -2,11 +2,11 @@
 /** Wire schemas and typed snake_case serializers for stock calculators,
  *  location capacity meters, kit rollups, and warehouse settings. */
 
-import { mapValues } from "@std/collections/map-values";
 import * as v from "valibot";
 import {
   type CamelCasedDeep,
-  snakeCaseKeys,
+  camelCaseKeys,
+  columnName,
   type WireInput,
 } from "#shared/column-names.ts";
 import type {
@@ -30,21 +30,21 @@ import {
 } from "#shared/stock/machines.ts";
 import {
   IdempotencyKeySchema,
+  NonNegativeWholeNumber,
   PositiveWholeNumber,
-  SkippedAccessoryReasonSchema,
   StockLabelPresetIdSchema,
   StockLocationKindSchema,
   StockScanTokenSchema,
+  TrackingModeSchema,
 } from "#shared/stock/primitives.ts";
 import { REVISION_FIELD, RevisionSchema } from "#shared/stock/revision.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { NonEmptyTextSchema, stringFields } from "#shared/validation/string.ts";
 
-const NonNegativeWholeNumber = integerAtLeast(0);
 const SignedWholeNumber = integerAtLeast(Number.MIN_SAFE_INTEGER);
 
 /** Wire shape of one measured aggregate total. */
-export const MeasuredTotalSchema = v.object({
+const MeasuredTotalSchema = v.object({
   measured_items: NonNegativeWholeNumber,
   total: NonNegativeWholeNumber,
   unmeasured_items: NonNegativeWholeNumber,
@@ -62,7 +62,7 @@ const SpatialTotalSchema = v.object({
 
 /** Wire shape of one location capacity dimension (weight or volume). `used`
  *  is a lower bound when `unmeasured_items` is above zero. */
-export const CapacityDimensionSchema = v.object({
+const CapacityDimensionSchema = v.object({
   max: v.nullable(NonNegativeWholeNumber),
   measured_items: NonNegativeWholeNumber,
   overloaded: v.boolean(),
@@ -96,15 +96,17 @@ export const StockItemSummarySchema = v.object({
 });
 
 /** A wire shape that names one stock item: its name, its SKU, and `extra`. */
-const stockItemRefSchema = <Extra extends v.ObjectEntries>(extra: Extra) =>
-  v.object({ ...stringFields("name", "sku"), ...extra });
+export const stockItemRefSchema = <Extra extends v.ObjectEntries>(
+  extra: Extra,
+) => v.object({ ...stringFields("name", "sku"), ...extra });
 
 /** A wire shape that names one stock item by its id as well. */
-const stockItemIdRefSchema = <Extra extends v.ObjectEntries>(extra: Extra) =>
-  stockItemRefSchema({ id: PositiveWholeNumber, ...extra });
+export const stockItemIdRefSchema = <Extra extends v.ObjectEntries>(
+  extra: Extra,
+) => stockItemRefSchema({ id: PositiveWholeNumber, ...extra });
 
 /** Wire shape of one required accessory blocking a kit from being ready. */
-export const KitBlockerSchema = stockItemRefSchema({
+const KitBlockerSchema = stockItemRefSchema({
   available_quantity: NonNegativeWholeNumber,
   item_id: PositiveWholeNumber,
   reason: KitBlockerReasonSchema,
@@ -114,7 +116,7 @@ export const KitBlockerSchema = stockItemRefSchema({
 
 /** Wire shape of one item's kit readiness state. `reserved_count` counts the
  *  required accessories with the reserved status under either setting. */
-export const KitReadinessSchema = v.object({
+const KitReadinessSchema = v.object({
   blocking: v.array(KitBlockerSchema),
   kind: KitReadinessKindSchema,
   optional_count: NonNegativeWholeNumber,
@@ -218,18 +220,19 @@ export const StockItemTransitionBodySchema = v.object({
 /** The status command that the transition body gives. */
 export const StockItemTransitionCommandSchema = v.pipe(
   StockItemTransitionBodySchema,
-  v.transform(({ idempotency_key, ...command }) => ({
-    ...command,
-    idempotencyKey: idempotency_key,
-  })),
+  v.transform(camelCaseKeys),
 );
 
 /** Request body for `POST /api/admin/stock-items/:itemId/move`. */
 export const StockItemMoveBodySchema = v.object({
-  allow_overload: v.optional(v.boolean("allow_overload must be true or false")),
+  allow_overload: v.optional(
+    v.boolean("allow_overload must be true or false"),
+    false,
+  ),
   idempotency_key: v.optional(IdempotencyKeySchema),
   include_accessories: v.optional(
     v.boolean("include_accessories must be true or false"),
+    false,
   ),
   location_id: integerAtLeast(1, "location_id must be a positive whole number"),
   [REVISION_FIELD]: RevisionSchema,
@@ -239,20 +242,14 @@ export const StockItemMoveBodySchema = v.object({
  *  out is off. */
 export const StockItemMoveCommandSchema = v.pipe(
   StockItemMoveBodySchema,
-  v.transform((body) => ({
-    allowOverload: body.allow_overload ?? false,
-    idempotencyKey: body.idempotency_key,
-    includeAccessories: body.include_accessories ?? false,
-    locationId: body.location_id,
-    revision: body.revision,
-  })),
+  v.transform(camelCaseKeys),
 );
 export type MoveStockItemCommand = v.InferOutput<
   typeof StockItemMoveCommandSchema
 >;
 
 /** One overloaded location reported by a `409 location_overloaded` move refusal. */
-export const StockLocationOverloadSchema = v.object({
+const StockLocationOverloadSchema = v.object({
   location_id: PositiveWholeNumber,
   location_path: v.string(),
   max_volume_cm3: v.nullable(NonNegativeWholeNumber),
@@ -273,24 +270,8 @@ export const StockLocationOverloadConflictSchema = v.object({
 });
 
 /* jscpd:ignore-start -- static data, not code */
-/** One accessory moved atomically alongside its parent item. */
-export const MovedAccessoryWireSchema = stockItemIdRefSchema({
-  revision: RevisionSchema,
-});
-export type MovedAccessory = CamelCasedDeep<
-  v.InferOutput<typeof MovedAccessoryWireSchema>
->;
-
-/** One reachable accessory that stayed behind during a parent move. */
-export const SkippedAccessoryWireSchema = stockItemIdRefSchema({
-  reason: SkippedAccessoryReasonSchema,
-});
-export type SkippedAccessory = CamelCasedDeep<
-  v.InferOutput<typeof SkippedAccessoryWireSchema>
->;
-
 /** One stock item snapshot compared in a warehouse bin audit. */
-export const AuditItemWireSchema = stockItemIdRefSchema({
+const AuditItemWireSchema = stockItemIdRefSchema({
   location_id: PositiveWholeNumber,
   location_path: v.string(),
   quantity: NonNegativeWholeNumber,
@@ -301,7 +282,7 @@ export type AuditItemSummary = CamelCasedDeep<
   v.InferOutput<typeof AuditItemWireSchema>
 >;
 
-export const InspectAccessoryWireSchema = stockItemRefSchema({
+const InspectAccessoryWireSchema = stockItemRefSchema({
   accessory_item_id: PositiveWholeNumber,
   location_path: v.string(),
   packed_inside_parent: v.boolean(),
@@ -313,7 +294,7 @@ export type InspectedAccessory = CamelCasedDeep<
   v.InferOutput<typeof InspectAccessoryWireSchema>
 >;
 
-export const InspectAttributeWireSchema = v.object({
+const InspectAttributeWireSchema = v.object({
   attribute_name: v.string(),
   option_text: v.string(),
 });
@@ -328,18 +309,11 @@ const LOCATION_REF_FIELDS = {
   status: StockLocationStatusSchema,
 };
 
-export const InspectLocationRefWireSchema = v.object(LOCATION_REF_FIELDS);
-
-/** What a move response holds beside the item and the replay flag. */
-export const MOVE_RESPONSE_FIELDS = {
-  location_capacity: LocationCapacitySchema,
-  moved_accessories: v.array(MovedAccessoryWireSchema),
-  skipped_accessories: v.array(SkippedAccessoryWireSchema),
-};
+const InspectLocationRefWireSchema = v.object(LOCATION_REF_FIELDS);
 
 /** The response of one item write: the item as `itemSchema` gives it, whether
  *  the write was a replay, and `extra`. A transition has no extra field. */
-export const itemWriteResponseSchema = <
+const itemWriteResponseSchema = <
   ItemSchema extends v.GenericSchema,
   Extra extends v.ObjectEntries,
 >(
@@ -358,8 +332,11 @@ export const inspectResponseSchema = <
   stockTargetVariant(
     {
       accessories: v.array(InspectAccessoryWireSchema),
+      allocated_quantity: NonNegativeWholeNumber,
       allowed_events: v.array(STOCK_ITEM_MACHINE.EventSchema),
       attributes: v.array(InspectAttributeWireSchema),
+      checked_out_quantity: NonNegativeWholeNumber,
+      held_quantity: NonNegativeWholeNumber,
       item: itemSchema,
       kit_summary: KitSummarySchema,
       location: InspectLocationRefWireSchema,
@@ -373,20 +350,18 @@ export const inspectResponseSchema = <
   );
 
 /** Browser-pure item/location wire projections for `/stock-scanner.js`. */
-const ScannerItemWireSchema = v.looseObject({
+export const ScannerItemWireSchema = v.looseObject({
   id: PositiveWholeNumber,
+  location_id: PositiveWholeNumber,
   name: v.string(),
   quantity: NonNegativeWholeNumber,
   revision: RevisionSchema,
   sku: v.string(),
   status: StockItemStatusSchema,
+  tracking_mode: TrackingModeSchema,
   weight_g: v.nullable(NonNegativeWholeNumber),
 });
 
-export const ScannerMoveResponseSchema = itemWriteResponseSchema(
-  ScannerItemWireSchema,
-  MOVE_RESPONSE_FIELDS,
-);
 export const ScannerTransitionResponseSchema = itemWriteResponseSchema(
   ScannerItemWireSchema,
   {},
@@ -404,7 +379,13 @@ const toWireValue = (value: unknown): unknown =>
     ? value
     : Array.isArray(value)
       ? value.map(toWireValue)
-      : mapValues(snakeCaseKeys(value), toWireValue);
+      : Object.fromEntries(
+          Object.entries(value).map(([key, entry]) => [
+            columnName(key),
+            // recursion-ignore: bounded by fixed wire schema depth
+            toWireValue(entry),
+          ]),
+        );
 
 /** A serializer of one wire shape. It takes the value under the names of
  *  the code or of the wire, and answers it under the names of the wire. */

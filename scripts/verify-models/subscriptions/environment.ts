@@ -3,11 +3,12 @@
 import { join } from "node:path";
 import { FakeTime } from "@std/testing/time";
 import { encrypt, setEncryptionKeyForTest } from "#crypto/encryption.ts";
+import { generateKeyPair } from "#crypto/hybrid.ts";
 import { executeBatch, queryAll, setDb } from "#db/client.ts";
 import { rebuildWipedSchema } from "#db/migrations.ts";
 import { ALL_SETTINGS_KEYS, CONFIG_KEYS, settings } from "#db/settings.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
-import { lazyRef } from "#fp";
+import { lazyRef, once } from "#fp";
 import { ensureMessageGroups } from "#i18n";
 import { MESSAGE_GROUPS } from "#locales/message-groups.generated.ts";
 import { withCleanup, withTempDirectory } from "#scripts/cleanup.ts";
@@ -99,6 +100,19 @@ export const withSubscriptionDb = <Result>(
 export const installPublicKey = async (publicKey: string): Promise<void> => {
   await settings.setRaw(CONFIG_KEYS.PUBLIC_KEY, publicKey);
   await settings.loadKeys(ALL_SETTINGS_KEYS);
+};
+
+const ownerKeyPair = once(generateKeyPair);
+
+/** Return the cached model owner private key without rewriting settings. */
+export const modelOwnerPrivateKey = async (): Promise<string> =>
+  (await ownerKeyPair()).privateKey;
+
+/** Install the cached model owner public key and return its private key. */
+export const installModelOwnerKey = async (): Promise<string> => {
+  const { privateKey, publicKey } = await ownerKeyPair();
+  await installPublicKey(publicKey);
+  return privateKey;
 };
 
 export type BookingSeed = {

@@ -11,20 +11,24 @@ import {
   PREVIEW_LISTINGS_PAGE,
   PREVIEW_PAGE,
   PREVIEW_ROOT_CATEGORIES,
-  PREVIEW_STOCK_ITEMS,
-  PREVIEW_STOCK_LISTINGS,
-  PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
+import { hireUnitStatuses } from "#scripts/preview/hires.ts";
 import { seedSite } from "#scripts/preview/seed.ts";
 import { createSiteClient } from "#scripts/preview/site-client.ts";
 import type { Pace } from "#scripts/preview/steps.ts";
 import { planStatusTrail } from "#scripts/preview/warehouse.ts";
+import {
+  PREVIEW_STOCK_ITEMS,
+  PREVIEW_STOCK_LISTINGS,
+  PREVIEW_STOCK_LOCATIONS,
+} from "#scripts/preview/warehouse-fixtures.ts";
 import { serviceExamples } from "#shared/admin-api-example/service-fixtures.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { codeOf, depthOf, inTreeOrder } from "#shared/stock/hierarchy.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
-import { listRows } from "#test/blackbox/record-pages.ts";
+import { listRows, pageRows } from "#test/blackbox/record-pages.ts";
+import { checkPreviewHires } from "#test/scripts/preview/check-hires.ts";
 import { seedLines } from "#test/scripts/preview/seed-lines.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { createTestDb, describeWithEnv, resetDb } from "#test-utils/db.ts";
@@ -143,7 +147,8 @@ describeWithEnv(
           ),
         ]),
       );
-      const items = await listRows(owner, "/admin/stock/items");
+      const itemsPage = await owner.get("/admin/stock/items");
+      const items = pageRows(itemsPage);
       const listingsBySku = Map.groupBy(
         PREVIEW_STOCK_LISTINGS,
         (link): string => link.itemSku,
@@ -158,22 +163,23 @@ describeWithEnv(
         ]),
       ).toEqual(
         PREVIEW_STOCK_ITEMS.map(({ body, events, locationPath }) => {
+          const status =
+            hireUnitStatuses.get(body.sku) ??
+            planStatusTrail(STOCK_SYSTEM.machines.item, events).status;
           const names = (listingsBySku.get(body.sku) ?? []).map(
             (link) => link.listingName,
           );
           return [
             body.sku,
             String(body.quantity ?? 1),
-            t(
-              `stock.item_status.${planStatusTrail(STOCK_SYSTEM.machines.item, events).status}`,
-            ),
+            t(`stock.item_status.${status}`),
             locationPath,
             names.length === 0 ? "—" : names.join(", "),
           ];
         }),
       );
       const firstItemPage = await owner.get("/admin/stock/items/1");
-      const firstItemHistory = (await listRows(owner, "/admin/stock/items/1"))
+      const firstItemHistory = pageRows(firstItemPage)
         .filter((row) => row.length === 4)
         .map(([, ...rest]) => rest);
       const expectedStatusMoves = planStatusTrail(
@@ -204,7 +210,7 @@ describeWithEnv(
         "STND-01",
       ]);
 
-      const cablesHref = (await owner.get("/admin/stock/items")).html.match(
+      const cablesHref = itemsPage.html.match(
         /href="(\/admin\/stock\/items\/\d+)">XLR Cable Pack/,
       )?.[1];
       expect(cablesHref).toMatch(/^\/admin\/stock\/items\/\d+$/);
@@ -218,7 +224,7 @@ describeWithEnv(
         "AMP-01",
       ]);
 
-      const ampHref = (await owner.get("/admin/stock/items")).html.match(
+      const ampHref = itemsPage.html.match(
         /href="(\/admin\/stock\/items\/\d+)">Backup Amplifier/,
       )?.[1];
       expect(ampHref).toMatch(/^\/admin\/stock\/items\/\d+$/);
@@ -242,6 +248,7 @@ describeWithEnv(
         t("stock.listing_stock.none"),
         t("stock.listing_stock.attach"),
       ]);
+      const allocations = await checkPreviewHires(owner);
 
       const [linked, unlinked] = serviceExamples(2);
       const servicingRows = await listRows(owner, "/admin/servicing");
@@ -267,6 +274,7 @@ describeWithEnv(
       expect(
         await seedSite(createSiteClient(ORIGIN, inProcess), PLAN.owner, PACE),
       ).toEqual({ ok: true, value: seedLines("kept") });
+      expect(await checkPreviewHires(owner)).toEqual(allocations);
 
       // Deleting an example service event and reseeding creates a fresh event
       // and records its cost without colliding on the deleted transfer key.
@@ -353,12 +361,25 @@ describeWithEnv(
           cables.name,
         ],
       ] as const) {
-        const detached = await client.json(
+        const first = await client.json(
           "DELETE",
           path,
           { confirm_identifier: confirmIdentifier },
           csrf,
         );
+        const detached =
+          first.status === 409
+            ? await client.json(
+                "DELETE",
+                path,
+                {
+                  confirm_identifier: confirmIdentifier,
+                  confirm_impact: (first.body as { confirm_impact: string })
+                    .confirm_impact,
+                },
+                csrf,
+              )
+            : first;
         expect(detached.status).toBe(200);
       }
       for (const item of [cables, amp]) {
@@ -376,8 +397,8 @@ describeWithEnv(
         PLAN.owner,
         PACE,
       );
-      expect(secondRun.ok).toBe(true);
-      const warnings = (secondRun.ok ? secondRun.value : []).filter((line) =>
+      if (!secondRun.ok) throw new Error(secondRun.error);
+      const warnings = secondRun.value.filter((line) =>
         line.startsWith("Warning:"),
       );
       expect(warnings).toEqual([

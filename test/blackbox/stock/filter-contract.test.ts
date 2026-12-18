@@ -20,7 +20,7 @@ import { addLocation, inTurn } from "#test/blackbox/stock/locations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
-const ON_HAND_QUERY = "status=available%2Creserved%2Cmaintenance%2Cdamaged";
+const ON_HAND_QUERY = "quantity=on_hand";
 
 /** The SKUs that a list page shows, read from its table cells. */
 const skusOn = (html: string, skus: readonly string[]): string[] =>
@@ -194,13 +194,13 @@ describeWithEnv("blackbox > stock filter contract", { db: true }, () => {
     const onHand = await room.app.get(onHandHref);
     expect(skusOn(onHand.html, skus)).toEqual(["HERE-1", "NOWT-1"]);
     expect(onHand.html).toContain(
-      "<strong>Showing:</strong> B1 and inside · Available, Reserved, Under maintenance, Damaged",
+      "<strong>Showing:</strong> B1 and inside · On hand",
     );
     expect(
       ["available", "reserved", "maintenance", "damaged", "checked_out"].map(
         (status) => statusTicked(onHand.html, status),
       ),
-    ).toEqual([true, true, true, true, false]);
+    ).toEqual([false, false, false, false, false]);
 
     const missing = await room.app.get(missingHref);
     expect(skusOn(missing.html, skus)).toEqual(["NOWT-1"]);

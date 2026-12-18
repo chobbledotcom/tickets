@@ -16,7 +16,7 @@ import {
   AttendeeAlertsSummary,
   type SummaryWords,
 } from "#templates/admin/attendee-notes.tsx";
-import { WritableOnly } from "#templates/admin/writable-only.tsx";
+import { WritableParagraphLink } from "#templates/admin/writable-only.tsx";
 
 /** What the page knows besides the warning itself. */
 type WarningPage = {
@@ -77,18 +77,14 @@ const WARNING_DETAILS: KindAnswers<
   hidden_answers: (_warning, { attendeeId, hiddenAnswers, returnUrl }) => (
     <>
       <HiddenAnswerList answers={hiddenAnswers} />
-      <WritableOnly>
-        <p>
-          <a
-            href={withReturnUrl(
-              adminRecordPath("attendeeDeleteHiddenAnswers", attendeeId),
-              returnUrl,
-            )}
-          >
-            {t("attendee_warnings.delete_hidden_answers")}
-          </a>
-        </p>
-      </WritableOnly>
+      <WritableParagraphLink
+        href={withReturnUrl(
+          adminRecordPath("attendeeDeleteHiddenAnswers", attendeeId),
+          returnUrl,
+        )}
+      >
+        {t("attendee_warnings.delete_hidden_answers")}
+      </WritableParagraphLink>
     </>
   ),
   parent_without_child: () => null,

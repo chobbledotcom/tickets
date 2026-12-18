@@ -59,7 +59,7 @@ const typed = ({ bin }: StockRoom, more: Fields = {}): Fields => ({
 
 /* jscpd:ignore-start -- static data, not code */
 const FIELDSETS = [
-  ["Details", ["sku", "name", "itemKind", "description"]],
+  ["Details", ["sku", "name", "itemKind", "poolId", "description"]],
   ["Where and how many", ["locationId", "trackingMode", "quantity"]],
   ["Weight and size", ["weightG", "lengthMm", "widthMm", "heightMm"]],
 ];
@@ -120,14 +120,23 @@ describeWithEnv("stock items", { db: true }, () => {
   });
 
   describe("the owner adds stock", () => {
-    it("the form offers each location, and holds its boxes in three fieldsets", async () => {
+    it("offers locations on the item form and a separate hold on the overview", async () => {
       const room = await stockRoom();
       const tent = await addItem(room.api, itemBody(room));
       const pages = await inTurn(
         [`${LIST}/new`, `${LIST}/${tent.id}/edit`, `${LIST}/${tent.id}`],
         (page) => room.app.get(page),
       );
-      expect(pages.map(fieldsetsOf)).toEqual([FIELDSETS, FIELDSETS, []]);
+      expect(pages.map(fieldsetsOf)).toEqual([
+        FIELDSETS,
+        FIELDSETS,
+        [
+          [
+            t("stock.hold.create"),
+            ["revision", "intent", "heldFor", "quantity", "lastDay"],
+          ],
+        ],
+      ]);
       expect(choicesOf(pages[0]!, "locationId")).toEqual([
         ["", "Choose a location"],
         [String(room.bin.id), "B1"],
@@ -180,10 +189,13 @@ describeWithEnv("stock items", { db: true }, () => {
       );
       expect(pageText(identity)).toBe("Tent one");
       expect(recordFacts(overview)).toEqual({
+        "Checked out": "0",
         Location: "B1",
-        Quantity: "1",
+        "On hand": "1",
+        Pool: "—",
         SKU: "TENT-01",
         Status: "Available",
+        "Total stock": "1",
       });
       const tasks = pageRegion(
         overview,
@@ -193,7 +205,9 @@ describeWithEnv("stock items", { db: true }, () => {
       expect(
         Array.from(tasks.querySelectorAll(".panel-header h3"), pageText),
       ).toEqual([
+        t("stock.hold.heading"),
         "Status",
+        "Order assignments",
         "Accessories in this kit",
         "Linked listings",
         "History",

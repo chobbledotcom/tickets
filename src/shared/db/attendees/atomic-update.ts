@@ -9,13 +9,16 @@ import type {
 import type { StoredBooking } from "#db/attendees/booking-review.ts";
 import {
   type BookingRowPin,
-  inBookingSlot,
+  bookingRowAbortGuard,
+  holdsAnswers,
   inBookingSnapshot,
+  matchingBookingListingIds,
 } from "#db/attendees/booking-rows.ts";
 import {
   type BookingSlotColumns,
   bookingSlotKey,
   hasDuplicateBookingSlot,
+  slotOfRow,
 } from "#db/attendees/booking-slot.ts";
 import {
   buildCapacityCheckedInsert,
@@ -30,15 +33,22 @@ import {
   executeBatchWithResults,
   queryAll,
   queryAllPrimary,
+  queryBatchPrimary,
+  resultRows,
 } from "#db/client.ts";
 import { abortUnless } from "#db/guarded-writes.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
-import { among, and, or, valued, whereTail } from "#db/select/expression.ts";
-import { tableNode } from "#db/select/query.ts";
+import { among, type Condition, or, valued } from "#db/select/expression.ts";
+import { from } from "#db/select/query.ts";
+import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
-import { type Changes, deleteFrom, update } from "#db/write.ts";
-import { partition, requiredMapValue, unique } from "#fp";
+import {
+  deleteBookingRowWithTerminalAllocations,
+  holdsActiveAllocations,
+} from "#db/stock/allocations/guards.ts";
+import { type Changes, update } from "#db/write.ts";
+import { mapNotNullish, partition, requiredMapValue, unique } from "#fp";
 import {
   CANCELLABLE_STATUSES,
   isCancellable,
@@ -48,11 +58,11 @@ import { objectMetadata } from "#shared/object-tag.ts";
 
 /** A capacity check can affect no rows without an error. Break NOT NULL
  * in that case so that the batch rolls back the other writes as well. */
-export const CAPACITY_GUARD: SqlStatement = abortUnless(
+const abortEditUnless = abortUnless(
   sql`listing_attendees (listing_id, attendee_id, quantity)`,
   sql`NULL, NULL, 1`,
-)(sql`changes() != 0`);
-
+);
+export const CAPACITY_GUARD = abortEditUnless(sql`changes() != 0`);
 const editGuards = objectMetadata<SqlStatement, "changed" | "protected">();
 const changedGuard = editGuards.attach(sql`${CAPACITY_GUARD}`, "changed");
 
@@ -71,8 +81,7 @@ const noQuantityResetColumns = (
       }
     : {};
 
-/** The booking shape `checkLineCapacity` and `buildCapacityCheckedInsert`
- * expect, projected from a desired line. */
+/** New lines can belong to a package but never to a parent. */
 const lineBooking = (line: DesiredListingLine) => ({
   date: line.date,
   durationDays: line.durationDays,
@@ -80,14 +89,8 @@ const lineBooking = (line: DesiredListingLine) => ({
   packageGroupId: line.packageGroupId ?? 0,
   quantity: line.quantity,
 });
-const lineRange = (line: DesiredListingLine) =>
-  dateToStartEnd(line.date, line.durationDays);
 
-/** Result of an atomic attendee update. Failures carry `listingIds`, naming
- *  the SPECIFIC listings that failed the capacity preflight. That lets callers
- *  report what actually sold out instead of a bare reason string. Empty when
- *  no specific listing is to blame, such as a duplicate booking slot (see
- *  {@link applyAttendeeAtomicEdit}) or a `no_lines` rejection. */
+/** A failure names the listings at fault, if any. */
 export type UpdateAttendeeAtomicResult =
   | { success: true }
   | {
@@ -96,7 +99,6 @@ export type UpdateAttendeeAtomicResult =
       listingIds: number[];
     };
 
-/** A pre-fetched existing booking row plus its line key. */
 export type ExistingLine<Row extends BookingSlotColumns = StoredBooking> = {
   key: string;
   booking: Row;
@@ -120,7 +122,7 @@ export type AttendeeEditWork = {
     guard: "changed" | "capacity" | "protected",
   ) => Promise<never>;
 };
-/** Read all current listing_attendees rows for an attendee, with line keys. */
+
 export const loadExistingLines = async (
   attendeeId: number,
 ): Promise<ExistingLine[]> => {
@@ -133,218 +135,237 @@ export const loadExistingLines = async (
 
 /** The form keeps the original slot key even when the date changes. */
 export const lineKeyFromBooking = (booking: BookingSlotColumns): string =>
-  bookingSlotKey(
-    booking.listing_id,
-    booking.start_at,
-    booking.parent_listing_id,
-    booking.package_group_id,
-  );
+  bookingSlotKey(...slotOfRow(booking));
 
-const preflightCapacityFailure = async (
-  attendeeId: number,
-  desired: DesiredListingLine[],
-  existingByKey: ReadonlyMap<string, StoredBooking>,
-  allowOverbook: boolean,
-): Promise<{
-  success: false;
-  reason: "capacity_exceeded";
-  listingIds: number[];
-} | null> => {
-  if (allowOverbook) return null;
-  const changed = desired.filter(
-    (line) => !isUnchangedLine(line, existingByKey),
-  );
-  if (changed.length === 0) return null;
-  const listingIds = await unfitListingIds(
-    changed.map(lineBooking),
-    attendeeId,
-  );
-  return listingIds.length > 0
-    ? { listingIds, reason: "capacity_exceeded", success: false }
-    : null;
+type PlannedLine = {
+  line: DesiredListingLine;
+  guarded: boolean;
+  change: {
+    booking: StoredBooking;
+    moved: boolean;
+    range: { startAt: string | null; endAt: string | null };
+    stockGuard: StoredBooking | null;
+    unchanged: boolean;
+  } | null;
 };
 
-/** Unchanged lines can stay on inactive listings. */
+/** A positive quantity change needs capacity but can keep its stock. */
+const bookingChange = (line: DesiredListingLine, booking: StoredBooking) => {
+  const range = dateToStartEnd(line.date, line.durationDays);
+  const moved =
+    booking.start_at !== range.startAt || booking.end_at !== range.endAt;
+  return {
+    booking,
+    moved,
+    range,
+    stockGuard: moved || line.quantity === 0 ? booking : null,
+    unchanged: !moved && booking.quantity === line.quantity,
+  };
+};
+
 export const isUnchangedLine = (
   line: DesiredListingLine,
   existingByKey: ReadonlyMap<string, StoredBooking>,
 ): boolean => {
-  const existing = existingByKey.get(line.key);
-  if (!existing || existing.quantity !== line.quantity) return false;
-  const { startAt, endAt } = lineRange(line);
-  return existing.start_at === startAt && existing.end_at === endAt;
+  const booking = existingByKey.get(line.key);
+  return booking !== undefined && bookingChange(line, booking).unchanged;
 };
 
-/** Overbooking bypasses capacity, never the identity of the reviewed row. */
+const planLine = (
+  line: DesiredListingLine,
+  existingByKey: ReadonlyMap<string, StoredBooking>,
+  allowOverbook: boolean,
+): PlannedLine => {
+  const change = line.exists
+    ? bookingChange(line, requiredMapValue(existingByKey, line.key))
+    : null;
+  // Unchanged lines can stay on inactive listings.
+  return { change, guarded: !allowOverbook && !change?.unchanged, line };
+};
+
+type EditPlan = {
+  lines: PlannedLine[];
+  stock: ListingAttendeeRow[];
+};
+
+const stockChanges = mapNotNullish(
+  (edit: PlannedLine) => edit.change?.stockGuard,
+);
+
+const planLines = (
+  desired: readonly DesiredListingLine[],
+  existingByKey: ReadonlyMap<string, StoredBooking>,
+  allowOverbook: boolean,
+): EditPlan => {
+  const lines = desired.map((line) =>
+    planLine(line, existingByKey, allowOverbook),
+  );
+  return { lines, stock: stockChanges(lines) };
+};
+
 export const updateStatementFor = (
   line: DesiredListingLine,
   attendeeId: number,
   booking: BookingRowPin,
   skipCapacityGuard: boolean,
+  { startAt, endAt } = dateToStartEnd(line.date, line.durationDays),
+  writeDates = true,
 ): SqlStatement => {
-  const { startAt, endAt } = lineRange(line);
-  // A smaller quantity also lowers the admitted count, so it never exceeds it.
+  // Overbooking bypasses capacity, never the reviewed row or its dates.
   const changes = update(tables.listing_attendees, (row) => ({
     checkedIn: valued<number>(sql`MIN(${row.checkedIn}, ${line.quantity})`),
-    endAt,
+    ...(writeDates ? { endAt, startAt } : {}),
     quantity: line.quantity,
-    startAt,
     ...noQuantityResetColumns(line.quantity),
   }));
-  const slot = inBookingSnapshot(attendeeId, booking);
+  const matches = inBookingSnapshot(attendeeId, booking);
   return changes.where((row) => [
-    ...slot(row),
+    ...matches(row),
     skipCapacityGuard ? true : capacityConditionFor(line, attendeeId),
   ]);
 };
 
-/** The capacity model also exercises the individual writes. */
+const writeLine = (
+  attendeeId: number,
+  { change, guarded, line }: PlannedLine,
+): SqlStatement => {
+  if (!change) {
+    return buildCapacityCheckedInsert(lineBooking(line), attendeeId, !guarded);
+  }
+  const { booking, moved, range } = change;
+  return updateStatementFor(line, attendeeId, booking, !guarded, range, moved);
+};
+
 export const lineStatementFor = (
   line: DesiredListingLine,
   attendeeId: number,
   existingByKey: ReadonlyMap<string, StoredBooking>,
   allowOverbook: boolean,
-): { guarded: boolean; statement: SqlStatement } => {
-  if (!line.exists) {
-    return {
-      guarded: !allowOverbook,
-      statement: buildCapacityCheckedInsert(
-        lineBooking(line),
-        attendeeId,
-        allowOverbook,
-      ),
-    };
-  }
-  const skipGuard = allowOverbook || isUnchangedLine(line, existingByKey);
-  return {
-    guarded: !skipGuard,
-    statement: updateStatementFor(
-      line,
-      attendeeId,
-      requiredMapValue(existingByKey, line.key),
-      skipGuard,
-    ),
-  };
+) => {
+  const edit = planLine(line, existingByKey, allowOverbook);
+  return { guarded: edit.guarded, statement: writeLine(attendeeId, edit) };
 };
 
-/** The stored rows the desired line set no longer names. */
 const removedLines = (
   desired: readonly DesiredListingLine[],
   existingByKey: ReadonlyMap<string, StoredBooking>,
 ): StoredBooking[] => {
   const desiredKeys = new Set(desired.map((line) => line.key));
-  return [...existingByKey.values()].filter(
-    (row) => !desiredKeys.has(lineKeyFromBooking(row)),
-  );
+  return mapNotNullish(([key, row]: [string, StoredBooking]) =>
+    desiredKeys.has(key) ? null : row,
+  )(existingByKey);
 };
 
-/** What an edit does with the answers of a line that it removes. A removed
- * line takes its answers with it, so the default refuses the edit. */
+/** The default refuses to delete a line with answers. */
 export type RemovedLineAnswers = "refuse" | "delete";
 
-/** The rule for a caller that did, or did not, ask to delete the answers. */
 export const removedLineAnswersFor = (
   deleteAnswers: boolean,
 ): RemovedLineAnswers => (deleteAnswers ? "delete" : "refuse");
 
-/** True for a booking row that holds answers. */
-const HOLDS_ANSWERS = valued<boolean>(
-  sql`EXISTS (SELECT 1 FROM attendee_answers AS answer
-    WHERE answer.booking_row_id = listingAttendee.id)`,
-);
+const removedRowGuard = (
+  attendeeId: number,
+  booking: ListingAttendeeRow,
+  answers: RemovedLineAnswers,
+): SqlStatement =>
+  bookingRowAbortGuard(attendeeId, booking, (row) =>
+    or(
+      among(row.subscriptionStatus, CANCELLABLE_STATUSES),
+      holdsActiveAllocations(row),
+      answers === "refuse" && holdsAnswers(row),
+    ),
+  );
+
+const existingAndNewLines = partition((edit: PlannedLine) => edit.line.exists);
 
 /** SQLite treats two null dates as distinct in a unique index. */
 export const bookingSlotVacantGuard = (
   attendeeId: number,
   slot: BookingSlotColumns,
-): SqlStatement =>
-  editGuards.attach(slotGuard(attendeeId, slot, null), "changed");
-
-/** A removal checks protected data. A move or insert requires a vacant slot. */
-const slotGuard = (
-  attendeeId: number,
-  booking: BookingSlotColumns,
-  answers: RemovedLineAnswers | null,
 ): SqlStatement => {
-  const row = tableNode(tables.listing_attendees, "listingAttendee");
-  return sql`INSERT INTO listing_attendees (listing_id, attendee_id, quantity)
-    SELECT NULL, NULL, 1 FROM listing_attendees AS listingAttendee${whereTail([
-      ...inBookingSlot(attendeeId, booking)(row),
-      answers === null ||
-        or(
-          among(row.subscriptionStatus, CANCELLABLE_STATUSES),
-          answers === "refuse" && HOLDS_ANSWERS,
-        ),
-    ])}`;
+  const guard = bookingRowAbortGuard(attendeeId, slot, () => true);
+  return editGuards.attach(guard, "changed");
 };
-
-const existingAndNewLines = partition(
-  (line: DesiredListingLine) => line.exists,
-);
 
 const vacancyGuards = (
   attendeeId: number,
-  line: DesiredListingLine,
-  existingByKey: ReadonlyMap<string, StoredBooking>,
+  { change, line }: PlannedLine,
 ): SqlStatement[] => {
-  const source = line.exists ? requiredMapValue(existingByKey, line.key) : null;
-  const { startAt } = lineRange(line);
-  if (source?.start_at === startAt) return [];
+  const { startAt } =
+    change?.range ?? dateToStartEnd(line.date, line.durationDays);
+  if (change?.booking.start_at === startAt) return [];
+  const slot = {
+    listing_id: line.listingId,
+    package_group_id:
+      change?.booking.package_group_id ?? line.packageGroupId ?? 0,
+    parent_listing_id: change?.booking.parent_listing_id ?? 0,
+    start_at: startAt,
+  };
+  return [bookingSlotVacantGuard(attendeeId, slot)];
+};
+
+const writeEditStatements = (
+  attendeeId: number,
+  edit: PlannedLine,
+): SqlStatement[] => {
+  if (edit.change?.unchanged) {
+    const matches = inBookingSnapshot(attendeeId, edit.change.booking);
+    const exists = from(tables.listing_attendees).where(matches).exists();
+    return [editGuards.attach(abortEditUnless(exists), "changed")];
+  }
   return [
-    bookingSlotVacantGuard(attendeeId, {
-      listing_id: line.listingId,
-      package_group_id: source?.package_group_id ?? line.packageGroupId ?? 0,
-      parent_listing_id: source?.parent_listing_id ?? 0,
-      start_at: startAt,
-    }),
+    ...vacancyGuards(attendeeId, edit),
+    writeLine(attendeeId, edit),
+    edit.guarded ? CAPACITY_GUARD : changedGuard,
   ];
 };
 
-/** Every change must affect a row, even if the caller allows overbooking. */
+const editStatements = (
+  attendeeId: number,
+  removed: readonly StoredBooking[],
+  { lines, stock }: EditPlan,
+  answers: RemovedLineAnswers,
+): SqlStatement[] => [
+  ...stock.map((booking) =>
+    editGuards.attach(
+      bookingRowAbortGuard(attendeeId, booking, holdsActiveAllocations),
+      "changed",
+    ),
+  ),
+  ...removed.flatMap((booking) => [
+    editGuards.attach(
+      removedRowGuard(attendeeId, booking, answers),
+      "protected",
+    ),
+    ...deleteBookingRowWithTerminalAllocations(
+      inBookingSnapshot(attendeeId, booking),
+    ),
+    changedGuard,
+  ]),
+  ...existingAndNewLines(lines).flatMap((group) =>
+    group.flatMap((edit) => writeEditStatements(attendeeId, edit)),
+  ),
+];
+
 export const buildAttendeeEditBatch = (
   attendeeId: number,
   desired: readonly DesiredListingLine[],
   existingByKey: ReadonlyMap<string, StoredBooking>,
   { allowOverbook, removedLineAnswers }: EditRules,
-): SqlStatement[] => {
-  const [existingLines, newLines] = existingAndNewLines(desired);
-  const lineStatements = (line: DesiredListingLine): SqlStatement[] => {
-    const { guarded, statement } = lineStatementFor(
-      line,
-      attendeeId,
-      existingByKey,
-      allowOverbook,
-    );
-    return [
-      ...vacancyGuards(attendeeId, line, existingByKey),
-      statement,
-      guarded ? CAPACITY_GUARD : changedGuard,
-    ];
-  };
-  return [
-    ...removedLines(desired, existingByKey).flatMap((booking) => [
-      editGuards.attach(
-        slotGuard(attendeeId, booking, removedLineAnswers),
-        "protected",
-      ),
-      deleteFrom(tables.listing_attendees).where(
-        inBookingSnapshot(attendeeId, booking),
-      ),
-      changedGuard,
-    ]),
-    ...existingLines.flatMap(lineStatements),
-    ...newLines.flatMap(lineStatements),
-  ];
-};
+): SqlStatement[] =>
+  editStatements(
+    attendeeId,
+    removedLines(desired, existingByKey),
+    planLines(desired, existingByKey, allowOverbook),
+    removedLineAnswers,
+  );
 
-/** How an edit treats capacity and the answers of removed lines. */
 type EditRules = {
   allowOverbook: boolean;
   removedLineAnswers: RemovedLineAnswers;
 };
 
-/** The choices of one edit. Each one has a safe default: no empty line sets,
- * no overbooking, a refusal to delete answers, and no extra writes. */
+/** Only service events can release all their holds. */
 export type AttendeeEditOptions = Partial<EditRules> & {
   allowEmptyLines?: boolean;
   /** The same lines that the caller used to resolve the desired slots. */
@@ -352,26 +373,54 @@ export type AttendeeEditOptions = Partial<EditRules> & {
   work?: AttendeeEditWork;
 };
 
-/** The listings among these rows that hold answers. */
-export const answeredListingIds = async (
+const listingIdsForBookingsWhere =
+  (predicate: (row: Node<"listing_attendees">) => Condition) =>
+  async (
+    attendeeId: number,
+    bookings: readonly ListingAttendeeRow[],
+  ): Promise<number[]> => {
+    if (bookings.length === 0) return [];
+    const rows = await queryAllPrimary<{ listing_id: number }>(
+      matchingBookingListingIds(attendeeId, bookings, predicate),
+    );
+    return rows.map((found) => found.listing_id);
+  };
+
+const allocatedListingIdsForBookings = listingIdsForBookingsWhere(
+  holdsActiveAllocations,
+);
+export const answeredListingIds = listingIdsForBookingsWhere(holdsAnswers);
+
+const readRefusalListingIds = async (
   attendeeId: number,
-  bookings: readonly ListingAttendeeRow[],
-): Promise<number[]> => {
-  if (bookings.length === 0) return [];
-  const row = tableNode(tables.listing_attendees, "listingAttendee");
-  const rows = await queryAllPrimary<{ listing_id: number }>(
-    sql`SELECT DISTINCT listingAttendee.listing_id
-      FROM listing_attendees AS listingAttendee${whereTail([
-        HOLDS_ANSWERS,
-        or(
-          ...bookings.map((booking) =>
-            and(...inBookingSlot(attendeeId, booking)(row)),
-          ),
-        ),
-      ])}`,
-  );
-  return rows.map((found) => found.listing_id);
+  stockTargets: readonly ListingAttendeeRow[],
+  removed: readonly ListingAttendeeRow[],
+  answerRule: RemovedLineAnswers,
+): Promise<readonly [number[], number[]]> => {
+  if (answerRule !== "refuse" || removed.length === 0) {
+    return [await allocatedListingIdsForBookings(attendeeId, stockTargets), []];
+  }
+  const [stock, answers] = await queryBatchPrimary([
+    matchingBookingListingIds(attendeeId, stockTargets, holdsActiveAllocations),
+    matchingBookingListingIds(attendeeId, removed, holdsAnswers),
+  ]);
+  const ids = (result: typeof stock) =>
+    resultRows<{ listing_id: number }>(result).map((row) => row.listing_id);
+  return [ids(stock), ids(answers)];
 };
+
+const refused = (
+  reason: AttendeeUpdateFailureReason,
+  listingIds: number[] = [],
+): UpdateAttendeeAtomicResult => ({ listingIds, reason, success: false });
+
+const capacityLines = mapNotNullish((edit: PlannedLine) =>
+  edit.guarded ? edit.line : null,
+);
+
+const livePlanIds = mapNotNullish((booking: ListingAttendeeRow) =>
+  isCancellable(booking.subscription_status) ? booking.listing_id : null,
+);
 
 export const bookingGuardKind = (failed: SqlStatement | undefined) =>
   failed === CAPACITY_GUARD ? "capacity" : failed && editGuards.read(failed);
@@ -391,7 +440,7 @@ const commitAttendeeEdit = async (
     if (!guard) throw error;
     return work.onGuardFailure
       ? work.onGuardFailure(guard)
-      : { listingIds: [], reason: "booking_changed", success: false };
+      : refused("booking_changed");
   }
   return { success: true };
 };
@@ -408,17 +457,8 @@ export const applyAttendeeAtomicEdit = async (
     work = { after: [], before: [] },
   }: AttendeeEditOptions = {},
 ): Promise<UpdateAttendeeAtomicResult> => {
-  if (!allowEmptyLines && desired.length === 0) {
-    return { listingIds: [], reason: "no_lines", success: false };
-  }
-
-  // Reject duplicate booking slots up front. Two desired lines on the same
-  // slot will collide on the unique index. Not a capacity shortfall, so no
-  // specific listing is named.
-  if (hasDuplicateBookingSlot(desired)) {
-    return { listingIds: [], reason: "capacity_exceeded", success: false };
-  }
-
+  if (!allowEmptyLines && desired.length === 0) return refused("no_lines");
+  if (hasDuplicateBookingSlot(desired)) return refused("capacity_exceeded");
   const existingByKey =
     supplied ?? existingByKeyMap(await loadExistingLines(attendeeId));
   if (
@@ -428,52 +468,32 @@ export const applyAttendeeAtomicEdit = async (
         existingByKey.get(line.key)?.listing_id !== line.listingId,
     )
   ) {
-    return { listingIds: [], reason: "booking_changed", success: false };
+    return refused("booking_changed");
   }
-
-  // A removed line loses its row, and a row with a running subscription must
-  // stay until the owner cancels it.
+  // A removed subscription takes precedence over other refusals.
   const removed = removedLines(desired, existingByKey);
-  const lostPlans = removed.filter((booking) =>
-    isCancellable(booking.subscription_status),
-  );
-  if (lostPlans.length > 0) {
-    return {
-      listingIds: lostPlans.map((booking) => booking.listing_id),
-      reason: "subscription_live",
-      success: false,
-    };
-  }
-  // A removed line also takes its answers, so the caller must say so.
-  const answered =
-    removedLineAnswers === "refuse"
-      ? await answeredListingIds(attendeeId, removed)
-      : [];
-  if (answered.length > 0) {
-    return { listingIds: answered, reason: "answers_held", success: false };
-  }
-
-  const preflightFailure = await preflightCapacityFailure(
+  const lostPlans = livePlanIds(removed);
+  if (lostPlans.length > 0) return refused("subscription_live", lostPlans);
+  const plan = planLines(desired, existingByKey, allowOverbook);
+  const [stockBlocked, answered] = await readRefusalListingIds(
     attendeeId,
-    desired,
-    existingByKey,
-    allowOverbook,
-  );
-  if (preflightFailure) return preflightFailure;
-
-  const edits = buildAttendeeEditBatch(attendeeId, desired, existingByKey, {
-    allowOverbook,
+    [...removed, ...plan.stock],
+    removed,
     removedLineAnswers,
-  });
+  );
+  if (stockBlocked.length > 0) return refused("stock_allocated", stockBlocked);
+  if (answered.length > 0) return refused("answers_held", answered);
+  if (!allowOverbook) {
+    const unfit = await unfitListingIds(capacityLines(plan.lines), attendeeId);
+    if (unfit.length > 0) return refused("capacity_exceeded", unfit);
+  }
   const statements = [
     ...work.before,
     ...(await attendeePiiWriteStatements(attendeeId, pii)),
-    ...edits,
+    ...editStatements(attendeeId, removed, plan, removedLineAnswers),
     ...work.after,
   ];
   return commitAttendeeEdit(statements, work);
 };
 
-/** Re-export so route handlers can build the input type without importing
- * the DB layer's internal module path. */
 export type { AttendeePii };

@@ -6,6 +6,8 @@
 
 import * as v from "valibot";
 import { CreateImageBodySchema } from "#shared/admin-api-images.ts";
+import { stockPoolAndAllocationResources } from "#shared/admin-api-stock-allocations.ts";
+import { stockHoldApi } from "#shared/admin-api-stock-holds.ts";
 import {
   readWriteCustomRoutes,
   resourceTableRow,
@@ -23,15 +25,23 @@ import {
   StockItemAccessoryRowSchema,
   UpdateAccessoryBodySchema,
 } from "#shared/stock/accessories.ts";
+import { StockForecastResponseSchema } from "#shared/stock/forecast/wire.ts";
 import {
-  AttachItemListingBodySchema,
+  listingLinkChildApi,
+  listingLinkListApi,
   StockItemListingRowSchema,
-  UpdateItemListingBodySchema,
 } from "#shared/stock/item-listings.ts";
 import {
+  STOCK_LOCATION_MACHINE,
   StockItemStatusSchema,
   StockLocationStatusSchema,
 } from "#shared/stock/machines.ts";
+import { itemMoveResponseSchema } from "#shared/stock/move-receipt.ts";
+import {
+  ApproveStockPlanBodySchema,
+  ApproveStockPlanConflictSchema,
+  ApproveStockPlanResponseSchema,
+} from "#shared/stock/plan/result.ts";
 import {
   PositiveWholeNumber,
   StockScanTokenSchema,
@@ -40,10 +50,8 @@ import { REVISION_FIELD, RevisionSchema } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import {
   inspectResponseSchema,
-  itemWriteResponseSchema,
   KitSummarySchema,
   LocationCapacitySchema,
-  MOVE_RESPONSE_FIELDS,
   StockItemMoveBodySchema,
   StockItemSummarySchema,
   StockItemTransitionBodySchema,
@@ -64,7 +72,7 @@ export const StockImageRowSchema = v.object({
 });
 
 /** One newly created stock note as the admin API answers with it. */
-export const StockNoteCreatedRowSchema = v.object({
+const StockNoteCreatedRowSchema = v.object({
   id: PositiveWholeNumber,
   note: v.string(),
 });
@@ -183,14 +191,19 @@ const stockResource = <
   Specs extends FieldSpecs,
   Status extends v.GenericSchema,
   const Target extends keyof typeof STOCK_SYSTEM.targets,
+  const ResponseKey extends string,
+  TransitionBody extends v.GenericSchema,
   Extra extends v.ObjectEntries = Record<never, never>,
   ExtraBody extends Parameters<typeof apiBodyPair>[0] = Record<never, never>,
 >(spec: {
   extraBodyFields?: ExtraBody;
   extraRow?: Extra;
+  extraUpdateOnly?: Record<string, v.GenericSchema>;
   fields: Specs;
+  responseKey: ResponseKey;
   status: Status;
   target: Target;
+  transitionBody: TransitionBody;
 }) => {
   const param = STOCK_SYSTEM.targets[spec.target].idParam;
   const views = apiFieldsOf(spec.fields);
@@ -200,9 +213,28 @@ const stockResource = <
       ...(spec.extraBodyFields ?? ({} as ExtraBody)),
       attribute_option_ids: idListField("attribute_option_ids"),
     },
-    UPDATE_READS_REVISION,
+    {
+      updateOnly: {
+        ...UPDATE_READS_REVISION.updateOnly,
+        ...(spec.extraUpdateOnly ?? {}),
+      },
+    },
   );
   const extra = (spec.extraRow ?? {}) as Extra;
+  const row = idRow({
+    ...fieldViews(views, "create"),
+    ...extra,
+    attribute_option_ids: v.array(PositiveWholeNumber),
+    revision: RevisionSchema,
+    scan_token: StockScanTokenSchema,
+    status: spec.status,
+  });
+  const transitionResponseSchema = v.object({
+    [spec.responseKey]: row,
+    replayed: v.boolean(),
+  } as Record<ResponseKey, typeof row> & {
+    replayed: v.BooleanSchema<undefined>;
+  });
   return {
     api: {
       access: [
@@ -213,7 +245,9 @@ const stockResource = <
       custom: {
         ...stockAttachmentRoutes(param),
         transition: {
+          bodySchema: spec.transitionBody,
           method: "POST",
+          responseSchema: transitionResponseSchema,
           subpath: `:${param}/transition`,
         },
       },
@@ -222,28 +256,23 @@ const stockResource = <
       updateBodySchema: bodies.update,
       updateRequiredKeys: [REVISION_FIELD],
     } as const,
-    row: idRow({
-      ...fieldViews(views, "create"),
-      ...extra,
-      attribute_option_ids: v.array(PositiveWholeNumber),
-      revision: RevisionSchema,
-      scan_token: StockScanTokenSchema,
-      status: spec.status,
-    }),
+    row,
   };
 };
 
 const locationResource = stockResource({
   extraRow: { capacity: LocationCapacitySchema, path: v.string() },
   fields: STOCK_SYSTEM.fields.location,
+  responseKey: "location",
   status: StockLocationStatusSchema,
   target: "stock_location",
+  transitionBody: STOCK_LOCATION_MACHINE.TransitionSchema,
 });
 
 /** One location as the admin API answers with it. `path` is the code of each
  *  location from the top of the tree down to this one. An update sends the
  *  `revision` that it read. */
-export const StockLocationRowSchema = locationResource.row;
+const StockLocationRowSchema = locationResource.row;
 export const stockLocationApi = locationResource.api;
 
 const FORBIDDEN_LISTING_ID_MESSAGE =
@@ -256,25 +285,22 @@ const itemResource = stockResource({
       update: v.never(FORBIDDEN_LISTING_ID_MESSAGE),
     },
   },
+  extraUpdateOnly: {
+    confirm_impact: v.optional(v.string()),
+  },
   fields: STOCK_SYSTEM.fields.item,
+  responseKey: "item",
   status: StockItemStatusSchema,
   target: "stock_item",
+  transitionBody: StockItemTransitionBodySchema,
 });
 
 /** One stock item as the admin API answers with it. An update sends the
  *  `revision` that it read. */
-export const StockItemRowSchema = itemResource.row;
+const StockItemRowSchema = itemResource.row;
 /** Response envelope for `POST /api/admin/stock-items/:itemId/move`. */
-export const StockItemMoveResponseSchema = itemWriteResponseSchema(
-  StockItemRowSchema,
-  MOVE_RESPONSE_FIELDS,
-);
-
-/** Response envelope for `POST /api/admin/stock-items/:itemId/transition`. */
-export const StockItemTransitionResponseSchema = itemWriteResponseSchema(
-  StockItemRowSchema,
-  {},
-);
+export const StockItemMoveResponseSchema =
+  itemMoveResponseSchema(StockItemRowSchema);
 
 /** Response envelope for `GET /api/admin/warehouse/inspect`. */
 export const WarehouseInspectResponseSchema = inspectResponseSchema(
@@ -292,13 +318,7 @@ export const stockItemApi = {
       responseSchema: v.looseObject({ accessory: StockItemAccessoryRowSchema }),
       updateBodySchema: UpdateAccessoryBodySchema,
     },
-    listings: {
-      createBodySchema: AttachItemListingBodySchema,
-      idParam: "listingId",
-      path: "listings",
-      responseSchema: v.looseObject({ listing: StockItemListingRowSchema }),
-      updateBodySchema: UpdateItemListingBodySchema,
-    },
+    listings: listingLinkChildApi(StockItemListingRowSchema),
   },
   custom: {
     ...itemResource.api.custom,
@@ -311,25 +331,16 @@ export const stockItemApi = {
       }),
       subpath: `:${STOCK_SYSTEM.targets.stock_item.idParam}/accessories`,
     },
-    listings: {
-      method: "GET",
-      responseSchema: v.object({
-        listings: v.array(StockItemListingRowSchema),
-      }),
-      subpath: `:${STOCK_SYSTEM.targets.stock_item.idParam}/listings`,
-    },
+    listings: listingLinkListApi(
+      STOCK_SYSTEM.targets.stock_item.idParam,
+      StockItemListingRowSchema,
+    ),
     move: {
       bodySchema: StockItemMoveBodySchema,
       conflictSchema: StockLocationOverloadConflictSchema,
       method: "POST",
       responseSchema: StockItemMoveResponseSchema,
       subpath: `:${STOCK_SYSTEM.targets.stock_item.idParam}/move`,
-    },
-    transition: {
-      bodySchema: StockItemTransitionBodySchema,
-      method: "POST",
-      responseSchema: StockItemTransitionResponseSchema,
-      subpath: `:${STOCK_SYSTEM.targets.stock_item.idParam}/transition`,
     },
   },
 } as const;
@@ -367,8 +378,18 @@ export const stockApiResources = {
       StockLocationRowSchema,
     ),
   },
+  ...stockPoolAndAllocationResources,
+  [stockHoldApi.path]: stockHoldApi,
   warehouse: {
     custom: {
+      approveForecast: {
+        bodySchema: ApproveStockPlanBodySchema,
+        conflictSchema: ApproveStockPlanConflictSchema,
+        method: "POST",
+        responseSchema: ApproveStockPlanResponseSchema,
+        subpath: "forecast/approve",
+      },
+      forecast: warehouseGetRoute("forecast", StockForecastResponseSchema),
       inspect: warehouseGetRoute("inspect", WarehouseInspectResponseSchema),
       labels: warehouseGetRoute("labels", WarehouseLabelsResponseSchema),
       scan: {

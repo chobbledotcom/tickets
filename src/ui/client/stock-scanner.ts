@@ -11,6 +11,10 @@ import * as v from "valibot";
 import { recordCell } from "#shared/fp-cells.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
+  isStockItemOnHand,
+  STOCK_ITEM_MACHINE,
+} from "#shared/stock/machines.ts";
+import {
   STOCK_SCAN_MODES,
   type StockScanMode,
   StockScanModeSchema,
@@ -50,14 +54,51 @@ import {
   toAuditItem,
   upsertById,
 } from "#src/ui/client/stock-scanner-modes.ts";
-import { actionButton } from "#src/ui/client/stock-scanner-view.ts";
+import {
+  type AuditWireItem,
+  actionButton,
+} from "#src/ui/client/stock-scanner-view.ts";
 
-const syncModeTabs = (root: HTMLElement, nextMode: StockScanMode): void => {
-  for (const mode of STOCK_SCAN_MODES) {
-    const tab = requiredChild<HTMLButtonElement>(
-      root,
-      `[data-scan-mode="${mode}"]`,
-    );
+const relabelBin = (
+  list: readonly AuditWireItem[],
+  locationId: number,
+  path: string,
+): AuditWireItem[] =>
+  list.map((row) =>
+    row.location_id === locationId ? { ...row, location_path: path } : row,
+  );
+
+const reconcileAuditMove = (
+  ctx: ScannerContext,
+  location: NonNullable<ScannerState["auditLocation"]>,
+  updated: AuditWireItem,
+): void => {
+  const inBin = updated.location_id === location.id;
+  const path = updated.location_path;
+  const renamed = inBin && path !== location.path;
+  const reconcile = (rows: AuditWireItem[]) =>
+    upsertById(renamed ? relabelBin(rows, location.id, path) : rows, updated);
+  ctx.state.patch(({ auditExpected, auditScanned }) => ({
+    auditExpected: inBin ? reconcile(auditExpected) : auditExpected,
+    auditLocation: renamed ? { ...location, path } : location,
+    auditScanned: reconcile(auditScanned),
+  }));
+  if (renamed) ctx.auditTargetEl.textContent = path;
+  ctx.renderAudit();
+};
+
+const lockButton = (btn: HTMLButtonElement, run: () => Promise<void>): void => {
+  btn.disabled = true;
+  void run().finally(() => {
+    btn.disabled = false;
+  });
+};
+
+const syncModeTabs = (
+  modeTabs: readonly (readonly [StockScanMode, HTMLButtonElement])[],
+  nextMode: StockScanMode,
+): void => {
+  for (const [mode, tab] of modeTabs) {
     const active = mode === nextMode;
     tab.setAttribute("aria-selected", active ? "true" : "false");
     tab.className = active ? "btn" : "btn outline";
@@ -71,71 +112,99 @@ const readButtonCommand = (btn: HTMLButtonElement, idAttr: string) =>
     sku: requiredAttribute(btn, "data-item-sku"),
   });
 
+const DELEGATED_BUTTON_SELECTOR = [
+  "[data-scan-mode]",
+  "[data-pick-scan]",
+  "[data-scanner-retry]",
+  "[data-inspect-item]",
+  "[data-inspect-event]",
+  "[data-audit-move]",
+  "[data-audit-missing]",
+].join(", ");
+
 const wireDelegatedActions = (
   ctx: ScannerContext,
   setMode: (mode: StockScanMode) => void,
 ): void => {
-  clickDelegate<HTMLButtonElement>("[data-scan-mode]", (btn) => {
-    setMode(
-      v.parse(StockScanModeSchema, requiredAttribute(btn, "data-scan-mode")),
-    );
-  })();
-
-  clickDelegate<HTMLButtonElement>("[data-pick-scan]", (btn) => {
-    void scanRawInput(ctx, requiredAttribute(btn, "data-pick-scan"));
-  })();
-
-  clickDelegate<HTMLButtonElement>("[data-scanner-retry]", () => {
-    void requireValue(
-      ctx.state.get().pendingRetry,
-      "retry button clicked without pending retry",
-    )();
-  })();
-
-  clickDelegate<HTMLButtonElement>("[data-inspect-event]", (btn) => {
-    const event = requiredAttribute(btn, "data-inspect-event");
-    const base = readButtonCommand(btn, "data-item-id");
-    void runTransition(ctx, { ...base, event }, () => {
-      void inspectAndShow(ctx, "stock_item", base.itemId);
-    });
-  })();
-
-  clickDelegate<HTMLButtonElement>("[data-audit-move]", (btn) => {
-    const loc = requireValue(
-      ctx.state.get().auditLocation,
-      "audit move button clicked without active audit location",
-    );
-    const base = readButtonCommand(btn, "data-audit-move");
-    void runMove(
-      ctx,
-      {
-        ...base,
-        allowOverload: false,
-        includeAccessories: false,
-        locationId: loc.id,
-        locationPath: loc.path,
-      },
-      (moved) => {
-        const updated = toAuditItem(moved.item, loc);
-        ctx.state.patch((current) => ({
-          auditExpected: upsertById(current.auditExpected, updated),
-          auditScanned: upsertById(current.auditScanned, updated),
+  clickDelegate<HTMLButtonElement>(DELEGATED_BUTTON_SELECTOR, (btn) => {
+    if (btn.hasAttribute("data-scan-mode")) {
+      setMode(
+        v.parse(StockScanModeSchema, requiredAttribute(btn, "data-scan-mode")),
+      );
+      return;
+    }
+    if (btn.hasAttribute("data-pick-scan")) {
+      void scanRawInput(ctx, requiredAttribute(btn, "data-pick-scan"));
+      return;
+    }
+    if (btn.hasAttribute("data-scanner-retry")) {
+      void requireValue(
+        ctx.state.get().pendingRetry,
+        "retry button clicked without pending retry",
+      )();
+      return;
+    }
+    if (btn.hasAttribute("data-inspect-item")) {
+      void inspectAndShow(
+        ctx,
+        "stock_item",
+        Number(requiredAttribute(btn, "data-inspect-item")),
+      );
+      return;
+    }
+    if (btn.hasAttribute("data-inspect-event")) {
+      const event = v.parse(
+        STOCK_ITEM_MACHINE.EventSchema,
+        requiredAttribute(btn, "data-inspect-event"),
+      );
+      const base = readButtonCommand(btn, "data-item-id");
+      lockButton(btn, () =>
+        runTransition(ctx, { ...base, event }, () => {
+          void inspectAndShow(ctx, "stock_item", base.itemId);
+        }),
+      );
+      return;
+    }
+    if (btn.hasAttribute("data-audit-move")) {
+      const loc = requireValue(
+        ctx.state.get().auditLocation,
+        "audit move button clicked without active audit location",
+      );
+      const base = readButtonCommand(btn, "data-audit-move");
+      lockButton(btn, () =>
+        runMove(
+          ctx,
+          {
+            ...base,
+            includeAccessories: false,
+            locationId: loc.id,
+            locationPath: loc.path,
+          },
+          (moved) => {
+            const updated = toAuditItem(moved.item, {
+              id: moved.item.location_id,
+              path: moved.current_location_path,
+            });
+            reconcileAuditMove(ctx, loc, updated);
+          },
+        ),
+      );
+      return;
+    }
+    const base = readButtonCommand(btn, "data-audit-missing");
+    lockButton(btn, () =>
+      runTransition(ctx, { ...base, event: "report_missing" }, (moved) => {
+        const { revision, status } = moved.item;
+        ctx.state.patch(({ auditExpected }) => ({
+          auditExpected: isStockItemOnHand(moved.item)
+            ? auditExpected.map((item) =>
+                item.id === base.itemId ? { ...item, revision, status } : item,
+              )
+            : auditExpected.filter((item) => item.id !== base.itemId),
         }));
         ctx.renderAudit();
-      },
+      }),
     );
-  })();
-
-  clickDelegate<HTMLButtonElement>("[data-audit-missing]", (btn) => {
-    const base = readButtonCommand(btn, "data-audit-missing");
-    void runTransition(ctx, { ...base, event: "report_missing" }, () => {
-      ctx.state.patch((current) => ({
-        auditExpected: current.auditExpected.filter(
-          (item) => item.id !== base.itemId,
-        ),
-      }));
-      ctx.renderAudit();
-    });
   })();
 };
 
@@ -236,7 +305,17 @@ export const initStockScanner = (): void => {
     includeAccessoriesEl,
     isCurrent: requestGate.isCurrent,
     nextSeq: requestGate.next,
-    offerRetry: (retry) => {
+    offerInspect: (itemId) => {
+      retryBar.replaceChildren(
+        actionButton(
+          wording.word("inspectItemAction"),
+          { "data-inspect-item": String(itemId) },
+          "btn outline",
+        ),
+      );
+      retryBar.classList.remove("hidden");
+    },
+    offerRetry: (retry, banner) => {
       state.patch({ pendingRetry: retry });
       retryBar.replaceChildren(
         actionButton(
@@ -246,7 +325,7 @@ export const initStockScanner = (): void => {
         ),
       );
       retryBar.classList.remove("hidden");
-      say(wording.word("networkError"), "error");
+      say(wording.word(banner), "error");
     },
     panelEl,
     putawayClearBtn,
@@ -257,13 +336,25 @@ export const initStockScanner = (): void => {
     wording,
   };
 
-  const setMode = (nextMode: StockScanMode): void => {
-    state.patch({ mode: nextMode });
+  const modeTabs = STOCK_SCAN_MODES.map(
+    (mode) =>
+      [
+        mode,
+        requiredChild<HTMLButtonElement>(root, `[data-scan-mode="${mode}"]`),
+      ] as const,
+  );
+
+  const resetPending = (): void => {
     ctx.nextSeq();
     ctx.clearRetry();
     ctx.clearAmbiguous();
     state.get().cameraLoop?.resetLastCode();
-    syncModeTabs(root, nextMode);
+  };
+
+  const setMode = (nextMode: StockScanMode): void => {
+    state.patch({ mode: nextMode });
+    resetPending();
+    syncModeTabs(modeTabs, nextMode);
     putawayBar.classList.toggle("hidden", nextMode !== "putaway");
     statusBar.classList.toggle("hidden", nextMode !== "status");
     auditBar.classList.toggle("hidden", nextMode !== "audit");
@@ -274,13 +365,14 @@ export const initStockScanner = (): void => {
   wireDelegatedActions(ctx, setMode);
 
   putawayClearBtn.addEventListener("click", () => {
+    resetPending();
     state.patch({ putawayTarget: null });
     putawayTargetEl.textContent = wording.word("putawayNeedLocation");
     putawayClearBtn.classList.add("hidden");
-    state.get().cameraLoop?.resetLastCode();
   });
 
   auditClearBtn.addEventListener("click", () => {
+    resetPending();
     state.patch({
       auditExpected: [],
       auditLocation: null,
@@ -289,7 +381,6 @@ export const initStockScanner = (): void => {
     auditTargetEl.textContent = wording.word("auditNeedLocation");
     auditClearBtn.classList.add("hidden");
     panelEl.replaceChildren();
-    state.get().cameraLoop?.resetLastCode();
   });
 
   form.addEventListener("submit", (event) => {
@@ -321,7 +412,7 @@ export const initStockScanner = (): void => {
       state.patch({
         cameraLoop: startQrCamera(video, {
           onCode: (code) => scanRawInput(ctx, code),
-          onError: () => say(wording.word("pageError"), "error"),
+          onError: say.bind(null, wording.word("pageError"), "error"),
         }),
       });
     },

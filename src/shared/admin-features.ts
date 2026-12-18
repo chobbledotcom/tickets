@@ -2,6 +2,7 @@
 import * as v from "valibot";
 import { sql, sqlList } from "#db/sql.ts";
 import { LIVE_STATUSES } from "#payment/subscription-machine-spec.ts";
+import { ACTIVE_ALLOCATION_STATUSES } from "#shared/stock/machines.ts";
 import { defineStoredJson } from "#shared/validation/stored-json.ts";
 
 /**
@@ -97,7 +98,7 @@ export const ADMIN_FEATURES = [
   },
   {
     descriptionKey: "features.warehouse.description",
-    inUseSql: sql`EXISTS (SELECT 1 FROM stock_locations AS stockLocation) OR EXISTS (SELECT 1 FROM stock_items AS stockItem)`,
+    inUseSql: sql`EXISTS (SELECT 1 FROM stock_allocations AS stockAllocation WHERE stockAllocation.status IN (${sqlList(ACTIVE_ALLOCATION_STATUSES)}))`,
     key: "warehouse",
     labelKey: "features.warehouse.name",
     slug: "warehouse",

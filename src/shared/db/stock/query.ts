@@ -25,16 +25,22 @@ import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import type { RowsStatement } from "#db/sql.ts";
 import {
-  allKitLinksQuery,
   packedKitLinksQuery,
   STOCK_MEASURE_COLUMNS,
+  STOCK_PHYSICAL_COLUMNS,
 } from "#db/stock/accessories.ts";
-import { allItemListingLinksQuery } from "#db/stock/item-listings.ts";
-import { listingChoicesQuery } from "#db/stock/items.ts";
-import type {
-  LinkOptionChoice,
-  LocationPathRow,
+import {
+  checkedOutMapOf,
+  checkedOutQuantitiesQuery,
+} from "#db/stock/allocations/on-hand.ts";
+import { allKitLinksQuery } from "#db/stock/forecast/catalog-reads.ts";
+import { itemListingLinks } from "#db/stock/item-listings.ts";
+import {
+  type LinkOptionChoice,
+  type LocationPathRow,
+  locationTreeQuery,
 } from "#db/stock/link-writes.ts";
+import { listingChoicesQuery } from "#db/stock/listing-links.ts";
 import {
   byId,
   compact,
@@ -52,8 +58,9 @@ import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
 import {
   type LocationCapacity,
   locationCapacities,
+  projectOnHandItems,
   type StockCollectionSummary,
-  type StockMeasureItem,
+  type StockKitLink,
   summarizeStockCollection,
 } from "#shared/stock/calculators.ts";
 import { parseStockItemFilters } from "#shared/stock/filter-parse.ts";
@@ -63,7 +70,11 @@ import {
   type StockItemFilterState,
 } from "#shared/stock/filters.ts";
 import { inTreeOrder, locationSubtreeIds } from "#shared/stock/hierarchy.ts";
-import { type KitReadinessKind, kitsOf } from "#shared/stock/kit-rollup.ts";
+import {
+  type KitReadinessKind,
+  type KitStatusItem,
+  kitReadinessKindOf,
+} from "#shared/stock/kit-rollup.ts";
 import { STOCK_ITEM_ON_HAND_STATUSES } from "#shared/stock/machines.ts";
 import { wireLocationCapacity } from "#shared/stock/wire.ts";
 
@@ -88,36 +99,63 @@ const locationCapacityQuery = () =>
 const onHandMeasureItemsQuery = () =>
   from(tables.stock_items)
     .where((item) => among(item.status, STOCK_ITEM_ON_HAND_STATUSES))
-    .pick(...STOCK_MEASURE_COLUMNS);
+    .pick(...STOCK_PHYSICAL_COLUMNS);
 
-/** The three reads that `locationCapacities` takes: the locations, the
- *  items on hand, and the packed kit links. */
-export const capacityReads = () =>
+/** The three non-location reads that `locationCapacities` takes: items on hand,
+ *  packed kit links, and physically checked-out quantities. */
+export const capacityItemReads = () =>
   [
-    locationCapacityQuery(),
     onHandMeasureItemsQuery(),
     packedKitLinksQuery(),
+    checkedOutQuantitiesQuery(),
   ] as const;
 
-/** Compute live subtree capacities for all warehouse locations in one batch.
- *  `read` names where the batch runs: a replica, the primary, or an open
- *  transaction. */
+/** The four reads that `locationCapacities` takes: the locations, the items
+ *  on hand, the packed kit links, and physically checked-out quantities. */
+export const capacityReads = () =>
+  [locationCapacityQuery(), ...capacityItemReads()] as const;
+
+/** Compute live subtree capacities plus loaded locations in one batch. */
+export const getLocationCapacitySnapshot = async (
+  read: typeof readBatch = readBatch,
+  targetIds?: ReadonlySet<number>,
+) => {
+  const [locations, items, links, checkedOut] = await read(capacityReads());
+  return {
+    capacities: locationCapacities(
+      locations,
+      items,
+      links,
+      checkedOutMapOf(checkedOut),
+      targetIds,
+    ),
+    locations,
+  };
+};
+
+/** Compute live subtree capacities for all (or `targetIds`) warehouse locations
+ *  in one batch. `read` names where the batch runs: replica, primary, or tx. */
 export const getLocationCapacityMap = async (
   read: typeof readBatch = readBatch,
+  targetIds?: ReadonlySet<number>,
 ): Promise<ReadonlyMap<number, LocationCapacity>> =>
-  locationCapacities(...(await read(capacityReads())));
+  (await getLocationCapacitySnapshot(read, targetIds)).capacities;
 
 /** Hydrate snake_case `capacity` onto stock location JSON API rows. */
 export const hydrateLocationCapacity =
-  (primary = false) =>
+  (primary: boolean) =>
   async (rows: readonly { readonly id: number }[]): Promise<HydratedRows> => {
     if (rows.length === 0) return new Map();
     const capacities = await getLocationCapacityMap(
       primary ? readBatchPrimary : readBatch,
+      new Set(rows.map(({ id }) => id)),
     );
-    return mapById((row: { readonly id: number }) => ({
-      capacity: wireLocationCapacity(requiredMapValue(capacities, row.id)),
-    }))(rows);
+    return new Map(
+      [...capacities].map(([id, cap]) => [
+        id,
+        { capacity: wireLocationCapacity(cap) },
+      ]),
+    );
   };
 
 const measuredSqlConditions = (
@@ -168,9 +206,7 @@ const matchingStockItems = (filters: StockItemFilterState) =>
         filters.listingId !== null
           ? inQuery(
               item.id,
-              from(tables.stock_item_listings)
-                .where({ listingId: filters.listingId })
-                .values((link) => link.stockItemId),
+              itemListingLinks.linkedParentIds(filters.listingId),
             )
           : null,
       ]),
@@ -188,7 +224,7 @@ export const wholeStockItems = (matching: MatchingStockItems) =>
 export const listedStockItems = (matching: MatchingStockItems) =>
   matching.pick(...STOCK_MEASURE_COLUMNS, "itemKind");
 
-const kitAccessoryMeasureItemsQuery = () =>
+const kitAccessoryStatusItemsQuery = () =>
   from(tables.stock_items)
     .where((item) =>
       inQuery(
@@ -198,7 +234,7 @@ const kitAccessoryMeasureItemsQuery = () =>
         ),
       ),
     )
-    .pick(...STOCK_MEASURE_COLUMNS);
+    .pick("id", "quantity", "status", "trackingMode");
 
 const locationFilterSet = (
   locations: readonly {
@@ -215,7 +251,7 @@ const locationFilterSet = (
     : new Set();
 };
 
-export type FilteredStockItemsResult<Item> = {
+type FilteredStockItemsResult<Item> = {
   readonly attributeCatalog: readonly AttributeFilterGroup[];
   readonly attributeFilters: AttributeFilterGroup[];
   readonly items: Item[];
@@ -226,9 +262,6 @@ export type FilteredStockItemsResult<Item> = {
   readonly locations: readonly LocationPathRow[];
   readonly summary: StockCollectionSummary;
 };
-
-const filterLocationsQuery = () =>
-  from(tables.stock_locations).pick("id", "parentId", "path");
 
 const locationChoices = (
   locations: readonly LocationPathRow[],
@@ -241,20 +274,19 @@ export const getStockFilterChoices = async (): Promise<
   Pick<FilteredStockItemsResult<never>, "listings" | "locations">
 > => {
   const [locations, listings] = await readBatch([
-    filterLocationsQuery(),
+    locationTreeQuery(),
     listingChoicesQuery(),
   ]);
   return { listings, locations: locationChoices(locations) };
 };
 
 const EMPTY_FILTER_META = {
-  kitAccessories: [] as StockMeasureItem[],
-  kitLinks: [] as Awaited<
-    ReturnType<typeof readBatch<[ReturnType<typeof allKitLinksQuery>]>>
-  >[0],
-  listingLinks: [] as Awaited<
-    ReturnType<typeof readBatch<[ReturnType<typeof allItemListingLinksQuery>]>>
-  >[0],
+  kitAccessories: [] as KitStatusItem[],
+  kitLinks: [] as StockKitLink[],
+  listingLinks: [] as {
+    readonly listingId: number;
+    readonly stockItemId: number;
+  }[],
   listings: [] as LinkOptionChoice[],
 };
 
@@ -263,26 +295,37 @@ const loadFilterInputs = async <Item>(
   options: {
     readonly includeKitReadiness: boolean;
     readonly needKits: boolean;
+    readonly onHand: boolean;
     readonly needListMeta: boolean;
   },
 ) => {
-  if (options.needListMeta) {
+  const base = [itemQuery, locationTreeQuery()] as const;
+  if (options.needListMeta || options.includeKitReadiness) {
+    const choices = options.needListMeta
+      ? ([
+          listingChoicesQuery(),
+          from(tables.stock_item_listings)
+            .sortedBy("listingId")
+            .pick("listingId", "stockItemId"),
+        ] as const)
+      : ([] as const);
     const [
       sqlItems,
       locations,
-      listings,
-      listingLinks,
       kitLinks,
       kitAccessories,
+      checkedOut,
+      listings = EMPTY_FILTER_META.listings,
+      listingLinks = EMPTY_FILTER_META.listingLinks,
     ] = await readBatch([
-      itemQuery,
-      filterLocationsQuery(),
-      listingChoicesQuery(),
-      allItemListingLinksQuery(),
+      ...base,
       allKitLinksQuery(),
-      kitAccessoryMeasureItemsQuery(),
+      kitAccessoryStatusItemsQuery(),
+      checkedOutQuantitiesQuery(),
+      ...choices,
     ]);
     return {
+      checkedOut,
       kitAccessories,
       kitLinks,
       listingLinks,
@@ -291,34 +334,19 @@ const loadFilterInputs = async <Item>(
       sqlItems,
     };
   }
-  if (options.includeKitReadiness) {
-    const [sqlItems, locations, kitLinks, kitAccessories] = await readBatch([
-      itemQuery,
-      filterLocationsQuery(),
-      allKitLinksQuery(),
-      kitAccessoryMeasureItemsQuery(),
-    ]);
-    return {
-      ...EMPTY_FILTER_META,
-      kitAccessories,
-      kitLinks,
-      locations,
-      sqlItems,
-    };
-  }
-  if (options.needKits) {
-    const [sqlItems, locations, kitLinks] = await readBatch([
-      itemQuery,
-      filterLocationsQuery(),
-      allKitLinksQuery(),
-    ]);
-    return { ...EMPTY_FILTER_META, kitLinks, locations, sqlItems };
-  }
-  const [sqlItems, locations] = await readBatch([
-    itemQuery,
-    filterLocationsQuery(),
-  ]);
-  return { ...EMPTY_FILTER_META, locations, sqlItems };
+  const reads = options.onHand
+    ? ([...base, checkedOutQuantitiesQuery()] as const)
+    : base;
+  const [kitLinks, sqlItems, locations, checkedOut = []] = options.needKits
+    ? await readBatch([packedKitLinksQuery(), ...reads])
+    : ([EMPTY_FILTER_META.kitLinks, ...(await readBatch(reads))] as const);
+  return {
+    ...EMPTY_FILTER_META,
+    checkedOut,
+    kitLinks,
+    locations,
+    sqlItems,
+  };
 };
 
 const loadAttributeState = async (
@@ -359,6 +387,7 @@ export const queryFilteredStockItems = async <Item extends FilterableStockItem>(
   const needKits =
     options.includeKitReadiness || (options.includeSummary ?? true);
   const {
+    checkedOut,
     kitAccessories,
     kitLinks,
     listingLinks,
@@ -369,6 +398,7 @@ export const queryFilteredStockItems = async <Item extends FilterableStockItem>(
     includeKitReadiness: options.includeKitReadiness,
     needKits,
     needListMeta,
+    onHand: filters.quantity === "on_hand",
   });
 
   const locationIds = locationFilterSet(
@@ -376,20 +406,25 @@ export const queryFilteredStockItems = async <Item extends FilterableStockItem>(
     filters.locationId,
     filters.includeSublocations,
   );
+  const outByItem = checkedOutMapOf(checkedOut);
   const kitReadinessByItem = options.includeKitReadiness
     ? (() => {
-        const kits = kitsOf(
-          byId<StockMeasureItem>([...kitAccessories, ...sqlItems]),
-          kitLinks,
-          settingsRead.warehouseReservedReady,
-        );
-        return mapById((item: Item) => kits.readiness(item.id).kind)(sqlItems);
+        const readinessOf = kitReadinessKindOf({
+          checkedOutByItem: outByItem,
+          itemsById: byId<KitStatusItem>([...kitAccessories, ...sqlItems]),
+          links: kitLinks,
+          reservedCountsAsReady: settingsRead.warehouseReservedReady,
+        });
+        return mapById((item: Item) => readinessOf(item.id))(sqlItems);
       })()
     : new Map<number, KitReadinessKind>();
 
-  const candidates = applyStockItemFilters(sqlItems, filters, {
+  const visible =
+    filters.quantity === "on_hand"
+      ? projectOnHandItems(sqlItems, outByItem)
+      : sqlItems;
+  const candidates = applyStockItemFilters(visible, filters, {
     kitReadinessByItem,
-    listingItemIds: null,
     locationIds,
   });
   const candidateIds = candidates.map((item) => item.id);
@@ -411,9 +446,10 @@ export const queryFilteredStockItems = async <Item extends FilterableStockItem>(
     attributesByItem,
   )(candidates);
 
+  const listingNameById = fieldById("name")(listings);
   const listingNamesByItem = groupToMap(
     (link: (typeof listingLinks)[number]) => link.stockItemId,
-    (link) => link.listingName,
+    (link) => requiredMapValue(listingNameById, link.listingId),
   )(listingLinks);
 
   return {

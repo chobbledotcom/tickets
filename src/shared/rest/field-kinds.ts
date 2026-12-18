@@ -346,11 +346,14 @@ export const FIELD_KINDS = {
   },
   name: REQUIRED_TEXT,
   optionalCount: {
-    ...optionalWholeNumber((field) => ({ max: largestCount(field), min: 0 })),
+    ...optionalWholeNumber((field) => ({
+      max: largestCount(field),
+      min: field.min ?? 0,
+    })),
     value: (message, field): v.GenericSchema<number | null> =>
       v.nullable(
         v.pipe(
-          integerAtLeast(0, message),
+          integerAtLeast(field.min ?? 0, message),
           v.maxValue(largestCount(field), message),
         ),
       ),

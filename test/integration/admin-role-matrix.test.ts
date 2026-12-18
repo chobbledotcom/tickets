@@ -225,7 +225,7 @@ describeWithEnv("admin role matrix", { db: true }, () => {
     const paths = roleOnly.map((one) => one.pattern);
     expect(paths).toContain("/admin/backup");
     expect(paths).not.toContain("/admin/update");
-    expect(recordPages.length).toBe(37);
+    expect(recordPages.length).toBe(38);
   });
 
   it("refuses a page to a role it does not declare", async () => {

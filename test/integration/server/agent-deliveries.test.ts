@@ -48,6 +48,22 @@ describeWithEnv("server (agent deliveries)", { db: true }, () => {
       "Collection",
       "09:00",
     ]);
+    const stock = "/admin/deliveries/stock";
+    expect(html).not.toContain(stock);
+    const refused = await handleRequest(
+      mockFormRequest(
+        stock,
+        {
+          allocationId: "1",
+          csrfToken: await signCsrfToken(),
+          date: todayInTz(settings.timezone),
+          event: "check_out",
+          revision: "1",
+        },
+        cookie,
+      ),
+    );
+    expect(refused.status).toBe(404);
   });
 
   it("a one-day hire is collected the same day it is dropped off", async () => {

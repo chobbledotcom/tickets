@@ -9,7 +9,7 @@ import * as v from "valibot";
 import { hmacHash } from "#crypto/hashing.ts";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import { logActivity } from "#db/activity-log.ts";
-import { resultRows, type TxScope, withTransaction } from "#db/client.ts";
+import { type TxScope, withTransaction } from "#db/client.ts";
 import { checkGroupListingSettings } from "#db/groups/homogeneity.ts";
 import { getGroupsById, getListingsByGroupIds } from "#db/groups.ts";
 import {
@@ -29,6 +29,12 @@ import { isNameTakenAnywhere } from "#db/name-registry.ts";
 import { records } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
+import {
+  listingActiveAllocationsProbe,
+  listingStockEditRefusalTx,
+  stockGuardMessage,
+} from "#db/stock/allocations/guards.ts";
+import { firstRowOn } from "#db/stock/tx-writes.ts";
 import { liveListingRefusal } from "#db/subscriptions.ts";
 import { firstProblem, requiredMapValue } from "#fp";
 import { t } from "#i18n";
@@ -124,14 +130,7 @@ type ListingUpdateCheck = (
   preloaded: ListingValidationContext | undefined,
 ) => Promise<string | null>;
 
-/** The package-membership error for a listing joining `group`, or null when the
- * group is not a package or the listing is a valid member. A package member
- * must not be priced by the buyer or be another listing's add-on. It can gate
- * children only on a VISIBLE package. A hidden package collapses members to
- * the package name. Allowing a member's child selector exposes them. Shares
- * the rules with the group-side save via {@link packageMemberError}. (Brand-new
- * child edges submitted on the same write are caught before the row commits
- * in the API's prepareChildEdges.) */
+/** The package-membership error for a listing joining `group`, or null. */
 const packageMembershipError = async (
   group: Group,
   name: string,
@@ -315,12 +314,20 @@ export const validateListingInput = async (
  * whose subscription still charges refuses, because the bookings go with the
  * listing. A stock item that names the listing refuses. A deleted listing
  * serves no page, so the deactivation add-on rule applies too. */
+const stockLinkDeleteChecks = (
+  [tables.stock_item_listings, tables.stock_pool_listings] as const
+).map((linkTable) =>
+  refusalWhileRows(
+    (listingId) => from(linkTable).where({ listingId }).probe(),
+    () => stockGuardMessage(t("error.listing_has_stock")),
+  ),
+);
+
 const LISTING_DELETE_CHECKS: readonly ListingCheck[] = [
   liveListingRefusal,
-  refusalWhileRows(
-    (listingId) =>
-      from(tables.stock_item_listings).where({ listingId }).probe(),
-    () => t("error.listing_has_stock"),
+  ...stockLinkDeleteChecks,
+  refusalWhileRows(listingActiveAllocationsProbe, () =>
+    stockGuardMessage(t("error.stock_allocated")),
   ),
   (listingId, tx) => deactivationOrphanedAddOnError(new Set([listingId]), tx),
 ];
@@ -419,8 +426,9 @@ export const toggleListingActive = async (
     async (tx): Promise<ToggleActiveResult | null> => {
       // The stored state decides, not the loaded row. Replica lag can leave
       // the row stale, so deciding noChange from it skips the operator's write.
-      const [row] = resultRows(
-        await tx.execute(records.listings.byId(listingId).pick("active")),
+      const row = await firstRowOn(
+        tx,
+        records.listings.byId(listingId).pick("active"),
       );
       // The listing vanished under a concurrent delete. There is nothing to
       // toggle.
@@ -459,17 +467,25 @@ export const toggleListingActive = async (
   };
 };
 
-/** The listing save's in-transaction guard. It runs the add-on reachability
- * half, and — unless this save carries a confirmed undated move — it refuses
- * a type switch that leaves undated bookings behind. Both surfaces (the admin
- * HTML form and the admin JSON API) run this hook. So a bare switch can never
- * silently reopen a full listing through either one. */
+/** The listing save's in-transaction guard. It checks add-on reachability and
+ * blocks schedule changes while active stock is assigned. Unless this save
+ * carries a confirmed undated move, it also refuses a bare switch that leaves
+ * undated bookings behind. */
 export const refuseUndatedListingSwitch = async (
   tx: TxScope,
   listingId: number,
   input: ListingInput,
+  movingUndated = false,
 ): Promise<string | null> => {
   const addOnRefusal = await listingSaveOrphanedAddOnTx(tx, listingId, input);
   if (addOnRefusal !== null) return addOnRefusal;
-  return refuseUndatedSwitchTx(tx, listingId, input.listingType ?? "standard");
+  const stockRefusal = await listingStockEditRefusalTx(tx, {
+    input,
+    listingId,
+    movingUndated,
+  });
+  if (stockRefusal !== null) return stockRefusal;
+  return movingUndated
+    ? null
+    : refuseUndatedSwitchTx(tx, listingId, input.listingType ?? "standard");
 };

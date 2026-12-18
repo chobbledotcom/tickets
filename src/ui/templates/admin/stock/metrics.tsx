@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Stock summary banners, location capacity meters, and kit readiness panels.
  */
@@ -23,9 +24,11 @@ import {
   formatAreaCm2,
   formatVolumeCm3,
   formatWeightG,
+  stockItemLabel,
 } from "#shared/stock/format.ts";
 import type { KitBlocker, KitRollup } from "#shared/stock/kit-rollup.ts";
-import { STOCK_ITEM_ON_HAND_STATUSES } from "#shared/stock/machines.ts";
+import { itemStatusWord } from "#templates/admin/stock/shared.tsx";
+import { ActionButton } from "#templates/components/actions.tsx";
 import {
   Panel,
   type StatItem,
@@ -84,7 +87,7 @@ export const locationStockHref = (
     ...EMPTY_STOCK_FILTERS,
     locationId,
     measured,
-    statuses: STOCK_ITEM_ON_HAND_STATUSES,
+    quantity: "on_hand",
   });
 
 /** The load of one dimension against its limit, in words. */
@@ -140,17 +143,18 @@ export const CAPACITY_METERS: readonly MeterKind[] = [
   },
 ];
 
+type LocationCapacityProps = {
+  capacity: LocationCapacity;
+  locationId: number;
+};
+
 /** One capacity meter cell (weight or volume) for a location list or panel.
  *  The count of unmeasured items links to those items. */
 export const CapacityMeter = ({
   capacity,
   kind,
   locationId,
-}: {
-  capacity: LocationCapacity;
-  kind: MeterKind;
-  locationId: number;
-}): JSX.Element => {
+}: LocationCapacityProps & { kind: MeterKind }): JSX.Element => {
   const dimension = kind.dimension(capacity);
   const packed = packedInsideText(kind.packedInside(capacity), kind.format);
   return (
@@ -187,16 +191,23 @@ const itemCountStat = (
   value: itemCount,
 });
 
+const footprintStat = (footprint: MeasuredTotal): StatItem => ({
+  label: t("stock.metrics.footprint"),
+  value: formatMeasuredText(footprint, formatAreaCm2),
+});
+
 const measuredStats = (totals: PhysicalTotals): StatItem[] => {
   const parts: readonly (readonly [string, MeasuredTotal, AmountFormat])[] = [
     ["stock.metrics.weight", totals.weightG, formatWeightG],
     ["stock.metrics.volume", totals.volumeCm3, formatVolumeCm3],
-    ["stock.metrics.footprint", totals.footprintCm2, formatAreaCm2],
   ];
-  return parts.map(([labelKey, total, format]) => ({
-    label: t(labelKey),
-    value: formatMeasuredText(total, format),
-  }));
+  return [
+    ...parts.map(([labelKey, total, format]) => ({
+      label: t(labelKey),
+      value: formatMeasuredText(total, format),
+    })),
+    footprintStat(totals.footprintCm2),
+  ];
 };
 
 /** Summary totals for a set of stock items (filtered list or listing tab). */
@@ -214,50 +225,44 @@ export const StockSummaryBanner = ({
 );
 
 /** Capacity of this location and its children. */
-export const LocationCapacityPanel = ({
-  capacity,
-  locationId,
-}: {
-  capacity: LocationCapacity;
-  locationId: number;
-}): JSX.Element => (
-  <Panel
-    action={{
-      href: locationStockHref(locationId),
-      label: t("stock.location.view_stock"),
-    }}
-    title={t("stock.location.capacity_heading")}
-  >
-    <StatStrip
-      items={[
-        itemCountStat(capacity, "stock.metrics.on_hand"),
-        ...CAPACITY_METERS.map((kind) => ({
-          label: t(kind.labelKey),
-          value: (
-            <CapacityMeter
-              capacity={capacity}
-              kind={kind}
-              locationId={locationId}
-            />
-          ),
-        })),
-        {
-          label: t("stock.metrics.footprint"),
-          value: formatMeasuredText(capacity.footprintCm2, formatAreaCm2),
-        },
-      ]}
-    />
-  </Panel>
-);
+export const LocationCapacityPanel = (
+  props: LocationCapacityProps,
+): JSX.Element => {
+  const overloaded =
+    props.capacity.weightG.overloaded || props.capacity.volumeCm3.overloaded;
+  return (
+    <Panel title={t("stock.location.capacity_heading")}>
+      {overloaded && (
+        <p class="notice" role="alert">
+          {t("stock.location.overloaded_notice")}{" "}
+          <ActionButton href={locationStockHref(props.locationId)}>
+            {t("stock.location.move_stock")}
+          </ActionButton>
+        </p>
+      )}
+      <StatStrip
+        items={[
+          itemCountStat(props.capacity, "stock.metrics.on_hand"),
+          ...CAPACITY_METERS.map((kind) => ({
+            label: t(kind.labelKey),
+            value: <CapacityMeter {...props} kind={kind} />,
+          })),
+          footprintStat(props.capacity.footprintCm2),
+        ]}
+      />
+    </Panel>
+  );
+};
 
 const kitReadinessLabel = catalogLabel("stock.kit.state");
 
 const blockerDescription = (blocker: KitBlocker): string =>
   blocker.reason === "status"
-    ? t(`stock.item_status.${blocker.status}`)
+    ? itemStatusWord(blocker.status)
     : t("stock.kit.short_quantity", {
         available: blocker.availableQuantity,
         required: blocker.requiredQuantity,
+        short: blocker.requiredQuantity - blocker.availableQuantity,
       });
 
 /** The counts that a reader needs to judge readiness by a different rule:
@@ -280,15 +285,28 @@ export const KitSummaryPanel = ({
 }): JSX.Element | null => {
   const { readiness } = kitRollup;
   if (readiness.kind === "no_accessories") return null;
-  const headline = [
-    `${kitReadinessLabel(readiness.kind)} (${readiness.ready}/${readiness.total} ${t("stock.kit.required_ready")})`,
+  if (readiness.kind === "quantity_overflow") {
+    return <p role="alert">{t("stock.kit.overflow")}</p>;
+  }
+  const detail = [
+    `(${readiness.ready}/${readiness.total} ${t("stock.kit.required_ready")})`,
     ...kitCountNotes(readiness),
   ].join(" · ");
   return (
     <>
       <StatStrip
         items={[
-          { label: t("stock.kit.readiness"), value: headline },
+          {
+            detail,
+            label: t("stock.kit.readiness"),
+            value: (
+              <span
+                class={readiness.kind === "incomplete" ? "danger-text" : ""}
+              >
+                {kitReadinessLabel(readiness.kind)}
+              </span>
+            ),
+          },
           ...measuredStats(kitRollup),
         ]}
       />
@@ -297,7 +315,7 @@ export const KitSummaryPanel = ({
           {readiness.blocking.map((blocker) => (
             <li>
               <a href={adminPath("stockItem", { id: blocker.itemId })}>
-                {blocker.sku} — {blocker.name}
+                {stockItemLabel(blocker)}
               </a>
               : {blockerDescription(blocker)}
             </li>

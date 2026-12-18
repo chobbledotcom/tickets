@@ -7,14 +7,14 @@
  */
 
 import * as v from "valibot";
-import { compact, map, mapSequential, sameOrder } from "#fp";
+import { compact, mapSequential, sameOrder } from "#fp";
+import { ensureAttendees, ensureHires } from "#scripts/preview/bookings.ts";
 import { ensureCategories } from "#scripts/preview/categories.ts";
 import {
   loginWhenReady,
   type OwnerSiteStep,
 } from "#scripts/preview/configure.ts";
 import {
-  PREVIEW_ATTENDEES,
   PREVIEW_GROUP,
   PREVIEW_IMAGES,
   PREVIEW_LISTINGS,
@@ -22,8 +22,12 @@ import {
   PREVIEW_REVIEWS,
 } from "#scripts/preview/fixtures.ts";
 import {
-  ensureRecords,
+  ensuredIdByKey,
+  field,
+  linesOf,
+  pairEnsured,
   type RootSeeder,
+  recordLines,
   rootSeeder,
 } from "#scripts/preview/records.ts";
 import { ensureServicing } from "#scripts/preview/servicing.ts";
@@ -50,14 +54,10 @@ import {
 import { ensureWarehouse } from "#scripts/preview/warehouse.ts";
 import {
   type AdminApiTransport,
-  adminApiCustomRoute,
   adminApiWrite,
 } from "#shared/admin-api-client.ts";
 import type { ItemRefSchema } from "#shared/admin-api-item-links.ts";
-import {
-  ADMIN_API_RESOURCES,
-  AttendeeRowSchema,
-} from "#shared/admin-api-resources.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -71,10 +71,6 @@ const UPDATE_TEXT = "The site is being updated.";
  * edge isolate can go idle and drop `UPDATE_IN_PROGRESS` instead of being kept
  * awake by rapid polling. */
 const MAX_UPDATE_ATTEMPTS = 7;
-
-const ListingAttendeesSchema = v.object({
-  attendees: v.array(AttendeeRowSchema),
-});
 
 const ContentPageRowSchema = v.looseObject({
   content: v.optional(v.string()),
@@ -138,9 +134,6 @@ const enableFeatures = (
       : errorResult(updateRefusal(feature.slug, sent));
   });
 
-/** The report line of each ensured record. */
-const linesOf = map((found: { line: string }) => found.line);
-
 const itemLinkKey = (item: ItemRef): string =>
   `${item.item_type}:${item.item_id}`;
 
@@ -153,24 +146,21 @@ const ensureImages = async (
   const ensured = await seed(
     ADMIN_API_RESOURCES.images,
     "name",
-    ({ images }) => images,
-    ({ image }) => image,
+    field("images"),
+    field("image"),
   ).many(
     PREVIEW_IMAGES.map(({ body }) => ({
       body,
       key: body.name,
-      lines: {
-        created: `Image ${body.name} created.`,
-        kept: `Image ${body.name} kept.`,
-      },
+      lines: recordLines("Image", body.name),
     })),
   );
-  const imageEntries = PREVIEW_IMAGES.map((image, index) => ({
-    found: ensured[index]!,
-    image,
-  }));
+  const imageEntries = pairEnsured(PREVIEW_IMAGES, ensured);
   return mapSequential(
-    ({ found, image: { body, itemTypes } }: (typeof imageEntries)[number]) => {
+    ({
+      ensured: found,
+      spec: { body, itemTypes },
+    }: (typeof imageEntries)[number]) => {
       const items: ItemRef[] = itemTypes.map((item_type) => ({
         item_id: itemIds[item_type],
         item_type,
@@ -223,48 +213,6 @@ const linkListingToPage = async (
   return "Listing linked to the about page.";
 };
 
-/** Ensure every preview customer is booked on the listing. */
-const ensureAttendees = async (
-  transport: AdminApiTransport,
-  listingId: number,
-): Promise<string[]> =>
-  linesOf(
-    await ensureRecords(
-      "name",
-      async () =>
-        v.parse(
-          ListingAttendeesSchema,
-          await adminApiCustomRoute(
-            transport,
-            ADMIN_API_RESOURCES.listings,
-            "attendees",
-            listingId,
-          ),
-        ).attendees,
-      PREVIEW_ATTENDEES.map((person) => ({
-        create: async () =>
-          (
-            await adminApiWrite(
-              transport,
-              ADMIN_API_RESOURCES.attendees,
-              "create",
-              undefined,
-              {
-                email: person.email,
-                lines: [{ listingId, quantity: 1 }],
-                name: person.name,
-              },
-            )
-          ).attendee,
-        key: person.name,
-        lines: {
-          created: `Customer ${person.name} created.`,
-          kept: `Customer ${person.name} kept.`,
-        },
-      })),
-    ),
-  );
-
 /** Ensure every preview review exists and links to both listing and group. */
 const ensureReviews = async (
   seed: RootSeeder,
@@ -280,8 +228,8 @@ const ensureReviews = async (
     await seed(
       ADMIN_API_RESOURCES.reviews,
       "name",
-      ({ reviews }) => reviews,
-      ({ review }) => review,
+      field("reviews"),
+      field("review"),
     ).many(
       PREVIEW_REVIEWS.map((review) => ({
         body: { ...review, items },
@@ -305,6 +253,7 @@ const ensureReviews = async (
 const seedSignedIn = async (
   client: SiteClient,
   pace: Pace,
+  username: string,
 ): Promise<Result<string[]>> => {
   const features = await enableFeatures(client, pace);
   if (!features.ok) return features;
@@ -314,8 +263,8 @@ const seedSignedIn = async (
   const group = await seed(
     ADMIN_API_RESOURCES.groups,
     "name",
-    ({ groups }) => groups,
-    ({ group: created }) => created,
+    field("groups"),
+    field("group"),
   ).one({
     body: PREVIEW_GROUP,
     key: PREVIEW_GROUP.name,
@@ -324,32 +273,21 @@ const seedSignedIn = async (
   const ensuredListings = await seed(
     ADMIN_API_RESOURCES.listings,
     "name",
-    ({ listings }) => listings,
-    ({ listing: created }) => created,
+    field("listings"),
+    field("listing"),
   ).many(
     PREVIEW_LISTINGS.map((spec, index) => ({
       body: index === 0 ? { ...spec, group_ids: [group.id] } : spec,
       key: spec.name,
-      lines: {
-        created: `Listing ${spec.name} created.`,
-        kept: `Listing ${spec.name} kept.`,
-      },
+      lines: recordLines("Listing", spec.name),
     })),
   );
-  const seededListings = PREVIEW_LISTINGS.map((spec, index) => ({
-    ensured: requireValue(
-      ensuredListings[index],
-      `Missing ensured listing ${spec.name}`,
-    ),
-    spec,
-  }));
+  const seededListings = pairEnsured(PREVIEW_LISTINGS, ensuredListings);
   const listing = requireValue(
     seededListings[0],
     "Missing primary preview listing",
   ).ensured;
-  const listingIdByName = new Map(
-    seededListings.map(({ ensured, spec }) => [spec.name, ensured.id]),
-  );
+  const listingIdByName = ensuredIdByKey(ensuredListings);
   const listingTexts = await mapSequential(
     ({ ensured, spec }: (typeof seededListings)[number]) =>
       ensureListingText(transport, ensured, spec),
@@ -384,8 +322,15 @@ const seedSignedIn = async (
     page: page.id,
     stock_item: warehouse.firstItemId,
   });
-  const customers = await ensureAttendees(transport, listing.id);
+  const customers = linesOf(await ensureAttendees(transport, listing.id));
   const reviews = await ensureReviews(seed, listing.id, group.id);
+  const hires = await ensureHires(
+    client,
+    username,
+    transport,
+    listingIdByName,
+    warehouse.itemsBySku,
+  );
   const servicing = await ensureServicing({ listingIdByName, transport });
   return okResult([
     `Enabled all ${ADMIN_FEATURES.length} features.`,
@@ -402,6 +347,7 @@ const seedSignedIn = async (
     ...customers,
     ...reviews,
     ...warehouse.lines,
+    ...hires,
     ...servicing,
   ]);
 };
@@ -409,5 +355,5 @@ const seedSignedIn = async (
 /** Add the example records to a preview that is already set up. */
 export const seedSite: OwnerSiteStep<string[]> = (client, owner, pace) =>
   andThen(loginWhenReady(client, owner, pace), () =>
-    catchResult(seedSignedIn(client, pace)),
+    catchResult(seedSignedIn(client, pace, owner.username)),
   );

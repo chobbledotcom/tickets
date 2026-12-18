@@ -4,7 +4,12 @@
  */
 
 import { execute, type TxScope } from "#db/client.ts";
+import { notNullGuardFailureAt } from "#db/query.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
+
+export const isBookingWriteGuardFailure = notNullGuardFailureAt(
+  "listing_attendees.listing_id",
+);
 
 /** A guard that aborts its batch unless a condition holds. It inserts `row`,
  * which holds a NULL that `target` refuses, when the condition fails. */

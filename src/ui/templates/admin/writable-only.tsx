@@ -13,32 +13,40 @@ export const WritableOnly = ({
   children: JSX.Element;
 }): JSX.Element => (isReadOnly() ? new SafeHtml("") : children);
 
+type WritableLinkProps = {
+  children: Child;
+  href: string;
+};
+
 export const WritableLink = ({
   children,
-  class: className,
   href,
-}: {
-  children: Child;
-  class?: string;
-  href: string;
-}): JSX.Element => (
-  <SpanOrLink asSpan={isReadOnly()} class={className} href={href}>
+}: WritableLinkProps): JSX.Element => (
+  <SpanOrLink asSpan={isReadOnly()} href={href}>
     {children}
   </SpanOrLink>
 );
 
-export const WritableDangerLink = ({
+export const ParagraphLink = ({
   children,
+  class: className,
   href,
-}: {
-  children: Child;
-  href: string;
-}): JSX.Element => (
+}: WritableLinkProps & { class?: string }): JSX.Element => (
+  <p>
+    <a class={className} href={href}>
+      {children}
+    </a>
+  </p>
+);
+
+export const WritableParagraphLink = (
+  props: WritableLinkProps & { class?: string },
+): JSX.Element => (
   <WritableOnly>
-    <p>
-      <a class="danger" href={href}>
-        {children}
-      </a>
-    </p>
+    <ParagraphLink {...props} />
   </WritableOnly>
+);
+
+export const WritableDangerLink = (props: WritableLinkProps): JSX.Element => (
+  <WritableParagraphLink {...props} class="danger" />
 );

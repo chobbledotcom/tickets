@@ -16,6 +16,9 @@ export const DEFAULT_RUN_SHEET_BODY = `{% if day.bookings.size == 0 %}<p><em>{{ 
 {% if booking.address != "" %}<li><strong>{{ labels.address }}</strong> {{ booking.address }}{{ booking.maps_links }}</li>{% endif %}
 {% if booking.phone != "" %}<li class="delivery-phone"><strong>{{ labels.phone }}</strong> {{ booking.phone_links }}</li>{% endif %}
 {% if booking.token != "" %}<li><strong>{{ labels.token }}</strong> {{ booking.token }}</li>{% endif %}
+{% if booking.stock_summary != "" or booking.stock.size > 0 %}<li><strong>{{ labels.stock }}</strong> {{ booking.stock_summary }}{{ booking.stock_bulk_form }}{% if booking.stock.size > 0 %}<ul>
+{% for item in booking.stock %}<li><span>{{ item.sku }}{% if item.quantity > 1 %} ×{{ item.quantity }}{% endif %} ({{ item.location }}) — {{ item.status_label }}</span>{{ item.action_form }}</li>
+{% endfor %}</ul>{% endif %}</li>{% endif %}
 <li><ul>
 {% for leg in booking.legs %}<li class="delivery-leg{% if leg.done %} done{% endif %}"><span>{{ leg.label }}{% if leg.time != "" %} · {{ leg.time }}{% endif %} · {{ leg.agent }}</span>{{ leg.mark_form }}</li>
 {% endfor %}</ul></li>

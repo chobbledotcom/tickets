@@ -8,6 +8,7 @@ import {
   setLogisticsAssignments,
 } from "#db/logistics.ts";
 import type { AttendeeAnswerSet } from "#db/questions/attendee-answers/save.ts";
+import { stockGuardMessage } from "#db/stock/allocations/guards.ts";
 import { t } from "#i18n";
 import { saveAttendeeCreate } from "#routes/admin/attendee-create-save.ts";
 import { saveAttendeeEdit } from "#routes/admin/attendee-edit-save.ts";
@@ -69,6 +70,7 @@ const SAVE_ERRORS = {
   booking_changed: "error.booking_changed",
   capacity_exceeded: "attendee_form.error_capacity",
   no_lines: "attendee_form.error_no_lines",
+  stock_allocated: "error.stock_allocated",
   subscription_live: "error.subscription_live",
   tax_changed: "attendee_form.tax_changed",
 } as const;
@@ -85,7 +87,13 @@ const finishFormSave = async <Saved extends Record<string, unknown>>(
 ): Promise<SaveOutcome> => {
   if (!outcome.ok) {
     const { reason } = outcome;
-    return { ok: false, reason, saveError: t(SAVE_ERRORS[reason]) };
+    const message = t(SAVE_ERRORS[reason]);
+    return {
+      ok: false,
+      reason,
+      saveError:
+        reason === "stock_allocated" ? stockGuardMessage(message) : message,
+    };
   }
   const { attendeeId, message } = describe(outcome);
   await applyLogisticsPlan(attendeeId, logisticsPlan);

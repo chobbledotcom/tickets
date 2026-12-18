@@ -19,6 +19,10 @@ import {
 } from "#shared/public-page-deadline.ts";
 import { memoizeLast } from "#shared/remembered.ts";
 import { requireValue } from "#shared/required-value.ts";
+import {
+  type DateString,
+  parseDateStringOrThrow,
+} from "#shared/validation/date-string.ts";
 import { succeeds } from "#shared/validation/succeeds.ts";
 
 /** Pad a number to two digits */
@@ -65,6 +69,10 @@ export const todayInTz = (tz: string): string => {
   }
   return date;
 };
+
+/** Today's calendar date as a branded `DateString` in the given timezone. */
+export const todayDateInTz = (tz: string): DateString =>
+  parseDateStringOrThrow(todayInTz(tz), "the configured timezone's clock");
 
 /**
  * The epoch-ms instant of the START of a calendar day (00:00 local time) in

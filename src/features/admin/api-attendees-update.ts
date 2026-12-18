@@ -15,6 +15,7 @@ import {
   existingByKeyMap,
   loadExistingLines,
 } from "#db/attendees/atomic-update.ts";
+import { stockGuardMessage } from "#db/stock/allocations/guards.ts";
 import { withDecryptedAttendee } from "#routes/admin/attendees-route-helpers.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { ADMIN_API } from "#routes/auth.ts";
@@ -44,6 +45,8 @@ const REFUSALS: Record<AttendeeEditFailure, string> = {
     "The booking changed. Read the current dates and quantities before you try again.",
   capacity_exceeded: "Two lines book the same slot",
   no_lines: "Add at least one booking line",
+  stock_allocated:
+    "A line with active stock allocations cannot be removed, zeroed, or moved to different dates. Return or cancel its stock first.",
   subscription_live:
     "A line with a running subscription cannot be removed. Cancel the subscription first.",
   tax_changed:
@@ -84,7 +87,13 @@ const updateFromParsed = async (
     statusId: parsed.statusId,
     taxPlan,
   });
-  if (!saved.ok) return apiErrorResponse(REFUSALS[saved.reason]);
+  if (!saved.ok) {
+    return apiErrorResponse(
+      saved.reason === "stock_allocated"
+        ? stockGuardMessage(REFUSALS.stock_allocated)
+        : REFUSALS[saved.reason],
+    );
+  }
   const stored = requireValue(
     await loadAttendeeToUpdate(attendee.id),
     "Customer vanished after its update",

@@ -16,6 +16,8 @@ import {
 import { getAttendeeNamesByIds } from "#db/attendees/queries.ts";
 import type { DayRange } from "#db/capacity.ts";
 import { listingNamesByIds } from "#db/listings/records.ts";
+import { settingsRead } from "#db/settings/read.ts";
+import { readAttendeeActiveAllocations } from "#db/stock/allocations/reads.ts";
 import { requiredMapValue, unique } from "#fp";
 import {
   type AttendeeLogisticsTabData,
@@ -27,8 +29,8 @@ import {
   buildEditFormFromAttendee,
   getRenderListings,
   type LoadedAttendee,
-  loadPackagePaths,
 } from "#routes/admin/attendee-page-data.ts";
+import { intervalBounds } from "#shared/dates.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { AttendeeLogisticsPanel } from "#templates/admin/attendee-logistics-tab.tsx";
@@ -42,7 +44,7 @@ export const storedFormLines = async (entity: LoadedAttendee) => {
     entity.attendee,
     entity.existing,
     renderListings,
-    await loadPackagePaths(),
+    [],
   ).parsed.lines;
 };
 
@@ -91,23 +93,24 @@ const loadOtherAttendees = async (
 ): Promise<AttendeeLogisticsTabData["others"]> => {
   const intervals = bookedIntervals(entity);
   if (intervals.length === 0) return [];
-  const starts = intervals.map((interval) => interval.startAt).toSorted();
-  const ends = intervals.map((interval) => interval.endAt).toSorted();
+  const { end, start } = intervalBounds(
+    intervals,
+    (interval) => interval.startAt,
+    (interval) => interval.endAt,
+  );
   const rows = (
-    await getOverlappingBookings(
-      entity.attendee.id,
-      requireValue(starts[0], "Booked intervals are non-empty"),
-      requireValue(ends.at(-1), "Booked intervals are non-empty"),
-    )
+    await getOverlappingBookings(entity.attendee.id, start, end)
   ).filter((row) => overlapsAnyInterval(intervals, row));
   if (rows.length === 0) return [];
-  const names = await getAttendeeNamesByIds(
-    unique(rows.map((row) => row.attendee_id)),
-    await requireRequestPrivateKey(),
-  );
-  const namesByListing = await listingNamesByIds(
-    unique(rows.map((row) => row.listing_id)),
-  );
+  const loadNames = async () =>
+    getAttendeeNamesByIds(
+      unique(rows.map((row) => row.attendee_id)),
+      await requireRequestPrivateKey(),
+    );
+  const [names, namesByListing] = await Promise.all([
+    loadNames(),
+    listingNamesByIds(unique(rows.map((row) => row.listing_id))),
+  ]);
   return rows.map((row: OverlappingBooking) => ({
     attendeeId: row.attendee_id,
     endAt: row.end_at,
@@ -120,21 +123,34 @@ const loadOtherAttendees = async (
   }));
 };
 
+const loadLogisticsData = async (entity: LoadedAttendee) => {
+  if (!settingsRead.features.logistics) return;
+  return buildAttendeeLogisticsData(
+    await storedFormLines(entity),
+    entity.attendee,
+  );
+};
+
 /** Build the panel data from stored (GET) or submitted (failed POST) values. */
 export const buildLogisticsTabData = async (
   entity: LoadedAttendee,
   values: LogisticsFormValues,
   errors: LogisticsFormErrors,
-): Promise<AttendeeLogisticsTabData> => ({
-  attendee: entity.attendee,
-  logistics: await buildAttendeeLogisticsData(
-    await storedFormLines(entity),
-    entity.attendee,
-  ),
-  others: await loadOtherAttendees(entity),
-  values,
-  ...errors,
-});
+): Promise<AttendeeLogisticsTabData> => {
+  const [logistics, others, stockAllocations] = await Promise.all([
+    loadLogisticsData(entity),
+    loadOtherAttendees(entity),
+    readAttendeeActiveAllocations(entity.attendee.id),
+  ]);
+  return {
+    attendee: entity.attendee,
+    logistics,
+    others,
+    stockAllocations,
+    values,
+    ...errors,
+  };
+};
 
 /** Build the Logistics tab's panel for the entity page (GET path). */
 export const loadLogisticsPanel = async (

@@ -33,10 +33,12 @@
 \* checker explores every permitted order of steps, not one workflow.
 EXTENDS Apalache, Integers, StockCommandRules, StockItemCommandsData
 
-\* scripts/verify-models/stock-item-commands.ts supplies CommandFacts. It runs
+\* scripts/verify-models/stock/item-commands.ts supplies CommandFacts. It runs
 \* the production commands on the production schema: transitionStockItem for
 \* a status event, stockItemWrites.update for a save and for a move, and
 \* deleteStockItem for a delete.
+\* The producer reserves items through allocateStockToBooking. An operator
+\* cannot reserve or release an item through a status event.
 \* Observed: each fact holds the verdict of one command, and the status, the
 \* revision, and the count of history rows that the database held before and
 \* after it. It also holds the location of the item, and the kind, the two
@@ -70,7 +72,7 @@ Statuses == {
 }
 \* @type: Set(Str);
 Events == {
-  "reserve", "release", "check_out", "check_in", "dispatch_transfer",
+  "check_out", "check_in", "dispatch_transfer",
   "arrive", "start_maintenance", "finish_maintenance", "report_damaged",
   "report_missing", "retire"
 }
@@ -85,16 +87,15 @@ TypeOK ==
 \* event, so no move starts there.
 \* @type: Set(<<Str, Str, Str>>);
 Moves == {
-  <<"available", "reserve", "reserved">>,
   <<"available", "check_out", "checked_out">>,
   <<"available", "dispatch_transfer", "in_transit">>,
   <<"available", "start_maintenance", "maintenance">>,
   <<"available", "report_damaged", "damaged">>,
   <<"available", "report_missing", "missing">>,
   <<"available", "retire", "retired">>,
-  <<"reserved", "release", "available">>,
   <<"reserved", "check_out", "checked_out">>,
   <<"reserved", "dispatch_transfer", "in_transit">>,
+  <<"reserved", "start_maintenance", "maintenance">>,
   <<"reserved", "report_damaged", "damaged">>,
   <<"reserved", "report_missing", "missing">>,
   <<"checked_out", "check_in", "available">>,
@@ -178,6 +179,8 @@ WrittenHistory(fact) ==
 OwnVerdict(fact) ==
   IF fact.action = "move" /\ fact.beforeStatus \notin Movable
   THEN "not_movable"
+  ELSE IF fact.beforeStatus = "reserved" /\ fact.action \in {"check_out", "dispatch_transfer"}
+  THEN "has_active_allocations"
   ELSE IF fact.action = "retire" /\ fact.beforeLinked
   THEN "has_kit_links"
   ELSE IF fact.action = "attach" /\ fact.beforeStatus = "retired"

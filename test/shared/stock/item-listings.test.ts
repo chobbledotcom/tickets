@@ -6,7 +6,7 @@ import * as v from "valibot";
 import { FormParams } from "#shared/form-data.ts";
 import {
   AttachItemListingBodySchema,
-  attachableListingChoices,
+  attachableListingChoicesFor,
   attachItemListingRefusalOrNull,
   readLinkTargetForm,
   STOCK_ITEM_LISTING_FAILURE_STATUS,
@@ -80,7 +80,7 @@ describe("stock item listing link rules", () => {
     });
   });
 
-  describe("attachableListingChoices", () => {
+  describe("attachableListingChoicesFor", () => {
     it("keeps only listings not already linked to the item", () => {
       const listings = [
         { id: 1, name: "Weekend" },
@@ -88,13 +88,19 @@ describe("stock item listing link rules", () => {
         { id: 3, name: "Workshop" },
       ];
       expect(
-        attachableListingChoices(listings, new Set([2])).map((l) => l.id),
-      ).toEqual([1, 3]);
+        attachableListingChoicesFor(listings, [{ listingId: 2 }]).map(
+          (l) => l.id,
+        ),
+      ).toEqual([3, 1]);
+      expect(
+        attachableListingChoicesFor(undefined, [{ listingId: 2 }]),
+      ).toEqual([]);
     });
   });
 
-  it("validates create, update, and row wire schemas through MAX_SAFE_INTEGER", () => {
+  it("validates create, update, and row wire schemas with bounded quantities", () => {
     const maximum = Number.MAX_SAFE_INTEGER;
+    const maxQty = 10_000;
     expect(v.parse(AttachItemListingBodySchema, { listing_id: 3 })).toEqual({
       listing_id: 3,
       quantity_required: 1,
@@ -102,12 +108,12 @@ describe("stock item listing link rules", () => {
     expect(
       v.parse(AttachItemListingBodySchema, {
         listing_id: maximum,
-        quantity_required: maximum,
+        quantity_required: maxQty,
       }),
-    ).toEqual({ listing_id: maximum, quantity_required: maximum });
+    ).toEqual({ listing_id: maximum, quantity_required: maxQty });
     expect(
-      v.parse(UpdateItemListingBodySchema, { quantity_required: maximum }),
-    ).toEqual({ quantity_required: maximum });
+      v.parse(UpdateItemListingBodySchema, { quantity_required: maxQty }),
+    ).toEqual({ quantity_required: maxQty });
     expect(
       v.parse(StockItemListingRowSchema, {
         listing_id: 3,
@@ -119,6 +125,8 @@ describe("stock item listing link rules", () => {
       expect(v.is(AttachItemListingBodySchema, { listing_id: invalid })).toBe(
         false,
       );
+    }
+    for (const invalid of [-1, 0, 1.5, maxQty + 1]) {
       expect(
         v.is(AttachItemListingBodySchema, {
           listing_id: 1,

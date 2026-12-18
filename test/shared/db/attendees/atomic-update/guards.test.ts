@@ -133,7 +133,7 @@ describeWithEnv("db > attendees > atomic edit guards", { db: true }, () => {
     ).toEqual({ end_at: line.booking.end_at, quantity: 1 });
   });
 
-  it("refuses a replacement in the same slot at the update and delete guards", async () => {
+  it("refuses a replacement in the same slot on preserve, update or delete", async () => {
     const { listing1, listing2 } = await twoListings();
     const { attendee, blob, existing } = await bookForEdit(listing1, {
       name: "Original",
@@ -142,6 +142,7 @@ describeWithEnv("db > attendees > atomic edit guards", { db: true }, () => {
     const [line] = existing;
     if (!line) throw new Error("Expected one booking");
     for (const desired of [
+      [keepLine(listing1.id, line.key)],
       [keepLine(listing1.id, line.key, { quantity: 2 })],
       [addLine(listing2.id)],
     ]) {

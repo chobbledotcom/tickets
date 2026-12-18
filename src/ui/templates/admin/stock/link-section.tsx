@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * Shared section and column helpers for stock link panels (linked listings,
  * kit accessories, and a listing's Stock tab).
@@ -16,29 +17,29 @@ import {
   type TableDefinition,
 } from "#shared/tables/definition.ts";
 import { recordLinkColumn } from "#templates/admin/resource-pages.tsx";
-import { wordColumn } from "#templates/admin/stock/shared.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { Panel } from "#templates/components/dashboard.tsx";
+import {
+  blankThenIdOptions,
+  SelectField,
+} from "#templates/components/select-field.tsx";
 import { renderTable } from "#templates/components/table.tsx";
-import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
+import {
+  translatedTableColumn,
+  wordColumn,
+} from "#templates/components/translated-table-column.ts";
 
 /** One stock item choice offered by an Attach dropdown. */
 export type StockItemChoice = Pick<StockItem, "id" | "name" | "sku">;
 
-/** Format one stock item option in an Attach dropdown. */
-export const formatStockItemChoice = ({ name, sku }: StockItemChoice): string =>
-  [sku, name].join(" — ");
+const quantityRequiredColumn: TableColumn<{
+  readonly quantityRequired: number;
+}> = translatedTableColumn("stock.kit.quantity_required", (row) =>
+  String(row.quantityRequired),
+);
 
-/** One table column showing a link's required quantity. */
-export const quantityRequiredColumn = <Row,>(
-  quantityOf: (row: Row) => number,
-): TableColumn<Row> =>
-  translatedTableColumn("stock.kit.quantity_required", (row) =>
-    String(quantityOf(row)),
-  );
-
-export const stockIdentityColumns = <
+const stockIdentityColumns = <
   Row extends Pick<StockMemberSummary, "name" | "sku">,
 >(
   idOf: (row: Row) => number,
@@ -47,19 +48,96 @@ export const stockIdentityColumns = <
   recordLinkColumn("common.name", "stockItem", idOf, (row) => row.name),
 ];
 
-/** Linked stock shows the quantity that the parent needs. */
-export const stockMemberColumns = <
-  Row extends StockMemberSummary & { readonly quantityRequired: number },
->(): TableColumn<Row>[] => [
-  ...stockIdentityColumns<Row>((row) => row.itemId),
-  wordColumn("stock.item.status", "stock.item_status", "status"),
-  translatedTableColumn("stock.item.location", (row) => row.locationPath),
-  quantityRequiredColumn((row) => row.quantityRequired),
+const locationColumn: TableColumn<Pick<StockMemberSummary, "locationPath">> =
+  translatedTableColumn("stock.item.location", (row) => row.locationPath);
+
+const itemStatusColumn: TableColumn<Pick<StockMemberSummary, "status">> =
+  wordColumn("stock.item.status", "stock.item_status", "status");
+
+type StockRowCore = Pick<
+  StockMemberSummary,
+  "locationPath" | "name" | "sku" | "status"
+>;
+
+/** Identity, location, status, and quantity columns shared by stock item lists
+ *  and pool member tables. */
+export const stockItemSummaryColumns: readonly TableColumn<
+  StockRowCore & { readonly id: number; readonly quantity: number }
+>[] = [
+  ...stockIdentityColumns<StockRowCore & { readonly id: number }>(
+    (row) => row.id,
+  ),
+  locationColumn,
+  itemStatusColumn,
+  translatedTableColumn("stock.item.quantity", (row) => row.quantity),
 ];
+
+/** Linked stock shows the quantity that the parent needs. */
+export const stockMemberColumns: readonly TableColumn<
+  StockMemberSummary & { readonly quantityRequired: number }
+>[] = [
+  ...stockIdentityColumns<StockMemberSummary>((row) => row.itemId),
+  itemStatusColumn,
+  locationColumn,
+  quantityRequiredColumn,
+];
+
+/** Linked record name link plus required quantity columns for link tables. */
+export const namedLinkColumns = <
+  Row extends { readonly quantityRequired: number },
+>(
+  labelKey: string,
+  route: Parameters<typeof recordLinkColumn>[1],
+  idOf: (row: Row) => number,
+  nameOf: (row: Row) => string,
+): TableColumn<Row>[] => [
+  recordLinkColumn(labelKey, route, idOf, nameOf),
+  quantityRequiredColumn,
+];
+
+/** Props shared by tables that fall back to an empty-state paragraph. */
+export type TableRowsProps<Row> = {
+  readonly rows: readonly Row[];
+  readonly table: TableDefinition<Row>;
+};
+
+/** Render `table` when `rows` is non-empty, or a translated empty paragraph. */
+export const TableOrEmpty = <Row,>({
+  emptyKey,
+  rows,
+  table,
+}: TableRowsProps<Row> & { readonly emptyKey: string }): JSX.Element =>
+  rows.length === 0 ? <p>{t(emptyKey)}</p> : renderTable(table, rows);
+
+/** Render a `Panel` containing a table (flush when rows exist) or empty copy. */
+export const TablePanel = <Row,>({
+  emptyKey,
+  rows,
+  table,
+  titleKey,
+}: TableRowsProps<Row> & {
+  readonly emptyKey?: string;
+  readonly titleKey: string;
+}): JSX.Element => (
+  <Panel flush={rows.length > 0} title={t(titleKey)}>
+    {emptyKey === undefined ? (
+      renderTable(table, rows)
+    ) : (
+      <TableOrEmpty emptyKey={emptyKey} rows={rows} table={table} />
+    )}
+  </Panel>
+);
+
+/** Build a table that appends `action` only when the site is writable. */
+export const defineWritableActionTable = <Row,>(
+  columns: readonly TableColumn<Row>[],
+  action: TableColumn<Row>,
+): TableDefinition<Row> =>
+  defineTable(isReadOnly() ? columns : [...columns, action]);
 
 /** A read-only relationship table retains the record links but has no Detach column. */
 export const stockLinkTable = <Row,>(
-  columns: TableColumn<Row>[],
+  columns: readonly TableColumn<Row>[],
   detach: TableColumn<Row>,
 ) => {
   const read = defineTable(columns);
@@ -101,29 +179,31 @@ export const LinkSection = <Row, Choice extends LinkOptionChoice>({
   labels,
   rows,
   table,
-}: {
+}: TableRowsProps<Row> & {
   attachAction: string;
   children?: JSX.Element;
   choices: readonly Choice[];
   extraFields?: JSX.Element;
   formatChoice?: (choice: Choice) => string;
   labels: LinkSectionLabels;
-  rows: readonly Row[];
-  table: TableDefinition<Row>;
 }): JSX.Element => (
   <Panel title={t(labels.heading)}>
     {children}
-    {rows.length === 0 ? <p>{t(labels.emptyKey)}</p> : renderTable(table, rows)}
+    <TableOrEmpty emptyKey={labels.emptyKey} rows={rows} table={table} />
     {choices.length === 0 ? null : (
       <AdminPostForm action={attachAction} layout="inline">
         <label>
           {t(labels.choiceLabel)}
-          <select name={labels.choiceFieldName} required>
-            <option value="">{t(labels.choosePrompt)}</option>
-            {choices.map((choice) => (
-              <option value={choice.id}>{formatChoice(choice)}</option>
-            ))}
-          </select>
+          <SelectField
+            name={labels.choiceFieldName}
+            options={blankThenIdOptions(
+              t(labels.choosePrompt),
+              choices,
+              formatChoice,
+            )}
+            required
+            value=""
+          />
         </label>
         <label>
           {t("stock.kit.quantity_required")}

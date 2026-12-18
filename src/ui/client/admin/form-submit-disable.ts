@@ -18,6 +18,7 @@ import {
 } from "./loading-rules.ts";
 
 const NAV_LOADING_ATTR = "data-nav-loading";
+const SUBMITTING_ATTR = "data-submitting";
 
 const whenNotPrevented = (event: Event, run: () => void): void => {
   requestAnimationFrame(() => {
@@ -51,7 +52,16 @@ export const initFormSubmitDisable = (): void => {
   document.addEventListener("submit", (event) => {
     const form = event.target;
     if (!isPostForm(form)) return;
-    whenNotPrevented(event, () => {
+    if (form.hasAttribute(SUBMITTING_ATTR)) {
+      event.preventDefault();
+      return;
+    }
+    form.setAttribute(SUBMITTING_ATTR, "true");
+    requestAnimationFrame(() => {
+      if (event.defaultPrevented) {
+        form.removeAttribute(SUBMITTING_ATTR);
+        return;
+      }
       const submitter = submitButtonFor(form, event);
       form.setAttribute("aria-busy", "true");
       submitter?.setAttribute("aria-busy", "true");
@@ -64,6 +74,7 @@ export const initFormSubmitDisable = (): void => {
   window.addEventListener("pageshow", (event) => {
     if (!event.persisted) return;
     for (const form of document.querySelectorAll('form[method="POST" i]')) {
+      form.removeAttribute(SUBMITTING_ATTR);
       form.removeAttribute("aria-busy");
       for (const busy of form.querySelectorAll('[aria-busy="true"]')) {
         busy.removeAttribute("aria-busy");

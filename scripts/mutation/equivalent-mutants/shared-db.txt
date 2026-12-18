@@ -55,7 +55,7 @@ src/shared/db/attendees/create.ts::finishAttendeeWrite.attendees.statusId~0l3a3o
 
 # IncompleteBooking never leaves writeWithCreationWork. Its catch uses the
 # class identity and returns null, so no caller can read the error name.
-src/shared/db/attendees/create-batch.ts::IncompleteBooking~03v6osk  IncompleteBooking → "" audited:1nbcyvu # the internal error is caught by instanceof before its name can be observed
+src/shared/db/attendees/create-batch.ts::IncompleteBooking~03v6osk  IncompleteBooking → "" audited:158gi7e # The catch checks only the class, not its name.
 
 # The image-use collection calls only next and nextMany. These operations read
 # the table and scope fields, but they do not read the key field.

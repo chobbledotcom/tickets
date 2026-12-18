@@ -361,6 +361,12 @@ export const getAttendeeNamesByIds = async (
   ids: number[],
   privateKey: CryptoKey,
 ): Promise<Map<number, string>> =>
+  decryptAttendeeNames(await readRows(sealedContactsOf(ids)), privateKey);
+
+export const decryptAttendeeNames = async (
+  rows: { id: number; piiBlob: string }[],
+  privateKey: CryptoKey,
+): Promise<Map<number, string>> =>
   new Map(
     await mapConcurrent(
       CRYPTO_CONCURRENCY,
@@ -370,7 +376,7 @@ export const getAttendeeNamesByIds = async (
           // A stored attendee always holds owner-key ciphertext.
           (await decryptPiiBlob(piiBlob as OwnerKeyEncrypted, privateKey)).name,
         ] as const,
-    )(await readRows(sealedContactsOf(ids))),
+    )(rows),
   );
 
 /** Bounded id → kind lookup for attendee-linked admin surfaces. Empty ids ⇒

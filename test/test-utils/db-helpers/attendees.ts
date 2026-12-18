@@ -253,19 +253,18 @@ const attendeeLineInput = ({
  * body: `{ name: "X", ...attendeeLineFields([{ eventId: 5, quantity: 1 }]) }`. */
 export const attendeeLineFields = (
   lines: AttendeeLineInput[],
-): Record<string, string> => {
-  const fields: Record<string, string> = {};
-  for (const [index, line] of lines.entries()) {
-    fields[`lineListing${index}`] = String(line.eventId);
-    fields[`qty${index}`] = String(line.quantity);
-    fields[`lineKey${index}`] = line.key ?? "";
-    if (line.noQuantity) fields[`noqty${index}`] = "1";
-    if ((line.packageGroupId ?? 0) > 0 && !line.key) {
-      fields[`linePackage${index}`] = String(line.packageGroupId);
-    }
-  }
-  return fields;
-};
+): Record<string, string> =>
+  Object.fromEntries(
+    lines.flatMap((line, index): (readonly [string, string])[] => [
+      [`lineListing${index}`, String(line.eventId)],
+      [`qty${index}`, String(line.quantity)],
+      [`lineKey${index}`, line.key ?? ""],
+      ...(line.noQuantity ? ([[`noqty${index}`, "1"]] as const) : []),
+      ...((line.packageGroupId ?? 0) > 0 && !line.key
+        ? ([[`linePackage${index}`, String(line.packageGroupId)]] as const)
+        : []),
+    ]),
+  );
 
 export const buildAttendeeEditForm = async (
   attendeeId: number,

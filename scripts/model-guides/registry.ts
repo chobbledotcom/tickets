@@ -25,6 +25,8 @@ import {
 import { modelRules } from "#scripts/model-guides/guides/rules.ts";
 import { sealedOrder } from "#scripts/model-guides/guides/sealed-order.ts";
 import { serviceCostLifecycle } from "#scripts/model-guides/guides/service-cost.ts";
+import { stockAllocations } from "#scripts/model-guides/guides/stock-allocations.ts";
+import { stockBookingGuards } from "#scripts/model-guides/guides/stock-booking-guards.ts";
 import { stockRecordExtras } from "#scripts/model-guides/guides/stock-extras.ts";
 import {
   stockCommandRules,
@@ -34,6 +36,7 @@ import { stockKitLinks } from "#scripts/model-guides/guides/stock-kit-links.ts";
 import { stockLinkRules } from "#scripts/model-guides/guides/stock-link-rules.ts";
 import { stockListingLinks } from "#scripts/model-guides/guides/stock-listing-links.ts";
 import { stockLocationCommands } from "#scripts/model-guides/guides/stock-locations.ts";
+import { stockSupplyConservation } from "#scripts/model-guides/guides/stock-supply-conservation.ts";
 import { subscriptionCancellation } from "#scripts/model-guides/guides/subscriptions-cancellation.ts";
 import {
   subscriptionCheckout,
@@ -67,6 +70,8 @@ const GUIDE_BY_MODULE = {
   ServiceCostLifecycle: serviceCostLifecycle,
   SharedGroupCapacity: sharedGroupCapacity,
   SquareLinkEnd: squareLinkEnd,
+  StockAllocations: stockAllocations,
+  StockBookingGuards: stockBookingGuards,
   StockCommandRules: stockCommandRules,
   StockItemCommands: stockItemCommands,
   StockKitLinks: stockKitLinks,
@@ -74,6 +79,7 @@ const GUIDE_BY_MODULE = {
   StockListingLinks: stockListingLinks,
   StockLocationCommands: stockLocationCommands,
   StockRecordExtras: stockRecordExtras,
+  StockSupplyConservation: stockSupplyConservation,
   SubscriptionCancellation: subscriptionCancellation,
   SubscriptionCheckout: subscriptionCheckout,
   SubscriptionLifecycle: subscriptionLifecycle,

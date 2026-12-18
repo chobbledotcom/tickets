@@ -25,9 +25,7 @@ const EMPTY_CAP_DIM = {
   used: 0,
 };
 
-export const EMPTY_LOCATION_CAPACITY: v.InferOutput<
-  typeof LocationCapacitySchema
-> = {
+const EMPTY_LOCATION_CAPACITY: v.InferOutput<typeof LocationCapacitySchema> = {
   footprint_cm2: EMPTY_SPACE,
   item_count: 0,
   total_quantity: 0,
@@ -69,6 +67,7 @@ export type ResourceKind =
   | "listing"
   | "location"
   | "page"
+  | "pool"
   | "review";
 
 export type AnyRow = Record<string, unknown> & { id: number; name: string };
@@ -111,13 +110,18 @@ export const seedRowBuilders = (
   dropReviewGroupLink: boolean | undefined,
 ): Record<ResourceKind, (id: number, body: JsonBody) => AnyRow> => ({
   attendee: (id, body) => {
-    const [line] = body.lines as { listingId: number }[];
+    const [line] = body.lines as {
+      date?: string;
+      listingId: number;
+      quantity: number;
+    }[];
     return {
+      date: line!.date ?? null,
       email: body.email as string,
       id,
       listing_id: line!.listingId,
       name: body.name as string,
-      quantity: 1,
+      quantity: line!.quantity,
     };
   },
   attribute: (id, body) => ({
@@ -179,6 +183,7 @@ export const seedRowBuilders = (
     attribute_option_ids: [],
     height_mm: null,
     length_mm: null,
+    pool_id: null,
     width_mm: null,
     ...body,
     id,
@@ -223,6 +228,10 @@ export const seedRowBuilders = (
     name: body.name as string,
     parent: null,
     slug: body.slug as string,
+  }),
+  pool: (id, body) => ({
+    id,
+    name: body.name as string,
   }),
   review: (id, body) => ({
     date: body.date as string,

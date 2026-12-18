@@ -23,6 +23,12 @@ import {
   STAFF_ADMIN_LEVELS,
 } from "#types";
 
+/** A route gated by the warehouse admin feature flag. */
+const warehouseRoute = <const Pattern extends string>(pattern: Pattern) => ({
+  feature: "warehouse" as const,
+  pattern,
+});
+
 /** A route open to content admins in an area whose default is staff. */
 const contentRoute = <const Pattern extends string>(pattern: Pattern) => ({
   audience: CONTENT_ADMIN_LEVELS,
@@ -96,6 +102,10 @@ export const AREAS_A_L = {
         "/admin/attendees/:attendeeId/refresh-payment",
       ),
       attendeeResend: "/admin/attendees/:attendeeId/resend-notification",
+      attendeeStock: warehouseRoute("/admin/attendees/:attendeeId/stock"),
+      attendeeStockAllocate: warehouseRoute(
+        "/admin/attendees/:attendeeId/stock/allocate",
+      ),
       listingAttendeeAdd: "/admin/listing/:listingId/attendee",
       listingAttendeeCheckin: openInReadOnly(
         "/admin/listing/:listingId/attendee/:attendeeId/checkin",
@@ -248,6 +258,7 @@ export const AREAS_A_L = {
     },
     write: {
       deliveriesMark: openInReadOnly("/admin/deliveries/mark"),
+      deliveriesStock: warehouseRoute("/admin/deliveries/stock"),
     },
   },
   // The group-wide actions the group page's Actions tab links to. Each writes
@@ -375,7 +386,8 @@ export const AREAS_A_L = {
       },
       listingReactivate: "/admin/listing/:id/reactivate",
       listingRecalculate: "/admin/listings/recalculate/:listingId",
-      listingStock: "/admin/listing/:id/stock",
+      listingStock: warehouseRoute("/admin/listing/:id/stock"),
+      listingStockPoolAttach: warehouseRoute("/admin/listing/:id/stock/pools"),
     },
   },
   ...onePageAreas(OWNER_AUDIENCE, {

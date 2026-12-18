@@ -1,9 +1,6 @@
 /** Admin servicing-event route shell. */
 
-import {
-  getServicingCosts,
-  type ServicingCostRecord,
-} from "#db/attendees/service-cost-legs.ts";
+import { getServicingCosts } from "#db/attendees/service-cost-legs.ts";
 import {
   type CostEditResult,
   isServiceCostRefusal,
@@ -26,7 +23,7 @@ import {
 import { StaleServicingEditError } from "#db/attendees/servicing-rules.ts";
 import { getAllListings, listingNamesByIds } from "#db/listings/records.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { mapNotNullish, unique } from "#fp";
+import { fieldById } from "#fp";
 import { t } from "#i18n";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import {
@@ -105,9 +102,7 @@ const renderEdit = async (
     getServicingCosts(event.id),
   ]);
   const listings = listingsForServicingEdit(allListings, event);
-  const costListingNames = await listingNamesByIds(
-    unique(mapNotNullish((cost: ServicingCostRecord) => cost.listingId)(costs)),
-  );
+  const costListingNames = fieldById("name")(allListings);
   return renderServicingPage({
     costListingNames,
     costs,
@@ -132,16 +127,22 @@ const handleServicingListGet: TypedRouteHandler<"GET /admin/servicing"> =
     return renderServicingList(session, events, listings);
   });
 
+const editPageResponse = async (
+  id: number,
+  session: AuthSession,
+): Promise<Response> => {
+  const event = await getServicingEvent(id);
+  if (!event) return notFoundResponse();
+  return htmlResponse(await renderEdit(event, session));
+};
+
 const handleServicingGet: TypedRouteHandler<"GET /admin/servicing/:id"> = (
   request,
   { id },
 ) =>
-  pageGuardAt("/admin/servicing/:id")(request, async (session) => {
+  pageGuardAt("/admin/servicing/:id")(request, (session) => {
     applyFlash(request);
-    const event = await getServicingEvent(id);
-    return event
-      ? htmlResponse(await renderEdit(event, session))
-      : notFoundResponse();
+    return editPageResponse(id, session);
   });
 
 /** Render the captured form in this request. A redirect can reach another isolate. */

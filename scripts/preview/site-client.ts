@@ -12,6 +12,7 @@ import {
 } from "#scripts/http-session.ts";
 import type { AdminApiTransport } from "#shared/admin-api-client.ts";
 import { decodeHtmlEntities } from "#shared/html-entities.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 /** What one request gave back. `location` is null when the answer names no
  * address. */
@@ -23,7 +24,7 @@ export type Fields = Record<string, string | null>;
 
 /** What one JSON request gave back. The body is parsed JSON, or null when the
  * site answered with no body. */
-export type JsonAnswer = { body: unknown; status: number };
+type JsonAnswer = { body: unknown; status: number };
 
 export interface SiteClient {
   /** Read the CSRF token from a form on the page at `path`. */
@@ -39,8 +40,14 @@ export interface SiteClient {
   /** Open `path`, find the form with this `action` on it, and send it. The
    * action defaults to `path`. */
   submit(path: string, fields: Fields, action?: string): Promise<Page>;
-  /** Find the form with `action` in already-fetched `html`, and send it. */
-  submitHtml(html: string, fields: Fields, action: string): Promise<Page>;
+  /** Send the form in `html`. Extra entries add choices to a checkbox group
+   * without a change to the choices that the form already holds. */
+  submitHtml(
+    html: string,
+    fields: Fields,
+    action: string,
+    ...extra: [string, string][]
+  ): Promise<Page>;
 }
 
 /** The owner session sends the CSRF token only on writes. */
@@ -113,6 +120,20 @@ export const formEntriesOrNull = (
   return form === null ? null : inputEntries(form);
 };
 
+/** The entries for the form with `action`, throwing if the page lacks it. */
+export const formEntries = (html: string, action: string): [string, string][] =>
+  requireValue(formEntriesOrNull(html, action), `No form for ${action}.`);
+
+/** Fetch an HTML page and throw unless the site answers 200. */
+export const readPage = async (
+  client: SiteClient,
+  path: string,
+): Promise<string> => {
+  const { html, status } = await client.get(path);
+  if (status !== 200) throw new Error(`Cannot open ${path} (${status}).`);
+  return html;
+};
+
 /** The decoded CSRF token from an input on `html`, or null when absent. */
 export const csrfTokenOrNull = (html: string): string | null => {
   const tag = (html.match(INPUT_PATTERN) ?? []).find(
@@ -134,15 +155,21 @@ export const createSiteClient = (origin: string, send: Send): SiteClient => {
     };
   };
 
-  const submitHtml: SiteClient["submitHtml"] = (html, fields, action) => {
+  const submitHtml: SiteClient["submitHtml"] = (
+    html,
+    fields,
+    action,
+    ...extra
+  ) => {
     const form = formWithAction(html, action);
     if (/<form\b[^>]*\senctype="multipart\/form-data"/i.test(form)) {
       throw new Error(`The form with action "${action}" needs multipart.`);
     }
     return request(action, {
-      body: new URLSearchParams(
-        applyFormFields(inputEntries(form), fields),
-      ).toString(),
+      body: new URLSearchParams([
+        ...applyFormFields(inputEntries(form), fields),
+        ...extra,
+      ]).toString(),
       headers: { "content-type": "application/x-www-form-urlencoded" },
       method: "POST",
     });

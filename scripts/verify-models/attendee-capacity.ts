@@ -14,7 +14,7 @@ import {
   lineStatementFor,
 } from "#db/attendees/atomic-update.ts";
 import type { StoredBooking } from "#db/attendees/booking-review.ts";
-import { notNullGuardFailureAt } from "#db/query.ts";
+import { isBookingWriteGuardFailure } from "#db/guarded-writes.ts";
 import { withCleanup } from "#scripts/cleanup.ts";
 import {
   type BatchFact,
@@ -137,7 +137,7 @@ const batchFactFor = async (scenario: Scenario): Promise<BatchFact> => {
     const commits = await outcomeOf(async () => {
       await client.batch(writes, "write");
       return true;
-    }, [[notNullGuardFailureAt("listing_attendees.listing_id"), false]]);
+    }, [[isBookingWriteGuardFailure, false]]);
     const after = await storedTotals(client);
     return observedBatch(
       scenario.tag,

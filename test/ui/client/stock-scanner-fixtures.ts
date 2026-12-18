@@ -59,6 +59,36 @@ export const SCAN_EXTRA = {
   status: "available",
 };
 
+export const SCAN_PARTIAL = {
+  ...SCAN_SPK,
+  code: "PART-1",
+  id: 20,
+  name: "Cables",
+};
+
+export const SCAN_OVERFLOW = {
+  ...SCAN_SPK,
+  code: "OVF-1",
+  id: 21,
+  name: "Big kit",
+  status: "checked_out",
+};
+
+export const TRANSITION_RESPONSE = (replayed: boolean) => ({
+  item: {
+    id: 10,
+    location_id: 1,
+    name: "Speaker",
+    quantity: 1,
+    revision: 3,
+    sku: "SPK-1",
+    status: "checked_out",
+    tracking_mode: "unit",
+    weight_g: 500,
+  },
+  replayed,
+});
+
 export const makeQrImage = (text: string): ImageData => {
   const modules = encode(text, { border: 2 }).data;
   const scale = 4;
@@ -75,8 +105,8 @@ export const makeQrImage = (text: string): ImageData => {
 };
 
 export const CAP = (
-  overloaded = false,
-  maxWeight: number | null = 1000,
+  overloaded: boolean,
+  maxWeight: number | null,
   maxVolume: number | null = 500,
 ) => ({
   footprint_cm2: {
@@ -121,8 +151,11 @@ export const ITEM_INSPECT = (overrides: Record<string, unknown> = {}) => ({
       status: "available",
     },
   ],
+  allocated_quantity: 0,
   allowed_events: ["check_out", "report_missing"],
   attributes: [{ attribute_name: "Colour", option_text: "Black" }],
+  checked_out_quantity: 0,
+  held_quantity: 0,
   item: {
     attribute_option_ids: [],
     description: "",
@@ -132,6 +165,7 @@ export const ITEM_INSPECT = (overrides: Record<string, unknown> = {}) => ({
     length_mm: null,
     location_id: 1,
     name: "Speaker",
+    pool_id: null,
     quantity: 1,
     revision: 2,
     scan_token: "1234567890123456789012",
@@ -174,14 +208,81 @@ export const ITEM_INSPECT = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-export const LOC_INSPECT = (id = 2, path = "B2") => ({
+export const PARTIAL_BLOCKED_INSPECT = () => {
+  const base = ITEM_INSPECT();
+  return {
+    ...base,
+    checked_out_quantity: 3,
+    item: {
+      ...base.item,
+      id: 20,
+      name: "Cables",
+      quantity: 5,
+      sku: "PART-1",
+      tracking_mode: "bulk",
+    },
+    kit_summary: {
+      ...base.kit_summary,
+      readiness: {
+        ...base.kit_summary.readiness,
+        blocking: [
+          {
+            available_quantity: 0,
+            item_id: 9,
+            name: "Cable",
+            reason: "status",
+            required_quantity: 1,
+            sku: "CAB-1",
+            status: "missing",
+          },
+          {
+            available_quantity: 2,
+            item_id: 11,
+            name: "XLR",
+            reason: "short_quantity",
+            required_quantity: 4,
+            sku: "XLR-1",
+            status: "available",
+          },
+        ],
+        kind: "incomplete",
+        ready: 0,
+        total: 2,
+      },
+    },
+  };
+};
+
+export const OVERFLOW_OUT_INSPECT = () => {
+  const base = ITEM_INSPECT();
+  return {
+    ...base,
+    checked_out_quantity: 1,
+    item: {
+      ...base.item,
+      id: 21,
+      name: "Big kit",
+      sku: "OVF-1",
+      status: "checked_out",
+    },
+    kit_summary: {
+      ...base.kit_summary,
+      readiness: {
+        ...base.kit_summary.readiness,
+        kind: "quantity_overflow",
+      },
+    },
+  };
+};
+
+export const LOC_INSPECT = () => ({
   allowed_events: ["mark_full", "retire"],
   capacity: CAP(false, 1000),
   expected_items: [
     {
       id: 10,
-      location_id: id,
-      location_path: path,
+      location_id: 2,
+      location_path: "B2",
       name: "Speaker",
       quantity: 1,
       revision: 2,
@@ -190,8 +291,8 @@ export const LOC_INSPECT = (id = 2, path = "B2") => ({
     },
     {
       id: 11,
-      location_id: id,
-      location_path: path,
+      location_id: 2,
+      location_path: "B2",
       name: "Mic",
       quantity: 1,
       revision: 1,
@@ -203,26 +304,26 @@ export const LOC_INSPECT = (id = 2, path = "B2") => ({
   location: {
     attribute_option_ids: [],
     capacity: CAP(false, 1000),
-    code: path,
-    id,
+    code: "B2",
+    id: 2,
     inner_height_mm: null,
     inner_length_mm: null,
     inner_width_mm: null,
     kind: "bin",
     max_volume_cm3: 500,
     max_weight_g: 1000,
-    name: `Bin ${path}`,
+    name: "Bin B2",
     notes: "",
     parent_id: null,
     parent_path: "",
-    path,
+    path: "B2",
     revision: 1,
     scan_token: "2234567890123456789012",
     status: "active",
   },
 });
 
-export const pageHtml = (initialQuery = "", canEdit = true): string => `
+export const pageHtml = (initialQuery: string, canEdit = true): string => `
   <meta name="csrf-token" content="csrf-123" />
   <div id="stock-scanner-root"
        data-can-edit="${canEdit ? "true" : "false"}"

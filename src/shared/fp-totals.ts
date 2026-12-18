@@ -1,16 +1,19 @@
 // effects: pure
 
+const mapAdder =
+  <Value>(zero: Value, add: (left: Value, right: Value) => Value) =>
+  <K>(totals: Map<K, Value>, key: K, amount: Value): Value => {
+    const total = add(totals.get(key) ?? zero, amount);
+    // single-assignment-ignore: Keep one running total per key.
+    totals.set(key, total);
+    return total;
+  };
+
 /** Add a signed amount and return the new total for the key. */
-export const addToTotal = <K>(
-  totals: Map<K, number>,
-  key: K,
-  amount: number,
-): number => {
-  const total = (totals.get(key) ?? 0) + amount;
-  // single-assignment-ignore: Keep one running total per key.
-  totals.set(key, total);
-  return total;
-};
+export const addToTotal = mapAdder(0, (left, right) => left + right);
+
+/** Add a signed BigInt amount and return the new total for the key. */
+export const addToBigIntTotal = mapAdder(0n, (left, right) => left + right);
 
 /** Sum each item's amount by key, in first-seen key order. */
 export const sumByKey =

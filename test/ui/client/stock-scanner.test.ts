@@ -8,14 +8,22 @@ import {
   ITEM_INSPECT,
   LOC_INSPECT,
   makeQrImage,
+  OVERFLOW_OUT_INSPECT,
+  PARTIAL_BLOCKED_INSPECT,
   pageHtml,
   routeFetch,
   SCAN_B2,
-  SCAN_EXTRA,
+  SCAN_OVERFLOW,
+  SCAN_PARTIAL,
   SCAN_SPK,
   stubScannerCamera,
   submitCode,
+  TRANSITION_RESPONSE,
 } from "#test/ui/client/stock-scanner-fixtures.ts";
+import {
+  baseScannerRoutes,
+  RECORDED_MOVE_RESPONSE,
+} from "#test/ui/client/stock-scanner-move-fixtures.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import {
   createDomInstaller,
@@ -31,6 +39,8 @@ describe("ui > client > stock-scanner", () => {
     using _fetch = stubFetch(
       routeFetch([
         ["/warehouse/scan?q=SPK-1", () => Response.json(SCAN_SPK)],
+        ["/warehouse/scan?q=PART-1", () => Response.json(SCAN_PARTIAL)],
+        ["/warehouse/scan?q=OVF-1", () => Response.json(SCAN_OVERFLOW)],
         [
           "/warehouse/scan?q=AMBIG",
           () =>
@@ -48,24 +58,20 @@ describe("ui > client > stock-scanner", () => {
           () => Response.json(ITEM_INSPECT()),
         ],
         [
+          "/warehouse/inspect?kind=stock_item&id=20",
+          () => Response.json(PARTIAL_BLOCKED_INSPECT()),
+        ],
+        [
+          "/warehouse/inspect?kind=stock_item&id=21",
+          () => Response.json(OVERFLOW_OUT_INSPECT()),
+        ],
+        [
           "/warehouse/inspect?kind=stock_location&id=2",
-          () => Response.json(LOC_INSPECT(2, "B2")),
+          () => Response.json(LOC_INSPECT()),
         ],
         [
           "/stock-items/10/transition",
-          () =>
-            Response.json({
-              item: {
-                id: 10,
-                name: "Speaker",
-                quantity: 1,
-                revision: 3,
-                sku: "SPK-1",
-                status: "checked_out",
-                weight_g: 500,
-              },
-              replayed: false,
-            }),
+          () => Response.json(TRANSITION_RESPONSE(false)),
         ],
       ]),
     );
@@ -84,6 +90,15 @@ describe("ui > client > stock-scanner", () => {
     expect(
       document.getElementById("stock-scanner-status")!.textContent,
     ).toContain("statusUpdated:SPK-1,Checked out");
+
+    await submitCode("PART-1");
+    expect(panel.textContent).toContain("partialMove:2,3");
+    expect(panel.textContent).toContain("CAB-1Missing");
+    expect(panel.textContent).toContain("XLR-1kitShort:2,4,2");
+
+    await submitCode("OVF-1");
+    expect(panel.textContent).toContain("noneHere");
+    expect(panel.textContent).toContain("kitOverflow");
 
     await submitCode("AMBIG");
     document
@@ -134,19 +149,21 @@ describe("ui > client > stock-scanner", () => {
           { status: 409 },
         );
       }
-      return Response.json({
-        item: { ...ITEM_INSPECT().item, location_id: 2, revision: 3 },
-        location_capacity: CAP(true, 1000),
-        moved_accessories:
+      return Response.json(
+        RECORDED_MOVE_RESPONSE(
           mockState.moveAttempt > 2
-            ? []
-            : [{ id: 9, name: "Cable", revision: 2, sku: "CAB-1" }],
-        replayed: mockState.moveAttempt > 2,
-        skipped_accessories:
-          mockState.moveAttempt > 2
-            ? []
-            : [{ id: 8, name: "Bag", reason: "not_movable", sku: "BAG-1" }],
-      });
+            ? { replayed: true }
+            : {
+                movedAccessories: [
+                  { id: 9, name: "Cable", revision: 2, sku: "CAB-1" },
+                ],
+                partialMoves: [{ count: 2, out: 3, sku: "CAB-1" }],
+                skippedAccessories: [
+                  { id: 8, name: "Bag", reason: "not_movable", sku: "BAG-1" },
+                ],
+              },
+        ),
+      );
     };
 
     const extraInspect = ITEM_INSPECT({
@@ -156,6 +173,7 @@ describe("ui > client > stock-scanner", () => {
         location_id: 5,
         name: "Extra",
         sku: "EXTRA-1",
+        status: "reserved",
         weight_g: null,
       },
       location: { id: 5, name: "Bin C5", path: "C5", status: "active" },
@@ -175,37 +193,9 @@ describe("ui > client > stock-scanner", () => {
               return Response.json(SCAN_B2);
             },
           ],
-          ["/warehouse/scan?q=SPK-1", () => Response.json(SCAN_SPK)],
-          ["/warehouse/scan?q=EXTRA-1", () => Response.json(SCAN_EXTRA)],
-          [
-            "/warehouse/inspect?kind=stock_location&id=2",
-            () => Response.json(LOC_INSPECT(2, "B2")),
-          ],
-          [
-            "/warehouse/inspect?kind=stock_item&id=10",
-            () => Response.json(ITEM_INSPECT()),
-          ],
-          [
-            "/warehouse/inspect?kind=stock_item&id=99",
-            () => Response.json(extraInspect),
-          ],
+          ...baseScannerRoutes(extraInspect),
           ["/move", handleMove],
-          [
-            "/transition",
-            () =>
-              Response.json({
-                item: {
-                  id: 10,
-                  name: "Speaker",
-                  quantity: 1,
-                  revision: 3,
-                  sku: "SPK-1",
-                  status: "checked_out",
-                  weight_g: 500,
-                },
-                replayed: true,
-              }),
-          ],
+          ["/transition", () => Response.json(TRANSITION_RESPONSE(true))],
         ],
         () => Response.json({ error: "boom" }, { status: 500 }),
       ),
@@ -237,10 +227,13 @@ describe("ui > client > stock-scanner", () => {
     expect(moveKeys[0]).toBe(moveKeys[1]);
     expect(
       document.getElementById("stock-scanner-status")!.textContent,
+    ).toContain("partialReceipt:2,3,CAB-1");
+    expect(
+      document.getElementById("stock-scanner-status")!.textContent,
     ).toContain("accessoriesMoved:1");
     expect(
       document.getElementById("stock-scanner-status")!.textContent,
-    ).toContain("accessoriesSkipped:1");
+    ).toContain("accessoriesSkipped:1 BAG-1: skip_not_movable");
     document.getElementById("stock-scanner-putaway-clear")!.click();
 
     document
@@ -253,7 +246,7 @@ describe("ui > client > stock-scanner", () => {
     await submitCode("SPK-1");
     expect(
       document.getElementById("stock-scanner-status")!.textContent,
-    ).toContain("statusUpdatedReplayed:SPK-1,Checked out");
+    ).toContain("statusUpdatedReplayed:Check out,SPK-1,Checked out");
 
     document
       .querySelector<HTMLButtonElement>('[data-scan-mode="audit"]')!
@@ -319,84 +312,79 @@ describe("ui > client > stock-scanner", () => {
       accessories: [],
       allowed_events: [],
       attributes: [],
-      item: { ...ITEM_INSPECT().item, weight_g: null },
+      held_quantity: 1,
+      item: { ...ITEM_INSPECT().item, status: "reserved", weight_g: null },
     });
     const uncappedLoc = {
-      ...LOC_INSPECT(2, "B2"),
+      ...LOC_INSPECT(),
       capacity: CAP(false, null, null),
     };
 
     using _fetch = stubFetch(
-      routeFetch(
+      routeFetch([
+        ["/warehouse/scan?q=SLOW", () => slowScan.promise],
+        ["/warehouse/scan?q=BADJSON", () => Response.json({ bogus: true })],
         [
-          ["/warehouse/scan?q=SLOW", () => slowScan.promise],
-          ["/warehouse/scan?q=BADJSON", () => Response.json({ bogus: true })],
-          [
-            "/warehouse/scan?q=NONERR",
-            () => Response.json({ nope: 1 }, { status: 400 }),
-          ],
-          [
-            "/warehouse/scan?q=SERVER500",
-            () => new Response("", { status: 500 }),
-          ],
-          ["/warehouse/scan?q=SPK-1", () => Response.json(SCAN_SPK)],
-          ["/warehouse/scan?q=B2", () => Response.json(SCAN_B2)],
-          [
-            "/warehouse/inspect?kind=stock_item&id=10",
-            () => {
-              if (flags.failInspectItem) {
-                // single-assignment-ignore: toggle one-shot inspect error in test
-                flags.failInspectItem = false;
-                return new Response("", { status: 502 });
-              }
-              return Response.json(bareItem);
-            },
-          ],
-          [
-            "/warehouse/inspect?kind=stock_location&id=2",
-            () => {
-              if (flags.failInspectLoc) {
-                // single-assignment-ignore: toggle one-shot location inspect error in test
-                flags.failInspectLoc = false;
-                return new Response("", { status: 502 });
-              }
-              return Response.json(uncappedLoc);
-            },
-          ],
-          [
-            "/move",
-            () => {
-              if (flags.failMoveOnce) {
-                // single-assignment-ignore: toggle one-shot move network error in test
-                flags.failMoveOnce = false;
-                return new Response("", { status: 503 });
-              }
-              if (flags.moveCase === "overload-cancel") {
-                return Response.json(
-                  {
-                    code: "location_overloaded",
-                    error: "Over volume",
-                    overload: {
-                      location_id: 2,
-                      location_path: "B2",
-                      max_volume_cm3: 500,
-                      max_weight_g: null,
-                      projected_volume_cm3: 600,
-                      projected_weight_g: 200,
-                    },
-                  },
-                  { status: 409 },
-                );
-              }
+          "/warehouse/scan?q=NONERR",
+          () => Response.json({ nope: 1 }, { status: 400 }),
+        ],
+        [
+          "/warehouse/scan?q=SERVER500",
+          () => new Response("", { status: 500 }),
+        ],
+        ["/warehouse/scan?q=SPK-1", () => Response.json(SCAN_SPK)],
+        ["/warehouse/scan?q=B2", () => Response.json(SCAN_B2)],
+        [
+          "/warehouse/inspect?kind=stock_item&id=10",
+          () => {
+            if (flags.failInspectItem) {
+              // single-assignment-ignore: toggle one-shot inspect error in test
+              flags.failInspectItem = false;
+              return new Response("", { status: 502 });
+            }
+            return Response.json(bareItem);
+          },
+        ],
+        [
+          "/warehouse/inspect?kind=stock_location&id=2",
+          () => {
+            if (flags.failInspectLoc) {
+              // single-assignment-ignore: toggle one-shot location inspect error in test
+              flags.failInspectLoc = false;
+              return new Response("", { status: 502 });
+            }
+            return Response.json(uncappedLoc);
+          },
+        ],
+        [
+          "/move",
+          () => {
+            if (flags.failMoveOnce) {
+              // single-assignment-ignore: toggle one-shot move network error in test
+              flags.failMoveOnce = false;
+              return new Response("", { status: 503 });
+            }
+            if (flags.moveCase === "overload-cancel") {
               return Response.json(
-                { error: "Location closed" },
+                {
+                  code: "location_overloaded",
+                  error: "Over volume",
+                  overload: {
+                    location_id: 2,
+                    location_path: "B2",
+                    max_volume_cm3: 500,
+                    max_weight_g: null,
+                    projected_volume_cm3: 600,
+                    projected_weight_g: 200,
+                  },
+                },
                 { status: 409 },
               );
-            },
-          ],
+            }
+            return Response.json({ error: "Location closed" }, { status: 409 });
+          },
         ],
-        () => Response.json({ error: "Not found" }, { status: 404 }),
-      ),
+      ]),
     );
 
     mod.initStockScanner();
@@ -407,7 +395,7 @@ describe("ui > client > stock-scanner", () => {
     await submitCode("NONERR");
     expect(status.textContent).toBe("pageError");
     await submitCode("SERVER500");
-    expect(status.textContent).toBe("networkError");
+    expect(status.textContent).toBe("serverError");
 
     // Stale in-flight scan is discarded once a newer scan runs.
     const slowPromise = submitCode("SLOW");
@@ -456,7 +444,7 @@ describe("ui > client > stock-scanner", () => {
     // single-assignment-ignore: trigger one-shot inspect failure in status mode
     flags.failInspectItem = true;
     await submitCode("SPK-1");
-    expect(status.textContent).toBe("networkError");
+    expect(status.textContent).toBe("serverError");
     document.querySelector<HTMLButtonElement>("[data-scanner-retry]")!.click();
     await drain();
 
@@ -478,6 +466,9 @@ describe("ui > client > stock-scanner", () => {
     await drain();
     await new Promise((r) => setTimeout(r, 15));
     expect(status.textContent).toBe("pageError");
+    expect(document.querySelector("[data-scanner-retry]")?.textContent).toBe(
+      "retryAction",
+    );
     document
       .querySelector<HTMLButtonElement>('[data-scan-mode="putaway"]')!
       .click();

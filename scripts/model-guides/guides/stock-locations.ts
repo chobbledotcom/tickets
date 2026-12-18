@@ -56,7 +56,7 @@ export const stockLocationCommands: ModelGuide = {
     {
       code: [
         {
-          path: "scripts/verify-models/stock-location-commands.ts",
+          path: "scripts/verify-models/stock/location-commands.ts",
           symbol: "stockLocationCommandData",
         },
         { path: locations, symbol: "transitionStockLocation" },

@@ -12,13 +12,16 @@ import {
   PREVIEW_LISTINGS_PAGE,
   PREVIEW_PAGE,
   PREVIEW_REVIEWS,
+} from "#scripts/preview/fixtures.ts";
+import { PREVIEW_HIRES } from "#scripts/preview/hires.ts";
+import { seedSite } from "#scripts/preview/seed.ts";
+import { createSiteClient } from "#scripts/preview/site-client.ts";
+import {
   PREVIEW_STOCK_ACCESSORIES,
   PREVIEW_STOCK_ITEMS,
   PREVIEW_STOCK_LISTINGS,
   PREVIEW_STOCK_LOCATIONS,
-} from "#scripts/preview/fixtures.ts";
-import { seedSite } from "#scripts/preview/seed.ts";
-import { createSiteClient } from "#scripts/preview/site-client.ts";
+} from "#scripts/preview/warehouse-fixtures.ts";
 import { serviceExamples } from "#shared/admin-api-example/service-fixtures.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { itemAt } from "#shared/required-value.ts";
@@ -132,7 +135,7 @@ describe("seedSite", () => {
       { item_id: site.pages[0]?.id, item_type: "page" },
     ]);
     expect(site.attendees.map((attendee) => attendee.name)).toEqual(
-      PREVIEW_ATTENDEES.map((person) => person.name),
+      [...PREVIEW_ATTENDEES, ...PREVIEW_HIRES].map((person) => person.name),
     );
     expect(site.reviews.map((review) => review.name)).toEqual(
       PREVIEW_REVIEWS.map((review) => review.name),
@@ -144,27 +147,29 @@ describe("seedSite", () => {
       ]);
     }
     // Each multi-record collection is listed once, not once per item.
-    expect(
-      site.calls.filter((call) => call === "GET /api/admin/categories"),
-    ).toHaveLength(1);
-    expect(
-      site.calls.filter((call) => call === "GET /api/admin/images"),
-    ).toHaveLength(1);
-    expect(
-      site.calls.filter((call) => call === "GET /api/admin/reviews"),
-    ).toHaveLength(1);
-    expect(
-      site.calls.filter(
-        (call) => call === `GET /api/admin/listings/${listing?.id}/attendees`,
-      ),
-    ).toHaveLength(1);
-    expect(
-      site.calls.filter((call) => call === "GET /api/admin/stock-locations"),
-    ).toHaveLength(1);
-    expect(
-      site.calls.filter((call) => call === "GET /api/admin/stock-items"),
-    ).toHaveLength(1);
+    for (const path of [
+      "categories",
+      "images",
+      "reviews",
+      `listings/${listing?.id}/attendees`,
+      "stock-locations",
+      "stock-items",
+    ]) {
+      const request = `GET /api/admin/${path}`;
+      expect(site.calls.filter((call) => call === request)).toHaveLength(1);
+    }
     expectWarehouseStatuses(site);
+    expect(site.holds).toMatchObject([
+      { held_for: "Morgan Bell", outcome: "open", quantity: 1 },
+      { held_for: "Bob", last_day: "2027-01-02", outcome: "open", quantity: 1 },
+      {
+        held_for: "Alice",
+        last_day: "2027-01-03",
+        outcome: "open",
+        quantity: 2,
+      },
+      { allocation_id: 1, held_for: "Sam Rivera", outcome: "transferred" },
+    ]);
     const skuByItemId = new Map(site.items.map((item) => [item.id, item.sku]));
     const nameByListingId = new Map(
       site.listings.map((row) => [row.id, row.name]),
@@ -207,43 +212,55 @@ describe("seedSite", () => {
 
   it("keeps unchanged records on a later run and replays cost receipts", async () => {
     const { result, retry, site } = await run();
-    expect(result).toEqual({
-      ok: true,
-      value: CREATED_LINES,
-    });
+    expect(result).toEqual({ ok: true, value: CREATED_LINES });
     const callsAfterFirst = site.calls.length;
-    expect(await retry()).toEqual({
-      ok: true,
-      value: KEPT_LINES,
-    });
+    expect(await retry()).toEqual({ ok: true, value: KEPT_LINES });
     const secondRunCalls = site.calls.slice(callsAfterFirst);
-    expect(
-      secondRunCalls.filter((call) => call.startsWith("POST /admin/features/")),
-    ).toEqual([]);
-    expect(secondRunCalls.filter((call) => call.includes("/service-"))).toEqual(
-      [
-        "GET /api/admin/service-events",
-        "POST /api/admin/service-costs",
-        "POST /api/admin/service-costs",
-      ],
+    const writesAndServices = secondRunCalls.filter(
+      (call) =>
+        call.includes("/service-") ||
+        call.startsWith("POST /api/") ||
+        call.startsWith("POST /admin/features/") ||
+        call.startsWith("PUT ") ||
+        call.includes("/transition"),
     );
-    expect(secondRunCalls.filter((call) => call.startsWith("PUT "))).toEqual(
-      [],
-    );
-    expect(
-      secondRunCalls.filter((call) => call.includes("/transition")),
-    ).toEqual([]);
+    expect(writesAndServices).toEqual([
+      "GET /api/admin/service-events",
+      "POST /api/admin/service-costs",
+      "POST /api/admin/service-costs",
+    ]);
     expect(site.groups).toHaveLength(1);
     expect(site.listings).toHaveLength(PREVIEW_LISTINGS.length);
     expect(site.categories).toHaveLength(PREVIEW_CATEGORIES.length);
     expect(site.pages).toHaveLength(1);
     expect(site.pageItems).toHaveLength(1);
-    expect(site.attendees).toHaveLength(PREVIEW_ATTENDEES.length);
+    expect(site.attendees).toHaveLength(
+      PREVIEW_ATTENDEES.length + PREVIEW_HIRES.length,
+    );
     expect(site.reviews).toHaveLength(PREVIEW_REVIEWS.length);
     expect(site.locations).toHaveLength(PREVIEW_STOCK_LOCATIONS.length);
     expect(site.items).toHaveLength(PREVIEW_STOCK_ITEMS.length);
     expect(site.servicingEvents).toHaveLength(2);
     expect(site.servicingCosts).toHaveLength(2);
+  });
+
+  it("resumes a failed return without a second hire or check-out", async () => {
+    const options = { refuseReturn: true };
+    const { result, retry, site } = await run(options);
+    expect(result).toEqual({
+      error: "Nora Lane: LED-03: return refused (status 409)",
+      ok: false,
+    });
+    const first = site.calls.length;
+    Object.assign(options, { refuseReturn: false });
+    expect((await retry()).ok).toBe(true);
+    expect(
+      site.calls.slice(first).filter((call) => call.endsWith("/transition")),
+    ).toHaveLength(1);
+    expect(site.attendees).toHaveLength(
+      PREVIEW_ATTENDEES.length + PREVIEW_HIRES.length,
+    );
+    expect(await retry()).toEqual({ ok: true, value: KEPT_LINES });
   });
 
   it("updates existing listing text, categories, page text, and image links when they drifted", async () => {

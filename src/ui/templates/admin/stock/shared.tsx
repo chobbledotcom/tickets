@@ -1,22 +1,39 @@
+// effects: pure
 /** The parts that the stock location pages and the stock item pages share. */
 
+import * as v from "valibot";
 import { t } from "#i18n";
 import { type Child, SafeHtml } from "#jsx/jsx-runtime.ts";
 import type { AdminRecordDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminPath } from "#shared/admin-surface.ts";
+import {
+  formatDateLongLabel,
+  formatDateRangeLabel,
+} from "#shared/date-labels.ts";
+import { getFlash } from "#shared/flash-context.ts";
 import type { Field } from "#shared/forms/field.ts";
+import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import type { FieldValues } from "#shared/forms/values.ts";
+import { parseJsonOrNull } from "#shared/read-json.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type {
+  ReviewedOrderFacts,
+  StockBookingDates,
+} from "#shared/stock/allocations/rules.ts";
+import type {
+  StockItemEvent,
   StockItemStatus,
   StockLocationStatus,
 } from "#shared/stock/machines.ts";
+import { PositiveWholeNumber } from "#shared/stock/primitives.ts";
 import { REVISION_FIELD } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
-import type { TableColumn } from "#shared/tables/column.ts";
 import { recordEditPanel } from "#templates/admin/admin-page.tsx";
-import { groupedRecordFields } from "#templates/admin/resource-pages.tsx";
+import {
+  groupedRecordFields,
+  recordLinkColumn,
+} from "#templates/admin/resource-pages.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import {
@@ -24,25 +41,122 @@ import {
   KeyValueList,
   Panel,
   RecordSheet,
+  type StatItem,
+  StatStrip,
 } from "#templates/components/dashboard.tsx";
-import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import { catalogLabel } from "#templates/fields/picklist-options.ts";
 
+export const itemStatusWord = catalogLabel("stock.item_status");
+export const locationKindWord = catalogLabel("stock.location_kind");
+export const locationStatusWord = catalogLabel("stock.location_status");
+
+export const attendeeStockHref = (attendeeId: number): string =>
+  adminPath(isReadOnly() ? "attendee" : "attendeeStock", { attendeeId });
+
+export const allocationDateText = ({
+  endAt,
+  listingDate,
+  startAt,
+}: StockBookingDates): string =>
+  startAt
+    ? formatDateRangeLabel(startAt, endAt)
+    : listingDate
+      ? formatDateLongLabel(listingDate)
+      : "";
+
+/** Hidden inputs binding a reviewed assignment or hold transfer to the
+ *  customer, booking line, reviewed dates/quantity, and replay key. */
+export const reviewedOrderHiddenInputs = (
+  kind: "assign" | "transfer_hold",
+  idempotencyKey: string,
+  order: ReviewedOrderFacts,
+  extra: readonly (readonly [string, string])[] = [],
+): JSX.Element => (
+  <>
+    {hiddenInputs([
+      ["kind", kind],
+      ["attendeeId", String(order.attendeeId)],
+      ["listingAttendeeId", String(order.listingAttendeeId)],
+      ["expectedOrderQuantity", String(order.orderQuantity)],
+      ["expectedDated", order.window === null ? "0" : "1"],
+      ...(order.window === null
+        ? []
+        : ([
+            ["expectedStartDay", order.window.startDay],
+            ["expectedEndDay", order.window.endDay],
+          ] as const)),
+      ["idempotencyKey", idempotencyKey],
+      ...extra,
+    ])}
+  </>
+);
+
+const OverloadedBins = v.array(v.tuple([PositiveWholeNumber, v.string()]));
+
+/** A return can put a parent shelf over its limit even if the bin fits. */
+export const ReturnLocations = (): JSX.Element | null => {
+  const { result } = getFlash();
+  if (!result) return null;
+  const bins = v.safeParse(OverloadedBins, parseJsonOrNull(result));
+  if (!bins.success) return null;
+  return (
+    <ul>
+      {bins.output.map(([id, path]) => (
+        <li>
+          <a href={adminPath("stockLocation", { id })}>
+            {t("stock.metrics.over_limit")}: {path}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+};
+
+export const stockNameColumn = (destination: "stockLocation" | "stockPool") =>
+  recordLinkColumn(
+    "common.name",
+    destination,
+    (row: { readonly id: number; readonly name: string }) => row.id,
+    (row) => row.name,
+  );
+
 export const StockRecordSheet = ({
+  action,
   children,
-  facts,
+  details,
   name,
+  stats = [],
+  status,
 }: {
+  action?: Child;
   children: Child;
-  facts: readonly KeyValueItem[];
+  details?: { items: readonly KeyValueItem[]; titleKey: string };
   name: string;
+  stats?: readonly StatItem[];
+  status?: { labelKey: string; value: string };
 }): JSX.Element => (
   <RecordSheet
+    className="stock-record"
     document={children}
     sidebar={
       <>
-        <h2>{name}</h2>
-        <KeyValueList items={facts} />
+        <div class="record-sheet-identity">
+          <h2>{name}</h2>
+        </div>
+        {action && <div class="record-sheet-actions">{action}</div>}
+        <StatStrip
+          items={[
+            ...(status
+              ? [{ label: t(status.labelKey), value: status.value }]
+              : []),
+            ...stats,
+          ]}
+        />
+        {details && (
+          <Panel title={t(details.titleKey)}>
+            <KeyValueList items={details.items} />
+          </Panel>
+        )}
       </>
     }
   />
@@ -60,7 +174,7 @@ export const sectionedFields = (
 ): JSX.Element => groupedRecordFields(fields, sectionOf, values);
 
 /** The revision that the page read, as a form sends it back. */
-export const RevisionInput = ({ revision }: { revision: number | string }) => (
+const RevisionInput = ({ revision }: { revision: number | string }) => (
   <input name={REVISION_FIELD} type="hidden" value={revision} />
 );
 
@@ -92,14 +206,15 @@ type StatusRow<Status extends string> = {
 };
 
 type StatusPanelProps =
-  | { kind: "item"; row: StatusRow<StockItemStatus> }
+  | {
+      allowedEvents: readonly StockItemEvent[];
+      kind: "item";
+      row: StatusRow<StockItemStatus>;
+    }
   | { kind: "location"; row: StatusRow<StockLocationStatus> };
 
 const STATUS_PANEL = {
-  item: {
-    eventsFrom: STOCK_SYSTEM.machines.item.eventsFrom,
-    route: "stockItemStatus",
-  },
+  item: { route: "stockItemStatus" },
   location: {
     eventsFrom: STOCK_SYSTEM.machines.location.eventsFrom,
     route: "stockLocationStatus",
@@ -115,7 +230,7 @@ export const StatusPanel = (props: StatusPanelProps): JSX.Element => {
   const route = STATUS_PANEL[kind].route;
   const events: readonly string[] =
     props.kind === "item"
-      ? STATUS_PANEL.item.eventsFrom(props.row.status)
+      ? props.allowedEvents
       : STATUS_PANEL.location.eventsFrom(props.row.status);
   if (events.length === 0) return new SafeHtml("");
   return (
@@ -127,22 +242,16 @@ export const StatusPanel = (props: StatusPanelProps): JSX.Element => {
       >
         <RevisionInput revision={row.revision} />
         {events.map((event) => (
-          <SubmitButton icon="arrow-right" name="event" value={event}>
+          <SubmitButton
+            class="btn outline"
+            icon="arrow-right"
+            name="event"
+            value={event}
+          >
             {t(`stock.${kind}.event.${event}`)}
           </SubmitButton>
         ))}
       </AdminPostForm>
     </Panel>
   );
-};
-
-/** A column that shows the catalog word for one field of a row. `stem` is the
- *  catalog key before the word. */
-export const wordColumn = <Key extends string>(
-  label: string,
-  stem: string,
-  key: Key,
-): TableColumn<Readonly<Record<Key, string>>> => {
-  const word = catalogLabel(stem);
-  return translatedTableColumn(label, (row) => word(row[key]));
 };

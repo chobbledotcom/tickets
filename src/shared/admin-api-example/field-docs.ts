@@ -6,6 +6,7 @@
 
 import type * as v from "valibot";
 import { columnName } from "#shared/column-names.ts";
+import { firstOf } from "#shared/required-value.ts";
 import { FIELD_KINDS } from "#shared/rest/field-kinds.ts";
 import { readBody } from "#shared/rest/field-reads.ts";
 import type { FieldSpec, FieldSpecs } from "#shared/rest/field-specs.ts";
@@ -200,10 +201,9 @@ const formOf = (shape: SchemaShape): ValueForm => {
   }
 };
 
-/** The field rows of one write body schema, skipping any key in `exclude`. */
-export const schemaRows = (
+const objectRows = (
   schema: v.GenericSchema,
-  exclude: ReadonlySet<string> = new Set(),
+  exclude: ReadonlySet<string>,
 ): FieldDocRow[] => {
   const shape = schemaShape(schema);
   if (shape.kind !== "object") {
@@ -218,5 +218,35 @@ export const schemaRows = (
         required: entry.kind !== "optional",
         value: formOf(entry),
       })),
+  );
+};
+
+/** A variant requires a field only when every option requires it. */
+export const schemaRows = (
+  schema: v.GenericSchema,
+  exclude: ReadonlySet<string> = new Set(),
+): FieldDocRow[] => {
+  if (schema.type !== "variant") return objectRows(schema, exclude);
+  const { options } = schema as v.GenericSchema & {
+    readonly options: readonly v.GenericSchema[];
+  };
+  const rows = options.flatMap((option) => objectRows(option, exclude));
+  const fields = Map.groupBy(rows, (row) => row.key);
+  return byKey(
+    [...fields.values()].map((group): FieldDocRow => {
+      const [first] = firstOf(group, "A documented field requires a schema");
+      const required =
+        group.length === options.length && group.every((row) => row.required);
+      const choices = group.flatMap(({ value }) =>
+        value.form === "one_of" ? value.names : [],
+      );
+      return {
+        ...first,
+        required,
+        value: choices.length
+          ? { form: "one_of", names: [...new Set(choices)] }
+          : first.value,
+      };
+    }),
   );
 };

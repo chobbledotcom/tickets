@@ -22,6 +22,7 @@ import {
   type Shop,
 } from "#test/blackbox/seed.ts";
 import {
+  boxText,
   followTo,
   formToken,
   openBareApiShop,
@@ -35,6 +36,7 @@ import {
   seedModifier,
   seedQuestion,
   seedSitePage,
+  seedStockItem,
   seedStockLocation,
 } from "#test/blackbox/shop-subjects.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -42,12 +44,16 @@ import { describeWithEnv } from "#test-utils/db.ts";
 const IN_USE_HELP =
   "This feature is in use. Remove its saved items before you disable it.";
 
+const WAREHOUSE_IN_USE_HELP =
+  "Before you turn Warehouse off, return or cancel assigned stock. Release all holds or wait until they end.";
+
 const apiDisabled = (feature: string): string =>
   `The ${feature} feature is disabled. Turn it on in Settings, then try again.`;
 
 interface FeatureSpec {
   apiLabel?: string;
   apiPath?: string;
+  inUseHelp?: string;
   navHref: string;
   navPage: string;
   seedLock?: (shop: Shop) => Promise<void>;
@@ -185,10 +191,29 @@ const FEATURES: Record<AdminFeatureKey, FeatureSpec> = {
   warehouse: {
     apiLabel: "warehouse",
     apiPath: "/api/admin/stock-items",
+    inUseHelp: WAREHOUSE_IN_USE_HELP,
     navHref: "/admin/stock/items",
     navPage: "/admin/",
-    seedLock: async ({ api }) => {
-      await seedStockLocation(api, "FG-1", "Gate Shelf");
+    seedLock: async ({ api, app }) => {
+      const locId = await seedStockLocation(api, "FG-1", "Gate Shelf");
+      const itemId = await seedStockItem(api, locId, "FG-SKU-1", "Gate Tent");
+      const listing = await addListing(api, {
+        max_attendees: 5,
+        name: "Gate Hire",
+      });
+      const attendeeId = await addBooking(api, listing, {
+        name: "Gate Buyer",
+      });
+      const stockPage = await app.get(`/admin/attendees/${attendeeId}/stock`);
+      const bookingId = Number(boxText(stockPage.html, "listingAttendeeId"));
+      expect(
+        (
+          await api.post("/api/admin/stock-allocations", {
+            listing_attendee_id: bookingId,
+            stock_item_id: itemId,
+          })
+        ).status,
+      ).toBe(201);
     },
   },
 };
@@ -249,14 +274,15 @@ describeWithEnv("blackbox > feature gates", { db: true }, () => {
       const spec = FEATURES[def.key];
       const path = `/admin/features/${def.slug}`;
       if (def.inUseSql !== null) {
+        const expectedHelp = spec.inUseHelp ?? IN_USE_HELP;
         await spec.seedLock!(shop);
         const detail = await app.get(path);
-        expect(detail.html, `${def.key}: in-use help`).toContain(IN_USE_HELP);
+        expect(detail.html, `${def.key}: in-use help`).toContain(expectedHelp);
         await followTo(
           app,
           await toggleFeature(app, csrfToken, def.key, false),
           path,
-          IN_USE_HELP,
+          expectedHelp,
           "error",
         );
         expect(

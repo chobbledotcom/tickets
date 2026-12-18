@@ -2,9 +2,11 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
   boundedGraphReport,
+  interleaveCapped,
   invalidStockLocationParentIds,
   LOCATION_PARENT_RULE,
   stockAccessoryCycleRecords,
+  unitAllocationOverlapRule,
 } from "#shared/stock/anomalies.ts";
 
 describe("invalidStockLocationParentIds", () => {
@@ -95,5 +97,50 @@ describe("boundedGraphReport", () => {
       ],
       incomplete: [],
     });
+  });
+});
+
+describe("unitAllocationOverlapRule and interleaveCapped", () => {
+  const row = (
+    stockItemId: number,
+    startAt: string | null,
+    endAt: string | null,
+    quantity = 1,
+  ) => ({
+    endAt,
+    listingDate: "",
+    quantity,
+    startAt,
+    status: "reserved" as const,
+    stockItemId,
+  });
+
+  it("flags overlapping unit allocations and unit quantities over 1 while allowing adjacent days", () => {
+    const rule = unitAllocationOverlapRule("UTC");
+    const rows = [
+      row(1, "2026-06-13T00:00:00Z", "2026-06-14T00:00:00Z"),
+      row(1, "2026-06-14T00:00:00Z", "2026-06-15T00:00:00Z"),
+      row(2, "2026-06-13T00:00:00Z", "2026-06-15T00:00:00Z"),
+      row(2, "2026-06-14T00:00:00Z", "2026-06-15T00:00:00Z"),
+      row(3, "2026-06-13T00:00:00Z", "2026-06-14T00:00:00Z", 2),
+    ];
+    expect(boundedGraphReport(rows, 10, 10, rule)).toEqual({
+      anomalies: [
+        { key: "stock_allocation_overlap", recordId: "stock_item:2" },
+        { key: "stock_allocation_overlap", recordId: "stock_item:3" },
+      ],
+      incomplete: [],
+    });
+    expect(boundedGraphReport(rows, 10, 2, rule)).toEqual({
+      anomalies: [],
+      incomplete: ["allocations"],
+    });
+  });
+
+  it("interleaves dangling link buckets fairly up to the cap", () => {
+    expect(interleaveCapped([[], []], 5)).toEqual([]);
+    expect(
+      interleaveCapped([["a1", "a2", "a3"], ["b1"], ["c1", "c2"]], 4),
+    ).toEqual(["a1", "b1", "c1", "a2"]);
   });
 });

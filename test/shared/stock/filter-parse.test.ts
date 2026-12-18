@@ -41,6 +41,7 @@ describe("stock item filter parser", () => {
       measured: "missing_dims",
       minWeightG: 100,
       q: "cable",
+      quantity: null,
       statuses: ["available", "reserved"],
       trackingMode: "bulk",
     });
@@ -79,7 +80,7 @@ describe("stock item filter parser", () => {
       {
         code: "choice",
         message:
-          "kit_state must be one of: complete, incomplete, no_accessories",
+          "kit_state must be one of: complete, incomplete, no_accessories, quantity_overflow",
         param: "kit_state",
       },
       {

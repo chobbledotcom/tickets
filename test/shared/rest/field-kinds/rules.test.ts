@@ -98,7 +98,7 @@ describe("FIELD_KINDS rules", () => {
       name: ["Hall", "Invalid length: Expected !0 but received 0", false],
       optionalCount: [
         null,
-        "Invalid value: Expected >=0 but received -1",
+        "Invalid value: Expected >=1 but received -1",
         "Invalid safe integer: Received 0.5",
         true,
       ],

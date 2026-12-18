@@ -35,6 +35,110 @@
   max-width: 15rem;
 }
 
+/* A stock name can be one long catalogue code. */
+.entity-page:has(.stock-record) h1,
+.stock-record .record-sheet-identity {
+  overflow-wrap: anywhere;
+}
+
+.stock-record {
+  .stat-item dt,
+  .stat-detail,
+  .record-sheet-document table thead th {
+    color: color-mix(in srgb, var(--color-text) 45%, var(--color-text-secondary));
+  }
+}
+
+.stock-record .record-sheet-document {
+  .stat-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  table {
+    white-space: normal;
+  }
+
+  .panel-body:not(.panel-body--flush) :is(td, th) {
+    padding-inline: 0.45rem;
+
+    &:first-child {
+      padding-left: 0;
+    }
+
+    &:last-child {
+      padding-right: 0;
+    }
+  }
+
+  @media (max-width: 480px) {
+    table {
+      font-size: 0.875rem;
+    }
+
+    table thead th {
+      font-size: 0.65rem;
+      letter-spacing: normal;
+    }
+
+    .panel-body--flush table :is(td, th) {
+      padding-inline: 0.375rem;
+    }
+  }
+
+  .panel-body > form.inline.actions {
+    display: grid;
+    align-items: stretch;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+
+    button {
+      border-width: 1px;
+      font-size: 0.9rem;
+      justify-content: start;
+      line-height: 1.35;
+      min-height: 2.75rem;
+      padding: 0.5rem 0.75rem;
+      text-align: left;
+      width: 100%;
+
+      &:hover {
+        background: var(--color-accent);
+      }
+    }
+
+    @media (max-width: 480px) {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    }
+  }
+
+  .panel-body > form.inline:has(select) {
+    align-items: end;
+    gap: 0.75rem;
+
+    label {
+      margin: 0;
+      min-width: 0;
+    }
+
+    label:has(select, input[type="number"]) {
+      align-items: start;
+      flex-direction: column;
+    }
+
+    label:has(select) {
+      flex: 1 1 14rem;
+    }
+
+    select {
+      width: 100%;
+    }
+
+    input[type="number"] {
+      width: 11ch;
+      max-width: 100%;
+    }
+  }
+}
+
 /* Warehouse stock filter toolbar: flows controls inline with bounded widths
    so compact selects, weight boxes, and status checkboxes wrap across rows
    instead of stacking one per line. */

@@ -29,6 +29,11 @@ import {
 import { createdId, openShop, uploadImage } from "#test/blackbox/seed.ts";
 import { openSessionApi } from "#test/blackbox/settings.ts";
 import { seedAllSubjects } from "#test/blackbox/shop-subjects.ts";
+import {
+  addPool,
+  allocations,
+  bookingLine,
+} from "#test/blackbox/stock/allocations/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 /** Resource names in `ADMIN_API_RESOURCES` that serve single-record GET. */
@@ -179,6 +184,13 @@ describeWithEnv(
 
       const s = await seedAllSubjects(shop);
       const img = await uploadImage(api, "Contract Pic");
+      const pool = await addPool(api, "Contract Pool");
+      const line = bookingLine(
+        await app.get(`/admin/attendees/${s.attendeeId}/stock`),
+      );
+      const allocation = await allocations(api).reserve(line, {
+        id: s.stockItemId,
+      });
       const [linked] = serviceExamples(s.listing.id);
       const seededIds: Record<GettableResourceName, number> = {
         "attendee-statuses": s.statusId,
@@ -198,8 +210,10 @@ describeWithEnv(
           linked.event,
         ),
         "site-pages": s.pageId,
+        "stock-allocations": allocation.id,
         "stock-items": s.stockItemId,
         "stock-locations": s.stockLocationId,
+        "stock-pools": pool.id,
       };
 
       await expectListContracts(clients, "seeded");

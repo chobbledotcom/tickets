@@ -23,10 +23,7 @@ import {
   sourcesById,
   updateExternalSourceLink,
 } from "#db/external-sources/queries.ts";
-import {
-  type ExternalLinkTarget,
-  externalLinkTargets,
-} from "#db/external-sources/target.ts";
+import type { ExternalLinkTarget } from "#db/external-sources/target.ts";
 import {
   type ExternalLinkFilter,
   type ExternalLinkKind,
@@ -44,7 +41,7 @@ import type { RouteHandlerFn } from "#routes/router.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
 import {
   apiFaultText,
-  oneOfRule,
+  apiTargetQuery,
   readParam,
   requiredSingle,
 } from "#shared/param-faults.ts";
@@ -55,15 +52,12 @@ import { answerParsed, withApiEntity } from "#shared/rest/crud-parsers.ts";
 import { bodyMappers } from "#shared/rest/field-reads.ts";
 import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import { PositiveIntSchema } from "#shared/validation/number.ts";
 import { NonEmptyTextSchema } from "#shared/validation/string.ts";
 
-const LINK_TYPE_PARAM = requiredSingle(
+const readLinkTarget = apiTargetQuery(
+  "link_type",
   ExternalLinkKindSchema,
-  oneOfRule(ExternalLinkKindSchema),
-);
-const LINK_ID_PARAM = requiredSingle(
-  PositiveIntSchema,
+  "link_id",
   "must be a whole number of 1 or more",
 );
 const EXTERNAL_ID_PARAM = requiredSingle(NonEmptyTextSchema, "is required");
@@ -75,11 +69,7 @@ const parseRecordSearch = (
   if (params.get("link_type") === null || params.get("link_id") === null) {
     return errorResult("link_type and link_id go together");
   }
-  const linkType = readParam(params, "link_type", LINK_TYPE_PARAM);
-  if (!linkType.ok) return errorResult(apiFaultText(linkType.error));
-  const linkId = readParam(params, "link_id", LINK_ID_PARAM);
-  if (!linkId.ok) return errorResult(apiFaultText(linkId.error));
-  return okResult(externalLinkTargets.of(linkType.value)(linkId.value));
+  return readLinkTarget(params);
 };
 
 /** The filter a links read keeps: by external id, by the record a link points

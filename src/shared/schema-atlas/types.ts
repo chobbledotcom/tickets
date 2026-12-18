@@ -13,12 +13,18 @@ export type AtlasActor = "owner" | "provider" | "system";
 
 export type SchemaAnomalyKey =
   | "stock_accessory_cycle"
+  | "stock_allocation_dangling_ref"
+  | "stock_allocation_over_checked_out"
+  | "stock_allocation_overlap"
+  | "stock_allocation_status_mismatch"
   | "stock_dangling_link"
   | "stock_item_missing_location"
+  | "stock_item_missing_pool"
   | "stock_item_retired_with_links"
   | "stock_location_invalid_parent"
   | "stock_location_retired_non_empty"
   | "stock_missing_scan_token"
+  | "stock_reserved_unit_without_allocation"
   | "stock_unit_link_quantity"
   | "sumup_checkout_id_mismatch"
   | "sumup_check_time_mismatch"
@@ -35,7 +41,7 @@ export type SchemaAnomaly = {
 
 export type SchemaScanReport = {
   readonly anomalies: readonly SchemaAnomaly[];
-  readonly incomplete: readonly ("locations" | "kits")[];
+  readonly incomplete: readonly ("allocations" | "kits" | "locations")[];
 };
 
 export type AtlasEdge = {

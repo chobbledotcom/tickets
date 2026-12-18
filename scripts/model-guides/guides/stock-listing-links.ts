@@ -1,7 +1,7 @@
 import type { ModelGuide } from "#scripts/model-guides/types.ts";
 
 /* jscpd:ignore-start -- static data, not code */
-const producer = "scripts/verify-models/stock-listing-links.ts";
+const producer = "scripts/verify-models/stock/listing-links.ts";
 const itemLinks = "src/shared/db/stock/item-listings.ts";
 const items = "src/shared/db/stock/items.ts";
 
@@ -41,7 +41,7 @@ export const stockListingLinks: ModelGuide = {
     {
       code: [
         {
-          path: "scripts/verify-models/stock-listing-observed.ts",
+          path: "scripts/verify-models/stock/listing-observed.ts",
           symbol: "observeLinks",
         },
       ],
@@ -64,11 +64,7 @@ export const stockListingLinks: ModelGuide = {
       what: "Both listings exist. Neither has a link yet. The producer reads the initial rows and the rows after each call. With no other writer, that result also supplies the next call's first snapshot. The command verdict comes from the call itself.",
     },
     {
-      code: [
-        { path: itemLinks, symbol: "attachStockItemListing" },
-        { path: itemLinks, symbol: "updateStockItemListing" },
-        { path: itemLinks, symbol: "listingLinkOps" },
-      ],
+      code: [{ path: itemLinks, symbol: "itemListingLinks" }],
       rules: ["Row", "Units", "LinkVerdict", "WrittenUnits"],
       title: "Change one pair",
       values: [
@@ -108,7 +104,7 @@ export const stockListingLinks: ModelGuide = {
     {
       code: [
         {
-          path: "scripts/verify-models/stock-link-model.ts",
+          path: "scripts/verify-models/stock/link-model.ts",
           symbol: "linkTrailModel",
         },
       ],

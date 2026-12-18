@@ -1,11 +1,14 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { byId } from "#fp";
-import { kitRollupFor, kitsOf } from "#shared/stock/kit-rollup.ts";
 import {
-  stockKitLink,
-  stockMeasureItem,
-} from "#test/shared/stock/stock-measure-fixtures.ts";
+  KitQuantityOverflow,
+  kitQuantitiesExceedLimit,
+  kitReadinessKindOf,
+  kitRollupFor,
+  safeKitQuantity,
+} from "#shared/stock/kit-rollup.ts";
+import { stockKitLink, stockMeasureItem } from "#test-utils/stock-fixtures.ts";
 
 describe("stock kit rollup", () => {
   it("rolls up diamond DAG kits: sums the demand along every path, and counts reserved accessories under both settings", () => {
@@ -274,8 +277,12 @@ describe("stock kit rollup", () => {
       };
     });
 
-    const kits = kitsOf(items, links, false);
-    const kinds = [...items.keys()].map((id) => kits.readiness(id).kind);
+    const readinessOf = kitReadinessKindOf({
+      itemsById: items,
+      links,
+      reservedCountsAsReady: false,
+    });
+    const kinds = [...items.keys()].map((id) => readinessOf(id));
     const readsForAll = reads.parent;
 
     // One pass groups the links. The work does not grow with the items.
@@ -286,14 +293,66 @@ describe("stock kit rollup", () => {
     expect(kinds.filter((kind) => kind === "no_accessories")).toHaveLength(
       items.size - kitCount,
     );
+    const relaxedReadinessOf = kitReadinessKindOf({
+      itemsById: items,
+      links,
+      reservedCountsAsReady: true,
+    });
     for (const id of [1, 2, 7, 1000]) {
-      expect(kits.readiness(id)).toEqual(
-        kitRollupFor(id, items, links, false).readiness,
+      expect(readinessOf(id)).toBe(
+        kitRollupFor(id, items, links, false).readiness.kind,
       );
-      expect(kits.rollup(id)).toEqual(kitRollupFor(id, items, links, false));
+      expect(relaxedReadinessOf(id)).toBe(
+        kitRollupFor(id, items, links, true).readiness.kind,
+      );
     }
-    expect(kits.readiness(999_999)).toEqual(
-      kitRollupFor(999_999, items, links, false).readiness,
+    expect(readinessOf(999_999)).toBe("no_accessories");
+
+    const overflowReadiness = kitReadinessKindOf({
+      itemsById: byId([
+        stockMeasureItem(1),
+        stockMeasureItem(2),
+        stockMeasureItem(3),
+        stockMeasureItem(4),
+        stockMeasureItem(5),
+      ]),
+      links: [
+        stockKitLink(1, 2, { quantityRequired: 9999 }),
+        stockKitLink(2, 3, { quantityRequired: 9999 }),
+        stockKitLink(3, 4, { quantityRequired: 9999 }),
+        stockKitLink(4, 5, { quantityRequired: 9999 }),
+      ],
+      reservedCountsAsReady: false,
+    });
+    expect(overflowReadiness(1)).toBe("quantity_overflow");
+  });
+
+  it("rejects multiplicative chains and diamond DAGs that exceed MAX_KIT_TOTAL_QUANTITY", () => {
+    const exactChain = [
+      stockKitLink(1, 2, { quantityRequired: 1000 }),
+      stockKitLink(2, 3, { quantityRequired: 1000 }),
+    ];
+    expect(kitQuantitiesExceedLimit(exactChain, 1)).toBe(false);
+
+    const overflowChain = [
+      stockKitLink(1, 2, { quantityRequired: 1000 }),
+      stockKitLink(2, 3, { quantityRequired: 1001 }),
+    ];
+    expect(kitQuantitiesExceedLimit(overflowChain, 1)).toBe(true);
+    expect(kitQuantitiesExceedLimit(overflowChain, 2)).toBe(true);
+
+    const diamondOverflow = [
+      stockKitLink(1, 2, { quantityRequired: 600 }),
+      stockKitLink(1, 3, { quantityRequired: 600 }),
+      stockKitLink(2, 4, { quantityRequired: 1000 }),
+      stockKitLink(3, 4, { quantityRequired: 1000 }),
+    ];
+    expect(kitQuantitiesExceedLimit(diamondOverflow, 1)).toBe(true);
+
+    expect(kitQuantitiesExceedLimit([], 1)).toBe(false);
+    expect(safeKitQuantity(42, 7)).toBe(42);
+    expect(() => safeKitQuantity(Number.MAX_SAFE_INTEGER + 1, 7)).toThrow(
+      KitQuantityOverflow,
     );
   });
 });

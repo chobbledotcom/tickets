@@ -1,3 +1,4 @@
+// effects: pure
 /**
  * The filter form of the stock items list: its controls, the words that say
  * what the list shows, and the message beside each refused filter.
@@ -17,6 +18,7 @@ import {
   selectedAttributeWords,
   toggleAttributeFilter,
 } from "#shared/attribute-filter.ts";
+import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { pageFaultText, paramLabel } from "#shared/param-faults.ts";
 import {
   STOCK_FILTER_WORDS,
@@ -30,10 +32,11 @@ import {
 } from "#shared/stock/filters.ts";
 import { formatWeightG } from "#shared/stock/format.ts";
 import { StockItemStatusSchema } from "#shared/stock/machines.ts";
+import { itemStatusWord } from "#templates/admin/stock/shared.tsx";
 import { ErrorAlert, ErrorNote } from "#templates/components/error.tsx";
 import { AttributeFilterBars } from "#templates/components/filter-bar.tsx";
 import {
-  idOptions,
+  blankThenIdOptions,
   SelectField,
   type SelectOption,
 } from "#templates/components/select-field.tsx";
@@ -55,7 +58,6 @@ export type StockFilterBarView = {
 };
 
 const WEIGHT_PARAMS = ["min_weight_g", "max_weight_g"];
-const statusLabel = catalogLabel("stock.item_status");
 const filterLabel = paramLabel(STOCK_FILTER_WORDS);
 const errorText = pageFaultText(STOCK_FILTER_WORDS);
 
@@ -96,13 +98,12 @@ const selectSpecs = ({
   locations,
 }: StockFilterBarView): FilterSelectSpec[] => {
   const allLabel = t("stock.filter.all");
-  const allOption: SelectOption = { label: allLabel, value: "" };
   const selectedOf = (value: number | string | null): string =>
     value === null ? "" : String(value);
   return [
     {
       name: "location_id",
-      options: [allOption, ...idOptions(locations, (loc) => loc.path)],
+      options: blankThenIdOptions(allLabel, locations, (loc) => loc.path),
       selected: selectedOf(filters.locationId),
     },
     {
@@ -115,7 +116,11 @@ const selectSpecs = ({
     },
     {
       name: "listing_id",
-      options: [allOption, ...idOptions(listings, (listing) => listing.name)],
+      options: blankThenIdOptions(
+        allLabel,
+        listings,
+        (listing) => listing.name,
+      ),
       selected: selectedOf(filters.listingId),
     },
     ...STOCK_PICKLIST_FILTERS.map((field) => ({
@@ -146,7 +151,7 @@ const StatusChoices = ({
             type="checkbox"
             value={status}
           />
-          {statusLabel(status)}
+          {itemStatusWord(status)}
         </label>
       ))}
     </div>
@@ -212,7 +217,7 @@ const showingWords = ({
     ),
     filters.statuses.length === 0
       ? null
-      : filters.statuses.map(statusLabel).join(", "),
+      : filters.statuses.map(itemStatusWord).join(", "),
     ...STOCK_PICKLIST_FILTERS.map((field) => {
       const value = filters[field.key];
       return value === null ? null : catalogLabel(field.prefix)(value);
@@ -263,13 +268,12 @@ export const StockFilterBar = ({
       <form action={basePath} method="get">
         <fieldset>
           <legend>{t("stock.filter.apply")}</legend>
-          {[...filters.attributes].map(([attributeId, optionId]) => (
-            <input
-              name={attributeFilterParam(attributeId)}
-              type="hidden"
-              value={String(optionId)}
-            />
-          ))}
+          {hiddenInputs(
+            [...filters.attributes].map(([attributeId, optionId]) => [
+              attributeFilterParam(attributeId),
+              String(optionId),
+            ]),
+          )}
           <FilterField error={errorOf("q")} name="q">
             <input
               name="q"

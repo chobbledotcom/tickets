@@ -6,7 +6,10 @@
 
 import * as v from "valibot";
 import { byId, requiredMapValue } from "#fp";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import {
+  ADMIN_API_RESOURCES,
+  type AdminApiResource,
+} from "#shared/admin-api-resources.ts";
 import type {
   StockImageRowSchema,
   StockNoteRowSchema,
@@ -29,16 +32,13 @@ import {
   wireStockSummary,
 } from "#shared/stock/wire.ts";
 import {
-  childDocBase,
   childWriteDocs,
   customRouteDoc,
   type DocsView,
   type EndpointDoc,
-  json,
   recordDocsFor,
   shownFor,
 } from "./endpoint-doc.ts";
-import { schemaRows } from "./field-docs.ts";
 import { ADMIN_API_IMAGE_CREATE_BODY } from "./images.ts";
 
 const STOCK_IMAGE_EXAMPLE = {
@@ -109,6 +109,7 @@ const stockDocs =
     example: { readonly name: string },
     newName: string,
     event: NoInfer<Event>,
+    listExtras?: Record<string, unknown>,
   ) =>
   (view: DocsView): EndpointDoc[] => {
     const resource = ADMIN_API_RESOURCES[path];
@@ -119,10 +120,6 @@ const stockDocs =
     };
     const responseKey = resource.label.toLowerCase();
     v.parse(resource.singleSchema, { [responseKey]: startRow });
-    const transitionRequest = v.parse(machine.TransitionSchema, {
-      event,
-      revision: 1,
-    });
     const moved = requireSuccess(
       machine.plan(
         { revision: 1, status: machine.start },
@@ -134,25 +131,22 @@ const stockDocs =
       ...recordDocsFor(view.access)(path, one, {
         createBody,
         example: startRow,
+        ...(listExtras === undefined ? {} : { listExtras }),
         updateBody: { name: newName, revision: 1 } satisfies ApiBody<
           Entry["updateBodySchema"]
         > &
           ApiBody<ItemEntry["updateBodySchema"]>,
         updatedRecord: { revision: 2 },
       }),
-      {
-        description: `Move ${one} to another status`,
-        fields: schemaRows(machine.TransitionSchema),
-        method: "POST",
-        path: `/api/admin/${path}/${resource.custom.transition.subpath}`,
-        request: json(transitionRequest),
-        response: json({
-          ...v.parse(resource.singleSchema, {
-            [responseKey]: { ...startRow, ...moved },
-          }),
+      customRouteDoc(path)(
+        resource.custom.transition,
+        `Move ${one} to another status`,
+        {
+          [responseKey]: { ...startRow, ...moved },
           replayed: false,
-        }),
-      },
+        } as never,
+        { event, revision: 1 } as never,
+      ),
       ...stockAttachmentDocs(path, one),
     ]);
   };
@@ -254,49 +248,60 @@ const ITEM_EXAMPLE = {
   id: EXAMPLE_MEASURE_ITEM.id,
   item_kind: "primary",
   length_mm: null,
+  pool_id: null,
   scan_token: EXAMPLE_ITEM_SCAN_TOKEN,
   width_mm: null,
 };
 
 const ITEM_RESOURCE = ADMIN_API_RESOURCES["stock-items"];
 
-const baseStockItemDocs = stockDocs(
-  "stock-items",
-  STOCK_SYSTEM.machines.item,
-  "a stock item",
-  ITEM_CREATE_BODY,
-  ITEM_EXAMPLE,
-  "Festival tents",
-  "check_out",
-);
+type ChildCollectionResource<Child extends string> = AdminApiResource & {
+  readonly children: Record<
+    string,
+    {
+      readonly createBodySchema: v.GenericSchema;
+      readonly idParam: string;
+      readonly path: string;
+      readonly updateBodySchema: v.GenericSchema;
+    }
+  >;
+  readonly custom: Record<
+    Child,
+    {
+      readonly method: "GET";
+      readonly responseSchema: v.GenericSchema;
+      readonly subpath: string;
+    }
+  >;
+};
 
-const itemChildEndpoints = <Child extends keyof typeof ITEM_RESOURCE.children>(
+const childCollectionDocs = <
+  Child extends string,
+  Resource extends ChildCollectionResource<Child>,
+>(
+  resource: Resource,
   child: Child,
   spec: {
     readonly createBody: v.InferInput<
-      (typeof ITEM_RESOURCE.children)[Child]["createBodySchema"]
+      Resource["children"][Child]["createBodySchema"]
     >;
     readonly deleteName: string;
     readonly desc: readonly [string, string, string, string];
     readonly listResponse: v.InferInput<
-      (typeof ITEM_RESOURCE.custom)[Child]["responseSchema"]
+      Resource["custom"][Child]["responseSchema"]
     >;
     readonly responseKey: "accessory" | "listing";
     readonly row: object;
-    readonly updateBody: v.InferInput<
-      (typeof ITEM_RESOURCE.children)[Child]["updateBodySchema"]
-    >;
+    readonly updateBody: object &
+      v.InferInput<Resource["children"][Child]["updateBodySchema"]>;
   },
 ): EndpointDoc[] => [
-  {
-    description: spec.desc[0],
-    method: "GET",
-    path: childDocBase(ITEM_RESOURCE, child),
-    response: json(
-      v.parse(ITEM_RESOURCE.custom[child].responseSchema, spec.listResponse),
-    ),
-  },
-  ...childWriteDocs([ITEM_RESOURCE, child], {
+  customRouteDoc(resource.path)(
+    resource.custom[child],
+    spec.desc[0],
+    spec.listResponse,
+  ),
+  ...childWriteDocs([resource, child], {
     createBody: spec.createBody,
     created: { [spec.responseKey]: spec.row },
     deleteBody: { confirm_identifier: spec.deleteName },
@@ -355,12 +360,49 @@ const EXAMPLE_ITEM_SUMMARY = wireStockSummary(
 );
 /* jscpd:ignore-end */
 
+const baseStockItemDocs = stockDocs(
+  "stock-items",
+  STOCK_SYSTEM.machines.item,
+  "a stock item",
+  ITEM_CREATE_BODY,
+  ITEM_EXAMPLE,
+  "Festival tents",
+  "check_out",
+  { summary: EXAMPLE_ITEM_SUMMARY },
+);
+
+/** Build the four standard child docs for a stock item or pool's listing links. */
+export const stockListingChildDocs = <
+  Resource extends ChildCollectionResource<"listings">,
+>(
+  resource: Resource,
+  parentNoun: string,
+  row: { readonly listing_id: number; readonly quantity_required: number },
+  updatedQuantity: number,
+): EndpointDoc[] =>
+  childCollectionDocs(resource, "listings", {
+    createBody: {
+      listing_id: row.listing_id,
+      quantity_required: row.quantity_required,
+    },
+    deleteName: "Weekend camping",
+    desc: [
+      `List listings linked to a ${parentNoun}`,
+      `Link a listing to a ${parentNoun}`,
+      `Update the required quantity of a ${parentNoun} listing link`,
+      `Detach a listing link from a ${parentNoun} by confirming its current name`,
+    ],
+    listResponse: { listings: [row] },
+    responseKey: "listing",
+    row,
+    updateBody: { quantity_required: updatedQuantity },
+  });
+
 const { parent_item_id: _parentItemId, ...ACCESSORY_CREATE_BODY } =
   ACCESSORY_ROW;
-const { stock_item_id: _stockItemId, ...LISTING_CREATE_BODY } = LISTING_ROW;
 
 const ITEM_CHILD_ENDPOINTS: EndpointDoc[] = [
-  ...itemChildEndpoints("accessories", {
+  ...childCollectionDocs(ITEM_RESOURCE, "accessories", {
     createBody: ACCESSORY_CREATE_BODY,
     deleteName: "Tent pegs",
     desc: [
@@ -378,29 +420,27 @@ const ITEM_CHILD_ENDPOINTS: EndpointDoc[] = [
     row: ACCESSORY_ROW,
     updateBody: { packed_inside_parent: false, quantity_required: 1 },
   }),
-  ...itemChildEndpoints("listings", {
-    createBody: LISTING_CREATE_BODY,
-    deleteName: "Weekend camping",
-    desc: [
-      "List listings linked to a stock item",
-      "Link a listing to a stock item",
-      "Update the required quantity of a listing link",
-      "Detach a listing link by confirming its current name",
-    ],
-    listResponse: { listings: [LISTING_ROW] },
-    responseKey: "listing",
-    row: LISTING_ROW,
-    updateBody: { quantity_required: 2 },
-  }),
+  ...stockListingChildDocs(ITEM_RESOURCE, "stock item", LISTING_ROW, 2),
 ];
 
 const ITEM_MOVE_DOC = customRouteDoc("stock-items")(
   ITEM_RESOURCE.custom.move,
-  "Move a stock item (and optionally its movable kit accessories) to a destination location. Supports idempotency_key for safe retries and returns 409 location_overloaded unless allow_overload is true",
+  "Move a stock item (and optionally its movable kit accessories) to a destination location. Supports idempotency_key for safe retries with a recorded move receipt (or legacy_unknown for pre-receipt rows), keeps current_location_path distinct from the original receipt, and returns 409 location_overloaded unless allow_overload is true",
   {
+    current_location_path: EXAMPLE.path,
     item: { ...ITEM_EXAMPLE, location_id: 7, revision: 2, status: "available" },
     location_capacity: EXAMPLE_CAPACITY,
     moved_accessories: [],
+    receipt: {
+      destination_id: 7,
+      destination_path: EXAMPLE.path,
+      kind: "recorded",
+      moved_accessories: [],
+      partial_moves: [],
+      skipped_accessories: [],
+      sku: ITEM_EXAMPLE.sku,
+      version: 1,
+    },
     replayed: false,
     skipped_accessories: [],
   },
@@ -420,14 +460,6 @@ export const stockItemDocs = (view: DocsView): EndpointDoc[] => {
           ...endpoint,
           description:
             "List stock items with optional filters (location_id, include_sublocations, listing_id, status, item_kind, tracking_mode, kit_state, measured, min_weight_g, max_weight_g, q, attribute_<id>) and calculated summary totals. An invalid or repeated filter answers 400",
-          response: json(
-            v.parse(ITEM_RESOURCE.listSchema, {
-              "stock-items": [
-                { ...ITEM_EXAMPLE, revision: 1, status: "available" },
-              ],
-              summary: EXAMPLE_ITEM_SUMMARY,
-            }),
-          ),
         }
       : endpoint,
   );

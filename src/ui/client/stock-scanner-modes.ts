@@ -6,6 +6,8 @@
  */
 
 import { pick } from "@std/collections/pick";
+import * as v from "valibot";
+import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
 import { computeAuditDiff, type StockScanMode } from "#shared/stock/scanner.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
 import {
@@ -129,13 +131,17 @@ const handlePutawayScan = locationFirstMode({
       ctx,
       {
         ...itemCommandOf(data.item),
-        allowOverload: false,
         includeAccessories: ctx.includeAccessoriesEl.checked,
         locationId: target.id,
         locationPath: target.path,
       },
       (moved) => {
-        ctx.putawayTargetEl.textContent = `${target.path} (${formatCapacityLine(moved.location_capacity, ctx.wording)})`;
+        if (moved.item.location_id !== target.id) return;
+        const path = moved.current_location_path;
+        if (path !== target.path) {
+          ctx.state.patch({ putawayTarget: { id: target.id, path } });
+        }
+        ctx.putawayTargetEl.textContent = `${path} (${formatCapacityLine(moved.location_capacity, ctx.wording)})`;
       },
     );
   },
@@ -162,7 +168,7 @@ const handleStatusScan = async (
   if (data === null) return;
   await runTransition(ctx, {
     ...itemCommandOf(data.item),
-    event: ctx.eventSelect.value,
+    event: v.parse(STOCK_ITEM_MACHINE.EventSchema, ctx.eventSelect.value),
   });
 };
 
@@ -227,11 +233,12 @@ export const scanRawInput = async (
   const trimmed = raw.trim();
   if (trimmed === "") return;
   ctx.clearAmbiguous();
+  // recursion-ignore: only an explicit retry repeats the scan
+  const retry = () => scanRawInput(ctx, trimmed);
   const res = await sendTracked(
     ctx,
     () => requestJson(`${SCAN_API}?q=${encodeURIComponent(trimmed)}`),
-    // recursion-ignore: user-triggered retry button callback
-    () => scanRawInput(ctx, trimmed),
+    retry,
   );
   if (res === null) return;
   const conflict = parseAmbiguousScan(res);
@@ -239,7 +246,12 @@ export const scanRawInput = async (
     renderAmbiguousChoices(ctx.ambiguousEl, conflict.matches, ctx.wording);
     return;
   }
-  const resolved = parseOkOrSayError(ctx, res, WarehouseScanResultSchema);
+  const resolved = parseOkOrSayError(
+    ctx,
+    res,
+    WarehouseScanResultSchema,
+    retry,
+  );
   if (resolved !== null) {
     await MODE_HANDLERS[ctx.state.get().mode](ctx, resolved);
   }

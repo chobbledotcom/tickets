@@ -12,6 +12,7 @@ import {
   stockScanUrl,
 } from "#shared/stock/labels-and-scans.ts";
 import { StockLabelPresetIdSchema } from "#shared/stock/primitives.ts";
+import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import {
   wireWarehouseLabels,
   wireWarehouseScanResult,
@@ -27,6 +28,14 @@ import {
   stockLocationDocs,
   WAREHOUSE_DOC_FIXTURES,
 } from "./stock.ts";
+import {
+  APPROVE_PLAN_BODY_EXAMPLE,
+  APPROVE_PLAN_RESPONSE_EXAMPLE,
+  FORECAST_EXAMPLE,
+  stockAllocationDocs,
+  stockPoolDocs,
+} from "./stock-allocations.ts";
+import { stockHoldDocs } from "./stock-holds.ts";
 
 const WAREHOUSE_RESOURCE = ADMIN_API_RESOURCES.warehouse;
 const EXAMPLE_ITEM_SCAN_URL = stockScanUrl(
@@ -57,20 +66,26 @@ const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] =>
       }),
     ),
     warehouseDoc(
+      WAREHOUSE_RESOURCE.custom.forecast,
+      "Read day-by-day stock demand, usable supply, out-of-service supply, shortages, alerts, unassigned orders, and cross-order plan groups for ?from=YYYY-MM-DD&to=YYYY-MM-DD (default 14 days, max 90 days)",
+      FORECAST_EXAMPLE,
+    ),
+    warehouseDoc(
+      WAREHOUSE_RESOURCE.custom.approveForecast,
+      "Approve one complete suggestion. Send booking_ids, review and picks from the same group. Include each order once in booking_ids. The server checks those picks against all affected orders, kit requirements, stock and holds. A new day or an unrelated edit alone does not cancel approval. The response is 201 on approval or 200 on exact replay. A 409 response reports invalid_plan for an incomplete or excess request, idempotency_conflict for a different replay, or plan_changed with before and after details. If Warehouse is off, the server returns 403 warehouse_disabled.",
+      APPROVE_PLAN_RESPONSE_EXAMPLE,
+      APPROVE_PLAN_BODY_EXAMPLE,
+    ),
+    warehouseDoc(
       WAREHOUSE_RESOURCE.custom.inspect,
       "Inspect one stock item or location (?kind=stock_item|stock_location&id=) for warehouse scanning and bin audits",
       {
         accessories: [],
-        allowed_events: [
-          "check_out",
-          "dispatch_transfer",
-          "report_damaged",
-          "report_missing",
-          "reserve",
-          "retire",
-          "start_maintenance",
-        ],
+        allocated_quantity: 0,
+        allowed_events: STOCK_SYSTEM.machines.item.eventsFrom("available"),
         attributes: [],
+        checked_out_quantity: 0,
+        held_quantity: 0,
         item: WAREHOUSE_DOC_FIXTURES.item,
         kind: "stock_item",
         kit_summary: WAREHOUSE_DOC_FIXTURES.kitSummary,
@@ -107,9 +122,12 @@ const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] =>
     ),
   ]);
 
-/** All warehouse endpoints (stock items, stock locations, scan, labels, and settings). */
+/** All warehouse admin API endpoint docs. */
 export const warehouseDocs = (view: DocsView): EndpointDoc[] => [
   ...stockItemDocs(view),
   ...stockLocationDocs(view),
+  ...stockPoolDocs(view),
+  ...stockAllocationDocs(view),
+  ...stockHoldDocs(view),
   ...warehouseEndpointDocs(view),
 ];

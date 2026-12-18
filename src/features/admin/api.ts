@@ -28,7 +28,7 @@ import { reviewApiRoutes } from "#routes/admin/api-reviews.ts";
 import { servicingApiRoutes } from "#routes/admin/api-servicing.ts";
 import { settingsApiRoutes } from "#routes/admin/api-settings.ts";
 import { sitePageApiRoutes } from "#routes/admin/api-site-pages.ts";
-import { warehouseApiRoutes } from "#routes/admin/api-stock.ts";
+import { warehouseApiRoutes } from "#routes/admin/stock/api.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";

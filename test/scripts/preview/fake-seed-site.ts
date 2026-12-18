@@ -1,6 +1,8 @@
-import { requiredMapValue } from "#fp";
+import { byId, requiredMapValue } from "#fp";
 import type { Send } from "#scripts/http-session.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
+import { fakeDeliveries } from "./fake-deliveries.ts";
+import { fakeHires } from "./fake-hires.ts";
 import {
   type FakeFormOptions,
   fakeAdminFormRoutes,
@@ -22,6 +24,7 @@ import { FORM_TOKEN, htmlPage, loginPage, redirect } from "./fake-site.ts";
 
 export type FakeSeedOptions = FakeFormOptions &
   FakeCostOptions & {
+    refuseReturn?: boolean;
     /** The status of each setup page request, in order. The last one repeats. */
     setupAnswers?: number[];
     loginRefused?: boolean;
@@ -78,6 +81,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     listing: [],
     location: [],
     page: [],
+    pool: [],
     review: [],
   };
   const transitions: {
@@ -121,52 +125,34 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
   const forms = fakeAdminFormRoutes(options);
   const service = fakeServiceCosts(options, takeId);
 
+  const listRoute = (kind: ResourceKind, key: string, extra = {}) => ({
+    kind,
+    list: () => ({ ...extra, [key]: rows[kind] }),
+  });
   const API_ROUTES: Record<
     string,
     { kind: ResourceKind; list?: () => unknown }
   > = {
     "/api/admin/attendees": { kind: "attendee" },
-    "/api/admin/attributes": {
-      kind: "attribute",
-      list: () => ({ attributes: rows.attribute }),
-    },
-    "/api/admin/categories": {
-      kind: "category",
-      list: () => ({ categories: rows.category }),
-    },
-    "/api/admin/groups": {
-      kind: "group",
-      list: () => ({ groups: rows.group }),
-    },
-    "/api/admin/images": {
-      kind: "image",
-      list: () => ({ images: rows.image }),
-    },
-    "/api/admin/listings": {
-      kind: "listing",
-      list: () => ({ currency: "GBP", listings: rows.listing }),
-    },
-    "/api/admin/reviews": {
-      kind: "review",
-      list: () => ({ reviews: rows.review }),
-    },
-    "/api/admin/service-events": {
-      kind: "event",
-      list: () => ({ "service-events": rows.event }),
-    },
-    "/api/admin/site-pages": {
-      kind: "page",
-      list: () => ({ "site-pages": rows.page }),
-    },
-    "/api/admin/stock-items": {
-      kind: "item",
-      list: () => ({ "stock-items": rows.item, summary: EMPTY_STOCK_SUMMARY }),
-    },
-    "/api/admin/stock-locations": {
-      kind: "location",
-      list: () => ({ "stock-locations": rows.location }),
-    },
+    "/api/admin/attributes": listRoute("attribute", "attributes"),
+    "/api/admin/categories": listRoute("category", "categories"),
+    "/api/admin/groups": listRoute("group", "groups"),
+    "/api/admin/images": listRoute("image", "images"),
+    "/api/admin/listings": listRoute("listing", "listings", {
+      currency: "GBP",
+    }),
+    "/api/admin/reviews": listRoute("review", "reviews"),
+    "/api/admin/service-events": listRoute("event", "service-events"),
+    "/api/admin/site-pages": listRoute("page", "site-pages"),
+    "/api/admin/stock-items": listRoute("item", "stock-items", {
+      summary: EMPTY_STOCK_SUMMARY,
+    }),
+    "/api/admin/stock-locations": listRoute("location", "stock-locations"),
+    "/api/admin/stock-pools": listRoute("pool", "stock-pools"),
   };
+  const apiRouteByPath = new Map(Object.entries(API_ROUTES));
+  const rowById = (kind: ResourceKind, id: number) =>
+    requiredMapValue(byId(rows[kind]), id);
 
   const featurePage = (slug: string): Response =>
     htmlPage(
@@ -269,17 +255,11 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
       /^(\/api\/admin\/(?:categories|images|listings|site-pages))\/(\d+)$/,
     );
     if (request.method !== "PUT" || match === null) return null;
-    const { kind } = requiredMapValue(
-      new Map(Object.entries(API_ROUTES)),
-      match[1]!,
-    );
+    const { kind } = requiredMapValue(apiRouteByPath, match[1]!);
     if (options.refuseUpdate === kind) {
       return json({ error: `${kind} update refused` }, 500);
     }
-    const row = requiredMapValue(
-      new Map(rows[kind].map((entry) => [entry.id, entry])),
-      Number(match[2]),
-    );
+    const row = rowById(kind, Number(match[2]));
     Object.assign(row, (await request.json()) as JsonBody);
     return json({ [kind]: row });
   };
@@ -297,10 +277,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
       return json({ error: `${kind} transition refused` }, 409);
     }
     const id = Number(match[2]);
-    const row = requiredMapValue(
-      new Map(rows[kind].map((entry) => [entry.id, entry])),
-      id,
-    );
+    const row = rowById(kind, id);
     const rawBody = await request.json();
     const planned =
       kind === "item"
@@ -369,18 +346,26 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     );
   };
 
+  const poolListingLinks: {
+    listing_id: number;
+    pool_id: number;
+    quantity_required: number;
+  }[] = [];
   const listingLinkRoute = async (
     request: Request,
     pathname: string,
   ): Promise<Response | null> => {
     const match = pathname.match(
-      /^\/api\/admin\/stock-items\/(\d+)\/listings$/,
+      /^\/api\/admin\/stock-(items|pools)\/(\d+)\/listings$/,
     );
     if (match === null) return null;
-    const itemId = Number(match[1]);
+    const isPool = match[1] === "pools";
+    const ownerId = Number(match[2]);
     if (request.method === "GET") {
       return json({
-        listings: listingLinks.filter((link) => link.stock_item_id === itemId),
+        listings: isPool
+          ? poolListingLinks.filter((link) => link.pool_id === ownerId)
+          : listingLinks.filter((link) => link.stock_item_id === ownerId),
       });
     }
     if (options.refuseAttachListing === true) {
@@ -390,7 +375,13 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
       listing_id: number;
       quantity_required: number;
     };
-    const link = { ...body, stock_item_id: itemId };
+    if (isPool) {
+      const link = { ...body, pool_id: ownerId };
+      // single-assignment-ignore: test fake records attached pool link
+      poolListingLinks.push(link);
+      return json({ listing: link }, 201);
+    }
+    const link = { ...body, stock_item_id: ownerId };
     // single-assignment-ignore: test fake records attached listing link
     listingLinks.push(link);
     return json({ listing: link }, 201);
@@ -402,10 +393,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
   ): Promise<Response | null> => {
     const match = pathname.match(/^\/api\/admin\/attributes\/(\d+)\/options$/);
     if (match === null) return null;
-    const attribute = requiredMapValue(
-      new Map(rows.attribute.map((entry) => [entry.id, entry])),
-      Number(match[1]),
-    );
+    const attribute = rowById("attribute", Number(match[1]));
     const { text } = (await request.json()) as { text: string };
     // single-assignment-ignore: test fake appends the created attribute option
     (attribute.options as { id: number; text: string }[]).push({
@@ -415,7 +403,10 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     return json({ attribute }, 201);
   };
 
+  const hires = fakeHires(options);
   const specialApiRoutes = [
+    hires.handle,
+    fakeDeliveries(),
     fixedPageOrNull,
     attributeOptionRoute,
     updateRowRoute,
@@ -434,10 +425,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
       const matched = await handler(request, pathname);
       if (matched !== null) return matched;
     }
-    const route = requiredMapValue(
-      new Map(Object.entries(API_ROUTES)),
-      pathname,
-    );
+    const route = requiredMapValue(apiRouteByPath, pathname);
     if (request.method === "GET" && route.list !== undefined) {
       if (options.refuseList === route.kind) {
         return json({ error: `${route.kind} list refused` }, 500);
@@ -473,6 +461,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     categories: rows.category,
     features,
     groups: rows.group,
+    holds: hires.holds,
     get homeContent(): string {
       return state.homeContent;
     },

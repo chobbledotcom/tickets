@@ -26,7 +26,10 @@ import { isReadOnly } from "#shared/read-only-mode.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { ConfirmPage } from "#templates/admin/confirm-page.tsx";
-import { WritableOnly } from "#templates/admin/writable-only.tsx";
+import {
+  ParagraphLink,
+  WritableOnly,
+} from "#templates/admin/writable-only.tsx";
 import { ActionButton, SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { formattingHint } from "#templates/components/formatting-hint.ts";
@@ -189,9 +192,7 @@ export const AttendeeNotesSection = ({
  * the record page after adding.
  */
 export const AddNoteLink = ({ href }: { href: string }): JSX.Element => (
-  <p>
-    <a href={href}>{t("notes.add_link")}</a>
-  </p>
+  <ParagraphLink href={href}>{t("notes.add_link")}</ParagraphLink>
 );
 
 /** The prose-extra slot for a record page: the "Add a note" link beside the

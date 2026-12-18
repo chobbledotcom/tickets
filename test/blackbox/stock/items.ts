@@ -4,9 +4,12 @@
  * admin JSON API.
  */
 
+import type { ResultSet } from "@libsql/client";
 import { expect } from "@std/expect";
 import * as v from "valibot";
 import { t } from "#i18n";
+import { stateCell } from "#shared/fp-cells.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   STOCK_ITEM_FAILURE_STATUS,
   type StockItemFailure,
@@ -22,10 +25,27 @@ import {
   openWarehouse,
 } from "#test/blackbox/stock/locations.ts";
 import { withStockMovementFault } from "#test-utils/db-fault.ts";
+import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
 import { cellText } from "#test-utils/test-browser/parsing.ts";
 
 export const PATH = "/api/admin/stock-items";
 export const LIST = "/admin/stock/items";
+
+export const readsItem = (statement: string): boolean =>
+  statement.startsWith("SELECT") &&
+  statement.includes("stock_items") &&
+  statement.includes("sku_index");
+
+export const itemSnapshot = async (api: Api, id: number) => {
+  const snapshot = stateCell<ResultSet | null>(null);
+  using _capture = aroundDbRead(readsItem, async (read) => {
+    const rows = await read();
+    snapshot.write(rows);
+    return rows;
+  });
+  expect(await api.statusOf("GET", `${PATH}/${id}`)).toBe(200);
+  return requireValue(snapshot.get(), "Expected a stock item read");
+};
 
 const Measure = v.nullable(v.number());
 
@@ -38,6 +58,7 @@ export const Row = v.strictObject({
   length_mm: Measure,
   location_id: v.number(),
   name: v.string(),
+  pool_id: Measure,
   quantity: v.number(),
   revision: v.number(),
   scan_token: v.string(),

@@ -2,12 +2,14 @@
 
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import { clearAttributeLinksStatement } from "#db/attributes.ts";
-import { executeBatch, type TxScope } from "#db/client.ts";
+import type { TxScope } from "#db/client.ts";
 import { clearItemReferencesStatements } from "#db/item-references.ts";
 import { noteDeleteStatement } from "#db/notes/queries.ts";
+import { executeBatchOn } from "#db/on-tx.ts";
 import { equal, or } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
+import { deleteAllocationsForListingStatement } from "#db/stock/allocations/guards.ts";
 import { deleteFrom } from "#db/write.ts";
 
 /** Delete one listing and its listing-owned relationships in one batch. The
@@ -21,6 +23,7 @@ export const deleteListing = async (
 ): Promise<void> => {
   const ofListing = { listingId };
   const statements: SqlStatement[] = [
+    deleteAllocationsForListingStatement(listingId),
     // Move to the earliest surviving dated hold, or keep the deleted hold's date.
     sql`UPDATE attendees AS attendee
            SET service_date = COALESCE(
@@ -54,5 +57,5 @@ export const deleteListing = async (
     noteDeleteStatement("listing", sql`${listingId}`),
     deleteFrom(tables.listings).where({ id: listingId }),
   ];
-  await (tx === undefined ? executeBatch(statements) : tx.batch(statements));
+  await executeBatchOn(statements, tx);
 };

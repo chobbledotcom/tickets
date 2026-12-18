@@ -399,6 +399,7 @@ describeWithEnv(
         ...span,
         package_group_id: 7,
         parent_listing_id: 3,
+        quantity: 2,
       });
       const hold = {
         date: "2099-07-01",
@@ -407,7 +408,14 @@ describeWithEnv(
         quantity: 1,
       };
       expect(bookingFromRow(standalone)).toEqual(hold);
-      const changed = { ...bookingFromRow(packaged), quantity: 4 };
+      const saved = bookingFromRow(packaged);
+      expect(saved).toEqual({
+        ...hold,
+        packageGroupId: 7,
+        parentListingId: 3,
+        quantity: 2,
+      });
+      const changed = { ...saved, quantity: 4 };
       const key = "10|2099-07-01T00:00:00Z|3|7";
       const lines = desiredLines({ bookings: [changed], name: "Repairs" }, [
         { booking: packaged, key },
@@ -423,6 +431,29 @@ describeWithEnv(
           quantity: 4,
         },
       ]);
+    });
+
+    it("rolls back an edit without a revision if the hold end changes during the write", async () => {
+      const { holdId, listing } = await createHeldListing("Race Room", 1);
+      const before = await getServicingEvent(holdId);
+      await expect(
+        withDbFault(
+          sql`CREATE TRIGGER test_shift_servicing_end AFTER UPDATE ON attendees
+              BEGIN
+                UPDATE listing_attendees SET end_at = '2099-07-05T00:00:00.000Z'
+                WHERE attendee_id = NEW.id;
+              END`,
+          "test_shift_servicing_end",
+          () =>
+            updateServicingEvent(holdId, {
+              bookings: [
+                { date: "2099-07-01", listingId: listing.id, quantity: 2 },
+              ],
+              name: "Race Room Updated",
+            }),
+        ),
+      ).rejects.toMatchObject({ name: "ServicingInputError" });
+      expect(await getServicingEvent(holdId)).toEqual(before);
     });
   },
 );

@@ -1,6 +1,6 @@
 /**
  * The status of a stock item: an operator moves an item between Available,
- * Reserved, Checked out, In transit, Under maintenance, Damaged, Missing, and
+ * Checked out, In transit, Under maintenance, Damaged, Missing, and
  * Retired, on its page and over the admin JSON API. Each change adds one row
  * to the History table of the item.
  */
@@ -23,6 +23,7 @@ import {
   listedItems,
   moveItem,
   PATH,
+  readsItem,
   savedItem,
   stockRoom,
 } from "#test/blackbox/stock/items.ts";
@@ -51,22 +52,20 @@ const WALK: readonly (readonly [
   string,
   number,
 ])[] = [
-  ["reserve", "reserved", 2],
-  ["release", "available", 3],
-  ["check_out", "checked_out", 4],
-  ["check_in", "available", 5],
-  ["dispatch_transfer", "in_transit", 6],
-  ["arrive", "available", 7],
-  ["start_maintenance", "maintenance", 8],
-  ["finish_maintenance", "available", 9],
-  ["report_damaged", "damaged", 10],
-  ["start_maintenance", "maintenance", 11],
-  ["report_missing", "missing", 12],
-  ["retire", "retired", 13],
+  ["check_out", "checked_out", 2],
+  ["check_in", "available", 3],
+  ["dispatch_transfer", "in_transit", 4],
+  ["arrive", "available", 5],
+  ["start_maintenance", "maintenance", 6],
+  ["finish_maintenance", "available", 7],
+  ["report_damaged", "damaged", 8],
+  ["start_maintenance", "maintenance", 9],
+  ["report_missing", "missing", 10],
+  ["retire", "retired", 11],
 ];
 
 const NO_EVENT =
-  "event must be one of: reserve, release, check_out, check_in, dispatch_transfer, arrive, start_maintenance, finish_maintenance, report_damaged, report_missing, retire";
+  "event must be one of: check_out, check_in, dispatch_transfer, arrive, start_maintenance, finish_maintenance, report_damaged, report_missing, retire";
 
 /** Each command body that is refused: the body, the status, and the error. */
 const REFUSED_COMMANDS: readonly (readonly [object, number, string])[] = [
@@ -76,6 +75,8 @@ const REFUSED_COMMANDS: readonly (readonly [object, number, string])[] = [
     "This stock item cannot change to that status now.",
   ],
   [{ event: "lose", revision: 1 }, 400, NO_EVENT],
+  [{ event: "reserve", revision: 1 }, 400, NO_EVENT],
+  [{ event: "release", revision: 1 }, 400, NO_EVENT],
   [{ revision: 1 }, 400, NO_EVENT],
   [{ event: "retire" }, 400, NO_REVISION],
   [{ event: "retire", revision: 1.5 }, 400, NO_REVISION],
@@ -93,7 +94,6 @@ const BUTTONS: readonly (readonly [
     "",
     "Available",
     [
-      "Reserve",
       "Check out",
       "Send to another place",
       "Start maintenance",
@@ -229,10 +229,6 @@ describeWithEnv("the status of a stock item", { db: true }, () => {
 
     it("moves a new item on the primary when the replica cannot see it", async () => {
       const { api, tent } = await roomWithTent();
-      const readsItem = (statement: string): boolean =>
-        statement.startsWith("SELECT") &&
-        statement.includes("stock_items") &&
-        statement.includes("sku_index");
       using _replica = aroundDbRead(readsItem, () =>
         Promise.resolve(emptyResultSet()),
       );
