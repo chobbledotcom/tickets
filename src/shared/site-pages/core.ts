@@ -167,6 +167,16 @@ export const isReservedSlug = (slug: string): boolean =>
 
 // ─── Nav model ──────────────────────────────────────────────────
 
+export const pageNavNode = (
+  row: Pick<SitePageNavRow, "name" | "slug">,
+  active: boolean,
+): NavNode => ({
+  active,
+  href: `/page/${row.slug}`,
+  label: row.name,
+  live: true,
+});
+
 /** Find the page that anchors the contextual nav for `current`. For a page
  * target it is the page itself. For a leaf it is the containing page, with
  * ties broken by edge `sort_order`, then page id (N6). Null when the target is
@@ -244,9 +254,7 @@ export const buildNavModel = (
 
   const pageNode = (id: number, active: boolean): NavNode | null => {
     const row = forest.byId.get(id);
-    return row
-      ? { active, href: `/page/${row.slug}`, label: row.name, live: true }
-      : null;
+    return row ? pageNavNode(row, active) : null;
   };
 
   // Exhaustive per-type dispatch (schema spine): leaves resolve from the

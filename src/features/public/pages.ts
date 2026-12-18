@@ -2,7 +2,6 @@
  * Public pages - home, listings, terms, contact
  */
 
-import { addPageImageUrls } from "#db/image-urls.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { requireMessageField, withCsrfForm } from "#routes/csrf.ts";
@@ -38,26 +37,22 @@ import {
 } from "./public-listing-cards.ts";
 import { publicNavProps } from "./site-nav.ts";
 
-/** Render a public site page with website title and content */
-const renderPublicPage: ResponseHandler<
-  [pageType: PublicPageType, getContent: () => string | null]
-> = (pageType, getContent) =>
-  requirePublicSite(async () => {
-    const content = getContent();
-    await addPageImageUrls([content, settingsRead.siteFooter]);
-    return htmlResponse(
-      publicSitePage(
-        pageType,
-        await publicNavProps(null),
-        settingsRead.websiteTitle,
-        content,
-      ),
-    );
-  });
+const renderPublicPage = async (
+  pageType: PublicPageType,
+  content: string | null,
+): Promise<Response> =>
+  htmlResponse(
+    publicSitePage(
+      pageType,
+      await publicNavProps(null, { content }),
+      settingsRead.websiteTitle,
+      content,
+    ),
+  );
 
 /** Handle GET / (home page) - redirect to admin or show public site */
 export const handleHome: ResponseHandler = () =>
-  renderPublicPage("home", () => settingsRead.homepageText);
+  requirePublicSite(() => renderPublicPage("home", settingsRead.homepageText));
 
 /** Handle GET /listings - public listings listing. Shows every active, visible
  * listing alongside the non-hidden groups. (Type filtering lives on the admin
@@ -123,15 +118,7 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
 export const handlePublicTerms: ResponseHandler = () =>
   requirePublicSite(async () => {
     if (!settingsRead.terms) return notFoundResponse();
-    await addPageImageUrls([settingsRead.terms, settingsRead.siteFooter]);
-    return htmlResponse(
-      publicSitePage(
-        "terms",
-        await publicNavProps(null),
-        settingsRead.websiteTitle,
-        settingsRead.terms,
-      ),
-    );
+    return renderPublicPage("terms", settingsRead.terms);
   });
 
 /** Render the contact page (descriptive text and/or the message form).
@@ -141,16 +128,14 @@ const renderContactPage = async (): Promise<Response> => {
   const formActive = isContactFormActive();
   if (!settingsRead.contactPageText && !formActive) return notFoundResponse();
   if (formActive) await signCsrfToken();
-  await addPageImageUrls([
-    settingsRead.contactPageText,
-    settingsRead.siteFooter,
-  ]);
   return htmlResponse(
     contactPage({
       botpoisonPublicKey: getBotpoisonPublicKey(),
       content: settingsRead.contactPageText || null,
       formActive,
-      nav: await publicNavProps(null),
+      nav: await publicNavProps(null, {
+        content: settingsRead.contactPageText,
+      }),
       websiteTitle: settingsRead.websiteTitle,
     }),
   );

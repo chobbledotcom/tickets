@@ -11,8 +11,8 @@
  */
 
 import type { ResultSet } from "@libsql/client";
-import { queryBatch } from "#db/client.ts";
-import type { SqlStatement } from "#db/sql.ts";
+import { queryBatch, resultRows } from "#db/client.ts";
+import type { Read, SqlStatement } from "#db/sql.ts";
 import { requireValue } from "#shared/required-value.ts";
 
 /** One cached read that can take its answer from a shared batch. */
@@ -21,6 +21,15 @@ export type FillableRead = {
   /** Put this answer into the read's request cache. */
   readonly prime: (result: ResultSet) => Promise<void> | void;
 };
+
+/** Keep the row type of a read when it joins a batch. */
+export const fillRows = <Row>(
+  statement: Read<Row>,
+  prime: (rows: Row[]) => void,
+): FillableRead => ({
+  prime: (result) => prime(resultRows<Row>(result)),
+  statement,
+});
 
 /** Answer every read in one round trip, then prime each one's cache. */
 export const fillTogether = async (

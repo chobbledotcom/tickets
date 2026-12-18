@@ -1,10 +1,9 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { stub } from "@std/testing/mock";
-import { executeWithoutCacheInvalidation, getDb } from "#db/client.ts";
+import { executeWithoutCacheInvalidation } from "#db/client.ts";
 import { bumpSettingsVersion, settings } from "#db/settings.ts";
-import { type SqlStatement, sql } from "#db/sql.ts";
+import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
@@ -16,6 +15,7 @@ import {
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { recordQueries } from "#test-utils/record-queries.ts";
 import { mockRequest } from "#test-utils/request.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
 
@@ -33,15 +33,12 @@ const privateHome = async (...contains: string[]): Promise<string> =>
 const withRecordedSql = async (
   run: () => Promise<unknown>,
 ): Promise<string[]> => {
-  const db = getDb();
-  const realExecute = db.execute.bind(db);
   const sqls: string[] = [];
-  {
-    using _executeStub = stub(db, "execute", (stmt: SqlStatement) => {
-      sqls.push(stmt.sql);
-      return realExecute(stmt);
-    });
+  const restore = recordQueries(sqls);
+  try {
     await run();
+  } finally {
+    restore();
   }
   return sqls;
 };

@@ -10,8 +10,8 @@
  */
 
 import type { UnclaimedIndex } from "#db/blind-index-writes.ts";
-import { resultRows, type TxScope } from "#db/client.ts";
-import type { FillableRead } from "#db/fill-together.ts";
+import type { TxScope } from "#db/client.ts";
+import { fillRows } from "#db/fill-together.ts";
 import { defineOrderedCollection } from "#db/ordered-collection.ts";
 import { records } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
@@ -41,10 +41,7 @@ export const sitePages = requestCachedRows(
 );
 
 /** The nav rows as a read the nav can batch with its other small ones. */
-export const sitePagesNavRead: FillableRead = {
-  prime: (result) => sitePages.prime(resultRows(result)),
-  statement: navRowsRead,
-};
+export const sitePagesNavRead = fillRows(navRowsRead, sitePages.prime);
 
 export const sitePageOrder = defineOrderedCollection({
   key: "id",

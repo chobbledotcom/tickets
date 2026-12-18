@@ -2,6 +2,7 @@
  * The id-to-URL lookup the markdown render resolves img#N references with.
  */
 
+import { type FillableRead, fillRows } from "#db/fill-together.ts";
 import { createPrimaryCacheRefill } from "#db/primary-reads.ts";
 import { publicPageCache, publicPageRef } from "#db/public-page-reads.ts";
 import { readRows } from "#db/read.ts";
@@ -69,6 +70,16 @@ registerTableInvalidation(["images"], (cause) => {
 const imageCacheVersion = () =>
   publicPageCache() ? currentVersion() : getCurrentSettingsVersion();
 
+const imageFiles = (ids: number[]) =>
+  from(tables.images)
+    .where({ deletePending: 0 })
+    .where((image) => among(image.id, ids))
+    .pick("id", "filename");
+
+const imageUrlMap = mapById((row: { id: number; filename: string }) =>
+  getImageProxyUrl(row.filename),
+);
+
 /** The read is bounded by the ids the texts actually reference. Answers come
  * from the cache while its version matches. The misses share one batched
  * query, and a failed lookup fills nothing. A fill that carries the map
@@ -86,17 +97,8 @@ export const imageUrlsFor = async (
     cached?.get(id),
   );
   if (missing.length === 0) return cachedEntries;
-  const fetched = mapById((row: { id: number; filename: string }) =>
-    getImageProxyUrl(row.filename),
-  )(
-    await imageUrlsRefill.fetch(() =>
-      readRows(
-        from(tables.images)
-          .where({ deletePending: 0 })
-          .where((image) => among(image.id, missing))
-          .pick("id", "filename"),
-      ),
-    ),
+  const fetched = imageUrlMap(
+    await imageUrlsRefill.fetch(() => readRows(imageFiles(missing))),
   );
   const warm = new Map<number, string>([...(cached ?? []), ...fetched]);
   setCache({ urls: warm.size > cacheBound ? new Map() : warm, version });
@@ -121,6 +123,15 @@ export const mergePageImageUrls = (table: ImageUrls): void => {
 export const addPageImageUrls = async (texts: ImageUrlTexts): Promise<void> => {
   if (!currentRequestStore()) return;
   mergePageImageUrls(await imageUrlsFor(texts));
+};
+
+/** A fresh public render can load the image files with the menu. */
+export const pageImageReads = (texts: ImageUrlTexts): FillableRead[] => {
+  const ids = referencedImageIds(texts);
+  if (ids.length === 0) return [];
+  return [
+    fillRows(imageFiles(ids), (rows) => mergePageImageUrls(imageUrlMap(rows))),
+  ];
 };
 
 /** Write the notes' img#N table into the request's page-image slot. The
