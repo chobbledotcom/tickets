@@ -28,6 +28,16 @@ import {
 const browse = (path: string, headers: HeadersInit = {}): Promise<Response> =>
   inProcess(new Request(`https://shop.example${path}`, { headers }));
 
+const afterOpeningRead = (edit: () => Promise<unknown>) =>
+  aroundDbRead(
+    (query) => query.includes("pragma_schema_version"),
+    async (read) => {
+      const result = await read();
+      await edit();
+      return result;
+    },
+  );
+
 const expectPolicy = (response: Response, seconds: number) => {
   expect(getHeader(response, "vary")).toBe(
     "Accept-Language, Cookie, Authorization, Proxy-Authorization",
@@ -257,6 +267,26 @@ describeWithEnv("public page revalidation", { db: true }, () => {
     expect(disabled.headers.get("etag")).toBeNull();
   });
 
+  it("refuses a warm home page tag if the menu changes after the first read", async () => {
+    await enablePublicSite();
+    await browse("/listings");
+    const page = await createTestSitePage("directions");
+    const link = 'href="/page/directions"';
+    expect(await (await browse("/")).text()).toContain(link);
+    const db = rawDbClient();
+    using _edit = afterOpeningRead(() =>
+      db.execute({
+        args: [page.id],
+        sql: "UPDATE site_pages SET hidden = 1 WHERE id = ? AND hidden = 0",
+      }),
+    );
+    const raced = await browse("/");
+    expect(await raced.text()).toContain(link);
+    expect(raced.headers.get("etag")).toBeNull();
+    expect(getHeader(raced, "cache-control")).toBe("private, no-store");
+    expect(await (await browse("/")).text()).not.toContain(link);
+  });
+
   it("keeps a home page private when a migration ends during the render", async () => {
     await enablePublicSite();
     const db = rawDbClient();
@@ -264,15 +294,8 @@ describeWithEnv("public page revalidation", { db: true }, () => {
       args: [new Date().toISOString()],
       sql: "INSERT INTO settings (key, value) VALUES ('migration_lock', ?)",
     });
-    using _finish = aroundDbRead(
-      (query) => query.includes("pragma_schema_version"),
-      async (read) => {
-        const result = await read();
-        await db.execute({
-          sql: "DELETE FROM settings WHERE key = 'migration_lock'",
-        });
-        return result;
-      },
+    using _finish = afterOpeningRead(() =>
+      db.execute({ sql: "DELETE FROM settings WHERE key = 'migration_lock'" }),
     );
     const response = await browse("/");
     expect(response.status).toBe(200);

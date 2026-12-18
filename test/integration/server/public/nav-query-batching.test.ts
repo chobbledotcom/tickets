@@ -6,9 +6,11 @@ import {
   shopInMode,
   topLevel,
 } from "#test/blackbox/categories/support.ts";
+import type { App } from "#test/blackbox/driver.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { rawDbClient } from "#test-utils/raw-db.ts";
 import {
   measureWarmRequest,
   recordQueries,
@@ -17,6 +19,15 @@ import {
   enablePublicSite,
   setReviewsPageEnabled,
 } from "#test-utils/settings.ts";
+
+const setHomeAndFooter = async (app: App, picture: string) => {
+  await app.submit("/admin/site", { homepageText: picture });
+  await app.submit(
+    "/admin/settings/appearance",
+    { siteFooter: picture },
+    "/admin/settings/site-footer",
+  );
+};
 
 const recordPublicPage = async (path: string, ...expected: string[]) => {
   const seen: string[] = [];
@@ -36,11 +47,13 @@ describeWithEnv(
   "server public > nav read batching",
   { db: true, triggers: true },
   () => {
-    it("serves a warm home page in three calls without a boot probe", async () => {
+    it("serves a warm home page with just the two revision checks", async () => {
       await enablePublicSite();
+      // Let due maintenance commit before the two visits to the same revision.
+      await assertPublicHtml("/listings");
       const home = () => assertPublicHtml("/", 'href="/listings"');
       const { calls } = await measureWarmRequest(home, home);
-      expect(calls).toBe(3);
+      expect(calls).toBe(2);
     });
 
     it("reads only news and root links for a plain home or listings menu", async () => {
@@ -53,6 +66,46 @@ describeWithEnv(
           seen.filter((sql) => sql.includes("FROM news_posts")),
         ).toHaveLength(1);
         expect(seen.join(" ")).not.toContain("FROM reviews");
+      }
+    });
+
+    it("refreshes the warm menu and pictures after a peer edit", async () => {
+      const app = await shopInMode("submenu");
+      const category = await topLevel(app, "Concerts");
+      const image = await makeImage("Concert");
+      const picture = `![Concert](img#${image.id})`;
+      await setHomeAndFooter(app, picture);
+      const url = `src="/image/${image.filename}"`;
+      const link = `href="/category/${category.slug}"`;
+      const peer = rawDbClient();
+      const seen: string[] = [];
+      const restore = recordQueries(seen);
+      const visit = async (calls: number) => {
+        const start = seen.length;
+        const html = await assertPublicHtml("/");
+        expect(seen.length - start).toBe(calls);
+        expect(seen[start]).toContain("pragma_schema_version");
+        expect(seen.at(-1)).toContain("pragma_schema_version");
+        return html;
+      };
+      try {
+        for (const calls of [3, 2]) {
+          const html = await visit(calls);
+          expect(html).toContain(link);
+          expect(html.split(url)).toHaveLength(3);
+        }
+        await peer.batch([
+          { args: [category.id], sql: "DELETE FROM categories WHERE id = ?" },
+          { args: [image.id], sql: "DELETE FROM images WHERE id = ?" },
+        ]);
+        for (const calls of [3, 2]) {
+          const html = await visit(calls);
+          expect(html).not.toContain(link);
+          expect(html).not.toContain(url);
+          expect(html).toContain("Concert");
+        }
+      } finally {
+        restore();
       }
     });
 
@@ -82,12 +135,7 @@ describeWithEnv(
       expect(categories.menu).toContain("FROM categories");
       expect(categories.menu).not.toContain("FROM images");
 
-      await app.submit("/admin/site", { homepageText: picture });
-      await app.submit(
-        "/admin/settings/appearance",
-        { siteFooter: picture },
-        "/admin/settings/site-footer",
-      );
+      await setHomeAndFooter(app, picture);
       const both = await checkHome(url, link(first.slug));
       expect(both.html.split(url)).toHaveLength(3);
       expect(both.menu).toContain("FROM images");
