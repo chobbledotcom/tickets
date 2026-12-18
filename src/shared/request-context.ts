@@ -71,6 +71,8 @@ export type RequestStore = {
    * seeding (src/shared/config.ts). Unset until the request seeds it, so
    * reads fall back instead of carrying another request's domain. */
   effectiveDomain?: string;
+  /** Only the first settings read can supply the page revision. */
+  publicPageOpening?: "pending" | { revision: string | null };
   /** The clock and first time limit of a cacheable anonymous page. */
   publicPageClock?: PublicPageClock;
   /** The page content's id→image-URL table, merged in by the page's markdown
