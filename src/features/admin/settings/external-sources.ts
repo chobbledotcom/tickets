@@ -14,7 +14,6 @@ import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { authPageAt } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
-import { isDestinationAllowed } from "#shared/site-features.ts";
 import {
   adminExternalSourcesPage,
   type ExternalSourceEntry,
@@ -39,10 +38,7 @@ const handleExternalSourcesGet: TypedRouteHandler<"GET /admin/external-sources">
   authPageAt(LIST_PATH)(async (session, _request, flash) =>
     adminExternalSourcesPage(
       session,
-      {
-        canEditReviews: isDestinationAllowed("reviewEdit", session.adminLevel),
-        entries: await loadDirectory(),
-      },
+      await loadDirectory(),
       flash.error,
       flash.success,
     ),

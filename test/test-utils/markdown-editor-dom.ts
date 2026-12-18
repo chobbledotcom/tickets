@@ -12,6 +12,7 @@ import { withRequestStore } from "#shared/request-context.ts";
 import { enhanceMarkdownTextarea } from "#src/ui/client/admin/markdown-editor.ts";
 import { BookingPickerTemplate } from "#templates/admin/booking-picker.tsx";
 import { ImagePickerTemplate } from "#templates/admin/image-picker.tsx";
+import { MediaEmbedPickerTemplate } from "#templates/admin/media-embed-picker.tsx";
 import { AdminModalTemplate } from "#templates/admin/modal.tsx";
 import {
   createDomInstaller,
@@ -53,6 +54,10 @@ const BOOKING_PICKER_TEMPLATE = await withRequestContext(() =>
   String(BookingPickerTemplate()),
 );
 
+const MEDIA_EMBED_PICKER_TEMPLATE = await withRequestContext(() =>
+  String(MediaEmbedPickerTemplate()),
+);
+
 /** The two templates of an admin page with image storage: the window shell
  * and the picker that the shell shows. */
 export const ADMIN_TEMPLATES = MODAL_TEMPLATE + PICKER_TEMPLATE;
@@ -67,6 +72,7 @@ export const enhanced = (
   options: {
     bookingPicker?: false;
     footer?: boolean;
+    mediaEmbedPicker?: false;
     stylesheet?: string;
     form?: boolean;
     imageStorage?: false;
@@ -81,6 +87,7 @@ export const enhanced = (
     (options.stylesheet ? `<style>${options.stylesheet}</style>` : "") +
       (options.imageStorage === false ? MODAL_TEMPLATE : ADMIN_TEMPLATES) +
       (options.bookingPicker === false ? "" : BOOKING_PICKER_TEMPLATE) +
+      (options.mediaEmbedPicker === false ? "" : MEDIA_EMBED_PICKER_TEMPLATE) +
       (options.form
         ? `<form action="/admin/pages/1/edit" method="post">` +
           `<input type="hidden" name="csrfToken" value="page-token">${textareaHtml}</form>`
@@ -121,4 +128,28 @@ export const expectEditorFocused = (window: Window): void => {
   expect(window.document.activeElement).toBe(
     window.document.querySelector(".md-editor .ProseMirror"),
   );
+};
+
+/** Assert a picker toolbar button renders with dialog attributes and hides when
+ * its template is omitted. */
+export const expectPickerToolbarButton = async (
+  key: string,
+  expected: {
+    readonly ariaLabel: string;
+    readonly omitOption: "bookingPicker" | "mediaEmbedPicker";
+    readonly text: string;
+  },
+): Promise<void> => {
+  const withTemplate = enhanced("hello");
+  const visible = toolbarButton(withTemplate.window, key);
+  expect(visible.textContent).toBe(expected.text);
+  expect(visible.getAttribute("aria-label")).toBe(expected.ariaLabel);
+  expect(visible.getAttribute("aria-haspopup")).toBe("dialog");
+  expect(visible.hidden).toBe(false);
+  withTemplate.handle.view.destroy();
+  await cleanup();
+
+  const withoutTemplate = enhanced("hello", { [expected.omitOption]: false });
+  expect(toolbarButton(withoutTemplate.window, key).hidden).toBe(true);
+  withoutTemplate.handle.view.destroy();
 };

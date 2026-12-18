@@ -16,6 +16,8 @@ type RecordName = Parameters<typeof apiRecord>[0];
 const CUSTOM_DESTINATIONS = {
   attendees: ["attendeeNew", "attendeeEdit"],
   "item-links": [],
+  "service-costs": ["servicingCost"],
+  "service-events": ["servicing", "servicingEdit"],
   settings: ["settingsAppearance"],
   warehouse: ["stockScanner", "stockLabels", "settingsWarehouse"],
 } as const satisfies Record<
@@ -62,6 +64,8 @@ describe("resource features", () => {
       questions: "questions",
       redirects: undefined,
       reviews: undefined,
+      "service-costs": "servicing",
+      "service-events": "servicing",
       settings: undefined,
       "site-pages": "site",
       "stock-items": "warehouse",

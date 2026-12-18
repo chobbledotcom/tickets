@@ -116,7 +116,7 @@ const ROW_ACCOUNT_KINDS: Record<RowAccountType, RowAccountKind> = {
   },
   cost: listingBackedKind,
   modifier: {
-    destination: () => "modifier",
+    destination: () => "modifierEdit",
     fallbackKey: "admin.ledger.fallback.modifier",
     name: (id, refs) => refs.modifiers.get(id),
   },

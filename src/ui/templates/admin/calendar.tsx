@@ -18,7 +18,7 @@ import {
   agentFilterOptions,
   agentFilterParam,
 } from "#shared/logistics-filter.ts";
-import { isDestinationAllowed } from "#shared/site-features.ts";
+import { adminSurfaceContext } from "#shared/site-features.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import {
   AvailabilityChecker,
@@ -124,62 +124,58 @@ export const adminCalendarPage = (
         })
       : [];
 
+  const surface = adminSurfaceContext(session.adminLevel);
+
   return renderAdminPageSpec({
     body: (
-      <>
-        <article id="attendees">
-          <DatePicker
-            ariaLabel="Select a date"
-            clearHref={link(
-              { agent: "all", date: null, month: null },
-              "#attendees",
-            )}
-            dates={availableDates}
-            dayHref={(value) =>
-              link({ date: value, month: null }, "#attendees")
-            }
-            monthHref={(month) => link({ month }, "#calendar")}
-            selected={dateFilter}
-            today={today}
-            viewMonth={viewMonth}
+      <article id="attendees">
+        <DatePicker
+          ariaLabel="Select a date"
+          clearHref={link(
+            { agent: "all", date: null, month: null },
+            "#attendees",
+          )}
+          dates={availableDates}
+          dayHref={(value) => link({ date: value, month: null }, "#attendees")}
+          monthHref={(month) => link({ month }, "#calendar")}
+          selected={dateFilter}
+          today={today}
+          viewMonth={viewMonth}
+        />
+        {dateFilter && (
+          <p>
+            <strong>{formatDateLabel(dateFilter)}</strong>
+          </p>
+        )}
+        <AvailabilityChecker
+          date={dateFilter}
+          rows={availabilityRows}
+          surface={surface}
+        />
+        {sharedRows.length > 0 && <DetailTable rows={sharedRows} />}
+        {agents.length > 0 && (
+          <FilterBar
+            label={t("admin.calendar.by_agent")}
+            options={agentFilterOptions(agentFilter, agents, agentHref)}
           />
-          {dateFilter && (
-            <p>
-              <strong>{formatDateLabel(dateFilter)}</strong>
-            </p>
-          )}
-          <AvailabilityChecker
-            canCreateServiceEvent={isDestinationAllowed(
-              "servicingNew",
-              session.adminLevel,
-            )}
-            date={dateFilter}
-            rows={availabilityRows}
-          />
-          {sharedRows.length > 0 && <DetailTable rows={sharedRows} />}
-          {agents.length > 0 && (
-            <FilterBar
-              label={t("admin.calendar.by_agent")}
-              options={agentFilterOptions(agentFilter, agents, agentHref)}
-            />
-          )}
-          {AttendeeTable({
-            allowedDomain,
-            emptyMessage,
-            phonePrefix,
-            questionData,
-            returnUrl,
-            rows: tableRows,
-            showDate: false,
-            showListing: true,
-          })}
-          {dateFilter && attendees.length > 0 && (
-            <div class="table-actions">
-              <a href={exportHref}>{t("admin.calendar.export_csv")}</a>
-            </div>
-          )}
-        </article>
-      </>
+        )}
+        {AttendeeTable({
+          allowedDomain,
+          emptyMessage,
+          phonePrefix,
+          questionData,
+          returnUrl,
+          rows: tableRows,
+          showDate: false,
+          showListing: true,
+          surface,
+        })}
+        {dateFilter && attendees.length > 0 && (
+          <div class="table-actions">
+            <a href={exportHref}>{t("admin.calendar.export_csv")}</a>
+          </div>
+        )}
+      </article>
     ),
     guide: true,
     route: "calendar",

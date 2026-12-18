@@ -136,18 +136,6 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
     createAcceptanceTests([
       ["stores a stock limit", { stock: "5" }, { stock: 5 }],
       ["defaults stock to unlimited (null) when blank", {}, { stock: null }],
-      [
-        "stores the max times per order on a question-answer modifier",
-        {
-          calcKind: "fixed",
-          calcValue: "10",
-          direction: "charge",
-          maxPerOrder: "2",
-          name: "Zone 2 delivery",
-          trigger: "answer",
-        },
-        { maxPerOrder: 2 },
-      ],
     ]);
 
     createAcceptanceTests([
@@ -156,12 +144,44 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
         { maxPerOrder: "1" },
         { maxPerOrder: null },
       ],
-      [
-        "accepts the max times per order at its declared minimum",
-        { maxPerOrder: "1", trigger: "answer" },
-        { maxPerOrder: 1 },
-      ],
     ]);
+
+    describe("answer trigger max per order", () => {
+      useFeatures("questions");
+
+      createAcceptanceTests([
+        [
+          "stores the max times per order on a question-answer modifier",
+          {
+            calcKind: "fixed",
+            calcValue: "10",
+            direction: "charge",
+            maxPerOrder: "2",
+            name: "Zone 2 delivery",
+            trigger: "answer",
+          },
+          { maxPerOrder: 2 },
+        ],
+        [
+          "accepts the max times per order at its declared minimum",
+          { maxPerOrder: "1", trigger: "answer" },
+          { maxPerOrder: 1 },
+        ],
+      ]);
+
+      createRefusalTests([
+        [
+          "rejects a max times per order below 1",
+          { maxPerOrder: "0", trigger: "answer" },
+          "Max times per order must be 1 or greater",
+        ],
+        [
+          "rejects a fractional max times per order",
+          { maxPerOrder: "1.5", trigger: "answer" },
+          "Max times per order must be a whole number",
+        ],
+      ]);
+    });
 
     createRefusalTests([
       [
@@ -178,19 +198,6 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
         "rejects a minimum order with too many decimals for the currency",
         { minSubtotal: "10.005" },
         "Minimum order must be a valid amount for your currency",
-      ],
-    ]);
-
-    createRefusalTests([
-      [
-        "rejects a max times per order below 1",
-        { maxPerOrder: "0", trigger: "answer" },
-        "Max times per order must be 1 or greater",
-      ],
-      [
-        "rejects a fractional max times per order",
-        { maxPerOrder: "1.5", trigger: "answer" },
-        "Max times per order must be a whole number",
       ],
     ]);
 

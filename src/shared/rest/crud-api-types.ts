@@ -10,8 +10,23 @@ import type {
   AdminApiCustomRoute,
   AdminApiResource,
 } from "#shared/admin-api-resources.ts";
-import type { AsyncResult, Result } from "#shared/result.ts";
+import type { SnakeCased } from "#shared/column-names.ts";
+import type {
+  FullRowOf,
+  InputOf,
+  RecordShape,
+  StateOf,
+  WriteVerdict,
+} from "#shared/rest/record-contract.ts";
+import type { AsyncResult } from "#shared/result.ts";
 import type { AdminSession } from "#types";
+
+/** Parse or authorization outcome for an API write, with optional HTTP status. */
+export type ApiResult<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly error: string; readonly ok: false; readonly status?: number };
+
+export type AsyncApiResult<T> = ApiResult<T> | Promise<ApiResult<T>>;
 
 /** Extra response fields a record's batched hydration adds, keyed by row id. */
 export type HydratedRows = ReadonlyMap<number, Record<string, unknown>>;
@@ -81,7 +96,7 @@ export type WriteMapper<Input, Body, Existing> = (
   body: Body,
   existing: Existing,
   session?: AdminSession,
-) => Result<Input> | Promise<Result<Input>>;
+) => AsyncApiResult<Input>;
 
 /** The handlers a record supplies for one declared child surface. Every
  *  declared verb is required: a child without all three is a compile error. */
@@ -164,3 +179,56 @@ export type ShadowedCustomRoutes<
     StandardIdRoutes<Table[K]>
   >;
 }[keyof Table];
+
+export type RecordSideEffectCall<
+  Entry extends AdminApiResource,
+  Shape extends RecordShape,
+> = SideEffectCall<
+  InputOf<Shape>,
+  FullRowOf<Shape>,
+  WriteBody<Entry["createBodySchema"]>,
+  WriteBody<Entry["updateBodySchema"]>
+>;
+
+/** Configuration for one admin record's JSON API routes. */
+export type RecordApiConfig<
+  Entry extends AdminApiResource,
+  Shape extends RecordShape,
+  Prepared = void,
+> = CrudApiHandlers<Entry> & {
+  toCreateInput: WriteMapper<
+    InputOf<Shape>,
+    WriteBody<Entry["createBodySchema"]>,
+    null
+  >;
+  /** Absent for a record that no body edits. It then serves no update route. */
+  toUpdateInput?: WriteMapper<
+    InputOf<Shape>,
+    WriteBody<Entry["updateBodySchema"]>,
+    FullRowOf<Shape>
+  >;
+  /** An update whose command reads its own row in its transaction. */
+  updateFromBody?: (
+    id: number,
+    body: WriteBody<Entry["updateBodySchema"]>,
+  ) => Promise<WriteVerdict<FullRowOf<Shape>>>;
+  /** A side effect run around the row write: its `validate` runs before the
+   * write, its `persist` inside it. */
+  sideEffect?: CrudSideEffect<
+    Prepared,
+    StateOf<Shape>,
+    RecordSideEffectCall<Entry, Shape>
+  >;
+  hydrate?: (rows: FullRowOf<Shape>[]) => Promise<HydratedRows>;
+  hydrateAfterWrite?: (rows: FullRowOf<Shape>[]) => Promise<HydratedRows>;
+  /** Custom collection list handler when a resource filters its list directly. */
+  list?: RouteHandlerFn;
+  /** Prepare the viewer's field rules once for the whole response. */
+  response?: (session: AdminSession) => {
+    listExtras?: () => Record<string, unknown>;
+    project?: (
+      row: SnakeCased<FullRowOf<Shape>> & Record<string, unknown>,
+    ) => Record<string, unknown>;
+  };
+  stripKeys?: readonly (keyof SnakeCased<FullRowOf<Shape>>)[];
+};

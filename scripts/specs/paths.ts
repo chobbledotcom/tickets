@@ -17,3 +17,7 @@ export const isFeaturePath = (path: string): boolean =>
   relativeToProject(path).endsWith(".feature");
 
 export const isSpecPath = inProjectFolders(["specs"]);
+
+/** A Cucumber Feature file under `specs/`. */
+export const isSpecFeature = (path: string): boolean =>
+  isSpecPath(path) && isFeaturePath(path);

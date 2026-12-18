@@ -17,7 +17,6 @@ import {
 import { tables } from "#db/select/tables.ts";
 import { t } from "#i18n";
 import { apiRecord } from "#shared/records/api-surfaces.ts";
-import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
 import { validateReservationAmount } from "#shared/reservation-amount.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { DeleteVerdict, RecordShapeOf } from "#shared/rest/record.ts";
@@ -46,7 +45,6 @@ export const statusRecord = defineNamedRowRecord<
 >()({
   activityName: "Customer status",
   ...apiRecord("attendee-statuses"),
-  fields: STATUS_FIELDS,
   getAll: attendeeStatuses.getAll,
   load: getAttendeeStatus,
   nameLabel: "statuses.name_label",

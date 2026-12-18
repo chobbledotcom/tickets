@@ -28,6 +28,12 @@ import { junitPathInArgs, junitReportForRun } from "./junit-report-path.ts";
 import { extractNameFilter, rejectReporterWithFilter } from "./name-filter.ts";
 import { denoCommand, INHERIT_STDIO } from "./process.ts";
 import { projectRoot } from "./project-root.ts";
+import {
+  type FocusedTargets,
+  shouldRunFocusedSpecs,
+  specRunOptions,
+} from "./specs/options.ts";
+import type { RunSpecsOptions, SpecRunBaseOptions } from "./specs/run.ts";
 import { prepareStaticAssets } from "./static-assets/prepare.ts";
 import type { StaticAssetBuild } from "./static-assets/session.ts";
 import { startStripeMock, stripeMockEnv } from "./stripe-mock.ts";
@@ -306,6 +312,48 @@ const runDirectTests = async (
   );
 };
 
+export function runSuiteSpecs(
+  useCoverage: true,
+  options?: SpecRunBaseOptions,
+): Promise<number>;
+export function runSuiteSpecs(
+  useCoverage: false,
+  options?: RunSpecsOptions,
+): Promise<number>;
+export function runSuiteSpecs(
+  useCoverage: boolean,
+  options?: SpecRunBaseOptions,
+): Promise<number>;
+export async function runSuiteSpecs(
+  useCoverage: boolean,
+  options: RunSpecsOptions = {},
+): Promise<number> {
+  if (useCoverage) {
+    const { runSpecsWithCoverage } = await import("./specs/coverage-run.ts");
+    return (await runSpecsWithCoverage(options)).success ? 0 : 1;
+  }
+  const { runSpecs } = await import("./specs/run.ts");
+  return (await runSpecs(options)).success ? 0 : 1;
+}
+
+/** Run focused direct tests and/or Cucumber targets inside an active harness. */
+export const runFocusedTargets = async (
+  targets: FocusedTargets,
+  useCoverage: boolean,
+): Promise<number> => {
+  if (targets.testArgs.length > 0) {
+    const testCode = await runTests(targets.testArgs, useCoverage);
+    if (testCode !== 0) return testCode;
+  } else if (useCoverage) {
+    await removeOldCoverageOutput();
+  }
+  if (!shouldRunFocusedSpecs(targets)) return 0;
+  return await runSuiteSpecs(useCoverage, {
+    ...specRunOptions(targets.specPaths, targets.tags),
+    reports: false,
+  });
+};
+
 /**
  * Run the whole `test/` suite inside the harness, emitting per-test timings to
  * the shared JUnit path. Any stale JUnit file is removed first so a killed prior
@@ -349,10 +397,9 @@ export const runSuiteWithHarness = async (
       }
 
       // Acceptance stories run in this harness process after direct Deno tests.
-      // Their behavior is required, but their execution never fills a gap in the
-      // direct suite's separately-enforced 100% coverage.
-      const { runSpecs } = await import("./specs/run.ts");
-      return (await runSpecs()).success ? 0 : 1;
+      // Under coverage, they run in parallel Deno subprocess workers so their
+      // V8 profiles merge into the coverage gate output.
+      return await runSuiteSpecs(useCoverage);
     }),
   );
 };

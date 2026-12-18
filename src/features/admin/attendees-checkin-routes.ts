@@ -7,10 +7,9 @@ import { ticketCount } from "#booking/ticket-moves.ts";
 import { moveTicketsAndLog, ticketsWord } from "#db/attendees/door-moves.ts";
 import { hasActiveBookingLine } from "#db/attendees/queries.ts";
 import { t } from "#i18n";
-import { pageGuardFor } from "#routes/auth.ts";
 import { htmlResponse, redirect } from "#routes/response.ts";
+import { pageGuardRun } from "#routes/route-gates.ts";
 import { getSearchParam } from "#routes/url.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import { attendeeCheckinQuantityPage } from "#templates/admin/attendees/checkin-quantity.tsx";
@@ -39,25 +38,24 @@ export const handleAttendeeCheckinGet = (
   request: Request,
   { attendeeId, listingId }: { attendeeId: number; listingId: number },
 ): Promise<Response> =>
-  pageGuardFor(
-    adminDestinationAt(
-      "/admin/listing/:listingId/attendee/:attendeeId/checkin",
-    ),
-  )(request, (session) =>
-    withAttendeeBooking(
-      listingId,
-      attendeeId,
-    )(({ attendee, listing }) =>
-      htmlResponse(
-        attendeeCheckinQuantityPage({
-          attendee,
-          filter: getSearchParam(request, "return_filter"),
-          listingName: listing.name,
-          returnUrl: getSearchParam(request, "return_url"),
-          session,
-        }),
+  pageGuardRun(
+    "/admin/listing/:listingId/attendee/:attendeeId/checkin",
+    request,
+    (session) =>
+      withAttendeeBooking(
+        listingId,
+        attendeeId,
+      )(({ attendee, listing }) =>
+        htmlResponse(
+          attendeeCheckinQuantityPage({
+            attendee,
+            filter: getSearchParam(request, "return_filter"),
+            listingName: listing.name,
+            returnUrl: getSearchParam(request, "return_url"),
+            session,
+          }),
+        ),
       ),
-    ),
   );
 
 /** Where a roster action lands the operator: the threaded return_url, or the

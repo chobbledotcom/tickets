@@ -9,20 +9,45 @@ import {
   customSection,
   defineEntityPage,
   deleteActionTab,
+  destinationTabVisible,
   type EntityPage,
   type EntityPageDef,
   overviewTab,
   type PageCtx,
+  type Section,
   type SlotLoader,
   type TabDef,
 } from "#routes/admin/entity-pages.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import {
-  adminDestination,
-  adminDestinationAllowed,
-} from "#shared/admin-surface.ts";
+import { adminDestination } from "#shared/admin-surface.ts";
 import type { FormParams, SubmittedValueProps } from "#shared/form-data.ts";
+import { isStaffRole } from "#types";
+
+/** Tab visibility predicate for staff-only surfaces such as rosters and money. */
+export const staffOnly = (_entity: unknown, session: AuthSession): boolean =>
+  isStaffRole(session.adminLevel);
+
+const makeTab = <Entity>(
+  slug: string,
+  labelKey: string,
+  sections: readonly Section<Entity>[],
+  visible?: TabDef<Entity>["visible"],
+  intent?: TabDef<Entity>["intent"],
+): TabDef<Entity> => ({
+  ...(intent ? { intent } : {}),
+  labelKey,
+  sections,
+  slug,
+  ...(visible ? { visible } : {}),
+});
+
+/** A link-only tab served outside the tab framework (for example scanner). */
+export const linkTab = <Entity>(
+  slug: string,
+  labelKey: string,
+  visible?: TabDef<Entity>["visible"],
+): TabDef<Entity> => makeTab(slug, labelKey, [], visible);
 
 export interface RejectedEdit {
   error: string;
@@ -90,13 +115,8 @@ export type PanelTab = <Entity>(
 
 const panelTabWithIntent =
   (intent?: "view" | "write-form"): PanelTab =>
-  (slug, labelKey, load, visible) => ({
-    ...(intent ? { intent } : {}),
-    labelKey,
-    sections: [customSection(load)],
-    slug,
-    ...(visible ? { visible } : {}),
-  });
+  (slug, labelKey, load, visible) =>
+    makeTab(slug, labelKey, [customSection(load)], visible, intent);
 
 /** A tab with one custom-rendered panel, optionally gated. */
 export const panelTab: PanelTab = panelTabWithIntent();
@@ -126,9 +146,7 @@ export const destinationWriteTab = <Entity>(
     slug,
     labelKey,
     load,
-    (entity, session, surface) =>
-      adminDestinationAllowed(destination, surface) &&
-      extraVisible?.(entity, session, surface) !== false,
+    destinationTabVisible(destination, extraVisible),
   );
 };
 
@@ -167,10 +185,7 @@ export const defineEditEntityPage = <
       ...(overview ? [overviewTab([customSection(overview)])] : []),
       writeFormTab(editSlug, "entity.tab.edit", edit),
       ...extraTabs,
-      {
-        ...deleteActionTab<Entity>(deleteLabelKey, deleteDestination),
-        ...(deleteVisible === undefined ? {} : { visible: deleteVisible }),
-      },
+      deleteActionTab<Entity>(deleteLabelKey, deleteDestination, deleteVisible),
     ],
     titleOf: (entity) => entity.name,
   });

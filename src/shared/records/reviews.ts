@@ -53,7 +53,6 @@ const rule = (input: ReviewInput) => {
 export const reviewRecord = defineNamedRowRecord<
   RecordShapeOf<Review, ReviewInput>
 >()({
-  activityName: "Review",
   ...apiRecord("reviews"),
   fields: REVIEW_FIELDS,
   getAll: getAllReviews,

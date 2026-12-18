@@ -11,7 +11,12 @@
 
 import { associateBy } from "@std/collections/associate-by";
 import type { SiteFeature, SiteFeatures } from "#shared/admin-features.ts";
+import { definedProperties } from "#shared/forms/field.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
+import {
+  normalizeRoutePattern,
+  routeParamNames,
+} from "#shared/route-pattern.ts";
 import { firstDuplicateOrNull } from "#shared/seen-before.ts";
 import type { AdminLevel } from "#types";
 
@@ -19,6 +24,7 @@ export interface AdminSurfaceContext {
   readonly adminLevel: AdminLevel;
   readonly features: SiteFeatures;
   readonly isReadOnly: boolean;
+  readonly isUpdating?: boolean;
 }
 
 export type AdminAudience = readonly AdminLevel[];
@@ -132,6 +138,14 @@ const mergeFeatures = (
   return route === undefined || route === area ? [area] : [area, route];
 };
 
+/** Whether read-only mode keeps a route's write open. */
+export const isReadOnlyWriteOpen = (
+  route: AdminDestinationDef,
+  updating: boolean,
+): boolean =>
+  route.readOnlyWrite !== undefined &&
+  (!updating || route.readOnlyWrite === "always");
+
 const groupDestinations = (
   area: string,
   defaults: AdminAreaBase,
@@ -139,19 +153,20 @@ const groupDestinations = (
   group: AdminRouteGroup | undefined,
 ): AdminDestinationDef[] =>
   Object.entries(group ?? {}).map(([id, spec]) => {
-    const {
-      feature,
-      audience = defaults.audience,
-      ...route
-    } = typeof spec === "string" ? { pattern: spec } : spec;
-    const features = mergeFeatures(defaults.feature, feature);
+    const route = typeof spec === "string" ? { pattern: spec } : spec;
+    const features = mergeFeatures(defaults.feature, route.feature);
     return {
-      ...route,
       area,
-      audience,
-      ...(features === undefined ? {} : { features }),
+      audience: route.audience ?? defaults.audience,
       id,
       intent,
+      pattern: route.pattern,
+      ...definedProperties({
+        afterSave: route.afterSave,
+        features,
+        readOnlyGet: route.readOnlyGet,
+        readOnlyWrite: route.readOnlyWrite,
+      }),
     };
   });
 
@@ -170,7 +185,7 @@ const validateAfterSave = (
     }
     // One saved record fills one parameter. A landing that names two takes
     // the same id twice, and that path serves no page.
-    if ((landing.pattern.match(/:\w+/g) ?? []).length > 1) {
+    if (routeParamNames(landing.pattern).length > 1) {
       throw new Error(
         `Admin route "${id}" saves to "${landingId}", which names more ` +
           "than one record",
@@ -230,7 +245,7 @@ const assertUniqueDestinations = (
   // whichever was declared second.
   const duplicatePattern = firstDuplicateOrNull(
     allDestinations,
-    (destination) => destination.pattern,
+    (destination) => normalizeRoutePattern(destination.pattern),
   );
   if (duplicatePattern !== null) {
     throw new Error(

@@ -62,6 +62,20 @@ const parseDesiredLines = async (
   return lines.ok ? okResult(namedLines(lines.value, existing)) : lines;
 };
 
+/** Parse update payments and adjustments, refusing create-only taxable flags. */
+const parseUpdateReceipts = (body: AttendeeBody): Result<CreateReceipts> => {
+  const received = parseReceipts(body.payments, body.adjustments);
+  if (!received.ok) return received;
+  const taxableAt = received.value.adjustments.findIndex(
+    (adjustment) => adjustment.taxable === true,
+  );
+  return taxableAt >= 0
+    ? errorResult(
+        `adjustments[${taxableAt}].taxable only applies when a booking is created`,
+      )
+    : received;
+};
+
 /** Parse and validate an update body. Nothing is written when any field is
  *  refused. */
 export const parseUpdateBody = async (
@@ -74,16 +88,8 @@ export const parseUpdateBody = async (
   if (!contact.ok) return contact;
   const statusId = await resolveStatusId(body.status, () => attendee.status_id);
   if (!statusId.ok) return statusId;
-  const received = parseReceipts(body.payments, body.adjustments);
+  const received = parseUpdateReceipts(body);
   if (!received.ok) return received;
-  const taxableAt = received.value.adjustments.findIndex(
-    (adjustment) => adjustment.taxable === true,
-  );
-  if (taxableAt >= 0) {
-    return errorResult(
-      `adjustments[${taxableAt}].taxable only applies when a booking is created`,
-    );
-  }
   const desired = await parseDesiredLines(body.lines, existing);
   if (!desired.ok) return desired;
   const deleteAnswers = parseFlag(

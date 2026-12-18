@@ -1,4 +1,6 @@
 import * as v from "valibot";
+import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { requireSuccess } from "#shared/result.ts";
 import type {
   StatusPlanner,
@@ -60,6 +62,7 @@ export type ResourceKind =
   | "attendee"
   | "attribute"
   | "category"
+  | "event"
   | "group"
   | "image"
   | "item"
@@ -132,6 +135,32 @@ export const seedRowBuilders = (
     parent_category_id: body.parent_category_id as number | null,
     slug: (body.name as string).toLowerCase().replaceAll(" ", "-"),
   }),
+  event: (id, body) => {
+    const event = v.parse(
+      ADMIN_API_RESOURCES["service-events"].createBodySchema,
+      body,
+    );
+    const holds = event.holds.map((hold) => ({
+      ...hold,
+      date: event.date,
+      days: event.days,
+    }));
+    const bookings = holds.map(({ date, listing_id, quantity }) => ({
+      date,
+      listingId: listing_id,
+      quantity,
+    }));
+    const listingTypes = new Map(
+      holds.map(({ listing_id }) => [listing_id, "standard" as const]),
+    );
+    return {
+      ...event,
+      costs: [],
+      holds,
+      id,
+      revision: servicingStateRevision({ ...event, bookings, listingTypes }),
+    };
+  },
   group: (id, body) => ({
     id,
     is_package: false,

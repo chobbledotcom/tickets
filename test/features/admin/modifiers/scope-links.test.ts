@@ -139,6 +139,8 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
   });
 
   describe("answer links", () => {
+    useFeatures("questions");
+
     const createQuestionWithAnswer = async (
       question: string,
       answer: string,
@@ -190,15 +192,27 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
         { trigger: "optional" },
         { trigger: "optional" },
       ],
-      [
-        "stores the answer trigger",
-        { trigger: "answer" },
-        { trigger: "answer" },
-      ],
     ]);
+
+    describe("with questions enabled", () => {
+      useFeatures("questions");
+
+      createAcceptanceTests([
+        [
+          "stores the answer trigger",
+          { trigger: "answer" },
+          { trigger: "answer" },
+        ],
+      ]);
+    });
 
     createRefusalTests([
       ["rejects an unknown trigger", { trigger: "magic" }, "Invalid trigger"],
+      [
+        "rejects the answer trigger when questions is off",
+        { trigger: "answer" },
+        "Invalid trigger",
+      ],
       [
         "requires a code when the trigger is a promo code",
         { code: "", trigger: "code" },

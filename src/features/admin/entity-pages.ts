@@ -83,9 +83,8 @@ export type SlotLoader<E> = (
 ) => Promise<JSX.Element | null>;
 
 /** Fields shared by any admin item that shows a label and can be hidden by
- * role: its `intent`, its `labelKey`, and its server-side `visible` guard. */
+ * role or data: its `labelKey` and its server-side `visible` guard. */
 export interface AdminGatedItem<E> {
-  intent?: AdminRouteIntent;
   labelKey: string;
   visible?: (
     entity: E,
@@ -145,6 +144,7 @@ export type Section<E> =
  * `visible` is evaluated server-side and IS authorization: a hidden tab is
  * absent from the strip and 404s when named directly. */
 export interface TabDef<E> extends AdminGatedItem<E> {
+  intent?: AdminRouteIntent;
   sections: readonly Section<E>[];
   slug: string;
 }
@@ -232,6 +232,7 @@ const loadSection = async <E>(
       return {
         entries: await section.load(entity),
         kind: "activity",
+        surface: ctx.surface,
         viewAllHref:
           section.viewAllTab === undefined
             ? null
@@ -383,11 +384,23 @@ export const customSection = <E>(load: SlotLoader<E>): Section<E> => ({
   load,
 });
 
+/** Visibility predicate gated by an admin destination plus an optional rule. */
+export const destinationTabVisible =
+  <E>(
+    destination: AdminDestinationId,
+    extraVisible?: TabDef<E>["visible"],
+  ): NonNullable<TabDef<E>["visible"]> =>
+  (entity, session, surface) =>
+    adminDestinationAllowed(destination, surface) &&
+    extraVisible?.(entity, session, surface) !== false;
+
 /** The standard write-only Actions tab for an entity whose only action is a
- * type-the-name delete confirmation. */
+ * type-the-name delete confirmation. Hidden whenever the delete destination
+ * itself is not allowed for the viewer's surface. */
 export const deleteActionTab = <E>(
   labelKey: string,
   destination: AdminDestinationId,
+  extraVisible?: TabDef<E>["visible"],
 ): TabDef<E> => ({
   intent: "write-form",
   labelKey: "entity.tab.actions",
@@ -398,7 +411,6 @@ export const deleteActionTab = <E>(
           danger: true,
           destination,
           icon: "trash-2",
-          intent: "write-form",
           labelKey,
         },
       ],
@@ -407,4 +419,5 @@ export const deleteActionTab = <E>(
     },
   ],
   slug: "actions",
+  visible: destinationTabVisible(destination, extraVisible),
 });

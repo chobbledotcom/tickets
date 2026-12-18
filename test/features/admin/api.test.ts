@@ -21,6 +21,7 @@ import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import type { TestListingOverrides } from "#test-utils/factories.ts";
 import { apiRequest, createTestApiKeyToken } from "#test-utils/session.ts";
+import { featureSetting, withSetting } from "#test-utils/settings.ts";
 
 /** The path of one listing in the admin API. */
 const listingPath = (id: number | string): string =>
@@ -126,30 +127,32 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    it("returns 400 when a linked id list is malformed", async () => {
-      const listing = await createTestListing({ name: "Bad Id Lists" });
-      const cases = [
-        {
-          body: { attribute_option_ids: ["5"] },
-          error: "attribute_option_ids must contain only positive integer ids",
-        },
-        {
-          body: { child_listing_ids: "5" },
-          error: "child_listing_ids must be an array of listing ids",
-        },
-        {
-          body: { group_ids: [0] },
-          error: "group_ids must contain only positive integer ids",
-        },
-      ];
-      for (const { body, error } of cases) {
-        await expectApiError(
-          putJson(listingPath(listing.id), body),
-          400,
-          error,
-        );
-      }
-    });
+    it("returns 400 when a linked id list is malformed", () =>
+      withSetting(featureSetting("attributes"), async () => {
+        const listing = await createTestListing({ name: "Bad Id Lists" });
+        const cases = [
+          {
+            body: { attribute_option_ids: ["5"] },
+            error:
+              "attribute_option_ids must contain only positive integer ids",
+          },
+          {
+            body: { child_listing_ids: "5" },
+            error: "child_listing_ids must be an array of listing ids",
+          },
+          {
+            body: { group_ids: [0] },
+            error: "group_ids must contain only positive integer ids",
+          },
+        ];
+        for (const { body, error } of cases) {
+          await expectApiError(
+            putJson(listingPath(listing.id), body),
+            400,
+            error,
+          );
+        }
+      }));
 
     it("returns 400 without saving an unsafe day price", async () => {
       const listing = await createTestListing({

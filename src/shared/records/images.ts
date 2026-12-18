@@ -41,7 +41,7 @@ import {
 } from "#shared/images/targets.ts";
 import {
   type ItemLinkTarget,
-  isWarehouseItemLinkType,
+  type ItemLinkType,
   itemLinkTargets,
 } from "#shared/item-links/target.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
@@ -188,7 +188,7 @@ export const uploadAndCreateImage = async (
  *  so the page sets `skipMissingItems`. The API refuses such a link. */
 export type ImageWriteInput = ImageInput & {
   items?: ItemLinkTarget[] | null;
-  preserveHiddenWarehouseLinks?: boolean;
+  preserveHiddenKinds?: readonly ItemLinkType[];
   skipMissingItems?: true;
 };
 
@@ -272,10 +272,23 @@ const imageChangeRefusal = (
   image: Image,
   input: ImageWriteInput,
   actor?: RecordActor,
-): ImageRefusal | null =>
-  image.deletePending
+): ImageRefusal | null => {
+  if (!isStorageEnabled()) return "images.storage_off";
+  return image.deletePending
     ? "images.delete.pending"
     : targetRefusalKey(actor?.session.adminLevel, input.items);
+};
+
+const preservedHiddenItems = async (
+  tx: TxScope,
+  id: number,
+  hidden: readonly ItemLinkType[] | undefined,
+): Promise<ItemLinkTarget[]> => {
+  if (!hidden || hidden.length === 0) return [];
+  return (await getImageUsesForImageOn(tx, id))
+    .filter((use) => hidden.includes(use.itemType))
+    .map((use) => itemLinkTargets.of(use.itemType)(use.itemId));
+};
 
 /** The row write and its links commit together. A link that names no stored
  *  record refuses the whole write, so the image keeps its links. With
@@ -302,11 +315,11 @@ const updateInTransaction = (
       tx,
     );
     if (input.items) {
-      const preserved = input.preserveHiddenWarehouseLinks
-        ? (await getImageUsesForImageOn(tx, id))
-            .filter((use) => isWarehouseItemLinkType(use.itemType))
-            .map((use) => itemLinkTargets.of(use.itemType)(use.itemId))
-        : [];
+      const preserved = await preservedHiddenItems(
+        tx,
+        id,
+        input.preserveHiddenKinds,
+      );
       await setItemsForImage(id, [...input.items, ...preserved], tx);
     }
     return okResult(row);

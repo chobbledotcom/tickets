@@ -188,7 +188,14 @@ const reproveWithTests = async (
         evaluate: (plan, mutant, run, signal) =>
           // Integration tests never run here: only a direct-test kill can
           // disprove an entry, and survivors stand either way.
-          evaluateMutantTests(plan, mutant, run, [], signal, []),
+          evaluateMutantTests(
+            plan,
+            mutant,
+            run,
+            { integrationTestFiles: [] },
+            signal,
+            [],
+          ),
         evaluateBaseline: (plan, run, signal) =>
           evaluateOriginalTests(plan, run, signal),
       },

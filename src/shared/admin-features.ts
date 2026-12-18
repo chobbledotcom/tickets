@@ -119,9 +119,16 @@ export type SiteFeature = AdminFeatureKey | HostCapability;
 export type SiteFeatures = Readonly<Record<SiteFeature, boolean>>;
 
 export const hasRequiredFeatures = (
-  required: readonly SiteFeature[],
+  required: readonly SiteFeature[] | undefined,
   active: SiteFeatures,
-): boolean => required.every((feature) => active[feature]);
+): boolean =>
+  required === undefined || required.every((feature) => active[feature]);
+
+/** The first required feature that is off, or null when every one is on. */
+export const firstDisabledFeature = (
+  required: readonly SiteFeature[] | undefined,
+  active: SiteFeatures,
+): SiteFeature | null => required?.find((feature) => !active[feature]) ?? null;
 
 type AdminFeaturesByKey = {
   [Feature in AdminFeatureDefinition as Feature["key"]]: Feature;
@@ -131,6 +138,11 @@ type AdminFeaturesByKey = {
 export const ADMIN_FEATURES_BY_KEY = Object.fromEntries(
   ADMIN_FEATURES.map((feature) => [feature.key, feature]),
 ) as AdminFeaturesByKey;
+
+/** Whether a site feature key is an operator-toggleable admin feature. */
+export const isAdminFeatureKey = (
+  feature: SiteFeature,
+): feature is AdminFeatureKey => feature in ADMIN_FEATURES_BY_KEY;
 
 const FEATURE_KEYS = ADMIN_FEATURES.map(
   (feature) => feature.key,

@@ -108,10 +108,12 @@ describeWithEnv("server (/admin/history/:hmac)", { db: true }, () => {
       );
     });
 
-    it("keeps the editor unavailable when the site is read-only", async () => {
+    it("redirects to /read-only when the site is read-only", async () => {
       const param = base64ToBase64Url(await hashEmail("readonly@example.com"));
       using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
-      expectStatus(404)(await adminGet(`/admin/history/${param}`));
+      const response = await adminGet(`/admin/history/${param}`);
+      expectStatus(302)(response);
+      expect(response.headers.get("location")).toBe("/read-only");
     });
 
     it("renders an empty record with a 'Never' placeholder and no note preview", async () => {

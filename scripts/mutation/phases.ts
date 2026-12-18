@@ -1,4 +1,5 @@
 import { type IterateStep, iterateUntilAsync } from "#fp";
+import type { BaselineFailure } from "./baseline.ts";
 import type { EvaluationStatus, FrozenTestRun } from "./summary.ts";
 
 export type MutationPhase =
@@ -7,7 +8,8 @@ export type MutationPhase =
   | "asset-build"
   | "direct-tests"
   | "test-state"
-  | "integration-tests";
+  | "integration-tests"
+  | "spec-tests";
 
 export interface PhaseTiming {
   durationMs: number;
@@ -29,23 +31,24 @@ export const measurePhase = async <T>(
   return { timing: { durationMs: now() - startedAt, phase }, value };
 };
 
-export type TestDetectionPhase =
+export type TestStagePhase =
   | "direct-tests"
-  | "test-state"
-  | "integration-tests";
+  | "integration-tests"
+  | "spec-tests";
 
-export interface TestStageResult {
-  detectedBy: TestDetectionPhase | null;
+export type TestDetectionPhase = TestStagePhase | "test-state";
+
+export interface StageOutcome<Phase extends MutationPhase> {
+  /** Set when an on-demand stage baseline failed on unmutated code. */
+  baselineFailure?: BaselineFailure;
+  detectedBy: Phase | null;
   /** Set when the per-batch limit stopped a batch during this stage. */
   frozen?: FrozenTestRun;
   status: EvaluationStatus;
   timings: PhaseTiming[];
 }
 
-type RunStage = (
-  phase: "direct-tests" | "integration-tests",
-  testFiles: string[],
-) => Promise<TestStageResult>;
+export type TestStageResult = StageOutcome<TestDetectionPhase>;
 
 /** Step through `items` sequentially with accumulator `initial`, stopping as
  * soon as `step` decides a final result, or finishing with `onComplete`. */
@@ -69,27 +72,20 @@ export const runSteps = <Item, Acc, Result>(
     },
   );
 
-/** Run the narrow direct tests first and spend time on integration tests only
- * when the direct tests did not detect the mutant. */
-export const runTestStages = async (
-  directTestFiles: string[],
-  integrationTestFiles: string[],
-  run: RunStage,
-): Promise<TestStageResult> => {
-  const direct =
-    directTestFiles.length > 0
-      ? await run("direct-tests", directTestFiles)
-      : null;
-  if (direct !== null && direct.status !== "survived") {
-    return direct;
-  }
-  const directTimings = direct === null ? [] : direct.timings;
-  if (integrationTestFiles.length > 0) {
-    const integration = await run("integration-tests", integrationTestFiles);
-    return {
-      ...integration,
-      timings: [...directTimings, ...integration.timings],
-    };
-  }
-  return { detectedBy: null, status: "survived", timings: directTimings };
-};
+/** Run narrower test stages first and spend time on broader stages only when
+ * earlier stages did not detect the mutant. */
+export const runTestStages = (
+  stages: readonly (() => Promise<TestStageResult>)[],
+): Promise<TestStageResult> =>
+  runSteps<() => Promise<TestStageResult>, PhaseTiming[], TestStageResult>(
+    stages,
+    [],
+    async (runStage, timings) => {
+      const outcome = await runStage();
+      const combinedTimings = [...timings, ...outcome.timings];
+      return outcome.status === "survived"
+        ? { done: false, next: combinedTimings }
+        : { done: true, value: { ...outcome, timings: combinedTimings } };
+    },
+    (timings) => ({ detectedBy: null, status: "survived", timings }),
+  );

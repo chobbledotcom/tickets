@@ -1,62 +1,50 @@
 /**
  * The shared tabbed entity page for Site content editors (Pages, News). Both
  * are Site-gated (owner + editor) and share the same Edit / Images / Actions
- * shape. A caller supplies its entity's specifics and (for Pages) an extra
- * tab or two slotted between Edit and Images. Keeps the two editors from
- * drifting.
+ * shape. A caller supplies its record and its edit panel, plus any extra tabs
+ * slotted between Edit and Images. Keeps the two editors from drifting.
  */
 
 import type { TabDef } from "#routes/admin/entity-pages.ts";
-import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminRecordPath } from "#shared/admin-surface.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import type { ItemLinkType } from "#shared/item-links/target.ts";
 import {
-  defineEditEntityPage,
-  type EditEntityPage,
-  imagesTab,
-  submittedValueProps,
-} from "./entity-write-tab.ts";
+  type AdminRecord,
+  type FullRowOf,
+  type RecordShape,
+  recordPageIds,
+} from "#shared/rest/record.ts";
+import { type EditEntityPage, imagesTab } from "./entity-write-tab.ts";
 import { loadItemImagesPanel } from "./item-images.ts";
+import { recordPanelPage } from "./record-edit-page.ts";
 
-/** One Site content editor's page definition. `E` is the stored entity (it
- * carries its own numeric `id`). `extraTabs` slot in between Edit and Images
- * (Pages uses this for its Items manager). */
+type NamedShape = RecordShape & { row: { name: string } };
+
+/** One Site content editor's page definition. `extraTabs` slot between Edit
+ *  and Images (Pages uses this for its Items manager). */
 export interface SiteContentPageDef<E extends { id: number; name: string }> {
-  /** The write route the delete action leads to. */
-  deleteDestination: AdminDestinationId;
-  /** The locale key for the delete action on the Actions tab. */
-  deleteLabelKey: string;
-  destination: AdminDestinationId;
   /** The Edit tab's fields form. */
   editPanel: (entity: E, submitted?: SubmittedValueProps) => JSX.Element;
   extraTabs?: readonly TabDef<E>[];
   /** The image-use type for this entity's Images tab. */
   itemType: ItemLinkType;
-  load: (id: number) => Promise<E | null>;
-  /** The list route that the nav marks. */
-  navRoute: AdminDestinationId;
 }
 
-export const defineSiteContentPage = <E extends { id: number; name: string }>(
-  def: SiteContentPageDef<E>,
-): EditEntityPage<E> => {
-  const images = imagesTab<E>((entity) =>
+export const defineSiteContentPage = <Shape extends NamedShape>(
+  record: AdminRecord<Shape>,
+  def: SiteContentPageDef<FullRowOf<Shape>>,
+): EditEntityPage<FullRowOf<Shape>> => {
+  const { destination } = recordPageIds(record);
+  const images = imagesTab<FullRowOf<Shape>>((entity) =>
     loadItemImagesPanel(
       def.itemType,
       entity.id,
-      adminRecordPath(def.destination, entity.id),
+      adminRecordPath(destination, entity.id),
     ),
   );
-  return defineEditEntityPage<E>({
-    deleteDestination: def.deleteDestination,
-    deleteLabelKey: def.deleteLabelKey,
-    destination: def.destination,
-    edit: (entity, _ctx, rejected) =>
-      Promise.resolve(def.editPanel(entity, submittedValueProps(rejected))),
+  return recordPanelPage(record, def.editPanel, {
     extraTabs: [...(def.extraTabs ?? []), images],
     guide: true,
-    load: def.load,
-    navRoute: def.navRoute,
   });
 };

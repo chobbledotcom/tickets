@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
-  blackboxTestsOf,
+  acceptanceTestsOf,
   buildMutationTestMap,
   directTestMapFor,
   requireDirectMutationTests,
@@ -45,6 +45,7 @@ describe("mutation test map", () => {
       ),
     ).toEqual({
       integrationTestFiles: [],
+      specTestFiles: [],
       targets: [
         {
           directTestFiles: ["test/shared/a.test.ts"],
@@ -69,6 +70,7 @@ describe("mutation test map", () => {
       ),
     ).toEqual({
       integrationTestFiles: [],
+      specTestFiles: [],
       targets: [
         {
           directTestFiles: ["test/scripts/test-subjects.test.ts"],
@@ -96,6 +98,7 @@ describe("mutation test map", () => {
       ),
     ).toEqual({
       integrationTestFiles: ["test/integration/app.test.ts"],
+      specTestFiles: [],
       targets: [{ directTestFiles: [], sourceFile: "src/integration/app.ts" }],
     });
   });
@@ -153,6 +156,7 @@ describe("mutation test map", () => {
     );
     expect(result).toEqual({
       integrationTestFiles: ["test\\integration/app.test.ts"],
+      specTestFiles: [],
       targets: [
         {
           directTestFiles: ["test/shared\\a.test.ts"],
@@ -179,7 +183,7 @@ describe("mutation test map", () => {
     expect(result.integrationTestFiles).toEqual(["test/e2e/booking.test.ts"]);
   });
 
-  it("keeps changed Cucumber Features in the integration stage", () => {
+  it("puts Cucumber Features in the spec stage", () => {
     expect(
       selectMutationTests(
         ["src/shared/a.ts"],
@@ -187,15 +191,16 @@ describe("mutation test map", () => {
         ["specs/payments/a.feature"],
       ),
     ).toEqual(["test/shared/a.test.ts", "specs/payments/a.feature"]);
-    expect(
-      buildMutationTestMap(
-        ["src/shared/a.ts"],
-        ["test/shared/a.test.ts", "specs/payments/a.feature"],
-      ).integrationTestFiles,
-    ).toEqual(["specs/payments/a.feature"]);
+    const mapped = buildMutationTestMap(
+      ["src/shared/a.ts"],
+      ["test/shared/a.test.ts", "specs/payments/a.feature"],
+    );
+    expect(mapped.integrationTestFiles).toEqual([]);
+    expect(mapped.specTestFiles).toEqual(["specs/payments/a.feature"]);
+    expect(acceptanceTestsOf(mapped)).toEqual(["specs/payments/a.feature"]);
   });
 
-  it("runs all Features when shared Cucumber code changes", () => {
+  it("selects every Cucumber Feature as a fallback, ignoring non-Feature files under specs/", () => {
     expect(
       selectMutationTests(
         ["src/shared/a.ts"],
@@ -203,8 +208,10 @@ describe("mutation test map", () => {
           "test/shared/a.test.ts",
           "specs/payments/a.feature",
           "specs/payments/b.feature",
+          "specs/owners.json",
+          "docs/tour.feature",
         ],
-        ["test/specs/steps/payments.ts"],
+        [],
       ),
     ).toEqual([
       "test/shared/a.test.ts",
@@ -213,12 +220,21 @@ describe("mutation test map", () => {
     ]);
   });
 
+  it("rejects a non-Feature file under specs/ in the strict map", () => {
+    expect(() =>
+      buildMutationTestMap(
+        ["src/shared/a.ts"],
+        ["test/shared/a.test.ts", "specs/owners.json"],
+      ),
+    ).toThrow("Mutation tests must mirror a selected source");
+  });
+
   it("requires mutable sources to have a mirror-located direct test", () => {
     expect(() =>
       requireDirectMutationTests("src/shared/a.ts", 1, [], []),
     ).toThrow(
       "No direct test mirrors src/shared/a.ts. " +
-        "Move its test to the matching path under test/, or cover it in test/blackbox/.",
+        "Move its test to the matching path under test/, or cover it in test/blackbox/ or specs/.",
     );
   });
 
@@ -231,16 +247,6 @@ describe("mutation test map", () => {
         [],
       ),
     ).toBe(undefined);
-  });
-
-  it("runs all Features when shared Cucumber support code changes", () => {
-    expect(
-      selectMutationTests(
-        ["src/shared/a.ts"],
-        ["test/shared/a.test.ts", "specs/payments/a.feature"],
-        ["test/specs/support/world.ts"],
-      ),
-    ).toEqual(["test/shared/a.test.ts", "specs/payments/a.feature"]);
   });
 
   it("allows sources without operators to omit a direct test", () => {
@@ -275,24 +281,32 @@ describe("mutation test map", () => {
     );
     expect(map.targets[0]?.directTestFiles).toEqual(["test/shared/a.test.ts"]);
     expect(map.integrationTestFiles).toEqual(["test/blackbox/logout.test.ts"]);
-    expect(blackboxTestsOf(map)).toEqual(["test/blackbox/logout.test.ts"]);
+    expect(acceptanceTestsOf(map)).toEqual(["test/blackbox/logout.test.ts"]);
   });
 
-  it("leaves the other integration tests out of the black-box list", () => {
+  it("leaves the other integration tests out of the acceptance list", () => {
     const map = buildMutationTestMap(
       ["src/shared/a.ts"],
       ["test/shared/a.test.ts", "test/integration/flow.test.ts"],
     );
-    expect(blackboxTestsOf(map)).toEqual([]);
+    expect(acceptanceTestsOf(map)).toEqual([]);
   });
 
-  it("lets a source stand on the black-box tests alone", () => {
+  it("lets a source stand on black-box tests or Cucumber Features alone", () => {
     expect(
       requireDirectMutationTests(
         "src/shared/a.ts",
         3,
         [],
         ["test/blackbox/logout.test.ts"],
+      ),
+    ).toBe(undefined);
+    expect(
+      requireDirectMutationTests(
+        "src/shared/a.ts",
+        3,
+        [],
+        ["specs/payments/a.feature"],
       ),
     ).toBe(undefined);
   });
@@ -352,6 +366,7 @@ describe("mutation test map", () => {
     );
     expect(result).toEqual({
       integrationTestFiles: ["test/blackbox/logout.test.ts"],
+      specTestFiles: [],
       targets: [
         {
           directTestFiles: [
@@ -381,6 +396,7 @@ describe("mutation test map", () => {
       integrationTestFiles: [
         "test/integration/db/migration-restore/chain.test.ts",
       ],
+      specTestFiles: [],
       targets: [
         {
           directTestFiles: ["test/shared/a.test.ts"],

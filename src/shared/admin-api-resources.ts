@@ -36,13 +36,9 @@ import {
   ReviewRowSchema,
   UpdateReviewBodySchema,
 } from "#shared/admin-api-reviews.ts";
+import { servicingApiResources } from "#shared/admin-api-servicing.ts";
 import { settingsApiResource } from "#shared/admin-api-settings.ts";
-import {
-  CreateSitePageBodySchema,
-  FIXED_PAGE_ROUTES,
-  SitePageRowSchema,
-  UpdateSitePageBodySchema,
-} from "#shared/admin-api-site-pages.ts";
+import { sitePagesApiResource } from "#shared/admin-api-site-pages.ts";
 import { stockApiResources } from "#shared/admin-api-stock.ts";
 import { resourceTableRow } from "#shared/admin-api-table-row.ts";
 import type { AdminFeatureKey } from "#shared/admin-features.ts";
@@ -278,16 +274,21 @@ export const adminApiCustomRouteTakesId = (
 
 /** A server-side custom route declared for the docs and the route keys. */
 export type AdminApiCustomRoute = {
+  /** Set to `null` when the route stays open while the resource's feature is off. */
+  feature?: null;
   method: "DELETE" | "GET" | "POST" | "PUT";
   /** The URL segment under the resource root, including the id param. */
   subpath: string;
 };
 
-/** Which of the five standard routes a resource serves. Absent means all five
- *  (list, get, create, update, delete). A create-only surface declares only
- *  the routes it answers. The route table, the CLI, and the docs then never
- *  offer a path the server 404s.
- *
+/** The feature governing one custom route, or undefined when always open. */
+export const adminApiCustomRouteFeature = (
+  entry: Pick<AdminApiResource, "feature">,
+  custom: Pick<AdminApiCustomRoute, "feature">,
+): AdminFeatureKey | undefined =>
+  custom.feature === null ? undefined : entry.feature;
+
+/** Standard routes a resource serves (all five when absent).
  *  @unread-fields schema-driven: adminApiServes and CLI read entry.serves[verb]. */
 export type AdminApiServes = {
   create?: boolean;
@@ -486,14 +487,9 @@ export const ADMIN_API_RESOURCES = {
     ...resourceTableRow("Review", "reviews", ReviewRowSchema),
     updateBodySchema: UpdateReviewBodySchema,
   },
+  ...servicingApiResources,
   settings: settingsApiResource,
-  "site-pages": {
-    createBodySchema: CreateSitePageBodySchema,
-    custom: FIXED_PAGE_ROUTES,
-    feature: "site",
-    ...resourceTableRow("Page", "site-pages", SitePageRowSchema),
-    updateBodySchema: UpdateSitePageBodySchema,
-  },
+  "site-pages": sitePagesApiResource,
   ...stockApiResources,
 } as const satisfies Record<string, AdminApiResource>;
 

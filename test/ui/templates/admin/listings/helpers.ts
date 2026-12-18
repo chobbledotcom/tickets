@@ -17,7 +17,10 @@ import {
   overviewStatsFromAttendees,
 } from "#templates/admin/listings/overview.tsx";
 import { ListingRosterPanel } from "#templates/admin/listings/roster.tsx";
-import type { RosterListView } from "#templates/admin/listings/types.ts";
+import type {
+  ListingOverviewPanelOptions,
+  RosterListView,
+} from "#templates/admin/listings/types.ts";
 import {
   OWNER_SESSION,
   setupAdminPageTest,
@@ -43,16 +46,20 @@ export const withoutBuilder = withBuilderEnv(undefined);
 type DetailOptions = Omit<
   Parameters<typeof ListingRosterPanel>[0],
   "list" | "surface" | "pairBookings" | "warnings"
-> & {
-  pairBookings?: PairBookings;
-  warnings?: WarningsByAttendee;
-  activeFilter?: AttendeeFilter;
-  dateFilter?: string | null;
-  sort?: AttendeeSort | null;
-  availableDates?: DateOption[];
-  surface?: AdminSurfaceContext;
-  publicPage?: "available" | "child" | "inactive" | undefined;
-};
+> &
+  Pick<
+    ListingOverviewPanelOptions,
+    "aggregateRecalculation" | "moneyTotals"
+  > & {
+    pairBookings?: PairBookings;
+    warnings?: WarningsByAttendee;
+    activeFilter?: AttendeeFilter;
+    dateFilter?: string | null;
+    sort?: AttendeeSort | null;
+    availableDates?: DateOption[];
+    surface?: AdminSurfaceContext;
+    publicPage?: "available" | "child" | "inactive" | undefined;
+  };
 
 const rosterListViewOf = (opts: DetailOptions): RosterListView => ({
   setup: rosterListSetup(opts.listing, opts.availableDates ?? []),

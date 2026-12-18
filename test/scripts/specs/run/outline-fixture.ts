@@ -3,8 +3,12 @@
  * so a test can drive a real Cucumber run without touching the real specs.
  */
 
+import { stub } from "@std/testing/mock";
 import type { SpecRunEnvironment } from "#scripts/specs/run.ts";
 import { SPEC_RUNS_PATH_ENV } from "#test/scripts/specs/fixtures/record-step.ts";
+
+export const WORKING_OUTLINE_STEPS =
+  "test/scripts/specs/fixtures/selected.steps.ts";
 
 export interface OutlineFixture {
   directory: string;
@@ -13,8 +17,9 @@ export interface OutlineFixture {
   runsPath: string;
 }
 
-export const createOutlineFixture = async (
+const createOutlineFixture = async (
   support: string,
+  stepLine: string,
 ): Promise<OutlineFixture> => {
   const directory = await Deno.makeTempDir();
   const featurePath = `${directory}/outline.feature`;
@@ -33,7 +38,7 @@ Feature: Select a payment example
     Only the requested example is run.
 
     Scenario Outline: Payment result <label>
-      Given a selected example runs
+      ${stepLine}
 
       Examples:
         | case_id                  | label  |
@@ -53,8 +58,29 @@ Feature: Select a payment example
   };
 };
 
-export const removeOutlineFixture = async (
-  fixture: OutlineFixture,
+/** Run `body` against a temporary Outline fixture, cleaning it up afterwards. */
+export const withOutline = async (
+  body: (fixture: OutlineFixture) => Promise<void>,
+  support = WORKING_OUTLINE_STEPS,
+  stepLine = "Given a selected example runs",
 ): Promise<void> => {
-  await Deno.remove(fixture.directory, { recursive: true });
+  const fixture = await createOutlineFixture(support, stepLine);
+  try {
+    await body(fixture);
+  } finally {
+    await Deno.remove(fixture.directory, { recursive: true });
+  }
+};
+
+/** Run `task` while capturing everything written to `console.error`. */
+export const collectComplaints = async <Result>(
+  task: () => Promise<Result>,
+): Promise<{ complaints: string[]; result: Result }> => {
+  const complaints: string[] = [];
+  using _error = stub(console, "error", (...parts: unknown[]) => {
+    // single-assignment-ignore: records console.error lines emitted during run
+    complaints.push(parts.map(String).join(" "));
+  });
+  const result = await task();
+  return { complaints, result };
 };

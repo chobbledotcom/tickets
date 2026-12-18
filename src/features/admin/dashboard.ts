@@ -53,7 +53,7 @@ import {
   listingTypeFromRequest,
 } from "#shared/listing-filter.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import { adminSurfaceContext } from "#shared/site-features.ts";
+import { adminSurfaceContext, siteFeatures } from "#shared/site-features.ts";
 import {
   groupMemberIds,
   loadSortedListings,
@@ -68,7 +68,10 @@ import {
   adminDashboardPage,
   adminListingsPage,
 } from "#templates/admin/dashboard.tsx";
-import type { ListingAttributeFilterView } from "#templates/admin/listing-attribute-filters.ts";
+import {
+  emptyAttributeFilterView,
+  type ListingAttributeFilterView,
+} from "#templates/admin/listing-attribute-filters.ts";
 import {
   adminLoginPage,
   agentAccessPausedPage,
@@ -94,6 +97,7 @@ const loadListingAttributeFilterContext = async (
   request: Request,
   filterSource: ListingWithCount[],
 ): Promise<ListingAttributeFilterView> => {
+  if (!siteFeatures().attributes) return emptyAttributeFilterView();
   const attributesByListing = await getSelectedAttributesForListings(
     filterSource.map((listing) => listing.id),
   );
@@ -152,7 +156,9 @@ const fullDashboard = async (
     sortedListings,
   );
   const [upcomingServicingEvents, attributeContext] = await Promise.all([
-    getUpcomingServicingEvents(privateKey, todayInTz(settings.timezone)),
+    siteFeatures().servicing
+      ? getUpcomingServicingEvents(privateKey, todayInTz(settings.timezone))
+      : [],
     loadListingAttributeFilterContext(request, activeListings),
   ]);
   return htmlResponse(

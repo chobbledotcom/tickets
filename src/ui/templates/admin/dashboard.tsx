@@ -8,6 +8,7 @@ import type { Holiday } from "#db/holidays.ts";
 import { filter, joinStrings, map, pipe, unique } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import { groupAttendeeRows } from "#shared/attendee-table-rows.ts";
 import {
   type AttributeFilterGroup,
@@ -28,7 +29,7 @@ import {
   type ListingGroupFilterView,
 } from "#shared/listing-group-view.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
+import { adminSurfaceContext } from "#shared/site-features.ts";
 import type { ListingColumnKey } from "#shared/tables/configurable.ts";
 import type { TableLayout } from "#shared/tables/layout.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
@@ -199,6 +200,7 @@ export const activeListingStatsSection = (stats: ActiveListingStats): string =>
 const newestAttendeesSection = (
   attendees: DisplayAttendee[],
   listings: ListingWithCount[],
+  surface: AdminSurfaceContext,
 ): string => {
   const tableRows = groupAttendeeRows(attendees, listings);
 
@@ -216,19 +218,24 @@ const newestAttendeesSection = (
         showCheckin: false,
         showDate: false,
         showListing: true,
+        surface,
       }}
     />,
   );
 };
 
 /** Upcoming holidays section shown on the admin dashboard. */
-const upcomingHolidaysSection = (holidays: Holiday[]): string =>
+const upcomingHolidaysSection = (
+  holidays: Holiday[],
+  surface: AdminSurfaceContext,
+): string =>
   openSection(
     t("holidays.upcoming_heading"),
     <Raw
       html={HolidayTable({
         holidays,
         scrollClass: "dashboard-holidays-scroll",
+        surface,
       })}
     />,
   );
@@ -317,11 +324,13 @@ export const adminDashboardPage = (
     </>
   );
 
+  const surface = adminSurfaceContext(session.adminLevel);
+
   return renderDashboard(
     <>
-      {showWelcome && !isReadOnly() && <WelcomeBanner />}
+      {showWelcome && !surface.isReadOnly && <WelcomeBanner />}
 
-      {!isReadOnly() && <DashboardQuickActions />}
+      {!surface.isReadOnly && <DashboardQuickActions />}
 
       <ListingsTableBlock
         columnKeys={columnKeys}
@@ -335,14 +344,14 @@ export const adminDashboardPage = (
       <Raw html={pendingNotificationsSection(pendingNotifications)} />
 
       {upcomingHolidays.length > 0 && (
-        <Raw html={upcomingHolidaysSection(upcomingHolidays)} />
+        <Raw html={upcomingHolidaysSection(upcomingHolidays, surface)} />
       )}
 
       {upcomingServicingEvents.length > 0 && (
         <Raw html={upcomingServicingSection(upcomingServicingEvents)} />
       )}
 
-      <Raw html={newestAttendeesSection(newestAttendees, listings)} />
+      <Raw html={newestAttendeesSection(newestAttendees, listings, surface)} />
     </>,
     { error: imageError, success: successMessage },
     session,

@@ -7,7 +7,11 @@
 
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
-import { defineFieldsForm, type FormValues } from "#shared/forms/definition.ts";
+import {
+  defineFieldsForm,
+  defineForm,
+  type FormValues,
+} from "#shared/forms/definition.ts";
 import type { Field, InputField } from "#shared/forms/field.ts";
 import {
   MAX_INPUT_LENGTH,
@@ -258,7 +262,19 @@ const getChangePasswordFields = () =>
   ] as const satisfies readonly Field[];
 /* jscpd:ignore-end */
 
-export const getChangePasswordForm = defineFieldsForm(getChangePasswordFields);
+export const getChangePasswordForm = () =>
+  defineForm({
+    fields: getChangePasswordFields(),
+    validate: ({ newPassword, newPasswordConfirm }) => {
+      if (newPassword.length < PASSWORD_MIN_LENGTH) {
+        return t("error.new_password_min");
+      }
+      if (newPassword !== newPasswordConfirm) {
+        return t("error.new_passwords_mismatch");
+      }
+      return null;
+    },
+  });
 
 /** A required payment-provider credential field: never autofilled, always
  * carries a hint, and (when given) a placeholder. `type` is "password" for

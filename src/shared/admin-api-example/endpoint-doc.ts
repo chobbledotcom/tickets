@@ -435,7 +435,7 @@ export const customRouteDoc =
   ): EndpointDoc => ({
     description,
     method: route.method,
-    path: `/api/admin/${resourcePath}/${route.subpath}`,
+    path: `/api/admin/${resourcePath}${route.subpath && `/${route.subpath}`}`,
     response: json(v.parse(route.responseSchema, response)),
     ...(route.bodySchema !== undefined && request !== undefined
       ? {

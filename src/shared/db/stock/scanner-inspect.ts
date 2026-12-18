@@ -5,6 +5,7 @@
 
 import { pick } from "@std/collections/pick";
 import {
+  ATTRIBUTE_OPTION_LINKS,
   getSelectedAttributesForTargets,
   type ListingAttributesById,
 } from "#db/attributes.ts";
@@ -22,6 +23,7 @@ import {
 import type { StockItem } from "#db/stock/items.ts";
 import { capacityReads } from "#db/stock/query.ts";
 import { byId, requiredMapValue } from "#fp";
+import { siteFeatures } from "#shared/site-features.ts";
 import {
   type LocationCapacity,
   locationCapacities,
@@ -97,7 +99,7 @@ const inspectStockItem = async (
   ]);
   const stored = itemRows[0];
   if (stored === undefined) return null;
-  const selectedByItem = settingsRead.features.attributes
+  const selectedByItem = siteFeatures().attributes
     ? await getSelectedAttributesForTargets("stock_item", [id])
     : NO_ATTRIBUTES;
   const options = (selectedByItem.get(id) ?? []).flatMap((group) =>
@@ -140,39 +142,31 @@ const inspectStockItem = async (
 const inspectStockLocation = async (
   id: number,
 ): Promise<InspectedStockLocation | null> => {
-  const [locationRows, binItems, optionRows, ...capacityRows] = await readBatch(
-    [
-      recordsOf(tables.stock_locations).byId(id).everyColumn(),
-      from(tables.stock_items)
-        .where((item) =>
-          and(
-            equal(item.locationId, id),
-            among(item.status, STOCK_ITEM_ON_HAND_STATUSES),
-          ),
-        )
-        .pick(
-          "id",
-          "locationId",
-          "name",
-          "quantity",
-          "revision",
-          "sku",
-          "status",
+  const [locationRows, binItems, ...capacityRows] = await readBatch([
+    recordsOf(tables.stock_locations).byId(id).everyColumn(),
+    from(tables.stock_items)
+      .where((item) =>
+        and(
+          equal(item.locationId, id),
+          among(item.status, STOCK_ITEM_ON_HAND_STATUSES),
         ),
-      from(tables.attribute_option_links)
-        .where((link) =>
-          and(
-            equal(link.entityType, "stock_location"),
-            equal(link.entityId, id),
-          ),
-        )
-        .sortedBy("optionId")
-        .pick("optionId"),
-      ...capacityReads(),
-    ],
-  );
+      )
+      .pick(
+        "id",
+        "locationId",
+        "name",
+        "quantity",
+        "revision",
+        "sku",
+        "status",
+      ),
+    ...capacityReads(),
+  ]);
   const location = locationRows[0];
   if (location === undefined) return null;
+  const attributeOptionIds = siteFeatures().attributes
+    ? await ATTRIBUTE_OPTION_LINKS.stock_location.getIds(id)
+    : [];
   return {
     allowedEvents: STOCK_LOCATION_MACHINE.eventsFrom(location.status),
     capacity: requiredMapValue(locationCapacities(...capacityRows), id),
@@ -182,7 +176,7 @@ const inspectStockLocation = async (
     kind: "stock_location",
     location: {
       ...location,
-      attributeOptionIds: optionRows.map((row) => row.optionId),
+      attributeOptionIds,
       code: codeOf(location.path),
       parentPath: parentPathOf(location.path),
     },

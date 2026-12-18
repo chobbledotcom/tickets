@@ -1,0 +1,83 @@
+// effects: pure
+import * as v from "valibot";
+import { resourceTableRow } from "#shared/admin-api-table-row.ts";
+import { BOOKING_DAY_LIMITS } from "#shared/booking-timing.ts";
+import { IsoDateSchema } from "#shared/validation/date-string.ts";
+import { integerAtLeast } from "#shared/validation/number.ts";
+import {
+  NonEmptyTextSchema,
+  RequiredTextSchema,
+} from "#shared/validation/string.ts";
+
+const positive = integerAtLeast(1);
+const nonNegative = integerAtLeast(0);
+const date = v.nullable(IsoDateSchema);
+const days = v.pipe(
+  integerAtLeast(BOOKING_DAY_LIMITS.min),
+  v.maxValue(BOOKING_DAY_LIMITS.max),
+);
+const held = { listing_id: positive, quantity: positive };
+const eventFields = { date, name: RequiredTextSchema };
+const createEvent = v.object({
+  ...eventFields,
+  days,
+  holds: v.array(v.object(held)),
+});
+const updateEvent = v.object({
+  ...createEvent.entries,
+  holds: v.array(v.object({ ...held, quantity: nonNegative })),
+  revision: NonEmptyTextSchema,
+});
+const summary = v.object({
+  ...eventFields,
+  holds: createEvent.entries.holds,
+  id: positive,
+});
+
+const costFields = { listing_id: v.nullable(positive), memo: v.string() };
+const cost = v.object({
+  ...costFields,
+  amount: nonNegative,
+  date: v.string(),
+  id: positive,
+  revision: positive,
+});
+const event = v.object({
+  ...summary.entries,
+  costs: v.array(cost),
+  days,
+  holds: v.array(v.object({ ...held, date, days })),
+  revision: updateEvent.entries.revision,
+});
+
+export const servicingApiResources = {
+  "service-costs": {
+    createBodySchema: v.object({
+      ...costFields,
+      amount: positive,
+      event_id: positive,
+      idempotency_key: NonEmptyTextSchema,
+    }),
+    feature: "servicing",
+    label: "Cost",
+    path: "service-costs",
+    serves: { create: true, update: true },
+    singleSchema: v.object({
+      cost,
+      kind: v.picklist(["recorded", "replayed", "saved"]),
+    }),
+    updateBodySchema: v.object({
+      amount: nonNegative,
+      event_id: positive,
+      revision: positive,
+    }),
+  },
+  "service-events": {
+    ...resourceTableRow("Event", "service-events", event),
+    createBodySchema: createEvent,
+    feature: "servicing",
+    listSchema: v.object({ "service-events": v.array(summary) }),
+    serves: { create: true, get: true, list: true, update: true },
+    updateBodySchema: updateEvent,
+  },
+} as const;

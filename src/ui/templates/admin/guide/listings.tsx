@@ -23,6 +23,7 @@ export const textFormattingSection: GuideSection = {
     "how_does_the_visual_editor_work",
     "insert_image_in_text",
     "embed_booking_in_page",
+    "embed_media_in_page",
     "preview_text_in_a_window",
   ],
   ...sectionHeading("text-formatting"),

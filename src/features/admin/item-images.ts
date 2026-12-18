@@ -102,7 +102,9 @@ type ItemImageHandlers = {
 /** How one kind of record reads and stores the order of its images. */
 const imageOrderStore = (itemType: ItemLinkType) => ({
   withOrder: (_imageId: number, change: ChangeOrder<number>, itemId: number) =>
-    moveItemImage(itemLinkTargets.of(itemType)(itemId), change),
+    isStorageEnabled()
+      ? moveItemImage(itemLinkTargets.of(itemType)(itemId), change)
+      : Promise.resolve("missing" as const),
 });
 
 /** The row path of one kind of record's ordered images. */

@@ -40,7 +40,8 @@ const FEATURE_WORDS = [
   "/api/admin/categories",
   "/api/categories",
   "/api/admin/questions",
-  "/api/admin/site-pages",
+  "/api/admin/site-pages/:pageId",
+  "/api/admin/site-pages/home",
   "/api/admin/external-sources",
   "attribute_option_ids",
   "category_ids",
@@ -150,6 +151,7 @@ describeWithEnv(
         expect(FEATURE_WORDS.filter((word) => docsOff.includes(word))).toEqual(
           [],
         );
+        expect(docsOff).toContain("/api/admin/site-pages/terms");
         expect(docsOff).toContain("POST /api/admin/listings");
         expect(docsOff).toContain("<code>closes_at</code>");
 

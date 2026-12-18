@@ -11,6 +11,7 @@ import {
   type AdminDestinationDef,
   type AdminSurfaceContext,
   foldAdminAreas,
+  isReadOnlyWriteOpen,
 } from "#shared/admin-surface/definitions.ts";
 import type {
   AdminDestinationId,
@@ -21,9 +22,11 @@ import type {
   RecordAreaPatterns,
 } from "#shared/admin-surface/ids.ts";
 import { ADMIN_SECTIONS } from "#shared/admin-surface/sections.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   fillRoutePattern,
   isNumericRouteParam,
+  routeParamNames,
 } from "#shared/route-pattern.ts";
 import type { AdminLevel } from "#types";
 
@@ -78,13 +81,11 @@ export const adminPath = <Id extends AdminDestinationId>(
 
 /** The route declared at a path or under an id. A route table key is a path.
  * A handler that knows its declaration passes the id. */
-export const adminDestinationAt = (route: string): AdminDestinationDef => {
-  const destination = folded.byPattern[route] ?? folded.destinations[route];
-  if (!destination) {
-    throw new Error(`No admin route is declared at "${route}"`);
-  }
-  return destination;
-};
+export const adminDestinationAt = (route: string): AdminDestinationDef =>
+  requireValue(
+    adminDestinationAtOrNull(route),
+    `No admin route is declared at "${route}"`,
+  );
 
 /** The route at a path or id, or null when the surface declares none. */
 export const adminDestinationAtOrNull = (
@@ -121,11 +122,10 @@ const recordPath = (
   { id, pattern }: AdminDestinationDef,
   record: string | number,
 ): string => {
-  const [only, ...rest] = pattern.match(/:\w+/g) ?? [];
-  if (only === undefined || rest.length > 0) {
+  if (routeParamNames(pattern).length !== 1) {
     throw new Error(`Admin route "${id}" does not address one record`);
   }
-  return pattern.replace(only, String(record));
+  return fillRoutePattern(pattern, () => record);
 };
 
 /** The path to one record, whatever the route calls its parameter. */
@@ -161,11 +161,15 @@ export const adminDestinationAllowed = (
   ctx: AdminSurfaceContext,
 ): boolean => {
   const route = adminDestination(id);
+  const blockedByReadOnly =
+    ctx.isReadOnly &&
+    route.intent === "write-form" &&
+    route.readOnlyGet !== true &&
+    !isReadOnlyWriteOpen(route, ctx.isUpdating ?? false);
   return (
     route.audience.some((level) => level === ctx.adminLevel) &&
-    !(ctx.isReadOnly && route.intent === "write-form") &&
-    (route.features === undefined ||
-      hasRequiredFeatures(route.features, ctx.features))
+    !blockedByReadOnly &&
+    hasRequiredFeatures(route.features, ctx.features)
   );
 };
 

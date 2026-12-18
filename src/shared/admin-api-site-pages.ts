@@ -6,6 +6,7 @@
  */
 
 import * as v from "valibot";
+import { resourceTableRow } from "#shared/admin-api-table-row.ts";
 import { SITE_PAGE_FIELDS } from "#shared/records/content-fields.ts";
 import {
   apiBodyPair,
@@ -66,7 +67,8 @@ export const fixedPageRouteTable = <Value>(
 
 /** The custom routes of the fixed pages. The literal name segment beats the
  *  content pages' `:pageId` route, which only matches digits. */
-export const FIXED_PAGE_ROUTES = fixedPageRouteTable((page, method) => ({
+const FIXED_PAGE_ROUTES = fixedPageRouteTable((page, method) => ({
+  ...(page.name === "terms" ? { feature: null } : {}),
   method,
   subpath: page.name,
 }));
@@ -138,3 +140,12 @@ export const SitePageRowSchema = v.looseObject({
 
 /** @unread-fields external-output: jsonResponse serialises the complete site-page row. */
 export type AdminApiSitePage = v.InferOutput<typeof SitePageRowSchema>;
+
+/** Site pages resource entry in the admin API table. */
+export const sitePagesApiResource = {
+  createBodySchema: CreateSitePageBodySchema,
+  custom: FIXED_PAGE_ROUTES,
+  feature: "site",
+  ...resourceTableRow("Page", "site-pages", SitePageRowSchema),
+  updateBodySchema: UpdateSitePageBodySchema,
+} as const;

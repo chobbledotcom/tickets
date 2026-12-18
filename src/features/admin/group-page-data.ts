@@ -33,6 +33,8 @@ import {
   getVisibleGroupMembers,
   groupBookable,
 } from "#routes/public/group-liveness.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
+import { adminDestinationAllowed } from "#shared/admin-surface.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { sortListings } from "#shared/sort-listings.ts";
@@ -143,16 +145,16 @@ const rosterTab =
     build: (
       group: Group,
       roster: GroupRoster,
-      canViewLedger: boolean,
+      surface: AdminSurfaceContext,
     ) => JSX.Element | Promise<JSX.Element>,
   ) =>
-  async (group: Group, canViewLedger = false): Promise<JSX.Element> =>
-    build(group, await loadGroupRoster(group), canViewLedger);
+  async (group: Group, surface: AdminSurfaceContext): Promise<JSX.Element> =>
+    build(group, await loadGroupRoster(group), surface);
 
 /** Build the Overview tab: the group detail table, the member-listings table,
  * and the add-listings membership form. */
 export const loadGroupOverviewPanel = rosterTab(
-  async (group, roster, canViewLedger) => {
+  async (group, roster, surface) => {
     // The add-listings form offers any listing not already in THIS group —
     // membership is many-to-many, so a listing in another group can still join.
     const [listingsNotInGroup, visibleMembers, money] = await Promise.all([
@@ -172,7 +174,7 @@ export const loadGroupOverviewPanel = rosterTab(
     return GroupOverviewPanel({
       ...rosterPanelProps(group, roster),
       hasPaidListing: roster.hasPaidListing,
-      ...(canViewLedger
+      ...(adminDestinationAllowed("ledger", surface)
         ? { ledgerHref: `/admin/ledger?group=${group.id}` }
         : {}),
       money,
@@ -184,12 +186,14 @@ export const loadGroupOverviewPanel = rosterTab(
 
 /** Build the Attendees tab: one row per booking line across the group's
  * listings. */
-export const loadGroupAttendeesPanel = rosterTab(async (group, roster) =>
-  GroupAttendeesPanel({
-    ...rosterPanelProps(group, roster),
-    pairBookings: await getPairBookings(roster.attendees.map(linePair)),
-    phonePrefix: settingsRead.phonePrefix,
-  }),
+export const loadGroupAttendeesPanel = rosterTab(
+  async (group, roster, surface) =>
+    GroupAttendeesPanel({
+      ...rosterPanelProps(group, roster),
+      pairBookings: await getPairBookings(roster.attendees.map(linePair)),
+      phonePrefix: settingsRead.phonePrefix,
+      surface,
+    }),
 );
 
 /** Build the Edit tab: the group form with the per-listing package-price table

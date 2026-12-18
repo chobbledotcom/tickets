@@ -67,7 +67,7 @@ describeWithEnv("server (admin ledger list views)", { db: true }, () => {
 
   it("resolves a real modifier's name and links its leg to the modifier", async () => {
     // A real modifier row exists, so the historical list resolves its name and
-    // links the modifier leg to /admin/modifiers/<id>.
+    // links the modifier leg to /admin/modifiers/<id>/edit.
     const modifier = await insertModifier({
       calcValue: 500,
       name: "Booking surcharge",
@@ -78,7 +78,7 @@ describeWithEnv("server (admin ledger list views)", { db: true }, () => {
     const html = await response.text();
     expectIncludesAll(html, [
       "Booking surcharge",
-      `<a href="/admin/modifiers/${modifier.id}">`,
+      `<a href="/admin/modifiers/${modifier.id}/edit">`,
     ]);
     assert(!html.includes("/admin/ledger/modifier/"));
   });

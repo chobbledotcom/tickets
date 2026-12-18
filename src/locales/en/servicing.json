@@ -58,6 +58,8 @@
   "servicing.cost_amount_label": "{label}, cost {id}",
   "servicing.reverse_warning": "Warning: This sets the cost of {amount} for {destination} to zero. You cannot undo this. Close this section to cancel.",
   "servicing.action.view_money_history": "View money changes",
+  "servicing.review_dates": "We kept your name and quantities. Check the saved dates under Service event details. You can change them before you save.",
+  "servicing.draft_dates": "Dates from your draft",
   "servicing.error.daily_start_date": "Choose a start date for daily listings.",
   "servicing.error.invalid_date": "Enter a valid start date.",
   "servicing.error.invalid_quantity": "Enter a whole number of 0 or more for each quantity.",

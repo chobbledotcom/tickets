@@ -9,16 +9,20 @@ import {
   type AdminApiCustomRoute,
   type AdminApiResource,
   type AdminApiServes,
+  adminApiCustomRouteFeature,
   adminApiCustomRouteTakesId,
   adminApiIdParam,
   adminApiServes,
 } from "#shared/admin-api-resources.ts";
+import type { AdminFeatureKey } from "#shared/admin-features.ts";
 
 export type JsonMethod = "DELETE" | "GET" | "POST" | "PUT";
 
 /** One route the resource table declares. */
 export interface DeclaredRoute {
   entry: AdminApiResource;
+  /** The feature gate that governs this route (`undefined` when always open). */
+  feature: AdminFeatureKey | undefined;
   method: JsonMethod;
   pattern: string;
   /** The pattern names a record, so a missing id must answer 404. */
@@ -65,18 +69,25 @@ export const declaredRoutes = RESOURCE_ENTRIES.flatMap(([, entry]) => {
     pattern: string,
     record: boolean,
     write: boolean,
-  ): DeclaredRoute => ({ entry, method, pattern, record, write });
+    feature: AdminFeatureKey | undefined,
+  ): DeclaredRoute => ({ entry, feature, method, pattern, record, write });
   const standard = STANDARD_ROUTES.filter(([verb]) =>
     adminApiServes(entry, verb),
   ).map(([, method, at, record, write]) =>
-    routeOf(method, at(base, one), record, write),
+    routeOf(method, at(base, one), record, write, entry.feature),
   );
   const childRoutes = Object.values(entry.children ?? {}).flatMap((child) => {
     const parent = `${base}/:${idParam}/${child.path}`;
     return [
-      routeOf("POST", parent, true, true),
-      routeOf("PUT", `${parent}/:${child.idParam}`, true, true),
-      routeOf("DELETE", `${parent}/:${child.idParam}`, true, true),
+      routeOf("POST", parent, true, true, entry.feature),
+      routeOf("PUT", `${parent}/:${child.idParam}`, true, true, entry.feature),
+      routeOf(
+        "DELETE",
+        `${parent}/:${child.idParam}`,
+        true,
+        true,
+        entry.feature,
+      ),
     ];
   });
   const customRoutes = (
@@ -87,6 +98,7 @@ export const declaredRoutes = RESOURCE_ENTRIES.flatMap(([, entry]) => {
       `${base}/${custom.subpath}`,
       adminApiCustomRouteTakesId(entry, custom),
       custom.method !== "GET",
+      adminApiCustomRouteFeature(entry, custom),
     ),
   );
   const byKey = new Map(
@@ -102,5 +114,9 @@ export const missingPath = (route: DeclaredRoute): string =>
   route.pattern.replaceAll(/:\w+/g, MISSING_ID);
 
 /** The body a write route accepts before it looks its record up. */
-export const bodyFor = (route: DeclaredRoute): unknown =>
-  route.method === "DELETE" ? { confirm_identifier: "missing" } : {};
+export const bodyFor = (route: DeclaredRoute): unknown => {
+  if (route.entry.path === "service-costs" && route.method === "PUT") {
+    return { amount: 0, event_id: Number(MISSING_ID), revision: 1 };
+  }
+  return route.method === "DELETE" ? { confirm_identifier: "missing" } : {};
+};

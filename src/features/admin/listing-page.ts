@@ -16,18 +16,15 @@ import {
 import {
   destinationWriteTab,
   imagesTab,
+  linkTab,
   panelTab,
+  staffOnly,
   writeFormTab,
 } from "#routes/admin/entity-write-tab.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
 import { ListingBanner } from "#templates/admin/listings/overview.tsx";
-import {
-  CONTENT_ADMIN_LEVELS,
-  isContentRole,
-  isPaidListing,
-  isStaffRole,
-} from "#types";
+import { CONTENT_ADMIN_LEVELS, isPaidListing } from "#types";
 import { listingNoteFeature } from "./catalog-notes.ts";
 import {
   type LoadedListing,
@@ -45,11 +42,6 @@ import {
   loadListingQuestionsPanel,
   loadListingStockPanel,
 } from "./listing-page-management-panels.ts";
-
-/** Tab visibility for staff-only surfaces such as roster and money. Content
- * editors can use Edit, Images, and the safe entries on Actions. */
-const staffOnly = (_entity: unknown, session: AuthSession): boolean =>
-  isStaffRole(session.adminLevel);
 
 /** Staff-only, and only when the listing also passes an extra check: for
  * example it is still active, or its public page serves. */
@@ -158,19 +150,11 @@ export const listingPage: EntityPage<LoadedListing> = defineEntityPage({
       loadListingRosterPanel,
       staffOnly,
     ),
-    {
-      // The scanner is served by its own route (GET /admin/listing/:id/scanner,
-      // scanner.ts) rather than this tab framework's section loaders. The
-      // router tries literal paths before this page's /:tab wildcard. So that
-      // route always wins, and this tab renders no content of its own. Its
-      // entry here exists only to promote the link into the top-level
-      // tab strip (out of the Actions tab's action list). Same slug and same
-      // check-in gate the standalone route's link always used.
-      labelKey: "listings_table.scanner",
-      sections: [],
-      slug: "scanner",
-      visible: staffAnd((entity) => !entity.listing.purchaseOnly),
-    },
+    linkTab(
+      "scanner",
+      "listings_table.scanner",
+      staffAnd((entity) => !entity.listing.purchaseOnly),
+    ),
     // Editors and above can edit, but not in read-only mode. In that mode the
     // global guard redirects the edit route to /read-only. Hide the tab then
     // rather than render a link that immediately bounces. Then an editor's
@@ -232,10 +216,6 @@ export const listingPage: EntityPage<LoadedListing> = defineEntityPage({
         },
       ],
       slug: "actions",
-      // Open to editors too (unlike the other staff-only tabs). They can
-      // still only use Duplicate and Export, since every other action above
-      // carries its own `staffOnly` check.
-      visible: (_entity, session) => isContentRole(session.adminLevel),
     },
   ],
   titleOf: ({ listing }) => listing.name,

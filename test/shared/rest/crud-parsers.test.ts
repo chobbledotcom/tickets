@@ -5,7 +5,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { ADMIN_API } from "#routes/auth.ts";
+import type { AuthPolicy } from "#routes/auth.ts";
 import { dateField, textField } from "#shared/rest/api-body-fields.ts";
 import {
   answerParsed,
@@ -167,6 +167,8 @@ it("parseUpdateSlug keeps the existing slug when none is submitted", async () =>
   ).toEqual({ slug: "old-slug", slugIndex: "index:old-slug" });
 });
 
+const STAFF_API: AuthPolicy<"json"> = { allowApiKey: true, body: "json" };
+
 describeWithEnv("withApiEntity", { db: true }, () => {
   it("returns 404 when the lookup finds no row", async () => {
     const apiKey = await createTestApiKeyToken();
@@ -176,7 +178,7 @@ describeWithEnv("withApiEntity", { db: true }, () => {
       999,
       "Widget",
       () => Promise.resolve(new Response("should not be called")),
-      ADMIN_API,
+      STAFF_API,
     );
 
     expect(response.status).toBe(404);
@@ -192,7 +194,7 @@ describeWithEnv("withApiEntity", { db: true }, () => {
       7,
       "Widget",
       (found) => Promise.resolve(Response.json({ widget: found })),
-      ADMIN_API,
+      STAFF_API,
     );
 
     expect(response.status).toBe(200);

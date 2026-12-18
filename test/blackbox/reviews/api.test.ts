@@ -246,7 +246,7 @@ describeWithEnv("review admin API", { db: true }, () => {
       ...importedReview,
       external_source_id: 1,
     });
-    expect(refused.status).toBe(400);
+    expect(refused.status).toBe(403);
     expect(refused.body).toMatchObject({
       error: expect.stringContaining("external sources feature is disabled"),
     });
@@ -274,7 +274,7 @@ describeWithEnv("review admin API", { db: true }, () => {
       ...importedReview,
       external_source_id: source,
     });
-    expect(refused.status).toBe(400);
+    expect(refused.status).toBe(403);
     expect(await refused.json()).toEqual({
       error: "Only the owner can link a review to an external source.",
     });

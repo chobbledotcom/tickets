@@ -194,7 +194,7 @@ export type SuffixWrites<
 };
 
 /** Bind one set of tails, so an area names only its prefix and its path. */
-const writesWith =
+export const writesWith =
   <const Suffixes extends Tails>(tails: Suffixes) =>
   <const Prefix extends string, const Path extends string>(
     prefix: Prefix,

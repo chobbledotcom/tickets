@@ -1,5 +1,6 @@
 import { fieldById, map, pipe } from "#fp";
 import { t } from "#i18n";
+import { adminDestinationAllowed } from "#shared/admin-surface.ts";
 import {
   attendeeListHref,
   attendeeListOrder,
@@ -9,7 +10,6 @@ import {
   attendeeLineRow,
   withPairBookings,
 } from "#shared/attendee-table-rows.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
 import { AttendeeNotesSummary } from "#templates/admin/attendee-notes.tsx";
 import { AttendeeWarningsSummary } from "#templates/admin/attendee-warnings.tsx";
 import {
@@ -17,7 +17,7 @@ import {
   calculateTotalRevenue,
   getCheckedInStats,
 } from "#templates/admin/detail-rows.tsx";
-import { type Attendee, isOwnerRole, isPaidListing } from "#types";
+import { type Attendee, isPaidListing } from "#types";
 import {
   AddAttendeeSection,
   AttendeesSection,
@@ -130,22 +130,27 @@ export const ListingRosterPanel = (opts: ListingPanelOptions): JSX.Element => {
         emailDayHref={emailDayHrefFor(
           listing.id,
           v.dateFilter,
-          isOwnerRole(opts.surface.adminLevel),
+          adminDestinationAllowed("emails", opts.surface),
           attendees,
         )}
         list={list}
         phonePrefix={phonePrefix}
         questionData={questionData}
         returnUrl={v.returnUrl}
+        surface={opts.surface}
         tableRows={v.tableRows}
       />
       {v.incompleteAttendees.length > 0 && (
         <FailedPaymentsSection
           attendees={v.incompleteAttendees}
+          canDelete={adminDestinationAllowed(
+            "listingAttendeeDeleteIncomplete",
+            opts.surface,
+          )}
           listingId={listing.id}
         />
       )}
-      {!isReadOnly() && (
+      {adminDestinationAllowed("listingAttendeeAdd", opts.surface) && (
         <AddAttendeeSection childNames={childNames} listing={listing} />
       )}
     </>

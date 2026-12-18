@@ -13,7 +13,8 @@ import { compact } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import type { AttendeePageWarnings } from "#routes/admin/attendee-warnings.ts";
-import { adminPath } from "#shared/admin-surface.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
+import { adminDestinationAllowed, adminPath } from "#shared/admin-surface.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
 import { formatRecordDate } from "#shared/date-labels.ts";
 import { INVOICE_STATUS_LABEL_KEYS } from "#shared/invoices/status.ts";
@@ -26,7 +27,6 @@ import {
 import { pendingNotificationBadges } from "#templates/admin/attendee-notification-badges.tsx";
 import { AttendeeWarningsBox } from "#templates/admin/attendee-warnings.tsx";
 import type { SummaryRow } from "#templates/admin/entity-pages.tsx";
-import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import { MaybeButtonLink } from "#templates/components/actions.tsx";
 import { KeyValueList, Panel } from "#templates/components/dashboard.tsx";
 import { MapsLinks } from "#templates/components/maps-links.tsx";
@@ -75,11 +75,14 @@ export const ContactNotes = ({ notes }: { notes: string }): JSX.Element => (
  *  most one open invoice, so the table needs no list. */
 const invoiceSummaryRow = (
   invoices: readonly InvoiceSummary[],
+  surface: AdminSurfaceContext,
 ): SummaryRow | null => {
   const [invoice] = invoices;
   if (invoice === undefined) return null;
   return {
-    href: adminPath("invoice", { id: invoice.id }),
+    ...(adminDestinationAllowed("invoice", surface)
+      ? { href: adminPath("invoice", { id: invoice.id }) }
+      : {}),
     labelKey: "entity.invoice",
     value: `${invoice.id} — ${t(INVOICE_STATUS_LABEL_KEYS[invoice.status])} — ${formatRecordDate(invoice.created, true)}`,
   };
@@ -98,6 +101,7 @@ export const attendeeSummaryRows = ({
   phonePrefix,
   hasRealLine,
   invoices,
+  surface,
 }: {
   attendee: Attendee;
   allowedDomain: string;
@@ -105,6 +109,7 @@ export const attendeeSummaryRows = ({
   hasRealLine: boolean;
   /** The attendee's invoices, newest first. */
   invoices: readonly InvoiceSummary[];
+  surface: AdminSurfaceContext;
 }): { customerRows: SummaryRow[]; orderRows: SummaryRow[] } => ({
   customerRows: compact([
     {
@@ -168,7 +173,7 @@ export const attendeeSummaryRows = ({
       labelKey: "common.registered",
       value: formatRecordDate(attendee.created),
     },
-    invoiceSummaryRow(invoices),
+    invoiceSummaryRow(invoices, surface),
   ]),
 });
 
@@ -189,10 +194,12 @@ const ContactRecordSection = ({
   channel,
   kind,
   label,
+  surface,
 }: {
   channel: ContactChannelData;
   kind: keyof ContactRecordsByChannel;
   label: string;
+  surface: AdminSurfaceContext;
 }): JSX.Element => {
   const { hashParam, record } = channel;
   const labels = CONTACT_CHANNELS[kind];
@@ -202,11 +209,14 @@ const ContactRecordSection = ({
     <section class="panel-subsection">
       <div class="panel-subsection-header">
         <h4>{label}</h4>
-        <WritableOnly>
-          <a class="small" href={`/admin/history/${hashParam}`}>
+        {adminDestinationAllowed("contactHistory", surface) && (
+          <a
+            class="small"
+            href={adminPath("contactHistory", { hmac: hashParam })}
+          >
             {t("attendee_form.edit_contact_record")}
           </a>
-        </WritableOnly>
+        )}
       </div>
       <div class="contact-summary-stats">
         <KeyValueList
@@ -263,13 +273,16 @@ const ContactRecordSection = ({
 };
 
 /** The owner action that opens the bulk-email composer for this attendee. */
-type SendEmailActionProps = { attendee: Attendee; isOwner: boolean };
+type SendEmailActionProps = {
+  attendee: Attendee;
+  surface: AdminSurfaceContext;
+};
 
 export const SendEmailAction = ({
   attendee,
-  isOwner,
+  surface,
 }: SendEmailActionProps): JSX.Element | null => {
-  if (!isOwner) return null;
+  if (!adminDestinationAllowed("emails", surface)) return null;
   const hasEmail = Boolean(attendee.email);
   return (
     <>
@@ -297,11 +310,13 @@ export const SendEmailAction = ({
 type ContactHistoryProps = {
   attendee: Attendee;
   contactRecords: ContactRecordsByChannel;
+  surface: AdminSurfaceContext;
 };
 
 export const ContactHistory = ({
   attendee,
   contactRecords,
+  surface,
 }: ContactHistoryProps): JSX.Element => (
   <Panel className="contact-history" title={t("attendee_form.contact_history")}>
     {(["email", "phone"] as const).map((kind) => {
@@ -311,6 +326,7 @@ export const ContactHistory = ({
           channel={channel}
           kind={kind}
           label={t("attendee_form.stats_for", { value: attendee[kind] })}
+          surface={surface}
         />
       ) : (
         <p class="muted small">{t(CONTACT_CHANNELS[kind].absent)}</p>

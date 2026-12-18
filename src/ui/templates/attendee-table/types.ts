@@ -1,6 +1,7 @@
 // effects: pure
 import type { AttendeeQuestionData } from "#db/questions/attendee-answers/reads.ts";
 import type { Child } from "#jsx/jsx-runtime.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
 import type { AttendeeColumnKey } from "#shared/tables/configurable.ts";
 import type { TableLayout } from "#shared/tables/layout.ts";
@@ -16,6 +17,7 @@ export type AttendeeColumnOpts = {
   answerTextMap: Map<number, string>;
   answerQuestionMap: Map<number, string>;
   questionData?: AttendeeQuestionData | undefined;
+  surface?: AdminSurfaceContext | undefined;
 };
 
 /** Options for the unified attendee table. */
@@ -39,4 +41,5 @@ export type AttendeeTableOptions = {
   presorted?: boolean | undefined;
   questionData?: AttendeeQuestionData | undefined;
   columnLayout?: TableLayout<AttendeeColumnKey> | undefined;
+  surface?: AdminSurfaceContext | undefined;
 };

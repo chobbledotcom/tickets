@@ -62,6 +62,7 @@ const contactRecord = {
 const renderContactHistory = (
   email: Partial<typeof contactRecord> | null,
   phone: Partial<typeof contactRecord> | null = null,
+  surface = surfaceCtx("owner", false),
 ): string =>
   String(
     ContactHistory({
@@ -79,6 +80,7 @@ const renderContactHistory = (
           record: { ...contactRecord, ...phone },
         },
       },
+      surface,
     }),
   );
 

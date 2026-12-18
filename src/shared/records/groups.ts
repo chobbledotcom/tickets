@@ -28,7 +28,7 @@ import { sql } from "#db/sql.ts";
 import { deleteFrom } from "#db/write.ts";
 import { t } from "#i18n";
 import { apiRecord } from "#shared/records/api-surfaces.ts";
-import { GROUP_FIELDS, type GroupInput } from "#shared/records/group-fields.ts";
+import type { GroupInput } from "#shared/records/group-fields.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import { ruleFromValidator } from "#shared/rest/record-command.ts";
@@ -134,7 +134,6 @@ export const groupRecord = defineNamedRowRecord<
   },
   ...apiRecord("groups"),
   deleteRefusal: soldHiddenPackageError,
-  fields: GROUP_FIELDS,
   getAll: () => groups.getAll(),
   load: getGroupById,
   nameLabel: "groups.name_label",

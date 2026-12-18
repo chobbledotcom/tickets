@@ -10,6 +10,7 @@ import {
   RecordActivityPanel,
 } from "#templates/admin/activity-log.tsx";
 import { OWNER_SESSION } from "#test-utils/admin-page-test.ts";
+import { surfaceCtx } from "#test-utils/admin-surface.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withCsrfRequest } from "#test-utils/csrf-request.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
@@ -45,14 +46,15 @@ describe("activity log templates", () => {
     { timezone: "America/New_York" },
     () => {
       const entries = [logEntry({})];
+      const surface = surfaceCtx("owner", false);
       const panel = RecordActivityPanel({
         allHref: "/admin/attendees/7/activity",
         compactDates: true,
         entries,
-        title: "Recent activity",
+        surface,
       });
       assertStringIncludes(String(panel), "<td>15 Jan 24, 05:30</td>");
-      const log = ActivityLogTable({ entries });
+      const log = ActivityLogTable({ entries, surface });
       assertStringIncludes(String(log), "<td>2024-01-15 05:30</td>");
     },
   );
@@ -125,6 +127,29 @@ describe("activity log templates", () => {
         assertStringIncludes(
           renderGlobalLog(),
           '<a class="guide-link" href="/admin/guide#activity-log">',
+        );
+      }));
+
+    it("renders the Square signature hint as plain text for managers", () =>
+      withCsrfRequest(() => {
+        const html = adminGlobalActivityLogPage(
+          [
+            logEntry({
+              message: formatErrorMessage({
+                code: ErrorCode.SQUARE_SIGNATURE,
+                detail: "mismatch",
+              }),
+            }),
+          ],
+          false,
+          { ...OWNER_SESSION, adminLevel: "manager" },
+          emptyRefs(),
+        );
+        assertStringIncludes(html, "Re-enter your Square settings");
+        assert(
+          !html.includes(
+            'href="/admin/settings/payment#settings-square-webhook"',
+          ),
         );
       }));
 
@@ -271,7 +296,9 @@ describe("activity log templates", () => {
             message: "Ticket reserved",
           }),
         ];
-        const html = String(ActivityLogTable({ entries }));
+        const html = String(
+          ActivityLogTable({ entries, surface: surfaceCtx("owner", false) }),
+        );
         assertStringIncludes(html, "Ticket reserved");
         assert(!html.includes("<th>Attendee</th>"));
         assert(!html.includes('href="/admin/attendees/7"'));

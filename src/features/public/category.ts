@@ -67,7 +67,7 @@ export const handlePublicCategory: TypedRouteHandler<
       holidays,
     ] = await Promise.all([
       loadPublicCategoryContents(category.id),
-      publicNavProps(null, category.id),
+      publicNavProps(null, { activeCategoryId: category.id }),
       getActiveHolidays(),
     ]);
     const cards = await loadCatalogPageCards(

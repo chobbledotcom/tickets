@@ -19,6 +19,7 @@ import { guideVideoOrigins } from "#shared/guide-video.ts";
 import { currentGuideVideos } from "#shared/guide-videos.ts";
 import { paymentProviderUsesSandbox } from "#shared/payment-provider-status.ts";
 import { providerCheckoutFormOrigins } from "#shared/payment-providers.ts";
+import { getEmbedFrameOrigins } from "#shared/request-context.ts";
 import type { PaymentProviderType } from "#types";
 
 /**
@@ -63,6 +64,7 @@ export const buildCspHeader = (
   assetCdnOrigin: string | null = ASSET_CDN_ORIGIN,
   bunnyFonts = false,
   guideOrigins: readonly string[] = guideVideoOrigins(currentGuideVideos()),
+  embedFrameOrigins: readonly string[] = [],
 ): string => {
   // The buyer's form posts straight to the provider's hosted checkout, so the
   // policy must name that provider's origins or the browser blocks the
@@ -73,6 +75,10 @@ export const buildCspHeader = (
     provider === null
       ? []
       : providerCheckoutFormOrigins(provider, payment?.sandbox === true);
+  const frameSources =
+    assetCdnOrigin || embedFrameOrigins.length > 0
+      ? compact(["'self'", assetCdnOrigin, ...embedFrameOrigins])
+      : [];
 
   return compact([
     embeddable ? null : "frame-ancestors 'none'",
@@ -80,12 +86,8 @@ export const buildCspHeader = (
     `img-src ${["'self'", "https://tile.openstreetmap.org", ...guideOrigins].join(" ")}`,
     "base-uri 'self'",
     "object-src 'none'",
-    ...(assetCdnOrigin
-      ? [
-          `script-src 'self' ${assetCdnOrigin}`,
-          `frame-src 'self' ${assetCdnOrigin}`,
-        ]
-      : []),
+    assetCdnOrigin ? `script-src 'self' ${assetCdnOrigin}` : null,
+    frameSources.length > 0 ? `frame-src ${frameSources.join(" ")}` : null,
     // The admin guide modal plays the CDN-hosted MP4. Its origin can differ from
     // the asset origin, and a site with no published videos names no extra host.
     guideOrigins.length > 0 ? `media-src ${guideOrigins.join(" ")}` : null,
@@ -208,6 +210,8 @@ export const applySecurityHeaders = async (
     isBotpoisonEnabled(),
     ASSET_CDN_ORIGIN,
     settingsRead.customCssBunnyFonts,
+    undefined,
+    getEmbedFrameOrigins(),
   );
   const frameAncestors = embeddable
     ? buildFrameAncestors(await getEmbedHosts())

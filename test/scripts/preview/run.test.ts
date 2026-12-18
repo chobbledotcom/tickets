@@ -12,9 +12,10 @@ import {
   type PreviewIo,
   runPreview,
 } from "#scripts/preview/run.ts";
-import { PREVIEW_SERVICING_EVENTS } from "#scripts/preview/servicing-plan.ts";
 import { createSiteClient } from "#scripts/preview/site-client.ts";
 import { planStatusTrail } from "#scripts/preview/warehouse.ts";
+import { serviceExamples } from "#shared/admin-api-example/service-fixtures.ts";
+import { itemAt } from "#shared/required-value.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { fakeBunny } from "./fake-bunny.ts";
 import { type FakeSeedOptions, fakeSeedSite } from "./fake-seed-site.ts";
@@ -339,12 +340,10 @@ describe("runPreview", () => {
       expect(err[0]).toContain(
         `Stock item ${firstItem.body.sku} created and set to ${planStatusTrail(STOCK_SYSTEM.machines.item, firstItem.events).status}.`,
       );
-      expect(err[0]).toContain(
-        `Service event ${PREVIEW_SERVICING_EVENTS[0].name} created.`,
-      );
-      expect(err[0]).toContain(
-        `Service event ${PREVIEW_SERVICING_EVENTS[1].name} created.`,
-      );
+      const second = itemAt(site.listings, 1, "Missing second listing");
+      for (const { event } of serviceExamples(second.id)) {
+        expect(err[0]).toContain(`Service event ${event.name} created.`);
+      }
     });
 
     it("reports every incomplete stock example without repeating status moves", async () => {

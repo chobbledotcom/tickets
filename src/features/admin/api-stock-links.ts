@@ -33,7 +33,7 @@ import {
   stockItemListingRefusals,
   stockItemRecord,
 } from "#shared/records/stock-items.ts";
-import { parseApiBody } from "#shared/rest/crud-parsers.ts";
+import { apiBodyRoute, parseApiBody } from "#shared/rest/crud-parsers.ts";
 import { recordJsonPolicy, recordWireRow } from "#shared/rest/record-api.ts";
 import {
   type RefusalWords,
@@ -116,18 +116,16 @@ export const stockRowBodyRoute = <Schema extends v.GenericSchema>(
     });
 };
 
-const itemChildRoute =
-  (
-    run: (
-      itemId: number,
-      params: RouteParams,
-      body: Record<string, unknown>,
-    ) => Promise<Response>,
-  ): RouteHandlerFn =>
-  (request, params) =>
-    withAuth(request, itemPolicy, (_session, body) =>
-      run(params.itemId as number, params, body),
-    );
+const itemChildRoute = (
+  run: (
+    itemId: number,
+    params: RouteParams,
+    body: Record<string, unknown>,
+  ) => Promise<Response>,
+): RouteHandlerFn =>
+  apiBodyRoute(itemPolicy)((body, params) =>
+    run(params.itemId as number, params, body),
+  );
 
 /** Parse a child link request body, answering 404 when the stock item is
  *  missing so invalid bodies still distinguish missing items from bad input. */

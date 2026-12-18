@@ -10,6 +10,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createBooking } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { apiRequest } from "#test-utils/session.ts";
+import { featureSetting, withSetting } from "#test-utils/settings.ts";
 
 const bookingFor = (listingId: number) => (body: Record<string, unknown>) =>
   createBooking(listingId, body);
@@ -153,182 +154,183 @@ describeWithEnv(
       );
     });
 
-    it("a missing or malformed lines array, status, or retry token", async () => {
-      const listing = await createTestListing({ name: "Bad Shape Fair" });
-      const send = (body: Record<string, unknown>) =>
-        apiRequest("/api/admin/attendees", { body, method: "POST" });
-      await assertInvalidBookings(send, [
-        [{ name: "No lines" }, "lines is required"],
-        [{ lines: "nope", name: "Bad lines" }, "lines must be an array"],
-        [
-          {
-            adjustments: [{ amount: 0, description: "Zero" }],
-            lines: [{ listingId: listing.id, quantity: 1 }],
-            name: "Zero adjust",
-          },
-          "adjustments[0].amount must be a whole number of pence or cents, not zero",
-        ],
-        [
-          {
-            adjustments: [{ amount: 100, description: "" }],
-            lines: [{ listingId: listing.id, quantity: 1 }],
-            name: "Blank adjust",
-          },
-          "adjustments[0].description must be text",
-        ],
-        [
-          {
-            adjustments: [5],
-            lines: [{ listingId: listing.id, quantity: 1 }],
-            name: "Shape adjust",
-          },
-          "adjustments[0] must name a description and an amount",
-        ],
-        [
-          {
-            adjustments: [{ amount: 100, description: "x".repeat(201) }],
-            lines: [{ listingId: listing.id, quantity: 1 }],
-            name: "Long adjust",
-          },
-          "adjustments[0].description must be 200 characters or fewer",
-        ],
-        [
-          {
-            adjustments: "nope",
-            lines: [{ listingId: listing.id, quantity: 1 }],
-            name: "Bad adjust",
-          },
-          "adjustments must be an array",
-        ],
-        [
-          {
-            lines: [{ listingId: listing.id, price: -1, quantity: 1 }],
-            name: "Bad price",
-          },
-          "lines[0].price must be a whole number of pence or cents from 0",
-        ],
-        [
-          {
-            lines: [{ listingId: listing.id, price: 1.5, quantity: 1 }],
-            name: "Fractional price",
-          },
-          "lines[0].price must be a whole number of pence or cents from 0",
-        ],
-        [
-          {
-            lines: [{ listingId: listing.id, quantity: 1 }],
-            name: "Bad payment",
-            payments: [{ amount: 0 }],
-          },
-          "payments[0].amount must be a positive whole number of pence or cents",
-        ],
-        [
-          {
-            lines: [{ listingId: listing.id, quantity: 1 }],
-            name: "Non-array payment",
-            payments: 5,
-          },
-          "payments must be an array",
-        ],
-        [
-          {
-            lines: [{ listingId: listing.id, quantity: 1 }],
-            name: "St",
-            status: 5,
-          },
-          "status must be text",
-        ],
-        [
-          {
-            lines: [{ listingId: listing.id, quantity: 1 }],
-            name: "Blank status",
-            status: "",
-          },
-          "status must be text",
-        ],
-        [
-          {
-            lines: [{ listingId: listing.id, quantity: 1 }],
-            name: "Tok",
-            ticketToken: "",
-          },
-          "ticketToken must be non-empty text",
-        ],
-        [
-          {
-            lines: [{ listingId: listing.id, quantity: 1 }],
-            name: "Num token",
-            ticketToken: 5,
-          },
-          "ticketToken must be non-empty text",
-        ],
-        [
-          {
-            lines: [{ listingId: listing.id, quantity: 1 }],
-            name: "Bad notify",
-            notifications: "no",
-          },
-          "notifications must be true or false",
-        ],
-        [
-          {
-            lines: [],
-            name: "Empty lines",
-          },
-          "Add at least one booking line",
-        ],
-        [
-          {
-            external_id: "EXT-1",
-            lines: [{ listingId: listing.id, quantity: 1 }],
-            name: "Half link",
-          },
-          "external_source_id and external_id go together",
-        ],
-        [
-          {
-            lines: [{ listingId: listing.id, quantity: 1 }],
-            name: "Long token",
-            ticketToken: "t".repeat(251),
-          },
-          "ticketToken must be 250 characters or fewer",
-        ],
-        [
-          {
-            created: "not-an-instant",
-            lines: [{ listingId: listing.id, quantity: 1 }],
-            name: "Bad created",
-          },
-          "created must be a valid instant as 2026-09-01T09:00:00Z",
-        ],
-        [
-          {
-            created: "",
-            lines: [{ listingId: listing.id, quantity: 1 }],
-            name: "Blank created",
-          },
-          "created must be a valid instant as 2026-09-01T09:00:00Z",
-        ],
-        [
-          {
-            created: 5,
-            lines: [{ listingId: listing.id, quantity: 1 }],
-            name: "Numeric created",
-          },
-          "created must be a valid instant as 2026-09-01T09:00:00Z",
-        ],
-        [
-          {
-            // Temporal rejects a calendar-impossible day that Date.parse
-            // would silently roll over, so the malformed instant is caught.
-            created: "2026-02-30T09:00:00Z",
-            lines: [{ listingId: listing.id, quantity: 1 }],
-            name: "Impossible created",
-          },
-          "created must be a valid instant as 2026-09-01T09:00:00Z",
-        ],
-      ]);
-    });
+    it("a missing or malformed lines array, status, or retry token", () =>
+      withSetting(featureSetting("externalSources"), async () => {
+        const listing = await createTestListing({ name: "Bad Shape Fair" });
+        const send = (body: Record<string, unknown>) =>
+          apiRequest("/api/admin/attendees", { body, method: "POST" });
+        await assertInvalidBookings(send, [
+          [{ name: "No lines" }, "lines is required"],
+          [{ lines: "nope", name: "Bad lines" }, "lines must be an array"],
+          [
+            {
+              adjustments: [{ amount: 0, description: "Zero" }],
+              lines: [{ listingId: listing.id, quantity: 1 }],
+              name: "Zero adjust",
+            },
+            "adjustments[0].amount must be a whole number of pence or cents, not zero",
+          ],
+          [
+            {
+              adjustments: [{ amount: 100, description: "" }],
+              lines: [{ listingId: listing.id, quantity: 1 }],
+              name: "Blank adjust",
+            },
+            "adjustments[0].description must be text",
+          ],
+          [
+            {
+              adjustments: [5],
+              lines: [{ listingId: listing.id, quantity: 1 }],
+              name: "Shape adjust",
+            },
+            "adjustments[0] must name a description and an amount",
+          ],
+          [
+            {
+              adjustments: [{ amount: 100, description: "x".repeat(201) }],
+              lines: [{ listingId: listing.id, quantity: 1 }],
+              name: "Long adjust",
+            },
+            "adjustments[0].description must be 200 characters or fewer",
+          ],
+          [
+            {
+              adjustments: "nope",
+              lines: [{ listingId: listing.id, quantity: 1 }],
+              name: "Bad adjust",
+            },
+            "adjustments must be an array",
+          ],
+          [
+            {
+              lines: [{ listingId: listing.id, price: -1, quantity: 1 }],
+              name: "Bad price",
+            },
+            "lines[0].price must be a whole number of pence or cents from 0",
+          ],
+          [
+            {
+              lines: [{ listingId: listing.id, price: 1.5, quantity: 1 }],
+              name: "Fractional price",
+            },
+            "lines[0].price must be a whole number of pence or cents from 0",
+          ],
+          [
+            {
+              lines: [{ listingId: listing.id, quantity: 1 }],
+              name: "Bad payment",
+              payments: [{ amount: 0 }],
+            },
+            "payments[0].amount must be a positive whole number of pence or cents",
+          ],
+          [
+            {
+              lines: [{ listingId: listing.id, quantity: 1 }],
+              name: "Non-array payment",
+              payments: 5,
+            },
+            "payments must be an array",
+          ],
+          [
+            {
+              lines: [{ listingId: listing.id, quantity: 1 }],
+              name: "St",
+              status: 5,
+            },
+            "status must be text",
+          ],
+          [
+            {
+              lines: [{ listingId: listing.id, quantity: 1 }],
+              name: "Blank status",
+              status: "",
+            },
+            "status must be text",
+          ],
+          [
+            {
+              lines: [{ listingId: listing.id, quantity: 1 }],
+              name: "Tok",
+              ticketToken: "",
+            },
+            "ticketToken must be non-empty text",
+          ],
+          [
+            {
+              lines: [{ listingId: listing.id, quantity: 1 }],
+              name: "Num token",
+              ticketToken: 5,
+            },
+            "ticketToken must be non-empty text",
+          ],
+          [
+            {
+              lines: [{ listingId: listing.id, quantity: 1 }],
+              name: "Bad notify",
+              notifications: "no",
+            },
+            "notifications must be true or false",
+          ],
+          [
+            {
+              lines: [],
+              name: "Empty lines",
+            },
+            "Add at least one booking line",
+          ],
+          [
+            {
+              external_id: "EXT-1",
+              lines: [{ listingId: listing.id, quantity: 1 }],
+              name: "Half link",
+            },
+            "external_source_id and external_id go together",
+          ],
+          [
+            {
+              lines: [{ listingId: listing.id, quantity: 1 }],
+              name: "Long token",
+              ticketToken: "t".repeat(251),
+            },
+            "ticketToken must be 250 characters or fewer",
+          ],
+          [
+            {
+              created: "not-an-instant",
+              lines: [{ listingId: listing.id, quantity: 1 }],
+              name: "Bad created",
+            },
+            "created must be a valid instant as 2026-09-01T09:00:00Z",
+          ],
+          [
+            {
+              created: "",
+              lines: [{ listingId: listing.id, quantity: 1 }],
+              name: "Blank created",
+            },
+            "created must be a valid instant as 2026-09-01T09:00:00Z",
+          ],
+          [
+            {
+              created: 5,
+              lines: [{ listingId: listing.id, quantity: 1 }],
+              name: "Numeric created",
+            },
+            "created must be a valid instant as 2026-09-01T09:00:00Z",
+          ],
+          [
+            {
+              // Temporal rejects a calendar-impossible day that Date.parse
+              // would silently roll over, so the malformed instant is caught.
+              created: "2026-02-30T09:00:00Z",
+              lines: [{ listingId: listing.id, quantity: 1 }],
+              name: "Impossible created",
+            },
+            "created must be a valid instant as 2026-09-01T09:00:00Z",
+          ],
+        ]);
+      }));
 
     it("answers that are malformed, ask the wrong kind, or miss the booking", async () => {
       const {

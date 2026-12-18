@@ -28,11 +28,8 @@ export type GroupContext = {
 };
 
 type ListingPanelSharedOptions = {
-  aggregateRecalculation?: ListingAggregateRecalculation | undefined;
   questionData?: AttendeeQuestionData | undefined;
   groupContext?: GroupContext | undefined;
-  moneyTotals?: ListingMoneyTotals | undefined;
-  ledgerHref?: string | undefined;
   systemNotes?: SystemNote[] | undefined;
   surface: AdminSurfaceContext;
 };
@@ -64,8 +61,11 @@ export type OverviewStats = {
 
 export type ListingOverviewPanelOptions = ListingPanelSharedOptions & {
   activity?: ActivityLogEntry[] | undefined;
+  aggregateRecalculation?: ListingAggregateRecalculation | undefined;
+  ledgerHref?: string | undefined;
   listing: ListingWithCount;
   allowedDomain: string;
+  moneyTotals?: ListingMoneyTotals | undefined;
   stats: OverviewStats;
   noteNames: Map<number, string>;
   /** The one share-eligibility state: why the listing's public page does not

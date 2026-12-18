@@ -165,7 +165,14 @@ describe("the docs one viewer sees", () => {
     expect(routesWithout("categories")).toEqual(
       without("/api/admin/categories"),
     );
-    expect(routesWithout("site")).toEqual(without("/api/admin/site-pages"));
+    expect(routesWithout("servicing")).toEqual(without("/api/admin/service-"));
+    expect(routesWithout("site")).toEqual(
+      documentedRoutes(ADMIN_API_ENDPOINTS).filter(
+        (route) =>
+          !route.includes("/api/admin/site-pages") ||
+          route.endsWith(" /api/admin/site-pages/terms"),
+      ),
+    );
     expect(routesWithout("externalSources")).toEqual(
       without("/api/admin/external-sources"),
     );

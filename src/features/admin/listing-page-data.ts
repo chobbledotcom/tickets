@@ -60,6 +60,7 @@ import { getEffectiveDomain } from "#shared/config.ts";
 import { listingLedgerHref } from "#shared/ledger-links.ts";
 import { resolveListingDate } from "#shared/listing-defaults.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { siteFeatures } from "#shared/site-features.ts";
 import {
   ListingOverviewPanel,
   overviewStatsFromDbStats,
@@ -93,6 +94,7 @@ export const getListingAndGroups = async (
   selectedCategoryIds: number[];
   selectedGroupIds: number[];
 } | null> => {
+  const categoriesOn = siteFeatures().categories;
   const [
     stored,
     allGroups,
@@ -108,8 +110,8 @@ export const getListingAndGroups = async (
     getStoredListingWithCount(listingId),
     groups.getAll(),
     listingGroups.getIds(listingId),
-    getAdminCategories(),
-    categoryListingLinks.categoryIdsForItem(listingId),
+    categoriesOn ? getAdminCategories() : [],
+    categoriesOn ? categoryListingLinks.categoryIdsForItem(listingId) : [],
   ]);
   const listing = stored === null ? null : resolveListingDate(stored);
   return listing

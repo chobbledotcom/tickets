@@ -9,7 +9,10 @@ import type {
   CreateSitePageBody,
   UpdateSitePageBody,
 } from "#routes/admin/api-site-pages-input.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import {
+  ADMIN_API_RESOURCES,
+  adminApiCustomRouteFeature,
+} from "#shared/admin-api-resources.ts";
 import {
   type AdminApiSitePage,
   FIXED_PAGE_REFUSALS,
@@ -158,7 +161,16 @@ const CONTENT_PAGE_ENDPOINTS: EndpointDoc[] = crudDocs({
   updateBody: UPDATE_SITE_PAGE_BODY,
 });
 
-export const sitePageEndpoints = (features: EnabledFeatures): EndpointDoc[] => [
-  ...CONTENT_PAGE_ENDPOINTS,
-  ...Object.values(fixedPageRouteTable(fixedPageDoc(features.categories))),
-];
+export const sitePageEndpoints = (features: EnabledFeatures): EndpointDoc[] => {
+  const entry = ADMIN_API_RESOURCES["site-pages"];
+  const fixedDocs = Object.entries(
+    fixedPageRouteTable(fixedPageDoc(features.categories)),
+  ).flatMap(([key, doc]) => {
+    const feature = adminApiCustomRouteFeature(
+      entry,
+      entry.custom[key as keyof typeof entry.custom],
+    );
+    return feature === undefined || features[feature] ? [doc] : [];
+  });
+  return features.site ? [...CONTENT_PAGE_ENDPOINTS, ...fixedDocs] : fixedDocs;
+};

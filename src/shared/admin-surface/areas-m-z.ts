@@ -13,8 +13,9 @@ import {
 import {
   childWrites,
   contentWrites,
-  imageWrites,
+  IMAGE_TAILS,
   recordArea,
+  writesWith,
 } from "#shared/admin-surface/record-area.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { SETTINGS_ENDPOINT_DESTINATIONS } from "#shared/settings/endpoints.ts";
@@ -33,6 +34,12 @@ import {
   SITE_ADMIN_LEVELS,
   STAFF_ADMIN_LEVELS,
 } from "#types";
+
+const stockPlainWrites = writesWith({
+  ...IMAGE_TAILS,
+  Note: "note",
+  Status: "status",
+});
 
 /** The area of one stock record. Staff manage the record, its attributes,
  *  images, notes, and status. Only an owner deletes it. `segment` is the last
@@ -59,13 +66,11 @@ const stockArea = <
         feature: "attributes",
         pattern: `${itemPath}/attributes`,
       },
-      [`${singular}Note`]: `${itemPath}/note`,
       [`${singular}NoteDelete`]: {
         audience: OWNER_AUDIENCE,
         pattern: `${itemPath}/note/:noteId/delete`,
       },
-      [`${singular}Status`]: `${itemPath}/status`,
-      ...imageWrites(singular, itemPath),
+      ...stockPlainWrites(singular, itemPath),
       ...ORDERED_LISTS[`${singular}Image`].writes,
       ...((extra ?? {}) as Extra),
     } as Record<
@@ -75,7 +80,6 @@ const stockArea = <
         pattern: `${typeof itemPath}/attributes`;
       }
     > &
-      Record<`${Singular}Note`, `${typeof itemPath}/note`> &
       Record<
         `${Singular}NoteDelete`,
         {
@@ -83,8 +87,7 @@ const stockArea = <
           pattern: `${typeof itemPath}/note/:noteId/delete`;
         }
       > &
-      Record<`${Singular}Status`, `${typeof itemPath}/status`> &
-      ReturnType<typeof imageWrites<Singular, typeof itemPath>> &
+      ReturnType<typeof stockPlainWrites<Singular, typeof itemPath>> &
       (typeof ORDERED_LISTS)[`${Singular}Image`]["writes"] &
       Extra,
     feature: STOCK_SYSTEM.feature,
@@ -111,7 +114,10 @@ export const AREAS_M_Z = {
   modifiers: recordArea({
     audience: STAFF_ADMIN_LEVELS,
     extraWrites: {
-      modifierAnswers: "/admin/modifiers/:id/answers",
+      modifierAnswers: {
+        feature: "questions",
+        pattern: "/admin/modifiers/:id/answers",
+      },
       modifierLinks: "/admin/modifiers/:id/links",
       modifierRecalculate: "/admin/modifiers/recalculate/:modifierId",
       modifierRevenue: {

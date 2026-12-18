@@ -287,13 +287,13 @@ describeWithEnv("server (editor role)", { db: true }, () => {
     // The money columns an editor must never see are proved by the story
     // `@story:access.what-an-editor-can-do`; this keeps the link shape and
     // the absent CSV export, which are not part of that journey.
-    it("listings table links to edit and offers no CSV export", async () => {
+    it("listings table links to the listing page and offers no CSV export", async () => {
       const { cookie } = await createTestEditorSession();
       const listing = await createTestListing();
       const html = await (await getAs("/admin/listings", cookie)).text();
 
-      assertStringIncludes(html, `href="/admin/listing/${listing.id}/edit"`);
-      assert(!html.includes(`href="/admin/listing/${listing.id}"`));
+      assertStringIncludes(html, `href="/admin/listing/${listing.id}"`);
+      assert(!html.includes(`href="/admin/listing/${listing.id}/edit"`));
       assert(!html.includes("/admin/listings/csv"));
     });
 

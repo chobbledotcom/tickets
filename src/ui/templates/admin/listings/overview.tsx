@@ -257,7 +257,7 @@ export const ListingOverviewPanel = (
             <RecordActivityPanel
               allHref={`/admin/listing/${listing.id}/activity`}
               entries={activity}
-              title={t("attendee_detail.recent_activity")}
+              surface={surface}
             />
           )}
         </>

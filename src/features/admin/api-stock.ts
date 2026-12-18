@@ -24,14 +24,14 @@ import { resolveWarehouseScan } from "#db/stock/scan.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { apiErrorResponse } from "#routes/api/cors.ts";
-import { type AuthSession, withAuth } from "#routes/auth.ts";
+import type { AuthSession } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
 import {
   ADMIN_API_RESOURCES,
   adminApiIdParam,
 } from "#shared/admin-api-resources.ts";
-import { apiFaultText, readParam } from "#shared/param-faults.ts";
+import { apiFaultText } from "#shared/param-faults.ts";
 import {
   stockItemRecord,
   stockItemStatus,
@@ -44,9 +44,10 @@ import { requireValue } from "#shared/required-value.ts";
 import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
 import { parseApiBody } from "#shared/rest/crud-parsers.ts";
 import {
+  jsonQueryRoute,
+  jsonRoute,
   recordApi,
   recordJsonPolicy,
-  recordWireRow,
 } from "#shared/rest/record-api.ts";
 import {
   type RefusalWords,
@@ -54,10 +55,8 @@ import {
 } from "#shared/rest/record-command.ts";
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import type { RecordSurface } from "#shared/rest/record-surface.ts";
-import {
-  customResourceRoutes,
-  gatedByFeature,
-} from "#shared/rest/resource-feature.ts";
+import { customResourceRoutes } from "#shared/rest/resource-feature.ts";
+import { siteFeatures } from "#shared/site-features.ts";
 import { WarehouseScanQuerySpec } from "#shared/stock/labels-and-scans.ts";
 import { canSendItemEvent } from "#shared/stock/machines.ts";
 import type { StatusMove } from "#shared/stock/status-machine.ts";
@@ -77,6 +76,7 @@ import {
   handleStockItemMove,
   handleWarehouseInspect,
   STOCK_PRIVATE_KEYS,
+  stockWireRow,
   wireStockItem,
 } from "./api-stock-scanner.ts";
 import { STOCK_EDITS } from "./stock-edit.ts";
@@ -107,15 +107,15 @@ const transitionRoute = <
     hydrateAfterWrite?:
       | ((rows: readonly Row[]) => Promise<HydratedRows>)
       | undefined;
+    kind: StockTargetKind;
     move: StatusMove<v.InferOutput<Schema>, Row, Failure>;
     policy: ReturnType<typeof recordJsonPolicy>;
     refusals: RefusalWords<NoInfer<Failure>>;
     schema: Schema;
-    stripKeys: readonly string[];
   },
 ): RouteHandlerFn => {
   const responseKey = record.api.label.toLowerCase();
-  const wireRow = recordWireRow(spec.stripKeys);
+  const wireRow = stockWireRow(spec.kind);
   return stockRowBodyRoute(
     {
       exists: spec.exists,
@@ -178,7 +178,6 @@ const stockApiOptions = <
   hydrateAfterWrite?: (rows: readonly Row[]) => Promise<HydratedRows>,
 ) => {
   const meta = STOCK_SYSTEM.targets[kind];
-  const stripKeys = STOCK_PRIVATE_KEYS[kind];
   return {
     customHandlers: {
       ...stockAttachmentApi(kind),
@@ -186,14 +185,14 @@ const stockApiOptions = <
         exists: stockRowExistsPrimary(tables[meta.table]),
         forbid: status.forbid,
         hydrateAfterWrite,
+        kind,
         move: status.move,
         policy: status.policy ?? recordJsonPolicy(record.list),
         refusals: status.refusals,
         schema: status.schema,
-        stripKeys,
       }),
     },
-    stripKeys,
+    stripKeys: STOCK_PRIVATE_KEYS[kind],
   };
 };
 
@@ -235,62 +234,58 @@ const itemOptions = stockApiOptions("stock_item", stockItemRecord, {
   schema: StockItemTransitionCommandSchema,
 });
 
-const warehouseReadRoute =
-  (
-    run: (request: Request) => Response | Promise<Response>,
-    destination: Parameters<typeof recordJsonPolicy>[0] = stockItemRecord.list,
-  ): RouteHandlerFn =>
-  (request) =>
-    withAuth(request, recordJsonPolicy(destination), () => run(request));
+const handleStockItemList = jsonRoute(
+  stockItemRecord.list,
+  async (_session, _body, request) => {
+    const { errors, filters } = parseStockRequestFilters(request);
+    if (errors.length > 0) {
+      return apiErrorResponse(
+        apiFaultText(requireValue(errors[0], "filter error")),
+      );
+    }
+    const result = await queryFilteredStockItems(filters, {
+      columns: wholeStockItems,
+      includeKitReadiness: filters.kitState !== null,
+      includeListMeta: false,
+    });
+    const optionIdsByItem = siteFeatures().attributes
+      ? await ATTRIBUTE_OPTION_LINKS.stock_item.getIdsByKeys(
+          result.items.map((item) => item.id),
+        )
+      : null;
+    return jsonResponse({
+      "stock-items": result.items.map((item) =>
+        wireStockItem(
+          optionIdsByItem === null
+            ? item
+            : {
+                ...item,
+                attributeOptionIds: requiredMapValue(optionIdsByItem, item.id),
+              },
+        ),
+      ),
+      summary: wireStockSummary(result.summary),
+    });
+  },
+);
 
-const handleStockItemList = warehouseReadRoute(async (request) => {
-  const { errors, filters } = parseStockRequestFilters(request);
-  if (errors.length > 0) {
-    return apiErrorResponse(
-      apiFaultText(requireValue(errors[0], "filter error")),
-    );
-  }
-  const result = await queryFilteredStockItems(filters, {
-    columns: wholeStockItems,
-    includeKitReadiness: filters.kitState !== null,
-    includeListMeta: false,
-  });
-  const optionIdsByItem = await ATTRIBUTE_OPTION_LINKS.stock_item.getIdsByKeys(
-    result.items.map((item) => item.id),
-  );
-  return jsonResponse({
-    "stock-items": result.items.map((item) =>
-      wireStockItem({
-        ...item,
-        attributeOptionIds: requiredMapValue(optionIdsByItem, item.id),
-      }),
-    ),
-    summary: wireStockSummary(result.summary),
-  });
-});
-
-const stockItemApiRoutes = {
-  ...recordApi(
-    {
-      ...stockItemRecord,
-      load: async (id) =>
-        (await readStockSnapshots("stock_item", id))[0] ?? null,
+const stockItemApiRoutes = recordApi(
+  {
+    ...stockItemRecord,
+    load: async (id) => (await readStockSnapshots("stock_item", id))[0] ?? null,
+  },
+  {
+    ...itemOptions,
+    ...STOCK_EDITS.stock_item,
+    childHandlers: stockItemLinkApi.childHandlers,
+    customHandlers: {
+      ...itemOptions.customHandlers,
+      ...stockItemLinkApi.customHandlers,
+      move: handleStockItemMove,
     },
-    {
-      ...itemOptions,
-      ...STOCK_EDITS.stock_item,
-      childHandlers: stockItemLinkApi.childHandlers,
-      customHandlers: {
-        ...itemOptions.customHandlers,
-        ...stockItemLinkApi.customHandlers,
-        move: handleStockItemMove,
-      },
-    },
-  ),
-  ...gatedByFeature(ADMIN_API_RESOURCES["stock-items"], {
-    "GET /api/admin/stock-items": handleStockItemList,
-  }),
-};
+    list: handleStockItemList,
+  },
+);
 
 const WAREHOUSE_CUSTOM = ADMIN_API_RESOURCES.warehouse.custom;
 
@@ -304,63 +299,60 @@ const warehouseSettingsPayload = () =>
 const warehouseHandlers: Record<keyof typeof WAREHOUSE_CUSTOM, RouteHandlerFn> =
   {
     inspect: handleWarehouseInspect,
-    labels: warehouseReadRoute(async (request) => {
-      const loaded = await loadStockLabelsForParams(
-        new URL(request.url).searchParams,
-      );
-      if (!loaded.ok) return apiErrorResponse(apiFaultText(loaded.error));
-      if (loaded.value === null) {
-        return apiErrorResponse("Stock record not found", 404);
-      }
-      return jsonResponse(wireWarehouseLabels(loaded.value));
-    }),
-    scan: warehouseReadRoute(async (request) => {
-      const query = readParam(
-        new URL(request.url).searchParams,
-        "q",
-        WarehouseScanQuerySpec,
-      );
-      if (!query.ok) return apiErrorResponse(apiFaultText(query.error));
-      const lookup = await resolveWarehouseScan(query.value);
-      if (lookup.kind === "invalid") {
-        return apiErrorResponse(
-          "q must be a scan URL, compact token (whi:/whl:), SKU, or location path",
+    labels: jsonRoute(
+      stockItemRecord.list,
+      async (_session, _body, request) => {
+        const loaded = await loadStockLabelsForParams(
+          new URL(request.url).searchParams,
         );
-      }
-      if (lookup.kind === "not_found") {
-        return apiErrorResponse("Stock record not found", 404);
-      }
-      if (lookup.kind === "ambiguous") {
-        return jsonResponse(
-          wireWarehouseScanConflict({
-            error:
-              "q names a stock item and a stock location. Send the scan_url or compact token (whi:/whl:) of one of them.",
-            matches: lookup.records,
-          }),
-          409,
-        );
-      }
-      return jsonResponse(wireWarehouseScanResult(lookup.record));
-    }, "stockScanner"),
-    settings: warehouseReadRoute(() =>
+        if (!loaded.ok) return apiErrorResponse(apiFaultText(loaded.error));
+        if (loaded.value === null) {
+          return apiErrorResponse("Stock record not found", 404);
+        }
+        return jsonResponse(wireWarehouseLabels(loaded.value));
+      },
+    ),
+    scan: jsonQueryRoute(
+      "stockScanner",
+      "q",
+      WarehouseScanQuerySpec,
+      async (query) => {
+        const lookup = await resolveWarehouseScan(query);
+        if (lookup.kind === "invalid") {
+          return apiErrorResponse(
+            "q must be a scan URL, compact token (whi:/whl:), SKU, or location path",
+          );
+        }
+        if (lookup.kind === "not_found") {
+          return apiErrorResponse("Stock record not found", 404);
+        }
+        if (lookup.kind === "ambiguous") {
+          return jsonResponse(
+            wireWarehouseScanConflict({
+              error:
+                "q names a stock item and a stock location. Send the scan_url or compact token (whi:/whl:) of one of them.",
+              matches: lookup.records,
+            }),
+            409,
+          );
+        }
+        return jsonResponse(wireWarehouseScanResult(lookup.record));
+      },
+    ),
+    settings: jsonRoute(stockItemRecord.list, () =>
       jsonResponse(warehouseSettingsPayload()),
     ),
-    updateSettings: (request) =>
-      withAuth(
-        request,
-        recordJsonPolicy("settingsWarehouse"),
-        async (_session, body) => {
-          const parsed = parseApiBody(
-            WAREHOUSE_CUSTOM.updateSettings.bodySchema,
-            body,
-          );
-          if (!parsed.ok) return apiErrorResponse(parsed.error);
-          const { reserved_ready_for_kit: ready } = parsed.value;
-          await settings.update.warehouseReservedReady(ready);
-          await logActivity("Warehouse settings updated");
-          return jsonResponse(warehouseSettingsPayload());
-        },
-      ),
+    updateSettings: jsonRoute("settingsWarehouse", async (_session, body) => {
+      const parsed = parseApiBody(
+        WAREHOUSE_CUSTOM.updateSettings.bodySchema,
+        body,
+      );
+      if (!parsed.ok) return apiErrorResponse(parsed.error);
+      const { reserved_ready_for_kit: ready } = parsed.value;
+      await settings.update.warehouseReservedReady(ready);
+      await logActivity("Warehouse settings updated");
+      return jsonResponse(warehouseSettingsPayload());
+    }),
   };
 
 const warehouseSettingsApiRoutes = customResourceRoutes(

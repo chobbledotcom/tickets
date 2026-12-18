@@ -17,20 +17,11 @@ import type {
 } from "#shared/records/group-body.ts";
 import {
   GROUP_FIELDS,
-  GROUP_WRITE_KEYS,
   type GroupInput,
   type PackageMemberInput,
 } from "#shared/records/group-fields.ts";
 import { groupRecord } from "#shared/records/groups.ts";
-import {
-  closedFieldsFor,
-  fieldProjection,
-} from "#shared/records/write-access.ts";
 import { sluggedBodyMappers } from "#shared/rest/field-reads.ts";
-import {
-  apiClosedFields,
-  closedFieldErrorOrNull,
-} from "#shared/rest/field-specs.ts";
 import { recordApi } from "#shared/rest/record-api.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { Group, GroupListing } from "#types";
@@ -97,7 +88,6 @@ export const groupApiRoutes = recordApi(groupRecord, {
       };
     })(rows);
   },
-  response: () => fieldProjection(GROUP_WRITE_KEYS),
   ...sluggedBodyMappers(
     GROUP_FIELDS,
     generateUniqueGroupSlug,
@@ -106,13 +96,6 @@ export const groupApiRoutes = recordApi(groupRecord, {
       body: CreateGroupBody | UpdateGroupBody,
       existing: Group | null,
     ): Promise<Result<GroupInput>> => {
-      if (body.category_ids !== undefined) {
-        const closed = closedFieldErrorOrNull(
-          apiClosedFields(closedFieldsFor(GROUP_WRITE_KEYS, undefined)),
-          ["category_ids"],
-        );
-        if (closed !== null) return errorResult(closed);
-      }
       // The body schema checked every member, and an absent list leaves the
       // stored overrides alone. An empty list clears them.
       const members = body.package_members?.map(toPackageMemberInput);

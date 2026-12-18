@@ -10,12 +10,17 @@
 import type { Holiday } from "#db/holidays.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { adminPath, adminPattern } from "#shared/admin-surface.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
+import {
+  adminDestinationAllowed,
+  adminPath,
+  adminPattern,
+} from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
 import { entityToFieldValues } from "#shared/forms/values.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
 import { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
+import { adminSurfaceContext } from "#shared/site-features.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { recordEditPanel } from "#templates/admin/admin-page.tsx";
@@ -32,21 +37,30 @@ import { getHolidayForm } from "#templates/fields/admin.ts";
 import type { AdminSession } from "#types";
 
 /** Columns for the holidays table, in the order the holiday fields
- *  declare. */
-const holidayColumns = (): TableColumn<Holiday>[] =>
-  fieldTableColumns(HOLIDAY_FIELDS, (holiday) =>
-    adminPath("holiday", { id: holiday.id }),
+ *  declare. Names link to the holiday page only when the viewer can edit it. */
+const holidayColumns = (surface: AdminSurfaceContext): TableColumn<Holiday>[] =>
+  fieldTableColumns(
+    HOLIDAY_FIELDS,
+    adminDestinationAllowed("holidayEdit", surface)
+      ? (holiday) => adminPath("holiday", { id: holiday.id })
+      : null,
   );
 
 /** Shared holidays table used by the holiday settings page and dashboard. */
 export const HolidayTable = ({
   holidays,
   scrollClass,
+  surface,
 }: {
   holidays: Holiday[];
   scrollClass: string;
+  surface: AdminSurfaceContext;
 }): string =>
-  String(renderTable(defineTable(holidayColumns()), holidays, { scrollClass }));
+  String(
+    renderTable(defineTable(holidayColumns(surface)), holidays, {
+      scrollClass,
+    }),
+  );
 
 /** Holiday create/edit form values. */
 const holidayToFieldValues = (
@@ -90,11 +104,11 @@ export const holidayPages = {
     error?: string,
     values?: FormParams,
   ): string => {
-    const writable = !isReadOnly();
+    const surface = adminSurfaceContext(session.adminLevel);
     return renderAdminPageSpec({
       body: (
         <>
-          {writable ? (
+          {!surface.isReadOnly ? (
             <AdminSaveForm
               action={adminPattern("holidays")}
               legend={t("holidays.add.heading")}
@@ -107,7 +121,7 @@ export const holidayPages = {
           {holidays.length === 0
             ? catalogParagraph("holidays.no_holidays")
             : renderListPartTable(
-                holidayColumns(),
+                holidayColumns(surface),
                 holidays,
                 undefined,
                 undefined,

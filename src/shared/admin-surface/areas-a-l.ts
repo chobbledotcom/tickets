@@ -77,7 +77,6 @@ export const AREAS_A_L = {
     segments: ["listing"],
     view: {
       attendee: "/admin/attendees/:attendeeId",
-      attendeeCheckin: "/admin/listing/:id/attendee/:attendeeId/checkin",
       attendees: "/admin/attendees",
       attendeesCsv: "/admin/attendees/csv",
     },
@@ -398,8 +397,11 @@ export const AREAS_A_L = {
       pattern: "/admin/external-sources",
     },
   }),
-  ...onePageAreas(STAFF_ADMIN_LEVELS, {
-    contactHistory: "/admin/history/:hmac",
-  }),
+  contactHistory: {
+    audience: STAFF_ADMIN_LEVELS,
+    write: {
+      contactHistory: "/admin/history/:hmac",
+    },
+  },
 } as const;
 /* jscpd:ignore-end */

@@ -60,8 +60,8 @@ describe("the A-L admin areas", () => {
   it("declare the per-line check-in page with the attendees, for staff", () => {
     // The quantity page a roster's Check in link opens: a staff page, so a
     // door-only scanner login is never offered it.
-    expect(AREAS_A_L.attendees.view.attendeeCheckin).toBe(
-      "/admin/listing/:id/attendee/:attendeeId/checkin",
+    expect(AREAS_A_L.attendees.write.listingAttendeeCheckin.pattern).toBe(
+      "/admin/listing/:listingId/attendee/:attendeeId/checkin",
     );
     assert(
       !(AREAS_A_L.attendees.audience as readonly string[]).includes("scanner"),

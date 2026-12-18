@@ -112,6 +112,15 @@ describe("admin surface paths", () => {
     expect(
       adminDestinationAllowed("modifiers", surfaceCtx("manager", true)),
     ).toBe(false);
+    expect(
+      adminDestinationAllowed("listingScan", surfaceCtx("owner", true)),
+    ).toBe(true);
+    expect(
+      adminDestinationAllowed("listingScan", {
+        ...surfaceCtx("owner", true),
+        isUpdating: true,
+      }),
+    ).toBe(false);
   });
 
   it("requires every composed feature on a multi-feature destination", () => {

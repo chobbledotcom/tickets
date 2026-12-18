@@ -16,12 +16,12 @@
 
 import { dirname, join, relative, resolve, SEPARATOR } from "@std/path";
 import { collectPages } from "#fp";
-import { withCleanup } from "#scripts/cleanup.ts";
+import { waitForAll, withCleanup } from "#scripts/cleanup.ts";
 import { stateCell } from "#scripts/fp.ts";
 import { rethrowUnlessNotFound } from "#scripts/not-found.ts";
 import { projectRoot } from "#scripts/project-root.ts";
 import type { FileMutationPlan, MutantEvaluation } from "./evaluate.ts";
-import { type StaticGate, waitForAll } from "./execution.ts";
+import type { StaticGate } from "./execution.ts";
 import { applyMutant, type Mutant } from "./generate.ts";
 import { copyStaticWorkspace } from "./isolation-state.ts";
 import {

@@ -225,7 +225,7 @@ const stockResource = <
     row: idRow({
       ...fieldViews(views, "create"),
       ...extra,
-      attribute_option_ids: v.array(PositiveWholeNumber),
+      attribute_option_ids: v.optional(v.array(PositiveWholeNumber)),
       revision: RevisionSchema,
       scan_token: StockScanTokenSchema,
       status: spec.status,

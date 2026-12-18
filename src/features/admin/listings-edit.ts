@@ -47,6 +47,7 @@ import {
   type ListingTemplate,
   submissionRequiresDate,
 } from "#shared/listing-templates.ts";
+import { siteFeatures } from "#shared/site-features.ts";
 import {
   adminDuplicateListingPage,
   adminListingNewPage,
@@ -105,12 +106,21 @@ export const handleNewListingGet: TypedRouteHandler<
 const chosenTemplateOrPicker = (
   templateId: string | null,
   session: AdminSession,
+  status = 200,
 ): { template: ListingTemplate | null } | { picker: Response } => {
   const template =
     LISTING_TEMPLATES.find((candidate) => candidate.id === templateId) ?? null;
-  return template && unmetRequirementOrNull(template) !== null
-    ? { picker: htmlResponse(adminListingPickerPage(session)) }
-    : { template };
+  const unmet = template ? unmetRequirementOrNull(template) : null;
+  if (unmet !== null) {
+    const error =
+      status === 400
+        ? t(`listings_table.template_requires_${unmet}`)
+        : undefined;
+    return {
+      picker: htmlResponse(adminListingPickerPage(session, error), status),
+    };
+  }
+  return { template };
 };
 
 /** Load every group and render the new-listing form. Shared by the empty-form
@@ -123,7 +133,7 @@ const renderNewListingPage = async (
 ): Promise<Response> => {
   const [allGroups, allCategories] = await Promise.all([
     groups.getAll(),
-    getAdminCategories(),
+    siteFeatures().categories ? getAdminCategories() : [],
   ]);
   const guideVideoUrl = listingGuideVideoUrl(
     currentGuideVideos(),
@@ -241,7 +251,7 @@ export const handleCreateListing: TypedRouteHandler<"POST /admin/listing"> =
 
     // Mirror the GET gate: reject a template whose feature is off.
     const chosenTemplateId = form.getString("templateId") || null;
-    const gate = chosenTemplateOrPicker(chosenTemplateId, session);
+    const gate = chosenTemplateOrPicker(chosenTemplateId, session, 400);
     if ("picker" in gate) return gate.picker;
 
     // Template-specific date validation: reject a blank date when the operator

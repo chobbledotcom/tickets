@@ -16,6 +16,7 @@ type SharedAttendeeTableOptions = Pick<
       | "presorted"
       | "questionData"
       | "returnUrl"
+      | "surface"
     >
   >;
 

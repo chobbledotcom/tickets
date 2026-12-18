@@ -31,6 +31,7 @@ import {
   csrfTokenOrNull,
   formEntriesOrNull,
   type SiteClient,
+  transportFor,
 } from "#scripts/preview/site-client.ts";
 import {
   andThen,
@@ -48,7 +49,6 @@ import {
 } from "#scripts/preview/text.ts";
 import { ensureWarehouse } from "#scripts/preview/warehouse.ts";
 import {
-  type AdminApiRequest,
   type AdminApiTransport,
   adminApiCustomRoute,
   adminApiWrite,
@@ -95,20 +95,6 @@ const updateRefusal = (
   page.html.includes(UPDATE_TEXT)
     ? `Enabling the ${feature} feature was refused. The site is being updated.`
     : `Enabling the ${feature} feature was refused. The site answered ${page.status}.`;
-
-/** A transport that sends every write with the owner's session and CSRF token.
- * A list is a safe request, so it carries no token. */
-const transportFor =
-  (client: SiteClient, csrfToken: string): AdminApiTransport =>
-  async (request: AdminApiRequest) => {
-    const answer = await client.json(
-      request.method,
-      request.path,
-      request.body,
-      request.method === "GET" ? undefined : csrfToken,
-    );
-    return { data: answer.body, status: answer.status };
-  };
 
 /** Whether a feature form already carries `enabled=true`. */
 const isAlreadyEnabled = (entries: readonly [string, string][]): boolean =>
@@ -400,7 +386,7 @@ const seedSignedIn = async (
   });
   const customers = await ensureAttendees(transport, listing.id);
   const reviews = await ensureReviews(seed, listing.id, group.id);
-  const servicing = await ensureServicing({ client, listingIdByName });
+  const servicing = await ensureServicing({ listingIdByName, transport });
   return okResult([
     `Enabled all ${ADMIN_FEATURES.length} features.`,
     group.line,

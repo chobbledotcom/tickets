@@ -49,6 +49,7 @@ import {
   REDIRECT_DOCS,
   REVIEW_DOCS,
 } from "./admin-api-example/records.ts";
+import { SERVICING_ENDPOINTS } from "./admin-api-example/servicing.ts";
 import { settingsDocs } from "./admin-api-example/settings.ts";
 import { sitePageEndpoints } from "./admin-api-example/site-pages.ts";
 import { warehouseDocs } from "./admin-api-example/warehouse.ts";
@@ -308,11 +309,9 @@ const adminApiEndpoints = (view: DocsView): EndpointDoc[] => {
       request: json(ADMIN_API_ATTENDEE_UPDATE_BODY),
       response: attendeeAnswer(access),
     },
+    ...shown(ADMIN_API_RESOURCES["service-events"], SERVICING_ENDPOINTS),
     ...shown(ADMIN_API_RESOURCES.questions, QUESTION_ENDPOINTS),
-    ...shown(
-      ADMIN_API_RESOURCES["site-pages"],
-      sitePageEndpoints(view.features),
-    ),
+    ...sitePageEndpoints(view.features),
     ...shown(
       ADMIN_API_RESOURCES["external-sources"],
       EXTERNAL_SOURCE_ENDPOINTS,

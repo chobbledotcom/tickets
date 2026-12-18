@@ -12,10 +12,7 @@ import {
 import { records } from "#db/record-table.ts";
 import { t } from "#i18n";
 import { apiRecord } from "#shared/records/api-surfaces.ts";
-import {
-  CATEGORY_FIELDS,
-  type CategoryInput,
-} from "#shared/records/category-fields.ts";
+import type { CategoryInput } from "#shared/records/category-fields.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import {
@@ -47,9 +44,7 @@ const categoryRefusals = {
 export const categoryRecord = defineNamedRowRecord<
   RecordShapeOf<Category, CategoryInput, Category>
 >()({
-  activityName: "Category",
   ...apiRecord("categories"),
-  fields: CATEGORY_FIELDS,
   getAll: getAdminCategories,
   load: records.categories.findPrimary,
   nameLabel: "categories.name_label",

@@ -5,13 +5,19 @@
 import type { ActivityLogEntry } from "#db/activity-log.ts";
 import { t } from "#i18n";
 import type { Child, SafeHtml } from "#jsx/jsx-runtime.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
+import {
+  adminDestinationAllowed,
+  adminPattern,
+} from "#shared/admin-surface.ts";
 import {
   type AttendeeLinkRefs,
-  attendeeAdminPath,
+  attendeeAdminHref,
 } from "#shared/attendee-links.ts";
 import { formatRecordDate } from "#shared/date-labels.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import { ErrorCode, errorCodeLabel } from "#shared/logger.ts";
+import { adminSurfaceContext } from "#shared/site-features.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
@@ -38,17 +44,27 @@ const activityLogPage =
 const SQUARE_SIGNATURE_LABEL = errorCodeLabel[ErrorCode.SQUARE_SIGNATURE];
 
 /**
- * Hint prepended to Square webhook signature failures. These almost always
- * mean a mis-pasted Square credential that the owner needs to re-enter, so we
- * link straight to settings.
+ * Hint prepended to Square webhook signature failures. These usually mean a
+ * mis-pasted Square credential. Link to settings when the viewer can open them.
  */
-const SquareSignatureHint = (): SafeHtml => (
-  <>
-    <a href="/admin/settings/payment#settings-square-webhook">
-      {t("admin.log.square_signature_hint")}
-    </a>{" "}
-  </>
-);
+const SquareSignatureHint = ({
+  surface,
+}: {
+  surface: AdminSurfaceContext;
+}): SafeHtml => {
+  const label = t("admin.log.square_signature_hint");
+  return (
+    <>
+      {adminDestinationAllowed("settingsPayment", surface) ? (
+        <a href={`${adminPattern("settingsPayment")}#settings-square-webhook`}>
+          {label}
+        </a>
+      ) : (
+        label
+      )}{" "}
+    </>
+  );
+};
 
 /**
  * Display names for the global log's optional Attendee and Listing columns:
@@ -61,12 +77,17 @@ export interface ActivityLogRefs {
   listings: Map<number, string>;
 }
 
+type GlobalLogContext = {
+  refs: ActivityLogRefs;
+  surface: AdminSurfaceContext;
+};
+
 /** Link an id to its detail page, or render nothing when absent. A deleted
  * attendee keeps its log rows, so its id can outlive the record. */
 const idLink = (
   id: number | null,
-  buildLink: (id: number) => JSX.Element | null,
-): JSX.Element | null => (id === null ? null : buildLink(id));
+  buildLink: (id: number) => Child | null,
+): Child | null => (id === null ? null : buildLink(id));
 
 /** Link an id to its detail page from a looked-up value, rendering nothing when
  *  the id is absent or no value was loaded for it. `lookup` returns whatever the
@@ -75,8 +96,8 @@ const idLink = (
 const namedRefLink = <Value,>(
   id: number | null,
   lookup: (id: number) => Value | undefined,
-  anchor: (id: number, value: Value) => JSX.Element,
-): JSX.Element | null =>
+  anchor: (id: number, value: Value) => Child,
+): Child | null =>
   idLink(id, (id) => {
     const value = lookup(id);
     return value === undefined ? null : anchor(id, value);
@@ -86,7 +107,7 @@ const refLink = (
   id: number | null,
   names: Map<number, string>,
   base: string,
-): JSX.Element | null =>
+): Child | null =>
   namedRefLink(
     id,
     (id) => names.get(id),
@@ -96,7 +117,8 @@ const refLink = (
 const attendeeRefLink = (
   id: number | null,
   refs: ActivityLogRefs["attendees"],
-): JSX.Element | null =>
+  surface: AdminSurfaceContext,
+): Child | null =>
   namedRefLink(
     id,
     // A deleted attendee can be missing its name or its kind. Skip the link
@@ -108,14 +130,15 @@ const attendeeRefLink = (
         ? undefined
         : { kind, name };
     },
-    (id, { kind, name }) => (
-      <a href={attendeeAdminPath({ id, kind })}>{name}</a>
-    ),
+    (id, { kind, name }) => {
+      const href = attendeeAdminHref({ id, kind }, surface);
+      return href ? <a href={href}>{name}</a> : name;
+    },
   );
 
 /** The columns every activity table carries. Each reads only its row, so a
  *  table with no references shows them too. */
-const rowOnlyColumns = <TContext,>(
+const rowOnlyColumns = <TContext extends { surface: AdminSurfaceContext }>(
   formatTime = formatDatetimeShort,
 ): readonly TableColumn<ActivityLogEntry, TContext>[] => [
   translatedTableColumn<ActivityLogEntry, TContext>(
@@ -124,10 +147,10 @@ const rowOnlyColumns = <TContext,>(
   ),
   translatedTableColumn<ActivityLogEntry, TContext>(
     "admin.log.col.activity",
-    (entry) => (
+    (entry, { surface }) => (
       <>
         {entry.message.includes(SQUARE_SIGNATURE_LABEL) ? (
-          <SquareSignatureHint />
+          <SquareSignatureHint surface={surface} />
         ) : null}
         {entry.message}
       </>
@@ -136,30 +159,38 @@ const rowOnlyColumns = <TContext,>(
 ];
 
 /** The global log's table: every column, with the references it links by. */
-const activityLogTable = defineTable<ActivityLogEntry, ActivityLogRefs>([
-  ...rowOnlyColumns(),
-  translatedTableColumn<ActivityLogEntry, ActivityLogRefs>(
+const activityLogTable = defineTable<ActivityLogEntry, GlobalLogContext>([
+  ...rowOnlyColumns<GlobalLogContext>(),
+  translatedTableColumn<ActivityLogEntry, GlobalLogContext>(
     "terms.attendee",
-    (entry, refs) => attendeeRefLink(entry.attendeeId, refs.attendees),
+    (entry, { refs, surface }) =>
+      attendeeRefLink(entry.attendeeId, refs.attendees, surface),
   ),
-  translatedTableColumn<ActivityLogEntry, ActivityLogRefs>(
+  translatedTableColumn<ActivityLogEntry, GlobalLogContext>(
     "terms.listing",
-    (entry, refs) => refLink(entry.listingId, refs.listings, "/admin/listing"),
+    (entry, { refs }) =>
+      refLink(entry.listingId, refs.listings, "/admin/listing"),
   ),
 ]);
 
+type RecordLogContext = { surface: AdminSurfaceContext };
+
 /** The table for one listing or one attendee: no reference columns, because
  *  every row already shares that record. */
-const activityLogRowsTable = defineTable<ActivityLogEntry>(rowOnlyColumns());
-const compactRowsTable = defineTable<ActivityLogEntry>(
+const activityLogRowsTable = defineTable<ActivityLogEntry, RecordLogContext>(
+  rowOnlyColumns(),
+);
+const compactRowsTable = defineTable<ActivityLogEntry, RecordLogContext>(
   rowOnlyColumns(formatRecordDate),
 );
 
 const recordActivityRows = (
   entries: ActivityLogEntry[],
+  surface: AdminSurfaceContext,
   compactDates = false,
 ) =>
   renderTable(compactDates ? compactRowsTable : activityLogRowsTable, entries, {
+    context: { surface },
     empty: t("admin.log.no_activity"),
   });
 
@@ -173,14 +204,16 @@ const recordActivityRows = (
 export const ActivityLogTable = ({
   entries,
   refs,
+  surface,
 }: {
   entries: ActivityLogEntry[];
   refs?: ActivityLogRefs;
+  surface: AdminSurfaceContext;
 }): JSX.Element =>
   refs === undefined
-    ? recordActivityRows(entries)
+    ? recordActivityRows(entries, surface)
     : renderTable(activityLogTable, entries, {
-        context: refs,
+        context: { refs, surface },
         empty: t("admin.log.no_activity"),
       });
 
@@ -190,12 +223,12 @@ export const RecordActivityPanel = ({
   allHref,
   compactDates,
   entries,
-  title,
+  surface,
 }: {
   allHref: string;
   compactDates?: boolean;
   entries: ActivityLogEntry[];
-  title: string;
+  surface: AdminSurfaceContext;
 }): JSX.Element => (
   <Panel
     action={{
@@ -204,9 +237,9 @@ export const RecordActivityPanel = ({
     }}
     className="record-sheet-activity"
     flush={entries.length > 0}
-    title={title}
+    title={t("attendee_detail.recent_activity")}
   >
-    {recordActivityRows(entries, compactDates)}
+    {recordActivityRows(entries, surface, compactDates)}
   </Panel>
 );
 
@@ -221,7 +254,11 @@ export const adminGlobalActivityLogPage = (
 ): string =>
   activityLogPage(t("admin.log.heading"))(session)(
     <>
-      <ActivityLogTable entries={entries} refs={refs} />
+      <ActivityLogTable
+        entries={entries}
+        refs={refs}
+        surface={adminSurfaceContext(session.adminLevel)}
+      />
       {truncated && <p>{t("admin.log.recent_entries")}</p>}
     </>,
   );

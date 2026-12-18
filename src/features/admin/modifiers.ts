@@ -28,6 +28,7 @@ import { loadAccountLedger } from "#routes/admin/ledger/statements.ts";
 import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
+import { adminDestinationAllowed } from "#shared/admin-surface.ts";
 import { toMinorUnits } from "#shared/currency.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { matchKey } from "#shared/keys.ts";
@@ -41,6 +42,7 @@ import {
 import { modifierRecord } from "#shared/records/modifiers.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { siteFeatures } from "#shared/site-features.ts";
 import { exceedsCurrencyPrecision } from "#shared/validation/money.ts";
 import { aggregateRecalculatePage } from "#templates/admin/aggregate-owners.tsx";
 import type {
@@ -103,6 +105,9 @@ const extractModifierInput = async (
 };
 
 const modifierValuesError = (values: ModifierFormValues): string | null => {
+  if (values.trigger === "answer" && !siteFeatures().questions) {
+    return t("modifiers.form.invalid_trigger");
+  }
   const calcKind = choice<CalcKind>(values.calcKind);
   const valueError = validateCalcValue(
     calcKind,
@@ -145,8 +150,14 @@ const scopeLinksFor = async (
 
 const answerLinksFor = async (
   modifier: Modifier,
+  surface: AdminSurfaceContext,
 ): Promise<AnswerLinks | null> => {
-  if (modifier.trigger !== "answer") return null;
+  if (
+    modifier.trigger !== "answer" ||
+    !adminDestinationAllowed("modifierAnswers", surface)
+  ) {
+    return null;
+  }
   const [questions, selected] = await Promise.all([
     getAllQuestionsWithAnswers(),
     getModifierAnswerIds(modifier.id),
@@ -167,7 +178,7 @@ const loadModifierEditPanel = async (
 ): Promise<JSX.Element> => {
   const [links, answerLinks, ledger] = await Promise.all([
     scopeLinksFor(modifier),
-    answerLinksFor(modifier),
+    answerLinksFor(modifier, surface),
     isOwnerRole(surface.adminLevel)
       ? loadAccountLedger(modifierAccount(modifier.id))
       : undefined,

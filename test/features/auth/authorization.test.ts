@@ -4,10 +4,9 @@ import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { requireAdminApiOr } from "#routes/admin/api-mount.ts";
 import {
-  ADMIN_API,
   type AuthPolicy,
   type AuthSession,
-  anyUserPage,
+  authPage,
   pageGuardFor,
   requireContentOr,
   withAuth,
@@ -69,7 +68,9 @@ const runGuard = (guard: Guard, cookie?: string): Promise<Response> =>
   );
 
 const runAnyUserPage = (cookie?: string): Promise<Response> =>
-  anyUserPage((session) => session.adminLevel)(
+  authPage(pageGuardFor(adminDestinationAt("/admin/logout")))(
+    (session) => session.adminLevel,
+  )(
     new Request(
       "http://localhost/admin/x",
       cookie ? { headers: { cookie } } : undefined,
@@ -246,14 +247,19 @@ const ownerApi: AuthPolicy<"json"> = {
   role: "owner",
 };
 
+const staffApi: AuthPolicy<"json"> = {
+  allowApiKey: true,
+  body: "json",
+};
+
 describeWithEnv("which JSON policies accept a key", { db: true }, () => {
-  const answerRole = (policy: typeof ADMIN_API) => async (request: Request) =>
+  const answerRole = (policy: AuthPolicy<"json">) => async (request: Request) =>
     await withAuth(request, policy, (session) =>
       Promise.resolve(new Response(session.adminLevel)),
     );
 
   for (const [name, policy] of [
-    ["admin API", ADMIN_API],
+    ["staff API", staffApi],
     ["owner API", ownerApi],
     ["content API", contentApi],
   ] as const) {

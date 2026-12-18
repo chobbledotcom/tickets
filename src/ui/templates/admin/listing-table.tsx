@@ -1,15 +1,12 @@
 // effects: pure
 /**
- * The admin listings tables: column definitions, cell renderers, and the
- * composition helpers the dashboard, listings index, and group detail page use.
+ * Admin listings tables: column definitions, cell renderers, and helpers for
+ * the dashboard, listings index, and group detail page.
  *
- * The operator picks which columns appear, and in what order, with a
- * Liquid-style template saved in `listing_column_order`. The pure layout schema
- * lives in `#shared/tables/configurable.ts`, so settings code can parse a saved
- * template without an import of this UI module.
+ * Operators set column order via a Liquid-style template in
+ * `listing_column_order`, parsed by `#shared/tables/configurable.ts`.
  *
- * Editors get a money-free variant whose name column links to the edit form,
- * because the detail page is staff-only.
+ * Editors get a money-free table whose name column links to the listing page.
  */
 
 import { t } from "#i18n";
@@ -45,25 +42,16 @@ const listingColumnText = tableColumnText("listings_table.column");
 // Column definitions
 // ---------------------------------------------------------------------------
 
-/** Name cell: thumbnail and link to the given listing page. Staff open the
- * attendee detail page, while editors cannot open it and get the edit form.
- * The path is a parameter. */
-const nameCell = (e: ListingWithCount, href: string): JSX.Element => (
-  <>
-    <Raw html={renderListingImage(e, "listing-thumbnail", { thumb: true })} />
-    <a href={href}>{e.name}</a>
-  </>
-);
-
+/** Name cell: thumbnail and link to the listing page. Staff open Overview.
+ * Editors land on the first tab they can see. */
 const name: ListingRenderer = {
   ...listingColumnText("name", "header"),
-  cell: (e) => nameCell(e, `/admin/listing/${e.id}`),
-};
-
-/** Editor variant: links to the edit form instead of the staff-only detail page. */
-const editorName: ListingRenderer = {
-  ...name,
-  cell: (e) => nameCell(e, `/admin/listing/${e.id}/edit`),
+  cell: (e) => (
+    <>
+      <Raw html={renderListingImage(e, "listing-thumbnail", { thumb: true })} />
+      <a href={`/admin/listing/${e.id}`}>{e.name}</a>
+    </>
+  ),
 };
 
 const description: ListingRenderer = {
@@ -165,7 +153,7 @@ export const listingTable = attachTableRenderers(
 
 /* jscpd:ignore-start -- static editor listing column list, not code */
 const editorListingColumns = [
-  { ...editorName, key: "name" },
+  { ...name, key: "name" },
   { ...description, key: "description" },
   { ...status, key: "status" },
   { ...attendees, key: "attendees" },

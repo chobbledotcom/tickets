@@ -17,7 +17,11 @@ import {
 } from "#routes/auth-session.ts";
 import { applyFlash } from "#routes/csrf.ts";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";
-import type { SiteFeature } from "#shared/admin-features.ts";
+import {
+  firstDisabledFeature,
+  isAdminFeatureKey,
+  type SiteFeature,
+} from "#shared/admin-features.ts";
 import {
   type AdminDestinationDef,
   ownerOnlyAudience,
@@ -27,11 +31,11 @@ import type { Flash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { SCANNER_CSRF_MAX_AGE_S } from "#shared/limits.ts";
 import type { RequestRoute, ResponseHandler } from "#shared/response-steps.ts";
-import { areSiteFeaturesEnabled } from "#shared/site-features.ts";
+import { featureOffResponse } from "#shared/rest/resource-feature.ts";
+import { siteFeatures } from "#shared/site-features.ts";
 import {
   type AdminLevel,
   type AdminSession,
-  ALL_ADMIN_LEVELS,
   CONTENT_ADMIN_LEVELS,
   DOOR_ADMIN_LEVELS,
   isStaffRole,
@@ -95,16 +99,7 @@ export const DOOR_FORM: AuthPolicy<"form"> = {
   body: "form",
   roles: DOOR_ADMIN_LEVELS,
 };
-/** Form gate that admits any authenticated user, such as logout. */
-export const ANY_USER_FORM: AuthPolicy<"form"> = {
-  body: "form",
-  roles: ALL_ADMIN_LEVELS,
-};
 /* jscpd:ignore-end */
-export const ADMIN_API: AuthPolicy<"json"> = {
-  allowApiKey: true,
-  body: "json",
-};
 /**
  * Scanner check-in API: cookie-authenticated JSON with a CSRF max-age matching
  * the session lifetime. Door roles only.
@@ -124,6 +119,30 @@ const cookieSessionOrFailure = async (
   return session ?? authFailure(channel, "not-authenticated");
 };
 
+/** Forbidden failure for a role mismatch, narrowing owner-only HTML messages. */
+const forbiddenFor = (
+  channel: AuthChannel,
+  role: AdminLevel | undefined,
+  roles: readonly AdminLevel[] | undefined,
+): Response =>
+  authFailure(
+    channel,
+    "forbidden",
+    ownerOnlyAudience({ role, roles }) ? "owner-only" : undefined,
+  );
+
+/** Refusal when any required site feature or host capability is off. */
+const featureRefusal = (
+  features: readonly SiteFeature[] | undefined,
+  channel: AuthChannel,
+): Response | Promise<Response> | null => {
+  const missing = firstDisabledFeature(features, siteFeatures());
+  if (missing === null) return null;
+  return channel === "json" && isAdminFeatureKey(missing)
+    ? featureOffResponse(missing)
+    : notFoundResponse();
+};
+
 /**
  * Core session + role gate. Returns the session on success, or a
  * channel-appropriate failure Response.
@@ -136,14 +155,9 @@ const requireSessionFor = async (
 ): Promise<AuthSession | Response> => {
   const session = await cookieSessionOrFailure(request, channel);
   if (isResponse(session)) return session;
-  if (!sessionRoleAllowed(session.adminLevel, role, roles)) {
-    return authFailure(
-      channel,
-      "forbidden",
-      ownerOnlyAudience({ role, roles }) ? "owner-only" : undefined,
-    );
-  }
-  return session;
+  return sessionRoleAllowed(session.adminLevel, role, roles)
+    ? session
+    : forbiddenFor(channel, role, roles);
 };
 
 const isResponse = (v: unknown): v is Response => v instanceof Response;
@@ -171,9 +185,7 @@ const requireRolesOr =
   async (request: Request, handler: AuthSessionHandler): Promise<Response> => {
     const result = await requireSessionFor(request, "html", undefined, roles);
     if (isResponse(result)) return result;
-    return areSiteFeaturesEnabled(features)
-      ? handler(result)
-      : notFoundResponse();
+    return featureRefusal(features, "html") ?? handler(result);
   };
 
 /** Require a content-editing session (staff or editor). */
@@ -272,18 +284,6 @@ export const withOptionalSession = async (
   handler: ResponseHandler<[session: AuthSession | null]>,
 ): Promise<Response> => handler(await getAuthenticatedSession(request));
 
-/** Require any authenticated user. */
-const requireAnyUserOr = (
-  request: Request,
-  handler: AuthSessionHandler,
-): Promise<Response> =>
-  withOptionalSession(request, (session) =>
-    session ? handler(session) : authFailure("html", "not-authenticated"),
-  );
-
-/** Any-authenticated-user GET page: authenticate, apply flash, render HTML. */
-export const anyUserPage = authPage(requireAnyUserOr);
-
 /** Resolve either an API-key session or a cookie session for `policy`. */
 const resolveAuth = async <T extends BodyMode>(
   request: Request,
@@ -310,16 +310,10 @@ export const authenticateFor = async <T extends BodyMode>(
   if (isResponse(auth)) return auth;
   return sessionRoleAllowed(auth.session.adminLevel, policy.role, policy.roles)
     ? auth
-    : authFailure(
-        channel,
-        "forbidden",
-        ownerOnlyAudience({ role: policy.role, roles: policy.roles })
-          ? "owner-only"
-          : undefined,
-      );
+    : forbiddenFor(channel, policy.role, policy.roles);
 };
 
-/** Unified auth pipeline: authenticate, enforce role, validate CSRF, parse body. */
+/** Authenticate, enforce roles, validate CSRF, check features, and parse body. */
 export async function withAuth<T extends BodyMode>(
   request: Request,
   policy: AuthPolicy<T>,
@@ -329,14 +323,15 @@ export async function withAuth<T extends BodyMode>(
 ): Promise<Response> {
   const auth = await authenticateFor(request, policy);
   if (isResponse(auth)) return auth;
+  const channel = channelFor(policy.body);
   const body = await parseCsrfBody(
     request,
     policy.body,
     auth.authKind === "apiKey",
     policy.csrfMaxAge,
+    () => featureRefusal(policy.features, channel),
   );
   if (isResponse(body)) return body;
-  if (!areSiteFeaturesEnabled(policy.features)) return notFoundResponse();
   return handler(auth.session, body as ParsedBody<T>, auth.authKind);
 }
 

@@ -28,6 +28,14 @@ const page = (html = FORM) => {
     flush: () => {
       for (const callback of frames.splice(0)) callback(0);
     },
+    submit: (selector = "form") => {
+      const event = new window.Event("submit", {
+        bubbles: true,
+        cancelable: true,
+      });
+      fireEvent(requireElement(document, selector), event);
+      return event;
+    },
     window,
   };
 };
@@ -37,6 +45,14 @@ const controls = (): { name: boolean; save: boolean } => ({
   save: requireElement<HTMLButtonElement>(document, "button").disabled,
 });
 
+const expectOnlyFirstSubmit = ({ flush, submit }: ReturnType<typeof page>) => {
+  expect(submit().defaultPrevented).toBe(false);
+  expect(submit().defaultPrevented).toBe(true);
+  expect(controls()).toEqual({ name: false, save: false });
+  flush();
+  expect(controls()).toEqual({ name: true, save: true });
+};
+
 describe("form submit protection", () => {
   afterEach(async () => {
     await dom.cleanup();
@@ -45,20 +61,10 @@ describe("form submit protection", () => {
 
   for (const added of ["before", "after"] as const) {
     it(`locks a form added ${added} initialisation after its native submit`, () => {
-      const { flush, window } = page(added === "before" ? FORM : "");
+      const browser = page(added === "before" ? FORM : "");
       initFormSubmitDisable();
       if (added === "after") document.body.innerHTML = FORM;
-      const form = requireElement<HTMLFormElement>(document, "form");
-      const submit = new window.Event("submit", {
-        bubbles: true,
-        cancelable: true,
-      });
-      fireEvent(form, submit);
-
-      expect(submit.defaultPrevented).toBe(false);
-      expect(controls()).toEqual({ name: false, save: false });
-      flush();
-      expect(controls()).toEqual({ name: true, save: true });
+      expectOnlyFirstSubmit(browser);
       expect(requireElement<HTMLInputElement>(document, "input").value).toBe(
         "Updated",
       );
@@ -69,36 +75,50 @@ describe("form submit protection", () => {
     '<form method="GET"><input><button type="submit">Search</button></form>',
   ]) {
     it(`leaves the form's own behaviour intact for ${html}`, () => {
-      const { flush, window } = page(html);
+      const { flush, submit } = page(html);
       initFormSubmitDisable();
-      const submit = new window.Event("submit", {
-        bubbles: true,
-        cancelable: true,
-      });
-      fireEvent(requireElement(document, "form"), submit);
+      expect(submit().defaultPrevented).toBe(false);
+      expect(submit().defaultPrevented).toBe(false);
       flush();
-      expect(submit.defaultPrevented).toBe(false);
       expect(controls()).toEqual({ name: false, save: false });
     });
   }
 
+  it("accepts another POST form while the first waits for a frame", () => {
+    const { submit } = page(FORM + FORM);
+    initFormSubmitDisable();
+    expect(submit().defaultPrevented).toBe(false);
+    expect(submit("form:last-of-type").defaultPrevented).toBe(false);
+    expect(submit().defaultPrevented).toBe(true);
+  });
+
   for (const cancelledAt of ["form", "document"] as const) {
     it(`keeps controls usable when the submit is cancelled at the ${cancelledAt}`, () => {
-      const { flush, window } = page();
+      const browser = page();
       initFormSubmitDisable();
       const form = requireElement<HTMLFormElement>(document, "form");
       const target = cancelledAt === "form" ? form : document;
-      target.addEventListener("submit", (event) => event.preventDefault());
-      const submit = new window.Event("submit", {
-        bubbles: true,
-        cancelable: true,
+      target.addEventListener("submit", (event) => event.preventDefault(), {
+        once: true,
       });
-      fireEvent(form, submit);
-      flush();
-      expect(submit.defaultPrevented).toBe(true);
+      expect(browser.submit().defaultPrevented).toBe(true);
+      browser.flush();
       expect(controls()).toEqual({ name: false, save: false });
+      expectOnlyFirstSubmit(browser);
     });
   }
+
+  it("allows a retry before the cancelled attempt reaches its frame", () => {
+    const { flush, submit } = page();
+    initFormSubmitDisable();
+    document.addEventListener("submit", (event) => event.preventDefault(), {
+      once: true,
+    });
+    expect(submit().defaultPrevented).toBe(true);
+    expect(submit().defaultPrevented).toBe(false);
+    flush();
+    expect(controls()).toEqual({ name: true, save: true });
+  });
 
   it("leaves controls usable when a non-form emits a submit event", () => {
     const { flush, window } = page();
@@ -114,29 +134,41 @@ describe("form submit protection", () => {
   });
 
   it("unlocks POST controls only after a back or forward restore", () => {
-    const { flush, window } = page(
+    const { flush, submit, window } = page(
       `${FORM}<form method="GET"><input disabled></form>`,
     );
     initFormSubmitDisable();
-    fireEvent(
-      requireElement(document, "form"),
-      new window.Event("submit", { bubbles: true }),
-    );
+    expect(submit().defaultPrevented).toBe(false);
     flush();
     fireEvent(
       window,
       Object.assign(new window.Event("pageshow"), { persisted: false }),
     );
     expect(controls()).toEqual({ name: true, save: true });
+    expect(submit().defaultPrevented).toBe(true);
     fireEvent(
       window,
       Object.assign(new window.Event("pageshow"), { persisted: true }),
     );
     expect(controls()).toEqual({ name: false, save: false });
+    expect(submit().defaultPrevented).toBe(false);
     expect(
       requireElement<HTMLInputElement>(document, 'form[method="GET"] input')
         .disabled,
     ).toBe(true);
+  });
+
+  it("ignores a pending frame after the browser restores the page", () => {
+    const { flush, submit, window } = page();
+    initFormSubmitDisable();
+    expect(submit().defaultPrevented).toBe(false);
+    fireEvent(
+      window,
+      Object.assign(new window.Event("pageshow"), { persisted: true }),
+    );
+    flush();
+    expect(controls()).toEqual({ name: false, save: false });
+    expect(submit().defaultPrevented).toBe(false);
   });
 
   it("marks the clicked submitter and form aria-busy on POST, and clears both on bfcache restore", () => {

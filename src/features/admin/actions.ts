@@ -92,39 +92,19 @@ export type ListingAttendeesHandler = ResponseHandler<
   [listing: ListingWithCount, attendees: Attendee[], session: AuthSession]
 >;
 
-/**
- * Load listing with decrypted attendees, returning 404 if not found.
- */
-export const withDecryptedAttendees = async (
-  session: AuthSession,
-  listingId: number,
-  handler: ListingAttendeesHandler,
-): Promise<Response> => {
-  const pk = await requireRequestPrivateKey();
-  const result = await getListingWithAttendeesRaw(listingId);
-  if (!result) return notFoundResponse();
-  const attendees = await decryptAttendees(result.attendeesRaw, pk);
-  return handler(result.listing, attendees, session);
-};
-
-/** Require auth then load listing with decrypted attendees. The gate comes
- * from the route the handler serves, so the audience is written once, in the
- * admin surface. */
-export const withListingAttendeesAuth = (
-  pattern: string,
-  request: Request,
-  listingId: number,
-  handler: ListingAttendeesHandler,
-): Promise<Response> =>
-  pageGuardRun(pattern, request, (session) =>
-    withDecryptedAttendees(session, listingId, handler),
-  );
-
-/** Curried: require auth then load listing with decrypted attendees */
+/** Require auth then load listing with decrypted attendees, returning 404 if
+ * not found. The gate comes from the route the handler serves, so the audience
+ * is written once, in the admin surface. */
 export const listingAttendeesLoader =
   (pattern: string, request: Request, listingId: number) =>
   (handler: ListingAttendeesHandler): Promise<Response> =>
-    withListingAttendeesAuth(pattern, request, listingId, handler);
+    pageGuardRun(pattern, request, async (session) => {
+      const pk = await requireRequestPrivateKey();
+      const result = await getListingWithAttendeesRaw(listingId);
+      if (!result) return notFoundResponse();
+      const attendees = await decryptAttendees(result.attendeesRaw, pk);
+      return handler(result.listing, attendees, session);
+    });
 
 /** Error mapping: convert an Error into a redirect response */
 export type ErrorMapper = (error: Error) => Response;

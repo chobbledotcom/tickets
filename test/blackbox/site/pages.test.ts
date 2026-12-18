@@ -131,7 +131,7 @@ describeWithEnv("blackbox > admin site pages", { db: true }, () => {
     for (const clashSlug of ["about", slugOwner.slug]) {
       const dupSent = await app.submit(
         `${ADMIN_SITE_PAGES}/new`,
-        { name: "Other", slug: clashSlug },
+        { name: "Clash Page", slug: clashSlug },
         ADMIN_SITE_PAGES,
       );
       expect(redirectOf(dupSent)).toContain(`${ADMIN_SITE_PAGES}/new?`);
@@ -139,7 +139,7 @@ describeWithEnv("blackbox > admin site pages", { db: true }, () => {
         "That slug is already in use by a listing, group, or page.",
       );
     }
-    expect((await app.get(ADMIN_SITE_PAGES)).html).not.toContain("Other");
+    expect((await app.get(ADMIN_SITE_PAGES)).html).not.toContain("Clash Page");
 
     const bare = await app.get(`${ADMIN_SITE_PAGES}/${id}`);
     expect(bare.status).toBe(200);

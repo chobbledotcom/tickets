@@ -14,3 +14,9 @@ export const registerRecordedStep = (): void => {
     await Deno.writeTextFile(requiredSpecRunsPath(), "run\n", { append: true });
   });
 };
+
+export const registerFailingStep = (): void => {
+  Given("a selected example runs", () => {
+    throw new Error("this example was meant to fail");
+  });
+};

@@ -10,7 +10,6 @@
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
-import { addPageImageUrls } from "#db/image-urls.ts";
 import { getImagesForItem } from "#db/images.ts";
 import { getReviewsForItem } from "#db/reviews.ts";
 import { settingsRead } from "#db/settings/read.ts";
@@ -38,8 +37,7 @@ type ContentPageRender<T> = (
 
 /**
  * 404 when the item was not found. Otherwise load its images, its linked
- * reviews, and the public nav together. Then write the image-url table its
- * markdown needs and render the page with the site title. Shared by the single
+ * reviews, and the public nav together. Shared by the single
  * content page and the single news post, which differ only in the image kind,
  * the nav anchor, and the template. `noindexWhen` marks the rendered response
  * with the shared noindex header, the mechanism hidden listings use. The news
@@ -55,10 +53,9 @@ export const renderContentPage = async <
   noindexWhen?: (item: T) => boolean,
 ): Promise<Response> => {
   if (!item) return notFoundResponse();
-  const [images, nav, , reviews] = await Promise.all([
+  const [images, nav, reviews] = await Promise.all([
     getImagesForItem(imageKind, item.id),
-    publicNavProps(navTargetFor(item)),
-    addPageImageUrls([item.content, settingsRead.siteFooter]),
+    publicNavProps(navTargetFor(item), { content: item.content }),
     settingsRead.reviewsEnabled && !getIframeMode()
       ? getReviewsForItem(imageKind, item.id)
       : Promise.resolve([]),

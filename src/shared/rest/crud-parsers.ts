@@ -4,10 +4,11 @@ import * as v from "valibot";
 import { isNotNullish } from "#fp";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { type AuthPolicy, type AuthSession, withAuth } from "#routes/auth.ts";
+import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { objectEntries, trimText } from "#shared/rest/api-body-fields.ts";
+import type { AsyncApiResult } from "#shared/rest/crud-api-types.ts";
 import {
-  type AsyncResult,
   errorResult,
   okResult,
   parseEach,
@@ -27,13 +28,27 @@ import {
  */
 export type DeleteBody = { confirm_identifier: string };
 
+/** Bind the access policy once for routes that need no session data. */
+export const apiBodyRoute =
+  (policy: AuthPolicy<"json">) =>
+  (
+    run: (
+      body: Record<string, unknown>,
+      params: RouteParams,
+    ) => Promise<Response>,
+  ): RouteHandlerFn =>
+  (request, params) =>
+    withAuth(request, policy, (_session, body) => run(body, params));
+
 /** Answer one parsed JSON body: run the handler, or its error response. */
 export const answerParsed = async <T>(
-  parsed: AsyncResult<T>,
+  parsed: AsyncApiResult<T>,
   run: ResponseHandler<[value: T]>,
 ): Promise<Response> => {
   const result = await parsed;
-  return result.ok ? run(result.value) : apiErrorResponse(result.error);
+  return result.ok
+    ? run(result.value)
+    : apiErrorResponse(result.error, result.status);
 };
 
 /**

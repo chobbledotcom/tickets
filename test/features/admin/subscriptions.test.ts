@@ -147,11 +147,18 @@ describeWithEnv("server (admin subscriptions)", { db: true }, () => {
       );
     });
 
-    it("keeps cancellation available without links to disabled Money pages", async () => {
+    it("keeps payment totals and cancellation without links to disabled Money pages", async () => {
       await subscribe("Ada", MONTHLY);
       const html = await pageHtml("/admin/subscriptions");
-      expect(html).toContain("Cancel subscription");
-      expect(html).not.toContain("<th>Payments</th>");
+      expectIncludesAll(html, [
+        "Cancel subscription",
+        "<th>Payments</th>",
+        "<th>Total paid</th>",
+        "<th>Last payment</th>",
+        "<td>0</td>",
+        "<td>£0</td>",
+        "<td>None</td>",
+      ]);
       expect(html).not.toContain("/admin/ledger/");
     });
 

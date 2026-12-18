@@ -39,16 +39,26 @@ const routeParamPattern = (name: string): string => {
   return "[^/]+";
 };
 
+const ROUTE_PARAM_PATTERN = /:(\w+)/g;
+
+/** The named `:param` tokens in a route pattern, in order. */
+export const routeParamNames = (pattern: string): string[] =>
+  Array.from(pattern.matchAll(ROUTE_PARAM_PATTERN), (match) =>
+    requireValue(match[1], "Route param name missing"),
+  );
+
+/** Replace every `:param` name with a uniform placeholder so equivalent paths match. */
+export const normalizeRoutePattern = (pattern: string): string =>
+  pattern.replaceAll(ROUTE_PARAM_PATTERN, ":_");
+
 export const compileRoutePathPattern = (
   pattern: string,
 ): { regex: RegExp; paramNames: string[]; numericParams: Set<string> } => {
   const escaped = escapeRegExp(pattern);
-  const paramNames = Array.from(escaped.matchAll(/:(\w+)/g), (match) =>
-    requireValue(match[1], "Route param name missing"),
-  );
+  const paramNames = routeParamNames(escaped);
   const numericParams = new Set(paramNames.filter(isNumericRouteParam));
-  const regex = escaped.replace(
-    /:(\w+)/g,
+  const regex = escaped.replaceAll(
+    ROUTE_PARAM_PATTERN,
     (_, name: string) => `(${routeParamPattern(name)})`,
   );
   return { numericParams, paramNames, regex: new RegExp(`^${regex}$`) };

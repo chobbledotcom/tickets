@@ -4,13 +4,13 @@
  */
 import type { TxScope } from "#db/client.ts";
 import { getImageUsesForImage, getImageUsesForImageOn } from "#db/images.ts";
-import { settingsRead } from "#db/settings/read.ts";
 import {
   type ItemLinkType,
   isSiteContentItemLinkType,
   isWarehouseItemLinkType,
 } from "#shared/item-links/target.ts";
 import { compareByName } from "#shared/name-order.ts";
+import { siteFeatures } from "#shared/site-features.ts";
 import { type AdminLevel, type Image, isSiteRole, isStaffRole } from "#types";
 
 /** The image library's order: name ascending, then upload order. A row id
@@ -25,18 +25,22 @@ export type ImageTargetRefusal =
   | "images.warehouse_target_gated";
 
 /** Why `adminLevel` cannot link or unlink records of `kind`, or null when
- *  allowed. Site content needs a Site role. Warehouse stock needs a staff role
- *  and the warehouse feature. */
+ *  allowed. Site content needs a Site role and the Site feature. Warehouse
+ *  stock needs a staff role and the warehouse feature. */
 export const itemLinkKindRefusal = (
   adminLevel: AdminLevel,
   kind: ItemLinkType,
 ): ImageTargetRefusal | null => {
-  if (isSiteContentItemLinkType(kind) && !isSiteRole(adminLevel)) {
+  const features = siteFeatures();
+  if (
+    isSiteContentItemLinkType(kind) &&
+    (!isSiteRole(adminLevel) || !features.site)
+  ) {
     return "images.news_target_gated";
   }
   if (
     isWarehouseItemLinkType(kind) &&
-    (!isStaffRole(adminLevel) || !settingsRead.features.warehouse)
+    (!isStaffRole(adminLevel) || !features.warehouse)
   ) {
     return "images.warehouse_target_gated";
   }

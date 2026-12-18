@@ -14,6 +14,7 @@ import {
 } from "#templates/admin/listings/attendees.tsx";
 import type { RosterListView } from "#templates/admin/listings/types.ts";
 import { registerListingTemplateHooks } from "#test/ui/templates/admin/listings/helpers.ts";
+import { surfaceCtx } from "#test-utils/admin-surface.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { bookedLineRow } from "#test-utils/attendees/pair-bookings.ts";
 import { testAttendee, testListingWithCount } from "#test-utils/factories.ts";
@@ -71,6 +72,7 @@ describe("AttendeesSection", () => {
         phonePrefix: undefined,
         questionData: undefined,
         returnUrl: "/admin/listing/7/attendees",
+        surface: surfaceCtx("owner", false),
         tableRows: [bookedLineRow(testAttendee(), listing)],
       }),
     );
@@ -96,7 +98,11 @@ describe("FailedPaymentsSection", () => {
 
   const attendee = testAttendee({ id: 9, quantity: 2 });
   const html = String(
-    FailedPaymentsSection({ attendees: [attendee], listingId: 7 }),
+    FailedPaymentsSection({
+      attendees: [attendee],
+      canDelete: true,
+      listingId: 7,
+    }),
   );
 
   it("heads the section and counts the unresolved rows", () => {
@@ -125,6 +131,20 @@ describe("FailedPaymentsSection", () => {
       "<button",
       ">Delete</button>",
     ]);
+  });
+
+  it("omits delete forms and the action column when deletion is disallowed", () => {
+    const readOnlyHtml = String(
+      FailedPaymentsSection({
+        attendees: [attendee],
+        canDelete: false,
+        listingId: 7,
+      }),
+    );
+    expectIncludesAll(readOnlyHtml, ["<td>John Doe</td>", "<th>Ordered</th>"]);
+    assert(!readOnlyHtml.includes("delete-incomplete"));
+    assert(!readOnlyHtml.includes("col-actions"));
+    assert(!readOnlyHtml.includes(">Delete</button>"));
   });
 });
 

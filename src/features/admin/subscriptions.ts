@@ -16,7 +16,7 @@ import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { createIdEntityHandler } from "#routes/entity.ts";
 import { adminRedirect, errorRedirect } from "#routes/response.ts";
 import { authPageAt, formGuardAt } from "#routes/route-gates.ts";
-import { adminDestinationAllowed, adminPath } from "#shared/admin-surface.ts";
+import { adminPath } from "#shared/admin-surface.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { adminSurfaceContext } from "#shared/site-features.ts";
 import {
@@ -27,31 +27,27 @@ import {
   adminSubscriptionsPage,
   type SubscriberRow,
 } from "#templates/admin/subscriptions.tsx";
+import { isOwnerRole } from "#types";
 
 const idsOf = (
   rows: SubscribedRow[],
   pick: (row: SubscribedRow) => number,
 ): number[] => unique(map(pick)(rows));
 
-/** Pair each row with its subscriber and ticket names, and what the
- * subscriber paid. A failed checkout can retain a zero-quantity row after the
- * ticket was removed. */
-const subscriberRows = async (
-  rows: SubscribedRow[],
-  showPayments: boolean,
-): Promise<SubscriberRow[]> => {
+/** Pair each row with its subscriber and ticket names. A failed checkout can
+ * retain a zero-quantity row after the ticket was removed. */
+const subscriberRows = async (rows: SubscribedRow[], loadPayments: boolean) => {
   const attendeeIds = idsOf(rows, (row) => row.attendeeId);
   const [names, tickets, payments] = await Promise.all([
     getAttendeeNamesByIds(attendeeIds, await requireRequestPrivateKey()),
     listingNamesByIds(idsOf(rows, (row) => row.listingId)),
-    showPayments ? paymentSummaries(attendeeIds) : null,
+    loadPayments ? paymentSummaries(attendeeIds) : null,
   ]);
-  return rows.map((row) => ({
+  const subscribers: SubscriberRow[] = rows.map((row) => ({
     attendeeId: row.attendeeId,
     bookingId: row.id,
     interval: row.recurringInterval,
     name: requiredMapValue(names, row.attendeeId),
-    payments: payments && requiredMapValue(payments, row.attendeeId),
     price: row.recurringPrice,
     status: row.subscriptionStatus,
     stripeId: row.subscriptionId,
@@ -61,21 +57,22 @@ const subscriberRows = async (
         ? t("subscriptions.ticket_removed")
         : requiredMapValue(tickets, row.listingId),
   }));
+  return { payments, subscribers };
 };
 
 const handleSubscriptionsGet = authPageAt("subscriptions")(
   async (session, _request, flash) => {
     const surface = adminSurfaceContext(session.adminLevel);
-    const showPayments = adminDestinationAllowed("ledgerAccount", surface);
+    const { payments, subscribers } = await subscriberRows(
+      await getSubscribedRows(),
+      isOwnerRole(session.adminLevel),
+    );
     return adminSubscriptionsPage({
-      canCancel: adminDestinationAllowed("subscriptionCancel", surface),
       flash,
+      payments,
       session,
-      showPayments,
-      subscribers: await subscriberRows(
-        await getSubscribedRows(),
-        showPayments,
-      ),
+      subscribers,
+      surface,
     });
   },
 );

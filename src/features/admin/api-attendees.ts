@@ -16,9 +16,7 @@ import { linkNewAttendee } from "#db/external-sources/new-record-link.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { byId } from "#fp";
 import { apiErrorResponse } from "#routes/api/cors.ts";
-import { ADMIN_API, withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
-import type { RouteHandlerFn } from "#routes/router.ts";
 import {
   type CreateAdjustment,
   taxableChargeAmounts,
@@ -27,7 +25,7 @@ import { listPriceOrder, type PricedOrder } from "#shared/checkout-pricing.ts";
 import { ATTENDEE_FEATURE_KEYS } from "#shared/records/attendee-answer-keys.ts";
 import { fieldProjection } from "#shared/records/write-access.ts";
 import { answerParsed } from "#shared/rest/crud-parsers.ts";
-import { featureOffResponse } from "#shared/rest/resource-feature.ts";
+import { jsonRoute } from "#shared/rest/record-api.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { Attendee } from "#types";
 import {
@@ -39,7 +37,10 @@ import {
   type ParsedApiCreate,
   parseCreateBody,
 } from "./api-attendees-parse.ts";
-import { logLinkActivity } from "./api-external-sources.ts";
+import {
+  logLinkActivity,
+  parseAuthorizedExternalLink,
+} from "./api-external-sources.ts";
 import { saveAttendeeCreate } from "./attendee-create-save.ts";
 
 const PRIVATE_KEYS = [
@@ -176,19 +177,16 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
 
 /** Handle POST /api/admin/attendees. Staff-only, matching the dashboard's
  *  attendee create surface (areas-a-l.ts "attendees"). */
-export const handleCreateAttendee: RouteHandlerFn = (request) =>
-  withAuth(request, ADMIN_API, async (_session, body) =>
-    answerParsed(parseCreateBody(body), async (parsedValue) => {
-      if (
-        parsedValue.externalLink !== undefined &&
-        !settingsRead.features.externalSources
-      ) {
-        return featureOffResponse("externalSources");
-      }
-      // A caller token or external id makes a retry a no-op. The booking
-      // exists under it, so nothing is written. The existing attendee is
-      // returned.
-      const retried = await retriedAttendeeResponse(parsedValue);
-      return retried !== null ? retried : createFromParsed(parsedValue);
-    }),
-  );
+export const handleCreateAttendee = jsonRoute("attendees", (session, body) =>
+  answerParsed(
+    parseAuthorizedExternalLink(body, session, "customer"),
+    (externalLink) =>
+      answerParsed(parseCreateBody(body, externalLink), async (parsedValue) => {
+        // A caller token or external id makes a retry a no-op. The booking
+        // exists under it, so nothing is written. The existing attendee is
+        // returned.
+        const retried = await retriedAttendeeResponse(parsedValue);
+        return retried !== null ? retried : createFromParsed(parsedValue);
+      }),
+  ),
+);

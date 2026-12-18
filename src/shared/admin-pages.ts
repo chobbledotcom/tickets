@@ -1,8 +1,9 @@
 // effects: pure
 import { mapNotNullish } from "#fp";
-import type {
-  AdminDestinationDef,
-  AdminSurfaceContext,
+import {
+  type AdminDestinationDef,
+  type AdminSurfaceContext,
+  isReadOnlyWriteOpen,
 } from "#shared/admin-surface/definitions.ts";
 import {
   type NavActive,
@@ -40,6 +41,18 @@ const canFollow = (entry: AdminNavEntry, ctx: AdminSurfaceContext): boolean =>
   adminDestinationAllowed(entry.id, ctx) &&
   (entry.visible === undefined || entry.visible(ctx));
 
+const visibleEntries = <T>(
+  entries: readonly AdminNavEntry[],
+  ctx: AdminSurfaceContext,
+  labelFor: (key: string) => string,
+  build: (entry: AdminNavEntry, base: LabeledLink) => T,
+): T[] =>
+  mapNotNullish((entry: AdminNavEntry) =>
+    canFollow(entry, ctx)
+      ? build(entry, { href: hrefOf(entry), label: labelFor(entry.labelKey) })
+      : null,
+  )(entries);
+
 /** Show the links on the active path and their siblings. A detail page marks
  * only its top link. */
 export const adminNavigation = (
@@ -51,16 +64,11 @@ export const adminNavigation = (
     entries: readonly AdminNavEntry[],
     selected: AdminNavEntry | undefined,
   ): NavNode[] =>
-    mapNotNullish((entry: AdminNavEntry) =>
-      canFollow(entry, ctx)
-        ? {
-            active: entry === selected,
-            href: hrefOf(entry),
-            label: labelFor(entry.labelKey),
-            live: true,
-          }
-        : null,
-    )(entries);
+    visibleEntries(entries, ctx, labelFor, (entry, base) => ({
+      ...base,
+      active: entry === selected,
+      live: true,
+    }));
 
   const route = typeof active === "string" ? active : active.section;
   const found = navPathAtOrNull(route);
@@ -91,25 +99,26 @@ export const visibleSettingsIndex = (
     ADMIN_SURFACE.sections.find(({ id }) => id === "settings"),
     "The admin surface has no settings section",
   );
-  const visibleMapped = <T>(
-    items: readonly AdminNavEntry[],
-    build: (entry: AdminNavEntry, base: LabeledLink) => T,
-  ): T[] =>
-    mapNotNullish((entry: AdminNavEntry) =>
-      canFollow(entry, ctx)
-        ? build(entry, { href: hrefOf(entry), label: labelFor(entry.labelKey) })
-        : null,
-    )(items);
-  const entries = visibleMapped(settingsSection.children, (entry, base) => ({
-    ...base,
-    summary: labelFor(
-      requireValue(
-        entry.summaryKey,
-        `Settings nav entry "${entry.id}" lacks a summaryKey`,
+  const entries = visibleEntries(
+    settingsSection.children,
+    ctx,
+    labelFor,
+    (entry, base) => ({
+      ...base,
+      summary: labelFor(
+        requireValue(
+          entry.summaryKey,
+          `Settings nav entry "${entry.id}" lacks a summaryKey`,
+        ),
       ),
-    ),
-  }));
-  const footer = visibleMapped(SETTINGS_FOOTER_LINKS, (_entry, base) => base);
+    }),
+  );
+  const footer = visibleEntries(
+    SETTINGS_FOOTER_LINKS,
+    ctx,
+    labelFor,
+    (_entry, base) => base,
+  );
   return { entries, footer };
 };
 
@@ -158,11 +167,7 @@ const routePatterns = (
 export const readOnlyWriteRoutePatterns = (
   updating: boolean,
 ): readonly string[] =>
-  routePatterns(
-    (route) =>
-      route.readOnlyWrite !== undefined &&
-      (!updating || route.readOnlyWrite === "always"),
-  );
+  routePatterns((route) => isReadOnlyWriteOpen(route, updating));
 
 /** A write whose declaration carries `readOnlyGet` serves a page on its GET
  * (the built-site support message), so read-only mode keeps serving it instead

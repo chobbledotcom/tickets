@@ -25,17 +25,18 @@ import { imageApiRoutes } from "#routes/admin/api-images.ts";
 import { questionApiRoutes } from "#routes/admin/api-questions.ts";
 import { redirectApiRoutes } from "#routes/admin/api-redirects.ts";
 import { reviewApiRoutes } from "#routes/admin/api-reviews.ts";
+import { servicingApiRoutes } from "#routes/admin/api-servicing.ts";
 import { settingsApiRoutes } from "#routes/admin/api-settings.ts";
 import { sitePageApiRoutes } from "#routes/admin/api-site-pages.ts";
 import { warehouseApiRoutes } from "#routes/admin/api-stock.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
-import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
 import { type SnakeCased, snakeCaseKeys } from "#shared/column-names.ts";
 import { withoutKey } from "#shared/fp-records.ts";
 import { itemLinkOptions } from "#shared/item-links/options.ts";
 import { toggleListingActive } from "#shared/listings-actions.ts";
+import { imageRecord } from "#shared/records/images.ts";
 import type {
   CreateListingBody,
   UpdateListingBody,
@@ -51,7 +52,11 @@ import type {
   SideEffectCall,
 } from "#shared/rest/crud-api-types.ts";
 import { apiEntityGate, withApiEntity } from "#shared/rest/crud-parsers.ts";
-import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
+import {
+  jsonRoute,
+  recordApi,
+  recordJsonPolicy,
+} from "#shared/rest/record-api.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { AdminListing, ListingWithCount } from "#types";
@@ -64,7 +69,6 @@ import {
   prepareChildEdges,
   prepareListingJoins,
 } from "./api-listing-joins.ts";
-import { ADMIN_API_MOUNT } from "./api-mount.ts";
 
 // DELETE /api/admin/listings/:listingId takes the shared DeleteBody the
 // crud-parsers module exports.
@@ -231,13 +235,13 @@ const listingApiRoutes = recordApi(listingRecord, {
   toUpdateInput: bodyToUpdateInput,
 });
 
-const handleItemLinks: RouteHandlerFn = (request) =>
-  withAuth(request, ADMIN_API_MOUNT, async (session) =>
-    jsonResponse({
-      "item-links": await itemLinkOptions(session.adminLevel),
-    }),
-  );
+const handleItemLinks = jsonRoute(imageRecord.list, async (session) =>
+  jsonResponse({
+    "item-links": await itemLinkOptions(session.adminLevel),
+  }),
+);
 
+/* jscpd:ignore-start -- static route registry, not code */
 export const adminApiRoutes = {
   ...attendeeStatusApiRoutes,
   "GET /api/admin/item-links": handleItemLinks,
@@ -253,7 +257,9 @@ export const adminApiRoutes = {
   ...redirectApiRoutes,
   ...listingApiRoutes,
   ...reviewApiRoutes,
+  ...servicingApiRoutes,
   ...settingsApiRoutes,
   ...warehouseApiRoutes,
   ...sitePageApiRoutes,
 };
+/* jscpd:ignore-end */

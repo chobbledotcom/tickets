@@ -6,10 +6,15 @@ import {
   AvailabilityChecker,
   type AvailabilityRow,
 } from "#templates/admin/availability-checker.tsx";
+import { surfaceCtx } from "#test-utils/admin-surface.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
-const render = (rows: AvailabilityRow[], date: string | null): string =>
-  String(<AvailabilityChecker canCreateServiceEvent date={date} rows={rows} />);
+const render = (
+  rows: AvailabilityRow[],
+  date: string | null,
+  surface = surfaceCtx("owner", false, "servicing"),
+): string =>
+  String(<AvailabilityChecker date={date} rows={rows} surface={surface} />);
 
 describe("AvailabilityChecker", () => {
   it("renders the empty state without selection actions", () => {
@@ -96,5 +101,32 @@ describe("AvailabilityChecker", () => {
       '<span class="order-cart-label">Create Service Event</span>',
     ]);
     expect(html.match(/class="order-cart-count"/g)).toHaveLength(2);
+  });
+
+  it("renders a read-only table without form or selection controls in read-only mode", () => {
+    const html = render(
+      [
+        {
+          canPayMore: false,
+          id: 8,
+          name: "Workshop",
+          remaining: 2,
+          total: 6,
+          unitPrice: 900,
+        },
+      ],
+      "2027-03-14",
+      surfaceCtx("owner", true, "servicing"),
+    );
+
+    expectIncludesAll(html, [
+      '<table class="availability-table">',
+      '<a href="/admin/listing/8">Workshop</a>',
+      '<td class="col-quantity">2/6</td>',
+    ]);
+    assert(!html.includes("<form"));
+    assert(!html.includes('type="checkbox"'));
+    assert(!html.includes("/admin/attendees/new"));
+    assert(!html.includes("/admin/servicing/new"));
   });
 });

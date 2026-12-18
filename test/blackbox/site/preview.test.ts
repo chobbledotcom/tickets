@@ -16,10 +16,10 @@ import {
   PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
 import { seedSite } from "#scripts/preview/seed.ts";
-import { PREVIEW_SERVICING_EVENTS } from "#scripts/preview/servicing-plan.ts";
 import { createSiteClient } from "#scripts/preview/site-client.ts";
 import type { Pace } from "#scripts/preview/steps.ts";
 import { planStatusTrail } from "#scripts/preview/warehouse.ts";
+import { serviceExamples } from "#shared/admin-api-example/service-fixtures.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { codeOf, depthOf, inTreeOrder } from "#shared/stock/hierarchy.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
@@ -243,17 +243,17 @@ describeWithEnv(
         t("stock.listing_stock.attach"),
       ]);
 
+      const [linked, unlinked] = serviceExamples(2);
       const servicingRows = await listRows(owner, "/admin/servicing");
       expect(
         servicingRows.map(([name, , listings, qty]) => [name, listings, qty]),
       ).toEqual([
-        [PREVIEW_SERVICING_EVENTS[0].name, "Acoustic Night", "1"],
-        [PREVIEW_SERVICING_EVENTS[1].name, t("servicing.no_places_held"), "0"],
+        [linked.event.name, PREVIEW_LISTINGS[1].name, "1"],
+        [unlinked.event.name, t("servicing.no_places_held"), "0"],
       ]);
-      const dashboardHtml = (await owner.get("/admin/")).html;
-      expectIncludesAll(dashboardHtml, [
-        PREVIEW_SERVICING_EVENTS[0].name,
-        PREVIEW_SERVICING_EVENTS[1].name,
+      expectIncludesAll((await owner.get("/admin/")).html, [
+        linked.event.name,
+        unlinked.event.name,
         t("servicing.no_places_held"),
       ]);
       const listingCostLedger = (await owner.get("/admin/ledger?scope=cost"))
@@ -262,10 +262,7 @@ describeWithEnv(
       const businessCostLedger = (
         await owner.get("/admin/ledger?scope=business_cost")
       ).html;
-      expectIncludesAll(businessCostLedger, [
-        PREVIEW_SERVICING_EVENTS[1].name,
-        "−£120",
-      ]);
+      expectIncludesAll(businessCostLedger, [unlinked.event.name, "−£120"]);
 
       expect(
         await seedSite(createSiteClient(ORIGIN, inProcess), PLAN.owner, PACE),

@@ -42,8 +42,11 @@ export type AttendeesListPageProps = {
 };
 
 /** Admin attendees browser page */
-export const adminAttendeesListPage = (props: AttendeesListPageProps): string =>
-  renderAdminPageSpec({
+export const adminAttendeesListPage = (
+  props: AttendeesListPageProps,
+): string => {
+  const surface = adminSurfaceContext(props.session.adminLevel);
+  return renderAdminPageSpec({
     body: (
       <PageBlock>
         <AttendeeWarningsSummary
@@ -55,7 +58,7 @@ export const adminAttendeesListPage = (props: AttendeesListPageProps): string =>
           names={props.names}
           notes={props.systemNotes}
           summary={(count) => t("notes.summary_page", { count })}
-          surface={adminSurfaceContext(props.session.adminLevel)}
+          surface={surface}
         />
 
         <FilteredAttendeeTable
@@ -69,6 +72,7 @@ export const adminAttendeesListPage = (props: AttendeesListPageProps): string =>
             showCheckin: false,
             showDate: false,
             showListing: true,
+            surface,
           }}
           view={{ setup: props.setup, state: props.state }}
         />
@@ -79,3 +83,4 @@ export const adminAttendeesListPage = (props: AttendeesListPageProps): string =>
     session: props.session,
     title: t("terms.attendees"),
   });
+};

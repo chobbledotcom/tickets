@@ -115,7 +115,6 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
       });
       expect([tent, pegs]).toEqual([
         {
-          attribute_option_ids: [],
           description: "",
           height_mm: null,
           id: tent.id,
@@ -134,7 +133,6 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
         },
         {
           ...measures,
-          attribute_option_ids: [],
           description: "Steel pegs",
           id: pegs.id,
           item_kind: "accessory",

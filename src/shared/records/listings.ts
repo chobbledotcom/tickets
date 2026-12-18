@@ -4,12 +4,19 @@
  * supplies its own join writes as a per-call plan.
  */
 
+import {
+  type ListingRangeState,
+  nextFixedDailyDuration,
+} from "#booking/span-rules.ts";
+import { recomputeListingBookingRanges } from "#db/attendees/update.ts";
 import { syncListingPrices } from "#db/listing-price-sync.ts";
 import {
   getAllListings,
   getListingWithCount,
   getListingWithCountPrimary,
 } from "#db/listings/records.ts";
+import { queryOneOn } from "#db/on-tx.ts";
+import { records } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import {
   performListingDelete,
@@ -17,10 +24,7 @@ import {
   validateListingInput,
 } from "#shared/listings-actions.ts";
 import { apiRecord } from "#shared/records/api-surfaces.ts";
-import {
-  LISTING_FIELDS,
-  type ListingInput,
-} from "#shared/records/listing-fields.ts";
+import type { ListingInput } from "#shared/records/listing-fields.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordRule, RecordShapeOf } from "#shared/rest/record.ts";
 import { ruleFromValidator } from "#shared/rest/record-command.ts";
@@ -47,9 +51,14 @@ const listingRule: RecordRule<ListingInput, Listing> = (input, stored) =>
   )(input, stored);
 
 export const listingRecord = defineNamedRowRecord<
-  RecordShapeOf<Listing, ListingInput, ListingWithCount>
+  RecordShapeOf<Listing, ListingInput, ListingWithCount, ListingRangeState>
 >()({
   afterCommit: syncListingPrices,
+  afterWrite: async (tx, id, input, previous) => {
+    if (previous === null) return;
+    const days = nextFixedDailyDuration(previous, input);
+    if (days !== null) await recomputeListingBookingRanges(id, days, tx);
+  },
   ...apiRecord("listings"),
   checkTx: refuseUndatedListingSwitch,
   deleteRow: async (listing) => {
@@ -58,13 +67,19 @@ export const listingRecord = defineNamedRowRecord<
       ? { kind: "deleted" }
       : { kind: "refused", message: refusal };
   },
-  fields: LISTING_FIELDS,
   getAll: getAllListings,
   linkActivityToRow: true,
   load: getListingWithCount,
   loadAfterWrite: getListingWithCountPrimary,
   logAfterCommit: true,
   nameLabel: "listings_table.name_label",
+  readState: (tx, id) =>
+    queryOneOn(
+      records.listings
+        .byId(id)
+        .pick("customisableDays", "durationDays", "listingType"),
+      tx,
+    ),
   rule: listingRule,
   table: tables.listings,
 });

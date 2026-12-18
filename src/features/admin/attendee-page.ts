@@ -262,7 +262,6 @@ const overview: TabDef<AttendeePageEntity> = overviewTab([
       attendee: entity.attendee,
       bookings,
       contactRecords: data.contactRecords,
-      isOwner: isOwnerRole(ctx.session.adminLevel),
       lineAnswers: data.lineAnswers,
       pastOrderCount: data.pastOrderCount,
       pastOrderValue: data.pastOrderValue,
@@ -271,12 +270,14 @@ const overview: TabDef<AttendeePageEntity> = overviewTab([
         entity.paymentReferences,
       ),
       previousBookings: data.previousBookings,
+      surface: ctx.surface,
       ...attendeeSummaryRows({
         allowedDomain: getEffectiveDomain(),
         attendee: entity.attendee,
         hasRealLine: hasBooking(entity),
         invoices: entity.invoices,
         phonePrefix: settingsRead.phonePrefix,
+        surface: ctx.surface,
       }),
     });
   }),

@@ -10,6 +10,11 @@ import { it } from "@std/testing/bdd";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { panelTab } from "#routes/admin/entity-write-tab.ts";
 import { defineSiteContentPage } from "#routes/admin/site-content-page.ts";
+import {
+  type AdminRecord,
+  type RecordShapeOf,
+  recordSurfaceOf,
+} from "#shared/rest/record-contract.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupTestEncryptionKey } from "#test-utils/env.ts";
@@ -21,10 +26,12 @@ type Leaflet = { id: number; name: string };
 
 const LEAFLET: Leaflet = { id: 3, name: "Opening times" };
 
-const page = defineSiteContentPage<Leaflet>({
-  deleteDestination: "sitePageDelete",
-  deleteLabelKey: "site.pages.delete.submit",
-  destination: "sitePage",
+const leafletRecord = {
+  ...recordSurfaceOf("sitePages"),
+  load: (id: number) => Promise.resolve(id === 404 ? null : LEAFLET),
+} as AdminRecord<RecordShapeOf<Leaflet, Leaflet>>;
+
+const page = defineSiteContentPage(leafletRecord, {
   editPanel: (leaflet) => Raw({ html: `<p>Edit ${leaflet.name}</p>` }),
   extraTabs: [
     panelTab<Leaflet>("items", "entity.tab.items", () =>
@@ -32,8 +39,6 @@ const page = defineSiteContentPage<Leaflet>({
     ),
   ],
   itemType: "page",
-  load: (id) => Promise.resolve(id === 404 ? null : LEAFLET),
-  navRoute: "sitePages",
 });
 
 describeWithEnv("a site content page", { db: true }, () => {

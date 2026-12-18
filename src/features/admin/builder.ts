@@ -11,10 +11,8 @@ import { builtSites, updateBuiltSite } from "#db/built-sites.ts";
 import { settings } from "#db/settings.ts";
 import { lazyRef } from "#fp";
 import { t } from "#i18n";
-import { formPolicyFor } from "#routes/auth.ts";
 import { adminRedirect } from "#routes/response.ts";
-import { authPageAt } from "#routes/route-gates.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
+import { authPageAt, formPolicyAt } from "#routes/route-gates.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { builderApi } from "#shared/builder.ts";
 import {
@@ -69,7 +67,7 @@ const dbProviderConfigError = (
 };
 
 const builderPost = createAuthedFormRoute({
-  auth: formPolicyFor(adminDestinationAt("/admin/builder")),
+  auth: formPolicyAt("/admin/builder"),
   form: builderForm,
   onInvalid: ({ error }) => adminRedirect("builder", {}, error, false),
   onValid: async ({ form, values }) => {

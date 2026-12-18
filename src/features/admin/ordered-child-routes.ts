@@ -22,7 +22,6 @@ import {
   createVerifiedFormRoute,
   verifiedDelete,
 } from "#routes/admin/confirmation.ts";
-import { formPolicyFor, pageGuardFor } from "#routes/auth.ts";
 import {
   createEntityHandler,
   type IdRouteHandler,
@@ -30,7 +29,7 @@ import {
   throughParent,
 } from "#routes/entity.ts";
 import { errorRedirect, htmlResponse, redirect } from "#routes/response.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
+import { formPolicyAt, pageGuardAt } from "#routes/route-gates.ts";
 import {
   createAuthedFormRoute,
   type FormValidator,
@@ -232,7 +231,7 @@ export const orderedTextChildRoutes = <
   const { add, remove, rename } = config.writes;
   const { messagePrefix } = config;
   const handleAdd = createAuthedFormRoute<{ text: string }, { id: number }>({
-    auth: formPolicyFor(adminDestinationAt(collectionPath)),
+    auth: formPolicyAt(collectionPath),
     form: config.form,
     onInvalid: ({ error, params }) =>
       errorRedirect(parentPath(params.id), error),
@@ -249,15 +248,14 @@ export const orderedTextChildRoutes = <
       }),
   });
 
-  const handleDeleteGet = entity(
-    pageGuardFor(adminDestinationAt(deletePattern)),
-  )(({ child, parent }, session) =>
-    htmlResponse(
-      config.renderDelete({ parent, row: child }, session, getFlash().error),
-    ),
+  const handleDeleteGet = entity(pageGuardAt(deletePattern))(
+    ({ child, parent }, session) =>
+      htmlResponse(
+        config.renderDelete({ parent, row: child }, session, getFlash().error),
+      ),
   );
 
-  const handleEditGet = entity(pageGuardFor(adminDestinationAt(editPattern)))(
+  const handleEditGet = entity(pageGuardAt(editPattern))(
     async ({ child, parent }, session) =>
       htmlResponse(
         await config.renderEdit(parent, child, session, getFlash().error),
@@ -266,7 +264,7 @@ export const orderedTextChildRoutes = <
 
   const handleDeletePost = createVerifiedFormRoute<Params, Context>({
     actionLabel: "deletion",
-    auth: formPolicyFor(adminDestinationAt(deletePattern)),
+    auth: formPolicyAt(deletePattern),
     identifier: ({ child }) => child.text,
     identifierLabel: () => t(`${messagePrefix}_label`),
     loadContext,
@@ -283,7 +281,7 @@ export const orderedTextChildRoutes = <
     Params,
     Context
   >({
-    auth: formPolicyFor(adminDestinationAt(editPattern)),
+    auth: formPolicyAt(editPattern),
     form: config.form,
     loadContext,
     onInvalid: ({ error, params }) => errorRedirect(editPath(params), error),

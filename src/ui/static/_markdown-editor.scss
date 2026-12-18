@@ -108,16 +108,62 @@
   }
 }
 
-/* Embedded booking iframe rendered on public site pages from [booking:slug]. */
-.booking-embed {
+/* Embedded booking iframe and media embed wrapper inside prose: neat breathing
+ * room above, below, and on both sides. */
+.booking-embed,
+.media-embed {
   display: block;
-  width: 100%;
+  width: calc(100% - 2 * var(--space-m));
+  margin: var(--space-lg) var(--space-m);
+}
+
+.booking-embed {
   min-height: 600px;
   border: none;
 }
 
-/* Visual block card inside the ProseMirror editor for a [booking:slug] node. */
-.md-booking-embed {
+.media-embed {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--border-radius);
+  aspect-ratio: 16 / 9;
+
+  &[data-aspect-ratio="1/1"] {
+    aspect-ratio: 1 / 1;
+  }
+
+  &[data-aspect-ratio="4/3"] {
+    aspect-ratio: 4 / 3;
+  }
+
+  &[data-aspect-ratio="3/2"] {
+    aspect-ratio: 3 / 2;
+  }
+
+  &[data-aspect-ratio="2/1"] {
+    aspect-ratio: 2 / 1;
+  }
+
+  &[data-aspect-ratio="9/16"] {
+    aspect-ratio: 9 / 16;
+  }
+
+  &[data-aspect-ratio="21/9"] {
+    aspect-ratio: 21 / 9;
+  }
+
+  iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: none;
+  }
+}
+
+/* Visual block card inside the ProseMirror editor for embed shortcode nodes. */
+.md-booking-embed,
+.md-media-embed {
   @include panel-border;
   display: flex;
   flex-wrap: wrap;
@@ -127,6 +173,35 @@
   margin: var(--space-s) 0;
   padding: var(--space-s) var(--space-m);
   background: var(--color-bg-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* Media embed modal form. */
+.md-embed-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  margin: 0;
+  padding: 0;
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    width: 100%;
+  }
+
+  select,
+  input {
+    box-sizing: border-box;
+    width: 100%;
+  }
+
+  .md-embed-note {
+    margin: 0;
+    color: var(--color-danger, #c00);
+    font-size: 0.9rem;
+  }
 }
 
 /* Booking picker modal list. */

@@ -29,7 +29,7 @@ const ROW_ACCOUNT_PAGE: Record<RowAccountType, AdminDestinationId> = {
   attendee: "attendee",
   business_cost: "servicingEdit",
   cost: "listing",
-  modifier: "modifier",
+  modifier: "modifierEdit",
   revenue: "listing",
 };
 

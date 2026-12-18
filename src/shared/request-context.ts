@@ -12,7 +12,6 @@
 
 import type { QueryLogState } from "#db/query-log-read.ts";
 import type { AuditState } from "#db/settings-audit.ts";
-import type { SiteFeatures } from "#shared/admin-features.ts";
 import type { FlashStore } from "#shared/flash-context.ts";
 import type { SavedFormState } from "#shared/forms/saved-data.ts";
 import type { PublicPageClock } from "#shared/public-page-deadline.ts";
@@ -56,10 +55,6 @@ export type RequestStore = {
   /** Session memoisation, allocated when the session resolves
    * (src/shared/session-context.ts). */
   session?: SessionState;
-  /** A settings write can change the switches within a request.
-   * @unread-fields dynamic-read: storeSlot reads and writes the slot field by key.
-   */
-  siteFeatures?: (stored: string) => SiteFeatures;
   /** The most recently minted CSRF token, for synchronous JSX rendering
    * (src/shared/csrf.ts). */
   csrfToken?: string;
@@ -82,6 +77,9 @@ export type RequestStore = {
    * loaders (src/shared/db/images.ts) and read by renderMarkdown's default.
    * Unset until one writes it, so reads resolve no img#N reference. */
   pageImageUrls?: Map<number, string>;
+  /** Extra CSP `frame-src` origins collected from rendered `[embed:...]`
+   * shortcodes on the current response. */
+  embedFrameOrigins?: readonly string[];
 };
 
 const requestScope = createScope<RequestStore>();
@@ -280,6 +278,19 @@ const noPageImageUrls: ReadonlyMap<number, string> = new Map();
  * no img#N reference. */
 export const getPageImageUrls = (): ReadonlyMap<number, string> =>
   currentRequestStore()?.pageImageUrls ?? noPageImageUrls;
+
+const noEmbedFrameOrigins: readonly string[] = [];
+
+/** Extra CSP `frame-src` origins recorded while rendering the current page. */
+export const getEmbedFrameOrigins = (): readonly string[] =>
+  currentRequestStore()?.embedFrameOrigins ?? noEmbedFrameOrigins;
+
+/** Record one extra CSP `frame-src` origin for the current request. */
+export const addEmbedFrameOrigin = (origin: string): void => {
+  const existing = getEmbedFrameOrigins();
+  if (existing.includes(origin)) return;
+  writeRequestField("embedFrameOrigins", [...existing, origin]);
+};
 
 /** Detect iframe mode from a request URL and store it for the current request.
  * A no-op outside a request, so a direct render cannot set the ambient mode. */

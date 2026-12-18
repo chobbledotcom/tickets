@@ -75,7 +75,8 @@ describeWithEnv("Delivery agent access", { db: true }, () => {
     expectPaused(await followed(agent, login));
     expectPaused(await agent.get("/admin/"));
     expectPaused(await followed(agent, await agent.get("/admin/login")));
-    expect((await agent.get(runSheet)).status).toBe(404);
+    expectPaused(await followed(agent, await agent.get(runSheet)));
+    expect((await owner.get(runSheet)).status).toBe(404);
     expect((await agent.get("/admin/logout")).status).toBe(200);
     await toggleFeature(owner, token, "logistics", true);
     expect((await agent.get("/admin")).location).toBe(runSheet);

@@ -4,7 +4,6 @@
 
 import { getImageUsesForImage } from "#db/images.ts";
 import { records } from "#db/record-table.ts";
-import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import {
@@ -31,9 +30,11 @@ import type { FormParams } from "#shared/form-data.ts";
 import { imageOptionsOf } from "#shared/images/picker.ts";
 import { parseItemLinkTargets } from "#shared/item-links/form.ts";
 import { itemLinkOptions } from "#shared/item-links/options.ts";
+import type { ItemLinkType } from "#shared/item-links/target.ts";
 import { imageRecord } from "#shared/records/images.ts";
 import { featureGate, type ResponseHandler } from "#shared/response-steps.ts";
 import type { DeleteVerdict, WriteVerdict } from "#shared/rest/record.ts";
+import { siteFeatures } from "#shared/site-features.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import {
   adminImageDeletePage,
@@ -136,6 +137,13 @@ const handleImageEditGet: TypedRouteHandler<"GET /admin/images/:id/edit"> =
 
 const handleImageEditPost: TypedRouteHandler<"POST /admin/images/:id/edit"> =
   imageHandlers.post(async (image, form, session) => {
+    const features = siteFeatures();
+    const preserveHiddenKinds: ItemLinkType[] = [
+      ...(features.site ? [] : (["news", "page"] as const)),
+      ...(features.warehouse
+        ? []
+        : (["stock_item", "stock_location"] as const)),
+    ];
     const verdict = await imageRecord.update(
       image.id,
       {
@@ -144,7 +152,7 @@ const handleImageEditPost: TypedRouteHandler<"POST /admin/images/:id/edit"> =
         filenameThumb: image.filenameThumb,
         items: parseItemLinkTargets(form, "imageItems"),
         name: form.getString("name"),
-        preserveHiddenWarehouseLinks: !settingsRead.features.warehouse,
+        preserveHiddenKinds,
         skipMissingItems: true,
       },
       undefined,

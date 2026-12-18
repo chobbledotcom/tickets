@@ -6,7 +6,7 @@
 import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
 import {
-  formTask,
+  runFormTask,
   settingsEndpointOk,
   settingsPost,
 } from "#routes/admin/settings/helpers.ts";
@@ -18,7 +18,6 @@ import {
 } from "#shared/forms/secret.ts";
 import { paymentProviderHasCredentials } from "#shared/payment-provider-status.ts";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
-import { settingsFormId } from "#shared/settings/endpoints.ts";
 import type { PaymentProviderType } from "#types";
 
 /**
@@ -92,7 +91,6 @@ export const defineProviderCredentialsRoute = <T>(
   save: (request: Request) => Promise<Response>;
   test: (request: Request) => Promise<Response>;
 } => {
-  const formId = settingsFormId(cfg.provider);
   const save = settingsPost({ endpoint: cfg.provider })(
     async (form, errorPage) => {
       const activateFromMissing = !paymentProviderHasCredentials(cfg.provider);
@@ -106,12 +104,12 @@ export const defineProviderCredentialsRoute = <T>(
 
       // Provider validation + the "secret required unless already stored" guard.
       const invalid = await cfg.validate(fields, secret);
-      if (invalid) return errorPage(invalid, formId);
+      if (invalid) return errorPage(invalid);
       if (
         secret.action === "cleared" &&
         !paymentProviderHasCredentials(cfg.provider)
       ) {
-        return errorPage(cfg.secretRequiredError, formId);
+        return errorPage(cfg.secretRequiredError);
       }
 
       // A secret-only provider with no new secret is a genuine no-op.
@@ -119,9 +117,10 @@ export const defineProviderCredentialsRoute = <T>(
         return settingsEndpointOk(cfg.provider, cfg.unchangedMessage);
       }
 
-      const task = await formTask(
+      return runFormTask(
         `payment-provider-${cfg.provider}`,
         form,
+        errorPage,
         async () => {
           const saveError = await persistProviderCredentials(
             cfg,
@@ -129,12 +128,11 @@ export const defineProviderCredentialsRoute = <T>(
             secret,
             activateFromMissing,
           );
-          if (saveError) return errorPage(saveError, formId);
+          if (saveError) return errorPage(saveError);
           await logActivity(cfg.logMessage);
           return settingsEndpointOk(cfg.provider, cfg.successMessage);
         },
       );
-      return task.ok ? task.value : errorPage(task.error, formId);
     },
   );
   const test = settingsPost({ endpoint: `${cfg.provider}Test` })(async () =>

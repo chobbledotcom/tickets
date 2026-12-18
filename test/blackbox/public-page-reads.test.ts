@@ -2,6 +2,7 @@
 // Another suite's fake clock can extend the primary read window past this test.
 import { expect } from "@std/expect";
 import { beforeEach, it } from "@std/testing/bdd";
+import { stub } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
 import { topLevel } from "#test/blackbox/categories/support.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
@@ -118,15 +119,23 @@ describeWithEnv("public page reads", { db: true }, () => {
     const visitor = createApp(inProcess);
     const paused = Promise.withResolvers<"image read">();
     const resume = Promise.withResolvers<void>();
-    using _pause = aroundDbRead(
-      (sql) => /\bFROM\s+"?images\b/i.test(sql) && sql.includes("filename"),
-      async (read) => {
-        const rows = await read();
+    const db = rawDbClient();
+    const batch = db.batch.bind(db);
+    using _pause = stub(db, "batch", async (statements, mode) => {
+      const rows = await batch(statements, mode);
+      const readsImages = statements.some(
+        (statement) =>
+          typeof statement === "object" &&
+          "sql" in statement &&
+          /\bFROM\s+"?images\b/i.test(statement.sql) &&
+          statement.sql.includes("filename"),
+      );
+      if (readsImages) {
         paused.resolve("image read");
         await resume.promise;
-        return rows;
-      },
-    );
+      }
+      return rows;
+    });
     const rendering = visitor.get("/terms");
     try {
       expect(await Promise.race([paused.promise, rendering])).toBe(

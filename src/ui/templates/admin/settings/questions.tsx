@@ -116,25 +116,30 @@ export const adminAnswerEditPage = (
   session: AdminSession,
   error: string | undefined,
   aggregateRecalculation: AnswerAggregateRecalculation,
-  modifiers: NamedRecord[],
+  modifiers: NamedRecord[] | null,
   modifierId: number | null,
 ): string =>
   renderAnswerEditPage(question, answer, session, error, {
     extraFields: (
       <>
-        <label>
-          {t("questions.edit_answer.modifier_label")}
-          <SelectField
-            id="modifier_id"
-            name="modifierId"
-            options={[
-              { label: t("questions.edit_answer.modifier_none"), value: "" },
-              ...modifiers.map((m) => ({ label: m.name, value: String(m.id) })),
-            ]}
-            value={modifierId === null ? "" : String(modifierId)}
-          />
-          <small>{t("questions.edit_answer.modifier_hint")}</small>
-        </label>
+        {modifiers !== null && (
+          <label>
+            {t("questions.edit_answer.modifier_label")}
+            <SelectField
+              id="modifier_id"
+              name="modifierId"
+              options={[
+                { label: t("questions.edit_answer.modifier_none"), value: "" },
+                ...modifiers.map((m) => ({
+                  label: m.name,
+                  value: String(m.id),
+                })),
+              ]}
+              value={modifierId === null ? "" : String(modifierId)}
+            />
+            <small>{t("questions.edit_answer.modifier_hint")}</small>
+          </label>
+        )}
         <label>
           <input
             checked={answer.active || undefined}

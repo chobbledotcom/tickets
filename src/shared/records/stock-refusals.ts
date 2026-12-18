@@ -84,7 +84,6 @@ export const stockRecordSpec = <
       deletableStatuses.includes(row.status)
         ? null
         : words.message("not_retired"),
-    fields: STOCK_SYSTEM.fields[kind],
     getAll,
     load,
     nameLabel: meta.nameLabel,

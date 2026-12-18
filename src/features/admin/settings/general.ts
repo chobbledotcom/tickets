@@ -4,7 +4,6 @@
  * access enforced via the settings-helpers route wrappers.
  */
 
-import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import {
@@ -12,8 +11,6 @@ import {
   demoResetForm,
 } from "#routes/admin/settings/database-reset.ts";
 import {
-  formTask,
-  settingsEndpointOk,
   settingsHandler,
   settingsPost,
 } from "#routes/admin/settings/helpers.ts";
@@ -54,30 +51,28 @@ export const handlePaymentProviderPost = settingsHandler({
 });
 
 /** Record the provider for old payments without turning new sales on. */
-export const handlePaymentProviderRecoveryPost: RequestRoute = settingsPost({
+export const handlePaymentProviderRecoveryPost: RequestRoute = settingsHandler({
   endpoint: "paymentProviderRecovery",
-})(async (form, errorPage) => {
-  const formId = "settings-payment-provider-recovery";
-  const provider = form.getString("existingPaymentProvider");
-  if (settings.paymentProvider) {
-    return errorPage(t("error.payment_provider_recovery_unavailable"), formId);
-  }
-  if (
-    !isPaymentProvider(provider) ||
-    !existingPaymentProviderState().recoveryChoices.includes(provider)
-  ) {
-    return errorPage(t("error.invalid_existing_payment_provider"), formId);
-  }
-  const task = await formTask("payment-provider", form, async () => {
-    await settings.update.recoverPaymentProvider(provider);
-    const message = t("success.existing_payment_provider_set", {
-      provider: PAYMENT_PROVIDERS[provider].label,
-    });
-    await logActivity(message);
-    return settingsEndpointOk("paymentProviderRecovery", message);
-  });
-  if (!task.ok) return errorPage(task.error, formId);
-  return task.value;
+  extract: (form) => form.getString("existingPaymentProvider"),
+  log: (provider) =>
+    t("success.existing_payment_provider_set", {
+      provider: PAYMENT_PROVIDERS[provider as PaymentProviderType].label,
+    }),
+  save: (provider) =>
+    settings.update.recoverPaymentProvider(provider as PaymentProviderType),
+  taskName: "payment-provider",
+  validate: (provider) => {
+    if (settings.paymentProvider) {
+      return t("error.payment_provider_recovery_unavailable");
+    }
+    if (
+      !isPaymentProvider(provider) ||
+      !existingPaymentProviderState().recoveryChoices.includes(provider)
+    ) {
+      return t("error.invalid_existing_payment_provider");
+    }
+    return null;
+  },
 });
 
 /**
@@ -88,7 +83,7 @@ export const handleResetDatabasePost = settingsPost({
 })(async (form, errorPage) => {
   const phraseResult = demoResetForm.validate(form);
   if (!phraseResult.valid) {
-    return errorPage(phraseResult.error, "settings-reset-database");
+    return errorPage(phraseResult.error);
   }
 
   // No activity-log line: the reset drops the table the line writes to.

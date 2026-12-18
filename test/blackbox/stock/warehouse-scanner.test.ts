@@ -32,6 +32,7 @@ type InspectItemResponse = {
 };
 
 type InspectLocationResponse = {
+  allowed_events: string[];
   expected_items: Array<{ id: number; sku: string }>;
   kind: "stock_location";
 };
@@ -133,6 +134,7 @@ describeWithEnv(
       const scannerLoc = JSON.parse(
         scannerLocRes.html,
       ) as InspectLocationResponse;
+      expect(scannerLoc.allowed_events).toEqual([]);
       expect(scannerLoc.expected_items.map((row) => row.sku)).toEqual([
         "SPK-01",
       ]);

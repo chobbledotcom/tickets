@@ -69,7 +69,7 @@ export const handleEmailTestPost = settingsPost({ endpoint: "emailTest" })(
     }
     const businessEmail = parseEmail(settings.businessEmail);
     if (!businessEmail) {
-      return errorPage(t("error.no_business_email"), "settings-email-test");
+      return errorPage(t("error.no_business_email"));
     }
     const delivery = await sendTestEmail(config, businessEmail);
     if (delivery.delivered) {
@@ -79,10 +79,7 @@ export const handleEmailTestPost = settingsPost({ endpoint: "emailTest" })(
       );
     }
     if (delivery.status === undefined) {
-      return errorPage(
-        t("error.test_email_no_response"),
-        "settings-email-test",
-      );
+      return errorPage(t("error.test_email_no_response"));
     }
     return errorPage(
       delivery.reason
@@ -91,7 +88,6 @@ export const handleEmailTestPost = settingsPost({ endpoint: "emailTest" })(
             status: delivery.status,
           })
         : t("error.test_email_failed", { status: delivery.status }),
-      "settings-email-test",
     );
   },
 );

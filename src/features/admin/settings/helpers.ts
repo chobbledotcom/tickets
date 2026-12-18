@@ -54,6 +54,7 @@ type SaveFn<T> =
  * supply a policy when the POST and return page differ. */
 type RedirectOpts = {
   endpoint?: SettingsEndpointName | undefined;
+  formId?: string;
   redirectTo?: string;
   auth?: AuthPolicy<"form">;
 };
@@ -80,10 +81,11 @@ const asRoute = (
   handler: SettingsFormHandler,
 ): RequestRoute => {
   const path = pathFor(opts);
+  const defaultFormId = opts.formId ?? formIdOf(opts.endpoint);
   const policy = opts.endpoint
     ? formPolicyAt(settingsEndpointPath(opts.endpoint))
     : (opts.auth ?? formPolicyAt(path));
-  const errorPage: ErrorPageFn = (error, formId) =>
+  const errorPage: ErrorPageFn = (error, formId = defaultFormId) =>
     errorRedirect(path, error, formId);
   return gatedPost(policy)((session, form) =>
     handler(form, errorPage, session),
@@ -180,6 +182,17 @@ const formTask = <T>(
     form.getOptionalInt("settingsVersion"),
   );
 
+/** Run a settings task and redirect any lock/version refusal to `errorPage`. */
+const runFormTask = async (
+  taskName: string,
+  form: FormParams,
+  errorPage: ErrorPageFn,
+  work: () => Promise<Response>,
+): Promise<Response> => {
+  const task = await formTask(taskName, form, work);
+  return task.ok ? task.value : errorPage(task.error);
+};
+
 /** Run the save, inside the named settings task when there is one. The result
  *  is the message of a refused save. */
 const runSave = async <T>(
@@ -264,11 +277,11 @@ const isTicked = (form: FormParams, field: string): boolean =>
 const toggleMessage = (label: string, on: boolean): string =>
   `${label} ${on ? "enabled" : "disabled"}`;
 
-const toggleHandler = (cfg: ToggleConfig): SettingsFormHandler =>
+const toggleHandler = ({ label, ...rest }: ToggleConfig): SettingsFormHandler =>
   createSettingsHandler<boolean>({
-    ...withoutLabel(cfg),
-    extract: (form) => isTicked(form, cfg.field),
-    log: (v) => toggleMessage(cfg.label, v),
+    ...rest,
+    extract: (form) => isTicked(form, rest.field),
+    log: (v) => toggleMessage(label, v),
   });
 
 /** Convenience: toggleHandler + route wrapping */
@@ -279,13 +292,6 @@ const settingsToggle: (cfg: ToggleConfig) => RequestRoute =
 
 type FieldConfig = SavableFieldConfig<string> & {
   validate?: ValidateFn<string> | undefined;
-};
-
-const withoutLabel = <T extends { label: string }>(
-  config: T,
-): Omit<T, "label"> => {
-  const { label: _, ...rest } = config;
-  return rest;
 };
 
 // ── Secret field helpers ────────────────────────────────────────────
@@ -371,7 +377,7 @@ export type {
  *  settings-handler tests. Production routes use the wrapped forms below. */
 export {
   createSettingsHandler,
-  formTask,
+  runFormTask,
   saveSecret,
   secretFieldHandler,
   settingsFormRouteHandler,

@@ -10,7 +10,7 @@ import { requireValue } from "#shared/required-value.ts";
 import type { Api } from "#test/blackbox/api.ts";
 import type { App } from "#test/blackbox/driver.ts";
 import { addListing, openApi } from "#test/blackbox/seed.ts";
-import { loggedIn } from "#test/blackbox/settings.ts";
+import { formToken, loggedIn, toggleFeature } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
@@ -47,6 +47,15 @@ const openAdmin = async (): Promise<{ api: Api; owner: App }> => {
   const owner = await loggedIn();
   return { api: await openApi(owner), owner };
 };
+
+const addWebhookListing = (api: Api, name: string, unitPrice: number) =>
+  addListing(api, {
+    fields: "email",
+    max_attendees: 5,
+    name,
+    unit_price: unitPrice,
+    webhook_url: HOOK_URL,
+  });
 
 const lineIndexFor = async (owner: App, listingId: number): Promise<string> => {
   const html = (await owner.get("/admin/attendees/new")).html;
@@ -104,14 +113,8 @@ describeWithEnv(
 
     it("creates silently when notifications is false", async () => {
       using fetched = stubFetch(() => new Response("{}"));
-      const { api } = await openAdmin();
-      const listing = await addListing(api, {
-        fields: "email",
-        max_attendees: 5,
-        name: "Silent Fair",
-        unit_price: 400,
-        webhook_url: HOOK_URL,
-      });
+      const { api, owner } = await openAdmin();
+      const listing = await addWebhookListing(api, "Silent Fair", 400);
 
       const created = await api.post("/api/admin/attendees", {
         email: "silent@example.com",
@@ -124,6 +127,12 @@ describeWithEnv(
       expect(attendee.email_pending).toBe(0);
       expect(webhookCallsTo(fetched.calls, HOOK_URL)).toBe(0);
 
+      await toggleFeature(
+        owner,
+        await formToken(owner),
+        "externalSources",
+        true,
+      );
       const unknownSource = await api.post("/api/admin/attendees", {
         external_id: "EXT-404",
         external_source_id: 999_999,
@@ -139,13 +148,7 @@ describeWithEnv(
     it("refuses an empty add form, flags email on booked rows, and skips email on no-quantity rows", async () => {
       using fetched = stubFetch(() => new Response("{}"));
       const { api, owner } = await openAdmin();
-      const listing = await addListing(api, {
-        fields: "email",
-        max_attendees: 5,
-        name: "Form Fair",
-        unit_price: 500,
-        webhook_url: HOOK_URL,
-      });
+      const listing = await addWebhookListing(api, "Form Fair", 500);
       const index = await lineIndexFor(owner, listing.id);
 
       const empty = await owner.submit("/admin/attendees/new", {

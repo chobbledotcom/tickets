@@ -1,7 +1,6 @@
 import { fieldById } from "#fp";
 import {
   defineAdminRoutes,
-  entityTabHandler,
   entityTabRoutes,
 } from "#routes/admin/route-tables.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
@@ -37,11 +36,12 @@ import {
   type TabDef,
 } from "#routes/admin/entity-pages.ts";
 import { destinationWriteTab } from "#routes/admin/entity-write-tab.ts";
-import { type AuthSession, formPolicyFor } from "#routes/auth.ts";
+import type { AuthSession } from "#routes/auth.ts";
 import { entityFormById } from "#routes/entity.ts";
 import { adminRedirect, htmlResponse, redirect } from "#routes/response.ts";
+import { formPolicyAt } from "#routes/route-gates.ts";
 import { getSearchParam } from "#routes/url.ts";
-import { adminDestinationAt, adminPattern } from "#shared/admin-surface.ts";
+import { adminPattern } from "#shared/admin-surface.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { getFlash } from "#shared/flash-context.ts";
@@ -66,7 +66,7 @@ import {
   getInviteUserForm,
   type InviteUserFormValues,
 } from "#templates/fields/admin.ts";
-import type { LogisticsAgent, User } from "#types";
+import type { User } from "#types";
 
 /** Invite link expiry: 7 days */
 const INVITE_EXPIRY_MS = 7 * DAY_MS;
@@ -100,20 +100,17 @@ const loadAgentNameByIdOrNull = async (): Promise<Map<
 > | null> =>
   canInviteAgent() ? fieldById("name")(await logisticsAgents.getAll()) : null;
 
-/** Resolve the chosen `agentIds` from a form down to the ids that are real
- * logistics agents, dropping anything unknown. */
-const parseAssignedAgentIds = (
-  form: FormParams,
-  agents: LogisticsAgent[],
-): number[] => selectedIdsFromForm(form, "agentIds", agents);
-
 /** Persist a user's logistics-agent links from a submitted form. Only ids
  * that are real assignable agents survive. */
 const saveAgentSelection = async (
   userId: number,
   form: FormParams,
 ): Promise<void> => {
-  const agentIds = parseAssignedAgentIds(form, await logisticsAgents.getAll());
+  const agentIds = selectedIdsFromForm(
+    form,
+    "agentIds",
+    await logisticsAgents.getAll(),
+  );
   await userAgents.setIds(userId, agentIds);
 };
 
@@ -123,11 +120,12 @@ const saveAgentSelection = async (
  */
 const toDisplayUser = async (
   user: User,
-  agentNameById: Map<number, string> | null,
+  resolveAgents: () => Promise<Map<number, string> | null>,
 ): Promise<DisplayUser> => {
   const adminLevel = await decryptAdminLevel(user);
+  const agentNameById = adminLevel === "agent" ? await resolveAgents() : null;
   const agentNames =
-    adminLevel === "agent" && agentNameById
+    agentNameById !== null
       ? (await userAgents.getIds(user.id))
           .map((id) => agentNameById.get(id))
           .filter((name): name is string => name !== undefined)
@@ -155,7 +153,8 @@ const loadDisplayUsers = async (): Promise<DisplayUser[]> => {
     getAllUsers(),
     loadAgentNameByIdOrNull(),
   ]);
-  return Promise.all(users.map((user) => toDisplayUser(user, agentNameById)));
+  const resolveAgents = () => Promise.resolve(agentNameById);
+  return Promise.all(users.map((user) => toDisplayUser(user, resolveAgents)));
 };
 
 /** Render users page with an error message and return an HTML response */
@@ -172,16 +171,10 @@ const usersErrorResponse = async (
     status,
   );
 
-/** Flash notices carried onto the users page. */
-const userPageOpts = (): { error?: string; success?: string } => {
-  const flash = getFlash();
-  return flashProps(flash.error, flash.success);
-};
-
 /** Load and decrypt one user, including assignment names for agent users. */
 const loadDisplayUser = async (id: number): Promise<DisplayUser | null> => {
   const user = await getUserById(id);
-  return user ? toDisplayUser(user, await loadAgentNameByIdOrNull()) : null;
+  return user ? toDisplayUser(user, loadAgentNameByIdOrNull) : null;
 };
 
 const userOverviewTab: TabDef<DisplayUser> = overviewTab([
@@ -201,10 +194,11 @@ const userOverviewTab: TabDef<DisplayUser> = overviewTab([
   ),
 ]);
 
-const userActionsTab: TabDef<DisplayUser> = {
-  ...deleteActionTab("users.delete.submit", "userDelete"),
-  visible: (user, session) => user.id !== session.userId,
-};
+const userActionsTab: TabDef<DisplayUser> = deleteActionTab(
+  "users.delete.submit",
+  "userDelete",
+  (user, session) => user.id !== session.userId,
+);
 
 /** The owner-only user management and agent-assignment page. */
 const userPage: EntityPage<DisplayUser> = defineEntityPage({
@@ -236,7 +230,7 @@ const userPage: EntityPage<DisplayUser> = defineEntityPage({
 
 /** Handle POST /admin/users - create invited user */
 const handleUsersPost = createAuthedFormRoute<InviteUserFormValues>({
-  auth: formPolicyFor(adminDestinationAt("/admin/users")),
+  auth: formPolicyAt("/admin/users"),
   form: {
     validate: (form) => getInviteUserForm(canInviteAgent()).validate(form),
   },
@@ -328,11 +322,13 @@ const pages = recordPages(userRecord, {
       : null,
   deleteSuccessMessage: t("success.user_deleted"),
   renderDelete: adminUserDeletePage,
-  renderListRequest: (users, session, _success, request) =>
-    adminUsersPage(users, session, {
-      ...userPageOpts(),
+  renderListRequest: (users, session, _success, request) => {
+    const flash = getFlash();
+    return adminUsersPage(users, session, {
+      ...flashProps(flash.error, flash.success),
       inviteLink: getSearchParam(request, "invite"),
-    }),
+    });
+  },
   renderNew: async (session, error) =>
     adminUserNewPage(
       session,
@@ -344,7 +340,6 @@ const pages = recordPages(userRecord, {
 export const adminHandlers = defineAdminRoutes({
   ...pages,
   ...entityTabRoutes(adminPattern("user"), userPage),
-  "GET /admin/users/:id/agents": entityTabHandler(userPage, "id", "agents"),
   "POST /admin/users": handleUsersPost,
   "POST /admin/users/:id/agents": handleUserAgentsPost,
 });

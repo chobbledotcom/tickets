@@ -7,7 +7,6 @@ import {
   getItemTargetsForReviewsOnPrimary,
 } from "#db/reviews.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { externalLinkReference } from "#shared/admin-api-external-sources.ts";
 import {
   itemTargetOf,
   type WireItem,
@@ -20,14 +19,14 @@ import {
 } from "#shared/admin-api-reviews.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
 import { reviewRecord } from "#shared/records/reviews.ts";
-import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
+import type { ApiResult, HydratedRows } from "#shared/rest/crud-api-types.ts";
 import { hydrateById } from "#shared/rest/hydrate.ts";
 import { recordApi } from "#shared/rest/record-api.ts";
-import { featureOffMessage } from "#shared/rest/resource-feature.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { okResult } from "#shared/result.ts";
 import type { ReviewInput } from "#shared/reviews/rule.ts";
 import type { Review } from "#shared/reviews/types.ts";
 import type { AdminSession } from "#types";
+import { parseAuthorizedExternalLink } from "./api-external-sources.ts";
 
 const targetsOf = (items: readonly WireItem[] | undefined): ItemLinkTarget[] =>
   (items ?? []).map(itemTargetOf);
@@ -40,36 +39,17 @@ const reviewExtras = (
     items: wireItemTargets(targets ?? []),
   }));
 
-const withExternalLink = (
-  input: ReviewInput,
-  link: { readonly externalId: string; readonly sourceId: number },
-  session?: AdminSession,
-): Result<ReviewInput> => {
-  if (session?.adminLevel !== "owner") {
-    return errorResult(
-      "Only the owner can link a review to an external source.",
-    );
-  }
-  if (!settingsRead.features.externalSources) {
-    return errorResult(featureOffMessage("externalSources"));
-  }
-  return okResult({ ...input, externalLink: link });
-};
-
 const inputForCreate = (
   body: CreateReviewBody,
   _existing: null,
   session?: AdminSession,
-): Result<ReviewInput> => {
+): ApiResult<ReviewInput> => {
   const input = createReviewInput(body, targetsOf(body.items));
-  const link = externalLinkReference({
-    external_id: body.external_id,
-    external_source_id: body.external_source_id,
-  });
+  const link = parseAuthorizedExternalLink(body, session, "review");
   if (!link.ok) return link;
-  return link.value === undefined
-    ? okResult(input)
-    : withExternalLink(input, link.value, session);
+  return okResult(
+    link.value === undefined ? input : { ...input, externalLink: link.value },
+  );
 };
 
 export const reviewApiRoutes = recordApi(reviewRecord, {

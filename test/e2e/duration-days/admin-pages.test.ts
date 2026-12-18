@@ -6,6 +6,7 @@ import {
   expectListingActivityLogLacks,
 } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv, rawListingRange } from "#test-utils/db.ts";
+import { withBookingRangeWriteFault } from "#test-utils/db-fault.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import {
   createDailyTestListing,
@@ -36,6 +37,20 @@ describeWithEnv("e2e: multi-day bookings — admin pages", { db: true }, () => {
       slug: listing.slug,
       thankYouUrl: "https://example.com",
       unitPrice: "0",
+    });
+
+    it("keeps the original length and dates if the range update fails", async () => {
+      const listing = await createDailyTestListing({ durationDays: 2 });
+      await bookAttendee(listing, { date: "2026-09-10", durationDays: 2 });
+      const before = await rawListingRange(listing.id);
+      const path = `/admin/listing/${listing.id}/edit`;
+      const form = dailyEditForm(listing, 4);
+      await expect(
+        withBookingRangeWriteFault(() => adminFormPost(path, form)),
+      ).rejects.toThrow("booking range write refused");
+      expect((await getListingWithCount(listing.id))?.durationDays).toBe(2);
+      expect(await rawListingRange(listing.id)).toEqual(before);
+      await expectListingActivityLogLacks(listing.id, "duration changed");
     });
 
     /**
