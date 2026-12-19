@@ -1,15 +1,21 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { handleRequest } from "#routes";
 import { unzipSync } from "#shared/zip.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectOmitsAll } from "#test-utils/assertions/omissions.ts";
-import { getHeader } from "#test-utils/assertions.ts";
+import { assertJson, getHeader } from "#test-utils/assertions.ts";
 import { configureAppleWallet, generateTestCerts } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts";
+import {
+  createBooking,
+  createTestAttendeeWithToken,
+} from "#test-utils/db-helpers/attendees.ts";
 import { attendeeWithoutBookings } from "#test-utils/db-helpers/booking-shapes.ts";
+import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withEnv } from "#test-utils/env.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import {
   expectMultiTokenPass404,
   expectPassRouteIgnoresNonGet,
@@ -150,12 +156,46 @@ describeWithEnv("wallet route (/wallet/:token)", { db: true }, () => {
     expect(passJson.eventTicket.primaryFields[0]?.value).toBe(listing.name);
   });
 
-  it("pass.json includes webServiceURL and authenticationToken for auto-updates", async () => {
+  it("pass.json includes webServiceURL and unpadded 32-char authenticationToken for new tickets", async () => {
     const token = await walletAliceToken(configureAppleWallet);
     const passJson = await parsePkpassJson(token);
     expect(passJson.webServiceURL).toBe("https://localhost");
-    expect(passJson.authenticationToken).toBe(token.padEnd(16, "-"));
-    expect(passJson.authenticationToken.length).toBeGreaterThanOrEqual(16);
+    expect(passJson.authenticationToken).toBe(token);
+    expect(passJson.authenticationToken).toHaveLength(32);
+  });
+
+  it("pads legacy 10-character ticket tokens to 16 characters in pass.json and resolves them on PassKit refresh", async () => {
+    await configureAppleWallet();
+    const listing = await createTestListing();
+    const legacyToken = "A1B2C3D4E5";
+    const created = await createBooking(listing.id, {
+      ticketToken: legacyToken,
+    });
+    expect(created.status).toBe(201);
+
+    const passJson = await parsePkpassJson(legacyToken);
+    expect(passJson.serialNumber).toBe(legacyToken);
+    expect(passJson.authenticationToken).toBe("A1B2C3D4E5------");
+
+    const registrations = await assertJson(
+      handleRequest(
+        mockRequest("/v1/devices/dev-1/registrations/pass.com.test.tickets", {
+          headers: {
+            Authorization: `ApplePass ${passJson.authenticationToken}`,
+          },
+        }),
+      ),
+      200,
+    );
+    expect(registrations.serialNumbers).toEqual([legacyToken]);
+
+    const refreshed = await awaitTestRequest(
+      `/v1/passes/pass.com.test.tickets/${registrations.serialNumbers[0]}`,
+    );
+    expect(refreshed.status).toBe(200);
+    expect(refreshed.headers.get("Content-Type")).toBe(
+      "application/vnd.apple.pkpass",
+    );
   });
 
   it("returns null for non-GET methods", async () => {
