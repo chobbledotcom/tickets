@@ -57,12 +57,8 @@ type MoveOverloadConflict = v.InferOutput<
   typeof StockLocationOverloadConflictSchema
 >;
 type WireLocationCapacity = v.InferOutput<typeof LocationCapacitySchema>;
-/**
- * @unread-fields schema-driven: Valibot response shape parsed from
- *   `GET /api/admin/warehouse/inspect` by stock-scanner-modes.ts
- */
 type AuditItem = InspectWireLocation["expected_items"][number];
-export type AuditWireItem = Omit<AuditItem, "location_path"> & {
+export type AuditWireItem = Omit<AuditItem, "location_path" | "quantity"> & {
   /** Move and status replies give the location ID but not its path. */
   readonly location_path: string | null;
 };

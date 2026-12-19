@@ -54,15 +54,7 @@ export const updateAuditItem = (
   const expected = inBin && isStockItemOnHand(item);
   const path = typeof source === "object" ? source.path : null;
   const row: AuditWireItem = {
-    ...pick(item, [
-      "id",
-      "location_id",
-      "name",
-      "quantity",
-      "revision",
-      "sku",
-      "status",
-    ]),
+    ...pick(item, ["id", "location_id", "name", "revision", "sku", "status"]),
     location_path: path,
   };
   const update = (rows: AuditWireItem[], keep: boolean) => {
