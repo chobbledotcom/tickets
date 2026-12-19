@@ -13,7 +13,7 @@ Keep #3442 as the reference for the finished behaviour. Do not merge it after th
 | A | Safe changes to bookings, service events and listing dates | Warehouse, new tables or new permissions |
 | B | Safer admin forms, route permissions and record updates | A warehouse rollout |
 | C | Correct counts, kit limits and item edits on the current Warehouse pages | New tables or a change to manual reservations |
-| D | Safe scanner retries and a reliable account of a move | Pools, order assignments or Forecast |
+| D | Safe scanner retries and accurate bin audits | Stored move receipts or a schema change |
 | E | Named holds with an end date and a quantity | An order, a pool or a solver |
 | F | A list of what each order needs, with equipment choices and change warnings | Permission to assign stock |
 | G | Staff can reserve stock, cancel a reservation and transfer a hold | Physical handover or automatic selection |
@@ -99,15 +99,14 @@ Keep the current manual Reserve and Release actions. Do not import `stock_holds`
 
 Prefer C1 over a folder move. For example, `api-stock-links.ts` loses 304 lines while `stock/api-links.ts` gains 303. Review the link policy, not two copies of a route. Keep the parent path when the move adds no value.
 
-## D. Make the current scanner safe to retry
+## D. Keep scanner retries safe and bin audits accurate
 
 | PR | Complete change | Proof before merge | Limit |
 | --- | --- | --- | --- |
-| D1 | In `stock-scanner.ts` and `stock-scanner-api.ts`, give the current action one request identity. Clear cancels the pending UI action and its retry. Distinguish a server error from a lost connection or an invalid reply. | `stock-scanner` and `stock-scanner-receipts`: double tap, late reply after Clear, broken response stream, invalid success body and a safe new scan. | 500 / 0 |
-| D2 | In `scanner-ops.ts`, `tx-writes.ts` and `move-receipt.ts`, save the sealed receipt with the keyed move. Return the recorded outcome, not a reconstruction from the current bin. Add `stock_movements.receipt_json` and its codec here. | `warehouse-move-receipts`, migration and backup tests. Interrupt a kit move, move it again, retry the original key. Check counts, skip reasons, conflicting key use and old movements without receipts. | 900 / MW |
-| D3 | Show the recorded action and current status separately in the scanner. Offer inspection after drift. Refresh the full path on sibling audit rows. Do not remove an item that a replay shows is present. | `stock-scanner-receipts` and `@rule:warehouse.scanner-move-receipts`. Test a renamed parent, a later status change and `legacy_unknown`. Never display an unknown count as zero. | 450 / 0 |
+| D1 (#3530) | Keep one request key through a retry. Clear location discards the retry and ignores late replies. Show the cause of a failed request. | `stock-scanner-retries` and `stock-scanner-browser`: double tap, late reply, broken stream, invalid reply and a new scan. | 500 / 0 |
+| D3 | Use the latest item location and On hand status in Audit. When a scan shows a new path for the same bin, update its heading and rows. Use the item and revision that Move here and Report missing return. | Test a parent location change, an item that changes bins and a status change. Check the audit in Chromium. | 150 / 0 |
 
-D2 is the first schema change. It is independent of the hidden order system. Do not copy the branch migration registry wholesale. D1 must work with the current response before D2 adds receipt evidence.
+**Drop D2.** A lost reply does not justify a stored move receipt. Show the error and let staff retry or inspect the item. Do not port the receipt column, its migration or the receipt display from #3442. D3 uses the current API. E2 is the first planned schema change.
 
 ## E. Replace anonymous manual reservations
 
@@ -197,7 +196,7 @@ The reference `computeStockForecast` calls `planForecastGroups`. Do not copy tha
 | Form, JSON, QR or token | Validate untrusted input with the declared schema. A reviewed value is an expectation, not a live fact. A missing review is not an undated order. | The caller corrects invalid input. A refused command has no effect. |
 | A stale form | Compare intent with the original and live rows. Preserve harmless changes. Show the affected row, the saved facts and the safe proposal. | The operator chooses again. Never put a removed child on a blank peer. |
 | A write race | The primary transaction checks the current role scope, feature, revision, slot and relevant claims. Abort the entire write on a failed guard. | Refresh a conflict. Do not convert a database fault into a stale edit. |
-| A lost response | A keyed command checks the stored identity under current authority. Distinguish the original effect from the current state. | The caller retries the same key and payload. For a revision-only action, read the current row before another action. |
+| A lost response | Show a clear error. A keyed command checks the key under current authority to prevent a duplicate effect. | Retry with the same key and payload. If the action has only a revision guard, check the current record first. |
 | A shortage or uncertain search | Keep an existing claim. Do not infer a handover from free stock. Do not infer shortage from a search limit. | Staff can assign part, choose another item explicitly or wait. Show the gap. |
 | A return or loss | A valid return can exceed a limit. Show the affected locations. A loss needs a separate current confirmation. | Staff move the returned stock or review the loss. A driver cannot confirm a loss. |
 | Exposure of private data | Staff see only authorised orders. Protect names at rest. Do not put a recipient in scanner output, review payloads, logs or tokens. | Recheck permission on POST and replay. Do not show a link that its target refuses. |
@@ -213,7 +212,7 @@ Use `STOCK_ITEM_MACHINE` and `STOCK_ALLOCATION_MACHINE` for the valid transition
 - Each model change includes its registry, guide, observer, negative controls and direct tests. Keep the limits of each claim explicit. See [Model verification](model-verification.md).
 - Put each Cucumber scenario and its steps with the first release that can run it. Keep direct tests for every branch. Do not move all of `warehouse-stock.feature` at once.
 - Update the operator guide, messages, API examples and preview fixture with the corresponding action. Use the same records for the next stack. Test a new preview and another seed on existing data.
-- Do not add effect roots. A owns pure `booking-review.ts` and the listing date rule. D owns `move-receipt.ts`. E owns hold rules and wire schemas. F to J own their pure allocation, forecast and plan rules. Record exact `// effects: pure` changes and imports per PR. Keep database access, clocks and decryption outside those rules.
+- Do not add effect roots. A owns pure `booking-review.ts` and the listing date rule. D uses the current scanner modules. E owns hold rules and wire schemas. F to J own their pure allocation, forecast and plan rules. Record exact `// effects: pure` changes and imports per PR. Keep database access, clocks and decryption outside those rules.
 
 ### Size and release gates
 
@@ -239,4 +238,4 @@ E2, G1, H1 and I4 need a size check **before** a stack starts. For scale, the re
 8. At each stop, compare the reference with the result by behaviour, not file equality. Record each difference as delivered, deliberately omitted with a reason, or still due under a named row. Include shared files that appear in several rows.
 9. Close #3442 without a merge only after the final reconciliation. Link the replacement PRs and the weekend rehearsal. Do not import `plan.txt`, `reply.txt`, local notes or historical mutation runs as product changes. Close the parent issue only when its full scope is complete.
 
-**Approval requested now:** start A1 to A5 only. The next review decides which B changes earn a separate PR. Approval of A does not authorise a schema change, an API removal or a preview reset.
+**Next decision:** approve the upgrade for named holds before the first schema change in E2. D does not need a migration or a preview reset.
