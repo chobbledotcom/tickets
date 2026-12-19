@@ -39,7 +39,7 @@ src/shared/admin-features.ts::featureBySlug~1rzgri8  ?? → || audited:0baf1yb #
 src/shared/admin-surface/definitions.ts::groupDestinations.audience~1c9r0s3  ?? → || audited:1n1qo4p # `object.audience ?? areaAudience`: a declared audience is a readonly array, and an array (even empty) is always truthy, so only undefined reaches the fallback
 src/shared/db/admin-features.ts::requireSettingCondition~0lymkcw  __required_setting_condition__ → "" audited:0twx6hz # the placeholder key is never stored: a failed condition always aborts on its NULL value
 src/shared/db/admin-features.ts::requireSettingCondition~0lymkcw  __required_setting_condition__ → "__required_setting_condition__ mutated" audited:0twx6hz # same as above; no successful statement exposes this key
-src/shared/db/admin-features.ts::usageJsonEntry~1oaokhg  ?? → || audited:0twx6hz # inUseSql: a non-empty SQL string|undefined, so only undefined reaches the fallback
+src/shared/db/admin-features.ts::usageJsonEntry~104o1bm  ?? → || audited:0l8xxu5 # The live hold query and each feature query are SQL objects. Only null selects the fallback with either operator.
 
 # largest-remainder: option hooks are functions when present, so they are
 # truthy; undefined falls through to the same default under `??` and `||`.
