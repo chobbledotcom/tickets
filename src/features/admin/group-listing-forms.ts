@@ -12,9 +12,9 @@ import { getListingsWithCountsByIds } from "#db/listings/records.ts";
 import { compact, mapNotNullish, unique } from "#fp";
 import { t } from "#i18n";
 import { createVerifiedFormRoute } from "#routes/admin/confirmation.ts";
-import { contentRecordPage } from "#routes/admin/content-record.ts";
 import { groupFormPost } from "#routes/admin/group-form-post.ts";
-import { CONTENT_FORM } from "#routes/auth.ts";
+import type { AuthPolicy, AuthSession, SessionGuard } from "#routes/auth.ts";
+import { createIdEntityHandler } from "#routes/entity.ts";
 import {
   errorRedirect,
   htmlResponse,
@@ -175,47 +175,44 @@ export const handleSetGroupListings = membershipRoute({
 
 /** Handle GET /admin/groups/:id/remove-listings — the confirmation page. The
  * Overview form submits its selection here by query string. */
-export const handleRemoveListingsGet = (
-  request: Request,
-  { id }: { id: number },
-): Promise<Response> =>
-  contentRecordPage(request, id, getGroupById, async (group, session) => {
-    const listings = await selectedMembers(
-      new URL(request.url).searchParams.getAll("listingIds"),
-    );
-    if (listings.length === 0) return redirectResponse(groupPathOf(group.id));
-    return htmlResponse(
-      adminGroupRemoveListingsPage({ group, listings }, session),
-    );
-  });
+export const removeListingsGet = (pageGuard: SessionGuard<AuthSession>) =>
+  createIdEntityHandler(getGroupById)(pageGuard)(
+    async (group, session, request) => {
+      const listings = await selectedMembers(
+        new URL(request.url).searchParams.getAll("listingIds"),
+      );
+      if (listings.length === 0) return redirectResponse(groupPathOf(group.id));
+      return htmlResponse(
+        adminGroupRemoveListingsPage({ group, listings }, session),
+      );
+    },
+  );
 
 /** Handle POST /admin/groups/:id/remove-listings — the confirmed removal. */
-export const handleRemoveListingsPost = createVerifiedFormRoute<
-  { id: number },
-  Group
->({
-  actionLabel: "removal",
-  auth: CONTENT_FORM,
-  ...groupConfirmBase(
-    // The mismatch lands the operator back on the group's page: the
-    // confirmation page's state lives in the query string, which an error
-    // redirect drops.
-    ({ id }) => groupPathOf(id),
-  ),
-  onConfirm: async ({ context: group, form }) => {
-    const listingIds = listingIdsFrom(form.getAll("listingIds"));
-    const writeError = await removeListingsFromGroup(listingIds, group.id);
-    if (writeError) {
-      const target = refusedWriteTarget(groupPathOf(group.id), writeError);
-      return errorRedirect(target, writeError);
-    }
-    await logActivity(
-      `${xCount(listingIds.length)} listings removed from group '${group.name}'`,
-    );
-    return redirect(
-      groupPathOf(group.id),
-      t("success.listings_removed_from_group"),
-      true,
-    );
-  },
-});
+export const removeListingsPost = (auth: AuthPolicy<"form">) =>
+  createVerifiedFormRoute<{ id: number }, Group>({
+    actionLabel: "removal",
+    auth,
+    ...groupConfirmBase(
+      // The mismatch lands the operator back on the group's page: the
+      // confirmation page's state lives in the query string, which an error
+      // redirect drops.
+      ({ id }) => groupPathOf(id),
+    ),
+    onConfirm: async ({ context: group, form }) => {
+      const listingIds = listingIdsFrom(form.getAll("listingIds"));
+      const writeError = await removeListingsFromGroup(listingIds, group.id);
+      if (writeError) {
+        const target = refusedWriteTarget(groupPathOf(group.id), writeError);
+        return errorRedirect(target, writeError);
+      }
+      await logActivity(
+        `${xCount(listingIds.length)} listings removed from group '${group.name}'`,
+      );
+      return redirect(
+        groupPathOf(group.id),
+        t("success.listings_removed_from_group"),
+        true,
+      );
+    },
+  });
