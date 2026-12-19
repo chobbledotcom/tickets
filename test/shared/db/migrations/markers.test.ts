@@ -64,6 +64,13 @@ describeWithEnv("db > migrations > markers", { db: true }, () => {
     expect(await settingsValueOrNull(DB_SCHEMA_HASH_KEY)).toBe(SCHEMA_HASH);
   });
 
+  it("labels the newest update with its stored sentence", async () => {
+    const latest = await getDb().execute(
+      sql`SELECT description FROM ${sqlName(SCHEMA_MIGRATIONS_TABLE)} ORDER BY id DESC LIMIT 1`,
+    );
+    expect(latest.rows).toEqual([{ description: LATEST_UPDATE }]);
+  });
+
   it("the applied ids are every migration a fully-migrated database ran", async () => {
     const applied = await getAppliedMigrationIds();
 

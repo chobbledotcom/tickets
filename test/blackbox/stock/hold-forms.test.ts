@@ -74,6 +74,7 @@ describeWithEnv("warehouse hold forms", { db: true }, () => {
   });
 
   it("keeps the name and date after refusals and shows the new batch size before a retry", async () => {
+    using _clock = new FakeTime("2026-12-19T12:00:00Z");
     const { app, api, action, item, path } = await batchPage();
     const correction = await expectRefusedForm(
       app,
@@ -112,6 +113,7 @@ describeWithEnv("warehouse hold forms", { db: true }, () => {
     expectIncludesAll(pageText(recordPanel(held, "Holds")), [
       fields.heldFor,
       "15",
+      "19 December 2026",
       "1 January 2099",
     ]);
   });

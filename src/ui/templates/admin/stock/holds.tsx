@@ -57,6 +57,10 @@ const HoldDetails = ({ hold }: { hold: StockHold }) => (
         { label: t("stock.hold.held_for"), value: hold.heldFor },
         { label: t("stock.item.quantity"), value: hold.quantity },
         {
+          label: t("stock.hold.first_day"),
+          value: formatDateLabel(hold.firstDay),
+        },
+        {
           label: t("stock.hold.last_day"),
           value: formatDateLabel(hold.lastDay),
         },

@@ -130,6 +130,7 @@
   "stock.item.error.has_hold": "This item is on hold. Release the hold or wait until it ends.",
   "stock.hold.heading": "Holds",
   "stock.hold.held_for": "Held for",
+  "stock.hold.first_day": "First day",
   "stock.hold.last_day": "Last day",
   "stock.hold.create": "Place hold",
   "stock.hold.release": "Release hold",

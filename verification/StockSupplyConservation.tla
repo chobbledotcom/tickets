@@ -107,7 +107,13 @@ Observe ==
 
 \* Check the initial states and one step from every state that satisfies
 \* this law. At most one person holds all the units, and all stay on hand.
-Safety == FactDomain /\ onHand \in Capacities /\ Whole(onHand, owner, held) /\ safeSoFar
+Safety ==
+  /\ onHand \in Capacities
+  /\ owner \in (People \cup {""})
+  /\ held \in Capacities
+  /\ safeSoFar = TRUE
+  /\ Whole(onHand, owner, held)
+  /\ FactDomain
 
 \* A command or a clock step can occur. The warehouse can also stay idle.
 Next == Observe \/ UNCHANGED <<onHand, owner, held, safeSoFar>>
