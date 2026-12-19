@@ -112,7 +112,10 @@ export const adminFormattingHelpPage = (adminSession: AdminSession): string =>
   guideShell({
     heading: t("guide.sections.text_formatting"),
     route: "formatting",
-    sections: renderGuideSections([textFormattingSection]),
+    sections: renderGuideSections(
+      [textFormattingSection],
+      adminSurfaceContext(adminSession.adminLevel),
+    ),
     session: adminSession,
     title: t("guide.sections.text_formatting"),
   });
