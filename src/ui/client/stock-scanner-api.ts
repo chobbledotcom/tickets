@@ -33,28 +33,31 @@ import {
 
 const INSPECT_API = "/api/admin/warehouse/inspect";
 
-export type HttpResult = { readonly body: unknown; readonly status: number };
+type Retry = () => Promise<void>;
+type RetryReason = "networkError" | "serverError" | "pageError";
+type HttpResult = {
+  readonly body: unknown;
+  readonly retry: Retry;
+  readonly status: number;
+};
 
-/** One request and its JSON answer, or null when no answer came. A lost
- *  connection and a server fault both give null: the page offers a retry. */
-export const requestJson = async (
+/** A lost reply does not tell us whether the server saved a write. */
+const requestJson = async (
   url: string,
+  retry: Retry,
   init?: RequestInit,
-): Promise<HttpResult | null> => {
-  // A fetch that rejects never reached the server.
+): Promise<HttpResult | RetryReason> => {
   const res = await fetch(url, init).catch(() => null);
-  return res === null || res.status >= 500
-    ? null
-    : { body: parseJsonOrNull(await res.text()), status: res.status };
+  if (res === null) return "networkError";
+  if (res.status >= 500) return "serverError";
+  const text = await res.text().catch(() => null);
+  if (text === null) return "networkError";
+  return { body: parseJsonOrNull(text), retry, status: res.status };
 };
 
 const ApiErrorBodySchema = v.object({ error: v.string() });
 
-export const apiErrorText = (body: unknown, fallback: string): string =>
-  parseOrNull(ApiErrorBodySchema, body)?.error ?? fallback;
-
-export const newIdempotencyKey = (): string =>
-  crypto.randomUUID().replaceAll("-", "");
+const newIdempotencyKey = (): string => crypto.randomUUID().replaceAll("-", "");
 
 export type ScannerState = {
   auditExpected: AuditWireItem[];
@@ -62,7 +65,6 @@ export type ScannerState = {
   auditScanned: AuditWireItem[];
   cameraLoop: QrCameraLoop | null;
   mode: StockScanMode;
-  pendingRetry: (() => Promise<void>) | null;
   putawayTarget: { id: number; path: string } | null;
 };
 
@@ -70,14 +72,11 @@ export type ScannerContext = InspectViewOptions & {
   readonly ambiguousEl: HTMLElement;
   readonly auditClearBtn: HTMLButtonElement;
   readonly auditTargetEl: HTMLElement;
-  readonly clearAmbiguous: () => void;
-  readonly clearRetry: () => void;
   readonly csrfToken: string;
   readonly eventSelect: HTMLSelectElement;
   readonly includeAccessoriesEl: HTMLInputElement;
-  readonly isCurrent: (seq: number) => boolean;
-  readonly nextSeq: () => number;
-  readonly offerRetry: (retry: () => Promise<void>) => void;
+  readonly isCurrent: () => boolean;
+  readonly offerRetry: (retry: Retry, reason: RetryReason) => void;
   readonly panelEl: HTMLElement;
   readonly putawayClearBtn: HTMLButtonElement;
   readonly putawayTargetEl: HTMLElement;
@@ -88,18 +87,17 @@ export type ScannerContext = InspectViewOptions & {
 
 export const sendTracked = async (
   ctx: ScannerContext,
-  call: () => Promise<HttpResult | null>,
-  retry: () => Promise<void>,
-): Promise<(HttpResult & { readonly seq: number }) | null> => {
-  const seq = ctx.nextSeq();
-  ctx.clearRetry();
-  const res = await call();
-  if (!ctx.isCurrent(seq)) return null;
-  if (res === null) {
-    ctx.offerRetry(retry);
+  url: string,
+  retry: Retry,
+  init?: RequestInit,
+): Promise<HttpResult | null> => {
+  const res = await requestJson(url, retry, init);
+  if (!ctx.isCurrent()) return null;
+  if (typeof res === "string") {
+    ctx.offerRetry(retry, res);
     return null;
   }
-  return { ...res, seq };
+  return res;
 };
 
 export const parseOkOrSayError = <Schema extends v.GenericSchema>(
@@ -107,8 +105,13 @@ export const parseOkOrSayError = <Schema extends v.GenericSchema>(
   res: HttpResult,
   schema: Schema,
 ): v.InferOutput<Schema> | null => {
-  if (res.status === 200) return v.parse(schema, res.body);
-  ctx.say(apiErrorText(res.body, ctx.wording.word("pageError")), "error");
+  if (res.status === 200) {
+    const parsed = parseOrNull(schema, res.body);
+    if (parsed === null) ctx.offerRetry(res.retry, "pageError");
+    return parsed;
+  }
+  const error = parseOrNull(ApiErrorBodySchema, res.body)?.error;
+  ctx.say(error ?? ctx.wording.word("pageError"), "error");
   return null;
 };
 
@@ -120,7 +123,7 @@ const fetchInspect = async <Schema extends v.GenericSchema>(
   retry: () => Promise<void>,
 ): Promise<v.InferOutput<Schema> | null> => {
   const url = `${INSPECT_API}?kind=${kind}&id=${id}`;
-  const res = await sendTracked(ctx, () => requestJson(url), retry);
+  const res = await sendTracked(ctx, url, retry);
   return res === null ? null : parseOkOrSayError(ctx, res, schema);
 };
 
@@ -141,23 +144,6 @@ export const inspectLocation = inspectKind(
   "stock_location",
   ScannerInspectLocationSchema,
 );
-
-const postStockItemAction = (
-  ctx: ScannerContext,
-  itemId: number,
-  action: "move" | "transition",
-  body: unknown,
-  retry: () => Promise<void>,
-) =>
-  sendTracked(
-    ctx,
-    () =>
-      requestJson(
-        `/api/admin/stock-items/${itemId}/${action}`,
-        jsonPostInit(ctx.csrfToken, body),
-      ),
-    retry,
-  );
 
 const moveMessage = (
   ctx: ScannerContext,
@@ -191,7 +177,7 @@ const parseOverloadConflict = parseConflict(
   StockLocationOverloadConflictSchema,
 );
 
-export type ItemCommandBase = {
+type ItemCommandBase = {
   idempotencyKey: string;
   itemId: number;
   revision: number;
@@ -214,7 +200,7 @@ type ActionSchema = v.GenericSchema<unknown, { readonly replayed: boolean }>;
 
 type ActionSuccess<Schema extends ActionSchema> = (
   parsed: v.InferOutput<Schema>,
-) => void;
+) => void | Promise<void>;
 
 type ConflictDecision =
   | { readonly kind: "pass" }
@@ -224,14 +210,12 @@ type ConflictDecision =
 type ActionSpec<Schema extends ActionSchema> = {
   readonly fields: Record<string, unknown>;
   readonly formatBanner: (parsed: v.InferOutput<Schema>) => string;
-  readonly onConflict?: (
-    res: HttpResult & { readonly seq: number },
-  ) => Promise<ConflictDecision>;
+  readonly onConflict?: (res: HttpResult) => Promise<ConflictDecision>;
 };
 
 const handleActionResponse = async <Schema extends ActionSchema>(
   ctx: ScannerContext,
-  res: HttpResult & { readonly seq: number },
+  res: HttpResult,
   schema: Schema,
   spec: ActionSpec<Schema>,
   retryWith: (extra: Record<string, unknown>) => Promise<void>,
@@ -245,7 +229,7 @@ const handleActionResponse = async <Schema extends ActionSchema>(
   const parsed = parseOkOrSayError(ctx, res, schema);
   if (parsed === null) return;
   ctx.say(spec.formatBanner(parsed), parsed.replayed ? "warning" : "success");
-  onSuccess?.(parsed);
+  await onSuccess?.(parsed);
 };
 
 const defineItemAction =
@@ -260,14 +244,14 @@ const defineItemAction =
     onSuccess?: ActionSuccess<Schema>,
   ): Promise<void> => {
     const spec = build(ctx, args);
+    const url = `/api/admin/stock-items/${args.itemId}/${action}`;
     const send = async (payload: Record<string, unknown>): Promise<void> => {
-      const res = await postStockItemAction(
+      const res = await sendTracked(
         ctx,
-        args.itemId,
-        action,
-        payload,
-        // recursion-ignore: user-triggered retry button callback
+        url,
+        // recursion-ignore: only the operator can retry
         () => send(payload),
+        jsonPostInit(ctx.csrfToken, payload),
       );
       if (res === null) return;
       await handleActionResponse(
@@ -287,8 +271,7 @@ const defineItemAction =
     });
   };
 
-export type MoveCommandArgs = ItemCommandBase & {
-  allowOverload: boolean;
+type MoveCommandArgs = ItemCommandBase & {
   includeAccessories: boolean;
   locationId: number;
   locationPath: string;
@@ -299,7 +282,7 @@ export const runMove = defineItemAction(
   ScannerMoveResponseSchema,
   (ctx, args: MoveCommandArgs) => ({
     fields: {
-      allow_overload: args.allowOverload,
+      allow_overload: false,
       include_accessories: args.includeAccessories,
       location_id: args.locationId,
     },
@@ -315,14 +298,14 @@ export const runMove = defineItemAction(
           path: overload.overload.location_path,
         }),
       );
-      return ctx.isCurrent(res.seq) && confirmed
+      return ctx.isCurrent() && confirmed
         ? { fields: { allow_overload: true }, kind: "retry" }
         : { kind: "stop" };
     },
   }),
 );
 
-export type TransitionCommandArgs = ItemCommandBase & { event: string };
+type TransitionCommandArgs = ItemCommandBase & { event: string };
 
 export const runTransition = defineItemAction(
   "transition",
