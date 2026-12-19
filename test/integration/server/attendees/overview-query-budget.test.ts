@@ -90,10 +90,9 @@ describeWithEnv(
       const allSql = seen.join("\n");
       const batches = seen.filter((entry) => entry.startsWith("batch["));
 
-      // Round trips for steady-state Overview with previous bookings:
-      // preamble (settings_version + session) + 3 batched round trips (core, overview, previous bookings).
-      expect(batches).toHaveLength(3);
-      expect(seen.length).toBeLessThanOrEqual(7);
+      // One batch each for access, the record, the overview and past orders.
+      expect(batches).toHaveLength(4);
+      expect(seen.length).toBeLessThanOrEqual(6);
 
       // Must not scan the full listings catalog on Overview.
       assert(!allSql.includes("FROM listings AS listing ORDER BY"));

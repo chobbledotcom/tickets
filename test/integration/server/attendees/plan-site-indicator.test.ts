@@ -131,7 +131,7 @@ const detailReadsOfAttendeesPage = async (): Promise<number> =>
   (await readsOfPage(() => pageText("/admin/attendees"), "pii_blob")).reads;
 
 const referenceReadsOfRoster = (read: () => Promise<string>) =>
-  readsOfPage(read, "SELECT DISTINCT attendee_id FROM processed_payments", 5);
+  readsOfPage(read, "SELECT DISTINCT attendee_id FROM processed_payments", 4);
 
 /** A paid plan sale: its payment reference (empty for none), what happens
  * after the sale, and whether the attendee page warns. A sale with no

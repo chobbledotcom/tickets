@@ -11,6 +11,7 @@
  */
 
 import type { QueryLogState } from "#db/query-log-read.ts";
+import type { SessionWithUser } from "#db/sessions.ts";
 import type { AuditState } from "#db/settings-audit.ts";
 import type { FlashStore } from "#shared/flash-context.ts";
 import type { SavedFormState } from "#shared/forms/saved-data.ts";
@@ -52,6 +53,12 @@ export type RequestStore = {
   /** The flash message, allocated when middleware populates it
    * (src/shared/flash-context.ts). */
   flash?: FlashStore;
+  /** An unverified lookup. The final domain selects the cookie for auth. */
+  adminSessionLookup?: {
+    cookieName: string;
+    token: string;
+    found: SessionWithUser | null;
+  };
   /** Session memoisation, allocated when the session resolves
    * (src/shared/session-context.ts). */
   session?: SessionState;

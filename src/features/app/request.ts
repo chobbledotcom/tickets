@@ -76,9 +76,9 @@ import { defineAppRoute, routeMainApp, servesBodyRequests } from "./routes.ts";
 import {
   bufferRequestIfNeeded,
   ensureCustomCssResponse,
+  isAdminPageRequest,
   isSetupPath,
   runOrganicMaintenanceWhenDue,
-  shouldLogQueries,
   shouldPrefetchSettings,
   trackingRedirectLocation,
 } from "./rules.ts";
@@ -129,12 +129,21 @@ const migrationPage = async (): Promise<Response> => {
   return migrationInProgressResponse();
 };
 
+// Keep the admin route registry off the public cold path.
+const loadAdminOpener = once(async () => {
+  const { adminSettingsLoaderOrNull } = await import("#routes/admin/index.ts");
+  return adminSettingsLoaderOrNull;
+});
+
 const initializeDatabaseForPath = async (
   path: string,
   keys: readonly string[],
+  batchVersion: boolean,
 ): Promise<Response | ReadonlyMap<string, string> | undefined> => {
   const publicRender = publicPageCache() !== undefined;
-  if (!publicRender && shouldPrefetchSettings(path)) settings.prefetchVersion();
+  if (!publicRender && !batchVersion && shouldPrefetchSettings(path)) {
+    settings.prefetchVersion();
+  }
   try {
     // Static routes do not need the migration modules.
     const { initDb } = await import("#db/migrations.ts");
@@ -303,10 +312,19 @@ const runRequestPipeline: RequestStep<PipelineResult> = async (
   }
 
   const keys = settingsForPath(path);
-  const boot = await initializeDatabaseForPath(path, keys);
+  const adminPage = isAdminPageRequest(method, getPrefix(path));
+  const adminLoader = adminPage
+    ? (await loadAdminOpener())(bufferedRequest, path)
+    : null;
+  const boot = await initializeDatabaseForPath(
+    path,
+    keys,
+    adminLoader !== null,
+  );
   if (boot instanceof Response) return { maintain: false, response: boot };
-  if (shouldLogQueries(method, getPrefix(path))) enableQueryLog();
-  await settings.loadKeys(keys, boot);
+  if (adminPage) enableQueryLog();
+  const loadKeys = adminLoader ?? settings.loadKeys;
+  await loadKeys(keys, boot);
   loadEffectiveDomain(url);
 
   if (!isValidContentType(bufferedRequest, path)) {

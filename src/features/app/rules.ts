@@ -21,8 +21,8 @@ export const bufferRequestIfNeeded: RequestTransform = (request) =>
     ? bufferRequestBody(request)
     : Promise.resolve(request);
 
-/** Whether this request records SQL for the admin debug footer. */
-export const shouldLogQueries = (method: string, prefix: string): boolean =>
+/** Admin pages share the first database call and record SQL for the footer. */
+export const isAdminPageRequest = (method: string, prefix: string): boolean =>
   method === "GET" && prefix === "admin";
 
 const ORGANIC_MAINTENANCE_THROTTLE_MS = 60_000;
