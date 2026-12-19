@@ -18,6 +18,7 @@ import {
   type TxScope,
   withTransaction,
 } from "#db/client.ts";
+import { projectPageRows } from "#db/fill-together.ts";
 import { membershipDiff } from "#db/groups/statements.ts";
 import { defineOrderedCollection } from "#db/ordered-collection.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
@@ -27,7 +28,14 @@ import { readForIds } from "#db/rows-for-ids.ts";
 import { equal, wholeCondition } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { sql, sqlList, sqlName, sqlRows } from "#db/sql.ts";
+import {
+  type RowsStatement,
+  sql,
+  sqlList,
+  sqlName,
+  sqlRows,
+  typedSql,
+} from "#db/sql.ts";
 import { byHashedKey, sluggedRowCache } from "#db/table-cache.ts";
 import { missingIdsInTableTx, refuseTheWriteOn } from "#db/transaction.ts";
 import { deleteFrom } from "#db/write.ts";
@@ -218,14 +226,12 @@ const defineCategoryLinkTable = (
     return new Map(ids.map((id) => [id, categoriesOf(id)]));
   };
 
-  const counts = async (): Promise<Map<number, number>> =>
-    numericPairs(
-      await queryAll<{ category_id: number; item_count: number }>(
-        sql`SELECT ${categorySql} AS category_id, COUNT(*) AS item_count
-              FROM ${tableSql} GROUP BY ${categorySql}`,
-      ),
-      "item_count",
-    );
+  const counts = typedSql<
+    RowsStatement<{ category_id: number; item_count: number }>
+  >(
+    sql`SELECT ${categorySql} AS category_id, COUNT(*) AS item_count
+          FROM ${tableSql} GROUP BY ${categorySql}`,
+  );
 
   const maxSortOrderByCategoryTx = async (
     tx: TxScope,
@@ -292,7 +298,8 @@ const defineCategoryLinkTable = (
     categoryIdsByItems,
     categoryIdsForItem: async (id: number) =>
       requiredMapValue(await categoryIdsByItems([id]), id),
-    counts,
+    countsPart: () =>
+      projectPageRows(counts, (rows) => numericPairs(rows, "item_count")),
     itemsQuery: (ids: readonly number[]) => selectByIds("categoryId", ids),
     setCategoryItemsTx: sync(
       "categoryId",
