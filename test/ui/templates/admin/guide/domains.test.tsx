@@ -3,27 +3,16 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { formatBytes } from "#shared/format-units.ts";
 import { MAX_IMAGE_SIZE } from "#shared/limits.ts";
-import {
-  type GuideHostConfig,
-  renderGuideSections,
-} from "#templates/admin/guide/components.tsx";
+import { renderGuideSections } from "#templates/admin/guide/components.tsx";
 import { domainsSections } from "#templates/admin/guide/domains.tsx";
+import { surfaceCtx } from "#test-utils/admin-surface.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
-const hostConfig = (
-  overrides: Partial<GuideHostConfig> = {},
-): GuideHostConfig => ({
-  builderEnabled: true,
-  hostAppleWalletPassTypeId: null,
-  hostEmailFromAddress: null,
-  hostEmailProvider: null,
-  hostGoogleWalletIssuerId: null,
-  ...overrides,
-});
+const builderOwner = surfaceCtx("owner", false, "builder");
 
 describe("guide domains sections", () => {
   it("pins every section, its title key, and its entries in order", () => {
-    const described = domainsSections(hostConfig()).map(
+    const described = domainsSections(builderOwner).map(
       ({ entries, id, titleKey }) => ({
         entries: entries.map((entry) =>
           typeof entry === "string"
@@ -88,10 +77,22 @@ describe("guide domains sections", () => {
   });
 
   it("drops the built-sites section when the builder is off", () => {
-    const ids = domainsSections(hostConfig({ builderEnabled: false })).map(
-      ({ id }) => id,
-    );
+    const ids = domainsSections(surfaceCtx("owner", false)).map(({ id }) => id);
     expect(ids).toEqual(["host-subdomain", "custom-domain", "settings"]);
+  });
+
+  it("derives available_settings links for allowed pages while explaining disabled features as plain text", () => {
+    const owner = surfaceCtx("owner", false, "warehouse");
+    const html = String(renderGuideSections(domainsSections(owner), owner));
+    expectIncludesAll(html, [
+      '<a href="/admin/settings/account">Account</a>',
+      '<a href="/admin/settings/warehouse">Warehouse</a>',
+      "(when Warehouse is on)",
+      "(when offered by your host)",
+      "Attributes — Create reusable details to attach to listings (when Attributes is on)",
+    ]);
+    assert(!html.includes('href="/admin/attributes"'));
+    assert(!html.includes('href="/admin/settings/domains"'));
   });
 });
 
@@ -131,7 +132,7 @@ it("the custom-domain answer notes when its section is absent", () => {
 });
 
 it("the out-of-stock answer gates its promises on an email provider", () => {
-  const html = String(renderGuideSections(domainsSections(hostConfig())));
+  const html = String(renderGuideSections(domainsSections(builderOwner)));
   assertStringIncludes(html, "When email is set up");
   // The Built Sites page is owner-only, so the answer must not link it.
   assert(!html.includes('href="/admin/built-sites"'));

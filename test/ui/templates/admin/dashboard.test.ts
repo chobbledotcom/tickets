@@ -11,6 +11,7 @@ import {
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withEnv } from "#test-utils/env.ts";
 import { testAttendee, testListingWithCount } from "#test-utils/factories.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
@@ -42,6 +43,13 @@ describe("adminDashboardPage", () => {
       'href="/admin/attendees/new"',
       "Add Customer",
     ]);
+  });
+
+  it("hides dashboard quick actions in read-only mode", () => {
+    using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
+    const html = adminDashboardPage([], OWNER_SESSION);
+    assert(!html.includes('href="/admin/listing/new"'));
+    assert(!html.includes('href="/admin/attendees/new"'));
   });
 
   it("does not render the multi-booking link builder", () => {

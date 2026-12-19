@@ -14,14 +14,22 @@ import type {
   AdminDestinationId,
   AdminRecordDestinationId,
 } from "#shared/admin-surface/ids.ts";
+import {
+  SETTINGS_PAGES,
+  type SettingsPageKey,
+  settingsDestinationId,
+} from "#shared/settings/pages.ts";
 import type { AdminLevel } from "#types";
 
 export type AdminNavEntry = {
   readonly children: readonly AdminNavEntry[];
   readonly id: AdminDestinationId;
   readonly labelKey: string;
-  readonly summaryKey?: string;
   readonly visible?: (ctx: AdminSurfaceContext) => boolean;
+};
+
+export type SettingsNavEntry = AdminNavEntry & {
+  readonly summaryKey: string;
 };
 
 export interface AdminSectionDef extends AdminNavEntry {
@@ -35,12 +43,12 @@ export interface AdminSectionDef extends AdminNavEntry {
   >;
 }
 
+type NavLinkOptions = Partial<Pick<AdminNavEntry, "children" | "visible">>;
+
 const navLink = (
   id: AdminDestinationId,
   labelKey: string,
-  options: Partial<
-    Pick<AdminNavEntry, "children" | "summaryKey" | "visible">
-  > = {},
+  options: NavLinkOptions = {},
 ): AdminNavEntry => ({ children: [], id, labelKey, ...options });
 
 const navLinks = map(([id, labelKey]: readonly [AdminDestinationId, string]) =>
@@ -54,8 +62,13 @@ const settingsLink = (
   id: AdminDestinationId,
   labelKey: string,
   summaryKey: string,
-  options: Partial<Pick<AdminNavEntry, "children" | "visible">> = {},
-): AdminNavEntry => navLink(id, labelKey, { ...options, summaryKey });
+  options: NavLinkOptions = {},
+): SettingsNavEntry => ({ ...navLink(id, labelKey, options), summaryKey });
+
+const settingsPageLink = (key: SettingsPageKey): SettingsNavEntry => {
+  const { labelKey, summaryKey } = SETTINGS_PAGES[key];
+  return settingsLink(settingsDestinationId(key), labelKey, summaryKey);
+};
 
 const section = (
   id: AdminDestinationId,
@@ -65,6 +78,51 @@ const section = (
     Pick<AdminSectionDef, "detail" | "landingFor" | "visible">
   > = {},
 ): AdminSectionDef => ({ children, id, labelKey, ...options });
+
+/** Flat alphabetical list of settings pages, with Advanced pinned at the end.
+ *  Shared by the sidebar nav, `/admin/settings`, and the guide overview. */
+/* jscpd:ignore-start -- declarative settings navigation list */
+export const SETTINGS_NAV_ENTRIES: readonly SettingsNavEntry[] = [
+  settingsPageLink("account"),
+  settingsPageLink("appearance"),
+  settingsLink(
+    "attributes",
+    "nav.sub.attributes",
+    "settings.summary.attributes",
+    { children: [addLink("attributeNew")] },
+  ),
+  settingsLink("backup", "nav.sub.backups", "settings.summary.backups"),
+  settingsPageLink("domains"),
+  settingsPageLink("emails"),
+  settingsPageLink("embeds"),
+  settingsLink(
+    "externalSources",
+    "nav.sub.external_sources",
+    "settings.summary.external_sources",
+  ),
+  settingsPageLink("features"),
+  settingsLink("holidays", "nav.sub.holidays", "settings.summary.holidays"),
+  settingsLink(
+    "listingDefaults",
+    "nav.sub.listing_defaults",
+    "settings.summary.listing_defaults",
+  ),
+  settingsLink("logistics", "terms.logistics", "settings.summary.logistics"),
+  settingsPageLink("payment"),
+  settingsLink("privacy", "nav.sub.privacy", "settings.summary.privacy"),
+  settingsPageLink("promoteChobbleTickets"),
+  settingsLink("questions", "nav.sub.questions", "settings.summary.questions", {
+    children: [addLink("questionNew")],
+  }),
+  settingsLink("redirects", "nav.sub.redirects", "settings.summary.redirects", {
+    children: [addLink("redirectNew")],
+  }),
+  settingsLink("statuses", "nav.sub.statuses", "settings.summary.statuses"),
+  settingsPageLink("terms"),
+  settingsPageLink("warehouse"),
+  settingsPageLink("advanced"),
+];
+/* jscpd:ignore-end */
 
 /** Diagnostic pages linked at the foot of `/admin/settings`, outside the nav. */
 export const SETTINGS_FOOTER_LINKS: readonly AdminNavEntry[] = [
@@ -138,87 +196,7 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
     ]),
   ),
   section("builtSites", "nav.built_sites", [], { detail: "builtSite" }),
-  // Flat alphabetical list of settings pages, with Advanced pinned at the end.
-  /* jscpd:ignore-start -- declarative settings navigation list */
-  section("settings", "nav.settings", [
-    settingsLink(
-      "settingsAccount",
-      "nav.sub.account",
-      "settings.summary.account",
-    ),
-    settingsLink(
-      "settingsAppearance",
-      "nav.sub.appearance",
-      "settings.summary.appearance",
-    ),
-    settingsLink(
-      "attributes",
-      "nav.sub.attributes",
-      "settings.summary.attributes",
-      { children: [addLink("attributeNew")] },
-    ),
-    settingsLink("backup", "nav.sub.backups", "settings.summary.backups"),
-    settingsLink(
-      "settingsDomains",
-      "nav.sub.domains",
-      "settings.summary.domains",
-    ),
-    settingsLink("settingsEmails", "nav.sub.emails", "settings.summary.emails"),
-    settingsLink("settingsEmbeds", "nav.sub.embeds", "settings.summary.embeds"),
-    settingsLink(
-      "externalSources",
-      "nav.sub.external_sources",
-      "settings.summary.external_sources",
-    ),
-    settingsLink(
-      "settingsFeatures",
-      "nav.sub.features",
-      "settings.summary.features",
-    ),
-    settingsLink("holidays", "nav.sub.holidays", "settings.summary.holidays"),
-    settingsLink(
-      "listingDefaults",
-      "nav.sub.listing_defaults",
-      "settings.summary.listing_defaults",
-    ),
-    settingsLink("logistics", "terms.logistics", "settings.summary.logistics"),
-    settingsLink(
-      "settingsPayment",
-      "nav.sub.payment",
-      "settings.summary.payment",
-    ),
-    settingsLink("privacy", "nav.sub.privacy", "settings.summary.privacy"),
-    settingsLink(
-      "settingsPromoteChobbleTickets",
-      "nav.sub.promote",
-      "settings.summary.promote",
-    ),
-    settingsLink(
-      "questions",
-      "nav.sub.questions",
-      "settings.summary.questions",
-      { children: [addLink("questionNew")] },
-    ),
-    settingsLink(
-      "redirects",
-      "nav.sub.redirects",
-      "settings.summary.redirects",
-      { children: [addLink("redirectNew")] },
-    ),
-    settingsLink("statuses", "nav.sub.statuses", "settings.summary.statuses"),
-    settingsLink("settingsTerms", "nav.sub.terms", "settings.summary.terms"),
-    settingsLink(
-      "settingsWarehouse",
-      "nav.warehouse",
-      "settings.summary.warehouse",
-    ),
-    settingsLink(
-      "settingsAdvanced",
-      "nav.sub.advanced",
-      "settings.summary.advanced",
-    ),
-  ]),
-  /* jscpd:ignore-end */
+  section("settings", "nav.settings", SETTINGS_NAV_ENTRIES),
   section("guide", "nav.guide", [navLink("support", "nav.support")]),
 ];
 

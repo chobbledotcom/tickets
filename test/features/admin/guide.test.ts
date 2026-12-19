@@ -37,7 +37,7 @@ describeWithEnv("admin guide routes", { db: true }, () => {
       '<h3 id="tax">Tax</h3>',
       '<a href="/admin/settings/payment#settings-tax">Settings &rarr; Payment</a> and find <strong>Tax</strong>',
       '<h3 id="external-sources">External sources</h3>',
-      "External sources — private directory",
+      "External sources — View a private list",
       "<code>https://diary.example/events/{external_id}</code>",
       '<h3 id="admin-api">Admin API</h3>',
     ]);

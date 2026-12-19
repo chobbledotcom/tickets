@@ -176,6 +176,12 @@ export type AdminPageFormPart = {
 /** Page body markup, or a builder that reads the page's resolved surface. */
 export type SurfaceBody = Child | ((surface: AdminSurfaceContext) => Child);
 
+/** Resolve a static child or a per-render surface callback. */
+export const resolveSurfaceBody = (
+  body: SurfaceBody,
+  surface: AdminSurfaceContext,
+): Child => (typeof body === "function" ? body(surface) : body);
+
 /** What it takes to open an admin page: the shell fields every page sets,
  *  plus at most one of `list`, `form`, or `body`. Staff pages (the run
  *  sheet, the logout page) set `staff` instead. Staff pages render through
@@ -309,7 +315,7 @@ const specBody = <TItem, TContext>(
     );
   }
   if (spec.list !== undefined) return listBody(spec.list, surface);
-  return typeof spec.body === "function" ? spec.body(surface) : spec.body;
+  return resolveSurfaceBody(spec.body, surface);
 };
 
 /** Open an admin page from its spec — the one render function every admin

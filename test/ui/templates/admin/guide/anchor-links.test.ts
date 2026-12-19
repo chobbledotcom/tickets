@@ -6,6 +6,7 @@ import {
   renderGuideSections,
 } from "#templates/admin/guide/components.tsx";
 import { guideSections } from "#templates/admin/guide.tsx";
+import { surfaceCtx } from "#test-utils/admin-surface.ts";
 import { walkSourceFiles } from "#test-utils/walk-src.ts";
 
 /**
@@ -26,16 +27,10 @@ const PENDING_SECTIONS = new Set<string>([]);
 const SRC_DIR = "src";
 const ANCHOR = /\/admin\/guide#([a-z0-9_-]+)/g;
 
-/** Every section id the guide renders (Built Sites included via builderEnabled),
+/** Every section id the guide renders (Built Sites included via builder),
  * matching the fixture `guide-schema.test.ts` uses. */
 const sections = (): GuideSection[] =>
-  guideSections({
-    builderEnabled: true,
-    hostAppleWalletPassTypeId: null,
-    hostEmailFromAddress: null,
-    hostEmailProvider: null,
-    hostGoogleWalletIssuerId: null,
-  });
+  guideSections(undefined, surfaceCtx("owner", false, "builder"));
 
 const sectionIds = (): Set<string> =>
   new Set(
