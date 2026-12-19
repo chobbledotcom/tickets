@@ -134,8 +134,8 @@ export const kitReadinessFor = (
   const countKit = kitPartsFor(links);
   return mapById(({ id: rootId }: { id: number }): KitReadinessKind => {
     const demand = countKit(rootId);
-    if (demand.size === 0) return "no_accessories";
-    for (const [id, { required }] of demand) {
+    if (demand.length === 0) return "no_accessories";
+    for (const { id, required } of demand) {
       const item = requiredMapValue(accessories, id);
       if (required === 0) continue;
       if (required > (kitQuantityOrNull(item, reservedCountsAsReady) ?? 0)) {
@@ -213,7 +213,7 @@ export const kitRollupFor = (
   const root = itemsById.get(rootId);
   if (root === undefined) return EMPTY_KIT_ROLLUP;
   const demand = kitPartsFor(links)(rootId);
-  const members = Array.from(demand, ([id, { all, required }]) => ({
+  const members = demand.map(({ id, all, required }) => ({
     item: requiredMapValue(itemsById, id),
     quantity: all,
     required,
