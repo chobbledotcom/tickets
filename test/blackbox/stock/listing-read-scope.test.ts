@@ -1,6 +1,8 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
+import { addBooking } from "#test/blackbox/seed.ts";
+import { placeHold } from "#test/blackbox/stock/holds.ts";
 import {
   addBulkItem,
   addItem,
@@ -13,8 +15,62 @@ import {
 import { addLocation } from "#test/blackbox/stock/locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
+import { recordQueries } from "#test-utils/record-queries.ts";
 
 describeWithEnv("blackbox > stock page reads", { db: true }, () => {
+  it("reads only the order kit labels in one batch, without hold names", async () => {
+    const room = await stockRoomWithListing("Other show");
+    const { api, app, listing } = room;
+    const order = await addBooking(api, listing, { name: "Robin" });
+    const main = await addItem(api, itemBody(room));
+    const part = await addBulkItem(room, { description: "Private cable note" });
+    const spare = await addBulkItem(room, { name: "Spare", sku: "SPARE" });
+    const other = await addBulkItem(room, { name: "Other kit", sku: "OTHER" });
+    for (const [item, target] of [
+      [main, listing],
+      [other, room.secondListing],
+    ] as const) {
+      const linked = await api.post(`${PATH}/${item.id}/listings`, {
+        listing_id: target.id,
+      });
+      expect(linked.status).toBe(201);
+    }
+    for (const accessory of [part, spare]) {
+      const linked = await api.post(`${PATH}/${main.id}/accessories`, {
+        accessory_item_id: accessory.id,
+        required_in_kit: accessory === part,
+      });
+      expect(linked.status).toBe(201);
+    }
+    await placeHold(api, part, "Private recipient");
+    const path = `/admin/attendees/${order}`;
+    const stockReads = async (url: string) => {
+      const queries: string[] = [];
+      const restore = recordQueries(queries);
+      try {
+        const page = await app.get(url);
+        expect(page.status).toBe(200);
+        return queries.filter((sql) => sql.includes("stock_item"));
+      } finally {
+        restore();
+      }
+    };
+    expect(await stockReads(path)).toEqual([]);
+    using decoded = spy(TextDecoder.prototype, "decode");
+    expect(await stockReads(`${path}/stock`)).toHaveLength(1);
+    const opened = decoded.calls.map((call) => call.returned);
+    expect(opened).toContain(main.sku);
+    expect(opened).toContain(part.sku);
+    for (const secret of [
+      spare.sku,
+      other.name,
+      part.description,
+      "Private recipient",
+    ]) {
+      expect(opened).not.toContain(secret);
+    }
+  });
+
   it("opens location paths for the filter bar without opening location notes", async () => {
     const room = await stockRoomWithListing("Weekend hire");
     const unused = await addLocation(room.api, ["bin", "EMPTY"], {

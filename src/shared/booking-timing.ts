@@ -17,6 +17,13 @@ export const parseBookingDays = (raw: string): number | null => {
   return trimmed === "" ? 1 : parseOrNull(BookingDaysSchema, trimmed);
 };
 
+/** The date of a fixed listing or the range that the customer booked. */
+export type BookingPeriod = {
+  readonly date: string;
+  readonly startAt: string | null;
+  readonly endAt: string | null;
+};
+
 type Timing = { readonly startDate: string; readonly dayCount: number };
 export type SharedDates = Timing & { readonly hasMixedTimings: boolean };
 

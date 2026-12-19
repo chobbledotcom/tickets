@@ -8,23 +8,14 @@ import { compact, sumOf, unique } from "#fp";
 import { t } from "#i18n";
 import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
 import {
-  formatRecordBookingRange,
-  formatRecordDate,
-} from "#shared/date-labels.ts";
-import { CheckinTriggerButton } from "#templates/admin/attendee-detail.tsx";
+  bookingDateLabelOrNull,
+  CheckinTriggerButton,
+} from "#templates/admin/attendee-detail.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
-
-/** Format one booking line's date or range, or null when the listing has none. */
-const bookingDateLabel = (booking: AttendeeBooking): string | null =>
-  booking.startAt
-    ? formatRecordBookingRange(booking.startAt, booking.endAt)
-    : booking.date
-      ? formatRecordDate(booking.date)
-      : null;
 
 /** Collect every unique date label across folded sibling lines for one listing. */
 const datesForListing = (rows: readonly AttendeeBooking[]): string =>
-  unique(compact(rows.map(bookingDateLabel))).join(", ");
+  unique(compact(rows.map(bookingDateLabelOrNull))).join(", ");
 
 /** One check-in row per listing, with sibling lines for the same listing
  * folded into one count and all booked dates kept visible. */
