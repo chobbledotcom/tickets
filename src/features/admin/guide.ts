@@ -7,7 +7,6 @@ import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import { guardedDestinationRoutes } from "#routes/route-gates.ts";
-import { isBuilderEnabled } from "#shared/config.ts";
 import { EMAIL_PROVIDER_LABELS, hostEmail } from "#shared/email.ts";
 import {
   adminFormattingHelpPage,
@@ -17,7 +16,6 @@ import {
 const renderAdminGuide = (session: AuthSession) => {
   const hostEmailConfig = hostEmail.getHostConfig();
   return adminGuidePage(session, {
-    builderEnabled: isBuilderEnabled(),
     hostAppleWalletPassTypeId:
       settingsRead.appleWallet.hostConfig?.passTypeId ?? null,
     hostEmailFromAddress: hostEmailConfig?.fromAddress ?? null,

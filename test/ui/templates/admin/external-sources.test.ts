@@ -83,12 +83,16 @@ describeWithEnv("external sources page", { encryptionKey: true }, () => {
         links: [
           link({ id: 2, linkId: 3, linkType: "attendee" }),
           link({ id: 3, linkId: 4, linkType: "group" }),
+          link({ id: 4, linkId: 5, linkType: "review" }),
         ],
         source,
       },
     ]);
     assertStringIncludes(html, '<a href="/admin/attendees/3">Customer 3</a>');
     assertStringIncludes(html, '<a href="/admin/groups/4">Group 4</a>');
+    // Review edit links require Site to be enabled.
+    assertStringIncludes(html, "Review 5");
+    assert(!html.includes('href="/admin/site/reviews/5/edit"'));
   });
 
   it("says when the directory holds no sources", () => {

@@ -11,11 +11,7 @@ import type { Holiday } from "#db/holidays.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
-import {
-  adminDestinationAllowed,
-  adminPath,
-  adminPattern,
-} from "#shared/admin-surface.ts";
+import { adminDestinationAllowed, adminPath } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
 import { entityToFieldValues } from "#shared/forms/values.ts";
@@ -26,12 +22,11 @@ import { recordEditPanel } from "#templates/admin/admin-page.tsx";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import { fieldTableColumns } from "#templates/admin/field-columns.tsx";
-import { catalogParagraph } from "#templates/admin/resource-pages.tsx";
-import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import {
-  renderListPartTable,
-  renderTable,
-} from "#templates/components/table.tsx";
+  InlineCreateForm,
+  settingsListTable,
+} from "#templates/admin/settings/page-shell.tsx";
+import { renderTable } from "#templates/components/table.tsx";
 import { getHolidayForm } from "#templates/fields/admin.ts";
 import type { AdminSession } from "#types";
 
@@ -106,24 +101,16 @@ export const holidayPages = {
     renderAdminPageSpec({
       body: (surface) => (
         <>
-          {!surface.isReadOnly ? (
-            <AdminSaveForm
-              action={adminPattern("holidays")}
-              legend={t("holidays.add.heading")}
-              submitIcon="plus"
-              submitLabel={t("holidays.add.submit")}
-            >
-              <Raw html={getHolidayForm().render(values?.toRenderValues())} />
-            </AdminSaveForm>
-          ) : null}
-          {holidays.length === 0
-            ? catalogParagraph("holidays.no_holidays")
-            : renderListPartTable(
-                holidayColumns(surface),
-                holidays,
-                undefined,
-                undefined,
-              )}
+          <InlineCreateForm
+            action="holidays"
+            resource="holidays"
+            surface={surface}
+          >
+            <Raw html={getHolidayForm().render(values?.toRenderValues())} />
+          </InlineCreateForm>
+          {settingsListTable(holidays, holidayColumns(surface), {
+            emptyKey: "holidays.no_holidays",
+          })}
         </>
       ),
       flash: { error, success },

@@ -9,6 +9,11 @@ import { filter, joinStrings, map, pipe, unique } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
+import type { AdminStaticDestinationId } from "#shared/admin-surface/ids.ts";
+import {
+  adminDestinationAllowed,
+  adminPattern,
+} from "#shared/admin-surface.ts";
 import { groupAttendeeRows } from "#shared/attendee-table-rows.ts";
 import {
   type AttributeFilterGroup,
@@ -50,7 +55,7 @@ import {
 import { upcomingServicingSection } from "#templates/admin/servicing-events.tsx";
 import { HolidayTable } from "#templates/admin/settings/holidays.tsx";
 import { WelcomeBanner } from "#templates/admin/welcome-banner.tsx";
-import { ActionButton } from "#templates/components/actions.tsx";
+import { ActionButton, type IconName } from "#templates/components/actions.tsx";
 import {
   AttributeFilterBars,
   FilterBar,
@@ -82,16 +87,44 @@ const attributeBars =
     />
   );
 
-export const DashboardQuickActions = (): JSX.Element => (
-  <p class="actions">
-    <ActionButton href="/admin/listing/new" icon="plus">
-      {t("admin.dashboard.add_listing")}
-    </ActionButton>
-    <ActionButton href="/admin/attendees/new" icon="user-plus">
-      {t("admin.listings.add_attendee")}
-    </ActionButton>
-  </p>
-);
+type QuickAction = {
+  readonly destination: AdminStaticDestinationId;
+  readonly icon: IconName;
+  readonly labelKey: string;
+};
+
+const DASHBOARD_QUICK_ACTIONS: readonly QuickAction[] = [
+  {
+    destination: "listingNew",
+    icon: "plus",
+    labelKey: "admin.dashboard.add_listing",
+  },
+  {
+    destination: "attendeeNew",
+    icon: "user-plus",
+    labelKey: "admin.listings.add_attendee",
+  },
+];
+
+const DashboardQuickActions = ({
+  surface,
+}: {
+  surface: AdminSurfaceContext;
+}): JSX.Element | null => {
+  const allowed = DASHBOARD_QUICK_ACTIONS.filter(({ destination }) =>
+    adminDestinationAllowed(destination, surface),
+  );
+  if (allowed.length === 0) return null;
+  return (
+    <p class="actions">
+      {allowed.map(({ destination, icon, labelKey }) => (
+        <ActionButton href={adminPattern(destination)} icon={icon}>
+          {t(labelKey)}
+        </ActionButton>
+      ))}
+    </p>
+  );
+};
 
 /** Checkbox item for multi-booking link builder */
 const MultiBookingCheckbox = ({ e }: { e: ListingWithCount }): string =>
@@ -326,9 +359,11 @@ export const adminDashboardPage = (
   return renderDashboard(
     (surface) => (
       <>
-        {showWelcome && !surface.isReadOnly && <WelcomeBanner />}
+        {showWelcome && !surface.isReadOnly && (
+          <WelcomeBanner surface={surface} />
+        )}
 
-        {!surface.isReadOnly && <DashboardQuickActions />}
+        <DashboardQuickActions surface={surface} />
 
         <ListingsTableBlock
           columnKeys={columnKeys}

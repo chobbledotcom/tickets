@@ -12,10 +12,14 @@ import {
   OWNER_SESSION,
   setupAdminPageTest,
 } from "#test-utils/admin-page-test.ts";
+import { surfaceCtx } from "#test-utils/admin-surface.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import type { LogisticsAgent } from "#types";
+
+const writableLogistics = surfaceCtx("owner", false, "logistics");
+const readOnlyLogistics = surfaceCtx("owner", true, "logistics");
 
 const agent: LogisticsAgent = { id: 7, name: "Van 1" };
 
@@ -114,7 +118,9 @@ describe("logistics agent delete and new pages", () => {
   });
 
   it("renders the add-agent form posting to the logistics base path", () => {
-    const html = String(LogisticsAgentsPanel({ agents: [] }));
+    const html = String(
+      LogisticsAgentsPanel({ agents: [], surface: writableLogistics }),
+    );
     expectIncludesAll(html, [
       "Add logistics agent",
       "Create agent",
@@ -134,7 +140,9 @@ describeWithEnv(
     });
 
     it("renders agent management with the table and create form", () => {
-      const html = String(LogisticsAgentsPanel({ agents: [agent] }));
+      const html = String(
+        LogisticsAgentsPanel({ agents: [agent], surface: writableLogistics }),
+      );
 
       assert(!html.includes('action="/admin/logistics/has-logistics"'));
       assert(!html.includes('name="hasLogistics"'));
@@ -152,19 +160,24 @@ describeWithEnv(
     });
 
     it("shows the empty-state placeholder with no agents", () => {
-      const html = String(LogisticsAgentsPanel({ agents: [] }));
+      const html = String(
+        LogisticsAgentsPanel({ agents: [], surface: writableLogistics }),
+      );
 
       expectIncludesAll(html, ["Logistics agents", "No logistics agents yet."]);
       // No agent rows are rendered.
       assert(!html.includes('href="/admin/logistics/7"'));
     });
 
-    it("shows no create form in read-only mode", () => {
+    it("shows no create form or edit links in read-only mode", () => {
       using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
-      const html = String(LogisticsAgentsPanel({ agents: [] }));
+      const html = String(
+        LogisticsAgentsPanel({ agents: [agent], surface: readOnlyLogistics }),
+      );
 
-      expectIncludesAll(html, ["Logistics agents", "No logistics agents yet."]);
+      expectIncludesAll(html, ["Logistics agents", "Van 1"]);
       assert(!html.includes('action="/admin/logistics"'));
+      assert(!html.includes('href="/admin/logistics/7"'));
     });
   },
 );
