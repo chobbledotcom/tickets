@@ -24,7 +24,7 @@ import {
   clearExternalLinksStatement,
   externalLinkTargets,
 } from "#db/external-sources/target.ts";
-import type { FillableRead } from "#db/fill-together.ts";
+import { type FillableRead, pageRows } from "#db/fill-together.ts";
 import { defineItemLinkTable, itemLinksOfOwner } from "#db/item-link-table.ts";
 import { missingItemLinkTargets } from "#db/item-link-targets.ts";
 import { readRows } from "#db/read.ts";
@@ -57,9 +57,12 @@ const newestFirstOrder = (review: {
 
 const newestFirst = from(tables.reviews).orderBy(newestFirstOrder);
 
-/** Every review, newest first. The public page and the admin list share it. */
-export const getAllReviews = (): Promise<Review[]> =>
-  readRows(newestFirst.everyColumn());
+/** The public page and the admin list share the same order. */
+const allReviews = () => newestFirst.everyColumn();
+
+export const reviewCards = () => pageRows(allReviews());
+
+export const getAllReviews = (): Promise<Review[]> => readRows(allReviews());
 
 /** One review by id, or null when it is gone. */
 export const getReviewById = (id: number) => records.reviews.find(id);

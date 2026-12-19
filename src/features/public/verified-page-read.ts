@@ -20,7 +20,7 @@ import type { Image, NewsPostCard } from "#types";
 
 type PageData = {
   nav: PublicNavProps;
-  posts?: readonly NewsPostCard[];
+  cards?: readonly (NewsPostCard | Review)[];
   galleryImages?: readonly Image[];
   reviews?: readonly Review[];
 };
@@ -36,7 +36,7 @@ const fitsCache = (data: PageData, images: ImageUrls) => {
     pages.rootPageNodes.length +
     submenuLinks(pages.submenuLevels) +
     ("nodes" in listingsNav ? listingsNav.nodes.length : 0) +
-    (data.posts?.length ?? 0) +
+    (data.cards?.length ?? 0) +
     (data.galleryImages?.length ?? 0) +
     (data.reviews?.length ?? 0);
   return rows <= 128;

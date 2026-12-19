@@ -4,8 +4,11 @@ import { stub } from "@std/testing/mock";
 import { DatabaseBusyError } from "#db/busy-error.ts";
 import { inProcess } from "#test/blackbox/driver.ts";
 import { ADMIN_NEWS } from "#test/blackbox/news/support.ts";
+import { expectOrder } from "#test/blackbox/record-pages.ts";
 import {
   addLinkedReview,
+  addReview,
+  fields,
   withReviews,
 } from "#test/blackbox/reviews/support.ts";
 import { listingWithImages, makeImage } from "#test-utils/admin-images.ts";
@@ -22,7 +25,11 @@ import {
   recordQueries,
 } from "#test-utils/record-queries.ts";
 import { mockRequest } from "#test-utils/request.ts";
-import { disablePublicSite, enablePublicSite } from "#test-utils/settings.ts";
+import {
+  disablePublicSite,
+  enablePublicSite,
+  setReviewsPageEnabled,
+} from "#test-utils/settings.ts";
 
 const visit = (path: string, headers: HeadersInit = {}) =>
   inProcess(mockRequest(path, { headers }));
@@ -135,6 +142,69 @@ describeWithEnv(
           expect(html).not.toContain("news-gallery-full");
           expect(html).not.toContain("Reader");
         }
+      }));
+
+    it("serves the reviews and both pictures in three calls, then two, then one", () =>
+      withReviews(async (app) => {
+        const path = "/reviews";
+        const intro = await makeImage("Entrance");
+        const footer = await makeImage("Exit");
+        const firstUrl = "https://example.com/first";
+        await addReview(app, "First reviewer", firstUrl);
+        await addReview(app, "Second reviewer", "https://example.com/second");
+        await app.submit(
+          "/admin/site/reviews",
+          { reviewsIntroText: `Welcome. ![Entrance](img#${intro.id})` },
+          "/admin/site/reviews/intro",
+        );
+        await app.submit(
+          "/admin/settings/appearance",
+          { siteFooter: `![Exit](img#${footer.id})` },
+          "/admin/settings/site-footer",
+        );
+        await assertPublicHtml("/listings");
+        using visits = countVisits();
+        for (const calls of [3, 2]) {
+          const response = await visits.get(path, calls);
+          expect(response.status).toBe(200);
+          const html = await response.text();
+          expectIncludesAll(html, [
+            'href="/reviews"',
+            `src="/image/${intro.filename}" alt="Entrance"`,
+            `src="/image/${footer.filename}" alt="Exit"`,
+          ]);
+          expectOrder(html, ["Second reviewer", "First reviewer"]);
+          const match = await visits.get(path, 1, {
+            "if-none-match": getHeader(response, "etag"),
+          });
+          expect(match.status).toBe(304);
+          expect(await match.text()).toBe("");
+        }
+        expect((await visit("/reviews?iframe=true")).status).toBe(404);
+        const privatePage = await visit(path, { cookie: "visitor=1" });
+        expect(getHeader(privatePage, "cache-control")).toBe(
+          "private, no-store",
+        );
+        expect(await privatePage.text()).toContain("First reviewer");
+
+        await app.submit(
+          "/admin/site/reviews/1/edit",
+          fields("New name", firstUrl),
+        );
+        const edited = await visits.get(path, 3);
+        expect(await edited.text()).toContain("New name");
+        const updated = await visits.get(path, 2);
+        expect(await updated.text()).not.toContain("First reviewer");
+        const headers = { "if-none-match": getHeader(updated, "etag") };
+        await setReviewsPageEnabled(false);
+        expect((await visit(path, headers)).status).toBe(404);
+        await setReviewsPageEnabled(true);
+        await assertPublicHtml(path, "New name");
+        await rawDbClient().execute({ args: [], sql: "DELETE FROM reviews" });
+        const empty = await visit(path);
+        expect(empty.status).toBe(404);
+        expect(empty.headers.get("etag")).toBeNull();
+        expect(await assertPublicHtml("/")).not.toContain('href="/reviews"');
       }));
 
     it("shows every picture but does not retain an oversized news index", () =>

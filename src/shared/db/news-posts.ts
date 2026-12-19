@@ -110,8 +110,8 @@ export const newsPostCards = () => {
     })),
   );
   return {
-    open: () => mapParallel(openCard)(cards.rows()),
     reads: cards.reads,
+    rows: () => mapParallel(openCard)(cards.rows()),
   };
 };
 
