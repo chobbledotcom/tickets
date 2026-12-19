@@ -1,7 +1,5 @@
 /**
- * Admin JSON API child link routes for stock items: kit accessories
- * (`/api/admin/stock-items/:itemId/accessories`) and linked listings
- * (`/api/admin/stock-items/:itemId/listings`).
+ * Admin JSON API routes for a stock item's accessories, holds and listings.
  */
 
 import * as v from "valibot";
@@ -13,7 +11,7 @@ import {
   type StockItemAccessory,
   updateStockItemAccessory,
 } from "#db/stock/accessories.ts";
-import { stockHoldsForItem } from "#db/stock/holds.ts";
+import { getStockItemHolds } from "#db/stock/holds.ts";
 import {
   attachStockItemListing,
   getStockItemListings,
@@ -29,14 +27,14 @@ import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
 import { DeleteBodySchema } from "#shared/admin-api-resources.ts";
 import { stockItemApi } from "#shared/admin-api-stock.ts";
-import { camelCaseKeys } from "#shared/column-names.ts";
+import { camelCaseKeys, snakeCaseKeys } from "#shared/column-names.ts";
 import {
   stockItemAccessoryRefusals,
   stockItemListingRefusals,
   stockItemRecord,
 } from "#shared/records/stock-items.ts";
 import { apiBodyRoute, parseApiBody } from "#shared/rest/crud-parsers.ts";
-import { recordJsonPolicy, recordWireRow } from "#shared/rest/record-api.ts";
+import { recordJsonPolicy } from "#shared/rest/record-api.ts";
 import {
   type RefusalWords,
   refusalVerdict,
@@ -45,14 +43,10 @@ import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import type { Result } from "#shared/result.ts";
 import type { StockAccessoryFailure } from "#shared/stock/accessories.ts";
 import type { StockItemListingFailure } from "#shared/stock/item-listings.ts";
-import { serializeWire, wireKitSummary } from "#shared/stock/wire.ts";
+import { wireKitSummary } from "#shared/stock/wire.ts";
 
 const itemPolicy = recordJsonPolicy(stockItemRecord.list);
 const itemExistsPrimary = stockRowExistsPrimary(tables.stock_items);
-
-const wireLink = <Row extends StockItemAccessory | StockItemListing>(
-  link: Row,
-) => recordWireRow(link, []) as Record<string, unknown>;
 
 const itemNotFound = (): Response =>
   apiFailureResponse(stockItemRecord.api.label, { kind: "not-found" });
@@ -83,7 +77,7 @@ const itemChildAnswer = <
   linkParentId?: number,
 ): Response | Promise<Response> =>
   result.ok
-    ? jsonResponse({ [key]: wireLink(result.value) }, status)
+    ? jsonResponse({ [key]: snakeCaseKeys(result.value) }, status)
     : itemChildFailure(refusals, result.error, linkParentId);
 
 /** Parse a stock row JSON body under `policy`. Answers 404 when the stock
@@ -219,8 +213,8 @@ const itemChildHandlers = <
   };
 };
 
-const childListRoute = <Child extends "accessories" | "listings", Loaded>(
-  child: Child,
+const childListRoute = <Loaded>(
+  child: "accessories" | "holds" | "listings",
   load: (itemId: number) => Promise<Loaded | null>,
   format: (loaded: Loaded) => Record<string, unknown>,
 ): RouteHandlerFn =>
@@ -237,19 +231,17 @@ const handleAccessoryList = childListRoute(
   "accessories",
   getStockItemKitLinks,
   (links) => ({
-    accessories: links.accessories.map(wireLink),
+    accessories: links.accessories.map(snakeCaseKeys),
     kit_summary: wireKitSummary(links.kitRollup),
-    parents: links.parents.map(wireLink),
+    parents: links.parents.map(snakeCaseKeys),
   }),
 );
 
 const handleListingList = childListRoute(
   "listings",
   getStockItemListings,
-  (listings) => ({ listings: listings.map(wireLink) }),
+  (listings) => ({ listings: listings.map(snakeCaseKeys) }),
 );
-
-const wireHolds = serializeWire(stockItemApi.custom.holds.responseSchema);
 
 /** Child link write handlers and custom list handlers for stock items. */
 export const stockItemLinkApi = {
@@ -291,11 +283,9 @@ export const stockItemLinkApi = {
   },
   customHandlers: {
     accessories: handleAccessoryList,
-    holds: itemChildRoute(async (itemId) => {
-      if (!(await itemExistsPrimary(itemId))) return itemNotFound();
-      const holds = await stockHoldsForItem(itemId);
-      return jsonResponse(wireHolds({ holds }));
-    }),
+    holds: childListRoute("holds", getStockItemHolds, (holds) => ({
+      holds: holds.map(snakeCaseKeys),
+    })),
     listings: handleListingList,
   },
 };

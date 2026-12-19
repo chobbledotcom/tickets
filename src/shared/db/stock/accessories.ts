@@ -10,7 +10,13 @@
 import type { TxScope } from "#db/client.ts";
 import { readBatchOn, readBatchPrimary } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
-import { equal, inQuery, inStatement, or } from "#db/select/expression.ts";
+import {
+  equal,
+  inQuery,
+  inStatement,
+  or,
+  type ValuesStatement,
+} from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
@@ -104,18 +110,26 @@ export const kitItemChoicesQuery = () =>
     .sortedBy("id")
     .pick(...STOCK_MEASURE_COLUMNS);
 
-/** The root and every item that its kit reaches in one direction. */
-const kitIds = (id: number, direction: "parents" | "accessories") => {
+/** The roots and every item that their kits reach in one direction. */
+const kitIds = (
+  roots: number | ValuesStatement<number>,
+  direction: "parents" | "accessories",
+) => {
   const parent = sql`link.parent_item_id`;
   const accessory = sql`link.accessory_item_id`;
   const up = direction === "parents";
   return sql`WITH RECURSIVE kit(id) AS (
-    VALUES (${id})
+    ${typeof roots === "number" ? sql`VALUES (${roots})` : roots}
     UNION
     SELECT ${up ? parent : accessory} FROM stock_item_accessories AS link
     JOIN kit ON ${up ? accessory : parent} = kit.id
   ) SELECT id FROM kit`;
 };
+
+export const kitHoldsQuery = (
+  today: DateString,
+  roots: number | ValuesStatement<number>,
+) => activeHoldsQuery(today, kitIds(roots, "accessories"));
 
 /** The kit rollup needs descendants. The tables also show direct parents.
  *  Only the Attach form needs ancestors to exclude cycles from its choices. */
@@ -201,7 +215,7 @@ export const getStockItemKitLinks = async (
     recordsOf(itemsTable).byId(itemId).probe(),
     kitItemChoicesQuery(),
     allKitLinksQuery(),
-    activeHoldsQuery(todayDateInTz(settingsRead.timezone)),
+    kitHoldsQuery(todayDateInTz(settingsRead.timezone), itemId),
   ]);
   if (exists.length === 0) return null;
   const accessories = links

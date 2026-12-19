@@ -10,6 +10,7 @@ import {
   DeleteBodySchema,
 } from "#shared/admin-api-resources.ts";
 import { type SchemaShape, schemaShape } from "#shared/rest/schema-shape.ts";
+import { customBodySchema } from "./commands.ts";
 
 /** One body field as describe reports it: its name, its JSON type, and
  *  whether a write must carry it. */
@@ -93,7 +94,16 @@ export type ChildDoc = {
   verbs: Record<"create" | "delete" | "update", VerbDoc>;
 };
 
-export type CustomRouteDoc = { method: string; subpath: string };
+export type CustomRouteDoc = VerbDoc & { method: string; subpath: string };
+
+const describeCustom = (route: AdminApiCustomRoute): CustomRouteDoc => {
+  const schema = customBodySchema(route);
+  return {
+    ...(schema ? { body: bodyDoc(schema) } : {}),
+    method: route.method,
+    subpath: route.subpath,
+  };
+};
 
 export type ResourceDoc = {
   children: Record<string, ChildDoc>;
@@ -146,7 +156,7 @@ export const describeResource = (entry: AdminApiResource): ResourceDoc => {
     customRoutes: Object.fromEntries(
       Object.entries(custom).map(([key, route]) => [
         key,
-        { method: route.method, subpath: route.subpath },
+        describeCustom(route),
       ]),
     ),
     idParam: adminApiIdParam(entry.label),

@@ -335,7 +335,11 @@ type StatusCommandRow<Row> = Row & {
  *  activity line commits with it. `rows` is `recordsOf` of the table. */
 export const statusCommand = <
   Status extends string,
-  Row extends { readonly id: number; readonly name: string },
+  Row extends {
+    readonly id: number;
+    readonly name: string;
+    readonly status: Status;
+  },
   Command,
   ExtraFailure extends string = never,
 >(spec: {

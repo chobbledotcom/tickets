@@ -170,6 +170,17 @@ describeWithEnv(
       expect(scannerRetire.status).toBe(403);
 
       const hold = await placeHold(room.api, item, "Private name");
+      for (const code of [item.sku, `whi:${fullItem.item.scan_token}`]) {
+        const scan = await scanner.get(
+          `${SCAN_API}?q=${encodeURIComponent(code)}`,
+        );
+        expect(JSON.parse(scan.html)).toMatchObject({
+          id: item.id,
+          kind: "stock_item",
+          status: "reserved",
+        });
+        expect(scan.html).not.toContain("Private name");
+      }
       const held = await scanner.get(
         `${INSPECT_API}?kind=stock_item&id=${item.id}`,
       );
@@ -200,9 +211,11 @@ describeWithEnv(
         location_id: bin2.id,
         revision: fullItem.item.revision,
       });
-      expect(scannerMove.status).toBe(200);
-      const movedRev = (scannerMove.body as { item: { revision: number } }).item
-        .revision;
+      const movedRev = item.revision + 1;
+      expect(scannerMove).toMatchObject({
+        body: { item: { id: item.id, revision: movedRev, status: "reserved" } },
+        status: 200,
+      });
 
       expect((await releaseHold(room.api, hold)).status).toBe(200);
       const scannerCheckout = await scannerPost(

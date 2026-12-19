@@ -272,9 +272,9 @@ describeWithEnv("the status of a stock item", { db: true }, () => {
     const steps = [
       ["report_damaged", "damaged", ["Start maintenance"]],
       ["start_maintenance", "maintenance", ["Finish maintenance", ...reports]],
-      ["finish_maintenance", "available", held],
+      ["finish_maintenance", "reserved", held],
       ["report_missing", "missing", ["Check in"]],
-      ["check_in", "available", held],
+      ["check_in", "reserved", held],
     ] as const;
     for (const [at, [event, status, offered]] of steps.entries()) {
       const answer = await moveItem(api, tent.id, event, at + 1);

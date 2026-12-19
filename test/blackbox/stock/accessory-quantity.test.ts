@@ -1,16 +1,35 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { spy } from "@std/testing/mock";
+import { placeHold } from "#test/blackbox/stock/holds.ts";
 import {
   addBulkItem,
   addItem,
   itemBody,
   LIST,
+  moveItem,
   PATH,
   type StockRoom,
   stockRoom,
 } from "#test/blackbox/stock/items.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { rawDbClient } from "#test-utils/raw-db.ts";
+
+/** Observe the IDs that cross the database boundary, not the SQL text. */
+const readWithHolds = async <T>(request: () => Promise<T>) => {
+  using batches = spy(rawDbClient(), "batch");
+  const answer = await request();
+  const results = await Promise.all(batches.calls.map((call) => call.returned));
+  const held = results
+    .flat()
+    .flatMap((result) =>
+      result?.columns.length === 1 && result.columns[0] === "stockItemId"
+        ? result.rows.map((row) => row.stockItemId)
+        : [],
+    );
+  return { answer, held };
+};
 
 const attachPart = async (
   room: StockRoom,
@@ -27,6 +46,51 @@ const attachPart = async (
 };
 
 describeWithEnv("stock accessory quantities", { db: true }, () => {
+  it("reads holds for a filtered kit and its nested parts but not for unrelated stock", async () => {
+    const room = await stockRoom();
+    const { api, app } = room;
+    const kit = await addItem(api, itemBody(room));
+    const bag = await addBulkItem(room, { name: "Bag", sku: "BAG" });
+    const cable = await addBulkItem(room);
+    const spare = await addBulkItem(room, { name: "Spare", sku: "SPARE" });
+    await attachPart(room, kit.id, bag.id, 1);
+    await attachPart(room, bag.id, cable.id, 1);
+    await placeHold(api, cable);
+    await placeHold(api, spare);
+
+    const filter = "?tracking_mode=unit&status=available&kit_state=incomplete";
+    const selected = await readWithHolds(() => api.get(PATH + filter));
+    expect(selected.held).toEqual([cable.id]);
+    expect(selected.answer.body).toMatchObject({
+      "stock-items": [kit],
+      summary: { item_count: 1, total_quantity: 1 },
+    });
+    const sheet = await app.get(`/admin/stock/labels${filter}`);
+    expect(sheet.html).toContain(kit.sku);
+    for (const path of [
+      `${PATH}/${kit.id}/accessories`,
+      `/api/admin/warehouse/inspect?kind=stock_item&id=${kit.id}`,
+    ]) {
+      const detail = await readWithHolds(() => api.get(path));
+      expect(detail.held).toEqual([cable.id]);
+      expect(detail.answer.body).toMatchObject({
+        kit_summary: { readiness: { kind: "incomplete", reserved_count: 1 } },
+      });
+    }
+
+    await placeHold(api, kit);
+    const units = `${PATH}?tracking_mode=unit&status=`;
+    const available = await readWithHolds(() => api.get(`${units}available`));
+    expect(available.held).toEqual([kit.id]);
+    expect(available.answer.body).toMatchObject({ "stock-items": [] });
+    await moveItem(api, kit.id, "report_damaged", kit.revision);
+    const reserved = await readWithHolds(() => api.get(`${units}reserved`));
+    expect(reserved.held).toEqual([kit.id]);
+    expect(reserved.answer.body).toMatchObject({
+      "stock-items": [{ id: kit.id, status: "damaged" }],
+    });
+  });
+
   it("counts cables through both required paths even when the list excludes the parts", async () => {
     const room = await stockRoom();
     const kit = await addItem(room.api, itemBody(room));

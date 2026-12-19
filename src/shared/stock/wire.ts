@@ -112,8 +112,8 @@ export const KitBlockerSchema = stockItemRefSchema({
   status: StockItemStatusSchema,
 });
 
-/** Wire shape of one item's kit readiness state. `reserved_count` counts the
- *  required accessories with the reserved status under either setting. */
+/** Count each required accessory on hold once, even during repair.
+ *  The count also includes accessories with a stored Reserved status. */
 export const KitReadinessSchema = v.object({
   blocking: v.array(KitBlockerSchema),
   kind: KitReadinessKindSchema,

@@ -82,10 +82,9 @@ const ITEM_MOVES = {
   },
   missing: { check_in: "available", retire: "retired" },
   reserved: {
-    check_out: "checked_out",
-    dispatch_transfer: "in_transit",
     report_damaged: "damaged",
     report_missing: "missing",
+    start_maintenance: "maintenance",
   },
   retired: {},
 } as const;
@@ -123,12 +122,7 @@ const ITEM_BUTTONS = {
     "retire",
   ],
   missing: ["check_in", "retire"],
-  reserved: [
-    "check_out",
-    "dispatch_transfer",
-    "report_damaged",
-    "report_missing",
-  ],
+  reserved: ["start_maintenance", "report_damaged", "report_missing"],
   retired: [],
 };
 

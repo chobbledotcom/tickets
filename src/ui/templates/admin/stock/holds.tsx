@@ -7,6 +7,7 @@ import {
   savedFormValue,
   savedFormValueOrNull,
 } from "#shared/forms/saved-data.ts";
+import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { LAST_HOLD_DAY } from "#shared/stock/hold-wire.ts";
 import { canPlaceHold, type StockHold } from "#shared/stock/holds.ts";
@@ -29,6 +30,7 @@ const HoldForm = ({ item, today }: HoldFormProps) => (
     <label>
       {t("stock.hold.held_for")}
       <input
+        maxlength={MAX_INPUT_LENGTH}
         name="heldFor"
         required
         type="text"

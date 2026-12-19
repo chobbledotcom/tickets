@@ -434,9 +434,10 @@ const replayTransitionOn = (
       prior.fromStatus,
       "status_change movement missing from_status",
     );
+    // A manual reservation in the history was an available item.
+    const source = fromStatus === "reserved" ? "available" : fromStatus;
     return (
-      STOCK_ITEM_MACHINE.moveOrRefusal(fromStatus, command.event) ===
-      prior.toStatus
+      STOCK_ITEM_MACHINE.moveOrRefusal(source, command.event) === prior.toStatus
     );
   });
 

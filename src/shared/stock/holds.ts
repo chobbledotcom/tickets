@@ -41,7 +41,8 @@ export const canPlaceHold = (item: {
 }): boolean => item.status === "available" && item.quantity > 0;
 
 /** A hold must not hide damage, loss or repair. */
-export const effectiveStockStatus = (
-  status: StockItemStatus,
+export const effectiveStockStatus = <Status extends string>(
+  status: Status,
   held: boolean,
-): StockItemStatus => (held && status === "available" ? "reserved" : status);
+): Status | "reserved" =>
+  held && status === "available" ? "reserved" : status;

@@ -39,6 +39,7 @@ import {
 import { formGuardAt, pageGuardAt } from "#routes/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import {
   stockHoldRefusals,
@@ -122,13 +123,26 @@ const holdAction = createIdEntityHandler(async (id) =>
 
 const placeHold = holdAction(formGuardAt("stockItemHold"))(
   async (stockItemId, session, form) => {
-    const reject = (error: StockHoldError) =>
+    const reject = (
+      error: StockHoldError,
+      message = stockHoldRefusals.message(error),
+    ) =>
       stockItemPage.renderPage(session, stockItemId, "", {
-        panel: overviewPanel(stockHoldRefusals.message(error)),
+        panel: overviewPanel(message),
         status: stockHoldRefusals.status(error),
       });
     const parsed = v.safeParse(createForm, singleFields(form));
-    if (!parsed.success) return reject("hold_invalid");
+    if (!parsed.success) {
+      return reject(
+        "hold_invalid",
+        parsed.issues[0].type === "max_length"
+          ? t("fields.validation.max_length", {
+              label: t("stock.hold.held_for"),
+              max: MAX_INPUT_LENGTH,
+            })
+          : undefined,
+      );
+    }
     const { heldFor, idempotencyKey, lastDay, revision } = parsed.output;
     const result = await createStockHold({
       heldFor,

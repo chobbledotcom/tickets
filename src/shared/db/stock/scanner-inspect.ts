@@ -16,10 +16,11 @@ import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import {
   allKitLinksQuery,
+  kitHoldsQuery,
   kitItemChoicesQuery,
   kitMembersOf,
 } from "#db/stock/accessories.ts";
-import { activeHoldsQuery, liveHoldRows } from "#db/stock/hold-reads.ts";
+import { liveHoldRows } from "#db/stock/hold-reads.ts";
 import type { StockItem } from "#db/stock/items.ts";
 import { capacityReads, onHandStock } from "#db/stock/query.ts";
 import { byId, requiredMapValue } from "#fp";
@@ -100,7 +101,7 @@ const inspectStockItem = async (
     from(tables.stock_locations).pick("id", "name", "path", "status"),
     allKitLinksQuery(),
     kitItemChoicesQuery(),
-    activeHoldsQuery(todayDateInTz(settingsRead.timezone)),
+    kitHoldsQuery(todayDateInTz(settingsRead.timezone), id),
   ]);
   const stored = itemRows[0];
   if (stored === undefined) return null;

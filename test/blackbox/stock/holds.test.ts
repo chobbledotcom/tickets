@@ -43,6 +43,8 @@ const setup = async () => {
   return { ...room, disable, item, read };
 };
 
+const holdEvents = (log: string) => log.match(/Stock item '[^']+' [^<]+ hold/g);
+
 describeWithEnv("whole stock holds", { db: true }, () => {
   it("keeps one sealed recipient and returns the current hold on a retry, even after release", async () => {
     const { api, app, item, read } = await setup();
@@ -67,7 +69,8 @@ describeWithEnv("whole stock holds", { db: true }, () => {
       sql`SELECT held_for FROM stock_holds WHERE id = ${hold.id}`,
     );
     expect(stored.rows[0]!.held_for).not.toContain("Ada Moss");
-    expect(await activityLog(app)).not.toContain("Ada Moss");
+    const placed = `Stock item '${item.name}' placed on hold`;
+    expect(holdEvents(await activityLog(app))).toEqual([placed]);
     for (const changed of [
       { held_for: "Grace" },
       { last_day: "2099-02-02" },
@@ -96,6 +99,12 @@ describeWithEnv("whole stock holds", { db: true }, () => {
       status: 200,
     });
     expect((await read()).body).toEqual({ holds: [] });
+    const log = await activityLog(app);
+    expect(holdEvents(log)).toEqual([
+      `Stock item '${item.name}' released from hold`,
+      placed,
+    ]);
+    expect(log).not.toContain("Ada Moss");
   });
 
   it("rejects bad commands and a stale item without consuming the request key", async () => {
@@ -158,10 +167,12 @@ describeWithEnv("whole stock holds", { db: true }, () => {
     const cables = await addBulkItem(room);
     await withSetting({ timezone: "Europe/London" }, async () => {
       const lastDay = "2026-03-29";
-      const hold = await placeHold(api, cables, "Sima", lastDay);
+      const request = [cables, "Sima", lastDay, crypto.randomUUID()] as const;
+      const hold = await placeHold(api, ...request);
       expect(hold).toMatchObject({
         first_day: lastDay,
         last_day: lastDay,
+        outcome: "open",
         quantity: 12,
       });
       const itemPage = `${LIST}/${cables.id}`;
@@ -170,6 +181,17 @@ describeWithEnv("whole stock holds", { db: true }, () => {
       expect((await api.post(HOLD_API, holdBody(cables))).status).toBe(409);
       clock.tick(1);
       expect((await app.get(itemPage)).html).not.toContain("Sima");
+      expect(await api.post(HOLD_API, holdBody(...request))).toEqual({
+        body: { hold, replayed: true },
+        status: 200,
+      });
+      expect(await api.get(`${PATH}/${cables.id}/holds`)).toEqual({
+        body: { holds: [] },
+        status: 200,
+      });
+      expect(holdEvents(await activityLog(app))).toEqual([
+        `Stock item '${cables.name}' placed on hold`,
+      ]);
       expect((await releaseHold(api, hold)).status).toBe(409);
       expect((await placeHold(api, cables)).first_day).toBe("2026-03-30");
     });
@@ -230,7 +252,7 @@ describeWithEnv("whole stock holds", { db: true }, () => {
       savedItem(
         await changeItem(api, filled.id, { name: "Three leads", revision: 2 }),
       ),
-    ).toMatchObject({ name: "Three leads", quantity: 3 });
+    ).toMatchObject({ name: "Three leads", quantity: 3, status: "reserved" });
   });
 
   it("blocks a stale disable form while a hold is live and keeps the saved stock after disable", async () => {

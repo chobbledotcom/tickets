@@ -12,6 +12,7 @@ import { among, not, notInQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { packedKitLinksQuery } from "#db/stock/accessories.ts";
+import { stockHeld } from "#db/stock/attribute-snapshot.ts";
 import {
   commitLinkWrite,
   hasLinksFor,
@@ -24,6 +25,7 @@ import {
 import { insertInto } from "#db/write.ts";
 import type { Result } from "#shared/result.ts";
 import { summarizeStockCollection } from "#shared/stock/calculators.ts";
+import { effectiveStockStatus } from "#shared/stock/holds.ts";
 import {
   attachItemListingRefusalOrNull,
   type StockItemListingFailure,
@@ -81,6 +83,7 @@ const linkedStockItemsQuery = (listingId: number) =>
       const item = link.stockItem;
       return {
         heightMm: item.heightMm,
+        held: stockHeld("stock_item", link.stockItemId),
         id: link.stockItemId,
         itemId: link.stockItemId,
         lengthMm: item.lengthMm,
@@ -122,7 +125,10 @@ export const listingStockData = async (listingId: number) => {
   ]);
   return {
     attachableItems,
-    linkedItems,
+    linkedItems: linkedItems.map(({ held, ...item }) => ({
+      ...item,
+      status: effectiveStockStatus(item.status, Boolean(held)),
+    })),
     summary: summarizeStockCollection(linkedItems, packedLinks),
   };
 };

@@ -1,5 +1,5 @@
-import { queryAllPrimary, type TxScope, withTransaction } from "#db/client.ts";
-import { readBatchOn } from "#db/read.ts";
+import { type TxScope, withTransaction } from "#db/client.ts";
+import { readBatchOn, readBatchPrimary } from "#db/read.ts";
 import { existsOn, recordsOf } from "#db/record-table.ts";
 import { and, equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -14,6 +14,7 @@ import {
 import { writtenRowOn } from "#db/stock/revision-writes.ts";
 import { parseEnabledFeatures } from "#shared/admin-features.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { logNameActivity } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import {
@@ -22,11 +23,13 @@ import {
   type StockHold,
   type StockHoldError,
 } from "#shared/stock/holds.ts";
+import { STOCK_ITEM_ACTIVITY_NAME } from "#shared/stock/primitives.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 
 const table = tables.stock_holds;
 const holds = recordsOf(table);
+const logItem = logNameActivity(STOCK_ITEM_ACTIVITY_NAME);
 const today = () => todayDateInTz(settingsRead.timezone);
 const features = from(tables.settings)
   .where({ key: CONFIG_KEYS.ENABLED_FEATURES })
@@ -47,10 +50,14 @@ const warehouseReads = async <const Reads extends readonly SqlStatement[]>(
 export const hasLiveHold = (tx: TxScope, itemId: number) =>
   existsOn(tx, liveHoldRows(today(), [itemId]));
 
-export const stockHoldsForItem = (
-  itemId: number,
-): Promise<readonly StockHold[]> =>
-  queryAllPrimary(liveHoldsQuery(today(), [itemId]));
+/** A missing item has no hold list. */
+export const getStockItemHolds = async (itemId: number) => {
+  const [exists, live] = await readBatchPrimary([
+    recordsOf(tables.stock_items).byId(itemId).probe(),
+    liveHoldsQuery(today(), [itemId]),
+  ]);
+  return exists.length === 0 ? null : live;
+};
 
 type Claim = {
   readonly stockItemId: number;
@@ -86,7 +93,7 @@ const placeOn = async (tx: TxScope, claim: Claim): Promise<ClaimResult> => {
       .pick(...HOLD_COLUMNS, "itemRevision"),
     from(tables.stock_items)
       .where({ id: stockItemId })
-      .pick("revision", "quantity", "status"),
+      .pick("name", "revision", "quantity", "status"),
     liveHoldRows(firstDay, [stockItemId]).probe(),
   ]);
   if (!result.ok) return result;
@@ -107,10 +114,9 @@ const placeOn = async (tx: TxScope, claim: Claim): Promise<ClaimResult> => {
     quantity: item.quantity,
     stockItemId,
   });
-  return okResult({
-    hold: await writtenRowOn(tx, insert, stockItemId),
-    replayed: false,
-  });
+  const hold = await writtenRowOn(tx, insert, stockItemId);
+  await logItem(item.name, "placed on hold", tx);
+  return okResult({ hold, replayed: false });
 };
 
 export const createStockHold = (claim: Claim): Promise<ClaimResult> =>
@@ -127,7 +133,15 @@ export const releaseStockHold = ({
 }): Promise<Result<StockHold, StockHoldError>> =>
   withTransaction(async (tx) => {
     const result = await warehouseReads(tx, [
-      holds.byId(holdId).pick("stockItemId", "revision", "outcome", "lastDay"),
+      from(table, { stockItem: {} })
+        .where({ id: holdId })
+        .select((row) => ({
+          itemName: row.stockItem.name,
+          lastDay: row.lastDay,
+          outcome: row.outcome,
+          revision: row.revision,
+          stockItemId: row.stockItemId,
+        })),
     ]);
     if (!result.ok) return result;
     const [[hold]] = result.value;
@@ -143,5 +157,7 @@ export const releaseStockHold = ({
       { outcome: "released", revision: revision + 1 },
       (row) => and(equal(row.revision, revision), equal(row.outcome, "open")),
     );
-    return okResult(await writtenRowOn(tx, release, holdId));
+    const released = await writtenRowOn(tx, release, holdId);
+    await logItem(hold.itemName, "released from hold", tx);
+    return okResult(released);
   });

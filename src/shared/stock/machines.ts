@@ -5,7 +5,6 @@
  *  table leaves out is a declared refusal. */
 
 import type * as v from "valibot";
-import { isOneOf } from "#fp";
 import {
   type StatusState,
   statusMachine,
@@ -67,6 +66,18 @@ export const STOCK_LOCATION_MACHINE = statusMachine({
   what: "stock location",
 });
 
+const MOVES_BLOCKED_BY_HOLD = {
+  check_out: "checked_out",
+  dispatch_transfer: "in_transit",
+  retire: "retired",
+} as const;
+
+const HELD_ITEM_MOVES = {
+  report_damaged: "damaged",
+  report_missing: "missing",
+  start_maintenance: "maintenance",
+} as const;
+
 /** The machine of a stock item. `retired` takes no event: a retired item is
  *  deleted, not used again. `deletable` says that an operator can delete the
  *  item. `movable` says that the item is in the warehouse, so an operator
@@ -93,14 +104,7 @@ export const STOCK_ITEM_MACHINE = statusMachine({
     outOfUse: false,
   },
   moves: {
-    available: {
-      check_out: "checked_out",
-      dispatch_transfer: "in_transit",
-      report_damaged: "damaged",
-      report_missing: "missing",
-      retire: "retired",
-      start_maintenance: "maintenance",
-    },
+    available: { ...HELD_ITEM_MOVES, ...MOVES_BLOCKED_BY_HOLD },
     checked_out: {
       check_in: "available",
       report_damaged: "damaged",
@@ -120,12 +124,7 @@ export const STOCK_ITEM_MACHINE = statusMachine({
       retire: "retired",
     },
     missing: { check_in: "available", retire: "retired" },
-    reserved: {
-      check_out: "checked_out",
-      dispatch_transfer: "in_transit",
-      report_damaged: "damaged",
-      report_missing: "missing",
-    },
+    reserved: HELD_ITEM_MOVES,
     retired: {},
   },
   start: "available",
@@ -176,13 +175,8 @@ export type StockItemEvent = v.InferOutput<
   typeof STOCK_ITEM_MACHINE.EventSchema
 >;
 
-const BLOCKED_WHILE_HELD: readonly StockItemEvent[] = [
-  "check_out",
-  "dispatch_transfer",
-  "retire",
-];
-
-export const itemEventBlockedByHold = isOneOf(BLOCKED_WHILE_HELD);
+export const itemEventBlockedByHold = (event: StockItemEvent): boolean =>
+  Object.hasOwn(MOVES_BLOCKED_BY_HOLD, event);
 
 export const allowedItemEvents = (
   status: StockItemStatus,

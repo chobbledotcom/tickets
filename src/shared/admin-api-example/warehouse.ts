@@ -128,7 +128,7 @@ const holdDocs = (view: DocsView) =>
         responseSchema: stockHoldApi.createResponseSchema,
         subpath: "",
       },
-      "Hold the whole item or batch from today through last_day (YYYY-MM-DD) in the site time zone. Send the item revision. A new hold returns 201. An exact retry returns 200 with the current outcome. A different request with the same key returns 409.",
+      "Hold the whole item or batch from today through last_day (YYYY-MM-DD) in the site time zone. Send the item revision. A new hold returns 201. An exact retry returns 200 with the saved hold. The outcome stays open after last_day unless you released the hold. Use the live holds list to check availability. A different request with the same key returns 409.",
       { hold, replayed: false },
       {
         held_for: hold.held_for,

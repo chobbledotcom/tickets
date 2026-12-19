@@ -43,7 +43,10 @@ describeWithEnv("competing stock holds", { db: true }, () => {
     expect((await room.api.get(`${path}/holds`)).body).toEqual({
       holds: [hold],
     });
-    expect(savedItem(await room.api.get(path))).toEqual(item);
+    expect(savedItem(await room.api.get(path))).toEqual({
+      ...item,
+      status: "reserved",
+    });
     expect(await historyOf(room.app, item.id)).toEqual([["Added", "—", "B1"]]);
   });
 });

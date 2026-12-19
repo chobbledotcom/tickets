@@ -381,6 +381,34 @@ describe("CLI run", () => {
     );
   });
 
+  it("rejects a missing or invalid release body before any request", async () => {
+    const args = ["release", "stock-holds", "7"];
+    await expectUsageRejection(args, "needs a JSON body argument");
+    await expectUsageRejection([...args, "revision=1"], "needs a JSON body");
+    await expectUsageRejection(
+      args.slice(0, 2),
+      "<id> [key=value ...] <json|->",
+    );
+    await expectUsageRejection([...args, "{}", "q=x"], "Too many arguments");
+    const invalid = await expectRefusedWithFields([...args, '{"revision":1}']);
+    expect(invalid.fields).toEqual([
+      { field: "stock_item_id", message: expect.any(String) },
+    ]);
+    const broken = await expectRefusedWithFields([...args, "{"]);
+    assertStringIncludes(broken.message, "not valid JSON");
+  });
+
+  it("rejects JSON null even if all custom fields are optional", async () => {
+    const refused = await expectRefusedWithFields([
+      "updateAppearance",
+      "settings",
+      "null",
+    ]);
+    expect(refused.fields).toEqual([
+      { field: "", message: expect.any(String) },
+    ]);
+  });
+
   it("sends a custom route with the id substituted", async () => {
     const { requests, transport } = recordingTransport({ status: "ok" });
     const result = await runApi(

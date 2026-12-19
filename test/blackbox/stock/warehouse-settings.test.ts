@@ -52,7 +52,11 @@ describeWithEnv("blackbox > warehouse settings", { db: true }, () => {
       "stock-items": [{ ...cables, status: "reserved" }],
       summary: { item_count: 1, total_quantity: 12 },
     });
-    expect(savedItem(await api.get(`${PATH}/${cables.id}`))).toEqual(cables);
+    const detail = () => api.get(`${PATH}/${cables.id}`);
+    expect(savedItem(await detail())).toEqual({
+      ...cables,
+      status: "reserved",
+    });
 
     await placeHold(api, tent);
     expect(
@@ -67,6 +71,7 @@ describeWithEnv("blackbox > warehouse settings", { db: true }, () => {
       "stock-items": [{ sku: tent.sku, status: "damaged" }],
     });
     expect((await releaseHold(api, hold)).status).toBe(200);
+    expect(savedItem(await detail())).toEqual(cables);
     const afterRelease = await labels();
     expect(afterRelease).toContain(tent.sku);
     expect(afterRelease).not.toContain(cables.sku);

@@ -1,11 +1,13 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
+import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import {
   errorOn,
   expectAbsentAll,
   expectBoxes,
+  expectRefusedApiWrites,
   expectRefusedForm,
   recordFacts,
   recordPanel,
@@ -17,7 +19,7 @@ import {
   READ_ONLY_ENV,
   toggleFeature,
 } from "#test/blackbox/settings.ts";
-import { placeHold } from "#test/blackbox/stock/holds.ts";
+import { HOLD_API, holdBody, placeHold } from "#test/blackbox/stock/holds.ts";
 import {
   addBulkItem,
   addItem,
@@ -34,11 +36,12 @@ import {
   createTestEditorSession,
   createTestManagerSession,
 } from "#test-utils/session.ts";
-import { pageText } from "#test-utils/test-browser/parsing.ts";
+import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
 
 const invalid = "Enter a name and a last day of today or later.";
 const stale = "The item or hold changed. Open the item again.";
 const fields = { heldFor: "Alex & Pat", lastDay: "2099-01-01" };
+const longestName = "A".repeat(MAX_INPUT_LENGTH);
 
 const batchPage = async () => {
   const room = await stockRoom();
@@ -71,6 +74,56 @@ describeWithEnv("warehouse hold forms", { db: true }, () => {
     expect((await app.get(LIST)).html).not.toContain("View reserved stock");
     expect((await app.submitPage(page, action, fields)).status).toBe(404);
     expect((await app.submitPage(held, release)).status).toBe(404);
+  });
+
+  it("names each missing hold field and accepts a trimmed name at the limit", async () => {
+    const { api, item } = await batchPage();
+    const body = holdBody(item);
+    const itemError = "stock_item_id must be a positive whole number";
+    const revisionError = "revision must be a positive whole number";
+    await expectRefusedApiWrites(api, "POST", HOLD_API, [
+      [{ ...body, stock_item_id: undefined }, itemError],
+      [{ ...body, revision: undefined }, revisionError],
+      [{ ...body, held_for: undefined }, "held_for is required"],
+      [{ ...body, last_day: undefined }, "last_day is required"],
+      [{ ...body, idempotency_key: undefined }, "idempotency_key must be text"],
+      [{ ...body, last_day: "2099-02-29" }, "last_day has an invalid value"],
+      [
+        { ...body, last_day: "9999-12-31" },
+        "last_day must be 9999-12-30 or earlier",
+      ],
+      [
+        { ...body, held_for: `${longestName}B` },
+        `held_for must be ${MAX_INPUT_LENGTH} characters or fewer`,
+      ],
+    ]);
+    const hold = await placeHold(api, item, ` ${longestName} `);
+    expect(hold.held_for).toBe(longestName);
+    await expectRefusedApiWrites(
+      api,
+      "POST",
+      `${HOLD_API}/${hold.id}/release`,
+      [
+        [{ revision: hold.revision }, itemError],
+        [{ stock_item_id: item.id }, revisionError],
+      ],
+    );
+  });
+
+  it("shows the Held for limit and lets the operator shorten a refused name", async () => {
+    const { app, path, action } = await batchPage();
+    const page = await expectRefusedForm(
+      app,
+      path,
+      { ...fields, heldFor: `${longestName}B` },
+      `Held for must be ${MAX_INPUT_LENGTH} characters or fewer`,
+      { action },
+    );
+    const box = pageRegion(page, 'input[name="heldFor"]', "Held for");
+    expect(box.getAttribute("maxlength")).toBe(String(MAX_INPUT_LENGTH));
+    const saved = await app.submitPage(page, action, { heldFor: longestName });
+    const held = await followed(app, saved);
+    expect(pageText(recordPanel(held, "Holds"))).toContain(longestName);
   });
 
   it("keeps the name and date after refusals and shows the new batch size before a retry", async () => {
@@ -196,9 +249,12 @@ describeWithEnv("warehouse hold forms", { db: true }, () => {
       { api, bin },
       { quantity: 0, sku: "EMPTY" },
     );
-    expect((await app.get(`${LIST}/${empty.id}`)).html).not.toContain(
-      "Place hold",
-    );
+    const emptyPage = await app.get(`${LIST}/${empty.id}`);
+    expect(recordFacts(emptyPage)).toMatchObject({
+      "On hand": "0",
+      SKU: empty.sku,
+    });
+    expect(emptyPage.html).not.toContain("Place hold");
     const unit = await addItem(api, itemBody({ bin }));
     const form = await app.get(path);
     await placeHold(api, item, "Another group");
@@ -215,8 +271,11 @@ describeWithEnv("warehouse hold forms", { db: true }, () => {
     const read = await app.get(path);
     expect(read.html).toContain("Another group");
     expect(read.html).not.toContain("Release hold");
-    expect((await app.get(`${LIST}/${unit.id}`)).html).not.toContain(
-      "Place hold",
-    );
+    const unitPage = await app.get(`${LIST}/${unit.id}`);
+    expect(recordFacts(unitPage)).toMatchObject({
+      SKU: unit.sku,
+      Status: "Available",
+    });
+    expect(unitPage.html).not.toContain("Place hold");
   });
 });

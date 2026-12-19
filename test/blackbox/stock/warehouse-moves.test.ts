@@ -6,6 +6,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { sql } from "#db/sql.ts";
 import {
   addItem,
   itemBody,
@@ -14,6 +15,7 @@ import {
 } from "#test/blackbox/stock/items.ts";
 import { addLocation } from "#test/blackbox/stock/locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { runWrite } from "#test-utils/raw-db.ts";
 
 type MoveResponse = {
   item: { id: number; location_id: number; revision: number; sku: string };
@@ -206,6 +208,30 @@ describeWithEnv(
           })
         ).status,
       ).toBe(404);
+    });
+
+    it("replays a checkout from a manual reservation and the check-in that followed it", async () => {
+      const room = await stockRoom();
+      const item = await addItem(room.api, itemBody(room));
+      const send = (event: string, revision: number) =>
+        room.api.post(`${PATH}/${item.id}/transition`, {
+          event,
+          idempotency_key: `history-${event}`,
+          revision,
+        });
+      expect((await send("check_out", 1)).status).toBe(200);
+      await runWrite(
+        sql`UPDATE stock_movements SET from_status = 'reserved'
+            WHERE idempotency_key = 'history-check_out'`,
+      );
+      expect((await send("check_in", 2)).status).toBe(200);
+      const replays = [await send("check_out", 1), await send("check_in", 2)];
+      for (const replay of replays) {
+        expect(replay).toMatchObject({
+          body: { item: { revision: 3, status: "available" }, replayed: true },
+          status: 200,
+        });
+      }
     });
 
     it("replays idempotent moves and transitions without duplicate writes and rejects mismatched reuse with 409", async () => {

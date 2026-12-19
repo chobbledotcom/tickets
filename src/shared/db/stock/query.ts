@@ -19,14 +19,15 @@ import {
   notEqual,
   or,
 } from "#db/select/expression.ts";
-import { from } from "#db/select/query.ts";
-import type { Node } from "#db/select/shape.ts";
+import { from, tableNode } from "#db/select/query.ts";
+import type { Node, Query } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import type { RowsStatement } from "#db/sql.ts";
 import {
   allKitLinksQuery,
   kitAccessoryStatusQuery,
+  kitHoldsQuery,
   packedKitLinksQuery,
   STOCK_MEASURE_COLUMNS,
   STOCK_PHYSICAL_COLUMNS,
@@ -171,39 +172,41 @@ const statusMatches = (
     : or(
         among(item.status, statuses),
         statuses.includes("reserved") &&
-          inQuery(
-            item.id,
-            liveHoldRows(today).values((hold) => hold.stockItemId),
-          ),
+          liveHoldRows(today)
+            .as("reservedHold")
+            .where({ stockItemId: item.id })
+            .exists(),
       );
 
-/** The stock items that the SQL part of the filters keeps, with no columns
- *  chosen yet. */
-const matchingStockItems = (filters: StockItemFilterState, today: DateString) =>
-  from(tables.stock_items)
-    .where((item) =>
-      compact<Condition>([
-        filters.quantity === "on_hand" ? onHandStock(item) : null,
-        statusMatches(item, filters.statuses, today),
-        filters.itemKind !== null
-          ? equal(item.itemKind, filters.itemKind)
-          : null,
-        filters.trackingMode !== null
-          ? equal(item.trackingMode, filters.trackingMode)
-          : null,
-        filters.minWeightG !== null
-          ? atLeast(item.weightG, filters.minWeightG)
-          : null,
-        filters.maxWeightG !== null
-          ? atMost(item.weightG, filters.maxWeightG)
-          : null,
-        measuredSqlConditions(item, filters.measured),
-        linkedToListing(item, filters.listingId),
-      ]),
-    )
-    .sortedBy("id");
+const matchingStockItems = (
+  filters: StockItemFilterState,
+  today: DateString,
+) => {
+  const item = tableNode(tables.stock_items, tables.stock_items.singular);
+  const conditions = compact<Condition>([
+    filters.quantity === "on_hand" ? onHandStock(item) : null,
+    statusMatches(item, filters.statuses, today),
+    filters.itemKind !== null ? equal(item.itemKind, filters.itemKind) : null,
+    filters.trackingMode !== null
+      ? equal(item.trackingMode, filters.trackingMode)
+      : null,
+    filters.minWeightG !== null
+      ? atLeast(item.weightG, filters.minWeightG)
+      : null,
+    filters.maxWeightG !== null
+      ? atMost(item.weightG, filters.maxWeightG)
+      : null,
+    measuredSqlConditions(item, filters.measured),
+    linkedToListing(item, filters.listingId),
+  ]);
+  const rows = from(tables.stock_items).where(() => conditions);
+  return {
+    ids: conditions.length === 0 ? undefined : rows.values((row) => row.id),
+    items: rows.sortedBy("id"),
+  };
+};
 
-type MatchingStockItems = ReturnType<typeof matchingStockItems>;
+type MatchingStockItems = Query<Node<"stock_items">>;
 
 /** Every column of an item. The API list sends the whole record. */
 export const wholeStockItems = (matching: MatchingStockItems) =>
@@ -261,7 +264,8 @@ export const getStockFilterChoices = async (): Promise<
   return { listings, locations: locationChoices(locations) };
 };
 
-type StockReads = {
+type StockReads<Item> = {
+  readonly columns: (matching: MatchingStockItems) => RowsStatement<Item>;
   readonly includeKitReadiness: boolean;
   readonly includeListMeta?: boolean;
   readonly includeSummary?: boolean;
@@ -269,18 +273,22 @@ type StockReads = {
 
 /** Labels and API requests can omit the tail. */
 const filterReads = <Item>(
-  items: RowsStatement<Item>,
-  today: DateString,
+  filters: StockItemFilterState,
   {
+    columns,
     includeListMeta = true,
     includeKitReadiness,
     includeSummary = true,
-  }: StockReads,
+  }: StockReads<Item>,
 ) => {
+  const today = todayDateInTz(settingsRead.timezone);
+  const { ids, items } = matchingStockItems(filters, today);
   const base = [
-    items,
+    columns(items),
     filterLocationsQuery(),
-    activeHoldsQuery(today),
+    includeKitReadiness && ids !== undefined
+      ? kitHoldsQuery(today, ids)
+      : activeHoldsQuery(today, ids),
   ] as const;
   if (!includeListMeta && !includeKitReadiness && !includeSummary) {
     return base;
@@ -319,17 +327,10 @@ const loadAttributeState = async (
  *  return the filtered rows together with their calculated summary. */
 export const queryFilteredStockItems = async <Item extends FilterableStockItem>(
   filters: StockItemFilterState,
-  options: StockReads & {
-    readonly columns: (matching: MatchingStockItems) => RowsStatement<Item>;
-  },
+  options: StockReads<Item>,
 ): Promise<FilteredStockItemsResult<Item>> => {
   const needListMeta = options.includeListMeta ?? true;
-  const today = todayDateInTz(settingsRead.timezone);
-  const reads = filterReads(
-    options.columns(matchingStockItems(filters, today)),
-    today,
-    options,
-  );
+  const reads = filterReads(filters, options);
   const [
     sqlItems,
     locations,
