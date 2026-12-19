@@ -1,9 +1,9 @@
-import * as v from "valibot";
 import type { ModifierRow } from "#db/modifiers.ts";
 import { t } from "#i18n";
 import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import { adminDestinationAllowed } from "#shared/admin-surface.ts";
 import { formatCurrency } from "#shared/currency.ts";
+import { MODIFIER_FIELDS } from "#shared/records/modifier-fields.ts";
 import { modifierRecord } from "#shared/records/modifiers.ts";
 import { siteFeatures } from "#shared/site-features.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
@@ -23,7 +23,7 @@ import {
 } from "#templates/admin/resource-pages.tsx";
 import { adminSaveFormComponent } from "#templates/components/admin-form.tsx";
 import { getModifierForm } from "#templates/fields/modifier.ts";
-import { picklistOptions } from "#templates/fields/picklist-options.ts";
+import { fieldsToBoxes } from "#templates/fields/record-fields.ts";
 import type { Modifier } from "#types";
 import {
   type AnswerLinks,
@@ -54,33 +54,30 @@ const MODIFIER_SECTIONS = {
 } as const;
 /* jscpd:ignore-end */
 
-const baseTriggerOptions = () =>
-  picklistOptions(v.picklist(["automatic", "code", "optional"]), (value) =>
-    t(`modifiers.trigger.${value}`),
-  );
-
 const renderModifierFormFields = (
   modifier?: Modifier,
   values?: Record<string, string | number | null>,
 ): JSX.Element => {
-  const form = getModifierForm();
-  const fields = siteFeatures().questions
-    ? form.fields
-    : form.fields
+  const features = siteFeatures();
+  const resolvedValues =
+    values ?? modifierToFieldValues(modifier, getModifierForm().fields);
+  const boxes = fieldsToBoxes(MODIFIER_FIELDS, undefined, {
+    features,
+    values: resolvedValues,
+  });
+  const fields = features.questions
+    ? boxes
+    : boxes
         .filter((field) => field.name !== "maxPerOrder")
         .map((field) =>
           field.name === "trigger"
-            ? {
-                ...field,
-                hint: t("modifiers.form.trigger_hint_no_questions"),
-                options: baseTriggerOptions(),
-              }
+            ? { ...field, hint: t("modifiers.form.trigger_hint_no_questions") }
             : field,
         );
   return groupedRecordFields(
     fields,
     ({ name }) => MODIFIER_SECTIONS[name],
-    values ?? modifierToFieldValues(modifier, form.fields),
+    resolvedValues,
   );
 };
 

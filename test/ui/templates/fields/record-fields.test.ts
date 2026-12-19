@@ -198,7 +198,7 @@ describe("fieldsForm for optional and long fields", () => {
         kind: "sealedText",
         label: "reviews.field.text",
         markdown: true,
-        max: 2000,
+        maxLength: 2000,
       },
       { key: "link", kind: "optionalUrl", label: "reviews.field.url" },
     ] as const satisfies readonly FormField[])();
@@ -420,7 +420,7 @@ describe("fieldsToBoxes for listing-shaped kinds and copy parameters", () => {
         key: "snippet",
         kind: "text",
         label: "news.field.snippet",
-        max: 500,
+        maxLength: 500,
         multiline: true,
         required: false,
       },

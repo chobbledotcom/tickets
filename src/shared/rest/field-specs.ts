@@ -67,76 +67,37 @@ export type WriteAccess = {
   readonly locks: Readonly<Record<Lock, boolean>>;
 };
 
-/** One declared field. `key` is its form box name and its write input key.
- *  Its column and its API key are the snake_case of `key`. `header`,
- *  `label`, `hint`, and `placeholder` name catalog entries: the list column
- *  header and the form box texts. A record with its own form leaves them
- *  out. `hintPrefix` is literal text before the translated hint.
- *  `exclusive` pairs an either/or checkbox with the other field's key and
- *  the catalog entry that explains the boundary. `default` is the stored
- *  value a create gets when it gives none. `feature` names the site feature
- *  the field needs. `lockedFor` names the writers that cannot set it. `min`
- *  is the smallest whole number a count accepts. `requiredMessageKey` names
- *  the catalog entry for a required box. Each create must supply a
- *  `required` field. */
-export type FieldSpec = {
+/** One choice a select field offers. `label` names a catalog entry. An optional
+ *  `feature` hides the choice on forms while that feature is off (preserving
+ *  a stored choice on edits). */
+export type SelectChoice = {
+  readonly feature?: SiteFeature;
+  readonly label: string;
+  readonly value: string;
+};
+
+/** Properties shared across every field kind. */
+type BaseFieldSpec = {
   /** The browser fill hint of the form box. */
   readonly autocomplete?: "off";
   /** Focus the form box when the page opens. */
   readonly autofocus?: true;
-  /** The choices a select field offers. Each label names a catalog entry. */
-  readonly choices?: readonly {
-    readonly label: string;
-    readonly value: string;
-  }[];
   /** Extra interpolation values merged when translating this field's copy. */
   readonly copyParams?: Record<string, unknown>;
-  readonly default?: boolean | number | string | readonly string[];
-  /** The other field's key and the catalog key of the refusal that explains
-   *  the boundary. Rendered as the `data-exclusive-*` pair. */
-  readonly exclusive?: {
-    readonly other: string;
-    readonly why: string;
-  };
   readonly feature?: Feature;
-  /** Append the shared Markdown formatting help link as the field's HTML hint. */
-  readonly formattingHelp?: true;
   readonly header?: string;
   readonly hint?: string;
-  /** Literal text shown before the translated `hint`. */
-  readonly hintPrefix?: string;
   /** Draw the hint above the form box, not below it. */
   readonly hintFirst?: true;
   /** Trusted HTML shown as the field's hint. */
   readonly hintHtml?: string;
-  /** HTML input type override when a text kind renders a specialised box. */
-  readonly inputType?: "url";
-  /** The catalog key of the refusal for a value the select does not offer. */
-  readonly invalidMessageKey?: string;
+  /** Literal text shown before the translated `hint`. */
+  readonly hintPrefix?: string;
   readonly key: string;
-  readonly kind: FieldKind;
   /** A field with a length cap keeps it, because the length refusal names
    *  the field by it. */
   readonly label?: string;
-  /** The catalog key of the group's legend. A switch without one keeps its
-   *  label on the option. */
-  readonly legendLabel?: string;
   readonly lockedFor?: readonly Lock[];
-  /** Set on a text field that holds Markdown. A JSON write keeps the
-   *  indentation of the text, because four spaces start a code block. Its
-   *  form box is a text area. */
-  readonly markdown?: true;
-  /** The length cap of a text field, in place of the cap of its kind. For a
-   *  count, the largest number that the field accepts. */
-  readonly max?: number;
-  readonly min?: 0 | 1;
-  /** Render a plain text field as a textarea rather than a single-line input. */
-  readonly multiline?: true;
-  /** The catalog key of the legend of the fieldset that holds the box. A
-   *  form whose fields name sections draws one fieldset for each. */
-  readonly section?: string;
-  /** The catalog key of the option a switch's box offers. */
-  readonly optionLabel?: string;
   /** The parse of the form box, for a value that is not the kind's own. */
   readonly parse?: (value: string) => string | number | null;
   /** HTML input validation pattern. */
@@ -147,6 +108,9 @@ export type FieldSpec = {
   readonly required?: boolean;
   /** The catalog key of the refusal for a blank required box. */
   readonly requiredMessageKey?: string;
+  /** The catalog key of the legend of the fieldset that holds the box. A
+   *  form whose fields name sections draws one fieldset for each. */
+  readonly section?: string;
   /** The catalog key of the HTML `title` hint for pattern validation. */
   readonly title?: string;
   /** The check of the form box, for a value that is not the kind's own. */
@@ -155,12 +119,114 @@ export type FieldSpec = {
   readonly visible?: boolean;
 };
 
+/** Kind-specific options discriminated on `kind`. */
+type TextFieldOptions = {
+  readonly default?: string;
+  /** Append the shared Markdown formatting help link as the field's HTML hint. */
+  readonly formattingHelp?: true;
+  /** HTML input type override when a text kind renders a specialised box. */
+  readonly inputType?: "url";
+  /** Set on a text field that holds Markdown. A JSON write keeps the
+   *  indentation of the text, because four spaces start a code block. Its
+   *  form box is a text area. */
+  readonly markdown?: true;
+  /** The length cap of a text field, in place of the cap of its kind. */
+  readonly maxLength?: number;
+  /** Render a plain text field as a textarea rather than a single-line input. */
+  readonly multiline?: true;
+};
+
+type VariantFor<Kind extends FieldKind> = Kind extends
+  | "name"
+  | "privateText"
+  | "sealedText"
+  | "text"
+  ? TextFieldOptions & { readonly kind: Kind }
+  : Kind extends "select"
+    ? {
+        /** The choices a select field offers. Each label names a catalog entry. */
+        readonly choices: readonly SelectChoice[];
+        readonly default?: string;
+        /** The catalog key of the refusal for a value the select does not offer. */
+        readonly invalidMessageKey?: string;
+        readonly kind: "select";
+      }
+    : Kind extends "switch"
+      ? {
+          readonly default?: boolean;
+          /** The other field's key and the catalog key of the refusal that explains
+           *  the boundary. Rendered as the `data-exclusive-*` pair. */
+          readonly exclusive?: {
+            readonly other: string;
+            readonly why: string;
+          };
+          readonly kind: "switch";
+          /** The catalog key of the group's legend. A switch without one keeps its
+           *  label on the option. */
+          readonly legendLabel?: string;
+          /** The catalog key of the option a switch's box offers. */
+          readonly optionLabel?: string;
+        }
+      : Kind extends "count"
+        ? {
+            readonly default?: number;
+            readonly kind: "count";
+            /** The largest whole number the field accepts. */
+            readonly max?: number;
+            readonly min?: 0 | 1;
+          }
+        : Kind extends "optionalCount"
+          ? {
+              readonly kind: "optionalCount";
+              /** The largest whole number the field accepts. */
+              readonly max?: number;
+            }
+          : Kind extends "optionalUrl"
+            ? {
+                readonly kind: "optionalUrl";
+                readonly maxLength?: number;
+              }
+            : Kind extends "price"
+              ? {
+                  readonly default?: number | string;
+                  readonly kind: "price";
+                }
+              : Kind extends "durationDays"
+                ? {
+                    readonly default?: number;
+                    readonly kind: "durationDays";
+                  }
+                : Kind extends "weekdays"
+                  ? {
+                      readonly default?: readonly string[];
+                      readonly kind: "weekdays";
+                    }
+                  : Kind extends
+                        | "contactFields"
+                        | "listingType"
+                        | "recurringInterval"
+                    ? {
+                        readonly default?: string;
+                        readonly kind: Kind;
+                      }
+                    : { readonly kind: Kind };
+
+/** One declared field. `key` is its form box name and its write input key.
+ *  Its column and its API key are the snake_case of `key`. `header`,
+ *  `label`, `hint`, and `placeholder` name catalog entries: the list column
+ *  header and the form box texts. A record with its own form leaves them
+ *  out. `hintPrefix` is literal text before the translated hint.
+ *  `default` is the stored value a create gets when it gives none. `feature`
+ *  names the site feature the field needs. `lockedFor` names the writers that
+ *  cannot set it. Each create must supply a `required` field. */
+export type FieldSpec = BaseFieldSpec & VariantFor<FieldKind>;
+
 export type FieldSpecs = readonly FieldSpec[];
 
 /** The access rule of one write key: the feature it needs and the writers
  *  it is locked for. A declared field carries one. So does a body key that
  *  links other records and is not a column. */
-export type KeyAccess = Pick<FieldSpec, "feature" | "key" | "lockedFor">;
+export type KeyAccess = Pick<BaseFieldSpec, "feature" | "key" | "lockedFor">;
 
 /** The kinds the shared form can render as a box. */
 export type FormFieldKind =
@@ -185,8 +251,7 @@ export type FormFieldKind =
   | "weekdays";
 
 /** A declared field with the facts its form box reads. */
-export type FormField = FieldSpec & {
-  readonly kind: FormFieldKind;
+export type FormField = Extract<FieldSpec, { readonly kind: FormFieldKind }> & {
   readonly label: string;
 };
 
@@ -194,9 +259,8 @@ export type FormField = FieldSpec & {
 export type ShownKind = Extract<FormFieldKind, "date" | "name" | "sealedText">;
 
 /** A field the shared form and the shared list show, with the list header. */
-export type ShownField = FormField & {
+export type ShownField = Extract<FormField, { readonly kind: ShownKind }> & {
   readonly header: string;
-  readonly kind: ShownKind;
 };
 
 /** The value each kind carries into a write: a date is checked first. */
@@ -235,13 +299,6 @@ export type FieldsInput<Fields extends FieldSpecs> = ByInputKey<
  *  leaves a field out keeps its stored value or takes its column default. */
 export type OptionalFieldsInput<Fields extends FieldSpecs> = {
   [Key in keyof FieldsInput<Fields>]?: FieldsInput<Fields>[Key] | undefined;
-};
-
-/** The JSON body keys the fields accept, each one optional. */
-export type FieldsBody<Fields extends FieldSpecs> = {
-  [Field in Fields[number] as SnakeWord<
-    Field["key"]
-  >]?: StoredValue[Field["kind"]];
 };
 
 /** Why one write cannot set the field. Null means the write can set it. */
@@ -310,6 +367,10 @@ export const closedFieldErrorOrNull = (
     ? null
     : CLOSED_REFUSALS[requiredMapValue(closed, key)](key);
 };
+
+/** The declared default of a field, when its kind declares one. */
+export const declaredDefault = (field: FieldSpec): unknown =>
+  "default" in field ? field.default : undefined;
 
 /** The declared field of one key. A caller names a key of its own list. */
 export const fieldOfKey = <

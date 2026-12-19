@@ -8,7 +8,11 @@ import type * as v from "valibot";
 import { columnName } from "#shared/column-names.ts";
 import { FIELD_KINDS } from "#shared/rest/field-kinds.ts";
 import { readBody } from "#shared/rest/field-reads.ts";
-import type { FieldSpec, FieldSpecs } from "#shared/rest/field-specs.ts";
+import {
+  declaredDefault,
+  type FieldSpec,
+  type FieldSpecs,
+} from "#shared/rest/field-specs.ts";
 import { type SchemaShape, schemaShape } from "#shared/rest/schema-shape.ts";
 import { TEXT } from "./value-forms.ts";
 
@@ -57,7 +61,7 @@ const createRow = (field: FieldSpec): FieldDocRow => {
   const read = readBody([field], {}, null, new Map());
   return {
     defaultJson: read.ok
-      ? jsonOrNull(field.default ?? Object.values(read.value)[0])
+      ? jsonOrNull(declaredDefault(field) ?? Object.values(read.value)[0])
       : null,
     key: columnName(field.key),
     required: !read.ok,

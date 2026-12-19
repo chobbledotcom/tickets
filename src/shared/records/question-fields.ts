@@ -15,7 +15,7 @@ export const QUESTION_FIELDS = [
     kind: "sealedText",
     label: "questions.name_label",
     markdown: true,
-    max: MAX_TEXTAREA_LENGTH,
+    maxLength: MAX_TEXTAREA_LENGTH,
     required: true,
   },
 ] as const satisfies FieldSpecs;

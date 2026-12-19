@@ -22,6 +22,7 @@ import {
   byFieldKey,
   type ClosedFields,
   closedFieldErrorOrNull,
+  declaredDefault,
   definedByFieldKey,
   type FieldSpec,
   type FieldSpecs,
@@ -78,7 +79,7 @@ const checkedRead: BodyRead = (field, body, stored) => {
       FIELD_KINDS[field.kind].nullValue(keptValue(field, stored)),
     );
   }
-  if (field.markdown === true) {
+  if ("markdown" in field && field.markdown === true) {
     const markdown = v.safeParse(markdownValueSchema, value);
     if (!markdown.success) return errorResult(apiRefusal(field));
     return okResult(markdown.output);
@@ -124,13 +125,15 @@ const FORM_READS: Record<
   commaList: (value) => commaParts(value as string),
   localTime: formTime,
   optionalLocalTime: (value, field) => formTime(value, field) || null,
-  orDefault: (value, field) => value ?? field.default,
+  orDefault: (value, field) => value ?? declaredDefault(field),
   price: (value, field) => {
     // The page draws the declared default in an optional price box, and a
     // required box that is blank is refused before this read runs. A box with
     // no default and no value means the read and the form disagree.
     const amount =
-      value === "" ? field.default : parseOptionalMinorUnits(value as string);
+      value === ""
+        ? declaredDefault(field)
+        : parseOptionalMinorUnits(value as string);
     if (amount === null || amount === undefined) {
       throw new Error(`The ${field.key} form box holds no price`);
     }

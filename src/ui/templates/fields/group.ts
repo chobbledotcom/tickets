@@ -46,7 +46,12 @@ const GROUP_COPY = {
 /* jscpd:ignore-end */
 
 /** One group toggle field with its catalog copy keys. */
-const toggleField = <const K extends (typeof GROUP_FIELDS)[number]["key"]>(
+const toggleField = <
+  const K extends Extract<
+    (typeof GROUP_FIELDS)[number],
+    { readonly kind: "switch" }
+  >["key"],
+>(
   name: K,
 ) => {
   const key = columnName(name);
@@ -78,7 +83,7 @@ const GROUP_FORM_FIELDS = [
     hint: GROUP_COPY.descriptionHint,
     hintFirst: true,
     label: GROUP_COPY.descriptionText,
-    max: MAX_TEXTAREA_LENGTH,
+    maxLength: MAX_TEXTAREA_LENGTH,
     placeholder: GROUP_COPY.descriptionPlaceholder,
     required: false,
     validate: validateDescription,
@@ -94,7 +99,7 @@ const GROUP_FORM_FIELDS = [
     formattingHelp: true,
     hint: GROUP_COPY.termsHint,
     label: GROUP_COPY.terms,
-    max: MAX_TEXTAREA_LENGTH,
+    maxLength: MAX_TEXTAREA_LENGTH,
     required: false,
     validate: validateTerms,
   },
