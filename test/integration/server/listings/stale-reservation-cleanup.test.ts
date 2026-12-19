@@ -1,91 +1,41 @@
 import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
-import { deleteAllStaleReservations } from "#db/processed-payments.ts";
-import { tables } from "#db/select/tables.ts";
+import {
+  reserveSession,
+  STALE_RESERVATION_MS,
+} from "#db/processed-payments.ts";
 import { sql } from "#db/sql.ts";
-import { insertInto } from "#db/write.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { getProcessedPayment } from "#test-utils/processed-payments.ts";
 import { setupListingAndLogin } from "#test-utils/session.ts";
 
 describeWithEnv(
   "server listings > stale reservation cleanup",
   { db: true },
   () => {
-    describe("stale reservation cleanup", () => {
-      it("cleans up stale reservations but keeps fresh ones", async () => {
-        await setupListingAndLogin({
-          maxAttendees: 100,
-          name: "Cleanup Test Listing",
-          thankYouUrl: "https://example.com",
-        });
-
-        // A stale reservation (older than 5 minutes) alongside a fresh one.
-        const staleTime = new Date(Date.now() - 6 * 60 * 1000).toISOString();
-        await getDb().execute(
-          insertInto(tables.processed_payments, {
-            attendeeId: null,
-            paymentSessionId: "cs_stale_admin_test",
-            processedAt: staleTime,
-          }),
-        );
-        await getDb().execute(
-          insertInto(tables.processed_payments, {
-            attendeeId: null,
-            paymentSessionId: "cs_fresh_cleanup_test",
-            processedAt: new Date().toISOString(),
-          }),
-        );
-
-        const staleRows = async (id: string) =>
-          (
-            await getDb().execute(sql`SELECT *
-                  FROM processed_payments
-                  WHERE payment_session_id = ${id}`)
-          ).rows.length;
-
-        expect(await staleRows("cs_stale_admin_test")).toBe(1);
-
-        // The reservation-cleanup routine drops the abandoned (stale) checkout
-        // while leaving the in-progress fresh one untouched.
-        const removed = await deleteAllStaleReservations();
-        expect(removed).toBeGreaterThanOrEqual(1);
-        expect(await staleRows("cs_stale_admin_test")).toBe(0);
-        expect(await staleRows("cs_fresh_cleanup_test")).toBe(1);
+    it("opening Overview removes abandoned reservations but keeps fresh ones", async () => {
+      const { listing, cookie } = await setupListingAndLogin({
+        name: "Cleanup",
       });
-
-      it("does not clean up fresh reservations when viewing an listing", async () => {
-        const { listing, cookie } = await setupListingAndLogin({
-          maxAttendees: 100,
-          name: "Fresh Reservation Test",
-          thankYouUrl: "https://example.com",
-        });
-
-        // Insert a fresh reservation (just now)
-        await getDb().execute(
-          insertInto(tables.processed_payments, {
-            attendeeId: null,
-            paymentSessionId: "cs_fresh_admin_test",
-            processedAt: new Date().toISOString(),
-          }),
-        );
-
-        // View the admin listing page
-        const response = await awaitTestRequest(
-          `/admin/listing/${listing.id}`,
-          {
-            cookie,
-          },
-        );
-        expect(response.status).toBe(200);
-
-        // Fresh reservation should still exist
-        const after = await getDb().execute(sql`SELECT *
-              FROM processed_payments
-              WHERE payment_session_id = ${"cs_fresh_admin_test"}`);
-        expect(after.rows.length).toBe(1);
+      const stale = "cs_stale_admin_test";
+      const fresh = "cs_fresh_admin_test";
+      await reserveSession(stale);
+      await reserveSession(fresh);
+      const expired = new Date(
+        Date.now() - STALE_RESERVATION_MS - 1000,
+      ).toISOString();
+      await getDb().execute(
+        sql`UPDATE processed_payments SET processed_at = ${expired} WHERE payment_session_id = ${stale}`,
+      );
+      expect((await getProcessedPayment(stale))?.processedAt).toBe(expired);
+      const response = await awaitTestRequest(`/admin/listing/${listing.id}`, {
+        cookie,
       });
+      expect(response.status).toBe(200);
+      expect(await getProcessedPayment(stale)).toBeNull();
+      expect((await getProcessedPayment(fresh))?.paymentSessionId).toBe(fresh);
     });
   },
 );

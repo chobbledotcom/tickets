@@ -7,8 +7,7 @@
 
 import { decryptWithOwnerKey } from "#crypto/hybrid.ts";
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
-import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
-import { queryAll } from "#db/client.ts";
+import { attendeeIdsOnListing } from "#db/attendees/booked-lines.ts";
 import { type PagePart, projectPageRows, readPage } from "#db/fill-together.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import type { ListsByIds } from "#db/query.ts";
@@ -26,7 +25,10 @@ import {
   type StoredLineAnswer,
   storedLineSlotOf,
 } from "#db/questions/line-answers.ts";
-import { getQuestionsWithListingIds } from "#db/questions/queries.ts";
+import {
+  getQuestionsWithListingIds,
+  listingChoiceIds,
+} from "#db/questions/queries.ts";
 import { readRows } from "#db/read.ts";
 import { equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -36,7 +38,6 @@ import {
   type SqlStatement,
   sql,
   sqlList,
-  sqlLiteral,
   sqlName,
   typedSql,
 } from "#db/sql.ts";
@@ -83,28 +84,17 @@ const choiceAnswersPart = (attendeeIds: number[]) =>
 export const choiceAnswerIdsPrimary: ListsByIds = (ids) =>
   runWithPrimaryReads(() => getAttendeeAnswersBatch(ids, { texts: false }));
 
-/**
- * Attendee → chosen-answer-ids map for every real (`kind = 'attendee'`)
- * attendee booked onto one listing, scoped in SQL rather than by a per-attendee
- * id list. Choice ids are plaintext, so this needs no key material — the
- * Overview's answer summary counts them without decrypting any free text.
- */
-export const getListingChoiceAnswerMap = async (
-  listingId: number,
-): Promise<Map<number, number[]>> => {
-  const rows = await queryAll<{ attendee_id: number; answer_id: number }>(
-    sql`SELECT attendee_answer.attendee_id, attendee_answer.answer_id
-       FROM attendee_answers AS attendee_answer
-      WHERE attendee_answer.answer_id IS NOT NULL
-        AND attendee_answer.attendee_id IN (
-          SELECT listingAttendee.attendee_id
-            FROM listing_attendees AS listingAttendee
-            JOIN attendees AS attendee
-              ON attendee.id = listingAttendee.attendee_id
-           WHERE listingAttendee.listing_id = ${listingId} AND attendee.kind = ${sqlLiteral(ATTENDEE_KIND)})`,
+/** Only choices on this listing count. No free text or private key is needed. */
+export const listingChoiceAnswersPart = (listingId: number) =>
+  projectPageRows(
+    typedSql<RowsStatement<{ attendee_id: number; answer_id: number }>>(
+      sql`SELECT attendeeAnswer.attendee_id, attendeeAnswer.answer_id
+          FROM attendee_answers AS attendeeAnswer
+          WHERE attendeeAnswer.answer_id IN (${listingChoiceIds(listingId)})
+            AND attendeeAnswer.attendee_id IN (${attendeeIdsOnListing(listingId)})`,
+    ),
+    choiceAnswerMapFromRows,
   );
-  return choiceAnswerMapFromRows(rows);
-};
 
 /** Row shape for a free-text answer joined onto its encrypted string. */
 type TextAnswerRow = {
