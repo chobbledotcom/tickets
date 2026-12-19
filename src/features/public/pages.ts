@@ -47,8 +47,8 @@ const fixedMenu = (text: () => string | null) =>
     read: () => readPage(pageLayout(text())),
   });
 
+const contactMenu = fixedMenu(() => settingsRead.contactPageText);
 const textMenus = {
-  contact: fixedMenu(() => settingsRead.contactPageText),
   home: fixedMenu(() => settingsRead.homepageText),
   terms: fixedMenu(() => settingsRead.terms),
 } satisfies Record<PublicPageType, ReturnType<typeof fixedMenu>>;
@@ -90,13 +90,11 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
     const listingsLoad = loadSortedListings(isPublicListing);
     // Start the card reads first. Their continuation on the listings load
     // registers ahead of the group decision's, so both read sets run together.
-    const cardReads = startCardReads(listingsLoad);
-    const [loaded, { listings, holidays }, nav] = await Promise.all([
+    const [cardReads, loaded, { listings, holidays }, nav] = await Promise.all([
+      startCardReads(listingsLoad),
       loadBookableGroupsAndClassification(listingsLoad),
       listingsLoad,
       publicNavProps(null),
-      // Observed here, so a failed card read surfaces with the page's error.
-      cardReads,
     ]);
     const cards = await loadCatalogPageCards(
       request,
@@ -142,15 +140,16 @@ export const handlePublicTerms: ResponseHandler = () =>
  * A fresh CSRF token is minted before rendering when the form is shown. */
 const renderContactPage = async (): Promise<Response> => {
   const formActive = isContactFormActive();
-  if (!settingsRead.contactPageText && !formActive) return notFoundResponse();
+  const content = settingsRead.contactPageText;
+  if (!content && !formActive) return notFoundResponse();
   if (formActive) await signCsrfToken();
   const { nav } = formActive
-    ? await readPage(pageLayout(settingsRead.contactPageText))
-    : await textMenus.contact();
+    ? await readPage(pageLayout(content))
+    : await contactMenu();
   return htmlResponse(
     contactPage({
       botpoisonPublicKey: getBotpoisonPublicKey(),
-      content: settingsRead.contactPageText || null,
+      content,
       formActive,
       nav,
       websiteTitle: settingsRead.websiteTitle,

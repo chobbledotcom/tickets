@@ -15,6 +15,7 @@ import {
   loadCapacitySnapshot,
   perDayRemainingFromSnapshot,
 } from "#db/attendees/capacity/snapshot.ts";
+import { listingAttributes } from "#db/attributes.ts";
 import { readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { settingsRead } from "#db/settings/read.ts";
@@ -46,7 +47,7 @@ import {
   loadOrderCatalog,
   type OrderCatalog,
 } from "./order-catalog.ts";
-import { listingAttributes, pageLayout } from "./page-media.ts";
+import { pageLayout } from "./page-media.ts";
 
 const orderUnavailable = async (): Promise<Response | null> => {
   if (!settingsRead.features.site) return redirectResponse("/admin/login");

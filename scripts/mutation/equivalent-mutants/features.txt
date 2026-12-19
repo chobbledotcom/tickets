@@ -102,8 +102,6 @@ src/features/admin/settings/page.ts::getAdvancedSettingsPageState.paymentProvide
 src/features/public/listing-date-availability.ts::cardSpanDays~1b68y6r 1→0  audited:0y3or6g   # every span consumer clamps again (expandDailyRange, daysOfSpan), so zero and negative both read a one-day span
 src/features/public/listing-date-availability.ts::cardSpanDays~1b68y6r 1→-1  audited:0y3or6g   # every span consumer clamps again (expandDailyRange, daysOfSpan), so zero and negative both read a one-day span
 
-src/features/public/pages.ts::renderContactPage.content~0116ol3  || → ?? audited:0xmu68t # the setting is a string, and contactPage normalizes both null and the only falsy string to the same empty Markdown input
-
 # Public order page (order.ts) — booking-span sums whose floor the capacity
 # reading applies again, and key halves that are always present.
 src/features/public/order.ts::loadOrderPools.widestSpanDays~1j2oze7  1 → 0 audited:1jdhljg # with no date chosen nothing is judged day by day, and daysOfSpan clamps the span back to one day

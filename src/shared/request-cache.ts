@@ -120,7 +120,7 @@ export const requestCache = <T>(
 export type BatchLookup<T> = (ids: number[]) => Promise<Map<number, T>>;
 
 /** A per-request memo for lookups that arrive in batches. */
-export interface RequestBatchCache<T> {
+interface RequestBatchCache<T> {
   /** Read a second result in the same trip as a known set of entries. */
   fillWith: <Result>(
     ids: readonly number[],

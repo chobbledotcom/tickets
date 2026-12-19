@@ -12,7 +12,7 @@ import {
   type PublicListing,
   toPublicDiscoveryListings,
 } from "#routes/api/public-listing.ts";
-import { loadPublicCategoryContents } from "#routes/public/category.ts";
+import { publicCategoryReads } from "#routes/public/category.ts";
 import { publicGroupListItem } from "#routes/public/group-liveness.ts";
 import { categoryChildren, categoryTree } from "#shared/category-tree.ts";
 import type { Category } from "#types";
@@ -98,12 +98,13 @@ export const handleListCategories = async (): Promise<Response> => {
  *  and public listings in stored order. */
 export const handleGetCategory = withPublicCategory(
   async (_request, category) => {
-    const {
+    const [
       allCategories,
-      classification,
-      groups: visibleGroups,
-      listings: visibleListings,
-    } = await loadPublicCategoryContents(category.id);
+      { listings: visibleListings, groups, classification },
+    ] = await Promise.all([
+      getAllCategories(),
+      publicCategoryReads(category.id).classified(),
+    ]);
     const listings = await toPublicDiscoveryListings(
       visibleListings,
       classification,
@@ -111,7 +112,7 @@ export const handleGetCategory = withPublicCategory(
     const detail: PublicCategoryDetail = {
       ...categoryBase(category),
       children: categoryChildren(allCategories, category.id).map(categoryBase),
-      groups: visibleGroups.map(publicGroupListItem),
+      groups: groups.map(publicGroupListItem),
       listings,
       parentSlug: parentSlugOf(
         slugsById(allCategories),

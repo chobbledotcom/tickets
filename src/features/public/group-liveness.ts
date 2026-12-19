@@ -358,33 +358,25 @@ type DecidedGroupsAndClassification = {
   groups: GroupWithMembers[];
 };
 
-/** What a catalog surface gives the shared decision: its member rule and its
- *  own listings. */
-type SurfaceInputs = {
-  gate: GroupGate;
-  listings: Promise<readonly ListingWithCount[]>;
-};
-
-/** The decided groups of one catalog surface, with the discovery
- *  classification its cards and feeds also read. Every buyer-visible member
- *  and the surface's own listings are classified together once. Every
- *  consumer tests only its own ids. One superset classification then
- *  answers the group gate, the listing cards, and the feeds. No surface
- *  repeats the child gate, the membership read, or the capacity read. */
-export const decidePublicGroupsAndClassification = async (
-  candidates: readonly Group[],
-  { gate, listings }: SurfaceInputs,
-): Promise<DecidedGroupsAndClassification> => {
+/** Classify the page's listings and all visible group members once.
+ * The group decision, cards and feeds each use their own subset. */
+export const decidePublicGroupsAndClassification = async ({
+  candidates,
+  listings,
+}: {
+  candidates: readonly Group[];
+  listings: readonly ListingWithCount[];
+}): Promise<DecidedGroupsAndClassification> => {
   const { membersByGroup, visibleGroups } =
     await publicGroupMembers(candidates);
   const shared = classifyForDiscovery(
     uniqueBy((listing: ListingWithCount) => listing.id)([
       ...uniqueMembersFor(visibleGroups, membersByGroup),
-      ...(await listings),
+      ...listings,
     ]),
   );
   const ids = await decideGroupIds(visibleGroups, membersByGroup, {
-    gate,
+    gate: "bookable",
     shared,
   });
   return {
@@ -403,10 +395,7 @@ export const loadBookableGroupsAndClassification = async (
     groups.getAll(),
     listingsLoad,
   ]);
-  return decidePublicGroupsAndClassification(candidates, {
-    gate: "bookable",
-    listings: Promise.resolve(listings),
-  });
+  return decidePublicGroupsAndClassification({ candidates, listings });
 };
 
 /** Packages a public surface can advertise as first-class products. */
