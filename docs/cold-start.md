@@ -274,6 +274,10 @@ their medians and call the result an end-to-end production observation.
   each group.
 - Existing public listings, package, ticket, and site-page tests lock the
   rendered behavior and dead-link gates.
+- `test/blackbox/booking-page-reads.test.ts` limits a warm `GET /ticket/:slug`
+  to six calls for a plain listing. The same limit applies with linked reviews.
+  The menu in this test has no links to other listings or groups. The test
+  counts each batch once. It does not measure the larger `booking-nav` fixture.
 - `test/features/public/site-nav.test.ts` and
   `specs/pages/the-menu-above-a-booking.feature` lock the menu marking that
   the booking-nav scenario measures.

@@ -7,6 +7,7 @@
 import type { TicketListing } from "#booking/model.ts";
 import {
   anyNonStandaloneChild,
+  canBookDirectly,
   listingChildren,
   listingParents,
 } from "#db/listing-parents.ts";
@@ -89,6 +90,7 @@ export const withActiveListings = async (
   const activeListings = await buildTicketListingsWithGroupCapacity(active);
   if (activeListings.length === 0) return notFoundResponse();
   const ids = activeListings.map((e) => e.listing.id);
-  if (await anyNonStandaloneChild(ids)) return notFoundResponse();
-  return handler(activeListings);
+  return (await canBookDirectly(ids))
+    ? handler(activeListings)
+    : notFoundResponse();
 };

@@ -117,7 +117,7 @@ export const classifyForDiscovery = async (
     getSharedGroupCapacities(allChildren),
     getGroupRemainingByListingId(allChildren),
     getGroupRemainingByListingId(everyParent),
-    getActiveHolidays(),
+    allChildren.length > 0 ? getActiveHolidays() : [],
     listingGroups.getIdsByKeys(
       unique([
         ...listingById.keys(),

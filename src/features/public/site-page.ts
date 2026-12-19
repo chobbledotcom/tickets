@@ -10,27 +10,28 @@
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
-import { getImagesForItem } from "#db/images.ts";
-import { getReviewsForItem } from "#db/reviews.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { getSitePageBySlugIndex } from "#db/site-pages.ts";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";
 import { createRouter, defineRoutes } from "#routes/router.ts";
+import type { ReviewItemLinkType } from "#shared/item-links/target.ts";
 import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
-import { getIframeMode } from "#shared/request-context.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import type { Review } from "#shared/reviews/types.ts";
 import { sitePageItemTargets } from "#shared/site-pages/target.ts";
+import type { PublicNavProps } from "#templates/public/shared.tsx";
 import { sitePagePage } from "#templates/public/site-page.tsx";
+import type { Image } from "#types";
+import { loadPageMedia } from "./page-media.ts";
 import { publicNavProps } from "./site-nav.ts";
 import { applyNoindex } from "./types.ts";
 
 /** How a resolved content item is turned into its page markup. */
 type ContentPageRender<T> = (
   item: T,
-  images: Awaited<ReturnType<typeof getImagesForItem>>,
-  nav: Awaited<ReturnType<typeof publicNavProps>>,
+  images: Image[],
+  nav: PublicNavProps,
   websiteTitle: string,
   reviews: readonly Review[],
 ) => string;
@@ -47,21 +48,19 @@ export const renderContentPage = async <
   T extends { id: number; content: string | null },
 >(
   item: T | null,
-  imageKind: Parameters<typeof getImagesForItem>[0],
+  imageKind: ReviewItemLinkType,
   navTargetFor: (item: T) => Parameters<typeof publicNavProps>[0],
   render: ContentPageRender<T>,
   noindexWhen?: (item: T) => boolean,
 ): Promise<Response> => {
   if (!item) return notFoundResponse();
-  const [images, nav, reviews] = await Promise.all([
-    getImagesForItem(imageKind, item.id),
-    publicNavProps(navTargetFor(item), { content: item.content }),
-    settingsRead.reviewsEnabled && !getIframeMode()
-      ? getReviewsForItem(imageKind, item.id)
-      : Promise.resolve([]),
-  ]);
+  const { galleryImages, nav, reviews } = await loadPageMedia(
+    { id: item.id, type: imageKind },
+    (pageReads) =>
+      publicNavProps(navTargetFor(item), { content: item.content, pageReads }),
+  );
   const response = htmlResponse(
-    render(item, images, nav, settingsRead.websiteTitle, reviews),
+    render(item, galleryImages, nav, settingsRead.websiteTitle, reviews),
   );
   return noindexWhen?.(item) ? applyNoindex(response) : response;
 };

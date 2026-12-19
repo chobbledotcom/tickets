@@ -11,13 +11,15 @@
  */
 
 import type { ResultSet } from "@libsql/client";
-import { queryBatch, resultRows } from "#db/client.ts";
-import type { Read, SqlStatement } from "#db/sql.ts";
+import { queryAll, queryBatch, resultRows } from "#db/client.ts";
+import type { Read, RowsStatement, SqlStatement } from "#db/sql.ts";
+import { stateCell } from "#shared/fp-cells.ts";
 import { requireValue } from "#shared/required-value.ts";
 
 /** One cached read that can take its answer from a shared batch. */
 export type FillableRead = {
   readonly statement: SqlStatement;
+  readonly run: () => Promise<void>;
   /** Put this answer into the read's request cache. */
   readonly prime: (result: ResultSet) => Promise<void> | void;
 };
@@ -28,14 +30,26 @@ export const fillRows = <Row>(
   prime: (rows: Row[]) => void,
 ): FillableRead => ({
   prime: (result) => prime(resultRows<Row>(result)),
+  run: async () => prime(await queryAll<Row>(statement)),
   statement,
 });
+
+/** Rows that only this render needs. Omit the statement for a hidden section. */
+export const pageRows = <Row>(statement: RowsStatement<Row> | null) => {
+  const rows = stateCell<Row[] | null>(statement ? null : []);
+  return {
+    reads: statement ? [fillRows<Row>(statement, rows.write)] : [],
+    rows: () => requireValue(rows.get(), "Page read went unanswered"),
+  };
+};
 
 /** Answer every read in one round trip, then prime each one's cache. */
 export const fillTogether = async (
   reads: readonly FillableRead[],
 ): Promise<void> => {
-  if (reads.length === 0) return;
+  const [first] = reads;
+  if (!first) return;
+  if (reads.length === 1) return first.run();
   const results = await queryBatch(reads.map(({ statement }) => statement));
   await Promise.all(
     reads.map((read, index) =>

@@ -10,7 +10,7 @@
  */
 
 import { getAllCategories } from "#db/categories.ts";
-import { fillTogether } from "#db/fill-together.ts";
+import { type FillableRead, fillTogether } from "#db/fill-together.ts";
 import { groups } from "#db/groups.ts";
 import { addPageImageUrls, pageImageReads } from "#db/image-urls.ts";
 import { getListingsWithCountsByIds } from "#db/listings/records.ts";
@@ -58,6 +58,7 @@ import {
 import type { Category, SitePageItem, SitePageItemType } from "#types";
 import { classifyForDiscovery } from "./discovery.ts";
 import { loadBookableGroupIds } from "./group-liveness.ts";
+import type { TicketSharedContext } from "./types.ts";
 
 /** The distinct item ids of one leaf type among the loaded edges. */
 const leafIds = (
@@ -170,7 +171,7 @@ export const publicNavModel = async (
  * the sole listing on a single-listing page. Null — a multi-item combo —
  * keeps the fixed-page fast path: a combo highlights nothing. */
 export const bookingNavKey = (
-  target: { type: "group" | "listing"; id: number } | null,
+  target: TicketSharedContext["galleryTarget"],
 ): TargetKey | null =>
   target === null
     ? null
@@ -249,9 +250,11 @@ export const publicNavProps = async (
   {
     activeCategoryId,
     content,
+    pageReads = [],
   }: {
     activeCategoryId?: number;
     content?: string | null;
+    pageReads?: FillableRead[];
   } = {},
 ): Promise<PublicNavProps> => {
   const mode = effectivePublicListingsMode(
@@ -265,6 +268,7 @@ export const publicNavProps = async (
   const source = categorySource(mode, activeCategoryId, fresh);
   const [, categories] = await Promise.all([
     fillTogether([
+      ...pageReads,
       newsExistenceRead,
       ...(showReviews ? [reviewsExistenceRead] : []),
       ...(current === null

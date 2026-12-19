@@ -121,6 +121,10 @@ export type BatchLookup<T> = (ids: number[]) => Promise<Map<number, T>>;
 
 /** A per-request memo for lookups that arrive in batches. */
 export interface RequestBatchCache<T> {
+  /** Read a second result in the same trip as a known set of entries. */
+  fillWith: <Result>(
+    load: () => Promise<{ entries: Map<number, T>; result: Result }>,
+  ) => Promise<Result>;
   /** The value for every id asked for. Only the ids this request has not
    * looked up yet reach `fetchMany`. */
   getMany: (ids: readonly number[]) => Promise<Map<number, T>>;
@@ -176,6 +180,19 @@ export const requestBatchCache = <T>(
   };
 
   return {
+    fillWith: async (load) => {
+      // An invalidation during the read detaches this map from the request.
+      const values = remembered();
+      const { entries, result } = await slot.primaryRefill.fetch(load);
+      if (values) {
+        for (const [id, value] of entries) {
+          // single-assignment-ignore: Primes this request's batch entries.
+          values.set(id, Promise.resolve(value));
+        }
+      }
+      return result;
+    },
+
     getMany: async (ids) => {
       const wanted = unique([...ids]);
       const values = remembered();

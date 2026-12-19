@@ -269,40 +269,41 @@ export const deleteAttribute = (attributeId: number): Promise<void> =>
     deleteFrom(tables.attributes).where({ id: attributeId }),
   ]);
 
-const selectedOptionRows = (
+export const selectedOptionRows = (
   kind: AttributeTargetKind,
   entityIds: number[],
-): Promise<SelectedAttributeRow[]> =>
-  readRows<SelectedAttributeRow>(
-    from(tables.attribute_option_links, { option: { attribute: {} } })
-      .where((link) => [
-        equal(link.entityType, kind),
-        among(link.entityId, entityIds),
-      ])
-      .orderBy((link) => [
-        link.entityId,
-        link.option.attribute.sortOrder,
-        link.option.attribute.id,
-        link.option.sortOrder,
-        link.option.id,
-      ])
-      .select((link) => ({
-        listing_id: link.entityId,
-        ...joinedAttributeColumns(link.option.attribute, link.option),
-      })),
+) =>
+  from(tables.attribute_option_links, { option: { attribute: {} } })
+    .where((link) => [
+      equal(link.entityType, kind),
+      among(link.entityId, unique(entityIds)),
+    ])
+    .orderBy((link) => [
+      link.entityId,
+      link.option.attribute.sortOrder,
+      link.option.attribute.id,
+      link.option.sortOrder,
+      link.option.id,
+    ])
+    .select((link) => ({
+      listing_id: link.entityId,
+      ...joinedAttributeColumns(link.option.attribute, link.option),
+    }));
+
+export const attributesByTarget = (
+  rows: SelectedAttributeRow[],
+): ListingAttributesById =>
+  mapMapValues(
+    Map.groupBy(rows, (row) => row.listing_id),
+    groupAttributeRows,
   );
 
 /** Selected attributes grouped by record id for one target kind. */
 export const getSelectedAttributesForTargets = async (
   kind: AttributeTargetKind,
   entityIds: number[],
-): Promise<ListingAttributesById> => {
-  const rows = await selectedOptionRows(kind, unique(entityIds));
-  return mapMapValues(
-    Map.groupBy(rows, (row) => row.listing_id),
-    groupAttributeRows,
-  );
-};
+): Promise<ListingAttributesById> =>
+  attributesByTarget(await readRows(selectedOptionRows(kind, entityIds)));
 
 /** Selected attributes grouped by listing id. */
 export const getSelectedAttributesForListings = (

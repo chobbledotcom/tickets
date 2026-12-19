@@ -10,9 +10,11 @@
 
 import { execute, executeBatch, queryAll, type TxScope } from "#db/client.ts";
 import { queryAllOn } from "#db/on-tx.ts";
+import { readBatch } from "#db/read.ts";
 import { wholeCondition } from "#db/select/expression.ts";
 import type { TableHandle, TableName } from "#db/select/tables.ts";
 import {
+  type RowsStatement,
   type SqlStatement,
   sql,
   sqlCommas,
@@ -20,6 +22,7 @@ import {
   sqlList,
   sqlName,
   sqlRows,
+  typedSql,
 } from "#db/sql.ts";
 import { type ColumnName, columnSql, deleteFrom } from "#db/write.ts";
 import { groupToMap, requiredMapValue } from "#fp";
@@ -289,6 +292,10 @@ export type SelfLinkTableSides = {
     ids: readonly number[],
     tx?: TxScope,
   ) => Promise<Map<number, BothDirections>>;
+  readWithLinks: <Row>(
+    ids: readonly number[],
+    read: RowsStatement<Row>,
+  ) => Promise<Row[]>;
 };
 
 /**
@@ -305,19 +312,15 @@ export const selfLinkTableSides: OverLinkTable<SelfLinkTableSides> = (
   valueColumn,
 ) => {
   const table = handle.name;
-  const fetchBothDirections = async (
-    ids: readonly number[],
-    tx?: TxScope,
-  ): Promise<Map<number, BothDirections>> => {
-    if (ids.length === 0) return new Map();
+  const bothDirections = (ids: readonly number[]) => {
     const boundIds = sqlList(ids);
-    const statement = linkRowsStatement(
-      table,
-      keyColumn,
-      valueColumn,
-      sql`${columnSql(keyColumn)} IN (${boundIds}) OR ${columnSql(valueColumn)} IN (${boundIds})`,
+    const condition = sql`${columnSql(keyColumn)} IN (${boundIds}) OR ${columnSql(valueColumn)} IN (${boundIds})`;
+    return typedSql<RowsStatement<LinkRow>>(
+      linkRowsStatement(table, keyColumn, valueColumn, condition),
     );
-    const rows = await queryAllOn<LinkRow>(statement, tx);
+  };
+
+  const groupLinks = (ids: readonly number[], rows: LinkRow[]) => {
     const pointsAtById = groupLinkDirection("key_id", "value_id")(rows);
     const pointedAtById = groupLinkDirection("value_id", "key_id")(rows);
     return new Map(
@@ -329,6 +332,14 @@ export const selfLinkTableSides: OverLinkTable<SelfLinkTableSides> = (
         },
       ]),
     );
+  };
+
+  const fetchBothDirections = async (
+    ids: readonly number[],
+    tx?: TxScope,
+  ): Promise<Map<number, BothDirections>> => {
+    if (ids.length === 0) return new Map();
+    return groupLinks(ids, await queryAllOn(bothDirections(ids), tx));
   };
 
   const linksById = requestBatchCache(fetchBothDirections);
@@ -351,5 +362,10 @@ export const selfLinkTableSides: OverLinkTable<SelfLinkTableSides> = (
     }),
     readBoth: (ids, tx) =>
       tx ? fetchBothDirections(ids, tx) : linksById.getMany(ids),
+    readWithLinks: (ids, read) =>
+      linksById.fillWith(async () => {
+        const [result, rows] = await readBatch([read, bothDirections(ids)]);
+        return { entries: groupLinks(ids, rows), result };
+      }),
   };
 };
