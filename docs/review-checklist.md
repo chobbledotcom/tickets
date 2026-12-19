@@ -203,3 +203,10 @@ the state or input that exposes the problem, its effect, and the preferred fix.
     Set a practical limit at the point of entry. If a result can still exceed
     the safe range, prefer one clear error. Require a separate recovery flow
     only when a real user needs it.
+54. **Prefer a clear error to speculative recovery.** Expect a reply to a
+    browser request. If no reply arrives, show the error and offer a safe
+    retry or a way to check the result. Do not assume that the write failed.
+    Assume that database queries work throughout a request. Let a fault reach
+    the log and show the user an error. Before you add a receipt, retry loop
+    or repair path, name the harm that a manual retry cannot prevent.
+    A duplicate charge qualifies. A rare lost reply alone does not.

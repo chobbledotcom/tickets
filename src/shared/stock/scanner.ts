@@ -210,6 +210,7 @@ const SCANNER_PAGE_WORDS = {
   },
   auditNeedLocation: { holes: [], key: "stock.scanner.audit_need_location" },
   auditNone: { holes: [], key: "stock.scanner.audit_none" },
+  auditScanAgain: { holes: [], key: "stock.scanner.audit_scan_again" },
   auditUnexpected: {
     holes: ["path", "sku"],
     key: "stock.scanner.audit_unexpected",
