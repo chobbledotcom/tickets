@@ -1,9 +1,14 @@
-/** Staff manage pools. Only the owner can delete an empty pool. */
+/** Only the owner can delete an unused pool. */
 
-import { hasPoolMembers, stockPoolOverviewData } from "#db/stock/pools.ts";
+import { poolInUse, stockPoolOverviewData } from "#db/stock/pools.ts";
 import { t } from "#i18n";
 import { recordPanelPage } from "#routes/admin/record-edit-page.ts";
-import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
+import {
+  defineAdminRoutes,
+  destinationRoutes,
+  recordRoutes,
+} from "#routes/admin/route-tables.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import { stockPoolRecord } from "#shared/records/stock-pools.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
@@ -16,17 +21,21 @@ import {
   StockPoolOverviewPanel,
   stockPoolDeletePage,
 } from "#templates/admin/stock/pools.tsx";
+import { poolListingForms } from "./stock-link-actions.ts";
 
 const stockPoolPage = recordPanelPage(stockPoolRecord, StockPoolEditPanel, {
   overview: async (pool) =>
-    StockPoolOverviewPanel(pool, await stockPoolOverviewData(pool.id)),
+    StockPoolOverviewPanel(
+      pool,
+      await stockPoolOverviewData(pool.id, !isReadOnly()),
+    ),
 });
 
 const pages = recordPages(stockPoolRecord, {
   deleteInput: (form) => form.getRaw("confirmIdentifier"),
   form: getStockPoolForm(),
   renderDelete: async (pool, session, error) => {
-    const blocked = await hasPoolMembers(pool.id);
+    const blocked = await poolInUse(pool.id);
     return stockPoolDeletePage(
       pool,
       session,
@@ -41,4 +50,8 @@ const pages = recordPages(stockPoolRecord, {
 
 export const adminHandlers = defineAdminRoutes({
   ...recordRoutes(stockPoolRecord, pages, stockPoolPage),
+  ...destinationRoutes({
+    stockPoolListingAttach: { post: poolListingForms.attach },
+    stockPoolListingDetach: { post: poolListingForms.detach },
+  }),
 });

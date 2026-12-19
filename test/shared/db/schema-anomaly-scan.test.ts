@@ -6,7 +6,7 @@ import { sql } from "#db/sql.ts";
 import type { SchemaAnomalyKey } from "#shared/schema-atlas/types.ts";
 import { addItem, itemBody, stockRoom } from "#test/blackbox/stock/items.ts";
 import { addLocation } from "#test/blackbox/stock/locations.ts";
-import { addPool } from "#test/blackbox/stock/pools.ts";
+import { addPool, linkPoolListing } from "#test/blackbox/stock/pools.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { plantSumupRecoveryRow } from "#test-utils/sumup.ts";
 
@@ -99,6 +99,27 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
       );
     });
   }
+
+  it("reports a missing pool and a missing listing with their own link ids", async () => {
+    const { api, listing } = await stockRoom();
+    const pool = await addPool(api, "Tent poles");
+    const link = await linkPoolListing(api, pool.id, listing.id);
+    expect(link.status).toBe(201);
+    expect((await scanSchemaAnomalies()).anomalies).toEqual([]);
+
+    await execute(sql`INSERT INTO stock_pool_listings (pool_id, listing_id)
+      VALUES (${pool.id}, 999), (888, ${listing.id})`);
+    expect((await scanSchemaAnomalies()).anomalies).toEqual([
+      {
+        key: "stock_dangling_link",
+        recordId: `stock_pool_listing:${pool.id}->999`,
+      },
+      {
+        key: "stock_dangling_link",
+        recordId: `stock_pool_listing:888->${listing.id}`,
+      },
+    ]);
+  });
 
   it("reports every impossible warehouse state and passes clean warehouse rows", async () => {
     const room = await stockRoom();

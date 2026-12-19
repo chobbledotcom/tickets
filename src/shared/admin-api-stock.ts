@@ -32,6 +32,7 @@ import { StockHoldRefusalSchema } from "#shared/stock/holds.ts";
 import {
   AttachItemListingBodySchema,
   StockItemListingRowSchema,
+  StockPoolListingRowSchema,
   UpdateItemListingBodySchema,
 } from "#shared/stock/item-listings.ts";
 import {
@@ -253,10 +254,36 @@ const locationResource = stockResource({
 export const StockLocationRowSchema = locationResource.row;
 export const stockLocationApi = locationResource.api;
 
+const listingApi = <const Id extends string, Row extends v.GenericSchema>(
+  id: Id,
+  row: Row,
+) =>
+  ({
+    child: {
+      createBodySchema: AttachItemListingBodySchema,
+      idParam: "listingId",
+      path: "listings",
+      responseSchema: v.looseObject({ listing: row }),
+      updateBodySchema: UpdateItemListingBodySchema,
+    },
+    list: {
+      method: "GET",
+      responseSchema: v.object({ listings: v.array(row) }),
+      subpath: `:${id}/listings`,
+    },
+  }) as const;
+
+const itemLinks = listingApi(
+  STOCK_SYSTEM.targets.stock_item.idParam,
+  StockItemListingRowSchema,
+);
+const poolLinks = listingApi("poolId", StockPoolListingRowSchema);
 const poolBodies = apiBodyPair(apiFieldsOf(STOCK_SYSTEM.fields.pool));
 export const stockPoolApi = {
   ...resourceTableRow("Pool", "stock-pools", StockPoolRowSchema),
+  children: { listings: poolLinks.child },
   createBodySchema: poolBodies.create,
+  custom: { listings: poolLinks.list },
   feature: STOCK_SYSTEM.feature,
   fields: STOCK_SYSTEM.fields.pool,
   updateBodySchema: poolBodies.update,
@@ -345,13 +372,7 @@ export const stockItemApi = {
       responseSchema: v.looseObject({ accessory: StockItemAccessoryRowSchema }),
       updateBodySchema: UpdateAccessoryBodySchema,
     },
-    listings: {
-      createBodySchema: AttachItemListingBodySchema,
-      idParam: "listingId",
-      path: "listings",
-      responseSchema: v.looseObject({ listing: StockItemListingRowSchema }),
-      updateBodySchema: UpdateItemListingBodySchema,
-    },
+    listings: itemLinks.child,
   },
   custom: {
     ...itemResource.api.custom,
@@ -369,13 +390,7 @@ export const stockItemApi = {
       responseSchema: v.object({ holds: v.array(StockHoldRowSchema) }),
       subpath: `:${STOCK_SYSTEM.targets.stock_item.idParam}/holds`,
     },
-    listings: {
-      method: "GET",
-      responseSchema: v.object({
-        listings: v.array(StockItemListingRowSchema),
-      }),
-      subpath: `:${STOCK_SYSTEM.targets.stock_item.idParam}/listings`,
-    },
+    listings: itemLinks.list,
     move: {
       bodySchema: StockItemMoveBodySchema,
       conflictSchema: StockLocationOverloadConflictSchema,

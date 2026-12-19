@@ -259,6 +259,14 @@ export const PREVIEW_STOCK_LISTINGS = [
   { itemSku: "CBL-XLR", listingName: "Acoustic Night", quantityRequired: 4 },
 ] as const satisfies readonly PreviewStockListing[];
 
+export const PREVIEW_POOL_LISTING = {
+  listingName: "Big Show",
+  quantityRequired: 2,
+} as const satisfies Pick<
+  PreviewStockListing,
+  "listingName" | "quantityRequired"
+>;
+
 export type PreviewStockAccessory = {
   readonly accessorySku: PreviewItemSku;
   readonly packedInsideParent: boolean;

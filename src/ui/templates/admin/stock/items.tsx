@@ -46,7 +46,7 @@ import {
   type StockFilterBarView,
 } from "#templates/admin/stock/filter-bar.tsx";
 import { StockHoldsPanel } from "#templates/admin/stock/holds.tsx";
-import { StockItemListingsPanel } from "#templates/admin/stock/item-listings.tsx";
+import { StockListingsPanel } from "#templates/admin/stock/item-listings.tsx";
 import { stockItemSummaryColumns } from "#templates/admin/stock/link-section.tsx";
 import { StockSummaryBanner } from "#templates/admin/stock/metrics.tsx";
 import {
@@ -286,7 +286,11 @@ export const StockItemOverviewPanel = (
       today={overview.today}
     />
     <StockItemKitPanel {...overview} itemId={item.id} />
-    <StockItemListingsPanel {...overview} itemId={item.id} />
+    <StockListingsPanel
+      attachAction={adminPath("stockItemListingAttach", { id: item.id })}
+      attachableListings={overview.attachableListings}
+      linkedListings={overview.linkedListings}
+    />
     <Panel title={t("stock.movement.heading")}>
       {renderTable(movementTable, overview.movements)}
     </Panel>

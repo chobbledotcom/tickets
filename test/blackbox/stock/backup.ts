@@ -17,7 +17,11 @@ import {
   PATH,
   stockRoom,
 } from "#test/blackbox/stock/items.ts";
-import { addPool, POOLS_PATH } from "#test/blackbox/stock/pools.ts";
+import {
+  addPool,
+  linkPoolListing,
+  POOLS_PATH,
+} from "#test/blackbox/stock/pools.ts";
 import { expectEncryptedAtRest } from "#test-utils/assertions.ts";
 import {
   appliedMigrationIds,
@@ -29,6 +33,8 @@ import { rawDbClient, runWrite, runWriteBatch } from "#test-utils/raw-db.ts";
 
 const PREVIOUS = "Add named stock holds.";
 const POOL_MIGRATION = "2026-12-21_stock_pools";
+const BEFORE_LINKS = "Add stock pools and optional membership.";
+const LINK_MIGRATION = "2026-12-22_stock_pool_listings";
 
 /** The backup suite supplies the ZIP operations. The operator uses the admin API. */
 export const stockBackupCases = (
@@ -100,6 +106,79 @@ export const stockBackupCases = (
       runWrite(sql`INSERT INTO stock_pools (name, name_index)
         SELECT name, name_index FROM stock_pools WHERE id = ${pool.id}`),
     ).rejects.toThrow("UNIQUE constraint failed: stock_pools.name_index");
+  });
+
+  it("keeps old item links and starts pools without links on upgrade and restore", async () => {
+    const room = await stockRoom();
+    const { api, listing } = room;
+    const pool = await addPool(api, "Cables");
+    const item = await addBulkItem(room, { pool_id: pool.id });
+    await runWriteBatch([
+      sql`INSERT INTO stock_item_listings (stock_item_id, listing_id, quantity_required)
+          VALUES (${item.id}, ${listing.id}, 10001)`,
+      sql`DROP TABLE stock_pool_listings`,
+    ]);
+    await simulateUpgradeFromRelease(BEFORE_LINKS, LINK_MIGRATION);
+    const zip = await backup();
+    const checkLinks = async () => {
+      expect(await api.get(`${POOLS_PATH}/${pool.id}/listings`)).toEqual({
+        body: { listings: [] },
+        status: 200,
+      });
+      expect(await api.get(`${PATH}/${item.id}/listings`)).toEqual({
+        body: {
+          listings: [
+            {
+              listing_id: listing.id,
+              quantity_required: 10_001,
+              stock_item_id: item.id,
+            },
+          ],
+        },
+        status: 200,
+      });
+      expect(await appliedMigrationIds()).toContain(LINK_MIGRATION);
+      expect(await indexExists("idx_stock_pool_listings_pair")).toBe(true);
+      expect(await indexExists("idx_stock_pool_listings_listing")).toBe(true);
+    };
+    await checkLinks();
+    const linked = await linkPoolListing(api, pool.id, listing.id);
+    expect(linked.status).toBe(201);
+    await restore(zip);
+    await checkLinks();
+  });
+
+  it("keeps a pool link above the input limit through a repeat upgrade and restore", async () => {
+    const { api, listing } = await stockRoom();
+    const pool = await addPool(api, "Canvas");
+    const add = (quantity: number) =>
+      runWrite(sql`INSERT INTO stock_pool_listings (pool_id, listing_id, quantity_required)
+          VALUES (${pool.id}, ${listing.id}, ${quantity})`);
+    await expect(add(0)).rejects.toThrow("CHECK constraint failed");
+    await add(10_001);
+    await runUpgradeFromRelease(BEFORE_LINKS, LINK_MIGRATION);
+    const zip = await backup();
+    await runWrite(sql`DELETE FROM stock_pool_listings`);
+    await restore(zip);
+
+    const path = `${POOLS_PATH}/${pool.id}/listings`;
+    const row = {
+      listing_id: listing.id,
+      pool_id: pool.id,
+      quantity_required: 10_001,
+    };
+    expect(await api.get(path)).toEqual({
+      body: { listings: [row] },
+      status: 200,
+    });
+    await expect(add(2)).rejects.toThrow("UNIQUE constraint failed");
+    const corrected = await api.put(`${path}/${listing.id}`, {
+      quantity_required: 2,
+    });
+    expect(corrected.status).toBe(200);
+    expect((await api.get(path)).body).toEqual({
+      listings: [{ ...row, quantity_required: 2 }],
+    });
   });
 
   it("restores stock from before named holds without a claim", async () => {

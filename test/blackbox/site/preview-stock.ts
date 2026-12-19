@@ -10,6 +10,7 @@ import {
   PREVIEW_STOCK_ITEMS,
   PREVIEW_STOCK_LISTINGS,
   PREVIEW_STOCK_LOCATIONS,
+  PREVIEW_STOCK_POOL,
 } from "#scripts/preview/stock-fixtures.ts";
 import { planStatusTrail } from "#scripts/preview/warehouse.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -132,6 +133,8 @@ export const expectPreviewStock = async (owner: App) => {
   const bigShowStock = await owner.get("/admin/listing/1/stock");
   expectIncludesAll(bigShowStock.html, [
     t("stock.listing_stock.heading"),
+    t("stock.listing_stock.pools_heading"),
+    PREVIEW_STOCK_POOL.name,
     "PA-01",
     "MIC-01",
     "CBL-XLR",
@@ -160,6 +163,7 @@ export const expectPreviewStock = async (owner: App) => {
     ["Microphone Clips", "MIC-CLIP", "1"],
     ["PA Speaker", "PA-01", "1"],
     ["Stage Microphone", "MIC-01", "1"],
+    [PREVIEW_STOCK_POOL.name, "2"],
     ["XLR Cable Pack", "CBL-XLR", "13"],
   ]);
 };

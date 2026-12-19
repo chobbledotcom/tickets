@@ -19,7 +19,7 @@ import {
 import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
 import { activeHoldsQuery, liveHoldsQuery } from "#db/stock/hold-reads.ts";
 import { hasLiveHold } from "#db/stock/holds.ts";
-import { listingChoicesQuery } from "#db/stock/item-choices.ts";
+import { listingChoices, listingChoicesQuery } from "#db/stock/item-choices.ts";
 import {
   hasListingLinks,
   hasMultiUnitListingLink,
@@ -55,7 +55,6 @@ import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { attachableAccessoryChoices } from "#shared/stock/accessories.ts";
 import type { StockItemFieldsInput } from "#shared/stock/fields.ts";
 import type { StockHold } from "#shared/stock/holds.ts";
-import { attachableListingChoices } from "#shared/stock/item-listings.ts";
 import {
   type MovementPlace,
   movementPlace,
@@ -320,12 +319,7 @@ export const stockItemOverviewData = async (
     attachableChoices: choices
       ? attachableAccessoryChoices(item.id, choices, links)
       : [],
-    attachableListings: listings
-      ? attachableListingChoices(
-          listings.toReversed(),
-          new Set(linkedListings.map((link) => link.listingId)),
-        )
-      : [],
+    attachableListings: listingChoices(listings, linkedListings),
     holds,
     kitRollup: kitRollupFor(
       item.id,

@@ -1,7 +1,8 @@
 // effects: pure
 /** Schema version label and the migrations bookkeeping table name. */
 
-export const LATEST_UPDATE = "Add stock pools and optional membership.";
+export const LATEST_UPDATE =
+  "Link stock pools to listings with a quantity per booking.";
 
 export const SCHEMA_MIGRATIONS_TABLE = "schema_migrations";
 export const LATEST_DB_UPDATE_KEY = "latest_db_update";

@@ -9,6 +9,7 @@ import type {
   StockMemberSummary,
 } from "#db/stock/link-writes.ts";
 import { inTreeOrder } from "#shared/stock/hierarchy.ts";
+import { attachableListingChoices } from "#shared/stock/item-listings.ts";
 
 export type StockItemSummary = Pick<
   DecodedRowOf<"stock_items">,
@@ -40,3 +41,14 @@ export const stockItemChoices = async (): Promise<StockItemChoices> => {
 
 export const listingChoicesQuery = () =>
   from(tables.listings).sortedBy("id").pick("id", "name");
+
+export const listingChoices = (
+  choices: readonly LinkOptionChoice[] | undefined,
+  linked: readonly { listingId: number }[],
+) =>
+  choices
+    ? attachableListingChoices(
+        choices.toReversed(),
+        new Set(linked.map((link) => link.listingId)),
+      )
+    : [];

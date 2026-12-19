@@ -22,21 +22,24 @@ describe("Stock needed for a booking", () => {
   it("adds required paths before the direct minimum and expands the shared part once", () => {
     const kits = [part(1, 3, 3), part(2, 3, 1), part(3, 4, 2)];
     const direct = [link(1, 2), link(2, 1), link(3, 5), link(4, 1)];
-    const needs = bookingNeedsFor(items, direct, kits);
+    const needs = bookingNeedsFor(items, direct, kits, []);
     const expected = {
       items: [needed(1, 4), needed(2, 2), needed(3, 14), needed(4, 28)],
       kind: "items",
+      pools: [],
     };
     expect(needs(10, 2)).toEqual(expected);
     const reverse = bookingNeedsFor(
       items,
       direct.toReversed(),
       kits.toReversed(),
+      [],
     );
     expect(reverse(10, 2)).toEqual(expected);
     expect(needs(10, 1)).toEqual({
       items: [needed(1, 2), needed(2, 1), needed(3, 7), needed(4, 14)],
       kind: "items",
+      pools: [],
     });
   });
 
@@ -50,12 +53,14 @@ describe("Stock needed for a booking", () => {
         stockKitLink(1, 4, { requiredInKit: false }),
         part(4, 3, 20),
       ],
+      [],
     );
     expect(needs(10, 3)).toEqual({
       items: [needed(1, 3), needed(2, 9), needed(3, 36)],
       kind: "items",
+      pools: [],
     });
-    expect(needs(11, 3)).toEqual({ items: [], kind: "items" });
+    expect(needs(11, 3)).toEqual({ items: [], kind: "items", pools: [] });
   });
 
   it("isolates a broken kit or absent item from a second listing", () => {
@@ -65,10 +70,40 @@ describe("Stock needed for a booking", () => {
       [part(1, 5, 1)],
       [part(1, 2, 10_000), part(2, 3, 10_000), part(3, 4, 10_000)],
     ]) {
-      const needs = bookingNeedsFor(items, direct, kits);
+      const needs = bookingNeedsFor(items, direct, kits, []);
       expect(needs(10, 10_000)).toEqual({ kind: "broken" });
-      expect(needs(11, 2)).toEqual({ items: [needed(4, 4)], kind: "items" });
+      expect(needs(11, 2)).toEqual({
+        items: [needed(4, 4)],
+        kind: "items",
+        pools: [],
+      });
     }
+  });
+
+  it("keeps a pool separate from a kit with the same id and rejects an unsafe total", () => {
+    const pool = { id: 1, name: "Speakers" };
+    const linkToPool = { poolId: pool.id, poolName: pool.name };
+    const quantityRequired = Number.MAX_SAFE_INTEGER;
+    const needs = bookingNeedsFor(
+      items,
+      [link(1, 3)],
+      [part(1, 2, 2)],
+      [
+        { ...linkToPool, listingId: 10, quantityRequired },
+        { ...linkToPool, listingId: 11, quantityRequired: 4 },
+      ],
+    );
+    expect(needs(10, 2)).toEqual({ kind: "broken" });
+    expect(needs(10, 1)).toEqual({
+      items: [needed(1, 3), needed(2, 6)],
+      kind: "items",
+      pools: [{ ...pool, quantity: quantityRequired }],
+    });
+    expect(needs(11, 3)).toEqual({
+      items: [],
+      kind: "items",
+      pools: [{ ...pool, quantity: 12 }],
+    });
   });
 
   it("reports an unsafe booking total even when the part has no children", () => {
@@ -76,10 +111,12 @@ describe("Stock needed for a booking", () => {
       items,
       [link(2, Number.MAX_SAFE_INTEGER)],
       [],
+      [],
     );
     expect(needs(10, 1)).toEqual({
       items: [needed(2, Number.MAX_SAFE_INTEGER)],
       kind: "items",
+      pools: [],
     });
     expect(needs(10, 2)).toEqual({ kind: "broken" });
   });

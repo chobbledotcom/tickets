@@ -7,6 +7,7 @@ import {
   PREVIEW_REVIEWS,
 } from "#scripts/preview/fixtures.ts";
 import {
+  PREVIEW_POOL_LISTING,
   PREVIEW_STOCK_ACCESSORIES,
   PREVIEW_STOCK_ATTRIBUTE,
   PREVIEW_STOCK_ITEMS,
@@ -16,8 +17,10 @@ import {
 } from "#scripts/preview/stock-fixtures.ts";
 import {
   groupLinksBySku,
-  planStatusTrail,
   stockLinkLine,
+} from "#scripts/preview/stock-links.ts";
+import {
+  planStatusTrail,
   warehouseRecordLine,
 } from "#scripts/preview/warehouse.ts";
 import { serviceExamples } from "#shared/admin-api-example/service-fixtures.ts";
@@ -139,6 +142,12 @@ export const seedLines = (
       .map(({ itemSku, listingName }) =>
         stockLinkLine("Listing link", itemSku, listingName, created),
       ),
+    stockLinkLine(
+      "Listing link",
+      PREVIEW_STOCK_POOL.name,
+      PREVIEW_POOL_LISTING.listingName,
+      created,
+    ),
     ...[...groupLinksBySku(PREVIEW_STOCK_ACCESSORIES, "parentSku").values()]
       .flat()
       .map(({ accessorySku, parentSku }) =>

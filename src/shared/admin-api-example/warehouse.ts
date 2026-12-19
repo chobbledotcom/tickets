@@ -30,6 +30,7 @@ import {
 } from "./endpoint-doc.ts";
 import {
   stockItemDocs,
+  stockListingDocs,
   stockLocationDocs,
   WAREHOUSE_DOC_FIXTURES,
 } from "./stock.ts";
@@ -157,13 +158,15 @@ const holdDocs = (view: DocsView) =>
     ),
   ]);
 
-const pool = { name: "Festival tents" };
-const poolDocs = (view: DocsView) =>
-  recordDocsFor(view.access)(stockPoolApi.path, "a stock pool", {
-    createBody: pool,
-    example: { id: 3, ...pool },
+const pool = { id: 3, name: "Festival tents" };
+const poolDocs = (view: DocsView) => [
+  ...recordDocsFor(view.access)(stockPoolApi.path, "a stock pool", {
+    createBody: { name: pool.name },
+    example: pool,
     updateBody: { name: "Large tents" },
-  });
+  }),
+  ...stockListingDocs(stockPoolApi, pool.id),
+];
 
 export const warehouseDocs = (view: DocsView): EndpointDoc[] => [
   ...stockItemDocs(view),

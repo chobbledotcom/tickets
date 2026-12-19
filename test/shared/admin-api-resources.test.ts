@@ -182,7 +182,10 @@ describe("admin api resource table", () => {
       "stock-locations": declared("Location", "stock-locations", {
         custom: warehouseRoutes("locationId"),
       }),
-      "stock-pools": declared("Pool", "stock-pools"),
+      "stock-pools": declared("Pool", "stock-pools", {
+        children: { listings: { idParam: "listingId", path: "listings" } },
+        custom: { listings: route("GET", ":poolId/listings") },
+      }),
       warehouse: declared("Warehouse", "warehouse", {
         custom: {
           inspect: route("GET", "inspect"),
