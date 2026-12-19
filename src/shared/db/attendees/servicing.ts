@@ -11,7 +11,11 @@ import {
 } from "#db/attendees/atomic-update.ts";
 import { deleteAttendee } from "#db/attendees/delete.ts";
 import { decryptAttendeeFields } from "#db/attendees/pii.ts";
-import { type AttendeeRowFor, getAttendees } from "#db/attendees/select.ts";
+import {
+  type AttendeeRowFor,
+  attendeeBatchStatement,
+  getAttendees,
+} from "#db/attendees/select.ts";
 import {
   assertPositiveCostAmount,
   type CostEditResult,
@@ -42,6 +46,7 @@ import {
   servicingRevisionGuardSql,
   servicingStateRevision,
 } from "#db/attendees/servicing-rules.ts";
+import { projectPageRows } from "#db/fill-together.ts";
 import { listingNamesByIds } from "#db/listings/records.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import {
@@ -49,6 +54,7 @@ import {
   bookedAnswerSaveStatements,
   prepareAttendeeAnswerSave,
 } from "#db/questions/attendee-answers/save.ts";
+import { readRows } from "#db/read.ts";
 import { tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { update } from "#db/write.ts";
@@ -257,10 +263,8 @@ const servicingEventRowsToSummaries = async (
   );
 };
 
-const getServicingEventRows = (
-  today?: string,
-): Promise<AttendeeRowFor<"start_at">[]> =>
-  getAttendees({
+const servicingEventRows = (today?: string) =>
+  attendeeBatchStatement({
     fields: ["start_at"],
     join: "left",
     order: "upcoming",
@@ -274,17 +278,14 @@ const getServicingEventRows = (
 export const getAllServicingEvents = async (
   privateKey: CryptoKey,
 ): Promise<ServicingEventSummary[]> => {
-  const rows = await getServicingEventRows();
+  const rows = await readRows(servicingEventRows());
   return servicingEventRowsToSummaries(rows, privateKey);
 };
 
-export const getUpcomingServicingEvents = async (
-  privateKey: CryptoKey,
-  today: string,
-): Promise<ServicingEventSummary[]> => {
-  const rows = await getServicingEventRows(today);
-  return servicingEventRowsToSummaries(rows, privateKey);
-};
+export const upcomingServicingPart = (privateKey: CryptoKey, today: string) =>
+  projectPageRows(servicingEventRows(today), (rows) =>
+    servicingEventRowsToSummaries(rows, privateKey),
+  );
 
 const serviceDateUpdate = (
   id: number,

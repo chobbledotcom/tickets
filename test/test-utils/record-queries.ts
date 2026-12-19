@@ -1,9 +1,17 @@
 import type { ResultSet } from "@libsql/client";
 import { getDb, setDb } from "#db/client.ts";
+import type { PagePart } from "#db/fill-together.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import type { StatementClient } from "#db/statement-client.ts";
 import { makeCounter } from "#shared/counter.ts";
 import { proxyMembers } from "#shared/proxy-members.ts";
+
+/** Exercise a query and its conversion in isolation from the rest of a page. */
+export const readTestPart = async <T>(part: PagePart<T>): Promise<T> => {
+  for (const read of part.reads) await read.run();
+  await part.alongside;
+  return part.rows();
+};
 
 export type DbCallHooks = {
   /** Take over the statement by returning a promise, or null to forward. */

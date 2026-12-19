@@ -4,12 +4,12 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
-import {
-  getAttendeeKindsByIds,
-  getAttendeeNamesByIds,
-} from "#db/attendees/queries.ts";
+import { attendeeLinksPart } from "#db/attendees/queries.ts";
+import { projectPageRows, readPage } from "#db/fill-together.ts";
 import { getListingWithAttendeesRaw } from "#db/listings/attendees.ts";
-import { listingNamesByIds } from "#db/listings/records.ts";
+import { nameRows } from "#db/record-table.ts";
+import { tables } from "#db/select/tables.ts";
+import { fieldById } from "#fp";
 import {
   type AuthPolicy,
   type AuthSession,
@@ -55,42 +55,21 @@ export const getMonthFilter = dateQuery("cal", isIsoMonth);
 export const csvResponse = (csv: string, filename: string): Response =>
   downloadResponse(encodeBody(csv), filename, "text/csv; charset=utf-8");
 
-/**
- * Bounded attendee id-to-name-and-kind lookup for link labels (activity log,
- * ledger). The current request's private key is unwrapped only when at least
- * one attendee is actually referenced, so a system-only page never forces a key
- * derivation. A deleted attendee's id has no entry — it renders as plain text,
- * no link.
- */
-export const loadAttendeeLinkRefs = async (
-  attendeeIds: number[],
-): Promise<AttendeeLinkRefs> => {
-  if (attendeeIds.length === 0) {
-    return { kinds: new Map(), names: new Map() };
-  }
-  const key = await requireRequestPrivateKey();
-  const [names, kinds] = await Promise.all([
-    getAttendeeNamesByIds(attendeeIds, key),
-    getAttendeeKindsByIds(attendeeIds),
-  ]);
-  return { kinds, names };
-};
-
-/** The attendee and listing names one page shows for the ids it references —
- *  the two lookups the activity log and the ledger both link from. */
-export const loadAttendeeAndListingRefs = async (
+/** The activity log and ledger link only to records that still exist. */
+export const loadAttendeeAndListingRefs = (
   attendeeIds: number[],
   listingIds: number[],
 ): Promise<{
   attendees: AttendeeLinkRefs;
   listings: Map<number, string>;
-}> => {
-  const [attendees, listings] = await Promise.all([
-    loadAttendeeLinkRefs(attendeeIds),
-    listingNamesByIds(listingIds),
-  ]);
-  return { attendees, listings };
-};
+}> =>
+  readPage({
+    attendees: attendeeLinksPart(attendeeIds, requireRequestPrivateKey),
+    listings: projectPageRows(
+      listingIds.length ? nameRows(tables.listings, listingIds) : null,
+      (rows) => fieldById("name")(rows),
+    ),
+  });
 
 /** Handler that receives a decrypted listing with its attendees */
 export type ListingAttendeesHandler = ResponseHandler<

@@ -8,8 +8,8 @@ import { it } from "@std/testing/bdd";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
 import {
   clearPendingFlagStatement,
-  countAttendeesWithPendingFlags,
   pendingFlagsCountStatement,
+  pendingNotificationsPart,
 } from "#db/attendees/notification-flags.ts";
 import {
   BROWSING_FIELDS,
@@ -32,6 +32,10 @@ import {
 } from "#test-utils/db-helpers/attendees.ts";
 import { personOnCollectingAndStoppedListings } from "#test-utils/db-helpers/booking-shapes.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
+
+const countAttendeesWithPendingFlags = () =>
+  readTestPart(pendingNotificationsPart());
 
 /** The attendee a test booked, read back the way the admin surfaces read
  * their rows: through the shared attendee read that resolves `email_owed`. */

@@ -8,7 +8,7 @@
  */
 
 import { queryIdColumn, resultRows, type TxScope } from "#db/client.ts";
-import { pageRows, readPage } from "#db/fill-together.ts";
+import { pageRows, projectPageRows, readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { type LinkTableSide, selfLinkTableSides } from "#db/link-table.ts";
 import { guardEdgeWriteTx } from "#db/listing-edge-write.ts";
@@ -110,6 +110,12 @@ const nonStandaloneChildren = (ids: readonly number[]) =>
           JOIN listings AS listing ON listing.id = listingParent.child_listing_id
          WHERE listingParent.child_listing_id IN (${sqlList(ids)})
            AND listing.bookable_alone = 0`,
+  );
+
+export const nonStandaloneChildIdsPart = (ids: readonly number[]) =>
+  projectPageRows(
+    ids.length ? nonStandaloneChildren(ids) : null,
+    (rows) => new Set(rows.map((row) => row.id)),
   );
 
 /** Read the live sale rule with the links for child choices and group limits.

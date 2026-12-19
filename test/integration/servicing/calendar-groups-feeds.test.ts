@@ -18,7 +18,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { getAttendeeKindsByIds } from "#db/attendees/queries.ts";
+import { attendeeLinksPart } from "#db/attendees/queries.ts";
 import { getAttendeesByListingIds } from "#db/listings/attendees.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -27,6 +27,7 @@ import {
   createDailyTestListing,
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import {
   createServicingHold,
   expectServicingLink,
@@ -99,7 +100,12 @@ describeWithEnv("servicing §8 — calendar, groups & feeds", { db: true }, () =
   });
 
   it("kind lookups return an empty map for an empty attendee id list", async () => {
-    expect(await getAttendeeKindsByIds([])).toEqual(new Map());
+    const links = await readTestPart(
+      attendeeLinksPart([], () => {
+        throw new Error("An empty log must not ask for a key");
+      }),
+    );
+    expect(links).toEqual({ kinds: new Map(), names: new Map() });
   });
 
   it("listing attendee lookup returns no rows for an empty listing id list", async () => {

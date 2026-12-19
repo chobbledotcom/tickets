@@ -23,6 +23,8 @@ const cacheMap = (): CacheMap | undefined =>
 
 interface RequestCollectionCache<T> extends CollectionCache<T> {
   invalidate: (cause?: CacheInvalidation) => void;
+  /** A batch that fills this cache must respect its post-write window. */
+  needsPrimary: () => boolean;
   /** Hand this request's cache an answer already read by a batched query, so
    * `getAll` serves it instead of querying. Outside a request there is nowhere
    * to keep it, so the next `getAll` reads for itself. */
@@ -107,6 +109,7 @@ export const requestCache = <T>(
 
     invalidate: slot.invalidate,
 
+    needsPrimary: slot.primaryRefill.needsPrimary,
     prime: (items: T[]): void => slot.write(items),
 
     size: (): number => {

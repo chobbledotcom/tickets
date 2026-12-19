@@ -8,7 +8,7 @@
  * Servicing holds consume capacity (§2) but never appear as people.
  *
  * Implementation contract (test-first):
- *   - The shared readers (`getAttendeesPage`, `getNewestAttendeesRaw`,
+ *   - The shared readers (`getAttendeesPage`, `newestAttendeesPart`,
  *     `getAllAttendeePiiBlobs`, `getAttendeePiiBlobsForListings`,
  *     `getListingWithAttendeesRaw`, `getAttendeesByTokens`) add a
  *     `kind = 'attendee'` predicate; a sibling servicing reader returns only
@@ -23,11 +23,11 @@ import {
   getAttendeePiiBlobsForListings,
 } from "#db/attendees/pii.ts";
 import {
+  attendeeLinksPart,
   BROWSING_FIELDS,
   type BrowsingAttendee,
-  getAttendeeKindsByIds,
   getAttendeesPage,
-  getNewestAttendeesRaw,
+  newestAttendeesPart,
 } from "#db/attendees/queries.ts";
 import { getAttendeesByTokens } from "#db/attendees/tokens.ts";
 import { getListingWithAttendeesRaw } from "#db/listings/attendees.ts";
@@ -38,6 +38,7 @@ import {
   getAttendeesRaw,
 } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { createServicingHold, renderAdminPage } from "#test-utils/servicing.ts";
 
 const REAL_NAME = "Real Person";
@@ -85,11 +86,13 @@ describeWithEnv(
         "Newest Real",
         "newest@example.com",
       );
-      const newestRows = await getNewestAttendeesRaw(10);
+      const newestRows = await readTestPart(newestAttendeesPart(10));
       const ids = newestRows.map((a) => a.id);
       assertArrayIncludes(ids, [newest.id]);
-      const kinds = [...(await getAttendeeKindsByIds(ids)).values()];
-      assert(!kinds.includes(SERVICING_KIND));
+      const { kinds } = await readTestPart(
+        attendeeLinksPart(ids, getTestPrivateKey),
+      );
+      expect([...kinds.values()]).not.toContain(SERVICING_KIND);
     });
 
     it("bulk-email targets exclude servicing (all + per-listing)", async () => {
