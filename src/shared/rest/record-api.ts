@@ -7,6 +7,7 @@
  * routes. A record module never names a JSON policy.
  */
 
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { verifyIdentifierOrJsonError } from "#routes/admin/confirmation.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { type AuthPolicy, type AuthSession, withAuth } from "#routes/auth.ts";
@@ -168,7 +169,6 @@ export const recordApi = <
   const responseFor = async (
     rows: FullRowOf<Shape>[],
     session: AdminSession,
-    hydrate = config.hydrate,
   ) => {
     const { project, privateKeys, listExtras } =
       config.response?.(session) ?? {};
@@ -176,7 +176,7 @@ export const recordApi = <
       accessKeys === undefined && !privateKeys && !listExtras
         ? undefined
         : fieldProjection(accessKeys ?? [], privateKeys);
-    const extraById = await hydrate?.(rows);
+    const extraById = await config.hydrate?.(rows);
     const item = (row: FullRowOf<Shape>): Record<string, unknown> => {
       const wire = wireRow(row);
       const extra = extraById?.get(row.id);
@@ -193,9 +193,8 @@ export const recordApi = <
   const toResponse = async (
     row: FullRowOf<Shape>,
     session: AdminSession,
-    hydrate = config.hydrate,
   ): Promise<Record<string, unknown>> => {
-    const { item } = await responseFor([row], session, hydrate);
+    const { item } = await responseFor([row], session);
     return item(row);
   };
 
@@ -207,6 +206,8 @@ export const recordApi = <
       return jsonResponse({ [name]: rows.map(item), ...extras });
     });
 
+  /** Hydrate write responses against the primary so a lagging replica never
+   *  serves stale links or aggregates for the row the write just committed. */
   const respondWithRow = async (
     row: FullRowOf<Shape>,
     status: number,
@@ -214,7 +215,9 @@ export const recordApi = <
   ): Promise<Response> =>
     jsonResponse(
       {
-        [responseKey]: await toResponse(row, session, config.hydrateAfterWrite),
+        [responseKey]: await runWithPrimaryReads(() =>
+          toResponse(row, session),
+        ),
       },
       status,
     );

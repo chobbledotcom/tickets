@@ -199,5 +199,68 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
         900,
       );
     });
+
+    it("copies scanChecksInAllListings and group and member category links", async () => {
+      await adminFormPost("/admin/features/categories", { enabled: "true" });
+      await adminFormPost("/admin/categories", {
+        description: "",
+        name: "Festivals",
+        parentCategoryId: "",
+        slug: "festivals",
+      });
+      const categoryId = requireValue(
+        (await queryAll<{ id: number }>(sql`SELECT id FROM categories`))[0],
+        "Created category missing",
+      ).id;
+      const group = await createTestGroup({
+        name: "Scanned Group",
+        scanChecksInAllListings: true,
+      });
+      const listing = await createTestListing({
+        groupId: group.id,
+        name: "Scanned Show",
+      });
+      await adminFormPost(`/admin/groups/${group.id}/edit`, {
+        categoryIds: String(categoryId),
+        description: "",
+        maxAttendees: "0",
+        name: "Scanned Group",
+        scanChecksInAllListings: "1",
+        slug: group.slug,
+        termsAndConditions: "",
+      });
+      await adminFormPost(`/admin/categories/${categoryId}/edit`, {
+        description: "",
+        groupIds: String(group.id),
+        listingIds: String(listing.id),
+        name: "Festivals",
+        parentCategoryId: "",
+        slug: "festivals",
+      });
+
+      const { response } = await adminFormPost(
+        `/admin/groups/${group.id}/duplicate`,
+        {
+          nameFind: "Scanned",
+          nameReplace: "Cloned",
+          newName: "Cloned Group",
+        },
+      );
+      expect(response.status).toBe(302);
+
+      const copy = await duplicatedGroupNamed("Cloned Group");
+      expect(copy.scanChecksInAllListings).toBe(true);
+      const clonedListing = (await getListingsByGroupId(copy.id))[0]!;
+      expect(
+        await queryAll<{ category_id: number }>(
+          sql`SELECT category_id FROM category_groups WHERE group_id = ${copy.id}`,
+        ),
+      ).toEqual([{ category_id: categoryId }]);
+      expect(
+        await queryAll<{ category_id: number }>(
+          sql`SELECT category_id FROM category_listings WHERE listing_id = ${clonedListing.id}`,
+        ),
+      ).toEqual([{ category_id: categoryId }]);
+    });
   });
 });

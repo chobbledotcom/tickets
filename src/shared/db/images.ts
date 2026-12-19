@@ -23,7 +23,6 @@ import {
   records,
   rowValuesOf,
 } from "#db/record-table.ts";
-import { onReplicaAndPrimary } from "#db/replica-or-primary.ts";
 import { type ReadByIds, readForIds } from "#db/rows-for-ids.ts";
 import {
   among,
@@ -249,13 +248,9 @@ export const getImageUsesForImageOn = async (
   imageId: number,
 ): Promise<ImageUse[]> => resultRows(await tx.execute(imageUseQuery(imageId)));
 
-/** The links of one image. The primary version answers a write that just
- *  committed them, so a lagging replica cannot answer with the links that it
- *  replaced. */
-export const {
-  onPrimary: getImageUsesForImageOnPrimary,
-  onReplica: getImageUsesForImage,
-} = onReplicaAndPrimary(imageUseQuery, (uses): ImageUse[] => uses);
+/** The links of one image. */
+export const getImageUsesForImage = (imageId: number): Promise<ImageUse[]> =>
+  readRows(imageUseQuery(imageId));
 
 const imageUseOrder = defineOrderedCollection({
   key: "image_id",

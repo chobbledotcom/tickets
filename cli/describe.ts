@@ -5,6 +5,7 @@ import {
   type AdminApiChild,
   type AdminApiCustomRoute,
   type AdminApiResource,
+  adminApiCustomRouteTakesId,
   adminApiIdParam,
   adminApiServes,
   DeleteBodySchema,
@@ -98,7 +99,7 @@ export type CustomRouteDoc = { method: string; subpath: string };
 export type ResourceDoc = {
   children: Record<string, ChildDoc>;
   customRoutes: Record<string, CustomRouteDoc>;
-  idParam: string;
+  idParam?: string;
   label: string;
   path: string;
   /** The standard verbs the resource serves, keyed by verb. A create-only
@@ -123,6 +124,20 @@ const describeVerbs = (entry: AdminApiResource): ResourceDoc["verbs"] => ({
     ? { update: { body: bodyDoc(entry.updateBodySchema) } }
     : {}),
 });
+
+/** Whether the resource serves any route addressed by a row id. */
+const resourceTakesId = (
+  entry: AdminApiResource,
+  children: Record<string, AdminApiChild>,
+  custom: Record<string, AdminApiCustomRoute>,
+): boolean =>
+  adminApiServes(entry, "get") ||
+  adminApiServes(entry, "update") ||
+  adminApiServes(entry, "delete") ||
+  Object.keys(children).length > 0 ||
+  Object.values(custom).some((route) =>
+    adminApiCustomRouteTakesId(entry, route),
+  );
 
 /** One resource's describe document, read off the table. */
 export const describeResource = (entry: AdminApiResource): ResourceDoc => {
@@ -149,7 +164,9 @@ export const describeResource = (entry: AdminApiResource): ResourceDoc => {
         { method: route.method, subpath: route.subpath },
       ]),
     ),
-    idParam: adminApiIdParam(entry.label),
+    ...(resourceTakesId(entry, children, custom)
+      ? { idParam: adminApiIdParam(entry.label, entry.idParam) }
+      : {}),
     label: entry.label,
     path: entry.path,
     verbs: describeVerbs(entry),

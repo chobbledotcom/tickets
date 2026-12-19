@@ -140,12 +140,27 @@ describe("request-context", () => {
       );
     });
 
-    it("rejects an invalid redirect url before appending", async () => {
-      await expect(
-        withRequestContext(() => appendIframeParam("http://[::1"), {
-          iframe: true,
-        }),
-      ).rejects.toThrow(TypeError);
+    it("keeps whole external urls unchanged in iframe mode", async () => {
+      expect(
+        await withRequestContext(
+          () => appendIframeParam("https://example.com/thanks?a=1"),
+          { iframe: true },
+        ),
+      ).toBe("https://example.com/thanks?a=1");
+    });
+
+    it("rejects an invalid or control-character redirect url before appending", async () => {
+      for (const bad of [
+        "http://[::1",
+        "//evil.com/path",
+        "https://example.com/\r\nX-Test: 1",
+      ]) {
+        await expect(
+          withRequestContext(() => appendIframeParam(bad), {
+            iframe: true,
+          }),
+        ).rejects.toThrow(TypeError);
+      }
     });
 
     it("concurrent requests do not leak iframe mode", async () => {

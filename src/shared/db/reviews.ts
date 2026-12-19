@@ -10,7 +10,6 @@ import { hmacHash } from "#crypto/hashing.ts";
 import { indexedWrites, unclaimedInTable } from "#db/blind-index-writes.ts";
 import {
   executeBatch,
-  queryAllPrimary,
   resultRows,
   type TxScope,
   withTransaction,
@@ -72,32 +71,24 @@ type ReviewLinkRow = {
   reviewId: number;
 };
 
-const getItemTargetsForReviewsWith =
-  (read: typeof readRows) =>
-  async (
-    reviewIds: readonly number[],
-  ): Promise<ReadonlyMap<number, readonly ItemLinkTarget[]>> => {
-    if (reviewIds.length === 0) return new Map();
-    const rows: ReviewLinkRow[] = await read(
-      itemLinksOfOwner(tables.review_uses, tables.reviews, reviewIds).select(
-        (use) => ({
-          itemId: use.itemId,
-          itemType: use.itemType,
-          reviewId: use.reviewId,
-        }),
-      ),
-    );
-    return groupToMap(
-      (row: ReviewLinkRow) => row.reviewId,
-      (row: ReviewLinkRow) => itemLinkTargets.of(row.itemType)(row.itemId),
-    )(rows);
-  };
-
-export const getItemTargetsForReviews = getItemTargetsForReviewsWith(readRows);
-
-/** Read a successful write's links without relying on replica freshness. */
-export const getItemTargetsForReviewsOnPrimary =
-  getItemTargetsForReviewsWith(queryAllPrimary);
+export const getItemTargetsForReviews = async (
+  reviewIds: readonly number[],
+): Promise<ReadonlyMap<number, readonly ItemLinkTarget[]>> => {
+  if (reviewIds.length === 0) return new Map();
+  const rows: ReviewLinkRow[] = await readRows(
+    itemLinksOfOwner(tables.review_uses, tables.reviews, reviewIds).select(
+      (use) => ({
+        itemId: use.itemId,
+        itemType: use.itemType,
+        reviewId: use.reviewId,
+      }),
+    ),
+  );
+  return groupToMap(
+    (row: ReviewLinkRow) => row.reviewId,
+    (row: ReviewLinkRow) => itemLinkTargets.of(row.itemType)(row.itemId),
+  )(rows);
+};
 
 /** The item links of one review. */
 export const getItemTargetsForReview = async (

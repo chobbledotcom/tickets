@@ -245,7 +245,6 @@ export type RecordApiConfig<
       RecordSideEffectCall<Entry, Shape>
     >;
     hydrate?: (rows: FullRowOf<Shape>[]) => Promise<HydratedRows>;
-    hydrateAfterWrite?: (rows: FullRowOf<Shape>[]) => Promise<HydratedRows>;
     /** Custom collection list handler when a resource filters its list directly. */
     list?: RouteHandlerFn;
     /** Prepare the viewer's field rules once for the whole response. */

@@ -13,6 +13,7 @@ import { categoryListingLinks } from "#db/categories.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getListingWithAttendeesRaw } from "#db/listings/attendees.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { mapById, requiredMapValue } from "#fp";
 import { attendeeStatusApiRoutes } from "#routes/admin/api-attendee-statuses.ts";
@@ -97,7 +98,9 @@ const toggleActiveRoute = (active: boolean): RouteHandlerFn => {
         );
       }
       if ("error" in result) return apiErrorResponse(result.error);
-      return jsonResponse({ listing: await toApiListing(result.updated) });
+      return jsonResponse({
+        listing: await runWithPrimaryReads(() => toApiListing(result.updated)),
+      });
     });
   };
 };

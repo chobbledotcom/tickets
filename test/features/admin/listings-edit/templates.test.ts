@@ -12,7 +12,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
-import { LISTING_GUIDE_SLUGS } from "#shared/listing-guide-video.ts";
+import { LISTING_TEMPLATES } from "#shared/listing-templates.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -37,9 +37,9 @@ const guideVideoMap = (videos: Record<string, string>): string =>
 /** One video per named template, keyed by the guide slug. */
 const specificGuideVideos = (): Record<string, string> =>
   Object.fromEntries(
-    Object.values(LISTING_GUIDE_SLUGS).map((slug) => [
-      slug,
-      `https://assets.example.com/guides/${slug}.mp4`,
+    LISTING_TEMPLATES.map(({ guideSlug }) => [
+      guideSlug,
+      `https://assets.example.com/guides/${guideSlug}.mp4`,
     ]),
   );
 
@@ -77,6 +77,15 @@ describeWithEnv("opening the new listing form", { db: true }, () => {
     expect(carriedTemplate(html)).toBe("custom");
   });
 
+  it("treats an Object.prototype key like toString as custom without 503", async () => {
+    const html = await pageAt("/admin/listing/new?template=toString");
+    assertStringIncludes(html, FORM_HEADING);
+    expect(carriedTemplate(html)).toBe("custom");
+
+    const rejected = await rejectedCreate({}, { templateId: "toString" });
+    assertStringIncludes(rejected, FORM_HEADING);
+  });
+
   it("links the guide video when the build published one", async () => {
     const video = "https://assets.example.com/static/guides/x-abc.mp4";
     using _env = withEnv({
@@ -96,13 +105,11 @@ describeWithEnv("opening the new listing form", { db: true }, () => {
     await withSetting(
       featureSetting("logistics", "subscriptions"),
       async () => {
-        for (const [templateId, slug] of Object.entries(LISTING_GUIDE_SLUGS)) {
-          const html = await pageAt(
-            `/admin/listing/new?template=${templateId}`,
-          );
+        for (const { id, guideSlug } of LISTING_TEMPLATES) {
+          const html = await pageAt(`/admin/listing/new?template=${id}`);
 
           expectIncludesAll(html, [
-            `href="${videos[slug]}"`,
+            `href="${videos[guideSlug]}"`,
             'data-guide-title="Create a listing"',
           ]);
         }
