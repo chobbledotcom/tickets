@@ -6,6 +6,8 @@ import {
   given,
   inStatement,
   literal,
+  orZero,
+  sum,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
@@ -40,7 +42,12 @@ export const liveHoldRows = (
   ]);
 
 export const activeHoldsQuery = (...args: Parameters<typeof liveHoldRows>) =>
-  liveHoldRows(...args).pick("stockItemId");
+  liveHoldRows(...args)
+    .groupBy((hold) => [hold.stockItemId])
+    .select((hold) => ({
+      quantity: orZero(sum(hold.quantity)),
+      stockItemId: hold.stockItemId,
+    }));
 
 export const liveHoldsQuery = (
   today: DateString,

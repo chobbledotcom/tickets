@@ -11,6 +11,8 @@ import {
   stockItemWrites,
   transitionStockItem,
 } from "#db/stock/items.ts";
+import { t } from "#i18n";
+import { formatDateLabel } from "#shared/date-labels.ts";
 import {
   stockRecordSpec,
   stockRefusals,
@@ -22,7 +24,11 @@ import {
   STOCK_ACCESSORY_FAILURE_STATUS,
   type StockAccessoryFailure,
 } from "#shared/stock/accessories.ts";
-import type { StockHoldError } from "#shared/stock/holds.ts";
+import {
+  holdRefusal,
+  type StockHoldError,
+  type StockHoldFailure,
+} from "#shared/stock/holds.ts";
 import {
   STOCK_ITEM_LISTING_FAILURE_STATUS,
   type StockItemListingFailure,
@@ -51,6 +57,18 @@ export const stockHoldRefusals = stockRefusals<StockHoldError>(
     warehouse_disabled: 403,
   },
 );
+
+export const stockHoldFailureDetails = (failure: StockHoldFailure) => {
+  const refusal = holdRefusal(failure);
+  const error =
+    refusal.code === "hold_unavailable"
+      ? t("stock.hold.shortage", {
+          count: refusal.available,
+          day: formatDateLabel(refusal.conflictDay),
+        })
+      : stockHoldRefusals.message(refusal.code);
+  return { ...refusal, error };
+};
 
 /** The answers of a kit accessory link command that writes nothing. */
 export const stockItemAccessoryRefusals = stockRefusals<StockAccessoryFailure>(

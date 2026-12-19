@@ -24,7 +24,8 @@ import { addDays } from "#shared/dates.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireSuccess } from "#shared/result.ts";
 import {
-  canPlaceHold,
+  freeStockQuantity,
+  holdRefusal,
   holdState,
   type StockHold,
 } from "#shared/stock/holds.ts";
@@ -47,6 +48,7 @@ const fields = {
   eligible: "Bool",
   name: "Str",
   outcome: "Str",
+  requested: "Int",
 } as const;
 
 /** Initial quantity, command and person. The two refusals have different winners. */
@@ -60,6 +62,14 @@ const batch = [
   [2, "expire", "Ben"],
   [2, "claim", "Cara"],
 ] as const;
+const sharedBatch = [
+  [5, "claim", "Ada", 2],
+  [5, "claim", "Ben", 1],
+  [5, "claim", "Cara", 3],
+  [5, "release", "Ada", 2],
+  [5, "lastDay", "Ben", 1],
+  [5, "expire", "Ben", 1],
+] as const;
 /* jscpd:ignore-end */
 
 const [first, compete, release, , lastDay, , expire] = batch;
@@ -69,12 +79,13 @@ const victims = {
   missedRelease: release,
 };
 type Fault = keyof typeof victims;
-type Command = readonly [number, (typeof batch)[number][1], string];
+type Command = readonly [number, (typeof batch)[number][1], string, number?];
 const trail: readonly Command[] = [
   ...batch,
   ...[1, MAX_STOCK_QUANTITY].flatMap((size) =>
     batch.map(([, action, name]) => [size, action, name] as const),
   ),
+  ...sharedBatch,
   [0, "claim", "Ada"],
 ];
 
@@ -96,7 +107,10 @@ const stored = async (id: number) => {
       ...item,
       count: holds.length,
       held: heldUnits(holds),
-      owner: holds.map((hold) => hold.heldFor).join(","),
+      owner: holds
+        .map((hold) => hold.heldFor)
+        .toSorted()
+        .join(","),
     },
   };
 };
@@ -105,20 +119,21 @@ const stored = async (id: number) => {
 const send = async (
   stockItemId: number,
   [, action, name]: Command,
+  requested: number,
   before: Awaited<ReturnType<typeof stored>>,
   clock: FakeTime,
   fault: Fault | undefined,
 ) => {
   if (action === "claim") {
-    return writeOutcome(
-      await createStockHold({
-        heldFor: name,
-        idempotencyKey: `supply_${stockItemId}_${name}_${before.state.owner}`,
-        lastDay: addDays(today(), 1),
-        revision: before.state.revision,
-        stockItemId,
-      }),
-    );
+    const result = await createStockHold({
+      heldFor: name,
+      idempotencyKey: `supply_${stockItemId}_${name}_${before.state.owner}`,
+      lastDay: addDays(today(), 1),
+      quantity: requested,
+      revision: before.state.revision,
+      stockItemId,
+    });
+    return result.ok ? "written" : holdRefusal(result.error).code;
   }
   const hold = requireValue(
     before.holds.find((row) => row.heldFor === name),
@@ -153,10 +168,11 @@ const observe = stockTrail<Command, Fault>()(async (commands, faultFor) => {
     return observedSteps(
       () => stored(id),
       async (command: Command, before) => {
-        const [, action, name] = command;
+        const [, action, name, requested = Math.max(1, capacity)] = command;
         const outcome = await send(
           id,
           command,
+          requested,
           before,
           clock,
           faultFor(command),
@@ -164,9 +180,10 @@ const observe = stockTrail<Command, Fault>()(async (commands, faultFor) => {
         return {
           action,
           capacity,
-          eligible: canPlaceHold(before.state),
+          eligible: freeStockQuantity(before.state, before.state.held) > 0,
           name,
           outcome,
+          requested,
         };
       },
     )(attempts);

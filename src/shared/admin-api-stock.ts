@@ -28,7 +28,7 @@ import {
   ReleaseStockHoldBodySchema,
   StockHoldRowSchema,
 } from "#shared/stock/hold-wire.ts";
-import { StockHoldErrorSchema } from "#shared/stock/holds.ts";
+import { StockHoldRefusalSchema } from "#shared/stock/holds.ts";
 import {
   AttachItemListingBodySchema,
   StockItemListingRowSchema,
@@ -60,6 +60,7 @@ import {
   WarehouseSettingsResponseSchema,
   WarehouseSettingsSchema,
 } from "#shared/stock/wire.ts";
+import { IsoDateSchema } from "#shared/validation/date-string.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { stringFields } from "#shared/validation/string.ts";
 
@@ -294,10 +295,15 @@ const holdCreated = v.object({
   ...holdResponse.entries,
   replayed: v.boolean(),
 });
-const holdConflict = v.object({
-  code: StockHoldErrorSchema,
-  error: v.string(),
-});
+const holdConflict = v.variant("code", [
+  v.object({ code: StockHoldRefusalSchema, error: v.string() }),
+  v.object({
+    available: integerAtLeast(0),
+    code: v.literal("hold_unavailable"),
+    conflict_day: IsoDateSchema,
+    error: v.string(),
+  }),
+]);
 
 export const stockHoldApi = {
   createBodySchema: CreateStockHoldBodySchema,

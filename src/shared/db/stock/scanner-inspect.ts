@@ -117,7 +117,7 @@ const inspectStockItem = async (
   );
   const kitItems = kitAvailability(physicalItems, holds);
   const items = byId(kitItems);
-  const { held, status } = requiredMapValue(items, id);
+  const { heldQuantity, status } = requiredMapValue(items, id);
   const { accessories } = kitMembersOf(links, kitItems, locations, id);
   return {
     accessories: accessories.map((acc) =>
@@ -132,7 +132,7 @@ const inspectStockItem = async (
         "status",
       ]),
     ),
-    allowedEvents: allowedItemEvents(stored.status, held === true),
+    allowedEvents: allowedItemEvents(stored.status, heldQuantity !== undefined),
     attributes: options.map((option) =>
       pick(option, ["attributeName", "optionText"]),
     ),

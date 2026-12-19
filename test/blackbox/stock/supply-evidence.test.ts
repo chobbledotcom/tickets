@@ -42,11 +42,17 @@ const steps = [
 
 const expected = [
   ...sizes.flatMap((size) => steps.map((step) => [size, ...step])),
+  [5, "claim", "Ada", "", "Ada", "written"],
+  [5, "claim", "Ben", "Ada", "Ada,Ben", "written"],
+  [5, "claim", "Cara", "Ada,Ben", "Ada,Ben", "hold_unavailable"],
+  [5, "release", "Ada", "Ada,Ben", "Ben", "written"],
+  [5, "lastDay", "Ben", "Ben", "Ben", "open"],
+  [5, "expire", "Ben", "Ben", "", "expired"],
   [0, "claim", "Ada", "", "", "hold_unavailable"],
 ];
 
 describeCommandEvidence(
-  "whole item holds",
+  "whole and partial holds",
   "StockSupplyConservation",
   {
     caseOf: (fact) =>
@@ -59,14 +65,19 @@ describeCommandEvidence(
         fact.outcome,
       ].join(":"),
     controls,
-    outcomes: { expired: 3, hold_unavailable: 7, open: 3, written: 12 },
+    outcomes: { expired: 4, hold_unavailable: 8, open: 4, written: 15 },
     wanted: expected.map((step) => step.join(":")),
   },
   (clean) => {
     it("keeps each unit on hand through each hold, refusal, release and expiry", () => {
       for (const fact of clean()) {
         for (const side of ["before", "after"]) {
-          const count = fact[`${side}Owner`] === "" ? 0 : 1;
+          const owner = fact[`${side}Owner`];
+          const count = owner === "" ? 0 : String(owner).split(",").length;
+          const held =
+            fact.capacity === 5
+              ? { "": 0, Ada: 2, "Ada,Ben": 3, Ben: 1 }[String(owner)]
+              : count * Number(fact.capacity);
           expect([
             fact[`${side}Quantity`],
             fact[`${side}Status`],
@@ -79,8 +90,8 @@ describeCommandEvidence(
             "available",
             1,
             count,
-            count ? fact.capacity : 0,
-            fact.capacity !== 0,
+            held,
+            Number(fact.beforeHeld) < Number(fact.capacity),
           ]);
         }
       }

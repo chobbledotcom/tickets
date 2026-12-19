@@ -142,7 +142,7 @@ export type FilterableStockItem = StockMeasureItem & {
 
 /** Context needed to apply pure stock filters over loaded items. */
 type StockFilterContext = {
-  readonly heldIds: ReadonlySet<number>;
+  readonly heldIds: Pick<ReadonlySet<number>, "has" | "size">;
   readonly kitReadinessByItem: ReadonlyMap<number, KitReadinessKind>;
   readonly listingItemIds: ReadonlySet<number> | null;
   readonly locationIds: ReadonlySet<number> | null;

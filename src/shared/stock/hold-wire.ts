@@ -5,6 +5,7 @@ import { textField } from "#shared/rest/api-body-fields.ts";
 import { StockHoldOutcomeSchema } from "#shared/stock/holds.ts";
 import {
   IdempotencyKeySchema,
+  MAX_STOCK_QUANTITY,
   PositiveWholeNumber,
 } from "#shared/stock/primitives.ts";
 import { RevisionSchema } from "#shared/stock/revision.ts";
@@ -40,6 +41,13 @@ const details = {
 export const CreateStockHoldBodySchema = v.strictObject({
   ...details,
   idempotency_key: IdempotencyKeySchema,
+  quantity: v.pipe(
+    positiveIntegerSchema("quantity must be a positive whole number"),
+    v.maxValue(
+      MAX_STOCK_QUANTITY,
+      `quantity must be ${MAX_STOCK_QUANTITY} or less`,
+    ),
+  ),
 });
 
 export const StockHoldRowSchema = v.object({

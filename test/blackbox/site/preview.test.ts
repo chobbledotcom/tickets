@@ -6,7 +6,7 @@ import { configureSite, type SitePlan } from "#scripts/preview/configure.ts";
 import {
   PREVIEW_CATEGORIES,
   PREVIEW_GROUP,
-  PREVIEW_HOLD,
+  PREVIEW_HOLDS,
   PREVIEW_HOME,
   PREVIEW_LISTING,
   PREVIEW_LISTINGS,
@@ -31,6 +31,7 @@ import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { codeOf, depthOf, inTreeOrder } from "#shared/stock/hierarchy.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
+import { expectJson } from "#test/blackbox/api.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { listRows } from "#test/blackbox/record-pages.ts";
 import { seedLines } from "#test/scripts/preview/seed-lines.ts";
@@ -172,7 +173,7 @@ describeWithEnv(
           return [
             body.sku,
             String(body.quantity ?? 1),
-            body.sku === PREVIEW_HOLD.sku
+            PREVIEW_HOLDS.some((hold) => hold.sku === body.sku)
               ? "Reserved"
               : t(
                   `stock.item_status.${planStatusTrail(STOCK_SYSTEM.machines.item, events).status}`,
@@ -212,7 +213,7 @@ describeWithEnv(
         t("stock.kit.accessories_heading"),
         "CBL-XLR",
         "MIC-01",
-        "12 on hand, 13 needed",
+        "12 available, 13 needed",
         "STND-01",
       ]);
 
@@ -313,7 +314,7 @@ describeWithEnv(
       expectIncludesAll(recreatedPage, ["Public liability renewal", "£120"]);
     });
 
-    it("keeps a named hold and skips links for retired items on a second pass", async () => {
+    it("keeps the remaining holds and skips retired items on a second pass", async () => {
       await configure();
       const firstRun = await seedSite(
         createSiteClient(ORIGIN, inProcess),
@@ -365,8 +366,30 @@ describeWithEnv(
         );
         expect(detached.status).toBe(200);
       }
-      const mic = requiredMapValue(itemBySku, PREVIEW_HOLD.sku);
+      const [unit, choir, band] = PREVIEW_HOLDS;
+      const mic = requiredMapValue(itemBySku, unit.sku);
+      const clips = requiredMapValue(itemBySku, choir.sku);
       expect(mic.status).toBe("reserved");
+      expect(clips).toMatchObject({ quantity: 5, status: "reserved" });
+      const readHolds = () =>
+        client.json("GET", `${itemsPath}/${clips.id}/holds`);
+      const { holds } = expectJson(
+        await readHolds(),
+        200,
+        ADMIN_API_RESOURCES["stock-items"].custom.holds.responseSchema,
+      );
+      const released = requireValue(
+        holds.find((hold) => hold.held_for === choir.heldFor),
+        "Missing choir hold",
+      );
+      expect(released.quantity).toBe(2);
+      const release = await client.json(
+        "POST",
+        `/api/admin/stock-holds/${released.id}/release`,
+        { revision: released.revision, stock_item_id: clips.id },
+        csrf,
+      );
+      expect(release.status).toBe(200);
       for (const [item, event] of [
         [cables, "retire"],
         [amp, "retire"],
@@ -405,10 +428,14 @@ describeWithEnv(
       expect(
         after["stock-items"].filter((row) => row.status === "reserved"),
       ).toMatchObject([
-        { id: mic.id, revision: mic.revision, sku: PREVIEW_HOLD.sku },
+        { id: mic.id, revision: mic.revision, sku: unit.sku },
+        { id: clips.id, revision: clips.revision, sku: band.sku },
       ]);
       const held = await client.get(`/admin/stock/items/${mic.id}`);
-      expectIncludesAll(held.html, [PREVIEW_HOLD.heldFor, "Release hold"]);
+      expectIncludesAll(held.html, [unit.heldFor, "Release hold"]);
+      expect((await readHolds()).body).toMatchObject({
+        holds: [{ held_for: band.heldFor, quantity: 1 }],
+      });
     });
 
     it("leaves a site that a person already set up as it is", async () => {

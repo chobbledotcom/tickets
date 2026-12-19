@@ -385,15 +385,33 @@ export const PREVIEW_STOCK_ITEMS = [
     events: ["dispatch_transfer"],
     locationPath: "VAN1",
   },
+  {
+    body: {
+      description: "Spare clips for microphone stands.",
+      item_kind: "accessory",
+      name: "Microphone Clips",
+      quantity: 5,
+      sku: "MIC-CLIP",
+      tracking_mode: "bulk",
+      weight_g: 80,
+    },
+    events: [],
+    locationPath: "WH1/A/S01",
+  },
 ] as const satisfies readonly PreviewStockItem[];
 
 export type PreviewItemSku =
   (typeof PREVIEW_STOCK_ITEMS)[number]["body"]["sku"];
 
-export const PREVIEW_HOLD = {
-  heldFor: "Choir rehearsal",
-  sku: "MIC-01",
-} as const satisfies { heldFor: string; sku: PreviewItemSku };
+export const PREVIEW_HOLDS = [
+  { heldFor: "Choir rehearsal", quantity: 1, sku: "MIC-01" },
+  { heldFor: "Choir rehearsal", quantity: 2, sku: "MIC-CLIP" },
+  { heldFor: "Brass band", quantity: 1, sku: "MIC-CLIP" },
+] as const satisfies readonly {
+  heldFor: string;
+  quantity: number;
+  sku: PreviewItemSku;
+}[];
 
 export type PreviewStockListing = {
   readonly itemSku: PreviewItemSku;

@@ -16,8 +16,8 @@ const model = {
     "src/shared/timezone.ts",
   ],
   controls: [
-    ["two holds on one batch", "step", "duplicate"],
-    ["a hold on only part of a batch", "step", "partial"],
+    ["two holds that exceed the batch", "step", "duplicate"],
+    ["a hold for fewer units than the request", "step", "partial"],
     ["held units that leave the warehouse", "step", "removed"],
     ["a release that leaves the hold open", "step", "missedRelease"],
     ["a hold that ends on its last day", "step", "earlyExpiry"],

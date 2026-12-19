@@ -126,7 +126,7 @@ describe("every documented endpoint", () => {
     expect(stateAfter("reactivate")).toBe(true);
   });
 
-  it("documents a bulk item, its linked units and a hold for the whole batch", () => {
+  it("documents a bulk item, its linked units and a hold for part of the batch", () => {
     const path = "/api/admin/stock-items";
     const add = documented(ADMIN_API_ENDPOINTS, "POST", path);
     const link = documented(
@@ -155,10 +155,12 @@ describe("every documented endpoint", () => {
       `${path}/:itemId/holds`,
     );
     const { hold } = JSON.parse(create.response);
-    expect(JSON.parse(create.request!)).not.toHaveProperty("quantity");
+    const requested = JSON.parse(create.request!).quantity;
+    expect(requested).toBeGreaterThan(0);
+    expect(requested).toBeLessThan(item.quantity);
     expect(hold).toMatchObject({
       outcome: "open",
-      quantity: item.quantity,
+      quantity: requested,
       stock_item_id: added.id,
     });
     expect(JSON.parse(list.response)).toEqual({ holds: [hold] });

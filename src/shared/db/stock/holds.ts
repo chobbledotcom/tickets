@@ -7,6 +7,7 @@ import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import {
+  activeHoldsQuery,
   HOLD_COLUMNS,
   liveHoldRows,
   liveHoldsQuery,
@@ -18,10 +19,12 @@ import { logNameActivity } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import {
-  canPlaceHold,
+  checkStockHold,
+  type HoldRequest,
   holdState,
   type StockHold,
   type StockHoldError,
+  type StockHoldFailure,
 } from "#shared/stock/holds.ts";
 import { STOCK_ITEM_ACTIVITY_NAME } from "#shared/stock/primitives.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
@@ -50,21 +53,31 @@ const warehouseReads = async <const Reads extends readonly SqlStatement[]>(
 export const hasLiveHold = (tx: TxScope, itemId: number) =>
   existsOn(tx, liveHoldRows(today(), [itemId]));
 
+const itemRecords = recordsOf(tables.stock_items);
+
 /** A missing item has no hold list. */
 export const getStockItemHolds = async (itemId: number) => {
   const [exists, live] = await readBatchPrimary([
-    recordsOf(tables.stock_items).byId(itemId).probe(),
+    itemRecords.byId(itemId).probe(),
     liveHoldsQuery(today(), [itemId]),
   ]);
   return exists.length === 0 ? null : live;
 };
 
-type Claim = {
-  readonly stockItemId: number;
-  readonly revision: number;
-  readonly heldFor: string;
-  readonly lastDay: string;
-  readonly idempotencyKey: string;
+type Claim = HoldRequest & { readonly idempotencyKey: string };
+
+/** A review makes no claim. Confirmation reads both facts again under the lock. */
+export const reviewStockHold = async (request: HoldRequest) => {
+  const day = today();
+  const [[item], active] = await readBatchPrimary([
+    itemRecords
+      .byId(request.stockItemId)
+      .pick("revision", "quantity", "status"),
+    activeHoldsQuery(day, [request.stockItemId]),
+  ]);
+  return item
+    ? checkStockHold(request, item, active, day)
+    : errorResult("item_missing" as const);
 };
 
 /** Compare the original request, not the item's current revision or today's date. */
@@ -75,13 +88,14 @@ const replay = (
   prior.stockItemId === claim.stockItemId &&
   prior.itemRevision === claim.revision &&
   prior.heldFor === claim.heldFor &&
+  prior.quantity === claim.quantity &&
   prior.lastDay === claim.lastDay
     ? okResult({ hold: prior, replayed: true })
     : errorResult("idempotency_conflict");
 
 type ClaimResult = Result<
   { hold: StockHold; replayed: boolean },
-  StockHoldError
+  StockHoldFailure
 >;
 
 const placeOn = async (tx: TxScope, claim: Claim): Promise<ClaimResult> => {
@@ -91,19 +105,17 @@ const placeOn = async (tx: TxScope, claim: Claim): Promise<ClaimResult> => {
     from(table)
       .where({ idempotencyKey })
       .pick(...HOLD_COLUMNS, "itemRevision"),
-    from(tables.stock_items)
-      .where({ id: stockItemId })
+    itemRecords
+      .byId(stockItemId)
       .pick("name", "revision", "quantity", "status"),
-    liveHoldRows(firstDay, [stockItemId]).probe(),
+    activeHoldsQuery(firstDay, [stockItemId]),
   ]);
   if (!result.ok) return result;
   const [[prior], [item], active] = result.value;
   if (prior) return replay(prior, claim);
   if (!item) return errorResult("item_missing");
-  if (item.revision !== revision) return errorResult("stale");
-  if (claim.lastDay < firstDay) return errorResult("hold_invalid");
-  if (active.length || !canPlaceHold(item))
-    return errorResult("hold_unavailable");
+  const check = checkStockHold(claim, item, active, firstDay);
+  if (!check.ok) return check;
   const insert = await holds.insertStatement({
     firstDay,
     heldFor,
@@ -111,7 +123,7 @@ const placeOn = async (tx: TxScope, claim: Claim): Promise<ClaimResult> => {
     itemRevision: revision,
     lastDay: parseDateStringOrThrow(claim.lastDay, "last_day"),
     outcome: "open",
-    quantity: item.quantity,
+    quantity: claim.quantity,
     stockItemId,
   });
   const hold = await writtenRowOn(tx, insert, stockItemId);
@@ -130,7 +142,7 @@ export const releaseStockHold = ({
   readonly holdId: number;
   readonly stockItemId: number;
   readonly revision: number;
-}): Promise<Result<StockHold, StockHoldError>> =>
+}): Promise<Result<StockHold, Exclude<StockHoldError, "hold_unavailable">>> =>
   withTransaction(async (tx) => {
     const result = await warehouseReads(tx, [
       from(table, { stockItem: {} })

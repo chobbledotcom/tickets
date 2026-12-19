@@ -61,10 +61,10 @@ import {
 } from "#shared/stock/filters.ts";
 import { inTreeOrder, locationSubtreeIds } from "#shared/stock/hierarchy.ts";
 import {
-  heldItemIds,
+  heldQuantityByItem,
   type KitReadinessKind,
   kitReadinessFor,
-  showStockAvailability,
+  withKitHolds,
 } from "#shared/stock/kit-rollup.ts";
 import { STOCK_ITEM_ON_HAND_STATUSES } from "#shared/stock/machines.ts";
 import { wireLocationCapacity } from "#shared/stock/wire.ts";
@@ -346,17 +346,17 @@ export const queryFilteredStockItems = async <Item extends FilterableStockItem>(
     filters.locationId,
     filters.includeSublocations,
   );
-  const heldIds = heldItemIds(holds);
+  const held = heldQuantityByItem(holds);
   const kitReadinessByItem = options.includeKitReadiness
     ? kitReadinessFor(
-        mapById(showStockAvailability(heldIds))(kitAccessories),
+        mapById(withKitHolds(held))(kitAccessories),
         kitLinks,
         settingsRead.warehouseReservedReady,
       )(sqlItems)
     : new Map<number, KitReadinessKind>();
 
   const candidates = applyStockItemFilters(sqlItems, filters, {
-    heldIds,
+    heldIds: held,
     kitReadinessByItem,
     listingItemIds: null,
     locationIds,

@@ -23,7 +23,7 @@ import {
   type StockItemKitMember,
 } from "#db/stock/accessories.ts";
 import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
-import { liveHoldsQuery } from "#db/stock/hold-reads.ts";
+import { activeHoldsQuery, liveHoldsQuery } from "#db/stock/hold-reads.ts";
 import { hasLiveHold } from "#db/stock/holds.ts";
 import {
   hasListingLinks,
@@ -347,6 +347,19 @@ export const stockItemOverviewData = async (
   };
 };
 
+const conflictsWithHolds = async (
+  tx: TxScope,
+  id: number,
+  stored: StoredItem,
+  values: SavedValues,
+) => {
+  const modeChanged = stored.trackingMode !== values.trackingMode;
+  if (!modeChanged && values.quantity >= stored.quantity) return false;
+  const day = todayDateInTz(settingsRead.timezone);
+  const live = await firstRowOn(tx, activeHoldsQuery(day, [id]));
+  return live !== undefined && (modeChanged || values.quantity < live.quantity);
+};
+
 /** The create and the update of an item. Each one checks the rules and then
  *  writes. A create starts the history of the item, and a move adds a row. */
 export const stockItemWrites = revisionWrites({
@@ -373,9 +386,7 @@ export const stockItemWrites = revisionWrites({
     if (
       stored &&
       id !== null &&
-      (stored.quantity !== values.quantity ||
-        stored.trackingMode !== values.trackingMode) &&
-      (await hasLiveHold(tx, id))
+      (await conflictsWithHolds(tx, id, stored, values))
     )
       return errorResult("has_hold");
     const refusal = stockItemRefusalOrNull(
