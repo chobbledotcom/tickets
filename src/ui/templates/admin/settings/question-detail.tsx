@@ -11,9 +11,11 @@ import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import {
   answerTextForm,
-  getQuestionTextForm,
+  questionDisplayField,
+  questionTextField,
 } from "#routes/admin/settings/questions/forms.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
+import { renderField } from "#shared/forms/rendering.tsx";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { errorFlash } from "#templates/admin/admin-page.tsx";
@@ -88,9 +90,11 @@ const QuestionListingAssignment = ({
   );
 };
 
-/** The question's edit form: the text field and (for a choice question) the
- * display-type selector. The free-text type is locked because converting it
- * orphans any stored text answers. */
+// A change to or from free text can orphan stored answers.
+const choiceDisplayOptions = questionDisplayField.options.filter(
+  ({ value }) => value !== "free_text",
+);
+
 export const QuestionEditPanel = ({
   question,
   error,
@@ -107,25 +111,21 @@ export const QuestionEditPanel = ({
         submitLabel={t("questions.edit.update")}
       >
         <Raw
-          html={getQuestionTextForm().renderField(
-            "text",
-            values?.text ?? question.text,
-          )}
+          html={renderField(questionTextField(), values?.text ?? question.text)}
         />
         <input name="answerLevel" type="hidden" value={question.answerLevel} />
         {question.displayType === "free_text" ? (
-          // Free-text questions cannot become choice questions (a conversion
-          // orphans any stored text answers), so lock the type.
-          <input name="displayType" type="hidden" value="free_text" />
+          <input
+            name={questionDisplayField.name}
+            type="hidden"
+            value={question.displayType}
+          />
         ) : (
           <label>
-            Display as
+            {questionDisplayField.label}
             <SelectField
-              name="displayType"
-              options={[
-                { label: "Radio buttons", value: "radio" },
-                { label: "Select box", value: "select" },
-              ]}
+              name={questionDisplayField.name}
+              options={choiceDisplayOptions}
               value={values?.displayType ?? question.displayType}
             />
           </label>

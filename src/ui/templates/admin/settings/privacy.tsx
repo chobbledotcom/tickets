@@ -11,24 +11,24 @@
  * as HTML there and rendered via <Raw>, matching the admin guide.
  */
 
-import type { ContactChannel } from "#db/contact-preferences.ts";
 import type { OrphanPaymentWorkPage } from "#db/orphan-attendees.ts";
 import type { ProviderRefundCasePage } from "#db/provider-refund-cases.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
+import type { ChoiceField } from "#shared/forms/field.ts";
 import { Flash } from "#shared/forms/flash.tsx";
-import { CONTACT_CHANNEL_LABELS } from "#shared/forms/privacy.ts";
-import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
-import { ORPHAN_RETENTION_OPTIONS } from "#shared/orphan-retention.ts";
+import {
+  getPrivacyEraseForm,
+  getPrivacyOrphansForm,
+  PURGE_ACTION,
+} from "#shared/forms/privacy.ts";
+import { renderField } from "#shared/forms/rendering.tsx";
 import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
 import { ProviderRefundCaseQueue } from "#templates/admin/settings/provider-refund-cases.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { ProseHtml } from "#templates/components/prose-html.tsx";
-import {
-  choiceOptions,
-  SelectField,
-} from "#templates/components/select-field.tsx";
+import { SelectField } from "#templates/components/select-field.tsx";
 
 export type PrivacyPageData = {
   /** Bounded, PII-free cases whose provider outcome still needs attention. */
@@ -43,17 +43,39 @@ export type PrivacyPageData = {
   autoPurgeOrphans: boolean;
 } & FlashFields;
 
-/** The "older than" age dropdown, current age pre-selected. */
-const RetentionSelect = ({ selected }: { selected: string }): JSX.Element => (
+// The server checks required fields so that each refusal uses the site text.
+const privacySelect = (
+  { label, name, options }: ChoiceField<"select">,
+  value: string,
+): JSX.Element => (
   <label>
-    {t("privacy.orphans.retention_label")}
-    <SelectField
-      name="retention"
-      options={choiceOptions(ORPHAN_RETENTION_OPTIONS)}
-      value={selected}
-    />
+    {label}
+    <SelectField name={name} options={options} value={value} />
   </label>
 );
+
+const orphanControls = (age: string, automatic: boolean): JSX.Element => {
+  const [retention, autoPurge, action] = getPrivacyOrphansForm().fields;
+  return (
+    <>
+      {privacySelect(retention, age)}
+      <Raw html={renderField(autoPurge, String(automatic))} />
+      <p class="actions">
+        <button name={action.name} type="submit" value="save">
+          {t("privacy.orphans.save_button")}
+        </button>{" "}
+        <button
+          class="danger"
+          name={action.name}
+          type="submit"
+          value={PURGE_ACTION}
+        >
+          {t("privacy.orphans.purge_button")}
+        </button>
+      </p>
+    </>
+  );
+};
 
 /** Tidy-up-orphans form: age + auto-purge toggle, with Save / Delete-now. */
 const OrphansForm = ({
@@ -61,13 +83,7 @@ const OrphansForm = ({
   autoPurgeOrphans,
   paymentWorkPage,
   purgeableOrphanCount,
-}: Pick<
-  PrivacyPageData,
-  | "orphanRetention"
-  | "autoPurgeOrphans"
-  | "paymentWorkPage"
-  | "purgeableOrphanCount"
->): JSX.Element => (
+}: PrivacyPageData): JSX.Element => (
   /* jscpd:ignore-start -- AdminPostForm prose opener matching lower section */
   <AdminPostForm
     action="/admin/privacy/orphans"
@@ -130,58 +146,30 @@ const OrphansForm = ({
         </section>
       )}
     </div>
-    <RetentionSelect selected={orphanRetention} />
-    <label class="checkbox">
-      <input
-        checked={autoPurgeOrphans}
-        name="autoPurge"
-        type="checkbox"
-        value="true"
-      />{" "}
-      {t("privacy.orphans.auto_label")}
-    </label>
-    <small>{t("privacy.orphans.auto_hint")}</small>
-    <p class="actions">
-      <button name="action" type="submit" value="save">
-        {t("privacy.orphans.save_button")}
-      </button>{" "}
-      <button class="danger" name="action" type="submit" value="purge">
-        {t("privacy.orphans.purge_button")}
-      </button>
-    </p>
+    {orphanControls(orphanRetention, autoPurgeOrphans)}
   </AdminPostForm>
 );
 
 /** GDPR erasure form: pick email/phone, enter the value, delete the record. */
-const EraseForm = (): JSX.Element => (
-  <AdminPostForm
-    action="/admin/privacy/erase"
-    id="privacy-erase"
-    legend={t("privacy.erase.heading")}
-  >
-    <div class="prose">
-      <Raw html={t("privacy.erase.intro_html")} />
-    </div>
-    <label>
-      {t("privacy.erase.type_label")}
-      <SelectField
-        name="contactType"
-        options={(
-          Object.entries(CONTACT_CHANNEL_LABELS) as [ContactChannel, string][]
-        ).map(([value, labelKey]) => ({ label: t(labelKey), value }))}
-        value=""
-      />
-    </label>
-    <label>
-      {t("privacy.erase.identifier_label")}
-      <input maxlength={MAX_INPUT_LENGTH} name="identifier" type="text" />
-      <small>{t("privacy.erase.identifier_hint")}</small>
-    </label>
-    <button class="danger" type="submit">
-      {t("privacy.erase.button")}
-    </button>
-  </AdminPostForm>
-);
+const EraseForm = (): JSX.Element => {
+  const [identifier, contactType] = getPrivacyEraseForm().fields;
+  return (
+    <AdminPostForm
+      action="/admin/privacy/erase"
+      id="privacy-erase"
+      legend={t("privacy.erase.heading")}
+    >
+      <div class="prose">
+        <Raw html={t("privacy.erase.intro_html")} />
+      </div>
+      {privacySelect(contactType, "")}
+      <Raw html={renderField({ ...identifier, required: false })} />
+      <button class="danger" type="submit">
+        {t("privacy.erase.button")}
+      </button>
+    </AdminPostForm>
+  );
+};
 
 export const adminPrivacyPage = dataPageRenderer(
   "privacy",
@@ -190,12 +178,7 @@ export const adminPrivacyPage = dataPageRenderer(
     <>
       <Flash {...data} />
 
-      <OrphansForm
-        autoPurgeOrphans={data.autoPurgeOrphans}
-        orphanRetention={data.orphanRetention}
-        paymentWorkPage={data.paymentWorkPage}
-        purgeableOrphanCount={data.purgeableOrphanCount}
-      />
+      {OrphansForm(data)}
 
       <EraseForm />
 

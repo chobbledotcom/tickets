@@ -27,7 +27,7 @@ import {
   type ContactInfoKey,
   contactInfoFrom,
 } from "#shared/contact-info.ts";
-import { tooLongErrorOrNull } from "#shared/forms/text-cap.ts";
+import { maxLengthError } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { parseArray, requireStrings } from "#shared/rest/crud-parsers.ts";
 import {
@@ -258,9 +258,7 @@ const parseTicketToken = optionalField((raw) => {
   // The token names the buyer's ticket page and sits inside the encrypted
   // PII blob. It shares the length cap every other create-body text field
   // carries, so it stays bounded.
-  const tooLong = tooLongErrorOrNull([
-    { label: "ticketToken", max: MAX_INPUT_LENGTH, text: token.value },
-  ]);
+  const tooLong = maxLengthError("ticketToken", MAX_INPUT_LENGTH, token.value);
   return tooLong === null ? token : errorResult(tooLong);
 });
 

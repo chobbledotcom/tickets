@@ -122,11 +122,8 @@ type SectionOf<Spec> = Spec extends {
   ? S
   : string;
 
-type WithSection<Box, Spec> = Spec extends {
-  readonly section: infer S extends string;
-}
-  ? Box & { readonly section: S }
-  : Box;
+type BoxLayout<Spec> = Pick<Spec, keyof Spec & "section"> &
+  ("visible" extends keyof Spec ? Pick<Spec, "visible"> : { visible?: never });
 
 type CountRequired<Spec> = Spec extends { readonly required: false }
   ? unknown
@@ -164,10 +161,8 @@ type KindBoxMap<
 };
 
 type FieldBox<Spec extends FormField> = Spec extends unknown
-  ? WithSection<
-      KindBoxMap<Spec["key"], SectionOf<Spec>, Spec>[Spec["kind"]],
-      Spec
-    >
+  ? KindBoxMap<Spec["key"], SectionOf<Spec>, Spec>[Spec["kind"]] &
+      BoxLayout<Spec>
   : never;
 
 type AnyFieldBox =
@@ -471,7 +466,7 @@ export const fieldsForm = <const Fields extends readonly FormField[]>(
 export const fieldsFormWithSlug = <
   const First extends FormField,
   const Rest extends readonly FormField[],
-  const Slug extends InputField<"slug"> = InputField<"slug">,
+  const Slug extends InputField<"slug"> = Omit<InputField<"slug">, "visible">,
 >(
   fields: readonly [First, ...Rest],
   slugField: () => Slug = getSlugField as () => Slug,

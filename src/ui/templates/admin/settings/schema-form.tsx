@@ -2,27 +2,20 @@
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import type { Field } from "#shared/forms/field.ts";
 import { renderField } from "#shared/forms/rendering.tsx";
 import type {
-  FieldsSettingsFormConfig,
-  FormCopyBase,
   HostOverride,
   SettingsField,
   SettingsFormConfig,
-  SingleFormCopy,
-  SingleSettingsFormConfig,
 } from "#shared/settings/form-schema.ts";
 import { settingsSectionWith } from "#templates/components/settings-section.tsx";
 import { textareaBody } from "#templates/components/textarea.tsx";
 
-type FieldStateName<Entry> = Entry extends {
-  configuredStateField: infer Field extends string;
+type FieldStateName<Entry extends SettingsField> = Entry extends {
+  stateField: string;
 }
-  ? Field
-  : Entry extends { name: infer Field extends string }
-    ? Field
-    : never;
+  ? Entry["stateField"]
+  : Entry["name"];
 
 type HostOverrideStateField<Definition> = Definition extends {
   hostOverride: HostOverride;
@@ -32,17 +25,11 @@ type HostOverrideStateField<Definition> = Definition extends {
       | Definition["hostOverride"]["configuredStateField"]
   : never;
 
-type FormStateField<Definition> =
-  | (Definition extends {
-      fields: () => readonly (infer Entry)[];
-    }
-      ? FieldStateName<Entry>
-      : Definition extends { stateField: infer Field extends string }
-        ? Field
-        : never)
+type FormStateField<Definition extends SettingsFormConfig> =
+  | FieldStateName<ReturnType<Definition["fields"]>[number]>
   | HostOverrideStateField<Definition>;
 
-type FitsState<Definition, State> =
+type FitsState<Definition extends SettingsFormConfig, State> =
   Exclude<FormStateField<Definition>, keyof State & string> extends never
     ? unknown
     : never;
@@ -57,7 +44,7 @@ const booleanState = (state: object, field: string): boolean =>
   stateValue(state, field) === true;
 
 /** `note` ends the description paragraph. */
-const description = (copy: FormCopyBase, note: Child): Child => {
+const description = (copy: SettingsFormConfig["copy"], note: Child): Child => {
   const text = t(copy.descriptionKey, copy.params);
   const body = copy.descriptionHtml ? <Raw html={text} /> : text;
   // "block" copy carries its own block markup, so no paragraph wrapper.
@@ -71,25 +58,10 @@ const description = (copy: FormCopyBase, note: Child): Child => {
   );
 };
 
-const submitLabel = (copy: SettingsFormConfig["copy"]): string =>
-  copy.submitLabelKey !== undefined ? t(copy.submitLabelKey) : t("common.save");
-
-const formSection = (
-  definition: Pick<SettingsFormConfig, "copy" | "name">,
-  children: Child,
-  note?: Child,
-): JSX.Element =>
-  settingsSectionWith(
-    {
-      description: description(definition.copy, note),
-      endpoint: definition.name,
-      submitLabel: submitLabel(definition.copy),
-      title: t(definition.copy.titleKey, definition.copy.params),
-    },
-    children,
-  );
-
-const footer = (copy: SingleFormCopy): JSX.Element | undefined => {
+const footer = (copy: SettingsFormConfig["copy"]): JSX.Element | undefined => {
+  if (copy.footerHtmlKey !== undefined) {
+    return <Raw html={t(copy.footerHtmlKey)} />;
+  }
   const note =
     copy.footerKey !== undefined ? t(copy.footerKey) : copy.footerText?.();
   return note === undefined ? undefined : (
@@ -99,37 +71,20 @@ const footer = (copy: SingleFormCopy): JSX.Element | undefined => {
   );
 };
 
-const rendered = (field: Field, value?: string): JSX.Element => (
-  <Raw html={renderField(field, value)} />
-);
-
 const fieldStateValue = (
   field: SettingsField,
   state: object,
-  stateField = field.name,
 ): string | undefined => {
+  const stateField = field.stateField ?? field.name;
   if (field.type === "checkbox") {
     return booleanState(state, stateField) ? "true" : undefined;
   }
-  if (field.configuredStateField !== undefined) {
-    return booleanState(state, field.configuredStateField)
-      ? MASK_SENTINEL
-      : undefined;
+  if (field.secret) {
+    return booleanState(state, stateField) ? MASK_SENTINEL : undefined;
   }
   const saved = stringState(state, stateField);
   if (field.type === "textarea") return textareaBody(saved);
   return saved || field.defaultValue || undefined;
-};
-
-const singleForm = (
-  definition: SingleSettingsFormConfig,
-  state: object,
-): JSX.Element => {
-  const field = definition.field();
-  return formSection(definition, [
-    rendered(field, fieldStateValue(field, state, definition.stateField)),
-    footer(definition.copy),
-  ]);
 };
 
 /** The sentence on the host's credentials: the site falls back to them until
@@ -147,13 +102,12 @@ const hostOverrideNote = (
 };
 
 /** The form's fields, in a wrapper when the schema gives the list a class. */
-const fieldList = (
-  definition: FieldsSettingsFormConfig,
-  state: object,
-): Child => {
+const fieldList = (definition: SettingsFormConfig, state: object): Child => {
   const controls = definition
     .fields()
-    .map((field) => rendered(field, fieldStateValue(field, state)));
+    .map((field) => (
+      <Raw html={renderField(field, fieldStateValue(field, state))} />
+    ));
   return definition.fieldsClass === undefined ? (
     controls
   ) : (
@@ -161,34 +115,30 @@ const fieldList = (
   );
 };
 
-const fieldsForm = (
-  definition: FieldsSettingsFormConfig,
+const renderSettingsForm = (
+  definition: SettingsFormConfig,
   state: object,
-): JSX.Element =>
-  formSection(
-    definition,
-    [
-      fieldList(definition, state),
-      definition.copy.footerHtmlKey !== undefined ? (
-        <Raw html={t(definition.copy.footerHtmlKey)} />
-      ) : undefined,
-    ],
-    hostOverrideNote(definition.hostOverride, state),
+): JSX.Element => {
+  const { copy, hostOverride, name } = definition;
+  return settingsSectionWith(
+    {
+      description: description(copy, hostOverrideNote(hostOverride, state)),
+      endpoint: name,
+      submitLabel: t(copy.submitLabelKey ?? "common.save"),
+      title: t(copy.titleKey, copy.params),
+    },
+    [fieldList(definition, state), footer(copy)],
   );
+};
 
-/** Render a settings form from its registry definition. The definition's
- * state fields must be real fields of the page state handed in. A typo'd or
- * misplaced definition then fails to compile instead of rendering blank. */
+/** Every field must name a key in the page state. */
 export const settingsForm = <
   const Definition extends SettingsFormConfig,
   State extends object,
 >(
   definition: Definition & FitsState<Definition, State>,
   state: State,
-): JSX.Element =>
-  definition.kind === "single"
-    ? singleForm(definition, state)
-    : fieldsForm(definition, state);
+): JSX.Element => renderSettingsForm(definition, state);
 
 /** Several settings forms in one block. */
 export const settingsForms = <
@@ -201,5 +151,5 @@ export const settingsForms = <
   },
   state: State,
 ): JSX.Element => (
-  <>{definitions.map((definition) => settingsForm(definition, state))}</>
+  <>{definitions.map((definition) => renderSettingsForm(definition, state))}</>
 );

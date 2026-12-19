@@ -23,35 +23,40 @@ const DISPLAY_TYPE_LABELS: Record<QuestionDisplayType, string> = {
   select: "Select box",
 };
 
-/** The question form, built for each request so that the Ask choices read the
- * active catalog. */
+const DISPLAY_TYPE_LABEL = "Display as";
+
+export const questionDisplayField = {
+  invalidMessage: questionDisplayTypeError,
+  label: DISPLAY_TYPE_LABEL,
+  name: "displayType",
+  options: requireChoiceOptions(
+    DISPLAY_TYPE_LABEL,
+    QUESTION_DISPLAY_TYPES.map((value) => ({
+      label: DISPLAY_TYPE_LABELS[value],
+      value,
+    })),
+  ),
+  required: true,
+  type: "select",
+} as const;
+
+export const questionTextField = () =>
+  ({
+    hintHtml: `Shown to attendees above the answer field. ${formattingHint()}`,
+    label: "Question text",
+    markdown: true,
+    maxlength: MAX_TEXTAREA_LENGTH,
+    name: "text",
+    placeholder: "e.g. What is your T-shirt size?",
+    required: true,
+    type: "textarea",
+  }) as const;
+
 export const getQuestionTextForm = defineFieldsForm(
   () =>
     [
-      {
-        hintHtml: `Shown to attendees above the answer field. ${formattingHint()}`,
-        label: "Question text",
-        markdown: true,
-        maxlength: MAX_TEXTAREA_LENGTH,
-        name: "text",
-        placeholder: "e.g. What is your T-shirt size?",
-        required: true,
-        type: "textarea",
-      },
-      {
-        invalidMessage: questionDisplayTypeError,
-        label: "Display as",
-        name: "displayType",
-        options: requireChoiceOptions(
-          "Display as",
-          QUESTION_DISPLAY_TYPES.map((value) => ({
-            label: DISPLAY_TYPE_LABELS[value],
-            value,
-          })),
-        ),
-        required: true,
-        type: "select",
-      },
+      questionTextField(),
+      questionDisplayField,
       {
         hintHtml: t("questions.answer_level.hint"),
         invalidMessage: t("questions.answer_level.invalid"),

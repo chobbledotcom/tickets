@@ -147,7 +147,7 @@ export type FieldSpec = {
   readonly title?: string;
   /** The check of the form box, for a value that is not the kind's own. */
   readonly validate?: (value: string) => string | null;
-  /** Excludes the box from rendering without removing it from validation. */
+  /** A false value omits the box from the form and its validated values. */
   readonly visible?: boolean;
 };
 

@@ -11,7 +11,7 @@ import { answerWrites } from "#routes/admin/settings/questions/answers.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
-import { tooLongErrorOrNull } from "#shared/forms/text-cap.ts";
+import { maxLengthError } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { QUESTION_FIELDS } from "#shared/records/question-fields.ts";
 import { questionRecord } from "#shared/records/questions.ts";
@@ -30,9 +30,7 @@ import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 
 /** The answer write's text cap, with the form's own words. */
 const answerTextError = (text: string): string | null =>
-  tooLongErrorOrNull([
-    { label: t("questions.answer_label"), max: MAX_INPUT_LENGTH, text },
-  ]);
+  maxLengthError(t("questions.answer_label"), MAX_INPUT_LENGTH, text);
 
 /** Every answer row the API answers with carries its selection total, the
  *  "Times selected" count the question page shows. The JSON API sends each

@@ -3,7 +3,6 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { FormParams } from "#shared/form-data.ts";
 import {
-  CONTACT_CHANNEL_LABELS,
   getPrivacyEraseForm,
   getPrivacyOrphansForm,
   getPrivacyRefundCaseForm,
@@ -36,8 +35,14 @@ describe("privacy forms", () => {
     });
     expect(check(form, { autoPurge: "1", retention: "0" })).toEqual({
       valid: true,
-      values: { action: "", autoPurge: false, retention: "0" },
+      values: { action: "", autoPurge: true, retention: "0" },
     });
+    for (const autoPurge of ["0", "on", " 1 ", " true "]) {
+      expect(check(form, { autoPurge, retention: "0" })).toEqual({
+        valid: true,
+        values: { action: "", autoPurge: false, retention: "0" },
+      });
+    }
   });
 
   it("validates erase identifier before contact channel", () => {
@@ -107,11 +112,12 @@ describe("privacy forms", () => {
     }
   });
 
-  it("maps every contact channel and owner choice to its catalog key", () => {
-    expect(CONTACT_CHANNEL_LABELS).toEqual({
-      email: "privacy.erase.type_email",
-      sms: "privacy.erase.type_phone",
-    });
+  it("offers email first and gives each refund answer its own log text", () => {
+    const [, contactType] = getPrivacyEraseForm().fields;
+    expect(contactType.options).toEqual([
+      { label: en["privacy.erase.type_email"], value: "email" },
+      { label: en["privacy.erase.type_phone"], value: "sms" },
+    ]);
     expect(mapValues(REFUND_OWNER_CHOICES, ({ log }) => log)).toEqual({
       money_recorded: "privacy.refunds.log_money_recorded",
       provider_confirmed_not_sent: "privacy.refunds.log_not_sent",

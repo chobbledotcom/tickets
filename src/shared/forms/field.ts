@@ -1,5 +1,4 @@
 // effects: pure
-import type { CappedText } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
@@ -81,6 +80,7 @@ interface FieldBase<
   autofocus?: boolean;
   /** Trusted template HTML rendered immediately before the field's label. */
   beforeHtml?: string;
+  checkedValues?: never;
   /** The value the box draws when nothing else fills it. It is never a
    *  value for a blank submission: mark the box `required` to refuse one. */
   defaultValue?: string;
@@ -135,8 +135,6 @@ export type InputField<
   {
     /** Keep submitted whitespace verbatim instead of trimming. */
     raw?: true;
-    /** Masked secret field: sentinel bypasses caps and yields SecretFieldResult. */
-    secret?: true;
     /** Numeric step increment for number inputs. */
     step?: string;
   }
@@ -164,8 +162,6 @@ export type TextareaField<
     markdown?: boolean;
     /** Visible row height when declared explicitly. */
     rows?: number;
-    /** Masked secret textarea: sentinel bypasses caps and yields SecretFieldResult. */
-    secret?: true;
   }
 >;
 
@@ -198,6 +194,19 @@ type DirectField<
   TProperties & { parse?: never; validate?: never }
 >;
 
+/** A secret has its own parser. It cannot supply a default or a preview. */
+type SecretControl<Box> = Omit<Box, "secret"> & {
+  defaultValue?: never;
+  disabled?: never;
+  markdown?: never;
+  max?: never;
+  min?: never;
+  parse?: never;
+  raw?: never;
+  secret: true;
+  step?: never;
+};
+
 /** A field's `type` controls exactly which properties it can carry. */
 export type Field<
   TName extends string = string,
@@ -205,10 +214,17 @@ export type Field<
 > =
   | InputField<TName, TSection>
   | TextareaField<TName, TSection>
+  | SecretControl<InputField<TName, TSection> & { type: "password" }>
+  | SecretControl<TextareaField<TName, TSection>>
   | ChoiceField<"select", string, TName, TSection>
   | ChoiceField<"radio", string, TName, TSection>
   | ChoiceField<"checkbox-group", string, TName, TSection>
-  | DirectField<"checkbox", { labelClass?: string }, TName, TSection>
+  | DirectField<
+      "checkbox",
+      { checkedValues?: readonly ["true", ...string[]]; labelClass?: string },
+      TName,
+      TSection
+    >
   | DirectField<
       "file",
       { accept?: string; defaultValue?: never },
@@ -242,17 +258,6 @@ export const definedProperties = <T extends Record<string, unknown>>(
   Object.fromEntries(
     Object.entries(properties).filter(([, value]) => value !== undefined),
   ) as { [K in keyof T]?: Exclude<T[K], undefined> };
-
-/** The text of one box with the box's cap and label. A box with no cap
- *  gives no entry. */
-export const cappedBoxText = (
-  field: Field,
-  text: string,
-): readonly CappedText[] => {
-  const max = effectiveMaxLength(field);
-  if (max === undefined) return [];
-  return [{ label: field.label, max, text }];
-};
 
 /** An unlabelled hidden field (with optional extra constraints). */
 export const hiddenField = <

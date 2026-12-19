@@ -10,13 +10,14 @@ import type { Field } from "#shared/forms/field.ts";
 import { formFrom } from "#test-utils/settings-handlers.ts";
 
 describe("formFieldError", () => {
-  for (const [type, maxlength] of [
-    ["text", 250],
-    ["textarea", 10240],
-    ["password", 250],
+  for (const control of [
+    { maxlength: 250, type: "text" },
+    { maxlength: 10240, type: "textarea" },
+    { maxlength: 250, type: "password" },
   ] as const) {
-    it(`accepts the exact ${type} boundary`, () => {
-      const field: Field = { label: "Value", maxlength, name: "value", type };
+    it(`accepts the exact ${control.type} boundary`, () => {
+      const { maxlength } = control;
+      const field: Field = { ...control, label: "Value", name: "value" };
       expect(
         formFieldError(formFrom({ value: "x".repeat(maxlength) }), [field]),
       ).toBeNull();

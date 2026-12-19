@@ -4,35 +4,40 @@
  * GDPR contact erasure, and provider refund case resolution.
  */
 
+import { mapValues } from "@std/collections/map-values";
 import type { ContactChannel } from "#db/contact-preferences.ts";
 import type { ProviderRefundOwnerChoice } from "#db/provider-refund-case-resolution.ts";
 import { t } from "#i18n";
+import type { ChoiceOption } from "#shared/choice.ts";
 import { defineFieldsForm } from "#shared/forms/definition.ts";
 import {
-  type Field,
   hiddenField,
+  requireChoiceOptions,
   requiredPositiveIntField,
   requiredTextField,
-  valueOptions,
 } from "#shared/forms/field.ts";
 import { ORPHAN_RETENTION_OPTIONS } from "#shared/orphan-retention.ts";
 
-const strictSelect = <const TName extends string, const TValue extends string>(
-  name: TName,
-  values: readonly [TValue, ...TValue[]],
-  errorMessage: string,
+const strictSelect = <Name extends string, Value extends string>(
+  name: Name,
+  label: string,
+  choices: readonly ChoiceOption<Value>[],
+  message: string,
 ) =>
   ({
-    invalidMessage: errorMessage,
-    label: name,
+    invalidMessage: message,
+    label,
     name,
-    options: valueOptions(values),
+    options: requireChoiceOptions(
+      label,
+      choices.map(({ labelKey, value }) => ({ label: t(labelKey), value })),
+    ),
     required: true,
-    requiredMessage: errorMessage,
+    requiredMessage: message,
     type: "select",
   }) as const;
 
-const [FIRST_RETENTION, ...REST_RETENTIONS] = ORPHAN_RETENTION_OPTIONS;
+export const PURGE_ACTION = "purge";
 
 /** Orphaned-attendee retention and auto-purge form. */
 export const getPrivacyOrphansForm = defineFieldsForm(
@@ -40,18 +45,31 @@ export const getPrivacyOrphansForm = defineFieldsForm(
     [
       strictSelect(
         "retention",
-        [FIRST_RETENTION.value, ...REST_RETENTIONS.map(({ value }) => value)],
+        t("privacy.orphans.retention_label"),
+        ORPHAN_RETENTION_OPTIONS,
         t("privacy.orphans.error_retention"),
       ),
-      { label: "autoPurge", name: "autoPurge", type: "checkbox" },
+      {
+        checkedValues: ["true", "1"] as const,
+        hint: t("privacy.orphans.auto_hint"),
+        label: t("privacy.orphans.auto_label"),
+        labelClass: "checkbox",
+        name: "autoPurge",
+        type: "checkbox",
+      },
       hiddenField("action"),
-    ] as const satisfies readonly Field[],
+    ] as const,
 );
 
-export const CONTACT_CHANNEL_LABELS = {
-  email: "privacy.erase.type_email",
-  sms: "privacy.erase.type_phone",
-} as const satisfies Record<ContactChannel, string>;
+const CONTACT_OPTIONS = Object.values(
+  mapValues(
+    {
+      email: "privacy.erase.type_email",
+      sms: "privacy.erase.type_phone",
+    } satisfies Record<ContactChannel, string>,
+    (labelKey, value) => ({ labelKey, value }),
+  ),
+);
 
 export const REFUND_CHECK = "check_again";
 export const REFUND_RECORDED = "money_recorded";
@@ -78,32 +96,44 @@ export const REFUND_OWNER_CHOICES = {
 export const getPrivacyEraseForm = defineFieldsForm(
   () =>
     [
-      requiredTextField(
-        "identifier",
-        t("privacy.erase.identifier_label"),
-        t("privacy.erase.error_identifier"),
-      ),
+      {
+        ...requiredTextField(
+          "identifier",
+          t("privacy.erase.identifier_label"),
+          t("privacy.erase.error_identifier"),
+        ),
+        hint: t("privacy.erase.identifier_hint"),
+      },
       strictSelect(
         "contactType",
-        Object.keys(CONTACT_CHANNEL_LABELS) as [
-          ContactChannel,
-          ...ContactChannel[],
-        ],
+        t("privacy.erase.type_label"),
+        CONTACT_OPTIONS,
         t("privacy.erase.error_type"),
       ),
-    ] as const satisfies readonly Field[],
+    ] as const,
 );
-
-const REFUND_ACTIONS = [
-  REFUND_CHECK,
-  ...(Object.keys(REFUND_OWNER_CHOICES) as ProviderRefundOwnerChoice[]),
-] as const;
 
 /** Provider refund case resolution form: revision plus owner action choice. */
 export const getPrivacyRefundCaseForm = defineFieldsForm(() => {
   const choiceError = t("privacy.refunds.error_choice");
+  const answers = mapValues(REFUND_OWNER_CHOICES, ({ label }, value) => ({
+    label: t(label),
+    value,
+  }));
   return [
     requiredPositiveIntField("revision", choiceError),
-    strictSelect("choice", REFUND_ACTIONS, choiceError),
-  ] as const satisfies readonly Field[];
+    {
+      answers,
+      invalidMessage: choiceError,
+      label: t("privacy.refunds.choice_legend"),
+      name: "choice",
+      options: [
+        { label: t("privacy.refunds.check_again"), value: REFUND_CHECK },
+        ...Object.values(answers),
+      ],
+      required: true,
+      requiredMessage: choiceError,
+      type: "radio",
+    },
+  ] as const;
 });

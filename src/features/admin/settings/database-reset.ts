@@ -24,22 +24,14 @@ import {
   demoResetPage,
   RESET_DATABASE_PHRASE,
   RESET_PHRASE_MISMATCH_ERROR,
+  resetConfirmationField,
 } from "#templates/admin/settings/database-reset.tsx";
 
 /** Guard: require demo mode, else 404 */
 const withDemoResetAccess = featureGate(isDemoMode, notFoundResponse);
 
-/** Form schema for database reset confirmation */
 export const getResetDatabaseForm = defineFieldsForm(
-  () =>
-    [
-      {
-        autocomplete: "off",
-        label: t("settings.advanced.database_reset.confirm_label"),
-        name: "confirmPhrase",
-        type: "text",
-      },
-    ] as const,
+  () => [resetConfirmationField()] as const,
   ({ confirmPhrase }) =>
     confirmPhrase === RESET_DATABASE_PHRASE
       ? null

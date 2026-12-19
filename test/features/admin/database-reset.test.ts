@@ -121,17 +121,19 @@ describeWithEnv("server (demo reset)", { db: true }, () => {
       }
     });
 
-    it("rejects wrong confirmation phrase", async () => {
+    it("rejects a missing, blank or wrong confirmation phrase", async () => {
       setDemoModeForTest(true);
-      const response = await submitDemoResetForm({
-        confirmPhrase: "wrong phrase",
-      });
-      await expectFlashRedirect(
-        "/demo/reset",
-        RESET_PHRASE_MISMATCH_ERROR,
-        false,
-        "",
-      )(response);
+      for (const confirmPhrase of [undefined, "", "wrong phrase"]) {
+        const response = await submitDemoResetForm(
+          confirmPhrase === undefined ? {} : { confirmPhrase },
+        );
+        await expectFlashRedirect(
+          "/demo/reset",
+          RESET_PHRASE_MISMATCH_ERROR,
+          false,
+          "",
+        )(response);
+      }
     });
 
     it("rejects an invalid CSRF token and preserves seeded records", async () => {

@@ -43,11 +43,11 @@ import {
 import { getSearchParam } from "#routes/url.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
-import { FormParams } from "#shared/form-data.ts";
 import {
   getPrivacyEraseForm,
   getPrivacyOrphansForm,
   getPrivacyRefundCaseForm,
+  PURGE_ACTION,
   REFUND_CHECK,
   REFUND_OWNER_CHOICES,
 } from "#shared/forms/privacy.ts";
@@ -264,7 +264,7 @@ const handleOrphansPost = createAuthedFormRoute({
     await settings.update.orphanPurgeRetention(retention);
     await settings.update.autoPurgeOrphans(autoPurge);
 
-    if (action === "purge") {
+    if (action === PURGE_ACTION) {
       const deleted = await purgeOrphanedAttendees(
         orphanRetentionCutoffIso(retention, nowMs()),
       );
@@ -276,14 +276,6 @@ const handleOrphansPost = createAuthedFormRoute({
     }
     return privacyRedirect(t("privacy.orphans.flash_saved"), true);
   },
-  // Accept pre-deploy forms that submitted "1" for a checked box.
-  preprocessForm: (form) =>
-    new FormParams(
-      [...form.entries()].map(([key, value]) => [
-        key,
-        key === "autoPurge" && value === "1" ? "true" : value,
-      ]),
-    ),
 });
 
 /**

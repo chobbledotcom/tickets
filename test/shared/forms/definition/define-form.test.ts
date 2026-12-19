@@ -164,15 +164,6 @@ describe("defineForm", () => {
     expectIncludesAll(html, ["Alice", 'name="name"']);
   });
 
-  it("field render returns single field HTML", () => {
-    const form = defineForm({
-      fields: [{ label: "Color", name: "color", type: "text" }] as const,
-    });
-
-    const html = form.renderField("color", "blue");
-    assertStringIncludes(html, "blue");
-  });
-
   it("returns an empty string for a blank optional text field", () => {
     const form = defineForm({
       fields: [{ label: "Note", name: "note", type: "text" }] as const,

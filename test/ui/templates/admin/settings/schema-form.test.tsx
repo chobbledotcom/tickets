@@ -3,7 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { t } from "#i18n";
 import type { InputField } from "#shared/forms/field.ts";
-import type { SingleSettingsFormConfig } from "#shared/settings/form-schema.ts";
+import type { SettingsFormConfig } from "#shared/settings/form-schema.ts";
 import { SETTINGS_FORMS } from "#shared/settings/forms.ts";
 import { settingsForm } from "#templates/admin/settings/schema-form.tsx";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -126,9 +126,7 @@ describe("settingsForm", () => {
       "Enabled",
     ]);
   });
-});
 
-describe("settingsForm multi-field forms", () => {
   it("renders the tax rate as decimal text and preserves the expected policy", () => {
     const html = String(
       settingsForm(SETTINGS_FORMS.tax, {
@@ -251,17 +249,16 @@ describe("settingsForm multi-field forms", () => {
   });
 });
 
-/** A single-field probe: businessEmail's identity with field or copy overrides. */
 const textProbe = (
-  fieldExtras: Partial<InputField> = {},
-  copyExtras: Partial<SingleSettingsFormConfig["copy"]> = {},
-): SingleSettingsFormConfig & { readonly stateField: "businessEmail" } => {
+  fieldExtras: Partial<InputField<"businessEmail"> & { secret?: never }> = {},
+  copyExtras: Partial<SettingsFormConfig["copy"]> = {},
+) => {
   const base = SETTINGS_FORMS.businessEmail;
   return {
     ...base,
     copy: { ...base.copy, ...copyExtras },
-    field: () => ({ ...base.field(), ...fieldExtras }),
-  };
+    fields: () => [{ ...base.fields()[0], ...fieldExtras }] as const,
+  } satisfies SettingsFormConfig;
 };
 
 describe("settingsForm schema options", () => {

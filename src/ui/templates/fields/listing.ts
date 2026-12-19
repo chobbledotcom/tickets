@@ -51,9 +51,13 @@ const openView = (): ListingFormView => ({
   copy: listingCopy(listingCopyContext(undefined)),
 });
 
-/** True when the page shows the box of this field. */
-const shows = (view: ListingFormView, key: string): boolean =>
-  !view.closed.has(key);
+/** A conditional box takes its visibility from its own write key. */
+const visibleIn =
+  (view: ListingFormView) =>
+  <const Box extends FormField>(box: Box) => ({
+    ...box,
+    visible: !view.closed.has(box.key),
+  });
 
 /** What the listing page shows to a writer of this level for this template. */
 export const listingFormView = (
@@ -66,7 +70,10 @@ export const listingFormView = (
 });
 
 type ListingKey = (typeof LISTING_FIELDS)[number]["key"];
-type ListingSpecExtra = Omit<Partial<FieldSpec>, "section">;
+type ListingSpecExtra = Omit<
+  Partial<FieldSpec>,
+  "key" | "kind" | "section" | "visible"
+>;
 
 /** Build one `fields.listing.*` catalog key. */
 const listingKey = (suffix: string): string => `fields.listing.${suffix}`;
@@ -78,27 +85,16 @@ const listingCopyKeys = (copy: string) => ({
 });
 
 /** One declared listing field with its copy keys and section. */
-const boxedField = <
-  const Key extends ListingKey,
-  const Section extends string,
-  const Extra extends ListingSpecExtra = Record<never, never>,
->(
+const boxedField = <const Key extends ListingKey, const Section extends string>(
   key: Key,
   copy: string,
   section: Section,
-  extra?: Extra,
+  extra?: ListingSpecExtra,
 ) => ({
   ...fieldOfKey(LISTING_FIELDS, key),
   ...listingCopyKeys(copy),
   ...extra,
   section,
-});
-
-/** Extra options for one on/off listing toggle. */
-const toggleOptions = (copy: string, extra?: ListingSpecExtra) => ({
-  legendLabel: listingKey(copy),
-  optionLabel: listingKey(`${copy}_label`),
-  ...extra,
 });
 
 /** One on/off listing toggle with its legend, hint, and option catalog keys. */
@@ -109,8 +105,11 @@ const toggleField = <
   key: Key,
   copy: string,
   section: Section,
-  extra?: ListingSpecExtra,
-) => boxedField(key, copy, section, toggleOptions(copy, extra));
+) =>
+  boxedField(key, copy, section, {
+    legendLabel: listingKey(copy),
+    optionLabel: listingKey(`${copy}_label`),
+  });
 
 /** A money box in the tickets section with currency pattern and validation. */
 const moneyField = <
@@ -118,7 +117,7 @@ const moneyField = <
 >(
   key: Key,
   copy: "max_price" | "price",
-  extra?: ListingSpecExtra,
+  extra: ListingSpecExtra,
 ) => ({
   ...fieldOfKey(LISTING_FIELDS, key),
   label: listingKey(copy),
@@ -134,13 +133,11 @@ const moneyField = <
 const urlField = <const Key extends "thankYouUrl" | "webhookUrl">(
   key: Key,
   copy: "thank_you_url" | "webhook_url",
-  visible?: boolean,
 ) =>
-  boxedField(key, copy, "advanced" as const, {
-    inputType: "url" as const,
+  boxedField(key, copy, "advanced", {
+    inputType: "url",
     placeholder: listingKey(`${copy}_placeholder`),
     validate: validateHttpsDomainUrl,
-    ...(visible === undefined ? {} : { visible }),
   });
 
 /** Customisable days and pay-more pricing cannot both be on. */
@@ -152,10 +149,10 @@ const payMoreOrDays = <
   copy: "allow_pay_more" | "customisable_days",
   other: "canPayMore" | "customisableDays",
   section: Section,
-) =>
-  toggleField(key, copy, section, {
-    exclusive: { other, why: "error.customisable_days_with_pay_more" },
-  });
+) => ({
+  ...toggleField(key, copy, section),
+  exclusive: { other, why: "error.customisable_days_with_pay_more" },
+});
 
 /** Ticket-section whole-number boxes that carry only their declared spec and copy. */
 const TICKET_COUNTS = [
@@ -171,8 +168,9 @@ const DAILY_COUNTS = [
 ] as const;
 
 /** The listing fields in display order, built from LISTING_FIELDS. */
-const listingFieldSpecs = (view: ListingFormView, words: ListingCopy) =>
-  [
+const listingFieldSpecs = (view: ListingFormView, words: ListingCopy) => {
+  const conditional = visibleIn(view);
+  return [
     boxedField("name", "name", "basics", {
       ...(view.nameAutofocus ? { autofocus: true as const } : {}),
       placeholder: listingKey("name_placeholder"),
@@ -216,13 +214,12 @@ const listingFieldSpecs = (view: ListingFormView, words: ListingCopy) =>
       "customisableDays",
       "tickets",
     ),
-    moneyField("recurringPrice", "price", {
-      ...listingCopyKeys("recurring_price"),
-      visible: shows(view, "recurringPrice"),
-    }),
-    boxedField("recurringInterval", "recurring_interval", "tickets", {
-      visible: shows(view, "recurringInterval"),
-    }),
+    conditional(
+      moneyField("recurringPrice", "price", listingCopyKeys("recurring_price")),
+    ),
+    conditional(
+      boxedField("recurringInterval", "recurring_interval", "tickets"),
+    ),
     moneyField("maxPrice", "max_price", {
       copyParams: { amount: formatCurrency(100) },
       // 100 currency units, formatted to the currency's decimals so the default
@@ -235,27 +232,26 @@ const listingFieldSpecs = (view: ListingFormView, words: ListingCopy) =>
     }),
     boxedField("closesAt", "registration_closes", "tickets"),
     urlField("thankYouUrl", "thank_you_url"),
-    urlField("webhookUrl", "webhook_url", shows(view, "webhookUrl")),
+    conditional(urlField("webhookUrl", "webhook_url")),
     toggleField("nonTransferable", "non_transferable", "options"),
     toggleField("hidden", "hidden", "options"),
     toggleField("purchaseOnly", "purchase_only", "options"),
     boxedField("bookNowText", "book_now_text", "options"),
     toggleField("bookableAlone", "bookable_alone", "options"),
-    toggleField("usesLogistics", "uses_logistics", "options", {
-      visible: shows(view, "usesLogistics"),
-    }),
-    boxedField("monthsPerUnit", "months_per_unit", "advanced", {
-      max: 24,
-      visible: shows(view, "monthsPerUnit"),
-    }),
-    boxedField("initialSiteMonths", "initial_site_months", "advanced", {
-      max: 120,
-      visible: shows(view, "initialSiteMonths"),
-    }),
-    toggleField("assignBuiltSite", "assign_built_site", "advanced", {
-      visible: shows(view, "assignBuiltSite"),
-    }),
+    conditional(toggleField("usesLogistics", "uses_logistics", "options")),
+    conditional(
+      boxedField("monthsPerUnit", "months_per_unit", "advanced", { max: 24 }),
+    ),
+    conditional(
+      boxedField("initialSiteMonths", "initial_site_months", "advanced", {
+        max: 120,
+      }),
+    ),
+    conditional(
+      toggleField("assignBuiltSite", "assign_built_site", "advanced"),
+    ),
   ] as const satisfies readonly FormField[];
+};
 
 /** Listing fields and their sections, rebuilt per request for translated copy. */
 const listingFields = (view: ListingFormView = openView()) => {

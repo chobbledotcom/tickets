@@ -237,6 +237,41 @@ describe("validateForm settings controls", () => {
     });
   });
 
+  it("checks a password as text unless it represents a stored secret", () => {
+    const field = { label: "New password", maxlength: 4, name: "password" };
+    expect(
+      check([{ ...field, type: "password" }], { password: MASK_SENTINEL }),
+    ).toEqual({
+      error: "New password must be 4 characters or fewer",
+      valid: false,
+    });
+  });
+
+  it("checks the length of composed values, not just their first part", () => {
+    const fields: readonly Field[] = [
+      {
+        label: "Days",
+        maxlength: 4,
+        name: "days",
+        options: [
+          { label: "Monday", value: "Mon" },
+          { label: "Tuesday", value: "Tue" },
+        ],
+        type: "checkbox-group",
+      },
+      { label: "End", maxlength: 10, name: "end", type: "datetime" },
+    ];
+    const form = new FormParams("days=Mon&days=Tue&endDate=2027-01-01");
+    expect(validateForm(form, fields)).toEqual({
+      error: "Days must be 4 characters or fewer",
+      valid: false,
+    });
+    expect(check(fields, { endDate: "2027-01-01" })).toEqual({
+      error: "End must be 10 characters or fewer",
+      valid: false,
+    });
+  });
+
   it("enforces email format on non-blank email fields", () => {
     const email: readonly Field[] = [
       { label: "Email", name: "email", type: "email" },

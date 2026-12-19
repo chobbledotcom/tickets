@@ -14,16 +14,24 @@ export type CappedText = {
   readonly text: string;
 };
 
+export const maxLengthError = (
+  label: string,
+  max: number | undefined,
+  text: string,
+): string | null =>
+  max !== undefined && text.length > max
+    ? t("fields.validation.max_length", { label, max })
+    : null;
+
 /** The refusal of the first text past its cap. Null means each text fits. */
 export const tooLongErrorOrNull = (
   texts: readonly CappedText[],
 ): string | null => {
-  const tooLong = texts.find(({ max, text }) => text.length > max);
-  if (tooLong === undefined) return null;
-  return t("fields.validation.max_length", {
-    label: tooLong.label,
-    max: tooLong.max,
-  });
+  for (const { label, max, text } of texts) {
+    const error = maxLengthError(label, max, text);
+    if (error !== null) return error;
+  }
+  return null;
 };
 
 /** The value when each text fits its cap, or the refusal of the first text

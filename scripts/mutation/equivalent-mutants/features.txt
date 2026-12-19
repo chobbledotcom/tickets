@@ -61,8 +61,8 @@ src/features/admin/listing-page-management-panels.ts::loadListingEditPanel.selec
 
 # Strict-null cleanup source files — values where `??` and `||` agree, plus
 # assignments and SQL aliases whose mutations cannot change an observable result.
-src/shared/forms/rendering.tsx::splitDatetime.date~1f0kxzu   → "mutated" audited:1rr8php # split("T")[0] always exists, and the empty input returned before this line
-src/shared/forms/rendering.tsx::publicLinkHint~0wwelzf  || → && audited:1rr8php # publicLinkPath is absent or a function, so both boolean terms always agree
+src/shared/forms/rendering.tsx::splitDatetime.date~1f0kxzu   → "mutated" audited:0tjkdni # split("T")[0] always exists, and the empty input returned before this line
+src/shared/forms/rendering.tsx::publicLinkHint~0wwelzf  || → && audited:0tjkdni # publicLinkPath is absent or a function, so both boolean terms always agree
 
 # Paid-payment processing: orderEdgeDriftedFromFacts passes listing/child/package
 # shells into buildBookingTree solely for node keys, never availability or visibility.
@@ -79,7 +79,7 @@ src/features/api/folded-booking.ts::processParentApiBooking.built.dayCount~1moog
 
 # question answers (features/admin/questions/forms.ts) — a throw-only label
 # that can never throw.
-src/features/admin/settings/questions/forms.ts::getQuestionTextForm.options~0127x0a  Ask → "" audited:09d1h74 # requireChoiceOptions reads its label only in its two throw paths: an empty options list, or a value failing an invalid-rule. QUESTION_ANSWER_LEVELS is a non-empty picklist constant and requireChoiceOptions carries no invalid rule, so neither throw is reachable and the label is never read
+src/features/admin/settings/questions/forms.ts::getQuestionTextForm.options~0127x0a  Ask → "" audited:0rhtu7o # requireChoiceOptions reads its label only in its two throw paths: an empty options list, or a value failing an invalid-rule. QUESTION_ANSWER_LEVELS is a non-empty picklist constant and requireChoiceOptions carries no invalid rule, so neither throw is reachable and the label is never read
 
 # Cart package resolution (features/public/groups.ts): map lookups whose key is
 # guaranteed present, and a nullable-object fallback.
@@ -202,11 +202,11 @@ src/features/admin/auth.ts::createLoginSession~11fciup  ?? → || audited:1k77c4
 # Admin API attendee create (features/admin/api-attendees-parse.ts): the
 # daily-line count is clamped to the booking range, and a site always has a
 # public default status.
-src/features/admin/api-attendees-parse.ts::LINE_SCHEMA.durationDays~1x7kj9p  1 → 0  audited:0h2jj1j   # the schema's floor feeds clampDurationDays, which clamps to 1..MAX_DURATION_DAYS, so a slipped 0 stores the same one day
-src/features/admin/api-attendees-parse.ts::resolveLineDate.date~0ch97uo  ?? → ||  audited:0h2jj1j   # date reaches the fallback only as undefined or a daily line's real calendar day; "" cannot arrive, because a non-daily line refuses any present date and a daily line demands a real YYYY-MM-DD day
-src/features/admin/api-attendees-parse.ts::parseLine.durationDays~1y2h8m9  ?? → ||  audited:0h2jj1j   # the line schema admits undefined or a whole number from 1, never a falsy non-null
-src/features/admin/api-attendees-parse.ts::parseLine.durationDays~1y2h8m9  1 → 0  audited:0h2jj1j   # the fallback feeds clampDurationDays, whose floor is 1
-src/features/admin/api-attendees-parse.ts::parseLine.durationDays~1aetpe1  1 → 0  audited:0h2jj1j   # the non-daily arm's count never escapes: a non-daily line's date is null, and the bookings map carries durationDays only for dated lines
+src/features/admin/api-attendees-parse.ts::LINE_SCHEMA.durationDays~1x7kj9p  1 → 0  audited:0ieq21m   # the schema's floor feeds clampDurationDays, which clamps to 1..MAX_DURATION_DAYS, so a slipped 0 stores the same one day
+src/features/admin/api-attendees-parse.ts::resolveLineDate.date~0ch97uo  ?? → ||  audited:0ieq21m   # date reaches the fallback only as undefined or a daily line's real calendar day; "" cannot arrive, because a non-daily line refuses any present date and a daily line demands a real YYYY-MM-DD day
+src/features/admin/api-attendees-parse.ts::parseLine.durationDays~1y2h8m9  ?? → ||  audited:0ieq21m   # the line schema admits undefined or a whole number from 1, never a falsy non-null
+src/features/admin/api-attendees-parse.ts::parseLine.durationDays~1y2h8m9  1 → 0  audited:0ieq21m   # the fallback feeds clampDurationDays, whose floor is 1
+src/features/admin/api-attendees-parse.ts::parseLine.durationDays~1aetpe1  1 → 0  audited:0ieq21m   # the non-daily arm's count never escapes: a non-daily line's date is null, and the bookings map carries durationDays only for dated lines
 # Shared record-note routes (features/admin/record-notes.ts): the loader
 # answers a Record object (always truthy) or null, so both operators send
 # null to the 404 response and agree on every object.
