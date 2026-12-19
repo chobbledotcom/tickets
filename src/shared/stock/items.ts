@@ -33,6 +33,7 @@ export type StockItemRuleFailure =
   | "location_closed"
   | "location_missing"
   | "not_movable"
+  | "pool_missing"
   | "quantity_unit";
 
 /** Why a save writes nothing. */
@@ -78,6 +79,7 @@ export const STOCK_ITEM_FAILURE_STATUS = {
   location_closed: 409,
   location_missing: 400,
   not_movable: 409,
+  pool_missing: 400,
   quantity_unit: 400,
   sku_taken: 400,
 } as const satisfies Record<StockItemFailure, number>;
@@ -92,6 +94,7 @@ export type StockItemFacts = {
   readonly hasMultiUnitAccessoryLink: boolean;
   readonly hasMultiUnitListingLink: boolean;
   readonly location: (StockLocationState & { readonly id: number }) | null;
+  readonly poolMissing: boolean;
   readonly quantity: number;
   readonly status: StockItemStatus;
   readonly storedLocationId: number | null;
@@ -134,6 +137,7 @@ const locationRefusalOrNull = (
 export const stockItemRefusalOrNull = (
   facts: StockItemFacts,
 ): StockItemRuleFailure | null => {
+  if (facts.poolMissing) return "pool_missing";
   if (facts.trackingMode === UNIT_TRACKING_MODE) {
     if (facts.quantity !== UNIT_QUANTITY) return "quantity_unit";
     if (facts.hasMultiUnitAccessoryLink) return "accessory_quantity_unit";
@@ -146,6 +150,7 @@ export const stockItemRefusalOrNull = (
  *  one out. */
 export type StockItemDefaulted = {
   readonly itemKind?: string | undefined;
+  readonly poolId?: number | null | undefined;
   readonly quantity?: number | undefined;
   readonly trackingMode?: string | undefined;
 };
@@ -157,6 +162,7 @@ export const stockItemValues = (input: StockItemDefaulted) => ({
     StockItemKindSchema,
     input.itemKind ?? STOCK_ITEM_DEFAULTS.itemKind,
   ),
+  poolId: input.poolId ?? null,
   quantity: input.quantity ?? STOCK_ITEM_DEFAULTS.quantity,
   trackingMode: v.parse(
     TrackingModeSchema,

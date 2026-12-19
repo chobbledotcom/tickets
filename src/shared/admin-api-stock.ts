@@ -38,6 +38,7 @@ import {
   StockItemStatusSchema,
   StockLocationStatusSchema,
 } from "#shared/stock/machines.ts";
+import { StockPoolRowSchema } from "#shared/stock/pools.ts";
 import {
   PositiveWholeNumber,
   StockScanTokenSchema,
@@ -252,6 +253,15 @@ const locationResource = stockResource({
 export const StockLocationRowSchema = locationResource.row;
 export const stockLocationApi = locationResource.api;
 
+const poolBodies = apiBodyPair(apiFieldsOf(STOCK_SYSTEM.fields.pool));
+export const stockPoolApi = {
+  ...resourceTableRow("Pool", "stock-pools", StockPoolRowSchema),
+  createBodySchema: poolBodies.create,
+  feature: STOCK_SYSTEM.feature,
+  fields: STOCK_SYSTEM.fields.pool,
+  updateBodySchema: poolBodies.update,
+} as const;
+
 const FORBIDDEN_LISTING_ID_MESSAGE =
   "Do not send listing_id on a stock item. Use /api/admin/stock-items/:itemId/listings instead.";
 
@@ -416,6 +426,7 @@ export const stockApiResources = {
       StockLocationRowSchema,
     ),
   },
+  "stock-pools": stockPoolApi,
   warehouse: {
     custom: {
       inspect: warehouseGetRoute("inspect", WarehouseInspectResponseSchema),

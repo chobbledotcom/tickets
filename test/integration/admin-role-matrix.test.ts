@@ -252,11 +252,13 @@ describeWithEnv("admin role matrix", { db: true }, () => {
   it("refuses a record page before looking the record up", async () => {
     // A record page is asked with GET only: its write methods belong to the
     // write walks below.
-    const stock = recordPages.find((route) => route.id === "attendeeStock");
-    expect(stock).toMatchObject({
-      audience: ["owner", "manager"],
-      pattern: "/admin/attendees/:attendeeId/stock",
-    });
+    for (const [id, pattern] of [
+      ["attendeeStock", "/admin/attendees/:attendeeId/stock"],
+      ["stockPool", "/admin/stock/pools/:id"],
+    ]) {
+      const page = recordPages.find((route) => route.id === id);
+      expect(page).toMatchObject({ audience: ["owner", "manager"], pattern });
+    }
     expect(await askOutsiders(recordPages, ["GET"])).toEqual([]);
   });
 

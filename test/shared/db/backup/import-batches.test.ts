@@ -24,7 +24,7 @@ import {
   SERVICING_PATH,
 } from "#test/blackbox/servicing/cost-forms.ts";
 import { followed } from "#test/blackbox/settings.ts";
-import { stockHoldBackupCases } from "#test/blackbox/stock/hold-backup.ts";
+import { stockBackupCases } from "#test/blackbox/stock/backup.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
@@ -158,7 +158,7 @@ describeWithEnv("backup import batches", { db: true }, () => {
 });
 
 describeWithEnv("restored record ids", { db: true }, () => {
-  stockHoldBackupCases(createBackupZip, restoreFromZip);
+  stockBackupCases(createBackupZip, restoreFromZip);
   const withSequences = (zip: Uint8Array, sequences: unknown): Uint8Array => {
     const { manifest } = inspectBackupZip(zip);
     const json = JSON.stringify({ ...manifest, sequences });

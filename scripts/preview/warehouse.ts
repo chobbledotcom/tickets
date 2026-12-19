@@ -1,20 +1,7 @@
-/**
- * The preview's warehouse example records: locations in a nested tree, stock
- * items linked and unlinked to the example listing, and status moves that
- * populate item history and location states. A later run keeps each existing
- * location (by path) and item (by SKU) without repeating writes.
- */
+/** Keep locations by path, pools by name and stock items by SKU across deploys. */
 
 import * as v from "valibot";
 import { mapSequential, requiredMapValue } from "#fp";
-import {
-  PREVIEW_HOLDS,
-  PREVIEW_STOCK_ACCESSORIES,
-  PREVIEW_STOCK_ATTRIBUTE,
-  PREVIEW_STOCK_ITEMS,
-  PREVIEW_STOCK_LISTINGS,
-  PREVIEW_STOCK_LOCATIONS,
-} from "#scripts/preview/fixtures.ts";
 import type {
   Ensured,
   KeyedRow,
@@ -22,6 +9,15 @@ import type {
   RootSeeder,
 } from "#scripts/preview/records.ts";
 import { foldInOrder, namedStep } from "#scripts/preview/steps.ts";
+import {
+  PREVIEW_HOLDS,
+  PREVIEW_STOCK_ACCESSORIES,
+  PREVIEW_STOCK_ATTRIBUTE,
+  PREVIEW_STOCK_ITEMS,
+  PREVIEW_STOCK_LISTINGS,
+  PREVIEW_STOCK_LOCATIONS,
+  PREVIEW_STOCK_POOL,
+} from "#scripts/preview/stock-fixtures.ts";
 import {
   type AdminApiTransport,
   adminApiChildCreate,
@@ -385,6 +381,16 @@ export const ensureWarehouse = async ({
     ({ body }) => body,
   );
   const locationIdByPath = idByKey(locations);
+  const pool = await seed(
+    ADMIN_API_RESOURCES["stock-pools"],
+    "name",
+    field("stock-pools"),
+    field("pool"),
+  ).one({
+    body: PREVIEW_STOCK_POOL,
+    key: PREVIEW_STOCK_POOL.name,
+    lines: pendingLines("Stock pool", PREVIEW_STOCK_POOL.name),
+  });
   const items = await itemApi.ensure(
     PREVIEW_STOCK_ITEMS,
     ({ body }) => body.sku,
@@ -398,6 +404,7 @@ export const ensureWarehouse = async ({
           }
         : {}),
       location_id: requiredMapValue(locationIdByPath, item.locationPath),
+      pool_id: "inPool" in item ? pool.id : null,
     }),
   );
   // A retry keeps existing statuses, so finish the moves before any link can fail.
@@ -459,6 +466,7 @@ export const ensureWarehouse = async ({
     lines: [
       attribute.line,
       ...locationLines,
+      pool.line,
       ...itemLines,
       ...listingLinkLines,
       ...linkLines,

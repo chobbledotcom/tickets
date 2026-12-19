@@ -11,6 +11,7 @@ import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { allKitLinksQuery } from "#db/stock/accessories.ts";
+import { itemAtLocation } from "#db/stock/item-choices.ts";
 import { listedStockItems, queryFilteredStockItems } from "#db/stock/query.ts";
 import { byId, compact, fieldById, requiredMapValue, unique } from "#fp";
 import { getEffectiveDomain } from "#shared/config.ts";
@@ -90,11 +91,8 @@ const loadItemRowsWithPath = (ids: readonly number[]) =>
     from(tables.stock_items, { location: {} })
       .where((item) => among(item.id, [...ids]))
       .select((item) => ({
-        id: item.id,
-        locationPath: item.location.path,
-        name: item.name,
+        ...itemAtLocation(item),
         scanToken: item.scanToken,
-        sku: item.sku,
       })),
   );
 

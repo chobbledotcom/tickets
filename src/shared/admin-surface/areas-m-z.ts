@@ -287,6 +287,14 @@ export const AREAS_M_Z = {
     STOCK_TARGETS.stock_location.singular,
     STOCK_TARGETS.stock_location.basePath,
   ),
+  stockPools: recordArea({
+    audience: STAFF_ADMIN_LEVELS,
+    basePath: "/admin/stock/pools",
+    deleteAudience: OWNER_AUDIENCE,
+    name: "stockPools",
+    saveToRecord: true,
+    singular: "stockPool",
+  }),
   // Door staff run the warehouse QR scanner and open scan links.
   stockScanner: {
     audience: DOOR_ADMIN_LEVELS,

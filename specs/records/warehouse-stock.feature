@@ -20,6 +20,20 @@ Feature: The owner keeps stock in the warehouse
       When the owner adds stock named "Spare tent" with SKU "tent-01" to "B1"
       Then the stock list shows "Spare tent" with SKU "TENT-01" in "B1"
 
+  @rule:warehouse.pool-membership
+  @surface:admin
+  Rule: A pool lists only the items that staff put in it
+    Two items can have the same use without sharing a pool.
+
+    @case:warehouse.choose-an-item-pool
+    Scenario: The owner puts one of two microphones in a pool
+      Given the owner adds stock named "Stage Microphone" with SKU "MIC-01" to "B1"
+      And the owner adds stock named "Vocal Microphone" with SKU "MIC-02" to "B1"
+      And the owner creates a stock pool named "Stage Microphones"
+      And the owner opens "Vocal Microphone" from the warehouse "items" list
+      When the owner chooses "Stage Microphones" as the item's pool
+      Then the stock pool "Stage Microphones" lists only "Vocal Microphone"
+
   @rule:warehouse.stock-blocks-retirement
   @surface:admin
   Rule: A location that holds stock cannot retire

@@ -33,8 +33,8 @@ import {
   STOCK_PHYSICAL_COLUMNS,
 } from "#db/stock/accessories.ts";
 import { activeHoldsQuery, liveHoldRows } from "#db/stock/hold-reads.ts";
+import { listingChoicesQuery } from "#db/stock/item-choices.ts";
 import { allItemListingLinksQuery } from "#db/stock/item-listings.ts";
-import { listingChoicesQuery } from "#db/stock/items.ts";
 import type {
   LinkOptionChoice,
   LocationPathRow,

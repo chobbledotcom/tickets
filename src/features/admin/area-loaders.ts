@@ -367,6 +367,10 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
     () => import("#routes/admin/stock-locations.ts"),
     ["attributes", "entity-pages", "images", "notes", "stock", "validation"],
   ),
+  stockPools: area(
+    () => import("#routes/admin/stock-pools.ts"),
+    ["entity-pages", "stock", "validation"],
+  ),
   stockScanner: area(() => import("#routes/admin/stock-scanner.ts"), ["stock"]),
   subscriptions: area(
     () => import("#routes/admin/subscriptions.ts"),

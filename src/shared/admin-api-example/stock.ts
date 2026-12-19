@@ -254,6 +254,7 @@ const ITEM_EXAMPLE = {
   id: EXAMPLE_MEASURE_ITEM.id,
   item_kind: "primary",
   length_mm: null,
+  pool_id: null,
   scan_token: EXAMPLE_ITEM_SCAN_TOKEN,
   width_mm: null,
 };
