@@ -87,10 +87,8 @@ export const withActiveListings = async (
 ): Promise<Response> => {
   const listings = await getListingsBySlugs(slugs);
   const active = compact(listings).filter((e) => e.active);
-  const activeListings = await buildTicketListingsWithGroupCapacity(active);
-  if (activeListings.length === 0) return notFoundResponse();
-  const ids = activeListings.map((e) => e.listing.id);
-  return (await canBookDirectly(ids))
-    ? handler(activeListings)
-    : notFoundResponse();
+  if (active.length === 0 || !(await canBookDirectly(active))) {
+    return notFoundResponse();
+  }
+  return handler(await buildTicketListingsWithGroupCapacity(active));
 };

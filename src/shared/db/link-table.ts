@@ -8,9 +8,9 @@
  * one read.
  */
 
-import { execute, executeBatch, queryAll, type TxScope } from "#db/client.ts";
+import { execute, executeBatch, type TxScope } from "#db/client.ts";
+import { type FillableRead, pageRows } from "#db/fill-together.ts";
 import { queryAllOn } from "#db/on-tx.ts";
-import { readBatch } from "#db/read.ts";
 import { wholeCondition } from "#db/select/expression.ts";
 import type { TableHandle, TableName } from "#db/select/tables.ts";
 import {
@@ -37,7 +37,7 @@ type TxIdsWrite = (
   ids: readonly number[],
 ) => Promise<void>;
 
-export type LinkTableSide = {
+export type LinkTableSide = LinkReader & {
   /** The statement that copies all links from one key to another. A duplicate
    * runs it with its own writes, so the new record keeps its links
    * atomically. */
@@ -45,10 +45,6 @@ export type LinkTableSide = {
   /** The linked ids for a key, ascending. An optional transaction reads
    * through it, including the transaction's own earlier writes. */
   getIds: (keyId: number, tx?: TxScope) => Promise<number[]>;
-  /** The linked ids for several keys in one bounded query — the
-   * {@link ReadIdsByKeys} shape, cache-backed without a transaction and read
-   * through it with one. */
-  getIdsByKeys: ReadIdsByKeys;
   /** Remove every row for this key (used before deleting the record). */
   removeAll: (keyId: number) => Promise<void>;
   /** Replace a key's linked set with exactly `ids` (deduped): delete the key's
@@ -91,31 +87,38 @@ const withPinnedTests = (
 const alsoPinned = (condition: SqlStatement, pinned: Pinned): SqlStatement =>
   sqlJoin(withPinnedTests(condition, pinned), AND);
 
-/** One direction's reader: its own query, remembered per request. */
-const oneDirectionReader = (
+/** A link read keeps its own invalidation and primary policy in a shared batch. */
+const linkReader = <Entry>(
   table: string,
-  keyColumn: string,
-  valueColumn: string,
-  pinned: Pinned,
-): ReadIdsByKeys => {
-  const fetchIdsByKeys = async (
-    keys: number[],
-  ): Promise<Map<number, number[]>> => {
-    if (keys.length === 0) return new Map();
-    return rowsToIdsByKeys(
-      keys,
-      await queryAll<LinkRow>(
-        byKeysStatement(table, keyColumn, valueColumn, keys, pinned),
-      ),
-    );
+  statement: (ids: readonly number[]) => RowsStatement<LinkRow>,
+  group: (ids: readonly number[], rows: LinkRow[]) => Map<number, Entry>,
+  shared?: LinkReader<Entry>,
+): LinkReader<Entry> => {
+  const fetch = async (ids: readonly number[], tx?: TxScope) => {
+    if (ids.length === 0) return new Map<number, Entry>();
+    return group(ids, await queryAllOn(statement(ids), tx));
   };
 
-  // Rendering a page asks the same side for overlapping key sets several
-  // times, so each key is read from the database once per request. Any write
-  // to the table clears what this request remembered.
-  const linksByKey = requestBatchCache(fetchIdsByKeys);
-  registerTableInvalidation([table], linksByKey.invalidate);
-  return (keyIds) => linksByKey.getMany(keyIds);
+  const ownReader = (): LinkReader<Entry> => {
+    const cache = requestBatchCache(fetch);
+    registerTableInvalidation([table], cache.invalidate);
+    return {
+      getIdsByKeys: cache.getMany,
+      withLinks: (ids, load) =>
+        cache.fillWith(async () => {
+          const rows = pageRows(ids.length > 0 ? statement(ids) : null);
+          const result = await load(rows.reads);
+          return { entries: group(ids, rows.rows()), result };
+        }),
+    };
+  };
+
+  // A transaction bypasses the shared cache and reads only the requested side.
+  const reader = shared ?? ownReader();
+  return {
+    getIdsByKeys: (ids, tx) => (tx ? fetch(ids, tx) : reader.getIdsByKeys(ids)),
+    withLinks: reader.withLinks,
+  };
 };
 
 /** Rows of one link table, as the two id columns this module works in. */
@@ -128,13 +131,13 @@ const linkRowsStatement = (
   keyColumn: string,
   valueColumn: string,
   condition: SqlStatement,
-): SqlStatement => {
+): RowsStatement<LinkRow> => {
   const key = columnSql(keyColumn);
   const value = columnSql(valueColumn);
-  return sql`SELECT ${key} AS key_id, ${value} AS value_id
+  return typedSql(sql`SELECT ${key} AS key_id, ${value} AS value_id
           FROM ${sqlName(table)}
          WHERE ${condition}
-         ORDER BY ${key}, ${value}`;
+         ORDER BY ${key}, ${value}`);
 };
 
 /** One side's by-key read as a single statement: the one query both readers
@@ -146,7 +149,7 @@ const byKeysStatement = (
   valueColumn: string,
   keyIds: readonly number[],
   pinned: Pinned,
-): SqlStatement =>
+): RowsStatement<LinkRow> =>
   linkRowsStatement(
     table,
     keyColumn,
@@ -175,17 +178,19 @@ const rowsToIdsByKeys = (
     (row) => row.value_id,
   )(rows);
 
-/** The linked ids for one key each, keyed by the requested key. */
-export type LinkedIdsByKey = Map<number, number[]>;
-
-/** Reads the linked ids for several keys at once. Every key asked for comes
- * back, including keys with no links. An optional transaction reads the same
- * query through it. A caller inside a write transaction then sees its own
- * earlier writes instead of the per-request cache. */
-type ReadIdsByKeys = (
-  keyIds: readonly number[],
+/** Every key comes back, even when it has no links. */
+type ReadIdsByKeys<Entry> = (
+  ids: readonly number[],
   tx?: TxScope,
-) => Promise<LinkedIdsByKey>;
+) => Promise<Map<number, Entry>>;
+
+type LinkReader<Entry = number[]> = {
+  getIdsByKeys: ReadIdsByKeys<Entry>;
+  withLinks: <Result>(
+    ids: readonly number[],
+    load: (reads: FillableRead[]) => Promise<Result>,
+  ) => Promise<Result>;
+};
 
 /** A build over a link table, its key column, and its value column. */
 type OverLinkTable<Built, Extra extends unknown[] = []> = <
@@ -202,7 +207,7 @@ type SideOptions = Readonly<{
   /** The columns that hold one word on every row of this side. */
   pinned?: PinnedWords;
   /** A reader that another side shares, in place of this side's own query. */
-  readIdsByKeys?: ReadIdsByKeys;
+  reader?: LinkReader;
 }>;
 
 /** Build the helpers for one direction through a link table. */
@@ -217,9 +222,12 @@ export const linkTableSide: OverLinkTable<
   const pinned = pinnedOf(options.pinned ?? {});
   const pinnedWords = pinned.map(([, word]) => word);
   const columns = sqlCommas([...pinned.map(([column]) => column), key, value]);
-  const readIdsByKeys =
-    options.readIdsByKeys ??
-    oneDirectionReader(table, keyColumn, valueColumn, pinned);
+  const reader = linkReader(
+    table,
+    (ids) => byKeysStatement(table, keyColumn, valueColumn, ids, pinned),
+    rowsToIdsByKeys,
+    options.reader,
+  );
 
   const clearStatement = (ids: readonly number[]): SqlStatement =>
     deleteFrom(handle).where(() =>
@@ -243,6 +251,7 @@ export const linkTableSide: OverLinkTable<
   };
 
   const linkSide: LinkTableSide = {
+    ...reader,
     copyLinksStatement: (sourceKeyId, newKeyId) =>
       sql`INSERT INTO ${linkTable} (${columns})
             SELECT ${sqlCommas([
@@ -252,17 +261,6 @@ export const linkTableSide: OverLinkTable<
             ])} FROM ${linkTable} WHERE ${alsoPinned(sql`${key} = ${sourceKeyId}`, pinned)}`,
     getIds: async (keyId, tx?) =>
       requiredMapValue(await linkSide.getIdsByKeys([keyId], tx), keyId),
-    getIdsByKeys: async (keyIds, tx?) => {
-      if (tx === undefined) return readIdsByKeys(keyIds);
-      if (keyIds.length === 0) return new Map();
-      return rowsToIdsByKeys(
-        keyIds,
-        await queryAllOn<LinkRow>(
-          byKeysStatement(table, keyColumn, valueColumn, keyIds, pinned),
-          tx,
-        ),
-      );
-    },
     removeAll: async (keyId) => {
       await execute(clearStatement([keyId]));
     },
@@ -288,14 +286,7 @@ export type SelfLinkTableSides = {
   pointsAt: LinkTableSide;
   /** Keyed by the `valueColumn` record: the `keyColumn` ids pointing at it. */
   pointedAtBy: LinkTableSide;
-  readBoth: (
-    ids: readonly number[],
-    tx?: TxScope,
-  ) => Promise<Map<number, BothDirections>>;
-  readWithLinks: <Row>(
-    ids: readonly number[],
-    read: RowsStatement<Row>,
-  ) => Promise<Row[]>;
+  readBoth: ReadIdsByKeys<BothDirections>;
 };
 
 /**
@@ -315,9 +306,7 @@ export const selfLinkTableSides: OverLinkTable<SelfLinkTableSides> = (
   const bothDirections = (ids: readonly number[]) => {
     const boundIds = sqlList(ids);
     const condition = sql`${columnSql(keyColumn)} IN (${boundIds}) OR ${columnSql(valueColumn)} IN (${boundIds})`;
-    return typedSql<RowsStatement<LinkRow>>(
-      linkRowsStatement(table, keyColumn, valueColumn, condition),
-    );
+    return linkRowsStatement(table, keyColumn, valueColumn, condition);
   };
 
   const groupLinks = (ids: readonly number[], rows: LinkRow[]) => {
@@ -334,38 +323,24 @@ export const selfLinkTableSides: OverLinkTable<SelfLinkTableSides> = (
     );
   };
 
-  const fetchBothDirections = async (
-    ids: readonly number[],
-    tx?: TxScope,
-  ): Promise<Map<number, BothDirections>> => {
-    if (ids.length === 0) return new Map();
-    return groupLinks(ids, await queryAllOn(bothDirections(ids), tx));
-  };
+  const links = linkReader(table, bothDirections, groupLinks);
 
-  const linksById = requestBatchCache(fetchBothDirections);
-  registerTableInvalidation([table], linksById.invalidate);
-
-  const directionReader =
-    (direction: keyof BothDirections): ReadIdsByKeys =>
-    async (keyIds) =>
+  const directionReader = (direction: keyof BothDirections): LinkReader => ({
+    getIdsByKeys: async (keyIds) =>
       mapMapValues(
-        await linksById.getMany(keyIds),
-        (links) => links[direction],
-      );
+        await links.getIdsByKeys(keyIds),
+        (entry) => entry[direction],
+      ),
+    withLinks: links.withLinks,
+  });
 
   return {
     pointedAtBy: linkTableSide(handle, valueColumn, keyColumn, {
-      readIdsByKeys: directionReader("pointedAtBy"),
+      reader: directionReader("pointedAtBy"),
     }),
     pointsAt: linkTableSide(handle, keyColumn, valueColumn, {
-      readIdsByKeys: directionReader("pointsAt"),
+      reader: directionReader("pointsAt"),
     }),
-    readBoth: (ids, tx) =>
-      tx ? fetchBothDirections(ids, tx) : linksById.getMany(ids),
-    readWithLinks: (ids, read) =>
-      linksById.fillWith(async () => {
-        const [result, rows] = await readBatch([read, bothDirections(ids)]);
-        return { entries: groupLinks(ids, rows), result };
-      }),
+    readBoth: links.getIdsByKeys,
   };
 };

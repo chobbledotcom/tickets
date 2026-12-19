@@ -3,7 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 import { hashEmail, hashPhone } from "#db/contact-preferences.ts";
 import {
   buyerVisits,
-  getBookingModifiers,
+  getBookingFields,
   oversubscribedAnswerTiers,
   resolveModifiers,
 } from "#db/modifier-resolve.ts";
@@ -102,7 +102,7 @@ describeWithEnv("modifier-resolve counting edges", { db: true }, () => {
       });
       await patchModifier(penny.id, { trigger: "optional" });
 
-      const [offered] = (await getBookingModifiers([1])).addOns;
+      const [offered] = (await getBookingFields([1])).addOns;
       expect(offered).toMatchObject({
         name: "Penny",
         priceLabel: "+£0.01",
@@ -119,7 +119,7 @@ describeWithEnv("modifier-resolve counting edges", { db: true }, () => {
       });
       await patchModifier(rebate.id, { trigger: "optional" });
 
-      const [offered] = (await getBookingModifiers([1])).addOns;
+      const [offered] = (await getBookingFields([1])).addOns;
       expect(offered).toMatchObject({ name: "Rebate", requiresPayment: false });
     });
   });

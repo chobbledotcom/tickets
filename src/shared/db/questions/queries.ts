@@ -176,54 +176,43 @@ export const getListingQuestionIds = async (
 /** Map from question ID to the set of listing IDs that use it */
 export type QuestionListingMap = Map<number, number[]>;
 
-const emptyQuestionsWithListingIds = (): {
-  questions: QuestionWithAnswers[];
-  questionListingMap: QuestionListingMap;
-} => ({ questionListingMap: new Map(), questions: [] });
-
-/** Get questions for multiple listings with listing-ID mapping (for conditional display).
- * Uses a single query with a subquery filter to avoid row multiplication. */
-export const getQuestionsWithListingIds = async (
-  listingIds: number[],
-): Promise<{
-  questions: QuestionWithAnswers[];
-  questionListingMap: QuestionListingMap;
-}> => {
-  if (listingIds.length === 0) return emptyQuestionsWithListingIds();
+/** Keep one row per answer, even when several listings ask the question. */
+export const assignedQuestionRows = (listingIds: number[]) => {
+  if (listingIds.length === 0) return null;
 
   const assignments = () =>
     from(tables.listing_questions).where((assigned) =>
       among(assigned.listingId, listingIds),
     );
-  const rows = await queryAll(
-    questionsWithAnswers()
-      .where((question) =>
-        or(
-          asksEveryListing(question),
-          inQuery(
-            question.id,
-            assignments().values((assigned) => assigned.questionId),
-          ),
+  return questionsWithAnswers()
+    .where((question) =>
+      or(
+        asksEveryListing(question),
+        inQuery(
+          question.id,
+          assignments().values((assigned) => assigned.questionId),
         ),
-      )
-      .orderBy(inQuestionOrder)
-      .select((question) => {
-        const listings = assignments()
-          .where((assigned) => equal(assigned.questionId, question.id))
-          .scalar((assigned) =>
-            valued<string>(sql`GROUP_CONCAT(${assigned.listingId})`),
-          );
-        return {
-          ...joinedColumns(question),
-          listing_ids: valued<string | null>(
-            sql`CASE WHEN ${asksEveryListing(question)} THEN NULL ELSE ${listings} END`,
-          ),
-        };
-      }),
-  );
+      ),
+    )
+    .orderBy(inQuestionOrder)
+    .select((question) => {
+      const listings = assignments()
+        .where((assigned) => equal(assigned.questionId, question.id))
+        .scalar((assigned) =>
+          valued<string>(sql`GROUP_CONCAT(${assigned.listingId})`),
+        );
+      return {
+        ...joinedColumns(question),
+        listing_ids: valued<string | null>(
+          sql`CASE WHEN ${asksEveryListing(question)} THEN NULL ELSE ${listings} END`,
+        ),
+      };
+    });
+};
 
-  if (rows.length === 0) return emptyQuestionsWithListingIds();
-
+export const questionsWithAssignments = (
+  rows: (JoinedRow & { listing_ids: string | null })[],
+) => {
   const listingEntries = mapGroupedRows(
     rows,
     (row) => row.q_id,
@@ -238,6 +227,11 @@ export const getQuestionsWithListingIds = async (
 
   const questions = withAnswers(groupJoinedRows(rows));
   return { questionListingMap, questions };
+};
+
+export const getQuestionsWithListingIds = async (listingIds: number[]) => {
+  const read = assignedQuestionRows(listingIds);
+  return questionsWithAssignments(read ? await queryAll(read) : []);
 };
 
 /** Get question with answers by ID. A write sequence creates a question and

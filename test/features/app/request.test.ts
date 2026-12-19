@@ -257,30 +257,32 @@ describeWithEnv("request pipeline", { db: true }, () => {
     expect(errors.contains("E_CDN_REQUEST")).toBe(true);
   });
 
-  it("retries the full booking page after a busy database", async () => {
-    await enablePublicSite();
-    const listing = await createTestListing({ name: "Live concert" });
-    const path = `/ticket/${listing.slug}`;
-    const db = getDb();
-    const batch = db.batch.bind(db);
-    {
-      using _busy = stub(db, "batch", (statements, mode) => {
-        if (statements.some(({ sql }) => sql.includes("FROM image_uses"))) {
-          throw new DatabaseBusyError();
-        }
-        return batch(statements, mode);
-      });
-      const failed = await handleRequest(mockRequest(path));
-      expect(failed.status).toBe(503);
-      expect(failed.headers.get("cache-control")).toBe("private, no-store");
-    }
-    const retried = await handleRequest(mockRequest(path));
-    expect(retried.status).toBe(200);
-    expectIncludesAll(await retried.text(), [
-      "Live concert",
-      `action="${path}"`,
-    ]);
-  });
+  for (const table of ["group_listings", "modifiers", "image_uses"]) {
+    it(`retries the booking page after a busy read of ${table}`, async () => {
+      await enablePublicSite();
+      const listing = await createTestListing({ name: "Live concert" });
+      const path = `/ticket/${listing.slug}`;
+      const db = getDb();
+      const batch = db.batch.bind(db);
+      {
+        using _busy = stub(db, "batch", (statements, mode) => {
+          if (statements.some(({ sql }) => sql.includes(table))) {
+            throw new DatabaseBusyError();
+          }
+          return batch(statements, mode);
+        });
+        const failed = await handleRequest(mockRequest(path));
+        expect(failed.status).toBe(503);
+        expect(failed.headers.get("cache-control")).toBe("private, no-store");
+      }
+      const retried = await handleRequest(mockRequest(path));
+      expect(retried.status).toBe(200);
+      expectIncludesAll(await retried.text(), [
+        "Live concert",
+        `action="${path}"`,
+      ]);
+    });
+  }
 
   it("does not validate a page if the primary revision read fails", async () => {
     await enablePublicSite();
