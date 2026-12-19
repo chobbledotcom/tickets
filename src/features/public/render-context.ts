@@ -7,8 +7,7 @@ import {
   getGroupRemainingByListingId,
   getSharedGroupCapacities,
 } from "#db/attendees/capacity/groups.ts";
-import { attributesByTarget, selectedOptionRows } from "#db/attributes.ts";
-import { fillTogether, pageRows } from "#db/fill-together.ts";
+import { readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getActiveHolidays } from "#db/holidays.ts";
 import { addTicketPageImageUrls } from "#db/image-urls.ts";
@@ -17,29 +16,22 @@ import { getIframeMode } from "#shared/request-context.ts";
 import { allChildListings } from "./child-listings.ts";
 import { childCapacityInfo } from "./discovery/combined-capacity.ts";
 import { applyBookingPageParentSoldOut } from "./discovery.ts";
-import { loadPageMedia } from "./page-media.ts";
-import { bookingNavKey, publicNavProps } from "./site-nav.ts";
+import { listingAttributes, pageMedia } from "./page-media.ts";
+import { bookingNavKey, publicMenu } from "./site-nav.ts";
 import type { TicketCtx } from "./types.ts";
 
 /** Only the rendered form pays for the gallery, reviews and attributes. */
-const bookingDetails = async (
+const bookingDetails = (
   target: TicketCtx["galleryTarget"],
   listingIds: number[],
-) => {
-  const attributes = pageRows(selectedOptionRows("listing", listingIds));
-  const media = await loadPageMedia(target, async (reads) => {
-    const pageReads = [...attributes.reads, ...reads];
-    if (getIframeMode() || !settingsRead.features.site) {
-      await fillTogether(pageReads);
-      return;
-    }
-    return publicNavProps(bookingNavKey(target), { pageReads });
+) =>
+  readPage({
+    attributesByListing: listingAttributes(listingIds),
+    ...pageMedia(target),
+    ...(!getIframeMode() && settingsRead.features.site
+      ? { nav: publicMenu(bookingNavKey(target)) }
+      : {}),
   });
-  return {
-    ...media,
-    attributesByListing: attributesByTarget(attributes.rows()),
-  };
-};
 
 /** The render-only view of the context: a parent whose children are all
  * unavailable is projected to sold-out. The GET page shows the parent sold

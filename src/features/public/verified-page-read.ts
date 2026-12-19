@@ -9,7 +9,6 @@ import {
   reachedPublicPageCutoff,
 } from "#shared/public-page-deadline.ts";
 import {
-  getPageImageUrls,
   openingRevisionOrNull,
   writeRequestField,
 } from "#shared/request-context.ts";
@@ -19,6 +18,7 @@ import { navFlags, type PublicNavProps } from "#templates/public/shared.tsx";
 import type { Image, NewsPostCard } from "#types";
 
 type PageData = {
+  images: ImageUrls;
   nav: PublicNavProps;
   cards?: readonly (NewsPostCard | Review)[];
   galleryImages?: readonly Image[];
@@ -29,10 +29,10 @@ const submenuLinks = sumOf((level: NavLevel) => level.nodes.length);
 
 /** Limit the rows per entry as well as the number of entries. The last
  * submenu already includes the current page's children. */
-const fitsCache = (data: PageData, images: ImageUrls) => {
+const fitsCache = (data: PageData) => {
   const { listingsNav, pages } = data.nav;
   const rows =
-    images.size +
+    data.images.size +
     pages.rootPageNodes.length +
     submenuLinks(pages.submenuLevels) +
     ("nodes" in listingsNav ? listingsNav.nodes.length : 0) +
@@ -45,7 +45,6 @@ const fitsCache = (data: PageData, images: ImageUrls) => {
 type Verified<Value> = {
   client: StatementClient;
   deadline: number;
-  images: ImageUrls;
   revision: string;
   value: NonNullable<Value>;
 };
@@ -72,15 +71,14 @@ export const verifiedPageRead = <Key, Value extends PageData | null>(
       cached.revision === revision &&
       !reachedPublicPageCutoff(publicPageNow(), cached.deadline)
     ) {
-      writeRequestField("pageImageUrls", cached.images);
+      writeRequestField("pageImageUrls", cached.value.images);
       return { ...cached.value, nav: { ...cached.value.nav, ...navFlags() } };
     }
 
     const value = await read(key);
-    const images = getPageImageUrls();
-    if (value !== null && fitsCache(value, images)) {
+    if (value !== null && fitsCache(value)) {
       writeRequestField("saveVerifiedPageRead", (deadline) =>
-        cache.put(key, { client, deadline, images, revision, value }),
+        cache.put(key, { client, deadline, revision, value }),
       );
     }
     return value;

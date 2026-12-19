@@ -10,9 +10,8 @@
  */
 
 import { getAllCategories } from "#db/categories.ts";
-import { type FillableRead, fillTogether } from "#db/fill-together.ts";
+import { type PagePart, readPage } from "#db/fill-together.ts";
 import { groups } from "#db/groups.ts";
-import { addPageImageUrls, pageImageReads } from "#db/image-urls.ts";
 import { getListingsWithCountsByIds } from "#db/listings/records.ts";
 import { rootCategories, rootPages } from "#db/nav-roots.ts";
 import { hasNewsPosts, newsExistenceRead } from "#db/news-posts.ts";
@@ -257,51 +256,45 @@ const pageMenuReads = (
     : [sitePagesNavRead, allPageItemsRead]),
 ];
 
-/** The full prop set {@link PublicNav} renders: the settings-driven page
- * flags, the news flag (see {@link hasNewsPosts}), the category links, and the
- * site-pages tree. Each public handler builds it once per request. */
-export const publicNavProps = async (
+/** The menu supplies its own reads, even when the page needs nothing else. */
+export const publicMenu = (
   current: TargetKey | null,
   {
     activeCategoryId,
-    content,
-    pageReads = [],
     section,
   }: {
     activeCategoryId?: number;
-    content?: string | null;
-    pageReads?: FillableRead[];
     section?: MenuSection;
   } = {},
-): Promise<PublicNavProps> => {
+): PagePart<PublicNavProps> => {
   const mode = effectivePublicListingsMode(
     settingsRead.features.categories,
     settingsRead.publicListingsMode,
   );
   const showReviews = settingsRead.reviewsEnabled && !getIframeMode();
   const fresh = publicPageCache() !== undefined;
-  const texts =
-    content === undefined ? null : [content, settingsRead.siteFooter];
   const source = categorySource(mode, activeCategoryId, fresh);
-  const [, categories] = await Promise.all([
-    fillTogether([
-      ...pageReads,
+  const categories = source === "tree" ? getAllCategories() : undefined;
+  return {
+    alongside: categories,
+    reads: [
       ...pageMenuReads(current, section, showReviews),
       ...(source === "roots" ? [rootCategories.read] : []),
-      ...(fresh && texts ? pageImageReads(texts) : []),
-    ]),
-    source === "tree" ? getAllCategories() : undefined,
-    !fresh && texts ? addPageImageUrls(texts) : undefined,
-  ]);
-  return {
-    ...navFlags(),
-    hasNews: section === "news" || (await hasNewsPosts()),
-    hasReviews: showReviews && (section === "reviews" || (await hasReviews())),
-    listingsNav: await loadPublicListingsNav(
-      mode,
-      activeCategoryId,
-      categories,
-    ),
-    pages: await publicNavModel(current),
+    ],
+    rows: async () => ({
+      ...navFlags(),
+      hasNews: section === "news" || (await hasNewsPosts()),
+      hasReviews:
+        showReviews && (section === "reviews" || (await hasReviews())),
+      listingsNav: await loadPublicListingsNav(
+        mode,
+        activeCategoryId,
+        await categories,
+      ),
+      pages: await publicNavModel(current),
+    }),
   };
 };
+
+export const publicNavProps = async (...args: Parameters<typeof publicMenu>) =>
+  (await readPage({ nav: publicMenu(...args) })).nav;

@@ -1,19 +1,17 @@
-import type { FillableRead } from "#db/fill-together.ts";
+import { type PagePart, readPage } from "#db/fill-together.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";
 import type { Review } from "#shared/reviews/types.ts";
 import type { PublicNavProps } from "#templates/public/shared.tsx";
 import type { NewsPostCard } from "#types";
-import { publicNavProps } from "./site-nav.ts";
+import { pageLayout } from "./page-media.ts";
+import { publicMenu } from "./site-nav.ts";
 import { verifiedPageRead } from "./verified-page-read.ts";
 
 /** An index has its own menu link only when it has cards to show. */
 export const publicIndex = <Card extends NewsPostCard | Review>(
   section: "news" | "reviews",
-  prepare: () => {
-    reads: FillableRead[];
-    rows: () => Card[] | Promise<Card[]>;
-  },
+  prepare: () => PagePart<Card[]>,
   render: (
     cards: Card[],
     nav: PublicNavProps,
@@ -25,15 +23,12 @@ export const publicIndex = <Card extends NewsPostCard | Review>(
     section === "news"
       ? settingsRead.newsIntroText
       : settingsRead.reviewsIntroText;
-  const readIndex = verifiedPageRead(1, async () => {
-    const { reads, rows } = prepare();
-    const nav = await publicNavProps(null, {
-      content: intro(),
-      pageReads: reads,
-      section,
-    });
-    return { cards: await rows(), nav };
-  });
+  const readIndex = verifiedPageRead(1, () =>
+    readPage({
+      cards: prepare(),
+      ...pageLayout(intro(), publicMenu(null, { section })),
+    }),
+  );
   return async (): Promise<Response> => {
     const { cards, nav } = await readIndex(section);
     if (cards.length === 0) return notFoundResponse();

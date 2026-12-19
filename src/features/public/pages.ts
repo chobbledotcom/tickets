@@ -2,6 +2,7 @@
  * Public pages - home, listings, terms, contact
  */
 
+import { readPage } from "#db/fill-together.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { requireMessageField, withCsrfForm } from "#routes/csrf.ts";
@@ -32,6 +33,7 @@ import {
 import { homepagePage } from "#templates/public/homepage.tsx";
 import type { PublicNavProps } from "#templates/public/shared.tsx";
 import { loadBookableGroupsAndClassification } from "./group-liveness.ts";
+import { pageLayout } from "./page-media.ts";
 import {
   loadCatalogPageCards,
   startCardReads,
@@ -40,9 +42,9 @@ import { publicNavProps } from "./site-nav.ts";
 import { verifiedPageRead } from "./verified-page-read.ts";
 
 /** Keep one verified menu and its image URLs, never the HTML or page text. */
-const readHomeMenu = verifiedPageRead(1, async () => ({
-  nav: await publicNavProps(null, { content: settingsRead.homepageText }),
-}));
+const readHomeMenu = verifiedPageRead(1, () =>
+  readPage(pageLayout(settingsRead.homepageText)),
+);
 
 const pageNav = async (
   pageType: PublicPageType,
@@ -50,7 +52,7 @@ const pageNav = async (
 ): Promise<PublicNavProps> =>
   pageType === "home"
     ? (await readHomeMenu(pageType)).nav
-    : publicNavProps(null, { content });
+    : (await readPage(pageLayout(content))).nav;
 
 const renderPublicPage = async (
   pageType: PublicPageType,
@@ -148,9 +150,7 @@ const renderContactPage = async (): Promise<Response> => {
       botpoisonPublicKey: getBotpoisonPublicKey(),
       content: settingsRead.contactPageText || null,
       formActive,
-      nav: await publicNavProps(null, {
-        content: settingsRead.contactPageText,
-      }),
+      nav: (await readPage(pageLayout(settingsRead.contactPageText))).nav,
       websiteTitle: settingsRead.websiteTitle,
     }),
   );
