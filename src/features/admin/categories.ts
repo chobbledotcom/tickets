@@ -13,6 +13,7 @@ import {
   isCategorySlugTaken,
   withCategoryOrder,
 } from "#db/categories.ts";
+import { readPage } from "#db/fill-together.ts";
 import { getGroupChoices, getGroupsInOrder } from "#db/groups.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import { getAllListings, listingNamesByIds } from "#db/listings/records.ts";
@@ -306,16 +307,13 @@ const pages = recordPages(categoryRecord, {
     (category, _ctx, rejected) => loadEditPanel(category, rejected),
   ),
   renderList: async (rows, session, success) => {
-    const [listings, groupsCount] = await Promise.all([
-      categoryListingLinks.counts(),
-      categoryGroupLinks.counts(),
-    ]);
-    return categoryListPage({ groups: groupsCount, listings })(
-      rows,
-      session,
-      success,
-      undefined,
+    const counts = await runWithPrimaryReads(() =>
+      readPage({
+        groups: categoryGroupLinks.countsPart(),
+        listings: categoryListingLinks.countsPart(),
+      }),
     );
+    return categoryListPage(counts)(rows, session, success, undefined);
   },
   renderNew: async (session, error) => {
     const all = await getAdminCategories();

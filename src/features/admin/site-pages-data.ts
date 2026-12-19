@@ -5,19 +5,21 @@
  * the tabbed entity page (site-pages-page.ts), so both build the same data.
  */
 
-import { getAllGroupNames } from "#db/groups.ts";
+import { readPage } from "#db/fill-together.ts";
 import { getNonStandaloneChildIds } from "#db/listing-parents.ts";
 import {
-  getListingPickerNames,
   type ListingOfferFlags,
+  listingPickerNamesPart,
+  readListingAndGroupChoices,
 } from "#db/listings/catalog.ts";
-import { getAllPageItems } from "#db/site-page-items.ts";
-import { sitePages } from "#db/site-pages.ts";
+import { allPageItemsRead, getAllPageItems } from "#db/site-page-items.ts";
+import { sitePages, sitePagesNavRead } from "#db/site-pages.ts";
 import { fieldById, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import type { SelectOption } from "#shared/forms/rendering.tsx";
 import { isQualifyingTierListing } from "#shared/renewal-tier.ts";
 import { buildForest, eligibleChildPages } from "#shared/site-pages/core.ts";
+import { loadPageForest } from "#shared/site-pages/load.ts";
 import {
   sitePageItemTargets,
   targetOfPageItem,
@@ -39,6 +41,13 @@ export const offerableListing = (
   row: ListingOfferFlags,
   childIds: ReadonlySet<number>,
 ): boolean => row.active && !isQualifyingTierListing(row) && !childIds.has(id);
+
+const pageTreeReads = [sitePagesNavRead, allPageItemsRead];
+
+export const loadPageList = async () => {
+  await readPage({}, pageTreeReads);
+  return sitePages.getAll();
+};
 
 /** Build the list-page model: root pages (reorderable) and nested pages (shown
  * with their parent, edited through the item manager). */
@@ -62,18 +71,10 @@ export const buildListModel = async (
 
 /** Resolve a page's items to display rows + the add-item picker options. */
 export const buildEditModel = async (page: SitePage): Promise<EditModel> => {
-  // Pickers/labels need only id + name, so use the narrow name projections
-  // rather than the full listings/groups caches (no decrypting every column).
-  const [navRows, allItems, listingNames, groupNames] = await Promise.all([
-    sitePages.getAll(),
-    getAllPageItems(),
-    getListingPickerNames(),
-    getAllGroupNames(),
-  ]);
-  // The page's own items are a filter over the already-loaded edge set (same
-  // (sort_order, item_id) ordering as the per-page query) — not a fifth read.
+  const { listings: listingNames, groups: groupNames } =
+    await readListingAndGroupChoices(listingPickerNamesPart(), pageTreeReads);
+  const { forest, navRows, items: allItems } = await loadPageForest();
   const pageItems = allItems.filter((i) => i.pageId === page.id);
-  const forest = buildForest(navRows, allItems);
   const pageById = fieldById("name")(navRows);
   const label = (type: SitePageItemType, id: number): string => {
     const lookup: Record<SitePageItemType, string | undefined> = {
