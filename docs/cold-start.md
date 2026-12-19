@@ -268,10 +268,16 @@ their medians and call the result an end-to-end production observation.
 
 ## Regression guardrails
 
-- `test/lib/server-public/listings-query-scaling.test.ts` proves total query
-  count stays fixed as regular groups or packages are added. It also proves a
-  listing shared by several groups is projected once before being mapped back to
-  each group.
+- `test/test-utils/public/page-reads.ts` counts database calls on one client.
+  A batch counts once. On an idle site, a matching tag needs one revision
+  check. A full public response needs a check at each end.
+- `test/blackbox/order-page-reads.test.ts` checks one standard listing and
+  three standard listings. The first visit and the repeat visit each need
+  nine calls on `/listings` and `/order`. A category with those listings
+  needs ten calls per visit.
+- `test/features/public/group-liveness.test.ts` checks that more groups or
+  packages do not add calls. The server reads a listing once even when
+  several groups share it.
 - Existing public listings, package, ticket, and site-page tests lock the
   rendered behavior and dead-link gates.
 - `test/blackbox/order-page-reads.test.ts` limits a warm `GET /order` to

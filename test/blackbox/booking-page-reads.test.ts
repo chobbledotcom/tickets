@@ -14,8 +14,8 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { extractCsrfToken } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { expectWarmPage } from "#test-utils/public/page-reads.ts";
 import { rawDbClient } from "#test-utils/raw-db.ts";
-import { measureWarmRequest } from "#test-utils/record-queries.ts";
 import {
   createOptionalAddOn,
   createSave10Promo,
@@ -25,13 +25,9 @@ import {
   setReviewsPageEnabled,
 } from "#test-utils/settings.ts";
 
-const warmBookingPage = async (slug: string) => {
+const warmBookingPage = (slug: string) => {
   const path = `/ticket/${slug}`;
-  const visit = () =>
-    assertPublicHtml(path, `action="${path}"`, 'href="/listings"');
-  const { calls, result } = await measureWarmRequest(visit, visit);
-  expect(calls).toBeLessThanOrEqual(4);
-  return result;
+  return expectWarmPage(path, 4, `action="${path}"`, 'href="/listings"');
 };
 
 describeWithEnv("booking page reads", { db: true, triggers: true }, () => {

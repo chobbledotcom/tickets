@@ -16,9 +16,8 @@ import {
 } from "#test-utils/db-helpers/listings.ts";
 import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";
 import { withEnv } from "#test-utils/env.ts";
+import { countVisits, visitPage } from "#test-utils/public/page-reads.ts";
 import { rawDbClient } from "#test-utils/raw-db.ts";
-import { recordQueries } from "#test-utils/record-queries.ts";
-import { mockRequest } from "#test-utils/request.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 import {
   enableFeature,
@@ -27,9 +26,7 @@ import {
 } from "#test-utils/settings.ts";
 
 const visit = (path: string, tag?: string): Promise<Response> =>
-  inProcess(
-    mockRequest(path, tag ? { headers: { "if-none-match": tag } } : {}),
-  );
+  visitPage(path, tag ? { "if-none-match": tag } : {});
 
 const tagWithText = async (path: string, text: string): Promise<string> => {
   const response = await visit(path);
@@ -88,24 +85,20 @@ describeWithEnv("public page time limits", { db: true }, () => {
     const link = `/ticket/${group.slug}`;
     const start = "2027-01-05T17:59:59.999Z";
     await warmMaintenance(Date.parse(start) + 2);
-    const reads: string[] = [];
-    const restore = recordQueries(reads);
-    try {
+    {
+      using visits = countVisits();
       using clock = new FakeTime(start);
       const path = "/page/night-shows";
-      const first = await tagWithText(path, link);
-      const before = reads.length;
       const tag = await tagWithText(path, link);
-      expect(reads.length - before).toBe(2);
-      expect(tag).toBe(first);
+      const warm = await visits.get(path, 2);
+      expect(await warm.text()).toContain(link);
+      expect(getHeader(warm, "etag")).toBe(tag);
       clock.tick(1);
-      expect((await visit(path, tag)).status).toBe(304);
+      await visits.match(path, tag);
       clock.tick(1);
       const closed = await visit(path, tag);
       expect(closed.status).toBe(200);
       expect(await closed.text()).not.toContain(link);
-    } finally {
-      restore();
     }
     const pages = [
       ["/sitemap.xml", link],
