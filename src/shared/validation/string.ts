@@ -14,10 +14,30 @@ import { parseOrNull } from "#shared/validation/parse.ts";
  */
 export type NonEmptyString = string & v.Brand<"NonEmptyString">;
 
+/** Read a string with `message`, transform it, then validate the result. */
+export const transformedStringSchema = <Middle, Output = Middle>(
+  message: v.ErrorMessage<v.BaseIssue<unknown>> | undefined,
+  transform: (text: string) => Middle,
+  next: v.GenericSchema<Middle, Output>,
+): v.GenericSchema<string, Output> =>
+  v.pipe(v.string(message), v.transform(transform), next);
+
+/** A text cleaned by `clean` and required to be non-empty. */
+export const cleanedTextSchema = (
+  message: v.ErrorMessage<v.BaseIssue<unknown>> | undefined,
+  clean: (text: string) => string,
+  emptyMessage: string | undefined,
+): v.GenericSchema<string> =>
+  transformedStringSchema(
+    message,
+    clean,
+    v.pipe(v.string(), v.nonEmpty(emptyMessage)),
+  );
+
 /** A text that holds more than white space, trimmed, answering `message` when
  *  a caller names one. */
 export const requiredTextSchema = (message?: string): v.GenericSchema<string> =>
-  v.pipe(v.string(message), v.trim(), v.nonEmpty(message));
+  cleanedTextSchema(message, (text) => text.trim(), message);
 
 export const RequiredTextSchema = requiredTextSchema();
 

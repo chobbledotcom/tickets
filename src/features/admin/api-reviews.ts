@@ -11,8 +11,8 @@ import {
   wireItemTargets,
 } from "#shared/admin-api-item-links.ts";
 import {
-  type CreateReviewBody,
   createReviewInput,
+  type ParsedCreateReviewBody,
   updateReviewInput,
 } from "#shared/admin-api-reviews.ts";
 import {
@@ -47,7 +47,9 @@ const reviewExtras = (rows: readonly Review[]): Promise<HydratedRows> =>
     items: wireItemTargets(targets ?? []),
   }));
 
-const inputForCreate = (body: CreateReviewBody): ApiResult<ReviewInput> => {
+const inputForCreate = (
+  body: ParsedCreateReviewBody,
+): ApiResult<ReviewInput> => {
   const link = externalLinkReference(body);
   if (!link.ok) return link;
   const targets = reviewTargetsOf(body.items);

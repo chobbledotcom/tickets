@@ -5,8 +5,9 @@ import { setListingGroups } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { t } from "#i18n";
-import { bodyToCreateInput } from "#routes/admin/api-listing-body.ts";
 import { sitePlanMemberError } from "#shared/package-membership.ts";
+import { CreateListingBodySchema } from "#shared/records/listing-body.ts";
+import { parseApiBody } from "#shared/rest/api-body-fields.ts";
 import { assertJson, expectApiError } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -37,37 +38,40 @@ const expectListingApiError = (
   );
 
 describeWithEnv("Admin API listing regressions", { db: true }, () => {
-  testEachRefusal(bodyToCreateInput, [
+  testEachRefusal(
+    (body) => Promise.resolve(parseApiBody(CreateListingBodySchema, body)),
     [
-      "refuses a day count outside the bookable range in create input",
-      {
-        day_prices: { 0: 700, 1: 500 },
-        max_attendees: 10,
-        name: "Positive Days Only",
-      },
-      "day_prices has an invalid value",
+      [
+        "refuses a day count outside the bookable range in create input",
+        {
+          day_prices: { 0: 700, 1: 500 },
+          max_attendees: 10,
+          name: "Positive Days Only",
+        },
+        "day_prices has an invalid value",
+      ],
+      [
+        "names invalid group IDs in create input",
+        { group_ids: ["1"], max_attendees: 10, name: "Numeric Groups" },
+        "group_ids must contain only positive integer ids",
+      ],
+      [
+        "requires group IDs to be an array",
+        { group_ids: "1", max_attendees: 10, name: "Group Array Required" },
+        "group_ids must be an array",
+      ],
+      [
+        "requires a create name",
+        { max_attendees: 10, name: " " },
+        "name cannot be empty",
+      ],
+      [
+        "requires at least one attendee on create",
+        { max_attendees: 0, name: "No Capacity" },
+        "max_attendees has an invalid value",
+      ],
     ],
-    [
-      "names invalid group IDs in create input",
-      { group_ids: ["1"], max_attendees: 10, name: "Numeric Groups" },
-      "group_ids must contain only positive integer ids",
-    ],
-    [
-      "requires group IDs to be an array",
-      { group_ids: "1", max_attendees: 10, name: "Group Array Required" },
-      "group_ids must be an array",
-    ],
-    [
-      "requires a create name",
-      { max_attendees: 10, name: " " },
-      "name cannot be empty",
-    ],
-    [
-      "requires at least one attendee on create",
-      { max_attendees: 0, name: "No Capacity" },
-      "max_attendees has an invalid value",
-    ],
-  ]);
+  );
 
   it("defaults max_price to zero", async () => {
     await expectListingCreated(

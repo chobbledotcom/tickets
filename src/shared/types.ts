@@ -132,7 +132,7 @@ export type DayPrices = Record<number, number>;
  * bookable range and whole minor-unit amounts. */
 export const dayPricesRecord = (
   keys: "canonical" | "padded",
-  message?: string,
+  message?: v.ErrorMessage<v.BaseIssue<unknown>>,
   dayMessage = message,
   priceMessage = message,
 ): v.GenericSchema<Record<string, unknown>, Record<string, number>> => {

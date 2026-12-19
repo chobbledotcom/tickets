@@ -8,7 +8,6 @@ import { columnName } from "#shared/column-names.ts";
 import type { FieldSpec } from "#shared/rest/field-specs.ts";
 import {
   apiFieldsOf,
-  apiRefusal,
   fieldValueSchema,
   transferSchema,
 } from "#shared/rest/field-values.ts";
@@ -43,18 +42,18 @@ const viewAnswer = (schema: v.GenericSchema, value: unknown) => {
 const refused = (error: string) => ({ error, ok: false });
 const accepted = (value: unknown) => ({ ok: true, value });
 
-/** Omit a key distributively across a union. */
-type OmitKey<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
-
-type NamelessSpec = OmitKey<FieldSpec, "key">;
+/** True when the value rule of one field of the kind accepts the value. */
+type KeylessSpec<Spec extends FieldSpec = FieldSpec> = Spec extends unknown
+  ? Omit<Spec, "key">
+  : never;
 
 /** True when the value rule of one field of the kind accepts the value. */
-const accepts = (field: NamelessSpec, value: unknown): boolean =>
+const accepts = (field: KeylessSpec, value: unknown): boolean =>
   v.is(fieldValueSchema({ ...field, key: "x" } as FieldSpec), value);
 
 /** One field of a kind, the values its rule must take, and the values it must
  *  refuse. */
-type ValueRule = [NamelessSpec, unknown[], unknown[]];
+type ValueRule = [KeylessSpec, unknown[], unknown[]];
 
 /** Checks each field takes exactly its good values and refuses its bad ones. */
 const expectRules = (rules: ValueRule[]): void => {
@@ -167,12 +166,15 @@ describe("field values", () => {
   });
 
   it("a contact list comes back tidy, and a bad entry names its rule", () => {
-    const rule = (kind: "contactFields" | "dayPrices") =>
-      fieldValueSchema({ key: "x", kind });
     expect([
-      viewAnswer(rule("contactFields"), " email , phone "),
-      viewAnswer(rule("contactFields"), "fax"),
-      viewAnswer(rule("dayPrices"), { weekday: 100 }),
+      viewAnswer(
+        fieldValueSchema({ key: "x", kind: "contactFields" }),
+        " email , phone ",
+      ),
+      viewAnswer(fieldValueSchema({ key: "x", kind: "contactFields" }), "fax"),
+      viewAnswer(fieldValueSchema({ key: "x", kind: "dayPrices" }), {
+        weekday: 100,
+      }),
     ]).toEqual([
       accepted("email,phone"),
       refused("must be a known contact field"),
@@ -180,19 +182,49 @@ describe("field values", () => {
     ]);
   });
 
-  it("the API refusal names the field, with the rule for a date or a duration", () => {
-    const refusals = FIELDS.map((field) => [field.key, apiRefusal(field)]);
-    expect(Object.fromEntries(refusals)).toEqual({
-      closesAt: "closes_at must be a UTC instant of a real calendar day",
-      date: "date must be a UTC instant of a real calendar day",
-      durationDays: `duration_days must be a whole number from 1 to ${MAX_DURATION_DAYS}`,
-      isPublic: "is_public has an invalid value",
-      name: "name has an invalid value",
-      note: "note has an invalid value",
-      seats: "seats has an invalid value",
-      startDate: "start_date has an invalid value",
-      unitPrice: "unit_price has an invalid value",
-    });
+  it("wire views forward field-named refusals, transform nullable datetimes, enforce required fields, and clean Markdown", () => {
+    const views = apiFieldsOf([
+      { key: "fields", kind: "contactFields" },
+      { key: "date", kind: "datetime" },
+      { key: "closesAt", kind: "optionalDatetime" },
+      { key: "recurringInterval", kind: "recurringInterval" },
+      { key: "seats", kind: "count", min: 1, required: true },
+      { key: "open", kind: "switch", required: true },
+      { key: "notes", kind: "text", markdown: true },
+      { key: "description", kind: "privateText", markdown: true },
+    ] as const);
+
+    expect([
+      viewAnswer(views.fields.create, 123),
+      viewAnswer(views.date.create, 123),
+      viewAnswer(views.date.create, null),
+      viewAnswer(views.closes_at.create, 123),
+      viewAnswer(views.closes_at.create, null),
+      viewAnswer(views.recurring_interval.create, "quarterly"),
+      viewAnswer(views.seats.create, undefined),
+      viewAnswer(views.seats.create, 0),
+      viewAnswer(views.seats.update, undefined),
+      viewAnswer(views.open.create, undefined),
+      viewAnswer(views.open.create, false),
+      viewAnswer(views.notes.create, "\n\n    code  \n"),
+      viewAnswer(views.notes.create, 5),
+      viewAnswer(views.description.create, "\n\n    block  \n"),
+    ]).toEqual([
+      refused("fields has an invalid value"),
+      refused("date must be a UTC instant of a real calendar day"),
+      accepted(""),
+      refused("closes_at must be a UTC instant of a real calendar day"),
+      accepted(null),
+      refused("recurring_interval has an invalid value"),
+      refused("seats is required"),
+      refused("seats has an invalid value"),
+      accepted(undefined),
+      refused("open is required"),
+      accepted(false),
+      accepted("    code"),
+      refused("notes must be a string"),
+      accepted("    block"),
+    ]);
   });
 
   it("the transfer schema reads every field by input name, exactly", () => {
