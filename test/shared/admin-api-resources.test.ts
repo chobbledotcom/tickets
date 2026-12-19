@@ -162,6 +162,10 @@ describe("admin api resource table", () => {
       "site-pages": declared("Page", "site-pages", {
         custom: FIXED_PAGE_ROUTES,
       }),
+      "stock-holds": declared("Hold", "stock-holds", {
+        custom: { release: route("POST", ":holdId/release") },
+        serves: { create: true },
+      }),
       "stock-items": declared("Item", "stock-items", {
         children: {
           accessories: { idParam: "accessoryId", path: "accessories" },
@@ -170,6 +174,7 @@ describe("admin api resource table", () => {
         custom: {
           ...warehouseRoutes("itemId"),
           accessories: route("GET", ":itemId/accessories"),
+          holds: route("GET", ":itemId/holds"),
           listings: route("GET", ":itemId/listings"),
           move: route("POST", ":itemId/move"),
         },

@@ -106,6 +106,26 @@ export const planStockTransition = <
   return { event: command.event, value };
 };
 
+export const previewHoldAnswer = (body: unknown) => {
+  const { held_for, last_day, stock_item_id } = v.parse(
+    ADMIN_API_RESOURCES["stock-holds"].createBodySchema,
+    body,
+  );
+  return {
+    hold: {
+      first_day: "2026-01-01",
+      held_for,
+      id: 1,
+      last_day,
+      outcome: "open",
+      quantity: 1,
+      revision: 1,
+      stock_item_id,
+    },
+    replayed: false,
+  };
+};
+
 /** Pure row builders for each resource served by `fakeSeedSite`. */
 export const seedRowBuilders = (
   dropReviewGroupLink: boolean | undefined,

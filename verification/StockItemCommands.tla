@@ -1,6 +1,6 @@
 ---------------------------- MODULE StockItemCommands ----------------------------
 \* A stock item is one thing that the warehouse records, such as a tent.
-\* An item has a status: Available, Reserved, Checked out, In transit, Under
+\* An item has a status: Available, Checked out, In transit, Under
 \* maintenance, Damaged, Missing, or Retired. It also has a revision. The
 \* revision is a number that each change of the row increases by one. An
 \* operator sends a command with the revision that the page showed. A command
@@ -47,6 +47,8 @@ EXTENDS Apalache, Integers, StockCommandRules, StockItemCommandsData
 \* Request revision zero denotes a command without a revision.
 \* Expected: the rules below. They read no production table or guard.
 \* Assumed: one write transaction completes before the next one starts.
+\* The item has no hold. Reserved describes availability, not a change of
+\* physical status. This model does not cover holds.
 \* The facts cover each command against each status, with the current
 \* revision and with an old one, and each command after a delete.
 \* A save in the facts changes no field. A move in the facts names a second
@@ -65,12 +67,12 @@ VARIABLES
 
 \* @type: Set(Str);
 Statuses == {
-  "available", "reserved", "checked_out", "in_transit",
+  "available", "checked_out", "in_transit",
   "maintenance", "damaged", "missing", "retired"
 }
 \* @type: Set(Str);
 Events == {
-  "reserve", "release", "check_out", "check_in", "dispatch_transfer",
+  "check_out", "check_in", "dispatch_transfer",
   "arrive", "start_maintenance", "finish_maintenance", "report_damaged",
   "report_missing", "retire"
 }
@@ -85,18 +87,12 @@ TypeOK ==
 \* event, so no move starts there.
 \* @type: Set(<<Str, Str, Str>>);
 Moves == {
-  <<"available", "reserve", "reserved">>,
   <<"available", "check_out", "checked_out">>,
   <<"available", "dispatch_transfer", "in_transit">>,
   <<"available", "start_maintenance", "maintenance">>,
   <<"available", "report_damaged", "damaged">>,
   <<"available", "report_missing", "missing">>,
   <<"available", "retire", "retired">>,
-  <<"reserved", "release", "available">>,
-  <<"reserved", "check_out", "checked_out">>,
-  <<"reserved", "dispatch_transfer", "in_transit">>,
-  <<"reserved", "report_damaged", "damaged">>,
-  <<"reserved", "report_missing", "missing">>,
   <<"checked_out", "check_in", "available">>,
   <<"checked_out", "start_maintenance", "maintenance">>,
   <<"checked_out", "report_damaged", "damaged">>,
@@ -117,7 +113,7 @@ Moves == {
 \* The statuses of an item that is in the warehouse. Only such an item can
 \* move. This set is the expectation of the model.
 \* @type: Set(Str);
-Movable == {"available", "reserved", "maintenance", "damaged"}
+Movable == {"available", "maintenance", "damaged"}
 
 \* A command that leaves the location and the history as they were.
 \* @type: ($commandFactsFact) => Bool;

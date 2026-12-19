@@ -12,6 +12,7 @@ import type { StockLocationTransition } from "#shared/stock/commands.ts";
 import type { StockItemTransition } from "#shared/stock/items.ts";
 import { errorOn, recordForms } from "#test/blackbox/record-pages.ts";
 import { followed } from "#test/blackbox/settings.ts";
+import { placeHold } from "#test/blackbox/stock/holds.ts";
 import {
   addItem,
   changeItem,
@@ -39,18 +40,18 @@ import { rawDbClient } from "#test-utils/raw-db.ts";
 
 const { save } = recordForms(LIST);
 
-type ItemEvent = StockItemTransition["event"];
+type ItemSetup = StockItemTransition["event"] | "hold" | null;
 type LocationEvent = StockLocationTransition["event"];
 
 /* jscpd:ignore-start -- static data, not code */
 /** The event that brings a new item to each status, and the answer of a
  *  move of an item in that status. Null means that the item moves. */
 const MOVES_BY_STATUS: readonly (readonly [
-  ItemEvent | null,
+  ItemSetup,
   ItemRefusalKey | null,
 ])[] = [
   [null, null],
-  ["reserve", null],
+  ["hold", null],
   ["start_maintenance", null],
   ["report_damaged", null],
   ["check_out", "not_movable"],
@@ -63,11 +64,11 @@ const MOVES_BY_STATUS: readonly (readonly [
  *  and the answer of a move of the item into that bin. */
 const MOVES_BY_LOCATION: readonly (readonly [
   LocationEvent,
-  ItemEvent | null,
+  ItemSetup,
   ItemRefusalKey | null,
 ])[] = [
   ["quarantine", null, "location_closed"],
-  ["quarantine", "reserve", "location_closed"],
+  ["quarantine", "hold", "location_closed"],
   ["quarantine", "report_damaged", null],
   ["quarantine", "start_maintenance", null],
   ["mark_full", "report_damaged", "location_closed"],
@@ -84,16 +85,16 @@ const roomWithTwoBins = async () => {
 };
 type TwoBins = Awaited<ReturnType<typeof roomWithTwoBins>>;
 
-/** Add one more item in the first bin, and fire one event on it. */
-const itemAfter = async (
-  room: TwoBins,
-  at: number,
-  event: ItemEvent | null,
-) => {
+/** Add one item in the first bin and put it in the state under test. */
+const itemAfter = async (room: TwoBins, at: number, event: ItemSetup) => {
   const item = await addItem(
     room.api,
     itemBody(room, { name: `Tent ${at}`, sku: `MOVE-${at}` }),
   );
+  if (event === "hold") {
+    await placeHold(room.api, item);
+    return item;
+  }
   return event === null
     ? item
     : savedItem(await moveItem(room.api, item.id, event, item.revision));

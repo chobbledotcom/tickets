@@ -8,8 +8,6 @@ import {
 
 /* jscpd:ignore-start -- static data, not code */
 const EVENTS = [
-  "reserve",
-  "release",
   "check_out",
   "check_in",
   "dispatch_transfer",
@@ -22,7 +20,6 @@ const EVENTS = [
 ];
 const STATUSES = [
   "available",
-  "reserved",
   "checked_out",
   "in_transit",
   "maintenance",
@@ -36,12 +33,12 @@ const OUTCOMES = {
   accessory_already_attached: 4,
   has_kit_links: 4,
   not_movable: 4,
-  not_retired: 7,
-  notFound: 15,
+  not_retired: 6,
+  notFound: 13,
   parent_retired: 1,
-  refused: 61,
-  stale: 104,
-  written: 51,
+  refused: 42,
+  stale: 77,
+  written: 42,
 };
 
 /** Each negative control, with the fact that it changes. */
@@ -61,7 +58,7 @@ const CONTROLS = [
     },
   ],
   [
-    { action: "release", beforeStatus: "retired", outcome: "refused" },
+    { action: "check_in", beforeStatus: "retired", outcome: "refused" },
     {
       afterNewestFrom: "retired",
       afterNewestFromLocation: "none",
@@ -98,7 +95,7 @@ const CONTROLS = [
     {
       afterLocation: "elsewhere",
       afterNewestFrom: "checked_out",
-      afterNewestFromLocation: "S78",
+      afterNewestFromLocation: "S43",
       afterNewestKind: "move",
       afterNewestTo: "checked_out",
       afterNewestToLocation: "elsewhere",
@@ -114,7 +111,7 @@ const CONTROLS = [
       afterNewestFromLocation: "none",
       afterNewestKind: "receive",
       afterNewestTo: "available",
-      afterNewestToLocation: "S24",
+      afterNewestToLocation: "S20",
       afterRows: 1,
     },
   ],
@@ -183,7 +180,7 @@ describeCommandEvidence(
         {
           action: "check_in",
           afterLinked: false,
-          afterLocation: "S169",
+          afterLocation: "S118",
           afterNewestFrom: "available",
           afterNewestFromLocation: "none",
           afterNewestKind: "status_change",
@@ -193,7 +190,7 @@ describeCommandEvidence(
           afterRows: 2,
           afterStatus: "missing",
           beforeLinked: false,
-          beforeLocation: "S169",
+          beforeLocation: "S118",
           beforeNewestFrom: "available",
           beforeNewestFromLocation: "none",
           beforeNewestKind: "status_change",

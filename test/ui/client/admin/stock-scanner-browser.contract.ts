@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { placeHold } from "#test/blackbox/stock/holds.ts";
 import { addItem, itemBody, stockRoom } from "#test/blackbox/stock/items.ts";
 import { addLocation, changeLocation } from "#test/blackbox/stock/locations.ts";
 import {
@@ -41,6 +42,21 @@ describeWithBrowser("the warehouse QR scanner", { db: true }, (contract) => {
     });
   });
 
+  it("shows Reserved after maintenance while a hold is live", async () => {
+    const room = await stockRoom();
+    const item = await addItem(room.api, itemBody(room));
+    await placeHold(room.api, item);
+    await contract.withPage(async (page) => {
+      await page.goto(`/admin/stock/scanner?q=${item.sku}`);
+      await page.locator('[data-inspect-event="start_maintenance"]').click();
+      await page.locator('[data-inspect-event="finish_maintenance"]').click();
+      await page.locator('[data-inspect-event="start_maintenance"]').waitFor();
+      expect(await page.locator("#stock-scanner-status").innerText()).toBe(
+        `${item.sku} is now Reserved.`,
+      );
+    });
+  });
+
   it("updates the full bin path and checks each item against its current location and status", async () => {
     const { api, bin } = await stockRoom();
     const zone = await addLocation(api, ["zone", "EAST"]);
@@ -48,6 +64,7 @@ describeWithBrowser("the warehouse QR scanner", { db: true }, (contract) => {
     const add = (sku: string) =>
       addItem(api, itemBody({ bin: target }, { sku }));
     const speaker = await add("SPK-1");
+    await placeHold(api, speaker);
     const mic = await add("MIC-1");
     await add("CAB-1");
     await contract.withPage(async (page) => {
@@ -84,7 +101,7 @@ describeWithBrowser("the warehouse QR scanner", { db: true }, (contract) => {
       await scan(speaker.sku);
       const moveHere = panel.getByRole("button", { name: "Move here" });
       await moveHere.waitFor();
-      expect(await panel.innerText()).toContain("B1, Available");
+      expect(await panel.innerText()).toContain("B1, Reserved");
       const checkout = await api.post(
         `/api/admin/stock-items/${mic.id}/transition`,
         {
@@ -100,6 +117,7 @@ describeWithBrowser("the warehouse QR scanner", { db: true }, (contract) => {
       await moveHere.click();
       await panel.getByText("Matched (1)").waitFor();
       expect(await panel.innerText()).toContain("Unexpected (1)");
+      expect(await panel.innerText()).toContain("WEST/BOX, Reserved");
       await panel.getByRole("button", { name: "Report missing" }).click();
       await panel.getByText("Missing (0)").waitFor();
       expect(await panel.innerText()).not.toContain("CAB-1");

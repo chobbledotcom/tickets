@@ -213,7 +213,7 @@ export const readCheckedRowOn =
 
 /** Whether a stock row exists on the primary, without decrypting any column. */
 export const stockRowExistsPrimary =
-  <Name extends StockTableName>(table: TableHandle<Name>) =>
+  <Name extends StockTableName | "stock_holds">(table: TableHandle<Name>) =>
   async (id: number): Promise<boolean> =>
     (await queryOnePrimary(recordsOf(table).byId(id).probe())) !== null;
 
@@ -335,7 +335,11 @@ type StatusCommandRow<Row> = Row & {
  *  activity line commits with it. `rows` is `recordsOf` of the table. */
 export const statusCommand = <
   Status extends string,
-  Row extends { readonly id: number; readonly name: string },
+  Row extends {
+    readonly id: number;
+    readonly name: string;
+    readonly status: Status;
+  },
   Command,
   ExtraFailure extends string = never,
 >(spec: {
@@ -344,6 +348,7 @@ export const statusCommand = <
     tx: TxScope,
     id: number,
     next: StoredStatus<Status>,
+    command: Command,
   ) => Promise<ExtraFailure | null>;
   machine: {
     readonly plan: (
@@ -381,7 +386,8 @@ export const statusCommand = <
   ): Promise<Outcome> => {
     const planned = spec.machine.plan(stored, command);
     if (!planned.ok) return planned;
-    const refused = (await spec.check?.(tx, id, planned.value)) ?? null;
+    const refused =
+      (await spec.check?.(tx, id, planned.value, command)) ?? null;
     if (refused !== null) return errorResult(refused);
     const row = await writtenRowOn(
       tx,

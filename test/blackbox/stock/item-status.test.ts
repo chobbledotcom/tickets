@@ -1,6 +1,6 @@
 /**
  * The status of a stock item: an operator moves an item between Available,
- * Reserved, Checked out, In transit, Under maintenance, Damaged, Missing, and
+ * Checked out, In transit, Under maintenance, Damaged, Missing, and
  * Retired, on its page and over the admin JSON API. Each change adds one row
  * to the History table of the item.
  */
@@ -11,6 +11,7 @@ import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import type { StockItemTransition } from "#shared/stock/items.ts";
 import { activityLog, followed } from "#test/blackbox/settings.ts";
+import { placeHold, releaseHold } from "#test/blackbox/stock/holds.ts";
 import {
   addItem,
   addRetiredItem,
@@ -35,6 +36,7 @@ import {
   raced,
   refusalOf,
   shownAfterEach,
+  statusShown,
 } from "#test/blackbox/stock/locations.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import { tableRowCount } from "#test-utils/db/migration-test-helpers.ts";
@@ -52,22 +54,20 @@ const WALK: readonly (readonly [
   string,
   number,
 ])[] = [
-  ["reserve", "reserved", 2],
-  ["release", "available", 3],
-  ["check_out", "checked_out", 4],
-  ["check_in", "available", 5],
-  ["dispatch_transfer", "in_transit", 6],
-  ["arrive", "available", 7],
-  ["start_maintenance", "maintenance", 8],
-  ["finish_maintenance", "available", 9],
-  ["report_damaged", "damaged", 10],
-  ["start_maintenance", "maintenance", 11],
-  ["report_missing", "missing", 12],
-  ["retire", "retired", 13],
+  ["check_out", "checked_out", 2],
+  ["check_in", "available", 3],
+  ["dispatch_transfer", "in_transit", 4],
+  ["arrive", "available", 5],
+  ["start_maintenance", "maintenance", 6],
+  ["finish_maintenance", "available", 7],
+  ["report_damaged", "damaged", 8],
+  ["start_maintenance", "maintenance", 9],
+  ["report_missing", "missing", 10],
+  ["retire", "retired", 11],
 ];
 
 const NO_EVENT =
-  "event must be one of: reserve, release, check_out, check_in, dispatch_transfer, arrive, start_maintenance, finish_maintenance, report_damaged, report_missing, retire";
+  "event must be one of: check_out, check_in, dispatch_transfer, arrive, start_maintenance, finish_maintenance, report_damaged, report_missing, retire";
 
 /** Each command body that is refused: the body, the status, and the error. */
 const REFUSED_COMMANDS: readonly (readonly [object, number, string])[] = [
@@ -77,6 +77,8 @@ const REFUSED_COMMANDS: readonly (readonly [object, number, string])[] = [
     "This stock item cannot change to that status now.",
   ],
   [{ event: "lose", revision: 1 }, 400, NO_EVENT],
+  [{ event: "reserve", revision: 1 }, 400, NO_EVENT],
+  [{ event: "release", revision: 1 }, 400, NO_EVENT],
   [{ revision: 1 }, 400, NO_EVENT],
   [{ event: "retire" }, 400, NO_REVISION],
   [{ event: "retire", revision: 1.5 }, 400, NO_REVISION],
@@ -94,7 +96,6 @@ const BUTTONS: readonly (readonly [
     "",
     "Available",
     [
-      "Reserve",
       "Check out",
       "Send to another place",
       "Start maintenance",
@@ -242,7 +243,7 @@ describeWithEnv("the status of a stock item", { db: true }, () => {
   it("shows all reserved stock even when a search hides it, until staff release it", async () => {
     const { api, app, bin, tent } = await roomWithTent();
     await addItem(api, itemBody({ bin }, { name: "Tent two", sku: "TENT-02" }));
-    await moveItem(api, tent.id, "reserve", tent.revision);
+    const hold = await placeHold(api, tent);
     const reserved = `${LIST}?status=reserved`;
     const empty = t("stock.item.none_reserved");
     for (const query of ["&q=TENT-02", "&status=available", "&quantity=bad"]) {
@@ -254,16 +255,47 @@ describeWithEnv("the status of a stock item", { db: true }, () => {
     expect(review).toContain(`href="${LIST}/${tent.id}">Tent one</a>`);
     expect(review).toContain(t("stock.item.reserved_hint"));
     expect(review).not.toContain("TENT-02");
-    await press(app, LIST, tent.id, "release");
+    expect((await releaseHold(api, hold)).status).toBe(200);
     expect((await app.get(reserved)).html).toContain(empty);
-    expect(await historyOf(app, tent.id)).toEqual([
-      ["Status changed", "Reserved", "Available"],
-      ["Status changed", "Available", "Reserved"],
-      ["Added", "—", "B1"],
-    ]);
+    expect(await historyOf(app, tent.id)).toEqual([["Added", "—", "B1"]]);
+  });
+
+  it("keeps a held item in the warehouse through damage, repair, loss and return", async () => {
+    const { api, app, tent } = await roomWithTent();
+    await placeHold(api, tent);
+    const reports = ["Report as damaged", "Report as missing"];
+    const held = ["Start maintenance", ...reports];
+    expect((await statusShown(app, LIST, tent.id))[1]).toEqual(held);
+    for (const event of ["check_out", "dispatch_transfer", "retire"] as const) {
+      expect((await moveItem(api, tent.id, event, 1)).status).toBe(409);
+    }
+    const steps = [
+      ["report_damaged", "damaged", ["Start maintenance"]],
+      ["start_maintenance", "maintenance", ["Finish maintenance", ...reports]],
+      ["finish_maintenance", "reserved", held],
+      ["report_missing", "missing", ["Check in"]],
+      ["check_in", "reserved", held],
+    ] as const;
+    for (const [at, [event, status, offered]] of steps.entries()) {
+      const answer = await moveItem(api, tent.id, event, at + 1);
+      expect(savedItem(answer)).toEqual({ ...tent, revision: at + 2, status });
+      expect((await statusShown(app, LIST, tent.id))[1]).toEqual(offered);
+    }
   });
 
   describe("on the page of an item", () => {
+    it("rejects manual reserve and release commands without a status change", async () => {
+      const { app, tent } = await roomWithTent();
+      for (const event of ["reserve", "release"]) {
+        const answer = await followed(
+          app,
+          await press(app, LIST, tent.id, event),
+        );
+        expect(answer.html).toContain(t("stock.item.error.refused"));
+      }
+      expect(await historyOf(app, tent.id)).toEqual([["Added", "—", "B1"]]);
+    });
+
     it("shows the status and one button for each event that it takes", async () => {
       const { api, app, tent } = await roomWithTent();
       const shown = await shownAfterEach(

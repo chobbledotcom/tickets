@@ -90,6 +90,7 @@ export const REFERENCES = {
   sessions: { user_id: "users" },
   site_page_items: { page_id: "site_pages" },
   sms_messages: { attendee_id: "attendees", listing_id: "listings" },
+  stock_holds: { stock_item_id: "stock_items" },
   stock_item_accessories: {
     accessory_item_id: "stock_items",
     parent_item_id: "stock_items",

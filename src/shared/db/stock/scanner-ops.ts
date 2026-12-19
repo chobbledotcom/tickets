@@ -11,11 +11,8 @@ import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { allKitLinksQuery } from "#db/stock/accessories.ts";
 import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
-import {
-  recordMovement,
-  replayStockItemByKeyOn,
-  type StockItem,
-} from "#db/stock/items.ts";
+import { replayStockItemByKeyOn, type StockItem } from "#db/stock/items.ts";
+import { recordMovement } from "#db/stock/movement-writes.ts";
 import {
   capacityItemReads,
   getLocationCapacityMap,

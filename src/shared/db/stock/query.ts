@@ -19,32 +19,27 @@ import {
   notEqual,
   or,
 } from "#db/select/expression.ts";
-import { from } from "#db/select/query.ts";
-import type { Node } from "#db/select/shape.ts";
+import { from, tableNode } from "#db/select/query.ts";
+import type { Node, Query } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import type { RowsStatement } from "#db/sql.ts";
 import {
   allKitLinksQuery,
   kitAccessoryStatusQuery,
+  kitHoldsQuery,
   packedKitLinksQuery,
   STOCK_MEASURE_COLUMNS,
   STOCK_PHYSICAL_COLUMNS,
 } from "#db/stock/accessories.ts";
+import { activeHoldsQuery, liveHoldRows } from "#db/stock/hold-reads.ts";
 import { allItemListingLinksQuery } from "#db/stock/item-listings.ts";
 import { listingChoicesQuery } from "#db/stock/items.ts";
 import type {
   LinkOptionChoice,
   LocationPathRow,
 } from "#db/stock/link-writes.ts";
-import {
-  byId,
-  compact,
-  fieldById,
-  groupToMap,
-  mapById,
-  requiredMapValue,
-} from "#fp";
+import { compact, fieldById, groupToMap, mapById, requiredMapValue } from "#fp";
 import {
   type AttributeFilterGroup,
   facetedAttributeFilterGroups,
@@ -66,11 +61,15 @@ import {
 } from "#shared/stock/filters.ts";
 import { inTreeOrder, locationSubtreeIds } from "#shared/stock/hierarchy.ts";
 import {
+  heldItemIds,
   type KitReadinessKind,
   kitReadinessFor,
+  showStockAvailability,
 } from "#shared/stock/kit-rollup.ts";
 import { STOCK_ITEM_ON_HAND_STATUSES } from "#shared/stock/machines.ts";
 import { wireLocationCapacity } from "#shared/stock/wire.ts";
+import { todayDateInTz } from "#shared/timezone.ts";
+import type { DateString } from "#shared/validation/date-string.ts";
 
 /** Parse stock item filter query params using the site's current Attributes flag. */
 export const parseStockRequestFilters = (request: Request) =>
@@ -162,35 +161,52 @@ const linkedToListing = (
           .values((link) => link.stockItemId),
       );
 
-/** The stock items that the SQL part of the filters keeps, with no columns
- *  chosen yet. */
-const matchingStockItems = (filters: StockItemFilterState) =>
-  from(tables.stock_items)
-    .where((item) =>
-      compact<Condition>([
-        filters.quantity === "on_hand" ? onHandStock(item) : null,
-        filters.statuses.length > 0
-          ? among(item.status, filters.statuses)
-          : null,
-        filters.itemKind !== null
-          ? equal(item.itemKind, filters.itemKind)
-          : null,
-        filters.trackingMode !== null
-          ? equal(item.trackingMode, filters.trackingMode)
-          : null,
-        filters.minWeightG !== null
-          ? atLeast(item.weightG, filters.minWeightG)
-          : null,
-        filters.maxWeightG !== null
-          ? atMost(item.weightG, filters.maxWeightG)
-          : null,
-        measuredSqlConditions(item, filters.measured),
-        linkedToListing(item, filters.listingId),
-      ]),
-    )
-    .sortedBy("id");
+/** Reserved includes a damaged or missing item that still has a hold. */
+const statusMatches = (
+  item: Node<"stock_items">,
+  statuses: StockItemFilterState["statuses"],
+  today: DateString,
+) =>
+  statuses.length === 0
+    ? null
+    : or(
+        among(item.status, statuses),
+        statuses.includes("reserved") &&
+          liveHoldRows(today)
+            .as("reservedHold")
+            .where({ stockItemId: item.id })
+            .exists(),
+      );
 
-type MatchingStockItems = ReturnType<typeof matchingStockItems>;
+const matchingStockItems = (
+  filters: StockItemFilterState,
+  today: DateString,
+) => {
+  const item = tableNode(tables.stock_items, tables.stock_items.singular);
+  const conditions = compact<Condition>([
+    filters.quantity === "on_hand" ? onHandStock(item) : null,
+    statusMatches(item, filters.statuses, today),
+    filters.itemKind !== null ? equal(item.itemKind, filters.itemKind) : null,
+    filters.trackingMode !== null
+      ? equal(item.trackingMode, filters.trackingMode)
+      : null,
+    filters.minWeightG !== null
+      ? atLeast(item.weightG, filters.minWeightG)
+      : null,
+    filters.maxWeightG !== null
+      ? atMost(item.weightG, filters.maxWeightG)
+      : null,
+    measuredSqlConditions(item, filters.measured),
+    linkedToListing(item, filters.listingId),
+  ]);
+  const rows = from(tables.stock_items).where(() => conditions);
+  return {
+    ids: conditions.length === 0 ? undefined : rows.values((row) => row.id),
+    items: rows.sortedBy("id"),
+  };
+};
+
+type MatchingStockItems = Query<Node<"stock_items">>;
 
 /** Every column of an item. The API list sends the whole record. */
 export const wholeStockItems = (matching: MatchingStockItems) =>
@@ -248,38 +264,40 @@ export const getStockFilterChoices = async (): Promise<
   return { listings, locations: locationChoices(locations) };
 };
 
-type StockReads = {
+type StockReads<Item> = {
+  readonly columns: (matching: MatchingStockItems) => RowsStatement<Item>;
   readonly includeKitReadiness: boolean;
   readonly includeListMeta?: boolean;
   readonly includeSummary?: boolean;
 };
 
-/** The list needs all six reads. Labels and API requests can omit the tail. */
+/** Labels and API requests can omit the tail. */
 const filterReads = <Item>(
-  items: RowsStatement<Item>,
+  filters: StockItemFilterState,
   {
+    columns,
     includeListMeta = true,
     includeKitReadiness,
     includeSummary = true,
-  }: StockReads,
+  }: StockReads<Item>,
 ) => {
-  const locations = filterLocationsQuery();
-  if (!includeListMeta && !includeKitReadiness && !includeSummary) {
-    return [items, locations] as const;
-  }
-  const links = allKitLinksQuery();
-  if (!includeListMeta && !includeKitReadiness)
-    return [items, locations, links] as const;
-  const parts = kitAccessoryStatusQuery();
-  if (!includeListMeta) return [items, locations, links, parts] as const;
-  return [
-    items,
-    locations,
-    links,
-    parts,
-    listingChoicesQuery(),
-    allItemListingLinksQuery(),
+  const today = todayDateInTz(settingsRead.timezone);
+  const { ids, items } = matchingStockItems(filters, today);
+  const base = [
+    columns(items),
+    filterLocationsQuery(),
+    includeKitReadiness && ids !== undefined
+      ? kitHoldsQuery(today, ids)
+      : activeHoldsQuery(today, ids),
   ] as const;
+  if (!includeListMeta && !includeKitReadiness && !includeSummary) {
+    return base;
+  }
+  const links = [...base, allKitLinksQuery()] as const;
+  if (!includeListMeta && !includeKitReadiness) return links;
+  const parts = [...links, kitAccessoryStatusQuery()] as const;
+  if (!includeListMeta) return parts;
+  return [...parts, listingChoicesQuery(), allItemListingLinksQuery()] as const;
 };
 
 const loadAttributeState = async (
@@ -309,18 +327,14 @@ const loadAttributeState = async (
  *  return the filtered rows together with their calculated summary. */
 export const queryFilteredStockItems = async <Item extends FilterableStockItem>(
   filters: StockItemFilterState,
-  options: StockReads & {
-    readonly columns: (matching: MatchingStockItems) => RowsStatement<Item>;
-  },
+  options: StockReads<Item>,
 ): Promise<FilteredStockItemsResult<Item>> => {
   const needListMeta = options.includeListMeta ?? true;
-  const reads = filterReads(
-    options.columns(matchingStockItems(filters)),
-    options,
-  );
+  const reads = filterReads(filters, options);
   const [
     sqlItems,
     locations,
+    holds,
     kitLinks = [],
     kitAccessories = [],
     listings = [],
@@ -332,15 +346,17 @@ export const queryFilteredStockItems = async <Item extends FilterableStockItem>(
     filters.locationId,
     filters.includeSublocations,
   );
+  const heldIds = heldItemIds(holds);
   const kitReadinessByItem = options.includeKitReadiness
     ? kitReadinessFor(
-        byId(kitAccessories),
+        mapById(showStockAvailability(heldIds))(kitAccessories),
         kitLinks,
         settingsRead.warehouseReservedReady,
       )(sqlItems)
     : new Map<number, KitReadinessKind>();
 
   const candidates = applyStockItemFilters(sqlItems, filters, {
+    heldIds,
     kitReadinessByItem,
     listingItemIds: null,
     locationIds,

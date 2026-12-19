@@ -4,6 +4,7 @@ import { t } from "#i18n";
 import { listRows } from "#test/blackbox/record-pages.ts";
 import { addListing, openApi } from "#test/blackbox/seed.ts";
 import { formToken, loggedIn } from "#test/blackbox/settings.ts";
+import { placeHold } from "#test/blackbox/stock/holds.ts";
 import {
   addBulkItem,
   addItem,
@@ -147,11 +148,12 @@ describeWithEnv("blackbox > listing Stock tab", { db: true }, () => {
       stockItemId: String(tent.id),
     });
     expect(linkedSecond.status).toBe(302);
+    await placeHold(room.api, cables);
     const afterSecond = await room.app.get(linkedSecond.location ?? "");
     const rows = await listRows(room.app, stockTabUrl);
     expect(rows.map((row) => row.slice(0, 5))).toEqual([
       ["TENT-01", "Bell Tent", "Available", "B1", "1"],
-      ["CBL-01", "Stage Cables", "Available", "B1", "10000"],
+      ["CBL-01", "Stage Cables", "Reserved", "B1", "10000"],
     ]);
     expect(afterSecond.html).not.toContain(`action="${stockTabUrl}"`);
 

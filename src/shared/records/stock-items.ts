@@ -22,6 +22,7 @@ import {
   STOCK_ACCESSORY_FAILURE_STATUS,
   type StockAccessoryFailure,
 } from "#shared/stock/accessories.ts";
+import type { StockHoldError } from "#shared/stock/holds.ts";
 import {
   STOCK_ITEM_LISTING_FAILURE_STATUS,
   type StockItemListingFailure,
@@ -36,6 +37,19 @@ import {
 export const stockItemRefusals = stockRefusals<StockItemFailure>(
   "stock.item.error",
   STOCK_ITEM_FAILURE_STATUS,
+);
+
+export const stockHoldRefusals = stockRefusals<StockHoldError>(
+  "stock.hold.error",
+  {
+    hold_invalid: 400,
+    hold_missing: 404,
+    hold_unavailable: 409,
+    idempotency_conflict: 409,
+    item_missing: 404,
+    stale: 409,
+    warehouse_disabled: 403,
+  },
 );
 
 /** The answers of a kit accessory link command that writes nothing. */

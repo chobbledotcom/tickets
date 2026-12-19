@@ -1,5 +1,6 @@
 /** JSON body parsing and validation helpers for CRUD API modules. */
 
+import { mapValues } from "@std/collections/map-values";
 import * as v from "valibot";
 import { isNotNullish } from "#fp";
 import { apiErrorResponse } from "#routes/api/cors.ts";
@@ -184,19 +185,19 @@ export const parseArray =
 
 /** Parse one write body with the schema the resource table declares, so the
  *  server, the client, and the docs read one shape. The first valibot issue
- *  carries the wire message the caller answers. Valibot names a missing object
- *  key itself. Every declared key is present before the parse, so a missing
- *  required field answers with the message its schema declares. */
+ *  carries the wire message the caller answers. Fill missing keys so each
+ *  field supplies its own message. Keep extra keys for strict schemas to refuse. */
 export const parseApiBody = <Schema extends v.GenericSchema>(
   schema: Schema,
   body: Record<string, unknown>,
 ): Result<v.InferOutput<Schema>> => {
   const entries = objectEntries(schema);
-  const supplied =
-    entries === null
-      ? body
-      : Object.fromEntries(Object.keys(entries).map((key) => [key, body[key]]));
-  const parsed = v.safeParse(schema, supplied);
+  const declared =
+    entries === null ? body : mapValues(entries, (_, key) => body[key]);
+  const parsed = v.safeParse(
+    schema,
+    schema.type === "strict_object" ? { ...body, ...declared } : declared,
+  );
   return parsed.success
     ? okResult(parsed.output)
     : errorResult(parsed.issues[0].message);

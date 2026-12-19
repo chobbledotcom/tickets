@@ -15,6 +15,7 @@ import {
   formatDatetimeInTz,
   formatDatetimeShortInTz,
   localToUtc,
+  todayDateInTz,
   todayInTz,
   utcToZoned,
 } from "#shared/timezone.ts";
@@ -22,7 +23,6 @@ import {
   type DateString,
   IsoDateSchema,
   parseDateString,
-  parseDateStringOrThrow,
 } from "#shared/validation/date-string.ts";
 import { parseOrNull } from "#shared/validation/parse.ts";
 import { clampDurationDays, type Listing, type SortableListing } from "#types";
@@ -119,10 +119,7 @@ interface BookingWindow {
 
 /** Compute bookable date range for a daily listing */
 const bookableRange = (listing: SortableListing): BookingWindow => {
-  const today = parseDateStringOrThrow(
-    todayInTz(settingsRead.timezone),
-    "the configured timezone's clock",
-  );
+  const today = todayDateInTz(settingsRead.timezone);
   const start = addDays(today, listing.minimumDaysBefore);
   const maxDays =
     listing.maximumDaysAfter === 0 ? MAX_FUTURE_DAYS : listing.maximumDaysAfter;

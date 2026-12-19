@@ -53,7 +53,7 @@ const parseBodyJson = async (
  *  verb, before anything is sent. A schema the table does not declare leaves
  *  the body to the server's own validation. */
 const validatedBody = async (
-  command: Extract<ParsedCommand, { kind: "write" }>,
+  command: Extract<ParsedCommand, { kind: "custom" | "write" }>,
   schema: v.GenericSchema | undefined,
   readStdin: () => Promise<string>,
 ): Promise<unknown | undefined> => {
@@ -67,7 +67,7 @@ const validatedBody = async (
   if (schema === undefined) return raw;
   return parseOrThrow(
     schema,
-    raw ?? {},
+    raw === undefined ? {} : raw,
     (issues) =>
       new CliError(
         "validation",
@@ -89,6 +89,11 @@ const execute = async (
   if (command.kind === "read") {
     return adminApiGet(transport, command.entry, command.id);
   }
+  const body = await validatedBody(
+    command,
+    bodySchemaFor(command.entry, command),
+    deps.readStdin,
+  );
   if (command.kind === "custom") {
     return adminApiCustomRoute(
       transport,
@@ -96,13 +101,9 @@ const execute = async (
       command.routeKey,
       command.id,
       command.query,
+      body,
     );
   }
-  const body = await validatedBody(
-    command,
-    bodySchemaFor(command.entry, command),
-    deps.readStdin,
-  );
   if (command.child) {
     return adminApiChildCall(
       transport,

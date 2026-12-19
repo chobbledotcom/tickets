@@ -16,9 +16,11 @@ import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import {
   allKitLinksQuery,
+  kitHoldsQuery,
   kitItemChoicesQuery,
   kitMembersOf,
 } from "#db/stock/accessories.ts";
+import { liveHoldRows } from "#db/stock/hold-reads.ts";
 import type { StockItem } from "#db/stock/items.ts";
 import { capacityReads, onHandStock } from "#db/stock/query.ts";
 import { byId, requiredMapValue } from "#fp";
@@ -27,9 +29,14 @@ import {
   locationCapacities,
 } from "#shared/stock/calculators.ts";
 import { codeOf, parentPathOf } from "#shared/stock/hierarchy.ts";
-import { type KitRollup, kitRollupFor } from "#shared/stock/kit-rollup.ts";
+import { effectiveStockStatus } from "#shared/stock/holds.ts";
 import {
-  STOCK_ITEM_MACHINE,
+  type KitRollup,
+  kitAvailability,
+  kitRollupFor,
+} from "#shared/stock/kit-rollup.ts";
+import {
+  allowedItemEvents,
   STOCK_LOCATION_MACHINE,
   type StockItemEvent,
   type StockLocationEvent,
@@ -40,6 +47,7 @@ import type {
   InspectedAccessory,
   InspectedAttribute,
 } from "#shared/stock/wire.ts";
+import { todayDateInTz } from "#shared/timezone.ts";
 
 type StockLocationRow = DecodedRowOf<"stock_locations">;
 
@@ -88,11 +96,12 @@ const NO_ATTRIBUTES: ListingAttributesById = new Map();
 const inspectStockItem = async (
   id: number,
 ): Promise<InspectedStockItem | null> => {
-  const [itemRows, locations, links, kitItems] = await readBatch([
+  const [itemRows, locations, links, physicalItems, holds] = await readBatch([
     itemRecords.byId(id).everyColumn(),
     from(tables.stock_locations).pick("id", "name", "path", "status"),
     allKitLinksQuery(),
     kitItemChoicesQuery(),
+    kitHoldsQuery(todayDateInTz(settingsRead.timezone), id),
   ]);
   const stored = itemRows[0];
   if (stored === undefined) return null;
@@ -106,6 +115,9 @@ const inspectStockItem = async (
       optionText: option.text,
     })),
   );
+  const kitItems = kitAvailability(physicalItems, holds);
+  const items = byId(kitItems);
+  const { held, status } = requiredMapValue(items, id);
   const { accessories } = kitMembersOf(links, kitItems, locations, id);
   return {
     accessories: accessories.map((acc) =>
@@ -120,15 +132,19 @@ const inspectStockItem = async (
         "status",
       ]),
     ),
-    allowedEvents: STOCK_ITEM_MACHINE.eventsFrom(stored.status),
+    allowedEvents: allowedItemEvents(stored.status, held === true),
     attributes: options.map((option) =>
       pick(option, ["attributeName", "optionText"]),
     ),
-    item: { ...stored, attributeOptionIds: options.map((option) => option.id) },
+    item: {
+      ...stored,
+      attributeOptionIds: options.map((option) => option.id),
+      status,
+    },
     kind: "stock_item",
     kitRollup: kitRollupFor(
       id,
-      byId(kitItems),
+      items,
       links,
       settingsRead.warehouseReservedReady,
     ),
@@ -139,20 +155,22 @@ const inspectStockItem = async (
 const inspectStockLocation = async (
   id: number,
 ): Promise<InspectedStockLocation | null> => {
+  const holds = liveHoldRows(todayDateInTz(settingsRead.timezone));
   const [locationRows, binItems, optionRows, ...capacityRows] = await readBatch(
     [
       recordsOf(tables.stock_locations).byId(id).everyColumn(),
       from(tables.stock_items)
         .where((item) => and(equal(item.locationId, id), onHandStock(item)))
-        .pick(
-          "id",
-          "locationId",
-          "name",
-          "quantity",
-          "revision",
-          "sku",
-          "status",
-        ),
+        .select((item) => ({
+          held: holds.where({ stockItemId: item.id }).exists(),
+          id: item.id,
+          locationId: item.locationId,
+          name: item.name,
+          quantity: item.quantity,
+          revision: item.revision,
+          sku: item.sku,
+          status: item.status,
+        })),
       from(tables.attribute_option_links)
         .where((link) =>
           and(
@@ -175,7 +193,11 @@ const inspectStockLocation = async (
     ),
     expectedItems: binItems
       .toSorted((a, b) => a.sku.localeCompare(b.sku))
-      .map((item) => ({ ...item, locationPath: location.path })),
+      .map(({ held, ...item }) => ({
+        ...item,
+        locationPath: location.path,
+        status: effectiveStockStatus(item.status, held),
+      })),
     kind: "stock_location",
     location: {
       ...location,

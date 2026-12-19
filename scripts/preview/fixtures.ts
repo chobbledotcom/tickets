@@ -390,6 +390,11 @@ export const PREVIEW_STOCK_ITEMS = [
 export type PreviewItemSku =
   (typeof PREVIEW_STOCK_ITEMS)[number]["body"]["sku"];
 
+export const PREVIEW_HOLD = {
+  heldFor: "Choir rehearsal",
+  sku: "MIC-01",
+} as const satisfies { heldFor: string; sku: PreviewItemSku };
+
 export type PreviewStockListing = {
   readonly itemSku: PreviewItemSku;
   readonly listingName: PreviewListingName;

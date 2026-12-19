@@ -1,7 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { lazyRef } from "#fp";
 import {
   AdminApiError,
   type AdminApiResponse,
@@ -19,6 +18,7 @@ import {
   ADMIN_API_RESOURCES,
   type AdminApiResource,
 } from "#shared/admin-api-resources.ts";
+import { recordingTransport } from "#test-utils/cli-table.ts";
 
 const ATTRIBUTE = {
   id: 3,
@@ -155,34 +155,22 @@ describe("admin api client", () => {
     expect(answer).toEqual({ status: "ok" });
   });
 
-  it("a custom route sends the table's method, substituted id, and body", async () => {
-    const [getSent, setSent] = lazyRef<{
-      body?: unknown;
-      method: string;
-      path: string;
-    } | null>(() => null);
-    const transport: AdminApiTransport = (options) => {
-      setSent({
-        body: options.body,
-        method: options.method,
-        path: options.path,
-      });
-      return Promise.resolve({ data: { status: "inactive" }, status: 200 });
-    };
-    const answer = await adminApiCustomRoute(
-      transport,
-      ADMIN_API_RESOURCES["stock-items"],
-      "transition",
-      5,
-      {},
-      { event: "reserve", revision: 1 },
-    );
-    expect(getSent()).toEqual({
-      body: { event: "reserve", revision: 1 },
-      method: "POST",
-      path: "/api/admin/stock-items/5/transition",
-    });
-    expect(answer).toEqual({ status: "inactive" });
+  it("sends a custom write and rejects a malformed success response", async () => {
+    const { requests, transport } = recordingTransport({ status: "inactive" });
+    const body = { event: "check_out", revision: 1 } as const;
+    await expect(
+      adminApiCustomRoute(
+        transport,
+        ADMIN_API_RESOURCES["stock-items"],
+        "transition",
+        5,
+        {},
+        body,
+      ),
+    ).rejects.toThrow(AdminApiSchemaError);
+    expect(requests).toEqual([
+      { body, method: "POST", path: "/api/admin/stock-items/5/transition" },
+    ]);
   });
 
   it("an unknown custom route throws instead of building a path", async () => {

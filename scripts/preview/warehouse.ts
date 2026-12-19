@@ -8,6 +8,7 @@
 import * as v from "valibot";
 import { mapSequential, requiredMapValue } from "#fp";
 import {
+  PREVIEW_HOLD,
   PREVIEW_STOCK_ACCESSORIES,
   PREVIEW_STOCK_ATTRIBUTE,
   PREVIEW_STOCK_ITEMS,
@@ -26,9 +27,11 @@ import {
   adminApiChildCreate,
   adminApiCustomRoute,
   type adminApiList,
+  adminApiWrite,
 } from "#shared/admin-api-client.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import { stockItemApi } from "#shared/admin-api-stock.ts";
+import { stockHoldApi, stockItemApi } from "#shared/admin-api-stock.ts";
+import { addDays } from "#shared/dates.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireSuccess } from "#shared/result.ts";
 import type {
@@ -36,6 +39,7 @@ import type {
   StoredStatus,
 } from "#shared/stock/status-machine.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
+import { todayDateInTz } from "#shared/timezone.ts";
 
 const LOCATIONS = ADMIN_API_RESOURCES["stock-locations"];
 const ITEMS = ADMIN_API_RESOURCES["stock-items"];
@@ -105,6 +109,10 @@ const pendingLines = (noun: string, key: string) => ({
   kept: warehouseRecordLine(noun, key, false, null),
 });
 
+/** Reserved is an available item with a live hold, not a physical move. */
+const physicalStatus = (status: string) =>
+  status === "reserved" ? "available" : status;
+
 const field =
   <Key extends string>(key: Key) =>
   <Value>(row: Readonly<Record<Key, Value>>): Value =>
@@ -165,7 +173,7 @@ const stockKindFor =
           const actual = ensured.row.status;
           const expected = planStatusTrail(machine, events).status;
           return Promise.resolve(
-            actual === expected
+            physicalStatus(actual) === expected
               ? ensured.line
               : keptStatusLine(noun, key, actual, expected),
           );
@@ -395,6 +403,20 @@ export const ensureWarehouse = async ({
   // A retry keeps existing statuses, so finish the moves before any link can fail.
   const itemLines = await itemApi.transition(items);
   const locationLines = await locationApi.transition(locations);
+  // A later deploy must not replace a hold that the operator released.
+  const { ensured } = requireValue(
+    items.find(({ key }) => key === PREVIEW_HOLD.sku),
+    `Missing stock item ${PREVIEW_HOLD.sku}`,
+  );
+  if (ensured.created) {
+    await adminApiWrite(transport, stockHoldApi, "create", undefined, {
+      held_for: PREVIEW_HOLD.heldFor,
+      idempotency_key: `preview-hold-${ensured.id}`,
+      last_day: addDays(todayDateInTz("UTC"), 7),
+      revision: ensured.row.revision,
+      stock_item_id: ensured.id,
+    });
+  }
   const itemIdBySku = idByKey(items);
   const retiredItemIds = new Set(
     items

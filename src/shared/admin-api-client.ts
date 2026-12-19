@@ -316,8 +316,7 @@ export const adminApiChildCreate = async <
 /** One server-side custom route: the table's method, subpath, and id param.
  *  A filter route can send query parameters (`external_id`, `link_type`). A
  *  write route can send a JSON body. A route whose subpath has no id param
- *  takes no id. The table declares no response schema for a custom route, so
- *  the answer passes through unvalidated. */
+ *  takes no id. Check the response when the route declares its schema. */
 export const adminApiCustomRoute = async <E extends AdminApiResource>(
   transport: AdminApiTransport,
   entry: E,
@@ -342,7 +341,7 @@ export const adminApiCustomRoute = async <E extends AdminApiResource>(
     `:${adminApiIdParam(entry.label, entry.idParam)}`,
     String(id),
   );
-  return request(transport, entry.path, v.unknown(), {
+  return request(transport, entry.path, route.responseSchema ?? v.unknown(), {
     body,
     method: route.method,
     path: `/api/admin/${entry.path}/${subpath}${

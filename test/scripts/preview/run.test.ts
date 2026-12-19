@@ -359,14 +359,14 @@ describe("runPreview", () => {
       const move = await createSiteClient(url, site.send).json(
         "POST",
         `/api/admin/stock-items/${speaker.id}/transition`,
-        { event: "reserve", revision: 1 },
+        { event: "report_missing", revision: 1 },
       );
       expect(move.status).toBe(200);
       expect(await runPreview(io)).toBe(0);
       const differences = [
         ["Location WH1/A/B01", "active", "full"],
         ["Location WH1/Q01", "active", "quarantine"],
-        ["Stock item PA-01", "reserved", "checked_out"],
+        ["Stock item PA-01", "missing", "checked_out"],
         ["Stock item AMP-01", "available", "maintenance"],
         ["Stock item STND-01", "available", "in_transit"],
       ];
@@ -378,9 +378,9 @@ describe("runPreview", () => {
         ),
       );
       expect(site.transitions).toEqual([
-        { event: "reserve", id: speaker.id, kind: "item" },
+        { event: "report_missing", id: speaker.id, kind: "item" },
       ]);
-      expect(speaker).toMatchObject({ revision: 2, status: "reserved" });
+      expect(speaker).toMatchObject({ revision: 2, status: "missing" });
 
       // A retired record cannot open again, so the warning names the delete.
       const bench = site.locations.find(({ code }) => code === "Q01")!;
@@ -426,7 +426,7 @@ describe("runPreview", () => {
         "Warning: Kit link PA-01 -> CBL-XLR skipped while a stock item is retired.",
       );
       expect(site.transitions).toEqual([
-        { event: "reserve", id: speaker.id, kind: "item" },
+        { event: "report_missing", id: speaker.id, kind: "item" },
         { event: "retire", id: bench.id, kind: "location" },
         { event: "retire", id: cables.id, kind: "item" },
       ]);

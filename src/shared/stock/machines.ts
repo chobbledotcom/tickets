@@ -66,6 +66,18 @@ export const STOCK_LOCATION_MACHINE = statusMachine({
   what: "stock location",
 });
 
+const MOVES_BLOCKED_BY_HOLD = {
+  check_out: "checked_out",
+  dispatch_transfer: "in_transit",
+  retire: "retired",
+} as const;
+
+const HELD_ITEM_MOVES = {
+  report_damaged: "damaged",
+  report_missing: "missing",
+  start_maintenance: "maintenance",
+} as const;
+
 /** The machine of a stock item. `retired` takes no event: a retired item is
  *  deleted, not used again. `deletable` says that an operator can delete the
  *  item. `movable` says that the item is in the warehouse, so an operator
@@ -74,8 +86,6 @@ export const STOCK_LOCATION_MACHINE = statusMachine({
 export const STOCK_ITEM_MACHINE = statusMachine({
   atlasId: "stock_items",
   eventIds: [
-    "reserve",
-    "release",
     "check_out",
     "check_in",
     "dispatch_transfer",
@@ -94,15 +104,7 @@ export const STOCK_ITEM_MACHINE = statusMachine({
     outOfUse: false,
   },
   moves: {
-    available: {
-      check_out: "checked_out",
-      dispatch_transfer: "in_transit",
-      report_damaged: "damaged",
-      report_missing: "missing",
-      reserve: "reserved",
-      retire: "retired",
-      start_maintenance: "maintenance",
-    },
+    available: { ...HELD_ITEM_MOVES, ...MOVES_BLOCKED_BY_HOLD },
     checked_out: {
       check_in: "available",
       report_damaged: "damaged",
@@ -122,13 +124,7 @@ export const STOCK_ITEM_MACHINE = statusMachine({
       retire: "retired",
     },
     missing: { check_in: "available", retire: "retired" },
-    reserved: {
-      check_out: "checked_out",
-      dispatch_transfer: "in_transit",
-      release: "available",
-      report_damaged: "damaged",
-      report_missing: "missing",
-    },
+    reserved: HELD_ITEM_MOVES,
     retired: {},
   },
   start: "available",
@@ -178,6 +174,19 @@ export type StockItemStatus = v.InferOutput<typeof StockItemStatusSchema>;
 export type StockItemEvent = v.InferOutput<
   typeof STOCK_ITEM_MACHINE.EventSchema
 >;
+
+export const itemEventBlockedByHold = (event: StockItemEvent): boolean =>
+  Object.hasOwn(MOVES_BLOCKED_BY_HOLD, event);
+
+export const allowedItemEvents = (
+  status: StockItemStatus,
+  held: boolean,
+): readonly StockItemEvent[] => {
+  const events = STOCK_ITEM_MACHINE.eventsFrom(status);
+  return held
+    ? events.filter((event) => !itemEventBlockedByHold(event))
+    : events;
+};
 
 const STAFF_ONLY_ITEM_EVENTS: readonly StockItemEvent[] = ["retire"];
 

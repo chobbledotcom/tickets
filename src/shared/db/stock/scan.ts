@@ -12,9 +12,11 @@ import { type Expr, equal, notEqual } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { type TableHandle, tables } from "#db/select/tables.ts";
+import { stockHeld } from "#db/stock/attribute-snapshot.ts";
 import { compact, isNullish } from "#fp";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { locationPathKey } from "#shared/stock/hierarchy.ts";
+import { effectiveStockStatus } from "#shared/stock/holds.ts";
 import {
   parseWarehouseScanInput,
   type ResolvedWarehouseScan,
@@ -32,6 +34,7 @@ type ScanRow<Kind extends StockTargetKind> = Omit<
   StockScanIdentity,
   "scanUrl"
 > & {
+  readonly held: boolean | 0;
   readonly status: Extract<
     ResolvedWarehouseScan,
     { readonly kind: Kind }
@@ -44,20 +47,23 @@ const toResolvedScan =
     isNullish(row)
       ? null
       : ({
-          ...pick(row, ["code", "id", "name", "scanToken", "status"]),
+          ...pick(row, ["code", "id", "name", "scanToken"]),
           kind,
           path: `${STOCK_TARGETS[kind].basePath}/${row.id}`,
           scanUrl: stockScanUrl(getEffectiveDomain(), kind, row.scanToken),
+          status: effectiveStockStatus(row.status, Boolean(row.held)),
         } as ResolvedWarehouseScan);
 
 const scanRowSelection =
   <Name extends "stock_items" | "stock_locations">(
+    kind: StockTargetKind,
     codeOf: (row: Node<Name>) => Expr<string>,
   ) =>
   (row: Node<Name>) => {
     const common = row as StockScanNode;
     return {
       code: codeOf(row),
+      held: stockHeld(kind, common.id),
       id: common.id,
       name: common.name,
       scanToken: common.scanToken,
@@ -102,7 +108,7 @@ const tokenScanner = <
     ): Promise<ResolvedWarehouseScan | null> =>
       toResolvedScan(kind)(
         (await readOneRow(
-          match(scanTokenIndex).select(scanRowSelection(codeOf)),
+          match(scanTokenIndex).select(scanRowSelection(kind, codeOf)),
         )) as ScanRow<Kind> | null,
       ),
   };
@@ -158,11 +164,11 @@ const findStockRecordsByKey = async (
     from(tables.stock_items)
       .where({ skuIndex })
       .limit(1)
-      .select(scanRowSelection((row) => row.sku)),
+      .select(scanRowSelection("stock_item", (row) => row.sku)),
     from(tables.stock_locations)
       .where({ pathIndex })
       .limit(1)
-      .select(scanRowSelection((row) => row.path)),
+      .select(scanRowSelection("stock_location", (row) => row.path)),
   ]);
   return compact([
     toResolvedScan("stock_item")(items[0] as ScanRow<"stock_item"> | undefined),

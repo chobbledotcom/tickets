@@ -8,6 +8,7 @@ const model = {
     "scripts/verify-models/subscriptions/environment.ts",
     "src/shared/db/stock/accessories.ts",
     "src/shared/db/stock/items.ts",
+    "src/shared/db/stock/movement-writes.ts",
     "src/shared/db/stock/revision-writes.ts",
     "src/shared/stock/accessories.ts",
     "src/shared/stock/items.ts",
@@ -18,7 +19,7 @@ const model = {
   ],
   controls: [
     ["a stale command that returns a missing item", "step", "staleCheckInData"],
-    ["a retired item that returns to use", "step", "releasedRetiredData"],
+    ["a retired item that returns to use", "step", "checkedInRetiredData"],
     ["a delete of an item in use", "step", "deletedInUseData"],
     ["a status change with no history", "step", "moveWithoutHistoryData"],
     ["a move of an item that is checked out", "step", "checkedOutMoveData"],

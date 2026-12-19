@@ -1,7 +1,10 @@
 // effects: pure
 import { dateRange } from "#shared/dates.ts";
 import { epochMsToTzDate } from "#shared/timezone.ts";
-import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
+import {
+  type DateString,
+  parseDateStringOrThrow,
+} from "#shared/validation/date-string.ts";
 import {
   type DatePickerDate,
   selectableDates,
@@ -10,14 +13,10 @@ import {
 /** Build the selectable Money days covered by stored activity. */
 export const pickerDatesFromBounds = (
   bounds: { minMs: number; maxMs: number } | null,
-  today: string,
+  today: DateString,
   tz: string,
 ): DatePickerDate[] => {
   if (!bounds) return [];
-  const brandedToday = parseDateStringOrThrow(
-    today,
-    "the configured timezone's clock",
-  );
   const startDay = parseDateStringOrThrow(
     epochMsToTzDate(bounds.minMs, tz),
     "a picker bound date",
@@ -26,6 +25,6 @@ export const pickerDatesFromBounds = (
     epochMsToTzDate(bounds.maxMs, tz),
     "a picker bound date",
   );
-  const endDay = latest > brandedToday ? latest : brandedToday;
+  const endDay = latest > today ? latest : today;
   return selectableDates(dateRange(startDay, endDay));
 };

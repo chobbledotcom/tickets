@@ -4,6 +4,7 @@
  */
 
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { stockHoldApi, stockItemApi } from "#shared/admin-api-stock.ts";
 import { generateQrSvg } from "#shared/qr.ts";
 import {
   DEFAULT_LABEL_PRESET,
@@ -66,7 +67,6 @@ const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] =>
           "dispatch_transfer",
           "report_damaged",
           "report_missing",
-          "reserve",
           "retire",
           "start_maintenance",
         ],
@@ -107,9 +107,54 @@ const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] =>
     ),
   ]);
 
+const hold = {
+  first_day: "2099-06-12",
+  held_for: "Alice",
+  id: 7,
+  last_day: "2099-06-14",
+  outcome: "open",
+  quantity: WAREHOUSE_DOC_FIXTURES.item.quantity,
+  revision: 1,
+  stock_item_id: WAREHOUSE_DOC_FIXTURES.item.id,
+} as const;
+
+const holdDoc = customRouteDoc(stockHoldApi.path);
+const holdDocs = (view: DocsView) =>
+  shownFor(view)(stockHoldApi, [
+    holdDoc(
+      {
+        bodySchema: stockHoldApi.createBodySchema,
+        method: "POST",
+        responseSchema: stockHoldApi.createResponseSchema,
+        subpath: "",
+      },
+      "Hold the whole item or batch from today through last_day (YYYY-MM-DD) in the site time zone. Send the item revision. A new hold returns 201. An exact retry returns 200 with the saved hold. The outcome stays open after last_day unless you released the hold. Use the live holds list to check availability. A different request with the same key returns 409.",
+      { hold, replayed: false },
+      {
+        held_for: hold.held_for,
+        idempotency_key: "hold-tents-alice-01",
+        last_day: hold.last_day,
+        revision: WAREHOUSE_DOC_FIXTURES.item.revision,
+        stock_item_id: hold.stock_item_id,
+      },
+    ),
+    customRouteDoc(ADMIN_API_RESOURCES["stock-items"].path)(
+      stockItemApi.custom.holds,
+      "List live holds for a stock item.",
+      { holds: [hold] },
+    ),
+    holdDoc(
+      stockHoldApi.custom.release,
+      "Release a live hold. Send the hold revision, not the item revision.",
+      { hold: { ...hold, outcome: "released", revision: 2 } },
+      { revision: hold.revision, stock_item_id: hold.stock_item_id },
+    ),
+  ]);
+
 /** All warehouse endpoints (stock items, stock locations, scan, labels, and settings). */
 export const warehouseDocs = (view: DocsView): EndpointDoc[] => [
   ...stockItemDocs(view),
+  ...holdDocs(view),
   ...stockLocationDocs(view),
   ...warehouseEndpointDocs(view),
 ];

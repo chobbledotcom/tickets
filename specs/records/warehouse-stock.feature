@@ -38,17 +38,18 @@ Feature: The owner keeps stock in the warehouse
     change, with its old and new values.
 
     @case:warehouse.status-moves-record-history
-    Scenario: The owner reserves a speaker, puts it away and checks it out
+    Scenario: The owner puts away a speaker on hold and releases it before check-out
       Given the owner adds stock named "PA Speaker" with SKU "PA-01" to "B1"
       And the owner creates a warehouse bin named "B2"
-      When the owner changes the status of "PA Speaker" with "Reserve"
-      And the owner puts away "PA-01" in "B2" with the warehouse scanner
+      When the owner places a hold on "PA Speaker" for "Ada"
+      Then Overview shows "PA Speaker" with SKU "PA-01" in "B1" as "Reserved"
+      When the owner puts away "PA-01" in "B2" with the warehouse scanner
+      And the owner releases the hold on "PA Speaker" for "Ada"
       And the owner changes the status of "PA Speaker" with "Check out"
       Then Overview shows "PA Speaker" with SKU "PA-01" in "B2" as "Checked out"
       And History shows these changes, newest first:
-        | Status changed | Reserved  | Checked out |
+        | Status changed | Available | Checked out |
         | Moved          | B1        | B2          |
-        | Status changed | Available | Reserved    |
         | Added          | —         | B1          |
 
   @rule:warehouse.item-kit-accessories
@@ -119,7 +120,7 @@ Feature: The owner keeps stock in the warehouse
       Given the owner adds stock named "PA Speaker" with SKU "PA-01" to "B1"
       And the owner adds stock named "Vocal Mic" with SKU "MIC-01" to "B1"
       And the owner attaches "Vocal Mic" as required to "PA Speaker"
-      And the owner changes the status of "Vocal Mic" with "Reserve"
+      And the owner places a hold on "Vocal Mic" for "Ada"
       When the owner filters the stock list by kit state "Not ready"
       Then the filtered stock list shows "PA Speaker"
       When the owner turns on reserved items counting as ready in Warehouse settings

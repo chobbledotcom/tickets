@@ -12,12 +12,18 @@ import {
 } from "#shared/stock/wire.ts";
 import { createSessionApi } from "#test/blackbox/api.ts";
 import { inProcess } from "#test/blackbox/driver.ts";
+import { listRows } from "#test/blackbox/record-pages.ts";
 import { openApi } from "#test/blackbox/seed.ts";
 import { formToken, loggedIn } from "#test/blackbox/settings.ts";
+import { placeHold, releaseHold } from "#test/blackbox/stock/holds.ts";
 import {
+  addBulkItem,
   addItem,
   itemBody,
+  LIST,
   moveItem,
+  PATH,
+  savedItem,
   stockRoom,
 } from "#test/blackbox/stock/items.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -25,6 +31,52 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestManagerSession } from "#test-utils/session.ts";
 
 describeWithEnv("blackbox > warehouse settings", { db: true }, () => {
+  it("finds each hold on the list and label sheet without hiding physical damage", async () => {
+    const room = await stockRoom();
+    const { api, app } = room;
+    const tent = await addItem(api, itemBody(room));
+    const cables = await addBulkItem(room);
+    const hold = await placeHold(api, cables);
+    const reserved = "?status=reserved";
+    const labels = async () =>
+      (await app.get(`/admin/stock/labels${reserved}`)).html;
+    const sheet = await labels();
+    expect(sheet).toContain(cables.sku);
+    expect(sheet).not.toContain(tent.sku);
+    expect((await api.get(`${PATH}?status=available`)).body).toMatchObject({
+      "stock-items": [tent],
+    });
+    expect(
+      (await api.get(`${PATH}${reserved}&quantity=on_hand`)).body,
+    ).toMatchObject({
+      "stock-items": [{ ...cables, status: "reserved" }],
+      summary: { item_count: 1, total_quantity: 12 },
+    });
+    const detail = () => api.get(`${PATH}/${cables.id}`);
+    expect(savedItem(await detail())).toEqual({
+      ...cables,
+      status: "reserved",
+    });
+
+    await placeHold(api, tent);
+    expect(
+      (await moveItem(api, tent.id, "report_damaged", tent.revision)).status,
+    ).toBe(200);
+    const rows = await listRows(app, LIST + reserved);
+    expect(rows.map(([sku, , , status]) => [sku, status])).toEqual([
+      [tent.sku, "Damaged"],
+      [cables.sku, "Reserved"],
+    ]);
+    expect((await api.get(`${PATH}?status=damaged`)).body).toMatchObject({
+      "stock-items": [{ sku: tent.sku, status: "damaged" }],
+    });
+    expect((await releaseHold(api, hold)).status).toBe(200);
+    expect(savedItem(await detail())).toEqual(cables);
+    const afterRelease = await labels();
+    expect(afterRelease).toContain(tent.sku);
+    expect(afterRelease).not.toContain(cables.sku);
+  });
+
   it("gates and persists warehouse settings across HTML and JSON API, and updates kit readiness", async () => {
     const appOff = await loggedIn();
     const offKey = await openApi(appOff, "WarehouseOff");
@@ -118,7 +170,7 @@ describeWithEnv("blackbox > warehouse settings", { db: true }, () => {
         width_mm: 200,
       }),
     );
-    await moveItem(room.api, mic.id, "reserve", mic.revision);
+    await placeHold(room.api, mic);
     expect(
       (
         await room.api.post(
@@ -217,6 +269,11 @@ describeWithEnv("blackbox > warehouse settings", { db: true }, () => {
         (accReady.body as { kit_summary: unknown }).kit_summary,
       ).readiness.kind,
     ).toBe("complete");
+    const kitList = async (kind: string) =>
+      (await room.api.get(`${PATH}?kit_state=${kind}&q=SPK`)).body;
+    expect(await kitList("complete")).toMatchObject({
+      "stock-items": [speaker],
+    });
 
     const putOff = await room.api.put("/api/admin/warehouse/settings", {
       reserved_ready_for_kit: false,
@@ -224,6 +281,27 @@ describeWithEnv("blackbox > warehouse settings", { db: true }, () => {
     expect(putOff.status).toBe(200);
     expect(v.parse(WarehouseSettingsResponseSchema, putOff.body)).toEqual({
       warehouse_settings: { reserved_ready_for_kit: false },
+    });
+    expect(await kitList("incomplete")).toMatchObject({
+      "stock-items": [speaker],
+    });
+    expect(await kitList("complete")).toMatchObject({ "stock-items": [] });
+    const sheet = await room.app.get(
+      "/admin/stock/labels?kit_state=incomplete",
+    );
+    expect(sheet.html).toContain(speaker.sku);
+    expect(
+      (await moveItem(room.api, mic.id, "start_maintenance", mic.revision))
+        .status,
+    ).toBe(200);
+    const inRepair = await room.api.get(`${PATH}/${speaker.id}/accessories`);
+    expect(inRepair.body).toMatchObject({
+      kit_summary: {
+        readiness: {
+          blocking: [{ sku: mic.sku, status: "maintenance" }],
+          reserved_count: 1,
+        },
+      },
     });
   });
 });

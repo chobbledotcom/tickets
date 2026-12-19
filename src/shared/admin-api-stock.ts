@@ -24,6 +24,12 @@ import {
   UpdateAccessoryBodySchema,
 } from "#shared/stock/accessories.ts";
 import {
+  CreateStockHoldBodySchema,
+  ReleaseStockHoldBodySchema,
+  StockHoldRowSchema,
+} from "#shared/stock/hold-wire.ts";
+import { StockHoldErrorSchema } from "#shared/stock/holds.ts";
+import {
   AttachItemListingBodySchema,
   StockItemListingRowSchema,
   UpdateItemListingBodySchema,
@@ -283,6 +289,36 @@ export const WarehouseInspectResponseSchema = inspectResponseSchema(
   StockLocationRowSchema,
 );
 
+const holdResponse = v.object({ hold: StockHoldRowSchema });
+const holdCreated = v.object({
+  ...holdResponse.entries,
+  replayed: v.boolean(),
+});
+const holdConflict = v.object({
+  code: StockHoldErrorSchema,
+  error: v.string(),
+});
+
+export const stockHoldApi = {
+  createBodySchema: CreateStockHoldBodySchema,
+  createConflictSchema: holdConflict,
+  createResponseSchema: holdCreated,
+  custom: {
+    release: {
+      bodySchema: ReleaseStockHoldBodySchema,
+      conflictSchema: holdConflict,
+      method: "POST",
+      responseSchema: holdResponse,
+      subpath: ":holdId/release",
+    },
+  },
+  feature: STOCK_SYSTEM.feature,
+  label: "Hold",
+  path: "stock-holds",
+  serves: { create: true },
+  singleSchema: holdCreated,
+} as const;
+
 export const stockItemApi = {
   ...itemResource.api,
   children: {
@@ -311,6 +347,11 @@ export const stockItemApi = {
         parents: v.array(StockItemAccessoryRowSchema),
       }),
       subpath: `:${STOCK_SYSTEM.targets.stock_item.idParam}/accessories`,
+    },
+    holds: {
+      method: "GET",
+      responseSchema: v.object({ holds: v.array(StockHoldRowSchema) }),
+      subpath: `:${STOCK_SYSTEM.targets.stock_item.idParam}/holds`,
     },
     listings: {
       method: "GET",
@@ -348,6 +389,7 @@ const warehouseGetRoute = <Schema extends v.GenericSchema>(
 
 /** The stock resources share their machine, path, and request declarations. */
 export const stockApiResources = {
+  [stockHoldApi.path]: stockHoldApi,
   [STOCK_SYSTEM.targets.stock_item.apiPath]: {
     ...stockItemApi,
     ...resourceTableRow(

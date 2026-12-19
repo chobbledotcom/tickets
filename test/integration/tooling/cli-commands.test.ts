@@ -56,6 +56,7 @@ describe("CLI describe", () => {
       "service-events",
       "settings",
       "site-pages",
+      "stock-holds",
       "stock-items",
       "stock-locations",
       "warehouse",
