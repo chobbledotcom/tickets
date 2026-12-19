@@ -8,7 +8,7 @@ import {
   ITEM_INSPECT,
   LOC_INSPECT,
   makeQrImage,
-  pageHtml,
+  openStockScanner,
   routeFetch,
   SCAN_B2,
   SCAN_EXTRA,
@@ -27,7 +27,6 @@ describe("ui > client > stock-scanner", () => {
   afterEach(() => dom.cleanup());
 
   it("covers inspect (item & location), ambiguity picker, quick status button, and initial ?q= auto-scan", async () => {
-    dom.installDom(pageHtml("SPK-1"));
     using _fetch = stubFetch(
       routeFetch([
         ["/warehouse/scan?q=SPK-1", () => Response.json(SCAN_SPK)],
@@ -70,7 +69,7 @@ describe("ui > client > stock-scanner", () => {
       ]),
     );
 
-    const mod = await import("#src/ui/client/stock-scanner.ts");
+    await openStockScanner(dom, "SPK-1");
     await drain();
     const panel = document.getElementById("stock-scanner-panel")!;
     expect(panel.textContent).toContain("SPK-1 — Speaker");
@@ -98,14 +97,9 @@ describe("ui > client > stock-scanner", () => {
     expect(document.getElementById("stock-scanner-status")!.textContent).toBe(
       "Not found",
     );
-
-    dom.installDom("<div></div>");
-    mod.initStockScanner();
   });
 
   it("handles putaway overload confirmation (reusing idempotency key), network retry, status mode, audit reconciliation, and camera lifecycle", async () => {
-    dom.installDom(pageHtml("", false));
-    const mod = await import("#src/ui/client/stock-scanner.ts");
     const moveKeys: string[] = [];
     const mockState = { failNextScan: true, moveAttempt: 0 };
 
@@ -161,7 +155,7 @@ describe("ui > client > stock-scanner", () => {
       location: { id: 5, name: "Bin C5", path: "C5", status: "active" },
     });
 
-    using _fetch = stubFetch(
+    using requests = stubFetch(
       routeFetch(
         [
           [
@@ -211,7 +205,7 @@ describe("ui > client > stock-scanner", () => {
       ),
     );
 
-    mod.initStockScanner();
+    await openStockScanner(dom, "", false);
 
     document
       .querySelector<HTMLButtonElement>('[data-scan-mode="putaway"]')!
@@ -265,10 +259,15 @@ describe("ui > client > stock-scanner", () => {
     await submitCode("RETRY");
     await submitCode("SPK-1");
     await submitCode("EXTRA-1");
-    document
-      .querySelector<HTMLButtonElement>('[data-audit-move="99"]')!
-      .click();
+    const moveHere = document.querySelector<HTMLButtonElement>(
+      '[data-audit-move="99"]',
+    )!;
+    moveHere.click();
+    moveHere.click();
     await drain();
+    expect(
+      requests.calls.filter(({ args }) => String(args[0]).endsWith("/99/move")),
+    ).toHaveLength(1);
     document
       .querySelector<HTMLButtonElement>('[data-audit-missing="11"]')!
       .click();
@@ -306,8 +305,6 @@ describe("ui > client > stock-scanner", () => {
   });
 
   it("handles empty scans, stale responses, retries across modes, overload cancel, non-overload errors, and live QR camera decode", async () => {
-    dom.installDom(pageHtml("", false));
-    const mod = await import("#src/ui/client/stock-scanner.ts");
     const flags = {
       failInspectItem: true,
       failInspectLoc: true,
@@ -399,7 +396,7 @@ describe("ui > client > stock-scanner", () => {
       ),
     );
 
-    mod.initStockScanner();
+    await openStockScanner(dom, "", false);
     const status = document.getElementById("stock-scanner-status")!;
     const panel = document.getElementById("stock-scanner-panel")!;
 
@@ -407,7 +404,7 @@ describe("ui > client > stock-scanner", () => {
     await submitCode("NONERR");
     expect(status.textContent).toBe("pageError");
     await submitCode("SERVER500");
-    expect(status.textContent).toBe("networkError");
+    expect(status.textContent).toBe("serverError");
 
     // Stale in-flight scan is discarded once a newer scan runs.
     const slowPromise = submitCode("SLOW");
@@ -456,7 +453,7 @@ describe("ui > client > stock-scanner", () => {
     // single-assignment-ignore: trigger one-shot inspect failure in status mode
     flags.failInspectItem = true;
     await submitCode("SPK-1");
-    expect(status.textContent).toBe("networkError");
+    expect(status.textContent).toBe("serverError");
     document.querySelector<HTMLButtonElement>("[data-scanner-retry]")!.click();
     await drain();
 
@@ -478,6 +475,9 @@ describe("ui > client > stock-scanner", () => {
     await drain();
     await new Promise((r) => setTimeout(r, 15));
     expect(status.textContent).toBe("pageError");
+    expect(
+      document.getElementById("stock-scanner-retry-bar")!.textContent,
+    ).toBe("retryAction");
     document
       .querySelector<HTMLButtonElement>('[data-scan-mode="putaway"]')!
       .click();

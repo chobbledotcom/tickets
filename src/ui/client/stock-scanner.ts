@@ -8,7 +8,7 @@
 
 import { mapValues } from "@std/collections/map-values";
 import * as v from "valibot";
-import { recordCell } from "#shared/fp-cells.ts";
+import { recordCell, stateCell } from "#shared/fp-cells.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   STOCK_SCAN_MODES,
@@ -24,9 +24,9 @@ import {
   requiredAttribute,
   requiredById,
   requiredChild,
+  setButtonBusy,
   setValue,
 } from "#src/ui/client/dom.ts";
-import { createRequestGate } from "#src/ui/client/lifecycle.ts";
 import {
   bindCameraStart,
   startQrCamera,
@@ -71,8 +71,84 @@ const readButtonCommand = (btn: HTMLButtonElement, idAttr: string) =>
     sku: requiredAttribute(btn, "data-item-sku"),
   });
 
+type ScannerPage = Omit<ScannerContext, "isCurrent" | "offerRetry">;
+type ActionSource = HTMLButtonElement | string;
+type ScannerAction = (ctx: ScannerContext) => Promise<void>;
+
+/** One scan or button owns the page until it ends or another action replaces it. */
+const scannerActions = (
+  page: ScannerPage,
+  retryBar: HTMLElement,
+  status: HTMLElement,
+) => {
+  const active = stateCell<{ source: ActionSource } | null>(null);
+  const pendingRetry = stateCell<(() => Promise<void>) | null>(null);
+  const release = () => {
+    const source = active.get()?.source;
+    if (typeof source === "object") setButtonBusy(source, false);
+    active.write(null);
+  };
+  const clearRetry = () => {
+    pendingRetry.write(null);
+    retryBar.replaceChildren();
+    retryBar.classList.add("hidden");
+    status.replaceChildren();
+    status.classList.add("hidden");
+  };
+  const reset = () => {
+    release();
+    clearRetry();
+    page.ambiguousEl.classList.add("hidden");
+    page.ambiguousEl.replaceChildren();
+  };
+  const start = async (source: ActionSource, run: ScannerAction) => {
+    if (active.get()?.source === source) return;
+    reset();
+    const action = active.write({ source });
+    if (typeof source !== "string") setButtonBusy(source, true);
+    const isCurrent = () => active.get() === action;
+    const attempt = async (step: () => Promise<void>) => {
+      await step();
+      if (isCurrent() && pendingRetry.get() === null) release();
+    };
+    const offerRetry: ScannerContext["offerRetry"] = (step, reason) => {
+      pendingRetry.write(() => attempt(step));
+      retryBar.replaceChildren(
+        actionButton(
+          page.wording.word("retryAction"),
+          { "data-scanner-retry": "1" },
+          "btn",
+        ),
+      );
+      retryBar.classList.remove("hidden");
+      page.say(page.wording.word(reason), "error");
+    };
+    await attempt(() => run({ ...page, isCurrent, offerRetry }));
+  };
+  clickDelegate<HTMLButtonElement>("[data-scanner-retry]", () => {
+    const retry = requireValue(
+      pendingRetry.get(),
+      "The scanner has no action to retry.",
+    );
+    clearRetry();
+    void retry();
+  })();
+  const scan = async (raw: string) => {
+    const code = raw.trim();
+    if (code !== "") await start(code, (ctx) => scanRawInput(ctx, code));
+  };
+  const onWrite = (
+    selector: string,
+    run: (ctx: ScannerContext, button: HTMLButtonElement) => Promise<void>,
+  ) =>
+    clickDelegate<HTMLButtonElement>(selector, (button) => {
+      void start(button, (ctx) => run(ctx, button));
+    })();
+  return { onWrite, reset, scan };
+};
+
 const wireDelegatedActions = (
-  ctx: ScannerContext,
+  { onWrite, scan }: ReturnType<typeof scannerActions>,
   setMode: (mode: StockScanMode) => void,
 ): void => {
   clickDelegate<HTMLButtonElement>("[data-scan-mode]", (btn) => {
@@ -82,35 +158,27 @@ const wireDelegatedActions = (
   })();
 
   clickDelegate<HTMLButtonElement>("[data-pick-scan]", (btn) => {
-    void scanRawInput(ctx, requiredAttribute(btn, "data-pick-scan"));
+    void scan(requiredAttribute(btn, "data-pick-scan"));
   })();
 
-  clickDelegate<HTMLButtonElement>("[data-scanner-retry]", () => {
-    void requireValue(
-      ctx.state.get().pendingRetry,
-      "retry button clicked without pending retry",
-    )();
-  })();
-
-  clickDelegate<HTMLButtonElement>("[data-inspect-event]", (btn) => {
+  onWrite("[data-inspect-event]", (ctx, btn) => {
     const event = requiredAttribute(btn, "data-inspect-event");
     const base = readButtonCommand(btn, "data-item-id");
-    void runTransition(ctx, { ...base, event }, () => {
-      void inspectAndShow(ctx, "stock_item", base.itemId);
-    });
-  })();
+    return runTransition(ctx, { ...base, event }, () =>
+      inspectAndShow(ctx, "stock_item", base.itemId),
+    );
+  });
 
-  clickDelegate<HTMLButtonElement>("[data-audit-move]", (btn) => {
+  onWrite("[data-audit-move]", (ctx, btn) => {
     const loc = requireValue(
       ctx.state.get().auditLocation,
       "audit move button clicked without active audit location",
     );
     const base = readButtonCommand(btn, "data-audit-move");
-    void runMove(
+    return runMove(
       ctx,
       {
         ...base,
-        allowOverload: false,
         includeAccessories: false,
         locationId: loc.id,
         locationPath: loc.path,
@@ -124,11 +192,11 @@ const wireDelegatedActions = (
         ctx.renderAudit();
       },
     );
-  })();
+  });
 
-  clickDelegate<HTMLButtonElement>("[data-audit-missing]", (btn) => {
+  onWrite("[data-audit-missing]", (ctx, btn) => {
     const base = readButtonCommand(btn, "data-audit-missing");
-    void runTransition(ctx, { ...base, event: "report_missing" }, () => {
+    return runTransition(ctx, { ...base, event: "report_missing" }, () => {
       ctx.state.patch((current) => ({
         auditExpected: current.auditExpected.filter(
           (item) => item.id !== base.itemId,
@@ -136,7 +204,7 @@ const wireDelegatedActions = (
       }));
       ctx.renderAudit();
     });
-  })();
+  });
 };
 
 /* jscpd:ignore-start -- static data, not code */
@@ -208,79 +276,58 @@ export const initStockScanner = (): void => {
     auditScanned: [],
     cameraLoop: null,
     mode: "inspect",
-    pendingRetry: null,
     putawayTarget: null,
   });
-  const requestGate = createRequestGate();
 
   const say = (text: string, type: StatusType): void => {
     paintStatus(statusEl, "manual-checkin-status", text, type);
   };
 
-  const ctx: ScannerContext = {
+  const page: ScannerPage = {
     ambiguousEl,
     auditClearBtn,
     auditTargetEl,
     canEdit: requiredAttribute(root, "data-can-edit") === "true",
-    clearAmbiguous: () => {
-      ambiguousEl.classList.add("hidden");
-      ambiguousEl.replaceChildren();
-    },
-    clearRetry: () => {
-      state.patch({ pendingRetry: null });
-      retryBar.classList.add("hidden");
-      retryBar.replaceChildren();
-    },
     csrfToken: metaCsrfToken(),
     eventSelect,
     includeAccessoriesEl,
-    isCurrent: requestGate.isCurrent,
-    nextSeq: requestGate.next,
-    offerRetry: (retry) => {
-      state.patch({ pendingRetry: retry });
-      retryBar.replaceChildren(
-        actionButton(
-          wording.word("retryAction"),
-          { "data-scanner-retry": "1" },
-          "btn",
-        ),
-      );
-      retryBar.classList.remove("hidden");
-      say(wording.word("networkError"), "error");
-    },
     panelEl,
     putawayClearBtn,
     putawayTargetEl,
-    renderAudit: () => renderActiveAudit(ctx),
+    renderAudit: () => renderActiveAudit(page),
     say,
     state,
     wording,
   };
 
+  const actions = scannerActions(page, retryBar, statusEl);
+  const resetPending = () => {
+    actions.reset();
+    state.get().cameraLoop?.resetLastCode();
+  };
+
   const setMode = (nextMode: StockScanMode): void => {
     state.patch({ mode: nextMode });
-    ctx.nextSeq();
-    ctx.clearRetry();
-    ctx.clearAmbiguous();
-    state.get().cameraLoop?.resetLastCode();
+    resetPending();
     syncModeTabs(root, nextMode);
     putawayBar.classList.toggle("hidden", nextMode !== "putaway");
     statusBar.classList.toggle("hidden", nextMode !== "status");
     auditBar.classList.toggle("hidden", nextMode !== "audit");
-    if (nextMode === "audit") ctx.renderAudit();
+    if (nextMode === "audit") page.renderAudit();
     else panelEl.replaceChildren();
   };
 
-  wireDelegatedActions(ctx, setMode);
+  wireDelegatedActions(actions, setMode);
 
   putawayClearBtn.addEventListener("click", () => {
+    resetPending();
     state.patch({ putawayTarget: null });
     putawayTargetEl.textContent = wording.word("putawayNeedLocation");
     putawayClearBtn.classList.add("hidden");
-    state.get().cameraLoop?.resetLastCode();
   });
 
   auditClearBtn.addEventListener("click", () => {
+    resetPending();
     state.patch({
       auditExpected: [],
       auditLocation: null,
@@ -289,14 +336,13 @@ export const initStockScanner = (): void => {
     auditTargetEl.textContent = wording.word("auditNeedLocation");
     auditClearBtn.classList.add("hidden");
     panelEl.replaceChildren();
-    state.get().cameraLoop?.resetLastCode();
   });
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const raw = input.value;
     setValue(input, "");
-    void scanRawInput(ctx, raw);
+    void actions.scan(raw);
   });
 
   const stopCamera = (): void => {
@@ -320,8 +366,8 @@ export const initStockScanner = (): void => {
       stopBtn.classList.remove("hidden");
       state.patch({
         cameraLoop: startQrCamera(video, {
-          onCode: (code) => scanRawInput(ctx, code),
-          onError: () => say(wording.word("pageError"), "error"),
+          onCode: actions.scan,
+          onError: say.bind(null, wording.word("pageError"), "error"),
         }),
       });
     },
@@ -330,7 +376,7 @@ export const initStockScanner = (): void => {
   });
 
   const initialQuery = requiredAttribute(root, "data-initial-query").trim();
-  if (initialQuery !== "") void scanRawInput(ctx, initialQuery);
+  if (initialQuery !== "") void actions.scan(initialQuery);
 };
 
 initStockScanner();

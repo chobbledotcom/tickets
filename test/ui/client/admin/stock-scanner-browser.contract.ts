@@ -7,6 +7,39 @@ import {
 } from "#test-utils/browser-contract.ts";
 
 describeWithBrowser("the warehouse QR scanner", { db: true }, (contract) => {
+  it("retries a saved status change after the reply breaks", async () => {
+    const room = await stockRoom();
+    const item = await addItem(room.api, itemBody(room));
+    await contract.withPage(async (page) => {
+      const path = `**/api/admin/stock-items/${item.id}/transition`;
+      await page.route(path, async (route) => {
+        const response = await route.fetch();
+        expect(response.status()).toBe(200);
+        await route.fulfill({ body: "{", contentType: "application/json" });
+      });
+      await page.goto(`/admin/stock/scanner?q=${item.sku}`);
+      const checkout = page.locator('[data-inspect-event="check_out"]');
+      await checkout.click();
+      const retry = page.getByRole("button", { name: "Try again" });
+      await retry.waitFor();
+      await page.unroute(path);
+      expect(await checkout.isEnabled()).toBe(false);
+      expect(await page.locator("#stock-scanner-status").innerText()).toContain(
+        "The scanner could not read the reply.",
+      );
+      await retry.click();
+      await page
+        .getByText(`${item.sku} was already moved to Checked out.`)
+        .waitFor();
+      expect(await retry.count()).toBe(0);
+      expect(
+        (await room.api.get(`/api/admin/stock-items/${item.id}`)).body,
+      ).toMatchObject({
+        item: { revision: item.revision + 1, status: "checked_out" },
+      });
+    });
+  });
+
   it("inspects items, moves with overload confirmation, changes status, and audits a bin", async () => {
     const room = await stockRoom();
     const bin2Res = await room.api.post("/api/admin/stock-locations", {

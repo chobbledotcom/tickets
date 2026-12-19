@@ -19,7 +19,6 @@ import {
   loadInspect,
   parseConflict,
   parseOkOrSayError,
-  requestJson,
   runMove,
   runTransition,
   type ScannerContext,
@@ -129,7 +128,6 @@ const handlePutawayScan = locationFirstMode({
       ctx,
       {
         ...itemCommandOf(data.item),
-        allowOverload: false,
         includeAccessories: ctx.includeAccessoriesEl.checked,
         locationId: target.id,
         locationPath: target.path,
@@ -219,19 +217,16 @@ const MODE_HANDLERS: Record<
 
 const parseAmbiguousScan = parseConflict(WarehouseScanConflictSchema);
 
-/** Resolve raw input via `/api/admin/warehouse/scan` and dispatch to the active mode. */
+/** Resolve one code and dispatch to the active mode. */
 export const scanRawInput = async (
   ctx: ScannerContext,
-  raw: string,
+  code: string,
 ): Promise<void> => {
-  const trimmed = raw.trim();
-  if (trimmed === "") return;
-  ctx.clearAmbiguous();
   const res = await sendTracked(
     ctx,
-    () => requestJson(`${SCAN_API}?q=${encodeURIComponent(trimmed)}`),
-    // recursion-ignore: user-triggered retry button callback
-    () => scanRawInput(ctx, trimmed),
+    `${SCAN_API}?q=${encodeURIComponent(code)}`,
+    // recursion-ignore: only the operator can retry
+    () => scanRawInput(ctx, code),
   );
   if (res === null) return;
   const conflict = parseAmbiguousScan(res);
@@ -245,7 +240,9 @@ export const scanRawInput = async (
   }
 };
 
-export const renderActiveAudit = (ctx: ScannerContext): void => {
+export const renderActiveAudit = (
+  ctx: Pick<ScannerContext, "state" | "panelEl" | "wording">,
+): void => {
   const { auditExpected, auditLocation, auditScanned } = ctx.state.get();
   if (auditLocation === null) return;
   renderAuditPanel(

@@ -3,7 +3,7 @@
 import { encode } from "uqr";
 import { STOCK_SCANNER_WORDS } from "#shared/stock/scanner.ts";
 import type { FetchResponder } from "#test-utils/fetch-stub.ts";
-import { fireEvent } from "#test-utils/happy-dom.ts";
+import { type DomInstaller, fireEvent } from "#test-utils/happy-dom.ts";
 
 /** The labels that the tests read. Every other word shows its own name. */
 const LABELS: Record<string, string> = {
@@ -222,7 +222,7 @@ export const LOC_INSPECT = (id = 2, path = "B2") => ({
   },
 });
 
-export const pageHtml = (initialQuery = "", canEdit = true): string => `
+const pageHtml = (initialQuery: string, canEdit: boolean): string => `
   <meta name="csrf-token" content="csrf-123" />
   <div id="stock-scanner-root"
        data-can-edit="${canEdit ? "true" : "false"}"
@@ -263,6 +263,18 @@ export const pageHtml = (initialQuery = "", canEdit = true): string => `
     </div>
   </div>
 `;
+
+/** Import before the page exists so each test starts the scanner once. */
+export const openStockScanner = async (
+  dom: DomInstaller,
+  initialQuery = "",
+  canEdit = true,
+): Promise<void> => {
+  dom.installDom("");
+  const { initStockScanner } = await import("#src/ui/client/stock-scanner.ts");
+  dom.installDom(pageHtml(initialQuery, canEdit));
+  initStockScanner();
+};
 
 export const drain = async (): Promise<void> => {
   for (const _hop of Array.from({ length: 30 })) await Promise.resolve();
