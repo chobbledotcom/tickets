@@ -24,7 +24,7 @@ import {
   API_SINGLE_EXAMPLE_JSON,
 } from "#shared/api-example.ts";
 import { type EndpointDoc, json } from "./endpoint-doc.ts";
-import { type ExtraField, extraFieldDocs } from "./field-docs.ts";
+import { byKey, type FieldDocRow, type ValueForm } from "./field-docs.ts";
 import { CATEGORY_DOCS } from "./records.ts";
 
 /** The add-on offered under the example package's "Tent Pitch" member. A member
@@ -60,8 +60,17 @@ const PACKAGE_BOOK_CHILDREN_EXAMPLE = v.parse(PackageChildrenSchema, [
 ]);
 
 /** The field rows of a public booking body. A booking has no update. */
-const bookingFields = (fields: Record<string, ExtraField>) =>
-  extraFieldDocs(fields).create;
+const bookingFields = (
+  fields: Readonly<Record<string, { required?: boolean; value: ValueForm }>>,
+): FieldDocRow[] =>
+  byKey(
+    Object.entries(fields).map(([key, field]) => ({
+      defaultJson: null,
+      key,
+      required: field.required === true,
+      value: field.value,
+    })),
+  );
 
 const PUBLIC_CATEGORY_CHILD = {
   description: "Watercolour and sketching sessions.",
