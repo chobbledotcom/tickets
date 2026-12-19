@@ -114,7 +114,7 @@ export const wholeCount = (
   min: number,
   max: number | undefined,
   message?: FieldMessage,
-) => {
+): v.GenericSchema<number> => {
   const count = integerAtLeast(min, message);
   return max === undefined ? count : v.pipe(count, v.maxValue(max, message));
 };
