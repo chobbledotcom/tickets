@@ -11,6 +11,7 @@ import {
 } from "#templates/admin/aggregate-owners.tsx";
 import {
   buildStatDetailRows,
+  type CheckInLine,
   getCheckedInStats,
   sumQuantity,
 } from "#templates/admin/detail-rows.tsx";
@@ -32,12 +33,7 @@ import {
   toLinkedItemOptions,
 } from "#templates/components/linked-items.tsx";
 import { PageRegions } from "#templates/components/page-structure.tsx";
-import {
-  type Attendee,
-  type Group,
-  hasTicketQuantity,
-  type ListingWithCount,
-} from "#types";
+import { type Group, hasTicketQuantity, type ListingWithCount } from "#types";
 
 const totalAttendeeCount = sumOf(
   (listing: ListingWithCount) => listing.attendeeCount,
@@ -49,7 +45,7 @@ const totalTicketCount = sumOf(
 /** The listing totals summed over the group, against its attendee rows. */
 const groupAggregateSnapshot = (
   listings: ListingWithCount[],
-  attendees: Attendee[],
+  attendees: CheckInLine[],
 ): ListingAggregateRecalculation => ({
   bookedQuantity: {
     current: totalAttendeeCount(listings),
@@ -66,7 +62,7 @@ const GroupAggregateMismatchRow = ({
   attendees,
   listings,
 }: {
-  attendees: Attendee[];
+  attendees: CheckInLine[];
   listings: ListingWithCount[];
 }): JSX.Element | null =>
   AggregateMismatchRow({
@@ -126,7 +122,7 @@ export const GroupOverviewPanel = ({
   group: Group;
   listings: ListingWithCount[];
   ungroupedListings: GroupListingCandidate[];
-  attendees: Attendee[];
+  attendees: CheckInLine[];
   allowedDomain: string;
   hasPaidListing: boolean;
   ledgerHref?: string | undefined;
