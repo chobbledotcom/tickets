@@ -312,7 +312,7 @@ describe("documented admin CRUD endpoints", () => {
     ).map((e: EndpointDoc) => Object.keys(JSON.parse(e.response)));
 
     expect(singleResponses.map((keys) => keys.join(","))).toEqual(
-      "attribute category listing attendees group holiday status event question bookings page source links item notes images accessories,kit_summary,parents listings holds location notes images pool image review".split(
+      "attribute category listing attendees group holiday status event question bookings page source links item notes images accessories,kit_summary,parents listings holds location notes images pool listings image review".split(
         " ",
       ),
     );
