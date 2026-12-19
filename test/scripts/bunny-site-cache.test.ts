@@ -80,8 +80,10 @@ describe("existing Bunny site cache", () => {
         status,
       );
       expect(await configureSiteCache(bunny.io, 66, "apply")).toEqual({
+        canDeploy: false,
         error,
         ok: false,
+        stage: "read",
       });
       expect(bunny.calls()).toEqual([getZone]);
     });

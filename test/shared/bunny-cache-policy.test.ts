@@ -183,8 +183,10 @@ describe("Bunny pull-zone cache policy", () => {
       for (const mode of ["check", "guard", "apply"] as const) {
         const mock = policyTarget(zoneWith(existing, rule));
         expect(await applyPullZoneCachePolicy(mock.target, mode)).toEqual({
+          canDeploy: false,
           error: expect.stringContaining(`active rule "${label}"`),
           ok: false,
+          stage: "conflict",
         });
         expect(mock.rules()).toEqual([]);
         expect(mock.updates()).toEqual([]);
@@ -204,19 +206,22 @@ describe("Bunny pull-zone cache policy", () => {
     it(`refuses ${reason} before any write`, async () => {
       const mock = policyTarget(zoneWith(...rules));
       expect(await applyPullZoneCachePolicy(mock.target, "apply")).toEqual({
+        canDeploy: false,
         error: expect.stringContaining(bypass),
         ok: false,
+        stage: "conflict",
       });
       expect(mock.rules()).toEqual([]);
       expect(mock.updates()).toEqual([]);
     });
   }
 
-  for (const [reason, zone, error] of [
+  for (const [reason, zone, error, stage] of [
     [
       "a forced HTML lifetime when Smart Cache is off",
       { ...zoneWith(), CacheControlMaxAgeOverride: 1 },
       "Pull zone 66 forces an HTML cache lifetime of 1 seconds.",
+      "lifetime",
     ],
     [
       "a disabled rule at a reserved position",
@@ -229,23 +234,28 @@ describe("Bunny pull-zone cache policy", () => {
         ReadOnly: false,
       }),
       'rule "custom-id" uses cache rule position -30',
+      "conflict",
     ],
     [
       "an invalid existing cache key header",
       { ...zoneWith(existing), CacheKeyHeaders: "Accept-Language,X Theme" },
       "Pull zone 66 has an invalid cache key header.",
+      "headers",
     ],
     [
       "a wildcard existing cache key header",
       { ...zoneWith(existing), CacheKeyHeaders: "Accept-Language,*" },
       "Pull zone 66 has an invalid cache key header.",
+      "headers",
     ],
   ] as const) {
     it(`refuses ${reason} before any write`, async () => {
       const mock = policyTarget(zone);
       expect(await applyPullZoneCachePolicy(mock.target, "apply")).toEqual({
+        canDeploy: false,
         error: expect.stringContaining(error),
         ok: false,
+        stage,
       });
       expect(mock.rules()).toEqual([]);
       expect(mock.updates()).toEqual([]);
@@ -359,21 +369,32 @@ describe("Bunny pull-zone cache policy", () => {
 
   it("stops immediately when reading, saving a rule, or updating zone settings fails", async () => {
     const readFailed = policyTarget(zoneWith(), { read: "read failed" });
-    expect(await applyPullZoneCachePolicy(readFailed.target, "apply")).toEqual(
-      errorResult("read failed"),
-    );
+    expect(await applyPullZoneCachePolicy(readFailed.target, "apply")).toEqual({
+      canDeploy: false,
+      error: "read failed",
+      ok: false,
+      stage: "read",
+    });
 
     const ruleFailed = policyTarget(zoneWith(), { rule: "rule failed" });
-    expect(await applyPullZoneCachePolicy(ruleFailed.target, "apply")).toEqual(
-      errorResult("rule failed"),
-    );
+    expect(await applyPullZoneCachePolicy(ruleFailed.target, "apply")).toEqual({
+      canDeploy: false,
+      error: "rule failed",
+      ok: false,
+      stage: "rule",
+    });
     expect(ruleFailed.rules()).toHaveLength(1);
     expect(ruleFailed.updates()).toEqual([]);
 
     const updateFailed = policyTarget(zoneWith(), { update: "update failed" });
     expect(
       await applyPullZoneCachePolicy(updateFailed.target, "apply"),
-    ).toEqual(errorResult("update failed"));
+    ).toEqual({
+      canDeploy: false,
+      error: "update failed",
+      ok: false,
+      stage: "settings",
+    });
     expect(updateFailed.rules()).toHaveLength(6);
     expect(updateFailed.updates()).toHaveLength(1);
   });

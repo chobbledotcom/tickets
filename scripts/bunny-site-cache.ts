@@ -4,7 +4,10 @@ import {
   getScript,
   type PullZoneId,
 } from "#scripts/bunny-api.ts";
-import type { CachePolicyMode } from "#shared/bunny-cache-policy.ts";
+import type {
+  CachePolicyMode,
+  CachePolicyResult,
+} from "#shared/bunny-cache-policy.ts";
 import { configurePullZoneCache } from "#shared/bunny-pull-zone.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { siteBaseUrl } from "#shared/site-address.ts";
@@ -35,4 +38,5 @@ export const configureSiteCache = (
   io: BunnyIo,
   zoneId: number,
   mode: CachePolicyMode,
-): Promise<Result<void>> => configurePullZoneCache(zoneId, mode, clientFor(io));
+): Promise<CachePolicyResult> =>
+  configurePullZoneCache(zoneId, mode, clientFor(io));
