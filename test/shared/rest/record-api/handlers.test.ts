@@ -16,7 +16,6 @@ import {
   type WriteCalls,
   widgetRoutes,
 } from "#test-utils/record-api.ts";
-import type { AdminSession } from "#types";
 
 const newCalls = (): WriteCalls => ({ create: [], remove: [], update: [] });
 
@@ -38,9 +37,13 @@ describeWithEnv("the record API handlers", { db: true }, () => {
     const levels: string[] = [];
     const routes = widgetRoutes({
       hydrate: tagged("hydrated", seen),
-      listExtras: (session) => {
+      response: (session) => {
         levels.push(session.adminLevel);
-        return { total: 2 };
+        const batch = levels.length;
+        return {
+          listExtras: () => ({ total: 2 }),
+          project: (row) => ({ ...row, batch }),
+        };
       },
     });
 
@@ -51,8 +54,8 @@ describeWithEnv("the record API handlers", { db: true }, () => {
       {
         total: 2,
         widgets: [
-          { id: 1, name: "One", tag: "hydrated" },
-          { id: 2, name: "Two", tag: "hydrated" },
+          { batch: 1, id: 1, name: "One", tag: "hydrated" },
+          { batch: 1, id: 2, name: "Two", tag: "hydrated" },
         ],
       },
     ]);
@@ -79,10 +82,12 @@ describeWithEnv("the record API handlers", { db: true }, () => {
     const projected: [Record<string, unknown>, string][] = [];
     const routes = widgetRoutes({
       hydrate: tagged("read", seen),
-      projectResponse: (row, session: AdminSession) => {
-        projected.push([row, session.adminLevel]);
-        return { ...row, projected: true };
-      },
+      response: (session) => ({
+        project: (row) => {
+          projected.push([row, session.adminLevel]);
+          return { ...row, projected: true };
+        },
+      }),
       stripKeys: ["name"],
     });
 

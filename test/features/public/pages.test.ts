@@ -21,7 +21,7 @@ import { mockRequest } from "#test-utils/request.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
 
 /** Save the site button text in the listing defaults blob. */
-const setSiteButtonText = (text: string): Promise<void> =>
+const setSiteButtonText = (text: string): Promise<boolean> =>
   settings.update.listingDefaults({
     ...settings.listingDefaults,
     bookNowText: text,

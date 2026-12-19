@@ -17,15 +17,16 @@ import {
 } from "#db/attendees/atomic-update.ts";
 import { withDecryptedAttendee } from "#routes/admin/attendees-route-helpers.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
-import { ADMIN_API } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
 import { nowIso } from "#shared/now.ts";
 import { newReceiptLegs } from "#shared/receipt-replay.ts";
+import { API_DESTINATIONS } from "#shared/records/api-surfaces.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { answerParsed, apiEntityGate } from "#shared/rest/crud-parsers.ts";
+import { recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { confirmedTaxSavePlanOrNull } from "#shared/tax/save.ts";
-import { toApiAttendee } from "./api-attendees.ts";
+import { attendeeProjection } from "./api-attendees.ts";
 import {
   type AttendeeToUpdate,
   type ParsedApiUpdate,
@@ -89,10 +90,14 @@ const updateFromParsed = async (
     await loadAttendeeToUpdate(attendee.id),
     "Customer vanished after its update",
   );
-  return jsonResponse({ attendee: toApiAttendee(stored.attendee) });
+  return jsonResponse({ attendee: attendeeProjection()(stored.attendee) });
 };
 
-const attendeeGate = apiEntityGate(loadAttendeeToUpdate, "Customer", ADMIN_API);
+const attendeeGate = apiEntityGate(
+  loadAttendeeToUpdate,
+  "Customer",
+  recordJsonPolicy(API_DESTINATIONS.attendees),
+);
 
 /** Handle PUT /api/admin/attendees/:attendeeId. Staff-only, like the create. */
 export const handleUpdateAttendee: RouteHandlerFn = (request, { attendeeId }) =>

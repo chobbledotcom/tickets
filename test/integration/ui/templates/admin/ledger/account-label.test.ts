@@ -21,6 +21,7 @@ import {
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectExcludesAll } from "#test-utils/assertions/absent.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { featureSetting, useSetting } from "#test-utils/settings.ts";
 
 /** The admin page each row-backed money account opens, keyed by the picklist
  *  the account types come from, so a new type must decide its page here. */
@@ -28,7 +29,7 @@ const ROW_ACCOUNT_PAGE: Record<RowAccountType, AdminDestinationId> = {
   attendee: "attendee",
   business_cost: "servicingEdit",
   cost: "listing",
-  modifier: "modifier",
+  modifier: "modifierEdit",
   revenue: "listing",
 };
 
@@ -47,6 +48,7 @@ const ROW_ACCOUNT_ROWS: Record<
 
 describe("money account labels", () => {
   beforeAll(setupAdminPageTest);
+  useSetting(featureSetting("money", "modifiers", "servicing"));
 
   it("names singleton accounts without linking them", () => {
     const html = renderLedger(

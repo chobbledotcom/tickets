@@ -3,8 +3,10 @@ import {
   type AdminApiTransport,
   adminApiChildCreate,
   adminApiList,
+  adminApiListWithSchema,
   adminApiWrite,
 } from "#shared/admin-api-client.ts";
+import { SiteListingsSchema } from "#shared/admin-api-listings-read.ts";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiAttribute,
@@ -192,11 +194,6 @@ const syncAttributeOptions = async (
   };
 };
 
-/** The part of the listing list answer that names the site features. */
-const SiteFeaturesSchema = v.object({
-  features: v.object({ attributes: v.boolean() }),
-});
-
 /** The attribute step of a site that has attributes turned off: nothing is
  *  read or written. Null tells each listing body to leave the selection out. */
 const skipAttributes = (
@@ -367,6 +364,14 @@ const importProduct = async <A extends ImportAction>(
   return { ...afterWrite, filesUpdated: afterWrite.filesUpdated + 1 };
 };
 
+/** The importer must know whether the site accepts attributes. */
+const ImportListingsSchema = v.looseObject({
+  ...SiteListingsSchema.entries,
+  features: v.required(SiteListingsSchema.entries.features.wrapped, [
+    "attributes",
+  ]),
+});
+
 /** One import run against one API client: read the catalog, plan, sync, and
  *  report. Split from the entry point so tests can run it against a stubbed
  *  client. */
@@ -386,9 +391,11 @@ export const runImport = async (
     `${flags.dir}/src/categories`,
     catalog.flatMap(({ product }) => product.categories),
   );
-  const snapshot = await adminApiList(transport, ADMIN_API_RESOURCES.listings);
-  const existing = snapshot.listings;
-  const { features } = v.parse(SiteFeaturesSchema, snapshot);
+  const { features, listings: existing } = await adminApiListWithSchema(
+    transport,
+    ADMIN_API_RESOURCES.listings,
+    ImportListingsSchema,
+  );
   const existingGroups = (
     await adminApiList(transport, ADMIN_API_RESOURCES.groups)
   ).groups;

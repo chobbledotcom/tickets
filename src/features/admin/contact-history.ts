@@ -9,13 +9,12 @@ import { t } from "#i18n";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { type AuthSession, withAuth } from "#routes/auth.ts";
 import { applyFlash } from "#routes/csrf.ts";
-import { htmlResponse, notFoundResponse, redirect } from "#routes/response.ts";
+import { htmlResponse, redirect } from "#routes/response.ts";
 import { formPolicyAt, pageGuardRun } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { readSubmittedMarkdown } from "#shared/forms/submitted-value.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {
   type ContactHistoryFormProps,
@@ -56,7 +55,6 @@ const handleContactHistoryGet: TypedRouteHandler<"GET /admin/history/:hmac"> = (
   { hmac },
 ) =>
   pageGuardRun("/admin/history/:hmac", request, async (session) => {
-    if (isReadOnly()) return notFoundResponse();
     applyFlash(request);
     const record = await getContactRecord(
       fromContactHashParam(hmac),

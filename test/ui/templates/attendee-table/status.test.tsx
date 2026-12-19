@@ -9,6 +9,7 @@ import {
 } from "#templates/attendee-table/status.tsx";
 import type { AttendeeTableOptions } from "#templates/attendee-table/types.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
+import { surfaceCtx } from "#test-utils/admin-surface.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testAttendee } from "#test-utils/factories.ts";
 import type { Attendee } from "#types";
@@ -257,6 +258,16 @@ describe("attendee status cells", () => {
       '<input name="checkIn" type="hidden" value="false">',
     );
     assert(!html.includes("badge-ok"));
+  });
+
+  it("renders the state badge when check-in is blocked by surface mode", () => {
+    const html = renderStatus(
+      { checked_in: 1, id: 18 },
+      { surface: { ...surfaceCtx("owner", true), isUpdating: true } },
+    );
+
+    expect(html).toBe('<span class="badge-ok">Checked in</span>');
+    assert(!html.includes("<form"));
   });
 
   it("throws when a check-in row has no listing", () => {

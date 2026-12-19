@@ -95,6 +95,17 @@ export const enableFeature = async (key: AdminFeatureKey): Promise<void> => {
   await setAdminFeatureEnabled(key, true);
 };
 
+/** Enable one or more admin features in the test DB before each test. Unlike
+ *  `useSetting(featureSetting(...))`, this writes real DB state so tests can
+ *  still toggle additional features on or off through the app. */
+export const useFeatures = (...features: AdminFeatureKey[]): void => {
+  beforeEach(async () => {
+    for (const key of features) {
+      await enableFeature(key);
+    }
+  });
+};
+
 export const setReviewsPageEnabled = (enabled: boolean): Promise<void> =>
   settings.update.reviewsEnabled(enabled);
 

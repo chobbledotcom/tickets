@@ -17,10 +17,11 @@ import {
   getTestSession,
   postFormAs,
 } from "#test-utils/session.ts";
-import { enablePublicSite } from "#test-utils/settings.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 import { bookedQuantity, getAs, postMultipartAs } from "./editor/helpers.ts";
 
 describeWithEnv("server (editor role)", { db: true }, () => {
+  useFeatures("site");
   describe("allowed pages", () => {
     it("editor can open the content pages they own", async () => {
       const { cookie } = await createTestEditorSession();
@@ -88,7 +89,6 @@ describeWithEnv("server (editor role)", { db: true }, () => {
         const response = await getAs(path, cookie);
         expect(response.status, `editor ${label} (${path})`).toBe(200);
       }
-      // The pages CRUD is SITE_FORM-gated, so an editor's POST goes through.
       const created = await postFormAs("/admin/site/pages", cookie, {
         name: "By Editor",
         slug: "by-editor",
@@ -287,13 +287,13 @@ describeWithEnv("server (editor role)", { db: true }, () => {
     // The money columns an editor must never see are proved by the story
     // `@story:access.what-an-editor-can-do`; this keeps the link shape and
     // the absent CSV export, which are not part of that journey.
-    it("listings table links to edit and offers no CSV export", async () => {
+    it("listings table links to the listing page and offers no CSV export", async () => {
       const { cookie } = await createTestEditorSession();
       const listing = await createTestListing();
       const html = await (await getAs("/admin/listings", cookie)).text();
 
-      assertStringIncludes(html, `href="/admin/listing/${listing.id}/edit"`);
-      assert(!html.includes(`href="/admin/listing/${listing.id}"`));
+      assertStringIncludes(html, `href="/admin/listing/${listing.id}"`);
+      assert(!html.includes(`href="/admin/listing/${listing.id}/edit"`));
       assert(!html.includes("/admin/listings/csv"));
     });
 
@@ -318,7 +318,6 @@ describeWithEnv("server (editor role)", { db: true }, () => {
     });
 
     it("nav shows only the editor's reachable sections", async () => {
-      await enablePublicSite();
       const { cookie } = await createTestEditorSession();
       const html = await (await getAs("/admin/listings", cookie)).text();
 

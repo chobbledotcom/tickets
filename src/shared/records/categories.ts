@@ -11,11 +11,8 @@ import {
 } from "#db/categories.ts";
 import { records } from "#db/record-table.ts";
 import { t } from "#i18n";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import {
-  CATEGORY_FIELDS,
-  type CategoryInput,
-} from "#shared/records/category-fields.ts";
+import { apiRecord } from "#shared/records/api-surfaces.ts";
+import type { CategoryInput } from "#shared/records/category-fields.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import {
@@ -47,9 +44,7 @@ const categoryRefusals = {
 export const categoryRecord = defineNamedRowRecord<
   RecordShapeOf<Category, CategoryInput, Category>
 >()({
-  activityName: "Category",
-  api: ADMIN_API_RESOURCES.categories,
-  fields: CATEGORY_FIELDS,
+  ...apiRecord("categories"),
   getAll: getAdminCategories,
   load: records.categories.findPrimary,
   nameLabel: "categories.name_label",
@@ -57,6 +52,5 @@ export const categoryRecord = defineNamedRowRecord<
     Promise.resolve(validateSlug(input.slug)),
   ),
   saveLanding: "category",
-  surface: "categories",
   write: sharedResultWrites(categoryRefusals)(categoryWrites, deleteCategory),
 });

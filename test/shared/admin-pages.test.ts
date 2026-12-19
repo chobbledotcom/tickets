@@ -2,11 +2,7 @@ import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
-  parseEnabledFeatures,
-  setFeatureEnabled,
-} from "#shared/admin-features.ts";
-import {
-  adminLandingPath,
+  adminLandingPathOrNull,
   adminNavigation,
   entityReturnPath,
   readOnlyGetRoutePatterns,
@@ -20,19 +16,10 @@ import type { NavActive } from "#shared/admin-surface/faces.ts";
 import { ADMIN_SURFACE } from "#shared/admin-surface.ts";
 import { normalizePath } from "#shared/path.ts";
 import type { NavNode } from "#shared/site-pages/types.ts";
+import { surfaceCtx, withFeatures } from "#test-utils/admin-surface.ts";
 import { type AdminLevel, ALL_ADMIN_LEVELS } from "#types";
 
-const DEFAULT_ENABLED_FEATURES = parseEnabledFeatures("");
-
-const baseContext = {
-  adminLevel: "owner" as const,
-  builder: false,
-  domains: false,
-  enabledFeatures: DEFAULT_ENABLED_FEATURES,
-  isReadOnly: false,
-  storage: false,
-  support: false,
-};
+const baseContext = surfaceCtx("owner", false);
 
 const navigation = (active: NavActive, context: AdminSurfaceContext) =>
   adminNavigation(active, context, (key) => key);
@@ -56,58 +43,56 @@ const activePaths = (
 
 describe("admin navigation", () => {
   it("shows the Site section to editors only when Site is enabled", () => {
-    const context = {
+    const context: AdminSurfaceContext = {
       ...baseContext,
-      adminLevel: "editor" as const,
+      adminLevel: "editor",
     };
     expect(rootPaths(context)).not.toContain("/admin/site");
-    const enabledFeatures = setFeatureEnabled(
-      DEFAULT_ENABLED_FEATURES,
-      "site",
-      true,
+    expect(rootPaths({ ...context, features: withFeatures("site") })).toContain(
+      "/admin/site",
     );
-    expect(rootPaths({ ...context, enabledFeatures })).toContain("/admin/site");
   });
 
   it("applies per-link feature visibility", () => {
     expect(rootPaths(baseContext)).not.toContain("/admin/built-sites");
-    const context = { ...baseContext, builder: true, support: true };
+    const context: AdminSurfaceContext = {
+      ...baseContext,
+      features: withFeatures("builder", "support"),
+    };
     expect(rootPaths(context)).toContain("/admin/built-sites");
     expect(submenuPaths("/admin/settings", context)).not.toContain(
       "/admin/built-sites",
     );
     expect(submenuPaths("/admin/guide", context)).toContain("/admin/support");
-    const attributesEnabled = setFeatureEnabled(
-      DEFAULT_ENABLED_FEATURES,
-      "attributes",
-      true,
-    );
-    const enabledFeatures = setFeatureEnabled(
-      attributesEnabled,
-      "questions",
-      true,
-    );
     assertArrayIncludes(
-      submenuPaths("/admin/settings", { ...context, enabledFeatures }),
+      submenuPaths("/admin/settings", {
+        ...context,
+        features: withFeatures("attributes", "builder", "questions", "support"),
+      }),
       ["/admin/attributes", "/admin/questions"],
     );
   });
 
   it("shows the Invoices section only when Invoices is enabled", () => {
     expect(rootPaths(baseContext)).not.toContain("/admin/invoices");
-    const enabledFeatures = setFeatureEnabled(
-      DEFAULT_ENABLED_FEATURES,
-      "invoices",
-      true,
-    );
-    expect(rootPaths({ ...baseContext, enabledFeatures })).toContain(
-      "/admin/invoices",
-    );
+    expect(
+      rootPaths({ ...baseContext, features: withFeatures("invoices") }),
+    ).toContain("/admin/invoices");
   });
 
   it("derives read-only blocks from destination intent", () => {
-    assertArrayIncludes(readOnlyGetRoutePatterns(), ["/admin/listing/new"]);
-    assert(!readOnlyGetRoutePatterns().includes("/admin/listings"));
+    assertArrayIncludes(readOnlyGetRoutePatterns(false), [
+      "/admin/listing/new",
+    ]);
+    assert(!readOnlyGetRoutePatterns(false).includes("/admin/listings"));
+    assert(
+      !readOnlyGetRoutePatterns(false).includes(
+        "/admin/listing/:listingId/attendee/:attendeeId/checkin",
+      ),
+    );
+    assertArrayIncludes(readOnlyGetRoutePatterns(true), [
+      "/admin/listing/:listingId/attendee/:attendeeId/checkin",
+    ]);
   });
 
   it("keeps only the declared writes open, by mode", () => {
@@ -139,9 +124,9 @@ describe("entityReturnPath", () => {
 });
 
 describe("links a section hides", () => {
-  const ownerContext = {
+  const ownerContext: AdminSurfaceContext = {
     ...baseContext,
-    enabledFeatures: setFeatureEnabled(DEFAULT_ENABLED_FEATURES, "money", true),
+    features: withFeatures("money"),
   };
 
   it("shows Money without an empty submenu", () => {
@@ -176,13 +161,9 @@ describe("links a section hides", () => {
 describe("Settings collections", () => {
   const list = "/admin/questions";
   const add = "/admin/questions/new";
-  const context = {
+  const context: AdminSurfaceContext = {
     ...baseContext,
-    enabledFeatures: setFeatureEnabled(
-      DEFAULT_ENABLED_FEATURES,
-      "questions",
-      true,
-    ),
+    features: withFeatures("questions"),
   };
 
   it("opens the Add submenu only on its collection and Add pages", () => {
@@ -208,13 +189,9 @@ describe("Settings collections", () => {
   });
 
   it("hides the collection and its Add submenu when the feature is off", () => {
-    const disabled = {
+    const disabled: AdminSurfaceContext = {
       ...context,
-      enabledFeatures: setFeatureEnabled(
-        context.enabledFeatures,
-        "questions",
-        false,
-      ),
+      features: withFeatures(),
     };
     expect(submenuPaths("/admin/settings", disabled)).not.toContain(list);
     expect(navigation(add, disabled).levels).toEqual([]);
@@ -222,7 +199,14 @@ describe("Settings collections", () => {
   });
 });
 
-describe("adminLandingPath", () => {
+describe("adminLandingPathOrNull", () => {
+  const landing = (level: AdminLevel) =>
+    adminLandingPathOrNull(surfaceCtx(level, false, "logistics"));
+
+  it("gives agents no run sheet when Logistics is off", () => {
+    expect(adminLandingPathOrNull(surfaceCtx("agent", false))).toBeNull();
+  });
+
   /** The route that serves an address a visitor can type. Request paths drop
    * a trailing slash, so the dashboard serves "/admin" for "/admin/". */
   const routeServingAt = (path: string): AdminDestinationDef => {
@@ -235,25 +219,24 @@ describe("adminLandingPath", () => {
 
   it("lands every role on a route that role can open", () => {
     for (const adminLevel of ALL_ADMIN_LEVELS) {
-      assertArrayIncludes(
-        routeServingAt(adminLandingPath(adminLevel)).audience,
-        [adminLevel],
-      );
+      const path = landing(adminLevel);
+      assert(path !== null);
+      assertArrayIncludes(routeServingAt(path).audience, [adminLevel]);
     }
   });
 
   it("keeps each role's landing page", () => {
-    expect(adminLandingPath("agent")).toBe("/admin/deliveries");
-    expect(adminLandingPath("editor")).toBe("/admin/listings");
-    expect(adminLandingPath("scanner")).toBe("/admin/scanner");
-    expect(adminLandingPath("owner")).toBe("/admin");
-    expect(adminLandingPath("manager")).toBe("/admin");
+    expect(landing("agent")).toBe("/admin/deliveries");
+    expect(landing("editor")).toBe("/admin/listings");
+    expect(landing("scanner")).toBe("/admin/scanner");
+    expect(landing("owner")).toBe("/admin");
+    expect(landing("manager")).toBe("/admin");
   });
 
   it("says which role has no landing", () => {
     // Reached only past the types, which is how a role the declaration does
     // not cover shows itself.
-    expect(() => adminLandingPath("spectator" as AdminLevel)).toThrow(
+    expect(() => landing("spectator" as AdminLevel)).toThrow(
       'No admin landing is declared for "spectator"',
     );
   });

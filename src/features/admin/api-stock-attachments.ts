@@ -16,6 +16,7 @@ import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import type { StockImageRowSchema } from "#shared/admin-api-stock.ts";
+import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
@@ -48,7 +49,7 @@ type AttachmentRouteSpec<
   readonly bodySchema: BodySchema;
   readonly requiresStorage: boolean;
   readonly responseSchema: ResponseSchema;
-  readonly section: "Note" | "NoteDelete" | "Images" | "ImagesUpload";
+  readonly destination: AdminDestinationId;
 };
 
 export const stockAttachmentApi = (kind: StockTargetKind) => {
@@ -78,7 +79,7 @@ export const stockAttachmentApi = (kind: StockTargetKind) => {
         exists,
         idParam: metadata.idParam,
         label,
-        policy: recordJsonPolicy(`${metadata.singular}${route.section}`),
+        policy: recordJsonPolicy(route.destination),
         schema: route.bodySchema,
       },
       (id, parsed) => {

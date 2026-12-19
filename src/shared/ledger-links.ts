@@ -1,7 +1,16 @@
 // effects: pure
-import { BUSINESS_COST, COST } from "#accounting/accounts.ts";
+import { businessCostAccount, costAccount } from "#accounting/accounts.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
+import {
+  adminDestinationAllowed,
+  adminPath,
+  adminRecordPath,
+} from "#shared/admin-surface.ts";
 import type { AccountRef } from "#shared/ledger/types.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
+
+export const accountStatementPath = ({ type, id }: AccountRef): string =>
+  adminPath("ledgerAccount", { ref: id, type });
 
 /** The full-ledger view scoped to one listing's revenue and servicing costs. */
 /* jscpd:ignore-start -- one-line template string coincidence */
@@ -14,11 +23,14 @@ export const serviceCostLedgerHref = (
   eventId: number,
   listingId: number | null,
   listingExists: boolean,
-): string => {
-  if (listingId === null) return `/admin/ledger/${BUSINESS_COST}/${eventId}`;
+  surface: AdminSurfaceContext,
+): string | null => {
+  if (!adminDestinationAllowed("ledger", surface)) return null;
+  if (listingId === null)
+    return accountStatementPath(businessCostAccount(eventId));
   return listingExists
     ? listingLedgerHref(listingId)
-    : `/admin/ledger/${COST}/${listingId}`;
+    : accountStatementPath(costAccount(listingId));
 };
 
 /** One manual transfer's edit form, returning the operator to where they came
@@ -27,7 +39,7 @@ export const ledgerEntryEditHref = (
   transferId: number,
   returnUrl: string,
 ): string =>
-  withReturnUrl(`/admin/ledger/entries/${transferId}/edit`, returnUrl);
+  withReturnUrl(adminRecordPath("ledgerEdit", transferId), returnUrl);
 
 /** The add-entry form for one account, returning the operator to where they
  * came from. */
@@ -35,4 +47,7 @@ export const ledgerEntryAddHref = (
   account: AccountRef,
   returnUrl: string,
 ): string =>
-  withReturnUrl(`/admin/ledger/${account.type}/${account.id}/add`, returnUrl);
+  withReturnUrl(
+    adminPath("ledgerAdd", { ref: account.id, type: account.type }),
+    returnUrl,
+  );

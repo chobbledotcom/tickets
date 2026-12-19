@@ -13,8 +13,12 @@ import {
   OWNER_SESSION,
   setupAdminPageTest,
 } from "#test-utils/admin-page-test.ts";
+import { surfaceCtx } from "#test-utils/admin-surface.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withEnv } from "#test-utils/env.ts";
+
+const owner = surfaceCtx("owner", false, "money");
+const manager = surfaceCtx("manager", false, "money");
 
 const note = (overrides: Partial<SystemNote> = {}): SystemNote => ({
   created: "2026-06-23T10:00:00.000Z",
@@ -29,7 +33,9 @@ describe("AttendeeNotesSection", () => {
   beforeAll(setupAdminPageTest);
 
   it("renders a system note as a red alert with its markdown link", () => {
-    const html = String(<AttendeeNotesSection isOwner notes={[note()]} />);
+    const html = String(
+      <AttendeeNotesSection notes={[note()]} surface={owner} />,
+    );
     expectIncludesAll(html, [
       "system-note-alert",
       'role="alert"',
@@ -42,7 +48,7 @@ describe("AttendeeNotesSection", () => {
 
   it("demotes the ledger link to plain text for a non-owner admin", () => {
     const html = String(
-      <AttendeeNotesSection isOwner={false} notes={[note()]} />,
+      <AttendeeNotesSection notes={[note()]} surface={manager} />,
     );
     // The words stay, the owner-only link goes — a rendered link is a promise
     // that it works, and only owners may open the ledger pages.
@@ -58,22 +64,39 @@ describe("AttendeeNotesSection", () => {
       note: "Check the [ledger](/admin/attendees/5/ledger).",
     });
     const staffHtml = String(
-      <AttendeeNotesSection isOwner={false} notes={[ledgerTabNote]} />,
+      <AttendeeNotesSection notes={[ledgerTabNote]} surface={manager} />,
     );
     assertStringIncludes(staffHtml, "Check the ledger");
     assert(!staffHtml.includes('href="/admin/attendees/5/ledger"'));
 
     const ownerHtml = String(
-      <AttendeeNotesSection isOwner notes={[ledgerTabNote]} />,
+      <AttendeeNotesSection notes={[ledgerTabNote]} surface={owner} />,
     );
     assertStringIncludes(ownerHtml, 'href="/admin/attendees/5/ledger"');
+  });
+
+  it("keeps the customer tab but not the standalone link when Money is off", () => {
+    const html = String(
+      <AttendeeNotesSection
+        notes={[
+          note(),
+          note({ id: 2, note: "See the [order](/admin/attendees/5/ledger)." }),
+        ]}
+        surface={surfaceCtx("owner", false)}
+      />,
+    );
+    expectIncludesAll(html, [
+      "see the ledger",
+      'href="/admin/attendees/5/ledger"',
+    ]);
+    expect(html).not.toContain('href="/admin/ledger');
   });
 
   it("renders an owner note without the alert styling", () => {
     const html = String(
       <AttendeeNotesSection
-        isOwner={false}
         notes={[note({ note: "private reminder", type: "owner" })]}
+        surface={manager}
       />,
     );
     assertStringIncludes(html, "private reminder");
@@ -84,12 +107,14 @@ describe("AttendeeNotesSection", () => {
     // The empty section is dropped entirely (null renders as "" inside its
     // parent fragment) — the "Add a note" affordance now lives beside the page
     // heading (see AddNoteLink), not here.
-    expect(AttendeeNotesSection({ isOwner: false, notes: [] })).toBeNull();
+    expect(AttendeeNotesSection({ notes: [], surface: manager })).toBeNull();
   });
 
   it("hides the delete link in read-only mode", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
-    const html = String(<AttendeeNotesSection isOwner notes={[note()]} />);
+    const html = String(
+      <AttendeeNotesSection notes={[note()]} surface={owner} />,
+    );
     assertStringIncludes(html, "Refunded");
     assert(!html.includes("/admin/attendee/5/note/1/delete"));
   });
@@ -119,13 +144,13 @@ describe("AttendeeNotesSummary", () => {
     ]);
     const html = String(
       <AttendeeNotesSummary
-        isOwner={false}
         names={names}
         notes={[
           note({ entityId: 5, id: 1, note: "first" }),
           note({ entityId: 5, id: 2, note: "second" }),
           note({ entityId: 6, id: 3, note: "other" }),
         ]}
+        surface={manager}
       />,
     );
     expectIncludesAll(html, [
@@ -141,9 +166,9 @@ describe("AttendeeNotesSummary", () => {
   it("falls back to the id when a name is unknown", () => {
     const html = String(
       <AttendeeNotesSummary
-        isOwner={false}
         names={new Map()}
         notes={[note({ entityId: 9 })]}
+        surface={manager}
       />,
     );
     assertStringIncludes(html, "#9");
@@ -154,9 +179,9 @@ describe("AttendeeNotesSummary", () => {
     // owner-only, so a non-owner sees the words without the link.
     const staffHtml = String(
       <AttendeeNotesSummary
-        isOwner={false}
         names={new Map([[5, "Alice"]])}
         notes={[note({ entityId: 5 })]}
+        surface={manager}
       />,
     );
     assertStringIncludes(staffHtml, "see the ledger");
@@ -164,9 +189,9 @@ describe("AttendeeNotesSummary", () => {
 
     const ownerHtml = String(
       <AttendeeNotesSummary
-        isOwner
         names={new Map([[5, "Alice"]])}
         notes={[note({ entityId: 5 })]}
+        surface={owner}
       />,
     );
     assertStringIncludes(ownerHtml, 'href="/admin/ledger?attendee=5"');
@@ -174,7 +199,7 @@ describe("AttendeeNotesSummary", () => {
 
   it("renders nothing when there are no notes", () => {
     const html = String(
-      <AttendeeNotesSummary isOwner={false} names={new Map()} notes={[]} />,
+      <AttendeeNotesSummary names={new Map()} notes={[]} surface={manager} />,
     );
     assert(!html.includes("<details"));
     assert(!html.includes("have notes"));

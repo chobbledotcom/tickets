@@ -7,6 +7,7 @@
  * back on a clean footing.
  */
 
+import { ADMIN_FEATURE_TRIGGERS } from "#db/migrations/schema/admin-feature-triggers.ts";
 import { publicPageCache } from "#db/public-page-reads.ts";
 import { applyKeys } from "#db/settings/apply.ts";
 import {
@@ -28,6 +29,7 @@ import {
   type CacheInvalidation,
   registerTableInvalidation,
 } from "#shared/cache-registry.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 
 const fetchEntries = (keys: readonly string[]) =>
@@ -78,3 +80,18 @@ export const invalidateCache = (cause: CacheInvalidation = "manual"): void => {
 };
 
 registerTableInvalidation(["settings"], invalidateCache);
+
+for (const [table, triggers] of Map.groupBy(
+  ADMIN_FEATURE_TRIGGERS,
+  (trigger) => trigger.table,
+)) {
+  const whenColumns = unique(
+    triggers.flatMap((trigger) =>
+      requireValue(
+        trigger.uses[table],
+        `Trigger ${trigger.name} omits ${table}`,
+      ),
+    ),
+  );
+  registerTableInvalidation([table], invalidateVersionProbe, { whenColumns });
+}

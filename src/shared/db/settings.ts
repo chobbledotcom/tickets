@@ -17,6 +17,7 @@ import {
   prefetchVersion,
 } from "#db/settings/cache.ts";
 import { withCurrentTask } from "#db/settings/current-task.ts";
+import { updateListingDefaults } from "#db/settings/listing-defaults.ts";
 import { invalidateCache, loadKeys } from "#db/settings/load.ts";
 import { withProperties } from "#db/settings/namespace.ts";
 import { updateUserPassword } from "#db/settings/password.ts";
@@ -46,10 +47,6 @@ import {
 import { updateTaxPolicy } from "#db/settings/tax.ts";
 import { cssUsesBunnyFonts } from "#routes/public/bunny-fonts.ts";
 import type { AddressLookupSetting } from "#shared/address-lookup/types.ts";
-import {
-  type ListingDefaults,
-  serializeListingDefaults,
-} from "#shared/listing-defaults.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { appleWallet } from "#shared/wallets/apple-wallet-settings.ts";
 import { googleWallet } from "#shared/wallets/google-wallet-settings.ts";
@@ -145,11 +142,7 @@ const settingsIo = {
     },
     // --- Google Wallet writes ---
     googleWallet: googleWallet.createUpdateSettings(encryptedUpdate),
-    listingDefaults: async (v: ListingDefaults): Promise<void> => {
-      const json = serializeListingDefaults(v);
-      await writeEncrypted(CONFIG_KEYS.LISTING_DEFAULTS, json);
-      setSnapshotField(CONFIG_KEYS.LISTING_DEFAULTS, json);
-    },
+    listingDefaults: updateListingDefaults,
     orphanPurgeRetention: rawUpdate(CONFIG_KEYS.ORPHAN_PURGE_RETENTION),
     promoteChobbleTickets: async ({
       chobbleCreditInEmails,

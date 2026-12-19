@@ -1,11 +1,12 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { ADMIN_FEATURE_TRIGGERS } from "#db/migrations/schema/admin-feature-triggers.ts";
+import { SAVED_FEATURE_RECORDS } from "#test/shared/db/feature-records.ts";
 
 const SETTINGS_USE = { settings: ["key", "value"] } as const;
 
 const triggerContract = (trigger: (typeof ADMIN_FEATURE_TRIGGERS)[number]) => ({
-  condition: trigger.sql.sql.match(/\nWHEN ([^\n]+)\nBEGIN/)?.[1] ?? null,
+  condition: trigger.sql.sql.match(/\nWHEN (.+?)\nBEGIN/s)?.[1] ?? null,
   event: trigger.sql.sql.split("\n")[1],
   name: trigger.name,
   table: trigger.table,
@@ -26,6 +27,25 @@ const listingTriggers = (feature: string, column: string, inUse: string) =>
     name: `trg_admin_feature_${feature}_listings_${event}`,
     table: "listings",
     uses: { listings: [column], ...SETTINGS_USE },
+  }));
+
+const savedColumnTriggers = (
+  feature: string,
+  table: string,
+  column: string,
+  inUse: string,
+) =>
+  (
+    [
+      ["insert", `AFTER INSERT ON ${table}`],
+      ["update", `AFTER UPDATE OF ${column} ON ${table}`],
+    ] as const
+  ).map(([event, sql]) => ({
+    condition: expect.stringContaining(`NEW.${column} ${inUse} AND NOT`),
+    event: sql,
+    name: `trg_admin_feature_${feature}_${table}_${event}`,
+    table,
+    uses: { [table]: [column], ...SETTINGS_USE },
   }));
 
 it("declares every feature trigger source and dependency", () => {
@@ -131,5 +151,13 @@ it("declares every feature trigger source and dependency", () => {
       uses: { attendees: ["kind", "pii_blob"], ...SETTINGS_USE },
     },
     ...listingTriggers("subscriptions", "recurring_price", "> 0"),
+    ...SAVED_FEATURE_RECORDS.map(({ feature, table }) => ({
+      condition: expect.stringContaining(`'$.${feature}'`),
+      event: `AFTER INSERT ON ${table}`,
+      name: `trg_admin_feature_${table}_insert`,
+      table,
+      uses: { [table]: [], ...SETTINGS_USE },
+    })),
+    ...savedColumnTriggers("questions", "modifiers", "trigger", "= 'answer'"),
   ]);
 });

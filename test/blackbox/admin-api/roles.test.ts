@@ -35,32 +35,30 @@ import {
   createTestEditorSession,
   createTestManagerSession,
 } from "#test-utils/session.ts";
-import { type AdminLevel, ALL_ADMIN_LEVELS, STAFF_ADMIN_LEVELS } from "#types";
+import { type AdminLevel, ALL_ADMIN_LEVELS } from "#types";
 
-type ResourceAudience =
-  | { readonly audience: readonly AdminLevel[] }
-  | {
-      readonly base: AdminDestinationId;
-      readonly delete?: AdminDestinationId;
-      readonly overrides?: Readonly<Record<string, AdminDestinationId>>;
-    };
+type ResourceAudience = {
+  readonly base: AdminDestinationId;
+  readonly delete?: AdminDestinationId;
+  readonly overrides?: Readonly<Record<string, AdminDestinationId>>;
+};
 
-/** The admin surface destination (or fixed role list) that governs each API
- *  resource's audience. Mirrors the `recordJsonPolicy(...)` calls in the API
- *  route modules so any drift between declaration and handler fails loudly. */
+/** The admin surface destination that governs each API resource's audience.
+ *  Mirrors the `recordJsonPolicy(...)` calls in the API route modules so any
+ *  drift between declaration and handler fails loudly. */
 const RESOURCE_AUDIENCES: Record<AdminApiResourceName, ResourceAudience> = {
   "attendee-statuses": {
     base: "statuses",
     delete: "statusDelete",
   },
-  attendees: { audience: STAFF_ADMIN_LEVELS },
+  attendees: { base: "attendees" },
   attributes: { base: "attributes", delete: "attributeDelete" },
   categories: { base: "categories", delete: "categoryDelete" },
   "external-sources": { base: "externalSources" },
   groups: { base: "groups", delete: "groupDelete" },
   holidays: { base: "holidays", delete: "holidayDelete" },
   images: { base: "images", delete: "imageDelete" },
-  "item-links": { audience: ALL_ADMIN_LEVELS },
+  "item-links": { base: "images" },
   listings: {
     base: "listings",
     delete: "listingDelete",
@@ -76,7 +74,16 @@ const RESOURCE_AUDIENCES: Record<AdminApiResourceName, ResourceAudience> = {
   "service-costs": { base: "servicingCost" },
   "service-events": { base: "servicing" },
   settings: { base: "settingsAppearance" },
-  "site-pages": { base: "sitePages", delete: "sitePageDelete" },
+  "site-pages": {
+    base: "sitePages",
+    delete: "sitePageDelete",
+    overrides: {
+      "DELETE /api/admin/site-pages/terms": "settingsTerms",
+      "GET /api/admin/site-pages/terms": "settingsTerms",
+      "POST /api/admin/site-pages/terms": "settingsTerms",
+      "PUT /api/admin/site-pages/terms": "settingsTerms",
+    },
+  },
   "stock-holds": { base: "stockItems" },
   "stock-items": {
     base: "stockItems",
@@ -113,6 +120,7 @@ const RESOURCE_AUDIENCES: Record<AdminApiResourceName, ResourceAudience> = {
     base: "stockItems",
     overrides: {
       "GET /api/admin/warehouse/inspect": "stockScanner",
+      "GET /api/admin/warehouse/labels": "stockLabels",
       "GET /api/admin/warehouse/scan": "stockScanner",
       "PUT /api/admin/warehouse/settings": "settingsWarehouse",
     },
@@ -128,7 +136,6 @@ const isTopLevelDelete = (route: DeclaredRoute): boolean =>
 /** The roles that may reach `route`. */
 const audienceOf = (route: DeclaredRoute): readonly AdminLevel[] => {
   const spec = RESOURCE_AUDIENCES[route.entry.path as AdminApiResourceName];
-  if ("audience" in spec) return spec.audience;
   const key = `${route.method} ${route.pattern}`;
   const destination =
     spec.overrides?.[key] ??

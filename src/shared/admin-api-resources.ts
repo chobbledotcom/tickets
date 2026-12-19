@@ -1,13 +1,8 @@
 // effects: pure
 /**
- * The one admin JSON API contract: per resource, the URL path, the response
- * envelope keys, and valibot schemas for every wire shape. The CLI client and
- * the tests read this table. No side can disagree with another about a path
- * or a shape (#2502).
- *
- * Types derive from the schemas with v.InferOutput — the schemas are the one
- * vocabulary for the wire shapes. The client validates every response against
- * them before it returns it.
+ * The admin JSON API, CLI client and tests share one table of paths,
+ * response keys and wire schemas (#2502). The client validates each response
+ * against the schema that defines its type.
  */
 
 import * as v from "valibot";
@@ -41,8 +36,11 @@ import { servicingApiResources } from "#shared/admin-api-servicing.ts";
 import { settingsApiResource } from "#shared/admin-api-settings.ts";
 import { sitePagesApiResource } from "#shared/admin-api-site-pages.ts";
 import { stockApiResources } from "#shared/admin-api-stock.ts";
-import { resourceTableRow } from "#shared/admin-api-table-row.ts";
-import type { AdminFeatureKey } from "#shared/admin-features.ts";
+import {
+  resourceTableRow,
+  type STANDARD_ROUTES,
+} from "#shared/admin-api-table-row.ts";
+import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { ATTRIBUTE_FIELDS } from "#shared/records/attribute-fields.ts";
 import {
   CategoryRowSchema,
@@ -68,10 +66,16 @@ import {
   type BodyField,
   fieldViews,
   idRow,
+  writeSchemas,
 } from "#shared/rest/api-body-fields.ts";
-import type { FieldSpecs, KeyAccess } from "#shared/rest/field-specs.ts";
+import {
+  FIELD_FEATURES,
+  type FieldSpecs,
+  type KeyAccess,
+} from "#shared/rest/field-specs.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
 import { requiredTextSchema } from "#shared/validation/string.ts";
+import { AdminLevelSchema } from "#types";
 
 /* ===========================================================================
  * Row schemas — the shapes the JSON API answers with. The client validates
@@ -146,10 +150,8 @@ const fieldResource = <
 });
 
 /** The two write bodies one field list declares. */
-const fieldBodySchemas = <const Fields extends FieldSpecs>(fields: Fields) => {
-  const bodies = apiBodyPair(apiFieldsOf(fields));
-  return { createBodySchema: bodies.create, updateBodySchema: bodies.update };
-};
+const fieldBodySchemas = <const Fields extends FieldSpecs>(fields: Fields) =>
+  writeSchemas(apiBodyPair(apiFieldsOf(fields)));
 
 /** One field list and the two write bodies it declares. The docs and the
  *  closed keys read the list, so the docs need the access of the viewer. */
@@ -167,9 +169,17 @@ const redirectRow = idRow(fieldViews(apiFieldsOf(REDIRECT_FIELDS), "create"));
 
 const OptionalIdList = v.optional(v.array(v.number()));
 
+const ListingMetadataSchema = v.object({
+  admin_level: AdminLevelSchema,
+  currency: v.string(),
+  features: v.object(v.entriesFromList(FIELD_FEATURES, v.boolean())),
+});
+
+export type ListingMetadata = v.InferOutput<typeof ListingMetadataSchema>;
+
 /** One listing as the admin API answers with it: the fields the client's
  *  callers read. The server owns the rest of the stored row. */
-export const ListingRowSchema = v.looseObject({
+const ListingRowSchema = v.looseObject({
   ...IdNameRow,
   category_ids: OptionalIdList,
   group_ids: OptionalIdList,
@@ -269,24 +279,17 @@ export const adminApiCustomRouteTakesId = (
 /** A custom route and the wire schemas that it declares. */
 export type AdminApiCustomRoute = {
   bodySchema?: v.GenericSchema;
+  /** A custom action inherits the record list unless it names another destination. */
+  destination?: AdminDestinationId;
   method: "DELETE" | "GET" | "POST" | "PUT";
   responseSchema?: v.GenericSchema;
   /** The URL segment under the resource root, including the id param. */
   subpath: string;
 };
 
-/** Which of the five standard routes a resource serves. Absent means all five
- *  (list, get, create, update, delete). A create-only surface declares only
- *  the routes it answers. The route table, the CLI, and the docs then never
- *  offer a path the server 404s.
- *
- *  @unread-fields schema-driven: adminApiServes and CLI read entry.serves[verb]. */
+/** Standard routes a resource serves (all five when absent). */
 export type AdminApiServes = {
-  create?: boolean;
-  delete?: boolean;
-  get?: boolean;
-  list?: boolean;
-  update?: boolean;
+  [Verb in (typeof STANDARD_ROUTES)[number][0]]?: boolean;
 };
 
 /** Whether a resource serves a standard route. A `serves` declaration lists
@@ -304,9 +307,6 @@ export type AdminApiResource = {
   /** Server-side custom routes. A custom route must not shadow a standard verb. */
   custom?: Record<string, AdminApiCustomRoute>;
   createBodySchema?: v.GenericSchema;
-  /** The admin feature that owns the resource. While the feature is off, every
-   *  route of the resource answers its refusal, and the docs leave it out. */
-  feature?: AdminFeatureKey;
   /** The declared write fields of the resource. Body schema keys outside this
    *  list are derived directly from `createBodySchema` and `updateBodySchema`. */
   fields?: FieldSpecs;
@@ -337,10 +337,9 @@ const attributeTableRow = resourceTableRow(
 
 export const ADMIN_API_RESOURCES = {
   "attendee-statuses": {
-    createBodySchema: attendeeStatusApi.bodies.create,
+    ...writeSchemas(attendeeStatusApi.bodies),
     fields: STATUS_FIELDS,
     ...resourceTableRow("Status", "attendee-statuses", AttendeeStatusRowSchema),
-    updateBodySchema: attendeeStatusApi.bodies.update,
   },
   attendees: {
     idParam: "attendeeId",
@@ -362,7 +361,6 @@ export const ADMIN_API_RESOURCES = {
         updateBodySchema: OptionBodySchema,
       },
     },
-    feature: "attributes",
     ...attributeTableRow,
     ...fieldBodies(ATTRIBUTE_FIELDS),
   },
@@ -391,7 +389,6 @@ export const ADMIN_API_RESOURCES = {
       linkSearch: { method: "GET", subpath: "links" },
       links: { method: "GET", subpath: ":sourceId/links" },
     },
-    feature: "externalSources",
     ...externalSourceApi,
     ...resourceTableRow("Source", "external-sources", ExternalSourceRowSchema),
   },
@@ -425,14 +422,17 @@ export const ADMIN_API_RESOURCES = {
     /* jscpd:ignore-start -- declarative custom API subpath table */
     custom: {
       attendees: {
+        destination: "listingDelete",
         method: "GET",
         subpath: ":listingId/attendees",
       },
       deactivate: {
+        destination: "listingDelete",
         method: "POST",
         subpath: ":listingId/deactivate",
       },
       reactivate: {
+        destination: "listingDelete",
         method: "POST",
         subpath: ":listingId/reactivate",
       },
@@ -440,9 +440,8 @@ export const ADMIN_API_RESOURCES = {
     /* jscpd:ignore-end */
     fields: LISTING_FIELDS,
     ...resourceTableRow("Listing", "listings", ListingRowSchema),
-    /** The list answer carries the site currency beside the rows. */
     listSchema: v.looseObject({
-      currency: v.optional(v.string()),
+      ...ListingMetadataSchema.entries,
       listings: v.array(ListingRowSchema),
     }),
     updateBodySchema: UpdateListingBodySchema,
@@ -462,7 +461,6 @@ export const ADMIN_API_RESOURCES = {
       // attendee-answers link, newest booking first.
       bookings: { method: "GET", subpath: ":questionId/bookings" },
     },
-    feature: "questions",
     ...questionApi,
     ...resourceTableRow("Question", "questions", QuestionRowSchema),
   },
@@ -476,6 +474,10 @@ export const ADMIN_API_RESOURCES = {
   reviews: {
     createBodySchema: CreateReviewBodySchema,
     ...resourceTableRow("Review", "reviews", ReviewRowSchema),
+    listSchema: v.looseObject({
+      external_ids_enabled: v.optional(v.boolean()),
+      reviews: v.array(ReviewRowSchema),
+    }),
     updateBodySchema: UpdateReviewBodySchema,
   },
   ...servicingApiResources,

@@ -81,6 +81,16 @@ describeWithEnv("server listings > show basics", { db: true }, () => {
         listingId: listing.id,
       });
 
+      const withoutMoney = await getListingDetailHtml(listing.id, cookie);
+      expectIncludesAll(withoutMoney, [
+        "Money in and out",
+        "£70",
+        "£50",
+        "−£20",
+      ]);
+      assert(!withoutMoney.includes("/admin/ledger"));
+
+      await enableFeature("money");
       const html = await getListingDetailHtml(listing.id, cookie);
       expectIncludesAll(html, [
         "Money in and out",
@@ -97,6 +107,7 @@ describeWithEnv("server listings > show basics", { db: true }, () => {
     });
 
     it("does not eagerly render the full revenue statement on listing detail pages", async () => {
+      await enableFeature("money");
       const { listing, cookie } =
         await setupListingWithFiftyPoundSale("Busy Listing");
 
@@ -110,6 +121,7 @@ describeWithEnv("server listings > show basics", { db: true }, () => {
     });
 
     it("does not offer managers a forbidden ledger link", async () => {
+      await enableFeature("money");
       const { listing } = await setupListingAndLogin({
         maxAttendees: 100,
         name: "Manager Listing",

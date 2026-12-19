@@ -1,4 +1,3 @@
-import { settingsRead } from "#db/settings/read.ts";
 import type { StockItem } from "#db/stock/items.ts";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
@@ -153,7 +152,6 @@ export const StockHoldsPanel = ({
   holds,
   today,
 }: HoldFormProps & { holds: readonly StockHold[] }) => {
-  if (!settingsRead.features.warehouse) return null;
   const { available, conflictDay, held } = holdAvailability(item, holds, today);
   return (
     <Panel

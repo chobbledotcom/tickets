@@ -124,15 +124,27 @@ export const toggleFeature = (
     enabled: String(enabled),
   });
 
+/** A record links to a feature tab exactly when the operator can open it. */
+export const expectFeatureTab = async (
+  app: App,
+  path: string,
+  enabled: boolean,
+): Promise<Page> => {
+  const record = path.slice(0, path.lastIndexOf("/"));
+  const overview = await app.get(record);
+  expect(overview.status, record).toBe(200);
+  expect(overview.html.includes(`href="${path}"`), path).toBe(enabled);
+  const tab = await app.get(path);
+  expect(tab.status, path).toBe(enabled ? 200 : 404);
+  return tab;
+};
+
 /** Open a logged-in shop with only `apiKeys` enabled, returning its API client and CSRF token. */
 export const openBareApiShop = async (): Promise<
   Shop & { csrfToken: string }
 > => {
-  const app = createApp(inProcess);
-  await app.logIn();
-  const csrfToken = await formToken(app);
-  await toggleFeature(app, csrfToken, "apiKeys", true);
-  return { api: await openApi(app), app, csrfToken };
+  const app = await loggedIn();
+  return { api: await openApi(app), app, csrfToken: await formToken(app) };
 };
 
 /** The form sent with a token that the page did not give. */

@@ -18,7 +18,6 @@ import {
   documented,
   documentedRoutes,
   everyFeature,
-  jsonLeaves,
   OPEN_ACCESS,
   OPEN_VIEW,
   PUBLIC_API_ENDPOINTS,
@@ -57,6 +56,18 @@ const BUILDER_KEYS = [
   "months_per_unit",
 ];
 
+/** Every object key inside a JSON value, including empty arrays and objects. */
+const objectKeys = (value: unknown): string[] => {
+  if (Array.isArray(value)) return value.flatMap(objectKeys);
+  if (value !== null && typeof value === "object") {
+    return Object.entries(value).flatMap(([key, entry]) => [
+      key,
+      ...objectKeys(entry),
+    ]);
+  }
+  return [];
+};
+
 /** Every key that any body of the docs holds, at any depth. */
 const keysIn = (
   docs: EndpointDoc[],
@@ -65,13 +76,7 @@ const keysIn = (
   new Set(
     docs.flatMap((endpoint) => {
       const body = endpoint[part];
-      return body === undefined
-        ? []
-        : jsonLeaves(JSON.parse(body), "body").flatMap((leaf) =>
-            leaf.where
-              .split(/[.[\]]/)
-              .filter((piece) => /^[a-z_]+$/.test(piece)),
-          );
+      return body === undefined ? [] : objectKeys(JSON.parse(body));
     }),
   );
 
@@ -149,6 +154,10 @@ describe("the docs one viewer sees", () => {
       );
       if (feature === "categories") {
         expect(shownAnywhere(admin, ["public_listings_mode"])).toEqual([]);
+        expect(
+          documented(admin, "PUT", "/api/admin/site-pages/listings")
+            .description,
+        ).not.toContain("category menu links");
         expect(routesUnder(publicDocs, "/api/categories")).toEqual([]);
       }
     }
@@ -169,6 +178,71 @@ describe("the docs one viewer sees", () => {
     );
   });
 
+  it("documents idempotency_key on stock item transitions", () => {
+    const keys = documented(
+      ADMIN_API_ENDPOINTS,
+      "POST",
+      "/api/admin/stock-items/:itemId/transition",
+    ).fields?.map((row) => row.key);
+    expect(keys).toContain("idempotency_key");
+  });
+
+  it("hides external source link fields and item-link kinds when their features are off", () => {
+    const open = docsWith({});
+    const openReviewsGet = documented(open, "GET", "/api/admin/reviews");
+    const openReviewsPost = documented(open, "POST", "/api/admin/reviews");
+    const openAttendeesPost = documented(open, "POST", "/api/admin/attendees");
+    expect(JSON.parse(openReviewsGet.response)).toHaveProperty(
+      "external_ids_enabled",
+      true,
+    );
+    expect(openReviewsPost.fields?.map((r) => r.key)).toEqual(
+      expect.arrayContaining(["external_id", "external_source_id"]),
+    );
+    expect(openAttendeesPost.fields?.map((r) => r.key)).toEqual(
+      expect.arrayContaining(["external_id", "external_source_id"]),
+    );
+
+    const noExternal = docsWith({ off: ["externalSources"] });
+    expect(
+      JSON.parse(documented(noExternal, "GET", "/api/admin/reviews").response),
+    ).not.toHaveProperty("external_ids_enabled");
+    for (const path of ["/api/admin/reviews", "/api/admin/attendees"]) {
+      const post = documented(noExternal, "POST", path);
+      expect(post.fields?.map((r) => r.key)).not.toContain("external_id");
+      expect(post.fields?.map((r) => r.key)).not.toContain(
+        "external_source_id",
+      );
+      expect(post.description).not.toContain("external_source_id");
+    }
+
+    const noWarehouse = docsWith({ off: ["warehouse"] });
+    expect(
+      documented(noWarehouse, "GET", "/api/admin/item-links").description,
+    ).not.toContain("stock items");
+
+    const noSite = docsWith({ off: ["site"] });
+    expect(
+      documented(noSite, "GET", "/api/admin/item-links").description,
+    ).not.toContain("news posts");
+  });
+
+  it("names the owner on all four Terms routes, and keeps editors on Home", () => {
+    const descriptions = (name: string) =>
+      ADMIN_API_ENDPOINTS.filter(
+        ({ path }) => path === `/api/admin/site-pages/${name}`,
+      ).map(({ description }) => description);
+    expect(descriptions("terms")).toEqual([
+      "Read the terms page (owner only)",
+      "Update the terms page's content (owner only)",
+      "A fixed page cannot be created (owner only)",
+      "A fixed page cannot be deleted (owner only)",
+    ]);
+    expect(descriptions("home")).toContain(
+      "Read the home page (owners and editors)",
+    );
+  });
+
   it("each resource of a feature leaves the docs with its feature, and no other does", () => {
     const routesWithout = (key: AdminFeatureKey) =>
       documentedRoutes(docsWith({ off: [key] }));
@@ -182,9 +256,22 @@ describe("the docs one viewer sees", () => {
       without("/api/admin/categories"),
     );
     expect(routesWithout("servicing")).toEqual(without("/api/admin/service-"));
-    expect(routesWithout("site")).toEqual(without("/api/admin/site-pages"));
+    expect(routesWithout("site")).toEqual(
+      documentedRoutes(ADMIN_API_ENDPOINTS).filter(
+        (route) =>
+          !route.includes("/api/admin/site-pages") ||
+          route.endsWith(" /api/admin/site-pages/terms"),
+      ),
+    );
     expect(routesWithout("externalSources")).toEqual(
       without("/api/admin/external-sources"),
+    );
+    expect(routesWithout("warehouse")).toEqual(
+      documentedRoutes(ADMIN_API_ENDPOINTS).filter(
+        (route) =>
+          !route.includes("/api/admin/stock-") &&
+          !route.includes("/api/admin/warehouse"),
+      ),
     );
     expect(routesWithout("money")).toEqual(
       documentedRoutes(ADMIN_API_ENDPOINTS),

@@ -13,6 +13,7 @@ import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestNewsPost } from "#test-utils/db-helpers/misc.ts";
 import { adminFormPost } from "#test-utils/session.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 const saved = {
   flashMessage: "Saved it",
@@ -21,6 +22,7 @@ const saved = {
 };
 
 describeWithEnv("content save", { db: true, storage: "cdn" }, () => {
+  useFeatures("site");
   it("logs the write and redirects with its flash", async () => {
     const response = await saveContent(
       () => Promise.resolve(7),

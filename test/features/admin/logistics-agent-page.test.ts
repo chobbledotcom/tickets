@@ -17,8 +17,10 @@ import {
   createTestAgentSession,
   createTestEditorSession,
 } from "#test-utils/session.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 describeWithEnv("the logistics agent page", { db: true }, () => {
+  useFeatures("logistics");
   it("opens on the edit form for the agent named in the path", async () => {
     const id = await createLogisticsAgent("Blue Van");
 

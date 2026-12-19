@@ -37,9 +37,11 @@ export const attributeApiRoutes = recordApi(attributeRecord, {
   },
   // The record API renames only the top-level keys. The row came from an
   // AttributeWithOptions, so its options are attribute option rows.
-  projectResponse: (row) => ({
-    ...row,
-    options: row.options.map(snakeCaseKeys),
+  response: () => ({
+    project: (row) => ({
+      ...row,
+      options: row.options.map(snakeCaseKeys),
+    }),
   }),
   toCreateInput: attributeInputs.toCreateInput,
   toUpdateInput: (body, existing) => {

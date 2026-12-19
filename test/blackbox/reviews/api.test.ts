@@ -10,6 +10,7 @@ import {
   loggedInWithFeatures,
   openApi,
 } from "#test/blackbox/seed.ts";
+import { openBareApiShop } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withExternalLinkWriteFault } from "#test-utils/db-fault.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -65,9 +66,10 @@ const listedReviews = async (api: Api) =>
   ).reviews;
 
 describeWithEnv("review admin API", { db: true }, () => {
-  it("lists no reviews on a site with none", async () => {
-    const api = await apiFor();
-    const listed = await api.get("/api/admin/reviews");
+  it("lists reviews through the API while Site is off and the page is closed", async () => {
+    const { api, app } = await openBareApiShop();
+    expect((await app.get("/admin/site/reviews")).status).toBe(404);
+    const listed = await api.get(REVIEWS);
     expect(listed.status).toBe(200);
     expect(listed.body).toEqual({ reviews: [] });
   });
@@ -244,7 +246,7 @@ describeWithEnv("review admin API", { db: true }, () => {
       ...importedReview,
       external_source_id: 1,
     });
-    expect(refused.status).toBe(400);
+    expect(refused.status).toBe(403);
     expect(refused.body).toMatchObject({
       error: expect.stringContaining("external sources feature is disabled"),
     });
@@ -272,7 +274,7 @@ describeWithEnv("review admin API", { db: true }, () => {
       ...importedReview,
       external_source_id: source,
     });
-    expect(refused.status).toBe(400);
+    expect(refused.status).toBe(403);
     expect(await refused.json()).toEqual({
       error: "Only the owner can link a review to an external source.",
     });

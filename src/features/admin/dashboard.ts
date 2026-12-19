@@ -19,7 +19,7 @@ import {
   type ListingAttributesById,
   listingAttributes,
 } from "#db/attributes.ts";
-import { readPage } from "#db/fill-together.ts";
+import { pageRows, readPage } from "#db/fill-together.ts";
 import { groupNamesPart } from "#db/groups.ts";
 import { activeHolidaysPart } from "#db/holidays.ts";
 import { nonStandaloneChildIdsPart } from "#db/listing-parents.ts";
@@ -34,17 +34,12 @@ import {
 } from "#routes/admin/actions.ts";
 import { generateListingsCsv } from "#routes/admin/listings-csv.ts";
 import { returnPathFromQuery } from "#routes/admin/login-return.ts";
-import {
-  contentPage,
-  formPost,
-  pageGuardFor,
-  withSession,
-} from "#routes/auth.ts";
+import { contentPage, formPost, withSession } from "#routes/auth.ts";
 import { flashForPage } from "#routes/flash-for-page.ts";
 import { htmlResponse, redirect, redirectResponse } from "#routes/response.ts";
-import { authPageAt, formPolicyAt } from "#routes/route-gates.ts";
-import { adminLandingPath } from "#shared/admin-pages.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
+import { authPageAt, formPolicyAt, pageGuardRun } from "#routes/route-gates.ts";
+import type { SiteFeatures } from "#shared/admin-features.ts";
+import { adminLandingPathOrNull } from "#shared/admin-pages.ts";
 import {
   attributeFilterGroupsFor,
   filterByAttributes,
@@ -57,6 +52,7 @@ import {
   groupIdFromRequest,
   listingTypeFromRequest,
 } from "#shared/listing-filter.ts";
+import { adminSurfaceContext, siteFeatures } from "#shared/site-features.ts";
 import { groupMemberIds, sortListings } from "#shared/sort-listings.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import {
@@ -67,8 +63,14 @@ import {
   adminDashboardPage,
   adminListingsPage,
 } from "#templates/admin/dashboard.tsx";
-import type { ListingAttributeFilterView } from "#templates/admin/listing-attribute-filters.ts";
-import { adminLoginPage } from "#templates/admin/login.tsx";
+import {
+  emptyAttributeFilterView,
+  type ListingAttributeFilterView,
+} from "#templates/admin/listing-attribute-filters.ts";
+import {
+  adminLoginPage,
+  agentAccessPausedPage,
+} from "#templates/admin/login.tsx";
 import type { AdminSession, ListingWithCount } from "#types";
 
 export const loginResponse = async (
@@ -91,6 +93,7 @@ const listingAttributeFilterContext = (
   ids: number[],
   attributesByListing: ListingAttributesById,
 ): ListingAttributeFilterView => {
+  if (attributesByListing.size === 0) return emptyAttributeFilterView();
   const attributeFilters = attributeFilterGroupsFor(ids, attributesByListing);
   return {
     activeAttributeFilters: selectedAttributeFiltersFromRequest(
@@ -111,18 +114,23 @@ const keepListingsInGroup = (
 const fullDashboard = async (
   session: AdminSession,
   request: Request,
+  features: SiteFeatures,
 ): Promise<Response> => {
   const { error: imageError, success: successMessage } = getFlash();
   const [listings, privateKey] = await listingsAndPrivateKey();
-  const activeIds = mapNotNullish((listing: ListingWithCount) =>
-    listing.active ? listing.id : null,
-  )(listings);
+  const activeIds = features.attributes
+    ? mapNotNullish((listing: ListingWithCount) =>
+        listing.active ? listing.id : null,
+      )(listings)
+    : [];
   const { attributes, holidays, newest, pending, upcoming } = await readPage({
     attributes: listingAttributes(activeIds),
     holidays: activeHolidaysPart(),
     newest: newestAttendeesPart(NEWEST_ATTENDEES_LIMIT),
     pending: pendingNotificationsPart(),
-    upcoming: upcomingServicingPart(privateKey, todayInTz(settings.timezone)),
+    upcoming: features.servicing
+      ? upcomingServicingPart(privateKey, todayInTz(settings.timezone))
+      : pageRows<never>(null),
   });
   const sortedListings = sortListings(listings, holidays);
   return htmlResponse(
@@ -149,15 +157,12 @@ const fullDashboard = async (
 const handleAdminGet = (request: Request): Promise<Response> =>
   withSession(
     request,
-    async (session) => {
-      // Restricted roles have no dashboard. Their landing path is their only
-      // page (agents), a page without the dashboard's financials (editors),
-      // or the doors list (scanner users). The landing map decides who
-      // redirects.
-      if (adminLandingPath(session.adminLevel) !== "/admin") {
-        return redirectResponse(adminLandingPath(session.adminLevel));
-      }
-      return fullDashboard(session, request);
+    (session) => {
+      const surface = adminSurfaceContext(session.adminLevel);
+      const landing = adminLandingPathOrNull(surface);
+      if (landing === null) return htmlResponse(agentAccessPausedPage(session));
+      if (landing !== "/admin") return redirectResponse(landing);
+      return fullDashboard(session, request, surface.features);
     },
     () => loginResponse(request),
   );
@@ -166,9 +171,10 @@ const handleAdminGet = (request: Request): Promise<Response> =>
  * Only the page needs the sale rules for the multi-booking builder. */
 const listingIndex = async (request: Request, forPage: boolean) => {
   const all = await getAllListings();
-  const ids = all.map((listing) => listing.id);
+  const attributesOn = siteFeatures().attributes;
+  const ids = forPage || attributesOn ? all.map((listing) => listing.id) : [];
   const { attributes, holidays, names, unbookableIds } = await readPage({
-    attributes: listingAttributes(ids),
+    attributes: listingAttributes(attributesOn ? ids : []),
     holidays: activeHolidaysPart(),
     names: groupNamesPart(),
     unbookableIds: nonStandaloneChildIdsPart(forPage ? ids : []),
@@ -215,7 +221,7 @@ const handleAdminListingsGet: TypedRouteHandler<"GET /admin/listings"> =
 const handleListingsCsvExport: TypedRouteHandler<"GET /admin/listings/csv"> = (
   request,
 ) =>
-  pageGuardFor(adminDestinationAt("/admin/listings/csv"))(request, async () => {
+  pageGuardRun("/admin/listings/csv", request, async () => {
     const {
       attributeContext: { activeAttributeFilters, attributesByListing },
       groupId,

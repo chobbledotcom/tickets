@@ -152,7 +152,7 @@ describe("listingTable", () => {
       }),
     );
 
-    assertStringIncludes(html, '<a href="/admin/listing/7/edit">Gala</a>');
+    assertStringIncludes(html, '<a href="/admin/listing/7">Gala</a>');
     assert(!html.includes("Revenue"));
   });
 

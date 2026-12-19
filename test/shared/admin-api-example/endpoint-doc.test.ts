@@ -366,17 +366,16 @@ describe("endpoint docs", () => {
   });
 
   it("the docs of a resource stay while its feature is on, and go while it is off", () => {
-    const docs = docsOf(TOUR);
-    const shownWith = (on: boolean, entry: AdminApiResource) =>
-      shownFor({ access: OPEN_ACCESS, features: everyFeature(on) })(
-        entry.feature === undefined
-          ? TOUR
-          : { ...TOUR, feature: entry.feature },
-        docs,
-      );
+    const shownWith = (on: boolean, path: string) =>
+      shownFor({ access: OPEN_ACCESS, features: everyFeature(on) })({
+        description: "",
+        method: "GET",
+        path,
+        response: "{}",
+      });
 
-    expect(shownWith(true, ADMIN_API_RESOURCES.questions)).toBe(docs);
-    expect(shownWith(false, ADMIN_API_RESOURCES.questions)).toEqual([]);
-    expect(shownWith(false, ADMIN_API_RESOURCES.holidays)).toBe(docs);
+    expect(shownWith(true, "/api/admin/questions")).toBe(true);
+    expect(shownWith(false, "/api/admin/questions")).toBe(false);
+    expect(shownWith(false, "/api/admin/holidays")).toBe(true);
   });
 });

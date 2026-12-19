@@ -10,6 +10,7 @@ import type { PairBookings } from "#booking/ticket-moves.ts";
 import { map, pipe } from "#fp";
 import { t } from "#i18n";
 import type { TokenEntry } from "#routes/tickets/token-utils.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import {
   type AttendeeTableRow,
   attendeeLineRow,
@@ -31,6 +32,7 @@ type CheckinAdminPageOptions = {
   canCheckIn: boolean;
   doorOnly: boolean;
   linkAdminPages: boolean;
+  surface: AdminSurfaceContext;
 };
 
 /** Fixed door-safe columns for a door-only login's ticket page. The projection
@@ -177,6 +179,7 @@ export const checkinAdminPage = (
           showCheckinState: options.doorOnly || options.linkAdminPages,
           showDate,
           showListing: true,
+          surface: options.surface,
         }}
       />
     </Layout>,

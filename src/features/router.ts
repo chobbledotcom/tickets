@@ -9,7 +9,7 @@ import { requireValue } from "#shared/required-value.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import {
   compileRoutePathPattern,
-  ROUTE_PARAM_PATTERN,
+  normalizeRoutePattern,
   type RouteParamNames,
 } from "#shared/route-pattern.ts";
 
@@ -75,25 +75,11 @@ const parseRoutePattern = (
   };
 };
 
-const routeSpecificity = (path: string): [number, number] => {
-  const paramCount = (path.match(ROUTE_PARAM_PATTERN) ?? []).length;
-  const literalLength = path.replaceAll(ROUTE_PARAM_PATTERN, "").length;
-  return [paramCount, -literalLength];
-};
-
-const compareSpecificity = (a: string, b: string): number => {
-  const [aParams, aLit] = routeSpecificity(a);
-  const [bParams, bLit] = routeSpecificity(b);
-  return aParams - bParams || aLit - bLit;
-};
-
-const compileRouteEntry = ([pattern, handler]: [string, RouteHandlerFn]): {
-  method: string;
-  route: CompiledRoute;
-} => {
+const compileRouteEntry = ([pattern, handler]: [string, RouteHandlerFn]) => {
   const { method, path } = parseRoutePattern(pattern);
-  const { regex, paramNames, numericParams } = compileRoutePathPattern(path);
-  return { method, route: { handler, numericParams, paramNames, regex } };
+  const route = { handler, ...compileRoutePathPattern(path) };
+  // With equal parameter counts, only the literal parts affect this length.
+  return { length: normalizeRoutePattern(path).length, method, route };
 };
 
 /**
@@ -107,13 +93,17 @@ const compileRouteEntry = ([pattern, handler]: [string, RouteHandlerFn]): {
 const compileRoutes = (
   routes: Record<string, RouteHandlerFn>,
 ): Map<string, CompiledRoute[]> => {
-  const sortedEntries = Object.entries(routes).toSorted(([a], [b]) =>
-    compareSpecificity(parseRoutePattern(a).path, parseRoutePattern(b).path),
-  );
+  const sortedEntries = Object.entries(routes)
+    .map(compileRouteEntry)
+    .toSorted(
+      (a, b) =>
+        a.route.paramNames.length - b.route.paramNames.length ||
+        b.length - a.length,
+    );
   return groupToMap(
     (entry: { method: string; route: CompiledRoute }) => entry.method,
     (entry) => entry.route,
-  )(sortedEntries.map(compileRouteEntry));
+  )(sortedEntries);
 };
 
 /**

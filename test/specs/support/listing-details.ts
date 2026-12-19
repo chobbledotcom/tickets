@@ -22,6 +22,7 @@ import {
   requiredWorldValue,
   type TicketsWorld,
 } from "#test/specs/support/world.ts";
+import { enableFeature } from "#test-utils/settings.ts";
 
 /** The detail this story keeps, or a loud failure when it never kept one. */
 const keptDetail = (world: TicketsWorld): { id: number; name: string } =>
@@ -30,12 +31,13 @@ const keptDetail = (world: TicketsWorld): { id: number; name: string } =>
 /** The owner keeps a detail with the wordings it can take, through the pages
  * the site serves. The id is read from where the site sent them, so
  * everything later acts on the detail the site really made. */
-export const ownerKeepsDetail = (
+export const ownerKeepsDetail = async (
   world: TicketsWorld,
   name: string,
   wordings: string[],
-): Promise<void> =>
-  withAdminPage(world, "/admin/attributes/new", async (browser) => {
+): Promise<void> => {
+  await enableFeature("attributes");
+  await withAdminPage(world, "/admin/attributes/new", async (browser) => {
     await fillInAndSend(browser, { name }, "Create attribute");
     const sentTo = requiredWorldValue(
       browser.currentUrl.match(/\/admin\/attributes\/(\d+)/),
@@ -44,6 +46,7 @@ export const ownerKeepsDetail = (
     world.listingDetail = { id: Number(sentTo[1]), name };
     await addTextItems(browser, wordings, "Add option");
   });
+};
 
 /** The stored id behind one wording, or a loud failure — marking a listing
  * with a wording the site does not offer would prove nothing. */

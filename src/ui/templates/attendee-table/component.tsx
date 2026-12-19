@@ -32,6 +32,7 @@ const buildColumnOptions = (
     phonePrefix: options.phonePrefix || "44",
     questionData,
     renderStatus: createStatusRenderer(options),
+    surface: options.surface,
   };
 };
 

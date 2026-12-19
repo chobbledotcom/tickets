@@ -45,6 +45,7 @@ import {
   createTestEditorSession,
   createTestManagerSession,
 } from "#test-utils/session.ts";
+import { featureSetting, withSetting } from "#test-utils/settings.ts";
 
 describeWithEnv(
   "Admin API - Image writes",
@@ -208,25 +209,26 @@ describeWithEnv(
         expect(await getImageUsesForImage(image.id)).toEqual([]);
       });
 
-      it("lets an editor link a page", async () => {
-        const image = await makeImage("Editor link");
-        const page = await createTestSitePage("plan", { name: "Plan" });
-        const { cookie } = await createTestEditorSession();
+      it("lets an editor link a page", () =>
+        withSetting(featureSetting("site"), async () => {
+          const image = await makeImage("Editor link");
+          const page = await createTestSitePage("plan", { name: "Plan" });
+          const { cookie } = await createTestEditorSession();
 
-        await assertJson(
-          apiPutAs(
-            imageApiPath(image.id),
-            { items: [{ item_id: page.id, item_type: "page" }] },
-            cookie,
-          ),
-          200,
-          (body) => {
-            expect(body.image.items).toEqual([
-              { item_id: page.id, item_type: "page" },
-            ]);
-          },
-        );
-      });
+          await assertJson(
+            apiPutAs(
+              imageApiPath(image.id),
+              { items: [{ item_id: page.id, item_type: "page" }] },
+              cookie,
+            ),
+            200,
+            (body) => {
+              expect(body.image.items).toEqual([
+                { item_id: page.id, item_type: "page" },
+              ]);
+            },
+          );
+        }));
 
       it("refuses a link that names no stored record and keeps the row as it was", async () => {
         const image = await makeImage("Kept");

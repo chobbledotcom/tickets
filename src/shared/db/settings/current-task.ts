@@ -19,7 +19,7 @@ import { t } from "#i18n";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 
 /** The stored settings version, or 0 when no version row exists. */
-const storedVersion = (): Expr<number> =>
+export const storedVersion = (): Expr<number> =>
   valued(
     sql`CAST(COALESCE((SELECT value FROM settings WHERE key = ${CONFIG_KEYS.SETTINGS_VERSION}), '0') AS INTEGER)`,
   );

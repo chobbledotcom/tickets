@@ -21,6 +21,7 @@ import {
   createTestServicingEvent,
   renderAdminPage,
 } from "#test-utils/servicing.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 /** Room A (daily, cap 5) + a 2-qty "Boiler Service" hold on 2099-07-01. */
 const roomAWithBoiler = async () => {
@@ -36,6 +37,7 @@ const roomAWithBoiler = async () => {
 };
 
 describeWithEnv("servicing — the service event form", { db: true }, () => {
+  useFeatures("servicing");
   it("the create page pre-fills listings selected from the calendar checker", async () => {
     const listing = await createDailyTestListing({
       maxAttendees: 5,

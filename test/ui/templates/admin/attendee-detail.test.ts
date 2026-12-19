@@ -9,6 +9,7 @@ import {
 } from "#templates/admin/attendee-detail.tsx";
 import { attendeeSummaryRows } from "#templates/admin/attendee-page.tsx";
 import { renderSection } from "#templates/admin/entity-pages.tsx";
+import { surfaceCtx } from "#test-utils/admin-surface.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { setupTestEncryptionKey } from "#test-utils/env.ts";
 import { testAttendee } from "#test-utils/factories.ts";
@@ -28,6 +29,7 @@ const renderDetail = (
   phonePrefix = "44",
   hasRealLine = true,
   invoices: readonly InvoiceSummary[] = [],
+  surface = surfaceCtx("owner", false, "invoices"),
 ): string => {
   const { customerRows, orderRows } = attendeeSummaryRows({
     allowedDomain: ALLOWED_DOMAIN,
@@ -35,6 +37,7 @@ const renderDetail = (
     hasRealLine,
     invoices,
     phonePrefix,
+    surface,
   });
   return String(
     renderSection({
@@ -141,6 +144,21 @@ describe("attendee summary section", () => {
     ]);
   });
 
+  it("shows the invoice without a link when invoices is off", () => {
+    const html = renderDetail(
+      testAttendee(),
+      "44",
+      true,
+      [presentInvoice],
+      surfaceCtx("owner", false),
+    );
+    expectIncludesAll(html, [
+      '<th scope="row">Invoice</th>',
+      "12 — New — 4 Nov 26",
+    ]);
+    assert(!html.includes('href="/admin/invoices/12"'));
+  });
+
   it("omits the invoice row when the attendee has no invoice", () => {
     const html = renderDetail(testAttendee());
     assert(!html.includes('<th scope="row">Invoice</th>'));
@@ -216,9 +234,16 @@ describe("attendee activity section", () => {
     },
   ];
 
+  const ownerSurface = surfaceCtx("owner", false);
+
   it("renders the log table with the same Time/Activity columns as /admin/log", () => {
     const html = String(
-      renderSection({ entries, kind: "activity", viewAllHref: null }),
+      renderSection({
+        entries,
+        kind: "activity",
+        surface: ownerSurface,
+        viewAllHref: null,
+      }),
     );
     expectIncludesAll(html, [
       "Attendee 'Jane Doe' updated",
@@ -234,6 +259,7 @@ describe("attendee activity section", () => {
       renderSection({
         entries,
         kind: "activity",
+        surface: ownerSurface,
         viewAllHref: "/admin/attendees/7/activity",
       }),
     );
@@ -245,7 +271,12 @@ describe("attendee activity section", () => {
 
   it("shows the empty state when the attendee has no log entries", () => {
     const html = String(
-      renderSection({ entries: [], kind: "activity", viewAllHref: null }),
+      renderSection({
+        entries: [],
+        kind: "activity",
+        surface: ownerSurface,
+        viewAllHref: null,
+      }),
     );
     assertStringIncludes(html, "No activity recorded yet");
   });

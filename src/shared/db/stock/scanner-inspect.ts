@@ -4,26 +4,24 @@
  */
 
 import { pick } from "@std/collections/pick";
-import {
-  getSelectedAttributesForTargets,
-  type ListingAttributesById,
-} from "#db/attributes.ts";
-import { readBatch } from "#db/read.ts";
+import { selectedAttributeOptions } from "#db/attributes.ts";
+import { readBatchPrimary } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
 import { and, equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import {
-  allKitLinksQuery,
-  kitHoldsQuery,
-  kitItemChoicesQuery,
-  kitMembersOf,
-} from "#db/stock/accessories.ts";
+import type { RowsStatement } from "#db/sql.ts";
+import { itemKitReads, kitMembersOf } from "#db/stock/accessories.ts";
 import { liveHoldRows } from "#db/stock/hold-reads.ts";
 import type { StockItem } from "#db/stock/items.ts";
-import { capacityReads, onHandStock } from "#db/stock/query.ts";
+import {
+  capacityReads,
+  onHandStock,
+  stockItemsWithLocation,
+} from "#db/stock/query.ts";
 import { byId, requiredMapValue } from "#fp";
+import { siteFeatures } from "#shared/site-features.ts";
 import {
   type LocationCapacity,
   locationCapacities,
@@ -50,8 +48,6 @@ import type {
 import { todayDateInTz } from "#shared/timezone.ts";
 
 type StockLocationRow = DecodedRowOf<"stock_locations">;
-
-const itemRecords = recordsOf(tables.stock_items);
 
 /**
  * Detailed inspect payload for one stock item.
@@ -91,30 +87,41 @@ export type InspectedWarehouseRecord =
   | InspectedStockItem
   | InspectedStockLocation;
 
-const NO_ATTRIBUTES: ListingAttributesById = new Map();
+const itemOptionsQuery = (id: number) =>
+  selectedAttributeOptions("stock_item", [id]).select((link) => ({
+    attributeName: link.option.attribute.name,
+    id: link.option.id,
+    optionText: link.option.text,
+  }));
+
+const locationOptionsQuery = (id: number) =>
+  from(tables.attribute_option_links)
+    .where({ entityId: id, entityType: "stock_location" })
+    .sortedBy("optionId")
+    .pick("optionId");
+
+const attributeReads = <Row>(
+  query: (id: number) => RowsStatement<Row>,
+  id: number,
+) => (siteFeatures().attributes ? ([query(id)] as const) : ([] as const));
 
 const inspectStockItem = async (
   id: number,
 ): Promise<InspectedStockItem | null> => {
-  const [itemRows, locations, links, physicalItems, holds] = await readBatch([
-    itemRecords.byId(id).everyColumn(),
-    from(tables.stock_locations).pick("id", "name", "path", "status"),
-    allKitLinksQuery(),
-    kitItemChoicesQuery(),
-    kitHoldsQuery(todayDateInTz(settingsRead.timezone), id),
-  ]);
-  const stored = itemRows[0];
-  if (stored === undefined) return null;
-  const selectedByItem = settingsRead.features.attributes
-    ? await getSelectedAttributesForTargets("stock_item", [id])
-    : NO_ATTRIBUTES;
-  const options = (selectedByItem.get(id) ?? []).flatMap((group) =>
-    group.options.map((option) => ({
-      attributeName: group.name,
-      id: option.id,
-      optionText: option.text,
-    })),
-  );
+  const [itemRows, physicalItems, links, locations, holds, options = []] =
+    await readBatchPrimary([
+      stockItemsWithLocation(id).select(({ location, ...item }) => ({
+        ...item,
+        locationName: location.name,
+        locationPath: location.path,
+        locationStatus: location.status,
+      })),
+      ...itemKitReads(id, false, todayDateInTz(settingsRead.timezone)),
+      ...attributeReads(itemOptionsQuery, id),
+    ]);
+  const row = itemRows[0];
+  if (row === undefined) return null;
+  const { locationName, locationPath, locationStatus, ...stored } = row;
   const kitItems = kitAvailability(physicalItems, holds);
   const items = byId(kitItems);
   const { heldQuantity, status } = requiredMapValue(items, id);
@@ -138,7 +145,9 @@ const inspectStockItem = async (
     ),
     item: {
       ...stored,
-      attributeOptionIds: options.map((option) => option.id),
+      attributeOptionIds: options
+        .map((option) => option.id)
+        .toSorted((a, b) => a - b),
       status,
     },
     kind: "stock_item",
@@ -148,7 +157,12 @@ const inspectStockItem = async (
       links,
       settingsRead.warehouseReservedReady,
     ),
-    location: requiredMapValue(byId(locations), stored.locationId),
+    location: {
+      id: stored.locationId,
+      name: locationName,
+      path: locationPath,
+      status: locationStatus,
+    },
   };
 };
 
@@ -156,8 +170,8 @@ const inspectStockLocation = async (
   id: number,
 ): Promise<InspectedStockLocation | null> => {
   const holds = liveHoldRows(todayDateInTz(settingsRead.timezone));
-  const [locationRows, binItems, optionRows, ...capacityRows] = await readBatch(
-    [
+  const [locationRows, binItems, locations, onHandItems, links, options = []] =
+    await readBatchPrimary([
       recordsOf(tables.stock_locations).byId(id).everyColumn(),
       from(tables.stock_items)
         .where((item) => and(equal(item.locationId, id), onHandStock(item)))
@@ -171,24 +185,15 @@ const inspectStockLocation = async (
           sku: item.sku,
           status: item.status,
         })),
-      from(tables.attribute_option_links)
-        .where((link) =>
-          and(
-            equal(link.entityType, "stock_location"),
-            equal(link.entityId, id),
-          ),
-        )
-        .sortedBy("optionId")
-        .pick("optionId"),
       ...capacityReads(),
-    ],
-  );
+      ...attributeReads(locationOptionsQuery, id),
+    ]);
   const location = locationRows[0];
   if (location === undefined) return null;
   return {
     allowedEvents: STOCK_LOCATION_MACHINE.eventsFrom(location.status),
     capacity: requiredMapValue(
-      locationCapacities(...capacityRows, new Set([id])),
+      locationCapacities(locations, onHandItems, links, new Set([id])),
       id,
     ),
     expectedItems: binItems
@@ -201,7 +206,7 @@ const inspectStockLocation = async (
     kind: "stock_location",
     location: {
       ...location,
-      attributeOptionIds: optionRows.map((row) => row.optionId),
+      attributeOptionIds: options.map((option) => option.optionId),
       code: codeOf(location.path),
       parentPath: parentPathOf(location.path),
     },

@@ -29,6 +29,7 @@ import {
 } from "#test-utils/record-pages.ts";
 import { mockRequest } from "#test-utils/request.ts";
 import { testCookie } from "#test-utils/session.ts";
+import { enableFeature } from "#test-utils/settings.ts";
 
 describeWithEnv("the record page routes", { db: true }, () => {
   it("a create that writes no row answers the 404 page", async () => {
@@ -144,6 +145,7 @@ describeWithEnv("the record page routes", { db: true }, () => {
   });
 
   it("a refused delete returns to the delete page its surface names", async () => {
+    await enableFeature("apiKeys");
     const record = recordWith(
       { remove: refusedWrite },
       { surface: { deleteDestination: "apiKeyDelete", list: "apiKeys" } },

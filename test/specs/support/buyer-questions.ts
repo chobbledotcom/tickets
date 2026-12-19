@@ -39,6 +39,7 @@ import {
   type TicketsWorld,
   whatTheyWereTold,
 } from "#test/specs/support/world.ts";
+import { enableFeature } from "#test-utils/settings.ts";
 import {
   controlsIn,
   isDisabled,
@@ -59,13 +60,14 @@ export const askedQuestion = (
 /** The owner writes a question, of either kind, and lands on its own page.
  * The id is read from where the site sent them, so everything later acts on
  * the question the site really made. */
-const ownerWritesQuestion = (
+const ownerWritesQuestion = async (
   world: TicketsWorld,
   text: string,
   displayType: "radio" | "free_text",
   answerLevel: "booking" | "listing" | "quantity" = "booking",
-): Promise<TestBrowser> =>
-  withAdminPage(world, "/admin/questions/new", async (browser) => {
+): Promise<TestBrowser> => {
+  await enableFeature("questions");
+  return withAdminPage(world, "/admin/questions/new", async (browser) => {
     await fillInAndSend(
       browser,
       { answerLevel, displayType: displayType, text },
@@ -78,6 +80,7 @@ const ownerWritesQuestion = (
     };
     return browser;
   });
+};
 
 /** Tick the question on one listing's own questions tab. */
 const ownerAssignsQuestionTo: ActOnOneThing = (world, listingName) =>

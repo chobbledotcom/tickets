@@ -20,7 +20,8 @@ import {
   ListingsPageBodySchema,
   ListingsPageWithoutCategoriesBodySchema,
 } from "#shared/admin-api-site-pages.ts";
-import type { EnabledFeatures } from "#shared/admin-features.ts";
+import { ownerOnlyAudience } from "#shared/admin-surface/definitions.ts";
+import { jsonAccessFor } from "#shared/rest/record-surface.ts";
 import { crudDocs, type EndpointDoc, json } from "./endpoint-doc.ts";
 import { schemaRows } from "./field-docs.ts";
 
@@ -87,7 +88,7 @@ const refusalDoc = (
   method: keyof typeof FIXED_PAGE_REFUSALS,
   done: string,
 ): FixedPageDocParts => ({
-  description: `A fixed page cannot be ${done} (owners and editors)`,
+  description: `A fixed page cannot be ${done}`,
   response: { error: FIXED_PAGE_REFUSALS[method] },
 });
 
@@ -98,15 +99,17 @@ const FIXED_PAGE_DOCS: Record<
 > = {
   DELETE: () => refusalDoc("DELETE", "deleted"),
   GET: (page, categoriesEnabled) => ({
-    description: `Read the ${page.name} page (owners and editors)`,
+    description: `Read the ${page.name} page`,
     response: fixedPageAnswer(page, categoriesEnabled),
   }),
   POST: () => refusalDoc("POST", "created"),
   PUT: (page, categoriesEnabled) => ({
     description:
       page.name === "listings"
-        ? "Update the listings page intro, listing mode, and category menu links in one request (owners and editors)"
-        : `Update the ${page.name} page's content (owners and editors)`,
+        ? categoriesEnabled
+          ? "Update the listings page intro, listing mode, and category menu links in one request"
+          : "Update the listings page intro and listing mode in one request"
+        : `Update the ${page.name} page's content`,
     request:
       page.name === "listings"
         ? {
@@ -133,8 +136,12 @@ const fixedPageDoc =
           ? ListingsPageBodySchema
           : ListingsPageWithoutCategoriesBodySchema
         : FixedPageBodySchema;
+    const { roles } = jsonAccessFor(page.destination);
+    const callers = ownerOnlyAudience({ role: undefined, roles })
+      ? "owner only"
+      : "owners and editors";
     return {
-      description,
+      description: `${description} (${callers})`,
       method,
       path: `/api/admin/site-pages/${page.name}`,
       ...(request === undefined
@@ -158,7 +165,9 @@ const CONTENT_PAGE_ENDPOINTS: EndpointDoc[] = crudDocs({
   updateBody: UPDATE_SITE_PAGE_BODY,
 });
 
-export const sitePageEndpoints = (features: EnabledFeatures): EndpointDoc[] => [
+export const sitePageEndpoints = (
+  categoriesEnabled: boolean,
+): EndpointDoc[] => [
   ...CONTENT_PAGE_ENDPOINTS,
-  ...Object.values(fixedPageRouteTable(fixedPageDoc(features.categories))),
+  ...Object.values(fixedPageRouteTable(fixedPageDoc(categoriesEnabled))),
 ];

@@ -27,11 +27,11 @@ import {
   orderedTextChildRoutes,
   orderedTextChildWrites,
 } from "#routes/admin/ordered-child-routes.ts";
-import { formGuard, formPolicyFor, pageGuardFor } from "#routes/auth.ts";
 import { errorRedirect } from "#routes/response.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
+import { formGuardAt, pageGuardAt } from "#routes/route-gates.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { siteFeatures } from "#shared/site-features.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import { aggregateRecalculatePage } from "#templates/admin/aggregate-owners.tsx";
 import {
@@ -72,10 +72,14 @@ const answerCrud = orderedTextChildRoutes({
   loadParent: getQuestionWithAnswers,
   messagePrefix: "questions.answer",
   onEdit: async ({ child: answer, editPath, form, parent: question, text }) => {
+    const modifiersOn = siteFeatures().modifiers;
     const rawModifierId = form.getString("modifierId");
-    const modifierId = rawModifierId ? parsePositiveInt(rawModifierId) : null;
+    const modifierId =
+      modifiersOn && rawModifierId ? parsePositiveInt(rawModifierId) : null;
     // A blank field clears the link. A value that is not an id, or an id
-    // that cannot trigger this answer, is refused, never cleared.
+    // that cannot trigger this answer, is refused, never cleared. When
+    // Modifiers is off, any non-empty modifier id is refused and stored links
+    // stay untouched.
     const modifierRefused =
       (rawModifierId !== "" && modifierId === null) ||
       (modifierId !== null &&
@@ -94,7 +98,9 @@ const answerCrud = orderedTextChildRoutes({
       active: form.get("active") === "on",
       text,
     });
-    await setAnswerModifier(answer.id, modifierId);
+    if (modifiersOn) {
+      await setAnswerModifier(answer.id, modifierId);
+    }
     if (aggregates.input) {
       await answerAggregates.update(answer.id, aggregates.input);
     }
@@ -110,10 +116,11 @@ const answerCrud = orderedTextChildRoutes({
       : null,
   renderDelete: adminAnswerDeletePage,
   renderEdit: async (question, answer, session, error) => {
+    const modifiersOn = siteFeatures().modifiers;
     const [aggregateRecalculation, modifiers, modifierId] = await Promise.all([
       getAnswerAggregateRecalculation(answer.id),
-      answerTriggerModifiers(),
-      getAnswerModifierId(answer.id),
+      modifiersOn ? answerTriggerModifiers() : null,
+      modifiersOn ? getAnswerModifierId(answer.id) : null,
     ]);
     return adminAnswerEditPage(
       question,
@@ -137,13 +144,12 @@ const renderAnswerRecalculatePage = createRecalculatePageRenderer(
   aggregateRecalculatePage("answer"),
 );
 
-const recalculateDestination = adminDestinationAt(
-  "/admin/questions/:id/answers/:answerId/recalculate",
-);
+const RECALCULATE_PATTERN =
+  "/admin/questions/:id/answers/:answerId/recalculate";
 
 /** Handle GET /admin/questions/:id/answers/:answerId/recalculate */
 const handleAnswerRecalculateGet = answerCrud.entity(
-  pageGuardFor(recalculateDestination),
+  pageGuardAt(RECALCULATE_PATTERN),
 )(({ child: answer, parent: question }, session) => {
   const flash = getFlash();
   return renderAnswerRecalculatePage(
@@ -156,7 +162,7 @@ const handleAnswerRecalculateGet = answerCrud.entity(
 
 /** Handle POST /admin/questions/:id/answers/:answerId/recalculate */
 const handleAnswerRecalculatePost = answerCrud.entity(
-  formGuard(formPolicyFor(recalculateDestination)),
+  formGuardAt(RECALCULATE_PATTERN),
 )(({ child: answer, parent: question }, session, form, _request, params) =>
   runRecalculatePost({
     fields: ANSWER_AGGREGATE_FIELDS,

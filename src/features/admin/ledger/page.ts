@@ -24,10 +24,9 @@ import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { loadLedgerNames } from "#routes/admin/ledger/names.ts";
 import { pickerDatesFromBounds } from "#routes/admin/ledger/picker-dates.ts";
-import { pageGuardFor } from "#routes/auth.ts";
 import { htmlResponse } from "#routes/response.ts";
+import { pageGuardRun } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { formatSignedCurrency } from "#shared/currency.ts";
 import { addDays } from "#shared/dates.ts";
 import {
@@ -176,64 +175,61 @@ const statsPart = (
 export const handleLedgerGet: TypedRouteHandler<"GET /admin/ledger"> = (
   request,
 ) =>
-  pageGuardFor(adminDestinationAt("/admin/ledger"))(
-    request,
-    async (session) => {
-      const url = new URL(request.url);
-      const params = url.searchParams;
-      const from = dateParam(params, "from");
-      const to = dateParam(params, "to");
-      const tz = settingsRead.timezone;
-      const today = todayDateInTz(tz);
-      const range = filterRange(from, to, tz);
+  pageGuardRun("/admin/ledger", request, async (session) => {
+    const url = new URL(request.url);
+    const params = url.searchParams;
+    const from = dateParam(params, "from");
+    const to = dateParam(params, "to");
+    const tz = settingsRead.timezone;
+    const today = todayDateInTz(tz);
+    const range = filterRange(from, to, tz);
 
-      const { listings, groups } = await scopeOptions(params);
-      const listingOptions = sortByName(listings);
-      const groupOptions = groupScopeOptions(groups);
-      const scope = resolveLedgerScope(params, listingOptions, groupOptions);
-      const groupListingIds =
-        scope.kind === "group" ? await groupListings.getIds(scope.id) : [];
-      const { bounds, fetched, stats } = await readPage({
-        bounds: transferActivityBoundsPart(),
-        fetched: visibleTransfersPart(
-          range,
-          transferScopeForLedgerScope(scope, groupListingIds),
-          LEDGER_DISPLAY_LIMIT + 1,
-        ),
-        stats: statsPart(range, scope, groupListingIds),
-      });
-      const truncated = fetched.length > LEDGER_DISPLAY_LIMIT;
-      const transfers = truncated
-        ? fetched.slice(0, LEDGER_DISPLAY_LIMIT)
-        : fetched;
-      const names = await loadLedgerNames(transfers);
-      const dates = pickerDatesFromBounds(bounds, today, tz);
-      const filters: LedgerFilterState = {
-        from,
-        fromMonth: monthParam(params, "fromCal"),
-        scope,
-        to,
-        toMonth: monthParam(params, "toCal"),
-        view: viewParam(params),
-      };
+    const { listings, groups } = await scopeOptions(params);
+    const listingOptions = sortByName(listings);
+    const groupOptions = groupScopeOptions(groups);
+    const scope = resolveLedgerScope(params, listingOptions, groupOptions);
+    const groupListingIds =
+      scope.kind === "group" ? await groupListings.getIds(scope.id) : [];
+    const { bounds, fetched, stats } = await readPage({
+      bounds: transferActivityBoundsPart(),
+      fetched: visibleTransfersPart(
+        range,
+        transferScopeForLedgerScope(scope, groupListingIds),
+        LEDGER_DISPLAY_LIMIT + 1,
+      ),
+      stats: statsPart(range, scope, groupListingIds),
+    });
+    const truncated = fetched.length > LEDGER_DISPLAY_LIMIT;
+    const transfers = truncated
+      ? fetched.slice(0, LEDGER_DISPLAY_LIMIT)
+      : fetched;
+    const names = await loadLedgerNames(transfers);
+    const dates = pickerDatesFromBounds(bounds, today, tz);
+    const filters: LedgerFilterState = {
+      from,
+      fromMonth: monthParam(params, "fromCal"),
+      scope,
+      to,
+      toMonth: monthParam(params, "toCal"),
+      view: viewParam(params),
+    };
 
-      return htmlResponse(
-        adminLedgerPage(
-          {
-            dates,
-            filters,
-            groups: groupOptions,
-            listings: listingOptions,
-            names,
-            returnUrl: url.pathname + url.search,
-            stats: stats.rows,
-            statsHeading: stats.heading,
-            today,
-            transfers,
-            truncated,
-          },
-          session,
-        ),
-      );
-    },
-  );
+    return htmlResponse(
+      adminLedgerPage(
+        {
+          dates,
+          filters,
+          groups: groupOptions,
+          listings: listingOptions,
+          names,
+          returnUrl: url.pathname + url.search,
+          stats: stats.rows,
+          statsHeading: stats.heading,
+          today,
+          transfers,
+          truncated,
+        },
+        session,
+      ),
+    );
+  });

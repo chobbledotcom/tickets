@@ -8,8 +8,8 @@ import { type AuthPolicy, type AuthSession, withAuth } from "#routes/auth.ts";
 import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { objectEntries, trimText } from "#shared/rest/api-body-fields.ts";
+import type { AsyncApiResult } from "#shared/rest/crud-api-types.ts";
 import {
-  type AsyncResult,
   errorResult,
   okResult,
   parseEach,
@@ -43,11 +43,13 @@ export const apiBodyRoute =
 
 /** Answer one parsed JSON body: run the handler, or its error response. */
 export const answerParsed = async <T>(
-  parsed: AsyncResult<T>,
+  parsed: AsyncApiResult<T>,
   run: ResponseHandler<[value: T]>,
 ): Promise<Response> => {
   const result = await parsed;
-  return result.ok ? run(result.value) : apiErrorResponse(result.error);
+  return result.ok
+    ? run(result.value)
+    : apiErrorResponse(result.error, result.status);
 };
 
 /**

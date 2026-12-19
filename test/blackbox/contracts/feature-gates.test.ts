@@ -201,7 +201,7 @@ describeWithEnv("blackbox > feature gates", { db: true }, () => {
     await app.logIn();
     const csrfToken = await formToken(app);
 
-    // Every feature starts off: nav link hidden, toggle ON restores, toggle OFF hides again.
+    // Every feature starts off: nav link hidden and HTML route 404s; toggle ON restores both; toggle OFF hides and 404s again.
     for (const def of ADMIN_FEATURES) {
       const spec = FEATURES[def.key];
       const path = `/admin/features/${def.slug}`;
@@ -210,6 +210,9 @@ describeWithEnv("blackbox > feature gates", { db: true }, () => {
         (await app.get(spec.navPage)).html,
         `${def.key}: off nav`,
       ).not.toContain(`href="${spec.navHref}"`);
+      expect((await app.get(spec.navHref)).status, `${def.key}: off HTML`).toBe(
+        404,
+      );
 
       await followTo(
         app,
@@ -221,6 +224,9 @@ describeWithEnv("blackbox > feature gates", { db: true }, () => {
         (await app.get(spec.navPage)).html,
         `${def.key}: on nav`,
       ).toContain(`href="${spec.navHref}"`);
+      expect((await app.get(spec.navHref)).status, `${def.key}: on HTML`).toBe(
+        200,
+      );
 
       await followTo(
         app,
@@ -232,6 +238,10 @@ describeWithEnv("blackbox > feature gates", { db: true }, () => {
         (await app.get(spec.navPage)).html,
         `${def.key}: off again nav`,
       ).not.toContain(`href="${spec.navHref}"`);
+      expect(
+        (await app.get(spec.navHref)).status,
+        `${def.key}: off again HTML`,
+      ).toBe(404);
     }
 
     // Turn every feature on, open an API key, seed every in-use lock, and verify lock vs free disable.

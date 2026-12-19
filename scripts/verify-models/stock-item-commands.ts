@@ -1,6 +1,4 @@
 import { readBatchPrimary } from "#db/read.ts";
-import { from } from "#db/select/query.ts";
-import { tables } from "#db/select/tables.ts";
 import {
   attachStockItemAccessory,
   directKitLinks,
@@ -13,6 +11,7 @@ import {
   stockItemWrites,
   transitionStockItem,
 } from "#db/stock/items.ts";
+import { stockItemsWithLocation } from "#db/stock/query.ts";
 import type { TlaFact } from "#scripts/verify-models/data.ts";
 import {
   addItem,
@@ -135,13 +134,11 @@ const placeName = (place: MovementPlace): string =>
  *  is its path. */
 const stored = async (id: number) => {
   const [[row], links, history] = await readBatchPrimary([
-    from(tables.stock_items, { location: {} })
-      .where({ id })
-      .select((item) => ({
-        location: item.location.path,
-        revision: item.revision,
-        status: item.status,
-      })),
+    stockItemsWithLocation(id).select((item) => ({
+      location: item.location.path,
+      revision: item.revision,
+      status: item.status,
+    })),
     directKitLinks(id).probe(),
     itemMovementsQuery(id),
   ]);

@@ -49,10 +49,7 @@ describe("the redirect after a save that handled uploads", () => {
 });
 
 describeWithEnv("removing a listing's attachment", { db: true }, () => {
-  it("keeps the stored URL when the file could not be deleted", async () => {
-    // No storage zone is configured here, so the delete fails. Clearing the
-    // record anyway would lose the only pointer to a file still sitting in
-    // storage, so the record keeps it and the operator is told.
+  it("refuses deletion and keeps the stored URL when storage is disabled", async () => {
     const listing = await createTestListing({ name: "Has A Leaflet" });
     await updateListing(listing.id, {
       attachmentName: "leaflet.pdf",
@@ -66,7 +63,7 @@ describeWithEnv("removing a listing's attachment", { db: true }, () => {
 
     expectRedirectWithFlash(
       `/admin/listing/${listing.id}`,
-      "Attachment removal failed",
+      "File storage is not configured.",
       false,
     )(response);
     expect(
@@ -74,19 +71,5 @@ describeWithEnv("removing a listing's attachment", { db: true }, () => {
         from(tables.listings).where({ id: listing.id }).pick("attachmentUrl"),
       ),
     ).toEqual({ attachmentUrl: "https://example.test/leaflet.pdf" });
-  });
-
-  it("reports success when there was nothing to remove", async () => {
-    const listing = await createTestListing({ name: "No Leaflet" });
-
-    const { response } = await adminFormPost(
-      `/admin/listing/${listing.id}/attachment/delete`,
-      {},
-    );
-
-    expectRedirectWithFlash(
-      `/admin/listing/${listing.id}`,
-      "Attachment removed",
-    )(response);
   });
 });

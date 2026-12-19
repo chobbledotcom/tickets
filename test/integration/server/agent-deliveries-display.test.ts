@@ -12,7 +12,7 @@ import { setLogisticsAssignments } from "#db/logistics.ts";
 import { settings } from "#db/settings.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { expectIncludesAll, expectStatus } from "#test-utils/assertions.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -22,7 +22,7 @@ import {
   makeVan,
 } from "#test-utils/deliveries.ts";
 import { createServicingHold } from "#test-utils/servicing.ts";
-import { createTestAgentSession } from "#test-utils/session.ts";
+import { adminGet, createTestAgentSession } from "#test-utils/session.ts";
 import { enableFeature, withSetting } from "#test-utils/settings.ts";
 
 const TEMPLATE_SETTINGS_PATH = "/admin/logistics/run-sheet";
@@ -93,15 +93,12 @@ describeWithEnv("server (run sheet display)", { db: true }, () => {
     expectIncludesAll(html, ["<h2>today day</h2>", "<h2>tomorrow day</h2>"]);
   });
 
-  it("staff get the template link, and it goes when logistics is off", async () => {
+  it("staff get the template link, and the run sheet 404s when logistics is off", async () => {
     await enableFeature("logistics");
     assertStringIncludes(await fetchDeliveriesHtml(), TEMPLATE_SETTINGS_PATH);
 
     await setAdminFeatureEnabled("logistics", false);
-    assert(
-      !(await fetchDeliveriesHtml()).includes("settings-logistics-run-sheet"),
-    );
-    await enableFeature("logistics");
+    expectStatus(404)(await adminGet("/admin/deliveries"));
   });
 
   it("an agent sees no template link", async () => {

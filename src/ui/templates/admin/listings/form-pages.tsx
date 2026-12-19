@@ -165,7 +165,10 @@ const templateCard = (tmpl: ListingTemplate): PickerCard => {
   );
 };
 
-export const adminListingPickerPage = (session: AdminSession): string => {
+export const adminListingPickerPage = (
+  session: AdminSession,
+  error?: string,
+): string => {
   const cards: PickerCard[] = [
     ...byPickerPlace([...LISTING_TEMPLATES]).map(templateCard),
     pickerCard(
@@ -196,6 +199,7 @@ export const adminListingPickerPage = (session: AdminSession): string => {
         </div>
       </>
     ),
+    ...(error === undefined ? {} : { flash: { error } }),
     route: "listingNew",
     session,
     title: t("listings_table.add_listing"),

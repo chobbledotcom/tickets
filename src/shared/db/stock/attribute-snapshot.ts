@@ -15,6 +15,7 @@ import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
 import { liveHoldRows } from "#db/stock/hold-reads.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
 import { firstOf } from "#shared/required-value.ts";
+import { siteFeatures } from "#shared/site-features.ts";
 import { effectiveStockStatus } from "#shared/stock/holds.ts";
 import { STOCK_TARGETS, type StockTargetKind } from "#shared/stock/targets.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
@@ -49,15 +50,19 @@ export const stockHeld = (kind: StockTargetKind, id: Expr<number>) =>
         .exists()
     : literal(0);
 
-const snapshotFields = (kind: StockTargetKind, id: Expr<number>) => ({
+const snapshotFields = (
+  kind: StockTargetKind,
+  id: Expr<number>,
+  attributes = siteFeatures().attributes,
+) => ({
   held: stockHeld(kind, id),
-  optionsJson: optionIdsJson(kind, id),
+  optionsJson: attributes ? optionIdsJson(kind, id) : valued<null>(sql`NULL`),
 });
 
 type SnapshotFields = {
   readonly status: string;
   readonly held: boolean | 0;
-  readonly optionsJson: string;
+  readonly optionsJson: string | null;
 };
 type SnapshotRow<Kind extends StockTargetKind> = DecodedRowOf<
   StockTable<Kind>
@@ -69,7 +74,10 @@ const snapshot = <Row>(
   { status, held, optionsJson }: SnapshotFields,
 ) => ({
   ...row,
-  attributeOptionIds: v.parse(OptionIds, parseJsonOrNull(optionsJson)),
+  attributeOptionIds:
+    optionsJson === null
+      ? []
+      : v.parse(OptionIds, parseJsonOrNull(optionsJson)),
   status: effectiveStockStatus(status, Boolean(held)),
 });
 
@@ -105,9 +113,13 @@ export const stockSnapshotOn = async <
   kind: StockTargetKind,
   row: Row,
 ) => {
+  const attributes = siteFeatures().attributes;
+  if (kind === "stock_location" && !attributes) {
+    return { ...row, attributeOptionIds: [] as number[] };
+  }
   const query = from(tables[STOCK_TARGETS[kind].table])
     .where({ id: row.id })
-    .select((stored) => snapshotFields(kind, stored.id));
+    .select((stored) => snapshotFields(kind, stored.id, attributes));
   const [fields] = firstOf(
     resultRows(await tx.execute(query)),
     `Missing ${kind} ${row.id}`,

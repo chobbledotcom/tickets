@@ -1,7 +1,6 @@
 /** Stock links can change from either record page. */
 
 import { records } from "#db/record-table.ts";
-import { settingsRead } from "#db/settings/read.ts";
 import { itemListingLinks } from "#db/stock/item-listings.ts";
 import type { ListingWrite } from "#db/stock/listing-links.ts";
 import { poolListingLinks } from "#db/stock/pool-listings.ts";
@@ -30,7 +29,6 @@ import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import type { Result } from "#shared/result.ts";
 import type { LinkResult } from "#shared/stock/catalogue-impact.ts";
 import { readLinkTargetForm } from "#shared/stock/item-listings.ts";
-import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { stockImpactPage } from "#templates/admin/stock/impact-confirm.tsx";
 import type { AdminSession } from "#types";
 
@@ -102,11 +100,9 @@ const stockLinkForm = <Params extends IdParam = IdParam>(
   load: EntityLoader<IdParam>,
   destination: AdminDestinationId,
 ) =>
-  createEntityHandler<Params, IdParam>(({ id }) =>
-    settingsRead.features[STOCK_SYSTEM.feature]
-      ? load(id)
-      : Promise.resolve(null),
-  )(formGuardAt(destination));
+  createEntityHandler<Params, IdParam>(({ id }) => load(id))(
+    formGuardAt(destination),
+  );
 
 export const stockLinkHandlers = <
   Param extends string,

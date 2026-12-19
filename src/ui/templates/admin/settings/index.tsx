@@ -3,7 +3,7 @@ import {
   type SettingsIndexItem,
   visibleSettingsIndex,
 } from "#shared/admin-pages.ts";
-import { navCtx } from "#templates/admin/nav.tsx";
+import { adminSurfaceContext } from "#shared/site-features.ts";
 import {
   SettingsPageIntro,
   settingsPage,
@@ -45,7 +45,7 @@ export const adminSettingsIndexPage = (
   theme: Theme,
 ): string => {
   const { entries, footer } = visibleSettingsIndex(
-    navCtx(session.adminLevel),
+    adminSurfaceContext(session.adminLevel),
     t,
   );
   return settingsPage(t("settings.title"), "settings")(session, theme)(

@@ -26,6 +26,7 @@ import {
   MARKDOWN_CODE,
 } from "#test-utils/markdown-writes.ts";
 import { adminFormPost, adminGet, apiRequest } from "#test-utils/session.ts";
+import { enableFeature } from "#test-utils/settings.ts";
 import { createOwing } from "./invoice-helpers.ts";
 
 /** Read one stored site page by slug through the admin API. */
@@ -252,6 +253,7 @@ describeWithRecordFeatures("Markdown content whitespace", { db: true }, () => {
   });
 
   it("the invoice text keeps the indentation of a code block", async () => {
+    await enableFeature("invoices");
     const attendeeId = await createOwing(1500);
     await adminFormPost("/admin/invoices/new", {
       attendeeId: String(attendeeId),

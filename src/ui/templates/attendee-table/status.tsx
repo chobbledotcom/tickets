@@ -4,6 +4,7 @@ import type { PairBooking } from "#booking/ticket-moves.ts";
 import { isServicing } from "#db/attendees/kind.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
+import { adminDestinationAllowed } from "#shared/admin-surface.ts";
 import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { ReturnUrlField } from "#shared/return-url-field.tsx";
@@ -154,7 +155,10 @@ export const createStatusRenderer =
       row.booking,
       `Attendee ${attendee.id} has no booking read`,
     );
-    if (options.showCheckinState && options.showCheckin === false) {
+    if (
+      (options.showCheckinState && options.showCheckin === false) ||
+      !adminDestinationAllowed("listingAttendeeCheckin", options.surface)
+    ) {
       return checkinStateBadge(booking);
     }
     return CheckinControls({

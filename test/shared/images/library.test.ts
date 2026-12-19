@@ -3,12 +3,12 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { appendImageToItem } from "#db/images.ts";
-import { byNameThenUpload, imageAccessBlock } from "#shared/images/library.ts";
 import {
-  type ItemLinkType,
-  isSiteContentItemLinkType,
-  isWarehouseItemLinkType,
-} from "#shared/item-links/target.ts";
+  byNameThenUpload,
+  imageAccessBlock,
+  itemLinkTargetsRefusal,
+} from "#shared/images/library.ts";
+import { itemLinkFeature } from "#shared/item-links/target.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
 import { imageOnListingAndGroup, makeImage } from "#test-utils/admin-images.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -46,30 +46,14 @@ describe("image library order", () => {
   });
 
   it("only news posts and pages are Site content, and only stock records are warehouse", () => {
-    const types: ItemLinkType[] = [
-      "listing",
-      "group",
-      "news",
-      "page",
-      "stock_item",
-      "stock_location",
-    ];
-    expect(types.map(isSiteContentItemLinkType)).toEqual([
-      false,
-      false,
-      true,
-      true,
-      false,
-      false,
-    ]);
-    expect(types.map(isWarehouseItemLinkType)).toEqual([
-      false,
-      false,
-      false,
-      false,
-      true,
-      true,
-    ]);
+    expect(itemLinkFeature).toEqual({
+      group: null,
+      listing: null,
+      news: "site",
+      page: "site",
+      stock_item: "warehouse",
+      stock_location: "warehouse",
+    });
   });
 });
 
@@ -97,5 +81,20 @@ describeWithEnv("image library access blocks", { db: true }, () => {
 
     expect(await imageAccessBlock("manager", onListing.id)).toBeNull();
     expect(await imageAccessBlock("editor", onListing.id)).toBeNull();
+  });
+
+  it("keeps the first role denial when multiple targets are denied by role", () => {
+    expect(
+      itemLinkTargetsRefusal("agent", [
+        { id: 1, kind: "page" },
+        { id: 2, kind: "stock_item" },
+      ]),
+    ).toBe("images.news_target_gated");
+    expect(
+      itemLinkTargetsRefusal("agent", [
+        { id: 2, kind: "stock_item" },
+        { id: 1, kind: "page" },
+      ]),
+    ).toBe("images.warehouse_target_gated");
   });
 });

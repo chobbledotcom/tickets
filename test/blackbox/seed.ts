@@ -15,10 +15,19 @@ import { adminApiWrite } from "#shared/admin-api-client.ts";
 import type { CreateImageBodySchema } from "#shared/admin-api-images.ts";
 import type { ItemRefSchema } from "#shared/admin-api-item-links.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import { ADMIN_FEATURES } from "#shared/admin-features.ts";
+import {
+  ADMIN_FEATURES,
+  ADMIN_FEATURES_BY_KEY,
+  type AdminFeatureKey,
+} from "#shared/admin-features.ts";
 import type { CreateListingBody } from "#shared/records/listing-body.ts";
 import { type Api, createApi, expectJson } from "#test/blackbox/api.ts";
-import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
+import {
+  type App,
+  createApp,
+  inProcess,
+  type Page,
+} from "#test/blackbox/driver.ts";
 
 /** A listing as the API names it: the number in its address, and the name
  * its public address ends in. */
@@ -27,12 +36,29 @@ export interface SeededListing {
   slug: string;
 }
 
+/** Open the owner's form. If the feature is off, turn it on first. */
+export const openFeaturePage = async (
+  app: App,
+  key: AdminFeatureKey,
+  path: string,
+): Promise<Page> => {
+  const page = await app.get(path);
+  if (page.status !== 404) return page;
+  await app.submit(`/admin/features/${ADMIN_FEATURES_BY_KEY[key].slug}`, {
+    enabled: "true",
+  });
+  return app.get(path);
+};
+
 const KEY_SHOWN_ONCE = /<pre><code>([A-Za-z0-9_-]+)<\/code><\/pre>/;
 
 /** The owner makes an API key on the keys page and keeps the one copy that the
- * page shows. The owner must be logged in on `app`. */
+ * page shows. Enables `apiKeys` first so the page serves on a bare site. The
+ * owner must be logged in on `app`. */
 export const openApiKey = async (app: App, name = "seed"): Promise<string> => {
-  const made = await app.submit("/admin/api-keys", { name });
+  const path = "/admin/api-keys";
+  const page = await openFeaturePage(app, "apiKeys", path);
+  const made = await app.submitPage(page, path, { name });
   if (made.status !== 302 || made.location === null) {
     throw new Error(
       `Making the API key answered ${made.status}, not a redirect.`,

@@ -34,7 +34,7 @@ describeWithEnv("server listings > create", { db: true }, () => {
   });
 
   describe("POST /admin/listing", () => {
-    it("redirects to picker when posting a logistics template with logistics disabled", async () => {
+    it("rejects posting a logistics template with logistics disabled", async () => {
       settings.setForTest(featureSetting());
       const { response } = await submitListingCreate({
         name: "Hireable",
@@ -42,9 +42,10 @@ describeWithEnv("server listings > create", { db: true }, () => {
       });
       await expectHtmlResponse(
         response,
-        200,
+        400,
         "Add Listing",
         "Choose a listing type",
+        "Turn on Logistics on the Features page to use this.",
       );
     });
 

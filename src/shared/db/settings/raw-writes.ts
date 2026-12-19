@@ -19,6 +19,7 @@ import {
 import { tables } from "#db/select/tables.ts";
 import {
   bumpSettingsVersion,
+  markSettingsWritten,
   mergeCacheEntries,
   settingsVersionIncrement,
 } from "#db/settings/cache.ts";
@@ -50,6 +51,7 @@ const afterSettingChange = async (sync: () => void): Promise<void> => {
 
 /** Mirror a committed setting and keep later reads on this request in memory. */
 export const syncStoredSetting = (key: string, value: string | null): void => {
+  markSettingsWritten();
   recordSettingsLoaded([key]);
   mergeCacheEntries([[key, value]]);
 };
@@ -59,15 +61,14 @@ export const syncStoredSetting = (key: string, value: string | null): void => {
 export const syncWrittenSetting = (key: string, value: string): Promise<void> =>
   afterSettingChange(() => syncStoredSetting(key, value));
 
-/** Publish a committed settings write: mirror the value into this isolate's
- * cache and the encrypted snapshot. For a write whose transaction already
- * bumped the stored version. */
+/** The raw cache keeps the stored value. The snapshot needs the plaintext. */
 export const publishStoredSetting = (
   key: StringSettingKey,
-  value: string,
+  stored: string,
+  plain = stored,
 ): void => {
-  syncStoredSetting(key, value);
-  setSnapshotField(key, value);
+  syncStoredSetting(key, stored);
+  setSnapshotField(key, plain);
 };
 
 /** Write a setting to the DB, update the raw cache in-place, and bump the
@@ -87,6 +88,7 @@ const settingsBatchStatements = (values: SettingsBatch): SqlStatement[] => [
 /** Mirror a batch of committed settings writes into the in-memory cache.
  *  Shared by every batch write path. */
 const syncWrittenBatch = (values: SettingsBatch): void => {
+  markSettingsWritten();
   recordSettingsLoaded(values.map(([key]) => key));
   mergeCacheEntries(values);
 };

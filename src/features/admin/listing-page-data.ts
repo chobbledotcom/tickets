@@ -25,7 +25,7 @@ import {
   hasListingRecipientEmail,
 } from "#db/attendees/pii.ts";
 import { categoryListingLinks } from "#db/categories.ts";
-import { readPage } from "#db/fill-together.ts";
+import { knownPart, readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { groups } from "#db/groups.ts";
 import { listingOverviewStatsPart } from "#db/listing-overview-stats.ts";
@@ -59,6 +59,7 @@ import {
   type ListingPublicPageState,
   listingPublicPageState,
 } from "#routes/public/page-listings.ts";
+import { adminDestinationAllowed } from "#shared/admin-surface.ts";
 import { readAttendeeListState } from "#shared/attendee-list-controls.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { listingLedgerHref } from "#shared/ledger-links.ts";
@@ -67,6 +68,7 @@ import {
   getSessionPrivateKey,
   requireRequestPrivateKey,
 } from "#shared/session-private-key.ts";
+import { siteFeatures } from "#shared/site-features.ts";
 import {
   ListingBanner,
   ListingOverviewPanel,
@@ -76,7 +78,6 @@ import { ListingRosterPanel } from "#templates/admin/listings/roster.tsx";
 import {
   type Category,
   type Group,
-  isOwnerRole,
   isPaidListing,
   type ListingWithCount,
 } from "#types";
@@ -103,7 +104,9 @@ export const getListingAndGroups = async (
     await Promise.all([
       runWithPrimaryReads(() =>
         readPage({
-          categories: categoryListingLinks.choicesPart(listingId),
+          categories: siteFeatures().categories
+            ? categoryListingLinks.choicesPart(listingId)
+            : knownPart({ options: [], selected: [] }),
           selectedGroupIds: listingGroups.idsPart(listingId),
           stored: storedListingPart(listingId),
           totals: listingAggregatePart(listingId),
@@ -184,8 +187,8 @@ export const loadListingBanner: SlotLoader<LoadedListing> = async (
   ListingBanner({
     active: listing.active,
     deleteHref: listingNoteFeature.page.noteDeleteUrl,
-    isOwner: isOwnerRole(ctx.session.adminLevel),
     notes,
+    surface: ctx.surface,
   });
 
 /** Overview needs counts for the whole listing but names only for notes. */
@@ -228,17 +231,17 @@ const listingOverviewData = async (loaded: LoadedListing) => {
 export const loadListingOverview = panelWithBanner({
   banner: loadListingBanner,
   load: listingOverviewData,
-  render: ({ listing, publicPage }, ctx, details) => {
-    const isOwner = isOwnerRole(ctx.session.adminLevel);
-    return ListingOverviewPanel({
+  render: ({ listing, publicPage }, { surface }, details) =>
+    ListingOverviewPanel({
       ...details,
       allowedDomain: getEffectiveDomain(),
-      isOwner,
+      ledgerHref: adminDestinationAllowed("ledger", surface)
+        ? listingLedgerHref(listing.id)
+        : undefined,
       listing,
       publicPage,
-      ...(isOwner ? { ledgerHref: listingLedgerHref(listing.id) } : {}),
-    });
-  },
+      surface,
+    }),
 });
 
 /** Build the Attendees (roster) tab: the filtered attendee table plus the
@@ -294,9 +297,9 @@ export const loadListingRoster = panelWithBanner({
     ListingRosterPanel({
       ...details,
       allowedDomain: getEffectiveDomain(),
-      isOwner: isOwnerRole(ctx.session.adminLevel),
       listing,
       phonePrefix: settingsRead.phonePrefix,
+      surface: ctx.surface,
     }),
 });
 

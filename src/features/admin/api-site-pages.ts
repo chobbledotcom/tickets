@@ -28,8 +28,7 @@ import {
 } from "#shared/admin-api-site-pages.ts";
 import { sitePageRecord } from "#shared/records/site-pages.ts";
 import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
-import { apiBodyRoute } from "#shared/rest/crud-parsers.ts";
-import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
+import { jsonRoute, recordApi } from "#shared/rest/record-api.ts";
 import { okResult } from "#shared/result.ts";
 import { pageParentMapFromEdges } from "#shared/site-pages/core.ts";
 import type { SitePage } from "#types";
@@ -48,10 +47,6 @@ const RESPONSE_KEY = "page";
  *  answers the full stored row. This is the resource's one whole-table read. */
 const allPages = (): Promise<SitePage[]> =>
   readRows(from(tables.site_pages).sortedBy("sortOrder", "id").everyColumn());
-
-/** The page-write audience: the roles the Site → Pages page declares, with
- *  API-key auth. The surface table is the one place the roles are written. */
-const SITE_API = recordJsonPolicy(sitePageRecord.list);
 
 /** The tx step a planned parent move runs inside the update's transaction:
  *  false is the lost race a concurrent move leaves behind. */
@@ -92,17 +87,17 @@ const fixedPageResponse = (page: FixedPage, content: string): Response =>
         : { content, name: page.name },
   });
 
-const fixedPageRoute = apiBodyRoute(SITE_API);
-
 /** GET /api/admin/site-pages/:name — read one fixed page. */
 const handleFixedGet = (page: FixedPage): RouteHandlerFn =>
-  fixedPageRoute(async () => fixedPageResponse(page, fixedPageText(page)));
+  jsonRoute(page.destination, () =>
+    fixedPageResponse(page, fixedPageText(page)),
+  );
 
 /** PUT /api/admin/site-pages/:name — update one fixed page. `listings` saves
  *  intro content, listing mode, and (when Categories is on) category menu links
  *  in one write. The other fixed pages save their content only. */
 const handleFixedUpdate = (page: FixedPage): RouteHandlerFn =>
-  fixedPageRoute(async (body) => {
+  jsonRoute(page.destination, async (_session, body) => {
     if (page.name === "listings") {
       const parsed = toListingsPageUpdate(
         body,
@@ -133,18 +128,21 @@ const handleFixedUpdate = (page: FixedPage): RouteHandlerFn =>
 
 /** POST and DELETE on a fixed page answer a refusal. */
 const handleFixedRefusal = (
+  page: FixedPage,
   method: keyof typeof FIXED_PAGE_REFUSALS,
 ): RouteHandlerFn =>
-  fixedPageRoute(async () => apiErrorResponse(FIXED_PAGE_REFUSALS[method]));
+  jsonRoute(page.destination, () =>
+    apiErrorResponse(FIXED_PAGE_REFUSALS[method]),
+  );
 
 /** The handler that each verb gives one fixed page. */
 const FIXED_PAGE_HANDLERS: Record<
   FixedPageMethod,
   (page: FixedPage) => RouteHandlerFn
 > = {
-  DELETE: () => handleFixedRefusal("DELETE"),
+  DELETE: (page) => handleFixedRefusal(page, "DELETE"),
   GET: handleFixedGet,
-  POST: () => handleFixedRefusal("POST"),
+  POST: (page) => handleFixedRefusal(page, "POST"),
   PUT: handleFixedUpdate,
 };
 

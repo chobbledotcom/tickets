@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { formGuard, type Guard, OWNER_FORM } from "#routes/auth.ts";
+import { formGuard, type Guard } from "#routes/auth.ts";
 import {
   createEntityHandler,
   createIdEntityHandler,
@@ -15,6 +15,8 @@ import {
 } from "#test-utils/session.ts";
 
 type Params = { id: number };
+
+const ownerGuard = formGuard({ body: "form", role: "owner" });
 
 describeWithEnv("entity route handlers", { db: true }, () => {
   it("builds context from a child loaded through its parent", async () => {
@@ -81,7 +83,7 @@ describeWithEnv("entity route handlers", { db: true }, () => {
     const route = createEntityHandler<Params, { id: number }>((params) => {
       loadCount += 1;
       return Promise.resolve({ id: params.id });
-    })(formGuard(OWNER_FORM))(() => new Response("handled"));
+    })(ownerGuard)(() => new Response("handled"));
     const managerCookie = await createTestManagerSession();
 
     const response = await route(
@@ -129,7 +131,7 @@ describeWithEnv("entity route handlers", { db: true }, () => {
     const csrfToken = await testCsrfToken();
     const route = createEntityHandler<Params, { id: number; name: string }>(
       ({ id }) => Promise.resolve({ id, name: "Loaded" }),
-    )(formGuard(OWNER_FORM))(
+    )(ownerGuard)(
       (entity, session, form, request, params) =>
         new Response(
           [

@@ -10,20 +10,21 @@
  */
 
 import { associateBy } from "@std/collections/associate-by";
-import type { EnabledFeatures } from "#shared/admin-features.ts";
+import type { SiteFeature, SiteFeatures } from "#shared/admin-features.ts";
+import { definedProperties } from "#shared/forms/field.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
-import { routeParamNames } from "#shared/route-pattern.ts";
+import {
+  normalizeRoutePattern,
+  routeParamNames,
+} from "#shared/route-pattern.ts";
 import { firstDuplicateOrNull } from "#shared/seen-before.ts";
 import type { AdminLevel } from "#types";
 
 export interface AdminSurfaceContext {
   readonly adminLevel: AdminLevel;
-  readonly builder: boolean;
-  readonly domains: boolean;
-  readonly enabledFeatures: EnabledFeatures;
+  readonly features: SiteFeatures;
   readonly isReadOnly: boolean;
-  readonly storage: boolean;
-  readonly support: boolean;
+  readonly isUpdating?: boolean;
 }
 
 export type AdminAudience = readonly AdminLevel[];
@@ -44,7 +45,7 @@ export const openInReadOnly = <Pattern extends string>(pattern: Pattern) =>
 /** Areas that each serve one page, keyed by the page id they share. */
 type OnePageAreas<
   Audience extends AdminAudience,
-  Pages extends Readonly<Record<string, string>>,
+  Pages extends AdminRouteGroup,
 > = {
   readonly [Id in keyof Pages]: {
     readonly audience: Audience;
@@ -54,16 +55,13 @@ type OnePageAreas<
 
 const onePageArea = (
   audience: AdminAudience,
-  [id, pattern]: [string, string],
-): [string, { audience: AdminAudience; view: Record<string, string> }] => {
-  const view = { [id]: pattern };
-  return [id, { audience, view }];
-};
+  [id, spec]: [string, AdminDestinationSpec],
+): [string, AdminAreaWithRoutes] => [id, { audience, view: { [id]: spec } }];
 
 /** Declare one area per page for pages that share an audience. */
 export const onePageAreas = <
   const Audience extends AdminAudience,
-  const Pages extends Readonly<Record<string, string>>,
+  const Pages extends AdminRouteGroup,
 >(
   audience: Audience,
   pages: Pages,
@@ -72,14 +70,8 @@ export const onePageAreas = <
   return Object.fromEntries(areas) as OnePageAreas<Audience, Pages>;
 };
 
-export const featureVisible =
-  (feature: keyof EnabledFeatures): ((ctx: AdminSurfaceContext) => boolean) =>
-  (ctx: AdminSurfaceContext): boolean =>
-    ctx.enabledFeatures[feature];
-
-/** A route: its pattern alone, or an object that differs from its area. The
- * object names a role of its own, the page a save lands on, or a GET or write
- * that read-only mode keeps serving. */
+/** A route: a bare pattern, or an object overriding its area. The object can
+ *  name its own role, a site feature, a save landing, or read-only rules. */
 export type AdminDestinationSpec =
   | string
   | {
@@ -87,6 +79,8 @@ export type AdminDestinationSpec =
        * A landing can name at most one record parameter. */
       readonly afterSave?: string;
       readonly audience?: AdminAudience;
+      /** Site feature or host capability that must be on for this route to serve. */
+      readonly feature?: SiteFeature;
       readonly pattern: string;
       readonly readOnlyGet?: true;
       readonly readOnlyWrite?: ReadOnlyWrite;
@@ -94,9 +88,12 @@ export type AdminDestinationSpec =
 
 type AdminRouteGroup = Readonly<Record<string, AdminDestinationSpec>>;
 
-/** The audience and extra segments every area with routes declares. */
+/** The audience, optional feature, and extra segments every area with routes
+ *  declares. */
 export type AdminAreaBase = {
   readonly audience: AdminAudience;
+  /** Site feature or host capability that must be on for routes in this area to serve. */
+  readonly feature?: SiteFeature;
   readonly segments?: readonly string[];
 };
 
@@ -117,6 +114,8 @@ export type AdminDestinationDef = {
   readonly afterSave?: string;
   readonly area: string;
   readonly audience: AdminAudience;
+  /** Site features and host capabilities that must all be on for this route to serve. */
+  readonly features?: readonly SiteFeature[];
   readonly id: string;
   /** The GET this write route serves is not a form: read-only mode keeps
    * serving it instead of redirecting it. */
@@ -131,27 +130,44 @@ export type AdminDestinationDef = {
 export const adminPathSegment = (path: string): string =>
   path.split("/")[2] ?? "";
 
+const mergeFeatures = (
+  area: SiteFeature | undefined,
+  route: SiteFeature | undefined,
+): readonly SiteFeature[] | undefined => {
+  if (area === undefined) return route === undefined ? undefined : [route];
+  return route === undefined || route === area ? [area] : [area, route];
+};
+
+/** Whether read-only mode keeps a route's write open. */
+export const isReadOnlyWriteOpen = (
+  route: AdminDestinationDef,
+  updating: boolean,
+): boolean =>
+  route.readOnlyWrite !== undefined &&
+  (!updating || route.readOnlyWrite === "always");
+
 const groupDestinations = (
   area: string,
-  areaAudience: AdminAudience,
+  defaults: AdminAreaBase,
   intent: AdminRouteIntent,
   group: AdminRouteGroup | undefined,
 ): AdminDestinationDef[] =>
   Object.entries(group ?? {}).map(([id, spec]) => {
-    const object = typeof spec === "string" ? { pattern: spec } : spec;
+    const route = typeof spec === "string" ? { pattern: spec } : spec;
+    const { audience = defaults.audience } = route;
+    const features = mergeFeatures(defaults.feature, route.feature);
     return {
       area,
-      audience: object.audience ?? areaAudience,
+      audience,
       id,
-      ...(object.afterSave === undefined
-        ? {}
-        : { afterSave: object.afterSave }),
-      ...(object.readOnlyGet === true ? { readOnlyGet: true } : {}),
-      ...(object.readOnlyWrite === undefined
-        ? {}
-        : { readOnlyWrite: object.readOnlyWrite }),
       intent,
-      pattern: object.pattern,
+      pattern: route.pattern,
+      ...definedProperties({
+        afterSave: route.afterSave,
+        features,
+        readOnlyGet: route.readOnlyGet,
+        readOnlyWrite: route.readOnlyWrite,
+      }),
     };
   });
 
@@ -197,8 +213,8 @@ const foldArea = (
     return { destinations: [], segments: declaredSegments };
   }
   const areaDestinations = [
-    ...groupDestinations(areaId, area.audience, "view", area.view),
-    ...groupDestinations(areaId, area.audience, "write-form", area.write),
+    ...groupDestinations(areaId, area, "view", area.view),
+    ...groupDestinations(areaId, area, "write-form", area.write),
   ];
   return {
     destinations: areaDestinations,
@@ -230,7 +246,7 @@ const assertUniqueDestinations = (
   // whichever was declared second.
   const duplicatePattern = firstDuplicateOrNull(
     allDestinations,
-    (destination) => destination.pattern,
+    (destination) => normalizeRoutePattern(destination.pattern),
   );
   if (duplicatePattern !== null) {
     throw new Error(

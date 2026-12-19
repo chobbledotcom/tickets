@@ -16,6 +16,7 @@ import {
   recordArea,
 } from "#shared/admin-surface/record-area.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
+import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import {
   ALL_ADMIN_LEVELS,
   CONTENT_ADMIN_LEVELS,
@@ -47,6 +48,7 @@ const contentRoutes = <const Writes extends Readonly<Record<string, string>>>(
 export const AREAS_A_L = {
   apiKeys: {
     audience: OWNER_AUDIENCE,
+    feature: "apiKeys",
     view: {
       apiKey: "/admin/api-keys/:apiKeyId",
       apiKeyDocs: "/admin/api-keys/docs",
@@ -75,8 +77,10 @@ export const AREAS_A_L = {
     segments: ["listing"],
     view: {
       attendee: "/admin/attendees/:attendeeId",
-      attendeeCheckin: "/admin/listing/:id/attendee/:attendeeId/checkin",
-      attendeeStock: "/admin/attendees/:attendeeId/stock",
+      attendeeStock: {
+        feature: STOCK_SYSTEM.feature,
+        pattern: "/admin/attendees/:attendeeId/stock",
+      },
       attendees: "/admin/attendees",
       attendeesCsv: "/admin/attendees/csv",
     },
@@ -111,6 +115,7 @@ export const AREAS_A_L = {
       ...ORDERED_LISTS.attribute.writes,
       ...childWrites(ORDERED_LISTS.attributeOption),
     },
+    feature: "attributes",
     name: "attributes",
     segments: ["listing"],
     singular: "attribute",
@@ -171,6 +176,7 @@ export const AREAS_A_L = {
         readOnlyGet: true,
       },
     },
+    feature: "builder",
     name: "builtSites",
     saveToRecord: true,
     singular: "builtSite",
@@ -209,6 +215,7 @@ export const AREAS_A_L = {
     extraWrites: {
       ...ORDERED_LISTS.category.writes,
     },
+    feature: "categories",
     name: "categories",
     saveToRecord: true,
     singular: "category",
@@ -242,8 +249,9 @@ export const AREAS_A_L = {
   },
   deliveries: {
     // The run sheet is a delivery agent's only page, so it admits agents as
-    // well as staff — the same roles `deliveryPage` lets through.
+    // well as staff.
     audience: DELIVERY_ADMIN_LEVELS,
+    feature: "logistics",
     view: {
       deliveries: "/admin/deliveries",
     },
@@ -315,11 +323,13 @@ export const AREAS_A_L = {
       invoiceCancel: "/admin/invoices/:id/cancel",
       invoicePreview: "/admin/invoices/preview",
     },
+    feature: "invoices",
     name: "invoices",
     singular: "invoice",
   }),
   ledger: {
     audience: OWNER_AUDIENCE,
+    feature: "money",
     view: {
       ledger: "/admin/ledger",
       ledgerAccount: "/admin/ledger/:type/:ref",
@@ -351,6 +361,7 @@ export const AREAS_A_L = {
       ),
       listingAttributes: {
         audience: OWNER_AUDIENCE,
+        feature: "attributes",
         pattern: "/admin/listing/:id/attributes",
       },
       listingChildren: contentRoute("/admin/listing/:id/children"),
@@ -372,23 +383,33 @@ export const AREAS_A_L = {
       listingQr: "/admin/listing/:id/qr",
       listingQuestions: {
         audience: OWNER_AUDIENCE,
+        feature: "questions",
         pattern: "/admin/listing/:id/questions",
       },
       listingReactivate: "/admin/listing/:id/reactivate",
       listingRecalculate: "/admin/listings/recalculate/:listingId",
-      listingStock: "/admin/listing/:id/stock",
-      listingStockPoolAttach: "/admin/listing/:id/stock/pools",
+      listingStock: {
+        feature: STOCK_SYSTEM.feature,
+        pattern: "/admin/listing/:id/stock",
+      },
+      listingStockPoolAttach: {
+        feature: STOCK_SYSTEM.feature,
+        pattern: "/admin/listing/:id/stock/pools",
+      },
     },
   },
   ...onePageAreas(OWNER_AUDIENCE, {
-    builder: "/admin/builder",
-    // The owner's read-only view of where their records also appear. The
-    // admin API writes this directory. The page only shows what the database
-    // holds.
-    externalSources: "/admin/external-sources",
+    builder: { feature: "builder", pattern: "/admin/builder" },
+    externalSources: {
+      feature: "externalSources",
+      pattern: "/admin/external-sources",
+    },
   }),
-  ...onePageAreas(STAFF_ADMIN_LEVELS, {
-    contactHistory: "/admin/history/:hmac",
-  }),
+  contactHistory: {
+    audience: STAFF_ADMIN_LEVELS,
+    write: {
+      contactHistory: "/admin/history/:hmac",
+    },
+  },
 } as const;
 /* jscpd:ignore-end */

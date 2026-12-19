@@ -62,6 +62,21 @@ const filterOf = ({ id, optionId }: SeededAttribute): string =>
   `attribute_${id}=${optionId}`;
 
 describeWithEnv("listing attributes", { db: true }, () => {
+  it("omits dashboard filters that only inactive listings use", async () => {
+    const { api, app, hike, level, pace, walk } = await openWalks();
+    for (const { id } of [hike, walk]) {
+      const saved = await api.put(`/api/admin/listings/${id}`, {
+        active: false,
+      });
+      expect(saved.status).toBe(200);
+    }
+    const dashboard = await app.get("/admin");
+    expect(dashboard.html).toContain(filterOf(level));
+    expect(dashboard.html).not.toContain(filterOf(pace));
+    const catalogue = await app.get("/admin/listings");
+    expectIncludesAll(catalogue.html, [filterOf(level), filterOf(pace)]);
+  });
+
   it("stores the box that the owner ticks on the Attributes tab, and no other", async () => {
     const shop = await openWalks();
     const { level, pace } = shop;

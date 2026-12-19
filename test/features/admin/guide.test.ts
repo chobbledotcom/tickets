@@ -2,10 +2,12 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, it } from "@std/testing/bdd";
 import { hostEmail } from "#shared/email.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { validEmail } from "#test-utils/email.ts";
-import { adminGet } from "#test-utils/session.ts";
+import { adminGet, createTestManagerSession } from "#test-utils/session.ts";
+import { enableFeature } from "#test-utils/settings.ts";
 
 /** The guide page as the owner sees it. */
 const guideHtml = async (path = "/admin/guide"): Promise<string> => {
@@ -35,10 +37,52 @@ describeWithEnv("admin guide routes", { db: true }, () => {
       '<h3 id="tax">Tax</h3>',
       '<a href="/admin/settings/payment#settings-tax">Settings &rarr; Payment</a> and find <strong>Tax</strong>',
       '<h3 id="external-sources">External sources</h3>',
-      '<a href="/admin/external-sources">External sources</a>',
+      "External sources — private directory",
       "<code>https://diary.example/events/{external_id}</code>",
+      "<code>POST /api/admin/attendees</code> returns the original customer with status 200.",
+      "<code>POST /api/admin/reviews</code> returns status 400. It does not create another review.",
       '<h3 id="admin-api">Admin API</h3>',
     ]);
+  });
+
+  it("keeps the instructions without links to unavailable tools", async () => {
+    const html = await guideHtml();
+    expectIncludesAll(html, [
+      "API documentation page",
+      "You cannot invite a new delivery agent",
+      "Existing delivery agents can still sign in",
+      "Site &rarr; Reviews",
+    ]);
+    for (const path of [
+      "api-keys",
+      "api-keys/docs",
+      "external-sources",
+      "ledger",
+      "logistics",
+      "logistics/run-sheet",
+      "site/reviews",
+    ]) {
+      expect(html).not.toContain(`href="/admin/${path}"`);
+    }
+  });
+
+  it("links to enabled tools only for roles that can open them", async () => {
+    await enableFeature("apiKeys");
+    await enableFeature("externalSources");
+    expectIncludesAll(await guideHtml(), [
+      '<a href="/admin/api-keys">API Keys</a>',
+      '<a href="/admin/api-keys/docs">API documentation page</a>',
+      '<a href="/admin/external-sources">External sources</a>',
+    ]);
+
+    const cookie = await createTestManagerSession();
+    const response = await awaitTestRequest("/admin/guide", { cookie });
+    expect(response.status).toBe(200);
+    const html = await response.text();
+    expectIncludesAll(html, ["API documentation page", "External sources"]);
+    expect(html).not.toContain('href="/admin/api-keys');
+    expect(html).not.toContain('href="/admin/external-sources"');
+    expect(html).not.toContain('href="/admin/settings/payment');
   });
 
   it("shows nothing about host email when the host has none", async () => {
@@ -57,7 +101,6 @@ describeWithEnv("admin guide routes", { db: true }, () => {
   });
 
   it("turns an unauthenticated visitor away", async () => {
-    const { awaitTestRequest } = await import("#test-utils/app-request.ts");
     const response = await awaitTestRequest("/admin/guide");
     expect(response.status).toBe(302);
   });

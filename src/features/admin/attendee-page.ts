@@ -45,6 +45,7 @@ import {
 import {
   type ActionDef,
   defineEntityPage,
+  destinationTabVisible,
   type EntityPage,
   overviewTab,
   type PageCtx,
@@ -132,18 +133,18 @@ const actionWhen =
     action: AttendeeActionName,
     allowed: ActionVisibility = alwaysAllow,
   ): ActionVisibility =>
-  (entity, session) =>
+  (entity, session, surface) =>
     attendeeActions[action].isAvailable(hasBooking(entity)) &&
-    allowed(entity, session);
+    allowed(entity, session, surface);
 
 /** Show an owner action for one named durable payment state. The owner gate
  * comes from the action's destination. This keeps only the state check. */
 const ownerPaymentStatusWhen =
   (status: PaymentWorkStatus, allowed: ActionVisibility): ActionVisibility =>
-  (entity, _session) =>
+  (entity, session, surface) =>
     entity.paymentMove !== "not_loaded" &&
     entity.paymentMove.work.status === status &&
-    allowed(entity, _session);
+    allowed(entity, session, surface);
 
 /** Gate an attendee route on its action scope and durable payment state. */
 const ownerPaymentWhen = (
@@ -265,8 +266,8 @@ const bannerFor = (
 ) =>
   attendeeBanner({
     attendee: entity.attendee,
-    isOwner: isOwnerRole(ctx.session.adminLevel),
     returnUrl: ctx.returnUrl,
+    surface: ctx.surface,
     ...banner,
   });
 
@@ -280,14 +281,15 @@ const loadOverview = panelWithBanner({
       ...details,
       attendee,
       bookings: bookingsFromExisting(existing, bookedListings),
-      isOwner: isOwnerRole(ctx.session.adminLevel),
       paymentRefresh: paymentRefreshControl(attendee.id, paymentReferences),
+      surface: ctx.surface,
       ...attendeeSummaryRows({
         allowedDomain: getEffectiveDomain(),
         attendee,
         hasRealLine: hasBooking(entity),
         invoices,
         phonePrefix: settingsRead.phonePrefix,
+        surface: ctx.surface,
       }),
     });
   },
@@ -318,7 +320,7 @@ export const attendeePage: EntityPage<AttendeePageEntity> = defineEntityPage({
           ...(await loadBookingStock(entity, query)),
           stockPath: tabHref("stock"),
         }),
-      () => settingsRead.features.warehouse,
+      destinationTabVisible("attendeeStock"),
     ),
     {
       labelKey: "entity.tab.ledger",

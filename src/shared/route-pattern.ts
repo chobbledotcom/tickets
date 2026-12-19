@@ -9,7 +9,7 @@ export type RouteParamNames<Path extends string> =
       ? Param
       : never;
 
-export const ROUTE_PARAM_PATTERN = /:(\w+)/g;
+const ROUTE_PARAM_PATTERN = /:(\w+)/g;
 
 /** Parameter names in the order that the router captures them. */
 export const routeParamNames = (pattern: string): string[] =>
@@ -48,6 +48,10 @@ const routeParamPattern = (name: string): string => {
   if (name === "slug") return SLUG_PARAM_PATTERN;
   return "[^/]+";
 };
+
+/** Equivalent paths use the same placeholder for each parameter. */
+export const normalizeRoutePattern = (pattern: string): string =>
+  pattern.replaceAll(ROUTE_PARAM_PATTERN, ":_");
 
 export const compileRoutePathPattern = (
   pattern: string,

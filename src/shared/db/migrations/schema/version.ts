@@ -2,7 +2,7 @@
 /** Schema version label and the migrations bookkeeping table name. */
 
 export const LATEST_UPDATE =
-  "Link stock pools to listings with a quantity per booking.";
+  "Keep Categories, Invoices and Questions on for saved records.";
 
 export const SCHEMA_MIGRATIONS_TABLE = "schema_migrations";
 export const LATEST_DB_UPDATE_KEY = "latest_db_update";

@@ -54,7 +54,7 @@ import { withApiAnswers } from "./api-attendee-answers.ts";
 import type { AttendeeBody } from "./api-attendee-body.ts";
 import {
   type ApiExternalLink,
-  parseExternalLink,
+  resolveExternalLink,
 } from "./api-attendees-external.ts";
 import { answerSlotOf } from "./attendee-answer-slots.ts";
 
@@ -328,7 +328,10 @@ export const parseCheckedLines = async (
 
 /** Parse and validate a create body. A body with no lines, an unknown listing,
  *  or an unknown status is refused before anything is written. */
-export const parseCreateBody: BodyRead<ParsedApiCreate> = async (body) => {
+export const parseCreateBody = async (
+  body: AttendeeBody,
+  externalLinkRef?: { readonly externalId: string; readonly sourceId: number },
+): Promise<Result<ParsedApiCreate>> => {
   const contact = parseContact(body);
   if (!contact.ok) return contact;
 
@@ -336,14 +339,14 @@ export const parseCreateBody: BodyRead<ParsedApiCreate> = async (body) => {
   if (linesRaw === undefined) return errorResult("lines is required");
   const linesArray = readLinesArray(linesRaw);
   if (!linesArray.ok) return linesArray;
-  const statusAndToken = await parseStatusAndToken(body);
-  if (!statusAndToken.ok) return statusAndToken;
   const created = parseCreated(body.created);
   if (!created.ok) return created;
-  const externalLink = await parseExternalLink(body);
-  if (!externalLink.ok) return externalLink;
   const receipts = parseReceipts(body.payments, body.adjustments);
   if (!receipts.ok) return receipts;
+  const statusAndToken = await parseStatusAndToken(body);
+  if (!statusAndToken.ok) return statusAndToken;
+  const externalLink = await resolveExternalLink(externalLinkRef);
+  if (!externalLink.ok) return externalLink;
 
   const linesResult = await parseCheckedLines(linesArray.value);
   if (!linesResult.ok) return linesResult;

@@ -20,10 +20,11 @@ import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
-import { settingsAsStored } from "#test-utils/settings.ts";
+import { settingsAsStored, useFeatures } from "#test-utils/settings.ts";
 import { pageRegion } from "#test-utils/test-browser/parsing.ts";
 
 describeWithEnv("server (admin invoice preview)", { db: true }, () => {
+  useFeatures("invoices");
   it("the preview shows the rendered invoice and the template it uses", async () => {
     const attendeeId = await createOwing(1500);
     const response = await previewInvoice(attendeeId, 1);

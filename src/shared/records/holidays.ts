@@ -6,7 +6,7 @@
 import { type Holiday, type HolidayInput, holidays } from "#db/holidays.ts";
 import { tables } from "#db/select/tables.ts";
 import { t } from "#i18n";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { apiRecord } from "#shared/records/api-surfaces.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -21,10 +21,9 @@ export const holidayRule = (input: HolidayInput): Result<HolidayInput> =>
 export const holidayRecord = defineNamedRowRecord<
   RecordShapeOf<Holiday, HolidayInput>
 >()({
-  api: ADMIN_API_RESOURCES.holidays,
+  ...apiRecord("holidays"),
   getAll: holidays.getAll,
   nameLabel: "holidays.name_label",
   rule: holidayRule,
-  surface: "holidays",
   table: tables.holidays,
 });

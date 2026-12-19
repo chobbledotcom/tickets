@@ -16,6 +16,7 @@ import {
   fieldViews,
   idListField,
   idRow,
+  writeSchemas,
 } from "#shared/rest/api-body-fields.ts";
 import type { FieldSpecs } from "#shared/rest/field-specs.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
@@ -89,28 +90,32 @@ export const StockNoteRowSchema = v.object({
 const stockAttachmentRoute = <
   const Method extends "DELETE" | "GET" | "POST" | "PUT",
   const Suffix extends string,
-  const Section extends "Note" | "NoteDelete" | "Images" | "ImagesUpload",
+  const Destination extends
+    `${"stockItem" | "stockLocation"}${"Note" | "NoteDelete" | "Images" | "ImagesUpload"}`,
   const RequiresStorage extends boolean,
   BodySchema extends v.GenericSchema,
   ResponseSchema extends v.GenericSchema,
 >(
   method: Method,
   subpath: Suffix,
-  section: Section,
+  destination: Destination,
   requiresStorage: RequiresStorage,
   bodySchema: BodySchema,
   responseSchema: ResponseSchema,
 ) => ({
   bodySchema,
+  destination,
   method,
   requiresStorage,
   responseSchema,
-  section,
   subpath,
 });
 
 /** Paths, authorisation, and wire schemas for both stock records. */
-const stockAttachmentRoutes = <const Param extends string>(id: Param) => {
+const stockAttachmentRoutes = <const Param extends string>(
+  id: Param,
+  singular: "stockItem" | "stockLocation",
+) => {
   const images = `:${id}/images` as const;
   const notes = `:${id}/notes` as const;
   const noFields = v.object({});
@@ -134,7 +139,7 @@ const stockAttachmentRoutes = <const Param extends string>(id: Param) => {
     stockAttachmentRoute(
       "GET",
       `:${id}/${key}` as const,
-      section,
+      `${singular}${section}`,
       requiresStorage,
       noFields,
       v.object({ [key]: v.array(rowSchema) } as Record<
@@ -146,7 +151,7 @@ const stockAttachmentRoutes = <const Param extends string>(id: Param) => {
     deleteNote: stockAttachmentRoute(
       "DELETE",
       notes,
-      "NoteDelete",
+      `${singular}NoteDelete`,
       false,
       v.object({
         note_id: integerAtLeast(1, "note_id must be a positive note ID"),
@@ -158,7 +163,7 @@ const stockAttachmentRoutes = <const Param extends string>(id: Param) => {
     saveImages: stockAttachmentRoute(
       "PUT",
       images,
-      "Images",
+      `${singular}Images`,
       true,
       imageIdsSchema,
       imageIdsSchema,
@@ -166,7 +171,7 @@ const stockAttachmentRoutes = <const Param extends string>(id: Param) => {
     saveNote: stockAttachmentRoute(
       "POST",
       notes,
-      "Note",
+      `${singular}Note`,
       false,
       v.object({
         note: v.string("note must be text"),
@@ -176,7 +181,7 @@ const stockAttachmentRoutes = <const Param extends string>(id: Param) => {
     uploadImage: stockAttachmentRoute(
       "POST",
       images,
-      "ImagesUpload",
+      `${singular}ImagesUpload`,
       true,
       CreateImageBodySchema,
       v.object({ image: StockImageRowSchema }),
@@ -188,12 +193,13 @@ const UPDATE_READS_REVISION = {
   updateOnly: { [REVISION_FIELD]: RevisionSchema },
 };
 
-/** The wire row, write bodies, feature, and status route of one stock
+/** The wire row, write bodies, and status route of one stock
  *  resource. `target` names the target whose id param the status route uses. */
 const stockResource = <
   Specs extends FieldSpecs,
   Status extends v.GenericSchema,
   const Target extends keyof typeof STOCK_SYSTEM.targets,
+  TransitionBody extends v.GenericSchema,
   Extra extends v.ObjectEntries,
   ExtraBody extends Parameters<typeof apiBodyPair>[0] = Record<never, never>,
 >(spec: {
@@ -202,8 +208,9 @@ const stockResource = <
   fields: Specs;
   status: Status;
   target: Target;
+  transitionBodySchema: TransitionBody;
 }) => {
-  const param = STOCK_SYSTEM.targets[spec.target].idParam;
+  const { idParam: param, singular } = STOCK_SYSTEM.targets[spec.target];
   const views = apiFieldsOf(spec.fields);
   const bodies = apiBodyPair(
     {
@@ -219,23 +226,22 @@ const stockResource = <
         ...spec.fields,
         { feature: "attributes" as const, key: "attributeOptionIds" },
       ],
-      createBodySchema: bodies.create,
+      ...writeSchemas(bodies),
       custom: {
-        ...stockAttachmentRoutes(param),
+        ...stockAttachmentRoutes(param, singular),
         transition: {
+          bodySchema: spec.transitionBodySchema,
           method: "POST",
           subpath: `:${param}/transition`,
         },
       },
-      feature: STOCK_SYSTEM.feature,
       fields: spec.fields,
-      updateBodySchema: bodies.update,
       updateRequiredKeys: [REVISION_FIELD],
     } as const,
     row: idRow({
       ...fieldViews(views, "create"),
       ...spec.extraRow,
-      attribute_option_ids: v.array(PositiveWholeNumber),
+      attribute_option_ids: v.optional(v.array(PositiveWholeNumber)),
       revision: RevisionSchema,
       scan_token: StockScanTokenSchema,
       status: spec.status,
@@ -248,6 +254,7 @@ const locationResource = stockResource({
   fields: STOCK_SYSTEM.fields.location,
   status: StockLocationStatusSchema,
   target: "stock_location",
+  transitionBodySchema: STOCK_SYSTEM.machines.location.TransitionSchema,
 });
 
 /** One location as the admin API answers with it. `path` is the code of each
@@ -292,7 +299,6 @@ export const stockPoolApi = {
   children: { listings: poolLinks.child },
   createBodySchema: poolBodies.create,
   custom: { listings: poolLinks.list },
-  feature: STOCK_SYSTEM.feature,
   fields: STOCK_SYSTEM.fields.pool,
   updateBodySchema: poolBodies.update,
 } as const;
@@ -312,6 +318,7 @@ const itemResource = stockResource({
   fields: STOCK_SYSTEM.fields.item,
   status: StockItemStatusSchema,
   target: "stock_item",
+  transitionBodySchema: StockItemTransitionBodySchema,
 });
 
 /** One stock item as the admin API answers with it. An update sends the
@@ -363,7 +370,6 @@ export const stockHoldApi = {
       subpath: ":holdId/release",
     },
   },
-  feature: STOCK_SYSTEM.feature,
   label: "Hold",
   path: "stock-holds",
   serves: { create: true },
@@ -403,12 +409,14 @@ export const stockItemApi = {
     move: {
       bodySchema: StockItemMoveBodySchema,
       conflictSchema: StockLocationOverloadConflictSchema,
+      destination: "stockScanner",
       method: "POST",
       responseSchema: StockItemMoveResponseSchema,
       subpath: `:${STOCK_SYSTEM.targets.stock_item.idParam}/move`,
     },
     transition: {
       bodySchema: StockItemTransitionBodySchema,
+      destination: "stockScanner",
       method: "POST",
       responseSchema: StockItemTransitionResponseSchema,
       subpath: `:${STOCK_SYSTEM.targets.stock_item.idParam}/transition`,
@@ -424,8 +432,9 @@ const warehouseSettingsRoutes = readWriteCustomRoutes(
 
 const warehouseGetRoute = <Schema extends v.GenericSchema>(
   subpath: string,
+  destination: "stockScanner" | "stockLabels",
   responseSchema: Schema,
-) => ({ method: "GET" as const, responseSchema, subpath });
+) => ({ destination, method: "GET" as const, responseSchema, subpath });
 
 /** The stock resources share their machine, path, and request declarations. */
 export const stockApiResources = {
@@ -453,16 +462,26 @@ export const stockApiResources = {
   "stock-pools": stockPoolApi,
   warehouse: {
     custom: {
-      inspect: warehouseGetRoute("inspect", WarehouseInspectResponseSchema),
-      labels: warehouseGetRoute("labels", WarehouseLabelsResponseSchema),
+      inspect: warehouseGetRoute(
+        "inspect",
+        "stockScanner",
+        WarehouseInspectResponseSchema,
+      ),
+      labels: warehouseGetRoute(
+        "labels",
+        "stockLabels",
+        WarehouseLabelsResponseSchema,
+      ),
       scan: {
-        ...warehouseGetRoute("scan", WarehouseScanResultSchema),
+        ...warehouseGetRoute("scan", "stockScanner", WarehouseScanResultSchema),
         conflictSchema: WarehouseScanConflictSchema,
       },
       settings: warehouseSettingsRoutes.get,
-      updateSettings: warehouseSettingsRoutes.put,
+      updateSettings: {
+        ...warehouseSettingsRoutes.put,
+        destination: "settingsWarehouse",
+      },
     },
-    feature: STOCK_SYSTEM.feature,
     label: "Warehouse",
     listSchema: WarehouseSettingsResponseSchema,
     path: "warehouse",

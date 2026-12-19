@@ -17,7 +17,9 @@ import {
   saveAModifier,
   seedFeatureRecords,
   settingValue,
+  withFeatureWriteFailure,
 } from "#test-utils/settings.ts";
+import { SAVED_FEATURE_RECORDS } from "./feature-records.ts";
 
 const DEFAULTS_FAULT = "test_listing_defaults_fault";
 
@@ -28,11 +30,8 @@ const storeDisabledFeatures = async (): Promise<void> => {
   await setAdminFeatureEnabled("site", false);
 };
 
-/** One saved invoice, which is what puts the Invoices feature in use. */
-const saveAnInvoice = (): Promise<unknown> =>
-  execute(
-    sql`INSERT INTO invoices (attendee_id, body, created, share_token, share_token_index) VALUES (1, 'enc:1:a', '2026-11-04T09:00:00.000Z', 'hyb:1:a', 'index-a')`,
-  );
+const settingsVersion = async () =>
+  Number(await settingValue(CONFIG_KEYS.SETTINGS_VERSION));
 
 describeWithEnv("db > admin features", { db: true, triggers: true }, () => {
   it("reports every feature unused in an empty database", async () => {
@@ -212,9 +211,9 @@ describeWithEnv("db > admin features", { db: true, triggers: true }, () => {
 
   it("bumps the settings version when a feature changes", async () => {
     await setAdminFeatureEnabled("money", true);
-    const before = Number(await settingValue(CONFIG_KEYS.SETTINGS_VERSION));
+    const before = await settingsVersion();
     await setAdminFeatureEnabled("money", false);
-    const after = Number(await settingValue(CONFIG_KEYS.SETTINGS_VERSION));
+    const after = await settingsVersion();
     expect(after).toBe(before + 1);
     expect(settings.features.money).toBe(false);
   });
@@ -240,12 +239,16 @@ describeWithEnv("db > admin features", { db: true, triggers: true }, () => {
     expect(settings.features).toEqual(featuresOn("money"));
   });
 
-  it("syncs cleaned Logistics defaults into the snapshot", async () => {
+  const saveHiddenLogisticsDefaults = async (): Promise<void> => {
+    await setAdminFeatureEnabled("logistics", true);
     await settings.update.listingDefaults({
       hidden: true,
       usesLogistics: true,
     });
-    await setAdminFeatureEnabled("logistics", true);
+  };
+
+  it("syncs cleaned Logistics defaults into the snapshot", async () => {
+    await saveHiddenLogisticsDefaults();
 
     await setAdminFeatureEnabled("logistics", false);
 
@@ -260,19 +263,44 @@ describeWithEnv("db > admin features", { db: true, triggers: true }, () => {
     expect((await storedFeatures()).modifiers).toBe(true);
   });
 
-  it("an invoice puts the Invoices feature in use", async () => {
-    await saveAnInvoice();
+  for (const { feature, insert, table } of SAVED_FEATURE_RECORDS) {
+    it(`the first insert into ${table} restores a disabled feature`, async () => {
+      await setAdminFeatureEnabled("money", true);
+      await setAdminFeatureEnabled(feature, true);
+      expect(await setAdminFeatureEnabled(feature, false)).toBe(true);
+      const before = await settingsVersion();
 
-    expect((await getAdminFeatureUsage()).invoices).toBe(true);
-  });
+      await execute(insert);
 
-  it("does not disable Invoices while one is saved", async () => {
-    await setAdminFeatureEnabled("invoices", true);
-    await saveAnInvoice();
+      expect(await getAdminFeatureUsage()).toEqual(featuresOn(feature));
+      expect(await storedFeatures()).toEqual(featuresOn("money", feature));
+      expect(await settingsVersion()).toBe(before + 1);
+    });
 
-    expect(await setAdminFeatureEnabled("invoices", false)).toBe(false);
-    expect((await storedFeatures()).invoices).toBe(true);
-  });
+    it(`an insert into ${table} needs no write when on and blocks disable`, async () => {
+      await setAdminFeatureEnabled(feature, true);
+      const before = await settingsVersion();
+
+      await withFeatureWriteFailure(() => execute(insert));
+
+      expect(await setAdminFeatureEnabled(feature, false)).toBe(false);
+      expect(await storedFeatures()).toEqual(featuresOn(feature));
+      expect(await settingsVersion()).toBe(before);
+    });
+
+    it(`rolls back the ${table} insert if the feature write fails`, async () => {
+      await setAdminFeatureEnabled("money", true);
+      const before = await settingsVersion();
+
+      await withFeatureWriteFailure(async () => {
+        await expect(execute(insert)).rejects.toThrow("feature enable failed");
+      });
+
+      expect(await getAdminFeatureUsage()).toEqual(featuresOn());
+      expect(await storedFeatures()).toEqual(featuresOn("money"));
+      expect(await settingsVersion()).toBe(before);
+    });
+  }
 
   it("re-enables a feature when its first record arrives after disable", async () => {
     await setAdminFeatureEnabled("modifiers", true);
@@ -295,12 +323,26 @@ describeWithEnv("db > admin features", { db: true, triggers: true }, () => {
     expect((await storedFeatures()).logistics).toBe(true);
   });
 
-  it("clears the stored Logistics listing default, not just the snapshot", async () => {
-    await settings.update.listingDefaults({
-      hidden: true,
-      usesLogistics: true,
-    });
+  it("refuses both Logistics defaults while the feature is off", async () => {
+    await setAdminFeatureEnabled("logistics", false);
+    const version = await settingValue(CONFIG_KEYS.SETTINGS_VERSION);
+    for (const usesLogistics of [true, false]) {
+      const saved = await settings.update.listingDefaults({
+        hidden: true,
+        usesLogistics,
+      });
+      expect(saved).toBe(false);
+      expect(settings.listingDefaults).toEqual({});
+      expect(await settingValue(CONFIG_KEYS.SETTINGS_VERSION)).toBe(version);
+    }
     await setAdminFeatureEnabled("logistics", true);
+    settings.invalidateCache();
+    await settings.loadKeys([CONFIG_KEYS.LISTING_DEFAULTS]);
+    expect(settings.listingDefaults).toEqual({});
+  });
+
+  it("clears the stored Logistics listing default, not just the snapshot", async () => {
+    await saveHiddenLogisticsDefaults();
     const before = await settingValue(CONFIG_KEYS.LISTING_DEFAULTS);
 
     expect(await setAdminFeatureEnabled("logistics", false)).toBe(true);
@@ -319,10 +361,7 @@ describeWithEnv("db > admin features", { db: true, triggers: true }, () => {
     // and the second lands before its write. Its write is guarded on the
     // value it read, so it is refused, and it must read the moved value and
     // try again rather than reporting a refusal.
-    await settings.update.listingDefaults({
-      hidden: true,
-      usesLogistics: true,
-    });
+    await saveHiddenLogisticsDefaults();
     const read = await settingValue(CONFIG_KEYS.LISTING_DEFAULTS);
     await settings.update.listingDefaults({ usesLogistics: true });
     const moved = await settingValue(CONFIG_KEYS.LISTING_DEFAULTS);
@@ -330,7 +369,6 @@ describeWithEnv("db > admin features", { db: true, triggers: true }, () => {
       sql`UPDATE settings SET value = ${read} WHERE key = ${CONFIG_KEYS.LISTING_DEFAULTS}`,
     );
     settings.invalidateCache();
-    await setAdminFeatureEnabled("logistics", true);
 
     // Statements run in the order they are handed to the database, so this
     // one lands after the disable's read of the defaults and before its
@@ -350,11 +388,7 @@ describeWithEnv("db > admin features", { db: true, triggers: true }, () => {
   });
 
   it("a write refused for another reason is not read as a defaults clash", async () => {
-    await settings.update.listingDefaults({
-      hidden: true,
-      usesLogistics: true,
-    });
-    await setAdminFeatureEnabled("logistics", true);
+    await saveHiddenLogisticsDefaults();
 
     await withDbFault(
       sql`CREATE TRIGGER ${sqlName(DEFAULTS_FAULT)}
@@ -399,10 +433,7 @@ describeWithEnv("db > admin features", { db: true, triggers: true }, () => {
   });
 
   it("rolls back Logistics cleanup when the stored feature setting is invalid", async () => {
-    await settings.update.listingDefaults({
-      hidden: true,
-      usesLogistics: true,
-    });
+    await saveHiddenLogisticsDefaults();
     const defaultsBefore = await settingValue(CONFIG_KEYS.LISTING_DEFAULTS);
     const featuresBefore = '{"attributes":"false","logistics":"true"}';
     await execute(

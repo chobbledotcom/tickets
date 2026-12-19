@@ -15,6 +15,7 @@ import {
   adminApiListWithSchema,
 } from "#shared/admin-api-client.ts";
 import type { ItemRefSchema } from "#shared/admin-api-item-links.ts";
+import { SiteListingsSchema } from "#shared/admin-api-listings-read.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 
 type ItemRef = v.InferOutput<typeof ItemRefSchema>;
@@ -184,7 +185,11 @@ export const siteImages = async (
 export const siteListings = async (
   transport: AdminApiTransport,
 ): Promise<SiteListings> => {
-  const listed = await adminApiList(transport, ADMIN_API_RESOURCES.listings);
+  const listed = await adminApiListWithSchema(
+    transport,
+    ADMIN_API_RESOURCES.listings,
+    SiteListingsSchema,
+  );
   return {
     currency: listed.currency ?? null,
     listings: listed.listings.map(({ group_ids, id, name }) => ({

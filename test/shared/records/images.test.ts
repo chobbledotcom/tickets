@@ -303,26 +303,47 @@ describeRecord(imageRecord, "Image", "Type the image name to confirm", () => {
   it("updates the name and alt text and logs it", async () => {
     const image = await makeImage("Before");
 
-    expect(
-      await imageRecord.update(image.id, {
-        ...imageInput,
-        altText: "New alt",
-        name: "After",
-      }),
-    ).toMatchObject({
-      kind: "written",
-      row: { altText: "New alt", id: image.id, name: "After" },
+    await withStorageMock(async () => {
+      expect(
+        await imageRecord.update(image.id, {
+          ...imageInput,
+          altText: "New alt",
+          name: "After",
+        }),
+      ).toMatchObject({
+        kind: "written",
+        row: { altText: "New alt", id: image.id, name: "After" },
+      });
     });
     expect(await loggedMessages()).toEqual(["Image 'After' updated"]);
+  });
+
+  it("refuses updating an image while file storage is off", async () => {
+    const image = await makeImage("Protected");
+
+    expect(
+      await withStorageDisabled(() =>
+        imageRecord.update(image.id, { ...imageInput, name: "Changed" }),
+      ),
+    ).toEqual({
+      kind: "refused",
+      message: "File storage is not configured.",
+      status: 400,
+    });
+    expect((await records.images.find(image.id))?.name).toBe("Protected");
   });
 
   it("keeps the stored links when an update carries no link list", async () => {
     const { image, listingId } = await imageOnListing("Linked");
 
-    await imageRecord.update(image.id, {
-      ...imageInput,
-      items: null,
-      name: "Linked",
+    await withStorageMock(async () => {
+      expect(
+        await imageRecord.update(image.id, {
+          ...imageInput,
+          items: null,
+          name: "Linked",
+        }),
+      ).toMatchObject({ kind: "written" });
     });
 
     expect(
@@ -337,10 +358,12 @@ describeRecord(imageRecord, "Image", "Type the image name to confirm", () => {
       "Club",
     );
 
-    await imageRecord.update(image.id, {
-      ...imageInput,
-      items: [{ id: group.id, kind: "group" }],
-      name: "Moved",
+    await withStorageMock(async () => {
+      await imageRecord.update(image.id, {
+        ...imageInput,
+        items: [{ id: group.id, kind: "group" }],
+        name: "Moved",
+      });
     });
 
     expect([
@@ -353,18 +376,20 @@ describeRecord(imageRecord, "Image", "Type the image name to confirm", () => {
     const image = await makeImage("Kept");
     const listing = await createTestListing({ name: "Real" });
 
-    await expectRefused(
-      imageRecord.update(image.id, {
-        ...imageInput,
-        items: [
-          { id: listing.id, kind: "listing" },
-          { id: 98, kind: "listing" },
-          { id: 99, kind: "group" },
-        ],
-        name: "Changed",
-      }),
-      "items must name existing records: listing:98, group:99",
-    );
+    await withStorageMock(async () => {
+      await expectRefused(
+        imageRecord.update(image.id, {
+          ...imageInput,
+          items: [
+            { id: listing.id, kind: "listing" },
+            { id: 98, kind: "listing" },
+            { id: 99, kind: "group" },
+          ],
+          name: "Changed",
+        }),
+        "items must name existing records: listing:98, group:99",
+      );
+    });
     expect((await records.images.find(image.id))?.name).toBe("Kept");
     expect(await loggedMessages()).toEqual(["Listing 'Real' created"]);
   });
@@ -373,14 +398,16 @@ describeRecord(imageRecord, "Image", "Type the image name to confirm", () => {
     const image = await makeImage("Kept");
     const listing = await createTestListing({ name: "Real" });
 
-    await imageRecord.update(image.id, {
-      ...imageInput,
-      items: [
-        { id: listing.id, kind: "listing" },
-        { id: 98, kind: "listing" },
-      ],
-      name: "Changed",
-      skipMissingItems: true,
+    await withStorageMock(async () => {
+      await imageRecord.update(image.id, {
+        ...imageInput,
+        items: [
+          { id: listing.id, kind: "listing" },
+          { id: 98, kind: "listing" },
+        ],
+        name: "Changed",
+        skipMissingItems: true,
+      });
     });
 
     expect([

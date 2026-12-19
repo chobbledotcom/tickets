@@ -15,10 +15,12 @@ import {
 import { formatCurrency } from "#shared/currency.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { featureSetting, useSetting } from "#test-utils/settings.ts";
 import { attendeeLinkRefs, names, renderLedger, transfer } from "./helpers.ts";
 
 describe("LedgerTable", () => {
   beforeAll(setupAdminPageTest);
+  useSetting(featureSetting("money"));
 
   it("renders each money change with a translated event, time and amount", () => {
     const refs = names({

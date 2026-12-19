@@ -25,7 +25,7 @@ import {
   renderAdminPage,
   updateServicingEvent,
 } from "#test-utils/servicing.ts";
-import { withSetting } from "#test-utils/settings.ts";
+import { enableFeature, withSetting } from "#test-utils/settings.ts";
 
 const testSession = (adminLevel: "owner" | "editor" = "owner") => ({
   adminLevel,
@@ -64,6 +64,16 @@ describeWithEnv("servicing cost page", { db: true }, () => {
     });
     await deactivateTestListing(listing.id);
 
+    const withoutMoney = await renderAdminPage(`/admin/servicing/${event.id}`);
+    expectIncludesAll(withoutMoney, [
+      listing.name,
+      "Boiler part",
+      formatCurrency(9000),
+      "Save amount",
+    ]);
+    expect(withoutMoney).not.toContain("/admin/ledger");
+
+    await enableFeature("money");
     const body = await renderAdminPage(`/admin/servicing/${event.id}`);
 
     expectIncludesAll(body, [
@@ -333,6 +343,7 @@ describeWithEnv("servicing cost page", { db: true }, () => {
     });
 
   it("renders the costs table with its date, note, and money links", async () => {
+    await enableFeature("money");
     const ownerBody = await withSetting(
       { timezone: "Europe/London" },
       async () => renderCostsPage("owner"),
@@ -354,7 +365,8 @@ describeWithEnv("servicing cost page", { db: true }, () => {
     expect(ownerBody.match(/name="amount"/g)).toHaveLength(3);
   });
 
-  it("keeps the cost table's money link owner-only", () => {
+  it("keeps the cost table's money link owner-only", async () => {
+    await enableFeature("money");
     const editorBody = renderCostsPage("editor");
 
     // The editor still sees the listing name, but the owner-only money link

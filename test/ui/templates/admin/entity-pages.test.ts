@@ -12,6 +12,7 @@ import {
   OWNER_SESSION,
   setupAdminPageTest,
 } from "#test-utils/admin-page-test.ts";
+import { surfaceCtx } from "#test-utils/admin-surface.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
@@ -61,11 +62,14 @@ describe("summary section", () => {
 });
 
 describe("activity section", () => {
+  const surface = surfaceCtx("owner", false);
+
   it("renders a 'view all' link when viewAllHref is set", () => {
     const html = String(
       renderSection({
         entries: [],
         kind: "activity",
+        surface,
         viewAllHref: "/admin/listing/7/log",
       }),
     );
@@ -74,7 +78,12 @@ describe("activity section", () => {
 
   it("omits the 'view all' link when viewAllHref is null", () => {
     const html = String(
-      renderSection({ entries: [], kind: "activity", viewAllHref: null }),
+      renderSection({
+        entries: [],
+        kind: "activity",
+        surface,
+        viewAllHref: null,
+      }),
     );
     assert(!html.includes("<a "));
   });

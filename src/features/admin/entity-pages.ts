@@ -14,7 +14,10 @@ import { type AuthSession, recordPageGuardFor } from "#routes/auth.ts";
 import { applyFlash } from "#routes/csrf.ts";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";
 import { getBaseUrl } from "#routes/url.ts";
-import type { AdminRouteIntent } from "#shared/admin-surface/definitions.ts";
+import type {
+  AdminRouteIntent,
+  AdminSurfaceContext,
+} from "#shared/admin-surface/definitions.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import {
   adminDestination,
@@ -28,7 +31,7 @@ import {
   splitActions,
   tabPath,
 } from "#shared/entity-pages/core.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
+import { adminSurfaceContext } from "#shared/site-features.ts";
 import type { AdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import {
   entityPageView,
@@ -55,6 +58,7 @@ export interface PageCtx {
   /** The canonical URL of the active tab — what sub-actions return to. */
   returnUrl: string;
   session: AuthSession;
+  surface: AdminSurfaceContext;
   /** Mint a sibling tab's URL (for example, an Overview preview linking to the full
    * Activity tab). The only sanctioned way to build a tab URL. */
   tabHref: (slug: string) => string;
@@ -79,11 +83,14 @@ export type SlotLoader<E> = (
 ) => Promise<JSX.Element | null>;
 
 /** Fields shared by any admin item that shows a label and can be hidden by
- * role: its `intent`, its `labelKey`, and its server-side `visible` guard. */
+ * role or data: its `labelKey` and its server-side `visible` guard. */
 export interface AdminGatedItem<E> {
-  intent?: AdminRouteIntent;
   labelKey: string;
-  visible?: (entity: E, session: AuthSession) => boolean;
+  visible?: (
+    entity: E,
+    session: AuthSession,
+    surface: AdminSurfaceContext,
+  ) => boolean;
 }
 
 /** An operator action. Its destination's declaration gives the action its
@@ -162,18 +169,19 @@ export const panelWithBanner =
     };
   };
 
-export interface SectionTab<E> extends AdminGatedItem<E> {
-  sections: readonly Section<E>[];
+interface TabBase<E> extends AdminGatedItem<E> {
+  intent?: AdminRouteIntent;
   slug: string;
+}
+
+export interface SectionTab<E> extends TabBase<E> {
+  sections: readonly Section<E>[];
 }
 
 /** A hidden tab has no link and returns 404 before its loader runs. */
 export type TabDef<E> =
   | SectionTab<E>
-  | (AdminGatedItem<E> & {
-      slug: string;
-      loadPanel: PanelLoader<E>;
-    });
+  | (TabBase<E> & { loadPanel: PanelLoader<E> });
 
 export const overviewTab = <E>(
   content: readonly Section<E>[] | PanelLoader<E>,
@@ -240,11 +248,8 @@ const resolveActions = <E>(
   actions
     .filter(
       (action) =>
-        adminDestinationAllowed(
-          action.destination,
-          ctx.session.adminLevel,
-          isReadOnly(),
-        ) && action.visible?.(entity, ctx.session) !== false,
+        adminDestinationAllowed(action.destination, ctx.surface) &&
+        action.visible?.(entity, ctx.session, ctx.surface) !== false,
     )
     .map((action) => ({
       descriptionKey: action.descriptionKey,
@@ -269,6 +274,7 @@ const loadSection = async <E>(
       return {
         entries: await section.load(entity),
         kind: "activity",
+        surface: ctx.surface,
         viewAllHref:
           section.viewAllTab === undefined
             ? null
@@ -366,12 +372,12 @@ export const defineEntityPage = <E, Id extends EntityId = number>(
     const entity = await def.load(id, session, requestedTab);
     if (!entity) return notFoundResponse();
     const base = basePath(id);
-    const readOnly = isReadOnly();
+    const surface = adminSurfaceContext(session.adminLevel);
     const tab = resolveTabsOrNull(
       def.tabs,
       (tab) =>
-        !(readOnly && tab.intent === "write-form") &&
-        tab.visible?.(entity, session) !== false,
+        !(surface.isReadOnly && tab.intent === "write-form") &&
+        tab.visible?.(entity, session, surface) !== false,
       requestedTab,
       base,
     );
@@ -382,6 +388,7 @@ export const defineEntityPage = <E, Id extends EntityId = number>(
       query: opts.query ?? new URLSearchParams(),
       returnUrl: tabPath(base, tab.active.slug),
       session,
+      surface,
       tabHref: (slug) => tabPath(base, slug),
     };
     const [{ sections, banner }, proseExtra, titleNav] = await Promise.all([
@@ -433,11 +440,23 @@ export const customSection = <E>(load: SlotLoader<E>): Section<E> => ({
   load,
 });
 
+/** Visibility predicate gated by an admin destination plus an optional rule. */
+export const destinationTabVisible =
+  <E>(
+    destination: AdminDestinationId,
+    extraVisible?: TabDef<E>["visible"],
+  ): NonNullable<TabDef<E>["visible"]> =>
+  (entity, session, surface) =>
+    adminDestinationAllowed(destination, surface) &&
+    extraVisible?.(entity, session, surface) !== false;
+
 /** The standard write-only Actions tab for an entity whose only action is a
- * type-the-name delete confirmation. */
+ * type-the-name delete confirmation. Hidden whenever the delete destination
+ * itself is not allowed for the viewer's surface. */
 export const deleteActionTab = <E>(
   labelKey: string,
   destination: AdminDestinationId,
+  extraVisible?: TabDef<E>["visible"],
 ): TabDef<E> => ({
   intent: "write-form",
   labelKey: "entity.tab.actions",
@@ -448,7 +467,6 @@ export const deleteActionTab = <E>(
           danger: true,
           destination,
           icon: "trash-2",
-          intent: "write-form",
           labelKey,
         },
       ],
@@ -457,4 +475,5 @@ export const deleteActionTab = <E>(
     },
   ],
   slug: "actions",
+  visible: destinationTabVisible(destination, extraVisible),
 });

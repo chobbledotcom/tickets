@@ -27,8 +27,10 @@ import {
   testCookie,
   testCsrfToken,
 } from "#test-utils/session.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 describeWithEnv("admin news image routes", { db: true, storage: "cdn" }, () => {
+  useFeatures("site");
   describe("POST /admin/site/news/:id/images", () => {
     it("sets an ordered image collection on a post from existing images", async () => {
       const post = await createTestNewsPost("Illustrated post");

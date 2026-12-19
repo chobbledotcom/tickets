@@ -16,6 +16,7 @@ import { ADMIN_AREA_LOADERS } from "#routes/admin/area-loaders.ts";
 import { adminPathSegment } from "#shared/admin-surface/definitions.ts";
 import { ADMIN_SURFACE, oneServedPath } from "#shared/admin-surface.ts";
 import { routePathPatternToRegex } from "#shared/route-pattern.ts";
+import { routeParts, routeServes } from "./admin-route-matching.ts";
 
 const loadAreaRoutes = async (): Promise<Map<string, string[]>> => {
   const routesByArea = new Map<string, string[]>();
@@ -23,12 +24,6 @@ const loadAreaRoutes = async (): Promise<Map<string, string[]>> => {
     routesByArea.set(name, Object.keys(await area.load()));
   }
   return routesByArea;
-};
-
-const routeParts = (route: string): readonly [method: string, path: string] => {
-  const boundary = route.indexOf(" ");
-  if (boundary === -1) throw new Error(`Invalid route: ${route}`);
-  return [route.slice(0, boundary), route.slice(boundary + 1)];
 };
 
 const getRoutesOf = (routes: readonly string[]): readonly string[] =>
@@ -97,10 +92,10 @@ describe("admin route manifest", () => {
       const servedPath = oneServedPath(destination.pattern);
       const served = requiredMapValue(routesByArea, destination.area).some(
         (route) => {
-          const [method, path] = routeParts(route);
+          const [method, pattern] = routeParts(route);
           return (
-            routePathPatternToRegex(path).test(servedPath) &&
-            (destination.intent === "view" ? method === "GET" : true)
+            (destination.intent !== "view" || method === "GET") &&
+            routeServes(pattern, servedPath)
           );
         },
       );

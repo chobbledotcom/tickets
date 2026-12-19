@@ -9,17 +9,46 @@ import {
   customSection,
   defineEntityPage,
   deleteActionTab,
+  destinationTabVisible,
   type EntityPage,
   type EntityPageDef,
   overviewTab,
   type PageCtx,
+  type Section,
   type SectionTab,
   type SlotLoader,
   type TabDef,
 } from "#routes/admin/entity-pages.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
+import { adminDestination } from "#shared/admin-surface.ts";
 import type { FormParams, SubmittedValueProps } from "#shared/form-data.ts";
+import { isStaffRole } from "#types";
+
+/** Tab visibility predicate for staff-only surfaces such as rosters and money. */
+export const staffOnly = (_entity: unknown, session: AuthSession): boolean =>
+  isStaffRole(session.adminLevel);
+
+const makeTab = <Entity>(
+  slug: string,
+  labelKey: string,
+  sections: readonly Section<Entity>[],
+  visible?: TabDef<Entity>["visible"],
+  intent?: TabDef<Entity>["intent"],
+): SectionTab<Entity> => ({
+  ...(intent ? { intent } : {}),
+  labelKey,
+  sections,
+  slug,
+  ...(visible ? { visible } : {}),
+});
+
+/** A link-only tab served outside the tab framework (for example scanner). */
+export const linkTab = <Entity>(
+  slug: string,
+  labelKey: string,
+  visible?: TabDef<Entity>["visible"],
+): TabDef<Entity> => makeTab(slug, labelKey, [], visible);
 
 export interface RejectedEdit {
   error: string;
@@ -82,24 +111,45 @@ export type PanelTab = <Entity>(
   slug: string,
   labelKey: string,
   load: SlotLoader<Entity>,
-  visible?: (entity: Entity, session: AuthSession) => boolean,
+  visible?: TabDef<Entity>["visible"],
 ) => SectionTab<Entity>;
 
 const panelTabWithIntent =
   (intent?: "view" | "write-form"): PanelTab =>
-  (slug, labelKey, load, visible) => ({
-    ...(intent ? { intent } : {}),
-    labelKey,
-    sections: [customSection(load)],
-    slug,
-    ...(visible ? { visible } : {}),
-  });
+  (slug, labelKey, load, visible) =>
+    makeTab(slug, labelKey, [customSection(load)], visible, intent);
 
 /** A tab with one custom-rendered panel, optionally gated. */
 export const panelTab: PanelTab = panelTabWithIntent();
 
 /** A write-form tab with a single custom section, optionally gated. */
 export const writeFormTab: PanelTab = panelTabWithIntent("write-form");
+
+export const imagesTab = <Entity>(load: SlotLoader<Entity>): TabDef<Entity> =>
+  writeFormTab(
+    "images",
+    "entity.tab.images",
+    load,
+    (_entity, _session, surface) => surface.features.storage,
+  );
+
+/** A write-form tab whose slug, audience, and required features come from
+ *  the admin surface destination its form posts to. */
+export const destinationWriteTab = <Entity>(
+  destination: AdminDestinationId,
+  labelKey: string,
+  load: SlotLoader<Entity>,
+  extraVisible?: TabDef<Entity>["visible"],
+): TabDef<Entity> => {
+  const { pattern } = adminDestination(destination);
+  const slug = pattern.slice(pattern.lastIndexOf("/") + 1);
+  return writeFormTab(
+    slug,
+    labelKey,
+    load,
+    destinationTabVisible(destination, extraVisible),
+  );
+};
 
 /** A record can open on an Overview before its Edit and Actions tabs. */
 export interface EditEntityPageDef<Entity extends { id: number; name: string }>
@@ -136,10 +186,7 @@ export const defineEditEntityPage = <
       ...(overview ? [overviewTab([customSection(overview)])] : []),
       writeFormTab(editSlug, "entity.tab.edit", edit),
       ...extraTabs,
-      {
-        ...deleteActionTab<Entity>(deleteLabelKey, deleteDestination),
-        ...(deleteVisible === undefined ? {} : { visible: deleteVisible }),
-      },
+      deleteActionTab<Entity>(deleteLabelKey, deleteDestination, deleteVisible),
     ],
     titleOf: (entity) => entity.name,
   });

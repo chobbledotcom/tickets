@@ -21,11 +21,12 @@ type RowText = (row: StoredRow) => string;
 type EditHref = (row: { id: number }) => string;
 
 /** The arguments that link a list to its records. A list with a name column
- *  needs the link. A list with none takes no link. */
+ *  needs the link, or `null` when the viewer cannot open the edit page. A list
+ *  with none takes no link. */
 type EditLink<Fields extends readonly ShownField[]> =
   Extract<Fields[number], { kind: "name" }> extends never
     ? []
-    : [editHref: EditHref];
+    : [editHref: EditHref | null];
 
 /** The column that shows the stored text of a field. */
 const textColumn = (
@@ -41,14 +42,17 @@ const KIND_COLUMNS: Record<
   (
     field: ShownField,
     text: RowText,
-    editHref: EditHref,
+    editHref: EditHref | null,
   ) => TableColumn<StoredRow>
 > = {
   date: textColumn,
-  name: (field, text, editHref) => ({
-    ...writableNameColumn(editHref, text),
-    header: translatedTableHeader(field.header),
-  }),
+  name: (field, text, editHref) =>
+    editHref === null
+      ? textColumn(field, text)
+      : {
+          ...writableNameColumn(editHref, text),
+          header: translatedTableHeader(field.header),
+        },
   sealedText: textColumn,
 };
 
@@ -63,6 +67,6 @@ export const fieldTableColumns = <const Fields extends readonly ShownField[]>(
     KIND_COLUMNS[field.kind](
       field,
       (row) => String(row[field.key]),
-      (link as readonly [EditHref])[0],
+      (link as readonly [EditHref | null])[0],
     ),
   ) as TableColumn<FieldsStored<Fields>>[];

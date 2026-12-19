@@ -17,6 +17,7 @@ import {
 import { accountBalance } from "#test-utils/account-balance.ts";
 import { postModifierLeg } from "#test-utils/ledger.ts";
 import { insertModifier } from "#test-utils/modifiers.ts";
+import { enableFeature } from "#test-utils/settings.ts";
 
 /** What the site holds and what it has parked, before a correction is made, so
  * a story can prove a correction moved one and not the other. */
@@ -80,6 +81,7 @@ export const addBalanceEntry = async (
   entryType: string,
   amount: string,
 ): Promise<void> => {
+  await enableFeature("money");
   await submitRenderedAdminForm(
     world,
     `/admin/ledger/attendee/${attendeeId}/add`,
