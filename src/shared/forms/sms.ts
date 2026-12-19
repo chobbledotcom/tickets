@@ -1,10 +1,9 @@
 // effects: pure
 /**
- * Declarative form schema for the admin SMS compose route (`POST /admin/sms`).
+ * Declarative form schemas for the admin SMS compose route (`POST /admin/sms`).
  */
 
 import { t } from "#i18n";
-import type { FormParams } from "#shared/form-data.ts";
 import { defineFieldsForm } from "#shared/forms/definition.ts";
 import { type Field, hiddenField } from "#shared/forms/field.ts";
 import { SMS_MESSAGE_MAX_LENGTH } from "#shared/sms/message-limit.ts";
@@ -20,10 +19,17 @@ const targetIdField = <const TName extends string>(name: TName) => {
   });
 };
 
-const getSmsComposeFields = () =>
+const getSmsTargetFields = () =>
   [
     targetIdField("listing"),
     targetIdField("attendee"),
+  ] as const satisfies readonly Field[];
+
+/** Admin SMS compose target ids (validated before loading the attendee). */
+export const getSmsTargetForm = defineFieldsForm(getSmsTargetFields);
+
+const getSmsMessageFields = () =>
+  [
     {
       label: t("sms.contact.message_label"),
       maxlength: SMS_MESSAGE_MAX_LENGTH,
@@ -34,15 +40,5 @@ const getSmsComposeFields = () =>
     },
   ] as const satisfies readonly Field[];
 
-/** Admin SMS compose form: target listing/attendee ids plus message body. */
-export const getSmsComposeForm = defineFieldsForm(getSmsComposeFields);
-
-/** Redirect target for a failed SMS compose POST: back to the attendee's
- *  compose page when the target ids are valid, else the SMS index page. */
-export const smsComposeErrorRedirect = (form: FormParams): string => {
-  const listingId = parsePositiveInt(form.getString("listing"));
-  const attendeeId = parsePositiveInt(form.getString("attendee"));
-  return listingId !== null && attendeeId !== null
-    ? `/admin/sms?listing=${listingId}&attendee=${attendeeId}`
-    : "/admin/sms";
-};
+/** Admin SMS compose message body (validated once target and gateway exist). */
+export const getSmsMessageForm = defineFieldsForm(getSmsMessageFields);

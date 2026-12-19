@@ -20,6 +20,7 @@ import { settings } from "#db/settings.ts";
 import { getSmsMessageByProviderId } from "#db/sms-messages.ts";
 import { sql } from "#db/sql.ts";
 import { getAttendeeActivityLog } from "#test-utils/activity-log.ts";
+import { expectErrorFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -127,7 +128,25 @@ describeWithEnv("admin sms", { db: true }, () => {
     // The page offers no compose form without a gateway, so this send is one
     // no browser could have made. The story owns what that page shows.
     const { attendee, form } = await setup();
-    await adminFormPost("/admin/sms", { ...form, message: "Hi" });
+    const { response } = await adminFormPost("/admin/sms", {
+      ...form,
+      message: "",
+    });
+    expectErrorFlash(response, "SMS gateway is not configured");
+    await expectNothingSent(attendee.id);
+  });
+
+  it("POST redirects back to the target compose page on an invalid message", async () => {
+    await configureGateway();
+    const { attendee, form } = await setup();
+    const { response } = await adminFormPost("/admin/sms", {
+      ...form,
+      message: "   ",
+    });
+    expect(response.headers.get("location")).toContain(
+      `/admin/sms?listing=${form.listing}&attendee=${form.attendee}`,
+    );
+    expectErrorFlash(response, "Message cannot be empty");
     await expectNothingSent(attendee.id);
   });
 
@@ -138,11 +157,11 @@ describeWithEnv("admin sms", { db: true }, () => {
     await expectNothingSent(attendee.id);
   });
 
-  it("POST 404s for an unknown attendee", async () => {
+  it("POST 404s for an unknown attendee even with an empty message", async () => {
     const { response } = await adminFormPost("/admin/sms", {
       attendee: "999",
       listing: "1",
-      message: "Hi",
+      message: "",
     });
     expect(response.status).toBe(404);
   });

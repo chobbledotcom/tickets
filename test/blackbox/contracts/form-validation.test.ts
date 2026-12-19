@@ -63,15 +63,9 @@ describeWithEnv("declarative form route contracts", { db: true }, () => {
       },
       {
         action: "/admin/sms",
-        body: { attendee: "1", listing: "1x", message: "Hi" },
+        body: { attendee: "1", listing: "1x", message: "x".repeat(1001) },
         expectedPath: "/admin/sms",
         flash: "Invalid SMS target",
-      },
-      {
-        action: "/admin/sms",
-        body: { attendee: "2", listing: "1", message: "   " },
-        expectedPath: "/admin/sms",
-        flash: "Message cannot be empty",
       },
       {
         action: "/admin/settings/email",
@@ -92,6 +86,12 @@ describeWithEnv("declarative form route contracts", { db: true }, () => {
         body: { newName: "" },
         expectedPath: `/admin/groups/${groupId}/duplicate`,
         flash: "New group name is required",
+      },
+      {
+        action: "/admin/site",
+        body: { websiteTitle: "x".repeat(251) },
+        expectedPath: "/admin/site",
+        flash: "250 characters or fewer",
       },
     ];
 

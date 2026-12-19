@@ -13,6 +13,7 @@ import {
 } from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import type { SettingsEndpointName } from "#shared/settings/endpoints.ts";
+import { isValidEmail } from "#shared/validation/email.ts";
 import {
   getSquareWebhookFields,
   getStripeKeyFields,
@@ -49,14 +50,21 @@ const emailSettingsFields = () =>
       type: "password",
     },
     {
-      invalidMessage: t("error.from_address_format"),
       label: t("settings.advanced.from_address"),
       name: "emailFromAddress",
-      type: "email",
+      type: "text",
     },
   ] as const satisfies readonly Field[];
 
-export const getEmailSettingsForm = defineFieldsForm(emailSettingsFields);
+export const getEmailSettingsForm = defineFieldsForm(
+  emailSettingsFields,
+  ({ emailFromAddress, emailProvider }) =>
+    emailProvider !== null &&
+    emailFromAddress !== "" &&
+    !isValidEmail(emailFromAddress)
+      ? t("error.from_address_format")
+      : null,
+);
 
 /** The run sheet's two templates: the day heading and the day body. */
 export const runSheetTemplateSettingsFields = (): readonly Field[] => [

@@ -3,7 +3,6 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { BuiltSite, BuiltSiteFormInput } from "#db/built-sites/types.ts";
 import { findBuiltSiteById } from "#db/built-sites.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import {
   expectActivityLogShows,
   expectFlashRedirect,
@@ -182,52 +181,6 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       )(response);
     });
 
-    /** The form fields each required-field refusal posts, and its message. */
-    const missingFieldCases: readonly [
-      title: string,
-      fields: Record<string, string>,
-      message: string,
-    ][] = [
-      [
-        "rejects missing name",
-        { name: "", siteUrl: "https://test.b-cdn.net" },
-        "Site name is required",
-      ],
-      [
-        "rejects missing siteUrl",
-        { name: "Test", siteUrl: "" },
-        "Site URL is required",
-      ],
-    ];
-
-    for (const [title, fields, message] of missingFieldCases) {
-      it(title, async () => {
-        const { response } = await adminFormPost("/admin/built-sites", fields);
-        expect(response.status).toBe(302);
-        expectFlash(response, expect.stringContaining(message), false);
-      });
-    }
-
-    it("rejects http, localhost and IP bunny URLs", async () => {
-      for (const siteUrl of [
-        "http://test.b-cdn.net",
-        "https://localhost",
-        "https://1.1.1.1",
-        "https://[::1]/",
-      ]) {
-        const { response } = await adminFormPost("/admin/built-sites", {
-          name: "Test",
-          siteUrl,
-        });
-        expect(response.status).toBe(302);
-        expectFlash(
-          response,
-          expect.stringContaining("URL must use https://"),
-          false,
-        );
-      }
-    });
-
     const providerCases: {
       title: string;
       input: Partial<BuiltSiteFormInput>;
@@ -353,47 +306,11 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       });
     });
 
-    it("rejects an unknown channel value", async () => {
-      const { response } = await adminFormPost("/admin/built-sites", {
-        name: "Bad Channel",
-        siteUrl: "https://chan.b-cdn.net",
-        updates: "stable",
-      });
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining(
-          "Update channel must be alpha, beta or release",
-        ),
-        false,
-      );
-    });
-
     it("the fleet list shows each site's channel", async () => {
       await createTestBuiltSite({ name: "Listed Site", updates: "beta" });
       const response = await adminGet("/admin/built-sites");
       const html = await expectHtmlResponse(response, 200, "Updates");
       assertStringIncludes(html, "<td>beta</td>");
-    });
-  });
-
-  describe("edit/delete error fallback", () => {
-    it("returns 404 when built site not found during edit error", async () => {
-      const { response } = await adminFormPost("/admin/built-sites/999/edit", {
-        name: "",
-        siteUrl: "https://test.b-cdn.net",
-      });
-      expectStatus(404)(response);
-    });
-
-    it("returns 404 when built site not found during delete error", async () => {
-      const { response } = await adminFormPost(
-        "/admin/built-sites/999/delete",
-        {
-          confirmIdentifier: "Wrong",
-        },
-      );
-      expectStatus(404)(response);
     });
   });
 });

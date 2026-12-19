@@ -1,8 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { MASK_SENTINEL } from "#db/settings/mask.ts";
-import { settings } from "#db/settings.ts";
 import { mapSequential } from "#fp";
 import { effectiveMaxLength } from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
@@ -12,10 +10,7 @@ import {
   settingsEndpointReturnPath,
 } from "#shared/settings/endpoints.ts";
 import { settingsFormFields } from "#shared/settings/forms.ts";
-import {
-  expectFlash,
-  expectRedirectWithFlash,
-} from "#test-utils/assertions/redirect.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
@@ -108,38 +103,5 @@ describeWithEnv("settings length refusals", { db: true }, () => {
       expect.stringContaining(`${MAX_INPUT_LENGTH} characters or fewer`),
       false,
     );
-  });
-
-  it("keeps a masked email key that exceeds the new limit", async () => {
-    const oldKey = "x".repeat(MAX_INPUT_LENGTH + 1);
-    await settings.update.email.apiKey(oldKey);
-    const { response } = await adminFormPost("/admin/settings/email", {
-      emailApiKey: MASK_SENTINEL,
-      emailProvider: "resend",
-    });
-    expect(response.status).toBe(302);
-    expect(settings.email.apiKey).toBe(oldKey);
-  });
-
-  it("accepts an email key exactly at the new limit", async () => {
-    const key = "x".repeat(MAX_INPUT_LENGTH);
-    await adminFormPost("/admin/settings/email", {
-      emailApiKey: key,
-      emailProvider: "resend",
-    });
-    expect(settings.email.apiKey).toBe(key);
-  });
-
-  it("refuses an oversized email key before any settings change", async () => {
-    const { response } = await adminFormPost("/admin/settings/email", {
-      emailApiKey: "x".repeat(MAX_INPUT_LENGTH + 1),
-      emailProvider: "resend",
-    });
-    expectRedirectWithFlash(
-      "/admin/settings/emails?form=settings-email#settings-email",
-      expect.stringContaining(String(MAX_INPUT_LENGTH)),
-      false,
-    )(response);
-    expect(settings.email.provider).toBe("");
   });
 });

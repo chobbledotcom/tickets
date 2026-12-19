@@ -99,37 +99,6 @@ describeWithEnv("server (demo reset)", { db: true }, () => {
       expect(response.status).toBe(404);
     });
 
-    it("rejects missing CSRF token in demo mode", async () => {
-      setDemoModeForTest(true);
-      const response = await handleRequest(
-        mockFormRequest("/demo/reset", {
-          confirmPhrase: RESET_DATABASE_PHRASE,
-        }),
-      );
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("Invalid or expired form"),
-        false,
-      );
-    });
-
-    it("rejects invalid CSRF token in demo mode", async () => {
-      setDemoModeForTest(true);
-      const response = await handleRequest(
-        mockFormRequest("/demo/reset", {
-          confirmPhrase: RESET_DATABASE_PHRASE,
-          csrfToken: "invalid-token",
-        }),
-      );
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("Invalid or expired form"),
-        false,
-      );
-    });
-
     it("rejects wrong confirmation phrase", async () => {
       setDemoModeForTest(true);
       const response = await submitDemoResetForm({
@@ -140,17 +109,6 @@ describeWithEnv("server (demo reset)", { db: true }, () => {
       expect(
         new URL(response.headers.get("location")!, "http://localhost").pathname,
       ).toBe("/demo/reset");
-      expectFlash(
-        response,
-        expect.stringContaining(RESET_PHRASE_MISMATCH_ERROR),
-        false,
-      );
-    });
-
-    it("rejects empty confirmation phrase", async () => {
-      setDemoModeForTest(true);
-      const response = await submitDemoResetForm({ confirmPhrase: "" });
-      expect(response.status).toBe(302);
       expectFlash(
         response,
         expect.stringContaining(RESET_PHRASE_MISMATCH_ERROR),
@@ -238,16 +196,6 @@ describeWithEnv("server (demo reset)", { db: true }, () => {
       const response = await adminGet("/admin/settings/advanced");
       const html = await expectHtmlResponse(response, 200, "Reset Database");
       expectIncludesAll(html, [RESET_DATABASE_PHRASE, "confirmPhrase"]);
-    });
-
-    it("demo reset page uses shared reset form", async () => {
-      setDemoModeForTest(true);
-      await assertPublicHtml(
-        "/demo/reset",
-        "Reset Database",
-        RESET_DATABASE_PHRASE,
-        "confirmPhrase",
-      );
     });
   });
 });

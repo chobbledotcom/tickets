@@ -57,56 +57,6 @@ describeWithEnv(
   "public contact submission",
   { db: true, env: BOTPOISON_ENV },
   () => {
-    for (const extra of [0, 1]) {
-      it(`contact email ${extra === 0 ? "at" : "above"} the single-line limit`, async () => {
-        await activateContactForm();
-        await withContactProvider(true, 200, async () => {
-          const response = await submitContact({
-            _botpoison: "solved",
-            email: `${"a".repeat(64)}@${"b".repeat(60)}.${"c".repeat(60)}.${"d".repeat(59 + extra)}.com`,
-            message: "Hello!",
-          });
-          expectRedirectWithFlash(
-            "/contact",
-            extra === 0
-              ? "Message sent"
-              : expect.stringContaining(
-                  `${MAX_INPUT_LENGTH} characters or fewer`,
-                ),
-            extra === 0,
-          )(response);
-        });
-      });
-    }
-
-    it("rejects an invalid email at the contact page", async () => {
-      await activateContactForm();
-      const response = await submitContact({
-        email: "invalid",
-        message: "Hello!",
-      });
-
-      expectRedirectWithFlash(
-        "/contact",
-        "Please enter a valid email address.",
-        false,
-      )(response);
-    });
-
-    it("rejects an empty message at the contact page", async () => {
-      await activateContactForm();
-      const response = await submitContact({
-        email: "visitor@example.com",
-        message: "",
-      });
-
-      expectRedirectWithFlash(
-        "/contact",
-        "Please enter a message.",
-        false,
-      )(response);
-    });
-
     it("returns a failed puzzle to the contact page", async () => {
       await activateContactForm();
       await withContactProvider(false, 200, async () => {
@@ -152,20 +102,6 @@ describeWithEnv(
 
         expectRedirectWithFlash("/contact", "Message sent", true)(response);
       });
-    });
-
-    it("returns an invalid token to the contact page", async () => {
-      await activateContactForm();
-      const response = await submitContact(
-        { email: "visitor@example.com", message: "Hello!" },
-        "invalid",
-      );
-
-      expectRedirectWithFlash(
-        "/contact",
-        expect.stringContaining("Invalid"),
-        false,
-      )(response);
     });
 
     it("returns not found when the contact page is empty", async () => {

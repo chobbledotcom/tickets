@@ -65,20 +65,6 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
         name: "Lengthy Member",
       });
 
-      const overLongGroup = await adminFormPost(
-        `/admin/groups/${group.id}/duplicate`,
-        {
-          nameFind: "Lengthy",
-          nameReplace: "Long",
-          newName: "N".repeat(251),
-        },
-      );
-      expectFlash(
-        overLongGroup.response,
-        "Name must be 250 characters or fewer",
-        false,
-      );
-
       const overLongClone = await adminFormPost(
         `/admin/groups/${group.id}/duplicate`,
         {

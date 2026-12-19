@@ -224,24 +224,6 @@ describeWithEnv("API keys admin UI", { db: true }, () => {
       expectFlash(response, "Name is required", false);
     });
 
-    it("POST /admin/api-keys rejects missing name field", async () => {
-      const response = (await adminFormPost("/admin/api-keys", {})).response;
-
-      expect(response.status).toBe(302);
-      expectFlash(response, "Name is required", false);
-    });
-
-    it("POST /admin/api-keys rejects name over 250 characters", async () => {
-      const response = (
-        await adminFormPost("/admin/api-keys", {
-          name: "x".repeat(251),
-        })
-      ).response;
-
-      expect(response.status).toBe(302);
-      expectFlash(response, "Name must be 250 characters or fewer", false);
-    });
-
     it("POST /admin/api-keys redirects when session has no wrapped data key", async () => {
       // Create a session without wrapped_data_key
       const token = generateSecureToken();

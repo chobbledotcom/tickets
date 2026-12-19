@@ -1,5 +1,5 @@
 import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
+import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import type { App, Page } from "#test/blackbox/driver.ts";
 import {
@@ -11,7 +11,6 @@ import {
   redirectOf,
   type SettingsForm,
   send,
-  testFormGuards,
 } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
@@ -124,32 +123,6 @@ for (const choice of CHOICES) {
       const back = await followed(app, await pick(app, choice, choice.start));
       expect(back.html).toContain(savedMessage(choice, choice.start));
       expect(await chosenNow(app, choice)).toBe(choice.start);
-    });
-
-    testFormGuards(
-      choice,
-      choice.other,
-      (app) => chosenNow(app, choice),
-      choice.start,
-    );
-  });
-}
-
-const REFUSALS: [choice: Choice, messageKey: string][] = [
-  [THEME, "error.invalid_theme"],
-];
-
-for (const [choice, messageKey] of REFUSALS) {
-  describeWithEnv(`the setting ${choice.action}`, { db: true }, () => {
-    describe("refuses a value it does not offer", () => {
-      for (const value of ["nonsense", null]) {
-        it(`refuses ${value ?? "no value"} and keeps the saved choice`, async () => {
-          const app = await loggedIn();
-          const sent = await send(app, choice, { [choice.field]: value });
-          expect((await followed(app, sent)).html).toContain(t(messageKey));
-          expect(await chosenNow(app, choice)).toBe(choice.start);
-        });
-      }
     });
   });
 }

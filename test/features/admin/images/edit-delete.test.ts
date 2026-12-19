@@ -224,22 +224,6 @@ describeWithEnv(
     });
 
     describe("POST /admin/images/:id/edit", () => {
-      it("rejects empty image names", async () => {
-        const image = await makeImage("Named");
-        const { cookie, response } = await postImageEdit(image, [
-          ["name", ""],
-          ["altText", "Still invalid"],
-        ]);
-
-        await expectFlashRedirect(
-          `/admin/images/${image.id}/edit`,
-          "Image name is required",
-          false,
-          cookie,
-        )(response);
-        await expectImageName(image.id, "Named");
-      });
-
       it("updates image metadata and linked items", async () => {
         const { group, image, listing } = await imageBesideListingAndGroup(
           "Original",

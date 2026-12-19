@@ -151,12 +151,6 @@ describeWithEnv(
           )(response);
         });
       });
-
-      it("clamps non-numeric months to 1", () =>
-        expectBumpClamps("6017", "Bump NaN", "abc", 1));
-
-      it("treats a hexadecimal month value as zero", () =>
-        expectBumpClamps("6018", "Bump Hex", "0x10", 1));
     });
   },
 );

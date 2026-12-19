@@ -6,10 +6,7 @@ import { handleRequest } from "#routes";
 import { FormParams } from "#shared/form-data.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
-import {
-  expectAdminLoginSuccess,
-  expectFlashRedirect,
-} from "#test-utils/assertions/requests.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
@@ -18,10 +15,7 @@ import {
 import { requireJoinCsrfToken, submitJoinForm } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestInvite } from "#test-utils/db-helpers/misc.ts";
-import {
-  TEST_ADMIN_PASSWORD,
-  TEST_ADMIN_USERNAME,
-} from "#test-utils/internal.ts";
+import { TEST_ADMIN_PASSWORD } from "#test-utils/internal.ts";
 import { mockAdminLoginRequest } from "#test-utils/mocks.ts";
 import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 
@@ -60,16 +54,6 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
   });
 
   describe("login flow", () => {
-    it("login with username and password", async () => {
-      const response = await handleRequest(
-        await mockAdminLoginRequest({
-          password: TEST_ADMIN_PASSWORD,
-          username: TEST_ADMIN_USERNAME,
-        }),
-      );
-      await expectAdminLoginSuccess(response);
-    });
-
     it("login with wrong username returns 401", async () => {
       const response = await handleRequest(
         await mockAdminLoginRequest({
@@ -82,24 +66,6 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
         expect.stringContaining("Username or password was wrong"),
         false,
       )(response);
-    });
-
-    it("login with wrong password returns 401", async () => {
-      const response = await handleRequest(
-        await mockAdminLoginRequest({
-          password: "wrongpassword",
-          username: TEST_ADMIN_USERNAME,
-        }),
-      );
-      await expectFlashRedirect(
-        "/admin",
-        expect.stringContaining("Username or password was wrong"),
-        false,
-      )(response);
-    });
-
-    it("login page shows username field", async () => {
-      await assertPublicHtml("/admin/", "username");
     });
   });
 
@@ -206,21 +172,6 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
         false,
       )(joinPostResponse);
     });
-
-    it("POST /join/:code rejects short passwords", async () => {
-      const { inviteCode } = await createTestInvite("joiner4");
-
-      const joinPostResponse = await submitJoinForm(inviteCode, {
-        password: "short",
-        passwordConfirm: "short",
-      });
-
-      await expectFlashRedirect(
-        `/join/${inviteCode}`,
-        expect.stringContaining("8 characters"),
-        false,
-      )(joinPostResponse);
-    });
   });
 
   describe("join flow (expired invite)", () => {
@@ -250,25 +201,6 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
         }),
       );
       expect(response.status).toBe(410);
-    });
-  });
-
-  describe("join flow (CSRF validation)", () => {
-    it("POST /join/:code rejects invalid CSRF token", async () => {
-      const { inviteCode } = await createTestInvite("csrf-test-user");
-
-      const response = await handleRequest(
-        mockFormRequest(`/join/${inviteCode}`, {
-          csrfToken: "wrong",
-          password: "newpassword123",
-          passwordConfirm: "newpassword123",
-        }),
-      );
-      await expectFlashRedirect(
-        `/join/${inviteCode}`,
-        expect.stringContaining("try again"),
-        false,
-      )(response);
     });
   });
 

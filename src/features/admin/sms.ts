@@ -23,10 +23,8 @@ import { getSearchParam } from "#routes/url.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { getFlash } from "#shared/flash-context.ts";
-import {
-  getSmsComposeForm,
-  smsComposeErrorRedirect,
-} from "#shared/forms/sms.ts";
+import type { FormParams } from "#shared/form-data.ts";
+import { getSmsMessageForm, getSmsTargetForm } from "#shared/forms/sms.ts";
 import { bestEffort } from "#shared/logger.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {
@@ -82,18 +80,12 @@ const handleSmsGet = (request: Request): Promise<Response> =>
     );
   });
 
-type SmsComposeValues = {
-  attendee: number;
-  listing: number;
-  message: string;
-};
-
 /** POST /admin/sms — send the composed text to the targeted attendee. */
-const sendSms = ({
-  attendee: attendeeId,
-  listing: listingId,
-  message,
-}: SmsComposeValues): Promise<Response> => {
+const sendSms = (
+  listingId: number,
+  attendeeId: number,
+  form: FormParams,
+): Promise<Response> => {
   const backUrl = smsUrl(listingId, attendeeId);
 
   return withAttendee(
@@ -104,6 +96,12 @@ const sendSms = ({
     if (!config) {
       return redirect(backUrl, t("sms.error.gateway_not_configured"), false);
     }
+
+    const parsed = getSmsMessageForm().validate(form);
+    if (!parsed.valid) {
+      return redirect(backUrl, parsed.error, false);
+    }
+    const { message } = parsed.values;
 
     const phone = data.attendee.phone.trim();
     if (!phone) {
@@ -160,9 +158,10 @@ const sendSms = ({
 /** POST /admin/sms */
 const handleSmsPost = createAuthedFormRoute({
   auth: formPolicyAt("/admin/sms"),
-  errorRedirect: ({ form }) => smsComposeErrorRedirect(form),
-  form: getSmsComposeForm,
-  onValid: ({ values }) => sendSms(values),
+  errorRedirect: "/admin/sms",
+  form: getSmsTargetForm,
+  onValid: ({ form, values: { attendee, listing } }) =>
+    sendSms(listing, attendee, form),
 });
 
 export const adminHandlers = defineAdminRoutes({

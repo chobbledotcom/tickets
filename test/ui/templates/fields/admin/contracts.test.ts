@@ -6,6 +6,7 @@ import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { storedListingFields } from "#shared/listing-fields.ts";
 import { getAddAttendeeFields } from "#templates/fields/add-attendee.ts";
 import {
+  getBuiltSiteForm,
   getChangePasswordForm,
   getInviteUserForm,
   getLoginForm,
@@ -16,10 +17,10 @@ import {
   sumupFields,
 } from "#templates/fields/admin.ts";
 import {
-  extractContact,
-  type TicketFormValues,
-} from "#templates/fields/ticket.ts";
-import { validateUsername } from "#templates/fields/validators.ts";
+  validateHttpsDomainUrl,
+  validateUpdateTier,
+  validateUsername,
+} from "#templates/fields/validators.ts";
 import { byName, hasField } from "#test-utils/fields.ts";
 import { expectInvalid } from "#test-utils/validation.ts";
 import { AdminLevelSchema } from "#types";
@@ -28,38 +29,6 @@ describe("fields contracts", () => {
   describe("field lookup helpers", () => {
     it("byName throws loudly when the named field is absent", () => {
       expect(() => byName([], "missing")).toThrow('no "missing" field');
-    });
-  });
-
-  describe("extractContact", () => {
-    it("passes present contact values through to the stored contact", () => {
-      const values: TicketFormValues = {
-        address: "1 High Street",
-        email: "person@example.com",
-        name: "Alex",
-        phone: "01234 567890",
-        specialInstructions: "Leave at door",
-      };
-      expect(extractContact(values)).toEqual({
-        address: "1 High Street",
-        email: "person@example.com",
-        name: "Alex",
-        phone: "01234 567890",
-        special_instructions: "Leave at door",
-      });
-    });
-
-    it("defaults every optional field to an empty string", () => {
-      // Only name is guaranteed; the rest must fall back to "" (not undefined
-      // and not some other placeholder).
-      const contact = extractContact({ name: "Alex" } as TicketFormValues);
-      expect(contact).toEqual({
-        address: "",
-        email: "",
-        name: "Alex",
-        phone: "",
-        special_instructions: "",
-      });
     });
   });
 
@@ -96,10 +65,27 @@ describe("fields contracts", () => {
         getAddAttendeeFields(fields, true, [1, 3]),
         "dayCount",
       );
-      expect((select.options ?? []).map((o) => o.label)).toEqual([
-        "1 day",
-        "3 days",
+      expect(select.options).toEqual([
+        { label: "1 day", value: "1" },
+        { label: "3 days", value: "3" },
       ]);
+    });
+  });
+
+  describe("getBuiltSiteForm", () => {
+    it("requires name and HTTPS domain URL and validates update channels", () => {
+      const fields = getBuiltSiteForm().fields;
+      expect(byName(fields, "name").required).toBe(true);
+      const siteUrl = byName(fields, "siteUrl");
+      expect(siteUrl.required).toBe(true);
+      expect(siteUrl.validate).toBe(validateHttpsDomainUrl);
+      const updates = byName(fields, "updates");
+      expect((updates.options ?? []).map((o) => o.value)).toEqual([
+        "release",
+        "beta",
+        "alpha",
+      ]);
+      expect(updates.validate).toBe(validateUpdateTier);
     });
   });
 
@@ -212,6 +198,9 @@ describe("fields contracts", () => {
       expect(username.minlength).toBe(1);
       expect(username.maxlength).toBe(MAX_INPUT_LENGTH);
       expect(username.pattern).toBe("[a-zA-Z0-9][a-zA-Z0-9_\\-]*");
+      expect(username.title).toBe(
+        "Letters, numbers, hyphens, and underscores only. Start with a letter or number.",
+      );
     });
 
     it("the setup username pattern refuses exactly what validateUsername refuses", () => {

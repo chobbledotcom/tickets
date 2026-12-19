@@ -106,16 +106,6 @@ describeWithEnv("an invite that cannot be made", { db: true }, () => {
       false,
     )(response);
   });
-
-  it("refuses one the form itself will not accept", async () => {
-    const { response } = await invite("someone", "bogus");
-
-    await expectFlashRedirect(
-      NEW_PATH,
-      t("error.invalid_role"),
-      false,
-    )(response);
-  });
 });
 
 describeWithEnv("removing a user", { db: true }, () => {

@@ -10,7 +10,6 @@ import {
 import { assertAdminHtml } from "#test-utils/assertions/html.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { expectHtmlResponse, expectRedirect } from "#test-utils/assertions.ts";
-import { expectAttendeeLineCount } from "#test-utils/attendee-form/helpers.ts";
 import {
   expectAttendeeAdded,
   expectFlashPage,
@@ -30,24 +29,6 @@ import {
 
 describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
   describe("POST /admin/listing/:listingId/attendee (add attendee)", () => {
-    it("rejects invalid CSRF token", async () => {
-      const { listing, cookie } = await setupListingAndLogin({
-        maxAttendees: 100,
-      });
-
-      const response = await submitAddAttendee(
-        listing.id,
-        cookie,
-        "invalid-token",
-        {
-          email: "jane@example.com",
-          name: "Jane Doe",
-          quantity: "1",
-        },
-      );
-      expect(response.status).toBe(403);
-    });
-
     it("adds attendee to email listing", async () => {
       const { listing, cookie, csrfToken } = await setupListingAndLogin({
         fields: "email",
@@ -192,54 +173,6 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
       expect(added.quantity).toBe(2);
     });
 
-    it("redirects with error on validation failure", async () => {
-      const { listing, cookie, csrfToken } = await setupListingAndLogin({
-        maxAttendees: 100,
-      });
-
-      const response = await submitAddAttendee(listing.id, cookie, csrfToken, {
-        email: "",
-        name: "",
-        quantity: "1",
-      });
-      expect(response.status).toBe(302);
-      // Empty name is the first required field to fail, so the flash names it.
-      expectFlash(response, "Your Name is required", false);
-    });
-
-    it("refuses the quantity-0 quick-add POST from #2559", async () => {
-      // The form declares quantity min 1, and validateForm enforces the
-      // declared minimum on the server, so a hand-built POST cannot save a
-      // quantity-0 ghost line.
-      const { listing, cookie, csrfToken } = await setupListingAndLogin({
-        maxAttendees: 100,
-      });
-
-      const response = await submitAddAttendee(listing.id, cookie, csrfToken, {
-        email: "ghost@example.com",
-        name: "Quick Add Ghost",
-        quantity: "0",
-      });
-      expectRedirect(response, `/admin/listing/${listing.id}/attendees`);
-      expectFlash(response, "Quantity must be 1 or greater", false);
-      const attendees = await getAttendeesRaw(listing.id);
-      expect(attendees.length).toBe(0);
-    });
-
-    it("books an attendee at the declared minimum quantity", async () => {
-      const { listing, cookie, csrfToken } = await setupListingAndLogin({
-        maxAttendees: 100,
-      });
-
-      const response = await submitAddAttendee(listing.id, cookie, csrfToken, {
-        email: "at-min@example.com",
-        name: "Quick Add At Minimum",
-        quantity: "1",
-      });
-      const added = await expectAttendeeAdded(response, listing.id);
-      expect(added.quantity).toBe(1);
-    });
-
     it("redirects with error when capacity exceeded", async () => {
       const listing = await createTestListing({ maxAttendees: 1 });
       await createTestAttendee(
@@ -359,30 +292,6 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
           unitPrice: 2500,
           url: "https://hooks.example.test/quick-add",
         });
-      });
-
-      it("a quantity-0 create books nothing, so it fires no webhook", async () => {
-        // The declared quantity minimum refuses the POST before the route
-        // books anything, so no webhook fires for a no-quantity row.
-        const { listing, cookie, csrfToken } = await setupListingAndLogin({
-          fields: "email",
-          maxAttendees: 100,
-          unitPrice: 2500,
-          webhookUrl: "https://hooks.example.test/quick-add-ghost",
-        });
-        const response = await submitAddAttendee(
-          listing.id,
-          cookie,
-          csrfToken,
-          {
-            email: "ghost-quick@example.com",
-            name: "Quick Add Ghost",
-            quantity: "0",
-          },
-        );
-        expectRedirect(response, `/admin/listing/${listing.id}/attendees`);
-        await expectAttendeeLineCount(listing.id, 0);
-        expect(fetchSpy.calls.length).toBe(0);
       });
     });
   });

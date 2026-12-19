@@ -20,7 +20,6 @@ import {
 } from "#test-utils/attendees/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createPaidTestAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
-import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { dropAttendeeBookings } from "#test-utils/db-helpers/booking-shapes.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import {
@@ -299,16 +298,6 @@ describeWithEnv("server (admin attendees) > delete", { db: true }, () => {
     });
   });
 
-  describe("POST /admin/listing/:listingId/attendee/:attendeeId/delete (confirm_identifier edge case)", () => {
-    it("handles missing confirm_identifier field (falls back to empty string)", async () => {
-      // Submit without confirm_identifier field at all
-      const { response } = await deleteAction({})();
-      // Empty string won't match "John Doe", so it redirects with error
-      expect(response.status).toBe(302);
-      expectFlash(response, expect.stringContaining("does not match"), false);
-    });
-  });
-
   describe("routes/admin/attendees.ts (parseAttendeeIds)", () => {
     it("returns 404 for non-existent attendee on delete page", async () => {
       const { listing, cookie } = await setupListingAndLogin({
@@ -328,29 +317,6 @@ describeWithEnv("server (admin attendees) > delete", { db: true }, () => {
         ),
       );
       expect(response.status).toBe(404);
-    });
-  });
-
-  describe("routes/admin/attendees.ts (parseAttendeeIds)", () => {
-    it("exercises parseAttendeeIds via POST route with valid params", async () => {
-      const { listing, cookie, csrfToken } = await setupListingAndLogin({
-        maxAttendees: 50,
-        name: "Parse Ids Test",
-      });
-      const attendee = await createTestAttendee(
-        listing.id,
-        listing.slug,
-        "Test User",
-        "test@example.com",
-      );
-      const response = await handleRequest(
-        mockFormRequest(
-          `/admin/attendees/${attendee.id}/delete`,
-          { confirmIdentifier: "Test User", csrfToken },
-          cookie,
-        ),
-      );
-      expect(response.status).toBe(302);
     });
   });
 

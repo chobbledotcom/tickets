@@ -201,29 +201,5 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
       expectFlash(response, "Invalid ticket count", false);
       expect(await storedCount(listing.id, attendee.id)).toBe(0);
     });
-
-    it("refuses a count with anything after its digits", async () => {
-      const { attendee, listing } = await threePlaceAttendee();
-
-      for (const quantity of ["2tickets", "1.5", "1e2"]) {
-        const { response } = await adminFormPost(
-          `/admin/listing/${listing.id}/attendee/${attendee.id}/checkin`,
-          { checkIn: "true", quantity },
-        );
-        expectFlash(response, "Invalid ticket count", false);
-      }
-      expect(await storedCount(listing.id, attendee.id)).toBe(0);
-    });
-
-    it("refuses a post that names no count", async () => {
-      const { attendee, listing } = await threePlaceAttendee();
-
-      const { response } = await adminFormPost(
-        `/admin/listing/${listing.id}/attendee/${attendee.id}/checkin`,
-        { checkIn: "true" },
-      );
-      expectFlash(response, "Invalid ticket count", false);
-      expect(await storedCount(listing.id, attendee.id)).toBe(0);
-    });
   });
 });

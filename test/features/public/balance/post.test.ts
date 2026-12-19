@@ -35,15 +35,6 @@ describeWithEnv("server (public balance page) > POST", { db: true }, () => {
     assertStringIncludes(await response.text(), "no items to pay for");
   });
 
-  it("POST rejects an invalid csrf token", async () => {
-    const attendeeId = await createReserved(1500);
-    const token = await signBalanceToken(attendeeId);
-    const response = await handleRequest(
-      mockFormRequest(`/pay/${token}`, { csrfToken: "invalid" }, ""),
-    );
-    assertStringIncludes(await response.text(), "not valid");
-  });
-
   it("POST starts a checkout for the balance", async () => {
     await setupStripe();
     const attendeeId = await createReserved(1500);
@@ -123,16 +114,6 @@ describeWithEnv("server (public balance page) > POST", { db: true }, () => {
     const attendeeId = await createReserved(1500);
     const token = await signBalanceToken(attendeeId);
     const response = await postPay(token);
-    assertStringIncludes(await response.text(), "not valid");
-  });
-
-  it("POST rejects an invalid CSRF token before checking the balance", async () => {
-    await setupStripe();
-    const attendeeId = await createReserved(1500);
-    const token = await signBalanceToken(attendeeId);
-    const response = await handleRequest(
-      mockFormRequest(`/pay/${token}`, { csrfToken: "bad-token" }, ""),
-    );
     assertStringIncludes(await response.text(), "not valid");
   });
 

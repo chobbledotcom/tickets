@@ -4,6 +4,8 @@
  * GDPR contact erasure, and provider refund case resolution.
  */
 
+import type { ContactChannel } from "#db/contact-preferences.ts";
+import type { ProviderRefundOwnerChoice } from "#db/provider-refund-case-resolution.ts";
 import { t } from "#i18n";
 import { defineFieldsForm } from "#shared/forms/definition.ts";
 import {
@@ -61,6 +63,11 @@ const getPrivacyOrphansFields = () =>
 /** Orphaned-attendee retention and auto-purge form. */
 export const getPrivacyOrphansForm = defineFieldsForm(getPrivacyOrphansFields);
 
+const CONTACT_CHANNEL_OPTIONS: ChoiceOptions<ContactChannel> = [
+  valueOption("email"),
+  valueOption("sms"),
+];
+
 const getPrivacyEraseFields = () =>
   [
     requiredTextField(
@@ -70,13 +77,22 @@ const getPrivacyEraseFields = () =>
     ),
     strictSelect(
       "contactType",
-      [valueOption("email"), valueOption("sms")],
+      CONTACT_CHANNEL_OPTIONS,
       t("privacy.erase.error_type"),
     ),
   ] as const satisfies readonly Field[];
 
 /** GDPR contact erasure form: identifier plus channel choice. */
 export const getPrivacyEraseForm = defineFieldsForm(getPrivacyEraseFields);
+
+const REFUND_CASE_CHOICE_OPTIONS: ChoiceOptions<
+  "check_again" | ProviderRefundOwnerChoice
+> = [
+  valueOption("check_again"),
+  valueOption("money_recorded"),
+  valueOption("provider_confirmed_not_sent"),
+  valueOption("provider_confirmed_returned"),
+];
 
 const getPrivacyRefundCaseFields = () => {
   const choiceError = t("privacy.refunds.error_choice");
@@ -87,16 +103,7 @@ const getPrivacyRefundCaseFields = () => {
       required: true as const,
       requiredMessage: choiceError,
     }),
-    strictSelect(
-      "choice",
-      [
-        valueOption("check_again"),
-        valueOption("money_recorded"),
-        valueOption("provider_confirmed_not_sent"),
-        valueOption("provider_confirmed_returned"),
-      ],
-      choiceError,
-    ),
+    strictSelect("choice", REFUND_CASE_CHOICE_OPTIONS, choiceError),
   ] as const satisfies readonly Field[];
 };
 

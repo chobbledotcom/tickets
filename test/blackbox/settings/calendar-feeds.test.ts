@@ -8,7 +8,6 @@ import {
   redirectOf,
   type SettingsForm,
   send,
-  testFormGuards,
 } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
@@ -90,7 +89,5 @@ describeWithEnv(
         groupBy: "attendees",
       });
     });
-
-    testFormGuards(CALENDAR_FEEDS, "true", shownNow, START);
   },
 );

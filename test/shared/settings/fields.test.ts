@@ -182,6 +182,24 @@ describe("getEmailSettingsForm", () => {
         }),
       ),
     ).toEqual({ error: en["error.from_address_format"], valid: false });
+    expect(
+      form.validate(new FormParams({ emailFromAddress: "not-an-email" })),
+    ).toEqual({
+      valid: true,
+      values: {
+        emailApiKey: { action: "cleared" },
+        emailFromAddress: "not-an-email",
+        emailProvider: null,
+      },
+    });
+    expect(form.validate(new FormParams({ emailProvider: "resend" }))).toEqual({
+      valid: true,
+      values: {
+        emailApiKey: { action: "cleared" },
+        emailFromAddress: "",
+        emailProvider: "resend",
+      },
+    });
     expect(form.validate(new FormParams())).toEqual({
       valid: true,
       values: {
