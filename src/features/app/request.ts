@@ -76,9 +76,9 @@ import { defineAppRoute, routeMainApp, servesBodyRequests } from "./routes.ts";
 import {
   bufferRequestIfNeeded,
   ensureCustomCssResponse,
+  isAdminPageRequest,
   isSetupPath,
   runOrganicMaintenanceWhenDue,
-  shouldLogQueries,
   shouldPrefetchSettings,
   trackingRedirectLocation,
 } from "./rules.ts";
@@ -132,9 +132,12 @@ const migrationPage = async (): Promise<Response> => {
 const initializeDatabaseForPath = async (
   path: string,
   keys: readonly string[],
+  adminPage: boolean,
 ): Promise<Response | ReadonlyMap<string, string> | undefined> => {
   const publicRender = publicPageCache() !== undefined;
-  if (!publicRender && shouldPrefetchSettings(path)) settings.prefetchVersion();
+  if (!publicRender && !adminPage && shouldPrefetchSettings(path)) {
+    settings.prefetchVersion();
+  }
   try {
     // Static routes do not need the migration modules.
     const { initDb } = await import("#db/migrations.ts");
@@ -303,10 +306,17 @@ const runRequestPipeline: RequestStep<PipelineResult> = async (
   }
 
   const keys = settingsForPath(path);
-  const boot = await initializeDatabaseForPath(path, keys);
+  const adminPage = isAdminPageRequest(method, getPrefix(path));
+  const boot = await initializeDatabaseForPath(path, keys, adminPage);
   if (boot instanceof Response) return { maintain: false, response: boot };
-  if (shouldLogQueries(method, getPrefix(path))) enableQueryLog();
-  await settings.loadKeys(keys, boot);
+  if (adminPage) {
+    enableQueryLog();
+    // Keep the admin route registry off the public cold path.
+    const { loadAdminPageSettings } = await import("#routes/admin/index.ts");
+    await loadAdminPageSettings(bufferedRequest, path, keys);
+  } else {
+    await settings.loadKeys(keys, boot);
+  }
   loadEffectiveDomain(url);
 
   if (!isValidContentType(bufferedRequest, path)) {

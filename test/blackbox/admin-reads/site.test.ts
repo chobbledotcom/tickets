@@ -11,21 +11,21 @@ import { adminReadShop } from "./shop.ts";
 describeWithEnv("site management reads", { db: true, triggers: true }, () => {
   it("updates the page list and offers both listings and groups", async () => {
     const { api, check } = await adminReadShop();
-    await check(ADMIN_SITE_PAGES, 3, "No pages yet.");
+    await check(ADMIN_SITE_PAGES, 2, "No pages yet.");
     const page = await addSitePageApi(api, {
       name: "Summer events",
       slug: "summer-events",
     });
-    const list = await check(ADMIN_SITE_PAGES, 3, "Summer events");
+    const list = await check(ADMIN_SITE_PAGES, 2, "Summer events");
     expect(list).not.toContain("No pages yet.");
     await check(
       `${ADMIN_SITE_PAGES}/${page.id}/items`,
-      5,
+      4,
       "Summer events",
       "Day ticket",
       "Exhibition",
     );
     await seedCategory(api, "Seasonal tickets");
-    await check("/admin/categories", 4, "Seasonal tickets");
+    await check("/admin/categories", 3, "Seasonal tickets");
   });
 });

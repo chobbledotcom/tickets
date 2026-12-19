@@ -9,6 +9,7 @@
  */
 
 import { executeWithoutCacheInvalidation, queryAll } from "#db/client.ts";
+import { fillRows } from "#db/fill-together.ts";
 import { createPrimaryCacheRefill } from "#db/primary-reads.ts";
 import { settingsWithPageRevision } from "#db/public-page-revision.ts";
 import { type Condition, type Expr, valued } from "#db/select/expression.ts";
@@ -63,6 +64,8 @@ export const readSettingEntries = async (query: SqlStatement) => {
 const versionNumber = (value: string | undefined): number =>
   Number.parseInt(value ?? "0", 10);
 
+const VERSION_QUERY = sql`SELECT value FROM settings WHERE key = ${CONFIG_KEYS.SETTINGS_VERSION}`;
+
 /**
  * Read the current `settings_version` counter straight from the DB (bypassing
  * the snapshot and the read audit — it is cache machinery, not an app setting).
@@ -71,9 +74,7 @@ const versionNumber = (value: string | undefined): number =>
  */
 export const getCurrentSettingsVersion = async (): Promise<number> => {
   const rows = await settingsReadRefill.fetch(() =>
-    queryAll<{ value: string }>(
-      sql`SELECT value FROM settings WHERE key = ${CONFIG_KEYS.SETTINGS_VERSION}`,
-    ),
+    queryAll<{ value: string }>(VERSION_QUERY),
   );
   return versionNumber(rows[0]?.value);
 };
@@ -88,12 +89,21 @@ const versionProbe = requestCache<number>(async () => [
   await getCurrentSettingsVersion(),
 ]);
 
-/** A public page reads its version and its settings in one statement. */
-export const primeSettingsVersion = (values: ReadonlyMap<string, string>) => {
-  const version = versionNumber(values.get(CONFIG_KEYS.SETTINGS_VERSION));
+const primeVersion = (value: string | undefined) => {
+  const version = versionNumber(value);
   versionProbe.prime([version]);
   return version;
 };
+
+export const settingsVersionRead = fillRows<{ value: string }>(
+  VERSION_QUERY,
+  ([row]) => primeVersion(row?.value),
+  settingsReadRefill.needsPrimary,
+);
+
+/** A public page reads its version and its settings in one statement. */
+export const primeSettingsVersion = (values: ReadonlyMap<string, string>) =>
+  primeVersion(values.get(CONFIG_KEYS.SETTINGS_VERSION));
 
 export const currentVersion = async (): Promise<number> =>
   firstOf(await versionProbe.getAll(), "settings version probe is empty")[0];

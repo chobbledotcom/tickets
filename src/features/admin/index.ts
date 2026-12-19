@@ -6,7 +6,11 @@
  * footer state before dispatching the chosen area.
  */
 
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { enableFooterDebug } from "#db/query-log.ts";
+import { getSessionWithUser } from "#db/sessions.ts";
+import { settingsVersionRead } from "#db/settings/cache.ts";
+import { settings } from "#db/settings.ts";
 import { once } from "#fp";
 import { withMessageGroups } from "#i18n";
 import { ADMIN_SHELL_MESSAGE_GROUPS } from "#locales/groups.ts";
@@ -18,9 +22,12 @@ import {
 import { isJsonApiPath } from "#routes/content-type-rules.ts";
 import { createRouter } from "#routes/router.ts";
 import type { PathMethodRoute } from "#routes/types.ts";
+import { parseCookies } from "#routes/url.ts";
 import { adminPathSegment } from "#shared/admin-surface/definitions.ts";
 import type { AdminAreaId } from "#shared/admin-surface/ids.ts";
 import { ADMIN_SURFACE } from "#shared/admin-surface.ts";
+import { getSessionCookieName } from "#shared/cookies.ts";
+import { writeRequestField } from "#shared/request-context.ts";
 import { isStaffRole } from "#types";
 
 type AdminSegment = {
@@ -66,13 +73,34 @@ const buildSegmentRouters = (): Record<string, AdminSegment> => {
 
 const segmentRouters = buildSegmentRouters();
 
+const routerForSegment = (segment: string) =>
+  Object.hasOwn(segmentRouters, segment) ? segmentRouters[segment] : undefined;
+
+/** Read access and the settings version from the primary. A reload must
+ * use the same source as the version that caused it. */
+export const loadAdminPageSettings = async (
+  request: Request,
+  path: string,
+  keys: readonly string[],
+): Promise<void> => {
+  const cookieName = getSessionCookieName();
+  const token =
+    routerForSegment(adminPathSegment(path)) &&
+    parseCookies(request).get(cookieName);
+  if (!token) return settings.loadKeys(keys);
+
+  await runWithPrimaryReads(async () => {
+    const found = await getSessionWithUser(token, settingsVersionRead);
+    writeRequestField("adminSessionLookup", { cookieName, found, token });
+    await settings.loadKeys(keys);
+  });
+};
+
 /** Route admin requests after authenticating known protected segments. */
 export const routeAdmin: PathMethodRoute = async (request, path, method) => {
   // Unknown segments 404 before session work, so probes stay cheap.
   const segment = adminPathSegment(path);
-  const segmentRouter = Object.hasOwn(segmentRouters, segment)
-    ? segmentRouters[segment]
-    : undefined;
+  const segmentRouter = routerForSegment(segment);
   if (!segmentRouter) return null;
 
   const { getAuthenticatedSession } = await import("#routes/auth-session.ts");

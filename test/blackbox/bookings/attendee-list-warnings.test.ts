@@ -106,7 +106,7 @@ describeWithEnv(
 
       const roster = await checkAdminPage(shop.owner)(
         `/admin/listing/${shop.discoB.id}/attendees`,
-        5,
+        4,
         "PTA Parent",
       );
       expect(textOf(roster)).toContain(

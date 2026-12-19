@@ -14,7 +14,10 @@ import { signCsrfToken } from "#shared/csrf.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { nowMs } from "#shared/now.ts";
 import { addPendingWork } from "#shared/pending-work.ts";
-import { getRequestClientIp } from "#shared/request-context.ts";
+import {
+  currentRequestStore,
+  getRequestClientIp,
+} from "#shared/request-context.ts";
 import { getCachedSession, setCachedSession } from "#shared/session-context.ts";
 import { getSettingsNagItemsForOwner } from "#shared/settings-nags.ts";
 
@@ -41,11 +44,14 @@ export const getAuthenticatedSession = async (
   const cached = getCachedSession("cookie");
   if (cached !== undefined) return cached;
 
-  const cookies = parseCookies(request);
-  const token = cookies.get(getSessionCookieName());
+  // Site settings can select a different cookie from the request host.
+  const cookieName = getSessionCookieName();
+  const lookup = currentRequestStore()?.adminSessionLookup;
+  const selected = lookup?.cookieName === cookieName ? lookup : undefined;
+  const token = selected?.token ?? parseCookies(request).get(cookieName);
   if (!token) return invalidateSession();
 
-  const found = await getSessionWithUser(token);
+  const found = selected ? selected.found : await getSessionWithUser(token);
   if (!found) return invalidateSession();
   const { session, user } = found;
 
