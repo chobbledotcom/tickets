@@ -22,7 +22,7 @@ import type {
 } from "#types";
 
 export type GroupContext = {
-  group: Group;
+  group: Pick<Group, "id" | "name" | "maxAttendees">;
   attendeeCount: number;
 };
 

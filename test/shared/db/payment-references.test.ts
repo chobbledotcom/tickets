@@ -3,7 +3,6 @@ import { describe, it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { storePaymentReference } from "#db/payment-reference-store.ts";
 import {
-  attendeeIdsWithIndexedPaymentReferences,
   getAttendeeIdsWithPaymentReference,
   getRefundPaymentReferences,
   getRefundPaymentReferencesForAttendee,
@@ -106,9 +105,7 @@ describeWithEnv("db > payment references", { db: true }, () => {
   });
 
   it("finds indexed references without loading their encrypted values", async () => {
-    expect(await attendeeIdsWithIndexedPaymentReferences([])).toEqual(
-      new Set(),
-    );
+    expect(await getAttendeeIdsWithPaymentReference([])).toEqual(new Set());
 
     const attendeeId = await bookedAttendeeId({
       email: "hasref@example.com",
@@ -121,19 +118,11 @@ describeWithEnv("db > payment references", { db: true }, () => {
       taggedPaymentReference("pi_has_ref"),
     );
 
-    const indexedIds = await attendeeIdsWithIndexedPaymentReferences([
-      attendeeId,
-      9999,
-    ]);
-    expect(indexedIds).toEqual(new Set([attendeeId]));
-
     const ids = await getAttendeeIdsWithPaymentReference([
       { id: attendeeId, payment_id: "" },
       { id: 9999, payment_id: "" },
     ]);
-    expect(ids.has(attendeeId)).toBe(true);
-    expect(ids.has(9999)).toBe(false);
-    expect(ids).toBeInstanceOf(Set);
+    expect(ids).toEqual(new Set([attendeeId]));
   });
 
   it("merges tagged rows in stable processing order", async () => {

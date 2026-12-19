@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { ensureBuiltSiteSchedulerKey } from "#db/built-site-scheduler.ts";
 import {
-  assignedSiteListings,
+  assignedSiteListingsPart,
   takePooledSiteForBuyer,
 } from "#db/built-sites/claims.ts";
 import {
@@ -16,6 +16,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { queryPlanOfSent } from "#test-utils/db-helpers/subscriptions.ts";
 import {
   beforeNextTransaction,
+  readTestPart,
   wrapDbClient,
 } from "#test-utils/record-queries.ts";
 
@@ -175,16 +176,21 @@ describeWithEnv("reading the sites of a list of buyers", { db: true }, () => {
     await takePooledSiteForBuyer(await getAssignableBuiltSites(), 42, [7], 7);
 
     const plan = await queryPlanOfSent("assigned_attendee_id IN", async () => {
-      expect(await assignedSiteListings([42, 43], [7, 8])).toEqual(
-        new Map([[42, new Set([7])]]),
+      const sites = await readTestPart(
+        assignedSiteListingsPart([42, 43], [7, 8]),
       );
+      expect(sites).toEqual(new Map([[42, new Set([7])]]));
     });
 
     expect(plan).toContain("USING COVERING INDEX idx_built_sites_buyer");
   });
 
   it("returns an empty map without querying when either id list is empty", async () => {
-    expect(await assignedSiteListings([], [7])).toEqual(new Map());
-    expect(await assignedSiteListings([42], [])).toEqual(new Map());
+    expect(await readTestPart(assignedSiteListingsPart([], [7]))).toEqual(
+      new Map(),
+    );
+    expect(await readTestPart(assignedSiteListingsPart([42], []))).toEqual(
+      new Map(),
+    );
   });
 });

@@ -9,6 +9,7 @@ import { byId, filter, requiredMapValue, sumOf } from "#fp";
 import { mapWithState } from "#shared/fp-cells.ts";
 import { pairKey } from "#shared/keys.ts";
 import { safeIntegerAtLeast } from "#shared/validation/number.ts";
+import type { Attendee } from "#types";
 
 /** Admitting fills lines up to their quantity, releasing empties them. */
 export type TicketDirection = "admit" | "release";
@@ -44,13 +45,13 @@ export type StoredTicketLine = Pick<
 const linePairKey = (line: StoredTicketLine): string =>
   pairKey(line.attendee_id, line.listing_id);
 
-/** Each asked pair's whole booking: its lines' counts added up, or zero for a
- * pair that holds no line the write can move. */
-export const pairBookingsOf = (
+/** Add up each pair's tickets, with zero for a pair with no live lines. */
+const bookingCounts = <Line extends PairBooking>(
   pairs: readonly TicketPair[],
-  lines: readonly StoredTicketLine[],
+  lines: readonly Line[],
+  keyOf: (line: Line) => string,
 ): Map<string, PairBooking> => {
-  const linesByPair = Map.groupBy(lines, (line) => linePairKey(line));
+  const linesByPair = Map.groupBy(lines, (line) => keyOf(line));
   return new Map(
     pairs.map(({ attendeeId, listingId }) => {
       const key = pairKey(attendeeId, listingId);
@@ -58,15 +59,30 @@ export const pairBookingsOf = (
       return [
         key,
         {
-          checked_in: sumOf((line: StoredTicketLine) => line.checked_in)(
-            pairLines,
-          ),
-          quantity: sumOf((line: StoredTicketLine) => line.quantity)(pairLines),
+          checked_in: sumOf((line: Line) => line.checked_in)(pairLines),
+          quantity: sumOf((line: Line) => line.quantity)(pairLines),
         },
       ];
     }),
   );
 };
+
+export const pairBookingsOf = (
+  pairs: readonly TicketPair[],
+  lines: readonly StoredTicketLine[],
+): Map<string, PairBooking> => bookingCounts(pairs, lines, linePairKey);
+
+/** Check-in covers all dates, even when the roster shows only one day. */
+export const rosterBookings = (
+  listingId: number,
+  attendeeIds: readonly number[],
+  lines: readonly Attendee[],
+): PairBookings =>
+  bookingCounts(
+    attendeeIds.map((attendeeId) => ({ attendeeId, listingId })),
+    lines.filter((line) => line.quantity > 0 && !line.refunded),
+    (line) => pairKey(line.id, line.listing_id),
+  );
 
 /** A line's new admitted count. */
 export type ChangedTicketLine = { checked_in: number; id: number };

@@ -6,14 +6,13 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { groups } from "#db/groups.ts";
+import { listingGroupPart } from "#db/attendees/capacity/groups.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { listingQuestions } from "#db/questions/queries.ts";
 import {
   dateOptionsFor,
   filterByDate,
   filteredAttendeesHandler,
-  loadGroupContext,
   loadListingQuestionData,
   rosterListSetup,
 } from "#routes/admin/listings-view.ts";
@@ -26,13 +25,14 @@ import {
   createTestListing,
   updateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { mockRequest } from "#test-utils/request.ts";
 import { getTestAuthSession, withTestSession } from "#test-utils/session.ts";
 import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
 import type { Attendee, ListingWithCount } from "#types";
 
-/** Enough for the fixed reads, far below one read per group. */
-const GROUP_CONTEXT_CALL_LIMIT = 4;
+const groupFor = (listing: ListingWithCount) =>
+  readTestPart(listingGroupPart(listing.id, null));
 
 /** A listing sitting in `caps.length` groups, each capped as given. */
 const listingInCappedGroups = async (
@@ -54,27 +54,21 @@ const listingInCappedGroups = async (
   return reloaded;
 };
 
-const coldGroupContextCalls = (listing: ListingWithCount): Promise<number> => {
-  groups.invalidate();
-  return countDatabaseCalls(GROUP_CONTEXT_CALL_LIMIT, () =>
-    loadGroupContext(listing, null),
-  );
-};
+const groupCalls = (listing: ListingWithCount) =>
+  countDatabaseCalls(1, () => groupFor(listing));
 
 describeWithEnv("listing detail group context", { db: true }, () => {
   it("costs the same reads for six capped groups as for one", async () => {
     const one = await listingInCappedGroups("Single", [1]);
     const six = await listingInCappedGroups("Many", [10, 9, 8, 7, 6, 5]);
 
-    expect(await coldGroupContextCalls(six)).toBe(
-      await coldGroupContextCalls(one),
-    );
+    expect(await groupCalls(six)).toBe(await groupCalls(one));
   });
 
   it("surfaces the group with the fewest spots left", async () => {
     const listing = await listingInCappedGroups("Tightest", [20, 3, 11]);
 
-    const context = await loadGroupContext(listing, null);
+    const context = await groupFor(listing);
     expect(context?.group.maxAttendees).toBe(3);
     expect(context?.attendeeCount).toBe(0);
   });
@@ -82,15 +76,12 @@ describeWithEnv("listing detail group context", { db: true }, () => {
   it("has no context when every group the listing joins is uncapped", async () => {
     const listing = await listingInCappedGroups("Uncapped", [0, 0]);
 
-    expect(await loadGroupContext(listing, null)).toBe(undefined);
+    expect(await groupFor(listing)).toBe(undefined);
   });
 
-  it("fails loudly when a capped group is missing from the remaining map", async () => {
-    const listing = await listingInCappedGroups("Missing", [5]);
-
-    await expect(
-      loadGroupContext(listing, null, async () => new Map()),
-    ).rejects.toThrow(/^Missing map key \d+$/);
+  it("keeps the first group when two caps leave the same number of places", async () => {
+    const listing = await listingInCappedGroups("Tie", [5, 5]);
+    expect((await groupFor(listing))?.group.name).toBe("Tie group 0");
   });
 });
 

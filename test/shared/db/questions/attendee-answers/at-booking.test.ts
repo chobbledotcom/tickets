@@ -3,8 +3,8 @@ import { it } from "@std/testing/bdd";
 import { deleteAttendee } from "#db/attendees/delete.ts";
 import { execute, queryAll } from "#db/client.ts";
 import {
-  attendeesWithChangedAnswers,
   bookedAnswersTail,
+  changedAnswersPart,
   getBookedAnswers,
 } from "#db/questions/attendee-answers/at-booking.ts";
 import {
@@ -25,6 +25,10 @@ import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { runUpgradeFromRelease } from "#test-utils/migrations.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
+
+const attendeesWithChangedAnswers = (ids: number[]) =>
+  readTestPart(changedAnswersPart(ids));
 
 /** A listing asking a choice question (Small or Large) and a free-text
  * question, with one attendee booked on it. */

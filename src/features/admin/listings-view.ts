@@ -6,24 +6,12 @@
  * mirrors the on-screen attendee table.
  */
 
-import { getGroupRemainingByGroupId } from "#db/attendees/capacity/groups.ts";
-import { listingGroups } from "#db/groups/table.ts";
-import { getGroupsByIds } from "#db/groups.ts";
-import type { QuestionWithAnswers } from "#db/question-types.ts";
 import {
   type AttendeeQuestionData,
   answeredQuestionData,
 } from "#db/questions/attendee-answers/reads.ts";
 import { getQuestionsForListing } from "#db/questions/queries.ts";
-import {
-  compact,
-  filter,
-  map,
-  pipe,
-  requiredMapValue,
-  sort,
-  unique,
-} from "#fp";
+import { compact, filter, map, pipe, sort, unique } from "#fp";
 import type { ListingAttendeesHandler } from "#routes/admin/actions.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import {
@@ -39,7 +27,6 @@ import { coveredDays } from "#shared/dates.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
-import type { GroupContext } from "#templates/admin/listings/types.ts";
 import type { Attendee, ListingWithCount } from "#types";
 
 /** Keep the attendees a chosen day belongs to. A booking counts for every day
@@ -142,50 +129,13 @@ export const filteredAttendeesHandler =
 export const loadListingQuestionData = async (
   listingId: number,
   attendeeIds: number[],
-  assigned?: QuestionWithAnswers[],
 ): Promise<AttendeeQuestionData | undefined> => {
-  const questions = assigned ?? (await getQuestionsForListing(listingId));
+  const questions = await getQuestionsForListing(listingId);
   if (questions.length === 0) return;
-  return answeredQuestionData(() => Promise.resolve({ questions }))(
+  return answeredQuestionData(
+    { questions },
     [listingId],
     attendeeIds,
     await requireRequestPrivateKey(),
   );
-};
-
-/** Fetch group + current usage when the listing sits in a capped group, so the
- *  detail page can render a row for the shared cap. Returns undefined for
- *  ungrouped or uncapped groups. A listing can belong to several capped
- *  groups. The one with the FEWEST remaining spots is the binding constraint
- *  (a booking is blocked by the tightest group — see capacity.ts), so surface
- *  that one. */
-export const loadGroupContext = async (
-  listing: ListingWithCount,
-  dateFilter: string | null,
-  getRemaining: typeof getGroupRemainingByGroupId = getGroupRemainingByGroupId,
-): Promise<GroupContext | undefined> => {
-  const groupIds = await listingGroups.getIds(listing.id);
-  const groupsById = await getGroupsByIds(groupIds);
-  const capped = groupIds.flatMap((groupId) => {
-    const group = groupsById.get(groupId);
-    return group && group.maxAttendees > 0 ? [group] : [];
-  });
-  if (capped.length === 0) return;
-  const remainingMap = await getRemaining(
-    capped.map((group) => group.id),
-    dateFilter,
-  );
-  const candidates = capped.map((group) => {
-    // A capped group read earlier must still be capped now. A missing entry
-    // means the two reads disagreed, and requiredMapValue surfaces that
-    // loudly.
-    const remaining = requiredMapValue(remainingMap, group.id);
-    return {
-      ctx: { attendeeCount: group.maxAttendees - remaining, group },
-      remaining,
-    };
-  });
-  return candidates.reduce((tightest, candidate) =>
-    candidate.remaining < tightest.remaining ? candidate : tightest,
-  ).ctx;
 };

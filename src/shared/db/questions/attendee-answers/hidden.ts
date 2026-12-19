@@ -5,8 +5,7 @@
  * cleared. */
 
 import { executeBatchWithResults } from "#db/client.ts";
-import { projectPageRows, readPage } from "#db/fill-together.ts";
-import type { ReadByIds } from "#db/rows-for-ids.ts";
+import { projectPageRows } from "#db/fill-together.ts";
 import {
   type RowsStatement,
   type SqlStatement,
@@ -43,20 +42,11 @@ const hiddenCountStatement = (attendeeIds: readonly number[]) => {
 };
 
 /** An attendee with no hidden answers has no entry. */
-export const hiddenLineCountsPart = (attendeeIds: readonly number[]) =>
+export const countHiddenLineAnswers = (attendeeIds: readonly number[]) =>
   projectPageRows(
     attendeeIds.length ? hiddenCountStatement(attendeeIds) : null,
     mapBy("attendee_id", (row: HiddenCountRow) => row.hidden),
   );
-
-export const countHiddenLineAnswers: ReadByIds<number> = async (
-  attendeeIds,
-) => {
-  const { counts } = await readPage({
-    counts: hiddenLineCountsPart(attendeeIds),
-  });
-  return counts;
-};
 
 /** A hidden answer that the operator confirmed, and the text that its current
  * answer had then. The text is null when only the original was left. */

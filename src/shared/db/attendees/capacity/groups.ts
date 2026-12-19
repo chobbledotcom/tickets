@@ -1,10 +1,11 @@
 import {
   buildGroupCountSql,
+  cappedMemberships,
   dateToRange,
   groupRunningTotal,
 } from "#db/capacity.ts";
 import { queryAll } from "#db/client.ts";
-import { pageRows, readPage } from "#db/fill-together.ts";
+import { pageRows, projectPageRows, readPage } from "#db/fill-together.ts";
 import { groupsAmong, listingGroups } from "#db/groups/table.ts";
 import {
   among,
@@ -68,19 +69,42 @@ const cappedGroupTotals = (
     total: total(group),
   }));
 
-const bookedGroups = (ids: number[], date: string | null) => {
+const groupCountOn = (date: string | null) => {
   const range = date ? dateToRange(date) : null;
   const dayRange = range && { end: range.endAt, start: range.startAt };
-  return cappedGroupTotals(ids, (group) =>
-    buildGroupCountSql(dayRange, null, group.id),
-  );
+  return (group: Node<"groups">) =>
+    buildGroupCountSql(dayRange, null, group.id);
 };
+
+const bookedGroups = (ids: number[], date: string | null) =>
+  cappedGroupTotals(ids, groupCountOn(date));
 
 type CappedGroupTotal = { id: number; maxAttendees: number; total: Counted };
 
-const remainingOf = mapById((row: CappedGroupTotal) =>
-  Math.max(0, row.maxAttendees - Number(row.total)),
-);
+const spotsLeft = (row: CappedGroupTotal) =>
+  Math.max(0, row.maxAttendees - Number(row.total));
+
+const remainingOf = mapById(spotsLeft);
+
+/** The group with the fewest places left. The lowest id wins a tie. */
+export const listingGroupPart = (listingId: number, date: string | null) => {
+  const count = groupCountOn(date);
+  const groups = cappedMemberships(listingId)
+    .sortedBy("groupId")
+    .select(({ group }) => ({
+      id: group.id,
+      maxAttendees: group.maxAttendees,
+      name: group.name,
+      total: count(group),
+    }));
+  return projectPageRows(groups, (rows) => {
+    if (!rows.length) return;
+    const group = rows.reduce((best, row) =>
+      spotsLeft(row) < spotsLeft(best) ? row : best,
+    );
+    return { attendeeCount: group.maxAttendees - spotsLeft(group), group };
+  });
+};
 
 /** Remaining capacity for each capped group. */
 export const getGroupRemainingByGroupId: RemainingLookup<number> = (
