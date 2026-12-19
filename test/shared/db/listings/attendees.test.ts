@@ -8,8 +8,8 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import {
+  dailyAttendeeDatesPart,
   getAttendeesByListingIds,
-  getDailyListingAttendeeDates,
   getDailyListingAttendeesByDate,
   getListingWithAttendeeRaw,
   getListingWithAttendeesRaw,
@@ -25,6 +25,7 @@ import {
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { postListingSale } from "#test-utils/ledger.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { createServicingEvent } from "#test-utils/servicing.ts";
 
 /** Book one attendee on 4 July and hand back the created row. */
@@ -89,7 +90,7 @@ describeWithEnv(
       await bookAttendee(listing, { date: "2026-06-15", durationDays: 3 });
       await bookAttendee(listing, { date: "2026-06-17", quantity: 1 });
 
-      expect(await getDailyListingAttendeeDates()).toEqual([
+      expect(await readTestPart(dailyAttendeeDatesPart())).toEqual([
         "2026-06-15",
         "2026-06-16",
         "2026-06-17",
@@ -99,7 +100,7 @@ describeWithEnv(
     it("occupied dates ignore a listing that is not booked daily", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       await createTestAttendee(listing.id, listing.slug, "Ann", "a@test.com");
-      expect(await getDailyListingAttendeeDates()).toEqual([]);
+      expect(await readTestPart(dailyAttendeeDatesPart())).toEqual([]);
     });
 
     it("reads the attendees of every listing asked for, and none when asked for none", async () => {
