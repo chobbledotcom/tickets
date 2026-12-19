@@ -21,19 +21,17 @@ import {
   UpdateSitePageBodySchema,
 } from "#shared/admin-api-site-pages.ts";
 import type { ListingMode } from "#shared/listing-mode.ts";
-import { markdownSource } from "#shared/markdown-source.ts";
 import type { PublicListingsMode } from "#shared/public-listings-mode.ts";
 import {
   CONTENT_BODY_FIELD,
   SITE_PAGE_FIELDS,
 } from "#shared/records/content-fields.ts";
-import { parseApiBody } from "#shared/rest/crud-parsers.ts";
+import { parseApiBody } from "#shared/rest/api-body-fields.ts";
 import { fieldsTooLongErrorOrNull } from "#shared/rest/field-caps.ts";
-import { readOpenBody } from "#shared/rest/field-reads.ts";
+import { projectBodyFields } from "#shared/rest/field-reads.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { wouldCreateCycle } from "#shared/site-pages/core.ts";
 import { loadPageForest } from "#shared/site-pages/load.ts";
-import { normalizeSlug, validateSlug } from "#shared/slug.ts";
 import type { SitePage, SitePageItem } from "#types";
 
 /** JSON body accepted by POST /api/admin/site-pages. A new page is always a
@@ -47,22 +45,18 @@ export type UpdateSitePageBody = v.InferOutput<typeof UpdateSitePageBodySchema>;
 // DELETE /api/admin/site-pages/:pageId takes the shared DeleteBody the
 // crud-parsers module exports.
 
-/** Map one create or update body through SITE_PAGE_FIELDS and the slug rule.
+/** Project one validated create or update body through SITE_PAGE_FIELDS.
  *  `sitePageRecord` runs the length caps for every declared field before write. */
 const toPageWriteFor = (
   write: CreateSitePageBody | UpdateSitePageBody,
   existing: SitePage | null,
-  rawSlug: string,
+  slug: string,
 ): Result<SitePageWriteInput> => {
-  const read = readOpenBody(SITE_PAGE_FIELDS, write, existing);
-  if (!read.ok) return read;
-  const slug = normalizeSlug(rawSlug);
-  const invalid = validateSlug(slug);
-  if (invalid) return errorResult(invalid);
+  const values = projectBodyFields(SITE_PAGE_FIELDS, write, existing);
   return okResult({
-    ...read.value,
-    metaDescription: read.value.metaDescription.trim(),
-    metaTitle: read.value.metaTitle.trim(),
+    ...values,
+    metaDescription: values.metaDescription.trim(),
+    metaTitle: values.metaTitle.trim(),
     slug,
   });
 };
@@ -94,11 +88,10 @@ const barredFieldError = (body: Record<string, unknown>): string | null => {
 };
 
 const optionalContent = (
-  raw: string | undefined,
+  content: string | undefined,
   stored: string,
 ): Result<string> => {
-  if (raw === undefined) return okResult(stored);
-  const content = markdownSource(raw);
+  if (content === undefined) return okResult(stored);
   const tooLong = fieldsTooLongErrorOrNull([CONTENT_BODY_FIELD], { content });
   return tooLong === null ? okResult(content) : errorResult(tooLong);
 };

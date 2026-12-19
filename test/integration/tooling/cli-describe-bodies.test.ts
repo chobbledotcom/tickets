@@ -53,7 +53,8 @@ describe("CLI describe body fields", () => {
       ["initial_site_months", "number", false],
       ["listing_type", "unknown", false],
       ["location", "string", false],
-      ["max_attendees", "number", false],
+    ] as const;
+    const listingAfterAttendees = [
       ["maximum_days_after", "number", false],
       ["max_price", "number", false],
       ["max_quantity", "number", false],
@@ -79,14 +80,23 @@ describe("CLI describe body fields", () => {
     ] as const;
 
     expect(doc.resources.listings!.verbs.create).toEqual(
-      fieldsBody(...listingFields, ["name", "string", true], ...listingTail),
+      fieldsBody(
+        ...listingFields,
+        ["max_attendees", "number", true],
+        ...listingAfterAttendees,
+        ["name", "string", true],
+        ...listingTail,
+      ),
     );
     expect(doc.resources.listings!.verbs.update).toEqual(
-      fieldsBody(...listingFields, ["name", "string", false], ...listingTail, [
-        "slug",
-        "string",
-        false,
-      ]),
+      fieldsBody(
+        ...listingFields,
+        ["max_attendees", "number", false],
+        ...listingAfterAttendees,
+        ["name", "string", false],
+        ...listingTail,
+        ["slug", "string", false],
+      ),
     );
   });
 });

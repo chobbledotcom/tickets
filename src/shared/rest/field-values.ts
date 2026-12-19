@@ -7,10 +7,10 @@
  */
 
 import * as v from "valibot";
-import { columnName } from "#shared/column-names.ts";
+import { columnName, type SnakeWord } from "#shared/column-names.ts";
+import type { FieldPair } from "#shared/rest/api-body-fields.ts";
 import { FIELD_KINDS, type StoredValue } from "#shared/rest/field-kinds.ts";
 import type {
-  ByColumn,
   ByInputKey,
   FieldKind,
   FieldSpec,
@@ -23,13 +23,9 @@ export const fieldValueSchema = (
   message?: string,
 ): v.GenericSchema => FIELD_KINDS[field.kind].value(message, field);
 
-/** The message the JSON API answers when a field refuses its value. */
-export const apiRefusal = (field: FieldSpec): string =>
-  FIELD_KINDS[field.kind].refusal(columnName(field.key));
-
 /** The create and update wire views each kind gives. Kinds that share the
  *  generic `optionalViews` builder erase their schema output to `unknown`, so
- *  recover the exact output type of that kind's own `value` schema here. */
+ *  recover the exact input/output types of that kind's own `value` schema here. */
 type KindView<Kind extends FieldKind> = ReturnType<
   (typeof FIELD_KINDS)[Kind]["view"]
 >;
@@ -38,22 +34,30 @@ type KindValueSchema<Kind extends FieldKind> = ReturnType<
   (typeof FIELD_KINDS)[Kind]["value"]
 >;
 
+type ValueSchemaOf<Kind extends FieldKind> = v.GenericSchema<
+  v.InferInput<KindValueSchema<Kind>>,
+  v.InferOutput<KindValueSchema<Kind>>
+>;
+
 type OptionalKindSchema<Kind extends FieldKind> = v.OptionalSchema<
-  v.GenericSchema<unknown, v.InferOutput<KindValueSchema<Kind>>>,
+  ValueSchemaOf<Kind>,
   undefined
 >;
 
-type ApiViews = {
-  [Kind in FieldKind]: unknown extends v.InferOutput<KindView<Kind>["create"]>
-    ? {
-        readonly create: OptionalKindSchema<Kind>;
-        readonly update: OptionalKindSchema<Kind>;
-      }
-    : KindView<Kind>;
-};
+type FieldApiView<Field extends FieldSpec> =
+  unknown extends v.InferOutput<KindView<Field["kind"]>["create"]>
+    ? FieldPair<
+        Field extends { readonly required: true }
+          ? ValueSchemaOf<Field["kind"]>
+          : OptionalKindSchema<Field["kind"]>,
+        OptionalKindSchema<Field["kind"]>
+      >
+    : KindView<Field["kind"]>;
 
 /** The wire views of every field, keyed by API key. */
-type ApiFieldViews<Fields extends FieldSpecs> = ByColumn<Fields, ApiViews>;
+type ApiFieldViews<Fields extends FieldSpecs> = {
+  [Field in Fields[number] as SnakeWord<Field["key"]>]: FieldApiView<Field>;
+};
 
 /** The wire views of every field, ready for `apiBodyPair` and `idRow`. */
 export const apiFieldsOf = <const Fields extends FieldSpecs>(

@@ -29,15 +29,22 @@ describe("newRowDefaults", () => {
     });
   });
 
-  it("gives an empty text to a datetime and to a private text, and no value to a rating and to a web address", () => {
+  it("gives an empty text to a datetime and to a private text, and no value to nullable kinds", () => {
     expect(
       newRowDefaults([
-        { key: "closesAt", kind: "datetime" },
+        { key: "date", kind: "datetime" },
+        { key: "closesAt", kind: "optionalDatetime" },
         { key: "notes", kind: "privateText" },
         { key: "rating", kind: "rating" },
         { key: "url", kind: "optionalUrl" },
       ]),
-    ).toEqual({ closesAt: "", notes: "", rating: null, url: null });
+    ).toEqual({
+      closesAt: null,
+      date: "",
+      notes: "",
+      rating: null,
+      url: null,
+    });
   });
 
   it("gives a switch true only when its default is true", () => {
@@ -68,7 +75,6 @@ describe("newRowDefaults", () => {
         { key: "startDate", kind: "date" },
         { key: "dayPrices", kind: "dayPrices" },
         { key: "name", kind: "name" },
-        { key: "opensAt", kind: "optionalDatetime" },
         { default: "x", key: "description", kind: "text" },
       ]),
     ).toEqual({});
@@ -84,6 +90,7 @@ describe("newRowDefaults over the record field lists", () => {
       bookableDays: VALID_DAY_NAMES,
       bookNowText: "",
       canPayMore: false,
+      closesAt: null,
       customisableDays: false,
       date: "",
       description: "",

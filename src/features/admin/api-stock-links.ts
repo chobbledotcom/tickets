@@ -34,7 +34,8 @@ import {
   stockItemListingRefusals,
   stockItemRecord,
 } from "#shared/records/stock-items.ts";
-import { apiBodyRoute, parseApiBody } from "#shared/rest/crud-parsers.ts";
+import { parseApiBody } from "#shared/rest/api-body-fields.ts";
+import { apiBodyRoute } from "#shared/rest/crud-parsers.ts";
 import { recordJsonPolicy, recordWireRow } from "#shared/rest/record-api.ts";
 import {
   type RefusalWords,

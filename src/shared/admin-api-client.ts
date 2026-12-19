@@ -180,13 +180,13 @@ type Row<E extends AdminApiResource> = v.InferOutput<E["singleSchema"]>;
  *  resource carries none and the server owns the validation. */
 type CreateBody<E extends AdminApiResource> =
   E["createBodySchema"] extends v.GenericSchema
-    ? v.InferOutput<E["createBodySchema"]>
+    ? v.InferInput<E["createBodySchema"]>
     : unknown;
 
 /** The body an update sends, under the same rule. */
 type UpdateBody<E extends AdminApiResource> =
   E["updateBodySchema"] extends v.GenericSchema
-    ? v.InferOutput<E["updateBodySchema"]>
+    ? v.InferInput<E["updateBodySchema"]>
     : unknown;
 
 /** List one resource: GET /api/admin/{path}. A resource that serves no

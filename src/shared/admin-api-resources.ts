@@ -167,7 +167,7 @@ const fieldBodies = <const Fields extends FieldSpecs>(fields: Fields) => ({
 export const HolidayRowSchema = idRow(
   fieldViews(apiFieldsOf(HOLIDAY_FIELDS), "create"),
 );
-export type AdminApiHoliday = v.InferOutput<typeof HolidayRowSchema>;
+export type AdminApiHoliday = v.InferInput<typeof HolidayRowSchema>;
 
 const redirectRow = idRow(fieldViews(apiFieldsOf(REDIRECT_FIELDS), "create"));
 

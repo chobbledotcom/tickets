@@ -6,9 +6,12 @@
 import { expect } from "@std/expect";
 import { beforeAll, it } from "@std/testing/bdd";
 import { ensureMessageGroups } from "#i18n";
-import { bodyToCreateInput } from "#routes/admin/api-listing-body.ts";
 import { createListingFromForm } from "#routes/admin/listings-form.ts";
-import type { CreateListingBody } from "#shared/records/listing-body.ts";
+import {
+  type CreateListingBody,
+  CreateListingBodySchema,
+} from "#shared/records/listing-body.ts";
+import { parseApiBody } from "#shared/rest/api-body-fields.ts";
 import { listingFormView } from "#templates/fields/listing.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -70,7 +73,7 @@ describeWithEnv("listing whole-number parity", { db: true }, () => {
       expect(formResult.ok).toBe(false);
       if (!formResult.ok) expect(formResult.error).toBe(formError);
 
-      const apiResult = await bodyToCreateInput(apiBody);
+      const apiResult = parseApiBody(CreateListingBodySchema, apiBody);
       expect(apiResult.ok).toBe(false);
       if (!apiResult.ok) expect(apiResult.error).toBe(apiError);
     }
