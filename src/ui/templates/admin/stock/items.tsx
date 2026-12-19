@@ -14,6 +14,7 @@ import { entityToFieldValues, type FieldValues } from "#shared/forms/values.ts";
 import { stockItemRecord } from "#shared/records/stock-items.ts";
 import type { StockCollectionSummary } from "#shared/stock/calculators.ts";
 import {
+  EMPTY_STOCK_FILTERS,
   hasActiveStockFilters,
   stockFilterHref,
 } from "#shared/stock/filters.ts";
@@ -120,6 +121,34 @@ const emptyListKey = ({ errors, filters }: StockFilterBarView): string => {
   return hasActiveStockFilters(filters)
     ? "stock.item.none_matching"
     : "stock.item.none";
+};
+
+const stockListWords = (bar: StockFilterBarView, hasItems: boolean) => {
+  if (
+    bar.errors.length === 0 &&
+    bar.filters.statuses.length === 1 &&
+    bar.filters.statuses[0] === "reserved" &&
+    !hasActiveStockFilters({ ...bar.filters, statuses: [] })
+  ) {
+    return {
+      empty: catalogParagraph("stock.item.none_reserved"),
+      intro: hasItems && catalogParagraph("stock.item.reserved_hint"),
+    };
+  }
+  const path = adminPath("stockItems", {});
+  const reserved = stockFilterHref(path, {
+    ...EMPTY_STOCK_FILTERS,
+    statuses: ["reserved"],
+  });
+  return {
+    empty: catalogParagraph(emptyListKey(bar)),
+    intro: (
+      <p>
+        {t("stock.item.intro")}{" "}
+        <a href={reserved}>{t("stock.item.view_reserved")}</a>
+      </p>
+    ),
+  };
 };
 
 const kitReadinessWord = catalogLabel("stock.kit.state");
@@ -236,8 +265,9 @@ export const stockItemListPage = (
   session: AdminSession,
   success?: string,
   error?: string,
-): string =>
-  renderAdminPageSpec({
+): string => {
+  const words = stockListWords(view.bar, rows.length > 0);
+  return renderAdminPageSpec({
     actions: view.summary !== null && (
       <ActionButton
         href={stockFilterHref(adminPath("stockLabels", {}), view.bar.filters)}
@@ -249,10 +279,10 @@ export const stockItemListPage = (
     guide: true,
     list: {
       columns: itemColumns,
-      empty: catalogParagraph(emptyListKey(view.bar)),
+      empty: words.empty,
       intro: (
         <>
-          <p>{t("stock.item.intro")}</p>
+          {words.intro}
           <StockFilterBar view={view.bar} />
           {view.summary === null ? null : (
             <StockSummaryBanner summary={view.summary} />
@@ -265,6 +295,7 @@ export const stockItemListPage = (
     session,
     title: t(`terms.${catalogStemOf(stockItemRecord)}`),
   });
+};
 
 export const stockItemNewPage = (choices: StockItemChoices) =>
   defineRecordPages(stockItemRecord, {

@@ -367,7 +367,6 @@ describe("runPreview", () => {
         ["Location WH1/A/B01", "active", "full"],
         ["Location WH1/Q01", "active", "quarantine"],
         ["Stock item PA-01", "reserved", "checked_out"],
-        ["Stock item MIC-01", "available", "reserved"],
         ["Stock item AMP-01", "available", "maintenance"],
         ["Stock item STND-01", "available", "in_transit"],
       ];

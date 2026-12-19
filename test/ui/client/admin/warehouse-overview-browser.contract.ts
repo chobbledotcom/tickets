@@ -1,10 +1,40 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { PREVIEW_STOCK_ITEMS } from "#scripts/preview/fixtures.ts";
-import { addItem, itemBody, stockRoom } from "#test/blackbox/stock/items.ts";
+import {
+  addItem,
+  itemBody,
+  LIST,
+  moveItem,
+  stockRoom,
+} from "#test/blackbox/stock/items.ts";
 import { describeWithBrowser } from "#test-utils/browser-contract.ts";
 
 describeWithBrowser("the warehouse record sheet", { db: true }, (contract) => {
+  it("finds the old preview reservation from a different search and releases it", async () => {
+    const room = await stockRoom();
+    const { body } = PREVIEW_STOCK_ITEMS.find(
+      (item) => item.body.sku === "MIC-01",
+    )!;
+    const mic = await addItem(room.api, itemBody(room, body));
+    await moveItem(room.api, mic.id, "reserve", mic.revision);
+    await contract.withPage(async (page) => {
+      await page.goto(`${LIST}?q=PA-01`);
+      const review = page.getByRole("link", { name: "View reserved stock" });
+      await review.click();
+      await page.getByRole("link", { name: body.name }).click();
+      await page.getByRole("button", { name: "Release" }).click();
+      await page
+        .getByRole("button", { exact: true, name: "Reserve" })
+        .waitFor();
+      await page.goto(LIST);
+      await review.click();
+      expect(await page.getByText("No stock is reserved.").isVisible()).toBe(
+        true,
+      );
+    });
+  });
+
   it("finds stock by SKU and keeps its location before the work on a phone", async () => {
     const room = await stockRoom();
     const { body } = PREVIEW_STOCK_ITEMS[0];
@@ -12,7 +42,7 @@ describeWithBrowser("the warehouse record sheet", { db: true }, (contract) => {
 
     await contract.withPage(async (page) => {
       await page.setViewportSize({ height: 844, width: 390 });
-      await page.goto("/admin/stock/items");
+      await page.goto(LIST);
       const search = page.getByRole("searchbox");
       // single-assignment-ignore: Playwright fills a text box, not an array.
       await search.fill(body.sku);

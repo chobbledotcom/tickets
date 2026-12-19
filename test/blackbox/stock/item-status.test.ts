@@ -239,6 +239,30 @@ describeWithEnv("the status of a stock item", { db: true }, () => {
     });
   });
 
+  it("shows all reserved stock even when a search hides it, until staff release it", async () => {
+    const { api, app, bin, tent } = await roomWithTent();
+    await addItem(api, itemBody({ bin }, { name: "Tent two", sku: "TENT-02" }));
+    await moveItem(api, tent.id, "reserve", tent.revision);
+    const reserved = `${LIST}?status=reserved`;
+    const empty = t("stock.item.none_reserved");
+    for (const query of ["&q=TENT-02", "&status=available", "&quantity=bad"]) {
+      const { html } = await app.get(reserved + query);
+      expect(html).toContain(`href="${reserved}">View reserved stock</a>`);
+      expect(html).not.toContain(empty);
+    }
+    const review = (await app.get(reserved)).html;
+    expect(review).toContain(`href="${LIST}/${tent.id}">Tent one</a>`);
+    expect(review).toContain(t("stock.item.reserved_hint"));
+    expect(review).not.toContain("TENT-02");
+    await press(app, LIST, tent.id, "release");
+    expect((await app.get(reserved)).html).toContain(empty);
+    expect(await historyOf(app, tent.id)).toEqual([
+      ["Status changed", "Reserved", "Available"],
+      ["Status changed", "Available", "Reserved"],
+      ["Added", "—", "B1"],
+    ]);
+  });
+
   describe("on the page of an item", () => {
     it("shows the status and one button for each event that it takes", async () => {
       const { api, app, tent } = await roomWithTent();
