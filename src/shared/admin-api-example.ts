@@ -281,10 +281,10 @@ const listingDocs = (access: WriteAccess): EndpointDoc[] => {
 };
 
 /** External source link fields are shown only to owners while External sources is on. */
-const EXTERNAL_LINK_FIELD_NAMES = new Set([
+const EXTERNAL_LINK_FIELD_NAMES: readonly string[] = [
   "external_id",
   "external_source_id",
-]);
+];
 
 const withoutExternalFields = (
   fields: readonly FieldDocRow[],
@@ -292,7 +292,7 @@ const withoutExternalFields = (
 ): readonly FieldDocRow[] =>
   canLinkExternal
     ? fields
-    : fields.filter(({ key }) => !EXTERNAL_LINK_FIELD_NAMES.has(key));
+    : fields.filter(({ key }) => !EXTERNAL_LINK_FIELD_NAMES.includes(key));
 
 const itemLinksDescription = (view: DocsView): string => {
   const kinds = [

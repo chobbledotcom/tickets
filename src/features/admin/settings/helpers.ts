@@ -103,21 +103,20 @@ export const settingsEndpointOk = (
   });
 
 const withSettingsFields =
-  (
-    endpoint: SettingsEndpointName | undefined,
-    handler: SettingsFormHandler,
-  ): SettingsFormHandler =>
+  (opts: RedirectOpts, handler: SettingsFormHandler): SettingsFormHandler =>
   (form, errorPage, session) => {
-    const fields = endpoint ? settingsFormFields(endpoint) : [];
+    const fields = opts.endpoint ? settingsFormFields(opts.endpoint) : [];
     const error = formFieldError(form, fields);
-    return error ? errorPage(error) : handler(form, errorPage, session);
+    return error
+      ? errorPage(error, resolvedFormId(opts))
+      : handler(form, errorPage, session);
   };
 
 /** A custom settings form shares the route and field checks of a table form. */
 export const settingsPost =
   (opts: RedirectOpts) =>
   (handler: SettingsFormHandler): RequestRoute =>
-    asRoute(opts, withSettingsFields(opts.endpoint, handler));
+    asRoute(opts, withSettingsFields(opts, handler));
 
 /** Run an optional validator, then continue only when it accepts the value. */
 const afterValidation = async <T>(
@@ -164,7 +163,7 @@ type SettingsHandlerConfig<T> = SettingsSaveConfig<T> & {
 const validatedSettings =
   <C extends RedirectOpts>(build: (cfg: C) => SettingsFormHandler) =>
   (cfg: C): SettingsFormHandler =>
-    withSettingsFields(cfg.endpoint, build(cfg));
+    withSettingsFields(cfg, build(cfg));
 
 /** Run the work as the named settings task. The task refuses a form that read
  *  an older settings version than the stored one. */

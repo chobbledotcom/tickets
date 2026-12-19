@@ -349,21 +349,46 @@ describeWithEnv("admin role matrix", { db: true }, () => {
   it("gates the answer save on Questions while the modifier stays open", async () => {
     const { app } = await openShop();
     const csrfToken = await formToken(app);
-    const id = await addThroughForm(app, "/admin/modifiers", {
+    const answerId = await addThroughForm(app, "/admin/modifiers", {
       calcValue: "10",
       name: "Answer discount",
       trigger: "answer",
     });
-    const edit = adminRecordPath("modifierEdit", id);
-    const answers = adminRecordPath("modifierAnswers", id);
-    for (const enabled of [true, false, true]) {
+    const answerEdit = adminRecordPath("modifierEdit", answerId);
+    const answerSave = adminRecordPath("modifierAnswers", answerId);
+    // An answer-triggered modifier keeps Questions enabled, so its answer save
+    // stays open even if an operator tries to disable Questions.
+    await toggleFeature(app, csrfToken, "questions", false);
+    const answerPage = await app.get(answerEdit);
+    expect(answerPage.status).toBe(200);
+    expect(answerPage.html.includes(`action="${answerSave}"`)).toBe(true);
+    await followTo(
+      app,
+      await app.postRaw(answerSave, { csrfToken }),
+      answerEdit,
+      "Answers updated",
+    );
+
+    // Once no answer-triggered modifier exists, disabling Questions closes the
+    // answer-save route while ordinary modifiers stay editable.
+    await app.postRaw(adminRecordPath("modifierDelete", answerId), {
+      confirmIdentifier: "Answer discount",
+      csrfToken,
+    });
+    const autoId = await addThroughForm(app, "/admin/modifiers", {
+      calcValue: "5",
+      name: "Auto discount",
+      trigger: "automatic",
+    });
+    const autoEdit = adminRecordPath("modifierEdit", autoId);
+    const autoAnswers = adminRecordPath("modifierAnswers", autoId);
+    for (const enabled of [false, true]) {
       await toggleFeature(app, csrfToken, "questions", enabled);
-      const page = await app.get(edit);
+      const page = await app.get(autoEdit);
       expect(page.status).toBe(200);
-      expect(page.html.includes(`action="${answers}"`)).toBe(enabled);
-      // No question can exist while Questions is off. Save the empty selection.
-      const saved = await app.postRaw(answers, { csrfToken });
-      if (enabled) await followTo(app, saved, edit, "Answers updated");
+      expect(page.html.includes(`action="${autoAnswers}"`)).toBe(false);
+      const saved = await app.postRaw(autoAnswers, { csrfToken });
+      if (enabled) await followTo(app, saved, autoEdit, "Answers updated");
       else expect(saved.status).toBe(NOT_FOUND);
     }
   });
