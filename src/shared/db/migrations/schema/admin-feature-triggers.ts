@@ -6,12 +6,17 @@ import {
 import {
   type SqlStatement,
   sql,
+  sqlJoin,
   sqlLiteral,
   sqlName,
   sqlNames,
 } from "#db/sql.ts";
+import { compact, unique } from "#fp";
 import {
+  ADMIN_FEATURES,
   type AdminFeatureDefinition,
+  type FeatureTriggerMigration,
+  type FeatureUsageSource,
   parseEnabledFeatures,
   serializeEnabledFeatures,
   setFeatureEnabled,
@@ -24,157 +29,100 @@ type LockedFeature = Extract<
   { inUseSql: SqlStatement }
 >["key"];
 
-type FeatureWriteSource<Key extends LockedFeature = LockedFeature> = {
-  columns?: readonly string[];
-  feature: Key;
-  name: string;
-  table: string;
-  when?: SqlStatement;
-} & ({ event: "INSERT" } | { columns: readonly string[]; event: "UPDATE" });
+type SavedRecordFeatureMap = {
+  [Def in AdminFeatureDefinition as Extract<
+    Def["usage"][number],
+    { readonly trigger: { readonly migration: "savedRecords" } }
+  > extends never
+    ? never
+    : Def["key"]]: Def["key"];
+};
 
-const recordInsert = <Key extends LockedFeature>(
-  feature: Key,
-  table: string,
-): FeatureWriteSource<Key> => ({
-  event: "INSERT",
-  feature,
-  name: `trg_admin_feature_${table}_insert`,
-  table,
-});
+type SavedRecordFeature = SavedRecordFeatureMap[keyof SavedRecordFeatureMap];
 
-/** Any saved row of `table` puts `feature` in use: a new row, or an edit of
- * one of `columns`. */
-const recordSources = <Key extends LockedFeature>(
-  feature: Key,
-  table: string,
-  columns: readonly string[],
-): FeatureWriteSource<Key>[] => [
-  recordInsert(feature, table),
-  {
-    columns,
-    event: "UPDATE",
-    feature,
-    name: `trg_admin_feature_${table}_update`,
-    table,
-  },
-];
+type FeatureWriteSource = {
+  readonly columns: readonly string[];
+  readonly event: "INSERT" | "UPDATE";
+  readonly feature: LockedFeature;
+  readonly migration: FeatureTriggerMigration;
+  readonly name: string;
+  readonly table: string;
+  readonly when: SqlStatement | null;
+};
 
-/** A row saved with `column` matching `inUse` puts `feature` in use, on create
- * and on edit. */
-const tableColumnSources = <Key extends LockedFeature>(
-  feature: Key,
-  table: string,
-  column: string,
-  inUse: SqlStatement,
-  onlyWhenOff = false,
-): FeatureWriteSource<Key>[] =>
-  (["INSERT", "UPDATE"] as const).map((event) => ({
-    columns: [column],
-    event,
-    feature,
-    name: `trg_admin_feature_${feature}_${table}_${event.toLowerCase()}`,
-    table,
-    when: onlyWhenOff
-      ? sql`NEW.${sqlName(column)} ${inUse} AND NOT ${storedFeatureEnabledSql(feature)}`
-      : sql`NEW.${sqlName(column)} ${inUse}`,
-  }));
+const whenClauseFor = (
+  feature: LockedFeature,
+  source: FeatureUsageSource,
+  onlyWhenOff: boolean,
+): SqlStatement | null => {
+  const parts = compact([
+    "column" in source
+      ? sql`NEW.${sqlName(source.column)} ${source.match}`
+      : null,
+    onlyWhenOff ? sql`NOT ${storedFeatureEnabledSql(feature)}` : null,
+  ]);
+  return parts.length === 0 ? null : sqlJoin(parts, sql` AND `);
+};
 
-/** The sources that the 2026-07-15 migration made triggers for. */
-const FIRST_SOURCES = [
-  ...recordSources("attributes", "attributes", ["name", "sort_order"]),
-  ...recordSources("questions", "questions", [
-    "text",
-    "sort_order",
-    "display_type",
-    "assign_all",
-  ]),
-  ...recordSources("modifiers", "modifiers", [
-    "name",
-    "calc_kind",
-    "calc_value",
-    "direction",
-    "active",
-    "trigger",
-    "code",
-    "code_index",
-    "scope",
-    "stock",
-    "max_per_order",
-    "min_subtotal",
-    "min_visits",
-  ]),
-  ...recordSources("logistics", "logistics_agents", ["name"]),
-  ...tableColumnSources("logistics", "listings", "uses_logistics", sql`= 1`),
-  recordInsert("apiKeys", "api_keys"),
-  {
-    columns: ["kind"],
+const triggerBaseName = (
+  feature: LockedFeature,
+  source: FeatureUsageSource,
+  nameBase: string | undefined,
+): string =>
+  nameBase ??
+  ("column" in source ? `${feature}_${source.table}` : source.table);
+
+const sourcesForUsage = (
+  feature: LockedFeature,
+  source: FeatureUsageSource,
+): FeatureWriteSource[] => {
+  const { trigger } = source;
+  if (trigger === undefined) return [];
+  const base = triggerBaseName(feature, source, trigger.nameBase);
+  const when = whenClauseFor(feature, source, trigger.onlyWhenOff === true);
+  const insert: FeatureWriteSource = {
+    columns: "column" in source ? [source.column] : [],
     event: "INSERT",
-    feature: "servicing",
-    name: "trg_admin_feature_servicing_insert",
-    table: "attendees",
-    when: sql`NEW.kind = 'servicing'`,
-  },
-  {
-    columns: ["kind", "pii_blob"],
-    event: "UPDATE",
-    feature: "servicing",
-    name: "trg_admin_feature_servicing_update",
-    table: "attendees",
-    when: sql`NEW.kind = 'servicing'`,
-  },
-] satisfies FeatureWriteSource[];
+    feature,
+    migration: trigger.migration,
+    name: `trg_admin_feature_${base}_insert`,
+    table: source.table,
+    when,
+  };
+  if (trigger.updateColumns === undefined) return [insert];
+  return [
+    insert,
+    {
+      columns: trigger.updateColumns,
+      event: "UPDATE",
+      feature,
+      migration: trigger.migration,
+      name: `trg_admin_feature_${base}_update`,
+      table: source.table,
+      when,
+    },
+  ];
+};
 
-/** These read listing columns that the 2026-11-10 migration adds, so that
- * migration owns their triggers. */
-const SUBSCRIPTION_SOURCES = tableColumnSources(
-  "subscriptions",
-  "listings",
-  "recurring_price",
-  sql`> 0`,
+const ALL_WRITE_SOURCES: readonly FeatureWriteSource[] = ADMIN_FEATURES.flatMap(
+  (feature) =>
+    feature.usage.flatMap((source) =>
+      sourcesForUsage(feature.key as LockedFeature, source),
+    ),
 );
 
-type EarlierFeature = (
-  | typeof FIRST_SOURCES
-  | typeof SUBSCRIPTION_SOURCES
-)[number]["feature"];
+const sourcesForMigration = (
+  migration: FeatureTriggerMigration,
+): FeatureWriteSource[] =>
+  ALL_WRITE_SOURCES.filter((source) => source.migration === migration);
 
-/** Every feature with a usage rule must have at least one write source. */
-const SAVED_RECORD_TABLES = {
-  categories: ["categories"],
-  invoices: ["invoices"],
-  warehouse: ["stock_locations", "stock_items"],
-} satisfies Record<
-  Exclude<LockedFeature, EarlierFeature>,
-  [string, ...string[]]
->;
+const FIRST_SOURCES = sourcesForMigration("first");
+const SUBSCRIPTION_SOURCES = sourcesForMigration("subscriptions");
+const SAVED_RECORD_SOURCES = sourcesForMigration("savedRecords");
 
-const SAVED_RECORD_COLUMN_SOURCES = [
-  ...tableColumnSources(
-    "questions",
-    "modifiers",
-    "trigger",
-    sql`= 'answer'`,
-    true,
-  ),
-] satisfies FeatureWriteSource[];
-
-export const SAVED_RECORD_FEATURES = [
-  ...(Object.keys(SAVED_RECORD_TABLES) as (keyof typeof SAVED_RECORD_TABLES)[]),
-  "questions",
-] as const;
-
-const SAVED_RECORD_SOURCES: FeatureWriteSource[] = [
-  ...(
-    Object.keys(SAVED_RECORD_TABLES) as (keyof typeof SAVED_RECORD_TABLES)[]
-  ).flatMap((feature) => {
-    const when = sql`NOT ${storedFeatureEnabledSql(feature)}`;
-    return SAVED_RECORD_TABLES[feature].map((table) => ({
-      ...recordInsert(feature, table),
-      when,
-    }));
-  }),
-  ...SAVED_RECORD_COLUMN_SOURCES,
-];
+export const SAVED_RECORD_FEATURES = unique(
+  SAVED_RECORD_SOURCES.map(({ feature }) => feature),
+) as readonly SavedRecordFeature[];
 
 const FEATURE_WRITE_SOURCES = [
   ...FIRST_SOURCES,
@@ -213,7 +161,7 @@ BEGIN
 END`,
   table: source.table,
   uses: {
-    [source.table]: source.columns ?? [],
+    [source.table]: source.columns,
     settings: ["key", "value"],
   },
 });
@@ -221,7 +169,7 @@ END`,
 export const ADMIN_FEATURE_TRIGGERS =
   FEATURE_WRITE_SOURCES.map(featureWriteTrigger);
 
-const namesOf = (sources: FeatureWriteSource[]): string[] =>
+const namesOf = (sources: readonly FeatureWriteSource[]): string[] =>
   sources.map(({ name }) => name);
 
 export const FIRST_FEATURE_TRIGGER_NAMES = namesOf(FIRST_SOURCES);

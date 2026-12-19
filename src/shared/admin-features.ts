@@ -1,116 +1,284 @@
 // effects: pure
 import * as v from "valibot";
-import { sql, sqlList } from "#db/sql.ts";
+import { type SqlStatement, sql, sqlJoin, sqlList, sqlName } from "#db/sql.ts";
 import { LIVE_STATUSES } from "#payment/subscription-machine-spec.ts";
 import { defineStoredJson } from "#shared/validation/stored-json.ts";
 
+/** Which schema migration owns the database triggers for one usage source. */
+export type FeatureTriggerMigration =
+  | "first"
+  | "savedRecords"
+  | "subscriptions";
+
+/** How a database trigger watches one usage source. Omit for a read-only usage
+ *  fact that has no trigger of its own. */
+export type FeatureTriggerSpec = {
+  readonly migration: FeatureTriggerMigration;
+  /** Override the default trigger base name (`table` for whole-table rules,
+   *  `${feature}_${table}` for column rules). */
+  readonly nameBase?: string;
+  /** Fire only when the stored feature flag is currently off. */
+  readonly onlyWhenOff?: true;
+  /** Columns watched by an `AFTER UPDATE OF ...` trigger. */
+  readonly updateColumns?: readonly string[];
+};
+
+type TableUsageSource = {
+  readonly table: string;
+  readonly trigger?: FeatureTriggerSpec;
+};
+
+type ColumnUsageSource = {
+  readonly column: string;
+  readonly match: SqlStatement;
+  readonly table: string;
+  readonly trigger?: FeatureTriggerSpec;
+};
+
+/** One structured usage source: either any row of `table`, or rows matching a
+ *  column predicate. Both `inUseSql` and `ADMIN_FEATURE_TRIGGERS` derive from
+ *  these declarations. */
+export type FeatureUsageSource = ColumnUsageSource | TableUsageSource;
+
+type TriggeredUsageSource = FeatureUsageSource & {
+  readonly trigger: FeatureTriggerSpec;
+};
+
+type AdminFeatureSpec = {
+  readonly key: string;
+  readonly slug: string;
+  /** Empty for freely toggleable features. Every locked feature names at least
+   *  one trigger-backed source first, with any read-only usage facts after it. */
+  readonly usage:
+    | readonly []
+    | readonly [TriggeredUsageSource, ...FeatureUsageSource[]];
+};
+
+type SnakeCase<S extends string> = S extends `${infer Head}-${infer Tail}`
+  ? `${Head}_${SnakeCase<Tail>}`
+  : S;
+
 /**
  * The admin features operators can choose to show. This one registry drives the
- * stored JSON shape, settings table, detail routes, copy, usage checks, and nav
- * visibility. Adding a feature means adding one complete entry here.
+ * stored JSON shape, settings table, detail routes, copy keys, usage SQL,
+ * database triggers, cache invalidation columns, and nav visibility.
  */
-/* jscpd:ignore-start -- a list of strings, not code */
-export const ADMIN_FEATURES = [
+/* jscpd:ignore-start -- declarative feature usage registry */
+const ADMIN_FEATURE_SPECS = [
+  { key: "site", slug: "site", usage: [] },
   {
-    descriptionKey: "features.site.description",
-    inUseSql: null,
-    key: "site",
-    labelKey: "features.site.name",
-    slug: "site",
-  },
-  {
-    descriptionKey: "features.attributes.description",
-    inUseSql: sql`EXISTS (SELECT 1 FROM attributes AS attribute)`,
     key: "attributes",
-    labelKey: "features.attributes.name",
     slug: "attributes",
+    usage: [
+      {
+        table: "attributes",
+        trigger: { migration: "first", updateColumns: ["name", "sort_order"] },
+      },
+    ],
   },
   {
-    descriptionKey: "features.questions.description",
-    inUseSql: sql`EXISTS (SELECT 1 FROM questions AS question) OR EXISTS (SELECT 1 FROM modifiers AS modifier WHERE modifier.trigger = 'answer')`,
     key: "questions",
-    labelKey: "features.questions.name",
     slug: "questions",
+    usage: [
+      {
+        table: "questions",
+        trigger: {
+          migration: "first",
+          updateColumns: ["text", "sort_order", "display_type", "assign_all"],
+        },
+      },
+      {
+        column: "trigger",
+        match: sql`= 'answer'`,
+        table: "modifiers",
+        trigger: {
+          migration: "savedRecords",
+          onlyWhenOff: true,
+          updateColumns: ["trigger"],
+        },
+      },
+    ],
   },
   {
-    descriptionKey: "features.modifiers.description",
-    inUseSql: sql`EXISTS (SELECT 1 FROM modifiers AS modifier)`,
     key: "modifiers",
-    labelKey: "features.modifiers.name",
     slug: "modifiers",
+    usage: [
+      {
+        table: "modifiers",
+        trigger: {
+          migration: "first",
+          updateColumns: [
+            "name",
+            "calc_kind",
+            "calc_value",
+            "direction",
+            "active",
+            "trigger",
+            "code",
+            "code_index",
+            "scope",
+            "stock",
+            "max_per_order",
+            "min_subtotal",
+            "min_visits",
+          ],
+        },
+      },
+    ],
   },
   {
-    descriptionKey: "features.logistics.description",
-    inUseSql: sql`EXISTS (SELECT 1 FROM logistics_agents AS logisticsAgent) OR EXISTS (SELECT 1 FROM listings AS listing WHERE listing.uses_logistics = 1)`,
     key: "logistics",
-    labelKey: "features.logistics.name",
     slug: "logistics",
+    usage: [
+      {
+        table: "logistics_agents",
+        trigger: { migration: "first", updateColumns: ["name"] },
+      },
+      {
+        column: "uses_logistics",
+        match: sql`= 1`,
+        table: "listings",
+        trigger: { migration: "first", updateColumns: ["uses_logistics"] },
+      },
+    ],
   },
   {
-    descriptionKey: "features.api_keys.description",
-    inUseSql: sql`EXISTS (SELECT 1 FROM api_keys AS apiKey)`,
     key: "apiKeys",
-    labelKey: "features.api_keys.name",
     slug: "api-keys",
+    usage: [{ table: "api_keys", trigger: { migration: "first" } }],
   },
   {
-    descriptionKey: "features.servicing.description",
-    inUseSql: sql`EXISTS (SELECT 1 FROM attendees AS attendee WHERE attendee.kind = 'servicing')`,
     key: "servicing",
-    labelKey: "features.servicing.name",
     slug: "servicing",
+    usage: [
+      {
+        column: "kind",
+        match: sql`= 'servicing'`,
+        table: "attendees",
+        trigger: {
+          migration: "first",
+          nameBase: "servicing",
+          updateColumns: ["kind", "pii_blob"],
+        },
+      },
+    ],
   },
+  { key: "money", slug: "money", usage: [] },
+  { key: "externalSources", slug: "external-sources", usage: [] },
   {
-    descriptionKey: "features.money.description",
-    inUseSql: null,
-    key: "money",
-    labelKey: "features.money.name",
-    slug: "money",
-  },
-  {
-    descriptionKey: "features.external_sources.description",
-    inUseSql: null,
-    key: "externalSources",
-    labelKey: "features.external_sources.name",
-    slug: "external-sources",
-  },
-  {
-    descriptionKey: "features.invoices.description",
-    inUseSql: sql`EXISTS (SELECT 1 FROM invoices AS invoice)`,
     key: "invoices",
-    labelKey: "features.invoices.name",
     slug: "invoices",
+    usage: [
+      {
+        table: "invoices",
+        trigger: { migration: "savedRecords", onlyWhenOff: true },
+      },
+    ],
   },
   {
-    descriptionKey: "features.subscriptions.description",
-    inUseSql: sql`EXISTS (SELECT 1 FROM listings AS listing WHERE listing.recurring_price > 0) OR EXISTS (SELECT 1 FROM listing_attendees AS listingAttendee WHERE listingAttendee.subscription_status IN (${sqlList(LIVE_STATUSES)}))`,
     key: "subscriptions",
-    labelKey: "features.subscriptions.name",
     slug: "subscriptions",
+    usage: [
+      {
+        column: "recurring_price",
+        match: sql`> 0`,
+        table: "listings",
+        trigger: {
+          migration: "subscriptions",
+          updateColumns: ["recurring_price"],
+        },
+      },
+      // A live subscription on a booking line keeps Subscriptions in use even
+      // after a listing stops offering new recurring bookings.
+      {
+        column: "subscription_status",
+        match: sql`IN (${sqlList(LIVE_STATUSES)})`,
+        table: "listing_attendees",
+      },
+    ],
   },
   {
-    descriptionKey: "features.categories.description",
-    inUseSql: sql`EXISTS (SELECT 1 FROM categories AS category)`,
     key: "categories",
-    labelKey: "features.categories.name",
     slug: "categories",
+    usage: [
+      {
+        table: "categories",
+        trigger: { migration: "savedRecords", onlyWhenOff: true },
+      },
+    ],
   },
   {
-    descriptionKey: "features.warehouse.description",
-    inUseSql: sql`EXISTS (SELECT 1 FROM stock_locations AS stockLocation) OR EXISTS (SELECT 1 FROM stock_items AS stockItem)`,
     key: "warehouse",
-    labelKey: "features.warehouse.name",
     slug: "warehouse",
+    usage: [
+      {
+        table: "stock_locations",
+        trigger: { migration: "savedRecords", onlyWhenOff: true },
+      },
+      {
+        table: "stock_items",
+        trigger: { migration: "savedRecords", onlyWhenOff: true },
+      },
+    ],
   },
-] as const;
+] as const satisfies readonly AdminFeatureSpec[];
 /* jscpd:ignore-end */
 
-export type AdminFeatureDefinition = (typeof ADMIN_FEATURES)[number];
+const usageExistsSql = (source: FeatureUsageSource): SqlStatement =>
+  "column" in source
+    ? sql`EXISTS (SELECT 1 FROM ${sqlName(source.table)} WHERE ${sqlName(source.column)} ${source.match})`
+    : sql`EXISTS (SELECT 1 FROM ${sqlName(source.table)})`;
+
+const inUseSqlFor = (
+  usage: readonly FeatureUsageSource[],
+): SqlStatement | null =>
+  usage.length === 0 ? null : sqlJoin(usage.map(usageExistsSql), sql` OR `);
+
+type AdminFeatureDefinitionFor<
+  Spec extends (typeof ADMIN_FEATURE_SPECS)[number],
+> = Spec extends unknown
+  ? {
+      readonly descriptionKey: `features.${SnakeCase<Spec["slug"]>}.description`;
+      readonly inUseSql: Spec["usage"] extends readonly []
+        ? null
+        : SqlStatement;
+      readonly key: Spec["key"];
+      readonly labelKey: `features.${SnakeCase<Spec["slug"]>}.name`;
+      readonly slug: Spec["slug"];
+      readonly usage: Spec["usage"];
+    }
+  : never;
+
+export type AdminFeatureDefinition = AdminFeatureDefinitionFor<
+  (typeof ADMIN_FEATURE_SPECS)[number]
+>;
+
+export const ADMIN_FEATURES: readonly AdminFeatureDefinition[] =
+  ADMIN_FEATURE_SPECS.map((spec) => {
+    const section = spec.slug.replaceAll("-", "_");
+    return {
+      descriptionKey: `features.${section}.description`,
+      inUseSql: inUseSqlFor(spec.usage),
+      key: spec.key,
+      labelKey: `features.${section}.name`,
+      slug: spec.slug,
+      usage: spec.usage,
+    };
+  }) as AdminFeatureDefinition[];
+
 export type AdminFeatureKey = AdminFeatureDefinition["key"];
 export type EnabledFeatures = { [Key in AdminFeatureKey]: boolean };
 
-/** Host-level capabilities enabled by deployment config rather than site settings. */
-type HostCapability = "builder" | "domains" | "storage" | "support";
+/** Host-level capabilities enabled by deployment config, kept separate from
+ *  stored operator feature choices. */
+export const HOST_CAPABILITY_KEYS = [
+  "builder",
+  "domains",
+  "storage",
+  "support",
+] as const;
+
+export type HostCapability = (typeof HOST_CAPABILITY_KEYS)[number];
 
 /** Every switch a route, nav entry, tab, or field can require. */
 export type SiteFeature = AdminFeatureKey | HostCapability;
