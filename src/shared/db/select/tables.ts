@@ -227,6 +227,7 @@ const SINGULAR: Record<TableName, string> = {
   stock_items: "stockItem",
   stock_locations: "stockLocation",
   stock_movements: "stockMovement",
+  stock_pool_listings: "stockPoolListing",
   stock_pools: "stockPool",
   strings: "string",
   sumup_checkouts: "sumupCheckout",

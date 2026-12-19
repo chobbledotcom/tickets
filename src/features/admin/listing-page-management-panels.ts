@@ -124,7 +124,6 @@ export const loadListingAttributesPanel: ListingPanelLoader =
       ListingAttributesPanel({ attributes, listing, selectedOptionIds }),
   );
 
-/** Build the Stock tab: stock items linked to this listing and an attach form. */
 export const loadListingStockPanel: ListingPanelLoader = async ({ listing }) =>
   ListingStockPanel({
     ...(await listingStockData(listing.id)),

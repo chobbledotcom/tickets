@@ -5,9 +5,8 @@
  * quantity per booking. All link checks run inside `withTransaction`.
  */
 
-import type { TxScope } from "#db/client.ts";
 import { columnsNamed } from "#db/picked-columns.ts";
-import { readBatchOn, readBatchPrimary } from "#db/read.ts";
+import { readBatchPrimary } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
 import { among, not, notInQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -18,27 +17,31 @@ import {
 } from "#db/stock/accessories.ts";
 import { stockHeld } from "#db/stock/attribute-snapshot.ts";
 import {
-  commitLinkWrite,
   hasLinksFor,
   itemSummaryQuery,
   multiUnitLinkCheck,
   pairLinkOps,
-  requireAttachPair,
   type StockMemberSummary,
 } from "#db/stock/link-writes.ts";
+import {
+  listingKeys,
+  listingLinkCommands,
+  listingNames,
+  namedListings,
+} from "#db/stock/listing-links.ts";
+import { listingPoolReads, totalsByPool } from "#db/stock/pool-listings.ts";
 import { insertInto } from "#db/write.ts";
-import type { Result } from "#shared/result.ts";
 import { summarizeStockCollection } from "#shared/stock/calculators.ts";
 import { effectiveStockStatus } from "#shared/stock/holds.ts";
 import {
   attachItemListingRefusalOrNull,
-  type StockItemListingFailure,
   updateItemListingRefusalOrNull,
 } from "#shared/stock/item-listings.ts";
 import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
 
 const linksTable = tables.stock_item_listings;
 const itemsTable = tables.stock_items;
+const keys = listingKeys(linksTable, (stockItemId) => ({ stockItemId }));
 
 export type StockItemListing = DecodedRowOf<"stock_item_listings">;
 
@@ -51,9 +54,7 @@ export type StockItemListingMember = StockItemListing & {
 export type ListingStockMember = StockItemListing & StockMemberSummary;
 
 /** Whether a stock item is linked to any listing. */
-export const hasListingLinks = hasLinksFor((stockItemId) =>
-  from(linksTable).where({ stockItemId }),
-);
+export const hasListingLinks = hasLinksFor(keys.scope);
 
 /** Whether any listing link requires more than 1 unit of this stock item. */
 export const hasMultiUnitListingLink = multiUnitLinkCheck(
@@ -63,13 +64,9 @@ export const hasMultiUnitListingLink = multiUnitLinkCheck(
 
 const listingLinksWithNames = (stockItemId?: number) => {
   const base = from(linksTable, { listing: {} });
-  const scoped = stockItemId === undefined ? base : base.where({ stockItemId });
-  return scoped.sortedBy("listingId").select((link) => ({
-    listingId: link.listingId,
-    listingName: link.listing.name,
-    quantityRequired: link.quantityRequired,
-    stockItemId: link.stockItemId,
-  }));
+  const scoped =
+    stockItemId === undefined ? base : base.where(keys.parent(stockItemId));
+  return namedListings(scoped, (link) => ({ stockItemId: link.stockItemId }));
 };
 
 /** Every item-to-listing name pair for the stock list table. */
@@ -108,131 +105,64 @@ const attachableStockItemsQuery = (listingId: number) => {
     .pick("id", "name", "sku");
 };
 
-/** Read one listing's linked stock items, attachable choices, and calculated
- *  stock summary in one primary batch. */
+/** Load both sets of links and their choices in one primary batch. */
 export const listingStockData = async (listingId: number) => {
-  const [linkedItems, attachableItems, packedLinks] = await readBatchPrimary([
+  const [
+    linkedItems,
+    attachableItems,
+    packedLinks,
+    pools,
+    attachablePools,
+    members,
+  ] = await readBatchPrimary([
     linkedStockItemsQuery(listingId),
     attachableStockItemsQuery(listingId),
     packedKitLinksQuery(),
+    ...listingPoolReads(listingId),
   ]);
+  const totals = totalsByPool(members);
   return {
     attachableItems,
+    attachablePools,
     linkedItems: linkedItems.map(({ held, ...item }) => ({
       ...item,
       status: effectiveStockStatus(item.status, Boolean(held)),
     })),
+    linkedPools: pools.map((pool) => ({ ...pool, ...totals(pool.poolId) })),
     summary: summarizeStockCollection(linkedItems, packedLinks),
   };
 };
 
-/** Read one item's listing links on the primary, or null when missing. */
-export const getStockItemListings = async (
-  stockItemId: number,
-): Promise<StockItemListing[] | null> => {
-  const [exists, listings] = await readBatchPrimary([
-    recordsOf(itemsTable).byId(stockItemId).probe(),
-    from(linksTable).where({ stockItemId }).sortedBy("listingId").everyColumn(),
-  ]);
-  return exists.length === 0 ? null : listings;
-};
-
-/** Transactional reader, updater, and detachers for `stock_item_listings`. */
-export const listingLinkOps = pairLinkOps(linksTable, "listing", (scoped) =>
-  scoped.select((link) => ({
-    itemName: link.stockItem.name,
+const ops = pairLinkOps(
+  linksTable,
+  { listing: {}, stockItem: {} },
+  keys.pair,
+  (link) => ({
+    ...listingNames(link.stockItem, link.listing),
     itemTrackingMode: link.stockItem.trackingMode,
-    targetName: link.listing.name,
-  })),
+  }),
 );
 
-type ListingLinkSaveResult = Promise<
-  Result<StockItemListing, StockItemListingFailure>
->;
-
-type PreparedListingLink =
-  | { readonly refusal: StockItemListingFailure }
-  | { readonly itemName: string; readonly targetName: string };
-
-const listingLinkCommand =
-  (
-    verb: "attached" | "updated",
-    prepare: (
-      tx: TxScope,
-      stockItemId: number,
-      listingId: number,
-      quantityRequired: number,
-    ) => Promise<PreparedListingLink>,
-    write: (
-      stockItemId: number,
-      listingId: number,
-      quantityRequired: number,
-    ) => Parameters<TxScope["execute"]>[0],
-  ) =>
-  (
-    stockItemId: number,
-    listingId: number,
-    quantityRequired: number,
-  ): ListingLinkSaveResult =>
-    commitLinkWrite({
-      kind: "listing",
-      run: async (tx) => {
-        const planned = await prepare(
-          tx,
-          stockItemId,
-          listingId,
-          quantityRequired,
-        );
-        return "refusal" in planned
-          ? planned
-          : {
-              ...planned,
-              row: { listingId, quantityRequired, stockItemId },
-              write: write(stockItemId, listingId, quantityRequired),
-            };
-      },
-      verb,
-    });
-
-/** Link `listingId` to `stockItemId` inside a write transaction. */
-export const attachStockItemListing = listingLinkCommand(
-  "attached",
-  async (tx, stockItemId, listingId, quantityRequired) => {
-    const [items, listings, existing] = await readBatchOn(tx, [
-      itemSummaryQuery(stockItemId),
-      from(tables.listings).where({ id: listingId }).pick("id", "name"),
-      from(linksTable).where({ listingId, stockItemId }).probe(),
-    ]);
-    const pair = requireAttachPair(items, listings, "listing_missing");
-    if ("refusal" in pair) return pair;
-    const { item, target: listing } = pair;
-    const refusal = attachItemListingRefusalOrNull({
-      alreadyAttached: existing.length > 0,
-      item,
-      quantityRequired,
-    });
-    return refusal !== null
-      ? { refusal }
-      : { itemName: item.name, targetName: listing.name };
-  },
-  (stockItemId, listingId, quantityRequired) =>
-    insertInto(linksTable, { listingId, quantityRequired, stockItemId }),
-);
-
-/** Update the required quantity of an existing listing link. */
-export const updateStockItemListing = listingLinkCommand(
-  "updated",
-  async (tx, stockItemId, listingId, quantityRequired) => {
-    const stored = await listingLinkOps.read(tx, stockItemId, listingId);
-    if (stored === undefined) return { refusal: "notFound" };
-    const refusal = updateItemListingRefusalOrNull({
-      item: { trackingMode: stored.itemTrackingMode },
-      quantityRequired,
-    });
-    return refusal !== null
-      ? { refusal }
-      : { itemName: stored.itemName, targetName: stored.targetName };
-  },
-  (stockItemId, listingId, quantityRequired) =>
-    listingLinkOps.update(stockItemId, listingId, { quantityRequired }),
-);
+export const itemListingLinks = {
+  ops,
+  ...listingLinkCommands({
+    checkAttach: (item, alreadyAttached, quantityRequired) =>
+      attachItemListingRefusalOrNull({
+        alreadyAttached,
+        item,
+        quantityRequired,
+      }),
+    checkUpdate: (stored, quantityRequired) =>
+      updateItemListingRefusalOrNull({
+        item: { trackingMode: stored.itemTrackingMode },
+        quantityRequired,
+      }),
+    exists: (id) => recordsOf(itemsTable).byId(id).probe(),
+    insert: (row: StockItemListing) => insertInto(linksTable, row),
+    ops,
+    parent: itemSummaryQuery,
+    row: keys.row,
+    scope: keys.scope,
+    table: linksTable.name,
+  }),
+};

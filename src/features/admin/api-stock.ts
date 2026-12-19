@@ -76,7 +76,11 @@ import {
 import { isStaffRole } from "#types";
 import { stockAttachmentApi } from "./api-stock-attachments.ts";
 import { stockHoldApiRoutes } from "./api-stock-holds.ts";
-import { stockItemLinkApi, stockRowBodyRoute } from "./api-stock-links.ts";
+import {
+  stockItemLinkApi,
+  stockPoolLinkApi,
+  stockRowBodyRoute,
+} from "./api-stock-links.ts";
 import {
   handleStockItemMove,
   handleWarehouseInspect,
@@ -230,6 +234,7 @@ const stockPoolApiRoutes = recordApi(
   { ...stockPoolRecord, getAll: getAllStockPools },
   {
     ...bodyMappers(STOCK_SYSTEM.fields.pool),
+    ...stockPoolLinkApi,
     deleteInput: (body) => body.confirm_identifier,
     stripKeys: ["name_index"],
   },

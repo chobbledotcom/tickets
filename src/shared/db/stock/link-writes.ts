@@ -1,15 +1,11 @@
-/**
- * Shared transactional helpers for stock item link tables (`stock_item_accessories`
- * and `stock_item_listings`).
- */
+/** Link writes and their activity entries share one transaction. */
 
 import { type TxScope, withTransaction } from "#db/client.ts";
 import { existsOn } from "#db/record-table.ts";
 import { and, type Expr, equal, greaterThan } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
-import type { Joins, Query, Spec } from "#db/select/shape.ts";
+import type { Joins, Node, Query, Selection, Spec } from "#db/select/shape.ts";
 import { type TableHandle, tables } from "#db/select/tables.ts";
-import type { RowsStatement } from "#db/sql.ts";
 import { firstRowOn } from "#db/stock/revision-writes.ts";
 import { deleteFrom, update } from "#db/write.ts";
 import { requiredMapValue } from "#fp";
@@ -18,6 +14,7 @@ import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { StockItemStatus } from "#shared/stock/machines.ts";
 import {
   STOCK_ITEM_ACTIVITY_NAME,
+  STOCK_POOL_ACTIVITY_NAME,
   UNIT_QUANTITY,
 } from "#shared/stock/primitives.ts";
 import type { StatusState } from "#shared/stock/status-machine.ts";
@@ -51,19 +48,28 @@ export const itemSummaryQuery = (id: number) =>
     .where({ id })
     .pick("id", "name", "status", "trackingMode");
 
+const linkActivity = {
+  stock_item_accessories: [STOCK_ITEM_ACTIVITY_NAME, "accessory"],
+  stock_item_listings: [STOCK_ITEM_ACTIVITY_NAME, "listing"],
+  stock_pool_listings: [STOCK_POOL_ACTIVITY_NAME, "listing"],
+} as const;
+type LinkTableName = keyof typeof linkActivity;
+
 /** Record an attach, update, or detach link change in the activity log. */
-export const logItemLinkActivity = (
+const logLinkActivity = (
   tx: TxScope,
   itemName: string,
   verb: "attached" | "detached" | "updated",
-  kind: "accessory" | "listing",
+  table: LinkTableName,
   targetName: string,
-): Promise<unknown> =>
-  logNameActivity(STOCK_ITEM_ACTIVITY_NAME)(
+): Promise<unknown> => {
+  const [parent, kind] = linkActivity[table];
+  return logNameActivity(parent)(
     itemName,
     `${verb} ${kind} '${targetName}'`,
     tx,
   );
+};
 
 /** Check that a DELETE confirmation matches the linked record's current name. */
 const confirmLinkDetach =
@@ -75,7 +81,7 @@ const confirmLinkDetach =
 
 /** Run a planned link write inside a transaction and log the change. */
 export const commitLinkWrite = <Row, Failure extends string>(spec: {
-  readonly kind: "accessory" | "listing";
+  readonly table: LinkTableName;
   readonly run: (tx: TxScope) => Promise<
     | { readonly refusal: Failure }
     | {
@@ -91,11 +97,11 @@ export const commitLinkWrite = <Row, Failure extends string>(spec: {
     const planned = await spec.run(tx);
     if ("refusal" in planned) return errorResult(planned.refusal);
     await tx.execute(planned.write);
-    await logItemLinkActivity(
+    await logLinkActivity(
       tx,
       planned.itemName,
       spec.verb,
-      spec.kind,
+      spec.table,
       planned.targetName,
     );
     return okResult(planned.row);
@@ -164,14 +170,21 @@ export const stockMemberResolver = (
   };
 };
 
-type LinkTableName = "stock_item_accessories" | "stock_item_listings";
 type LinkUpdate<Name extends LinkTableName> = (
   itemId: number,
   childId: number,
   changes: Parameters<typeof update<Name>>[1],
 ) => ReturnType<ReturnType<typeof update<Name>>["where"]>;
 
-const bindLinkTable = <Name extends LinkTableName, const JoinSpec extends Spec>(
+/** Bind reads, updates and both detach commands to the same pair of IDs. */
+export const pairLinkOps = <
+  Name extends LinkTableName,
+  const JoinSpec extends Spec,
+  Picked extends Selection & {
+    itemName: Expr<string>;
+    targetName: Expr<string>;
+  },
+>(
   table: TableHandle<Name>,
   joins: Joins<Name, JoinSpec>,
   where: (
@@ -179,50 +192,13 @@ const bindLinkTable = <Name extends LinkTableName, const JoinSpec extends Spec>(
     childId: number,
   ) => Parameters<ReturnType<typeof deleteFrom<Name>>["where"]>[0] &
     Parameters<ReturnType<typeof from<Name, JoinSpec>>["where"]>[0],
-) => ({
-  joined: (itemId: number, childId: number) =>
-    from(table, joins).where(where(itemId, childId)),
-  remove: (itemId: number, childId: number) =>
-    deleteFrom(table).where(where(itemId, childId)),
-  update: ((itemId, childId, changes) =>
-    update(table, changes).where(where(itemId, childId))) as LinkUpdate<Name>,
-});
-
-const linkTableOps = {
-  stock_item_accessories: bindLinkTable(
-    tables.stock_item_accessories,
-    { accessoryItem: {}, parentItem: {} },
-    (parentItemId, accessoryItemId) => ({ accessoryItemId, parentItemId }),
-  ),
-  stock_item_listings: bindLinkTable(
-    tables.stock_item_listings,
-    { listing: {}, stockItem: {} },
-    (stockItemId, listingId) => ({ listingId, stockItemId }),
-  ),
-} as const;
-
-/** Build the transactional pair reader, updater, and plain/confirmed detachers
- *  for one stock item link table. */
-export const pairLinkOps = <
-  Name extends LinkTableName,
-  Stored extends { readonly itemName: string; readonly targetName: string },
->(
-  table: TableHandle<Name>,
-  kind: "accessory" | "listing",
-  select: (
-    scoped: ReturnType<(typeof linkTableOps)[Name]["joined"]>,
-  ) => RowsStatement<Stored>,
+  select: (link: Node<Name, JoinSpec>) => Picked,
 ) => {
-  const ops = linkTableOps[table.name];
-  const read = (tx: TxScope, itemId: number, childId: number) =>
-    firstRowOn(
-      tx,
-      select(
-        ops.joined(itemId, childId) as ReturnType<
-          (typeof linkTableOps)[Name]["joined"]
-        >,
-      ),
-    );
+  const change: LinkUpdate<Name> = (id, childId, changes) =>
+    update(table, changes).where(where(id, childId));
+
+  const read = (tx: TxScope, id: number, childId: number) =>
+    firstRowOn(tx, from(table, joins).where(where(id, childId)).select(select));
   const runDetach = <Failure extends string>(
     itemId: number,
     childId: number,
@@ -233,12 +209,12 @@ export const pairLinkOps = <
       if (stored === undefined) return errorResult("notFound" as const);
       const error = refusal(stored.targetName);
       if (error !== null) return errorResult(error);
-      await tx.execute(ops.remove(itemId, childId));
-      await logItemLinkActivity(
+      await tx.execute(deleteFrom(table).where(where(itemId, childId)));
+      await logLinkActivity(
         tx,
         stored.itemName,
         "detached",
-        kind,
+        table.name,
         stored.targetName,
       );
       return okResult(undefined);
@@ -256,6 +232,6 @@ export const pairLinkOps = <
     ): Promise<Result<void, "notFound" | "confirmation_mismatch">> =>
       runDetach(itemId, childId, confirmLinkDetach(confirmation)),
     read,
-    update: ops.update as LinkUpdate<Name>,
+    update: change,
   };
 };

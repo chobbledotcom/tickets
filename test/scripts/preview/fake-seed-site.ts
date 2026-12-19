@@ -94,11 +94,9 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     quantity_required: number;
     required_in_kit: boolean;
   }[] = [];
-  const listingLinks: {
-    listing_id: number;
-    quantity_required: number;
-    stock_item_id: number;
-  }[] = [];
+  type ListingLink = { listing_id: number; quantity_required: number };
+  const listingLinks: (ListingLink & { stock_item_id: number })[] = [];
+  const poolLinks: (ListingLink & { pool_id: number })[] = [];
   const listingsPage = {
     content: "",
     listing_mode: "text",
@@ -350,32 +348,31 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     );
   };
 
-  const listingLinkRoute = async (
-    request: Request,
-    pathname: string,
-  ): Promise<Response | null> => {
-    const match = pathname.match(
-      /^\/api\/admin\/stock-items\/(\d+)\/listings$/,
-    );
-    if (match === null) return null;
-    const itemId = Number(match[1]);
-    if (request.method === "GET") {
-      return json({
-        listings: listingLinks.filter((link) => link.stock_item_id === itemId),
-      });
-    }
-    if (options.refuseAttachListing === true) {
-      return json({ error: "listing link refused" }, 409);
-    }
-    const body = (await request.json()) as {
-      listing_id: number;
-      quantity_required: number;
+  const listingLinkRoute =
+    <Key extends "stock_item_id" | "pool_id">(
+      path: RegExp,
+      key: Key,
+      links: (ListingLink & Record<Key, number>)[],
+    ) =>
+    async (request: Request, pathname: string): Promise<Response | null> => {
+      const match = pathname.match(path);
+      if (match === null) return null;
+      const parentId = Number(match[1]);
+      if (request.method === "GET") {
+        return json({
+          listings: links.filter((link) => link[key] === parentId),
+        });
+      }
+      if (options.refuseAttachListing === true) {
+        return json({ error: "listing link refused" }, 409);
+      }
+      const body: ListingLink = await request.json();
+      const link = { ...body, [key]: parentId } as ListingLink &
+        Record<Key, number>;
+      // single-assignment-ignore: test fake records attached listing link
+      links.push(link);
+      return json({ listing: link }, 201);
     };
-    const link = { ...body, stock_item_id: itemId };
-    // single-assignment-ignore: test fake records attached listing link
-    listingLinks.push(link);
-    return json({ listing: link }, 201);
-  };
 
   const attributeOptionRoute = async (
     request: Request,
@@ -402,7 +399,16 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     updateRowRoute,
     transitionRoute,
     accessoryRoute,
-    listingLinkRoute,
+    listingLinkRoute(
+      /^\/api\/admin\/stock-items\/(\d+)\/listings$/,
+      "stock_item_id",
+      listingLinks,
+    ),
+    listingLinkRoute(
+      /^\/api\/admin\/stock-pools\/(\d+)\/listings$/,
+      "pool_id",
+      poolLinks,
+    ),
     rosterRoute,
     service.route,
   ];

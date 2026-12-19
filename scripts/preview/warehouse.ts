@@ -11,13 +11,12 @@ import type {
 import { foldInOrder, namedStep } from "#scripts/preview/steps.ts";
 import {
   PREVIEW_HOLDS,
-  PREVIEW_STOCK_ACCESSORIES,
   PREVIEW_STOCK_ATTRIBUTE,
   PREVIEW_STOCK_ITEMS,
-  PREVIEW_STOCK_LISTINGS,
   PREVIEW_STOCK_LOCATIONS,
   PREVIEW_STOCK_POOL,
 } from "#scripts/preview/stock-fixtures.ts";
+import { seedStockLinks } from "#scripts/preview/stock-links.ts";
 import {
   type AdminApiTransport,
   adminApiChildCreate,
@@ -26,7 +25,7 @@ import {
   adminApiWrite,
 } from "#shared/admin-api-client.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import { stockHoldApi, stockItemApi } from "#shared/admin-api-stock.ts";
+import { stockHoldApi } from "#shared/admin-api-stock.ts";
 import { addDays } from "#shared/dates.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireSuccess } from "#shared/result.ts";
@@ -198,93 +197,6 @@ const stockKindFor =
       })(records),
   });
 
-/** The report line for one seeded stock-item link (kit accessory or listing). */
-export const stockLinkLine = (
-  noun: "Kit link" | "Listing link",
-  source: string,
-  target: string,
-  attached: boolean,
-): string =>
-  `${noun} ${source} -> ${target} ${attached ? "attached" : "kept"}.`;
-
-const linkKind = <const Noun extends "Kit link" | "Listing link", Parsed>(
-  noun: Noun,
-  schema: v.GenericSchema<unknown, Parsed>,
-  idsOf: (parsed: Parsed) => number[],
-) => ({
-  noun,
-  readIds: (raw: unknown): number[] => idsOf(v.parse(schema, raw)),
-});
-
-const ITEM_LINK_KINDS = {
-  accessories: linkKind(
-    "Kit link",
-    stockItemApi.custom.accessories.responseSchema,
-    (body) => body.accessories.map((link) => link.accessory_item_id),
-  ),
-  listings: linkKind(
-    "Listing link",
-    stockItemApi.custom.listings.responseSchema,
-    (body) => body.listings.map((link) => link.listing_id),
-  ),
-} as const;
-
-/** Group preview stock links by their source SKU in seed execution order. */
-export const groupLinksBySku = <
-  Key extends string,
-  Link extends Readonly<Record<Key, string>>,
->(
-  links: readonly Link[],
-  skuKey: Key,
-): Map<string, Link[]> => Map.groupBy(links, (link) => link[skuKey]);
-
-/** Attach every grouped item child link that is not already present, skipping
- *  links whose stock item is retired. */
-const ensureItemLinks = async <
-  Link,
-  Route extends keyof typeof ITEM_LINK_KINDS,
->(
-  transport: AdminApiTransport,
-  itemIdBySku: ReadonlyMap<string, number>,
-  route: Route,
-  grouped: ReadonlyMap<string, readonly Link[]>,
-  targetIdByKey: ReadonlyMap<string, number>,
-  targetKeyOf: (link: Link) => string,
-  bodyOf: (link: Link, targetId: number) => Record<string, unknown>,
-  isRetired: (itemId: number, targetId: number) => boolean,
-): Promise<string[]> => {
-  const { noun, readIds } = ITEM_LINK_KINDS[route];
-  const groups = await mapSequential(
-    async ([sku, links]: readonly [string, readonly Link[]]) => {
-      const itemId = requiredMapValue(itemIdBySku, sku);
-      const existingIds = new Set(
-        readIds(await adminApiCustomRoute(transport, ITEMS, route, itemId)),
-      );
-      return mapSequential(async (link: Link) => {
-        const targetKey = targetKeyOf(link);
-        const targetId = requiredMapValue(targetIdByKey, targetKey);
-        if (existingIds.has(targetId)) {
-          return stockLinkLine(noun, sku, targetKey, false);
-        }
-        if (isRetired(itemId, targetId)) {
-          return `Warning: ${noun} ${sku} -> ${targetKey} skipped while a stock item is retired.`;
-        }
-        await namedStep(`${sku} -> ${targetKey}`, () =>
-          adminApiChildCreate(
-            transport,
-            ITEMS,
-            route,
-            itemId,
-            bodyOf(link, targetId),
-          ),
-        );
-        return stockLinkLine(noun, sku, targetKey, true);
-      })(links);
-    },
-  )([...grouped.entries()]);
-  return groups.flat();
-};
-
 const idByKey = (
   records: readonly {
     readonly ensured: { readonly id: number };
@@ -431,34 +343,12 @@ export const ensureWarehouse = async ({
       .filter(({ ensured }) => ensured.row.status === "retired")
       .map(({ ensured }) => ensured.id),
   );
-  const listingLinkLines = await ensureItemLinks(
+  const linkLines = await seedStockLinks(
     transport,
     itemIdBySku,
-    "listings",
-    groupLinksBySku(PREVIEW_STOCK_LISTINGS, "itemSku"),
+    pool.id,
     listingIdByName,
-    (link) => link.listingName,
-    (link, listingId) => ({
-      listing_id: listingId,
-      quantity_required: link.quantityRequired,
-    }),
-    (itemId) => retiredItemIds.has(itemId),
-  );
-  const linkLines = await ensureItemLinks(
-    transport,
-    itemIdBySku,
-    "accessories",
-    groupLinksBySku(PREVIEW_STOCK_ACCESSORIES, "parentSku"),
-    itemIdBySku,
-    (link) => link.accessorySku,
-    (link, accessoryId) => ({
-      accessory_item_id: accessoryId,
-      packed_inside_parent: link.packedInsideParent,
-      quantity_required: link.quantityRequired,
-      required_in_kit: link.requiredInKit,
-    }),
-    (itemId, accessoryId) =>
-      retiredItemIds.has(itemId) || retiredItemIds.has(accessoryId),
+    retiredItemIds,
   );
   return {
     firstItemId: requireValue(items[0], "Missing first preview stock item")
@@ -468,7 +358,6 @@ export const ensureWarehouse = async ({
       ...locationLines,
       pool.line,
       ...itemLines,
-      ...listingLinkLines,
       ...linkLines,
     ],
   };

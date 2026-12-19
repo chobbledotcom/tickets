@@ -217,6 +217,8 @@ const PATHS = {
   stockPool: "/admin/stock/pools/:id",
   stockPoolDelete: "/admin/stock/pools/:id/delete",
   stockPoolEdit: "/admin/stock/pools/:id/edit",
+  stockPoolListingAttach: "/admin/stock/pools/:id/listings",
+  stockPoolListingDetach: "/admin/stock/pools/:id/listings/:listingId/detach",
   stockPoolNew: "/admin/stock/pools/new",
   stockPools: "/admin/stock/pools",
   stockScanItem: "/admin/stock/scan/i/:token",

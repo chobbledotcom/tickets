@@ -286,7 +286,6 @@ const saveKitLink = (
   write: (encoded: EncodedLinkOptions) => Parameters<TxScope["execute"]>[0],
 ): Promise<Result<StockItemAccessory, StockAccessoryFailure>> =>
   commitLinkWrite({
-    kind: "accessory",
     run: async (tx) => {
       const planned = await prepare(tx);
       if ("refusal" in planned) return planned;
@@ -302,6 +301,7 @@ const saveKitLink = (
         write: write(encodedOptions(planned.options)),
       };
     },
+    table: linksTable.name,
     verb,
   });
 
@@ -368,15 +368,18 @@ export type KitLinkPatch = {
 };
 
 /** Transactional reader, updater, and detachers for `stock_item_accessories`. */
-export const kitLinkOps = pairLinkOps(linksTable, "accessory", (scoped) =>
-  scoped.select((link) => ({
+export const kitLinkOps = pairLinkOps(
+  linksTable,
+  { accessoryItem: {}, parentItem: {} },
+  (parentItemId, accessoryItemId) => ({ accessoryItemId, parentItemId }),
+  (link) => ({
     accessoryTrackingMode: link.accessoryItem.trackingMode,
     itemName: link.parentItem.name,
     packedInsideParent: link.packedInsideParent,
     quantityRequired: link.quantityRequired,
     requiredInKit: link.requiredInKit,
     targetName: link.accessoryItem.name,
-  })),
+  }),
 );
 
 /** Update the options of an existing kit link inside a write transaction. */

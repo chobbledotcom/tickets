@@ -1,12 +1,12 @@
 // effects: pure
-/** The rules and wire shapes of stock item listing links. One stock item can
- *  fulfill multiple listings, each with its own required quantity. */
+/** A listing can require units from a pool or a specific item. */
 
 import * as v from "valibot";
 import type { FormParams } from "#shared/form-data.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import type { KitItemSummary } from "#shared/stock/accessories.ts";
 import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
+import { STOCK_POOL_LISTING_FAILURE_STATUS } from "#shared/stock/pools.ts";
 import {
   AttachLinkQuantitySchema,
   PositiveWholeNumber,
@@ -17,33 +17,35 @@ import {
 } from "#shared/stock/primitives.ts";
 import { parseSignedInt } from "#shared/validation/number.ts";
 
-/** Why a stock item listing link command writes nothing. */
-export type StockItemListingFailure =
-  | "item_retired"
-  | "listing_already_attached"
-  | "listing_missing"
-  | "listing_quantity_unit"
-  | "notFound";
-
 /* jscpd:ignore-start -- static data, not code */
 /** The HTTP status of each reason that a listing link command writes nothing. */
 export const STOCK_ITEM_LISTING_FAILURE_STATUS = {
+  ...STOCK_POOL_LISTING_FAILURE_STATUS,
   item_retired: 409,
-  listing_already_attached: 409,
-  listing_missing: 400,
   listing_quantity_unit: 400,
-  notFound: 404,
-} as const satisfies Record<StockItemListingFailure, number>;
+} as const;
 /* jscpd:ignore-end */
 
-/** One item-to-listing link as the admin API answers with it. */
-export const StockItemListingRowSchema = v.object({
+export type StockItemListingFailure =
+  keyof typeof STOCK_ITEM_LISTING_FAILURE_STATUS;
+
+/** A stored link can exceed the limit for new writes. */
+const listingFields = {
   listing_id: PositiveWholeNumber,
   quantity_required: PositiveWholeNumber,
+};
+
+export const StockPoolListingRowSchema = v.object({
+  ...listingFields,
+  pool_id: PositiveWholeNumber,
+});
+
+export const StockItemListingRowSchema = v.object({
+  ...listingFields,
   stock_item_id: PositiveWholeNumber,
 });
 
-/** The body of a request that links a listing to a stock item. */
+/** The request to link a listing to an item or pool. */
 export const AttachItemListingBodySchema = v.object({
   listing_id: PositiveWholeNumber,
   quantity_required: AttachLinkQuantitySchema,

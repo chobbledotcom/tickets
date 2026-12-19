@@ -132,6 +132,15 @@ Feature: The owner keeps stock in the warehouse
       When the owner opens Stock on the customer record
       Then the "Stage" booking needs 2 of "XLR Cables" with SKU "CBL-01"
 
+    @case:warehouse.customer-needs-empty-pool
+    Scenario: The owner sees what the booking needs before any microphones arrive
+      Given the site sells a Stage
+      And the owner creates a stock pool named "Stage Microphones"
+      And the owner links this pool to listing "Stage" with needed quantity "2"
+      And the organiser adds "Alice Hart" as a customer for the Stage
+      When the owner opens Stock on the customer record
+      Then the "Stage" booking needs 2 from the "Stage Microphones" pool
+
   @rule:warehouse.notes-match-api
   @surface:admin
   Rule: The warehouse and the admin API share private notes
