@@ -409,6 +409,7 @@ export const defineEntityPage = <E, Id extends EntityId = number>(
         route: def.navRoute ?? def.destination,
         sections,
         session,
+        surface,
         tabs: tab.links,
         title: def.titleOf(entity),
         titleNav,

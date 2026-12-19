@@ -29,7 +29,6 @@ import {
   type ListingGroupFilterView,
 } from "#shared/listing-group-view.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
-import { adminSurfaceContext } from "#shared/site-features.ts";
 import type { ListingColumnKey } from "#shared/tables/configurable.ts";
 import type { TableLayout } from "#shared/tables/layout.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
@@ -256,7 +255,7 @@ export const pendingNotificationsSection = (count: number): string =>
 
 /** Open the admin dashboard at `/admin/` under the Listings title. */
 const renderDashboard = (
-  body: JSX.Element,
+  body: (surface: AdminSurfaceContext) => JSX.Element,
   flash: { error?: string | undefined; success?: string | undefined },
   session: AdminSession,
 ): string =>
@@ -324,35 +323,37 @@ export const adminDashboardPage = (
     </>
   );
 
-  const surface = adminSurfaceContext(session.adminLevel);
-
   return renderDashboard(
-    <>
-      {showWelcome && !surface.isReadOnly && <WelcomeBanner />}
+    (surface) => (
+      <>
+        {showWelcome && !surface.isReadOnly && <WelcomeBanner />}
 
-      {!surface.isReadOnly && <DashboardQuickActions />}
+        {!surface.isReadOnly && <DashboardQuickActions />}
 
-      <ListingsTableBlock
-        columnKeys={columnKeys}
-        filters={filters}
-        header={filterHeader}
-        listings={shownListings}
-      />
+        <ListingsTableBlock
+          columnKeys={columnKeys}
+          filters={filters}
+          header={filterHeader}
+          listings={shownListings}
+        />
 
-      {stats && <Raw html={activeListingStatsSection(stats)} />}
+        {stats && <Raw html={activeListingStatsSection(stats)} />}
 
-      <Raw html={pendingNotificationsSection(pendingNotifications)} />
+        <Raw html={pendingNotificationsSection(pendingNotifications)} />
 
-      {upcomingHolidays.length > 0 && (
-        <Raw html={upcomingHolidaysSection(upcomingHolidays, surface)} />
-      )}
+        {upcomingHolidays.length > 0 && (
+          <Raw html={upcomingHolidaysSection(upcomingHolidays, surface)} />
+        )}
 
-      {upcomingServicingEvents.length > 0 && (
-        <Raw html={upcomingServicingSection(upcomingServicingEvents)} />
-      )}
+        {upcomingServicingEvents.length > 0 && (
+          <Raw html={upcomingServicingSection(upcomingServicingEvents)} />
+        )}
 
-      <Raw html={newestAttendeesSection(newestAttendees, listings, surface)} />
-    </>,
+        <Raw
+          html={newestAttendeesSection(newestAttendees, listings, surface)}
+        />
+      </>
+    ),
     { error: imageError, success: successMessage },
     session,
   );

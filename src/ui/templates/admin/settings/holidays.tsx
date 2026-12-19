@@ -20,7 +20,6 @@ import type { FormParams } from "#shared/form-data.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
 import { entityToFieldValues } from "#shared/forms/values.ts";
 import { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
-import { adminSurfaceContext } from "#shared/site-features.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { recordEditPanel } from "#templates/admin/admin-page.tsx";
@@ -103,10 +102,9 @@ export const holidayPages = {
     success?: string,
     error?: string,
     values?: FormParams,
-  ): string => {
-    const surface = adminSurfaceContext(session.adminLevel);
-    return renderAdminPageSpec({
-      body: (
+  ): string =>
+    renderAdminPageSpec({
+      body: (surface) => (
         <>
           {!surface.isReadOnly ? (
             <AdminSaveForm
@@ -133,8 +131,7 @@ export const holidayPages = {
       route: "holidays",
       session,
       title: t("terms.holidays"),
-    });
-  },
+    }),
 };
 /* jscpd:ignore-end */
 

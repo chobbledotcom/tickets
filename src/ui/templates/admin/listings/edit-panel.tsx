@@ -1,11 +1,9 @@
 // effects: pure
 import { map } from "#fp";
 import { t } from "#i18n";
-import { isBuilderEnabled } from "#shared/config.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import { inferTemplate } from "#shared/listing-templates.ts";
-import { isDestinationAllowed } from "#shared/site-features.ts";
-import { isStorageEnabled } from "#shared/storage/config.ts";
+import { adminSurfaceContext } from "#shared/site-features.ts";
 import { RunningTotalsSection } from "#templates/admin/aggregate-owners.tsx";
 import { MoneyAdjustSection } from "#templates/admin/money-adjust-section.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
@@ -104,6 +102,7 @@ export const ListingEditPanel = ({
   groups,
   categories = [],
   session,
+  surface,
   error,
   aggregateRecalculation,
   parents,
@@ -116,8 +115,9 @@ export const ListingEditPanel = ({
     offeredUnder.length > 0
       ? offeredUnder.map((parent) => parent.name).join(", ")
       : null;
-  const storageEnabled = isStorageEnabled();
-  const builderEnabled = isBuilderEnabled();
+  const resolvedSurface = surface ?? adminSurfaceContext(session.adminLevel);
+  const storageEnabled = resolvedSurface.features.storage;
+  const builderEnabled = resolvedSurface.features.builder;
   const durationWarning = String(<DurationWarning listing={listing} />);
   const template = inferTemplate(listing);
   const showFinancials = session.adminLevel !== "editor";
@@ -186,10 +186,9 @@ export const ListingEditPanel = ({
       </AdminPostForm>
       {showFinancials && (
         <MoneyAdjustSection
-          action={`/admin/listing/${listing.id}/income`}
-          canAdjust={isDestinationAllowed("listingIncome", session.adminLevel)}
           currentLabel={t("listings_table.adjust_income_current")}
           currentValue={listing.income}
+          destination="listingIncome"
           inputId="income"
           inputLabel={t("listings_table.adjust_income_new_label")}
           inputMin="0"
@@ -197,7 +196,9 @@ export const ListingEditPanel = ({
             href: `/admin/listing/${listing.id}#income-ledger`,
             label: t("listings_table.income_ledger_link"),
           }}
+          recordId={listing.id}
           submitLabel={t("listings_table.adjust_income_submit")}
+          surface={resolvedSurface}
           title={t("listings_table.adjust_income")}
           warning={t("listings_table.adjust_income_warning")}
         />

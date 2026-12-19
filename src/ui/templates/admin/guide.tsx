@@ -6,8 +6,8 @@
 
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import { adminSurfaceContext } from "#shared/site-features.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { accountsSections } from "#templates/admin/guide/accounts.tsx";
 import {
@@ -55,7 +55,7 @@ type GuideShellProps = {
   route: AdminDestinationId;
   heading: string;
   proseExtra?: Child;
-  sections: JSX.Element;
+  sections: (surface: AdminSurfaceContext) => JSX.Element;
   session: AdminSession;
   title: string;
 };
@@ -69,13 +69,13 @@ const guideShell = ({
   title,
 }: GuideShellProps): string =>
   renderAdminPageSpec({
-    body: (
+    body: (surface) => (
       <>
         <div class="prose">
           <h2>{heading}</h2>
           {proseExtra}
         </div>
-        {sections}
+        {sections(surface)}
       </>
     ),
     bodyClass: "guide",
@@ -93,10 +93,8 @@ export const adminGuidePage = (
     heading: t("guide.title"),
     proseExtra: <p class="search-hint">{t("guide.search_hint")}</p>,
     route: "guide",
-    sections: renderGuideSections(
-      guideSections(hostConfig),
-      adminSurfaceContext(adminSession.adminLevel),
-    ),
+    sections: (surface) =>
+      renderGuideSections(guideSections(hostConfig), surface),
     session: adminSession,
     title: t("guide.title"),
   });
@@ -112,10 +110,8 @@ export const adminFormattingHelpPage = (adminSession: AdminSession): string =>
   guideShell({
     heading: t("guide.sections.text_formatting"),
     route: "formatting",
-    sections: renderGuideSections(
-      [textFormattingSection],
-      adminSurfaceContext(adminSession.adminLevel),
-    ),
+    sections: (surface) =>
+      renderGuideSections([textFormattingSection], surface),
     session: adminSession,
     title: t("guide.sections.text_formatting"),
   });

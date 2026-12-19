@@ -2,6 +2,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { enableFooterDebug } from "#db/query-log.ts";
+import { adminSurfaceContext } from "#shared/site-features.ts";
 import {
   adminFooterHtml,
   type DebugFooterData,
@@ -209,12 +210,12 @@ describe("admin footer templates", () => {
 
   describe("adminFooterHtml", () => {
     it("renders a footer with the admin-footer class", () => {
-      const html = adminFooterHtml(null, "owner");
+      const html = adminFooterHtml(null, adminSurfaceContext("owner"));
       expectIncludesAll(html, ['<footer class="admin-footer">', "</footer>"]);
     });
 
     it("links to the GitHub repo", () => {
-      const html = adminFooterHtml(null, "owner");
+      const html = adminFooterHtml(null, adminSurfaceContext("owner"));
       expectIncludesAll(html, [
         'href="https://github.com/chobbledotcom/tickets"',
         "Chobble Tickets</a>",
@@ -222,7 +223,7 @@ describe("admin footer templates", () => {
     });
 
     it("wraps the Chobble link in a span so it doesn't stretch the row", () => {
-      const html = adminFooterHtml(null, "owner");
+      const html = adminFooterHtml(null, adminSurfaceContext("owner"));
       assertStringIncludes(
         html,
         '<span class="admin-footer-brand"><a href="https://github.com/chobbledotcom/tickets">Chobble Tickets</a></span>',
@@ -230,7 +231,7 @@ describe("admin footer templates", () => {
     });
 
     it("staff see log, guide, and logout links separated by dots", () => {
-      const html = adminFooterHtml(null, "owner");
+      const html = adminFooterHtml(null, adminSurfaceContext("owner"));
       expectIncludesAll(html, [
         '<div class="admin-footer-links">',
         '<a href="/admin/log">Log</a> &middot; <a href="/admin/guide">Guide</a> &middot; <a href="/admin/logout">Log out</a>',
@@ -240,21 +241,21 @@ describe("admin footer templates", () => {
     });
 
     it("editors get only logout (log and guide are staff-only)", () => {
-      const html = adminFooterHtml(null, "editor");
+      const html = adminFooterHtml(null, adminSurfaceContext("editor"));
       assert(!html.includes('href="/admin/log"'));
       assert(!html.includes('href="/admin/guide"'));
       assertStringIncludes(html, '<a href="/admin/logout">Log out</a>');
     });
 
     it("delivery agents get only logout (no log or guide they can't open)", () => {
-      const html = adminFooterHtml(null, "agent");
+      const html = adminFooterHtml(null, adminSurfaceContext("agent"));
       assert(!html.includes('href="/admin/log"'));
       assert(!html.includes('href="/admin/guide"'));
       assertStringIncludes(html, '<a href="/admin/logout">Log out</a>');
     });
 
     it("omits the debug menu when no debug data is supplied", () => {
-      const html = adminFooterHtml(null, "owner");
+      const html = adminFooterHtml(null, adminSurfaceContext("owner"));
       assert(!html.includes("debug-menu"));
     });
 
@@ -266,7 +267,7 @@ describe("admin footer templates", () => {
           renderTimeMs: 12,
           uptimeSeconds: 0,
         },
-        "owner",
+        adminSurfaceContext("owner"),
       );
       expectIncludesAll(html, ["debug-menu", "12ms"]);
     });
@@ -281,13 +282,13 @@ describe("admin footer templates", () => {
 
     it("renders the footer with logout once flagged, with no debug menu when query logging is off", async () => {
       await withRequestContext(async () => {
-        markAdminFooter("owner");
+        markAdminFooter(adminSurfaceContext("owner"));
         const html = renderAdminFooter();
         expectIncludesAll(html, [
           '<footer class="admin-footer">',
           '<a href="/admin/logout">Log out</a>',
-          // The exact role passed to markAdminFooter drives the gated links: a staff
-          // role gets the staff-only log/guide links (proves the stored role is used
+          // The exact surface passed to markAdminFooter drives the gated links: a staff
+          // role gets the staff-only log/guide links (proves the stored surface is used
           // verbatim, not mangled).
           '<a href="/admin/log">Log</a>',
           '<a href="/admin/guide">Guide</a>',
@@ -298,7 +299,7 @@ describe("admin footer templates", () => {
 
     it("renders only logout for a non-staff role flagged via the store", async () => {
       await withRequestContext(async () => {
-        markAdminFooter("editor");
+        markAdminFooter(adminSurfaceContext("editor"));
         const html = renderAdminFooter();
         assertStringIncludes(html, '<a href="/admin/logout">Log out</a>');
         assert(!html.includes('href="/admin/log"'));
@@ -308,7 +309,7 @@ describe("admin footer templates", () => {
 
     it("consumes the flag so a later render is empty", async () => {
       await withRequestContext(async () => {
-        markAdminFooter("owner");
+        markAdminFooter(adminSurfaceContext("owner"));
         renderAdminFooter();
         expect(renderAdminFooter()).toBe("");
       });
@@ -317,7 +318,7 @@ describe("admin footer templates", () => {
     it("includes the debug menu and uptime when footer debug is enabled", async () => {
       await withRequestContext(async () => {
         enableFooterDebug();
-        markAdminFooter("owner");
+        markAdminFooter(adminSurfaceContext("owner"));
         const html = renderAdminFooter();
         assertStringIncludes(html, "debug-menu");
         expect(html).toMatch(/up \d+s/);

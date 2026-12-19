@@ -1,7 +1,6 @@
 import type { ModifierRow } from "#db/modifiers.ts";
 import { t } from "#i18n";
 import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
-import { adminDestinationAllowed } from "#shared/admin-surface.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { MODIFIER_FIELDS } from "#shared/records/modifier-fields.ts";
 import { modifierRecord } from "#shared/records/modifiers.ts";
@@ -18,7 +17,7 @@ import { MoneyAdjustSection } from "#templates/admin/money-adjust-section.tsx";
 import {
   catalogParagraph,
   defineRecordPages,
-  editNameColumn,
+  destinationNameColumn,
   groupedRecordFields,
 } from "#templates/admin/resource-pages.tsx";
 import { adminSaveFormComponent } from "#templates/components/admin-form.tsx";
@@ -89,14 +88,15 @@ const ModifierRevenueAdjustSection = ({
   surface: AdminSurfaceContext;
 }): JSX.Element => (
   <MoneyAdjustSection
-    action={`/admin/modifiers/${modifier.id}/revenue`}
-    canAdjust={adminDestinationAllowed("modifierRevenue", surface)}
     currentLabel={t("modifiers.adjust_revenue_current")}
     currentValue={modifier.totalRevenue}
+    destination="modifierRevenue"
     inputId="total_revenue"
     inputLabel={t("modifiers.adjust_revenue_new_label")}
     inputName="totalRevenue"
+    recordId={modifier.id}
     submitLabel={t("modifiers.adjust_revenue_submit")}
+    surface={surface}
     title={t("modifiers.adjust_revenue")}
     warning={t("modifiers.adjust_revenue_warning")}
   />
@@ -133,9 +133,10 @@ const ModifierFieldsForm = adminSaveFormComponent<
 }));
 
 /* jscpd:ignore-start -- declarative modifier table columns, not code */
-const modifierColumns: readonly TableColumn<Modifier>[] = [
-  // Every role that reaches the list can open the edit page.
-  editNameColumn("modifierEdit"),
+const modifierColumns = (
+  surface: AdminSurfaceContext,
+): readonly TableColumn<Modifier>[] => [
+  destinationNameColumn("modifierEdit", surface),
   {
     cell: ruleSummary,
     header: () => t("modifiers.rule_column"),

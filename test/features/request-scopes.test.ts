@@ -7,6 +7,7 @@ import {
 } from "#routes/request-scopes.ts";
 import { addPendingWork } from "#shared/pending-work.ts";
 import { getLocale, getRequestClientIp } from "#shared/request-context.ts";
+import { adminSurfaceContext } from "#shared/site-features.ts";
 import {
   BUNNY_SUBREQUEST_LIMIT,
   countExternalSubrequest,
@@ -56,7 +57,7 @@ describe("request scopes", () => {
 
   it("keeps an ambient admin footer marker out of a request", async () => {
     await withRequestContext(async () => {
-      markAdminFooter("owner");
+      markAdminFooter(adminSurfaceContext("owner"));
 
       const response = await runWithRequestScopes(
         new Request("https://example.com/public"),

@@ -189,6 +189,7 @@ export interface EntityPageView {
   route: AdminDestinationId;
   sections: LoadedSection[];
   session: AdminSession;
+  surface?: AdminSurfaceContext | undefined;
   tabs: TabLink[];
   title: string;
   /** Optional controls flanking the `<h1>` as sibling links, one navigation
@@ -235,6 +236,7 @@ export const entityPageView = (view: EntityPageView): string => {
     guide: view.guide,
     route: view.route,
     session: view.session,
+    surface: view.surface,
     title: view.title,
   });
 };

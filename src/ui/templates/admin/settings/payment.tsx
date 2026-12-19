@@ -182,12 +182,12 @@ export const ProviderCredentialsForm = (
         )}
       />
       {extraControl?.(mode)}
-      <footer>
-        <SubmitButton icon="save">
-          {t("settings.provider.update_credentials", { provider: label })}
-        </SubmitButton>
-        {configured && (
-          <WritableOnly>
+      <WritableOnly>
+        <footer>
+          <SubmitButton icon="save">
+            {t("settings.provider.update_credentials", { provider: label })}
+          </SubmitButton>
+          {configured && (
             <button
               class="secondary"
               data-testing={t("settings.connection.testing")}
@@ -196,9 +196,9 @@ export const ProviderCredentialsForm = (
             >
               {t("settings.provider.test_connection")}
             </button>
-          </WritableOnly>
-        )}
-      </footer>
+          )}
+        </footer>
+      </WritableOnly>
       <div
         class="hidden"
         data-failed={t("settings.connection.failed")}

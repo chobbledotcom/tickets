@@ -98,6 +98,7 @@ export type ListingEditPanelOptions = {
   groups: Group[];
   categories?: readonly Category[] | undefined;
   session: AdminSession;
+  surface?: AdminSurfaceContext | undefined;
   error?: string | undefined;
   aggregateRecalculation?: ListingAggregateRecalculation | undefined;
   parents?: ListingParentsSection | undefined;
