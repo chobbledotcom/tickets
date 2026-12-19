@@ -27,6 +27,8 @@ import {
   type AnyFieldBox,
   BOX_RULES,
   BOX_TYPES,
+  type ChoiceFilter,
+  type CopyParams,
   type FieldBox,
   type FieldBoxes,
   type FreeTextBox,
@@ -47,7 +49,7 @@ import {
 } from "#templates/fields/validators.ts";
 import { ContactFieldSchema, ListingTypeSchema } from "#types";
 
-type CopyParams = Record<string, unknown>;
+export type { ChoiceFilter, CopyParams };
 
 type FormFieldOf<Kind extends FormFieldKind> = Extract<
   FormField,
@@ -146,11 +148,26 @@ const switchBox = (
   type: "checkbox-group",
 });
 
+const visibleChoices = (
+  choices: ChoiceOptions,
+  fieldKey: string,
+  filter?: ChoiceFilter,
+) =>
+  filter?.features === undefined
+    ? choices
+    : choices.filter(
+        ({ feature, value }) =>
+          feature === undefined ||
+          filter.features?.[feature] !== false ||
+          filter.values?.[fieldKey] === value,
+      );
+
 const selectBox = (
   field: FormFieldOf<"select">,
   params?: CopyParams,
+  filter?: ChoiceFilter,
 ): ChoiceField<"select"> => {
-  const { choices } = field;
+  const choices = visibleChoices(field.choices, field.key, filter);
   const options = firstOf(
     choices.map(({ label, value }) => ({ label: t(label, params), value })),
     `The select field ${field.key} declares no choices`,
@@ -243,6 +260,7 @@ const textBox = (
 type BoxBuilder<Kind extends FormFieldKind = FormFieldKind> = (
   field: FormFieldOf<Kind>,
   params?: CopyParams,
+  filter?: ChoiceFilter,
 ) => AnyFieldBox;
 
 const OTHER_BOXES: { [Kind in FormFieldKind]?: BoxBuilder<Kind> } = {
@@ -310,13 +328,17 @@ const OTHER_BOXES: { [Kind in FormFieldKind]?: BoxBuilder<Kind> } = {
     ),
 };
 
-const fieldBox = (field: FormField, params?: CopyParams): AnyFieldBox => {
+const fieldBox = (
+  field: FormField,
+  params?: CopyParams,
+  filter?: ChoiceFilter,
+): AnyFieldBox => {
   const build = OTHER_BOXES[field.kind];
   const merged = mergedParams(field, params);
   return {
     ...(build === undefined
       ? textBox(field as FormFieldOf<TextKind>, merged)
-      : (build as BoxBuilder)(field, merged)),
+      : (build as BoxBuilder)(field, merged, filter)),
     ...definedProperties({ section: field.section, visible: field.visible }),
   };
 };
@@ -325,8 +347,9 @@ const fieldBox = (field: FormField, params?: CopyParams): AnyFieldBox => {
 export const fieldsToBoxes = <const Fields extends readonly FormField[]>(
   fields: Fields,
   params?: CopyParams,
+  filter?: ChoiceFilter,
 ): FieldBoxes<Fields> =>
-  fields.map((field) => fieldBox(field, params)) as FieldBoxes<Fields>;
+  fields.map((field) => fieldBox(field, params, filter)) as FieldBoxes<Fields>;
 
 /** The per-request form of one field declaration. */
 export const fieldsForm = <const Fields extends readonly FormField[]>(

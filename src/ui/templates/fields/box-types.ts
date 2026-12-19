@@ -2,6 +2,7 @@
 /** Static form-box tables and derived box types for `record-fields.ts`. */
 
 import { t } from "#i18n";
+import type { SiteFeature } from "#shared/admin-features.ts";
 import type {
   ChoiceField,
   InputField,
@@ -16,6 +17,18 @@ import {
   wholeNumberCheck,
 } from "#templates/fields/validators.ts";
 import { type ListingType, MAX_DURATION_DAYS } from "#types";
+
+/** Interpolation parameters passed to `t(...)` when building boxes. */
+export type CopyParams = Record<string, unknown>;
+
+/** Feature flags and current values used to hide feature-gated select choices
+ *  while preserving a stored choice on edits. */
+export type ChoiceFilter = {
+  readonly features?: Readonly<Partial<Record<SiteFeature, boolean>>>;
+  readonly values?: Readonly<
+    Record<string, string | number | null | undefined>
+  >;
+};
 
 export type TextKind = Exclude<
   FormFieldKind,
