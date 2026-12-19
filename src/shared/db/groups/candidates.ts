@@ -1,7 +1,11 @@
-/** The listings a group's "add listings" form can offer. */
+/** The group overview and its member choices. */
 
-import { getListingChoicesWhere } from "#db/listings/catalog.ts";
-import { equal, notInQuery } from "#db/select/expression.ts";
+import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
+import { pageRows, readPage } from "#db/fill-together.ts";
+import { groupListingsPart } from "#db/groups.ts";
+import { activeHolidaysPart } from "#db/holidays.ts";
+import { listingChoicesPart } from "#db/listings/catalog.ts";
+import { equal, inQuery, literal, notInQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import type { OrderedListing } from "#shared/catalog-order.ts";
@@ -15,16 +19,37 @@ import type { LinkableItem } from "#types";
 export type GroupListingCandidate = OrderedListing &
   Pick<LinkableItem, "active">;
 
-/**
- * Listings that are NOT already in the given group. Membership is many-to-many,
- * so a listing already in another group is still a valid candidate here. Only
- * this group's current members are excluded.
- */
-export const getListingsNotInGroup = (
+/** The counts and the membership form must describe the same set of listings.
+ * Keep zero-quantity lines: their owners still count in the answer summary. */
+export const getGroupOverviewRows = async (
   groupId: number,
-): Promise<GroupListingCandidate[]> => {
+  includeChoices = true,
+) => {
   const memberIds = from(tables.group_listings)
     .where((member) => equal(member.groupId, groupId))
     .values((member) => member.listingId);
-  return getListingChoicesWhere((listing) => notInQuery(listing.id, memberIds));
+  const lines = from(tables.listing_attendees, { attendee: {} })
+    .where((line) => [
+      equal(line.attendee.kind, literal(ATTENDEE_KIND)),
+      inQuery(line.listingId, memberIds),
+    ])
+    .select((line) => ({
+      checked_in: line.checkedIn,
+      id: line.attendeeId,
+      quantity: line.quantity,
+    }));
+  const summary = {
+    attendees: pageRows(lines),
+    listings: groupListingsPart(groupId),
+  };
+  if (!includeChoices) {
+    return { ...(await readPage(summary)), candidates: [], holidays: [] };
+  }
+  return readPage({
+    ...summary,
+    candidates: listingChoicesPart((listing) =>
+      notInQuery(listing.id, memberIds),
+    ),
+    holidays: activeHolidaysPart(),
+  });
 };

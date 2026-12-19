@@ -5,7 +5,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { getListingsNotInGroup } from "#db/groups/candidates.ts";
+import { getGroupOverviewRows } from "#db/groups/candidates.ts";
 import { settings } from "#db/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -17,9 +17,8 @@ describeWithEnv("db > groups > add-listing candidates", { db: true }, () => {
     await createTestListing({ groupId: group.id, name: "Current Member" });
     const candidate = await createTestListing({ name: "Candidate" });
 
-    expect((await getListingsNotInGroup(group.id)).map(({ id }) => id)).toEqual(
-      [candidate.id],
-    );
+    const { candidates } = await getGroupOverviewRows(group.id);
+    expect(candidates.map(({ id }) => id)).toEqual([candidate.id]);
   });
 
   it("a candidate that inherits its bookable days reports the inherited ones", async () => {
@@ -35,7 +34,7 @@ describeWithEnv("db > groups > add-listing candidates", { db: true }, () => {
       useDefaults: true,
     });
 
-    const candidates = await getListingsNotInGroup(group.id);
+    const { candidates } = await getGroupOverviewRows(group.id);
 
     expect(
       candidates.find(({ id }) => id === candidate.id)?.bookableDays,

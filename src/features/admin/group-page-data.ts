@@ -1,12 +1,4 @@
-/**
- * Data loaders for the group entity page's tabs — Overview, Attendees, and
- * Edit. The page-wide load carries the stored group and its member sale state
- * (see {@link LoadedGroup}). Every other tab gathers exactly what it renders.
- * So the decrypted-attendee fetch runs only for the two tabs that show roster
- * data, never for a bare Edit render. The gathering mirrors the pre-migration
- * detail and edit handlers (groups.ts) so the tabs render the same data those
- * separate pages used to.
- */
+/** Each group tab reads only the fields that it shows. */
 
 import { listingMoneyTotals } from "#accounting/listing-money-totals.ts";
 import { emptyRange } from "#accounting/range.ts";
@@ -14,26 +6,30 @@ import { linePair } from "#booking/ticket-moves.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { getPairBookings } from "#db/attendees/ticket-lines.ts";
 import { categoryGroupLinks, getAdminCategories } from "#db/categories.ts";
-import { getListingsNotInGroup } from "#db/groups/candidates.ts";
+import { pageRows, readPage } from "#db/fill-together.ts";
+import { getGroupOverviewRows } from "#db/groups/candidates.ts";
 import {
-  type GroupSaleState,
-  getGroupSaleState,
-} from "#db/groups/sale-state.ts";
-import {
-  getGroupById,
-  getGroupPackagePrices,
+  getGroupPackagePricesByGroupIds,
   getListingsByGroupId,
+  groupListingsPart,
+  groupPackagePriceRows,
 } from "#db/groups.ts";
-import { getActiveHolidays } from "#db/holidays.ts";
-import { getGroupDayPrices } from "#db/listing-prices.ts";
+import { getGroupDayPrices, groupDayPricesPart } from "#db/listing-prices.ts";
 import { getAttendeesByListingIds } from "#db/listings/attendees.ts";
-import { loadAttendeeQuestionData } from "#db/questions/attendee-answers/reads.ts";
-import { settingsRead } from "#db/settings/read.ts";
 import {
-  getVisibleGroupMembers,
+  type AttendeeQuestionData,
+  answeredQuestionData,
+  getAttendeeAnswersBatch,
+} from "#db/questions/attendee-answers/reads.ts";
+import { getQuestionsWithListingIds } from "#db/questions/queries.ts";
+import { settingsRead } from "#db/settings/read.ts";
+import { requiredMapValue, unique } from "#fp";
+import {
+  buyerSeesMember,
   groupBookable,
 } from "#routes/public/group-liveness.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { sortListings } from "#shared/sort-listings.ts";
 import { GroupAttendeesPanel } from "#templates/admin/groups/attendees.tsx";
@@ -45,169 +41,142 @@ import { GroupOverviewPanel } from "#templates/admin/groups/overview.tsx";
 import { type Group, isPaidListing, type ListingWithCount } from "#types";
 import { loadItemImagesPanel } from "./item-images.ts";
 
-/** The group page's loaded row: the stored group plus the member sale state
- *  its Actions tab reads. The sale state is one aggregate query, so every tab
- *  gets it without decrypting a listing. */
-export type LoadedGroup = Group & { readonly saleState: GroupSaleState };
-
-export const loadGroupForPage = async (
-  id: number,
-): Promise<LoadedGroup | null> => {
-  const [group, saleState] = await Promise.all([
-    getGroupById(id),
-    getGroupSaleState(id),
-  ]);
-  return group === null ? null : { ...group, saleState };
-};
-
-/** Whether a group's roster has any paid attendee data to decrypt. A package
- * member can carry a `package_price` override while its own `unit_price` is 0,
- * so it is paid in practice. Treat any positive override as paid (alongside
- * the usual {@link isPaidListing} checks) so the roster decrypts payment
- * fields. */
-export const groupHasPaidListing = async (
-  group: Group,
-  listings: ListingWithCount[],
-): Promise<boolean> => {
-  if (listings.some(isPaidListing)) return true;
-  if (!group.isPackage) return false;
-  // Only a positive override charges money. A null (no override → base price,
-  // already covered above) or an explicit free (0) adds no revenue. Per-day
-  // overrides can make an otherwise-free customisable member paid the same way.
-  const rows = await getGroupPackagePrices(group.id);
-  if (rows.some((row) => (row.packagePrice ?? 0) > 0)) return true;
+/** A free member can have a positive package price. Keep those rows for the
+ * package capacity check, which also needs each member's quantity. */
+const groupPricing = async (group: Group, listings: ListingWithCount[]) => {
+  const hasPaidListing = listings.some(isPaidListing);
+  if (hasPaidListing || !group.isPackage || listings.length === 0) {
+    return { hasPaidListing, pricesByGroup: undefined };
+  }
+  const pricesByGroup = await getGroupPackagePricesByGroupIds([group.id]);
+  const rows = requiredMapValue(pricesByGroup, group.id);
+  if (rows.some((row) => (row.packagePrice ?? 0) > 0)) {
+    return { hasPaidListing: true, pricesByGroup };
+  }
   const dayRows = await getGroupDayPrices(group.id);
-  return [...dayRows.values()].some((byDay) =>
-    [...byDay.values()].some((price) => price > 0),
-  );
+  for (const byDay of dayRows.values()) {
+    for (const price of byDay.values()) {
+      if (price > 0) return { hasPaidListing: true, pricesByGroup };
+    }
+  }
+  return { hasPaidListing: false, pricesByGroup };
 };
 
-/** The group's sorted member listings, its decrypted attendees, the roster's
- * question data, and the paid-listing flag that gated the decrypt. It also
- * carries the active holidays used for sorting. The Overview and Attendees
- * tabs share this, and both read the roster. */
-const loadGroupRoster = async (group: Group) => {
-  const [listings, holidays] = await Promise.all([
-    getListingsByGroupId(group.id),
-    getActiveHolidays(),
+/** Only the roster shows free text, per-ticket answers and change marks.
+ * The overview counts choices once per customer, not once per line. */
+const groupQuestions = async (
+  listingIds: number[],
+  attendees: readonly { id: number }[],
+  privateKey?: CryptoKey,
+): Promise<AttendeeQuestionData | undefined> => {
+  if (attendees.length === 0) return;
+  const assigned = await getQuestionsWithListingIds(listingIds);
+  const { questions } = assigned;
+  if (questions.length === 0) return;
+  const attendeeIds = unique(attendees.map(({ id }) => id));
+  if (privateKey) {
+    return answeredQuestionData(() => Promise.resolve(assigned))(
+      listingIds,
+      attendeeIds,
+      privateKey,
+    );
+  }
+  const attendeeAnswerMap = questions.some(
+    (question) => question.answers.length > 0,
+  )
+    ? await getAttendeeAnswersBatch(attendeeIds, { texts: false })
+    : new Map<number, number[]>();
+  return { attendeeAnswerMap, questions };
+};
+
+/** A regular group still has a public page when its members sell out. */
+const overviewFlags = async (group: Group, listings: ListingWithCount[]) => {
+  const pricing = await groupPricing(group, listings);
+  const visible = listings.filter(
+    (member) => member.active && buyerSeesMember(group, member),
+  );
+  const shareable =
+    visible.length > 0 &&
+    (!group.isPackage ||
+      (await groupBookable(group, visible, pricing.pricesByGroup)));
+  return { hasPaidListing: pricing.hasPaidListing, shareable };
+};
+
+export const loadGroupOverviewPanel = async (
+  group: Group,
+  canViewLedger = false,
+): Promise<JSX.Element> => {
+  // Keep the session key check even though the counts need no personal data.
+  await requireRequestPrivateKey();
+  const includeChoices = !isReadOnly();
+  const { attendees, listings, candidates, holidays } =
+    await getGroupOverviewRows(group.id, includeChoices);
+  const listingIds = listings.map((listing) => listing.id);
+  const [flags, money, questionData] = await Promise.all([
+    overviewFlags(group, listings),
+    listingMoneyTotals(emptyRange, listingIds),
+    groupQuestions(listingIds, attendees),
   ]);
-  const sortedListings = sortListings(listings, holidays);
-  const listingIds = sortedListings.map((listing) => listing.id);
-  // Package-aware: an override-priced package charges via package_price even
-  // when its member listings are free. So this decides whether the roster
-  // decrypts payment fields AND whether the detail table shows the revenue row.
-  const hasPaidListing = await groupHasPaidListing(group, sortedListings);
-  const privateKey = await requireRequestPrivateKey();
-  // getAttendeesByListingIds resolves to [] for an empty id list, so no guard is
-  // needed — an empty group yields an empty roster.
-  const rawAttendees = await getAttendeesByListingIds(listingIds);
-  const attendees = await decryptAttendees(
-    rawAttendees,
-    privateKey,
-    hasPaidListing,
-  );
-  const questionData = await loadAttendeeQuestionData(
-    listingIds,
-    attendees.map((attendee) => attendee.id),
-    privateKey,
-  );
-  return {
+  return GroupOverviewPanel({
+    ...flags,
+    allowedDomain: getEffectiveDomain(),
     attendees,
-    hasPaidListing,
-    holidays,
-    listingIds,
-    listings: sortedListings,
-    questionData,
-  };
+    group,
+    ...(canViewLedger ? { ledgerHref: `/admin/ledger?group=${group.id}` } : {}),
+    listings: includeChoices ? sortListings(listings, holidays) : listings,
+    money,
+    ...(questionData !== undefined ? { questionData } : {}),
+    ungroupedListings: includeChoices
+      ? sortListings(candidates, holidays)
+      : candidates,
+  });
 };
 
-type GroupRoster = Awaited<ReturnType<typeof loadGroupRoster>>;
-
-/** The props both roster-reading tabs share: the display domain, the group, its
- * sorted listings, the decrypted attendees, and the optional question data.
- * Each tab spreads these and adds its own extras. */
-const rosterPanelProps = (group: Group, roster: GroupRoster) => ({
-  allowedDomain: getEffectiveDomain(),
-  attendees: roster.attendees,
-  group,
-  listings: roster.listings,
-  ...(roster.questionData !== undefined
-    ? { questionData: roster.questionData }
-    : {}),
-});
-
-/** Load the roster once, then hand it (with its group) to a panel builder. The
- * Overview and Attendees tabs share their roster fetch in this single place. */
-const rosterTab =
-  (
-    build: (
-      group: Group,
-      roster: GroupRoster,
-      canViewLedger: boolean,
-    ) => JSX.Element | Promise<JSX.Element>,
-  ) =>
-  async (group: Group, canViewLedger = false): Promise<JSX.Element> =>
-    build(group, await loadGroupRoster(group), canViewLedger);
-
-/** Build the Overview tab: the group detail table, the member-listings table,
- * and the add-listings membership form. */
-export const loadGroupOverviewPanel = rosterTab(
-  async (group, roster, canViewLedger) => {
-    // The add-listings form offers any listing not already in THIS group —
-    // membership is many-to-many, so a listing in another group can still join.
-    const [listingsNotInGroup, visibleMembers, money] = await Promise.all([
-      getListingsNotInGroup(group.id),
-      getVisibleGroupMembers(group),
-      listingMoneyTotals(emptyRange, roster.listingIds),
-    ]);
-    const ungroupedListings = sortListings(listingsNotInGroup, roster.holidays);
-    // Mirror exactly when the public /ticket/<group> page renders vs 404s so
-    // the admin never offers a dead share/QR/embed link. It 404s when the
-    // buyer-visible member list is empty and, for a package, when the bundle
-    // is not bookable. A regular group with merely sold-out members still
-    // renders.
-    const shareable =
-      visibleMembers.length > 0 &&
-      (!group.isPackage || (await groupBookable(group, visibleMembers)));
-    return GroupOverviewPanel({
-      ...rosterPanelProps(group, roster),
-      hasPaidListing: roster.hasPaidListing,
-      ...(canViewLedger
-        ? { ledgerHref: `/admin/ledger?group=${group.id}` }
-        : {}),
-      money,
-      shareable,
-      ungroupedListings,
-    });
-  },
-);
-
-/** Build the Attendees tab: one row per booking line across the group's
- * listings. */
-export const loadGroupAttendeesPanel = rosterTab(async (group, roster) =>
-  GroupAttendeesPanel({
-    ...rosterPanelProps(group, roster),
-    pairBookings: await getPairBookings(roster.attendees.map(linePair)),
+/** The booking rows set the roster order. The listings supply labels by id. */
+export const loadGroupAttendeesPanel = async (
+  group: Group,
+): Promise<JSX.Element> => {
+  const [privateKey, listings] = await Promise.all([
+    requireRequestPrivateKey(),
+    getListingsByGroupId(group.id),
+  ]);
+  const listingIds = listings.map((listing) => listing.id);
+  const rawAttendees = await getAttendeesByListingIds(listingIds);
+  const hasPaidListing =
+    rawAttendees.length > 0 &&
+    (await groupPricing(group, listings)).hasPaidListing;
+  const [attendees, questionData, pairBookings] = await Promise.all([
+    decryptAttendees(rawAttendees, privateKey, hasPaidListing),
+    groupQuestions(listingIds, rawAttendees, privateKey),
+    getPairBookings(rawAttendees.map(linePair)),
+  ]);
+  return GroupAttendeesPanel({
+    allowedDomain: getEffectiveDomain(),
+    attendees,
+    group,
+    listings,
+    pairBookings,
     phonePrefix: settingsRead.phonePrefix,
-  }),
-);
+    ...(questionData !== undefined ? { questionData } : {}),
+  });
+};
 
-/** Build the Edit tab: the group form with the per-listing package-price table
- * pre-filled from the group's current overrides. A null price renders blank
- * (no override). An explicit 0 renders as 0 (free in the package). */
+/** A null price leaves the box blank. Zero means free in this package. */
 export const loadGroupEditPanel = async (
   group: Group,
 ): Promise<JSX.Element> => {
   const categoriesEnabled = settingsRead.features.categories;
-  const [listings, rows, dayPrices, categories, selectedCategoryIds] =
+  const [{ listings, rows, dayPrices }, categories, selectedCategoryIds] =
     await Promise.all([
-      getListingsByGroupId(group.id),
-      getGroupPackagePrices(group.id),
-      getGroupDayPrices(group.id),
-      categoriesEnabled ? getAdminCategories() : Promise.resolve(undefined),
+      readPage({
+        dayPrices: groupDayPricesPart(group.id),
+        listings: groupListingsPart(group.id),
+        rows: pageRows(groupPackagePriceRows([group.id])),
+      }),
+      categoriesEnabled ? getAdminCategories() : undefined,
       categoriesEnabled
         ? categoryGroupLinks.categoryIdsForItem(group.id)
-        : Promise.resolve(undefined),
+        : undefined,
     ]);
   const members: PackageMemberValues = new Map(
     rows.map((row) => [

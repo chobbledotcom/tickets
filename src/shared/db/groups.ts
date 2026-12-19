@@ -34,7 +34,13 @@ import { among, equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { generateUniqueEntitySlug, slugTakenIn } from "#db/slug-registry.ts";
-import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  sqlList,
+  typedSql,
+} from "#db/sql.ts";
 import { sluggedRowCache } from "#db/table-cache.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
 import {
@@ -118,20 +124,31 @@ export const isGroupSlugTaken = slugTakenIn("groups");
 export const generateUniqueGroupSlug = (): Promise<SlugWithIndex<BlindIndex>> =>
   generateUniqueEntitySlug(isGroupSlugTaken);
 
+type GroupListingRow = ListingRecordRow & { group_ids: string };
+
+const groupListingRows = (groupIds: readonly number[], activeOnly: boolean) =>
+  typedSql<RowsStatement<GroupListingRow>>(
+    listingReader.statement({
+      order: "created_desc",
+      where: { activeOnly, inGroups: [...groupIds] },
+    }),
+  );
+
+/** A single group's pages need no index of members by group. */
+export const groupListingsPart = (groupId: number) =>
+  projectPageRows(
+    groupListingRows([groupId], false),
+    mapParallel(decryptListingWithCount),
+  );
+
 /** Load members of several groups in one batched query, keyed by group id. */
 export const getListingsByGroupIds = async (
   groupIds: readonly number[],
   activeOnly = false,
 ): Promise<Map<number, ListingWithCount[]>> => {
   if (groupIds.length === 0) return new Map();
-  type GroupListingRow = ListingRecordRow & { group_ids: string };
   type ListingGroups = { groupIds: number[]; member: ListingWithCount };
-  const rows = await queryAll<GroupListingRow>(
-    listingReader.statement({
-      order: "created_desc",
-      where: { activeOnly, inGroups: [...groupIds] },
-    }),
-  );
+  const rows = await queryAll(groupListingRows(groupIds, activeOnly));
   const listingsWithGroups: ListingGroups[] = await mapParallel(
     async (row: GroupListingRow): Promise<ListingGroups> => ({
       groupIds: groupIdsJson.read(
@@ -298,6 +315,16 @@ export const loadPackageMemberPricingByGroupIds = async (
   );
 };
 
+export const groupPackagePriceRows = (groupIds: readonly number[]) =>
+  typedSql<RowsStatement<GroupListing>>(
+    sql`SELECT groupListing.group_id AS groupId, groupListing.listing_id AS listingId,
+            ${groupFlatPriceSubquery(sql`groupListing.group_id`)},
+            groupListing.quantity
+       FROM group_listings AS groupListing
+      WHERE groupListing.group_id IN (${sqlList(groupIds)})
+   ORDER BY groupListing.listing_id ASC`,
+  );
+
 /** Load package membership rows for several groups in one query. */
 export const getGroupPackagePricesByGroupIds = async (
   groupIds: number[],
@@ -305,14 +332,7 @@ export const getGroupPackagePricesByGroupIds = async (
   groupIds.length === 0
     ? new Map()
     : Map.groupBy(
-        await queryAll<GroupListing>(
-          sql`SELECT groupListing.group_id AS groupId, groupListing.listing_id AS listingId,
-            ${groupFlatPriceSubquery(sql`groupListing.group_id`)},
-            groupListing.quantity
-       FROM group_listings AS groupListing
-      WHERE groupListing.group_id IN (${sqlList(groupIds)})
-   ORDER BY groupListing.listing_id ASC`,
-        ),
+        await queryAll(groupPackagePriceRows(groupIds)),
         (row) => row.groupId,
       );
 

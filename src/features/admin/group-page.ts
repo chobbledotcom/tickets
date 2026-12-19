@@ -1,11 +1,16 @@
 /**
  * The tabbed /admin/groups/:id entity page. The banner holds the group's
- * notes, so a note never hides behind one tab. Overview is staff-only because
- * it decrypts attendee PII. Content editors reach Edit, Images, and the safe
+ * notes, so a note never hides behind one tab. Staff can see the Overview
+ * and Attendees tabs. Content editors reach Edit, Images, and the safe
  * entries on Actions. Sub-action POST handlers keep their own routes in
  * group-actions.ts, so this file owns only the GET surface.
  */
 
+import {
+  type GroupSaleState,
+  getGroupSaleState,
+} from "#db/groups/sale-state.ts";
+import { getGroupById } from "#db/groups.ts";
 import {
   type ActionDef,
   defineEntityPage,
@@ -14,6 +19,9 @@ import {
 } from "#routes/admin/entity-pages.ts";
 import { panelTab, writeFormTab } from "#routes/admin/entity-write-tab.ts";
 import type { AuthSession } from "#routes/auth.ts";
+import { adminDestinationAllowed } from "#shared/admin-surface.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import {
   CONTENT_ADMIN_LEVELS,
@@ -24,13 +32,16 @@ import {
 } from "#types";
 import { groupNoteFeature } from "./catalog-notes.ts";
 import {
-  type LoadedGroup,
   loadGroupAttendeesPanel,
   loadGroupEditPanel,
-  loadGroupForPage,
   loadGroupImagesPanel,
   loadGroupOverviewPanel,
 } from "./group-page-data.ts";
+
+type LoadedGroup = Group & { readonly saleState?: GroupSaleState };
+
+const saleStateOf = (group: LoadedGroup) =>
+  requireValue(group.saleState, "Group actions need the member sale state");
 
 /** Gate tabs that expose attendee PII or staff operations. */
 const staffOnly = (_group: Group, session: AuthSession): boolean =>
@@ -64,7 +75,7 @@ const GROUP_ACTIONS: readonly ActionDef<LoadedGroup>[] = [
     destination: "groupDeactivate",
     icon: "x",
     labelKey: "group_actions.action_deactivate_group",
-    visible: (group) => group.saleState.activeCount > 0,
+    visible: (group) => saleStateOf(group).activeCount > 0,
   },
   {
     descriptionKey: "group_actions.action_reactivate_group_desc",
@@ -73,8 +84,10 @@ const GROUP_ACTIONS: readonly ActionDef<LoadedGroup>[] = [
     destination: "groupReactivate",
     icon: "rotate-ccw",
     labelKey: "group_actions.action_reactivate_group",
-    visible: (group) =>
-      group.saleState.activeCount === 0 && group.saleState.listingCount > 0,
+    visible: (group) => {
+      const { activeCount, listingCount } = saleStateOf(group);
+      return activeCount === 0 && listingCount > 0;
+    },
   },
   {
     danger: true,
@@ -97,7 +110,19 @@ const imagesVisible = (): boolean => isStorageEnabled();
 const actionsTab = (): TabDef<LoadedGroup> => ({
   labelKey: "entity.tab.actions",
   sections: [
-    { actions: GROUP_ACTIONS, kind: "actions", titleKey: "entity.tab.actions" },
+    {
+      actions: GROUP_ACTIONS,
+      kind: "actions",
+      prepare: async (group, { session }) =>
+        adminDestinationAllowed(
+          "groupDeactivate",
+          session.adminLevel,
+          isReadOnly(),
+        )
+          ? { ...group, saleState: await getGroupSaleState(group.id) }
+          : group,
+      titleKey: "entity.tab.actions",
+    },
   ],
   slug: "actions",
   visible: (_group, session) => isContentRole(session.adminLevel),
@@ -109,7 +134,7 @@ export const groupPage: EntityPage<LoadedGroup> = defineEntityPage<LoadedGroup>(
     audience: CONTENT_ADMIN_LEVELS,
     banner: groupNoteFeature.page.banner,
     destination: "group",
-    load: loadGroupForPage,
+    load: getGroupById,
     proseExtra: groupNoteFeature.page.noteLinkFor((group) => group),
     tabs: [
       panelTab<LoadedGroup>(
