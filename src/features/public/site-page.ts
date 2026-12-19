@@ -15,7 +15,6 @@ import { settingsRead } from "#db/settings/read.ts";
 import { getSitePageBySlugIndex } from "#db/site-pages.ts";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";
 import { createRouter, defineRoutes } from "#routes/router.ts";
-import type { ReviewItemLinkType } from "#shared/item-links/target.ts";
 import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
@@ -40,7 +39,7 @@ type ContentPageRender<T> = (
 
 type ContentPage<T> = {
   find: (index: BlindIndex) => Promise<T | null>;
-  kind: ReviewItemLinkType;
+  kind: "news" | "page";
   navTargetFor: (item: T) => Parameters<typeof publicNavProps>[0];
   render: ContentPageRender<T>;
   noindexWhen?: (item: T) => boolean;
@@ -66,8 +65,8 @@ export const publicSlugRoute = <
       (pageReads) =>
         publicNavProps(navTargetFor(item), {
           content: item.content,
-          onNewsPage: kind === "news",
           pageReads,
+          section: kind,
         }),
     );
     return { item, ...media };

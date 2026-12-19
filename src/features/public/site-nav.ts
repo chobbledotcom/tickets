@@ -242,8 +242,20 @@ const categorySource = (
   return fresh && activeCategoryId === undefined ? "roots" : "tree";
 };
 
-const pageMenuReads = (current: TargetKey | null) =>
-  current === null ? [rootPages.read] : [sitePagesNavRead, allPageItemsRead];
+type MenuSection = "news" | "reviews" | "page";
+
+/** A news or reviews page already knows that its section has content. */
+const pageMenuReads = (
+  current: TargetKey | null,
+  section: MenuSection | undefined,
+  showReviews: boolean,
+) => [
+  ...(section === "news" ? [] : [newsExistenceRead]),
+  ...(showReviews && section !== "reviews" ? [reviewsExistenceRead] : []),
+  ...(current === null
+    ? [rootPages.read]
+    : [sitePagesNavRead, allPageItemsRead]),
+];
 
 /** The full prop set {@link PublicNav} renders: the settings-driven page
  * flags, the news flag (see {@link hasNewsPosts}), the category links, and the
@@ -253,13 +265,13 @@ export const publicNavProps = async (
   {
     activeCategoryId,
     content,
-    onNewsPage = false,
     pageReads = [],
+    section,
   }: {
     activeCategoryId?: number;
     content?: string | null;
-    onNewsPage?: boolean;
     pageReads?: FillableRead[];
+    section?: MenuSection;
   } = {},
 ): Promise<PublicNavProps> => {
   const mode = effectivePublicListingsMode(
@@ -274,9 +286,7 @@ export const publicNavProps = async (
   const [, categories] = await Promise.all([
     fillTogether([
       ...pageReads,
-      ...(onNewsPage ? [] : [newsExistenceRead]),
-      ...(showReviews ? [reviewsExistenceRead] : []),
-      ...pageMenuReads(current),
+      ...pageMenuReads(current, section, showReviews),
       ...(source === "roots" ? [rootCategories.read] : []),
       ...(fresh && texts ? pageImageReads(texts) : []),
     ]),
@@ -285,8 +295,8 @@ export const publicNavProps = async (
   ]);
   return {
     ...navFlags(),
-    hasNews: onNewsPage || (await hasNewsPosts()),
-    hasReviews: showReviews && (await hasReviews()),
+    hasNews: section === "news" || (await hasNewsPosts()),
+    hasReviews: showReviews && (section === "reviews" || (await hasReviews())),
     listingsNav: await loadPublicListingsNav(
       mode,
       activeCategoryId,
