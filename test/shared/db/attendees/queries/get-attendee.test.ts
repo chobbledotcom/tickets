@@ -2,8 +2,8 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getAttendeePiiBlobsForListings } from "#db/attendees/pii.ts";
 import {
+  attendeeLinksPart,
   getAttendeeBookingRowsRaw,
-  getAttendeeKindsByIds,
   getAttendeeOrNull,
   getAttendeesByIds,
   getFirstBooking,
@@ -16,6 +16,7 @@ import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createListingPair } from "#test-utils/db-helpers/listing-pair.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { postListingSale } from "#test-utils/ledger.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 describeWithEnv("db > attendees > getAttendeeOrNull", { db: true }, () => {
   it("returns null for missing attendee", async () => {
@@ -128,7 +129,7 @@ describeWithEnv("db > attendees > raw lookups", { db: true }, () => {
     expect(blobs.length).toBe(1);
   });
 
-  it("getAttendeeKindsByIds maps each id to its stored kind", async () => {
+  it("links the name and kind of each attendee that still exists", async () => {
     const listing = await createTestListing();
     const created = await createTestAttendee(
       listing.id,
@@ -137,8 +138,12 @@ describeWithEnv("db > attendees > raw lookups", { db: true }, () => {
       "kind-lookup@example.com",
     );
 
-    const kinds = await getAttendeeKindsByIds([created.id]);
-    expect(kinds.get(created.id)).toBe("attendee");
-    expect(await getAttendeeKindsByIds([])).toEqual(new Map());
+    const links = await readTestPart(
+      attendeeLinksPart([created.id, created.id + 1], getTestPrivateKey),
+    );
+    expect(links).toEqual({
+      kinds: new Map([[created.id, "attendee"]]),
+      names: new Map([[created.id, "Kind Lookup"]]),
+    });
   });
 });

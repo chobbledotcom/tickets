@@ -10,18 +10,22 @@ import {
   getAllActivityLog,
   logActivity,
 } from "#db/activity-log.ts";
-import { countAttendeesWithPendingFlags } from "#db/attendees/notification-flags.ts";
+import { pendingNotificationsPart } from "#db/attendees/notification-flags.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
-import { getNewestAttendeesRaw } from "#db/attendees/queries.ts";
-import { getUpcomingServicingEvents } from "#db/attendees/servicing.ts";
+import { newestAttendeesPart } from "#db/attendees/queries.ts";
+import { upcomingServicingPart } from "#db/attendees/servicing.ts";
 import { getActiveListingStats } from "#db/attendees/stats.ts";
-import { getSelectedAttributesForListings } from "#db/attributes.ts";
-import { getAllGroupNames } from "#db/groups.ts";
-import { getActiveHolidays } from "#db/holidays.ts";
-import { getNonStandaloneChildIds } from "#db/listing-parents.ts";
+import {
+  type ListingAttributesById,
+  listingAttributes,
+} from "#db/attributes.ts";
+import { readPage } from "#db/fill-together.ts";
+import { groupNamesPart } from "#db/groups.ts";
+import { activeHolidaysPart } from "#db/holidays.ts";
+import { nonStandaloneChildIdsPart } from "#db/listing-parents.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
-import { compact, filter, unique } from "#fp";
+import { compact, mapNotNullish, unique } from "#fp";
 import { t } from "#i18n";
 import {
   csvResponse,
@@ -53,11 +57,7 @@ import {
   listingTypeFromRequest,
 } from "#shared/listing-filter.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import {
-  groupMemberIds,
-  loadSortedListings,
-  sortListings,
-} from "#shared/sort-listings.ts";
+import { groupMemberIds, sortListings } from "#shared/sort-listings.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import {
   type ActivityLogRefs,
@@ -86,17 +86,12 @@ export const loginResponse = async (
 
 const NEWEST_ATTENDEES_LIMIT = 10;
 
-const loadListingAttributeFilterContext = async (
+const listingAttributeFilterContext = (
   request: Request,
-  filterSource: ListingWithCount[],
-): Promise<ListingAttributeFilterView> => {
-  const attributesByListing = await getSelectedAttributesForListings(
-    filterSource.map((listing) => listing.id),
-  );
-  const attributeFilters = attributeFilterGroupsFor(
-    filterSource.map((listing) => listing.id),
-    attributesByListing,
-  );
+  ids: number[],
+  attributesByListing: ListingAttributesById,
+): ListingAttributeFilterView => {
+  const attributeFilters = attributeFilterGroupsFor(ids, attributesByListing);
   return {
     activeAttributeFilters: selectedAttributeFiltersFromRequest(
       request,
@@ -107,28 +102,6 @@ const loadListingAttributeFilterContext = async (
   };
 };
 
-/** What both dashboards show: the listings in order, the holidays that set
- * the order, the newest attendees, and the count of unsent notifications. */
-const loadDashboardBase = async () => {
-  const [listings, holidays, newestRaw, privateKey, pendingNotifications] =
-    await Promise.all([
-      getAllListings(),
-      getActiveHolidays(),
-      getNewestAttendeesRaw(NEWEST_ATTENDEES_LIMIT),
-      requireRequestPrivateKey(),
-      countAttendeesWithPendingFlags(),
-    ]);
-  return {
-    holidays,
-    newestAttendees: await decryptAttendees(newestRaw, privateKey),
-    pendingNotifications,
-    privateKey,
-    sortedListings: sortListings(listings, holidays),
-  };
-};
-
-type DashboardBase = Awaited<ReturnType<typeof loadDashboardBase>>;
-
 const keepListingsInGroup = (
   listings: readonly ListingWithCount[],
   memberIds: ReadonlySet<number>,
@@ -136,38 +109,42 @@ const keepListingsInGroup = (
   listings.filter((listing) => memberIds.has(listing.id));
 
 const fullDashboard = async (
-  base: DashboardBase,
   session: AdminSession,
   request: Request,
 ): Promise<Response> => {
   const { error: imageError, success: successMessage } = getFlash();
-  const { sortedListings, privateKey } = base;
-  const stats = await getActiveListingStats(sortedListings);
-  const activeType = listingTypeFromRequest(request);
-  const activeListings = filter((listing: ListingWithCount) => listing.active)(
-    sortedListings,
-  );
-  const [upcomingServicingEvents, attributeContext] = await Promise.all([
-    getUpcomingServicingEvents(privateKey, todayInTz(settings.timezone)),
-    loadListingAttributeFilterContext(request, activeListings),
+  const [listings, privateKey] = await Promise.all([
+    getAllListings(),
+    requireRequestPrivateKey(),
   ]);
+  const activeIds = mapNotNullish((listing: ListingWithCount) =>
+    listing.active ? listing.id : null,
+  )(listings);
+  const { attributes, holidays, newest, pending, upcoming } = await readPage({
+    attributes: listingAttributes(activeIds),
+    holidays: activeHolidaysPart(),
+    newest: newestAttendeesPart(NEWEST_ATTENDEES_LIMIT),
+    pending: pendingNotificationsPart(),
+    upcoming: upcomingServicingPart(privateKey, todayInTz(settings.timezone)),
+  });
+  const sortedListings = sortListings(listings, holidays);
   return htmlResponse(
     adminDashboardPage(
       sortedListings,
       session,
       imageError,
-      base.newestAttendees,
+      await decryptAttendees(newest, privateKey),
       successMessage,
-      stats,
+      getActiveListingStats(sortedListings),
       settings.listingColumnLayout,
-      activeType,
-      base.holidays,
-      upcomingServicingEvents,
-      attributeContext,
+      listingTypeFromRequest(request),
+      holidays,
+      upcoming,
+      listingAttributeFilterContext(request, activeIds, attributes),
       // The welcome steps are the owner's alone. Managers share the page
       // without them.
       session.adminLevel === "owner" && settings.welcomeEnabled,
-      base.pendingNotifications,
+      pending,
     ),
   );
 };
@@ -183,36 +160,44 @@ const handleAdminGet = (request: Request): Promise<Response> =>
       if (adminLandingPath(session.adminLevel) !== "/admin") {
         return redirectResponse(adminLandingPath(session.adminLevel));
       }
-      const base = await loadDashboardBase();
-      return fullDashboard(base, session, request);
+      return fullDashboard(session, request);
     },
     () => loginResponse(request),
   );
+
+/** The attribute filters span the full catalogue, even for one group.
+ * Only the page needs the sale rules for the multi-booking builder. */
+const listingIndex = async (request: Request, forPage: boolean) => {
+  const all = await getAllListings();
+  const ids = all.map((listing) => listing.id);
+  const { attributes, holidays, names, unbookableIds } = await readPage({
+    attributes: listingAttributes(ids),
+    holidays: activeHolidaysPart(),
+    names: groupNamesPart(),
+    unbookableIds: nonStandaloneChildIdsPart(forPage ? ids : []),
+  });
+  const groups = groupScopeOptions(names);
+  const groupId = groupIdFromRequest(request, groups);
+  const listings = sortListings(all, holidays);
+  const memberIds = groupId === null ? null : await groupMemberIds(groupId);
+  return {
+    attributeContext: listingAttributeFilterContext(request, ids, attributes),
+    groupId,
+    groups,
+    names,
+    shownListings:
+      memberIds === null ? listings : keepListingsInGroup(listings, memberIds),
+    unbookableIds,
+  };
+};
 
 /** Editors land on this page, so it is gated to content roles (staff +
  * editor). The template renders role-aware columns and links, so editors see
  * no financials or forbidden detail links. */
 const handleAdminListingsGet: TypedRouteHandler<"GET /admin/listings"> =
   contentPage(async (session, request) => {
-    const groups = groupScopeOptions(await getAllGroupNames());
-    const groupId = groupIdFromRequest(request, groups);
-    const [memberIds, { listings }] = await Promise.all([
-      groupId === null ? null : groupMemberIds(groupId),
-      loadSortedListings(),
-    ]);
-    // One membership read narrows the whole page: the tables, the deactivated
-    // section, and the multi-booking builder all start from this list.
-    const shownListings =
-      memberIds === null ? listings : keepListingsInGroup(listings, memberIds);
-    // The attribute filter context stays on the full set, so a bar recognises
-    // an attribute that only exists outside the chosen group. The type filter
-    // makes the same choice today.
-    // The multi-booking builder offers only listings with a standalone
-    // booking page. A `bookable_alone` child keeps its own page, so it stays.
-    const [attributeContext, unbookableIds] = await Promise.all([
-      loadListingAttributeFilterContext(request, listings),
-      getNonStandaloneChildIds(listings.map((listing) => listing.id)),
-    ]);
+    const { attributeContext, groupId, groups, shownListings, unbookableIds } =
+      await listingIndex(request, true);
     return adminListingsPage(
       shownListings,
       session,
@@ -234,18 +219,13 @@ const handleListingsCsvExport: TypedRouteHandler<"GET /admin/listings/csv"> = (
   request,
 ) =>
   pageGuardFor(adminDestinationAt("/admin/listings/csv"))(request, async () => {
-    const groupNames = await getAllGroupNames();
-    const groups = groupScopeOptions(groupNames);
-    const groupId = groupIdFromRequest(request, groups);
-    const memberIds = groupId === null ? null : await groupMemberIds(groupId);
-    const { listings: allListings } = await loadSortedListings();
-    const inGroupListings =
-      memberIds === null
-        ? allListings
-        : keepListingsInGroup(allListings, memberIds);
+    const {
+      attributeContext: { activeAttributeFilters, attributesByListing },
+      groupId,
+      names: groupNames,
+      shownListings: inGroupListings,
+    } = await listingIndex(request, false);
     const type = listingTypeFromRequest(request);
-    const { activeAttributeFilters, attributesByListing } =
-      await loadListingAttributeFilterContext(request, allListings);
     const filteredListings = filterByAttributes(
       activeAttributeFilters,
       attributesByListing,

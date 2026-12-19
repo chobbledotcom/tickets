@@ -2,6 +2,7 @@
 
 import type { ResultSet } from "@libsql/client";
 import { queryAll, queryBatch, resultRows } from "#db/client.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import type { Read, RowsStatement, SqlStatement } from "#db/sql.ts";
 import { identity, mapParallel } from "#fp";
 import { stateCell } from "#shared/fp-cells.ts";
@@ -10,6 +11,8 @@ import { requireValue } from "#shared/required-value.ts";
 /** One cached read that can take its answer from a shared batch. */
 export type FillableRead = {
   readonly statement: SqlStatement;
+  /** A cache refill after a write must not read a stale replica. */
+  readonly needsPrimary?: (() => boolean) | undefined;
   readonly run: () => Promise<void>;
   /** Put this answer into the read's request cache. */
   readonly prime: (result: ResultSet) => void;
@@ -19,7 +22,9 @@ export type FillableRead = {
 export const fillRows = <Row>(
   statement: Read<Row>,
   prime: (rows: Row[]) => void,
+  needsPrimary?: () => boolean,
 ): FillableRead => ({
+  needsPrimary,
   prime: (result) => prime(resultRows<Row>(result)),
   run: async () => prime(await queryAll<Row>(statement)),
   statement,
@@ -64,8 +69,12 @@ export const readPage = async <Parts extends Record<string, PagePart<unknown>>>(
 ): Promise<PageValues<Parts>> => {
   const entries = Object.entries(parts);
   const reads = entries.flatMap(([, part]) => part.reads);
+  const batch = prime.length ? [...prime, ...reads] : reads;
+  const fill = () => fillTogether(batch);
   await Promise.all([
-    fillTogether(prime.length ? [...prime, ...reads] : reads),
+    batch.some((read) => read.needsPrimary?.())
+      ? runWithPrimaryReads(fill)
+      : fill(),
     ...entries.map(([, part]) => part.alongside),
   ]);
   const values = await mapParallel(pageValue)(entries);
