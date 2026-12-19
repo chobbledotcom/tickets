@@ -6,13 +6,10 @@ import {
 import { getQuestionBookings } from "#db/questions/attendee-answers/bookings.ts";
 import { getQuestionWithAnswers } from "#db/questions/queries.ts";
 import { requiredMapValue } from "#fp";
-import { t } from "#i18n";
-import { answerWrites } from "#routes/admin/settings/questions/answers.ts";
+import { answerCrud } from "#routes/admin/settings/questions/answers.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
-import { maxLengthError } from "#shared/forms/text-cap.ts";
-import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { QUESTION_FIELDS } from "#shared/records/question-fields.ts";
 import { questionRecord } from "#shared/records/questions.ts";
 import { recordTextChild } from "#shared/rest/child-surface.ts";
@@ -27,10 +24,6 @@ import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 // DELETE /api/admin/questions/:questionId and
 // DELETE /api/admin/questions/:questionId/answers/:answerId take the shared
 // DeleteBody the crud-parsers module exports.
-
-/** The answer write's text cap, with the form's own words. */
-const answerTextError = (text: string): string | null =>
-  maxLengthError(t("questions.answer_label"), MAX_INPUT_LENGTH, text);
 
 /** Every answer row the API answers with carries its selection total, the
  *  "Times selected" count the question page shows. The JSON API sends each
@@ -87,12 +80,7 @@ const handleQuestionBookings: RouteHandlerFn = (request, params) =>
 
 export const questionApiRoutes = recordApi(questionRecord, {
   childHandlers: {
-    answers: recordTextChild(questionRecord, "answers", {
-      childLabel: "Answer",
-      confirmLabel: "Answer text",
-      validateText: answerTextError,
-      writes: answerWrites,
-    }),
+    answers: recordTextChild(questionRecord, "answers", answerCrud),
   },
   customHandlers: { bookings: handleQuestionBookings },
   hydrate: hydrateAnswerStats,

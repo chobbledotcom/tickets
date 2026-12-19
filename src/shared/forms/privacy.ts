@@ -103,6 +103,7 @@ export const getPrivacyEraseForm = defineFieldsForm(
           t("privacy.erase.error_identifier"),
         ),
         hint: t("privacy.erase.identifier_hint"),
+        lookup: true,
       },
       strictSelect(
         "contactType",

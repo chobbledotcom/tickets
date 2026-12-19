@@ -44,7 +44,7 @@ import { answerTextForm } from "./forms.ts";
 
 /** Add, update/rename, and delete one answer with activity logs. Shared by
  *  the HTML routes and the JSON API routes. */
-export const answerWrites = orderedTextChildWrites({
+const answerWrites = orderedTextChildWrites({
   deleteRow: deleteAnswer,
   loadForAdd: primaryFieldsByIdOrNull(tables.questions, "id", "displayType"),
   noun: "Answer",
@@ -66,7 +66,7 @@ const answerTriggerModifiers = async (): Promise<NamedRecord[]> =>
     .filter((m) => m.trigger === "answer")
     .map((m) => ({ id: m.id, name: m.name }));
 
-const answerCrud = orderedTextChildRoutes({
+export const answerCrud = orderedTextChildRoutes({
   childrenOf: (question) => question.answers,
   form: answerTextForm,
   list: ORDERED_LISTS.answer,
@@ -98,7 +98,6 @@ const answerCrud = orderedTextChildRoutes({
       text,
     });
   },
-  order: answersOrder,
   renderDelete: adminAnswerDeletePage,
   renderEdit: async (question, answer, session, error) => {
     const [aggregateRecalculation, modifiers, modifierId] = await Promise.all([

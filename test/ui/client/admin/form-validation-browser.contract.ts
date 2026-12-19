@@ -4,6 +4,7 @@ import { describeWithBrowser } from "#test-utils/browser-contract.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { createTestInvite } from "#test-utils/db-helpers/misc.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
 describeWithBrowser("admin form controls", { db: true }, (contract) => {
@@ -12,18 +13,21 @@ describeWithBrowser("admin form controls", { db: true }, (contract) => {
     await createTestListing({
       date: "2026-03-02T18:00",
       groupId: group.id,
-      name: "Summer - Fair",
+      name: "Summer  - Fair",
     });
     await contract.withPage(async (page) => {
       await page.goto(`/admin/groups/${group.id}/duplicate`);
       const field = (name: string) => page.locator(`input[name="${name}"]`);
       const date = page.locator("[data-preview-new-date]");
+      expect(
+        await page.locator("[data-preview-original-name]").innerText(),
+      ).toBe("Summer  - Fair");
       // single-assignment-ignore: Playwright fills the browser controls.
-      await field("nameFind").fill(" - ");
+      await field("nameFind").fill("  - ");
       // single-assignment-ignore: Playwright fills the browser controls.
-      await field("nameReplace").fill(": ");
+      await field("nameReplace").fill(":  ");
       expect(await page.locator("[data-preview-new-name]").innerText()).toBe(
-        "Summer: Fair",
+        "Summer:  Fair",
       );
       // single-assignment-ignore: Playwright fills the browser controls.
       await field("dateFind").fill("2026-03-02");
@@ -31,6 +35,31 @@ describeWithBrowser("admin form controls", { db: true }, (contract) => {
       // single-assignment-ignore: Playwright fills the browser controls.
       await field("dateReplace").fill("2026-03-09");
       expect(await date.innerText()).toBe("2026-03-09 18:00");
+    });
+  });
+
+  it("keeps the chosen password while the invitee corrects a short confirmation", async () => {
+    const { inviteCode } = await createTestInvite("joiner");
+    await contract.withPage(async (page) => {
+      await page.goto(`/join/${inviteCode}`);
+      const password = page.locator('input[name="password"]');
+      const confirm = page.locator('input[name="passwordConfirm"]');
+      const submit = page.locator(
+        'form[action^="/join/"] button[type="submit"]',
+      );
+      // single-assignment-ignore: Playwright fills the browser controls.
+      await password.fill("abcdefgh");
+      // single-assignment-ignore: Playwright fills the browser controls.
+      await confirm.fill("abcdefg");
+      await submit.click();
+      expect(await password.inputValue()).toBe("abcdefgh");
+      expect(
+        await page.locator('input[name="passwordConfirm"]:invalid').count(),
+      ).toBe(1);
+      // single-assignment-ignore: Playwright fills the browser controls.
+      await confirm.fill("abcdefgh");
+      await submit.click();
+      await page.waitForURL((url) => url.pathname === "/join/complete");
     });
   });
 

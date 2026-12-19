@@ -64,17 +64,15 @@ const checkCap = (
     ? null
     : maxLengthError(field.label, max, value);
 
-/** Settings also mask passwords and check each number in field order. */
-export const formFieldError = fieldChecks((form, field) => {
-  const value = form.getString(field.name);
-  const masked = field.type === "password" || field.secret === true;
-  return (
-    checkCap(field, effectiveMaxLength(field), value, masked) ??
-    (field.type === "number" && value
-      ? numberError(field, Number(value))
-      : null)
-  );
-});
+/** The settings forms with their own parsers also mask password boxes. */
+export const formFieldError = fieldChecks((form, field) =>
+  checkCap(
+    field,
+    effectiveMaxLength(field),
+    form.getString(field.name),
+    field.type === "password" || field.secret === true,
+  ),
+);
 
 /** A custom rule runs before the length check on its own box. */
 export const formCapError = fieldChecks((form, field) => {

@@ -4,7 +4,7 @@
  * attribute record.
  */
 
-import { attributeOptionWrites } from "#routes/admin/settings/attributes.ts";
+import { optionCrud } from "#routes/admin/settings/attributes.ts";
 import type { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
 import { ATTRIBUTE_FIELDS } from "#shared/records/attribute-fields.ts";
@@ -29,11 +29,7 @@ const attributeInputs = bodyMappers(ATTRIBUTE_FIELDS);
 
 export const attributeApiRoutes = recordApi(attributeRecord, {
   childHandlers: {
-    options: recordTextChild(attributeRecord, "options", {
-      childLabel: "Attribute option",
-      confirmLabel: "Option text",
-      writes: attributeOptionWrites,
-    }),
+    options: recordTextChild(attributeRecord, "options", optionCrud),
   },
   // The record API renames only the top-level keys. The row came from an
   // AttributeWithOptions, so its options are attribute option rows.

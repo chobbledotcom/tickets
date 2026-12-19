@@ -55,20 +55,14 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
         "Confirm password",
         "Minimum 8 characters",
       ]);
-      const password = inputNamed(joinHtml, "password");
-      expectIncludesAll(password, [
-        'minlength="8"',
-        'maxlength="250"',
-        'autocomplete="new-password"',
-        "required",
-      ]);
-      const confirm = inputNamed(joinHtml, "passwordConfirm");
-      expectIncludesAll(confirm, [
-        'maxlength="250"',
-        'autocomplete="new-password"',
-        "required",
-      ]);
-      expect(confirm).not.toContain("minlength");
+      for (const name of ["password", "passwordConfirm"]) {
+        expectIncludesAll(inputNamed(joinHtml, name), [
+          'minlength="8"',
+          'maxlength="250"',
+          'autocomplete="new-password"',
+          "required",
+        ]);
+      }
     });
 
     it("GET /join/complete shows confirmation page", async () => {

@@ -25,9 +25,9 @@ describeWithBrowser("email settings", { db: true }, (contract) => {
       expect(await key.inputValue()).toBe(MASK_SENTINEL);
       expect(await sender.inputValue()).toBe("tickets@example.com");
 
-      await provider.selectOption("");
       // single-assignment-ignore: Playwright types in a form field.
       await sender.fill("not-an-email");
+      await provider.selectOption("");
       await save.click();
       await page
         .getByText(t("success.email_provider_disabled"))
@@ -41,14 +41,25 @@ describeWithBrowser("email settings", { db: true }, (contract) => {
       );
       expect(await testForm.count()).toBe(0);
 
+      // single-assignment-ignore: Playwright types in a form field.
+      await sender.fill("sender@localhost");
       await provider.selectOption("resend");
       // single-assignment-ignore: Playwright types in a form field.
-      await sender.fill("not-an-email");
+      await key.fill("re_draft");
       await save.click();
-      await page.getByText(t("fields.validation.email")).first().waitFor();
-      await page.goto("/admin/settings/emails");
-      expect(await provider.inputValue()).toBe("");
-      expect(await sender.inputValue()).toBe("");
+      expect(
+        await form.locator('input[name="emailFromAddress"]:invalid').count(),
+      ).toBe(1);
+      expect(await key.inputValue()).toBe("re_draft");
+      // single-assignment-ignore: Playwright types in a form field.
+      await sender.fill("new@example.com");
+      await save.click();
+      await page
+        .getByText(t("success.email_settings_updated"))
+        .first()
+        .waitFor();
+      expect(await key.inputValue()).toBe(MASK_SENTINEL);
+      expect(await sender.inputValue()).toBe("new@example.com");
     });
   });
 });

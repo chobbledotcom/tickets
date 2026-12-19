@@ -1,7 +1,10 @@
 // effects: pure
 import { MAX_EMAIL_TEMPLATE_LENGTH } from "#db/settings/constants.ts";
 import { t } from "#i18n";
-import { VALID_EMAIL_PROVIDERS } from "#shared/email-providers.ts";
+import {
+  acceptsSender,
+  VALID_EMAIL_PROVIDERS,
+} from "#shared/email-providers.ts";
 import { defineFieldsForm } from "#shared/forms/definition.ts";
 import {
   effectiveMaxLength,
@@ -10,7 +13,6 @@ import {
 } from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import type { SettingsEndpointName } from "#shared/settings/endpoints.ts";
-import { isValidEmail } from "#shared/validation/email.ts";
 import {
   getSquareWebhookFields,
   getStripeKeyFields,
@@ -43,11 +45,9 @@ export const getEmailSettingsForm = defineFieldsForm(
       text("emailFromAddress", "settings.advanced.from_address"),
     ] as const satisfies readonly Field[],
   ({ emailFromAddress, emailProvider }) =>
-    emailProvider !== null &&
-    emailFromAddress !== "" &&
-    !isValidEmail(emailFromAddress)
-      ? t("fields.validation.email")
-      : null,
+    acceptsSender(emailProvider, emailFromAddress)
+      ? null
+      : t("fields.validation.email"),
 );
 
 /** The run sheet's two templates: the day heading and the day body. */

@@ -65,14 +65,12 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
       );
       for (const name of ["nameFind", "nameReplace"]) {
         expectIncludesAll(inputNamed(html, name), [
-          `data-duplicate-field="${name}"`,
           'type="text"',
           'maxlength="250"',
         ]);
       }
       for (const name of ["dateFind", "dateReplace"]) {
         expectIncludesAll(inputNamed(html, name), [
-          `data-duplicate-field="${name}"`,
           'type="date"',
           'max="9999-12-31"',
         ]);
@@ -266,7 +264,7 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
         `/admin/groups/${group.id}/duplicate`,
         {
           nameFind: " - ",
-          nameReplace: ": ",
+          nameReplace: ":  ",
           newName: "Space Copy",
         },
       );
@@ -276,7 +274,7 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
       expect(saved.status).toBe(200);
       expectIncludesAll(await saved.text(), [
         "Space Copy (copy)",
-        "<td data-preview-original-name>Summer: Fair</td>",
+        "<td data-preview-original-name>Summer:  Fair</td>",
       ]);
     });
   });

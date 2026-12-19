@@ -45,49 +45,6 @@ describe("formFieldError", () => {
     expect(formFieldError(form, [{ ...key, type: "text" }])).toBe(
       "Key must be 5 characters or fewer",
     );
-    expect(
-      formFieldError(form, [{ label: "Fee", name: "key", type: "number" }]),
-    ).toBe("Fee is invalid.");
-  });
-
-  it("refuses a number outside the field's declared range", () => {
-    const field: Field = {
-      label: "Fee",
-      max: 10,
-      min: 0,
-      name: "fee",
-      type: "number",
-    };
-    expect(formFieldError(formFrom({ fee: "1e3" }), [field])).toBe(
-      "Fee must be 10 or fewer",
-    );
-    expect(formFieldError(formFrom({ fee: "-1" }), [field])).toBe(
-      "Fee must be 0 or greater",
-    );
-    expect(formFieldError(formFrom({ fee: "0.1" }), [field])).toBeNull();
-  });
-
-  it("refuses a value the declared number type turns down", () => {
-    const field: Field = { label: "Fee", name: "fee", type: "number" };
-    expect(formFieldError(formFrom({ fee: "5abc" }), [field])).toBe(
-      "Fee is invalid.",
-    );
-    expect(
-      formFieldError(formFrom({ fee: "5abc" }), [
-        { ...field, invalidMessage: "" },
-      ]),
-    ).toBe("");
-  });
-
-  it("leaves a blank number field to the caller", () => {
-    const field: Field = {
-      label: "Fee",
-      max: 10,
-      min: 0,
-      name: "fee",
-      type: "number",
-    };
-    expect(formFieldError(formFrom({ fee: "" }), [field])).toBeNull();
   });
 });
 

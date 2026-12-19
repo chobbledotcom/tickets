@@ -1,6 +1,5 @@
 import { expect } from "@std/expect";
 import type { Stub } from "@std/testing/mock";
-import { updateBusinessEmail } from "#db/settings/business-email.ts";
 import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
 import { resetEffectiveDomain } from "#shared/config.ts";
 import {
@@ -53,7 +52,8 @@ export const configureTestEmail = async (
   await settings.update.email.provider("resend");
   await settings.update.email.apiKey("test-key");
   await settings.update.email.fromAddress("from@test.com");
-  if (opts.businessEmail) await updateBusinessEmail(opts.businessEmail);
+  if (opts.businessEmail)
+    await settings.update.businessEmail(opts.businessEmail);
   settings.invalidateCache();
   await settings.loadKeys(ALL_SETTINGS_KEYS);
 };

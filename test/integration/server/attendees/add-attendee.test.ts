@@ -71,7 +71,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
 
       const response = await submitAddAttendee(listing.id, cookie, csrfToken, {
         address: "9 Persistence Way",
-        email: "persist@example.com",
+        email: "Jamie.Sales@example.com",
         name: "Persist Person",
         phone: "555-7777",
         quantity: "1",
@@ -87,7 +87,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
         edit,
         200,
         "Persist Person",
-        "persist@example.com",
+        "Jamie.Sales@example.com",
         "555-7777",
         "9 Persistence Way",
         "Aisle seat",

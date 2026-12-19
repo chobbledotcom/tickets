@@ -146,8 +146,11 @@ const parseCheckedField = (
   field: Field,
   submitted: string,
 ): Result<ValidatedFieldValue> => {
+  // Ticket fields check the address as typed and keep the customer's case.
   const text =
-    field.type === "email" && submitted ? parseEmail(submitted) : submitted;
+    field.type === "email" && !field.validate && submitted
+      ? parseEmail(submitted)
+      : submitted;
   if (text === null) return errorResult(t("fields.validation.email"));
 
   const value = parseFieldValue(field, text);

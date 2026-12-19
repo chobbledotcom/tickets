@@ -68,7 +68,7 @@ describe("fields contracts", () => {
   });
 
   describe("password fields", () => {
-    it("a new-password field enforces an 8-char minimum; its confirm twin does not", () => {
+    it("both new password boxes require at least eight characters", () => {
       const setup = getSetupForm().fields;
       const password = byName(setup, "adminPassword");
       expect(password.type).toBe("password");
@@ -77,15 +77,14 @@ describe("fields contracts", () => {
 
       const confirm = byName(setup, "adminPasswordConfirm");
       expect(confirm.required).toBe(true);
-      // The confirm field must NOT carry a minlength — it only has to match.
-      expect("minlength" in confirm).toBe(false);
+      expect(confirm.minlength).toBe(8);
     });
 
     it("change-password reuses the same new-password rules", () => {
       const fields = getChangePasswordForm().fields;
       expect(byName(fields, "currentPassword").required).toBe(true);
       expect(byName(fields, "newPassword").minlength).toBe(8);
-      expect("minlength" in byName(fields, "newPasswordConfirm")).toBe(false);
+      expect(byName(fields, "newPasswordConfirm").minlength).toBe(8);
     });
 
     it("setup and change-password forms enforce password length and confirmation match", () => {

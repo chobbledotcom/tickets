@@ -32,8 +32,10 @@ type ScalarFieldValue<F extends FormFieldDefinition> = F["type"] extends
   | "radio"
   | "select"
   ? ChoiceOptionValue<F> | null
-  : F extends { type: "email"; required: true }
-    ? ValidEmail
+  : F extends { type: "email"; validate?: never }
+    ? F extends { required: true }
+      ? ValidEmail
+      : ValidEmail | ""
     : F["type"] extends "number"
       ? number | null
       : F["type"] extends "file"

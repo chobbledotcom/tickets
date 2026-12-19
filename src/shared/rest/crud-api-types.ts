@@ -93,9 +93,10 @@ export interface CrudChildHandlers {
 
 /** The parent facts and writes that both child editors use. */
 export type TextChildMutations<Parent, Child extends { id: number }> = {
-  add: (parent: Parent, text: string) => Promise<void>;
+  /** A refusal leaves the child list unchanged. */
+  add: (parent: Parent, text: string) => Promise<string | null>;
   loadForAdd: (id: number) => Promise<Parent | null>;
-  refuseAdd?: ((parent: Parent) => string | null) | undefined;
+  noun: string;
   remove: (parent: Parent, child: Child) => Promise<void>;
   /** False if a delete won the race. */
   rename: (parent: Parent, child: Child, text: string) => Promise<boolean>;

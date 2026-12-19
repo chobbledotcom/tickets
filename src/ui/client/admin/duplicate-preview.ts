@@ -1,24 +1,18 @@
 // effects: pure
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
-/**
- * Duplicate-group preview: re-renders the preview table live as the admin
- * types into the form. Uses the same buildDuplicatePreview helper that the
- * server uses when actually performing the duplication, so the preview is
- * guaranteed to match the result.
- */
 
 import { mapValues } from "@std/collections/map-values";
 import * as v from "valibot";
-import { escapeHtml } from "#jsx/escape-html.ts";
 import {
   buildDuplicatePreview,
   formatIsoForPreview,
   REPLACEMENT_FIELDS,
 } from "#shared/bulk-replace.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
+import { itemAt } from "#shared/required-value.ts";
 import { parseOrNull } from "#shared/validation/parse.ts";
-import { requiredChild } from "#src/ui/client/dom.ts";
+import { requiredChild, setDomProps } from "#src/ui/client/dom.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 const PreviewableListingsSchema = v.array(
@@ -47,29 +41,23 @@ export const initDuplicatePreview = (): void => {
   if (listings === null) return;
   const tz = container.dataset.timezone ?? "UTC";
   const controls = mapValues(REPLACEMENT_FIELDS, (_field, name) =>
-    requiredChild<HTMLInputElement>(
-      container,
-      `[data-duplicate-field="${name}"]`,
-    ),
+    requiredChild<HTMLInputElement>(container, `input[name="${name}"]`),
   );
+  const cells = Array.from(tbody.rows, (row) => ({
+    date: requiredChild(row, "[data-preview-new-date]"),
+    name: requiredChild(row, "[data-preview-new-name]"),
+  }));
 
   const renderPreview = () => {
     const replacements = mapValues(controls, (input) => input.value);
     const rows = buildDuplicatePreview(listings, replacements);
-    tbody.innerHTML = rows
-      .map((row) => {
-        const td = (cls: string, text: string) =>
-          `<td data-preview-${cls}>${escapeHtml(text)}</td>`;
-        return (
-          `<tr data-listing-id="${row.id}">` +
-          td("original-name", row.originalName) +
-          td("new-name", row.newName) +
-          td("original-date", formatIsoForPreview(row.originalDate, tz)) +
-          td("new-date", formatIsoForPreview(row.newDate, tz)) +
-          "</tr>"
-        );
-      })
-      .join("");
+    for (const [index, row] of rows.entries()) {
+      const cell = itemAt(cells, index, "Missing preview row");
+      setDomProps(cell.name, { textContent: row.newName });
+      setDomProps(cell.date, {
+        textContent: formatIsoForPreview(row.newDate, tz),
+      });
+    }
   };
 
   for (const input of Object.values(controls)) {

@@ -118,7 +118,7 @@ const handleAttributeGet = entityPageById(
 
 /** Add, rename, and delete one attribute option with activity logs. Shared by
  *  the HTML routes and the JSON API routes. */
-export const attributeOptionWrites = orderedTextChildWrites({
+const attributeOptionWrites = orderedTextChildWrites({
   deleteRow: deleteAttributeOption,
   loadForAdd: primaryFieldsByIdOrNull(tables.attributes, "id", "name"),
   noun: "Attribute option",
@@ -129,13 +129,12 @@ export const attributeOptionWrites = orderedTextChildWrites({
   table: tables.attribute_options,
 });
 
-const optionCrud = orderedTextChildRoutes({
+export const optionCrud = orderedTextChildRoutes({
   childrenOf: (attribute) => attribute.options,
   form: attributeOptionForm,
   list: ORDERED_LISTS.attributeOption,
   loadParent: getAttributeWithOptions,
   messagePrefix: "attributes.option",
-  order: attributeOptionsOrder,
   renderDelete: adminAttributeOptionDeletePage,
   renderEdit: async (attribute, option, session, error) => {
     const { groupsFor } = await loadAttributeUse(attribute);

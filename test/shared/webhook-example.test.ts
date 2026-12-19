@@ -9,6 +9,7 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
+import { settings } from "#db/settings.ts";
 import {
   resetEffectiveDomain,
   setEffectiveDomainForTest,
@@ -38,14 +39,8 @@ describe("webhook example", () => {
     await resetDb();
     await createTestDbWithSetup(EXAMPLE_CURRENCY);
 
-    const { settings: s } = await import("#db/settings.ts");
-    s.invalidateCache();
-
-    // Set business email to match the example
-    const { updateBusinessEmail } = await import(
-      "#db/settings/business-email.ts"
-    );
-    await updateBusinessEmail(EXAMPLE_BUSINESS_EMAIL);
+    settings.invalidateCache();
+    await settings.update.businessEmail(EXAMPLE_BUSINESS_EMAIL);
 
     // Set effective domain to match the example domain
     setEffectiveDomainForTest(exampleDomain);

@@ -35,12 +35,10 @@ import {
   redirect,
 } from "#routes/response.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
-import {
-  createAuthedFormRoute,
-  type FormValidator,
-} from "#shared/app-forms.ts";
+import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import type { defineTextForm } from "#shared/forms/definition.ts";
 import type {
   IdRow,
   OrderedListSpec,
@@ -59,13 +57,20 @@ import type { AdminSession } from "#types";
 /** Any child row with an id and editable text. */
 type TextChildRow = IdRow & { text: string };
 
+type OrderedChildStore<Parent, Child extends TextChildRow> = TextChildMutations<
+  Parent,
+  Child
+> & {
+  order: OrderedCollection<"id", string>;
+};
+
 /** The shared domain writes of one ordered text child, called by both the
  *  HTML routes and the JSON API routes. */
 type OrderedTextChildWrites<
   Parent extends IdRow,
   Child extends TextChildRow,
   Patch extends { text: string },
-> = TextChildMutations<Parent, Child> & {
+> = OrderedChildStore<Parent, Child> & {
   update: (parent: Parent, child: Child, patch: Patch) => Promise<boolean>;
 };
 
@@ -75,16 +80,18 @@ export const orderedTextChildWrites = <
   Name extends TableWithId,
   Parent extends IdRow,
   Child extends TextChildRow,
->(config: {
-  deleteRow: (id: number) => Promise<unknown>;
-  loadForAdd: (id: number) => Promise<Parent | null>;
-  noun: string;
-  order: OrderedCollection<"id", string>;
-  parentRef: (parent: Parent) => string;
-  refuseAdd?: (parent: Parent) => string | null;
-  scopeColumn: keyof NewRecord<Name> & string;
-  table: TableHandle<Name>;
-}): OrderedTextChildWrites<
+>(
+  config: Pick<
+    OrderedChildStore<Parent, Child>,
+    "loadForAdd" | "noun" | "order"
+  > & {
+    deleteRow: (id: number) => Promise<unknown>;
+    parentRef: (parent: Parent) => string;
+    refuseAdd?: (parent: Parent) => string | null;
+    scopeColumn: keyof NewRecord<Name> & string;
+    table: TableHandle<Name>;
+  },
+): OrderedTextChildWrites<
   Parent,
   Child,
   RecordChanges<Name> & { text: string }
@@ -115,6 +122,8 @@ export const orderedTextChildWrites = <
   };
   return {
     add: async (parent, text) => {
+      const refusal = config.refuseAdd?.(parent);
+      if (refusal) return refusal;
       const row = Object.fromEntries([
         [config.scopeColumn, parent.id],
         ["text", text],
@@ -122,9 +131,11 @@ export const orderedTextChildWrites = <
       await insertRow(parent.id, row, (tx) =>
         log(text, "added to", parent, tx),
       );
+      return null;
     },
     loadForAdd: config.loadForAdd,
-    refuseAdd: config.refuseAdd,
+    noun: config.noun,
+    order: config.order,
     remove: async (parent, child) => {
       await config.deleteRow(child.id);
       await log(child.text, "deleted from", parent);
@@ -180,13 +191,12 @@ export const orderedTextChildRoutes = <
   Child extends TextChildRow,
 >(config: {
   childrenOf: (parent: Parent) => readonly Child[];
-  form: FormValidator<{ text: string }>;
+  form: ReturnType<typeof defineTextForm<"text">>;
   list: OrderedListSpec<string, RowPath, IdRow, number>;
   loadParent: (id: number) => Promise<Parent | null>;
   /** Shared catalog key prefix for `_added`, `_deleted`, `_label`, `_updated`. */
   messagePrefix: string;
   onEdit?: ChildEditSave<Parent, Child>;
-  order: OrderedCollection<"id", string>;
   renderDelete: (
     context: { parent: Parent; row: Child },
     session: AdminSession,
@@ -198,7 +208,7 @@ export const orderedTextChildRoutes = <
     session: AdminSession,
     error: string | undefined,
   ) => string | Promise<string>;
-  writes: TextChildMutations<ParentFacts, Child>;
+  writes: OrderedChildStore<ParentFacts, Child>;
 }) => {
   type Params = RowParams<RowPath>;
   type Context = ChildRouteContext<Parent, Child>;
@@ -235,8 +245,8 @@ export const orderedTextChildRoutes = <
 
   const entity = createEntityHandler<Params, Context>(loadContext);
 
-  const { add, loadForAdd, refuseAdd, remove, rename } = config.writes;
-  const { messagePrefix } = config;
+  const { form, messagePrefix, writes } = config;
+  const { add, loadForAdd, order, remove, rename } = writes;
   const handleAdd = createAuthedFormRoute<
     { text: string },
     { id: number },
@@ -244,12 +254,11 @@ export const orderedTextChildRoutes = <
   >({
     auth: formPolicyFor(adminDestinationAt(collectionPath)),
     errorRedirect: ({ params }) => parentPath(params.id),
-    form: config.form,
+    form,
     loadContext: ({ id }) => loadForAdd(id),
     onValid: async ({ context: parent, values: { text } }) => {
-      const refusal = refuseAdd?.(parent);
+      const refusal = await add(parent, text);
       if (refusal) return errorRedirect(parentPath(parent.id), refusal);
-      await add(parent, text);
       return redirect(parentPath(parent.id), t(`${messagePrefix}_added`), true);
     },
   });
@@ -290,7 +299,7 @@ export const orderedTextChildRoutes = <
   >({
     auth: formPolicyFor(adminDestinationAt(editPattern)),
     errorRedirect: ({ params }) => editPath(params),
-    form: config.form,
+    form,
     loadContext,
     onValid: async ({ context: { child, parent }, form, params, values }) => {
       const saved = config.onEdit
@@ -313,7 +322,7 @@ export const orderedTextChildRoutes = <
   });
 
   const orderRoutes = orderedListRoutes<RowPath, IdRow, number>(config.list, {
-    order: config.order,
+    order,
     rows: async (parentId: number) => {
       const parent = await config.loadParent(parentId);
       return parent ? config.childrenOf(parent) : null;
@@ -329,5 +338,5 @@ export const orderedTextChildRoutes = <
     ...orderRoutes,
   } as OrderedChildRoutes<RowPath>;
 
-  return { editPath, entity, routes };
+  return { editPath, entity, form, routes, writes };
 };

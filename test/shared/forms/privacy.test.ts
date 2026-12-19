@@ -8,7 +8,6 @@ import {
   getPrivacyRefundCaseForm,
   REFUND_OWNER_CHOICES,
 } from "#shared/forms/privacy.ts";
-import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 
 const en = await allEnglishMessages(["privacy", "validation"]);
@@ -70,13 +69,6 @@ describe("privacy forms", () => {
       [
         { contactType: "sms", identifier: "+441" },
         { valid: true, values: { contactType: "sms", identifier: "+441" } },
-      ],
-      [
-        { contactType: "email", identifier: "x".repeat(MAX_INPUT_LENGTH + 1) },
-        {
-          error: `${en["privacy.erase.identifier_label"]} must be ${MAX_INPUT_LENGTH} characters or fewer`,
-          valid: false,
-        },
       ],
     ];
     for (const [input, expected] of cases) {

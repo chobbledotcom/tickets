@@ -6,7 +6,6 @@
  */
 
 import { generatedUpdaters } from "#db/settings/accessors.ts";
-import { updateBusinessEmail } from "#db/settings/business-email.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
@@ -50,10 +49,13 @@ const removedOrUpdated =
   (values: Record<Key, string>): string =>
     values[key] === "" ? t(removedKey) : t(updatedKey);
 
-const textChange =
-  <Key extends string>(key: Key, empty: string) =>
-  (values: Record<Key, string>, label: string): string =>
-    `${label} ${values[key] === "" ? empty : "updated"}`;
+const textSetting = <Key extends "businessEmail" | "customCss">(
+  key: Key,
+  empty: string,
+): SettingsFormSaver<Record<Key, string>> => ({
+  log: (values, label) => `${label} ${values[key] === "" ? empty : "updated"}`,
+  save: (values) => settings.update[key](values[key]),
+});
 
 /** The saver of the listing or attendee column-order form. */
 const columnOrderSaver = (
@@ -100,10 +102,7 @@ const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
     log: ({ bookingFee }) => `Order fee set to ${bookingFee}%`,
     save: ({ bookingFee }) => settings.update.bookingFee(String(bookingFee)),
   },
-  businessEmail: {
-    log: textChange("businessEmail", "cleared"),
-    save: ({ businessEmail }) => updateBusinessEmail(businessEmail),
-  },
+  businessEmail: textSetting("businessEmail", "cleared"),
   calendarFeeds: {
     log: ({ calendarFeedsEnabled, calendarFeedsGroupBy }) =>
       calendarFeedsEnabled
@@ -111,10 +110,7 @@ const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
         : "Calendar feeds disabled",
     save: saveSettings("calendarFeedsEnabled", "calendarFeedsGroupBy"),
   },
-  customCss: {
-    log: textChange("customCss", "removed"),
-    save: ({ customCss }) => settings.update.customCss(customCss),
-  },
+  customCss: textSetting("customCss", "removed"),
   embedHosts: {
     log: removedOrUpdated(
       "embedHosts",

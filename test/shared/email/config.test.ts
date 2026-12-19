@@ -7,7 +7,6 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { spy, stub } from "@std/testing/mock";
-import { updateBusinessEmail } from "#db/settings/business-email.ts";
 import { ALL_SETTINGS_KEYS, settings } from "#db/settings.ts";
 import {
   getActiveEmailConfig,
@@ -167,7 +166,7 @@ describeWithEnv("getEmailConfig", { db: true }, () => {
   it("falls back to business email when from address not set", async () => {
     await settings.update.email.provider("resend");
     await settings.update.email.apiKey("test-key");
-    await updateBusinessEmail("biz@example.com");
+    await settings.update.businessEmail("biz@example.com");
     settings.invalidateCache();
     await settings.loadKeys(ALL_SETTINGS_KEYS);
 

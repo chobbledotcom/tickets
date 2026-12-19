@@ -133,6 +133,8 @@ export type InputField<
   TName,
   TSection,
   {
+    /** A lookup must accept identifiers from before the input limit. */
+    lookup?: true;
     /** Keep submitted whitespace verbatim instead of trimming. */
     raw?: true;
     /** Numeric step increment for number inputs. */
@@ -246,6 +248,7 @@ export const effectiveMaxLength = (field: Field): number | undefined => {
   if (field.type === "textarea") {
     return field.maxlength ?? MAX_TEXTAREA_LENGTH;
   }
+  if (field.type === "text" && field.lookup) return field.maxlength;
   return FREE_TEXT_INPUT_TYPES.includes(field.type)
     ? Math.min(field.maxlength ?? MAX_INPUT_LENGTH, MAX_INPUT_LENGTH)
     : field.maxlength;

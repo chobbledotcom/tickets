@@ -10,6 +10,9 @@ import {
   type AdminApiResource,
   adminApiIdParam,
 } from "#shared/admin-api-resources.ts";
+import type { defineTextForm } from "#shared/forms/definition.ts";
+import { effectiveMaxLength } from "#shared/forms/field.ts";
+import { maxLengthError } from "#shared/forms/text-cap.ts";
 import type {
   CrudChildHandlers,
   ParentRowResponder,
@@ -172,14 +175,14 @@ export const recordTextChild = <
 >(
   record: RecordWithChildren<Parent, ChildKey, TextOptionChild>,
   childKey: ChildKey,
-  config: {
-    childLabel: string;
-    confirmLabel: string;
-    validateText?: (text: string) => string | null;
+  editor: {
+    form: ReturnType<typeof defineTextForm<"text">>;
     writes: TextChildMutations<ParentFacts, Child>;
   },
 ): ((respond: ParentRowResponder) => CrudChildHandlers) => {
-  const { add, loadForAdd, refuseAdd, remove, rename } = config.writes;
+  const { add, loadForAdd, noun, remove, rename } = editor.writes;
+  const [field] = editor.form.fields;
+  const limit = effectiveMaxLength(field);
   const saveText = async (
     parent: ParentFacts,
     child: Child | null,
@@ -187,22 +190,19 @@ export const recordTextChild = <
     session: AuthSession,
     respond: ParentRowResponder,
   ): Promise<Response> => {
-    const error = config.validateText?.(text);
+    const error = maxLengthError(field.label, limit, text);
     if (error) return apiErrorResponse(error);
     if (child) {
       const saved = await rename(parent, child, text);
-      return saved
-        ? respond(parent.id, session)
-        : childNotFound(config.childLabel);
+      return saved ? respond(parent.id, session) : childNotFound(noun);
     }
-    const refusal = refuseAdd?.(parent);
+    const refusal = await add(parent, text);
     if (refusal) return apiErrorResponse(refusal);
-    await add(parent, text);
     return respond(parent.id, session, 201);
   };
   return recordChild(record, childKey, {
-    childLabel: config.childLabel,
-    confirmLabel: config.confirmLabel,
+    childLabel: noun,
+    confirmLabel: field.label,
     confirmText: (child) => child.text,
     create: (parent, body, session, respond) =>
       saveText(parent, null, body, session, respond),

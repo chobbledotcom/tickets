@@ -105,6 +105,21 @@ describeWithEnv(
   "the setting texts that need their own rules",
   { db: true },
   () => {
+    it("normalises Business email, refuses an invalid change and clears a blank address", async () => {
+      const app = await loggedIn();
+      await save(app, BUSINESS_EMAIL, BUSINESS_EMAIL.value);
+      await save(app, BUSINESS_EMAIL, "  Test@Example.Com  ");
+      expect(await textNow(app, BUSINESS_EMAIL)).toBe("test@example.com");
+      expect(await save(app, BUSINESS_EMAIL, "not-an-email")).toContain(
+        t("fields.validation.email"),
+      );
+      expect(await textNow(app, BUSINESS_EMAIL)).toBe("test@example.com");
+      expect(await save(app, BUSINESS_EMAIL, "   ")).toContain(
+        BUSINESS_EMAIL.cleared,
+      );
+      expect(await textNow(app, BUSINESS_EMAIL)).toBe("");
+    });
+
     it("terms sent with no box at all are cleared", async () => {
       const app = await loggedIn();
       await save(app, TERMS, TERMS.value);

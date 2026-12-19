@@ -23,6 +23,7 @@ import { initQuestionVisibility } from "./admin/custom-question-visibility.ts";
 import { initDesktopWindowLinks } from "./admin/desktop-window-links.ts";
 import { initDuplicatePreview } from "./admin/duplicate-preview.ts";
 import { initDurationWarning } from "./admin/duration-warning.ts";
+import { initEmailSender } from "./admin/email-sender.ts";
 import { initFillDefaultTemplate } from "./admin/fill-default-template.ts";
 import {
   initFormSubmitDisable,
@@ -96,6 +97,7 @@ const ADMIN_INITS: readonly (() => void)[] = [
   initListingImages,
   initDuplicatePreview,
   initDurationWarning,
+  initEmailSender,
   initPairedControls,
   initTicketQuantityRequired,
   () => forEachMatch<HTMLElement>("[data-address-lookup]", setupPanel),

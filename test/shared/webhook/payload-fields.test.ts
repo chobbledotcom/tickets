@@ -5,6 +5,7 @@
 
 import { expect } from "@std/expect";
 import { beforeEach, it } from "@std/testing/bdd";
+import { settings } from "#db/settings.ts";
 import { resetEffectiveDomain } from "#shared/config.ts";
 import type { RegistrationPackagePricing } from "#shared/registration-package-facts.ts";
 import {
@@ -42,10 +43,9 @@ describeWithEnv("buildWebhookPayload", { db: true }, () => {
     quantityMap: new Map(),
   });
 
-  beforeEach(async () => {
+  beforeEach(() => {
     resetEffectiveDomain();
-    const { settings: s } = await import("#db/settings.ts");
-    s.invalidateCache();
+    settings.invalidateCache();
   });
 
   it("builds payload for a single free listing", async () => {
@@ -342,10 +342,7 @@ describeWithEnv("buildWebhookPayload", { db: true }, () => {
   });
 
   it("includes business_email when set", async () => {
-    const { updateBusinessEmail } = await import(
-      "#db/settings/business-email.ts"
-    );
-    await updateBusinessEmail("contact@example.com");
+    await settings.update.businessEmail("contact@example.com");
 
     const payload = await buildWebhookPayload(
       defaultEntries(),

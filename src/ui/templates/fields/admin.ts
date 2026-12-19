@@ -159,11 +159,7 @@ const getBuiltSiteFields = (visitUrl?: string) =>
       hint: t("fields.built_site.updates_hint"),
       label: t("fields.built_site.updates"),
       name: "updates",
-      // Ordered safest-first so release heads the dropdown (the create form
-      // pre-selects it and the table layer defaults to it). Omit `defaultValue`:
-      // with it, validation fills an omitted field with the default and silently
-      // overwrites an existing channel on edit. The route carries only a
-      // recognised value so an absent field preserves the stored channel.
+      // Show release first. An omitted choice preserves the stored channel.
       options: [
         { label: t("fields.built_site.updates_release"), value: "release" },
         { label: t("fields.built_site.updates_beta"), value: "beta" },
@@ -180,6 +176,7 @@ export const getBuiltSiteForm = defineFieldsForm(getBuiltSiteFields);
 const NEW_PASSWORD_FIELD = {
   autocomplete: "new-password",
   maxlength: MAX_INPUT_LENGTH,
+  minlength: PASSWORD_MIN_LENGTH,
   required: true,
   type: "password",
 } as const;
@@ -196,7 +193,6 @@ const newPasswordPair = <Name extends string>(
           ...NEW_PASSWORD_FIELD,
           hint: t(keys.hintKey),
           label: t(keys.labelKey),
-          minlength: PASSWORD_MIN_LENGTH,
           name,
         },
         { ...NEW_PASSWORD_FIELD, label: t(keys.confirmKey), name: confirmName },

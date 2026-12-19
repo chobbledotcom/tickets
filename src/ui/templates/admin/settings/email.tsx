@@ -30,7 +30,7 @@ export const EmailNotificationsForm: AdvancedSettingsSection = (s) => (
       submitLabel={t("settings.advanced.save_email_settings")}
       title={t("settings.advanced.email_notifications")}
     >
-      <label>
+      <label data-sender-error={t("fields.validation.email")}>
         {t("settings.advanced.email_provider")}
         <SelectField
           name="emailProvider"

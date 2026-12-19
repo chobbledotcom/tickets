@@ -128,7 +128,6 @@ const getDuplicateGroupFields = () => {
   const replacements = mapValues(REPLACEMENT_FIELDS, (field, name) => ({
     ...REPLACEMENT_RULES[field.type],
     ...("placeholder" in field ? { placeholder: t(field.placeholder) } : {}),
-    duplicate: true,
     label: t(field.label),
     name,
   }));
