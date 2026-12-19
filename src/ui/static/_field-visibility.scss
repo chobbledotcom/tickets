@@ -136,7 +136,7 @@ form.listing-form--templated.listing-form--no-daily:not(
 // has set a default for (marked by a per-field class on the form), so a listing
 // inheriting every default shows a much shorter form. Pure CSS — the inputs stay
 // in the DOM, so unticking Use defaults reveals them pre-filled with the
-// defaults to customise from.
+// defaults on Custom or the template's seeds on a template card.
 // ---------------------------------------------------------------------------
 @include hide-when-using-defaults("uses-logistics", "usesLogistics");
 @include hide-when-using-defaults("bookable-days", "bookableDays");
@@ -147,6 +147,15 @@ form.listing-form--templated.listing-form--no-daily:not(
 @include hide-when-using-defaults("webhook-url", "webhookUrl");
 @include hide-when-using-defaults("thank-you-url", "thankYouUrl");
 @include hide-when-using-defaults("hidden", "hidden");
+
+// Hide the Daily Scheduling fieldset when defaults cover all three fields and
+// no child-listing note sits inside it, so no empty bordered box renders.
+form.listing-form--default-bookable-days.listing-form--default-minimum-days-before.listing-form--default-maximum-days-after:has(
+    #use-defaults:checked
+  )
+  .listing-section--daily:not(:has(> p.muted)) {
+  display: none;
+}
 
 // Hide the max price field unless "Allow Pay More" is checked.
 @include reveal-when-checked("canPayMore", 'label:has([name="maxPrice"])');

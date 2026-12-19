@@ -294,9 +294,12 @@ export const adminListingNewPage = (
     categories,
     selectedCategoryIds,
   );
+  // The switch starts on whenever the operator has a default, so every new
+  // listing follows the defaults from its first save. On a template card,
+  // unticking shows the template's own seed values.
   const useDefaultsChecked = submitted
     ? submitted.useDefaults === "1"
-    : form.showUseDefaults && !template;
+    : form.showUseDefaults;
   const newValues = submitted
     ? submitted
     : template
