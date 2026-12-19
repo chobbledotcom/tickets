@@ -105,10 +105,10 @@ const linkReader = <Entry>(
     return {
       getIdsByKeys: cache.getMany,
       withLinks: (ids, load) =>
-        cache.fillWith(async () => {
-          const rows = pageRows(ids.length > 0 ? statement(ids) : null);
+        cache.fillWith(ids, async (missing) => {
+          const rows = pageRows(missing.length > 0 ? statement(missing) : null);
           const result = await load(rows.reads);
-          return { entries: group(ids, rows.rows()), result };
+          return { entries: group(missing, rows.rows()), result };
         }),
     };
   };

@@ -104,6 +104,35 @@ describe("requestBatchCache", () => {
     expect(asked).toEqual([[1], [1]]);
   });
 
+  it("does not retain a page read outside a request", async () => {
+    const { asked, cache } = countingLookup();
+    const result = await cache.fillWith([1], (ids) =>
+      Promise.resolve({ entries: new Map([[1, 99]]), result: ids }),
+    );
+    expect(result).toEqual([1]);
+    expect([...(await cache.getMany([1]))]).toEqual([[1, 10]]);
+    expect(asked).toEqual([[1]]);
+  });
+
+  it("shares unfinished page reads and keeps earlier answers", async () => {
+    const { asked, cache } = countingLookup();
+    await withRequestContext(async () => {
+      await cache.getMany([1]);
+      const stage = cache.fillWith([1, 2], (ids) => {
+        expect(ids).toEqual([2]);
+        return Promise.resolve({ entries: new Map([[2, 42]]), result: "Blue" });
+      });
+      const later = cache.getMany([1, 2, 3]);
+      expect(await stage).toBe("Blue");
+      expect([...(await later)]).toEqual([
+        [1, 10],
+        [2, 42],
+        [3, 30],
+      ]);
+      expect(asked).toEqual([[1], [3]]);
+    });
+  });
+
   it("a failed lookup is not remembered, so the next read retries", async () => {
     let attempts = 0;
     const cache = requestBatchCache<number>((ids) => {

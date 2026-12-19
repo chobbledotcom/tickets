@@ -63,11 +63,12 @@ const pageValue = async ([name, part]: [string, PagePart<unknown>]) =>
  * consumes its rows. Each result keeps its input name and type. */
 export const readPage = async <Parts extends Record<string, PagePart<unknown>>>(
   parts: Parts,
+  prime: readonly FillableRead[] = [],
 ): Promise<PageValues<Parts>> => {
   const entries = Object.entries(parts);
   const reads = entries.flatMap(([, part]) => part.reads);
   await Promise.all([
-    fillTogether(reads),
+    fillTogether(prime.length ? [...prime, ...reads] : reads),
     ...entries.map(([, part]) => part.alongside),
   ]);
   const values = await mapParallel(pageValue)(entries);
@@ -75,9 +76,7 @@ export const readPage = async <Parts extends Record<string, PagePart<unknown>>>(
 };
 
 /** Answer every read in one round trip, then prime each one's cache. */
-export const fillTogether = async (
-  reads: readonly FillableRead[],
-): Promise<void> => {
+const fillTogether = async (reads: readonly FillableRead[]): Promise<void> => {
   const [first] = reads;
   if (!first) return;
   if (reads.length === 1) return first.run();

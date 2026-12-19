@@ -135,6 +135,11 @@ describeWithEnv(
       );
       expect(childGateReads.length).toBe(1);
       expect(sharedCapacityReads.length).toBe(1);
+      const membership = seen.filter((sql) =>
+        sql.includes("SELECT listing_id AS key_id, group_id AS value_id"),
+      );
+      expect(membership.length).toBe(1);
+      expect(membership[0]).toContain("attribute_option_links");
     });
     it("starts the card capacity reads beside the group decision", async () => {
       const names = await addGroupPageFixtures("group", 60, 2);
