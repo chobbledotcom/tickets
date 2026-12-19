@@ -222,6 +222,10 @@ button.secondary:hover,
   aspect-ratio: 1;
 }
 
+.ticket-card-token {
+  overflow-wrap: anywhere;
+}
+
 [data-theme="dark"] .ticket-card {
   box-shadow: 2px 2px 8px rgba(0, 0, 0, 0.3);
 }
