@@ -76,24 +76,24 @@ const segmentRouters = buildSegmentRouters();
 const routerForSegment = (segment: string) =>
   Object.hasOwn(segmentRouters, segment) ? segmentRouters[segment] : undefined;
 
-/** Read access and the settings version from the primary. A reload must
- * use the same source as the version that caused it. */
-export const loadAdminPageSettings = async (
+/** Without a session lookup, the normal settings prefetch can start at once. */
+export const adminSettingsLoaderOrNull = (
   request: Request,
   path: string,
-  keys: readonly string[],
-): Promise<void> => {
+): typeof settings.loadKeys | null => {
   const cookieName = getSessionCookieName();
   const token =
     routerForSegment(adminPathSegment(path)) &&
     parseCookies(request).get(cookieName);
-  if (!token) return settings.loadKeys(keys);
+  if (!token) return null;
 
-  await runWithPrimaryReads(async () => {
-    const found = await getSessionWithUser(token, settingsVersionRead);
-    writeRequestField("adminSessionLookup", { cookieName, found, token });
-    await settings.loadKeys(keys);
-  });
+  // A reload must use the same source as the version that caused it.
+  return (keys) =>
+    runWithPrimaryReads(async () => {
+      const found = await getSessionWithUser(token, settingsVersionRead);
+      writeRequestField("adminSessionLookup", { cookieName, found, token });
+      await settings.loadKeys(keys);
+    });
 };
 
 /** Route admin requests after authenticating known protected segments. */
