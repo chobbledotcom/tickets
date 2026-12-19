@@ -5,14 +5,16 @@ import type { Row } from "#test/blackbox/stock/items.ts";
 export const HOLD_API = "/api/admin/stock-holds";
 
 export const holdBody = (
-  item: Pick<Row, "id" | "revision">,
+  item: Pick<Row, "id" | "quantity" | "revision">,
   heldFor = "Ada",
   lastDay = "2099-01-01",
+  quantity = item.quantity,
   idempotencyKey: string = crypto.randomUUID(),
 ) => ({
   held_for: heldFor,
   idempotency_key: idempotencyKey,
   last_day: lastDay,
+  quantity,
   revision: item.revision,
   stock_item_id: item.id,
 });

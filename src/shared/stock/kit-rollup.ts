@@ -4,7 +4,7 @@
 import { pick } from "@std/collections/pick";
 import { sortBy } from "@std/collections/sort-by";
 import * as v from "valibot";
-import { mapById, mapNotNullish, requiredMapValue, sumOf } from "#fp";
+import { mapBy, mapById, mapNotNullish, requiredMapValue, sumOf } from "#fp";
 import { bindFirst } from "#shared/fp-bind.ts";
 import { finishOrder } from "#shared/graph.ts";
 import {
@@ -13,7 +13,12 @@ import {
   type StockMeasureItem,
   summarizeStockCollection,
 } from "#shared/stock/calculators.ts";
-import { effectiveStockStatus, type StockHold } from "#shared/stock/holds.ts";
+import {
+  effectiveStockStatus,
+  freeStockQuantity,
+  type HeldStock,
+  holdQuantity,
+} from "#shared/stock/holds.ts";
 import {
   isStockItemReadyForKit,
   isStockItemReserved,
@@ -74,32 +79,38 @@ export type KitRollup = PhysicalTotals & {
   readonly readiness: KitReadiness;
 };
 
-type KitStatusItem = Pick<StockMeasureItem, "id" | "quantity" | "status">;
+type KitItem = StockMeasureItem & { readonly heldQuantity?: number };
+type KitStatusItem = Pick<
+  KitItem,
+  "heldQuantity" | "id" | "quantity" | "status"
+>;
 
-type KitItem = StockMeasureItem & { readonly held?: boolean };
-
-export const heldItemIds = (holds: readonly Pick<StockHold, "stockItemId">[]) =>
-  new Set(holds.map((hold) => hold.stockItemId));
+export const heldQuantityByItem = mapBy("stockItemId", holdQuantity);
 
 export const showStockAvailability =
-  (heldIds: ReadonlySet<number>) =>
+  (heldIds: Pick<ReadonlySet<number>, "has">) =>
   <Item extends KitStatusItem>(item: Item): Item => {
     const status = effectiveStockStatus(item.status, heldIds.has(item.id));
     return status === item.status ? item : { ...item, status };
   };
 
-/** The physical status can still block a held part when Reserved counts as ready. */
+/** A hold must still count when the physical status hides Reserved. */
+export const withKitHolds =
+  (totals: ReadonlyMap<number, number>) =>
+  <Item extends KitStatusItem>(item: Item) => {
+    const heldQuantity = totals.get(item.id);
+    if (heldQuantity === undefined) return item;
+    const status = effectiveStockStatus(item.status, true);
+    return { ...item, heldQuantity, status };
+  };
+
 export const kitAvailability = (
   items: readonly StockMeasureItem[],
-  holds: readonly Pick<StockHold, "stockItemId">[],
+  holds: readonly HeldStock[],
 ): readonly KitItem[] => {
   if (holds.length === 0) return items;
-  const held = heldItemIds(holds);
-  return items.map((item) =>
-    held.has(item.id)
-      ? { ...item, held: true, status: effectiveStockStatus(item.status, true) }
-      : item,
-  );
+  const totals = heldQuantityByItem(holds);
+  return items.map(withKitHolds(totals));
 };
 
 type Demand = {
@@ -162,14 +173,16 @@ const countKit = (
   return demand;
 };
 
-const blockerReasonOrNull = (
+/** Null means that the status blocks the part. An empty batch can still
+ *  have the status Available. */
+const kitQuantityOrNull = (
   item: KitStatusItem,
-  required: number,
   reservedCountsAsReady: boolean,
-): KitBlockerReason | null => {
-  if (required === 0) return null;
-  if (!isStockItemReadyForKit(item, reservedCountsAsReady)) return "status";
-  return item.quantity < required ? "short_quantity" : null;
+): number | null => {
+  if (isStockItemReadyForKit(item, reservedCountsAsReady)) return item.quantity;
+  if (item.heldQuantity === undefined) return null;
+  const free = freeStockQuantity(item, item.heldQuantity);
+  return free === 0 ? null : free;
 };
 
 /** A list needs no labels, blocker descriptions or measurements. */
@@ -184,7 +197,8 @@ export const kitReadinessFor = (
     if (demand.size === 0) return "no_accessories";
     for (const [id, { required }] of demand) {
       const item = requiredMapValue(accessories, id);
-      if (blockerReasonOrNull(item, required, reservedCountsAsReady) !== null) {
+      if (required === 0) continue;
+      if (required > (kitQuantityOrNull(item, reservedCountsAsReady) ?? 0)) {
         return "incomplete";
       }
     }
@@ -201,21 +215,20 @@ const blockerOrNull = (
   reservedCountsAsReady: boolean,
   { item, required }: KitMember,
 ): KitBlocker | null => {
-  const reason = blockerReasonOrNull(item, required, reservedCountsAsReady);
-  return reason === null
-    ? null
-    : {
-        ...pick(item, ["name", "sku", "status"]),
-        availableQuantity: item.quantity,
-        itemId: item.id,
-        reason,
-        requiredQuantity: required,
-      };
+  const quantity = kitQuantityOrNull(item, reservedCountsAsReady);
+  if (quantity !== null && quantity >= required) return null;
+  return {
+    ...pick(item, ["name", "sku", "status"]),
+    availableQuantity: quantity ?? 0,
+    itemId: item.id,
+    reason: quantity === null ? "status" : "short_quantity",
+    requiredQuantity: required,
+  };
 };
 
 const blockerFor = bindFirst(blockerOrNull);
 const reservedCount = sumOf(({ item }: KitMember) =>
-  Number(item.held || isStockItemReserved(item)),
+  Number(item.heldQuantity !== undefined || isStockItemReserved(item)),
 );
 
 const readinessOf = (

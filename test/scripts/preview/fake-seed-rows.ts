@@ -106,8 +106,8 @@ export const planStockTransition = <
   return { event: command.event, value };
 };
 
-export const previewHoldAnswer = (body: unknown) => {
-  const { held_for, last_day, stock_item_id } = v.parse(
+export const previewHoldAnswer = (id: number, body: unknown) => {
+  const { held_for, last_day, quantity, stock_item_id } = v.parse(
     ADMIN_API_RESOURCES["stock-holds"].createBodySchema,
     body,
   );
@@ -115,10 +115,10 @@ export const previewHoldAnswer = (body: unknown) => {
     hold: {
       first_day: "2026-01-01",
       held_for,
-      id: 1,
+      id,
       last_day,
       outcome: "open",
-      quantity: 1,
+      quantity,
       revision: 1,
       stock_item_id,
     },

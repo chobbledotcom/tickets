@@ -52,6 +52,18 @@ Feature: The owner keeps stock in the warehouse
         | Moved          | B1        | B2          |
         | Added          | —         | B1          |
 
+  @rule:warehouse.batch-holds
+  @surface:admin
+  Rule: A hold sets aside only the chosen quantity of a batch
+    More than one group can hold stock from the same batch.
+
+    @case:warehouse.two-groups-share-a-batch
+    Scenario: Two groups need cables from the same batch
+      Given the owner adds bulk stock named "XLR Cables" with SKU "CBL-01" and quantity "5" to "B1"
+      When the owner holds 2 of "XLR Cables" for "Ada"
+      And the owner holds 1 of "XLR Cables" for "Ben"
+      Then the batch has 5 on hand, 3 held and 2 free
+
   @rule:warehouse.item-kit-accessories
   @surface:admin
   Rule: One accessory can belong to more than one kit without loops

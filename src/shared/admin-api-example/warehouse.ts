@@ -113,7 +113,7 @@ const hold = {
   id: 7,
   last_day: "2099-06-14",
   outcome: "open",
-  quantity: WAREHOUSE_DOC_FIXTURES.item.quantity,
+  quantity: 1,
   revision: 1,
   stock_item_id: WAREHOUSE_DOC_FIXTURES.item.id,
 } as const;
@@ -128,12 +128,13 @@ const holdDocs = (view: DocsView) =>
         responseSchema: stockHoldApi.createResponseSchema,
         subpath: "",
       },
-      "Hold the whole item or batch from today through last_day (YYYY-MM-DD) in the site time zone. Send the item revision. A new hold returns 201. An exact retry returns 200 with the saved hold. The outcome stays open after last_day unless you released the hold. Use the live holds list to check availability. A different request with the same key returns 409.",
+      "Hold a quantity from today through last_day (YYYY-MM-DD) in the site time zone. Send the item revision and quantity. Use 1 for a unit. A new hold returns 201. An exact retry returns 200 with the saved hold. The outcome stays open after last_day unless you released the hold. Use the live holds list to check availability. A different request with the same key returns 409. If the quantity exceeds free stock, 409 gives available and conflict_day, the first day with that minimum.",
       { hold, replayed: false },
       {
         held_for: hold.held_for,
         idempotency_key: "hold-tents-alice-01",
         last_day: hold.last_day,
+        quantity: hold.quantity,
         revision: WAREHOUSE_DOC_FIXTURES.item.revision,
         stock_item_id: hold.stock_item_id,
       },

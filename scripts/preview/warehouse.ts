@@ -8,7 +8,7 @@
 import * as v from "valibot";
 import { mapSequential, requiredMapValue } from "#fp";
 import {
-  PREVIEW_HOLD,
+  PREVIEW_HOLDS,
   PREVIEW_STOCK_ACCESSORIES,
   PREVIEW_STOCK_ATTRIBUTE,
   PREVIEW_STOCK_ITEMS,
@@ -404,15 +404,16 @@ export const ensureWarehouse = async ({
   const itemLines = await itemApi.transition(items);
   const locationLines = await locationApi.transition(locations);
   // A later deploy must not replace a hold that the operator released.
-  const { ensured } = requireValue(
-    items.find(({ key }) => key === PREVIEW_HOLD.sku),
-    `Missing stock item ${PREVIEW_HOLD.sku}`,
-  );
-  if (ensured.created) {
+  const bySku = new Map(items.map(({ ensured, key }) => [key, ensured]));
+  const lastDay = addDays(todayDateInTz("UTC"), 7);
+  for (const [index, hold] of PREVIEW_HOLDS.entries()) {
+    const ensured = requiredMapValue(bySku, hold.sku);
+    if (!ensured.created) continue;
     await adminApiWrite(transport, stockHoldApi, "create", undefined, {
-      held_for: PREVIEW_HOLD.heldFor,
-      idempotency_key: `preview-hold-${ensured.id}`,
-      last_day: addDays(todayDateInTz("UTC"), 7),
+      held_for: hold.heldFor,
+      idempotency_key: `preview-hold-${ensured.id}-${index}`,
+      last_day: lastDay,
+      quantity: hold.quantity,
       revision: ensured.row.revision,
       stock_item_id: ensured.id,
     });

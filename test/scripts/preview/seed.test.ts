@@ -217,6 +217,7 @@ describe("seedSite", () => {
       value: KEPT_LINES,
     });
     const secondRunCalls = site.calls.slice(callsAfterFirst);
+    expect(secondRunCalls).not.toContain("POST /api/admin/stock-holds");
     expect(
       secondRunCalls.filter((call) => call.startsWith("POST /admin/features/")),
     ).toEqual([]);

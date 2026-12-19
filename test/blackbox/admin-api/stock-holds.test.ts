@@ -1,20 +1,16 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { HOLD_API, holdBody, placeHold } from "#test/blackbox/stock/holds.ts";
+import { HOLD_API, placeHold } from "#test/blackbox/stock/holds.ts";
 import { addBulkItem, PATH, stockRoom } from "#test/blackbox/stock/items.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("Admin API hold requests", { db: true }, () => {
-  it("ignores extra item fields but refuses partial holds and partial releases", async () => {
+  it("accepts part of a batch but only releases an entire hold", async () => {
     const room = await stockRoom();
     const { api } = room;
     const item = await addBulkItem(room, { extra: true });
-    const partial = await api.post(HOLD_API, {
-      ...holdBody(item),
-      quantity: 1,
-    });
-    expect(partial.status).toBe(400);
-    const hold = await placeHold(api, item);
+    const hold = await placeHold(api, item, "Ada", undefined, 2);
+    expect(hold.quantity).toBe(2);
     const release = await api.post(`${HOLD_API}/${hold.id}/release`, {
       quantity: 1,
       revision: hold.revision,

@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { PREVIEW_STOCK_ITEMS } from "#scripts/preview/fixtures.ts";
 import {
+  addBulkItem,
   addItem,
   itemBody,
   LIST,
@@ -22,6 +23,10 @@ describeWithBrowser("the warehouse record sheet", { db: true }, (contract) => {
       await page.getByLabel("Held for").fill("Ada");
       // single-assignment-ignore: Playwright fills a date box, not an array.
       await page.getByLabel("Last day").fill("2099-01-01");
+      await page.getByRole("button", { name: "Review hold" }).click();
+      expect(await page.getByText("Ada", { exact: true }).isVisible()).toBe(
+        true,
+      );
       await page.getByRole("button", { name: "Place hold" }).click();
       const release = page.getByRole("button", { name: "Release hold" });
       await release.waitFor();
@@ -47,6 +52,39 @@ describeWithBrowser("the warehouse record sheet", { db: true }, (contract) => {
       expect(await page.getByText("No stock is reserved.").isVisible()).toBe(
         true,
       );
+    });
+  });
+
+  it("cancels a review and releases only the selected part of a batch", async () => {
+    const room = await stockRoom();
+    const cables = await addBulkItem(room, { quantity: 5 });
+    await contract.withPage(async (page) => {
+      await page.goto(`${LIST}/${cables.id}`);
+      const review = async (name: string, count: string) => {
+        // single-assignment-ignore: Playwright fills form controls.
+        await page.getByLabel("Held for").fill(name);
+        // single-assignment-ignore: Playwright fills form controls.
+        await page.getByRole("spinbutton", { name: "Quantity" }).fill(count);
+        await page.getByRole("button", { name: "Review hold" }).click();
+      };
+      const place = page.getByRole("button", { name: "Place hold" });
+      await review("Pat", "5");
+      await page.getByRole("link", { exact: true, name: "Cancel" }).click();
+      const release = page.getByRole("button", { name: "Release hold" });
+      expect(await release.count()).toBe(0);
+      await review("Ada", "2");
+      await place.click();
+      await review("Ben", "1");
+      await place.click();
+      expect(await release.count()).toBe(2);
+      const recipient = (name: string) => page.getByRole("article", { name });
+      await recipient("Ada")
+        .getByRole("button", { name: "Release hold" })
+        .click();
+      expect(await recipient("Ada").count()).toBe(0);
+      expect(await recipient("Ben").isVisible()).toBe(true);
+      const quantity = page.getByLabel("Quantity", { exact: true });
+      expect(await quantity.getAttribute("max")).toBe("4");
     });
   });
 
