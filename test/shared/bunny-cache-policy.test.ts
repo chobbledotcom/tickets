@@ -14,7 +14,7 @@ import {
   installedZone,
 } from "#test/scripts/cache-settings.ts";
 
-const ok = okResult(undefined);
+const ok = { ok: true };
 
 const scriptRule = {
   ActionType: 21,

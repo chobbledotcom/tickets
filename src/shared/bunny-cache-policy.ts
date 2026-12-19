@@ -227,7 +227,7 @@ export type CacheFailureStage =
   | "activation";
 
 export type CachePolicyResult =
-  | { ok: true; value: undefined }
+  | { ok: true }
   | { ok: false; error: string; stage: CacheFailureStage; canDeploy: boolean };
 
 const policyFailure = (
@@ -375,7 +375,7 @@ type PullZoneCacheTarget = {
   zoneId: number;
 };
 
-const policyReady = { ok: true, value: undefined } as const;
+const policyReady = { ok: true } as const;
 
 const saveDriftedRules = async (
   saveRule: PullZoneCacheTarget["saveRule"],
