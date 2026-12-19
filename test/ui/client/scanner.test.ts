@@ -54,9 +54,15 @@ describe("scanner bundle", {
 
   it("reads a token from a check-in URL, a raw token, and nothing else", () => {
     const { extractToken } = fresh().module;
+    const legacy = "A1B2C3D4E5";
+    const modern = "A1B2C3D4E5F60718293A4B5C6D7E8F90";
 
     expect(extractToken("http://localhost/checkin/abc123-_")).toBe("abc123-_");
+    expect(extractToken(`http://localhost/checkin/${legacy}`)).toBe(legacy);
+    expect(extractToken(`http://localhost/checkin/${modern}`)).toBe(modern);
     expect(extractToken("abc123def")).toBe("abc123def");
+    expect(extractToken(legacy)).toBe(legacy);
+    expect(extractToken(modern)).toBe(modern);
     expect(extractToken("http://localhost/ticket/abc123def")).toBeNull();
     expect(extractToken("not a token!")).toBeNull();
   });

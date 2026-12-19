@@ -19,7 +19,7 @@ describePublicApi(() => {
       const listing = await createTestListing({ maxAttendees: 10 });
       const { response, body } = await bookListing(listing.slug);
       expect(response.status).toBe(200);
-      expect(body.booking?.ticketToken).toMatch(/^[0-9A-F]{10}$/);
+      expect(body.booking?.ticketToken).toMatch(/^[0-9A-F]{32}$/);
       expect(body.booking?.ticketUrl).toContain(body.booking?.ticketToken);
       expectCorsHeaders(response);
     });
@@ -156,7 +156,7 @@ describePublicApi(() => {
         quantity: 3,
       });
       expect(response.status).toBe(200);
-      expect(body.booking?.ticketToken).toMatch(/^[0-9A-F]{10}$/);
+      expect(body.booking?.ticketToken).toMatch(/^[0-9A-F]{32}$/);
     });
 
     it("rejects a quantity above max_quantity instead of clamping it", async () => {
