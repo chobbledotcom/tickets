@@ -8,7 +8,7 @@
 import * as v from "valibot";
 import { resourceTableRow } from "#shared/admin-api-table-row.ts";
 import { SITE_PAGE_FIELDS } from "#shared/records/content-fields.ts";
-import { apiBodyPair, textField } from "#shared/rest/api-body-fields.ts";
+import { apiBodyPair, slugField } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import type { StringAccessorName } from "#shared/settings/registry.ts";
@@ -74,7 +74,7 @@ const FIXED_PAGE_ROUTES = fixedPageRouteTable((page, method) => ({
 
 const sitePageFields = {
   ...apiFieldsOf(SITE_PAGE_FIELDS),
-  slug: textField("slug", "Slug is required"),
+  slug: slugField(),
 };
 const parentFieldSchema = v.nullable(
   v.pipe(
@@ -100,7 +100,7 @@ export const FixedPageBodySchema = apiBodyPair({
 /** The body `PUT /api/admin/site-pages/listings` accepts: intro content,
  *  listing card mode, and (when Categories is on) category menu links. */
 export const ListingsPageBodySchema = v.object({
-  content: v.optional(sitePageFields.content.update),
+  content: sitePageFields.content.update,
   listing_mode: v.optional(
     v.picklist(
       choiceValues(CONFIG_KEYS.LISTING_MODE),

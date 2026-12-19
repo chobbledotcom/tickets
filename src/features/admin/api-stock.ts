@@ -43,8 +43,8 @@ import {
   stockLocationStatus,
 } from "#shared/records/stock-locations.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { parseApiBody } from "#shared/rest/api-body-fields.ts";
 import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
-import { parseApiBody } from "#shared/rest/crud-parsers.ts";
 import {
   jsonQueryRoute,
   jsonRoute,

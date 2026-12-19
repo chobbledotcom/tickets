@@ -8,34 +8,54 @@ import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
+import { apiBodyPair, parseApiBody } from "#shared/rest/api-body-fields.ts";
 import {
   bodyMappers,
   formInput,
-  readBody,
-  readOpenBody,
   shownFieldKeys,
   transferValues,
   unshownFieldOrNull,
 } from "#shared/rest/field-reads.ts";
 import {
+  apiClosedFields,
   type ClosedFields,
   closedFieldErrorOrNull,
+  type FieldSpecs,
 } from "#shared/rest/field-specs.ts";
+import { apiFieldsOf } from "#shared/rest/field-values.ts";
+import { errorResult } from "#shared/result.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
+import { parseBody } from "#test/shared/rest/field-reads/helpers.ts";
 
 /** No field is closed to this writer. */
 const NONE: ClosedFields = new Map();
 
-/** A listing create body read with its required fields filled in. */
+/** Run the same single-pass closed-field + Valibot parse + projection pipeline
+ *  as `recordApi`. */
+const parseAndProject = <const Fields extends FieldSpecs>(
+  fields: Fields,
+  body: Record<string, unknown>,
+  stored: object | null,
+  closed: ClosedFields = NONE,
+) => {
+  const supplied = Object.entries(body)
+    .filter(([, value]) => value !== undefined)
+    .map(([key]) => key);
+  const refusal = closedFieldErrorOrNull(apiClosedFields(closed), supplied);
+  return refusal !== null
+    ? errorResult(refusal)
+    : parseBody(fields, body, stored);
+};
+
+/** A listing create body parsed and projected with its required fields filled in. */
 const listingCreate = (body: Record<string, unknown>) =>
-  readBody(
+  parseAndProject(
     LISTING_FIELDS,
     { max_attendees: 5, name: "Listing", ...body },
     null,
-    NONE,
   );
 
-/** A stored listing row, for the update reads. */
+/** A stored listing row, for the update projections. */
 const storedListing = { closesAt: null, maxAttendees: 5, name: "Listing" };
 
 const storedGroup = {
@@ -63,6 +83,7 @@ const storedGroupInput = {
 /** True when the two types are the same type. */
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 
+const holidayBodies = apiBodyPair(apiFieldsOf(HOLIDAY_FIELDS));
 const { toCreateInput, toUpdateInput } = bodyMappers(HOLIDAY_FIELDS);
 
 const stored = {
@@ -87,9 +108,9 @@ describe("field reads", () => {
     expect(shapes).toEqual([true, true]);
   });
 
-  it("a create reads every field as required, in declaration order", () => {
+  it("a create validates every field in declaration order", () => {
     const refusals: readonly [Record<string, string>, string][] = [
-      [{ end_date: "2026-08-31" }, "name cannot be empty"],
+      [{ end_date: "2026-08-31" }, "name is required"],
       [{ end_date: "2026-08-31", name: "Summer" }, "start_date is required"],
       [
         { end_date: "2026-08-31", name: "Summer", start_date: "2026-7-1" },
@@ -101,18 +122,20 @@ describe("field reads", () => {
       ],
     ];
     for (const [body, error] of refusals) {
-      expect(toCreateInput(body)).toEqual({ error, ok: false });
+      expect(parseApiBody(holidayBodies.create, body)).toEqual({
+        error,
+        ok: false,
+      });
     }
   });
 
   it("a create keys the cleaned values by their input names", () => {
-    expect(
-      toCreateInput({
-        end_date: " 2026-08-31 ",
-        name: " Summer Break ",
-        start_date: " 2026-07-01 ",
-      }),
-    ).toEqual({
+    const parsed = parseApiBody(holidayBodies.create, {
+      end_date: " 2026-08-31 ",
+      name: " Summer Break ",
+      start_date: " 2026-07-01 ",
+    });
+    expect(parsed.ok && toCreateInput(parsed.value)).toEqual({
       ok: true,
       value: {
         endDate: "2026-08-31",
@@ -131,12 +154,12 @@ describe("field reads", () => {
         startDate: "2026-07-01",
       },
     });
-    expect(
-      toUpdateInput(
-        { end_date: "2026-09-30", name: "Autumn", start_date: "2026-09-01" },
-        stored,
-      ),
-    ).toEqual({
+    const parsed = parseApiBody(holidayBodies.update, {
+      end_date: "2026-09-30",
+      name: "Autumn",
+      start_date: "2026-09-01",
+    });
+    expect(parsed.ok && toUpdateInput(parsed.value, stored)).toEqual({
       ok: true,
       value: {
         endDate: "2026-09-30",
@@ -146,15 +169,20 @@ describe("field reads", () => {
     });
   });
 
-  it("an update refuses an unusable value it supplies", () => {
-    expect(toUpdateInput({ start_date: "2027-02-30" }, stored)).toEqual({
+  it("an update refuses an unusable value it supplies and stops on an unusable stored date fallback", () => {
+    expect(
+      parseApiBody(holidayBodies.update, { start_date: "2027-02-30" }),
+    ).toEqual({
       error: "start_date has an invalid value",
       ok: false,
     });
-    expect(toUpdateInput({ name: "  " }, stored)).toEqual({
+    expect(parseApiBody(holidayBodies.update, { name: "  " })).toEqual({
       error: "name cannot be empty",
       ok: false,
     });
+    expect(() =>
+      toUpdateInput({}, { ...stored, startDate: "not-a-date" }),
+    ).toThrow("fallback does not hold a usable date: not-a-date");
   });
 
   it("a switch and a text default on create and keep on update", () => {
@@ -222,7 +250,7 @@ describe("field reads", () => {
   });
 
   it("an API create gives each switch it leaves out its default, and leaves the rest to the column", () => {
-    const read = readOpenBody(
+    const read = parseAndProject(
       GROUP_FIELDS,
       { hidden: true, name: "Package" },
       null,
@@ -240,23 +268,23 @@ describe("field reads", () => {
     });
   });
 
-  it("an API create refuses a required field it leaves out or sends as null", () => {
+  it("an API create refuses a required field it leaves out or sends as a wrong type", () => {
     expect([
-      readBody(LISTING_FIELDS, { name: "Listing" }, null, NONE),
-      readBody(LISTING_FIELDS, { max_attendees: 5, name: null }, null, NONE),
-      readOpenBody(GROUP_FIELDS, {}, null),
+      parseAndProject(LISTING_FIELDS, { name: "Listing" }, null),
+      parseAndProject(LISTING_FIELDS, { max_attendees: 5, name: null }, null),
+      parseAndProject(GROUP_FIELDS, {}, null),
     ]).toEqual([
       { error: "max_attendees is required", ok: false },
-      { error: "name is required", ok: false },
+      { error: "name must be a string", ok: false },
       { error: "name is required", ok: false },
     ]);
   });
 
   it("an API read refuses a name that is not text, and an update without one keeps it", () => {
     const storedNamed = { ...storedGroup, name: "Stored" };
-    const kept = readOpenBody(GROUP_FIELDS, {}, storedNamed);
+    const kept = parseAndProject(GROUP_FIELDS, {}, storedNamed);
     expect([
-      readOpenBody(GROUP_FIELDS, { name: 5 }, storedNamed),
+      parseAndProject(GROUP_FIELDS, { name: 5 }, storedNamed),
       kept.ok && kept.value.name,
     ]).toEqual([{ error: "name must be a string", ok: false }, "Stored"]);
   });
@@ -264,40 +292,33 @@ describe("field reads", () => {
   it("an API read refuses a field the writer cannot set, before any value check", () => {
     const closed: ClosedFields = new Map([["webhookUrl", "editor"]]);
     expect([
-      readBody(
+      parseAndProject(
         LISTING_FIELDS,
         { max_attendees: -1, webhook_url: "https://example.com" },
         storedListing,
         closed,
       ),
-      readBody(LISTING_FIELDS, { max_attendees: 9 }, storedListing, closed).ok,
+      parseAndProject(
+        LISTING_FIELDS,
+        { max_attendees: 9 },
+        storedListing,
+        closed,
+      ).ok,
     ]).toEqual([{ error: "editors cannot set webhook_url", ok: false }, true]);
-  });
-
-  it("an API null clears a text field and keeps any other field", () => {
-    const read = readOpenBody(
-      GROUP_FIELDS,
-      { description: null, is_package: null, max_attendees: null },
-      { ...storedGroup, name: "Stored" },
-    );
-    expect(read).toEqual({
-      ok: true,
-      value: { ...storedGroupInput, description: "", name: "Stored" },
-    });
   });
 
   it("an API read refuses the first value its kind does not take", () => {
     expect([
-      readOpenBody(
+      parseAndProject(
         GROUP_FIELDS,
         { hidden: "yes", max_attendees: -1, name: "Group" },
         null,
       ),
-      readOpenBody(GROUP_FIELDS, { max_attendees: 1.5 }, storedGroup),
+      parseAndProject(GROUP_FIELDS, { max_attendees: 1.5 }, storedGroup),
       listingCreate({ date: "2026-06-01T10:00" }),
       listingCreate({ closes_at: "" }),
     ]).toEqual([
-      { error: "hidden has an invalid value", ok: false },
+      { error: "hidden must be a boolean", ok: false },
       { error: "max_attendees has an invalid value", ok: false },
       {
         error: "date must be a UTC instant of a real calendar day",
@@ -310,36 +331,22 @@ describe("field reads", () => {
     ]);
   });
 
-  it("an API null empties a listing's times and day prices", () => {
+  it("an API null clears date to empty string and closes_at to null", () => {
     const read = listingCreate({
       closes_at: null,
       date: null,
-      day_prices: null,
       listing_type: "daily",
     });
     expect(read.ok && read.value).toMatchObject({
-      closesAt: "",
+      closesAt: null,
       date: "",
-      dayPrices: {},
       listingType: "daily",
     });
   });
 
-  it("an API null empties a contact list, a listing type, and a plain text", () => {
-    const listing = listingCreate({ fields: null, listing_type: null });
-    const status = bodyMappers(STATUS_FIELDS).toCreateInput({
-      name: "New",
-      reservation_amount: null,
-    });
-    expect([
-      listing.ok && [listing.value.fields, listing.value.listingType],
-      status.ok && status.value.reservationAmount,
-    ]).toEqual([["", ""], ""]);
-  });
-
   it("an API update keeps a stored switch that is off when its default is on", () => {
     expect(
-      readOpenBody(
+      parseAndProject(
         GROUP_FIELDS,
         {},
         { ...storedGroup, name: "Stored", showHiddenListings: false },
@@ -351,7 +358,7 @@ describe("field reads", () => {
   });
 
   it("an API update leaves an unset closing time out of the write", () => {
-    const read = readBody(LISTING_FIELDS, {}, storedListing, NONE);
+    const read = parseAndProject(LISTING_FIELDS, {}, storedListing);
     expect(read.ok && Object.hasOwn(read.value, "closesAt")).toBe(false);
   });
 

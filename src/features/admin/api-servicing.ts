@@ -40,11 +40,11 @@ import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { DAY_COUNT_FIELD, START_DATE_BOX } from "#shared/order-select.ts";
 import { API_DESTINATIONS } from "#shared/records/api-surfaces.ts";
+import { parseApiBody } from "#shared/rest/api-body-fields.ts";
 import {
   answerParsed,
   apiBodyRoute,
   apiEntityGate,
-  parseApiBody,
 } from "#shared/rest/crud-parsers.ts";
 import { jsonRoute, recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";

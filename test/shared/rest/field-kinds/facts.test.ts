@@ -11,7 +11,6 @@ import { boxOf, ENTRIES, type Entry } from "./entries.ts";
 const factsOf = ([kind, entry]: [FieldKind, Entry]) => [
   kind,
   {
-    bodyRead: entry.bodyRead,
     capped: entry.capped,
     create: [
       entry.createValue(boxOf(kind)),
@@ -24,7 +23,6 @@ const factsOf = ([kind, entry]: [FieldKind, Entry]) => [
       entry.newRow(boxOf(kind, { default: true })),
       entry.newRow(boxOf(kind, { default: ["monday"] })),
     ],
-    nullValue: entry.nullValue("kept"),
     refusal: entry.refusal("box_name"),
     skips: [entry.transferSkip({}), entry.transferSkip({ 1: 500 })],
   },
@@ -37,13 +35,11 @@ const UTC = "box_name must be a UTC instant of a real calendar day";
 
 /** The facts most kinds share, so each row names what differs. */
 const plain = (docs: object, facts: object = {}) => ({
-  bodyRead: "checked",
   capped: false,
   create: [undefined, undefined],
   docs: [docs, docs],
   formRead: "orDefault",
   newRow: [undefined, undefined, undefined],
-  nullValue: "kept",
   refusal: INVALID,
   skips: [false, false],
   ...facts,
@@ -52,7 +48,6 @@ const plain = (docs: object, facts: object = {}) => ({
 const DECLARED = { newRow: [undefined, true, ["monday"]] };
 
 const requiredText = plain(TEXT, {
-  bodyRead: "requiredText",
   capped: true,
   formRead: "asSent",
 });
@@ -60,10 +55,7 @@ const requiredText = plain(TEXT, {
 describe("FIELD_KINDS", () => {
   it("each entry answers its own facts", () => {
     expect(Object.fromEntries(ENTRIES.map(factsOf))).toEqual({
-      contactFields: plain(
-        { form: "contact_fields" },
-        { ...DECLARED, nullValue: "" },
-      ),
+      contactFields: plain({ form: "contact_fields" }, DECLARED),
       count: plain(
         { form: "whole_number", min: 0 },
         {
@@ -75,23 +67,12 @@ describe("FIELD_KINDS", () => {
           formRead: "wholeNumber",
         },
       ),
-      date: plain(
-        { form: "date" },
-        { bodyRead: "date", formRead: "calendarDate" },
-      ),
+      date: plain({ form: "date" }, { formRead: "calendarDate" }),
       datetime: plain(
         { form: "or_empty", of: TIME },
-        {
-          formRead: "localTime",
-          newRow: ["", "", ""],
-          nullValue: "",
-          refusal: UTC,
-        },
+        { formRead: "localTime", newRow: ["", "", ""], refusal: UTC },
       ),
-      dayPrices: plain(
-        { form: "day_prices" },
-        { nullValue: {}, skips: [true, false] },
-      ),
+      dayPrices: plain({ form: "day_prices" }, { skips: [true, false] }),
       durationDays: plain(
         { form: "whole_number_range", max: MAX_DURATION_DAYS, min: 1 },
         {
@@ -102,7 +83,7 @@ describe("FIELD_KINDS", () => {
       ),
       listingType: plain(
         { form: "one_of", names: ["standard", "daily"] },
-        { ...DECLARED, nullValue: "" },
+        DECLARED,
       ),
       name: requiredText,
       optionalCount: plain(
@@ -114,23 +95,22 @@ describe("FIELD_KINDS", () => {
             min: 0,
           },
         },
-        { formRead: "asSent", newRow: [null, null, null], nullValue: null },
+        { formRead: "asSent", newRow: [null, null, null] },
       ),
       optionalDatetime: plain(
         { form: "or_null", of: TIME },
-        { formRead: "optionalLocalTime", nullValue: "", refusal: UTC },
+        {
+          formRead: "optionalLocalTime",
+          newRow: [null, null, null],
+          refusal: UTC,
+        },
       ),
       optionalUrl: plain(
         { form: "or_null", of: TEXT },
-        {
-          capped: true,
-          formRead: "webAddress",
-          newRow: [null, null, null],
-          nullValue: null,
-        },
+        { capped: true, formRead: "webAddress", newRow: [null, null, null] },
       ),
       price: plain({ form: "price" }, { ...DECLARED, formRead: "price" }),
-      privateText: plain(TEXT, { newRow: ["", "", ""], nullValue: "" }),
+      privateText: plain(TEXT, { newRow: ["", "", ""] }),
       questionAnswerLevel: plain(
         { form: "one_of", names: ["booking", "listing", "quantity"] },
         { refusal: "box_name must be booking, listing, or quantity" },
@@ -144,29 +124,30 @@ describe("FIELD_KINDS", () => {
           form: "or_null",
           of: { form: "whole_number_range", max: 5, min: 1 },
         },
-        { formRead: "asSent", newRow: [null, null, null], nullValue: null },
+        { formRead: "asSent", newRow: [null, null, null] },
       ),
       recurringInterval: plain(
         {
           form: "or_empty",
           of: { form: "one_of", names: ["week", "month", "year"] },
         },
-        { ...DECLARED, create: ["", ""], nullValue: "" },
+        { ...DECLARED, create: ["", ""] },
       ),
       sealedText: requiredText,
-      select: plain(
-        { form: "one_of", names: ["a", "b"] },
-        { ...DECLARED, nullValue: "" },
-      ),
+      select: plain({ form: "one_of", names: ["a", "b"] }, DECLARED),
       switch: plain(
         { form: "switch" },
         {
           create: [false, true],
           formRead: "switch",
           newRow: [false, true, false],
+          refusal: "box_name must be a boolean",
         },
       ),
-      text: plain(TEXT, { create: ["", ""], nullValue: "" }),
+      text: plain(TEXT, {
+        create: ["", ""],
+        refusal: "box_name must be a string",
+      }),
       weekdays: plain(
         {
           form: "list_of",

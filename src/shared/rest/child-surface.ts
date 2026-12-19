@@ -10,6 +10,7 @@ import {
   type AdminApiResource,
   adminApiIdParam,
 } from "#shared/admin-api-resources.ts";
+import { parseApiBody } from "#shared/rest/api-body-fields.ts";
 import type {
   CrudChildHandlers,
   ParentRowResponder,
@@ -18,7 +19,6 @@ import type {
 import {
   answerParsed,
   type EntityHandler,
-  parseApiBody,
   withApiEntity,
 } from "#shared/rest/crud-parsers.ts";
 import type {

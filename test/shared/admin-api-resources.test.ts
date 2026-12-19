@@ -13,7 +13,7 @@ import {
   SitePageRowSchema,
   UpdateSitePageBodySchema,
 } from "#shared/admin-api-site-pages.ts";
-import { parseApiBody } from "#shared/rest/crud-parsers.ts";
+import { parseApiBody } from "#shared/rest/api-body-fields.ts";
 
 const RESOURCES: Record<string, AdminApiResource> = ADMIN_API_RESOURCES;
 

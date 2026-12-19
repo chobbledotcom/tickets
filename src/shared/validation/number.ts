@@ -7,7 +7,7 @@ import { NonEmptyTextSchema } from "./string.ts";
  *  valibot's own text when a caller gives one. */
 export const integerAtLeast = (
   minimum: number,
-  message?: string,
+  message?: v.ErrorMessage<v.BaseIssue<unknown>>,
 ): v.GenericSchema<number> =>
   v.pipe(
     v.number(message),

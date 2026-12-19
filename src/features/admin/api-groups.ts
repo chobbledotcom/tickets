@@ -11,9 +11,8 @@ import {
 import { mapById, requiredMapValue } from "#fp";
 import { packageGroups } from "#shared/package-membership.ts";
 import type {
-  CreateGroupBody,
+  groupApi,
   PackageMemberBody,
-  UpdateGroupBody,
 } from "#shared/records/group-body.ts";
 import {
   GROUP_FIELDS,
@@ -21,6 +20,7 @@ import {
   type PackageMemberInput,
 } from "#shared/records/group-fields.ts";
 import { groupRecord } from "#shared/records/groups.ts";
+import type { WriteBody } from "#shared/rest/crud-api-types.ts";
 import { sluggedBodyMappers } from "#shared/rest/field-reads.ts";
 import { recordApi } from "#shared/rest/record-api.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -93,7 +93,9 @@ export const groupApiRoutes = recordApi(groupRecord, {
     generateUniqueGroupSlug,
     async (
       values,
-      body: CreateGroupBody | UpdateGroupBody,
+      body:
+        | WriteBody<typeof groupApi.createBodySchema>
+        | WriteBody<typeof groupApi.updateBodySchema>,
       existing: Group | null,
     ): Promise<Result<GroupInput>> => {
       // The body schema checked every member, and an absent list leaves the

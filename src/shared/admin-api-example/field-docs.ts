@@ -7,12 +7,7 @@
 import type * as v from "valibot";
 import { columnName } from "#shared/column-names.ts";
 import { FIELD_KINDS } from "#shared/rest/field-kinds.ts";
-import { readBody } from "#shared/rest/field-reads.ts";
-import {
-  declaredDefault,
-  type FieldSpec,
-  type FieldSpecs,
-} from "#shared/rest/field-specs.ts";
+import type { FieldSpec, FieldSpecs } from "#shared/rest/field-specs.ts";
 import { type SchemaShape, schemaShape } from "#shared/rest/schema-shape.ts";
 import { TEXT } from "./value-forms.ts";
 
@@ -55,17 +50,20 @@ export type FieldDocs = {
 const jsonOrNull = (value: unknown): string | null =>
   value === undefined || value === "" ? null : JSON.stringify(value);
 
-/** The create row of one declared field. The JSON read of an empty body
- *  decides: a refusal means the body must supply the field. */
+/** The create row of one declared field, derived from its create wire view. */
 const createRow = (field: FieldSpec): FieldDocRow => {
-  const read = readBody([field], {}, null, new Map());
+  const kind = FIELD_KINDS[field.kind];
+  const view = kind.view(field, kind) as { readonly create: v.GenericSchema };
+  const required = schemaShape(view.create).kind !== "optional";
+  const fallback =
+    "default" in field && field.default !== undefined
+      ? field.default
+      : kind.createValue(field);
   return {
-    defaultJson: read.ok
-      ? jsonOrNull(declaredDefault(field) ?? Object.values(read.value)[0])
-      : null,
+    defaultJson: required ? null : jsonOrNull(fallback),
     key: columnName(field.key),
-    required: !read.ok,
-    value: FIELD_KINDS[field.kind].docs(field),
+    required,
+    value: kind.docs(field),
   };
 };
 
