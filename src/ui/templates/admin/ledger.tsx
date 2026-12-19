@@ -38,10 +38,12 @@ import { formatCurrency, formatSignedCurrency } from "#shared/currency.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
 import { ledgerEntryEditHref } from "#shared/ledger-links.ts";
-import { adminSurfaceContext } from "#shared/site-features.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
+import {
+  renderAdminPageSpec,
+  type SurfaceBody,
+} from "#templates/admin/admin-page-spec.tsx";
 import type { DetailRow } from "#templates/admin/detail-rows.tsx";
 import {
   LedgerDateRange,
@@ -348,6 +350,22 @@ const LedgerStats = ({ data }: { data: LedgerPageData }): JSX.Element => (
   </>
 );
 
+/** Render a page under the Ledger nav section, supplying the per-render surface. */
+export const ledgerPage = (
+  session: AdminSession,
+  title: string,
+  body: SurfaceBody,
+  opts: { error?: string | undefined; guide?: true } = {},
+): string =>
+  renderAdminPageSpec({
+    body,
+    flash: { error: opts.error },
+    guide: opts.guide,
+    route: "ledger",
+    session,
+    title,
+  });
+
 /**
  * The operator ledger page: range-scoped stats, dates, listing/group scope, then
  * the visible transfer list (newest first, cash legs
@@ -357,10 +375,11 @@ const LedgerStats = ({ data }: { data: LedgerPageData }): JSX.Element => (
 export const adminLedgerPage = (
   data: LedgerPageData,
   session: AdminSession,
-): string => {
-  const surface = adminSurfaceContext(session.adminLevel);
-  return renderAdminPageSpec({
-    body: (
+): string =>
+  ledgerPage(
+    session,
+    t("admin.ledger.heading"),
+    (surface) => (
       <>
         <LedgerStats data={data} />
         <PageBlock>
@@ -384,9 +403,5 @@ export const adminLedgerPage = (
         </PageBlock>
       </>
     ),
-    guide: true,
-    route: "ledger",
-    session,
-    title: t("admin.ledger.heading"),
-  });
-};
+    { guide: true },
+  );

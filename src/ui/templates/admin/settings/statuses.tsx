@@ -10,7 +10,6 @@ import type { AttendeeStatus } from "#db/attendee-statuses.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
-import { adminPattern } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { entityToFieldValues } from "#shared/forms/values.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
@@ -24,11 +23,13 @@ import {
   recordName,
 } from "#templates/admin/delete-page.tsx";
 import { destinationNameColumn } from "#templates/admin/resource-pages.tsx";
-import { AdminSaveForm } from "#templates/components/admin-form.tsx";
+import {
+  InlineCreateForm,
+  settingsListTable,
+} from "#templates/admin/settings/page-shell.tsx";
 import { Badge } from "#templates/components/badge.tsx";
 import { ProseIntro } from "#templates/components/prose-heading.tsx";
 import { idOptions, SelectField } from "#templates/components/select-field.tsx";
-import { renderListPartTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import { fieldsForm } from "#templates/fields/record-fields.ts";
 import type { AdminSession } from "#types";
@@ -157,38 +158,27 @@ export const statusPages = {
   ): string =>
     renderAdminPageSpec({
       body: (surface) => {
-        const writable = !surface.isReadOnly;
+        const createForm = InlineCreateForm({
+          action: "statuses",
+          children: statusFields(undefined, values),
+          resource: "statuses",
+          surface,
+        });
         return (
           <div
             class={
-              writable
-                ? "settings-status-columns"
-                : "settings-status-columns settings-status-columns--single"
+              createForm === null
+                ? "settings-status-columns settings-status-columns--single"
+                : "settings-status-columns"
             }
           >
             <section>
               <ProseIntro html={t("statuses.attendee_statuses_description")} />
-              {statuses.length === 0
-                ? null
-                : renderListPartTable(
-                    statusColumns(surface),
-                    statuses,
-                    ORDERED_LISTS.status.column(),
-                    undefined,
-                  )}
+              {settingsListTable(statuses, statusColumns(surface), {
+                reorder: ORDERED_LISTS.status.column(),
+              })}
             </section>
-            {writable ? (
-              <section>
-                <AdminSaveForm
-                  action={adminPattern("statuses")}
-                  legend={t("statuses.add.heading")}
-                  submitIcon="plus"
-                  submitLabel={t("statuses.add.submit")}
-                >
-                  {statusFields(undefined, values)}
-                </AdminSaveForm>
-              </section>
-            ) : null}
+            {createForm === null ? null : <section>{createForm}</section>}
           </div>
         );
       },

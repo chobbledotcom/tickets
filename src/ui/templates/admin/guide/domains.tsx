@@ -6,19 +6,67 @@
 import { compact } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
+import {
+  ADMIN_FEATURES_BY_KEY,
+  type AdminFeatureKey,
+} from "#shared/admin-features.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
+import {
+  SETTINGS_NAV_ENTRIES,
+  type SettingsNavEntry,
+} from "#shared/admin-surface/sections.ts";
+import { adminDestination } from "#shared/admin-surface.ts";
 import { formatBytes } from "#shared/format-units.ts";
+import { ownNameOf } from "#shared/fp-records.ts";
 import { MAX_IMAGE_SIZE } from "#shared/limits.ts";
 import { CHOBBLE_TICKETS_COPY } from "#shared/promotion.ts";
 import { sectionHeading } from "#templates/admin/guide/anchors.ts";
 import {
   custom,
   faqWith,
-  type GuideHostConfig,
   type GuideSection,
 } from "#templates/admin/guide/components.tsx";
 
+const isAdminFeature = ownNameOf<AdminFeatureKey>(ADMIN_FEATURES_BY_KEY);
+
+/** Availability suffix for one settings page in the guide overview. */
+const settingsAvailabilityNote = (
+  entry: SettingsNavEntry,
+  label: string,
+): string => {
+  const feature = adminDestination(entry.id).features?.[0];
+  if (feature === undefined) return "";
+  if (isAdminFeature(feature)) {
+    return t("guide.available_settings.when_feature", { feature: label });
+  }
+  return t("guide.available_settings.when_host");
+};
+
+/** Settings overview derived from the settings navigation table. Guide link
+ *  tokens let `renderGuideSections` keep disabled features as plain text. */
+const AvailableSettingsAnswer = (): JSX.Element => (
+  <>
+    <Raw html={t("guide.available_settings.intro")} />
+    <ul>
+      {SETTINGS_NAV_ENTRIES.map((entry) => {
+        const label = t(entry.labelKey);
+        return (
+          <li>
+            {`[[${entry.id}|${label}]]`} —{" "}
+            {t(entry.summaryKey).replace(/\.$/, "")}
+            {settingsAvailabilityNote(entry, label)}
+          </li>
+        );
+      })}
+    </ul>
+    <Raw html={t("guide.available_settings.outro")} />
+  </>
+);
+
 /* jscpd:ignore-start -- static admin guide section data, not code */
-export const domainsSections = (hostConfig?: GuideHostConfig): GuideSection[] =>
+export const domainsSections = (
+  surface?: AdminSurfaceContext,
+): GuideSection[] =>
   compact<GuideSection>([
     {
       entries: [
@@ -42,7 +90,7 @@ export const domainsSections = (hostConfig?: GuideHostConfig): GuideSection[] =>
     /* jscpd:ignore-end */
     {
       entries: [
-        "available_settings",
+        custom("available_settings", <AvailableSettingsAnswer />),
         faqWith("promote_chobble_tickets", CHOBBLE_TICKETS_COPY),
         faqWith("how_does_the_header_image_work", {
           maxSize: formatBytes(MAX_IMAGE_SIZE),
@@ -56,7 +104,7 @@ export const domainsSections = (hostConfig?: GuideHostConfig): GuideSection[] =>
       ...sectionHeading("settings"),
     },
 
-    hostConfig?.builderEnabled
+    surface?.features.builder
       ? {
           entries: [
             "what_are_built_sites",

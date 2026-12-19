@@ -10,12 +10,17 @@ import {
   ADMIN_SECTIONS,
   type AdminNavEntry,
   SETTINGS_FOOTER_LINKS,
+  SETTINGS_NAV_ENTRIES,
 } from "#shared/admin-surface/sections.ts";
 import {
   ADMIN_SURFACE,
   adminDestination,
   adminPattern,
 } from "#shared/admin-surface.ts";
+import {
+  SETTINGS_PAGE_KEYS,
+  settingsDestinationId,
+} from "#shared/settings/pages.ts";
 
 const entriesOf = (entry: AdminNavEntry): AdminNavEntry[] => [
   entry,
@@ -143,15 +148,17 @@ describe("the words the navigation shows", () => {
   });
 
   it("names a real summary message for every settings index entry", () => {
-    const settings = ADMIN_SECTIONS.find(
-      (section) => section.id === "settings",
-    )!;
-    const missing = settings.children
-      .filter(
-        (entry) =>
-          entry.summaryKey === undefined || !catalogKeys.has(entry.summaryKey),
-      )
-      .map((entry) => entry.id);
+    const missing = SETTINGS_NAV_ENTRIES.filter(
+      (entry) => !catalogKeys.has(entry.summaryKey),
+    ).map((entry) => entry.id);
+    expect(missing).toEqual([]);
+  });
+
+  it("includes every flat settings page in the settings section", () => {
+    const ids = new Set(SETTINGS_NAV_ENTRIES.map((entry) => entry.id));
+    const missing = SETTINGS_PAGE_KEYS.map(settingsDestinationId).filter(
+      (id) => !ids.has(id),
+    );
     expect(missing).toEqual([]);
   });
 });

@@ -7,19 +7,32 @@
  */
 
 import { t } from "#i18n";
-import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
+import type { Child } from "#jsx/jsx-runtime.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
+import type {
+  AdminDestinationId,
+  AdminStaticDestinationId,
+} from "#shared/admin-surface/ids.ts";
+import { adminPattern } from "#shared/admin-surface.ts";
 import {
   EMAILS_ADMIN_PATH,
   EMAILS_CONFIRMATION_PATH,
   type EmailsTab,
   settingsPagePath,
 } from "#shared/settings/pages.ts";
+import type {
+  ReorderColumnOptions,
+  TableColumn,
+} from "#shared/tables/column.ts";
 import {
   renderAdminPageSpec,
   type SurfaceBody,
 } from "#templates/admin/admin-page-spec.tsx";
+import { catalogParagraph } from "#templates/admin/resource-pages.tsx";
+import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { TabStrip } from "#templates/components/tab-strip.tsx";
+import { renderListPartTable } from "#templates/components/table.tsx";
 import type { AdminSession, Theme } from "#types";
 
 /** A tab strip shared by tabbed settings pages. */
@@ -99,3 +112,44 @@ export const settingsPage =
       theme,
       title,
     });
+
+/** An inline create form on a settings list page, hidden in read-only mode. */
+export const InlineCreateForm = ({
+  action,
+  children,
+  id,
+  resource,
+  surface,
+}: {
+  action: AdminStaticDestinationId;
+  children: Child;
+  id?: string | undefined;
+  resource: string;
+  surface: AdminSurfaceContext;
+}): JSX.Element | null =>
+  surface.isReadOnly ? null : (
+    <AdminSaveForm
+      action={adminPattern(action)}
+      id={id}
+      legend={t(`${resource}.add.heading`)}
+      submitIcon="plus"
+      submitLabel={t(`${resource}.add.submit`)}
+    >
+      {children}
+    </AdminSaveForm>
+  );
+
+/** The list table of an inline-create settings page, or its empty note. */
+export const settingsListTable = <TItem,>(
+  items: TItem[],
+  columns: readonly TableColumn<TItem>[],
+  options?: {
+    emptyKey?: string;
+    reorder?: ReorderColumnOptions<TItem>;
+  },
+): JSX.Element | null =>
+  items.length === 0
+    ? options?.emptyKey === undefined
+      ? null
+      : catalogParagraph(options.emptyKey)
+    : renderListPartTable(columns, items, options?.reorder, undefined);

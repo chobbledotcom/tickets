@@ -9,8 +9,6 @@ import {
   accountStatementPath,
   ledgerEntryAddHref,
 } from "#shared/ledger-links.ts";
-import { adminSurfaceContext } from "#shared/site-features.ts";
-import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import {
   type AccountCell,
   humanDescription,
@@ -27,6 +25,7 @@ import {
   LedgerColumnsTable,
   type LedgerNames,
   ledgerEditReturnUrl,
+  ledgerPage,
   timeColumn,
 } from "#templates/admin/ledger.tsx";
 import { ActionButton } from "#templates/components/actions.tsx";
@@ -163,15 +162,10 @@ export const adminAccountStatementPage = (
   names: LedgerNames,
   session: AdminSession,
 ): string =>
-  renderAdminPageSpec({
-    body: (
-      <AccountStatementSection
-        ledger={{ account, lines, names }}
-        returnUrl={accountStatementPath(account)}
-        surface={adminSurfaceContext(session.adminLevel)}
-      />
-    ),
-    route: "ledger",
-    session,
-    title: t("admin.ledger.statement_heading"),
-  });
+  ledgerPage(session, t("admin.ledger.statement_heading"), (surface) => (
+    <AccountStatementSection
+      ledger={{ account, lines, names }}
+      returnUrl={accountStatementPath(account)}
+      surface={surface}
+    />
+  ));

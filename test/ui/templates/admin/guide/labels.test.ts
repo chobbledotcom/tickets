@@ -10,7 +10,6 @@ import { t } from "#i18n";
 
 /** The answers that name a label, with the catalog key each label comes from. */
 const NAMED_LABELS: readonly (readonly [string, readonly string[]])[] = [
-  ["available_settings", ["settings.tax"]],
   ["what_is_tax", ["settings.tax", "settings.save_tax"]],
   [
     "how_do_tax_settings_work",
