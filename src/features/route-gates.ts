@@ -12,6 +12,7 @@ import {
   destinationRoutes,
   type RouteTable,
 } from "#routes/admin/route-tables.ts";
+import type { ParsedBody } from "#routes/auth-body.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import type { AdminDestinationDef } from "#shared/admin-surface/definitions.ts";
 import {
@@ -48,17 +49,22 @@ const policyAt =
   (route: string): AuthPolicy<T> =>
     build(adminDestinationAt(route));
 
+const guardAt =
+  <T extends "form" | "multipart">(policy: (route: string) => AuthPolicy<T>) =>
+  (route: string): Guard<[session: AuthSession, body: ParsedBody<T>]> =>
+    formGuard(policy(route));
+
 /** A form POST's policy at a declared route. */
 export const formPolicyAt = policyAt(formPolicyFor);
 
 /** A form POST's gate at a declared route. */
-export const formGuardAt = (
-  route: string,
-): Guard<[session: AuthSession, form: FormParams]> =>
-  formGuard(formPolicyAt(route));
+export const formGuardAt = guardAt(formPolicyAt);
 
 /** A multipart POST's policy at a declared route. */
 export const multipartPolicyAt = policyAt(multipartPolicyFor);
+
+/** A multipart POST's gate at a declared route. */
+export const multipartGuardAt = guardAt(multipartPolicyAt);
 
 /** A JSON route's policy at a declared route, with an optional CSRF max-age
  *  override. */
@@ -72,6 +78,10 @@ export type DestinationGates = {
   readonly formGuard: Guard<[session: AuthSession, form: FormParams]>;
   readonly formPolicy: AuthPolicy<"form">;
   readonly jsonPolicy: (csrfMaxAge?: number) => AuthPolicy<"json">;
+  readonly multipart: (
+    handle: ResponseHandler<[session: AuthSession, formData: FormData]>,
+  ) => RequestRoute;
+  readonly multipartGuard: Guard<[session: AuthSession, formData: FormData]>;
   readonly page: ReturnType<typeof authPage<AuthSession>>;
   readonly pageGuard: SessionGuard<AuthSession>;
   readonly responsePage: ReturnType<typeof authResponsePage<AuthSession>>;
@@ -83,6 +93,8 @@ const gatesFor = (id: AdminDestinationId): DestinationGates => {
     formGuard: formGuardAt(id),
     formPolicy: formPolicyAt(id),
     jsonPolicy: (csrfMaxAge) => jsonPolicyAt(id, csrfMaxAge),
+    multipart: gatedPost(multipartPolicyAt(id)),
+    multipartGuard: multipartGuardAt(id),
     page: authPage(pageGuard),
     pageGuard,
     responsePage: authResponsePage(pageGuard),

@@ -12,11 +12,12 @@ import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import {
   handleAddListingsToGroup,
-  handleRemoveListingsGet,
-  handleRemoveListingsPost,
   handleSetGroupListings,
+  removeListingsGet,
+  removeListingsPost,
 } from "#routes/admin/group-listing-forms.ts";
 import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
+import { guardedDestinationRoutes } from "#routes/route-gates.ts";
 import {
   applyDemoOverrides,
   GROUP_DEMO_FIELDS,
@@ -120,7 +121,12 @@ export const withGroup = withEntityLoader((id: number) => getGroupById(id));
 export const adminHandlers = defineAdminRoutes({
   ...recordRoutes(groupRecord, pages, groupPage),
   ...bindNoteRoutes("/admin/groups", "id", groupNoteFeature.routes),
-  "GET /admin/groups/:id/remove-listings": handleRemoveListingsGet,
+  ...guardedDestinationRoutes({
+    groupRemoveListings: {
+      get: ({ pageGuard }) => removeListingsGet(pageGuard),
+      post: ({ formPolicy }) => removeListingsPost(formPolicy),
+    },
+  }),
   "POST /admin/groups/:id/add-listings": handleAddListingsToGroup,
   "POST /admin/groups/:id/set-listings": handleSetGroupListings,
   ...imagePanelRoutes({
@@ -128,5 +134,4 @@ export const adminHandlers = defineAdminRoutes({
     load: (id) => getGroupById(id),
     nameOf: (group) => group.name,
   }),
-  "POST /admin/groups/:id/remove-listings": handleRemoveListingsPost,
 });

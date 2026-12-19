@@ -8,7 +8,6 @@ import {
   type AuthSession,
   authPage,
   pageGuardFor,
-  requireContentOr,
   withAuth,
   withSession,
 } from "#routes/auth.ts";
@@ -34,7 +33,7 @@ type Guard = (
 const EVERY_GUARD: Guard[] = [
   pageGuardFor(adminDestinationAt("/admin/backup")),
   pageGuardFor(adminDestinationAt("/admin/calendar")),
-  requireContentOr,
+  pageGuardFor(adminDestinationAt("/admin/listings")),
 ];
 
 /** A live, authenticated cookie for each admin level. */
@@ -115,12 +114,12 @@ describeWithEnv("auth authorization matrix", { db: true }, () => {
     expect((await runGuard(guard, cookie)).status).toBe(404);
   });
 
-  it("requireContentOr admits content editors (owner, manager, editor), not agents", async () => {
-    await expectAdmits(requireContentOr, await roleCookies(), [
-      "owner",
-      "manager",
-      "editor",
-    ]);
+  it("a content-declared page guard admits content editors (owner, manager, editor), not agents", async () => {
+    await expectAdmits(
+      pageGuardFor(adminDestinationAt("/admin/listings")),
+      await roleCookies(),
+      ["owner", "manager", "editor"],
+    );
   });
 
   it("anyUserPage renders for every authenticated role", async () => {

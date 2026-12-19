@@ -24,11 +24,11 @@ import { listingNoteFeature } from "./catalog-notes.ts";
 import { imagePanelRoutes } from "./item-images.ts";
 import { listingPage } from "./listing-page.ts";
 import {
+  createListingPost,
+  editListingPost,
   handleAdminListingDuplicateGet,
-  handleAdminListingEditPost,
   handleAdminListingIncomePost,
-  handleCreateListing,
-  handleNewListingGet,
+  newListingGet,
 } from "./listings-edit.ts";
 import { handleAdminListingExport } from "./listings-export.ts";
 import { listingLifecycleRoutes } from "./listings-lifecycle.ts";
@@ -63,12 +63,19 @@ export const adminHandlers = defineAdminRoutes({
   "GET /admin/listing/:id/attendees.csv": handleAdminListingExport,
   "GET /admin/listing/:id/duplicate": handleAdminListingDuplicateGet,
   "GET /admin/listing/:id/export": handleAdminListingExport,
-  "GET /admin/listing/new": handleNewListingGet,
   "GET /admin/listings/recalculate/:listingId": handleListingRecalculateGet,
-  "POST /admin/listing": handleCreateListing,
   "POST /admin/listing/:id/attachment/delete": handleAttachmentDelete,
   "POST /admin/listing/:id/children": handleAdminListingChildren,
-  "POST /admin/listing/:id/edit": handleAdminListingEditPost,
+  ...guardedDestinationRoutes({
+    listingCreate: {
+      post: ({ multipartGuard }) => createListingPost(multipartGuard),
+    },
+    listingEdit: {
+      post: ({ multipartGuard }) => editListingPost(multipartGuard),
+    },
+    listingNew: { get: ({ pageGuard }) => newListingGet(pageGuard) },
+    listingStock: { post: ({ formGuard }) => listingStockAttach(formGuard) },
+  }),
   ...imagePanelRoutes({
     itemType: "listing",
     load: getListingWithCount,
@@ -77,7 +84,4 @@ export const adminHandlers = defineAdminRoutes({
   "POST /admin/listing/:id/income": handleAdminListingIncomePost,
   ...listingOrderRoutes,
   "POST /admin/listings/recalculate/:listingId": handleListingRecalculatePost,
-  ...guardedDestinationRoutes({
-    listingStock: { post: ({ formGuard }) => listingStockAttach(formGuard) },
-  }),
 });
