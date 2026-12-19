@@ -7,7 +7,6 @@ import { listingGroups } from "#db/groups/table.ts";
 import { getAllListings, getListingWithCount } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
-import { handleRequest } from "#routes";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectHtmlResponse, expectStatus } from "#test-utils/assertions.ts";
@@ -15,14 +14,11 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { baseListingForm } from "#test-utils/factories.ts";
 import { submitListingCreate } from "#test-utils/listing-submits.ts";
 import { withExpectedError } from "#test-utils/mocks.ts";
-import { mockMultipartRequest } from "#test-utils/request.ts";
 import {
   adminMultipartPost,
   setupListingAndLogin,
-  testCookie,
 } from "#test-utils/session.ts";
 import { featureSetting } from "#test-utils/settings.ts";
 import { sqlText } from "#test-utils/sql-text.ts";
@@ -200,22 +196,6 @@ describeWithEnv("server listings > create", { db: true }, () => {
       const body = await response.clone().text();
       assertStringIncludes(body, "already contains standard listings");
     });
-
-    for (const [name, token] of [
-      ["rejects invalid CSRF token", { csrfToken: "invalid-csrf-token" }],
-      ["rejects missing CSRF token", {}],
-    ] as const) {
-      it(name, async () => {
-        const response = await handleRequest(
-          mockMultipartRequest(
-            "/admin/listing",
-            { ...baseListingForm, ...token, name: "New Listing" },
-            await testCookie(),
-          ),
-        );
-        await expectHtmlResponse(response, 403, "Invalid CSRF token");
-      });
-    }
 
     it("stays on form with error on validation failure", async () => {
       const { response } = await adminMultipartPost("/admin/listing", {

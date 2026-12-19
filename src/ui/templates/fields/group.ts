@@ -5,14 +5,21 @@
  * the form order and the box texts.
  */
 
+import { mapValues } from "@std/collections/map-values";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
+import { REPLACEMENT_FIELDS } from "#shared/bulk-replace.ts";
 import { columnName } from "#shared/column-names.ts";
+import { defineFieldsForm } from "#shared/forms/definition.ts";
+import { type Field, requiredTextField } from "#shared/forms/field.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import type { FormField } from "#shared/rest/field-specs.ts";
 import { sluggedFieldsForms } from "#templates/fields/record-fields.ts";
-import { validateDescription } from "#templates/fields/validators.ts";
+import {
+  validateDate,
+  validateDescription,
+} from "#templates/fields/validators.ts";
 
 /** The group fields by key. The list is static, so every key is present. */
 const GROUP_BY_KEY: ReadonlyMap<string, (typeof GROUP_FIELDS)[number]> =
@@ -111,3 +118,32 @@ const GROUP_FORM_FIELDS = [
 ] as const satisfies readonly [FormField, ...FormField[]];
 
 export const groupForms = sluggedFieldsForms(GROUP_FORM_FIELDS);
+
+const REPLACEMENT_RULES = {
+  date: { dateMax: "9999-12-31", type: "date", validate: validateDate },
+  text: { raw: true, type: "text" },
+} as const;
+
+const getDuplicateGroupFields = () => {
+  const replacements = mapValues(REPLACEMENT_FIELDS, (field, name) => ({
+    ...REPLACEMENT_RULES[field.type],
+    ...("placeholder" in field ? { placeholder: t(field.placeholder) } : {}),
+    duplicate: true,
+    label: t(field.label),
+    name,
+  }));
+  return [
+    {
+      ...requiredTextField(
+        "newName",
+        t("group_actions.form_new_group_name"),
+        t("group_actions.new_name_required"),
+      ),
+      autofocus: true,
+    },
+    ...Object.values(replacements),
+  ] as const satisfies readonly Field[];
+};
+
+/** Group duplication form: new group name plus optional find/replace inputs. */
+export const getDuplicateGroupForm = defineFieldsForm(getDuplicateGroupFields);

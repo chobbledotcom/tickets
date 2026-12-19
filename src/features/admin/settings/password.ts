@@ -1,85 +1,51 @@
 /**
  * Admin password settings route - POST /admin/settings (change password).
- * Owner-only access enforced via settingsRoute.
+ * Owner-only access enforced via createAuthedFormRoute.
  */
 
 import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
 import { getUserById, verifyUserPassword } from "#db/users.ts";
 import { t } from "#i18n";
-import { settingsPageRoute } from "#routes/admin/settings/helpers.ts";
+import { OWNER_FORM } from "#routes/auth.ts";
+import { errorRedirect } from "#routes/response.ts";
+import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { clearSessionCookie } from "#shared/cookies.ts";
-import type { FormParams } from "#shared/form-data.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { ok } from "#shared/response.ts";
+import { settingsPagePath } from "#shared/settings/pages.ts";
 import { getChangePasswordForm } from "#templates/fields/admin.ts";
 
-/**
- * Validate change password form data
- */
-type ChangePasswordValidation =
-  | { valid: true; currentPassword: string; newPassword: string }
-  | { valid: false; error: string };
+const ACCOUNT_PATH = settingsPagePath("account");
+const PASSWORD_FORM_ID = "settings-password";
 
-const validateChangePasswordForm = (
-  form: FormParams,
-): ChangePasswordValidation => {
-  const validation = getChangePasswordForm().validate(form);
-  if (!validation.valid) {
-    return validation;
-  }
-
-  const { currentPassword, newPassword, newPasswordConfirm } =
-    validation.values;
-
-  if (newPassword.length < 8) {
-    return {
-      error: t("error.new_password_min"),
-      valid: false,
-    };
-  }
-  if (newPassword !== newPasswordConfirm) {
-    return { error: t("error.new_passwords_mismatch"), valid: false };
-  }
-
-  return {
-    currentPassword,
-    newPassword,
-    valid: true,
-  };
-};
+const passwordError = (error: string): Response =>
+  errorRedirect(ACCOUNT_PATH, error, PASSWORD_FORM_ID);
 
 /**
  * Handle POST /admin/settings - change password (owner only)
  */
-export const handleAdminSettingsPost = settingsPageRoute("account")(
-  async (form, errorPage, session) => {
-    const validation = validateChangePasswordForm(form);
-    if (!validation.valid) {
-      return errorPage(validation.error, "settings-password");
-    }
-
+const changePasswordRoute = createAuthedFormRoute({
+  auth: OWNER_FORM,
+  errorRedirect: ACCOUNT_PATH,
+  form: getChangePasswordForm,
+  formId: PASSWORD_FORM_ID,
+  onValid: async ({ session, values: { currentPassword, newPassword } }) => {
     // Load current user (guaranteed to exist since session was just validated)
     const user = requireValue(
       await getUserById(session.userId),
       `User ${session.userId} does not exist`,
     );
 
-    const passwordHash = await verifyUserPassword(
-      user,
-      validation.currentPassword,
-    );
+    const passwordHash = await verifyUserPassword(user, currentPassword);
     if (!passwordHash) {
-      return errorPage(
-        t("error.current_password_incorrect"),
-        "settings-password",
-      );
+      return passwordError(t("error.current_password_incorrect"));
     }
 
     const success = await settings.updateUserPassword(session.userId, {
-      newPassword: validation.newPassword,
+      newPassword,
       oldKekVersion: user.kekVersion,
-      oldPassword: validation.currentPassword,
+      oldPassword: currentPassword,
       oldPasswordHash: passwordHash,
       oldWrappedDataKey: requireValue(
         user.wrappedDataKey,
@@ -87,7 +53,7 @@ export const handleAdminSettingsPost = settingsPageRoute("account")(
       ),
     });
     if (!success) {
-      return errorPage(t("error.password_update_failed"), "settings-password");
+      return passwordError(t("error.password_update_failed"));
     }
 
     await logActivity("Password changed");
@@ -95,4 +61,7 @@ export const handleAdminSettingsPost = settingsPageRoute("account")(
       cookie: clearSessionCookie(),
     });
   },
-);
+});
+
+export const handleAdminSettingsPost = (request: Request): Promise<Response> =>
+  changePasswordRoute(request, {});

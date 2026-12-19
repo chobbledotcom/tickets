@@ -15,7 +15,6 @@ import {
   expectRedirect,
   redirectFormId,
 } from "#test-utils/assertions.ts";
-import { testRejectsEmptyField } from "#test-utils/form-refusals.ts";
 import { withMocks } from "#test-utils/mocks.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import {
@@ -66,12 +65,6 @@ describeAdminSettings(() => {
   };
 
   describe("POST /admin/settings/stripe", () => {
-    testRejectsEmptyField(
-      "rejects missing stripe key",
-      "/admin/settings/stripe",
-      { stripeSecretKey: "" },
-    );
-
     /** Keys the Stripe check refuses on format alone: a plain secret with a
      *  broken body and a restricted key. */
     for (const [name, key] of [

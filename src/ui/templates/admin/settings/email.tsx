@@ -4,7 +4,10 @@
 
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { t } from "#i18n";
-import { EMAIL_PROVIDER_LABELS, VALID_EMAIL_PROVIDERS } from "#shared/email.ts";
+import {
+  EMAIL_PROVIDER_LABELS,
+  VALID_EMAIL_PROVIDERS,
+} from "#shared/email-providers.ts";
 import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import { settingsFormFieldAttributes } from "#shared/settings/forms.ts";
 import { guideHref } from "#templates/admin/guide-footer.tsx";
@@ -51,11 +54,14 @@ export const EmailNotificationsForm: AdvancedSettingsSection = (s) => (
         type="password"
         value={s.emailApiKeyConfigured ? MASK_SENTINEL : undefined}
       />
+      {/* A format check in the browser can block a disconnect. */}
       <TextField
+        autocomplete="email"
+        inputmode="email"
         label={t("settings.advanced.from_address")}
         {...settingsFormFieldAttributes("email", "emailFromAddress")}
         placeholder={s.businessEmail || "tickets@yourdomain.com"}
-        type="email"
+        type="text"
         value={s.emailFromAddress}
       />
     </SettingsSection>

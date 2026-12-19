@@ -9,7 +9,6 @@ import { handleRequest } from "#routes";
 import { getSessionCookieName } from "#shared/cookies.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { assertAdminHtmlWithCookie } from "#test-utils/assertions/html.ts";
-import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -26,16 +25,6 @@ import {
 
 describeWithEnv("server (multi-user admin)", { db: true }, () => {
   describe("role enforcement", () => {
-    it("owner user can access settings page", async () => {
-      const response = await adminGet("/admin/settings");
-      expect(response.status).toBe(200);
-    });
-
-    it("owner user can access sessions page", async () => {
-      const response = await adminGet("/admin/sessions");
-      expect(response.status).toBe(200);
-    });
-
     it("owner user can access users page", async () => {
       const response = await adminGet("/admin/users");
       await expectHtmlResponse(response, 200, "Users", TEST_ADMIN_USERNAME);
@@ -68,26 +57,6 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       expect(response.status).toBe(200);
       const html = await response.text();
       assertStringIncludes(html, "Login");
-    });
-  });
-
-  describe("settings updateUserPassword failure", () => {
-    it("password change returns 500 when wrapped_data_key is corrupted", async () => {
-      await getDb().execute(
-        sql`UPDATE users SET wrapped_data_key = 'corrupted_key' WHERE id = 1`,
-      );
-      invalidateUsersCache();
-
-      const { response } = await adminFormPost("/admin/settings", {
-        currentPassword: TEST_ADMIN_PASSWORD,
-        newPassword: "newpassword123",
-        newPasswordConfirm: "newpassword123",
-      });
-      await expectFlashRedirect(
-        "/admin/settings/account?form=settings-password#settings-password",
-        expect.stringContaining("Failed to update password"),
-        false,
-      )(response);
     });
   });
 

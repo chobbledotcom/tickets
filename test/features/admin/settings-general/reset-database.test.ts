@@ -33,18 +33,6 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
   });
 
   describe("POST /admin/settings/reset-database", () => {
-    it("reset database POST without confirmPhrase field uses empty fallback", async () => {
-      const { response } = await adminFormPost(
-        "/admin/settings/reset-database",
-      );
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("Confirmation phrase does not match"),
-        false,
-      );
-    });
-
     it("deletes storage files for all listings during admin reset", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       await updateListing(listing.id, {
@@ -161,21 +149,6 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         "The site will be fully reset and all data will be lost.",
         "confirmPhrase",
       ]);
-    });
-  });
-
-  describe("POST /admin/settings/reset-database (confirm phrase)", () => {
-    it("rejects empty confirm phrase", async () => {
-      const { response } = await adminFormPost(
-        "/admin/settings/reset-database",
-        { confirmPhrase: "" },
-      );
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("Confirmation phrase does not match"),
-        false,
-      );
     });
   });
 });

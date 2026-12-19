@@ -2,7 +2,6 @@
  * Form parsing and CSRF utilities
  */
 
-import { errorRedirect } from "#routes/response.ts";
 import { getSearchParam } from "#routes/url.ts";
 import {
   csrfInvalidFormMessage,
@@ -12,25 +11,9 @@ import {
 import { type Flash, getFlash, setFlashFormId } from "#shared/flash-context.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";
-import { validateMessageText } from "#shared/inbound-message.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 
 export { FormParams } from "#shared/form-data.ts";
-
-/**
- * Read and validate the shared "message" field of a contact/support form.
- * Returns the message text, or an error redirect to `path` when it is missing
- * or too long. The `string | Response` shape mirrors the session guards, so a
- * caller writes `if (x instanceof Response) return x;`.
- */
-export const requireMessageField = (
-  form: FormParams,
-  path: string,
-): string | Response => {
-  const message = form.getString("message");
-  const error = validateMessageText(message);
-  return error ? errorRedirect(path, error) : message;
-};
 
 /**
  * Parse form data from request
@@ -112,22 +95,11 @@ export const withCsrfForm = async (
   onInvalid: (message: string, status: number) => Response | Promise<Response>,
   handler: ResponseHandler<[form: FormParams]>,
 ): Promise<Response> => {
-  const csrf = await requireCsrfFormWithMessage(request, (message) =>
-    onInvalid(message, 403),
+  const csrf = await requireCsrfForm(request, () =>
+    onInvalid(csrfInvalidFormMessage(), 403),
   );
   return csrf.ok ? handler(csrf.form) : csrf.response;
 };
-
-/**
- * Parse a CSRF form, building the failure response from the standard
- * invalid/expired token message. The message-to-Response step stays the
- * caller's, so each surface can pick its own status and shape.
- */
-export const requireCsrfFormWithMessage = (
-  request: Request,
-  onInvalid: (message: string) => Response | Promise<Response>,
-): Promise<CsrfFormResult> =>
-  requireCsrfForm(request, () => onInvalid(csrfInvalidFormMessage()));
 
 /**
  * Record the form a redirect targeted (`?form=`) so a matching CsrfForm renders

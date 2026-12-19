@@ -243,11 +243,11 @@ describeWithEnv("site footer", { db: true, triggers: true }, () => {
     await enablePublicSite();
     const image = await makeImage("FooterForm");
     await settings.update.siteFooter(`Note.![FooterForm](img#${image.id})`);
-    // A post without a valid one-way code re-renders the page, and its
-    // footer resolves the same way the page's own render does.
+    // A balance post without a valid CSRF token renders the invalid-link page
+    // directly, and its footer resolves the same way a GET render does.
     const html = await expectHtmlResponse(
-      await handleRequest(mockFormRequest("/unsubscribe", { email: "abc" })),
-      403,
+      await handleRequest(mockFormRequest("/pay/bal1.bogus.bogus", {})),
+      200,
       `<img src="/image/${image.filename}" alt="FooterForm">`,
     );
     assert(!html.includes("img#"));

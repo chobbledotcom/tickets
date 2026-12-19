@@ -5,18 +5,21 @@ import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { MAX_EMAIL_TEMPLATE_LENGTH } from "#db/settings/constants.ts";
+import { VALID_EMAIL_PROVIDERS } from "#shared/email-providers.ts";
+import { FormParams } from "#shared/form-data.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import {
   CUSTOM_SETTINGS_FIELDS,
   emailTemplateSettingsFields,
+  getEmailSettingsForm,
   settingsFieldAttributes,
 } from "#shared/settings/fields.ts";
 import { byName } from "#test-utils/fields.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 
-const en = await allEnglishMessages(["settings"]);
+const en = await allEnglishMessages(["settings", "validation"]);
 
 /** The custom endpoints whose routes check their fields. */
 const ROUTE_ENDPOINTS = [
@@ -65,6 +68,9 @@ describe("CUSTOM_SETTINGS_FIELDS", () => {
     );
     expect(byName(fieldsOf("hostSubdomain"), "subdomain").label).toBe(
       en["settings.subdomain.subdomain_label"],
+    );
+    expect(byName(fieldsOf("email"), "emailProvider").label).toBe(
+      en["settings.advanced.email_provider"],
     );
     expect(byName(fieldsOf("email"), "emailFromAddress").label).toBe(
       en["settings.advanced.from_address"],
@@ -120,6 +126,11 @@ describe("emailTemplateSettingsFields", () => {
       "textarea",
       "textarea",
     ]);
+    expect(fields.map((field) => field.label)).toEqual([
+      en["settings.advanced.subject"],
+      en["settings.advanced.html_body"],
+      en["settings.advanced.plain_text_body"],
+    ]);
   });
 
   it("caps the subject like an input and the bodies like templates", () => {
@@ -145,11 +156,81 @@ describe("settingsFieldAttributes", () => {
     expect(
       settingsFieldAttributes(fieldsOf("logisticsRunSheet"), "heading"),
     ).toEqual({ maxlength: MAX_TEXTAREA_LENGTH, name: "heading" });
+    expect(
+      settingsFieldAttributes(fieldsOf("logisticsRunSheet"), "body"),
+    ).toEqual({ maxlength: MAX_TEXTAREA_LENGTH, name: "body" });
   });
 
   it("throws for a name no declared field carries", () => {
     expect(() => settingsFieldAttributes(fieldsOf("email"), "nope")).toThrow(
       "Settings field does not exist: nope",
     );
+  });
+});
+
+describe("getEmailSettingsForm", () => {
+  it("rejects unknown providers and invalid from-addresses, and accepts blank disconnect", () => {
+    const form = getEmailSettingsForm();
+    expect(form.validate(new FormParams({ emailProvider: "unknown" }))).toEqual(
+      { error: en["error.invalid_email_provider"], valid: false },
+    );
+    expect(
+      form.validate(
+        new FormParams({
+          emailFromAddress: "not-an-email",
+          emailProvider: "resend",
+        }),
+      ),
+    ).toEqual({ error: en["fields.validation.email"], valid: false });
+    expect(form.validate(new FormParams({ emailProvider: "resend" }))).toEqual({
+      valid: true,
+      values: {
+        emailApiKey: { action: "cleared" },
+        emailFromAddress: "",
+        emailProvider: "resend",
+      },
+    });
+    expect(form.validate(new FormParams())).toEqual({
+      valid: true,
+      values: {
+        emailApiKey: { action: "cleared" },
+        emailFromAddress: "",
+        emailProvider: null,
+      },
+    });
+    expect(
+      form.validate(
+        new FormParams({
+          emailFromAddress: "sender@localhost",
+          emailProvider: "",
+        }),
+      ),
+    ).toEqual({
+      valid: true,
+      values: {
+        emailApiKey: { action: "cleared" },
+        emailFromAddress: "sender@localhost",
+        emailProvider: null,
+      },
+    });
+    for (const provider of VALID_EMAIL_PROVIDERS) {
+      expect(
+        form.validate(
+          new FormParams({
+            emailApiKey: "re_123",
+            emailFromAddress: "from@example.test",
+            emailProvider: provider,
+          }),
+        ),
+        provider,
+      ).toEqual({
+        valid: true,
+        values: {
+          emailApiKey: { action: "provided", value: "re_123" },
+          emailFromAddress: "from@example.test",
+          emailProvider: provider,
+        },
+      });
+    }
   });
 });

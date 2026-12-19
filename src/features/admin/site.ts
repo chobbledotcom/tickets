@@ -20,7 +20,7 @@ import {
   sitePage,
 } from "#routes/auth.ts";
 import { authFlashPage } from "#routes/auth-flash-page.ts";
-import { errorRedirect, redirect } from "#routes/response.ts";
+import { redirect } from "#routes/response.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { isBotpoisonEnabled } from "#shared/config.ts";
 import {
@@ -116,19 +116,15 @@ const renderListingsPage: PageRenderer = (session, error, success) =>
 /** Handle POST /admin/site - save homepage */
 const handleSiteHomePost = createAuthedFormRoute({
   auth: SITE_FORM,
-  form: {
-    validate: (form) => {
-      applyDemoOverrides(form, SITE_HOME_DEMO_FIELDS);
-      return siteHomeForm.validate(form);
-    },
-  },
-  onInvalid: ({ error }) => errorRedirect("/admin/site", error),
+  errorRedirect: "/admin/site",
+  form: siteHomeForm,
   onValid: async ({ values }) => {
     await settings.update.websiteTitle(values.websiteTitle);
     await settings.update.homepageText(values.homepageText);
     await logActivity("Homepage updated");
     return redirect("/admin/site", t("site.homepage_updated"), true);
   },
+  preprocessForm: (form) => applyDemoOverrides(form, SITE_HOME_DEMO_FIELDS),
 });
 
 type SiteTextRoutePageName = Exclude<SitePageName, "listings">;

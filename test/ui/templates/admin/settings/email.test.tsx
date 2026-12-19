@@ -49,7 +49,7 @@ describe("EmailNotificationsForm", () => {
 
     expectIncludesAll(html, [
       `<input autocomplete="off" maxlength="${MAX_INPUT_LENGTH}" name="emailApiKey" placeholder="Enter API key" type="password" value="${MASK_SENTINEL}">`,
-      `<input autocomplete="off" maxlength="${MAX_INPUT_LENGTH}" name="emailFromAddress" placeholder="owner@site.example" type="email" value="tickets@site.example">`,
+      `<input autocomplete="email" inputmode="email" maxlength="${MAX_INPUT_LENGTH}" name="emailFromAddress" placeholder="owner@site.example" type="text" value="tickets@site.example">`,
       "API Key",
       "From Address",
     ]);
@@ -60,7 +60,7 @@ describe("EmailNotificationsForm", () => {
 
     expectIncludesAll(html, [
       `<input autocomplete="off" maxlength="${MAX_INPUT_LENGTH}" name="emailApiKey" placeholder="Enter API key" type="password">`,
-      `name="emailFromAddress" placeholder="tickets@yourdomain.com" type="email" value=""`,
+      `name="emailFromAddress" placeholder="tickets@yourdomain.com" type="text" value=""`,
     ]);
   });
 

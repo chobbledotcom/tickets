@@ -20,6 +20,7 @@
   "fields.validation.address_max": "Address must be {max} characters or fewer",
   "fields.validation.email_length": "Email address must be {max} characters or fewer",
   "fields.validation.max_length": "{label} must be {max} characters or fewer",
+  "fields.validation.min_length": "{label} must be at least {min} characters",
   "fields.validation.min_value": "{label} must be {min} or greater",
   "fields.validation.max_value": "{label} must be {max} or fewer",
   "fields.validation.whole_number": "{label} must be a whole number",

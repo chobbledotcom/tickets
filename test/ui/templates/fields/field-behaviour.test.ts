@@ -168,6 +168,11 @@ describe("fields behaviour", () => {
       expect(byName(fields, "name").required).toBe(true);
       expect(byName(fields, "siteUrl").required).toBe(true);
       const updates = byName(fields, "updates");
+      expect(updates.options?.map(({ value }) => value)).toEqual([
+        "release",
+        "beta",
+        "alpha",
+      ]);
       expectAccepts(updates, "release");
       expectRejects(updates, "not-a-tier");
     });

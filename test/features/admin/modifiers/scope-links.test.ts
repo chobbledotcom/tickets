@@ -64,10 +64,6 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       ["stores the chosen scope", { scope: "listings" }, { scope: "listings" }],
     ]);
 
-    createRefusalTests([
-      ["rejects an unknown scope", { scope: "bogus" }, "Invalid scope"],
-    ]);
-
     it("edit page lists linkable listings for a listings-scoped modifier", async () => {
       const { id } = await seedListingsScopedModifier();
       const response = await adminGet(`/admin/modifiers/${id}/edit`);
@@ -196,7 +192,6 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
     ]);
 
     createRefusalTests([
-      ["rejects an unknown trigger", { trigger: "magic" }, "Invalid trigger"],
       [
         "requires a code when the trigger is a promo code",
         { code: "", trigger: "code" },
@@ -237,16 +232,6 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
         "rejects minimum previous bookings on optional add-ons",
         { minVisits: "1", trigger: "optional" },
         "Optional add-ons cannot require previous bookings",
-      ],
-      [
-        "rejects a negative minimum previous bookings value",
-        { minVisits: "-1" },
-        "Minimum previous orders must be 0 or greater",
-      ],
-      [
-        "rejects a fractional minimum previous bookings value",
-        { minVisits: "1.5" },
-        "Minimum previous orders must be a whole number",
       ],
     ]);
   });

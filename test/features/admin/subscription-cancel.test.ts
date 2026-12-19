@@ -131,6 +131,27 @@ describeWithEnv("server (cancel a subscription)", { db: true }, () => {
     });
   }
 
+  const staffCookies = {
+    editor: async () => (await createTestEditorSession()).cookie,
+    manager: createTestManagerSession,
+  };
+
+  for (const [role, cookieOf] of Object.entries(staffCookies)) {
+    it(`refuses cancellation by the ${role} without contacting Stripe`, async () => {
+      const ada = await subscribe("Ada", MONTHLY);
+      const path = await cancelPath(ada);
+      const cookie = await cookieOf();
+      await withStripe({ cancel: found("canceled") }, async (mocks) => {
+        const response = await postFormAs(path, cookie);
+        expect(response.status).toBe(403);
+        expect(mocks.cancel.calls).toEqual([]);
+        expect(mocks.read.calls).toEqual([]);
+        expect(mocks.invoices.calls).toEqual([]);
+      });
+      expect(await statusOf(ada)).toBe("trialing");
+    });
+  }
+
   it("refuses a subscription that already ended and asks Stripe nothing", async () => {
     const ada = await subscribe("Ada", { ...MONTHLY, status: "canceled" });
     await withStripe({ cancel: found("canceled") }, async (mocks) => {
@@ -234,23 +255,4 @@ describeWithEnv("server (cancel a subscription)", { db: true }, () => {
       expect(askedAbout(mocks.cancel)).toEqual([]);
     });
   });
-
-  const staffCookies = {
-    editor: async () => (await createTestEditorSession()).cookie,
-    manager: () => createTestManagerSession(),
-  };
-
-  for (const [role, cookieOf] of Object.entries(staffCookies)) {
-    it(`the ${role} role cannot cancel`, async () => {
-      const ada = await subscribe("Ada", MONTHLY);
-      const cookie = await cookieOf();
-      await withStripe({ cancel: found("canceled") }, async (mocks) => {
-        expect((await postFormAs(await cancelPath(ada), cookie)).status).toBe(
-          403,
-        );
-        expect(askedAbout(mocks.cancel)).toEqual([]);
-      });
-      expect(await statusOf(ada)).toBe("trialing");
-    });
-  }
 });

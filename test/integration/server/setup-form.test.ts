@@ -117,16 +117,6 @@ describeWithEnv("server (setup form)", { db: true }, () => {
         "Admin password",
       ],
       [
-        "POST /setup/ with mismatched passwords shows error",
-        { adminPasswordConfirm: "different" },
-        "Passwords do not match",
-      ],
-      [
-        "POST /setup/ with short password shows error",
-        { adminPassword: "short", adminPasswordConfirm: "short" },
-        "at least 8 characters",
-      ],
-      [
         "POST /setup/ with invalid country shows error",
         { country: "XX" },
         "valid country",

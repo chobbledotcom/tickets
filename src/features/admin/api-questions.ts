@@ -8,7 +8,6 @@ import { getQuestionWithAnswers } from "#db/questions/queries.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { answerWrites } from "#routes/admin/settings/questions/answers.ts";
-import { apiErrorResponse } from "#routes/api/cors.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
@@ -93,12 +92,6 @@ export const questionApiRoutes = recordApi(questionRecord, {
     answers: recordTextChild(questionRecord, "answers", {
       childLabel: "Answer",
       confirmLabel: "Answer text",
-      // Free-text questions collect a typed value, never an answer id, so
-      // the request is refused with the same message the HTML form answers.
-      refuseAdd: (question) =>
-        question.displayType === "free_text"
-          ? apiErrorResponse(t("questions.answers.free_text_no_options"))
-          : null,
       validateText: answerTextError,
       writes: answerWrites,
     }),

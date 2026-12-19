@@ -244,10 +244,8 @@ const userPage: EntityPage<DisplayUser> = defineEntityPage({
 /** Handle POST /admin/users - create invited user */
 const handleUsersPost = createAuthedFormRoute<InviteUserFormValues>({
   auth: formPolicyFor(adminDestinationAt("/admin/users")),
-  form: {
-    validate: (form) => getInviteUserForm().validate(form),
-  },
-  onInvalid: ({ error }) => adminRedirect("userNew", {}, error, false),
+  errorRedirect: adminPattern("userNew"),
+  form: getInviteUserForm,
   onValid: async ({ values, form, session }) => {
     const { username, adminLevel } = values;
 

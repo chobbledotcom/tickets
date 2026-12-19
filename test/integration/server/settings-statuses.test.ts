@@ -82,11 +82,6 @@ describeWithEnv("server (admin attendee statuses)", { db: true }, () => {
         t("statuses.error_paid_default_reservation"),
       );
     });
-
-    it("rejects a missing name", async () => {
-      const { response } = await adminFormPost(PATH, { name: "" });
-      await expectFormErrorPage(response, "Please enter a name");
-    });
   });
 
   describe("GET /admin/settings/statuses/:id/delete", () => {

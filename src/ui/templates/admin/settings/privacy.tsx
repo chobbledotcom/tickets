@@ -11,12 +11,15 @@
  * as HTML there and rendered via <Raw>, matching the admin guide.
  */
 
+import type { ContactChannel } from "#db/contact-preferences.ts";
 import type { OrphanPaymentWorkPage } from "#db/orphan-attendees.ts";
 import type { ProviderRefundCasePage } from "#db/provider-refund-cases.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
 import { Flash } from "#shared/forms/flash.tsx";
+import { CONTACT_CHANNEL_LABELS } from "#shared/forms/privacy.ts";
+import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { ORPHAN_RETENTION_OPTIONS } from "#shared/orphan-retention.ts";
 import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
 import { ProviderRefundCaseQueue } from "#templates/admin/settings/provider-refund-cases.tsx";
@@ -133,7 +136,7 @@ const OrphansForm = ({
         checked={autoPurgeOrphans}
         name="autoPurge"
         type="checkbox"
-        value="1"
+        value="true"
       />{" "}
       {t("privacy.orphans.auto_label")}
     </label>
@@ -163,16 +166,15 @@ const EraseForm = (): JSX.Element => (
       {t("privacy.erase.type_label")}
       <SelectField
         name="contactType"
-        options={[
-          { label: t("privacy.erase.type_email"), value: "email" },
-          { label: t("privacy.erase.type_phone"), value: "sms" },
-        ]}
+        options={(
+          Object.entries(CONTACT_CHANNEL_LABELS) as [ContactChannel, string][]
+        ).map(([value, labelKey]) => ({ label: t(labelKey), value }))}
         value=""
       />
     </label>
     <label>
       {t("privacy.erase.identifier_label")}
-      <input name="identifier" type="text" />
+      <input maxlength={MAX_INPUT_LENGTH} name="identifier" type="text" />
       <small>{t("privacy.erase.identifier_hint")}</small>
     </label>
     <button class="danger" type="submit">

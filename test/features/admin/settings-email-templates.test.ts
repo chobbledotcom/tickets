@@ -8,14 +8,13 @@
  * syntax refusal.
  *
  * These own what the story does not observe directly: encryption at rest,
- * length-ceiling boundaries, html/text syntax box labels, and a crafted empty
- * POST carrying no fields at all.
+ * html/text syntax box labels, and a crafted empty POST carrying no fields at
+ * all. Length ceilings are covered by `settings-lengths.test.ts`.
  */
 
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { MAX_EMAIL_TEMPLATE_LENGTH } from "#db/settings/constants.ts";
 import { ALL_SETTINGS_KEYS, CONFIG_KEYS, settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
@@ -86,41 +85,6 @@ describeWithEnv("admin email templates", { db: true }, () => {
     });
   });
 
-  it("refuses wording past the ceiling, and keeps nothing", async () => {
-    // The boundary read from the constant the route enforces, so a changed
-    // ceiling moves this test with it rather than leaving it asserting a
-    // number nothing uses any more.
-    const response = await postTemplateForm({
-      html: "x".repeat(MAX_EMAIL_TEMPLATE_LENGTH + 1),
-      subject: "",
-      text: "",
-    });
-
-    expect(response.status).toBe(302);
-    expectFlash(
-      response,
-      expect.stringContaining(
-        `HTML Body must be ${MAX_EMAIL_TEMPLATE_LENGTH} characters or fewer`,
-      ),
-      false,
-    );
-    expect(await storedTemplate()).toEqual(NOTHING_KEPT);
-  });
-
-  it("accepts wording exactly at the ceiling", async () => {
-    // The other side of the same boundary, so an off-by-one in the guard
-    // fails here rather than silently refusing wording that should fit.
-    const atTheLimit = "x".repeat(MAX_EMAIL_TEMPLATE_LENGTH);
-    const response = await postTemplateForm({
-      html: atTheLimit,
-      subject: "",
-      text: "",
-    });
-
-    expect(response.status).toBe(302);
-    expect((await storedTemplate()).html).toBe(atTheLimit);
-  });
-
   for (const box of ["html", "text"] as const) {
     it(`names the ${box} box when it holds wording the site cannot read`, async () => {
       // The story covers subject syntax refusal; these pin the html and text
@@ -141,10 +105,7 @@ describeWithEnv("admin email templates", { db: true }, () => {
   }
 
   it("treats a send carrying no fields at all as clearing the wording", async () => {
-    // The form always carries all three boxes, so this send is one no browser
-    // could have made. The story owns clearing them on the page.
     const response = await postTemplateForm({});
-
     expect(response.status).toBe(302);
     expect(await storedTemplate()).toEqual(NOTHING_KEPT);
   });

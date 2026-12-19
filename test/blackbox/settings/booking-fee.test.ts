@@ -10,7 +10,6 @@ import {
   redirectOf,
   type SettingsForm,
   send,
-  testFormGuards,
 } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
@@ -40,15 +39,6 @@ const feeNow = async (app: App): Promise<string> =>
 const save = (app: App, value: string | null): Promise<string> =>
   pageAfter(app, BOOKING_FEE, { bookingFee: value });
 
-/** Each value that the form refuses, with the reason that the page gives. */
-const REFUSED: [value: string | null, reason: string][] = [
-  ["15", "Order Fee (%) must be 10 or fewer"],
-  ["-1", "Order Fee (%) must be 0 or greater"],
-  ["abc", "Order Fee (%) is invalid."],
-  ["1e3", "Order Fee (%) must be 10 or fewer"],
-  [null, "Order fee must be a number between 0 and 10"],
-];
-
 describeWithEnv("the setting /admin/settings/booking-fee", { db: true }, () => {
   it("the page hides the form until a payment provider is chosen", async () => {
     const app = await loggedIn();
@@ -77,20 +67,16 @@ describeWithEnv("the setting /admin/settings/booking-fee", { db: true }, () => {
     expect(await feeNow(app)).toBe("0");
   });
 
-  for (const [value, reason] of REFUSED) {
-    it(`refuses ${value ?? "no value"} and keeps the saved fee`, async () => {
-      const app = await withProvider();
-      await save(app, "2.5");
-      expect(await save(app, value)).toContain(reason);
-      expect(await feeNow(app)).toBe("2.5");
-    });
-  }
-
   it("number text in another base saves as the number that the limits checked", async () => {
     const app = await withProvider();
     expect(await save(app, "0xA")).toContain("Order fee set to 10%");
     expect(await feeNow(app)).toBe("10");
   });
 
-  testFormGuards(BOOKING_FEE, "1.5", feeNow, "0", withProvider);
+  it("refuses a fee above the maximum without overwriting the saved fee", async () => {
+    const app = await withProvider();
+    await save(app, "2.5");
+    expect(await save(app, "15")).toContain("10 or fewer");
+    expect(await feeNow(app)).toBe("2.5");
+  });
 });

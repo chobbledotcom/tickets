@@ -42,13 +42,14 @@ import { records } from "#db/record-table.ts";
 import { freshSlugs } from "#db/slug-registry.ts";
 import { t } from "#i18n";
 import { createVerifiedFormRoute } from "#routes/admin/confirmation.ts";
-import { groupFormPost } from "#routes/admin/group-form-post.ts";
+import { loadGroupContext } from "#routes/admin/group-form-post.ts";
 import { groupConfirmBase } from "#routes/admin/group-listing-forms.ts";
 import { withGroup } from "#routes/admin/groups.ts";
 import { formPolicyFor, pageGuardFor } from "#routes/auth.ts";
 import { errorRedirect, htmlResponse, redirect } from "#routes/response.ts";
 import { deactivationOrphanedAddOnError } from "#shared/add-on-reachability.ts";
 import { adminDestination, adminPath } from "#shared/admin-surface.ts";
+import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import {
   applyNameReplacement,
   computeDayOffset,
@@ -71,6 +72,7 @@ import {
   adminDuplicateGroupPage,
   adminReactivateGroupPage,
 } from "#templates/admin/group-actions.tsx";
+import { getDuplicateGroupForm } from "#templates/fields/group.ts";
 import type { AdminSession, Group, ListingWithCount } from "#types";
 import { remapDuplicatedGroupEdges } from "./listings-parents.ts";
 
@@ -216,19 +218,17 @@ const firstDuplicateNameError = async (
   return null;
 };
 
-const handleDuplicateGroupPost = groupFormPost(
-  "/admin/groups/:id/duplicate",
-  async (group, form) => {
+const handleDuplicateGroupPost = createAuthedFormRoute({
+  auth: formPolicyFor(adminDestination("groupDuplicate")),
+  errorRedirect: ({ context: group }) =>
+    adminPath("groupDuplicate", { id: group.id }),
+  form: getDuplicateGroupForm,
+  loadContext: loadGroupContext,
+  onValid: async ({
+    context: group,
+    values: { dateFind, dateReplace, nameFind, nameReplace, newName },
+  }) => {
     const formUrl = adminPath("groupDuplicate", { id: group.id });
-    const newName = form.getString("newName").trim();
-    if (!newName) {
-      return errorRedirect(formUrl, t("group_actions.new_name_required"));
-    }
-
-    const nameFind = form.getString("nameFind");
-    const nameReplace = form.getString("nameReplace");
-    const dateFind = form.getString("dateFind");
-    const dateReplace = form.getString("dateReplace");
     const dayOffset = computeDayOffset(dateFind, dateReplace);
 
     const listings = await getListingsByGroupId(group.id);
@@ -252,8 +252,14 @@ const handleDuplicateGroupPost = groupFormPost(
         sourceId: listing.id,
       };
     });
-    // Reject before any write if the new group name or a clone name collides
-    // (with an existing entity or another clone) — upholding the name invariant.
+    const unnamed = cloneInputs.find(({ input }) => !input.name.trim());
+    if (unnamed) {
+      const source = requiredMapValue(storedById, unnamed.sourceId);
+      return errorRedirect(
+        formUrl,
+        t("group_actions.blank_copy_name", { name: source.name }),
+      );
+    }
     const nameError = await firstDuplicateNameError(newName, cloneInputs);
     if (nameError) return errorRedirect(formUrl, nameError);
     // The clone batch bypasses the membership validators, so refuse the whole
@@ -386,7 +392,7 @@ const handleDuplicateGroupPost = groupFormPost(
     }
     return redirect(`/admin/groups/${newGroupId}`, success, true);
   },
-);
+});
 
 export const adminHandlers = defineAdminRoutes({
   "GET /admin/groups/:id/deactivate": handleDeactivateGroupGet,

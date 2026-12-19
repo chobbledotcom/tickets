@@ -1,21 +1,17 @@
 /**
  * Technical contracts for the email settings routes, beside the story
- * `@story:settings.connecting-an-email-provider`.
+ * `@story:settings.connecting-an-email-provider` and the declarative email
+ * form schema tests (`test/shared/settings/fields.test.ts`).
  *
- * The story owns the owner's journey: connecting a provider and being told it
- * was kept, switching provider without retyping the key, disconnecting, and
- * every answer a test send can get back (including its form anchor and flash).
- *
- * These own crafted POSTs a browser cannot make: an unknown provider, an
- * omitted provider field, a test send with no provider configured, and an
- * invalid from-address bypassing `<input type="email">`.
+ * This owns the crafted POST a browser cannot make: a test send with no
+ * provider configured.
  */
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { adminFormPost } from "#test-utils/session.ts";
+import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 /** Where the connection form's redirect lands: the messages page, anchored to
  * the form that was sent, so the flash appears beside the boxes it is about. */
@@ -24,29 +20,57 @@ const SETTINGS_FORM_URL =
 
 describeWithEnv("server (admin settings: email)", { db: true }, () => {
   describe("POST /admin/settings/email", () => {
-    it("rejects a provider the site has never heard of", async () => {
-      // The form offers a list of the providers the site supports, so a value
-      // outside it is one only a crafted send can carry.
+    it("disconnects and clears all three settings even with a non-dotted sender address", async () => {
+      await adminFormPost("/admin/settings/email", {
+        emailApiKey: "re_live_123",
+        emailFromAddress: "live@example.com",
+        emailProvider: "resend",
+      });
+
       const { response } = await adminFormPost("/admin/settings/email", {
-        emailProvider: "invalid-provider",
+        emailApiKey: "",
+        emailFromAddress: "sender@localhost",
+        emailProvider: "",
       });
 
       expectRedirectWithFlash(
         SETTINGS_FORM_URL,
-        expect.stringContaining("Invalid email provider"),
-        false,
+        expect.stringContaining("disabled"),
       )(response);
+      const page = await (await adminGet("/admin/settings/emails")).text();
+      expect(page).not.toContain("live@example.com");
+      expect(page).not.toContain("sender@localhost");
+      const { response: testSend } = await adminFormPost(
+        "/admin/settings/email/test",
+      );
+      expectRedirectWithFlash(
+        SETTINGS_FORM_URL,
+        expect.stringContaining("Email not configured"),
+        false,
+      )(testSend);
     });
 
-    it("treats a send with no provider field as turning email off", async () => {
-      // The form always carries the field, so this send is one no browser
-      // could have made. The story owns choosing "no provider" on the page.
-      const { response } = await adminFormPost("/admin/settings/email");
+    it("refuses a non-dotted sender address when keeping a provider connected", async () => {
+      await adminFormPost("/admin/settings/email", {
+        emailApiKey: "re_live_123",
+        emailFromAddress: "live@example.com",
+        emailProvider: "resend",
+      });
+
+      const { response } = await adminFormPost("/admin/settings/email", {
+        emailApiKey: "",
+        emailFromAddress: "sender@localhost",
+        emailProvider: "resend",
+      });
 
       expectRedirectWithFlash(
         SETTINGS_FORM_URL,
-        expect.stringContaining("Email provider disabled"),
+        expect.stringContaining("valid email address"),
+        false,
       )(response);
+      const page = await (await adminGet("/admin/settings/emails")).text();
+      expect(page).toContain('value="live@example.com"');
+      expect(page).toContain('selected value="resend"');
     });
   });
 
@@ -62,22 +86,5 @@ describeWithEnv("server (admin settings: email)", { db: true }, () => {
         false,
       )(response);
     });
-  });
-
-  it("refuses a from-address that is not an address", async () => {
-    // The box is an <input type="email">, so a browser blocks this value
-    // before the route ever runs. Only a crafted send reaches the check, which
-    // is why the story does not claim this journey.
-    const { response } = await adminFormPost("/admin/settings/email", {
-      email_api_key: "re_test_123",
-      emailFromAddress: "not-an-email",
-      emailProvider: "resend",
-    });
-
-    expectRedirectWithFlash(
-      SETTINGS_FORM_URL,
-      expect.stringContaining("Invalid from-address format"),
-      false,
-    )(response);
   });
 });

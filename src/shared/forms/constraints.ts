@@ -3,6 +3,7 @@ import { isMaskSentinel } from "#db/settings/mask.ts";
 import { t } from "#i18n";
 import type { FormParams } from "#shared/form-data.ts";
 import { effectiveMaxLength, type Field } from "#shared/forms/field.ts";
+import { stripSensitiveSavedFields } from "#shared/forms/saved-data.ts";
 
 /** The range refusal for a parsed number, from the field's declared min/max.
  *  The browser applies the same attributes. The server answers with the
@@ -22,6 +23,21 @@ export const outOfRangeError = (field: Field, value: number): string | null => {
   }
   return null;
 };
+
+/** Cross-field validator ensuring two named fields carry the same value. */
+export const fieldsMatch =
+  <TKey extends string>(first: TKey, second: TKey, messageKey: string) =>
+  (values: Record<TKey, unknown>): string | null =>
+    values[first] !== values[second] ? t(messageKey) : null;
+
+/** The refusal for a value shorter than the field's declared minlength. */
+export const minLengthError = (field: Field, value: string): string | null =>
+  field.minlength !== undefined && value.length < field.minlength
+    ? t("fields.validation.min_length", {
+        label: field.label,
+        min: field.minlength,
+      })
+    : null;
 
 /** The refusal for a value the field's declared type turns down. */
 export const invalidFieldMessage = (field: Field): string =>
@@ -49,6 +65,7 @@ export const formFieldError = (
   form: FormParams,
   fields: readonly Field[],
 ): string | null => {
+  stripSensitiveSavedFields(fields);
   for (const field of fields) {
     const value = form.getString(field.name);
     if (isMaskSentinel(value)) continue;

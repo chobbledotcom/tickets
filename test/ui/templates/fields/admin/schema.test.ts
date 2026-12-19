@@ -174,7 +174,7 @@ describe("admin field schemas", () => {
       {
         autocomplete: "username",
         hint: "Letters, numbers, hyphens, underscores (1-250 characters)",
-        label: "Admin username *",
+        label: "Admin username",
         name: "adminUsername",
         pattern: "[a-zA-Z0-9][a-zA-Z0-9_\\-]*",
         required: true,
@@ -185,14 +185,14 @@ describe("admin field schemas", () => {
       {
         autocomplete: "new-password",
         hint: "Minimum 8 characters",
-        label: "Admin password *",
+        label: "Admin password",
         name: "adminPassword",
         required: true,
         type: "password",
       },
       {
         autocomplete: "new-password",
-        label: "Confirm admin password *",
+        label: "Confirm admin password",
         name: "adminPasswordConfirm",
         required: true,
         type: "password",

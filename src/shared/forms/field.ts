@@ -2,6 +2,7 @@
 import type { CappedText } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { firstOf } from "#shared/required-value.ts";
+import { parsePositiveInt } from "#shared/validation/number.ts";
 
 /** One value offered by a select or checkbox group. */
 export interface FieldOption<TValue extends string = string> {
@@ -76,7 +77,6 @@ interface FieldBase<
   TSection extends string,
 > {
   accept?: never;
-  allowUnknown?: never;
   autocomplete?: string;
   autofocus?: boolean;
   /** Trusted template HTML rendered immediately before the field's label. */
@@ -180,9 +180,8 @@ export type ChoiceField<
       TName,
       TSection,
       {
-        allowUnknown?: TType extends "select" ? true : never;
         options: ChoiceOptions<TValue>;
-        parse?: never;
+        parse?: TType extends "select" ? (value: string) => TValue : never;
       }
     >
   : never;
@@ -254,3 +253,52 @@ export const cappedBoxText = (
   if (max === undefined) return [];
   return [{ label: field.label, max, text }];
 };
+
+/** An unlabelled hidden field (with optional extra constraints). */
+export const hiddenField = <
+  const TName extends string,
+  const TExtra extends Omit<
+    Partial<InputField<TName>>,
+    "label" | "name" | "type"
+  > = Record<never, never>,
+>(
+  name: TName,
+  extra: TExtra = {} as TExtra,
+): {
+  readonly label: "";
+  readonly name: TName;
+  readonly type: "hidden";
+} & TExtra => ({
+  label: "",
+  name,
+  type: "hidden",
+  ...extra,
+});
+
+/** A required single-line text field with its missing-value message. */
+export const requiredTextField = <const TName extends string>(
+  name: TName,
+  label: string,
+  requiredMessage: string,
+) => ({ label, name, required: true, requiredMessage, type: "text" }) as const;
+
+/** Build choice options where each option's label matches its value. */
+export const valueOptions = <const TValue extends string>([
+  first,
+  ...rest
+]: readonly [TValue, ...TValue[]]): ChoiceOptions<TValue> => [
+  { label: first, value: first },
+  ...rest.map((value) => ({ label: value, value })),
+];
+
+/** A required positive-integer hidden field with one error message. */
+export const requiredPositiveIntField = <const TName extends string>(
+  name: TName,
+  message: string,
+) =>
+  hiddenField(name, {
+    invalidMessage: message,
+    parse: parsePositiveInt,
+    required: true as const,
+    requiredMessage: message,
+  });

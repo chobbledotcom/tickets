@@ -8,15 +8,17 @@
  * guaranteed to match the result.
  */
 
+import { mapValues } from "@std/collections/map-values";
 import * as v from "valibot";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import {
   buildDuplicatePreview,
-  type DuplicateReplacements,
   formatIsoForPreview,
+  REPLACEMENT_FIELDS,
 } from "#shared/bulk-replace.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
 import { parseOrNull } from "#shared/validation/parse.ts";
+import { requiredChild } from "#src/ui/client/dom.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 const PreviewableListingsSchema = v.array(
@@ -44,18 +46,15 @@ export const initDuplicatePreview = (): void => {
   );
   if (listings === null) return;
   const tz = container.dataset.timezone ?? "UTC";
-  const fieldVal = (name: string): string =>
-    container.querySelector<HTMLInputElement>(
+  const controls = mapValues(REPLACEMENT_FIELDS, (_field, name) =>
+    requiredChild<HTMLInputElement>(
+      container,
       `[data-duplicate-field="${name}"]`,
-    )?.value ?? "";
+    ),
+  );
 
   const renderPreview = () => {
-    const replacements: DuplicateReplacements = {
-      dateFind: fieldVal("dateFind"),
-      dateReplace: fieldVal("dateReplace"),
-      nameFind: fieldVal("nameFind"),
-      nameReplace: fieldVal("nameReplace"),
-    };
+    const replacements = mapValues(controls, (input) => input.value);
     const rows = buildDuplicatePreview(listings, replacements);
     tbody.innerHTML = rows
       .map((row) => {
@@ -73,9 +72,7 @@ export const initDuplicatePreview = (): void => {
       .join("");
   };
 
-  for (const input of container.querySelectorAll<HTMLInputElement>(
-    "[data-duplicate-field]",
-  )) {
+  for (const input of Object.values(controls)) {
     input.addEventListener("input", renderPreview);
   }
 };

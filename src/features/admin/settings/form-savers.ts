@@ -5,6 +5,7 @@
  * redirect (see `settings-form-handler.ts`).
  */
 
+import { generatedUpdaters } from "#db/settings/accessors.ts";
 import { updateBusinessEmail } from "#db/settings/business-email.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { settings } from "#db/settings.ts";
@@ -32,7 +33,6 @@ import {
   type SettingsFormName,
 } from "#shared/settings/forms.ts";
 import { configurableTableLayouts } from "#shared/tables/configurable.ts";
-import { isValidEmail } from "#shared/validation/email.ts";
 
 type SettingsForms = typeof SETTINGS_FORMS;
 
@@ -68,6 +68,20 @@ const columnOrderSaver = (
   };
 };
 
+type SettingWrites<Values> = {
+  [K in keyof Values]: (value: Values[K]) => Promise<void>;
+};
+
+/** Each write updates the same settings snapshot. Keep them in form order. */
+const saveInOrder =
+  <Values>(writes: SettingWrites<Values>) =>
+  <Key extends keyof Values>(...keys: Key[]) =>
+  async (values: Pick<Values, Key>): Promise<void> => {
+    for (const key of keys) await writes[key](values[key]);
+  };
+
+const saveSettings = saveInOrder(generatedUpdaters);
+
 const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
   addressLookup: addressLookupSaver,
   appleWallet: appleWalletSaver,
@@ -80,24 +94,13 @@ const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
     log: (value) => `Order fee set to ${value}%`,
     save: (value) => settings.update.bookingFee(String(value)),
   },
-  businessEmail: {
-    save: updateBusinessEmail,
-    validate: (value) =>
-      value === "" || isValidEmail(value) ? null : t("error.email_format"),
-  },
+  businessEmail: { save: updateBusinessEmail },
   calendarFeeds: {
     log: ({ calendarFeedsEnabled, calendarFeedsGroupBy }) =>
       calendarFeedsEnabled
         ? `Calendar feeds enabled (${calendarFeedsGroupBy})`
         : "Calendar feeds disabled",
-    save: async ({ calendarFeedsEnabled, calendarFeedsGroupBy }) => {
-      await settings.update.calendarFeedsEnabled(calendarFeedsEnabled);
-      // The select has no invalidKey: a value it does not offer saves as
-      // attendees.
-      await settings.update.calendarFeedsGroupBy(
-        calendarFeedsGroupBy === "listings" ? "listings" : "attendees",
-      );
-    },
+    save: saveSettings("calendarFeedsEnabled", "calendarFeedsGroupBy"),
   },
   customCss: {
     log: (value) =>
@@ -149,10 +152,7 @@ const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
   // box saves as off.
   theme: {
     log: ({ theme }) => `Theme set to ${theme}`,
-    save: async ({ theme, underlineLinks }) => {
-      await settings.update.theme(theme);
-      await settings.update.underlineLinks(underlineLinks);
-    },
+    save: saveSettings("theme", "underlineLinks"),
   },
   warehouse: {
     save: ({ warehouseReservedReady }) =>

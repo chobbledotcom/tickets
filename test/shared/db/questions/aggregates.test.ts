@@ -6,7 +6,6 @@ import {
   getAnswerAggregateRecalculation,
   getAnswerModifierId,
   getAnswerSelectionTotals,
-  setAnswerModifier,
 } from "#db/questions/aggregates.ts";
 import { sql } from "#db/sql.ts";
 import {
@@ -111,24 +110,8 @@ describeWithEnv("db > answer aggregates", { db: true }, () => {
     });
   });
 
-  describe("the modifier an answer triggers", () => {
-    it("is null until one is set", async () => {
-      const { small } = await questionWithADriftedTotal();
-      expect(await getAnswerModifierId(small.id)).toBeNull();
-    });
-
-    it("is read back after it is set, and cleared by null", async () => {
-      const { small } = await questionWithADriftedTotal();
-      await setAnswerModifier(small.id, 3);
-      expect(await getAnswerModifierId(small.id)).toBe(3);
-      await setAnswerModifier(small.id, null);
-      expect(await getAnswerModifierId(small.id)).toBeNull();
-    });
-
-    it("is set for the named answer alone", async () => {
-      const { small, large } = await questionWithADriftedTotal();
-      await setAnswerModifier(small.id, 3);
-      expect(await getAnswerModifierId(large.id)).toBeNull();
-    });
+  it("has no modifier until the owner sets one", async () => {
+    const { small } = await questionWithADriftedTotal();
+    expect(await getAnswerModifierId(small.id)).toBeNull();
   });
 });

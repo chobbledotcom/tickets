@@ -67,18 +67,18 @@ describe("validateForm settings controls", () => {
 
     const lenient: readonly Field[] = [
       {
-        allowUnknown: true,
         label: "Group",
         name: "g",
         options: [{ label: "A", value: "a" }],
+        parse: () => "a",
         type: "select",
       },
     ];
     expect(check(lenient, { g: "bogus" })).toEqual({
       valid: true,
-      values: { g: "bogus" },
+      values: { g: "a" },
     });
-    expect(check(lenient, {})).toEqual({ valid: true, values: { g: "" } });
+    expect(check(lenient, {})).toEqual({ valid: true, values: { g: "a" } });
   });
 
   it("classifies secrets, reads raw and hidden fields, and orders cap checks", () => {
@@ -152,6 +152,68 @@ describe("validateForm settings controls", () => {
     expect(check(custom, { code: "ok1234" })).toEqual({
       error: "Code must be 5 characters or fewer",
       valid: false,
+    });
+  });
+
+  it("enforces minlength on text, password, and provided secrets", () => {
+    const fields: readonly Field[] = [
+      { label: "Code", minlength: 4, name: "code", type: "text" },
+      { label: "Pass", minlength: 4, name: "pass", type: "password" },
+      {
+        label: "Secret",
+        minlength: 4,
+        name: "secret",
+        secret: true,
+        type: "password",
+      },
+    ];
+    expect(check(fields, { code: "abc" })).toEqual({
+      error: "Code must be at least 4 characters",
+      valid: false,
+    });
+    expect(check(fields, { pass: "abc" })).toEqual({
+      error: "Pass must be at least 4 characters",
+      valid: false,
+    });
+    expect(check(fields, { secret: "abc" })).toEqual({
+      error: "Secret must be at least 4 characters",
+      valid: false,
+    });
+    expect(
+      check(fields, { code: "", pass: "abcd", secret: MASK_SENTINEL }),
+    ).toEqual({
+      valid: true,
+      values: { code: "", pass: "abcd", secret: { action: "unchanged" } },
+    });
+    expect(check(fields, { secret: "" })).toEqual({
+      valid: true,
+      values: { code: "", pass: "", secret: { action: "cleared" } },
+    });
+    expect(check(fields, { secret: "abcd" })).toEqual({
+      valid: true,
+      values: {
+        code: "",
+        pass: "",
+        secret: { action: "provided", value: "abcd" },
+      },
+    });
+  });
+
+  it("enforces email format on non-blank email fields", () => {
+    const email: readonly Field[] = [
+      { label: "Email", name: "email", type: "email" },
+    ];
+    expect(check(email, { email: "" })).toEqual({
+      valid: true,
+      values: { email: "" },
+    });
+    expect(check(email, { email: "bad" })).toEqual({
+      error: "Please enter a valid email address",
+      valid: false,
+    });
+    expect(check(email, { email: "A@B.test" })).toEqual({
+      valid: true,
+      values: { email: "a@b.test" },
     });
   });
 });

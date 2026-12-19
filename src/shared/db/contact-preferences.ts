@@ -29,16 +29,11 @@ import { chunk, mapFields } from "#fp";
 import { CRYPTO_CONCURRENCY, mapConcurrent } from "#shared/concurrency.ts";
 import { nowIso, nowMs } from "#shared/now.ts";
 import { normalizePhone } from "#shared/phone.ts";
-import { guardFor } from "#shared/validation/guard.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { defineStoredJson } from "#shared/validation/stored-json.ts";
 import { OptionalStringSchema } from "#shared/validation/string.ts";
 
-export const ContactChannelSchema = v.picklist(["email", "sms"]);
-export type ContactChannel = v.InferOutput<typeof ContactChannelSchema>;
-
-/** Type guard: narrows an arbitrary string to a {@link ContactChannel}. */
-export const isContactChannel = guardFor(ContactChannelSchema);
+export type ContactChannel = "email" | "sms";
 
 const normalizeFor = (channel: ContactChannel, id: string): string =>
   channel === "email"

@@ -16,9 +16,9 @@ import {
 import {
   type EmailConfig,
   type EmailMessage,
-  type EmailProvider,
   sendEmail,
 } from "#shared/email.ts";
+import type { EmailProvider } from "#shared/email-providers.ts";
 import { errorMessage } from "#shared/error-message.ts";
 import type { ValidEmail } from "#shared/validation/email.ts";
 import { resolveEmailLeg } from "./legs.ts";

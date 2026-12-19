@@ -13,6 +13,7 @@ import {
   validateForm,
 } from "#shared/forms/validation.ts";
 import type { FieldValues } from "#shared/forms/values.ts";
+import type { ValidEmail } from "#shared/validation/email.ts";
 
 export type FormFieldDefinition = Readonly<Field>;
 export type FormFieldDefinitions = readonly FormFieldDefinition[];
@@ -28,21 +29,17 @@ type ChoiceOptionValue<F extends FormFieldDefinition> = F extends {
   ? Exclude<TValue, "">
   : never;
 
-type ChoiceFieldValue<F extends FormFieldDefinition> = F extends {
-  allowUnknown: true;
-}
-  ? string
-  : ChoiceOptionValue<F> | null;
-
 type ScalarFieldValue<F extends FormFieldDefinition> = F["type"] extends
   | "radio"
   | "select"
-  ? ChoiceFieldValue<F>
-  : F["type"] extends "number"
-    ? number | null
-    : F["type"] extends "file"
-      ? null
-      : string;
+  ? ChoiceOptionValue<F> | null
+  : F extends { type: "email"; required: true }
+    ? ValidEmail
+    : F["type"] extends "number"
+      ? number | null
+      : F["type"] extends "file"
+        ? null
+        : string;
 
 type ParsedFieldValue<F extends FormFieldDefinition> = F extends {
   type: "checkbox";
@@ -80,7 +77,6 @@ type FormSectionId<TFields extends FormFieldDefinitions> =
     : never;
 
 export interface FormSchema<TValues> {
-  /** @unread-fields schema-driven: render and validate read declared fields. */
   fields: readonly Field[];
   validate: (form: FormParams) => ValidationResult<TValues>;
 }
@@ -178,9 +174,13 @@ export const defineForm = <
 export const defineFieldsForm =
   <TArgs extends readonly unknown[], TFields extends FormFieldDefinitions>(
     getFields: (...args: TArgs) => TFields,
+    validate?: (values: FormValuesFor<TFields>) => string | null,
   ): ((...args: TArgs) => FormDefinition<TFields>) =>
   (...args) =>
-    defineForm({ fields: getFields(...args) });
+    defineForm({
+      fields: getFields(...args),
+      ...(validate ? { validate } : {}),
+    });
 
 /** The field shape `defineTextForm` builds: one required text box. */
 type SingleTextField<TName extends string> = {

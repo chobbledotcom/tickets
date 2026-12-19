@@ -1,13 +1,23 @@
 /**
- * Every admin address keeps out a visitor who is not logged in, and every
- * admin write refuses a form that carries a wrong token. The addresses come
- * from the admin surface, so a new route is asked as soon as it is declared.
+ * Every admin address keeps out a visitor who is not logged in.
+ * The role matrix checks each registered form POST. These cases also
+ * check the saved records after a refusal and a valid submission.
  */
 
+import { mapValues } from "@std/collections/map-values";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { ADMIN_SURFACE, oneServedPath } from "#shared/admin-surface.ts";
 import { createApp, inProcess, type Page } from "#test/blackbox/driver.ts";
+import { addListing, openApi } from "#test/blackbox/seed.ts";
+import {
+  boxText,
+  followTo,
+  formToken,
+  loggedIn,
+  redirectOf,
+  toggleFeature,
+} from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 /** The pages that a visitor who is not logged in can open: the login form,
@@ -35,15 +45,10 @@ const formWrites = declared.filter(
   (destination) => !JSON_WRITE_IDS.has(destination.id),
 );
 
-/** Send `fields` as a browser form, with the cookies in `cookie`. */
-const ask = (
-  method: "GET" | "POST",
-  path: string,
-  cookie = "",
-  fields: Record<string, string> = {},
-): Promise<Page> => {
-  const app = createApp(inProcess, cookie);
-  return method === "POST" ? app.postRaw(path, fields) : app.get(path);
+/** Ask as a visitor without a session. */
+const ask = (method: "GET" | "POST", path: string): Promise<Page> => {
+  const app = createApp(inProcess);
+  return method === "POST" ? app.postRaw(path) : app.get(path);
 };
 
 /** Whether an answer sends the visitor to the login page. */
@@ -101,30 +106,102 @@ describeWithEnv("the admin guards", { db: true }, () => {
     expect(wrong).toEqual([]);
   });
 
-  it("every admin form refuses the owner's form when it carries a wrong token", async () => {
-    // A path that takes no form answers 404.
-    const app = createApp(inProcess);
-    await app.logIn();
-    const answers = new Map<string, string[]>();
-    for (const destination of formWrites) {
-      const answer = await ask(
-        "POST",
-        oneServedPath(destination.pattern),
-        app.cookieHeader(),
-        { csrfToken: "invalid-csrf-token" },
-      );
-      const kind =
-        answer.status === 403 && answer.html.includes("Invalid CSRF token")
-          ? "refused"
-          : answer.status === 404
-            ? "absent"
-            : `${answer.status}`;
-      answers.set(kind, [...(answers.get(kind) ?? []), destination.pattern]);
+  const badToken = { csrfToken: "invalid-csrf-token" };
+
+  it("keeps saved settings and homepage fields after a bad token", async () => {
+    const app = await loggedIn();
+    await toggleFeature(app, await formToken(app), "site", true);
+    const forms: readonly {
+      page: string;
+      action: string;
+      saved: Record<string, string>;
+      changed: Record<string, string>;
+    }[] = [
+      {
+        action: "/admin/settings/business-email",
+        changed: { businessEmail: "other@example.test" },
+        page: "/admin/settings/emails",
+        saved: { businessEmail: "owner@example.test" },
+      },
+      {
+        action: "/admin/site",
+        changed: { homepageText: "Next body", websiteTitle: "Next title" },
+        page: "/admin/site",
+        saved: { homepageText: "First body", websiteTitle: "First title" },
+      },
+    ];
+    for (const { action, page, saved, changed } of forms) {
+      const read = async () => {
+        const answer = await app.get(page);
+        expect(answer.status, page).toBe(200);
+        return mapValues(saved, (_, name) => boxText(answer.html, name));
+      };
+      redirectOf(await app.submit(page, saved, action));
+      const refused = await app.postRaw(action, { ...changed, ...badToken });
+      expect(refused.status, action).toBe(403);
+      expect(await read()).toEqual(saved);
+      redirectOf(await app.submit(page, changed, action));
+      expect(await read()).toEqual(changed);
     }
-    expect([...answers.keys()].sort()).toEqual(["absent", "refused"]);
-    const refused = answers.get("refused");
-    expect(refused).toContain("/admin/backup/create");
-    expect(refused).not.toContain("/admin/update");
-    expect(refused).not.toContain("/admin/built-sites/:id/update");
+  });
+
+  it("refuses group and multipart listing creation before any write", async () => {
+    const app = await loggedIn();
+    for (const { action, page, list, fields } of [
+      {
+        action: "/admin/groups",
+        fields: { maxAttendees: "10", name: "Guard Group" },
+        list: "/admin/groups",
+        page: "/admin/groups/new",
+      },
+      {
+        action: "/admin/listing",
+        fields: { maxAttendees: "10", name: "Guard Listing", unitPrice: "0" },
+        list: "/admin/listings",
+        page: "/admin/listing/new?template=custom",
+      },
+    ]) {
+      const refused = await app.submit(
+        page,
+        { ...fields, ...badToken },
+        action,
+      );
+      expect(refused.status, action).toBe(403);
+      const before = await app.get(list);
+      expect(before.status, list).toBe(200);
+      expect(before.html, list).not.toContain(fields.name);
+      redirectOf(await app.submit(page, fields, action));
+      expect((await app.get(list)).html, list).toContain(fields.name);
+    }
+  });
+
+  it("keeps a booked contact until the owner submits a valid erasure", async () => {
+    const owner = await loggedIn();
+    const listing = await addListing(await openApi(owner), {
+      fields: "email",
+      max_attendees: 10,
+      name: "Privacy Workshop",
+    });
+    const email = "guest@example.test";
+    const booked = await createApp(inProcess).submit(
+      `/ticket/${listing.slug}`,
+      {
+        email,
+        name: "Guest",
+        [`quantity${listing.id}`]: "1",
+      },
+    );
+    expect(redirectOf(booked)).toContain("/ticket/reserved");
+    const action = "/admin/privacy/erase";
+    const fields = { contactType: "email", identifier: email };
+    const refused = await owner.postRaw(action, { ...fields, ...badToken });
+    expect(refused.status).toBe(403);
+    const erased = await owner.submit("/admin/privacy", fields, action);
+    await followTo(
+      owner,
+      erased,
+      "/admin/privacy",
+      "Deleted that contact's record.",
+    );
   });
 });

@@ -99,14 +99,6 @@ describeWithEnv("server (admin settings superuser)", { db: true }, () => {
     hostEmail.setOverride(null);
   });
 
-  it("POST /admin/settings/superuser redirects for unauthenticated request", async () => {
-    const response = await handleRequest(
-      mockFormRequest(SUPERUSER_ROUTE, { csrfToken: "fake" }),
-    );
-    // A POST is not navigable after login, so it carries no return target.
-    expect(response.headers.get("location")).toBe("/admin");
-  });
-
   // ---------------------------------------------------------------------------
   // POST "self-managed" — success
   // ---------------------------------------------------------------------------
@@ -410,39 +402,18 @@ describeWithEnv("server (admin settings superuser)", { db: true }, () => {
   // ---------------------------------------------------------------------------
 
   describe("POST validation variants", () => {
-    const INVALID_CHOICES: { name: string; choice: string | undefined }[] = [
-      {
-        choice: "",
-        name: "POST with empty superuserChoice returns validation error",
-      },
-      {
-        choice: undefined,
-        name: "POST with missing superuserChoice field returns validation error",
-      },
-      {
-        choice: "enable",
-        name: "POST with arbitrary string like 'enable' returns validation error",
-      },
-      {
-        choice: "Self-Managed",
-        name: "POST with case variation 'Self-Managed' returns validation error",
-      },
-    ];
-
-    for (const { name, choice } of INVALID_CHOICES) {
-      it(name, async () => {
-        restoreAdminEmail("admin@example.com");
+    for (const choice of [undefined, "", "enable", "Self-Managed"]) {
+      const label = choice === undefined ? "missing" : `"${choice}"`;
+      it(`creates no recovery account and sends no email for ${label}`, async () => {
+        setupForEnable("admin@example.com");
+        using mail = stubFetch(new Response());
         const { response } = await postChoice(choice);
         expectErrorFlash(response, "Invalid choice");
+        expect(mail.calls).toEqual([]);
+        expect(await getUserByUsername("admin")).toBeNull();
+        expect(settings.superuserChoice).toBe("");
       });
     }
-
-    it("POST with leading/trailing whitespace in choice value is trimmed and succeeds", async () => {
-      restoreAdminEmail("admin@example.com");
-      const { response } = await postChoice("  self-managed  ");
-      expect(response.status).toBe(302);
-      expect(settings.superuserChoice).toBe("self-managed");
-    });
   });
 });
 
