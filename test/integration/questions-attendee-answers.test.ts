@@ -5,7 +5,7 @@ import { runDatabasePruning } from "#db/prune.ts";
 import {
   getAttendeeAnswersBatch,
   getAttendeeTextAnswers,
-  getListingChoiceAnswerMap,
+  listingChoiceAnswersPart,
 } from "#db/questions/attendee-answers/reads.ts";
 import { sql } from "#db/sql.ts";
 import {
@@ -21,10 +21,12 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import {
   createQuestionWithAnswerPair,
   seedListingLevelQuestion,
+  seedQuestion,
 } from "#test-utils/db-helpers/question-seeds.ts";
 import { stringUsedCounts } from "#test-utils/db-helpers/questions.ts";
 import { withPoisonedWrite } from "#test-utils/db-poison.ts";
 import { testLineAnswer } from "#test-utils/factories-questions.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { expectRejects } from "#test-utils/servicing.ts";
 
 /** The choice answer ids one attendee has saved (undefined when none). Shared by
@@ -119,25 +121,39 @@ describeWithEnv("custom questions", { db: true }, () => {
       expect(batch.size).toBe(0);
     });
 
-    it("getListingChoiceAnswerMap scopes answers to one listing's attendees", async () => {
-      const q = await createQuestion("Size?");
-      const a1 = await addAnswer(q.id, 0, "Small");
+    it("only counts this listing's choices from people booked on it", async () => {
       const listing = await createTestListing();
       const other = await createTestListing();
+      const {
+        answers: [small],
+      } = await seedQuestion({
+        answers: ["Small"],
+        listingIds: [listing.id, other.id],
+        text: "Size?",
+      });
+      const {
+        answers: [red],
+      } = await seedQuestion({
+        answers: ["Red"],
+        listingIds: [other.id],
+        text: "Colour?",
+      });
       const mine = await createAttendee(listing.id, "Mine");
       const theirs = await createAttendee(other.id, "Theirs");
-      await saveAttendeeAnswers(new Map([[mine.id, [a1.id]]]));
-      await saveAttendeeAnswers(new Map([[theirs.id, [a1.id]]]));
-
-      const map = await getListingChoiceAnswerMap(listing.id);
-      expect([...map.keys()]).toEqual([mine.id]);
-      expect(map.get(mine.id)).toEqual([a1.id]);
+      await saveAttendeeAnswers(
+        new Map([
+          [mine.id, [small.id, red.id]],
+          [theirs.id, [small.id]],
+        ]),
+      );
+      const map = await readTestPart(listingChoiceAnswersPart(listing.id));
+      expect(map).toEqual(new Map([[mine.id, [small.id]]]));
     });
 
-    it("getListingChoiceAnswerMap is empty for a listing with no answers", async () => {
+    it("returns no choices for a listing with no answers", async () => {
       const listing = await createTestListing();
       await createAttendee(listing.id);
-      const map = await getListingChoiceAnswerMap(listing.id);
+      const map = await readTestPart(listingChoiceAnswersPart(listing.id));
       expect(map.size).toBe(0);
     });
 

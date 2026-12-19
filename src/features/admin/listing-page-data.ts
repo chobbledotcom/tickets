@@ -11,7 +11,7 @@
  * the listings template. These loaders assemble their props from the DB.
  */
 
-import { listingMoneyTotals } from "#accounting/listing-money-totals.ts";
+import { listingMoneyTotalsPart } from "#accounting/listing-money-totals.ts";
 import { emptyRange } from "#accounting/range.ts";
 import { rosterBookings } from "#booking/ticket-moves.ts";
 import {
@@ -26,7 +26,6 @@ import {
   decryptAttendees,
   hasListingRecipientEmail,
 } from "#db/attendees/pii.ts";
-import { getAttendeeNamesByIds } from "#db/attendees/queries.ts";
 import { categoryListingLinks, getAdminCategories } from "#db/categories.ts";
 import { pageRows, projectPageRows, readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
@@ -45,13 +44,12 @@ import {
 } from "#db/listings/aggregates.ts";
 import { listingAttendeesStatement } from "#db/listings/attendees.ts";
 import { storedListingPart } from "#db/listings/records.ts";
-import { loadNotesForListing } from "#db/notes/queries.ts";
+import { listingNotesPart } from "#db/notes/queries.ts";
 import type { SystemNote } from "#db/notes/types.ts";
 import { deleteAllStaleReservations } from "#db/processed-payments.ts";
-import { getListingChoiceAnswerMap } from "#db/questions/attendee-answers/reads.ts";
+import { listingChoiceAnswersPart } from "#db/questions/attendee-answers/reads.ts";
 import { listingQuestionsPart } from "#db/questions/queries.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { unique } from "#fp";
 import { loadAttendeeListDetails } from "#routes/admin/attendee-warnings.ts";
 import type { PageCtx } from "#routes/admin/entity-pages.ts";
 import type { AuthSession } from "#routes/auth.ts";
@@ -180,57 +178,41 @@ export const listingHasEmailableAttendees = async (
   return hasListingRecipientEmail(listingId, pk);
 };
 
-/** The Overview counts choices without access to free-text answers. */
-const overviewDetails = async (loaded: LoadedListing) => {
+/** Overview needs counts for the whole listing but names only for notes. */
+const overviewDetails = (loaded: LoadedListing) => {
   const { listing } = loaded;
-  const { activity, groupContext, questions, stats, totals } = await readPage({
+  return readPage({
     activity: listingActivityPreviewPart(loaded),
+    attendeeAnswerMap: listingChoiceAnswersPart(listing.id),
     groupContext: listingGroupPart(listing.id, null),
+    moneyTotals: listingMoneyTotalsPart(emptyRange, [listing.id]),
+    notes: listingNotesPart(listing.id, requireRequestPrivateKey),
     questions: listingQuestionsPart(listing.id),
     stats: listingOverviewStatsPart(listing),
     totals: listingAggregatePart(listing.id),
   });
-  const questionData = questions.length
-    ? {
-        attendeeAnswerMap: await getListingChoiceAnswerMap(listing.id),
-        questions,
-      }
-    : undefined;
-  return { activity, groupContext, questionData, stats, totals };
 };
 
-/** Display names for the (few) attendees that authored a note, decrypting just
- *  their names — no key unwrap when the listing has no notes. */
-const noteAuthorNames = async (
-  notes: SystemNote[],
-): Promise<Map<number, string>> =>
-  notes.length === 0
-    ? new Map()
-    : getAttendeeNamesByIds(
-        unique(notes.map((note) => note.entityId)),
-        await requireRequestPrivateKey(),
-      );
-
-/** Build the Overview tab: the read-only details table, the income breakdown,
- *  and the attendee-notes summary. Reads only collated aggregates — the listing's
- *  individual attendee rows are never loaded or decrypted here (see
- *  {@link listingOverviewStatsPart}). */
 export const loadListingOverviewPanel = async (
   loaded: LoadedListing,
   canViewLedger = false,
 ): Promise<JSX.Element> => {
   const { listing, publicPage } = loaded;
-  const [
-    { activity, groupContext, questionData, stats, totals },
-    moneyTotals,
-    systemNotes,
-  ] = await Promise.all([
+  const [details] = await Promise.all([
     overviewDetails(loaded),
-    listingMoneyTotals(emptyRange, [listing.id]),
-    loadNotesForListing(listing.id, requireRequestPrivateKey),
     deleteAllStaleReservations(),
   ]);
-  const noteNames = await noteAuthorNames(systemNotes);
+  const {
+    activity,
+    attendeeAnswerMap,
+    groupContext,
+    moneyTotals,
+    notes,
+    questions,
+    stats,
+    totals,
+  } = details;
+  const { noteNames, systemNotes } = notes;
   await addNoteImageUrls(systemNotes);
   return ListingOverviewPanel({
     activity,
@@ -241,9 +223,9 @@ export const loadListingOverviewPanel = async (
     ...(canViewLedger ? { ledgerHref: listingLedgerHref(listing.id) } : {}),
     isOwner: canViewLedger,
     listing,
-    noteNames,
-    ...(questionData !== undefined ? { questionData } : {}),
     moneyTotals,
+    noteNames,
+    questionData: { attendeeAnswerMap, questions },
     stats: overviewStatsFromDbStats(
       stats,
       listing.attendeeCount,

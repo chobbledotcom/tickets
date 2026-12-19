@@ -5,20 +5,19 @@
  * serves every kind of record: see ./target.ts.
  */
 
-import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
+import { attendeeIdsOnListing } from "#db/attendees/booked-lines.ts";
+import { attendeeNames } from "#db/attendees/queries.ts";
 import { execute, executeBatchWithResults, type TxScope } from "#db/client.ts";
-import { projectPageRows } from "#db/fill-together.ts";
+import { pageRows, projectPageRows } from "#db/fill-together.ts";
 import { readOneRow, readRows } from "#db/read.ts";
-import { type Condition, wholeCondition } from "#db/select/expression.ts";
+import {
+  type Condition,
+  inQuery,
+  wholeCondition,
+} from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import {
-  type RowsStatement,
-  type SqlStatement,
-  sql,
-  sqlLiteral,
-  typedSql,
-} from "#db/sql.ts";
+import { type RowsStatement, type SqlStatement, typedSql } from "#db/sql.ts";
 import { deleteFrom, insertInto } from "#db/write.ts";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -145,25 +144,6 @@ export const getNoteRows = (
 ): Promise<SystemNoteRow[]> =>
   noteRowsWhere(noteTargets.whereMany(entity, ids));
 
-/**
- * The still-sealed rows for every real (`kind = 'attendee'`) attendee booked
- * onto one listing, oldest first. Chosen in SQL instead of by attendee id list.
- * Overview then avoids loading or binding every attendee row just to find the
- * few with notes.
- */
-export const getNoteRowsForListing = (
-  listingId: number,
-): Promise<SystemNoteRow[]> =>
-  noteRowsWhere(
-    noteTargets.whereChosenBy(
-      "attendee",
-      sql`SELECT listingAttendee.attendee_id
-              FROM listing_attendees AS listingAttendee
-              JOIN attendees AS attendee ON attendee.id = listingAttendee.attendee_id
-             WHERE listingAttendee.listing_id = ${listingId} AND attendee.kind = ${sqlLiteral(ATTENDEE_KIND)}`,
-    ),
-  );
-
 /** All of one record's notes, opened up, oldest first. One record is a list of
  *  one, so it is asked for the same way several are. */
 export const getNotesFor = async (
@@ -187,11 +167,39 @@ export const attendeeNotesPart = (
     (rows) => openListNotes(rows, getPrivateKey),
   );
 
-/** Notes for every attendee on a listing, oldest first. */
-export const loadNotesForListing = async (
+/** Keep one sealed contact per person, even for several notes or bookings. */
+export const listingNotesPart = (
   listingId: number,
   getPrivateKey: () => Promise<CryptoKey>,
-) => openListNotes(await getNoteRowsForListing(listingId), getPrivateKey);
+) => {
+  const where = noteTargets.whereChosenBy(
+    "attendee",
+    attendeeIdsOnListing(listingId),
+  );
+  const sealed = pageRows(noteRowsStatementWhere(where));
+  const ids = notes()
+    .where(() => where)
+    .values((note) => note.entityId);
+  const contacts = pageRows(
+    from(tables.attendees)
+      .where((attendee) => inQuery(attendee.id, ids))
+      .pick("id", "piiBlob"),
+  );
+  return {
+    reads: [...sealed.reads, ...contacts.reads],
+    rows: async () => {
+      const rows = sealed.rows();
+      if (!rows.length)
+        return { noteNames: new Map<number, string>(), systemNotes: [] };
+      const key = await getPrivateKey();
+      const [systemNotes, noteNames] = await Promise.all([
+        openNotes(rows, key),
+        attendeeNames(contacts.rows(), key),
+      ]);
+      return { noteNames, systemNotes };
+    },
+  };
+};
 
 /** One note, tied to the record it has to belong to, so a stray id cannot
  *  reach another record's note. */

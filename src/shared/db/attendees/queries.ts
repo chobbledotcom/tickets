@@ -353,7 +353,7 @@ export const getAttendeesByIds = (
     }),
   );
 
-const attendeeNames = async (
+export const attendeeNames = async (
   rows: { id: number; piiBlob: string }[],
   privateKey: CryptoKey,
 ): Promise<Map<number, string>> =>

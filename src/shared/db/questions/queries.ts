@@ -135,22 +135,26 @@ export const getAllQuestionsWithAnswers = async (): Promise<
   return groupJoinedRows(rows);
 };
 
-const listingQuestionRows = (listingId: number) =>
-  joinedRowsOf(
-    questionsWithAnswers()
-      .leftJoin("listingQuestion", tables.listing_questions, (question) =>
-        and(
-          equal(question.listingQuestion.questionId, question.id),
-          equal(question.listingQuestion.listingId, listingId),
-        ),
-      )
-      .where((question) =>
-        or(
-          asksEveryListing(question),
-          notEqual(question.listingQuestion.listingId, null),
-        ),
+const questionsOnListing = (listingId: number) =>
+  questionsWithAnswers()
+    .leftJoin("listingQuestion", tables.listing_questions, (question) =>
+      and(
+        equal(question.listingQuestion.questionId, question.id),
+        equal(question.listingQuestion.listingId, listingId),
       ),
-  );
+    )
+    .where((question) =>
+      or(
+        asksEveryListing(question),
+        notEqual(question.listingQuestion.listingId, null),
+      ),
+    );
+
+const listingQuestionRows = (listingId: number) =>
+  joinedRowsOf(questionsOnListing(listingId));
+
+export const listingChoiceIds = (listingId: number) =>
+  questionsOnListing(listingId).values((question) => question.answer.id);
 
 const assignedQuestions = (rows: JoinedRow[]) =>
   withAnswers(groupJoinedRows(rows));

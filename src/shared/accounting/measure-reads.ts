@@ -15,6 +15,7 @@ import {
   occurredAtRange,
 } from "#accounting/range.ts";
 import { queryAll, requireOne } from "#db/client.ts";
+import { projectPageRows } from "#db/fill-together.ts";
 import { type Counted, valued } from "#db/select/expression.ts";
 import {
   type RowsStatement,
@@ -23,6 +24,7 @@ import {
   sqlName,
   sqlRows,
 } from "#db/sql.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 /** Named measures, read together. */
 export type Measures = Readonly<Record<string, Measure>>;
@@ -73,6 +75,14 @@ export const readMeasures = async <Set extends Measures>(
   range: LedgerRange = emptyRange,
 ): Promise<MeasuresRow<Set>> =>
   asNumbers<Set>(await requireOne(measuresStatement(set, range)));
+
+export const measuresPart = <Set extends Measures>(
+  set: Set,
+  range: LedgerRange,
+) =>
+  projectPageRows(measuresStatement(set, range), ([row]) =>
+    asNumbers<Set>(requireValue(row, "Missing ledger totals")),
+  );
 
 /** The account id of each row of {@link readMeasuresByAccount}. */
 const ACCOUNT_ID = valued<string>(sql`account.id`);
