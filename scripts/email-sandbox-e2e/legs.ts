@@ -9,11 +9,11 @@
  */
 
 import {
-  type EmailConfig,
   type EmailProvider,
   isEmailProvider,
   VALID_EMAIL_PROVIDERS,
-} from "#shared/email.ts";
+} from "#shared/email/providers.ts";
+import type { EmailConfig } from "#shared/email.ts";
 import { parseEmail, type ValidEmail } from "#shared/validation/email.ts";
 
 /** Where one address comes from: a secret, with an optional safe default. */

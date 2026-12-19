@@ -6,6 +6,7 @@
  * dynamic `dayPrice<n>` inputs alongside the validated values.
  */
 
+import * as v from "valibot";
 import { hmacHash } from "#crypto/hashing.ts";
 import { listingAttributeOptions } from "#db/attributes.ts";
 import type { TxScope } from "#db/client.ts";
@@ -35,6 +36,7 @@ import {
   LISTING_DEMO_FIELDS,
 } from "#shared/demo/overrides.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import { pickListIdsParam } from "#shared/forms/constraints.ts";
 import {
   checkedValues,
   type ValidationResult,
@@ -61,6 +63,7 @@ import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { normalizeSlug } from "#shared/slug.ts";
 import { commaParts } from "#shared/split.ts";
 import { parseOptionalMinorUnits } from "#shared/validation/money.ts";
+import { parseParams } from "#shared/validation/params.ts";
 import {
   getListingEditForm,
   getListingForm,
@@ -198,20 +201,16 @@ const readListingForm = <Values extends ListingFormValues>(
   const dayError = validateDayPricesFromForm(submitted);
   if (dayError !== null) return errorResult(dayError);
   const values = parsed.value;
-  // A group box holds a group id. The read must not drop a value that is not
-  // a group id. A dropped value stores a smaller group set than the form sent.
-  const groupIds = submitted.getPositiveIdArray("groupIds");
-  if (!groupIds.ok) {
-    return errorResult(
-      t("fields.validation.pick_from_list", { label: t("terms.groups") }),
-    );
-  }
-  const categoryIds = submitted.getPositiveIdArray("categoryIds");
-  if (!categoryIds.ok) {
-    return errorResult(
-      t("fields.validation.pick_from_list", { label: t("terms.categories") }),
-    );
-  }
+  // A group or category box holds positive ids. Invalid entries are refused
+  // rather than dropped so a stale form cannot silently shrink the linked set.
+  const links = parseParams(
+    submitted,
+    v.object({
+      categoryIds: pickListIdsParam("terms.categories"),
+      groupIds: pickListIdsParam("terms.groups"),
+    }),
+  );
+  if (!links.ok) return links;
   if (
     !settingsRead.features.categories &&
     submitted.getAll("categoryIds").length > 0
@@ -232,10 +231,10 @@ const readListingForm = <Values extends ListingFormValues>(
         mode,
       ),
       categoryIds: settingsRead.features.categories
-        ? categoryIds.value
+        ? links.value.categoryIds
         : undefined,
       dayPrices: parseDayPricesFromForm(submitted, checkedDurationDays(values)),
-      groupIds: groupIds.value,
+      groupIds: links.value.groupIds,
     },
     values,
   });

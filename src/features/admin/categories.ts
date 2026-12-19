@@ -4,6 +4,7 @@
  * field list.
  */
 
+import * as v from "valibot";
 import {
   categoryGroupLinks,
   categoryHasChildren,
@@ -54,7 +55,16 @@ import { formInput } from "#shared/rest/field-reads.ts";
 import { recordPageIds } from "#shared/rest/record.ts";
 import { loadWithSession, recordPages } from "#shared/rest/record-pages.ts";
 import { normalizeSlug } from "#shared/slug.ts";
-import { parsePositiveInt } from "#shared/validation/number.ts";
+import {
+  PositiveIntSchema,
+  parsePositiveInt,
+} from "#shared/validation/number.ts";
+import {
+  parseParams,
+  repeatedParam,
+  singleParam,
+} from "#shared/validation/params.ts";
+import { blankOr } from "#shared/validation/string.ts";
 import {
   CategoryEditPanel,
   type CategoryParentOption,
@@ -98,18 +108,26 @@ const parentIdOf = (form: FormParams): number | null => {
       );
 };
 
+const extraFieldsSchema = () =>
+  v.object({
+    groupIds: repeatedParam(
+      PositiveIntSchema,
+      t("categories.groups_bad_choice"),
+    ),
+    listingIds: repeatedParam(
+      PositiveIntSchema,
+      t("categories.listings_bad_choice"),
+    ),
+    parentCategoryId: singleParam(
+      blankOr(PositiveIntSchema, null),
+      t("error.category_parent_missing"),
+    ),
+  });
+
 /** Check the page controls outside the shared form schema. */
 const validateExtraFields = (form: FormParams): string | null => {
-  const parent = form.getString("parentCategoryId");
-  if (parent !== "" && parsePositiveInt(parent) === null) {
-    return t("error.category_parent_missing");
-  }
-  if (!form.getPositiveIdArray("listingIds").ok) {
-    return t("categories.listings_bad_choice");
-  }
-  return form.getPositiveIdArray("groupIds").ok
-    ? null
-    : t("categories.groups_bad_choice");
+  const parsed = parseParams(form, extraFieldsSchema());
+  return parsed.ok ? null : parsed.error;
 };
 
 const categoryFieldsInput = formInput(CATEGORY_FIELDS);

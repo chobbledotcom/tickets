@@ -1,8 +1,11 @@
 // effects: pure
+import type * as v from "valibot";
 import { isMaskSentinel } from "#db/settings/mask.ts";
 import { t } from "#i18n";
 import type { FormParams } from "#shared/form-data.ts";
 import { effectiveMaxLength, type Field } from "#shared/forms/field.ts";
+import { PositiveIntSchema } from "#shared/validation/number.ts";
+import { repeatedParam } from "#shared/validation/params.ts";
 
 /** The range refusal for a parsed number, from the field's declared min/max.
  *  The browser applies the same attributes. The server answers with the
@@ -61,3 +64,14 @@ export const formFieldError = (
   }
   return null;
 };
+
+/** The standard pick-from-list refusal message for a labelled control. */
+export const pickListError = (labelKey: string): string =>
+  t("fields.validation.pick_from_list", { label: t(labelKey) });
+
+/** A repeated list of positive ids that answers with the standard
+ *  pick-from-list message when any submitted value is not a positive id. */
+export const pickListIdsParam = (
+  labelKey: string,
+): v.GenericSchema<string[] | undefined, number[]> =>
+  repeatedParam(PositiveIntSchema, pickListError(labelKey));

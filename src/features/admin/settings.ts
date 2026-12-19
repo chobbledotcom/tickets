@@ -9,18 +9,13 @@ import {
   handleCustomDomainValidatePost,
   handleHostSubdomainPost,
 } from "#routes/admin/settings/domains.ts";
-import {
-  handleEmailPost,
-  handleEmailTestPost,
-} from "#routes/admin/settings/email.ts";
-import { handleEmailTemplatePost } from "#routes/admin/settings/email-templates.ts";
+import { handleEmailTestPost } from "#routes/admin/settings/email.ts";
 import {
   handleFeatureGet,
   handleFeaturePost,
 } from "#routes/admin/settings/features.ts";
 import { settingsFormRoute } from "#routes/admin/settings/form-savers.ts";
 import {
-  handlePaymentProviderPost,
   handlePaymentProviderRecoveryPost,
   handleResetDatabasePost,
 } from "#routes/admin/settings/general.ts";
@@ -32,7 +27,6 @@ import {
   handleListingDefaultsGet,
   handleListingDefaultsPost,
 } from "#routes/admin/settings/listing-defaults.ts";
-import { handleLogisticsRunSheetPost } from "#routes/admin/settings/logistics-run-sheet.ts";
 import {
   handleAdminSettingsGet,
   handleEmailsAdminGet,
@@ -78,15 +72,10 @@ const ENDPOINT_HANDLERS: {
   ) as Record<SettingsFormName, RequestRoute>),
   customDomain: handleCustomDomainPost,
   customDomainValidate: handleCustomDomainValidatePost,
-  email: handleEmailPost,
-  emailTemplatesAdmin: handleEmailTemplatePost("admin"),
-  emailTemplatesConfirmation: handleEmailTemplatePost("confirmation"),
   emailTest: handleEmailTestPost,
   headerImage: handleHeaderImagePost,
   headerImageDelete: handleHeaderImageDeletePost,
   hostSubdomain: handleHostSubdomainPost,
-  logisticsRunSheet: handleLogisticsRunSheetPost,
-  paymentProvider: handlePaymentProviderPost,
   paymentProviderRecovery: handlePaymentProviderRecoveryPost,
   resetDatabase: handleResetDatabasePost,
   square: squareRoutes.save,

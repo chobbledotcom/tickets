@@ -13,10 +13,10 @@ import {
   type BulkEmailPayload,
   sendBulkEmails,
 } from "#shared/email/bulk.ts";
+import type { EmailProvider } from "#shared/email/providers.ts";
 import {
   type EmailConfig,
   type EmailMessage,
-  type EmailProvider,
   sendEmail,
 } from "#shared/email.ts";
 import { errorMessage } from "#shared/error-message.ts";

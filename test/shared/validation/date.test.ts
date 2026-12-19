@@ -3,18 +3,19 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { isIsoMonth } from "#shared/validation/date.ts";
+import * as v from "valibot";
+import { IsoMonthSchema } from "#shared/validation/date.ts";
 
-describe("isIsoMonth", () => {
+describe("IsoMonthSchema", () => {
   it("accepts every real month of a year", () => {
-    expect(isIsoMonth("2026-01")).toBe(true);
-    expect(isIsoMonth("2026-09")).toBe(true);
-    expect(isIsoMonth("2026-12")).toBe(true);
+    expect(v.is(IsoMonthSchema, "2026-01")).toBe(true);
+    expect(v.is(IsoMonthSchema, "2026-09")).toBe(true);
+    expect(v.is(IsoMonthSchema, "2026-12")).toBe(true);
   });
 
   it("refuses a month outside 01 to 12", () => {
-    expect(isIsoMonth("2026-00")).toBe(false);
-    expect(isIsoMonth("2026-13")).toBe(false);
-    expect(isIsoMonth("2026-99")).toBe(false);
+    expect(v.is(IsoMonthSchema, "2026-00")).toBe(false);
+    expect(v.is(IsoMonthSchema, "2026-13")).toBe(false);
+    expect(v.is(IsoMonthSchema, "2026-99")).toBe(false);
   });
 });

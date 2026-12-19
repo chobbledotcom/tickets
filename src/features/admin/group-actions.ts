@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import { identity, mapById, requiredMapValue } from "#fp";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
@@ -67,6 +68,8 @@ import {
   NAME_FIELD,
 } from "#shared/rest/field-caps.ts";
 import { sortListings } from "#shared/sort-listings.ts";
+import { parseParams, singleParam } from "#shared/validation/params.ts";
+import { NonEmptyTextSchema } from "#shared/validation/string.ts";
 import {
   adminDeactivateGroupPage,
   adminDuplicateGroupPage,
@@ -217,19 +220,28 @@ const firstDuplicateNameError = async (
   return null;
 };
 
+const duplicateGroupFormSchema = () =>
+  v.object({
+    dateFind: singleParam(v.string()),
+    dateReplace: singleParam(v.string()),
+    nameFind: singleParam(v.string()),
+    nameReplace: singleParam(v.string()),
+    newName: singleParam(
+      NonEmptyTextSchema,
+      t("group_actions.new_name_required"),
+    ),
+  });
+
 const handleDuplicateGroupPost = groupFormPost(
   "/admin/groups/:id/duplicate",
   async (group, form) => {
     const formUrl = adminPath("groupDuplicate", { id: group.id });
-    const newName = form.getString("newName").trim();
-    if (!newName) {
-      return errorRedirect(formUrl, t("group_actions.new_name_required"));
+    const parsed = parseParams(form, duplicateGroupFormSchema());
+    if (!parsed.ok) {
+      return errorRedirect(formUrl, parsed.error);
     }
-
-    const nameFind = form.getString("nameFind");
-    const nameReplace = form.getString("nameReplace");
-    const dateFind = form.getString("dateFind");
-    const dateReplace = form.getString("dateReplace");
+    const { dateFind, dateReplace, nameFind, nameReplace, newName } =
+      parsed.value;
     const dayOffset = computeDayOffset(dateFind, dateReplace);
 
     const listings = await getListingsByGroupId(group.id);

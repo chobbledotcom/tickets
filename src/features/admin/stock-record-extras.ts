@@ -20,6 +20,7 @@ import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import { formRevisionOrNull } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
+import { parseIdList } from "#shared/validation/params.ts";
 import { RecordAttributesPanel } from "#templates/admin/settings/attributes.tsx";
 import { StockLabelPanel } from "#templates/admin/stock/labels.tsx";
 import { isOwnerRole } from "#types";
@@ -95,9 +96,12 @@ export const stockRecordExtras = <
       post: ({ formGuard }) =>
         createIdEntityHandler(load)(formGuard)(async (row, _session, form) => {
           const path = `${meta.basePath}/${row.id}/attributes`;
-          const submitted = form.getPositiveIdArray("optionIds");
-          if (!submitted.ok)
-            return redirect(path, t("attributes.record.invalid_choice"), false);
+          const submitted = parseIdList(
+            form,
+            "optionIds",
+            t("attributes.record.invalid_choice"),
+          );
+          if (!submitted.ok) return redirect(path, submitted.error, false);
           const verdict = await STOCK_EDITS[kind].updateFromBody(row.id, {
             attribute_option_ids: submitted.value,
             attributeRefusalMessage: t("attributes.record.invalid_choice"),
