@@ -310,7 +310,7 @@ describeWithEnv(
       expectIncludesAll(recreatedPage, ["Public liability renewal", "£120"]);
     });
 
-    it("skips links for retired stock items with warnings on a second pass", async () => {
+    it("keeps a manual reservation and skips links for retired items on a second pass", async () => {
       await configure();
       const firstRun = await seedSite(
         createSiteClient(ORIGIN, inProcess),
@@ -362,14 +362,20 @@ describeWithEnv(
         );
         expect(detached.status).toBe(200);
       }
-      for (const item of [cables, amp]) {
-        const retired = await client.json(
+      const mic = requiredMapValue(itemBySku, "MIC-01");
+      expect(mic.status).toBe("available");
+      for (const [item, event] of [
+        [cables, "retire"],
+        [amp, "retire"],
+        [mic, "reserve"],
+      ] as const) {
+        const moved = await client.json(
           "POST",
           `${itemsPath}/${item.id}/transition`,
-          { event: "retire", revision: item.revision },
+          { event, revision: item.revision },
           csrf,
         );
-        expect(retired.status).toBe(200);
+        expect(moved.status).toBe(200);
       }
 
       const secondRun = await seedSite(
@@ -382,6 +388,7 @@ describeWithEnv(
         line.startsWith("Warning:"),
       );
       expect(warnings).toEqual([
+        "Warning: Stock item MIC-01 kept status reserved. The example needs available. To match the example, set the status in the warehouse.",
         "Warning: Stock item AMP-01 is retired. Delete the record in the warehouse. The next deploy creates it again.",
         "Warning: Stock item CBL-XLR is retired. Delete the record in the warehouse. The next deploy creates it again.",
         "Warning: Listing link CBL-XLR -> Big Show skipped while a stock item is retired.",
@@ -389,6 +396,15 @@ describeWithEnv(
         "Warning: Kit link PA-01 -> CBL-XLR skipped while a stock item is retired.",
         "Warning: Kit link AMP-01 -> CBL-XLR skipped while a stock item is retired.",
         "Warning: Kit link MIC-01 -> CBL-XLR skipped while a stock item is retired.",
+      ]);
+      const after = await adminApiList(
+        transport,
+        ADMIN_API_RESOURCES["stock-items"],
+      );
+      expect(
+        after["stock-items"].filter((row) => row.status === "reserved"),
+      ).toMatchObject([
+        { id: mic.id, revision: mic.revision + 1, sku: "MIC-01" },
       ]);
     });
 

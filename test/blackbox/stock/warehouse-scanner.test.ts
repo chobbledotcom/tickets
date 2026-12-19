@@ -12,6 +12,7 @@ import { loggedIn } from "#test/blackbox/settings.ts";
 import {
   addItem,
   itemBody,
+  LIST,
   PATH,
   stockRoom,
 } from "#test/blackbox/stock/items.ts";
@@ -22,6 +23,7 @@ import { createTestScannerSession } from "#test-utils/role-sessions.ts";
 import { createTestManagerSession } from "#test-utils/session.ts";
 
 const SCANNER_HTML = "/admin/stock/scanner";
+const RESERVED = `${LIST}?status=reserved`;
 const INSPECT_API = "/api/admin/warehouse/inspect";
 const SCAN_API = "/api/admin/warehouse/scan";
 
@@ -77,6 +79,7 @@ describeWithEnv(
       expect(scannerPage.html).not.toContain('value="retire"');
       expect(scannerPage.html).not.toContain('href="/admin/stock/items/new"');
       expect(scannerPage.html).not.toContain('href="/admin/stock/locations"');
+      expect((await scanner.get(RESERVED)).status).toBe(403);
 
       const doorsPage = await scanner.get("/admin/scanner");
       expect(doorsPage.status).toBe(200);
@@ -86,8 +89,12 @@ describeWithEnv(
       expectIncludesAll(stockMenu, [
         'href="/admin/stock/items/new"',
         'href="/admin/stock/locations"',
+        `href="${RESERVED}"`,
         `href="${SCANNER_HTML}"`,
       ]);
+      expect((await manager.get(RESERVED)).html).toContain(
+        "No stock is reserved.",
+      );
       const locations = (await manager.get("/admin/stock/locations")).html;
       expect(locations).toContain('href="/admin/stock/locations/new"');
 

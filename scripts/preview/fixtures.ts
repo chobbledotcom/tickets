@@ -323,7 +323,7 @@ export const PREVIEW_STOCK_ITEMS = [
       weight_g: 18_500,
       width_mm: 360,
     },
-    events: ["reserve", "check_out"],
+    events: ["check_out"],
     locationPath: "WH1/A/S01",
   },
   {
@@ -339,7 +339,7 @@ export const PREVIEW_STOCK_ITEMS = [
       weight_g: 320,
       width_mm: 60,
     },
-    events: ["reserve"],
+    events: [],
     locationPath: "WH1/A/S01",
   },
   {
