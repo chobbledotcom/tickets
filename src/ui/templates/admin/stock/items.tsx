@@ -1,5 +1,6 @@
 /** Stock collection, item Overview, and record forms. */
 
+import { settingsRead } from "#db/settings/read.ts";
 import type {
   StockItem,
   StockItemChoices,
@@ -18,12 +19,14 @@ import {
   hasActiveStockFilters,
   stockFilterHref,
 } from "#shared/stock/filters.ts";
+import { effectiveStockStatus } from "#shared/stock/holds.ts";
 import type { MovementPlace } from "#shared/stock/items.ts";
 import type { KitReadinessKind } from "#shared/stock/kit-rollup.ts";
 import { isStockItemOnHand } from "#shared/stock/machines.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
+import { errorFlash } from "#templates/admin/admin-page.tsx";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import {
   catalogStemOf,
@@ -39,6 +42,7 @@ import {
   StockFilterBar,
   type StockFilterBarView,
 } from "#templates/admin/stock/filter-bar.tsx";
+import { StockHoldsPanel } from "#templates/admin/stock/holds.tsx";
 import { StockItemListingsPanel } from "#templates/admin/stock/item-listings.tsx";
 import { stockIdentityColumns } from "#templates/admin/stock/link-section.tsx";
 import { StockSummaryBanner } from "#templates/admin/stock/metrics.tsx";
@@ -124,6 +128,12 @@ const emptyListKey = ({ errors, filters }: StockFilterBarView): string => {
 };
 
 const stockListWords = (bar: StockFilterBarView, hasItems: boolean) => {
+  if (!settingsRead.features.warehouse) {
+    return {
+      empty: catalogParagraph(emptyListKey(bar)),
+      intro: catalogParagraph("stock.item.intro"),
+    };
+  }
   if (
     bar.errors.length === 0 &&
     bar.filters.statuses.length === 1 &&
@@ -232,6 +242,7 @@ export const StockItemEditPanel = ({
 export const StockItemOverviewPanel = (
   item: StockItem,
   overview: StockItemOverview,
+  holdError?: string,
 ): JSX.Element => (
   <StockRecordSheet
     facts={[
@@ -241,7 +252,12 @@ export const StockItemOverviewPanel = (
         label: t("stock.item.location"),
         value: overview.location.path,
       },
-      { label: t("stock.item.status"), value: statusWord(item.status) },
+      {
+        label: t("stock.item.status"),
+        value: statusWord(
+          effectiveStockStatus(item.status, overview.holds.length > 0),
+        ),
+      },
       { label: t("stock.metrics.total_stock"), value: item.quantity },
       {
         label: t("stock.metrics.on_hand"),
@@ -250,7 +266,13 @@ export const StockItemOverviewPanel = (
     ]}
     name={item.name}
   >
-    <StatusPanel kind="item" row={item} />
+    {errorFlash(holdError)}
+    <StatusPanel held={overview.holds.length > 0} kind="item" row={item} />
+    <StockHoldsPanel
+      holds={overview.holds}
+      item={item}
+      today={overview.today}
+    />
     <StockItemKitPanel {...overview} itemId={item.id} />
     <StockItemListingsPanel {...overview} itemId={item.id} />
     <Panel title={t("stock.movement.heading")}>

@@ -22,7 +22,10 @@ import {
 } from "#shared/admin-features.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { adminFeaturePage } from "#templates/admin/settings/features.tsx";
+import {
+  adminFeaturePage,
+  featureInUseHelp,
+} from "#templates/admin/settings/features.tsx";
 
 const withAdminFeature = (
   slug: string,
@@ -39,11 +42,11 @@ const saveFeatureChoice = async (
 ): Promise<Response> => {
   const path = `/admin/features/${feature.slug}`;
   const enabled = form.getString("enabled") === "true";
-  if (!enabled && (await getAdminFeatureUsage())[feature.key]) {
-    return errorRedirect(path, t("features.in_use_help"));
-  }
-  if (!(await setAdminFeatureEnabled(feature.key, enabled))) {
-    return errorRedirect(path, t("features.in_use_help"));
+  if (
+    (!enabled && (await getAdminFeatureUsage())[feature.key]) ||
+    !(await setAdminFeatureEnabled(feature.key, enabled))
+  ) {
+    return errorRedirect(path, featureInUseHelp(feature));
   }
   const message = t(
     enabled ? "features.enabled_success" : "features.disabled_success",

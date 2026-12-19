@@ -169,6 +169,7 @@ const CASES: readonly (readonly [
 /** The status of each reason. This table is independent of production. */
 const STATUSES = {
   accessory_quantity_unit: 400,
+  has_hold: 409,
   has_kit_links: 409,
   has_listing_links: 409,
   idempotency_conflict: 409,

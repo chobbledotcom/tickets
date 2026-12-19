@@ -184,16 +184,16 @@ export const parseArray =
 
 /** Parse one write body with the schema the resource table declares, so the
  *  server, the client, and the docs read one shape. The first valibot issue
- *  carries the wire message the caller answers. Valibot names a missing object
- *  key itself. Every declared key is present before the parse, so a missing
- *  required field answers with the message its schema declares. */
+ *  carries the wire message the caller answers. For ordinary objects, fill
+ *  missing keys so each field supplies its own message. Strict objects need
+ *  the original body so they can refuse unknown keys. */
 export const parseApiBody = <Schema extends v.GenericSchema>(
   schema: Schema,
   body: Record<string, unknown>,
 ): Result<v.InferOutput<Schema>> => {
   const entries = objectEntries(schema);
   const supplied =
-    entries === null
+    entries === null || schema.type === "strict_object"
       ? body
       : Object.fromEntries(Object.keys(entries).map((key) => [key, body[key]]));
   const parsed = v.safeParse(schema, supplied);

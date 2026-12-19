@@ -15,6 +15,7 @@ import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { sql } from "#db/sql.ts";
+import { activeHoldsQuery } from "#db/stock/hold-reads.ts";
 import {
   commitLinkWrite,
   hasLinksFor,
@@ -37,7 +38,13 @@ import {
   type StockAccessoryFailure,
   updateAccessoryRefusalOrNull,
 } from "#shared/stock/accessories.ts";
-import { type KitRollup, kitRollupFor } from "#shared/stock/kit-rollup.ts";
+import {
+  type KitRollup,
+  kitAvailability,
+  kitRollupFor,
+} from "#shared/stock/kit-rollup.ts";
+import { todayDateInTz } from "#shared/timezone.ts";
+import type { DateString } from "#shared/validation/date-string.ts";
 
 const linksTable = tables.stock_item_accessories;
 const itemsTable = tables.stock_items;
@@ -112,7 +119,11 @@ const kitIds = (id: number, direction: "parents" | "accessories") => {
 
 /** The kit rollup needs descendants. The tables also show direct parents.
  *  Only the Attach form needs ancestors to exclude cycles from its choices. */
-export const itemKitReads = (id: number, canAttach: boolean) => {
+export const itemKitReads = (
+  id: number,
+  canAttach: boolean,
+  today: DateString,
+) => {
   const descendants = kitIds(id, "accessories");
   const parents = from(linksTable)
     .where({ accessoryItemId: id })
@@ -138,6 +149,10 @@ export const itemKitReads = (id: number, canAttach: boolean) => {
     related.pick(...STOCK_MEASURE_COLUMNS),
     links.everyColumn(),
     locations.pick("id", "path"),
+    activeHoldsQuery(
+      today,
+      related.values((item) => item.id),
+    ),
   ] as const;
 };
 
@@ -182,10 +197,11 @@ export const getStockItemKitLinks = async (
   readonly kitRollup: KitRollup;
   readonly parents: StockItemAccessory[];
 } | null> => {
-  const [exists, items, links] = await readBatchPrimary([
+  const [exists, items, links, holds] = await readBatchPrimary([
     recordsOf(itemsTable).byId(itemId).probe(),
     kitItemChoicesQuery(),
     allKitLinksQuery(),
+    activeHoldsQuery(todayDateInTz(settingsRead.timezone)),
   ]);
   if (exists.length === 0) return null;
   const accessories = links
@@ -196,7 +212,7 @@ export const getStockItemKitLinks = async (
     .toSorted((a, b) => a.parentItemId - b.parentItemId);
   const kitRollup = kitRollupFor(
     itemId,
-    byId(items),
+    byId(kitAvailability(items, holds)),
     links,
     settingsRead.warehouseReservedReady,
   );

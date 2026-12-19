@@ -1,7 +1,11 @@
 /** Stock item pages, status changes, and relationship commands. */
 
 import { pick } from "@std/collections/pick";
+import * as v from "valibot";
+import { tables } from "#db/select/tables.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { attachStockItemAccessory, kitLinkOps } from "#db/stock/accessories.ts";
+import { createStockHold, releaseStockHold } from "#db/stock/holds.ts";
 import {
   attachStockItemListing,
   listingLinkOps,
@@ -17,18 +21,27 @@ import {
   parseStockRequestFilters,
   queryFilteredStockItems,
 } from "#db/stock/query.ts";
+import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { requiredMapValue } from "#fp";
+import { t } from "#i18n";
 import {
   defineAdminRoutes,
   destinationRoutes,
 } from "#routes/admin/route-tables.ts";
 import { applyFlash } from "#routes/csrf.ts";
 import { createEntityHandler, createIdEntityHandler } from "#routes/entity.ts";
-import { htmlResponse } from "#routes/response.ts";
+import {
+  errorRedirect,
+  htmlResponse,
+  infoRedirect,
+  redirect,
+} from "#routes/response.ts";
 import { formGuardAt, pageGuardAt } from "#routes/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
+import type { FormParams } from "#shared/form-data.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import {
+  stockHoldRefusals,
   stockItemAccessoryRefusals,
   stockItemListingRefusals,
   stockItemRecord,
@@ -38,8 +51,12 @@ import type { RefusalWords } from "#shared/rest/record-command.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import type { Result } from "#shared/result.ts";
 import { readAttachAccessoryForm } from "#shared/stock/accessories.ts";
+import { CreateStockHoldBodySchema } from "#shared/stock/hold-wire.ts";
+import { holdState, type StockHoldError } from "#shared/stock/holds.ts";
 import { readLinkTargetForm } from "#shared/stock/item-listings.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
+import { todayDateInTz } from "#shared/timezone.ts";
+import { PositiveIntSchema } from "#shared/validation/number.ts";
 import {
   getStockItemForm,
   StockItemEditPanel,
@@ -63,6 +80,13 @@ import { stockRecordRoutes } from "./stock-status.ts";
 
 const itemExtras = stockRecordExtras("stock_item", stockItemRecord.load);
 
+const overviewPanel = (error?: string) => async (item: StockItem) =>
+  StockItemOverviewPanel(
+    item,
+    await stockItemOverviewData(item, !isReadOnly()),
+    error,
+  );
+
 const stockItemPage = recordEditPage(stockItemRecord, {
   ...itemExtras.pageConfig,
   edit: async (item, _ctx, rejected) =>
@@ -71,12 +95,74 @@ const stockItemPage = recordEditPage(stockItemRecord, {
       item,
       ...submittedValueProps(rejected),
     }),
-  overview: async (item) =>
-    StockItemOverviewPanel(
-      item,
-      await stockItemOverviewData(item, !isReadOnly()),
-    ),
+  overview: overviewPanel(),
 });
+
+const holdFields = { csrfToken: v.string(), revision: PositiveIntSchema };
+const createForm = v.strictObject({
+  ...holdFields,
+  heldFor: CreateStockHoldBodySchema.entries.held_for,
+  idempotencyKey: CreateStockHoldBodySchema.entries.idempotency_key,
+  lastDay: CreateStockHoldBodySchema.entries.last_day,
+});
+const releaseForm = v.strictObject({
+  ...holdFields,
+  holdId: PositiveIntSchema,
+});
+
+const singleFields = (form: FormParams) => {
+  const fields = Object.fromEntries(form);
+  return form.size === Object.keys(fields).length ? fields : null;
+};
+
+const itemExists = stockRowExistsPrimary(tables.stock_items);
+const holdAction = createIdEntityHandler(async (id) =>
+  settingsRead.features.warehouse && (await itemExists(id)) ? id : null,
+);
+
+const placeHold = holdAction(formGuardAt("stockItemHold"))(
+  async (stockItemId, session, form) => {
+    const reject = (error: StockHoldError) =>
+      stockItemPage.renderPage(session, stockItemId, "", {
+        panel: overviewPanel(stockHoldRefusals.message(error)),
+        status: stockHoldRefusals.status(error),
+      });
+    const parsed = v.safeParse(createForm, singleFields(form));
+    if (!parsed.success) return reject("hold_invalid");
+    const { heldFor, idempotencyKey, lastDay, revision } = parsed.output;
+    const result = await createStockHold({
+      heldFor,
+      idempotencyKey,
+      lastDay,
+      revision,
+      stockItemId,
+    });
+    if (!result.ok) return reject(result.error);
+    const { hold, replayed } = result.value;
+    const target = adminPath("stockItem", { id: stockItemId });
+    if (!replayed)
+      return redirect(target, t("stock.hold.created", { id: hold.id }), true);
+    const state = holdState(hold, todayDateInTz(settingsRead.timezone));
+    return infoRedirect(
+      target,
+      t(`stock.hold.replay.${state}`, { id: hold.id }),
+    );
+  },
+);
+
+const releaseHold = holdAction(formGuardAt("stockItemHoldRelease"))(
+  async (stockItemId, _session, form) => {
+    const target = adminPath("stockItem", { id: stockItemId });
+    const parsed = v.safeParse(releaseForm, singleFields(form));
+    if (!parsed.success)
+      return errorRedirect(target, stockHoldRefusals.message("stale"));
+    const { holdId, revision } = parsed.output;
+    const result = await releaseStockHold({ holdId, revision, stockItemId });
+    return result.ok
+      ? redirect(target, t("stock.hold.released", { id: holdId }), true)
+      : errorRedirect(target, stockHoldRefusals.message(result.error));
+  },
+);
 
 /** The rows and totals of the list, or none of either when the page refuses
  *  its filters. A wider list under a refused filter reads as the answer. */
@@ -270,6 +356,8 @@ export const adminHandlers = defineAdminRoutes({
   ...destinationRoutes({
     stockItemAccessoryAttach: { post: accessoryHandlers.attach },
     stockItemAccessoryDetach: { post: accessoryHandlers.detach },
+    stockItemHold: { post: placeHold },
+    stockItemHoldRelease: { post: releaseHold },
     stockItemListingAttach: { post: listingHandlers.attach },
     stockItemListingDetach: { post: listingHandlers.detach },
     stockItems: { get: handleStockItemsListGet },

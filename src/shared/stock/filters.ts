@@ -13,6 +13,7 @@ import type { StockMeasureItem } from "#shared/stock/calculators.ts";
 import {
   type KitReadinessKind,
   KitReadinessKindSchema,
+  showStockAvailability,
 } from "#shared/stock/kit-rollup.ts";
 import {
   isStockItemOnHand,
@@ -141,6 +142,7 @@ export type FilterableStockItem = StockMeasureItem & {
 
 /** Context needed to apply pure stock filters over loaded items. */
 type StockFilterContext = {
+  readonly heldIds: ReadonlySet<number>;
   readonly kitReadinessByItem: ReadonlyMap<number, KitReadinessKind>;
   readonly listingItemIds: ReadonlySet<number> | null;
   readonly locationIds: ReadonlySet<number> | null;
@@ -197,13 +199,19 @@ export const applyStockItemFilters = <Item extends FilterableStockItem>(
   const needle = filters.q.toLowerCase();
   const statusSet =
     filters.statuses.length === 0 ? null : new Set(filters.statuses);
-  return items.filter(
+  const shown =
+    context.heldIds.size === 0
+      ? items
+      : items.map(showStockAvailability(context.heldIds));
+  return shown.filter(
     (item) =>
       (context.locationIds === null ||
         context.locationIds.has(item.locationId)) &&
       (context.listingItemIds === null ||
         context.listingItemIds.has(item.id)) &&
-      (statusSet === null || statusSet.has(item.status)) &&
+      (statusSet === null ||
+        statusSet.has(item.status) ||
+        (statusSet.has("reserved") && context.heldIds.has(item.id))) &&
       (filters.quantity === null || isStockItemOnHand(item)) &&
       (filters.itemKind === null || item.itemKind === filters.itemKind) &&
       (filters.trackingMode === null ||

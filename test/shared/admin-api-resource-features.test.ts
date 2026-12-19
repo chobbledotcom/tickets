@@ -28,6 +28,7 @@ describe("resource features", () => {
       "service-costs": "servicing",
       "service-events": "servicing",
       "site-pages": "site",
+      "stock-holds": "warehouse",
       "stock-items": "warehouse",
       "stock-locations": "warehouse",
       warehouse: "warehouse",

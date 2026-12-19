@@ -208,6 +208,7 @@ describeWithEnv("stock items", { db: true }, () => {
         Array.from(tasks.querySelectorAll(".panel-header h3"), pageText),
       ).toEqual([
         "Status",
+        "Holds",
         "Accessories in this kit",
         "Linked listings",
         "History",

@@ -105,6 +105,7 @@ describe("stock item filters", () => {
       }),
     ];
     const baseContext = {
+      heldIds: new Set<number>(),
       kitReadinessByItem: new Map([
         [1, "complete" as const],
         [2, "no_accessories" as const],
@@ -245,6 +246,7 @@ describe("stock item filters", () => {
       makeItem(3, { weightG: null }),
     ];
     const context = {
+      heldIds: new Set<number>(),
       kitReadinessByItem: new Map(),
       listingItemIds: null,
       locationIds: null,
@@ -274,6 +276,7 @@ describe("stock item filters", () => {
       makeItem(4, { status: "damaged" }),
     ];
     const context = {
+      heldIds: new Set<number>(),
       kitReadinessByItem: new Map(),
       listingItemIds: null,
       locationIds: null,

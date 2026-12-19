@@ -24,8 +24,8 @@ const LOCATIONS = [
  *  whether it is out of use, whether it can be deleted, and how many ways
  *  lead out. */
 const ITEMS = [
-  ["available", 140, 280, "yes", "no", "no", 7],
-  ["reserved", 420, 60, "yes", "no", "no", 5],
+  ["available", 140, 280, "yes", "no", "no", 6],
+  ["reserved", 420, 60, "yes", "no", "no", 4],
   ["checked_out", 420, 220, "no", "no", "no", 4],
   ["in_transit", 420, 400, "no", "no", "no", 3],
   ["maintenance", 700, 100, "yes", "yes", "no", 4],

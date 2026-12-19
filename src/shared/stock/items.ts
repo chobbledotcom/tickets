@@ -38,6 +38,7 @@ export type StockItemRuleFailure =
 /** Why a save writes nothing. */
 export type StockItemSaveFailure =
   | StockItemRuleFailure
+  | "has_hold"
   | "notFound"
   | "sku_taken"
   | "stale";
@@ -45,6 +46,7 @@ export type StockItemSaveFailure =
 /** Why a status command writes nothing. */
 export type StockItemTransitionFailure =
   | StatusTransitionFailure
+  | "has_hold"
   | "has_kit_links"
   | "has_listing_links"
   | "idempotency_conflict";
@@ -68,6 +70,7 @@ export type StockItemFailure =
 export const STOCK_ITEM_FAILURE_STATUS = {
   ...SHARED_STOCK_FAILURE_STATUS,
   accessory_quantity_unit: 400,
+  has_hold: 409,
   has_kit_links: 409,
   has_listing_links: 409,
   idempotency_conflict: 409,

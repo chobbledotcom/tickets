@@ -56,6 +56,13 @@ export const FeaturesTable = ({
   </ProseArticle>
 );
 
+export const featureInUseHelp = (feature: AdminFeatureDefinition): string =>
+  t(
+    feature.key === "warehouse"
+      ? "features.warehouse.in_use_help"
+      : "features.in_use_help",
+  );
+
 export const adminFeaturePage = ({
   enabled,
   error,
@@ -91,7 +98,7 @@ export const adminFeaturePage = ({
           {inUse && (
             <>
               <p>{t("features.in_use")}</p>
-              <p>{t("features.in_use_help")}</p>
+              <p>{featureInUseHelp(feature)}</p>
             </>
           )}
         </div>

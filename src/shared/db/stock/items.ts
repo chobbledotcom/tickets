@@ -23,6 +23,8 @@ import {
   type StockItemKitMember,
 } from "#db/stock/accessories.ts";
 import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
+import { liveHoldsQuery } from "#db/stock/hold-reads.ts";
+import { hasLiveHold } from "#db/stock/holds.ts";
 import {
   hasListingLinks,
   hasMultiUnitListingLink,
@@ -33,6 +35,10 @@ import type {
   LinkOptionChoice,
   LocationPathRow,
 } from "#db/stock/link-writes.ts";
+import {
+  findMovementByIdempotencyKey,
+  recordMovement,
+} from "#db/stock/movement-writes.ts";
 import {
   clearStockRecordLinks,
   deleteStoredRow,
@@ -47,19 +53,18 @@ import {
   statusCommand,
 } from "#db/stock/revision-writes.ts";
 import { requestCachedTable } from "#db/table-cache.ts";
-import { deleteFrom, insertInto } from "#db/write.ts";
+import { deleteFrom } from "#db/write.ts";
 import { byId, requiredMapValue } from "#fp";
-import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { attachableAccessoryChoices } from "#shared/stock/accessories.ts";
 import type { StockItemFieldsInput } from "#shared/stock/fields.ts";
 import { inTreeOrder } from "#shared/stock/hierarchy.ts";
+import type { StockHold } from "#shared/stock/holds.ts";
 import { attachableListingChoices } from "#shared/stock/item-listings.ts";
 import {
   type MovementPlace,
   movementPlace,
-  type SavedMovement,
   type StockItemFacts,
   type StockItemSaveFailure,
   type StockItemTransition,
@@ -69,8 +74,13 @@ import {
   stockItemRefusalOrNull,
   stockItemValues,
 } from "#shared/stock/items.ts";
-import { type KitRollup, kitRollupFor } from "#shared/stock/kit-rollup.ts";
 import {
+  type KitRollup,
+  kitAvailability,
+  kitRollupFor,
+} from "#shared/stock/kit-rollup.ts";
+import {
+  itemEventBlockedByHold,
   STOCK_ITEM_MACHINE,
   type StockItemStatus,
 } from "#shared/stock/machines.ts";
@@ -79,6 +89,8 @@ import {
   type StockMovementKind,
   stockKeyText,
 } from "#shared/stock/primitives.ts";
+import { todayDateInTz } from "#shared/timezone.ts";
+import type { DateString } from "#shared/validation/date-string.ts";
 
 const table = tables.stock_items;
 
@@ -132,8 +144,14 @@ const saveBySku = keyedSave(
   newScanTokenColumns,
 );
 
-/** The location, the revision, and the status of an item before its save. */
-type StoredItem = Pick<StockItem, "locationId" | "revision" | "status">;
+const savedColumns = [
+  "locationId",
+  "revision",
+  "status",
+  "quantity",
+  "trackingMode",
+] as const;
+type StoredItem = Pick<StockItem, (typeof savedColumns)[number]>;
 
 /** The values of a save with a default for each one that it left out. */
 type SavedValues = ReturnType<typeof stockItemValues>;
@@ -265,11 +283,13 @@ export type StockItemOverview = {
   readonly accessories: readonly StockItemKitMember[];
   readonly attachableChoices: readonly Pick<StockItem, "id" | "name" | "sku">[];
   readonly attachableListings: readonly LinkOptionChoice[];
+  readonly holds: readonly StockHold[];
   readonly kitRollup: KitRollup;
   readonly linkedListings: readonly StockItemListingMember[];
   readonly location: LocationPathRow;
   readonly movements: readonly StockMovement[];
   readonly parents: readonly StockItemKitMember[];
+  readonly today: DateString;
 };
 
 /** Only a writable, non-retired item offers new kit and listing links. */
@@ -278,23 +298,28 @@ export const stockItemOverviewData = async (
   writable: boolean,
 ): Promise<StockItemOverview> => {
   const canAttach = writable && !STOCK_ITEM_MACHINE.deletable(item);
+  const today = todayDateInTz(settingsRead.timezone);
   const choiceReads = canAttach
     ? ([listingChoicesQuery(), itemLinkOptionsQuery()] as const)
     : ([] as const);
   const [
-    items,
+    physicalItems,
     links,
     locations,
+    kitHolds,
+    holds,
     linkedListings,
     movements,
     listings,
     choices,
   ] = await readBatchPrimary([
-    ...itemKitReads(item.id, canAttach),
+    ...itemKitReads(item.id, canAttach, today),
+    liveHoldsQuery(today, settingsRead.features.warehouse ? [item.id] : []),
     itemListingsQuery(item.id),
     itemMovementsQuery(item.id),
     ...choiceReads,
   ]);
+  const items = kitAvailability(physicalItems, kitHolds);
   const itemById = byId(items);
   const locationId = requiredMapValue(itemById, item.id).locationId;
   return {
@@ -308,6 +333,7 @@ export const stockItemOverviewData = async (
           new Set(linkedListings.map((link) => link.listingId)),
         )
       : [],
+    holds,
     kitRollup: kitRollupFor(
       item.id,
       itemById,
@@ -317,27 +343,9 @@ export const stockItemOverviewData = async (
     linkedListings,
     location: requiredMapValue(byId(locations), locationId),
     movements: movements.map(shownMovement),
+    today,
   };
 };
-
-/** Add one row to the history of an item, on the transaction of its write. */
-export const recordMovement = (
-  tx: TxScope,
-  item: Pick<StockItem, "id" | "status">,
-  movement: SavedMovement,
-): Promise<unknown> =>
-  tx.execute(
-    insertInto(tables.stock_movements, {
-      created: nowIso(),
-      fromLocationId: movement.fromLocationId,
-      fromStatus: movement.fromStatus,
-      idempotencyKey: movement.idempotencyKey ?? null,
-      kind: movement.kind,
-      stockItemId: item.id,
-      toLocationId: movement.toLocationId,
-      toStatus: item.status,
-    }),
-  );
 
 /** The create and the update of an item. Each one checks the rules and then
  *  writes. A create starts the history of the item, and a move adds a row. */
@@ -348,7 +356,9 @@ export const stockItemWrites = revisionWrites({
         ? undefined
         : await firstRowOn(
             tx,
-            from(table).where({ id }).pick("locationId", "revision", "status"),
+            from(table)
+              .where({ id })
+              .pick(...savedColumns),
           );
     return { stored };
   },
@@ -360,6 +370,14 @@ export const stockItemWrites = revisionWrites({
     revision,
   ): Promise<Result<StockItem, StockItemSaveFailure>> => {
     const values = stockItemValues(input);
+    if (
+      stored &&
+      id !== null &&
+      (stored.quantity !== values.quantity ||
+        stored.trackingMode !== values.trackingMode) &&
+      (await hasLiveHold(tx, id))
+    )
+      return errorResult("has_hold");
     const refusal = stockItemRefusalOrNull(
       await savedFacts(tx, id, input.locationId, values, stored),
     );
@@ -378,18 +396,6 @@ export const stockItemWrites = revisionWrites({
     return okResult(await stockSnapshotOn(tx, "stock_item", saved.value));
   },
 });
-
-/** Look up an existing movement row by client idempotency key on an open tx. */
-export const findMovementByIdempotencyKey = (
-  tx: TxScope,
-  idempotencyKey: string,
-) =>
-  firstRowOn(
-    tx,
-    from(tables.stock_movements)
-      .where({ idempotencyKey })
-      .pick("fromStatus", "kind", "stockItemId", "toLocationId", "toStatus"),
-  );
 
 /** Check whether `idempotencyKey` already recorded a movement inside `tx`.
  *  Returns `null` when unseen, `errorResult("idempotency_conflict")` when
@@ -448,7 +454,9 @@ export const transitionStockItem: (
   >
 > = statusCommand({
   activityName: STOCK_ITEM_ACTIVITY_NAME,
-  check: async (tx, id, next) => {
+  check: async (tx, id, next, command) => {
+    if (itemEventBlockedByHold(command.event) && (await hasLiveHold(tx, id)))
+      return "has_hold";
     if (!STOCK_ITEM_MACHINE.deletable(next)) return null;
     if (await hasKitLinks(tx, id)) return "has_kit_links";
     return (await hasListingLinks(tx, id)) ? "has_listing_links" : null;
@@ -465,6 +473,7 @@ export const transitionStockItem: (
 export const deleteStockItem = deleteStoredRow({
   before: (id) => [
     deleteFrom(tables.stock_movements).where({ stockItemId: id }),
+    deleteFrom(tables.stock_holds).where({ stockItemId: id }),
     ...clearStockRecordLinks("stock_item", id),
   ],
   machine: STOCK_ITEM_MACHINE,

@@ -72,6 +72,7 @@ import {
 } from "#shared/stock/wire.ts";
 import { isStaffRole } from "#types";
 import { stockAttachmentApi } from "./api-stock-attachments.ts";
+import { stockHoldApiRoutes } from "./api-stock-holds.ts";
 import { stockItemLinkApi, stockRowBodyRoute } from "./api-stock-links.ts";
 import {
   handleStockItemMove,
@@ -372,6 +373,7 @@ const warehouseSettingsApiRoutes = customResourceRoutes(
 );
 
 export const warehouseApiRoutes = {
+  ...stockHoldApiRoutes,
   ...stockItemApiRoutes,
   ...stockLocationApiRoutes,
   ...warehouseSettingsApiRoutes,

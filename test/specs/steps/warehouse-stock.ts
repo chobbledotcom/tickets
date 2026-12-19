@@ -108,12 +108,34 @@ Then(
   },
 );
 
+const openStockItem = async (world: TicketsWorld, name: string) => {
+  const browser = await adminBrowser(world);
+  await browser.clickLink("Warehouse");
+  await browser.clickLink(name);
+  return browser;
+};
+
+When(
+  "the owner places a hold on {string} for {string}",
+  async function (this: TicketsWorld, name: string, heldFor: string) {
+    const browser = await openStockItem(this, name);
+    await browser.submitForm({ heldFor }, "Place hold");
+  },
+);
+
+When(
+  "the owner releases the hold on {string} for {string}",
+  async function (this: TicketsWorld, name: string, heldFor: string) {
+    const browser = await openStockItem(this, name);
+    expect(recordPanel(browser.page, "Holds").textContent).toContain(heldFor);
+    await browser.submitForm({}, "Release hold");
+  },
+);
+
 When(
   "the owner changes the status of {string} with {string}",
   async function (this: TicketsWorld, name: string, button: string) {
-    const browser = await adminBrowser(this);
-    await browser.clickLink("Warehouse");
-    await browser.clickLink(name);
+    const browser = await openStockItem(this, name);
     await browser.submitForm({}, button);
   },
 );
@@ -124,9 +146,7 @@ const attachAccessory = async (
   parentName: string,
   extra: Record<string, string> = {},
 ) => {
-  const browser = await adminBrowser(world);
-  await browser.clickLink("Warehouse");
-  await browser.clickLink(parentName);
+  const browser = await openStockItem(world, parentName);
   const selected = browser.selectForm("Attach accessory", ["accessoryItemId"]);
   const choice = requireValue(
     choicesOffered(selected.form, "accessoryItemId").find(({ label }) =>
@@ -164,9 +184,7 @@ Then(
     accessoryName: string,
     expected: DataTable,
   ) {
-    const browser = await adminBrowser(this);
-    await browser.clickLink("Warehouse");
-    await browser.clickLink(accessoryName);
+    const browser = await openStockItem(this, accessoryName);
     const table = recordPanel(browser.page, t("stock.kit.parents_heading"));
     const parents = rowsOnList(table, /^\/admin\/stock\/items\/(\d+)$/);
     expect(parents.map(({ name }) => name)).toEqual(expected.raw().flat());
@@ -223,9 +241,7 @@ When(
     listingName: string,
     quantityRequired: string,
   ) {
-    const browser = await adminBrowser(this);
-    await browser.clickLink("Warehouse");
-    await browser.clickLink(itemName);
+    const browser = await openStockItem(this, itemName);
     const selected = browser.selectForm("Link listing", ["listingId"]);
     const choice = requireValue(
       choicesOffered(selected.form, "listingId").find(

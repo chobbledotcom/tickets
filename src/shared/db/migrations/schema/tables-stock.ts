@@ -2,6 +2,7 @@
 /** Warehouse tables: the places that hold stock, and the stock. */
 
 import { sql, sqlLiteral, sqlName } from "#db/sql.ts";
+import { StockHoldOutcomeSchema } from "#shared/stock/holds.ts";
 import {
   STOCK_ITEM_MACHINE,
   STOCK_LOCATION_MACHINE,
@@ -258,6 +259,39 @@ export const stockTables = declaredTables([
           "listing_id",
         ),
         plainIndex("idx_stock_item_listings_listing", "listing_id"),
+      ],
+    },
+  ],
+  [
+    // A retry must match the original item revision, even after a release
+    // changes the hold revision.
+    "stock_holds",
+    {
+      columns: [
+        ["id", rowId],
+        ["stock_item_id", wholeNumber],
+        ["item_revision", wholeNumber],
+        ["held_for", text],
+        ["quantity", checked(sql`quantity >= 1`)(wholeNumber)],
+        ["first_day", text],
+        ["last_day", checked(sql`last_day >= first_day`)(text)],
+        ["revision", wholeNumberStartingAtOne],
+        ["idempotency_key", text],
+        ["outcome", oneOf("outcome", StockHoldOutcomeSchema.options)(text)],
+      ],
+      indexes: [
+        plainIndex(
+          "idx_stock_holds_item_days",
+          "stock_item_id",
+          "outcome",
+          "last_day",
+          "first_day",
+        ),
+        {
+          ...plainIndex("idx_stock_holds_open", "last_day"),
+          where: sql`outcome = 'open'`,
+        },
+        uniqueIndex("idx_stock_holds_idempotency", "idempotency_key"),
       ],
     },
   ],

@@ -11,6 +11,7 @@ import {
   EMPTY_STOCK_SUMMARY,
   type JsonBody,
   planStockTransition,
+  previewHoldAnswer,
   type ResourceKind,
   seedRowBuilders,
 } from "./fake-seed-rows.ts";
@@ -430,6 +431,8 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     request: Request,
     pathname: string,
   ): Promise<Response> => {
+    if (pathname === "/api/admin/stock-holds")
+      return json(previewHoldAnswer(await request.json()), 201);
     for (const handler of specialApiRoutes) {
       const matched = await handler(request, pathname);
       if (matched !== null) return matched;

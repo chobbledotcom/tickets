@@ -13,6 +13,7 @@ import {
   type StockItemAccessory,
   updateStockItemAccessory,
 } from "#db/stock/accessories.ts";
+import { stockHoldsForItem } from "#db/stock/holds.ts";
 import {
   attachStockItemListing,
   getStockItemListings,
@@ -44,7 +45,7 @@ import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import type { Result } from "#shared/result.ts";
 import type { StockAccessoryFailure } from "#shared/stock/accessories.ts";
 import type { StockItemListingFailure } from "#shared/stock/item-listings.ts";
-import { wireKitSummary } from "#shared/stock/wire.ts";
+import { serializeWire, wireKitSummary } from "#shared/stock/wire.ts";
 
 const itemPolicy = recordJsonPolicy(stockItemRecord.list);
 const itemExistsPrimary = stockRowExistsPrimary(tables.stock_items);
@@ -248,6 +249,8 @@ const handleListingList = childListRoute(
   (listings) => ({ listings: listings.map(wireLink) }),
 );
 
+const wireHolds = serializeWire(stockItemApi.custom.holds.responseSchema);
+
 /** Child link write handlers and custom list handlers for stock items. */
 export const stockItemLinkApi = {
   childHandlers: {
@@ -288,6 +291,11 @@ export const stockItemLinkApi = {
   },
   customHandlers: {
     accessories: handleAccessoryList,
+    holds: itemChildRoute(async (itemId) => {
+      if (!(await itemExistsPrimary(itemId))) return itemNotFound();
+      const holds = await stockHoldsForItem(itemId);
+      return jsonResponse(wireHolds({ holds }));
+    }),
     listings: handleListingList,
   },
 };

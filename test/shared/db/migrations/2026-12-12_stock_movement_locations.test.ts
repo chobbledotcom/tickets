@@ -53,7 +53,7 @@ describeWithEnv(
       const room = await stockRoom();
       const second = await addLocation(room.api, ["bin", "B2"]);
       const tent = await addItem(room.api, itemBody(room));
-      await moveItem(room.api, tent.id, "reserve", tent.revision);
+      await moveItem(room.api, tent.id, "report_damaged", tent.revision);
       await downgradeToPreMoveHistory();
 
       await runUpgradeFromRelease(PREVIOUS_RELEASE, MIGRATION_ID);
@@ -68,7 +68,7 @@ describeWithEnv(
       expect(await indexExists("idx_stock_movements_item")).toBe(true);
       expect(await historyOf(room.app, tent.id)).toEqual([
         ["Moved", "B1", "B2"],
-        ["Status changed", "Available", "Reserved"],
+        ["Status changed", "Available", "Damaged"],
         ["Added", "—", "—"],
       ]);
     });

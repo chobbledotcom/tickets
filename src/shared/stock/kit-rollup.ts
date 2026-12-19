@@ -13,6 +13,7 @@ import {
   type StockMeasureItem,
   summarizeStockCollection,
 } from "#shared/stock/calculators.ts";
+import { effectiveStockStatus, type StockHold } from "#shared/stock/holds.ts";
 import {
   isStockItemReadyForKit,
   isStockItemReserved,
@@ -39,9 +40,7 @@ export const KitReadinessKindSchema = v.picklist([
 ]);
 export type KitReadinessKind = v.InferOutput<typeof KitReadinessKindSchema>;
 
-/** The counts that every kit with accessories states. `reservedCount` counts
- *  the required accessories with the reserved status, whether or not the
- *  warehouse setting counts them as ready. */
+/** A hold counts once per required accessory, even during a repair. */
 type KitCounts = {
   readonly optionalCount: number;
   readonly ready: number;
@@ -76,6 +75,32 @@ export type KitRollup = PhysicalTotals & {
 };
 
 type KitStatusItem = Pick<StockMeasureItem, "id" | "quantity" | "status">;
+
+type KitItem = StockMeasureItem & { readonly held?: boolean };
+
+export const heldItemIds = (holds: readonly Pick<StockHold, "stockItemId">[]) =>
+  new Set(holds.map((hold) => hold.stockItemId));
+
+export const showStockAvailability =
+  (heldIds: ReadonlySet<number>) =>
+  <Item extends KitStatusItem>(item: Item): Item => {
+    const status = effectiveStockStatus(item.status, heldIds.has(item.id));
+    return status === item.status ? item : { ...item, status };
+  };
+
+/** The physical status can still block a held part when Reserved counts as ready. */
+export const kitAvailability = (
+  items: readonly StockMeasureItem[],
+  holds: readonly Pick<StockHold, "stockItemId">[],
+): readonly KitItem[] => {
+  if (holds.length === 0) return items;
+  const held = heldItemIds(holds);
+  return items.map((item) =>
+    held.has(item.id)
+      ? { ...item, held: true, status: effectiveStockStatus(item.status, true) }
+      : item,
+  );
+};
 
 type Demand = {
   readonly all: number;
@@ -168,7 +193,7 @@ export const kitReadinessFor = (
 };
 
 type KitMember = {
-  readonly item: StockMeasureItem;
+  readonly item: KitItem;
   readonly required: number;
 };
 
@@ -190,7 +215,7 @@ const blockerOrNull = (
 
 const blockerFor = bindFirst(blockerOrNull);
 const reservedCount = sumOf(({ item }: KitMember) =>
-  Number(isStockItemReserved(item)),
+  Number(item.held || isStockItemReserved(item)),
 );
 
 const readinessOf = (
@@ -228,7 +253,7 @@ const EMPTY_KIT_ROLLUP: KitRollup = kitRollupFrom(
  *  broken data and must fail the read. */
 export const kitRollupFor = (
   rootId: number,
-  itemsById: ReadonlyMap<number, StockMeasureItem>,
+  itemsById: ReadonlyMap<number, KitItem>,
   links: readonly StockKitLink[],
   reservedCountsAsReady: boolean,
 ): KitRollup => {

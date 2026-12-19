@@ -77,6 +77,7 @@ const RESOURCE_AUDIENCES: Record<AdminApiResourceName, ResourceAudience> = {
   "service-events": { base: "servicing" },
   settings: { base: "settingsAppearance" },
   "site-pages": { base: "sitePages", delete: "sitePageDelete" },
+  "stock-holds": { base: "stockItems" },
   "stock-items": {
     base: "stockItems",
     delete: "stockItemDelete",

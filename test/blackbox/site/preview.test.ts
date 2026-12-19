@@ -6,6 +6,7 @@ import { configureSite, type SitePlan } from "#scripts/preview/configure.ts";
 import {
   PREVIEW_CATEGORIES,
   PREVIEW_GROUP,
+  PREVIEW_HOLD,
   PREVIEW_HOME,
   PREVIEW_LISTING,
   PREVIEW_LISTINGS,
@@ -171,9 +172,11 @@ describeWithEnv(
           return [
             body.sku,
             String(body.quantity ?? 1),
-            t(
-              `stock.item_status.${planStatusTrail(STOCK_SYSTEM.machines.item, events).status}`,
-            ),
+            body.sku === PREVIEW_HOLD.sku
+              ? "Reserved"
+              : t(
+                  `stock.item_status.${planStatusTrail(STOCK_SYSTEM.machines.item, events).status}`,
+                ),
             locationPath,
             names.length === 0 ? "—" : names.join(", "),
           ];
@@ -310,7 +313,7 @@ describeWithEnv(
       expectIncludesAll(recreatedPage, ["Public liability renewal", "£120"]);
     });
 
-    it("keeps a manual reservation and skips links for retired items on a second pass", async () => {
+    it("keeps a named hold and skips links for retired items on a second pass", async () => {
       await configure();
       const firstRun = await seedSite(
         createSiteClient(ORIGIN, inProcess),
@@ -362,12 +365,11 @@ describeWithEnv(
         );
         expect(detached.status).toBe(200);
       }
-      const mic = requiredMapValue(itemBySku, "MIC-01");
-      expect(mic.status).toBe("available");
+      const mic = requiredMapValue(itemBySku, PREVIEW_HOLD.sku);
+      expect(mic.status).toBe("reserved");
       for (const [item, event] of [
         [cables, "retire"],
         [amp, "retire"],
-        [mic, "reserve"],
       ] as const) {
         const moved = await client.json(
           "POST",
@@ -388,7 +390,6 @@ describeWithEnv(
         line.startsWith("Warning:"),
       );
       expect(warnings).toEqual([
-        "Warning: Stock item MIC-01 kept status reserved. The example needs available. To match the example, set the status in the warehouse.",
         "Warning: Stock item AMP-01 is retired. Delete the record in the warehouse. The next deploy creates it again.",
         "Warning: Stock item CBL-XLR is retired. Delete the record in the warehouse. The next deploy creates it again.",
         "Warning: Listing link CBL-XLR -> Big Show skipped while a stock item is retired.",
@@ -404,8 +405,10 @@ describeWithEnv(
       expect(
         after["stock-items"].filter((row) => row.status === "reserved"),
       ).toMatchObject([
-        { id: mic.id, revision: mic.revision + 1, sku: "MIC-01" },
+        { id: mic.id, revision: mic.revision, sku: PREVIEW_HOLD.sku },
       ]);
+      const held = await client.get(`/admin/stock/items/${mic.id}`);
+      expectIncludesAll(held.html, [PREVIEW_HOLD.heldFor, "Release hold"]);
     });
 
     it("leaves a site that a person already set up as it is", async () => {

@@ -33,6 +33,12 @@ import {
   StockItemStatusSchema,
 } from "#shared/stock/machines.ts";
 
+/** Reserved describes availability. No status command can set it. */
+const physicalStatuses = StockItemStatusSchema.options.filter(
+  (status) => status !== "reserved",
+);
+type PhysicalStatus = (typeof physicalStatuses)[number];
+
 /* jscpd:ignore-start -- static data, not code */
 const fields = {
   action: "Str",
@@ -62,14 +68,13 @@ const fields = {
 
 /** The events that bring a new item to each status. A new status is a type
  *  error here until it has a route. */
-const ROUTES: Record<StockItemStatus, readonly StockItemEvent[]> = {
+const ROUTES: Record<PhysicalStatus, readonly StockItemEvent[]> = {
   available: [],
   checked_out: ["check_out"],
   damaged: ["report_damaged"],
   in_transit: ["dispatch_transfer"],
   maintenance: ["start_maintenance"],
   missing: ["report_missing"],
-  reserved: ["reserve"],
   retired: ["retire"],
 };
 /* jscpd:ignore-end */
@@ -94,21 +99,21 @@ type Case = {
   readonly action: Action;
   readonly linked?: boolean;
   readonly stale: boolean;
-  readonly status: StockItemStatus | "absent";
+  readonly status: PhysicalStatus | "absent";
 };
 
 /** Each command against each status, with the current revision and with an
  *  old one, kit-link cases for attach/detach/retire, and each command against
  *  a deleted item. Delete, attach, and detach carry no revision. */
 const CASES: readonly Case[] = [
-  ...StockItemStatusSchema.options.flatMap((status) => [
+  ...physicalStatuses.flatMap((status) => [
     ...atBothAges(REVISION_ACTIONS, { status }),
     ...atCurrentAge(["delete"] as const, { status }),
   ]),
   ...atCurrentAge([...REVISION_ACTIONS, "delete"] as const, {
     status: "absent" as const,
   }),
-  ...StockItemStatusSchema.options.flatMap((status) =>
+  ...physicalStatuses.flatMap((status) =>
     atCurrentAge(["attach"] as const, { status }),
   ),
   ...(["available", "maintenance", "damaged", "missing"] as const).flatMap(
@@ -263,8 +268,8 @@ export const staleCheckInData = commands.control(
 );
 
 /** A retired item returns to use. */
-export const releasedRetiredData = commands.control(
-  { action: "release", beforeStatus: "retired", outcome: "refused" },
+export const checkedInRetiredData = commands.control(
+  { action: "check_in", beforeStatus: "retired", outcome: "refused" },
   moved("available"),
 );
 

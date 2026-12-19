@@ -13,6 +13,7 @@ import { stockItemVerification } from "#scripts/verify-models/stock-item-registr
 import { stockKitVerification } from "#scripts/verify-models/stock-kit-registration.ts";
 import { stockListingVerification } from "#scripts/verify-models/stock-listing-registration.ts";
 import { stockLocationVerification } from "#scripts/verify-models/stock-location-registration.ts";
+import { stockSupplyVerification } from "#scripts/verify-models/stock-supply-registration.ts";
 import { SUBSCRIPTION_MODULES } from "#scripts/verify-models/subscriptions/registry.ts";
 
 /* jscpd:ignore-start -- static data, not code */
@@ -425,6 +426,7 @@ export const VERIFICATION_MODULES = [
   stockListingVerification,
   stockLocationVerification,
   stockExtrasVerification,
+  stockSupplyVerification,
   ...SUBSCRIPTION_MODULES,
 ] as const satisfies readonly VerificationModule[];
 /* jscpd:ignore-end */

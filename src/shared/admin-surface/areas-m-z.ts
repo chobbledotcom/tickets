@@ -268,6 +268,8 @@ export const AREAS_M_Z = {
     {
       stockItemAccessoryAttach: `${STOCK_TARGETS.stock_item.basePath}/:id/accessories`,
       stockItemAccessoryDetach: `${STOCK_TARGETS.stock_item.basePath}/:id/accessories/:accessoryId/detach`,
+      stockItemHold: `${STOCK_TARGETS.stock_item.basePath}/:id/holds`,
+      stockItemHoldRelease: `${STOCK_TARGETS.stock_item.basePath}/:id/holds/release`,
       stockItemListingAttach: `${STOCK_TARGETS.stock_item.basePath}/:id/listings`,
       stockItemListingDetach: `${STOCK_TARGETS.stock_item.basePath}/:id/listings/:listingId/detach`,
     },

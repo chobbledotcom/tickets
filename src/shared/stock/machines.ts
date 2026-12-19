@@ -5,6 +5,7 @@
  *  table leaves out is a declared refusal. */
 
 import type * as v from "valibot";
+import { isOneOf } from "#fp";
 import {
   type StatusState,
   statusMachine,
@@ -74,8 +75,6 @@ export const STOCK_LOCATION_MACHINE = statusMachine({
 export const STOCK_ITEM_MACHINE = statusMachine({
   atlasId: "stock_items",
   eventIds: [
-    "reserve",
-    "release",
     "check_out",
     "check_in",
     "dispatch_transfer",
@@ -99,7 +98,6 @@ export const STOCK_ITEM_MACHINE = statusMachine({
       dispatch_transfer: "in_transit",
       report_damaged: "damaged",
       report_missing: "missing",
-      reserve: "reserved",
       retire: "retired",
       start_maintenance: "maintenance",
     },
@@ -125,7 +123,6 @@ export const STOCK_ITEM_MACHINE = statusMachine({
     reserved: {
       check_out: "checked_out",
       dispatch_transfer: "in_transit",
-      release: "available",
       report_damaged: "damaged",
       report_missing: "missing",
     },
@@ -178,6 +175,24 @@ export type StockItemStatus = v.InferOutput<typeof StockItemStatusSchema>;
 export type StockItemEvent = v.InferOutput<
   typeof STOCK_ITEM_MACHINE.EventSchema
 >;
+
+const BLOCKED_WHILE_HELD: readonly StockItemEvent[] = [
+  "check_out",
+  "dispatch_transfer",
+  "retire",
+];
+
+export const itemEventBlockedByHold = isOneOf(BLOCKED_WHILE_HELD);
+
+export const allowedItemEvents = (
+  status: StockItemStatus,
+  held: boolean,
+): readonly StockItemEvent[] => {
+  const events = STOCK_ITEM_MACHINE.eventsFrom(status);
+  return held
+    ? events.filter((event) => !itemEventBlockedByHold(event))
+    : events;
+};
 
 const STAFF_ONLY_ITEM_EVENTS: readonly StockItemEvent[] = ["retire"];
 

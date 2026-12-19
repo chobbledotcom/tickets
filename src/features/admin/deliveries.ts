@@ -38,7 +38,7 @@ import { addDays } from "#shared/dates.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import { todayInTz } from "#shared/timezone.ts";
+import { todayDateInTz } from "#shared/timezone.ts";
 import {
   type DateString,
   parseDateStringOrThrow,
@@ -198,10 +198,7 @@ const handleDeliveriesGet = deliveryPage(async (session, request) => {
     );
   }
 
-  const today = parseDateStringOrThrow(
-    todayInTz(settingsRead.timezone),
-    "the configured timezone's clock",
-  );
+  const today = todayDateInTz(settingsRead.timezone);
   // Only staff can open a different date. An agent's date and month params
   // are ignored, so a driver always sees just today and tomorrow.
   const selected = staff ? getDateFilter(request) : null;
@@ -245,10 +242,7 @@ const handleDeliveriesGet = deliveryPage(async (session, request) => {
  * the query's per-day scoping (and agent ownership) to police. */
 const markDateAllowed = (session: AuthSession, date: string): boolean => {
   if (isStaffRole(session.adminLevel)) return true;
-  const today = parseDateStringOrThrow(
-    todayInTz(settingsRead.timezone),
-    "the configured timezone's clock",
-  );
+  const today = todayDateInTz(settingsRead.timezone);
   return date === today || date === addDays(today, 1);
 };
 

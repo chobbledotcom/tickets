@@ -56,6 +56,7 @@ import type {
   SubscriptionStatus,
 } from "#shared/subscriptions/plan.ts";
 import { TaxAssessmentSchema } from "#shared/tax/types.ts";
+import type { DateString } from "#shared/validation/date-string.ts";
 import type { NonEmptyString } from "#shared/validation/string.ts";
 import type { SitePageItemType } from "#types";
 
@@ -195,6 +196,11 @@ export const CODECS = {
   },
   site_page_items: { item_type: typed<SitePageItemType>() },
   site_pages: { ...SEALED_PAGE_TEXT, hidden: yesNo },
+  stock_holds: {
+    first_day: typed<DateString>(),
+    held_for: sealed,
+    last_day: typed<DateString>(),
+  },
   stock_item_accessories: {
     packed_inside_parent: yesNo,
     required_in_kit: yesNo,

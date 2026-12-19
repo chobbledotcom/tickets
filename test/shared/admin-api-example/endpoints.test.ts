@@ -126,7 +126,7 @@ describe("every documented endpoint", () => {
     expect(stateAfter("reactivate")).toBe(true);
   });
 
-  it("documents a bulk item for a link that needs more than one unit", () => {
+  it("documents a bulk item, its linked units and a hold for the whole batch", () => {
     const path = "/api/admin/stock-items";
     const add = documented(ADMIN_API_ENDPOINTS, "POST", path);
     const link = documented(
@@ -139,7 +139,36 @@ describe("every documented endpoint", () => {
     expect(quantity).toBeGreaterThan(1);
     expect(item.tracking_mode).toBe("bulk");
     expect(item.quantity).toBeGreaterThanOrEqual(quantity);
-    expect(JSON.parse(add.response).item).toMatchObject(item);
+    const added = JSON.parse(add.response).item;
+    expect(added).toMatchObject(item);
+
+    const holds = "/api/admin/stock-holds";
+    const create = documented(ADMIN_API_ENDPOINTS, "POST", holds);
+    const release = documented(
+      ADMIN_API_ENDPOINTS,
+      "POST",
+      `${holds}/:holdId/release`,
+    );
+    const list = documented(
+      ADMIN_API_ENDPOINTS,
+      "GET",
+      `${path}/:itemId/holds`,
+    );
+    const { hold } = JSON.parse(create.response);
+    expect(JSON.parse(create.request!)).not.toHaveProperty("quantity");
+    expect(hold).toMatchObject({
+      outcome: "open",
+      quantity: item.quantity,
+      stock_item_id: added.id,
+    });
+    expect(JSON.parse(list.response)).toEqual({ holds: [hold] });
+    expect(JSON.parse(release.request!)).toEqual({
+      revision: hold.revision,
+      stock_item_id: added.id,
+    });
+    expect(JSON.parse(release.response)).toEqual({
+      hold: { ...hold, outcome: "released", revision: hold.revision + 1 },
+    });
   });
 
   it("the documented create answer echoes the body created instant", () => {

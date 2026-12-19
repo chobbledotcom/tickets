@@ -164,49 +164,81 @@ type StoredSnapshot<
   readonly state: State;
 };
 
+/** The last command is the only one that can carry a negative control. */
+export const stockTrail =
+  <Command, Fault>() =>
+  <Facts>(
+    run: (
+      commands: readonly Command[],
+      faultFor: (command: Command) => Fault | undefined,
+    ) => Promise<Facts>,
+  ) =>
+  (commands: readonly Command[], fault?: Fault) =>
+    withStockDb(() =>
+      run(commands, (command) =>
+        command === commands.at(-1) ? fault : undefined,
+      ),
+    );
+
+export const observedSteps = <
+  Snapshot extends { state: Record<string, unknown> },
+  Command,
+  Fields,
+>(
+  read: () => Promise<Snapshot>,
+  send: (command: Command, before: Snapshot) => Promise<Fields>,
+) => {
+  const [snapshot, save] = lazyRef(read);
+  return mapSequential(async (command: Command) => {
+    const before = await snapshot();
+    const fields = await send(command, before);
+    const next = read();
+    save(next);
+    return {
+      ...fields,
+      ...commandSides<Snapshot["state"]>(before.state, (await next).state),
+    };
+  });
+};
+
 /** Observe a sequence of commands on an isolated database, applying any
  *  negative-control fault only on the final command. */
-export const observeLinkTrail =
-  <
-    Fixture,
-    Command,
-    State extends Record<string, unknown>,
-    Id extends number,
-    Fault extends string,
-    CommandFields extends Record<string, unknown>,
-  >(spec: {
-    readonly fieldsOf: (command: Command) => CommandFields;
-    readonly prepare: () => Promise<Fixture>;
-    readonly send: (
-      fixture: Fixture,
-      command: Command,
-      revision: (id: Id) => number,
-      fault?: Fault,
-    ) => Promise<Result<unknown, string>>;
-    readonly stored: (fixture: Fixture) => Promise<StoredSnapshot<State, Id>>;
-  }) =>
-  (commands: readonly Command[], fault?: Fault) =>
-    withStockDb(async () => {
-      const fixture = await spec.prepare();
-      const [readState, setState] = lazyRef(() => spec.stored(fixture));
-      const observe = async (command: Command) => {
-        const before = await readState();
+export const observeLinkTrail = <
+  Fixture,
+  Command,
+  State extends Record<string, unknown>,
+  Id extends number,
+  Fault extends string,
+  CommandFields extends Record<string, unknown>,
+>(spec: {
+  readonly fieldsOf: (command: Command) => CommandFields;
+  readonly prepare: () => Promise<Fixture>;
+  readonly send: (
+    fixture: Fixture,
+    command: Command,
+    revision: (id: Id) => number,
+    fault?: Fault,
+  ) => Promise<Result<unknown, string>>;
+  readonly stored: (fixture: Fixture) => Promise<StoredSnapshot<State, Id>>;
+}) =>
+  stockTrail<Command, Fault>()(async (commands, faultFor) => {
+    const fixture = await spec.prepare();
+    return observedSteps(
+      () => spec.stored(fixture),
+      async (command: Command, before) => {
         const result = await spec.send(
           fixture,
           command,
           before.revision,
-          command === commands.at(-1) ? fault : undefined,
+          faultFor(command),
         );
-        const next = spec.stored(fixture);
-        setState(next);
         return {
           ...spec.fieldsOf(command),
           outcome: writeOutcome(result),
-          ...commandSides(before.state, (await next).state),
         };
-      };
-      return mapSequential(observe)(commands);
-    });
+      },
+    )(commands);
+  });
 
 /** Build the clean fact producer and all negative controls for one stock
  *  relationship model. */

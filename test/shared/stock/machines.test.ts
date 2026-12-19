@@ -59,7 +59,6 @@ const ITEM_MOVES = {
     dispatch_transfer: "in_transit",
     report_damaged: "damaged",
     report_missing: "missing",
-    reserve: "reserved",
     retire: "retired",
     start_maintenance: "maintenance",
   },
@@ -85,7 +84,6 @@ const ITEM_MOVES = {
   reserved: {
     check_out: "checked_out",
     dispatch_transfer: "in_transit",
-    release: "available",
     report_damaged: "damaged",
     report_missing: "missing",
   },
@@ -103,7 +101,6 @@ const LOCATION_BUTTONS = {
 
 const ITEM_BUTTONS = {
   available: [
-    "reserve",
     "check_out",
     "dispatch_transfer",
     "start_maintenance",
@@ -127,7 +124,6 @@ const ITEM_BUTTONS = {
   ],
   missing: ["check_in", "retire"],
   reserved: [
-    "release",
     "check_out",
     "dispatch_transfer",
     "report_damaged",
@@ -302,10 +298,13 @@ const statusMachineSuite = <Status extends string, Event extends string, Facts>(
       );
     });
 
-    it("each status that takes an event can reach each other status", () => {
+    it("each open status can reach every physical status but cannot set Reserved", () => {
       const open = statuses.filter((status) => status !== retired);
       expect(open.map((status) => graph.reachableFrom(status))).toEqual(
-        open.map(() => new Set(statuses)),
+        open.map(
+          (from) =>
+            new Set(statuses.filter((to) => to === from || to !== "reserved")),
+        ),
       );
     });
 
