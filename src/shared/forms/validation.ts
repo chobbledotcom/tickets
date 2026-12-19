@@ -62,8 +62,10 @@ const hasInvalidChoice = (
   value: string,
 ): boolean => !field.options.some((option) => option.value === value);
 
-const requiredFieldError = (field: Field): Result<ValidatedFieldValue> =>
-  errorResult(field.requiredMessage ?? `${field.label} is required`);
+const requiredFieldError = (field: Field): string | null =>
+  field.required
+    ? (field.requiredMessage ?? `${field.label} is required`)
+    : null;
 
 const invalidFieldError = (field: Field): Result<ValidatedFieldValue> =>
   errorResult(invalidFieldMessage(field));
@@ -101,7 +103,7 @@ const cappedTextFor = (
 };
 
 const validateFieldText = (field: Field, value: string): string | null => {
-  if (!value) return null;
+  if (!value) return requiredFieldError(field);
   if (field.validate) {
     const error = field.validate(value);
     if (error) return error;
@@ -122,15 +124,12 @@ const directFieldResult = (
   if (field.type === "checkbox") {
     return okResult(form.get(field.name) === "true");
   }
-  if (field.secret) {
-    const secret = processSecretField(form, field.name);
-    if (secret.action === "provided") {
-      const short = minLengthError(field, secret.value);
-      if (short !== null) return errorResult(short);
-    }
-    return okResult(secret);
-  }
-  return null;
+  if (!field.secret) return null;
+  const secret = processSecretField(form, field.name);
+  if (secret.action === "unchanged") return okResult(secret);
+  const value = secret.action === "provided" ? secret.value : "";
+  const error = validateFieldText(field, value);
+  return error === null ? okResult(secret) : errorResult(error);
 };
 
 const validateSingleField = (
@@ -142,8 +141,6 @@ const validateSingleField = (
 
   const collected = collectFieldValue(form, field);
   if (typeof collected !== "string") return collected;
-
-  if (field.required && !collected) return requiredFieldError(field);
 
   const textError = validateFieldText(field, collected);
   if (textError !== null) return errorResult(textError);

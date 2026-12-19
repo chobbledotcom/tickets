@@ -155,6 +155,44 @@ describe("validateForm settings controls", () => {
     });
   });
 
+  it("checks new secret values and refuses to clear a required secret", () => {
+    const fields: readonly Field[] = [
+      {
+        label: "Key",
+        maxlength: 5,
+        name: "key",
+        required: true,
+        requiredMessage: "Keep or replace the key.",
+        secret: true,
+        type: "password",
+        validate: (value) => (value.startsWith("K-") ? null : "Use a K- key."),
+      },
+    ];
+    const clear: Record<string, string>[] = [{}, { key: "  " }];
+    for (const data of clear) {
+      expect(check(fields, data)).toEqual({
+        error: "Keep or replace the key.",
+        valid: false,
+      });
+    }
+    expect(check(fields, { key: MASK_SENTINEL })).toEqual({
+      valid: true,
+      values: { key: { action: "unchanged" } },
+    });
+    expect(check(fields, { key: "other" })).toEqual({
+      error: "Use a K- key.",
+      valid: false,
+    });
+    expect(check(fields, { key: "K-1234" })).toEqual({
+      error: "Key must be 5 characters or fewer",
+      valid: false,
+    });
+    expect(check(fields, { key: "K-123" })).toEqual({
+      valid: true,
+      values: { key: { action: "provided", value: "K-123" } },
+    });
+  });
+
   it("enforces minlength on text, password, and provided secrets", () => {
     const fields: readonly Field[] = [
       { label: "Code", minlength: 4, name: "code", type: "text" },

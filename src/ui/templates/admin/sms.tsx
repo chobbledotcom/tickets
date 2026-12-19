@@ -81,7 +81,7 @@ const ComposeForm = ({
               listing: listing.id,
             })}
           />
-          <Raw html={getSmsMessageForm().renderField("message")} />
+          <Raw html={getSmsMessageForm().render()} />
         </AdminSaveForm>
       )}
 

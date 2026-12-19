@@ -5,7 +5,6 @@
  */
 
 import { t } from "#i18n";
-import { Flash } from "#shared/forms/flash.tsx";
 import { SettingsAside } from "#templates/admin/settings/page-shell.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
@@ -61,14 +60,11 @@ export const ResetDatabaseForm = (target: {
 /**
  * Demo reset standalone page - accessible without login when DEMO_MODE is enabled
  */
-export const demoResetPage = (error?: string): string =>
+export const demoResetPage = (): string =>
   layoutPage(
     t("settings.advanced.database_reset.heading"),
-    <>
-      <Flash error={error} />
-      <SaveForm action="/demo/reset" {...resetButton()}>
-        <h2>{t("settings.advanced.database_reset.heading")}</h2>
-        <ResetFields />
-      </SaveForm>
-    </>,
+    <SaveForm action="/demo/reset" {...resetButton()}>
+      <h2>{t("settings.advanced.database_reset.heading")}</h2>
+      <ResetFields />
+    </SaveForm>,
   );

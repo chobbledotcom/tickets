@@ -34,12 +34,19 @@ describe("formFieldError", () => {
     ).toBeNull();
   });
 
-  it("leaves stored masked secrets unchanged", () => {
+  it("only treats the mask as unchanged for passwords and secrets", () => {
+    const form = formFrom({ key: MASK_SENTINEL });
+    const key = { label: "Key", maxlength: 5, name: "key" };
+    expect(formFieldError(form, [{ ...key, type: "password" }])).toBeNull();
     expect(
-      formFieldError(formFrom({ key: MASK_SENTINEL }), [
-        { label: "Key", maxlength: 1, name: "key", type: "password" },
-      ]),
+      formFieldError(form, [{ ...key, secret: true, type: "textarea" }]),
     ).toBeNull();
+    expect(formFieldError(form, [{ ...key, type: "text" }])).toBe(
+      "Key must be 5 characters or fewer",
+    );
+    expect(
+      formFieldError(form, [{ label: "Fee", name: "key", type: "number" }]),
+    ).toBe("Fee is invalid.");
   });
 
   it("refuses a number outside the field's declared range", () => {

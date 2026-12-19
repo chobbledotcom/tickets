@@ -12,7 +12,7 @@ import { createRouter, defineRoutes } from "#routes/router.ts";
 import { createFormRoute, publicFormPage } from "#shared/app-forms.ts";
 import { clearSessionCookie } from "#shared/cookies.ts";
 import { isDemoMode } from "#shared/demo/mode.ts";
-import { defineForm } from "#shared/forms/definition.ts";
+import { defineFieldsForm } from "#shared/forms/definition.ts";
 import { featureGate, type ResponseHandler } from "#shared/response-steps.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import {
@@ -30,20 +30,21 @@ import {
 const withDemoResetAccess = featureGate(isDemoMode, notFoundResponse);
 
 /** Form schema for database reset confirmation */
-export const demoResetForm = defineForm({
-  fields: [
-    {
-      autocomplete: "off" as const,
-      label: "Confirmation phrase",
-      name: "confirmPhrase",
-      type: "text" as const,
-    },
-  ] as const,
-  validate: (values) =>
-    values.confirmPhrase !== RESET_DATABASE_PHRASE
-      ? RESET_PHRASE_MISMATCH_ERROR
-      : null,
-});
+export const getResetDatabaseForm = defineFieldsForm(
+  () =>
+    [
+      {
+        autocomplete: "off",
+        label: t("settings.advanced.database_reset.confirm_label"),
+        name: "confirmPhrase",
+        type: "text",
+      },
+    ] as const,
+  ({ confirmPhrase }) =>
+    confirmPhrase === RESET_DATABASE_PHRASE
+      ? null
+      : RESET_PHRASE_MISMATCH_ERROR,
+);
 
 /** Wrap a demo-reset handler behind the demo-mode gate (else 404). */
 const demoResetRoute =
@@ -55,7 +56,7 @@ const demoResetRoute =
 
 /** Handle GET /demo/reset - show reset confirmation page */
 const handleDemoResetGet = demoResetRoute((request) =>
-  publicFormPage(request, () => demoResetPage()),
+  publicFormPage(request, demoResetPage),
 );
 
 export const deleteStorageAndResetDatabase = async (): Promise<void> => {
@@ -68,7 +69,7 @@ export const deleteStorageAndResetDatabase = async (): Promise<void> => {
 
 const resetRoute = createFormRoute({
   errorRedirect: "/demo/reset",
-  form: demoResetForm,
+  form: getResetDatabaseForm,
   onValid: async () => {
     await deleteStorageAndResetDatabase();
     return redirect("/setup/", t("success.database_reset"), true, {

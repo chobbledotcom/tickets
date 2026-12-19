@@ -19,13 +19,18 @@ import { hashPhone } from "#db/contact-preferences.ts";
 import { settings } from "#db/settings.ts";
 import { getSmsMessageByProviderId } from "#db/sms-messages.ts";
 import { sql } from "#db/sql.ts";
+import { inProcess } from "#test/blackbox/driver.ts";
 import { getAttendeeActivityLog } from "#test-utils/activity-log.ts";
-import { expectErrorFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectErrorFlash,
+  followRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
+import { pageRoot } from "#test-utils/test-browser/page.ts";
 
 const PHONE = "+447700900123";
 
@@ -66,6 +71,17 @@ const expectNothingSent = async (attendeeId: number): Promise<void> => {
   expect(await queuedLog(attendeeId)).toBe(false);
 };
 
+const expectDraft = async (
+  { cookie, response }: { cookie: string; response: Response },
+  message: string,
+) => {
+  const page = await followRedirectWithFlash(response, inProcess, cookie);
+  const root = pageRoot(await page.text());
+  expect(root.querySelector('textarea[name="message"]')?.textContent).toBe(
+    message,
+  );
+};
+
 describeWithEnv("admin sms", { db: true }, () => {
   it("GET returns 404 for an unknown attendee", async () => {
     const response = await adminGet("/admin/sms?listing=1&attendee=999");
@@ -89,11 +105,27 @@ describeWithEnv("admin sms", { db: true }, () => {
     await configureGateway();
     const { attendee, form } = await setup();
     using _fetch = stubFetch(new Response('{"id":"msg-9"}'));
-    await adminFormPost("/admin/sms", { ...form, message: "x".repeat(1000) });
+    const sent = await adminFormPost("/admin/sms", {
+      ...form,
+      message: "x".repeat(1000),
+    });
+    await expectDraft(sent, "");
 
     const row = await getSmsMessageByProviderId("msg-9");
     expect(row).not.toBeNull();
     expect(row?.attendee_id).toBe(attendee.id);
+  });
+
+  it("restores the draft when the gateway refuses the message", async () => {
+    await configureGateway();
+    const { attendee, form } = await setup();
+    using gateway = stubFetch(new Response("Denied", { status: 403 }));
+    const message = "Jane & Joe\nMeet at <Gate A>";
+    const post = await adminFormPost("/admin/sms", { ...form, message });
+    expectErrorFlash(post.response, "Message could not be queued");
+    await expectDraft(post, message);
+    expect(gateway.calls).toHaveLength(1);
+    await expectNothingSent(attendee.id);
   });
 
   it("POST still succeeds when the contact-history write throws", async () => {
@@ -162,14 +194,12 @@ describeWithEnv("admin sms", { db: true }, () => {
       await configureGateway();
       const { attendee, form } = await setup();
       using gateway = stubFetch(new Response('{"id":"msg-9"}'));
-      const { response } = await adminFormPost("/admin/sms", {
-        ...form,
-        message,
-      });
-      expect(response.headers.get("location")).toContain(
+      const post = await adminFormPost("/admin/sms", { ...form, message });
+      expect(post.response.headers.get("location")).toContain(
         `/admin/sms?listing=${form.listing}&attendee=${form.attendee}`,
       );
-      expectErrorFlash(response, error);
+      expectErrorFlash(post.response, error);
+      await expectDraft(post, message.trim());
       expect(gateway.calls).toHaveLength(0);
       await expectNothingSent(attendee.id);
     });

@@ -113,6 +113,34 @@ describe("defineFieldsForm", () => {
     }
   });
 
+  it("keeps optional numbers and choices nullable despite display defaults", () => {
+    const choice = {
+      defaultValue: "pay",
+      label: "Action",
+      options: [{ label: "Pay", value: "pay" }],
+    } as const;
+    const getForm = defineFieldsForm(
+      () =>
+        [
+          { ...choice, name: "action", type: "select" },
+          { ...choice, name: "method", type: "radio" },
+          { defaultValue: "2", label: "Count", name: "count", type: "number" },
+        ] as const,
+    );
+    const values: FormValues<typeof getForm> = {
+      action: null,
+      count: null,
+      method: null,
+    };
+    const blank = { action: "", count: "", method: "" };
+    for (const data of [{}, blank]) {
+      expect(getForm().validate(new FormParams(data))).toEqual({
+        valid: true,
+        values,
+      });
+    }
+  });
+
   it("runs a cross-field validator when supplied", () => {
     const getMatchForm = defineFieldsForm(
       () =>

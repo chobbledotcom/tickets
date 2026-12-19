@@ -121,7 +121,7 @@ interface FieldBase<
   title?: string;
   type: TType;
   validate?: (value: string) => string | null;
-  /** Excludes the field from rendering without removing it from validation. */
+  /** A false value omits the control from the form and its validated values. */
   visible?: boolean;
 }
 

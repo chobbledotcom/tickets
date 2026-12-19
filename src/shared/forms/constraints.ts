@@ -68,7 +68,9 @@ export const formFieldError = (
   stripSensitiveSavedFields(fields);
   for (const field of fields) {
     const value = form.getString(field.name);
-    if (isMaskSentinel(value)) continue;
+    if ((field.type === "password" || field.secret) && isMaskSentinel(value)) {
+      continue;
+    }
     const max = effectiveMaxLength(field);
     if (max !== undefined && value.length > max) {
       return t("fields.validation.max_length", { label: field.label, max });
