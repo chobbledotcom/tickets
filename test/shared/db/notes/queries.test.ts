@@ -10,9 +10,8 @@ import {
   deleteNotes,
   getNote,
   getNoteRows,
-  getNoteRowsForListing,
   getNotesFor,
-  loadNotesForListing,
+  listingNotesPart,
   noteDeleteStatement,
 } from "#db/notes/queries.ts";
 import { openNotes } from "#db/notes/sealing.ts";
@@ -94,15 +93,20 @@ describeWithEnv("db > notes", { db: true }, () => {
     await createSystemNote(attendeeNotes(mine.id), "Note on this listing");
     await createSystemNote(attendeeNotes(theirs.id), "Note on another listing");
 
-    const rows = await getNoteRowsForListing(listing.id);
-    expect(rows.map((r) => r.entityId)).toEqual([mine.id]);
-
-    const notes = await loadNotesForListing(listing.id, getTestPrivateKey);
-    expect(notes).toHaveLength(1);
-    expect(notes[0]!.note).toBe("Note on this listing");
+    await createOwnerNote(attendeeNotes(mine.id), "Second note");
+    const key = spy(getTestPrivateKey);
+    const { systemNotes, noteNames } = await readTestPart(
+      listingNotesPart(listing.id, key),
+    );
+    expect(systemNotes.map(({ entityId, note }) => [entityId, note])).toEqual([
+      [mine.id, "Note on this listing"],
+      [mine.id, "Second note"],
+    ]);
+    expect(noteNames).toEqual(new Map([[mine.id, "Mine"]]));
+    expect(key.calls).toHaveLength(1);
   });
 
-  it("loadNotesForListing returns [] without a key unwrap when none exist", async () => {
+  it("skips the private key when no attendee has a note", async () => {
     const listing = await createTestListing({ maxAttendees: 50 });
     await createTestAttendee(
       listing.id,
@@ -111,8 +115,8 @@ describeWithEnv("db > notes", { db: true }, () => {
       "nonotes@example.com",
     );
     const key = spy(getTestPrivateKey);
-    const notes = await loadNotesForListing(listing.id, key);
-    expect(notes).toEqual([]);
+    const notes = await readTestPart(listingNotesPart(listing.id, key));
+    expect(notes).toEqual({ noteNames: new Map(), systemNotes: [] });
     expect(key.calls).toHaveLength(0);
   });
 
