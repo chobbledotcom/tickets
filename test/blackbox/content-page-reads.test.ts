@@ -11,9 +11,11 @@ import {
   fields,
   withReviews,
 } from "#test/blackbox/reviews/support.ts";
+import { loggedIn } from "#test/blackbox/settings.ts";
 import { listingWithImages, makeImage } from "#test-utils/admin-images.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import { expectIncludesAll, getHeader } from "#test-utils/assertions.ts";
+import { extractCsrfToken } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createTestNewsPost,
@@ -26,6 +28,7 @@ import {
 } from "#test-utils/record-queries.ts";
 import { mockRequest } from "#test-utils/request.ts";
 import {
+  activateContactForm,
   disablePublicSite,
   enablePublicSite,
   setReviewsPageEnabled,
@@ -241,6 +244,49 @@ describeWithEnv(
           }
         }
       }));
+
+    it("keeps each text page's own pictures and never shares a contact form", async () => {
+      await enablePublicSite();
+      const owner = await loggedIn();
+      const terms = await makeImage("Conditions");
+      const contact = await makeImage("Address");
+      await owner.submit("/admin/settings/terms", {
+        termsAndConditions: `![Conditions](img#${terms.id})`,
+      });
+      await owner.submit("/admin/site/contact", {
+        contactPageText: `![Address](img#${contact.id})`,
+      });
+      await assertPublicHtml("/listings");
+      using visits = countVisits();
+      for (const calls of [3, 2]) {
+        for (const [path, image] of [
+          ["/terms", terms],
+          ["/contact", contact],
+        ] as const) {
+          const response = await visits.get(path, calls);
+          expect(await response.text()).toContain(
+            `src="/image/${image.filename}"`,
+          );
+          const match = await visits.get(path, 1, {
+            "if-none-match": getHeader(response, "etag"),
+          });
+          expect(match.status).toBe(304);
+        }
+      }
+
+      await activateContactForm();
+      const formToken = async () => {
+        const response = await visit("/contact");
+        expect(response.headers.get("etag")).toBeNull();
+        expect(getHeader(response, "cache-control")).toBe("private, no-store");
+        const html = await response.text();
+        expect(html).toContain(`src="/image/${contact.filename}"`);
+        return extractCsrfToken(html);
+      };
+      const first = await formToken();
+      expect(first).toMatch(/^s1\./);
+      expect(await formToken()).not.toBe(first);
+    });
 
     it("drops only the oldest page when the seventeenth slug arrives", async () => {
       await enablePublicSite();

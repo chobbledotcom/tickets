@@ -49,16 +49,19 @@ type Verified<Value> = {
   value: NonNullable<Value>;
 };
 
-/** A link can expire without a write. A hit must pass the same deadline
- * to the next response and its validator. */
-export const verifiedPageRead = <Key, Value extends PageData | null>(
-  capacity: number,
-  read: (key: Key) => Promise<Value>,
-) => {
+/** Plain readPage calls stay local to a request. Only a route that declares
+ * a verified cache can keep data after the final revision check. */
+export const definePageRead = <Value extends PageData | null, Key = void>({
+  cache: policy,
+  read,
+}: {
+  cache: "fixed" | "bySlug";
+  read: (key: Key) => Promise<Value>;
+}) => {
   const cache = ttlCache<Key, Verified<Value>>(
     Number.POSITIVE_INFINITY,
     nowMs,
-    capacity,
+    policy === "fixed" ? 1 : 16,
   );
   registerCacheReset(cache.invalidate);
   return async (key: Key): Promise<Value> => {
@@ -66,6 +69,7 @@ export const verifiedPageRead = <Key, Value extends PageData | null>(
     if (revision === null) return read(key);
     const client = getDb();
     const cached = cache.get(key);
+    // Keep the first deadline. A link can expire without a write.
     if (
       cached?.client === client &&
       cached.revision === revision &&

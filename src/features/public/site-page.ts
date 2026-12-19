@@ -27,7 +27,7 @@ import type { Image } from "#types";
 import { pageLayout, pageMedia } from "./page-media.ts";
 import { publicMenu } from "./site-nav.ts";
 import { applyNoindex } from "./types.ts";
-import { verifiedPageRead } from "./verified-page-read.ts";
+import { definePageRead } from "./verified-page-read.ts";
 
 /** How a resolved content item is turned into its page markup. */
 type ContentPageRender<T> = (
@@ -58,17 +58,20 @@ export const publicSlugRoute = <
 }: ContentPage<T>): ResponseHandler<
   [request: Request, params: { slug: string }]
 > => {
-  const lookup = verifiedPageRead(16, async (index: BlindIndex) => {
-    const item = await find(index);
-    if (!item) return null;
-    const media = await readPage({
-      ...pageMedia({ id: item.id, type: kind }),
-      ...pageLayout(
-        item.content,
-        publicMenu(navTargetFor(item), { section: kind }),
-      ),
-    });
-    return { item, ...media };
+  const lookup = definePageRead({
+    cache: "bySlug",
+    read: async (index: BlindIndex) => {
+      const item = await find(index);
+      if (!item) return null;
+      const media = await readPage({
+        ...pageMedia({ id: item.id, type: kind }),
+        ...pageLayout(
+          item.content,
+          publicMenu(navTargetFor(item), { section: kind }),
+        ),
+      });
+      return { item, ...media };
+    },
   });
   const handle = async (slug: string) => {
     const page = await lookup(await hmacHash(slug));
