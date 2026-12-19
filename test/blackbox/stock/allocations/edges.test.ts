@@ -176,7 +176,7 @@ describeWithEnv("blackbox > stock forms", { db: true }, () => {
       expect((await app.get(job.path)).html).not.toContain(
         t("stock.allocation.manage_link"),
       );
-      expect((await app.get(stock)).status).toBe(302);
+      expect((await app.get(stock)).status).toBe(200);
       expect((await driver.get(SHEET)).html).not.toContain(`${SHEET}/stock`);
       const readOnlyItem = await app.get(`${LIST}/${unit.id}`);
       expect(readOnlyItem.status).toBe(200);

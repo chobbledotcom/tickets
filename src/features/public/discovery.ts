@@ -107,26 +107,20 @@ export const classifyForDiscovery = async (
   ]);
   const everyParent = [...parentsByChild.values()].flat();
   const allChildren = [...everyChild, ...displayedChildren];
-  const [
-    childCaps,
-    childOwnRemaining,
-    parentGroupRemaining,
-    holidays,
-    membership,
-  ] = await Promise.all([
-    getSharedGroupCapacities(allChildren),
-    getGroupRemainingByListingId(allChildren),
-    getGroupRemainingByListingId(everyParent),
-    getActiveHolidays(),
-    listingGroups.getIdsByKeys(
-      unique([
-        ...listingById.keys(),
-        ...everyChild.map((c) => c.id),
-        ...everyParent.map((p) => p.id),
-      ]),
-    ),
-  ]);
-  const caps = childCapacityInfo(childCaps, childOwnRemaining, membership);
+  const [childCaps, parentGroupRemaining, holidays, membership] =
+    await Promise.all([
+      getSharedGroupCapacities(allChildren),
+      getGroupRemainingByListingId(everyParent),
+      allChildren.length > 0 ? getActiveHolidays() : [],
+      listingGroups.getIdsByKeys(
+        unique([
+          ...listingById.keys(),
+          ...everyChild.map((c) => c.id),
+          ...everyParent.map((p) => p.id),
+        ]),
+      ),
+    ]);
+  const caps = childCapacityInfo(childCaps, membership);
   // A child is an add-on only when a bookable parent can offer it under
   // combined parent-child group demand. Checking only `parentBookable` can
   // mark a child available even when the parent reads sold out below. That

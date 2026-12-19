@@ -14,8 +14,8 @@ import {
   type SiteClient,
 } from "#scripts/preview/site-client.ts";
 import { namedStep } from "#scripts/preview/steps.ts";
+import { PREVIEW_HOLDS } from "#scripts/preview/stock-fixtures.ts";
 import type { SeededStock } from "#scripts/preview/warehouse.ts";
-import { PREVIEW_HOLDS } from "#scripts/preview/warehouse-fixtures.ts";
 import {
   type AdminApiTransport,
   adminApiCustomRoute,

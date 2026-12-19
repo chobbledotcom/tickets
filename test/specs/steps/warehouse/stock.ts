@@ -11,6 +11,7 @@ import { openWarehouse } from "#test/specs/support/warehouse.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { type DataTable, Given, Then, When } from "#test-utils/cucumber.ts";
+import { pageText } from "#test-utils/test-browser/parsing.ts";
 
 const stockRowCells = (row: HTMLTableRowElement) =>
   Array.from(row.children, (cell) => cell.textContent);
@@ -117,6 +118,53 @@ Then(
     expect(browser.pageText).toContain(
       "This location still has locations or stock inside it.",
     );
+  },
+);
+
+const placeWarehouseHold = async (
+  world: TicketsWorld,
+  name: string,
+  fields: Record<string, string>,
+) => {
+  const browser = await openWarehouse(world, name);
+  await browser.submitForm(fields, "Review hold");
+  await browser.submitForm({}, "Place hold");
+};
+
+When(
+  "the owner places a hold on {string} for {string}",
+  function (this: TicketsWorld, name: string, heldFor: string) {
+    return placeWarehouseHold(this, name, { heldFor });
+  },
+);
+
+When(
+  "the owner holds {int} of {string} for {string}",
+  function (this: TicketsWorld, count: number, name: string, heldFor: string) {
+    return placeWarehouseHold(this, name, { heldFor, quantity: String(count) });
+  },
+);
+
+Then(
+  "the batch has {int} on hand, {int} held and {int} free",
+  function (this: TicketsWorld, total: number, held: number, free: number) {
+    const { page } = scenarioBrowser(this);
+    expect(recordFacts(page)).toMatchObject({
+      "On hand": String(total),
+      Status: "Reserved",
+    });
+    expect(pageText(recordPanel(page, "Holds"))).toContain(
+      `Held ${held} Free ${free}`,
+    );
+  },
+);
+
+When(
+  "the owner releases the hold on {string} for {string}",
+  async function (this: TicketsWorld, name: string, heldFor: string) {
+    const browser = await openWarehouse(this, name);
+    expect(recordPanel(browser.page, "Holds").textContent).toContain(heldFor);
+    await browser.submitForm({}, "Release hold");
   },
 );
 

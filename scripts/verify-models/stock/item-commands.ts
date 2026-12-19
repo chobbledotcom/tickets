@@ -1,7 +1,5 @@
 import { createListing } from "#db/listings/records.ts";
 import { readBatchPrimary } from "#db/read.ts";
-import { from } from "#db/select/query.ts";
-import { tables } from "#db/select/tables.ts";
 import {
   attachStockItemAccessory,
   directKitLinks,
@@ -14,6 +12,7 @@ import {
   stockItemWrites,
   transitionStockItem,
 } from "#db/stock/items.ts";
+import { itemsAtLocations } from "#db/stock/listing-links.ts";
 import { once } from "#fp";
 import {
   beforeAfterFields,
@@ -131,7 +130,7 @@ const placeName = (place: MovementPlace): string =>
  *  is its path. */
 const stored = async (id: number) => {
   const [[row], links, history] = await readBatchPrimary([
-    from(tables.stock_items, { location: {} })
+    itemsAtLocations()
       .where({ id })
       .select((item) => ({
         location: item.location.path,
@@ -287,7 +286,7 @@ export const staleCheckInData = commands.control(
 );
 
 /** A retired item returns to use. */
-export const returnedRetiredData = commands.control(
+export const checkedInRetiredData = commands.control(
   { action: "check_in", beforeStatus: "retired", outcome: "refused" },
   moved("available"),
 );

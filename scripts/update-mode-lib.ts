@@ -33,6 +33,7 @@ import {
 } from "#scripts/bunny-site-cache.ts";
 import { bunnyRequest, formatBunnyError } from "#scripts/deploy-edge-lib.ts";
 import type { FetchText } from "#scripts/fetch-text.ts";
+import type { CacheFailureStage } from "#shared/bunny-cache-policy.ts";
 import { siteBaseUrl } from "#shared/site-address.ts";
 import {
   fetchUpdatePageBody,
@@ -129,7 +130,21 @@ const fetchReadOnlyPage = async (site: {
   return await fetchUpdatePageBody(site.fetchText, url);
 };
 
+/* jscpd:ignore-start -- static data, not code */
 /** Keep site names, rule descriptions and provider errors out of public logs. */
+const CACHE_FAILURES: Record<CacheFailureStage, string> = {
+  activation: "Cannot activate the Bunny cache.",
+  conflict: "A Bunny edge rule conflicts with the cache policy.",
+  headers: "Bunny has an invalid cache key header.",
+  lifetime: "Bunny forces an HTML cache lifetime.",
+  read: "Cannot read the Bunny cache settings.",
+  rule: "Cannot save a Bunny cache rule.",
+  settings: "Cannot save the Bunny cache settings.",
+};
+/* jscpd:ignore-end */
+
+const CACHE_REPAIR = "Run deno task cache:site with the script ID.";
+
 const checkSiteCache = async (
   io: ScopedIo,
   mode: "guard" | "apply",
@@ -143,13 +158,20 @@ const checkSiteCache = async (
     );
   }
   const result = await configureSiteCache(io, target.value.zoneId, mode);
-  if (!result.ok) {
-    throw new Error(
-      mode === "apply"
-        ? "Cannot apply the Bunny cache policy. UPDATE_IN_PROGRESS remains set. Run deno task cache:site with the script ID. Fix the cause and repeat the deploy."
-        : "Cannot confirm the Bunny cache policy. Run deno task cache:site with the script ID. Fix the cause and repeat the deploy.",
-    );
+  if (result.ok) return;
+  const reason = CACHE_FAILURES[result.stage];
+  if (result.canDeploy) {
+    const safety =
+      result.stage === "activation"
+        ? "The privacy rules are in place."
+        : "The Bunny cache is off.";
+    io.log(`::warning::${reason} ${safety} ${CACHE_REPAIR}`);
+    return;
   }
+  const flag = mode === "apply" ? " UPDATE_IN_PROGRESS remains set." : "";
+  throw new Error(
+    `${reason}${flag} ${CACHE_REPAIR} Fix the cause and repeat the deploy.`,
+  );
 };
 
 export const runUpdateMode = async (

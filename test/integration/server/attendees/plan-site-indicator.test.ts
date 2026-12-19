@@ -5,6 +5,7 @@ import { attendeesApi } from "#db/attendees/api.ts";
 import { takePooledSiteForBuyer } from "#db/built-sites/claims.ts";
 import { getAssignableBuiltSites, insertBuiltSite } from "#db/built-sites.ts";
 import { range } from "#fp";
+import { loggedInWithFeatures } from "#test/blackbox/seed.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -23,8 +24,12 @@ import {
 } from "#test-utils/db-helpers/site-plans.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { postListingSale, refundBookedOrder } from "#test-utils/ledger.ts";
-import { recordQueries } from "#test-utils/record-queries.ts";
+import {
+  measureWarmRequest,
+  recordQueries,
+} from "#test-utils/record-queries.ts";
 import { adminGet } from "#test-utils/session.ts";
+import { occurrences } from "#test-utils/sql-text.ts";
 
 /** The words of the warning about a plan with no site. */
 const PLAN_WARNING =
@@ -92,43 +97,41 @@ const twoPlanBuyer = async (
   return attendee;
 };
 
-/** The statements of one load of an admin page that match, and the text of
- * the page. */
+/** Count matches inside batches as well as separate reads. */
 const readsOfPage = async (
-  path: string,
-  matches: (statement: string) => boolean,
-): Promise<{ reads: number; text: string }> => {
+  read: () => Promise<string>,
+  needle: string,
+  warmBudget?: number,
+) => {
   const seen: string[] = [];
   const restore = recordQueries(seen);
-  const text = await pageText(path).finally(restore);
-  return { reads: seen.filter(matches).length, text };
+  const visit = async () => {
+    const before = seen.length;
+    const text = await read();
+    return { reads: occurrences(seen.slice(before).join(" "), needle), text };
+  };
+  if (warmBudget === undefined) return visit().finally(restore);
+  const { calls, result } = await measureWarmRequest(read, visit).finally(
+    restore,
+  );
+  expect(calls).toBeLessThanOrEqual(warmBudget);
+  return result;
 };
 
-/** The reads of encrypted attendee details on the page of a paid buyer of
- * the listing, and the text of the page. */
 const detailReadsOfBuyerPage = async (listingId: number, paymentId: string) => {
   const email = `${paymentId}@test.com`;
   const buyer = await createPaidTestAttendee(listingId, "B", email, paymentId);
-  return readsOfPage(`/admin/attendees/${buyer.id}`, (statement) =>
-    statement.includes("pii_blob"),
+  return readsOfPage(
+    () => pageText(`/admin/attendees/${buyer.id}`),
+    "pii_blob",
   );
 };
 
-/** The reads of encrypted attendee details in one load of the attendees
- * page. */
 const detailReadsOfAttendeesPage = async (): Promise<number> =>
-  (
-    await readsOfPage("/admin/attendees", (statement) =>
-      statement.includes("pii_blob"),
-    )
-  ).reads;
+  (await readsOfPage(() => pageText("/admin/attendees"), "pii_blob")).reads;
 
-/** The reads of payment references in one load of a listing's attendees tab,
- * and the text of the tab. */
-const referenceReadsOfRoster = (listingId: number) =>
-  readsOfPage(`/admin/listing/${listingId}/attendees`, (statement) =>
-    statement.includes("SELECT DISTINCT attendee_id FROM processed_payments"),
-  );
+const referenceReadsOfRoster = (read: () => Promise<string>) =>
+  readsOfPage(read, "SELECT DISTINCT attendee_id FROM processed_payments", 5);
 
 /** A paid plan sale: its payment reference (empty for none), what happens
  * after the sale, and whether the attendee page warns. A sale with no
@@ -365,11 +368,14 @@ describeWithEnv(
     describe("GET /admin/listing/:id/attendees lists plan buyers", () => {
       it("reads the payment references once, for one buyer and for many", () =>
         withSitePlans(async () => {
+          const owner = await loggedInWithFeatures();
           const plan = await planListing("Site Plan");
+          const read = async () =>
+            (await owner.get(`/admin/listing/${plan.id}/attendees`)).html;
           await addPlanBuyers(plan.id, "roster", 0, 1);
-          const one = await referenceReadsOfRoster(plan.id);
+          const one = await referenceReadsOfRoster(read);
           await addPlanBuyers(plan.id, "roster", 1, 4);
-          const many = await referenceReadsOfRoster(plan.id);
+          const many = await referenceReadsOfRoster(read);
 
           expect([one.reads, many.reads]).toEqual([1, 1]);
           expectIncludesAll(one.text, [

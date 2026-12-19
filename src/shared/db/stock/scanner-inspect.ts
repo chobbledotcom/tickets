@@ -14,11 +14,7 @@ import { among, and, equal, inQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import {
-  assembleItemKit,
-  itemKitReads,
-  kitMembersOf,
-} from "#db/stock/accessories.ts";
+import { assembleItemKit, itemKitReads } from "#db/stock/accessories.ts";
 import { itemActiveAllocationRowsQuery } from "#db/stock/allocations/guards.ts";
 import {
   checkedOutMapOf,
@@ -27,9 +23,11 @@ import {
 import {
   attributeOptionLinksQuery,
   optionIdsOf,
+  stockHeld,
 } from "#db/stock/attribute-snapshot.ts";
-import { activeHoldsQuery } from "#db/stock/hold-reads.ts";
+import { activeHoldRowsQuery } from "#db/stock/hold-reads.ts";
 import type { StockItem } from "#db/stock/items.ts";
+import { kitMembersOf } from "#db/stock/kit-members.ts";
 import { withPathParts } from "#db/stock/locations.ts";
 import { capacityReads } from "#db/stock/query.ts";
 import { requiredMapValue, sumOf } from "#fp";
@@ -40,6 +38,7 @@ import {
   locationCapacities,
   projectOnHandItems,
 } from "#shared/stock/calculators.ts";
+import { effectiveStockStatus } from "#shared/stock/holds.ts";
 import {
   allowedItemEventsWithAllocations,
   itemAllocationHold,
@@ -100,6 +99,7 @@ const inspectStockItem = async (
   id: number,
 ): Promise<InspectedStockItem | null> => {
   const item = from(tables.stock_items).where({ id });
+  const today = todayDateInTz(settingsRead.timezone);
   const [
     [stored],
     [location],
@@ -107,6 +107,7 @@ const inspectStockItem = async (
     links,
     kitLocations,
     checkedOut,
+    kitHolds,
     activeAllocRows,
     holds,
   ] = await readBatch([
@@ -119,9 +120,9 @@ const inspectStockItem = async (
         ),
       )
       .pick("id", "name", "path", "status"),
-    ...itemKitReads(id, false, false),
+    ...itemKitReads(id, false, today, false),
     itemActiveAllocationRowsQuery(id).pick("quantity", "status"),
-    activeHoldsQuery(todayDateInTz(settingsRead.timezone), [id]),
+    activeHoldRowsQuery(today, [id]),
   ]);
   if (stored === undefined) return null;
   const selectedByItem = settingsRead.features.attributes
@@ -134,8 +135,19 @@ const inspectStockItem = async (
       optionText: option.text,
     })),
   );
-  const { accessories } = kitMembersOf(links, kitItems, kitLocations, id);
-  const { kitRollup } = assembleItemKit(id, kitItems, links, checkedOut);
+  const { itemById, kitRollup } = assembleItemKit(
+    id,
+    kitItems,
+    links,
+    checkedOut,
+    kitHolds,
+  );
+  const { accessories } = kitMembersOf(
+    links,
+    [...itemById.values()],
+    kitLocations,
+    id,
+  );
   return {
     accessories: accessories.map((acc) =>
       pick(acc, [
@@ -159,7 +171,11 @@ const inspectStockItem = async (
     ),
     checkedOutQuantity: checkedOutQuantityOf(activeAllocRows),
     heldQuantity: allocatedQuantityOf(holds),
-    item: { ...stored, attributeOptionIds: options.map((option) => option.id) },
+    item: {
+      ...stored,
+      attributeOptionIds: options.map((option) => option.id),
+      status: effectiveStockStatus(stored.status, holds.length > 0),
+    },
     kind: "stock_item",
     kitRollup,
     location: requireValue(location, "Stock item has no location"),
@@ -186,7 +202,10 @@ const inspectStockLocation = async (
           among(item.status, STOCK_ITEM_ON_HAND_STATUSES),
         ),
       )
-      .pick(...SCANNER_ITEM_COLUMNS),
+      .select((item) => ({
+        ...pick(item, SCANNER_ITEM_COLUMNS),
+        held: stockHeld("stock_item", item.id),
+      })),
     attributeOptionLinksQuery("stock_location", id).pick("optionId"),
     ...capacityReads(),
   ]);
@@ -200,14 +219,18 @@ const inspectStockLocation = async (
         locations,
         measureItems,
         packedLinks,
-        checkedOutByItem,
         new Set([id]),
+        checkedOutByItem,
       ),
       id,
     ),
     expectedItems: projectOnHandItems(binItems, checkedOutByItem)
       .toSorted((a, b) => a.sku.localeCompare(b.sku))
-      .map((item) => ({ ...item, locationPath: location.path })),
+      .map(({ held, ...item }) => ({
+        ...item,
+        locationPath: location.path,
+        status: effectiveStockStatus(item.status, Boolean(held)),
+      })),
     kind: "stock_location",
     location: {
       ...withPathParts(location),

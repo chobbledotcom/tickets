@@ -152,6 +152,7 @@ describeWithEnv(
         400,
         "Pool name does not match. Please provide the exact pool name in confirm_identifier.",
       ];
+      const mismatch = [400, t("stock.pool.error.name_mismatch")];
       expect(refusalOf(await remove({ ...other, name }))).toEqual(stale);
       const [rename, deletion] = await Promise.all([
         api.put(path, { name }),
@@ -161,6 +162,7 @@ describeWithEnv(
       // The rename can commit before confirmation, after it, or after deletion.
       expect([
         [[200, null], stale, [{ id: other.id, name }]],
+        [[200, null], mismatch, [{ id: other.id, name }]],
         [[200, null], [200, null], []],
         [POOL_NOT_FOUND, [200, null], []],
       ]).toContainEqual([refusalOf(rename), refusalOf(deletion), remaining]);

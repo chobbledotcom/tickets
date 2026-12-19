@@ -261,6 +261,13 @@ const listingCap = (count: CountValues, quantity: number): Expr<boolean> =>
       .scalar((listing) => listing.maxAttendees),
   );
 
+/** Only these memberships can limit a booking. */
+export const cappedMemberships = (listingId: Operand<number>) =>
+  from(tables.group_listings, { group: {} }).where((membership) => [
+    equal(membership.listingId, listingId),
+    greaterThan(membership.group.maxAttendees, literal(0)),
+  ]);
+
 /**
  * The capacity condition of one day: the listing cap, and the group caps.
  * `dayRange` is null for a date-less booking, which reads the running total.
@@ -271,18 +278,11 @@ const dayCapacity = (count: CountValues, quantity: number): Expr<boolean> => {
   // The group cap passes unless SOME group the listing belongs to is capped
   // and this booking pushes it over. An ungrouped listing, or one whose groups
   // are all uncapped, has no offending group, so NOT EXISTS passes.
-  const overfullGroup = from(tables.group_listings, { group: {} }).where(
-    (membership) => [
-      equal(membership.listingId, listingId),
-      greaterThan(membership.group.maxAttendees, literal(0)),
-      greaterThan(
-        plus(
-          buildGroupCountSql(dayRange, excludeAttendeeId, membership.group.id),
-          quantity,
-        ),
-        membership.group.maxAttendees,
-      ),
-    ],
+  const overfullGroup = cappedMemberships(listingId).where(({ group }) =>
+    greaterThan(
+      plus(buildGroupCountSql(dayRange, excludeAttendeeId, group.id), quantity),
+      group.maxAttendees,
+    ),
   );
   return and(listingCap(count, quantity), not(overfullGroup.exists()));
 };

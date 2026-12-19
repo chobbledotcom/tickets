@@ -49,7 +49,7 @@ const CTX: PageCtx = {
 };
 
 const loaded = async (id: number): Promise<LoadedListing> => {
-  const listing = await loadListingForPage(id);
+  const listing = await loadListingForPage(id, SESSION);
   if (!listing) throw new Error(`no listing ${id}`);
   return listing;
 };

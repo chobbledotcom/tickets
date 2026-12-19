@@ -24,12 +24,10 @@ import {
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import { adminFeaturePage } from "#templates/admin/settings/features.tsx";
-
-const inUseHelpKey = (feature: AdminFeatureDefinition): string =>
-  feature.key === "warehouse"
-    ? "features.warehouse.in_use_help"
-    : "features.in_use_help";
+import {
+  adminFeaturePage,
+  featureInUseHelp,
+} from "#templates/admin/settings/features.tsx";
 
 const withAdminFeature = (
   slug: string,
@@ -39,11 +37,6 @@ const withAdminFeature = (
   return feature ? use(feature) : Promise.resolve(notFoundResponse());
 };
 
-const inUseRedirect = (
-  path: string,
-  feature: AdminFeatureDefinition,
-): Response => errorRedirect(path, t(inUseHelpKey(feature)));
-
 /** Validate and save one feature choice from its detail form. */
 const saveFeatureChoice = async (
   feature: AdminFeatureDefinition,
@@ -51,11 +44,11 @@ const saveFeatureChoice = async (
 ): Promise<Response> => {
   const path = `/admin/features/${feature.slug}`;
   const enabled = form.getString("enabled") === "true";
-  if (!enabled && (await getAdminFeatureUsage())[feature.key]) {
-    return inUseRedirect(path, feature);
-  }
-  if (!(await setAdminFeatureEnabled(feature.key, enabled))) {
-    return inUseRedirect(path, feature);
+  if (
+    (!enabled && (await getAdminFeatureUsage())[feature.key]) ||
+    !(await setAdminFeatureEnabled(feature.key, enabled))
+  ) {
+    return errorRedirect(path, featureInUseHelp(feature));
   }
   const message = t(
     enabled ? "features.enabled_success" : "features.disabled_success",

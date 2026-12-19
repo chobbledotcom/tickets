@@ -24,7 +24,7 @@ const fields = {
     HoldLinks: "Bool",
     KeyInit: "Str",
     LossReview: "Str",
-    MoveReceipt: "Str",
+    MoveKey: "Str",
     Peg: "Str",
     PegStatus: "Str",
     PlanKey: "Str",
@@ -78,7 +78,7 @@ const transferExpired: AllocCommand = ["transferExpired", 2, 3];
 const overdueCheckout: AllocCommand = ["checkOut", 2, 3];
 
 /** Reachable manual-hold, transfer, weekend-planning, replay, maintenance,
- *  scanner-move receipt, and handover trail across unit and bulk items. */
+ *  keyed scanner-move, and handover trail across unit and bulk items. */
 const trail: readonly AllocCommand[] = [
   ["manualCheckout", 1, 0],
   ["checkoutNow", 1, 1],
@@ -204,10 +204,6 @@ const patches = {
   bulkMaintBypass: writtenPatch(bulkMaintReserveCommand, {
     afterB1: "reserved",
   }),
-  changeReplayReceipt: [
-    replayMoveCommand,
-    { outcome: "replayed_b2_SITE/SHELF/B2_m0_p0_s_now_SITE/B3" },
-  ] as const,
   doubleCheckout: writtenPatch(doubleCheckoutCommand, {
     afterU3: "checked_out",
   }),

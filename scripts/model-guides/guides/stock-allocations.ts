@@ -52,17 +52,17 @@ export const stockAllocations: ModelGuide = {
     },
     {
       meaning:
-        "The bin of the unit and the stored move receipt. The receipt must still name SITE/SHELF/B2 after SHELF moves to DEPOT.",
-      term: "unitLoc and moveReceipt",
+        "The bin of the unit and whether the scanner move key has been recorded.",
+      term: "unitLoc and moveKey",
     },
     {
       meaning:
-        "The stored unit status, live location, bulk status and quantity, active allocation status on every slot, move receipt, and replay keys at one point in time.",
+        "The stored unit status, live location, bulk status and quantity, active allocation status on every slot, move key, and replay keys at one point in time.",
       term: "snapshot",
     },
   ],
   claim:
-    "Each command must give the exact verdict. It can change only the reviewed claims, their stock, location, receipt or history.",
+    "Each command must give the exact verdict. It can change only the reviewed claims, their stock, location or history.",
   limits: [
     "The observations cover one unit with one missing peg, one pooled bulk item of quantity two, and three fixed date slots. Each allocation takes one unit. Slot 1 has separate keys for a direct reservation, a reviewed reservation, and a transfer; the pooled bulk item runs one 3-slot plan approval and replay; one scanner key records the move to B2.",
     "The clock moves from Friday to Sunday. The evidence does not cover HTTP permissions, concurrent transactions or browser timing.",
@@ -95,7 +95,7 @@ export const stockAllocations: ModelGuide = {
         "KeyInitStates",
         "TransferKeyStates",
         "PlanKeyStates",
-        "MoveReceipts",
+        "MoveKeys",
         "BinPaths",
         "Slots",
         "Items",
@@ -112,10 +112,10 @@ export const stockAllocations: ModelGuide = {
         { name: "unitStatus, bulkStatus", value: "available" },
         { name: "unitLoc", value: "home" },
         { name: "bulkQty", value: "2" },
-        { name: "keyInit, transferKey, moveReceipt", value: "none" },
+        { name: "keyInit, transferKey, moveKey", value: "none" },
         { name: "UnitMovements", value: "1" },
       ],
-      what: "Both items start available at home, the unit links one missing required accessory, the bulk item starts at quantity 2, and no active allocations, move receipt, or replay keys exist. The producer runs each command against the real database and records the snapshot before and after the call.",
+      what: "Both items start available at home, the unit links one missing required accessory, the bulk item starts at quantity 2, and no active allocations, move key, or replay keys exist. The producer runs each command against the real database and records the snapshot before and after the call.",
     },
     {
       code: [
@@ -191,10 +191,6 @@ export const stockAllocations: ModelGuide = {
         { path: transitionsDb, symbol: "transitionStockAllocations" },
         { path: itemsDb, symbol: "transitionStockItem" },
         { path: "src/shared/db/stock/scanner-ops.ts", symbol: "moveStockItem" },
-        {
-          path: "src/shared/stock/move-receipt.ts",
-          symbol: "parseStoredMoveReceipt",
-        },
       ],
       rules: [
         "BulkTargetState",
@@ -252,13 +248,13 @@ export const stockAllocations: ModelGuide = {
         },
       ],
       rules: ["MoveReplayVerdict", "WrittenMovements"],
-      title: "Check the old receipt against the current bin and order",
+      title: "Check a keyed scanner move against the current bin and order",
       values: [
-        { name: "Receipt path", value: "SITE/SHELF/B2" },
+        { name: "Move key", value: "b2" },
         { name: "Current path", value: "DEPOT/SHELF/B2" },
         { name: "Movement count before and after the retry", value: "5" },
       ],
-      what: "Staff move SHELF while the tent is out. Return checks status before bin path, refuses the old path, and accepts the new one. A scanner retry shows both paths without another movement. Reservation and transfer retries report cancellation. Replaying a real 3-slot approveStockPlan after cancelling one slot reports one cancelled and two reserved claims.",
+      what: "Staff move SHELF while the tent is out. Return checks status before bin path, refuses the old path, and accepts the new one. A scanner retry reports the recorded move without another movement. Reservation and transfer retries report cancellation. Replaying a real 3-slot approveStockPlan after cancelling one slot reports one cancelled and two reserved claims.",
     },
     {
       code: [{ path: producer, symbol: "stockAllocationsModel" }],

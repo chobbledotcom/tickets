@@ -82,6 +82,7 @@ export const AREAS_A_L = {
     view: {
       attendee: "/admin/attendees/:attendeeId",
       attendeeCheckin: "/admin/listing/:id/attendee/:attendeeId/checkin",
+      attendeeStock: "/admin/attendees/:attendeeId/stock",
       attendees: "/admin/attendees",
       attendeesCsv: "/admin/attendees/csv",
     },
@@ -102,7 +103,6 @@ export const AREAS_A_L = {
         "/admin/attendees/:attendeeId/refresh-payment",
       ),
       attendeeResend: "/admin/attendees/:attendeeId/resend-notification",
-      attendeeStock: warehouseRoute("/admin/attendees/:attendeeId/stock"),
       attendeeStockAllocate: warehouseRoute(
         "/admin/attendees/:attendeeId/stock/allocate",
       ),

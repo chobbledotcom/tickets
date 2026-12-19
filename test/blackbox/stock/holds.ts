@@ -1,27 +1,27 @@
 import { expect } from "@std/expect";
-import { stockHoldApi } from "#shared/admin-api-stock-holds.ts";
+import { stockHoldApi } from "#shared/admin-api-stock.ts";
 import { requireValue } from "#shared/required-value.ts";
-import type { Api } from "#test/blackbox/api.ts";
+import { type Api, expectJson } from "#test/blackbox/api.ts";
 import type { Page } from "#test/blackbox/driver.ts";
 import { recordRows } from "#test/blackbox/record-pages.ts";
 import {
   readForecast,
   SAT,
   SUN,
-  wireAnswer,
 } from "#test/blackbox/stock/allocations/helpers.ts";
 import type { Row } from "#test/blackbox/stock/items.ts";
 
 export const HOLD_API = "/api/admin/stock-holds";
 
 export const holdBody = (
-  item: Pick<Row, "id" | "revision">,
-  heldFor: string,
-  lastDay: string,
-  quantity = 1,
+  item: Pick<Row, "id" | "quantity" | "revision">,
+  heldFor = "Ada",
+  lastDay = "2099-01-01",
+  quantity = item.quantity,
+  idempotencyKey: string = crypto.randomUUID(),
 ) => ({
   held_for: heldFor,
-  idempotency_key: crypto.randomUUID(),
+  idempotency_key: idempotencyKey,
   last_day: lastDay,
   quantity,
   revision: item.revision,
@@ -32,10 +32,10 @@ export const placeHold = async (
   api: Api,
   ...args: Parameters<typeof holdBody>
 ) =>
-  wireAnswer(
+  expectJson(
     await api.post(HOLD_API, holdBody(...args)),
-    stockHoldApi.createResponseSchema,
     201,
+    stockHoldApi.createResponseSchema,
   ).hold;
 
 export const releaseHold = (

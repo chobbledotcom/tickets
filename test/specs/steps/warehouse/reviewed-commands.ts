@@ -119,8 +119,10 @@ Then(
     sku: string,
   ) {
     const browser = await openCustomerTab(this, customerName, "Stock");
-    const matching = recordRows(browser.page).filter(({ cells }) =>
-      cells.some((cell) => cellText(cell).includes(sku)),
+    const matching = recordRows(browser.page).filter(
+      ({ cells, row }) =>
+        cells.some((cell) => cellText(cell).includes(sku)) &&
+        row.querySelector("form") !== null,
     );
     expect(matching).toHaveLength(1);
     const cells = matching[0]?.cells.map(cellText) ?? [];

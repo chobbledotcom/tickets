@@ -99,8 +99,8 @@ export const schemaShape = (schema: v.GenericSchema): SchemaShape => {
       };
     case "number":
       return numberShapeOf(schema);
-    case "object":
-    case "strict_object": {
+    case "strict_object":
+    case "object": {
       const entries = (schema as v.ObjectSchema<v.ObjectEntries, undefined>)
         .entries;
       return {

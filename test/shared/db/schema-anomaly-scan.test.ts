@@ -5,7 +5,6 @@ import { scanSchemaAnomalies } from "#db/schema-anomaly-scan.ts";
 import { sql } from "#db/sql.ts";
 import type { SchemaAnomalyKey } from "#shared/schema-atlas/types.ts";
 import {
-  addPool,
   allocations,
   hire,
   linkPoolListing,
@@ -20,6 +19,7 @@ import {
   stockRoom,
 } from "#test/blackbox/stock/items.ts";
 import { addLocation } from "#test/blackbox/stock/locations.ts";
+import { addPool } from "#test/blackbox/stock/pools.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { plantSumupRecoveryRow } from "#test-utils/sumup.ts";
 
@@ -121,10 +121,12 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
       room.api,
       itemBody(room, { location_id: shelf.id, sku: "PA-1" }),
     );
+    const pool = await addPool(room.api, "Sound equipment");
     const cables = await addItem(room.api, {
       item_kind: "accessory",
       location_id: shelf.id,
       name: "Cables",
+      pool_id: pool.id,
       quantity: 10,
       sku: "CBL-1",
       tracking_mode: "bulk",
@@ -142,7 +144,6 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
       incomplete: [],
     });
 
-    // Plant one corrupt state for each of the 7 stock anomaly rules.
     const orphanLoc = await addLocation(room.api, ["bin", "ORPHAN"]);
     const retiredSite = await addLocation(room.api, ["site", "RET"]);
     const inRetired = await addItem(
@@ -164,6 +165,7 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
     await execute(
       sql`UPDATE stock_locations SET status = 'retired' WHERE id = ${retiredSite.id}`,
     );
+    await execute(sql`DELETE FROM stock_pools WHERE id = ${pool.id}`);
     await execute(
       sql`UPDATE stock_items SET location_id = 888 WHERE id = ${missingLocItem.id}`,
     );
@@ -224,6 +226,10 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
         recordId: `stock_item:${missingLocItem.id}`,
       },
       {
+        key: "stock_item_missing_pool",
+        recordId: `stock_item:${cables.id}`,
+      },
+      {
         key: "stock_item_retired_with_links",
         recordId: `stock_item:${retiredLinked.id}`,
         state: "retired",
@@ -245,6 +251,7 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
     // Verify /admin/schema renders the live check messages cleanly.
     const schemaHtml = (await room.app.get("/admin/schema")).html;
     expect(schemaHtml).toContain(`stock_location:${orphanLoc.id}`);
+    expect(schemaHtml).toContain(`stock_item:${cables.id}`);
     expect(schemaHtml).toContain(`stock_accessory:${pa.id}-&gt;${cables.id}`);
     expect(schemaHtml).toContain(`stock_item:${retiredLinked.id}`);
     // Keep site referenced to avoid unused variable warning.

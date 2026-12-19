@@ -59,13 +59,10 @@ const poolListingsTable = linkedListingsLinkTable<StockPoolListingMember>(
   poolListingDetachAction,
 );
 
-export const StockPoolEditPanel = ({
-  error,
-  pool,
-  values,
-}: {
-  pool: StockPool;
-} & SubmittedValueProps): JSX.Element => {
+export const StockPoolEditPanel = (
+  pool: StockPool,
+  { error, values }: SubmittedValueProps,
+): JSX.Element => {
   const form = getStockPoolForm();
   return recordEditPanel("stockPoolEdit", t("common.save_changes"), {
     legend: pool.name,

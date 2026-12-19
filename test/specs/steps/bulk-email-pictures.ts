@@ -83,10 +83,8 @@ Then(
   "the draft they can send themselves names the {string} picture at its address on the site",
   function (this: TicketsWorld, name: string): void {
     const draft = mailtoDraftBody(this);
-    assertStringIncludes(
-      draft,
-      pictureUrl(this, name, `https://${getEffectiveDomain()}`),
-    );
+    const atTheSite = pictureUrl(this, name, `https://${getEffectiveDomain()}`);
+    assertStringIncludes(draft, `![${name}](${atTheSite})`);
     // A written reference would reach the owner's email app unresolved.
     assert(!draft.includes("img#"));
   },
@@ -106,7 +104,7 @@ Then(
       assert(!copy.html.includes('src="/image/'));
       assert(!copy.html.includes("img#"));
       // The plain part a text-only reader shows names the same address.
-      assertStringIncludes(copy.text, atTheSite);
+      assertStringIncludes(copy.text, `![${name}](${atTheSite})`);
       assert(!copy.text.includes("img#"));
     }
   },
@@ -179,9 +177,10 @@ Then(
   "the draft they can send themselves still shows {string} as the owner wrote it, and the {string} picture at its address on the site",
   function (this: TicketsWorld, words: string, name: string): void {
     const draft = mailtoDraftBody(this);
+    const atTheSite = pictureUrl(this, name, `https://${getEffectiveDomain()}`);
     expectIncludesAll(draft, [
       writtenWords(this, name, words),
-      pictureUrl(this, name, `https://${getEffectiveDomain()}`),
+      `![${name}](${atTheSite})`,
     ]);
   },
 );
@@ -196,19 +195,20 @@ Then(
   ): void {
     const origin = `https://${getEffectiveDomain()}`;
     const written = writtenWords(this, name, words);
+    const atTheSite = pictureUrl(this, name, origin);
     // The HTML part shows the code span without its backticks.
     const insideTheCode = written.slice(1, -1);
     for (const email of bookedOnto(this, listingName)) {
       const copy = whatWasSentTo(this, email);
       // The code the owner wrote arrives as code in the plain part, and the
       // picture beside it travels to the site's own address.
-      expectIncludesAll(copy.text, [written, pictureUrl(this, name, origin)]);
+      expectIncludesAll(copy.text, [written, `![${name}](${atTheSite})`]);
       // The HTML part shows the code as code too. The reference inside it
       // keeps the owner's words, so no picture appears inside the code
       // there.
       expectIncludesAll(copy.html, [
         `<code>${insideTheCode}</code>`,
-        pictureTag(pictureUrl(this, name, origin), name),
+        pictureTag(atTheSite, name),
       ]);
     }
   },

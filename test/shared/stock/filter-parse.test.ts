@@ -24,7 +24,7 @@ const messages = (query: string, attributesEnabled = true): string[] =>
 describe("stock item filter parser", () => {
   it("parses every valid parameter and puts the statuses in their fixed order", () => {
     const { errors, filters } = parse(
-      "location_id=4&include_sublocations=0&listing_id=9&status=reserved,available&status=reserved&item_kind=accessory&tracking_mode=bulk&kit_state=incomplete&measured=missing_dims&min_weight_g=100&max_weight_g=5000&q=%20cable%20&attribute_2=7&attribute_1=3",
+      "location_id=4&include_sublocations=0&listing_id=9&status=reserved,available&status=reserved&quantity=on_hand&item_kind=accessory&tracking_mode=bulk&kit_state=incomplete&measured=missing_dims&min_weight_g=100&max_weight_g=5000&q=%20cable%20&attribute_2=7&attribute_1=3",
     );
     expect(errors).toEqual([]);
     expect(filters).toEqual({
@@ -41,7 +41,7 @@ describe("stock item filter parser", () => {
       measured: "missing_dims",
       minWeightG: 100,
       q: "cable",
-      quantity: null,
+      quantity: "on_hand",
       statuses: ["available", "reserved"],
       trackingMode: "bulk",
     });

@@ -11,6 +11,7 @@ import type {
 } from "#db/stock/link-writes.ts";
 import { t } from "#i18n";
 import { isReadOnly } from "#shared/read-only-mode.ts";
+import { MAX_STOCK_LINK_QUANTITY } from "#shared/stock/primitives.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import {
   defineTable,
@@ -207,7 +208,13 @@ export const LinkSection = <Row, Choice extends LinkOptionChoice>({
         </label>
         <label>
           {t("stock.kit.quantity_required")}
-          <input min="1" name="quantityRequired" type="number" value="1" />
+          <input
+            max={MAX_STOCK_LINK_QUANTITY}
+            min="1"
+            name="quantityRequired"
+            type="number"
+            value="1"
+          />
         </label>
         {extraFields}
         <SubmitButton icon="plus">{t(labels.attach)}</SubmitButton>

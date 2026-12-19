@@ -8,6 +8,7 @@
  * around.
  */
 
+import { expect } from "@std/expect";
 import { queryOne } from "#db/client.ts";
 import { hashEmail, isHashUnsubscribed } from "#db/contact-preferences.ts";
 import { sql } from "#db/sql.ts";
@@ -22,7 +23,6 @@ import { fillInAndSend } from "#test/specs/support/form-controls.ts";
 import {
   type ActOnOneThing,
   type ActOnTheStory,
-  keepWhatTheyWereTold,
   requiredWorldValue,
   type TicketsWorld,
 } from "#test/specs/support/world.ts";
@@ -52,7 +52,7 @@ export const addressOfTheReader = (world: TicketsWorld): string =>
 
 /** Where one address's choices page lives — found by its one-way code, the
  * only name the link from an email ever carries. */
-const choicesPathFor = async (email: string): Promise<string> =>
+export const choicesPathFor = async (email: string): Promise<string> =>
   `${CHOICES_PATH}?email=${encodeURIComponent(await hashEmail(email))}`;
 
 /** The choices link inside one person's copy of an email — the address the
@@ -98,14 +98,13 @@ export const asksNotToHearAboutPromotions: OpensAChoicesPage = async (
 export const hasAskedNotToHear: ActOnOneThing = async (world, email) => {
   readerAddresses.set(world, email);
   rememberBrowser(world, READER, await asksNotToHearAboutPromotions(email));
+  expect(await recordKeptUnderTheirCode(email)).toBe(true);
 };
 
-/** The reader presses one button on the page they are looking at, and the
- * story keeps what the site told them. */
+/** The reader presses one button on the page they are looking at. */
 const pressesOnTheirPage: ActOnOneThing = async (world, label) => {
   const browser = browserSeenBy(world, READER);
   await fillInAndSend(browser, {}, label);
-  keepWhatTheyWereTold(world, READER, browser.pageText);
 };
 
 /** One of the presses the reader's page offers, named by its button. The

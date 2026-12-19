@@ -60,7 +60,7 @@ export const saveRecordWithOverLongNote: SavesOverLongNote = async (
   const overLong = `Still here. ![${image.alt}](img#${image.id}) ${"x".repeat(MAX_TEXTAREA_LENGTH)}`;
   const browser = await openRecord(world, emailFor(who));
   await browser.submitForm(
-    { adminNotes: overLong, publicBookingCount: "0" },
+    { adminNotes: overLong, publicBookingCount: "4" },
     "Save record",
   );
   return browser;
@@ -70,6 +70,5 @@ export const saveRecordWithOverLongNote: SavesOverLongNote = async (
 export const noteTooLongMessage = (): string =>
   t("contact_history.note_too_long", { max: MAX_TEXTAREA_LENGTH });
 
-/** The note the site kept about them, read back for the unchanged check. */
-export const noteKeptAbout = async (who: string): Promise<string> =>
-  (await recordFor(emailFor(who))).adminNotes;
+/** The record the site kept about them, read back for the unchanged check. */
+export const recordKeptAbout = (who: string) => recordFor(emailFor(who));

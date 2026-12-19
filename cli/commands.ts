@@ -40,6 +40,8 @@ export type ParsedCommand =
   | { entry: AdminApiResource; kind: "list"; resource: string }
   | { entry: AdminApiResource; id: number; kind: "read"; resource: string }
   | {
+      body: string | undefined;
+      bodySchema: v.GenericSchema | undefined;
       entry: AdminApiResource;
       /** Absent on a route whose subpath names no id param. */
       id: number | undefined;
@@ -304,9 +306,10 @@ const parseWrite = (
 const splitQuery = (
   rest: readonly string[],
 ): { positional: string[]; query: Record<string, string> } => {
+  // An equals sign inside a JSON value does not start a query parameter.
   const [positional, queryArgs] = partition(
-    (arg: string) => arg.indexOf("=") < 1,
-  )([...rest]);
+    (arg: string) => arg.indexOf("=") < 1 || /^\s*[{["]/.test(arg),
+  )(rest);
   const entries = queryArgs.map((arg): readonly [string, string] => {
     const split = arg.indexOf("=");
     return [arg.slice(0, split), arg.slice(split + 1)];
@@ -323,37 +326,64 @@ const splitQuery = (
   return { positional, query: Object.fromEntries(entries) };
 };
 
-/** The id a custom route takes. A route with the id param in its subpath needs
- *  exactly one id. A route without it takes none. */
+/** Some GET routes declare an empty field list, not a request body. */
+export const customBodySchema = (route: AdminApiCustomRoute) =>
+  route.method === "GET" ? undefined : route.bodySchema;
+
 const customRouteId = (
   entry: AdminApiResource,
   route: AdminApiCustomRoute,
   routeKey: string,
-  positional: readonly string[],
-): number | undefined => {
-  const [idRaw, ...extra] = positional;
-  if (extra.length > 0) throw tooManyArguments();
-  const takesId = adminApiCustomRouteTakesId(entry, route);
-  if (!takesId && idRaw !== undefined) {
+  raw: string | undefined,
+  takesBody: boolean,
+) => {
+  if (!adminApiCustomRouteTakesId(entry, route)) {
+    if (takesBody || raw === undefined) return;
     throw new CliError(
       "usage",
       `The '${routeKey}' command takes no id. Filter with key=value arguments, such as external_id=abc.`,
     );
   }
-  if (takesId && idRaw === undefined) {
+  const label = `${entry.label.toLowerCase()} id`;
+  if (raw === undefined) {
+    const suffix = takesBody ? " <json|->" : "";
     throw new CliError(
       "usage",
-      `The '${routeKey}' command needs the ${entry.label.toLowerCase()} id. Usage: ${routeKey} <resource> <id> [key=value ...].`,
+      `The '${routeKey}' command needs the ${label}. Usage: ${routeKey} <resource> <id> [key=value ...]${suffix}.`,
     );
   }
-  return idRaw === undefined
-    ? idRaw
-    : parseId(idRaw, `${entry.label.toLowerCase()} id`);
+  return parseId(raw, label);
 };
 
-/** Parse one custom-route command:
- *  `<routeKey> <resource> [<id>] [key=value ...]`. The `key=value` arguments
- *  become the query string a filter route reads. */
+const customArguments = (
+  entry: AdminApiResource,
+  route: AdminApiCustomRoute,
+  routeKey: string,
+  rest: readonly string[],
+) => {
+  const { positional, query } = splitQuery(rest);
+  const bodySchema = customBodySchema(route);
+  const id = customRouteId(
+    entry,
+    route,
+    routeKey,
+    positional[0],
+    Boolean(bodySchema),
+  );
+  const idCount = id === undefined ? 0 : 1;
+  const body = bodySchema
+    ? requireBody(positional[idCount], routeKey)
+    : undefined;
+  if (
+    positional.length > idCount + (bodySchema ? 1 : 0) ||
+    (body !== undefined && body !== rest.at(-1))
+  ) {
+    throw tooManyArguments();
+  }
+  return { body, bodySchema, id, query };
+};
+
+/** Custom writes with a body schema take JSON or "-" after the filters. */
 const parseCustom = (
   table: Table,
   routeKey: string,
@@ -376,7 +406,7 @@ const parseCustom = (
   if (resourceRaw === undefined) {
     throw new CliError(
       "usage",
-      `The '${routeKey}' command needs the resource. Usage: ${routeKey} <resource> [<id>] [key=value ...].`,
+      `The '${routeKey}' command needs the resource. Usage: ${routeKey} <resource> [<id>] [key=value ...] [<json|->].`,
     );
   }
   const entry = requireEntry(table, resourceRaw);
@@ -389,12 +419,10 @@ const parseCustom = (
       `The command '${routeKey}' is not a route of '${resourceRaw}'. The routes of '${resourceRaw}' are: ${names}.`,
     );
   }
-  const { positional, query } = splitQuery(rest);
   return {
+    ...customArguments(entry, route, routeKey, rest),
     entry,
-    id: customRouteId(entry, route, routeKey, positional),
     kind: "custom",
-    query,
     resource: resourceRaw,
     routeKey,
   };
@@ -442,8 +470,9 @@ export const parseCommand = (
  *  server owns the validation and the CLI sends the parsed JSON as it is. */
 export const bodySchemaFor = (
   entry: AdminApiResource,
-  command: Extract<ParsedCommand, { kind: "write" }>,
+  command: Extract<ParsedCommand, { kind: "custom" | "write" }>,
 ): v.GenericSchema | undefined => {
+  if (command.kind === "custom") return command.bodySchema;
   if (command.verb === "delete") return DeleteBodySchema;
   const target = command.child?.def ?? entry;
   return command.verb === "create"

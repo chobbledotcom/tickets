@@ -1,9 +1,9 @@
 /** Shared read-only catalog query builders for stock items, pools, and links. */
 
 import { pick } from "@std/collections/pick";
-import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
+import { customerBookingLines } from "#db/attendees/booking-lines.ts";
 import { refundedForBooking, refundedRowOf } from "#db/attendees/select.ts";
-import { type Expr, equal, greaterThan } from "#db/select/expression.ts";
+import { type Expr, greaterThan } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Node, Query } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
@@ -65,10 +65,7 @@ export const stockCatalogLinkReads = (): readonly [
 
 /** Active customer booking lines with positive quantity (forecast + impact). */
 export const customerStockLinesQuery = () =>
-  from(tables.listing_attendees, { attendee: {} }).where((line) => [
-    equal(line.attendee.kind, ATTENDEE_KIND),
-    greaterThan(line.quantity, 0),
-  ]);
+  customerBookingLines().where((line) => greaterThan(line.quantity, 0));
 
 /** Shared booking-line projection columns used by forecast and impact reads. */
 export const customerStockLineSelect = (line: Node<"listing_attendees">) => ({

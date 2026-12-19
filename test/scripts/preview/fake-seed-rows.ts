@@ -25,7 +25,9 @@ const EMPTY_CAP_DIM = {
   used: 0,
 };
 
-const EMPTY_LOCATION_CAPACITY: v.InferOutput<typeof LocationCapacitySchema> = {
+export const EMPTY_LOCATION_CAPACITY: v.InferOutput<
+  typeof LocationCapacitySchema
+> = {
   footprint_cm2: EMPTY_SPACE,
   item_count: 0,
   total_quantity: 0,
@@ -231,7 +233,7 @@ export const seedRowBuilders = (
   }),
   pool: (id, body) => ({
     id,
-    name: body.name as string,
+    ...v.parse(ADMIN_API_RESOURCES["stock-pools"].createBodySchema, body),
   }),
   review: (id, body) => ({
     date: body.date as string,

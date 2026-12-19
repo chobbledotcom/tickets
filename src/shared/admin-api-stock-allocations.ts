@@ -4,8 +4,6 @@
 
 import * as v from "valibot";
 import { resourceTableRow } from "#shared/admin-api-table-row.ts";
-import { apiBodyPair } from "#shared/rest/api-body-fields.ts";
-import { apiFieldsOf } from "#shared/rest/field-values.ts";
 import {
   AllocationTransitionBodySchema,
   CreateStockAllocationBodySchema,
@@ -22,19 +20,11 @@ import {
 } from "#shared/stock/filter-parse.ts";
 import type { StockForecast } from "#shared/stock/forecast/compute.ts";
 import { StockForecastResponseSchema } from "#shared/stock/forecast/wire.ts";
-import {
-  listingLinkChildApi,
-  listingLinkListApi,
-} from "#shared/stock/item-listings.ts";
 import { StockAllocationStatusSchema } from "#shared/stock/machines.ts";
 import {
   ApproveStockPlanConflictSchema,
   ApproveStockPlanResponseSchema,
 } from "#shared/stock/plan/result.ts";
-import {
-  StockPoolListingRowSchema,
-  StockPoolRowSchema,
-} from "#shared/stock/pools.ts";
 import {
   NonNegativeWholeNumber,
   PositiveWholeNumber,
@@ -47,23 +37,6 @@ import {
   IsoDateSchema,
 } from "#shared/validation/date-string.ts";
 import { NonEmptyTextSchema } from "#shared/validation/string.ts";
-
-const poolBodies = apiBodyPair(apiFieldsOf(STOCK_SYSTEM.fields.pool));
-
-/** Stock pool Admin API contract and child listing link routes. */
-export const stockPoolApi = {
-  ...resourceTableRow("Pool", "stock-pools", StockPoolRowSchema),
-  children: {
-    listings: listingLinkChildApi(StockPoolListingRowSchema),
-  },
-  createBodySchema: poolBodies.create,
-  custom: {
-    listings: listingLinkListApi("poolId", StockPoolListingRowSchema),
-  },
-  feature: STOCK_SYSTEM.feature,
-  fields: STOCK_SYSTEM.fields.pool,
-  updateBodySchema: poolBodies.update,
-} as const;
 
 /** Response envelope for `POST /api/admin/stock-allocations`. */
 const StockAllocationCreateResponseSchema = v.object({
@@ -172,12 +145,6 @@ export const stockAllocationApi = {
     stockItemId: ["stock_item_id", optionalId],
   },
   serves: { create: true, get: true, list: true },
-} as const;
-
-/** Pool and allocation entries merged into `stockApiResources`. */
-export const stockPoolAndAllocationResources = {
-  "stock-allocations": stockAllocationApi,
-  "stock-pools": stockPoolApi,
 } as const;
 
 export const wireStockAllocation = serializeWire(StockAllocationRowSchema);

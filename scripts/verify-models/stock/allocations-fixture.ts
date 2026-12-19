@@ -10,7 +10,7 @@ import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { attachStockItemAccessory } from "#db/stock/accessories.ts";
-import { activeHoldsQuery } from "#db/stock/hold-reads.ts";
+import { activeHoldRowsQuery } from "#db/stock/hold-reads.ts";
 import { transitionStockItem } from "#db/stock/items.ts";
 import { poolListingLinks, stockPoolWrites } from "#db/stock/pools.ts";
 import {
@@ -23,7 +23,6 @@ import {
   MOVE_KEY,
   type MoveAction,
   prepareBins,
-  storedMoveReceiptTag,
 } from "#scripts/verify-models/stock/allocations-moves.ts";
 import {
   type AllocSlotId,
@@ -179,10 +178,10 @@ export const storedAllocationsSnapshot = async (
       ),
       from(tables.stock_movements)
         .where({ stockItemId: fixture.unitId })
-        .pick("idempotencyKey", "receiptJson"),
+        .pick("idempotencyKey"),
       from(tables.stock_locations).where({ id: fixture.binB2Id }).pick("path"),
       holdHistory(),
-      activeHoldsQuery(today),
+      activeHoldRowsQuery(today),
     ]);
   const allocs = allAllocs.filter(isAllocationActive);
   const keyRow = allAllocs.find((row) => row.idempotencyKey === REPLAY_KEY);
@@ -206,10 +205,9 @@ export const storedAllocationsSnapshot = async (
   const [b1aId, b1bId] = fixture.getB1State();
   const statusById = (id: number): string =>
     allocs.find((row) => row.id === id)?.status ?? "none";
-  const moveReceipt = storedMoveReceiptTag(
-    moveRows.find((row) => row.idempotencyKey === MOVE_KEY)?.receiptJson,
-    fixture.locTag,
-  );
+  const moveKey = moveRows.some((row) => row.idempotencyKey === MOVE_KEY)
+    ? "b2"
+    : "none";
   const reviewed = allAllocs.find((row) => row.idempotencyKey === REVIEWED_KEY);
   const peg = requireValue(
     items.find((row) => row.id === fixture.pegId),
@@ -249,7 +247,7 @@ export const storedAllocationsSnapshot = async (
       Day: today,
       KeyInit: keyRow?.initialStatus ?? "none",
       LossReview: fixture.loss.affected(),
-      MoveReceipt: moveReceipt,
+      MoveKey: moveKey,
       Peg: pegAllocation?.status ?? "none",
       PegStatus: peg.status,
       PlanKey: planRows.length === 0 ? "none" : "approved",

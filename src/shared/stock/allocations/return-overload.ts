@@ -58,8 +58,8 @@ export const findReturnLocationOverloads = (input: {
     input.locations,
     input.itemsAfter,
     input.links,
-    input.checkedOutAfter,
     targetIds,
+    input.checkedOutAfter,
   );
   const beforeItems = input.itemsAfter.map((item) =>
     input.returnedUnitIds.has(item.id)
@@ -84,8 +84,8 @@ export const findReturnLocationOverloads = (input: {
     input.locations,
     beforeItems,
     input.links,
-    beforeCheckedOut,
     targetIds,
+    beforeCheckedOut,
   );
   return mapNotNullish((locationId: number): ReturnLocationOverload | null => {
     const before = requiredMapValue(beforeCaps, locationId);

@@ -1,16 +1,14 @@
 /** Primary-read loaders for the manual-hold transfer confirmation screen. */
 
 import { pick } from "@std/collections/pick";
+import { customerBookingRows } from "#db/attendees/booking-lines.ts";
 import { readBatchPrimary } from "#db/read.ts";
 import { desc, equal, greaterThan } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { NodeOf } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import {
-  bookingLineBaseSelect,
-  customerBookingRows,
-} from "#db/stock/allocations/guards.ts";
+import { bookingLineBaseSelect } from "#db/stock/allocations/guards.ts";
 import { decryptAttendeeRows } from "#db/stock/allocations/reads.ts";
 import { HOLD_COLUMNS, liveHoldRows } from "#db/stock/hold-reads.ts";
 import { itemsAtLocations } from "#db/stock/listing-links.ts";

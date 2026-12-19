@@ -174,7 +174,7 @@ export const sectionedFields = (
 ): JSX.Element => groupedRecordFields(fields, sectionOf, values);
 
 /** The revision that the page read, as a form sends it back. */
-const RevisionInput = ({ revision }: { revision: number | string }) => (
+export const RevisionInput = ({ revision }: { revision: number | string }) => (
   <input name={REVISION_FIELD} type="hidden" value={revision} />
 );
 
@@ -214,7 +214,6 @@ type StatusPanelProps =
   | { kind: "location"; row: StatusRow<StockLocationStatus> };
 
 const STATUS_PANEL = {
-  item: { route: "stockItemStatus" },
   location: {
     eventsFrom: STOCK_SYSTEM.machines.location.eventsFrom,
     route: "stockLocationStatus",
@@ -227,7 +226,8 @@ const STATUS_PANEL = {
 export const StatusPanel = (props: StatusPanelProps): JSX.Element => {
   const { kind, row } = props;
   if (isReadOnly()) return new SafeHtml("");
-  const route = STATUS_PANEL[kind].route;
+  const route =
+    props.kind === "item" ? "stockItemStatus" : STATUS_PANEL.location.route;
   const events: readonly string[] =
     props.kind === "item"
       ? props.allowedEvents

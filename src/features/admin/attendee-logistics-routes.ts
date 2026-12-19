@@ -17,16 +17,13 @@ import {
   type LogisticsFormErrors,
   type LogisticsFormValues,
   parseLogisticsPlan,
-  withSubmittedPlan,
 } from "#routes/admin/attendee-logistics.ts";
-import {
-  buildLogisticsTabData,
-  storedFormLines,
-} from "#routes/admin/attendee-logistics-tab.ts";
+import { buildLogisticsTabData } from "#routes/admin/attendee-logistics-tab.ts";
 import { attendeePage } from "#routes/admin/attendee-page.ts";
 import {
   type LoadedAttendee,
   loadAttendeeForEdit,
+  storedFormLines,
 } from "#routes/admin/attendee-page-data.ts";
 import { attendeeFormPost } from "#routes/admin/attendees-route-helpers.ts";
 import type { AuthSession } from "#routes/auth.ts";
@@ -53,20 +50,10 @@ const renderSubmittedLogistics = (
   errors: LogisticsFormErrors,
 ): Promise<Response> =>
   attendeePage.renderPage(session, attendeeId, "logistics", {
-    panel: async (entity) => {
-      const data = await buildLogisticsTabData(entity, values, errors);
-      const logistics =
-        data.logistics &&
-        withSubmittedPlan(
-          data.logistics,
-          parseLogisticsPlan(
-            form,
-            await storedFormLines(entity),
-            idSet(data.logistics.agents),
-          ),
-        );
-      return AttendeeLogisticsPanel({ data: { ...data, logistics } });
-    },
+    panel: async (entity) =>
+      AttendeeLogisticsPanel({
+        data: await buildLogisticsTabData(entity, values, errors, form),
+      }),
     status: 400,
   });
 

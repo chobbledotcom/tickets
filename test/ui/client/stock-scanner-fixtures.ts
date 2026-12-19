@@ -3,7 +3,7 @@
 import { encode } from "uqr";
 import { STOCK_SCANNER_WORDS } from "#shared/stock/scanner.ts";
 import type { FetchResponder } from "#test-utils/fetch-stub.ts";
-import { fireEvent } from "#test-utils/happy-dom.ts";
+import { type DomInstaller, fireEvent } from "#test-utils/happy-dom.ts";
 
 /** The labels that the tests read. Every other word shows its own name. */
 const LABELS: Record<string, string> = {
@@ -59,36 +59,6 @@ export const SCAN_EXTRA = {
   status: "available",
 };
 
-export const SCAN_PARTIAL = {
-  ...SCAN_SPK,
-  code: "PART-1",
-  id: 20,
-  name: "Cables",
-};
-
-export const SCAN_OVERFLOW = {
-  ...SCAN_SPK,
-  code: "OVF-1",
-  id: 21,
-  name: "Big kit",
-  status: "checked_out",
-};
-
-export const TRANSITION_RESPONSE = (replayed: boolean) => ({
-  item: {
-    id: 10,
-    location_id: 1,
-    name: "Speaker",
-    quantity: 1,
-    revision: 3,
-    sku: "SPK-1",
-    status: "checked_out",
-    tracking_mode: "unit",
-    weight_g: 500,
-  },
-  replayed,
-});
-
 export const makeQrImage = (text: string): ImageData => {
   const modules = encode(text, { border: 2 }).data;
   const scale = 4;
@@ -105,8 +75,8 @@ export const makeQrImage = (text: string): ImageData => {
 };
 
 export const CAP = (
-  overloaded: boolean,
-  maxWeight: number | null,
+  overloaded = false,
+  maxWeight: number | null = 1000,
   maxVolume: number | null = 500,
 ) => ({
   footprint_cm2: {
@@ -208,81 +178,14 @@ export const ITEM_INSPECT = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-export const PARTIAL_BLOCKED_INSPECT = () => {
-  const base = ITEM_INSPECT();
-  return {
-    ...base,
-    checked_out_quantity: 3,
-    item: {
-      ...base.item,
-      id: 20,
-      name: "Cables",
-      quantity: 5,
-      sku: "PART-1",
-      tracking_mode: "bulk",
-    },
-    kit_summary: {
-      ...base.kit_summary,
-      readiness: {
-        ...base.kit_summary.readiness,
-        blocking: [
-          {
-            available_quantity: 0,
-            item_id: 9,
-            name: "Cable",
-            reason: "status",
-            required_quantity: 1,
-            sku: "CAB-1",
-            status: "missing",
-          },
-          {
-            available_quantity: 2,
-            item_id: 11,
-            name: "XLR",
-            reason: "short_quantity",
-            required_quantity: 4,
-            sku: "XLR-1",
-            status: "available",
-          },
-        ],
-        kind: "incomplete",
-        ready: 0,
-        total: 2,
-      },
-    },
-  };
-};
-
-export const OVERFLOW_OUT_INSPECT = () => {
-  const base = ITEM_INSPECT();
-  return {
-    ...base,
-    checked_out_quantity: 1,
-    item: {
-      ...base.item,
-      id: 21,
-      name: "Big kit",
-      sku: "OVF-1",
-      status: "checked_out",
-    },
-    kit_summary: {
-      ...base.kit_summary,
-      readiness: {
-        ...base.kit_summary.readiness,
-        kind: "quantity_overflow",
-      },
-    },
-  };
-};
-
-export const LOC_INSPECT = () => ({
+export const LOC_INSPECT = (id = 2, path = "B2") => ({
   allowed_events: ["mark_full", "retire"],
   capacity: CAP(false, 1000),
   expected_items: [
     {
       id: 10,
-      location_id: 2,
-      location_path: "B2",
+      location_id: id,
+      location_path: path,
       name: "Speaker",
       quantity: 1,
       revision: 2,
@@ -291,8 +194,8 @@ export const LOC_INSPECT = () => ({
     },
     {
       id: 11,
-      location_id: 2,
-      location_path: "B2",
+      location_id: id,
+      location_path: path,
       name: "Mic",
       quantity: 1,
       revision: 1,
@@ -304,26 +207,26 @@ export const LOC_INSPECT = () => ({
   location: {
     attribute_option_ids: [],
     capacity: CAP(false, 1000),
-    code: "B2",
-    id: 2,
+    code: path,
+    id,
     inner_height_mm: null,
     inner_length_mm: null,
     inner_width_mm: null,
     kind: "bin",
     max_volume_cm3: 500,
     max_weight_g: 1000,
-    name: "Bin B2",
+    name: `Bin ${path}`,
     notes: "",
     parent_id: null,
     parent_path: "",
-    path: "B2",
+    path,
     revision: 1,
     scan_token: "2234567890123456789012",
     status: "active",
   },
 });
 
-export const pageHtml = (initialQuery: string, canEdit = true): string => `
+const pageHtml = (initialQuery: string, canEdit: boolean): string => `
   <meta name="csrf-token" content="csrf-123" />
   <div id="stock-scanner-root"
        data-can-edit="${canEdit ? "true" : "false"}"
@@ -364,6 +267,18 @@ export const pageHtml = (initialQuery: string, canEdit = true): string => `
     </div>
   </div>
 `;
+
+/** Import before the page exists so each test starts the scanner once. */
+export const openStockScanner = async (
+  dom: DomInstaller,
+  initialQuery = "",
+  canEdit = true,
+): Promise<void> => {
+  dom.installDom("");
+  const { initStockScanner } = await import("#src/ui/client/stock-scanner.ts");
+  dom.installDom(pageHtml(initialQuery, canEdit));
+  initStockScanner();
+};
 
 export const drain = async (): Promise<void> => {
   for (const _hop of Array.from({ length: 30 })) await Promise.resolve();

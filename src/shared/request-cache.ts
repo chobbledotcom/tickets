@@ -23,6 +23,8 @@ const cacheMap = (): CacheMap | undefined =>
 
 interface RequestCollectionCache<T> extends CollectionCache<T> {
   invalidate: (cause?: CacheInvalidation) => void;
+  /** A batch that fills this cache must respect its post-write window. */
+  needsPrimary: () => boolean;
   /** Hand this request's cache an answer already read by a batched query, so
    * `getAll` serves it instead of querying. Outside a request there is nowhere
    * to keep it, so the next `getAll` reads for itself. */
@@ -107,6 +109,7 @@ export const requestCache = <T>(
 
     invalidate: slot.invalidate,
 
+    needsPrimary: slot.primaryRefill.needsPrimary,
     prime: (items: T[]): void => slot.write(items),
 
     size: (): number => {
@@ -120,7 +123,14 @@ export const requestCache = <T>(
 export type BatchLookup<T> = (ids: number[]) => Promise<Map<number, T>>;
 
 /** A per-request memo for lookups that arrive in batches. */
-export interface RequestBatchCache<T> {
+interface RequestBatchCache<T> {
+  /** Read a second result in the same trip as a known set of entries. */
+  fillWith: <Result>(
+    ids: readonly number[],
+    load: (
+      missing: number[],
+    ) => Promise<{ entries: Map<number, T>; result: Result }>,
+  ) => Promise<Result>;
   /** The value for every id asked for. Only the ids this request has not
    * looked up yet reach `fetchMany`. */
   getMany: (ids: readonly number[]) => Promise<Map<number, T>>;
@@ -156,10 +166,8 @@ export const requestBatchCache = <T>(
   const rememberMissing = (
     values: Map<number, Promise<T>>,
     missing: number[],
+    answerFor: (id: number) => Promise<T>,
   ): void => {
-    const fetched = slot.primaryRefill.fetch(() => fetchMany(missing));
-    const answerFor = async (id: number): Promise<T> =>
-      requiredMapValue(await fetched, id);
     for (const id of missing) {
       const value = answerFor(id);
       // A failed fetch must not stay remembered, or it wedges the rest of the
@@ -176,13 +184,31 @@ export const requestBatchCache = <T>(
   };
 
   return {
+    fillWith: async (ids, load) => {
+      // Reserve the ids before a parallel part asks for the same links.
+      const values = remembered();
+      const missing = ids.filter((id) => !values?.has(id));
+      const loaded = slot.primaryRefill.fetch(() => load(missing));
+      if (values) {
+        rememberMissing(values, missing, async (id) =>
+          requiredMapValue((await loaded).entries, id),
+        );
+      }
+      return (await loaded).result;
+    },
+
     getMany: async (ids) => {
       const wanted = unique([...ids]);
       const values = remembered();
       if (!values) return slot.primaryRefill.fetch(() => fetchMany(wanted));
 
       const missing = wanted.filter((id) => !values.has(id));
-      if (missing.length > 0) rememberMissing(values, missing);
+      if (missing.length > 0) {
+        const fetched = slot.primaryRefill.fetch(() => fetchMany(missing));
+        rememberMissing(values, missing, async (id) =>
+          requiredMapValue(await fetched, id),
+        );
+      }
       const answered = await Promise.all(
         wanted.map(
           async (id): Promise<[number, T]> => [

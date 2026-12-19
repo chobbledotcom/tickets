@@ -1,4 +1,4 @@
-import { assertStringIncludes } from "@std/assert";
+import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import {
   browserSeenBy,
@@ -134,12 +134,13 @@ Then(
 Then(
   "the record shows the note about {word} written out",
   function (this: TicketsWorld, who: string): void {
+    const html = recordPage(this).currentHtml;
     // The note is kept as the organiser typed it and shown made-up, so bold
-    // stays bold rather than arriving as raw markup.
-    assertStringIncludes(
-      recordPage(this).currentHtml,
-      `<strong>VIP</strong> ${who}`,
-    );
+    // stays bold rather than arriving as raw markup; the seeded timestamp
+    // formats cleanly rather than falling back to "Never".
+    assertStringIncludes(html, `<strong>VIP</strong> ${who}`);
+    assertStringIncludes(html, "1 Jun 26, 10:00");
+    assert(!html.includes("Never"));
   },
 );
 
@@ -157,7 +158,12 @@ Then(
 Then(
   "the record says they have never been in touch",
   function (this: TicketsWorld): void {
-    expect(recordPage(this).containsText("Never")).toBe(true);
+    const browser = recordPage(this);
+    // Case-sensitive label-anchored check: the page's description always
+    // contains lowercase "never", so a case-insensitive substring check would
+    // pass even if the Last contacted placeholder were removed.
+    assertStringIncludes(browser.pageText, "Last contacted: Never");
+    assert(!browser.currentHtml.includes("Note preview"));
   },
 );
 

@@ -28,6 +28,8 @@ import {
 } from "#test/blackbox/stock/locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";
+import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
+import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
 import { withVirtualBackoff } from "#test-utils/virtual-time.ts";
 
 /* jscpd:ignore-start -- static data, not code */
@@ -293,6 +295,18 @@ describeWithEnv("stock locations over the admin API", { db: true }, () => {
         },
       ]);
       expect(cleared.status).toBe(200);
+    });
+
+    it("reports a bad revision for a location that the replica lacks", async () => {
+      const { api } = await openWarehouse();
+      const bin = await addLocation(api, ["bin", "B1"]);
+      using _replica = aroundDbRead(
+        (sql) => sql.startsWith("SELECT") && sql.includes("stock_locations"),
+        async () => emptyResultSet(),
+      );
+      expect(await api.statusOf("GET", `${PATH}/${bin.id}`)).toBe(404);
+      const bad = await changeLocation(api, bin.id, { revision: 0 });
+      expect(refusalOf(bad)).toEqual([400, NO_REVISION]);
     });
 
     it("refuses a blank field, a body with no revision, and an old or a later revision", async () => {

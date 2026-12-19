@@ -1,12 +1,12 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
-import { hire, SAT } from "#test/blackbox/stock/allocations/helpers.ts";
 import {
   addItem,
   changeItem,
   historyOf,
   itemBody,
+  moveItem,
   savedItem,
   stockRoom,
 } from "#test/blackbox/stock/items.ts";
@@ -50,11 +50,10 @@ describeWithEnv(
   { db: true },
   () => {
     it("rebuilds an upgraded site so its history accepts moves and keeps prior rows", async () => {
-      const room = await hire("Tent hire");
+      const room = await stockRoom();
       const second = await addLocation(room.api, ["bin", "B2"]);
       const tent = await addItem(room.api, itemBody(room));
-      const order = await room.book("Alice", SAT);
-      await room.reserve(order, tent);
+      await moveItem(room.api, tent.id, "report_damaged", tent.revision);
       await downgradeToPreMoveHistory();
 
       await runUpgradeFromRelease(PREVIOUS_RELEASE, MIGRATION_ID);
@@ -69,7 +68,7 @@ describeWithEnv(
       expect(await indexExists("idx_stock_movements_item")).toBe(true);
       expect(await historyOf(room.app, tent.id)).toEqual([
         ["Moved", "B1", "B2"],
-        ["Status changed", "Available", "Reserved"],
+        ["Status changed", "Available", "Damaged"],
         ["Added", "—", "—"],
       ]);
     });

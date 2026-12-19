@@ -137,6 +137,7 @@ export const getAllStockLocations = async (): Promise<
     rows,
     items,
     links,
+    undefined,
     checkedOutMapOf(checkedOut),
   );
   return inTreeOrder(

@@ -31,6 +31,7 @@ import { partition, requiredMapValue, uniqueBy } from "#fp";
 import { isRegistrationClosed } from "#routes/format.ts";
 import type {
   Group,
+  GroupListing,
   GroupWithMembers,
   ItemImageColumns,
   ListingWithCount,
@@ -102,8 +103,10 @@ const activeMembersByGroup: LoadGroupMembers = (groupList) =>
  * one product built from every member, so a hidden member stays in the bundle.
  * A regular group offers a hidden member only when it ticked the group's
  * "Show hidden listings" box. */
-const buyerSeesMember = (group: Group, member: ListingWithCount): boolean =>
-  group.isPackage || group.showHiddenListings || !member.hidden;
+export const buyerSeesMember = (
+  group: Group,
+  member: ListingWithCount,
+): boolean => group.isPackage || group.showHiddenListings || !member.hidden;
 
 /** Each group's active members as its public booking page shows them. */
 const publicMembersByGroup: LoadGroupMembers = async (groupList) => {
@@ -147,11 +150,13 @@ const NO_BLOCKED_MEMBERS: ReadonlySet<number> = new Set();
 const bookablePackageIds = async (
   packages: readonly Group[],
   membersByGroup: MembersByGroup,
+  pricesByGroup?: ReadonlyMap<number, GroupListing[]>,
 ): Promise<number[]> => {
   if (packages.length === 0) return [];
   const packageMembers = uniqueMembersFor(packages, membersByGroup);
   const [rowsByGroup, childLinks] = await Promise.all([
-    getGroupPackagePricesByGroupIds(packages.map((group) => group.id)),
+    pricesByGroup ??
+      getGroupPackagePricesByGroupIds(packages.map((group) => group.id)),
     hydrateListingLinks(
       listingChildren,
       packageMembers.map((member) => member.id),
@@ -241,6 +246,7 @@ const GATE_BLOCKS_SOLD_OUT_PARENTS: Record<GroupGate, boolean> = {
  *  caller already computed over a superset of the ids it asks about. */
 type DecisionInputs = {
   gate: GroupGate;
+  pricesByGroup?: ReadonlyMap<number, GroupListing[]> | undefined;
   shared?: Promise<DiscoveryClassification> | undefined;
 };
 
@@ -273,7 +279,7 @@ const decideGroupIds = async (
   const regularMembers = uniqueMembersFor(regular, membersByGroup);
   const [blockedIds, packageIds] = await Promise.all([
     blockedRegularMemberIds(regularMembers, inputs),
-    bookablePackageIds(packages, membersByGroup),
+    bookablePackageIds(packages, membersByGroup, inputs.pricesByGroup),
   ]);
   const regularIds = regular
     .filter((group) =>
@@ -289,9 +295,11 @@ const decideGroupIds = async (
 export const groupBookable = async (
   group: Group,
   members: readonly ListingWithCount[],
+  pricesByGroup?: ReadonlyMap<number, GroupListing[]>,
 ): Promise<boolean> => {
   const ids = await decideGroupIds([group], new Map([[group.id, members]]), {
     gate: "bookable",
+    pricesByGroup,
   });
   return ids.has(group.id);
 };
@@ -358,33 +366,25 @@ type DecidedGroupsAndClassification = {
   groups: GroupWithMembers[];
 };
 
-/** What a catalog surface gives the shared decision: its member rule and its
- *  own listings. */
-type SurfaceInputs = {
-  gate: GroupGate;
-  listings: Promise<readonly ListingWithCount[]>;
-};
-
-/** The decided groups of one catalog surface, with the discovery
- *  classification its cards and feeds also read. Every buyer-visible member
- *  and the surface's own listings are classified together once. Every
- *  consumer tests only its own ids. One superset classification then
- *  answers the group gate, the listing cards, and the feeds. No surface
- *  repeats the child gate, the membership read, or the capacity read. */
-export const decidePublicGroupsAndClassification = async (
-  candidates: readonly Group[],
-  { gate, listings }: SurfaceInputs,
-): Promise<DecidedGroupsAndClassification> => {
+/** Classify the page's listings and all visible group members once.
+ * The group decision, cards and feeds each use their own subset. */
+export const decidePublicGroupsAndClassification = async ({
+  candidates,
+  listings,
+}: {
+  candidates: readonly Group[];
+  listings: readonly ListingWithCount[];
+}): Promise<DecidedGroupsAndClassification> => {
   const { membersByGroup, visibleGroups } =
     await publicGroupMembers(candidates);
   const shared = classifyForDiscovery(
     uniqueBy((listing: ListingWithCount) => listing.id)([
       ...uniqueMembersFor(visibleGroups, membersByGroup),
-      ...(await listings),
+      ...listings,
     ]),
   );
   const ids = await decideGroupIds(visibleGroups, membersByGroup, {
-    gate,
+    gate: "bookable",
     shared,
   });
   return {
@@ -403,10 +403,7 @@ export const loadBookableGroupsAndClassification = async (
     groups.getAll(),
     listingsLoad,
   ]);
-  return decidePublicGroupsAndClassification(candidates, {
-    gate: "bookable",
-    listings: Promise.resolve(listings),
-  });
+  return decidePublicGroupsAndClassification({ candidates, listings });
 };
 
 /** Packages a public surface can advertise as first-class products. */

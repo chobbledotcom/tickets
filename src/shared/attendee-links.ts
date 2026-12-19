@@ -6,10 +6,7 @@ export type AttendeeLinkTarget = {
   kind: string | null | undefined;
 };
 
-/** The bounded lookups that a link back to an attendee or a service event
- *  needs. One holds the decrypted name to show. The other holds the kind that
- *  picks the detail page. Both come from the same row, so an id in one is in
- *  the other unless the row was deleted between the two reads. */
+/** The name and kind of each attendee or service event that still exists. */
 export type AttendeeLinkRefs = {
   kinds: Map<number, string>;
   names: Map<number, string>;

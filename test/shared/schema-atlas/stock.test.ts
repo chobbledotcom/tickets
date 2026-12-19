@@ -7,6 +7,8 @@ import { SCHEMA_ATLAS_MACHINES } from "#shared/schema-atlas/index.ts";
 import { stockItemAtlas } from "#shared/schema-atlas/stock-item.ts";
 import { stockLocationAtlas } from "#shared/schema-atlas/stock-location.ts";
 import type { AtlasMachine } from "#shared/schema-atlas/types.ts";
+import { allowedItemEventsWithAllocations } from "#shared/stock/items.ts";
+import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 /** Each location status as the map draws it: its place, whether new stock
@@ -25,7 +27,7 @@ const LOCATIONS = [
  *  lead out. */
 const ITEMS = [
   ["available", 140, 280, "yes", "no", "no", 6],
-  ["reserved", 420, 60, "yes", "no", "no", 5],
+  ["reserved", 420, 60, "yes", "no", "no", 3],
   ["checked_out", 420, 220, "no", "no", "no", 4],
   ["in_transit", 420, 400, "no", "no", "no", 3],
   ["maintenance", 700, 100, "yes", "yes", "no", 4],
@@ -55,6 +57,17 @@ const MACHINES: readonly (readonly [
   ],
 ];
 /* jscpd:ignore-end */
+
+it("draws only the moves of an available item on hold from Reserved", () => {
+  const reserved = stockItemAtlas.states.find(({ id }) => id === "reserved");
+  expect(reserved?.edges).toEqual(
+    allowedItemEventsWithAllocations("available", "reserved").map((event) => ({
+      actor: "owner",
+      labelKey: `schema.stock_items.edge.${event}`,
+      to: STOCK_ITEM_MACHINE.moveOrRefusal("available", event),
+    })),
+  );
+});
 
 for (const [atlas, id, drawn, facts] of MACHINES) {
   describe(`${id} atlas`, () => {

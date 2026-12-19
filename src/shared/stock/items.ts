@@ -31,7 +31,7 @@ import {
 } from "#shared/stock/status-machine.ts";
 
 /** Why the rules refuse a save. */
-type StockItemRuleFailure =
+export type StockItemRuleFailure =
   | "accessory_quantity_unit"
   | "has_active_allocations"
   | "listing_quantity_unit"
@@ -45,6 +45,7 @@ type StockItemRuleFailure =
 /** Why a save writes nothing. */
 export type StockItemSaveFailure =
   | StockItemRuleFailure
+  | "has_hold"
   | "notFound"
   | "sku_taken"
   | "stale";
@@ -53,6 +54,7 @@ export type StockItemSaveFailure =
 export type StockItemTransitionFailure =
   | StatusTransitionFailure
   | "has_active_allocations"
+  | "has_hold"
   | "has_kit_links"
   | "has_listing_links"
   | "idempotency_conflict";
@@ -77,6 +79,7 @@ export const STOCK_ITEM_FAILURE_STATUS = {
   ...SHARED_STOCK_FAILURE_STATUS,
   accessory_quantity_unit: 400,
   has_active_allocations: 409,
+  has_hold: 409,
   has_kit_links: 409,
   has_listing_links: 409,
   idempotency_conflict: 409,
@@ -98,12 +101,12 @@ export const STOCK_ITEM_FAILURE_STATUS = {
  *  item has the start status. */
 export type StockItemFacts = {
   readonly activeAllocationCount?: number | undefined;
-  readonly checkedOutQuantity?: number;
+  readonly checkedOutQuantity?: number | undefined;
   readonly hasMultiUnitAccessoryLink: boolean;
   readonly hasMultiUnitListingLink: boolean;
   readonly location: (StockLocationState & { readonly id: number }) | null;
   readonly peakAllocatedQuantity?: number | undefined;
-  readonly poolMissing?: boolean | undefined;
+  readonly poolMissing: boolean;
   readonly quantity: number;
   readonly status: StockItemStatus;
   readonly storedLocationId: number | null;
@@ -111,6 +114,8 @@ export type StockItemFacts = {
   readonly storedTrackingMode?: TrackingMode | null | undefined;
   readonly trackingMode: TrackingMode;
 };
+
+export const itemIsMovable = STOCK_ITEM_MACHINE.where((node) => node.movable);
 
 export const canMoveStock = (
   item: {
@@ -181,7 +186,7 @@ const trackingModeRefusalOrNull = (
 export const stockItemRefusalOrNull = (
   facts: StockItemFacts,
 ): StockItemRuleFailure | null => {
-  if (facts.poolMissing === true) return "pool_missing";
+  if (facts.poolMissing) return "pool_missing";
   const modeRefusal = trackingModeRefusalOrNull(facts);
   if (modeRefusal !== null) return modeRefusal;
   if (
@@ -243,8 +248,9 @@ export const allowedItemEventsWithAllocations = (
 
 /** The values of a save that have a default. A JSON create can leave each
  *  one out. */
-type StockItemDefaulted = {
+export type StockItemDefaulted = {
   readonly itemKind?: string | undefined;
+  readonly poolId?: number | null | undefined;
   readonly quantity?: number | undefined;
   readonly trackingMode?: string | undefined;
 };
@@ -256,6 +262,7 @@ export const stockItemValues = (input: StockItemDefaulted) => ({
     StockItemKindSchema,
     input.itemKind ?? STOCK_ITEM_DEFAULTS.itemKind,
   ),
+  poolId: input.poolId ?? null,
   quantity: input.quantity ?? STOCK_ITEM_DEFAULTS.quantity,
   trackingMode: v.parse(
     TrackingModeSchema,
@@ -284,7 +291,6 @@ export type SavedMovement = {
   readonly fromStatus: StockItemStatus | null;
   readonly idempotencyKey?: string | null | undefined;
   readonly kind: StockMovementKind;
-  readonly receiptJson?: string | null | undefined;
   readonly toLocationId: number | null;
 };
 

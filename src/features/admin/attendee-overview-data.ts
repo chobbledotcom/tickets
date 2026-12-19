@@ -2,8 +2,8 @@
  * Batched loader for the Attendee Overview tab and its banner.
  *
  * Round trip 2 loads activity, notes, statuses, answers, parent links,
- * contacts, and built-site claims in one `queryBatch`. Round trip 3 runs only
- * when previous bookings exist.
+ * contacts, and built-site claims in one `queryBatch`. Previous bookings,
+ * note images and answer labels can each need another read.
  */
 
 import {
@@ -45,6 +45,7 @@ import {
   type ActiveBookingAllocation,
   attendeeActiveAllocationsQuery,
 } from "#db/stock/allocations/reads.ts";
+import { partition } from "#fp";
 import {
   buildLineAnswerRows,
   type KeyedLineAnswerRow,
@@ -140,12 +141,10 @@ const fetchOverviewBatchRows = async (
   };
 };
 
-/** Load all Overview and Banner data for one already-loaded attendee in 1–2
- * batched round trips (2 only when previous bookings exist). */
 export const loadAttendeeOverviewBatch = async (
   entity: LoadedAttendee,
 ): Promise<AttendeeOverviewBundle> => {
-  const { attendee, bookedListings } = entity;
+  const { attendee } = entity;
   const [hashes, privateKey] = await Promise.all([
     contactHashesForAttendee(attendee),
     requireRequestPrivateKey(),
@@ -161,44 +160,34 @@ export const loadAttendeeOverviewBatch = async (
   const contactRowsByHash = new Map(
     fetched.contactRows.map((row) => [row.contactHash, row]),
   );
-  const knownListingNames = bookedListingNames(bookedListings);
   const keyReader = () => Promise.resolve(privateKey);
-
-  const openNotesWithImages = async (): Promise<SystemNote[]> => {
+  const notesWithImages = async () => {
     const notes = await openNotes(fetched.noteRows, privateKey);
     await addNoteImageUrls(notes);
     return notes;
   };
-  const openAndBuildLineAnswers = async () => {
-    const allLineAnswers = await openBookedLineAnswers(
-      fetched.lineRows,
-      keyReader,
+  const overviewAnswers = async () => {
+    const answers = await openBookedLineAnswers(fetched.lineRows, keyReader);
+    // Resolve each package and listing name once across both answer lists.
+    const rows = await buildLineAnswerRows(
+      answers,
+      bookedListingNames(entity.bookedListings),
     );
-    const [lineAnswers, hiddenAnswers] = await Promise.all([
-      buildLineAnswerRows(
-        allLineAnswers.filter((answer) => !answer.hidden),
-        knownListingNames,
-      ),
-      buildLineAnswerRows(
-        allLineAnswers.filter((answer) => answer.hidden),
-        knownListingNames,
-      ),
-    ]);
-    return { hiddenAnswers, lineAnswers };
+    return partition((row: KeyedLineAnswerRow) => row.hidden)(rows);
   };
 
   const [
     activity,
     notes,
     atBooking,
-    { hiddenAnswers, lineAnswers },
+    [hiddenAnswers, lineAnswers],
     contactRecords,
     pastOrders,
   ] = await Promise.all([
     decryptLogRows(fetched.activityRows),
-    openNotesWithImages(),
+    notesWithImages(),
     openBookedAnswers(fetched.bookedRows, keyReader),
-    openAndBuildLineAnswers(),
+    overviewAnswers(),
     decodeContactRecordsFromRows(hashes, contactRowsByHash, privateKey),
     loadPreviousBookingsFromRows(
       attendee.ticket_token,

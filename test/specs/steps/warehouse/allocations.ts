@@ -34,14 +34,6 @@ import {
 } from "#test-utils/test-browser/pressing.ts";
 
 Given(
-  "the owner creates a stock pool named {string}",
-  async function (this: TicketsWorld, name: string) {
-    const browser = await openWarehouse(this, "Pools", "Add pool");
-    await browser.submitForm({ name }, "Create pool");
-  },
-);
-
-Given(
   "the owner adds a daily hire listing named {string}",
   async function (this: TicketsWorld, name: string) {
     await putsOnSaleByTheDay(this, name, {
@@ -172,8 +164,10 @@ When(
   ) {
     const browser = await openCustomerStockTab(this, customerName);
     const match = requireValue(
-      recordRows(browser.page).find(({ cells }) =>
-        cells.some((cell) => cellText(cell).includes(sku)),
+      recordRows(browser.page).find(
+        ({ cells, row }) =>
+          cells.some((cell) => cellText(cell).includes(sku)) &&
+          row.querySelector("form") !== null,
       ),
       `The customer stock page does not show ${sku}`,
     );
@@ -238,8 +232,9 @@ Given(
       t("stock.hold.review"),
     );
     expectIncludesAll(browser.pageText, [
-      t("stock.hold.confirm", { name: heldFor, quantity }),
-      t("stock.hold.ends", { day: formatDateLabel(lastDay) }),
+      heldFor,
+      String(quantity),
+      formatDateLabel(lastDay),
     ]);
     await browser.submitForm({}, t("stock.hold.create"));
     const panel = recordPanel(browser.page, t("stock.hold.heading"));
@@ -257,7 +252,7 @@ Then(
   ) {
     const browser = await openWarehouse(this, item);
     const panel = recordPanel(browser.page, t("stock.hold.heading"));
-    expect(pageText(panel)).toContain(t("stock.hold.totals", { free, held }));
+    expect(pageText(panel)).toContain(`Held ${held} Free ${free}`);
   },
 );
 
@@ -326,12 +321,9 @@ Then(
   ) {
     expect(scenarioBrowser(this).pageText).toContain(accessorySku);
     const browser = await openWarehouse(this, itemName);
-    expect(recordFacts(browser.page).Status).toBe("Available");
+    expect(recordFacts(browser.page).Status).toBe("Reserved");
     const panel = recordPanel(browser.page, t("stock.hold.heading"));
-    expectIncludesAll(pageText(panel), [
-      heldFor,
-      t("stock.hold.totals", { free: 0, held: 1 }),
-    ]);
+    expectIncludesAll(pageText(panel), [heldFor, "Held 1 Free 0"]);
   },
 );
 

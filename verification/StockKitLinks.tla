@@ -5,7 +5,7 @@
 \* parent at a time. A change to one edge must leave every other edge intact.
 EXTENDS Apalache, Integers, ModelRules, StockLinkRules, StockKitLinksData
 
-\* stockKitData in scripts/verify-models/stock-kit-links.ts supplies KitFacts.
+\* stockKitModel in scripts/verify-models/stock/kit-links.ts supplies KitFacts.
 \* It runs attachStockItemAccessory, updateStockItemAccessory and
 \* kitLinkOps.detach. It also runs stockItemWrites.update, transitionStockItem
 \* and deleteStockItem on items A (1), B (2) and C (3).

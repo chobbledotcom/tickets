@@ -1,16 +1,14 @@
 /** Read projection for `/admin/attendees/:attendeeId/stock`. */
 
 import { pick } from "@std/collections/pick";
+import { customerBookingRows } from "#db/attendees/booking-lines.ts";
 import { refundedForBooking, refundedRowOf } from "#db/attendees/select.ts";
 import { readRowsPrimary } from "#db/read.ts";
 import { equal, greaterThan } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import {
-  bookingLineBaseSelect,
-  customerBookingRows,
-} from "#db/stock/allocations/guards.ts";
+import { bookingLineBaseSelect } from "#db/stock/allocations/guards.ts";
 import {
   type OrderStockLine,
   readOrderStock,
@@ -70,6 +68,7 @@ export type ManualHoldCandidate = Pick<
 
 export type AttendeeStockLineView = StockBookingDates &
   OrderStockLine & {
+    readonly bookingRefunded: boolean;
     readonly candidates: readonly BookingPickerCandidate[];
     readonly endAgentName: string | null;
     readonly endDone: boolean;
@@ -236,6 +235,7 @@ export const loadAttendeeStockTabData = async (
         "startTime",
       ]),
       ...stock,
+      bookingRefunded: Boolean(line.refunded),
       candidates,
       endAgentName: agentNameOf(line.endAgentId),
       endDone: line.endDone === 1,

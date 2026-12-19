@@ -1,21 +1,26 @@
 import * as v from "valibot";
-import { ATTRIBUTE_OPTION_LINKS } from "#db/attributes.ts";
-import { queryAll, type TxScope } from "#db/client.ts";
+import { queryAll, resultRows, type TxScope } from "#db/client.ts";
 import {
   type Expr,
   equal,
   equalIf,
+  literal,
   type Operand,
   valued,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
+import { liveHoldRows } from "#db/stock/hold-reads.ts";
 import { map, sortedNumbers } from "#fp";
 import { parseJsonOrNull } from "#shared/read-json.ts";
+import { firstOf } from "#shared/required-value.ts";
 import { okResult } from "#shared/result.ts";
+import { effectiveStockStatus } from "#shared/stock/holds.ts";
 import { STOCK_TARGETS, type StockTargetKind } from "#shared/stock/targets.ts";
+import { todayDateInTz } from "#shared/timezone.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 
 type StockTable<Kind extends StockTargetKind> =
@@ -52,7 +57,39 @@ const optionIdsJson = (kind: StockTargetKind, recordId: Expr<number>) =>
       .select((link) => ({ option_id: link.optionId }))}) AS chosen)`,
   );
 
-/** The stock row and its option IDs are read by one statement. */
+/** A location and an item can have the same id. Only items have holds. */
+export const stockHeld = (kind: StockTargetKind, id: Expr<number>) =>
+  kind === "stock_item"
+    ? liveHoldRows(todayDateInTz(settingsRead.timezone))
+        .where({ stockItemId: id })
+        .exists()
+    : literal(0);
+
+const snapshotFields = (kind: StockTargetKind, id: Expr<number>) => ({
+  held: stockHeld(kind, id),
+  optionsJson: optionIdsJson(kind, id),
+});
+
+type SnapshotFields = {
+  readonly status: string;
+  readonly held: boolean | 0;
+  readonly optionsJson: string;
+};
+type SnapshotRow<Kind extends StockTargetKind> = DecodedRowOf<
+  StockTable<Kind>
+> &
+  SnapshotFields;
+
+const snapshot = <Row>(
+  row: Row,
+  { status, held, optionsJson }: SnapshotFields,
+) => ({
+  ...row,
+  attributeOptionIds: v.parse(OptionIds, parseJsonOrNull(optionsJson)),
+  status: effectiveStockStatus(status, Boolean(held)),
+});
+
+/** Read the stock row, availability and options in one statement. */
 export const readStockSnapshots = async <Kind extends StockTargetKind>(
   kind: Kind,
   id?: number,
@@ -60,27 +97,48 @@ export const readStockSnapshots = async <Kind extends StockTargetKind>(
   const table = tables[STOCK_TARGETS[kind].table];
   const rowOf = (row: Node<StockTable<Kind>>) => row as StockRowNode;
   const rows = await queryAll(
-    typedSql<
-      RowsStatement<DecodedRowOf<StockTable<Kind>> & { optionsJson: string }>
-    >(
+    typedSql<RowsStatement<SnapshotRow<Kind>>>(
       from(table)
         .where((row) => equalIf(rowOf(row).id, id))
         .orderBy((row) => [rowOf(row).id])
         .select((row) => ({
           ...row,
-          optionsJson: optionIdsJson(kind, rowOf(row).id),
+          ...snapshotFields(kind, rowOf(row).id),
         })),
     ),
   );
-  return rows.map(({ optionsJson, ...row }) => ({
-    ...row,
-    attributeOptionIds: v.parse(OptionIds, parseJsonOrNull(optionsJson)),
-  }));
+  return rows.map((stored) => {
+    const { held, optionsJson, ...row } = stored;
+    return snapshot(row, stored);
+  });
 };
 
-/** Attach attribute option IDs to a command row before its write commits.
- *  Skips the read when the row is new or its options were just saved. */
-export const stockSnapshotOn = async <Row extends { readonly id: number }>(
+const readSnapshotFieldsOn = async (
+  tx: TxScope,
+  kind: StockTargetKind,
+  id: number,
+) => {
+  const query = from(tables[STOCK_TARGETS[kind].table])
+    .where({ id })
+    .select((stored) => snapshotFields(kind, stored.id));
+  const [fields] = firstOf(
+    resultRows(await tx.execute(query)),
+    `Missing ${kind} ${id}`,
+  );
+  return fields;
+};
+
+const readHeldOn = async (
+  tx: TxScope,
+  kind: StockTargetKind,
+  id: number,
+): Promise<boolean | 0> => (await readSnapshotFieldsOn(tx, kind, id)).held;
+
+/** Read availability and options before the command commits, skipping the
+ *  option read when the save already sent the selected option ids. */
+export const stockSnapshotOn = async <
+  Row extends { readonly id: number; readonly status: string },
+>(
   tx: TxScope,
   kind: StockTargetKind,
   row: Row,
@@ -89,23 +147,31 @@ export const stockSnapshotOn = async <Row extends { readonly id: number }>(
     readonly optionIds: readonly number[] | undefined;
   },
 ): Promise<Row & { attributeOptionIds: number[] }> => {
-  if (saved?.optionIds !== undefined) {
+  if (
+    saved !== undefined &&
+    (saved.optionIds !== undefined || saved.isCreate)
+  ) {
+    const optionIds =
+      saved.optionIds === undefined
+        ? []
+        : sortedNumbers([...new Set(saved.optionIds)]);
     return {
       ...row,
-      attributeOptionIds: sortedNumbers([...new Set(saved.optionIds)]),
+      attributeOptionIds: optionIds,
+      status: effectiveStockStatus(
+        row.status,
+        Boolean(await readHeldOn(tx, kind, row.id)),
+      ),
     };
   }
-  if (saved?.isCreate) return { ...row, attributeOptionIds: [] };
-  return {
-    ...row,
-    attributeOptionIds: await ATTRIBUTE_OPTION_LINKS[kind].getIds(row.id, tx),
-  };
+  const fields = await readSnapshotFieldsOn(tx, kind, row.id);
+  return snapshot(row, { ...fields, status: row.status });
 };
 
 /** Wrap a saved stock row with its resolved attribute options in an `okResult`. */
 export const savedSnapshotResultOn =
   (kind: StockTargetKind) =>
-  async <Row extends { readonly id: number }>(
+  async <Row extends { readonly id: number; readonly status: string }>(
     tx: TxScope,
     row: Row,
     id: number | null,

@@ -103,12 +103,14 @@ describeWithEnv(
       // migration test. The stock movement locations migration recreates
       // stock_movements to widen its kind CHECK, and it has its own migration
       // test. The stock note-entities migration recreates system_notes to
-      // widen its entity_type CHECK, and it has its own migration test.
+      // widen its entity_type CHECK, and it has its own migration test. The
+      // named hold transfer migration recreates stock_holds to widen its
+      // outcome CHECK, and it has its own migration test.
       const covered = new Set([
         ...additiveMigrations,
         contentRevisionMigration,
       ]);
-      expect(covered.size).toBe(MIGRATIONS.length - 33);
+      expect(covered.size).toBe(MIGRATIONS.length - 34);
     });
 
     it(`restores ${contentRevisionMigration.id} on a database without a revision`, async () => {

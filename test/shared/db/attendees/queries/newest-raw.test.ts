@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { decryptAttendees } from "#db/attendees/pii.ts";
-import { getNewestAttendeesRaw } from "#db/attendees/queries.ts";
+import { newestAttendeesPart } from "#db/attendees/queries.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -10,7 +10,11 @@ import {
 } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 
-describeWithEnv("db > attendees > getNewestAttendeesRaw", { db: true }, () => {
+import { readTestPart } from "#test-utils/record-queries.ts";
+
+const newestRows = (limit: number) => readTestPart(newestAttendeesPart(limit));
+
+describeWithEnv("db > attendees > newest bookings", { db: true }, () => {
   it("returns attendees across listings ordered by newest first", async () => {
     const listing1 = await createTestListing({ maxAttendees: 10 });
     const listing2 = await createTestListing({ maxAttendees: 10 });
@@ -35,7 +39,7 @@ describeWithEnv("db > attendees > getNewestAttendeesRaw", { db: true }, () => {
     );
 
     const privateKey = await getTestPrivateKey();
-    const raw = await getNewestAttendeesRaw(10);
+    const raw = await newestRows(10);
     const attendees = await decryptAttendees(raw, privateKey);
     expect(attendees.length).toBe(3);
     // Newest first
@@ -53,7 +57,7 @@ describeWithEnv("db > attendees > getNewestAttendeesRaw", { db: true }, () => {
       );
     }
 
-    const raw = await getNewestAttendeesRaw(2);
+    const raw = await newestRows(2);
     expect(raw.length).toBe(2);
   });
 
@@ -73,7 +77,7 @@ describeWithEnv("db > attendees > getNewestAttendeesRaw", { db: true }, () => {
     );
 
     // Limit 1 = the newest attendee — BOTH of their lines, nothing of "Old".
-    const raw = await getNewestAttendeesRaw(1);
+    const raw = await newestRows(1);
     expect(raw.map((row) => row.id)).toEqual([multi.id, multi.id]);
     expect(raw.map((row) => row.listing_id).toSorted()).toEqual(
       [listing1.id, listing2.id].toSorted(),
@@ -81,7 +85,7 @@ describeWithEnv("db > attendees > getNewestAttendeesRaw", { db: true }, () => {
   });
 
   it("returns empty array when no attendees", async () => {
-    const raw = await getNewestAttendeesRaw(10);
+    const raw = await newestRows(10);
     expect(raw).toEqual([]);
   });
 });

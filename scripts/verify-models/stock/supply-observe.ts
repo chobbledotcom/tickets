@@ -1,4 +1,4 @@
-/** Pure scenario observation and small-domain enumeration for `StockSupplyConservation`. */
+/** Pure scenario observation and small-domain enumeration for `StockSupplyForecast`. */
 
 import { pick } from "@std/collections/pick";
 import { byId, requiredMapValue, sumOf } from "#fp";
@@ -246,6 +246,7 @@ export const observeScenario = (entry: SupplyScenario): SupplyFact => {
         },
       ],
       [],
+      new Set([SUPPLY_LOCATION.id]),
       checkedOutByItem,
     ),
     SUPPLY_LOCATION.id,

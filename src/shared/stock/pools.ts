@@ -1,7 +1,5 @@
 // effects: pure
-/** Rules and wire shapes of stock pools and pool-to-listing links. A stock
- *  pool groups interchangeable items (such as five identical tents) so a
- *  listing can demand a quantity from the pool without naming one serial. */
+/** A pool counts the stock of its members, not free stock for a date. */
 
 import * as v from "valibot";
 import { sumOf } from "#fp";
@@ -10,53 +8,34 @@ import {
   isStockItemOutOfService,
   isStockItemUsable,
 } from "#shared/stock/machines.ts";
-import {
-  listingLinkRowSchema,
-  PositiveWholeNumber,
-} from "#shared/stock/primitives.ts";
+import { PositiveWholeNumber } from "#shared/stock/primitives.ts";
 
-/** Why a stock pool save writes nothing. */
-export type StockPoolSaveFailure = "name_taken" | "notFound";
-
-/** Why a stock pool delete writes nothing. */
-export type StockPoolDeleteFailure = "notFound" | "pool_in_use";
-
-type StockPoolFailure = StockPoolSaveFailure | StockPoolDeleteFailure;
-
-/* jscpd:ignore-start -- static data, not code */
-/** HTTP status for each stock pool write refusal. */
-export const STOCK_POOL_FAILURE_STATUS = {
-  name_taken: 400,
-  notFound: 404,
-  pool_in_use: 409,
-} as const satisfies Record<StockPoolFailure, number>;
-/* jscpd:ignore-end */
-
-/* jscpd:ignore-start -- static data, not code */
-/** HTTP status for each stock pool listing link refusal. */
-export const STOCK_POOL_LISTING_FAILURE_STATUS = {
-  listing_already_attached: 409,
-  listing_missing: 400,
-  notFound: 404,
-} as const;
-/* jscpd:ignore-end */
-
-/** One stock pool row as the admin API returns it. */
 export const StockPoolRowSchema = v.object({
   id: PositiveWholeNumber,
   name: v.string(),
 });
 export type StockPoolRow = v.InferOutput<typeof StockPoolRowSchema>;
 
-/** One pool-to-listing link as the admin API returns it. */
-export const StockPoolListingRowSchema = listingLinkRowSchema("pool_id");
+export const STOCK_POOL_FAILURE_STATUS = {
+  name_mismatch: 400,
+  name_taken: 400,
+  notFound: 404,
+  pool_in_use: 409,
+} as const;
 
-/** The null group holds standalone items. */
-export const groupItemsByPool = <
-  Item extends { readonly poolId: number | null },
->(
-  items: readonly Item[],
-) => Map.groupBy(items, (item) => item.poolId);
+/** HTTP status for each stock pool listing link refusal. */
+export const STOCK_POOL_LISTING_FAILURE_STATUS = {
+  listing_already_attached: 409,
+  listing_missing: 400,
+  notFound: 404,
+} as const;
+
+/** One pool-to-listing link as the admin API returns it. */
+export const StockPoolListingRowSchema = v.object({
+  listing_id: PositiveWholeNumber,
+  pool_id: PositiveWholeNumber,
+  quantity_required: PositiveWholeNumber,
+});
 
 export type PoolSupplyItem = Pick<
   StockItemCoreFields,
@@ -79,3 +58,10 @@ export const poolSupplyCounts = (
     isStockItemUsable(item) ? item.quantity : 0,
   )(members),
 });
+
+/** The null group holds standalone items. */
+export const groupItemsByPool = <
+  Item extends { readonly poolId: number | null },
+>(
+  items: readonly Item[],
+) => Map.groupBy(items, (item) => item.poolId);

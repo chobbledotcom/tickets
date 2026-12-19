@@ -14,7 +14,7 @@ import { answer } from "./preview/fake-bunny.ts";
 
 const zonePath = "/pullzone/66";
 const getZone = ["GET", zonePath, undefined];
-const ok = { ok: true, value: undefined };
+const ok = { ok: true };
 
 const provider = (body: unknown, status = 200) => {
   const fetchText = spy((_url: string, init: RequestInit) =>
@@ -80,8 +80,10 @@ describe("existing Bunny site cache", () => {
         status,
       );
       expect(await configureSiteCache(bunny.io, 66, "apply")).toEqual({
+        canDeploy: false,
         error,
         ok: false,
+        stage: "read",
       });
       expect(bunny.calls()).toEqual([getZone]);
     });

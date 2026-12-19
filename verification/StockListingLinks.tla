@@ -5,7 +5,7 @@
 \* same tent. A change from one tent to two for X must not also change Y.
 EXTENDS Apalache, Integers, ModelRules, StockLinkRules, StockListingLinksData
 
-\* stockListingData in scripts/verify-models/stock-listing-links.ts supplies
+\* stockListingModel in scripts/verify-models/stock/listing-links.ts supplies
 \* LinkFacts. It runs attachStockItemListing, updateStockItemListing and
 \* listingLinkOps.detach. It also runs stockItemWrites.update,
 \* transitionStockItem, deleteStockItem and performListingDelete.

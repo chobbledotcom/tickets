@@ -29,9 +29,10 @@ import {
 } from "#shared/ledger-scope.ts";
 import { sortByName } from "#shared/name-order.ts";
 import { loadListingsAndGroupNames } from "#shared/sort-listings.ts";
-import { dayStartEpochMs, todayInTz } from "#shared/timezone.ts";
+import { dayStartEpochMs, todayDateInTz } from "#shared/timezone.ts";
 import { isIsoMonth } from "#shared/validation/date.ts";
 import {
+  type DateString,
   isIsoDate,
   parseDateStringOrThrow,
 } from "#shared/validation/date-string.ts";
@@ -83,7 +84,7 @@ const filterRange = (
 
 const buildPickerDates = async (
   tz: string,
-  today: string,
+  today: DateString,
 ): Promise<DatePickerDate[]> =>
   pickerDatesFromBounds(await transferActivityBounds(), today, tz);
 
@@ -174,7 +175,7 @@ export const handleLedgerGet: TypedRouteHandler<"GET /admin/ledger"> = (
       const from = dateParam(params, "from");
       const to = dateParam(params, "to");
       const tz = settingsRead.timezone;
-      const today = todayInTz(tz);
+      const today = todayDateInTz(tz);
       const range = filterRange(from, to, tz);
 
       const [listings, groupNames] = await loadListingsAndGroupNames();

@@ -25,6 +25,9 @@ import { createHiddenPackageGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import type { ListingWithCount } from "#types";
 
+const pageStateOf = async (listing: ListingWithCount) =>
+  listingPublicPageState(listing, await lacksStandalonePublicPage(listing.id));
+
 /** A parent listing with one child, linked. */
 const parentWithChild = async (
   label: string,
@@ -100,16 +103,16 @@ describeWithEnv("booking page guards", { db: true }, () => {
     await updateListing(withdrawn.id, { active: false });
     const { child } = await parentWithChild("State");
 
-    expect(await listingPublicPageState(available)).toBe("available");
+    expect(await pageStateOf(available)).toBe("available");
     expect(
-      await listingPublicPageState(
+      await pageStateOf(
         requireValue(
           await getListingWithCount(withdrawn.id),
           "The withdrawn listing row",
         ),
       ),
     ).toBe("inactive");
-    expect(await listingPublicPageState(child)).toBe("child");
+    expect(await pageStateOf(child)).toBe("child");
   });
 
   it("renders a page for a single active slug", async () => {

@@ -36,7 +36,8 @@ import { stockKitLinks } from "#scripts/model-guides/guides/stock-kit-links.ts";
 import { stockLinkRules } from "#scripts/model-guides/guides/stock-link-rules.ts";
 import { stockListingLinks } from "#scripts/model-guides/guides/stock-listing-links.ts";
 import { stockLocationCommands } from "#scripts/model-guides/guides/stock-locations.ts";
-import { stockSupplyConservation } from "#scripts/model-guides/guides/stock-supply-conservation.ts";
+import { stockSupplyConservation } from "#scripts/model-guides/guides/stock-supply.ts";
+import { stockSupplyForecast } from "#scripts/model-guides/guides/stock-supply-forecast.ts";
 import { subscriptionCancellation } from "#scripts/model-guides/guides/subscriptions-cancellation.ts";
 import {
   subscriptionCheckout,
@@ -80,6 +81,7 @@ const GUIDE_BY_MODULE = {
   StockLocationCommands: stockLocationCommands,
   StockRecordExtras: stockRecordExtras,
   StockSupplyConservation: stockSupplyConservation,
+  StockSupplyForecast: stockSupplyForecast,
   SubscriptionCancellation: subscriptionCancellation,
   SubscriptionCheckout: subscriptionCheckout,
   SubscriptionLifecycle: subscriptionLifecycle,

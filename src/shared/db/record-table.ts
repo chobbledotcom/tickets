@@ -125,12 +125,17 @@ const findRow = findRowWith(readOneRow);
  *  row back uses this, because a replica can lag behind the write. */
 const findRowPrimary = findRowWith(queryOnePrimary);
 
+export const nameRows = (
+  table: TableHandle<TableWithColumn<"name", TableWithId>>,
+  ids: readonly number[],
+) => rowsById(table, ids).pick("id", "name");
+
 /** The name of each row with one of these ids, by id. The read opens only the
  *  name, so a label never loads the whole row. */
 export const namesByIds =
   (table: TableHandle<TableWithColumn<"name", TableWithId>>) =>
   async (ids: readonly number[]): Promise<Map<number, string>> =>
-    fieldById("name")(await readRows(rowsById(table, ids).pick("id", "name")));
+    fieldById("name")(await readRows(nameRows(table, ids)));
 
 /** Every whole row of the table, in id order. */
 export const allRowsById = <Name extends TableWithId>(

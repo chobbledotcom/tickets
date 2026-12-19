@@ -8,7 +8,6 @@ import {
 } from "#scripts/preview/fixtures.ts";
 import { PREVIEW_HIRES } from "#scripts/preview/hires.ts";
 import { warehouseRecordLine } from "#scripts/preview/records.ts";
-import { planStatusTrail, stockLinkLine } from "#scripts/preview/warehouse.ts";
 import {
   PREVIEW_STOCK_ACCESSORIES,
   PREVIEW_STOCK_ATTRIBUTE,
@@ -17,7 +16,12 @@ import {
   PREVIEW_STOCK_LOCATIONS,
   PREVIEW_STOCK_POOL_LISTINGS,
   PREVIEW_STOCK_POOLS,
-} from "#scripts/preview/warehouse-fixtures.ts";
+} from "#scripts/preview/stock-fixtures.ts";
+import {
+  groupLinksBySku,
+  planStatusTrail,
+  stockLinkLine,
+} from "#scripts/preview/warehouse.ts";
 import { serviceExamples } from "#shared/admin-api-example/service-fixtures.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
@@ -134,15 +138,21 @@ export const seedLines = (
           : planStatusTrail(STOCK_SYSTEM.machines.item, events).status,
       ),
     ),
-    ...PREVIEW_STOCK_LISTINGS.map(({ itemSku, listingName }) =>
-      stockLinkLine("Listing link", itemSku, listingName, created),
-    ),
-    ...PREVIEW_STOCK_POOL_LISTINGS.map(({ listingName, poolName }) =>
-      stockLinkLine("Pool link", poolName, listingName, created),
-    ),
-    ...PREVIEW_STOCK_ACCESSORIES.map(({ accessorySku, parentSku }) =>
-      stockLinkLine("Kit link", parentSku, accessorySku, created),
-    ),
+    ...[...groupLinksBySku(PREVIEW_STOCK_LISTINGS, "itemSku").values()]
+      .flat()
+      .map(({ itemSku, listingName }) =>
+        stockLinkLine("Listing link", itemSku, listingName, created),
+      ),
+    ...[...groupLinksBySku(PREVIEW_STOCK_POOL_LISTINGS, "poolName").values()]
+      .flat()
+      .map(({ listingName, poolName }) =>
+        stockLinkLine("Pool link", poolName, listingName, created),
+      ),
+    ...[...groupLinksBySku(PREVIEW_STOCK_ACCESSORIES, "parentSku").values()]
+      .flat()
+      .map(({ accessorySku, parentSku }) =>
+        stockLinkLine("Kit link", parentSku, accessorySku, created),
+      ),
     ...PREVIEW_HIRES.map(({ name }) => `Customer ${name} ${mode}.`),
     ...serviceExamples(2).flatMap(({ event, costs }) => [
       `Service event ${event.name} ${mode}.`,

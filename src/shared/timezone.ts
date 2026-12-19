@@ -70,7 +70,6 @@ export const todayInTz = (tz: string): string => {
   return date;
 };
 
-/** Today's calendar date as a branded `DateString` in the given timezone. */
 export const todayDateInTz = (tz: string): DateString =>
   parseDateStringOrThrow(todayInTz(tz), "the configured timezone's clock");
 

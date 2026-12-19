@@ -1,11 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { t } from "#i18n";
-import { PREVIEW_STOCK_ITEMS } from "#scripts/preview/warehouse-fixtures.ts";
-import {
-  addPool,
-  POOLS_LIST,
-} from "#test/blackbox/stock/allocations/helpers.ts";
+import { PREVIEW_STOCK_ITEMS } from "#scripts/preview/stock-fixtures.ts";
 import {
   addBulkItem,
   addItem,
@@ -16,6 +11,83 @@ import {
 import { describeWithBrowser } from "#test-utils/browser-contract.ts";
 
 describeWithBrowser("the warehouse record sheet", { db: true }, (contract) => {
+  it("places a hold, finds it from another search and releases it", async () => {
+    const room = await stockRoom();
+    const { body } = PREVIEW_STOCK_ITEMS.find(
+      (item) => item.body.sku === "MIC-01",
+    )!;
+    const mic = await addItem(room.api, itemBody(room, body));
+    await contract.withPage(async (page) => {
+      await page.goto(`${LIST}/${mic.id}`);
+      // single-assignment-ignore: Playwright fills a text box, not an array.
+      await page.getByLabel("Held for").fill("Ada");
+      // single-assignment-ignore: Playwright fills a date box, not an array.
+      await page.getByLabel("Last day").fill("2099-01-01");
+      await page.getByRole("button", { name: "Review hold" }).click();
+      expect(await page.getByText("Ada", { exact: true }).isVisible()).toBe(
+        true,
+      );
+      await page.getByRole("button", { name: "Place hold" }).click();
+      const release = page.getByRole("button", { name: "Release hold" });
+      await release.waitFor();
+      const checkout = page.getByRole("button", { name: "Check out" });
+      expect(await checkout.count()).toBe(0);
+      await page.goto(`${LIST}?q=PA-01`);
+      const review = page.getByRole("link", { name: "View reserved stock" });
+      await review.click();
+      expect(
+        await page
+          .getByRole("cell", { exact: true, name: "Reserved" })
+          .isVisible(),
+      ).toBe(true);
+      await page.getByRole("link", { name: body.name }).click();
+      expect(await page.getByText("Ada", { exact: true }).isVisible()).toBe(
+        true,
+      );
+      await release.click();
+      await checkout.waitFor();
+      expect(await release.count()).toBe(0);
+      await page.goto(LIST);
+      await review.click();
+      expect(await page.getByText("No stock is reserved.").isVisible()).toBe(
+        true,
+      );
+    });
+  });
+
+  it("cancels a review and releases only the selected part of a batch", async () => {
+    const room = await stockRoom();
+    const cables = await addBulkItem(room, { quantity: 5 });
+    await contract.withPage(async (page) => {
+      await page.goto(`${LIST}/${cables.id}`);
+      const review = async (name: string, count: string) => {
+        // single-assignment-ignore: Playwright fills form controls.
+        await page.getByLabel("Held for").fill(name);
+        // single-assignment-ignore: Playwright fills form controls.
+        await page.getByRole("spinbutton", { name: "Quantity" }).fill(count);
+        await page.getByRole("button", { name: "Review hold" }).click();
+      };
+      const place = page.getByRole("button", { name: "Place hold" });
+      await review("Pat", "5");
+      await page.getByRole("link", { exact: true, name: "Cancel" }).click();
+      const release = page.getByRole("button", { name: "Release hold" });
+      expect(await release.count()).toBe(0);
+      await review("Ada", "2");
+      await place.click();
+      await review("Ben", "1");
+      await place.click();
+      expect(await release.count()).toBe(2);
+      const recipient = (name: string) => page.getByRole("article", { name });
+      await recipient("Ada")
+        .getByRole("button", { name: "Release hold" })
+        .click();
+      expect(await recipient("Ada").count()).toBe(0);
+      expect(await recipient("Ben").isVisible()).toBe(true);
+      const quantity = page.getByLabel("Quantity", { exact: true });
+      expect(await quantity.getAttribute("max")).toBe("4");
+    });
+  });
+
   it("finds stock by SKU and keeps its location before the work on a phone", async () => {
     const room = await stockRoom();
     const { body } = PREVIEW_STOCK_ITEMS[0];
@@ -23,7 +95,7 @@ describeWithBrowser("the warehouse record sheet", { db: true }, (contract) => {
 
     await contract.withPage(async (page) => {
       await page.setViewportSize({ height: 844, width: 390 });
-      await page.goto("/admin/stock/items");
+      await page.goto(LIST);
       const search = page.getByRole("searchbox");
       // single-assignment-ignore: Playwright fills a text box, not an array.
       await search.fill(body.sku);
@@ -49,73 +121,25 @@ describeWithBrowser("the warehouse record sheet", { db: true }, (contract) => {
           expect(identity.x + identity.width).toBeLessThanOrEqual(work.x + 1);
         }
       }
-    });
-  });
 
-  it("reviews the free quantity and releases only the named hold on a phone", async () => {
-    const room = await stockRoom();
-    const item = await addBulkItem(room, { quantity: 5, sku: "STAGE-LEADS" });
-    await contract.withPage(async (page) => {
       await page.setViewportSize({ height: 844, width: 390 });
-      const path = `${LIST}/${item.id}`;
-      await page.goto(path);
-      const checkFree = (held: number) =>
-        page
-          .getByText(t("stock.hold.totals", { free: 5 - held, held }))
-          .waitFor();
-      const action = (name: string) =>
-        page.getByRole("button", { exact: true, name }).click();
-      await checkFree(0);
-      // single-assignment-ignore: Playwright types the recipient name.
-      await page.getByLabel(t("stock.hold.held_for")).fill("Alice");
-      // single-assignment-ignore: Playwright types the hold quantity.
-      await page.locator("#hold-quantity").fill("2");
-      await action(t("stock.hold.review"));
-      await page.getByText(t("stock.hold.remaining", { count: 3 })).waitFor();
+      await rail.getByRole("link", { name: room.bin.path }).click();
+      await page.getByRole("link", { name: "View stock here" }).click();
+      const quantity = page.locator('select[name="quantity"]');
+      expect(await quantity.inputValue()).toBe("on_hand");
+      expect(await page.getByRole("cell", { name: body.sku }).isVisible()).toBe(
+        true,
+      );
+      await page.getByRole("checkbox", { name: "Checked out" }).check();
+      await page.getByRole("button", { exact: true, name: "Filter" }).click();
+      expect(await quantity.inputValue()).toBe("on_hand");
+      expect(await page.getByRole("cell", { name: body.sku }).count()).toBe(0);
+      const bad = await page.goto("/admin/stock/items?quantity=invalid-stock");
+      expect(bad?.status()).toBe(400);
+      expect(await page.getByText(/invalid-stock/).isVisible()).toBe(true);
       expect(
-        await page
-          .getByText(t("stock.hold.confirm", { name: "Alice", quantity: 2 }))
-          .isVisible(),
-      ).toBe(true);
-      await action(t("stock.hold.create"));
-      await checkFree(2);
-      await page.reload();
-      await checkFree(2);
-      await page
-        .locator("details")
-        .filter({ hasText: "Alice" })
-        .locator("summary")
-        .click();
-      await action(t("stock.hold.release"));
-      await checkFree(0);
-      await page.reload();
-      expect(await page.getByText("Alice").count()).toBe(0);
-      await checkFree(0);
-    });
-  });
-
-  it("keeps long pool names and location actions within the phone screen", async () => {
-    const room = await stockRoom();
-    const pool = await addPool(room.api, "MainStageEquipment".repeat(3));
-    const item = await addItem(room.api, itemBody(room, { pool_id: pool.id }));
-    await contract.withPage(async (page) => {
-      await page.setViewportSize({ height: 844, width: 390 });
-      await page.goto(`${POOLS_LIST}/${pool.id}`);
-      const summary = page.locator(".record-sheet-sidebar");
-      expect(await summary.innerText()).toContain(pool.name);
-      expect(await summary.innerText()).toMatch(/Usable stock\s+1/i);
-      const fits = () =>
-        page
-          .locator("html")
-          .evaluate((root) => root.scrollWidth <= root.clientWidth);
-      expect(await fits()).toBe(true);
-      await page.getByRole("link", { exact: true, name: item.name }).click();
-      expect(await fits()).toBe(true);
-      await summary.getByRole("link", { name: room.bin.path }).click();
-      expect(await fits()).toBe(true);
-      await summary.getByRole("link", { name: "View stock here" }).click();
-      const result = page.getByRole("link", { exact: true, name: item.name });
-      expect(await result.isVisible()).toBe(true);
+        await page.getByRole("link", { name: "Print labels" }).count(),
+      ).toBe(0);
     });
   });
 });

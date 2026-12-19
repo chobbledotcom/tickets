@@ -1,4 +1,4 @@
-/** Static scenario fixtures for `StockSupplyConservation`. */
+/** Static scenario fixtures for `StockSupplyForecast`. */
 
 import { addDays } from "#shared/dates.ts";
 import type { StockKitLink } from "#shared/stock/calculators.ts";

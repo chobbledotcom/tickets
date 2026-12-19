@@ -13,8 +13,12 @@ import type { StockMeasureItem } from "#shared/stock/calculators.ts";
 import {
   type KitReadinessKind,
   KitReadinessKindSchema,
+  showStockAvailability,
 } from "#shared/stock/kit-rollup.ts";
-import type { StockItemStatus } from "#shared/stock/machines.ts";
+import {
+  isStockItemOnHand,
+  type StockItemStatus,
+} from "#shared/stock/machines.ts";
 import {
   type StockItemKind,
   StockItemKindSchema,
@@ -66,53 +70,19 @@ export const EMPTY_STOCK_FILTERS: StockItemFilterState = {
   trackingMode: null,
 };
 
-type PicklistFilter = {
-  readonly key:
-    | "itemKind"
-    | "kitState"
-    | "measured"
-    | "trackingMode"
-    | "quantity";
-  readonly param: string;
-  readonly prefix: string;
-  readonly schema: v.PicklistSchema<readonly [string, ...string[]], undefined>;
-};
-
-/** Single-choice picklist filters shared by query writing and the filter bar. */
-/* jscpd:ignore-start -- static data, not code */
+/** The state key, URL parameter, label prefix and choices of each filter. */
 export const STOCK_PICKLIST_FILTERS = [
-  {
-    key: "quantity",
-    param: "quantity",
-    prefix: "stock.metrics",
-    schema: StockQuantityFilterSchema,
-  },
-  {
-    key: "itemKind",
-    param: "item_kind",
-    prefix: "stock.item_kind",
-    schema: StockItemKindSchema,
-  },
-  {
-    key: "trackingMode",
-    param: "tracking_mode",
-    prefix: "stock.tracking_mode",
-    schema: TrackingModeSchema,
-  },
-  {
-    key: "kitState",
-    param: "kit_state",
-    prefix: "stock.kit.state",
-    schema: KitReadinessKindSchema,
-  },
-  {
-    key: "measured",
-    param: "measured",
-    prefix: "stock.filter.measured_option",
-    schema: StockMeasuredFilterSchema,
-  },
-] as const satisfies readonly PicklistFilter[];
-/* jscpd:ignore-end */
+  ["quantity", "quantity", "stock.metrics", StockQuantityFilterSchema],
+  ["itemKind", "item_kind", "stock.item_kind", StockItemKindSchema],
+  ["trackingMode", "tracking_mode", "stock.tracking_mode", TrackingModeSchema],
+  ["kitState", "kit_state", "stock.kit.state", KitReadinessKindSchema],
+  [
+    "measured",
+    "measured",
+    "stock.filter.measured_option",
+    StockMeasuredFilterSchema,
+  ],
+] as const;
 
 const optStr = (value: number | null): string | null =>
   value === null ? null : String(value);
@@ -137,7 +107,7 @@ const STOCK_FILTER_WRITERS: readonly ParamWriter<StockItemFilterState>[] = [
   fieldWriter("status", "statuses", (statuses) =>
     statuses.length === 0 ? null : statuses.join(","),
   ),
-  ...STOCK_PICKLIST_FILTERS.map(({ key, param }) =>
+  ...STOCK_PICKLIST_FILTERS.map(([key, param]) =>
     fieldWriter(param, key, identity),
   ),
   fieldWriter("min_weight_g", "minWeightG", optStr),
@@ -172,7 +142,9 @@ export type FilterableStockItem = StockMeasureItem & {
 
 /** Context needed to apply pure stock filters over loaded items. */
 type StockFilterContext = {
+  readonly heldIds: Pick<ReadonlySet<number>, "has" | "size">;
   readonly kitReadinessByItem: ReadonlyMap<number, KitReadinessKind>;
+  readonly listingItemIds: ReadonlySet<number> | null;
   readonly locationIds: ReadonlySet<number> | null;
 };
 
@@ -208,10 +180,13 @@ const matchesWeightRange = (
 const matchesQuery = (
   item: Pick<StockMeasureItem, "name" | "sku">,
   needle: string,
-): boolean =>
-  needle === "" ||
-  item.sku.toLowerCase().includes(needle) ||
-  item.name.toLowerCase().includes(needle);
+): boolean => {
+  if (needle === "") return true;
+  return (
+    item.sku.toLowerCase().includes(needle) ||
+    item.name.toLowerCase().includes(needle)
+  );
+};
 
 /** Apply every stock item filter but the attribute choices in one pure pass.
  *  The attribute bars offer the options of the rows that this pass keeps, so
@@ -221,14 +196,23 @@ export const applyStockItemFilters = <Item extends FilterableStockItem>(
   filters: StockItemFilterState,
   context: StockFilterContext,
 ): Item[] => {
+  const needle = filters.q.toLowerCase();
   const statusSet =
     filters.statuses.length === 0 ? null : new Set(filters.statuses);
-  const needle = filters.q.toLowerCase();
-  return items.filter(
+  const shown =
+    context.heldIds.size === 0
+      ? items
+      : items.map(showStockAvailability(context.heldIds));
+  return shown.filter(
     (item) =>
       (context.locationIds === null ||
         context.locationIds.has(item.locationId)) &&
-      (statusSet === null || statusSet.has(item.status)) &&
+      (context.listingItemIds === null ||
+        context.listingItemIds.has(item.id)) &&
+      (statusSet === null ||
+        statusSet.has(item.status) ||
+        (statusSet.has("reserved") && context.heldIds.has(item.id))) &&
+      (filters.quantity === null || isStockItemOnHand(item)) &&
       (filters.itemKind === null || item.itemKind === filters.itemKind) &&
       (filters.trackingMode === null ||
         item.trackingMode === filters.trackingMode) &&

@@ -12,7 +12,7 @@ import type { StockLocationTransition } from "#shared/stock/commands.ts";
 import type { StockItemTransition } from "#shared/stock/items.ts";
 import { errorOn, recordForms } from "#test/blackbox/record-pages.ts";
 import { followed } from "#test/blackbox/settings.ts";
-import { hire, SAT } from "#test/blackbox/stock/allocations/helpers.ts";
+import { placeHold } from "#test/blackbox/stock/holds.ts";
 import {
   addItem,
   changeItem,
@@ -29,7 +29,6 @@ import {
 } from "#test/blackbox/stock/items.ts";
 import {
   addLocation,
-  answersOf,
   inTurn,
   moveLocation,
   refusalOf,
@@ -41,17 +40,18 @@ import { rawDbClient } from "#test-utils/raw-db.ts";
 
 const { save } = recordForms(LIST);
 
-type ItemEvent = StockItemTransition["event"];
+type ItemSetup = StockItemTransition["event"] | "hold" | null;
 type LocationEvent = StockLocationTransition["event"];
 
 /* jscpd:ignore-start -- static data, not code */
 /** The event that brings a new item to each status, and the answer of a
  *  move of an item in that status. Null means that the item moves. */
 const MOVES_BY_STATUS: readonly (readonly [
-  ItemEvent | null,
+  ItemSetup,
   ItemRefusalKey | null,
 ])[] = [
   [null, null],
+  ["hold", null],
   ["start_maintenance", null],
   ["report_damaged", null],
   ["check_out", "not_movable"],
@@ -64,10 +64,11 @@ const MOVES_BY_STATUS: readonly (readonly [
  *  and the answer of a move of the item into that bin. */
 const MOVES_BY_LOCATION: readonly (readonly [
   LocationEvent,
-  ItemEvent | null,
+  ItemSetup,
   ItemRefusalKey | null,
 ])[] = [
   ["quarantine", null, "location_closed"],
+  ["quarantine", "hold", "location_closed"],
   ["quarantine", "report_damaged", null],
   ["quarantine", "start_maintenance", null],
   ["mark_full", "report_damaged", "location_closed"],
@@ -84,16 +85,16 @@ const roomWithTwoBins = async () => {
 };
 type TwoBins = Awaited<ReturnType<typeof roomWithTwoBins>>;
 
-/** Add one more item in the first bin, and fire one event on it. */
-const itemAfter = async (
-  room: TwoBins,
-  at: number,
-  event: ItemEvent | null,
-) => {
+/** Add one item in the first bin and put it in the state under test. */
+const itemAfter = async (room: TwoBins, at: number, event: ItemSetup) => {
   const item = await addItem(
     room.api,
     itemBody(room, { name: `Tent ${at}`, sku: `MOVE-${at}` }),
   );
+  if (event === "hold") {
+    await placeHold(room.api, item);
+    return item;
+  }
   return event === null
     ? item
     : savedItem(await moveItem(room.api, item.id, event, item.revision));
@@ -151,30 +152,6 @@ describeWithEnv("the move of a stock item", { db: true }, () => {
           return event === null ? "Added" : "Status changed";
         }),
       );
-    });
-
-    it("moves a reserved unit to an open bin but not into quarantine", async () => {
-      const room = await hire("Tent hire");
-      const tent = await room.unit("MOVE-RES");
-      const order = await room.book("Alice", SAT);
-      await room.reserve(order, tent);
-      const reserved = await room.current(tent);
-      expect(reserved.status).toBe("reserved");
-      const closed = await addLocation(room.api, ["bin", "Q1"]);
-      await moveLocation(room.api, closed.id, "quarantine", closed.revision);
-      const open = await addLocation(room.api, ["bin", "B2"]);
-      const answers = await answersOf([closed, open], (bin) =>
-        changeItem(room.api, tent.id, {
-          location_id: bin.id,
-          revision: reserved.revision,
-        }),
-      );
-      expect(answers).toEqual([itemRefusal("location_closed"), [200, null]]);
-      expect(await historyOf(room.app, tent.id)).toEqual([
-        ["Moved", "B1", "B2"],
-        ["Status changed", "Available", "Reserved"],
-        ["Added", "—", "B1"],
-      ]);
     });
 
     it("an item that cannot move keeps its other changes in place", async () => {
@@ -293,7 +270,7 @@ describeWithEnv("the move of a stock item", { db: true }, () => {
       const page = await save(app, tent.id, { locationId: String(second.id) });
       expect([page.status, errorOn(page)]).toEqual([
         400,
-        "None of this item is on hand. Check its status and returns before you move it.",
+        "You cannot move a stock item with this status. Change its status first, then move it.",
       ]);
       expect(await listedItems(api)).toEqual([away]);
     });

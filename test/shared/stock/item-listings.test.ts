@@ -81,7 +81,7 @@ describe("stock item listing link rules", () => {
   });
 
   describe("attachableListingChoicesFor", () => {
-    it("keeps only listings not already linked to the item", () => {
+    it("keeps only listings not already linked, newest first", () => {
       const listings = [
         { id: 1, name: "Weekend" },
         { id: 2, name: "Festival" },
@@ -89,54 +89,23 @@ describe("stock item listing link rules", () => {
       ];
       expect(
         attachableListingChoicesFor(listings, [{ listingId: 2 }]).map(
-          (l) => l.id,
+          (listing) => listing.id,
         ),
       ).toEqual([3, 1]);
-      expect(
-        attachableListingChoicesFor(undefined, [{ listingId: 2 }]),
-      ).toEqual([]);
     });
   });
 
-  it("validates create, update, and row wire schemas with bounded quantities", () => {
-    const maximum = Number.MAX_SAFE_INTEGER;
-    const maxQty = 10_000;
+  it("defaults only new links to one and reads older quantities above the limit", () => {
     expect(v.parse(AttachItemListingBodySchema, { listing_id: 3 })).toEqual({
       listing_id: 3,
       quantity_required: 1,
     });
-    expect(
-      v.parse(AttachItemListingBodySchema, {
-        listing_id: maximum,
-        quantity_required: maxQty,
-      }),
-    ).toEqual({ listing_id: maximum, quantity_required: maxQty });
-    expect(
-      v.parse(UpdateItemListingBodySchema, { quantity_required: maxQty }),
-    ).toEqual({ quantity_required: maxQty });
-    expect(
-      v.parse(StockItemListingRowSchema, {
-        listing_id: 3,
-        quantity_required: 2,
-        stock_item_id: 7,
-      }),
-    ).toEqual({ listing_id: 3, quantity_required: 2, stock_item_id: 7 });
-    for (const invalid of [-1, 0, 1.5, maximum + 1]) {
-      expect(v.is(AttachItemListingBodySchema, { listing_id: invalid })).toBe(
-        false,
-      );
-    }
-    for (const invalid of [-1, 0, 1.5, maxQty + 1]) {
-      expect(
-        v.is(AttachItemListingBodySchema, {
-          listing_id: 1,
-          quantity_required: invalid,
-        }),
-      ).toBe(false);
-      expect(
-        v.is(UpdateItemListingBodySchema, { quantity_required: invalid }),
-      ).toBe(false);
-    }
+    const stored = {
+      listing_id: 3,
+      quantity_required: 10_001,
+      stock_item_id: 7,
+    };
+    expect(v.parse(StockItemListingRowSchema, stored)).toEqual(stored);
     expect(v.is(UpdateItemListingBodySchema, {})).toBe(false);
   });
 

@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { t } from "#i18n";
-import { stockPoolApi } from "#shared/admin-api-stock-allocations.ts";
+import { stockPoolApi } from "#shared/admin-api-stock.ts";
 import { addDays } from "#shared/dates.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {

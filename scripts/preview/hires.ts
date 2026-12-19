@@ -36,7 +36,7 @@ export const PREVIEW_HIRES: readonly [Hire, ...Hire[]] = [
     stock: [
       { fromHold: true, kit: true, sku: "PA-02" },
       { sku: "MIC-02" },
-      { sku: "MIC-03" },
+      { sku: "MIC-04" },
     ],
     times: ["09:15", "17:30"],
   },

@@ -3,7 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 import { hashEmail, hashPhone } from "#db/contact-preferences.ts";
 import {
   buyerVisits,
-  getOptionalAddOns,
+  getBookingFields,
   oversubscribedAnswerTiers,
   resolveModifiers,
 } from "#db/modifier-resolve.ts";
@@ -90,7 +90,7 @@ describeWithEnv("modifier-resolve counting edges", { db: true }, () => {
     });
   });
 
-  describe("getOptionalAddOns", () => {
+  describe("optional add-ons", () => {
     it("an add-on of one penny still sends the order to payment", async () => {
       // The smallest charge there is. A free order that picks it up stops
       // being free, so the checkout has to collect money.
@@ -102,7 +102,7 @@ describeWithEnv("modifier-resolve counting edges", { db: true }, () => {
       });
       await patchModifier(penny.id, { trigger: "optional" });
 
-      const [offered] = await getOptionalAddOns([1]);
+      const [offered] = (await getBookingFields([1])).addOns;
       expect(offered).toMatchObject({
         name: "Penny",
         priceLabel: "+£0.01",
@@ -119,7 +119,7 @@ describeWithEnv("modifier-resolve counting edges", { db: true }, () => {
       });
       await patchModifier(rebate.id, { trigger: "optional" });
 
-      const [offered] = await getOptionalAddOns([1]);
+      const [offered] = (await getBookingFields([1])).addOns;
       expect(offered).toMatchObject({ name: "Rebate", requiresPayment: false });
     });
   });

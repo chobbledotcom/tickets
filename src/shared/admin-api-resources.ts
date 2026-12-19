@@ -272,9 +272,11 @@ export const adminApiCustomRouteTakesId = (
 ): boolean =>
   route.subpath.includes(`:${adminApiIdParam(entry.label, entry.idParam)}`);
 
-/** A server-side custom route declared for the docs and the route keys. */
+/** A custom route and the wire schemas that it declares. */
 export type AdminApiCustomRoute = {
+  bodySchema?: v.GenericSchema;
   method: "DELETE" | "GET" | "POST" | "PUT";
+  responseSchema?: v.GenericSchema;
   /** The URL segment under the resource root, including the id param. */
   subpath: string;
 };

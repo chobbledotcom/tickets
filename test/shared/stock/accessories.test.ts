@@ -12,9 +12,14 @@ import {
   type KitLinkOptions,
   readAttachAccessoryForm,
   STOCK_ACCESSORY_FAILURE_STATUS,
+  StockItemAccessoryRowSchema,
   UpdateAccessoryBodySchema,
   updateAccessoryRefusalOrNull,
 } from "#shared/stock/accessories.ts";
+import {
+  AttachItemListingBodySchema,
+  UpdateItemListingBodySchema,
+} from "#shared/stock/item-listings.ts";
 
 const UNIT: KitItemSummary = {
   id: 1,
@@ -189,34 +194,35 @@ describe("stock item kit accessory rules", () => {
     });
   });
 
-  it("accepts positive safe ids and bounded link quantities", () => {
-    const maximum = Number.MAX_SAFE_INTEGER;
-    const maxQty = 10_000;
-    expect(
-      v.parse(AttachAccessoryBodySchema, {
-        accessory_item_id: maximum,
-        quantity_required: maxQty,
-      }),
-    ).toMatchObject({ accessory_item_id: maximum, quantity_required: maxQty });
-    expect(
-      v.parse(UpdateAccessoryBodySchema, { quantity_required: maxQty }),
-    ).toEqual({ quantity_required: maxQty });
-    for (const invalid of [-1, 0, 1.5, maximum + 1]) {
-      expect(
-        v.is(AttachAccessoryBodySchema, { accessory_item_id: invalid }),
-      ).toBe(false);
-    }
-    for (const invalid of [-1, 0, 1.5, maxQty + 1]) {
-      expect(
-        v.is(AttachAccessoryBodySchema, {
-          accessory_item_id: 1,
-          quantity_required: invalid,
-        }),
-      ).toBe(false);
-      expect(
-        v.is(UpdateAccessoryBodySchema, { quantity_required: invalid }),
-      ).toBe(false);
-    }
+  for (const [key, attach, update] of [
+    ["accessory_item_id", AttachAccessoryBodySchema, UpdateAccessoryBodySchema],
+    ["listing_id", AttachItemListingBodySchema, UpdateItemListingBodySchema],
+  ] as const) {
+    it(`limits quantities independently of ${key}`, () => {
+      const target = { [key]: Number.MAX_SAFE_INTEGER };
+      const limit = { quantity_required: 10_000 };
+      const body = { ...target, ...limit };
+      expect(v.parse(attach, body)).toMatchObject(body);
+      expect(v.parse(update, limit)).toEqual(limit);
+      for (const id of [-1, 0, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+        expect(v.is(attach, { [key]: id })).toBe(false);
+      }
+      for (const quantity_required of [-1, 0, 1.5, 10_001]) {
+        expect(v.is(attach, { ...target, quantity_required })).toBe(false);
+        expect(v.is(update, { quantity_required })).toBe(false);
+      }
+    });
+  }
+
+  it("reads accessory links above the entry limit", () => {
+    const stored = {
+      accessory_item_id: 2,
+      packed_inside_parent: false,
+      parent_item_id: 1,
+      quantity_required: 10_001,
+      required_in_kit: true,
+    };
+    expect(v.parse(StockItemAccessoryRowSchema, stored)).toEqual(stored);
   });
 
   it("reads the HTML attach form through the API body schema", () => {
@@ -280,7 +286,6 @@ describe("stock item kit accessory rules", () => {
       accessory_retired: 409,
       already_packed: 409,
       kit_cycle: 400,
-      kit_quantity_overflow: 400,
       notFound: 404,
       parent_retired: 409,
     });

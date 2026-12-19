@@ -7,12 +7,12 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
   locationCapacities,
-  onHandQuantityOf,
-  projectOnHandItems,
   type StockCapacityLocation,
+  summarizeStockCollection,
 } from "#shared/stock/calculators.ts";
 import {
   stockCapacityLocation,
+  stockKitLink,
   stockMeasureItem,
 } from "#test-utils/stock-fixtures.ts";
 
@@ -82,80 +82,104 @@ describe("location capacity at scale", () => {
     ).toEqual(binIds.map(() => [ITEMS_PER_BIN, ITEMS_PER_BIN * 1000]));
   });
 
-  it("subtracts checked-out bulk stock from on-hand occupancy and caps safe-integer overflows", () => {
-    const loc = stockCapacityLocation(1);
-    const bulkPartial = stockMeasureItem(1, {
-      locationId: 1,
-      quantity: 10,
-      trackingMode: "bulk",
-      weightG: 500,
-    });
-    const bulkAllOut = stockMeasureItem(2, {
-      locationId: 1,
-      quantity: 4,
-      trackingMode: "bulk",
-      weightG: 500,
-    });
-    const unitReserved = stockMeasureItem(3, {
-      locationId: 1,
-      status: "reserved",
-      weightG: 1000,
-    });
-    const bulkEmpty = stockMeasureItem(4, {
-      locationId: 1,
-      quantity: 0,
-      trackingMode: "bulk",
-      weightG: 500,
-    });
-    const unitOut = stockMeasureItem(5, {
-      locationId: 1,
-      status: "checked_out",
-      weightG: 1000,
-    });
-    const checkedOut = new Map([
-      [1, 4],
-      [2, 6],
-    ]);
-
-    expect(onHandQuantityOf(bulkPartial, 4)).toBe(6);
-    expect(onHandQuantityOf(bulkAllOut, 6)).toBe(0);
-    expect(onHandQuantityOf(unitReserved, 0)).toBe(1);
-    expect(onHandQuantityOf(unitOut, 0)).toBe(0);
-    expect(
-      projectOnHandItems(
-        [bulkPartial, bulkAllOut, unitReserved, bulkEmpty, unitOut],
-        checkedOut,
-      ).map((item) => [item.id, item.quantity]),
-    ).toEqual([
-      [1, 6],
-      [3, 1],
-      [4, 0],
-    ]);
-
-    const cap = locationCapacities(
-      [loc],
-      [bulkPartial, bulkAllOut, unitReserved],
-      [],
-      checkedOut,
-    ).get(1)!;
-    expect(cap.itemCount).toBe(2);
-    expect(cap.totalQuantity).toBe(7);
-    expect(cap.weightG.used).toBe(4000);
-
-    const huge = [10, 11].map((id) =>
-      stockMeasureItem(id, {
-        heightMm: 1_000_000,
-        lengthMm: 1_000_000,
-        locationId: 1,
-        quantity: 1_000_000,
-        trackingMode: "bulk",
-        weightG: 100_000_000_000_000,
-        widthMm: 1_000_000,
+  it("adds exact loose and packed space through six levels before it rounds", () => {
+    const locations = [1, 2, 3, 4, 5, 6].map((id) =>
+      stockCapacityLocation(id, {
+        maxVolumeCm3: 1,
+        maxWeightG: 5,
+        parentId: id === 1 ? null : id - 1,
       }),
     );
-    const capped = locationCapacities([loc], huge, []).get(1)!;
-    expect(capped.weightG.used).toBe(Number.MAX_SAFE_INTEGER);
-    expect(capped.volumeCm3.used).toBe(Number.MAX_SAFE_INTEGER);
-    expect(capped.footprintCm2.total).toBe(Number.MAX_SAFE_INTEGER);
+    const small = { heightMm: 5, lengthMm: 5, weightG: 1, widthMm: 5 };
+    const items = [5, 6].flatMap((locationId) => [
+      stockMeasureItem(locationId, { ...small, locationId }),
+      stockMeasureItem(locationId + 10, {
+        ...small,
+        locationId,
+        quantity: 2,
+        trackingMode: "bulk",
+      }),
+    ]);
+    const links = [5, 6].map((id) =>
+      stockKitLink(id, id + 10, { packedInsideParent: true }),
+    );
+    const caps = locationCapacities(locations, items, links);
+    const root = caps.get(1);
+    expect(root).toMatchObject({
+      footprintCm2: { packedInside: 1, total: 1 },
+      itemCount: 4,
+      totalQuantity: 6,
+      volumeCm3: { overloaded: false, packedInside: 1, remaining: 0, used: 1 },
+      weightG: { overloaded: true, remaining: -1, used: 6 },
+    });
+    expect(caps.get(5)).toEqual(root);
+    expect(caps.get(6)?.weightG.used).toBe(3);
+    expect(summarizeStockCollection(items, links)).toMatchObject({
+      footprintCm2: { packedInside: 1, total: 1 },
+      volumeCm3: { packedInside: 1, total: 1 },
+      weightG: { total: 6 },
+    });
+  });
+
+  it("keeps the exact excess when the load exceeds the largest safe integer", () => {
+    const max = Number.MAX_SAFE_INTEGER;
+    const large = stockMeasureItem(1, {
+      heightMm: 10,
+      lengthMm: 10,
+      quantity: max,
+      trackingMode: "bulk",
+      weightG: 2,
+      widthMm: 10,
+    });
+    const extra = stockMeasureItem(2, {
+      heightMm: 1,
+      lengthMm: 1,
+      weightG: 0,
+      widthMm: 1,
+    });
+    const bin = stockCapacityLocation(1, { maxVolumeCm3: max, maxWeightG: 1 });
+    const items = [large, extra];
+    expect(locationCapacities([bin], items, []).get(1)).toMatchObject({
+      footprintCm2: { total: max },
+      totalQuantity: max,
+      volumeCm3: { overloaded: true, percent: 100, remaining: -1, used: max },
+      weightG: { percent: max, remaining: Number.MIN_SAFE_INTEGER, used: max },
+    });
+    const packed = stockKitLink(1, 2, {
+      packedInsideParent: true,
+      quantityRequired: 2,
+    });
+    const cargo = { ...large, id: 2, lengthMm: 20 };
+    expect(summarizeStockCollection([large, cargo], [packed])).toMatchObject({
+      footprintCm2: { packedInside: max, total: max },
+      totalQuantity: max,
+      volumeCm3: { packedInside: max, total: max },
+      weightG: { total: max },
+    });
+  });
+
+  it("counts zero measurements apart from unknown ones in the requested subtree", () => {
+    const locations = [
+      stockCapacityLocation(1),
+      stockCapacityLocation(2, { parentId: 1 }),
+      stockCapacityLocation(3),
+    ];
+    const zero = stockMeasureItem(1, { locationId: 2, weightG: 0, widthMm: 0 });
+    const unknown = stockMeasureItem(2, { heightMm: null, weightG: null });
+    const elsewhere = stockMeasureItem(3, { locationId: 3 });
+    const caps = locationCapacities(
+      locations,
+      [zero, zero, unknown, elsewhere],
+      [],
+      new Set([1]),
+    );
+    expect([...caps.keys()]).toEqual([1]);
+    const mixed = { measuredItems: 1, unmeasuredItems: 1, used: 0 };
+    expect(caps.get(1)).toMatchObject({
+      footprintCm2: { measuredItems: 2, total: 200, unmeasuredItems: 0 },
+      itemCount: 2,
+      volumeCm3: mixed,
+      weightG: mixed,
+    });
   });
 });

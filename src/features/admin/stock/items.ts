@@ -5,12 +5,10 @@ import { tables } from "#db/select/tables.ts";
 import { attachStockItemAccessory, kitLinkOps } from "#db/stock/accessories.ts";
 import { loadTransferHoldView } from "#db/stock/allocations/transfer-hold-reads.ts";
 import { commitReviewedStockAssignment } from "#db/stock/allocations/writes.ts";
+import { stockItemChoices } from "#db/stock/item-choices.ts";
 import { itemListingLinks } from "#db/stock/item-listings.ts";
 import { stockItemOverviewData } from "#db/stock/item-reads.ts";
-import {
-  stockItemChoices,
-  updateStockItemWithImpact,
-} from "#db/stock/items.ts";
+import { type StockItem, updateStockItemWithImpact } from "#db/stock/items.ts";
 import {
   getStockFilterChoices,
   listedStockItems,
@@ -105,6 +103,13 @@ import { stockRecordRoutes } from "./status.ts";
 
 const itemExtras = stockRecordExtras("stock_item", stockItemRecord.load);
 
+const overviewPanel = (error?: string) => async (item: StockItem) =>
+  StockItemOverviewPanel(
+    item,
+    await stockItemOverviewData(item, !isReadOnly(), requireRequestPrivateKey),
+    error,
+  );
+
 const stockItemPage = recordEditPage(stockItemRecord, {
   ...itemExtras.pageConfig,
   edit: async (item, _ctx, rejected) =>
@@ -113,15 +118,7 @@ const stockItemPage = recordEditPage(stockItemRecord, {
       item,
       ...submittedValueProps(rejected),
     }),
-  overview: async (item) =>
-    StockItemOverviewPanel(
-      item,
-      await stockItemOverviewData(
-        item,
-        !isReadOnly(),
-        requireRequestPrivateKey,
-      ),
-    ),
+  overview: overviewPanel(),
 });
 
 /** The rows and totals of the list, or none of either when the page refuses
@@ -443,7 +440,16 @@ export const adminHandlers = defineAdminRoutes({
     tabs: stockItemPage,
   }),
   ...itemExtras.routes,
-  ...holdRoutes,
+  ...holdRoutes(
+    (session, itemId, panel, status) =>
+      stockItemPage.renderPage(
+        session,
+        itemId,
+        "",
+        status === undefined ? { panel } : { panel, status },
+      ),
+    overviewPanel,
+  ),
   ...destinationRoutes({
     stockAllocationMarkLost: {
       get: handleAllocationMarkLostGet,

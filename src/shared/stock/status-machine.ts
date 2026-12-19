@@ -40,7 +40,7 @@ export type StatusNode<Status extends string, Facts> = MachineNode<
 /** The table of moves of a status machine: each status maps each permitted
  *  event to its one target status. A cell that the table leaves out is a
  *  declared refusal. */
-type StatusMoves<Status extends string, Event extends string> = Readonly<
+export type StatusMoves<Status extends string, Event extends string> = Readonly<
   Record<Status, Readonly<Partial<Record<Event, Status>>>>
 >;
 
@@ -159,9 +159,6 @@ export const statusMachine = <
       statuses.includes(status);
   };
   const deletableStatuses = statusesWhere((node) => node.deletable);
-  const eventTargets = Object.fromEntries(
-    spec.statusIds.flatMap((from: Status) => Object.entries(spec.moves[from])),
-  ) as Readonly<Record<Event, Status>>;
   const events: readonly MachineEvent<StatusState<Status>, Event>[] =
     spec.eventIds.map((id: Event) => ({
       actor: "owner",
@@ -206,8 +203,6 @@ export const statusMachine = <
      *  The page offers one button for each. */
     eventsFrom: (from: Status): Event[] =>
       spec.eventIds.filter((event) => moveOrRefusal(from, event) !== "refused"),
-    /** The target status produced by `event`. */
-    eventTargetOf: (event: Event): Status => eventTargets[event],
     moveOrRefusal,
     moves: spec.moves,
     nodes,

@@ -10,6 +10,7 @@ import type * as v from "valibot";
 import { compact } from "#fp";
 import { onHandQuantityOf } from "#shared/stock/calculators.ts";
 import { formatVolumeCm3, formatWeightG } from "#shared/stock/format.ts";
+import { isStockItemOnHand } from "#shared/stock/machines.ts";
 import type { AuditDiff, stockScannerWording } from "#shared/stock/scanner.ts";
 import {
   STOCK_TARGETS,
@@ -57,12 +58,12 @@ type MoveOverloadConflict = v.InferOutput<
   typeof StockLocationOverloadConflictSchema
 >;
 type WireLocationCapacity = v.InferOutput<typeof LocationCapacitySchema>;
-/**
- * @unread-fields schema-driven: Valibot response shape parsed from
- *   `GET /api/admin/warehouse/inspect` by stock-scanner-modes.ts
- */
-export type AuditWireItem = InspectWireLocation["expected_items"][number];
-type StockWording = ReturnType<typeof stockScannerWording>;
+type AuditItem = InspectWireLocation["expected_items"][number];
+export type AuditWireItem = Omit<AuditItem, "location_path" | "quantity"> & {
+  /** Move and status replies give the location ID but not its path. */
+  readonly location_path: string | null;
+};
+export type StockWording = ReturnType<typeof stockScannerWording>;
 
 /** One button that the page's click delegate reads through `attrs`. */
 export const actionButton = (
@@ -217,14 +218,12 @@ const kitRow = (
 ): DetailRow | null =>
   data.accessories.length === 0
     ? null
-    : data.kit_summary.readiness.kind === "quantity_overflow"
-      ? [wording.word("kitLabel"), wording.word("kitOverflow")]
-      : [
-          wording.word("kitLabel"),
-          `${wording.format("kitReady", data.kit_summary.readiness)} (${data.accessories
-            .map((a) => `${a.sku} [${wording.word(`itemStatus_${a.status}`)}]`)
-            .join(", ")})`,
-        ];
+    : [
+        wording.word("kitLabel"),
+        `${wording.format("kitReady", data.kit_summary.readiness)} (${data.accessories
+          .map((a) => `${a.sku} [${wording.word(`itemStatus_${a.status}`)}]`)
+          .join(", ")})`,
+      ];
 
 const stockAtLocation = (
   data: InspectWireItem,
@@ -282,7 +281,6 @@ const itemCard = (
           : wording.format("kitShort", {
               available: entry.available_quantity,
               required: entry.required_quantity,
-              short: entry.required_quantity - entry.available_quantity,
             }),
       ],
     ),
@@ -342,6 +340,7 @@ export const renderInspected = (
 const auditSection = (
   heading: string,
   items: readonly AuditWireItem[],
+  bin: InspectWireLocation["location"],
   wording: StockWording,
   buildAction?: (item: AuditWireItem) => HTMLButtonElement,
 ): HTMLElement => {
@@ -354,11 +353,16 @@ const auditSection = (
   const list = createElement("ul");
   list.append(
     ...items.map((item) => {
+      const path =
+        item.location_id === bin.id
+          ? bin.path
+          : (item.location_path ?? wording.word("auditScanAgain"));
       const li = textElement(
         "li",
-        `${stockOptionLabel({ code: item.sku, name: item.name })} (${item.location_path}, ${wording.word(`itemStatus_${item.status}`)}) `,
+        `${stockOptionLabel({ code: item.sku, name: item.name })} (${path}, ${wording.word(`itemStatus_${item.status}`)}) `,
       );
-      if (buildAction !== undefined) li.append(buildAction(item));
+      if (buildAction !== undefined && isStockItemOnHand(item))
+        li.append(buildAction(item));
       return li;
     }),
   );
@@ -380,7 +384,7 @@ const auditActionButton = (
 /** Render the live bin audit diff with explicit 1-click reconciliation buttons. */
 export const renderAuditPanel = (
   panel: HTMLElement,
-  locationPath: string,
+  bin: InspectWireLocation["location"],
   diff: AuditDiff<AuditWireItem>,
   wording: StockWording,
 ): void => {
@@ -391,27 +395,33 @@ export const renderAuditPanel = (
       | "auditUnexpectedHeading",
     items: readonly AuditWireItem[],
   ): string => wording.format(word, { count: items.length });
-  const moveHereLabel = wording.word("moveHere");
-  const reportMissingLabel = wording.word("reportMissing");
   panel.replaceChildren(
-    textElement("h2", wording.format("auditHeading", { path: locationPath })),
+    textElement("h2", wording.format("auditHeading", { path: bin.path })),
     auditSection(
       heading("auditMatchedHeading", diff.matched),
       diff.matched,
+      bin,
       wording,
     ),
     auditSection(
       heading("auditUnexpectedHeading", diff.unexpected),
       diff.unexpected,
+      bin,
       wording,
-      (item) => auditActionButton(moveHereLabel, "data-audit-move", item),
+      (item) =>
+        auditActionButton(wording.word("moveHere"), "data-audit-move", item),
     ),
     auditSection(
       heading("auditMissingHeading", diff.missing),
       diff.missing,
+      bin,
       wording,
       (item) =>
-        auditActionButton(reportMissingLabel, "data-audit-missing", item),
+        auditActionButton(
+          wording.word("reportMissing"),
+          "data-audit-missing",
+          item,
+        ),
     ),
   );
 };

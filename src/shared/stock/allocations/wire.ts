@@ -25,7 +25,7 @@ import {
   IdempotencyKeySchema,
   NonNegativeWholeNumber,
   PositiveWholeNumber,
-  StockQuantitySchema,
+  StockLinkQuantitySchema,
   UNIT_QUANTITY,
 } from "#shared/stock/primitives.ts";
 import { REVISION_FIELD, RevisionSchema } from "#shared/stock/revision.ts";
@@ -66,7 +66,7 @@ export const CreateStockAllocationBodySchema = v.object({
   ...ALLOCATION_TARGET_FIELDS,
   idempotency_key: v.optional(IdempotencyKeySchema),
   include_kit: v.optional(v.boolean(), false),
-  quantity: v.optional(StockQuantitySchema, UNIT_QUANTITY),
+  quantity: v.optional(StockLinkQuantitySchema, UNIT_QUANTITY),
   status: v.optional(
     AllocationCreateStatusSchema,
     ALLOCATION_CREATE_STATUSES[0],
@@ -93,7 +93,7 @@ const REVIEWED_ASSIGNMENT_FIELDS = {
   expected_order_quantity: PositiveWholeNumber,
   idempotency_key: IdempotencyKeySchema,
   include_kit: v.boolean(),
-  quantity: StockQuantitySchema,
+  quantity: StockLinkQuantitySchema,
 } as const;
 
 /** Request body for assigning stock from a reviewed booking form. */
@@ -177,31 +177,43 @@ export const StockAllocationConflictSchema = v.variant("code", [
 ]);
 
 /** Request body for `POST /api/admin/stock-allocations/:allocationId/transition`. */
-export const AllocationTransitionBodySchema = v.variant("event", [
-  v.strictObject({
-    event: v.picklist(["check_out", "cancel"]),
-    revision: RevisionSchema,
-  }),
-  v.pipe(
-    v.strictObject({
-      event: v.literal("return"),
-      expected_location_id: v.optional(PositiveWholeNumber),
-      expected_location_path: v.optional(RequiredTextSchema),
-      revision: RevisionSchema,
-    }),
-    v.check(
-      (body) =>
-        body.expected_location_path === undefined ||
-        body.expected_location_id !== undefined,
-      "expected_location_path requires expected_location_id.",
-    ),
-  ),
-  v.strictObject({
-    event: v.literal("mark_lost"),
-    preview_token: RequiredTextSchema,
-    revision: RevisionSchema,
-  }),
-]);
+const allocationTransitionFields = {
+  event: v.picklist(["check_out", "cancel", "return", "mark_lost"]),
+  expected_location_id: v.optional(PositiveWholeNumber),
+  expected_location_path: v.optional(RequiredTextSchema),
+  preview_token: v.optional(RequiredTextSchema),
+  revision: RevisionSchema,
+};
+
+const allocationTransitionSchema = v.strictObject(allocationTransitionFields);
+
+const validTransitionFields = (
+  body: v.InferOutput<typeof allocationTransitionSchema>,
+): boolean => {
+  if (body.event === "mark_lost") {
+    return (
+      body.preview_token !== undefined &&
+      body.expected_location_id === undefined &&
+      body.expected_location_path === undefined
+    );
+  }
+  if (body.preview_token !== undefined) return false;
+  if (body.event === "return") {
+    return (
+      body.expected_location_path === undefined ||
+      body.expected_location_id !== undefined
+    );
+  }
+  return (
+    body.expected_location_id === undefined &&
+    body.expected_location_path === undefined
+  );
+};
+
+export const AllocationTransitionBodySchema = v.pipe(
+  allocationTransitionSchema,
+  v.check(validTransitionFields, "Fields do not match the transition event."),
+);
 
 /** Non-blocking location overload returned on a committed stock return. */
 export const ReturnLocationOverloadSchema = v.object({

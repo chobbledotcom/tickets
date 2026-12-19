@@ -23,11 +23,7 @@ export const checkPreviewHires = async (owner: App) => {
     await owner.get(cables.href),
     t("stock.hold.heading"),
   );
-  expectIncludesAll(pageText(panel), [
-    t("stock.hold.totals", { free: 2, held: 3 }),
-    "Alice",
-    "Bob",
-  ]);
+  expectIncludesAll(pageText(panel), ["Held 3 Free 2", "Alice", "Bob"]);
   const { days } = await readForecast(api);
   expect(days[0]?.alerts).toMatchObject([
     { attendee_name: "Leon Price", kind: "overdue_return", sku: "PA-03" },
@@ -60,7 +56,7 @@ export const checkPreviewHires = async (owner: App) => {
     "Tour Van",
     "PA-02",
     "MIC-02",
-    "MIC-03",
+    "MIC-04",
     "LED-01",
     "LED-02",
     "DMX-5",

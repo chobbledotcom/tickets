@@ -20,6 +20,20 @@ Feature: The owner keeps stock in the warehouse
       When the owner adds stock named "Spare tent" with SKU "tent-01" to "B1"
       Then the stock list shows "Spare tent" with SKU "TENT-01" in "B1"
 
+  @rule:warehouse.pool-membership
+  @surface:admin
+  Rule: A pool lists only the items that staff put in it
+    Two items can have the same use without sharing a pool.
+
+    @case:warehouse.choose-an-item-pool
+    Scenario: The owner puts one of two microphones in a pool
+      Given the owner adds stock named "Stage Microphone" with SKU "MIC-01" to "B1"
+      And the owner adds stock named "Vocal Microphone" with SKU "MIC-02" to "B1"
+      And the owner creates a stock pool named "Stage Microphones"
+      And the owner opens "Vocal Microphone" from the warehouse "items" list
+      When the owner chooses "Stage Microphones" as the item's pool
+      Then the stock pool "Stage Microphones" lists only "Vocal Microphone"
+
   @rule:warehouse.stock-blocks-retirement
   @surface:admin
   Rule: A location that holds stock cannot retire
@@ -38,22 +52,31 @@ Feature: The owner keeps stock in the warehouse
     change, with its old and new values.
 
     @case:warehouse.status-moves-record-history
-    Scenario: The owner reserves a speaker, puts it away and checks it out
-      Given the site date is "2026-12-19"
-      And the owner adds stock named "PA Speaker" with SKU "PA-01" to "B1"
+    Scenario: The owner puts away a speaker on hold and releases it before check-out
+      Given the owner adds stock named "PA Speaker" with SKU "PA-01" to "B1"
       And the owner creates a warehouse bin named "B2"
-      And the owner adds a daily hire listing named "PA Hire"
-      And the owner records a daily booking on "PA Hire" for "Alice" on "2026-12-19"
-      When the owner reserves "PA-01" for customer "Alice"
-      And the owner puts away "PA-01" in "B2" with the warehouse scanner
-      And the owner moves "PA-01" on customer "Alice" with "Check out"
-      And the owner opens stock item "PA Speaker"
+      When the owner places a hold on "PA Speaker" for "Ada"
+      Then Overview shows "PA Speaker" with SKU "PA-01" in "B1" as "Reserved"
+      When the owner puts away "PA-01" in "B2" with the warehouse scanner
+      And the owner releases the hold on "PA Speaker" for "Ada"
+      And the owner changes the status of "PA Speaker" with "Check out"
       Then Overview shows "PA Speaker" with SKU "PA-01" in "B2" as "Checked out"
       And History shows these changes, newest first:
-        | Status changed | Reserved  | Checked out |
+        | Status changed | Available | Checked out |
         | Moved          | B1        | B2          |
-        | Status changed | Available | Reserved    |
         | Added          | —         | B1          |
+
+  @rule:warehouse.batch-holds
+  @surface:admin
+  Rule: A hold sets aside only the chosen quantity of a batch
+    More than one group can hold stock from the same batch.
+
+    @case:warehouse.two-groups-share-a-batch
+    Scenario: Two groups need cables from the same batch
+      Given the owner adds bulk stock named "XLR Cables" with SKU "CBL-01" and quantity "5" to "B1"
+      When the owner holds 2 of "XLR Cables" for "Ada"
+      And the owner holds 1 of "XLR Cables" for "Ben"
+      Then the batch has 5 on hand, 3 held and 2 free
 
   @rule:warehouse.item-kit-accessories
   @surface:admin
@@ -93,6 +116,22 @@ Feature: The owner keeps stock in the warehouse
       Then the stock list shows "XLR Cables" linked to "Weekend Camp, Festival Hire"
       And "Weekend Camp" cannot be deleted while stock is linked to it
 
+  @rule:warehouse.stock-needed-for-bookings
+  @surface:admin
+  Rule: A customer's Stock tab shows what each booking needs
+    A hold for someone else does not change how much stock the booking needs.
+
+    @case:warehouse.customer-needs-held-stock
+    Scenario: The owner checks what to pack when all the cables are on hold
+      Given the site sells a Stage
+      And the owner adds bulk stock named "XLR Cables" with SKU "CBL-01" and quantity "5" to "B1"
+      And the owner links "XLR Cables" to listing "Stage" with needed quantity "2"
+      And the owner holds 5 of "XLR Cables" for "Ben"
+      And the batch has 5 on hand, 5 held and 0 free
+      And the organiser adds "Alice Hart" as a customer for the Stage
+      When the owner opens Stock on the customer record
+      Then the "Stage" booking needs 2 of "XLR Cables" with SKU "CBL-01"
+
   @rule:warehouse.notes-match-api
   @surface:admin
   Rule: The warehouse and the admin API share private notes
@@ -120,13 +159,10 @@ Feature: The owner keeps stock in the warehouse
 
     @case:warehouse.reserved-setting-changes-kit-readiness
     Scenario: The owner lets reserved stock count as ready for a kit
-      Given the site date is "2026-12-19"
-      And the owner adds stock named "PA Speaker" with SKU "PA-01" to "B1"
+      Given the owner adds stock named "PA Speaker" with SKU "PA-01" to "B1"
       And the owner adds stock named "Vocal Mic" with SKU "MIC-01" to "B1"
       And the owner attaches "Vocal Mic" as required to "PA Speaker"
-      And the owner adds a daily hire listing named "Mic Hire"
-      And the owner records a daily booking on "Mic Hire" for "Alice" on "2026-12-19"
-      And the owner reserves "MIC-01" for customer "Alice"
+      And the owner places a hold on "Vocal Mic" for "Ada"
       When the owner filters the stock list by kit state "Not ready"
       Then the filtered stock list shows "PA Speaker"
       When the owner turns on reserved items counting as ready in Warehouse settings
@@ -408,41 +444,15 @@ Feature: The owner keeps stock in the warehouse
       And the owner disables "Warehouse" on its feature page
       Then the "Warehouse" feature is disabled and hidden from the admin menu
 
-  @rule:warehouse.scanner-move-receipts
-  @surface:admin
-  Rule: Retrying a scanner move shows the original receipt even after a later move
-    A keyed scanner move stores its moved accessories, partial counts, and
-    reasons for accessories left in place so retries show what originally
-    happened alongside where the item sits now.
-
-    @case:warehouse.scanner-move-retry-preserves-receipt
-    Scenario: Retrying an interrupted kit move preserves partial counts and skip reasons after a later move
-      Given the site date is "2026-12-16"
-      And the owner creates a warehouse bin named "B2"
-      And the owner creates a warehouse bin named "B3"
-      And the owner adds stock named "PA Speaker" with SKU "SPK-MV" to "B1"
-      And the owner adds bulk stock named "Power Cables" with SKU "CBL-MV" and quantity "5" to "B1"
-      And the owner adds stock named "Radio Mic" with SKU "MIC-MV" to "B1"
-      And the owner attaches "Power Cables" with quantity "5" as required to "PA Speaker"
-      And the owner attaches "Radio Mic" as required to "PA Speaker"
-      And the owner adds a daily hire listing named "PA Hire"
-      And the owner records a daily booking on "PA Hire" for "Alice" on "2026-12-19"
-      And the owner checks out "3" of "CBL-MV" now for customer "Alice"
-      And the owner checks out "MIC-MV" now for customer "Alice"
-      When the owner starts a scanner putaway of "SPK-MV" with accessories to "B2" and loses the reply
-      And the owner puts away "SPK-MV" in "B3" with the warehouse scanner
-      And the owner retries the interrupted scanner putaway
-      Then the replayed scanner receipt shows destination "B2", "2" moved with "3" out for "CBL-MV", "MIC-MV" left in place as "None on hand.", and current location "B3"
-
   @rule:warehouse.weekend-rehearsal
   @surface:admin
-  Rule: Two weekend hires share a kit across early handover, late return, damage, shortage recovery, and scanner retry
+  Rule: Two weekend hires share a kit across early handover, late return, damage, shortage recovery, and scanner putaway
     One connected weekend rehearsal checks that early handover refusal, overdue
-    custody, damaged accessory recovery, shortage resolution, partial batch
-    putaway, and scanner replay receipts agree at every handoff.
+    custody, damaged accessory recovery, shortage resolution, and partial batch
+    putaway agree at every handoff.
 
     @case:warehouse.weekend-rehearsal-handoffs
-    Scenario: Two weekend hires share a kit through early refusal, late return, damaged mic, swap, and scanner receipt recovery
+    Scenario: Two weekend hires share a kit through early refusal, late return, damaged mic, swap, and scanner putaway
       Given the site date is "2026-12-17"
       And the owner creates a warehouse bin named "B2"
       And the owner creates a warehouse bin named "B3"
@@ -484,9 +494,6 @@ Feature: The owner keeps stock in the warehouse
       Then the stock forecast on "2026-12-20" shows "Speakers" as "Enough for demand"
       When the owner opens stock item "Speaker B"
       Then Overview shows "Speaker B" with SKU "SPK-B" in "B1" as "Checked out"
-      When the owner starts a scanner putaway of "SPK-A" with accessories to "B2" and loses the reply
-      And the owner puts away "SPK-A" in "B3" with the warehouse scanner
-      And the owner retries the interrupted scanner putaway
-      Then the replayed scanner receipt shows destination "B2", "3" moved with "2" out for "CBL-W", "MIC-W" left in place as "Stored at another location.", and current location "B3"
-      When the owner opens stock item "Speaker A"
+      When the owner puts away "SPK-A" in "B3" with the warehouse scanner
+      And the owner opens stock item "Speaker A"
       Then Overview shows "Speaker A" with SKU "SPK-A" in "B3" as "Available"

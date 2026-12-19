@@ -30,7 +30,6 @@ import { createdId, openShop, uploadImage } from "#test/blackbox/seed.ts";
 import { openSessionApi } from "#test/blackbox/settings.ts";
 import { seedAllSubjects } from "#test/blackbox/shop-subjects.ts";
 import {
-  addPool,
   allocations,
   bookingLine,
 } from "#test/blackbox/stock/allocations/helpers.ts";
@@ -184,7 +183,6 @@ describeWithEnv(
 
       const s = await seedAllSubjects(shop);
       const img = await uploadImage(api, "Contract Pic");
-      const pool = await addPool(api, "Contract Pool");
       const line = bookingLine(
         await app.get(`/admin/attendees/${s.attendeeId}/stock`),
       );
@@ -213,7 +211,7 @@ describeWithEnv(
         "stock-allocations": allocation.id,
         "stock-items": s.stockItemId,
         "stock-locations": s.stockLocationId,
-        "stock-pools": pool.id,
+        "stock-pools": s.stockPoolId,
       };
 
       await expectListContracts(clients, "seeded");

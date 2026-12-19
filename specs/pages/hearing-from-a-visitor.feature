@@ -44,6 +44,7 @@ Feature: A visitor writes to the owner
       Then the visitor is told it was sent
       And the message reaches the owner
       And a reply to it would go to "asker@outside.test"
+      And the spam checker was never even asked
 
   @rule:pages.a-sender-claiming-the-owners-own-address-is-flagged
   Rule: A sender claiming the owner's own address is flagged

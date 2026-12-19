@@ -4,7 +4,6 @@ import { Raw } from "#jsx/jsx-runtime.ts";
 import { CONTACT_JS_PATH } from "#shared/asset-paths.ts";
 import { getContactEmailForm } from "#shared/forms/contact.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
-import { Flash } from "#shared/forms/flash.tsx";
 import { MessageFields } from "#shared/forms/message-fields.tsx";
 import { renderPageMarkdown } from "#shared/markdown.ts";
 import {
@@ -15,8 +14,7 @@ import {
   titleWithSiteName,
 } from "./shared.tsx";
 
-/** Public site page type */
-export type PublicPageType = "home" | "terms" | "contact";
+export type PublicPageType = "home" | "terms";
 
 /**
  * Public site page - basic page with nav and content
@@ -25,24 +23,21 @@ export const publicSitePage = (
   pageType: PublicPageType,
   nav: PublicNavProps,
   websiteTitle: string,
-  content?: string | null,
+  content: string | null,
 ): string => {
-  const titles: Record<PublicPageType, string> = {
-    contact: t("public.contact"),
-    home: t("public.home"),
-    terms: t("public.terms_and_conditions"),
-  };
-  // The homepage title is the site name alone. The page label is redundant
-  // there, and every other page keeps it.
+  const home = pageType === "home";
   const pageTitle =
-    pageType === "home" && websiteTitle
+    home && websiteTitle
       ? websiteTitle
-      : titleWithSiteName(titles[pageType], websiteTitle);
+      : titleWithSiteName(
+          home ? t("public.home") : t("public.terms_and_conditions"),
+          websiteTitle,
+        );
 
   return publicPage(
     pageTitle,
     nav,
-    pageType === "home",
+    home,
   )(
     <div class="prose">
       {content ? (
@@ -85,8 +80,6 @@ export const contactPage = (options: {
   formActive: boolean;
   botpoisonPublicKey: string;
   nav: PublicNavProps;
-  success?: string;
-  error?: string;
 }): string => {
   const { websiteTitle, content, formActive, botpoisonPublicKey } = options;
   const pageTitle = titleWithSiteName(t("public.contact"), websiteTitle);
@@ -103,7 +96,6 @@ export const contactPage = (options: {
     headExtra,
   )(
     <>
-      <Flash error={options.error} success={options.success} />
       <MarkdownProse markdown={content} />
       {formActive && <ContactForm botpoisonPublicKey={botpoisonPublicKey} />}
     </>,

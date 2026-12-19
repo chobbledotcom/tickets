@@ -136,7 +136,7 @@ describeWithEnv("blackbox > order handover", { db: true }, () => {
     const cable = await room.bulk("CBL", 2);
     await linkItemListing(room.api, cable.id, room.daily.id, 2);
     const job = await room.book("Sam", addDays(today(), 1));
-    await placeHold(room.api, cable, "Private recipient", today());
+    await placeHold(room.api, cable, "Private recipient", today(), 1);
     await room.reserve(job, cable);
     await room.reserve(job, cable);
     const path = `${job.path}/stock`;
@@ -162,7 +162,7 @@ describeWithEnv("blackbox > order handover", { db: true }, () => {
     const { api, app, daily } = room;
     const cables = await room.bulk("CABLES", 2);
     await linkItemListing(api, cables.id, daily.id);
-    await placeHold(api, cables, "Other hire", today());
+    await placeHold(api, cables, "Other hire", today(), 1);
     const dates = [addDays(today(), 1), addDays(today(), 2)];
     const order = await api.post("/api/admin/attendees", {
       email: "two@example.test",

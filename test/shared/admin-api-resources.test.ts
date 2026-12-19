@@ -182,6 +182,7 @@ describe("admin api resource table", () => {
         custom: {
           ...warehouseRoutes("itemId"),
           accessories: route("GET", ":itemId/accessories"),
+          holds: route("GET", ":itemId/holds"),
           listings: route("GET", ":itemId/listings"),
           move: route("POST", ":itemId/move"),
         },
@@ -190,12 +191,8 @@ describe("admin api resource table", () => {
         custom: warehouseRoutes("locationId"),
       }),
       "stock-pools": declared("Pool", "stock-pools", {
-        children: {
-          listings: { idParam: "listingId", path: "listings" },
-        },
-        custom: {
-          listings: route("GET", ":poolId/listings"),
-        },
+        children: { listings: { idParam: "listingId", path: "listings" } },
+        custom: { listings: route("GET", ":poolId/listings") },
       }),
       warehouse: declared("Warehouse", "warehouse", {
         custom: {

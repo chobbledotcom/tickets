@@ -21,6 +21,10 @@ const revisionQuery = (maintain: SqlStatement) =>
 
 const REVISION_ONLY = revisionQuery(sql`0`);
 
+/** A null key keeps the revision separate from all stored settings. */
+export const settingsWithPageRevision = (query: SqlStatement) =>
+  sql`${query} UNION ALL SELECT NULL, (SELECT revision FROM (${REVISION_ONLY}))`;
+
 const withOrganicWake = once(async () => {
   const { maintenanceDue } = await import("#shared/maintenance/claims.ts");
   const { ORGANIC_WAKE, tasksForWake } = await import(

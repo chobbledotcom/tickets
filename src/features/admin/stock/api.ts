@@ -185,12 +185,13 @@ const stockApiOptions = <
   hydrateAfterWrite?: (rows: readonly Row[]) => Promise<HydratedRows>,
 ) => {
   const meta = STOCK_SYSTEM.targets[kind];
+  const exists = stockRowExistsPrimary(tables[meta.table]);
   const stripKeys = STOCK_PRIVATE_KEYS[kind];
   return {
     customHandlers: {
       ...stockAttachmentApi(kind),
       transition: transitionRoute(record, {
-        exists: stockRowExistsPrimary(tables[meta.table]),
+        exists,
         forbid: status.forbid,
         hydrateAfterWrite,
         move: status.move,
@@ -200,6 +201,7 @@ const stockApiOptions = <
         stripKeys,
       }),
     },
+    existsForUpdate: exists,
     stripKeys,
   };
 };

@@ -5,23 +5,24 @@
  * cleared. */
 
 import { executeBatchWithResults } from "#db/client.ts";
-import { type ReadByIds, rowsForIds } from "#db/rows-for-ids.ts";
-import { type SqlStatement, sql, sqlName, sqlRows } from "#db/sql.ts";
+import { projectPageRows } from "#db/fill-together.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  sqlList,
+  sqlName,
+  sqlRows,
+  typedSql,
+} from "#db/sql.ts";
 import { mapBy, sumOf } from "#fp";
 
 type HiddenCountRow = { attendee_id: number; hidden: number };
 
-/** How many hidden answers each attendee holds. An attendee with none is
- * absent. One indexed read for the whole list. */
-export const countHiddenLineAnswers: ReadByIds<number> = async (attendeeIds) =>
-  mapBy(
-    "attendee_id",
-    (row: HiddenCountRow) => row.hidden,
-  )(
-    await rowsForIds<HiddenCountRow>(
-      attendeeIds,
-      (idSlots) =>
-        sql`WITH answer AS (
+const hiddenCountStatement = (attendeeIds: readonly number[]) => {
+  const idSlots = sqlList(attendeeIds);
+  return typedSql<RowsStatement<HiddenCountRow>>(
+    sql`WITH answer AS (
             SELECT attendee_id, booking_row_id, question_id, unit_index
             FROM attendee_answers
             WHERE attendee_id IN (${idSlots}) AND booking_row_id IS NOT NULL
@@ -37,7 +38,14 @@ export const countHiddenLineAnswers: ReadByIds<number> = async (attendeeIds) =>
             ON line.id = answer.booking_row_id AND line.attendee_id = answer.attendee_id
           WHERE answer.unit_index >= line.quantity
           GROUP BY answer.attendee_id`,
-    ),
+  );
+};
+
+/** An attendee with no hidden answers has no entry. */
+export const countHiddenLineAnswers = (attendeeIds: readonly number[]) =>
+  projectPageRows(
+    attendeeIds.length ? hiddenCountStatement(attendeeIds) : null,
+    mapBy("attendee_id", (row: HiddenCountRow) => row.hidden),
   );
 
 /** A hidden answer that the operator confirmed, and the text that its current

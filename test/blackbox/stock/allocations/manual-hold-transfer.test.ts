@@ -135,7 +135,7 @@ describeWithEnv("blackbox > stock manual hold transfer", { db: true }, () => {
 
     {
       using _readOnly = withEnv(READ_ONLY_ENV);
-      expect((await room.app.get(`${alice.path}/stock`)).status).toBe(302);
+      expect((await room.app.get(`${alice.path}/stock`)).status).toBe(200);
       const readOnlyItem = await room.app.get(`/admin/stock/items/${held.id}`);
       expect(readOnlyItem.status).toBe(200);
       expect(readOnlyItem.html).not.toContain(
@@ -183,8 +183,11 @@ describeWithEnv("blackbox > stock manual hold transfer", { db: true }, () => {
       blockers: [{ reason: "manual_hold", sku: "CBL-01" }],
       code: "kit_blocked",
     });
-    expect(await room.current(speaker)).toEqual(item);
-    expect((await room.current(cable)).status).toBe("available");
+    expect(await room.current(speaker)).toEqual({
+      ...item,
+      status: "reserved",
+    });
+    expect((await room.current(cable)).status).toBe("reserved");
     expect(await room.list()).toEqual([]);
 
     const scannerSession = await createTestScannerSession();
@@ -310,7 +313,7 @@ describeWithEnv("blackbox > stock manual hold transfer", { db: true }, () => {
     const alice = await room.book("Alice", SAT);
     const bob = await room.book("Bob", SAT);
     const short = await placeHold(room.api, cables, "Crew", FRI, 2);
-    const other = await placeHold(room.api, cables, "Lighting", SAT);
+    const other = await placeHold(room.api, cables, "Lighting", SAT, 1);
     await room.reserve(bob, cables, 2);
     const item = await room.current(cables);
     const body = transferBody(short, item.revision, alice);

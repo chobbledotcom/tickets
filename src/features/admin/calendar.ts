@@ -9,10 +9,11 @@ import { logActivity } from "#db/activity-log.ts";
 import { getListingRemainingForRange } from "#db/attendees/capacity/remaining.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { getPairBookings } from "#db/attendees/ticket-lines.ts";
-import { getActiveHolidays, type Holiday } from "#db/holidays.ts";
+import { readPage } from "#db/fill-together.ts";
+import { activeHolidaysPart, type Holiday } from "#db/holidays.ts";
 import {
+  dailyAttendeeDatesPart,
   getAttendeesByListingIds,
-  getDailyListingAttendeeDates,
   getDailyListingAttendeesByDate,
 } from "#db/listings/attendees.ts";
 import { getAllListings } from "#db/listings/records.ts";
@@ -342,11 +343,13 @@ const handleAdminCalendarGet = (request: Request) =>
           (await listingCtxPromise).allListings,
           dateFilter,
         );
-      const [listingCtx, attendeeDates, holidays, availabilityRows] =
+      const [listingCtx, { attendeeDates, holidays }, availabilityRows] =
         await Promise.all([
           listingCtxPromise,
-          getDailyListingAttendeeDates(),
-          getActiveHolidays(),
+          readPage({
+            attendeeDates: dailyAttendeeDatesPart(),
+            holidays: activeHolidaysPart(),
+          }),
           loadAvailabilityRows(),
         ]);
 

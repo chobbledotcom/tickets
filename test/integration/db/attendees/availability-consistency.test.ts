@@ -17,7 +17,10 @@ import {
   groupWithMembers,
   setStoredBookedQuantity,
 } from "#test-utils/db-helpers/capacity-fixtures.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import {
+  createDailyTestListing,
+  createTestListing,
+} from "#test-utils/db-helpers/listings.ts";
 import { expectWriteRefused } from "#test-utils/db-helpers/refused-booking.ts";
 
 /**
@@ -247,6 +250,33 @@ describeWithEnv(
       const listing = await createTestListing({ maxAttendees: 2 });
       await execute(sql`DELETE FROM listings WHERE id = ${listing.id}`);
       await expectWriteRefused({ listingId: listing.id, quantity: 0 });
+    });
+
+    /**
+     * The dated range-capacity SQL settling two simultaneous multi-day inserts.
+     * Sits beside `@case:stay.two-customers-race-for-the-last-stay`: the story
+     * tells the race in the customers' terms; this keeps the direct concurrency
+     * contract because `create-attendee-atomic.test.ts` races an undated
+     * standard listing and never exercises the dated range check.
+     */
+    it("two simultaneous multi-day bookings for one place — only one is taken", async () => {
+      const listing = await createDailyTestListing({
+        durationDays: 2,
+        maxAttendees: 1,
+      });
+      const results = await Promise.all(
+        ["a@test.com", "b@test.com"].map((email) =>
+          bookAttendee(listing, {
+            date: "2026-06-12",
+            durationDays: 2,
+            email,
+          }),
+        ),
+      );
+      expect(results.filter(({ success }) => success)).toHaveLength(1);
+      const losers = results.filter((r) => !r.success);
+      expect(losers).toHaveLength(1);
+      expect(losers[0]!.reason).toBe("capacity_exceeded");
     });
   },
 );

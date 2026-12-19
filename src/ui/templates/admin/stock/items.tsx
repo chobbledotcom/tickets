@@ -1,8 +1,10 @@
 /** Stock collection, item Overview, and record forms. */
 
+import { settingsRead } from "#db/settings/read.ts";
 import type { ItemAllocationView } from "#db/stock/allocations/reads.ts";
+import type { StockItemChoices } from "#db/stock/item-choices.ts";
 import type { StockItemOverview, StockMovement } from "#db/stock/item-reads.ts";
-import type { StockItem, StockItemChoices } from "#db/stock/items.ts";
+import type { StockItem } from "#db/stock/items.ts";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
@@ -14,14 +16,17 @@ import {
   type StockCollectionSummary,
 } from "#shared/stock/calculators.ts";
 import {
+  EMPTY_STOCK_FILTERS,
   hasActiveStockFilters,
   stockFilterHref,
 } from "#shared/stock/filters.ts";
+import { effectiveStockStatus } from "#shared/stock/holds.ts";
 import { canMoveStock, type MovementPlace } from "#shared/stock/items.ts";
 import type { KitReadinessKind } from "#shared/stock/kit-rollup.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
+import { errorFlash } from "#templates/admin/admin-page.tsx";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import {
   catalogStemOf,
@@ -143,6 +148,40 @@ const emptyListKey = ({ errors, filters }: StockFilterBarView): string => {
     : "stock.item.none";
 };
 
+const stockListWords = (bar: StockFilterBarView, hasItems: boolean) => {
+  if (!settingsRead.features.warehouse) {
+    return {
+      empty: catalogParagraph(emptyListKey(bar)),
+      intro: catalogParagraph("stock.item.intro"),
+    };
+  }
+  if (
+    bar.errors.length === 0 &&
+    bar.filters.statuses.length === 1 &&
+    bar.filters.statuses[0] === "reserved" &&
+    !hasActiveStockFilters({ ...bar.filters, statuses: [] })
+  ) {
+    return {
+      empty: catalogParagraph("stock.item.none_reserved"),
+      intro: hasItems && catalogParagraph("stock.item.reserved_hint"),
+    };
+  }
+  const path = adminPath("stockItems", {});
+  const reserved = stockFilterHref(path, {
+    ...EMPTY_STOCK_FILTERS,
+    statuses: ["reserved"],
+  });
+  return {
+    empty: catalogParagraph(emptyListKey(bar)),
+    intro: (
+      <p>
+        {t("stock.item.intro")}{" "}
+        <a href={reserved}>{t("stock.item.view_reserved")}</a>
+      </p>
+    ),
+  };
+};
+
 /** The columns of the list. A row names its location by the path, its kit
  *  readiness, and its linked listings by their names. */
 const itemColumns: TableColumn<StockItemListRow>[] = [
@@ -252,6 +291,7 @@ const itemAllocationsTable = (returnTo: string) =>
 export const StockItemOverviewPanel = (
   item: StockItem,
   overview: StockItemOverview,
+  holdError?: string,
 ): JSX.Element => {
   const itemHref = adminPath("stockItem", { id: item.id });
   const onHand = onHandQuantityOf(item, overview.checkedOutQuantity);
@@ -289,15 +329,23 @@ export const StockItemOverviewPanel = (
       ]}
       status={{
         labelKey: "stock.item.status",
-        value: itemStatusWord(item.status),
+        value: itemStatusWord(
+          effectiveStockStatus(item.status, overview.holds.length > 0),
+        ),
       }}
     >
+      {errorFlash(holdError)}
       <ReturnLocations />
-      <StockHoldsPanel item={item} overview={overview} />
       <StatusPanel
         allowedEvents={overview.allowedEvents}
         kind="item"
         row={item}
+      />
+      <StockHoldsPanel
+        freeQuantity={overview.freeQuantity}
+        holds={overview.holds}
+        item={item}
+        today={overview.today}
       />
       <TablePanel
         emptyKey="stock.allocation.none_for_item"
@@ -326,8 +374,9 @@ export const stockItemListPage = (
   session: AdminSession,
   success?: string,
   error?: string,
-): string =>
-  renderAdminPageSpec({
+): string => {
+  const words = stockListWords(view.bar, rows.length > 0);
+  return renderAdminPageSpec({
     actions: view.summary !== null && (
       <ActionButton
         href={stockFilterHref(adminPath("stockLabels", {}), view.bar.filters)}
@@ -339,10 +388,10 @@ export const stockItemListPage = (
     guide: true,
     list: {
       columns: itemColumns,
-      empty: catalogParagraph(emptyListKey(view.bar)),
+      empty: words.empty,
       intro: (
         <>
-          <p>{t("stock.item.intro")}</p>
+          {words.intro}
           <StockFilterBar view={view.bar} />
           {view.summary === null ? null : (
             <StockSummaryBanner summary={view.summary} />
@@ -355,6 +404,7 @@ export const stockItemListPage = (
     session,
     title: t(`terms.${catalogStemOf(stockItemRecord)}`),
   });
+};
 
 export const stockItemNewPage = (choices: StockItemChoices) =>
   defineRecordPages(stockItemRecord, {

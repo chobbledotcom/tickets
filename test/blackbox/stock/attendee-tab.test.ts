@@ -1,0 +1,328 @@
+import { expect } from "@std/expect";
+import { it } from "@std/testing/bdd";
+import { requireValue } from "#shared/required-value.ts";
+import type { Api } from "#test/blackbox/api.ts";
+import {
+  deliverPayment,
+  useCardShop,
+} from "#test/blackbox/bookings/card-shop.ts";
+import { attendeeIds } from "#test/blackbox/bookings/discos.ts";
+import {
+  addDailyRig,
+  editLineIndexFor,
+} from "#test/blackbox/bookings/edit-lines.ts";
+import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
+import { expectAbsentAll, recordRows } from "#test/blackbox/record-pages.ts";
+import { addBooking, addListing, createdId } from "#test/blackbox/seed.ts";
+import { createServiceEvent } from "#test/blackbox/servicing/cost-forms.ts";
+import {
+  formToken,
+  openBareApiShop,
+  READ_ONLY_ENV,
+  toggleFeature,
+} from "#test/blackbox/settings.ts";
+import { placeHold } from "#test/blackbox/stock/holds.ts";
+import {
+  addBulkItem,
+  addItem,
+  itemBody,
+  LIST,
+  listedItems,
+  PATH,
+  type Row,
+  stockRoom,
+  stockRoomWithListing,
+} from "#test/blackbox/stock/items.ts";
+import { addLocation } from "#test/blackbox/stock/locations.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { withEnv } from "#test-utils/env.ts";
+import { createTestScannerSession } from "#test-utils/role-sessions.ts";
+import {
+  createTestAgentSession,
+  createTestEditorSession,
+  createTestManagerSession,
+} from "#test-utils/session.ts";
+import { pageRoot } from "#test-utils/test-browser/page.ts";
+import { cellText, pageText } from "#test-utils/test-browser/parsing.ts";
+
+const confirmImpact = async (
+  api: Api,
+  path: string,
+  body: Readonly<Record<string, unknown>>,
+) => {
+  const first = await api.post(path, body);
+  const impact =
+    first.status === 409 &&
+    typeof first.body === "object" &&
+    first.body !== null &&
+    "confirm_impact" in first.body &&
+    typeof first.body.confirm_impact === "string"
+      ? first.body.confirm_impact
+      : undefined;
+  const answer =
+    impact === undefined
+      ? first
+      : await api.post(path, { ...body, confirm_impact: impact });
+  expect(answer.status).toBe(201);
+  return answer;
+};
+
+const link = (api: Api, listingId: number, item: Row, count: number) =>
+  confirmImpact(api, `${PATH}/${item.id}/listings`, {
+    listing_id: listingId,
+    quantity_required: count,
+  });
+
+const attach = (
+  api: Api,
+  parent: Row,
+  part: Row,
+  count: number,
+  required = true,
+) =>
+  confirmImpact(api, `${PATH}/${parent.id}/accessories`, {
+    accessory_item_id: part.id,
+    quantity_required: count,
+    required_in_kit: required,
+  });
+
+const attendeePath = (id: number) => `/admin/attendees/${id}`;
+
+const stockTab = async (app: App, id: number) => {
+  const page = await app.get(`${attendeePath(id)}/stock`);
+  expect(page.status).toBe(200);
+  const root = pageRoot(page);
+  expect(
+    root.querySelector('.entity-tabs [aria-current="page"]')?.textContent,
+  ).toBe("Stock");
+  const text = pageText(root);
+  expect(text).toContain("Stock needed");
+  const bookings = [...root.querySelectorAll("section[data-booking-id]")];
+  return { bookings, html: page.html, text };
+};
+
+const bookingFor = (bookings: Element[], label: string) =>
+  requireValue(
+    bookings.find((section) => pageText(section).includes(label)),
+    `The Stock tab shows no booking for ${label}`,
+  );
+
+const items = (booking: Element) =>
+  recordRows(booking).map(({ cells }) => cells.map(cellText));
+
+const expectNoBookings = async (app: App, id: number) => {
+  const tab = await stockTab(app, id);
+  expect(tab.bookings).toHaveLength(0);
+  expect(tab.text).toContain("No stock needed.");
+  expect(tab.html).not.toContain("CBL-XLR");
+};
+
+describeWithEnv("the customer Stock tab", { db: true }, () => {
+  const { checkedOut } = useCardShop();
+
+  it("hides Stock and refuses its address while Warehouse is off", async () => {
+    const { api, app, csrfToken } = await openBareApiShop();
+    const listing = await addListing(api, { max_attendees: 5, name: "Hall" });
+    const id = await addBooking(api, listing, { name: "Lee" });
+    const path = attendeePath(id);
+    const overview = await app.get(path);
+    expect(overview.status).toBe(200);
+    expect(overview.html).not.toContain(`${path}/stock`);
+    expect((await app.get(`${path}/stock`)).status).toBe(404);
+
+    await toggleFeature(app, csrfToken, "warehouse", true);
+    expect((await app.get(path)).html).toContain(`href="${path}/stock`);
+    const { bookings } = await stockTab(app, id);
+    expect(bookings).toHaveLength(1);
+    expectIncludesAll(pageText(bookingFor(bookings, "Hall")), [
+      "No date",
+      "Booked: 1",
+      "No stock needed.",
+    ]);
+    expect((await app.postRaw(`${path}/stock`, { csrfToken })).status).toBe(
+      404,
+    );
+  });
+
+  it("admits a manager in read-only mode but not an editor, agent or scanner", async () => {
+    const room = await stockRoom();
+    const { api, listing } = room;
+    const id = await addBooking(api, listing, { name: "Morgan Reed" });
+    const path = attendeePath(id);
+    const cables = await addBulkItem(room);
+    await link(api, listing.id, cables, 3);
+    const manager = createApp(inProcess, await createTestManagerSession());
+    for (const session of [
+      createTestAgentSession,
+      createTestEditorSession,
+      createTestScannerSession,
+    ]) {
+      const visitor = createApp(inProcess, (await session()).cookie);
+      const denied = await visitor.get(`${path}/stock`);
+      expect(denied.status).toBe(403);
+      expectAbsentAll(denied.html, ["Morgan Reed", cables.sku, cables.name]);
+    }
+
+    using _readOnly = withEnv(READ_ONLY_ENV);
+    expect((await manager.get(path)).html).toContain(`href="${path}/stock`);
+    const { bookings } = await stockTab(manager, id);
+    expect(items(bookingFor(bookings, "Tent"))).toEqual([
+      ["XLR Cables", "CBL-XLR", "3"],
+    ]);
+  });
+
+  it("counts shared parts once per need, without stock status, holds or optional extras", async () => {
+    const room = await stockRoom();
+    const { app, api } = room;
+    const show = await addListing(api, {
+      date: "2027-01-12T09:30:00Z",
+      max_attendees: 8,
+      max_quantity: 5,
+      name: "Concert",
+    });
+    const id = await addBooking(api, show, { name: "Jo", quantity: 2 });
+    await toggleFeature(app, await formToken(app), "servicing", true);
+    await createServiceEvent(app, {
+      name: "Private repair",
+      [`quantity${show.id}`]: "3",
+    });
+    const kit = await addItem(api, itemBody(room, { name: "Amp", sku: "AMP" }));
+    const bag = await addBulkItem(room, { name: "Bag", sku: "BAG" });
+    const cables = await addBulkItem(room);
+    const ties = await addBulkItem(room, { name: "Cable ties", sku: "TIE" });
+    const spare = await addBulkItem(room, { name: "Extra mic", sku: "MIC" });
+    await link(api, show.id, kit, 1);
+    await link(api, show.id, bag, 3);
+    await link(api, show.id, cables, 4);
+    await attach(api, kit, bag, 2);
+    await attach(api, kit, cables, 1);
+    await attach(api, bag, cables, 3);
+    await attach(api, cables, ties, 2);
+    await attach(api, kit, spare, 1, false);
+    const hold = await placeHold(api, cables, "Private recipient");
+    const before = await listedItems(api);
+
+    const { bookings, html } = await stockTab(app, id);
+    expect(bookings).toHaveLength(1);
+    const booking = bookingFor(bookings, "Concert");
+    const details = pageText(booking);
+    expect(details).toContain("12 Jan 27, 09:30 · Booked: 2");
+    expect(Array.from(booking.querySelectorAll("th"), pageText)).toEqual([
+      "Stock item",
+      "SKU",
+      "Quantity needed",
+    ]);
+    // Each place needs three bags and one loose cable. Each bag needs three cables.
+    expect(items(booking).toSorted()).toEqual([
+      ["Amp", "AMP", "2"],
+      ["Bag", "BAG", "6"],
+      ["Cable ties", "TIE", "40"],
+      ["XLR Cables", "CBL-XLR", "20"],
+    ]);
+    expect(booking.querySelector("form")).toBeNull();
+    expect(booking.innerHTML).toContain(`href="${LIST}/${cables.id}`);
+    expect(html).toContain(hold.held_for);
+    expectAbsentAll(details, [spare.name, "Private repair", cables.scan_token]);
+    expect(details).not.toMatch(/available|ready|reserved|held|free/i);
+    expect(await listedItems(api)).toEqual(before);
+    expect(await api.get(`${PATH}/${cables.id}/holds`)).toEqual({
+      body: { holds: [hold] },
+      status: 200,
+    });
+  });
+
+  it("keeps the dates and quantities of two bookings for the same listing separate", async () => {
+    const room = await stockRoom();
+    const { app, api } = room;
+    const { id: listingId } = await addDailyRig(api, "Stage");
+    await link(api, listingId, await addBulkItem(room), 3);
+    const id = await createdId(api, "/api/admin/attendees", "attendee", {
+      lines: [
+        { date: "2027-01-02", durationDays: 2, listingId, quantity: 2 },
+        { date: "2027-01-04", durationDays: 1, listingId, quantity: 3 },
+      ],
+      name: "Kai",
+    });
+    const { bookings } = await stockTab(app, id);
+    expect(bookings).toHaveLength(2);
+    const first = bookingFor(bookings, "2 Jan 27 – 3 Jan 27");
+    const next = bookingFor(bookings, "4 Jan 27");
+    expectIncludesAll(pageText(first), ["Stage", "Booked: 2"]);
+    expectIncludesAll(pageText(next), ["Stage", "Booked: 3"]);
+    expect(items(first)).toEqual([["XLR Cables", "CBL-XLR", "6"]]);
+    expect(items(next)).toEqual([["XLR Cables", "CBL-XLR", "9"]]);
+  });
+
+  it("shows a warning only for the booking whose kit count is unsafe", async () => {
+    const room = await stockRoomWithListing("Lights");
+    const { app, api, listing, secondListing } = room;
+    const id = await createdId(api, "/api/admin/attendees", "attendee", {
+      lines: [
+        { listingId: listing.id, quantity: 1 },
+        { listingId: secondListing.id, quantity: 1 },
+      ],
+      name: "Lou",
+    });
+    const packs = await addBulkItem(room, { name: "Packs", sku: "PACK" });
+    const poles = await addBulkItem(room, { name: "Poles", sku: "POLE" });
+    const clips = await addBulkItem(room, { name: "Clips", sku: "CLIP" });
+    const pins = await addBulkItem(room, { name: "Pins", sku: "PIN" });
+    await link(api, listing.id, packs, 10_000);
+    await attach(api, packs, poles, 10_000);
+    await attach(api, poles, clips, 10_000);
+    await attach(api, clips, pins, 10_000);
+    await link(api, secondListing.id, pins, 2);
+
+    const { bookings } = await stockTab(app, id);
+    const broken = bookingFor(bookings, "Tent");
+    expect(pageText(broken)).toContain(
+      "Cannot show the stock needed for this booking. Check the kit links and quantities.",
+    );
+    expect(pageText(broken)).not.toContain("No stock needed.");
+    expect(items(broken)).toEqual([]);
+    const other = bookingFor(bookings, "Lights");
+    expect(items(other)).toEqual([["Pins", "PIN", "2"]]);
+    expect(pageText(other)).not.toContain("Check the kit links");
+  });
+
+  it("drops a line when the owner keeps it with no quantity", async () => {
+    const room = await stockRoom();
+    const { app, api, listing } = room;
+    await link(api, listing.id, await addBulkItem(room), 2);
+    const id = await addBooking(api, listing, { name: "Paz" });
+    const path = attendeePath(id);
+    const edit = await app.get(`${path}/edit`);
+    const index = editLineIndexFor(edit.html, listing.id);
+    const saved = await app.submitPage(edit, path, {
+      [`noqty${index}`]: "1",
+      [`qty${index}`]: "0",
+    });
+    expect(saved.status).toBe(302);
+    await expectNoBookings(app, id);
+  });
+
+  it("removes the stock needed after the owner refunds the booking", async () => {
+    const { checkout, opened } = await checkedOut();
+    const { owner, api, listing } = opened;
+    expect((await deliverPayment(opened, checkout)).status).toBe(200);
+    const [buyer] = await attendeeIds(api, listing);
+    const id = requireValue(buyer, "Missing paid booking");
+    await toggleFeature(owner, await formToken(owner), "warehouse", true);
+    const bin = await addLocation(api, ["bin", "B1"]);
+    await link(api, listing.id, await addBulkItem({ api, bin }), 2);
+    const { bookings } = await stockTab(owner, id);
+    expect(items(bookingFor(bookings, "Quiz Night"))).toEqual([
+      ["XLR Cables", "CBL-XLR", "4"],
+    ]);
+
+    const refund = await owner.submit(`${attendeePath(id)}/refund`, {
+      confirmIdentifier: "Sealed Buyer",
+    });
+    expect(refund.location).toContain(`${attendeePath(id)}/actions`);
+    expect(opened.fake.refunds).toEqual([
+      { amount: checkout.amountTotal, paymentIntent: checkout.paymentIntent },
+    ]);
+    await expectNoBookings(owner, id);
+  });
+});

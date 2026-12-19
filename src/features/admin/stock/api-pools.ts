@@ -6,7 +6,7 @@
 import { tables } from "#db/select/tables.ts";
 import { getAllStockPools, poolListingLinks } from "#db/stock/pools.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
-import { stockPoolApi } from "#shared/admin-api-stock-allocations.ts";
+import { stockPoolApi } from "#shared/admin-api-stock.ts";
 import {
   stockPoolListingRefusals,
   stockPoolRecord,
@@ -32,6 +32,7 @@ export const stockPoolApiRoutes = recordApi(
     ...bodyMappers(STOCK_SYSTEM.fields.pool),
     childHandlers: { listings: poolLinks.write },
     customHandlers: { listings: poolLinks.list },
+    deleteInput: (body) => body.confirm_identifier,
     stripKeys: ["name_index"],
   },
 );

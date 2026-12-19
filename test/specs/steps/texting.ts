@@ -1,6 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { ORGANISER } from "#test/specs/support/browser.ts";
+import { ORGANISER, scenarioBrowser } from "#test/specs/support/browser.ts";
+import { expectFlashBanner } from "#test/specs/support/flash.ts";
 import {
   gatewayIsSetUp,
   gatewayIsSwitchedOff,
@@ -130,8 +131,10 @@ Then(
 Then(
   "the organiser is told the text was queued",
   function (this: TicketsWorld): void {
-    assertStringIncludes(
-      whatTheyWereTold(this, ORGANISER),
+    expectFlashBanner(
+      scenarioBrowser(this),
+      "/admin/sms",
+      "success",
       "Text message queued",
     );
   },
@@ -140,8 +143,10 @@ Then(
 Then(
   "the organiser is told the text could not be queued",
   function (this: TicketsWorld): void {
-    assertStringIncludes(
-      whatTheyWereTold(this, ORGANISER),
+    expectFlashBanner(
+      scenarioBrowser(this),
+      "/admin/sms",
+      "error",
       "Message could not be queued",
     );
   },
@@ -150,8 +155,10 @@ Then(
 Then(
   "the organiser is told the message cannot be empty",
   function (this: TicketsWorld): void {
-    assertStringIncludes(
-      whatTheyWereTold(this, ORGANISER),
+    expectFlashBanner(
+      scenarioBrowser(this),
+      "/admin/sms",
+      "error",
       "Message cannot be empty",
     );
   },

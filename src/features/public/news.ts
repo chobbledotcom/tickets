@@ -8,44 +8,25 @@
  * render must never 404.
  */
 
-import { hmacHash } from "#crypto/hashing.ts";
-import { addPageImageUrls } from "#db/image-urls.ts";
-import { getNewsPostBySlugIndex, getNewsPostCards } from "#db/news-posts.ts";
-import { settingsRead } from "#db/settings/read.ts";
-import { htmlResponse, notFoundResponse } from "#routes/response.ts";
+import { getNewsPostBySlugIndex, newsPostCards } from "#db/news-posts.ts";
 import { createRouter, defineRoutes } from "#routes/router.ts";
 import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
 import { newsListPage, newsPostPage } from "#templates/public/news.tsx";
-import { publicNavProps } from "./site-nav.ts";
-import { publicSlugRoute, renderContentPage } from "./site-page.ts";
+import { publicIndex } from "./public-index.ts";
+import { publicSlugRoute } from "./site-page.ts";
 
-const handleNewsList = async (): Promise<Response> => {
-  const [posts, nav] = await Promise.all([
-    getNewsPostCards(),
-    publicNavProps(null),
-  ]);
-  if (posts.length === 0) return notFoundResponse();
-  await addPageImageUrls([settingsRead.newsIntroText, settingsRead.siteFooter]);
-  return htmlResponse(
-    newsListPage(
-      posts,
-      nav,
-      settingsRead.websiteTitle,
-      settingsRead.newsIntroText,
-    ),
-  );
-};
-
-const handleNewsPost = async (slug: string): Promise<Response> => {
-  const post = await getNewsPostBySlugIndex(await hmacHash(slug));
-  return renderContentPage(post, "news", () => null, newsPostPage);
-};
+const handleNewsList = publicIndex("news", newsPostCards, newsListPage);
 
 /** Route `/news` requests (public-site gate first, then the read). */
 export const routeNews = createRouter(
   defineRoutes({
     [PUBLIC_PAGES.news.get]: () => requirePublicSite(handleNewsList),
-    [PUBLIC_PAGES.newsPost.get]: publicSlugRoute(handleNewsPost),
+    [PUBLIC_PAGES.newsPost.get]: publicSlugRoute({
+      find: getNewsPostBySlugIndex,
+      kind: "news",
+      navTargetFor: () => null,
+      render: newsPostPage,
+    }),
   }),
 );

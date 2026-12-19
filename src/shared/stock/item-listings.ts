@@ -7,30 +7,15 @@ import type { FormParams } from "#shared/form-data.ts";
 import { okResult, type Result } from "#shared/result.ts";
 import type { KitItemSummary } from "#shared/stock/accessories.ts";
 import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
-import { STOCK_POOL_LISTING_FAILURE_STATUS } from "#shared/stock/pools.ts";
 import {
-  listingLinkRowSchema,
+  AttachLinkQuantitySchema,
   PositiveWholeNumber,
-  parseFormWithSchema,
+  parseAttachLinkBody,
   quantityExceedsUnit,
   readOptionalQuantityField,
-  StockQuantitySchema,
-  UNIT_QUANTITY,
+  StockLinkQuantitySchema,
 } from "#shared/stock/primitives.ts";
 import { parseSignedInt } from "#shared/validation/number.ts";
-
-/* jscpd:ignore-start -- static data, not code */
-/** The HTTP status of each reason that a listing link command writes nothing. */
-export const STOCK_ITEM_LISTING_FAILURE_STATUS = {
-  ...STOCK_POOL_LISTING_FAILURE_STATUS,
-  item_retired: 409,
-  listing_quantity_unit: 400,
-} as const;
-/* jscpd:ignore-end */
-
-/** Why a stock item listing link command writes nothing. */
-export type StockItemListingFailure =
-  keyof typeof STOCK_ITEM_LISTING_FAILURE_STATUS;
 
 /** One listing link row carrying its resolved listing name for Overview tables. */
 export type NamedListingLink = {
@@ -38,20 +23,43 @@ export type NamedListingLink = {
   readonly listingName: string;
 };
 
+/** Why a stock item listing link command writes nothing. */
+export type StockItemListingFailure =
+  | "item_retired"
+  | "listing_already_attached"
+  | "listing_missing"
+  | "listing_quantity_unit"
+  | "notFound";
+
+/* jscpd:ignore-start -- static data, not code */
+/** The HTTP status of each reason that a listing link command writes nothing. */
+export const STOCK_ITEM_LISTING_FAILURE_STATUS = {
+  item_retired: 409,
+  listing_already_attached: 409,
+  listing_missing: 400,
+  listing_quantity_unit: 400,
+  notFound: 404,
+} as const satisfies Record<StockItemListingFailure, number>;
+/* jscpd:ignore-end */
+
 /** One item-to-listing link as the admin API answers with it. */
-export const StockItemListingRowSchema = listingLinkRowSchema("stock_item_id");
+export const StockItemListingRowSchema = v.object({
+  listing_id: PositiveWholeNumber,
+  quantity_required: PositiveWholeNumber,
+  stock_item_id: PositiveWholeNumber,
+});
 
 /** The body of a request that links a listing to a stock item. */
 export const AttachItemListingBodySchema = v.object({
   confirm_impact: v.optional(v.string()),
   listing_id: PositiveWholeNumber,
-  quantity_required: v.optional(StockQuantitySchema, UNIT_QUANTITY),
+  quantity_required: AttachLinkQuantitySchema,
 });
 
 /** The body of a request that updates the required quantity of a listing link. */
 export const UpdateItemListingBodySchema = v.object({
   confirm_impact: v.optional(v.string()),
-  quantity_required: StockQuantitySchema,
+  quantity_required: StockLinkQuantitySchema,
 });
 
 /** Shared Admin API child contract for parent-to-listing link endpoints. */
@@ -88,19 +96,18 @@ export const readLinkTargetForm =
     { readonly id: number; readonly quantityRequired: number },
     Missing | "quantity_invalid"
   > => {
-    const parsed = parseFormWithSchema(
+    const parsed = parseAttachLinkBody(
       AttachItemListingBodySchema,
       {
         listing_id: parseSignedInt(form.getString(field)),
         quantity_required: readOptionalQuantityField(form),
       },
-      { quantity_required: "quantity_invalid" },
       missing,
     );
     return parsed.ok
       ? okResult({
-          id: parsed.value.listingId,
-          quantityRequired: parsed.value.quantityRequired,
+          id: parsed.value.listing_id,
+          quantityRequired: parsed.value.quantity_required,
         })
       : parsed;
   };

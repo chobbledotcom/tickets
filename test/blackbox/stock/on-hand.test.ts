@@ -37,7 +37,7 @@ describeWithEnv("warehouse > on hand", { db: true }, () => {
         });
       }
       expect((await app.get(`${LIST}/${speaker.id}`)).html).toContain(
-        `${available} on hand, 4 needed`,
+        `${available} available, 4 needed`,
       );
       expect((await app.get(`${LIST}?kit_state=incomplete`)).html).toContain(
         "<td>SPK</td>",
@@ -65,7 +65,7 @@ describeWithEnv("warehouse > on hand", { db: true }, () => {
     );
     await blocked(0);
     expect((await app.get(`${LIST}/${cables.id}/edit`)).html).toContain(
-      "None of this item is on hand.",
+      "You cannot move a stock item with this status. Change its status first, then move it.",
     );
     expect((await onHand(bin.id)).html).not.toContain("<td>CBL</td>");
     expect((await app.get(LIST)).html).toContain("<td>CBL</td>");

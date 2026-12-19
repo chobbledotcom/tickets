@@ -1,7 +1,7 @@
 /** Stock item writes and movement history. */
 
 import { type TxScope, withTransaction } from "#db/client.ts";
-import { readBatchOn, readBatchPrimary, readRows } from "#db/read.ts";
+import { readBatchOn, readRows } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
@@ -15,22 +15,26 @@ import {
   itemAllocationFactsFromRows,
   itemAllocationStatusesQuery,
 } from "#db/stock/allocations/guards.ts";
-import { checkedOutQuantitiesQuery } from "#db/stock/allocations/on-hand.ts";
 import {
   savedSnapshotResultOn,
   stockSnapshotOn,
 } from "#db/stock/attribute-snapshot.ts";
 import { checkCatalogImpactOn } from "#db/stock/forecast/catalog-impact.ts";
-import { stockPoolChoicesQuery } from "#db/stock/forecast/catalog-reads.ts";
-import { activeHoldsQuery } from "#db/stock/hold-reads.ts";
+import { activeHoldRowsQuery, activeHoldsQuery } from "#db/stock/hold-reads.ts";
 import {
   itemListingLinksQuery,
   multiUnitListingLinkQuery,
 } from "#db/stock/item-listings.ts";
-import type {
-  LinkOptionChoice,
-  LocationPathRow,
-} from "#db/stock/link-writes.ts";
+import {
+  itemHistory,
+  poolProbeOf,
+  type SavedValues,
+  type StoredItem,
+} from "#db/stock/item-save.ts";
+import {
+  findMovementByIdempotencyKey,
+  recordMovement,
+} from "#db/stock/movement-writes.ts";
 import {
   clearStockRecordLinks,
   deleteStoredRow,
@@ -49,7 +53,6 @@ import {
   commitStockItemMovementsOn,
   firstRowOn,
   orderStatusWrites,
-  recordMovement,
 } from "#db/stock/tx-writes.ts";
 import { requestCachedTable } from "#db/table-cache.ts";
 import { deleteFrom } from "#db/write.ts";
@@ -58,7 +61,6 @@ import { logNameActivity } from "#shared/rest/record.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { StockItemFieldsInput } from "#shared/stock/fields.ts";
 import type { CatalogImpactRefusal } from "#shared/stock/forecast/catalog-impact.ts";
-import { inTreeOrder } from "#shared/stock/hierarchy.ts";
 import {
   itemAllocationHold,
   itemTransitionBlockedByAllocations,
@@ -71,7 +73,10 @@ import {
   stockItemRefusalOrNull,
   stockItemValues,
 } from "#shared/stock/items.ts";
-import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
+import {
+  itemEventBlockedByHold,
+  STOCK_ITEM_MACHINE,
+} from "#shared/stock/machines.ts";
 import {
   STOCK_ITEM_ACTIVITY_NAME,
   stockKeyText,
@@ -104,33 +109,6 @@ export const getStockItemLinkOptions = (): Promise<
   Pick<StockItem, "id" | "name" | "sku" | "status">[]
 > => readRows(itemLinkOptionsQuery());
 
-const locationChoicesQuery = () =>
-  from(tables.stock_locations).pick("id", "path");
-
-export type StockItemChoices = {
-  readonly checkedOut: number;
-  readonly locations: readonly LocationPathRow[];
-  readonly pools: readonly LinkOptionChoice[];
-};
-
-/** Read location paths and pool names on the primary for the item form. */
-export const stockItemChoices = async (
-  id?: number,
-): Promise<StockItemChoices> => {
-  const [locations, pools, checkedOutRows] = await readBatchPrimary([
-    locationChoicesQuery(),
-    stockPoolChoicesQuery(),
-    ...(id === undefined
-      ? ([] as const)
-      : ([checkedOutQuantitiesQuery([id])] as const)),
-  ]);
-  return {
-    checkedOut: Number(checkedOutRows?.[0]?.quantity ?? 0),
-    locations: inTreeOrder(locations),
-    pools,
-  };
-};
-
 /** One item by id, or null when it is gone. */
 export const getStockItem = findStockRow(table);
 
@@ -144,20 +122,6 @@ const saveBySku = keyedSave(
   "sku_taken",
   newScanTokenColumns,
 );
-
-/** The location, pool, quantity, mode, revision, and status before a save. */
-type StoredItem = Pick<
-  StockItem,
-  "locationId" | "poolId" | "quantity" | "revision" | "status" | "trackingMode"
->;
-
-/** The values of a save with a default for each one that it left out. */
-type SavedValues = ReturnType<typeof stockItemValues>;
-
-const poolProbeOf = (poolId: number | null | undefined) =>
-  poolId === null || poolId === undefined
-    ? ([] as const)
-    : ([recordsOf(tables.stock_pools).byId(poolId).probe()] as const);
 
 /** The facts that the rules of a save read, from the write transaction. */
 const savedFacts = async (
@@ -206,7 +170,7 @@ const savedFacts = async (
     await readBatchOn(tx, [
       locationQuery,
       activeAllocationsWithWindowsQuery([id]),
-      activeHoldsQuery(today, [id]),
+      activeHoldRowsQuery(today, [id]),
       multiUnitAccessoryLinkQuery(id).probe(),
       multiUnitListingLinkQuery(id).probe(),
       ...poolProbe,
@@ -266,6 +230,19 @@ const readStoredItemOn = (
       ),
   );
 
+const conflictsWithHolds = async (
+  tx: TxScope,
+  id: number,
+  stored: StoredItem,
+  values: SavedValues,
+) => {
+  const modeChanged = stored.trackingMode !== values.trackingMode;
+  if (!modeChanged && values.quantity >= stored.quantity) return false;
+  const day = todayDateInTz(settingsRead.timezone);
+  const live = await firstRowOn(tx, activeHoldsQuery(day, [id]));
+  return live !== undefined && (modeChanged || values.quantity < live.quantity);
+};
+
 const saveItemCheckedOn = async <Extra = never>(
   tx: TxScope,
   id: number | null,
@@ -275,6 +252,12 @@ const saveItemCheckedOn = async <Extra = never>(
   checkImpact?: () => Promise<Extra | null>,
 ): Promise<Result<StockItem, StockItemSaveFailure | Extra>> => {
   const values = stockItemValues(input);
+  if (
+    stored &&
+    id !== null &&
+    (await conflictsWithHolds(tx, id, stored, values))
+  )
+    return errorResult("has_hold");
   const refusal = stockItemRefusalOrNull(
     await savedFacts(tx, id, input, values, stored),
   );
@@ -343,22 +326,6 @@ export const stockItemWrites = revisionWrites({
     saveItemCheckedOn(tx, id, input, stored, revision),
 });
 
-/** Look up an existing movement row by client idempotency key on an open tx. */
-const findMovementByIdempotencyKey = (tx: TxScope, idempotencyKey: string) =>
-  firstRowOn(
-    tx,
-    from(tables.stock_movements)
-      .where({ idempotencyKey })
-      .pick(
-        "fromStatus",
-        "kind",
-        "receiptJson",
-        "stockItemId",
-        "toLocationId",
-        "toStatus",
-      ),
-  );
-
 type KeyedMovementRow = NonNullable<
   Awaited<ReturnType<typeof findMovementByIdempotencyKey>>
 >;
@@ -406,7 +373,9 @@ const replayTransitionOn = async (
         prior.fromStatus,
         "status_change movement missing from_status",
       );
-      return STOCK_ITEM_MACHINE.moveOrRefusal(fromStatus, command.event) ===
+      // A manual reservation in the history was an available item.
+      const source = fromStatus === "reserved" ? "available" : fromStatus;
+      return STOCK_ITEM_MACHINE.moveOrRefusal(source, command.event) ===
         prior.toStatus
         ? true
         : null;
@@ -439,6 +408,9 @@ export const transitionStockItem: (
       activeHoldsQuery(todayDateInTz(settingsRead.timezone), [id]),
       ...retireReads,
     ]);
+    if (itemEventBlockedByHold(command.event) && holds.length > 0) {
+      return errorResult("has_hold" as const);
+    }
     if (
       itemTransitionBlockedByAllocations(
         stored.status,
@@ -479,12 +451,6 @@ export const transitionStockItem: (
     return item;
   },
 });
-
-const itemHistory = [
-  tables.stock_holds,
-  tables.stock_allocations,
-  tables.stock_movements,
-] as const;
 
 /** Delete one retired item, its history and its record links. */
 export const deleteStockItem = deleteStoredRow({

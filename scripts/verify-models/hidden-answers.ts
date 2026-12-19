@@ -9,6 +9,7 @@
 import { encrypt } from "#crypto/encryption.ts";
 import { importPrivateKey } from "#crypto/hybrid.ts";
 import { execute, queryOne } from "#db/client.ts";
+import { readPage } from "#db/fill-together.ts";
 import { getBookedLineAnswers } from "#db/questions/attendee-answers/at-booking.ts";
 import {
   type ConfirmedAnswer,
@@ -231,7 +232,9 @@ export const observeHiddenAnswers = (): Promise<ObservedHiddenAnswers> =>
       ctx,
       STATES,
       async ({ current, original, qty }): Promise<WarningFact> => {
-        const counts = await countHiddenLineAnswers([ATTENDEE_ID]);
+        const { counts } = await readPage({
+          counts: countHiddenLineAnswers([ATTENDEE_ID]),
+        });
         const booked = await getBookedLineAnswers(
           ATTENDEE_ID,
           readKey,

@@ -211,7 +211,11 @@ describe("stock calculators", () => {
         maxWeightG: 10_000,
         parentId: 1,
       }),
-      stockCapacityLocation(3, { maxVolumeCm3: 0, maxWeightG: 0, parentId: 1 }),
+      stockCapacityLocation(3, {
+        maxVolumeCm3: 0,
+        maxWeightG: 0,
+        parentId: 1,
+      }),
     ];
     const items = [
       stockMeasureItem(1, { locationId: 2, weightG: 12_000 }),

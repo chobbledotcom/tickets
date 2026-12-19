@@ -51,6 +51,11 @@ const plain = (docs: object, facts: object = {}) => ({
 
 const DECLARED = { newRow: [undefined, true, ["monday"]] };
 
+const optionalCount = (min: number) => ({
+  form: "or_null",
+  of: { form: "whole_number_range", max: Number.MAX_SAFE_INTEGER, min },
+});
+
 const requiredText = plain(TEXT, {
   bodyRead: "requiredText",
   capped: true,
@@ -105,39 +110,12 @@ describe("FIELD_KINDS", () => {
         { ...DECLARED, nullValue: "" },
       ),
       name: requiredText,
-      optionalCount: plain(
-        {
-          form: "or_null",
-          of: {
-            form: "whole_number_range",
-            max: Number.MAX_SAFE_INTEGER,
-            min: 0,
-          },
-        },
-        {
-          docs: [
-            {
-              form: "or_null",
-              of: {
-                form: "whole_number_range",
-                max: Number.MAX_SAFE_INTEGER,
-                min: 0,
-              },
-            },
-            {
-              form: "or_null",
-              of: {
-                form: "whole_number_range",
-                max: Number.MAX_SAFE_INTEGER,
-                min: 1,
-              },
-            },
-          ],
-          formRead: "asSent",
-          newRow: [null, null, null],
-          nullValue: null,
-        },
-      ),
+      optionalCount: plain(optionalCount(0), {
+        docs: [optionalCount(0), optionalCount(1)],
+        formRead: "asSent",
+        newRow: [null, null, null],
+        nullValue: null,
+      }),
       optionalDatetime: plain(
         { form: "or_null", of: TIME },
         { formRead: "optionalLocalTime", nullValue: "", refusal: UTC },

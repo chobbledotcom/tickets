@@ -38,7 +38,10 @@ import {
   ReturnLocations,
 } from "#templates/admin/stock/shared.tsx";
 import { transferHoldReviewHref } from "#templates/admin/stock/transfer-hold.tsx";
-import { WritableParagraphLink } from "#templates/admin/writable-only.tsx";
+import {
+  WritableOnly,
+  WritableParagraphLink,
+} from "#templates/admin/writable-only.tsx";
 import { ActionButton } from "#templates/components/actions.tsx";
 import { AdminGetForm } from "#templates/components/admin-form.tsx";
 import { Panel } from "#templates/components/dashboard.tsx";
@@ -258,29 +261,35 @@ const BookingStockLinePanel = ({
           <a href={line.forecastHref}>{t("stock.plan.open_in_forecast")}</a>
         </p>
       ) : null}
-      {allocationActions({
-        returnTo,
-        rows: line.bulkBlocked
-          ? line.allocations.filter((row) => row.status === "checked_out")
-          : line.allocations,
-      })}
+      <WritableOnly>
+        {allocationActions({
+          returnTo,
+          rows: line.bulkBlocked
+            ? line.allocations.filter((row) => row.status === "checked_out")
+            : line.allocations,
+        })}
+      </WritableOnly>
       <TableOrEmpty
         emptyKey="stock.allocation.none_for_line"
         rows={line.allocations}
         table={lineAllocationsTable}
       />
       {lineRetry !== null ? <ErrorAlert>{lineRetry.error}</ErrorAlert> : null}
-      <AllocateForm
-        action={allocateAction}
-        attendeeId={attendeeId}
-        filter={filter}
-        idempotencyKey={requiredMapValue(
-          idempotencyKeys,
-          line.listingAttendeeId,
-        )}
-        line={line}
-        retry={lineRetry}
-      />
+      {line.bookingRefunded ? null : (
+        <WritableOnly>
+          <AllocateForm
+            action={allocateAction}
+            attendeeId={attendeeId}
+            filter={filter}
+            idempotencyKey={requiredMapValue(
+              idempotencyKeys,
+              line.listingAttendeeId,
+            )}
+            line={line}
+            retry={lineRetry}
+          />
+        </WritableOnly>
+      )}
       <ManualHoldsSection
         attendeeId={attendeeId}
         line={line}

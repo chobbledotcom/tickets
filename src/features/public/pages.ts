@@ -2,7 +2,7 @@
  * Public pages - home, listings, terms, contact
  */
 
-import { addPageImageUrls } from "#db/image-urls.ts";
+import { readPage } from "#db/fill-together.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { requireMessageField, withCsrfForm } from "#routes/csrf.ts";
@@ -32,32 +32,43 @@ import {
 } from "#templates/public/basic-pages.tsx";
 import { homepagePage } from "#templates/public/homepage.tsx";
 import { loadBookableGroupsAndClassification } from "./group-liveness.ts";
+import { pageLayout } from "./page-media.ts";
 import {
   loadCatalogPageCards,
   startCardReads,
 } from "./public-listing-cards.ts";
 import { publicNavProps } from "./site-nav.ts";
+import { definePageRead } from "./verified-page-read.ts";
 
-/** Render a public site page with website title and content */
-const renderPublicPage: ResponseHandler<
-  [pageType: PublicPageType, getContent: () => string | null]
-> = (pageType, getContent) =>
-  requirePublicSite(async () => {
-    const content = getContent();
-    await addPageImageUrls([content, settingsRead.siteFooter]);
-    return htmlResponse(
-      publicSitePage(
-        pageType,
-        await publicNavProps(null),
-        settingsRead.websiteTitle,
-        content,
-      ),
-    );
+/** One entry per page. Only the menu and picture URLs outlive a request. */
+const fixedMenu = (text: () => string | null) =>
+  definePageRead({
+    cache: "fixed",
+    read: () => readPage(pageLayout(text())),
   });
+
+const contactMenu = fixedMenu(() => settingsRead.contactPageText);
+const textMenus = {
+  home: fixedMenu(() => settingsRead.homepageText),
+  terms: fixedMenu(() => settingsRead.terms),
+} satisfies Record<PublicPageType, ReturnType<typeof fixedMenu>>;
+
+const renderPublicPage = async (
+  pageType: PublicPageType,
+  content: string | null,
+): Promise<Response> =>
+  htmlResponse(
+    publicSitePage(
+      pageType,
+      (await textMenus[pageType]()).nav,
+      settingsRead.websiteTitle,
+      content,
+    ),
+  );
 
 /** Handle GET / (home page) - redirect to admin or show public site */
 export const handleHome: ResponseHandler = () =>
-  renderPublicPage("home", () => settingsRead.homepageText);
+  requirePublicSite(() => renderPublicPage("home", settingsRead.homepageText));
 
 /** Handle GET /listings - public listings listing. Shows every active, visible
  * listing alongside the non-hidden groups. (Type filtering lives on the admin
@@ -79,13 +90,11 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
     const listingsLoad = loadSortedListings(isPublicListing);
     // Start the card reads first. Their continuation on the listings load
     // registers ahead of the group decision's, so both read sets run together.
-    const cardReads = startCardReads(listingsLoad);
-    const [loaded, { listings, holidays }, nav] = await Promise.all([
+    const [cardReads, loaded, { listings, holidays }, nav] = await Promise.all([
+      startCardReads(listingsLoad),
       loadBookableGroupsAndClassification(listingsLoad),
       listingsLoad,
       publicNavProps(null),
-      // Observed here, so a failed card read surfaces with the page's error.
-      cardReads,
     ]);
     const cards = await loadCatalogPageCards(
       request,
@@ -123,15 +132,7 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
 export const handlePublicTerms: ResponseHandler = () =>
   requirePublicSite(async () => {
     if (!settingsRead.terms) return notFoundResponse();
-    await addPageImageUrls([settingsRead.terms, settingsRead.siteFooter]);
-    return htmlResponse(
-      publicSitePage(
-        "terms",
-        await publicNavProps(null),
-        settingsRead.websiteTitle,
-        settingsRead.terms,
-      ),
-    );
+    return renderPublicPage("terms", settingsRead.terms);
   });
 
 /** Render the contact page (descriptive text and/or the message form).
@@ -139,18 +140,18 @@ export const handlePublicTerms: ResponseHandler = () =>
  * A fresh CSRF token is minted before rendering when the form is shown. */
 const renderContactPage = async (): Promise<Response> => {
   const formActive = isContactFormActive();
-  if (!settingsRead.contactPageText && !formActive) return notFoundResponse();
+  const content = settingsRead.contactPageText;
+  if (!content && !formActive) return notFoundResponse();
   if (formActive) await signCsrfToken();
-  await addPageImageUrls([
-    settingsRead.contactPageText,
-    settingsRead.siteFooter,
-  ]);
+  const { nav } = formActive
+    ? await readPage(pageLayout(content))
+    : await contactMenu();
   return htmlResponse(
     contactPage({
       botpoisonPublicKey: getBotpoisonPublicKey(),
-      content: settingsRead.contactPageText || null,
+      content,
       formActive,
-      nav: await publicNavProps(null),
+      nav,
       websiteTitle: settingsRead.websiteTitle,
     }),
   );

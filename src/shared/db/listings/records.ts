@@ -4,6 +4,7 @@ import { hmacHash } from "#crypto/hashing.ts";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import { executeBatch, queryOnePrimary } from "#db/client.ts";
 import { json } from "#db/codecs/kinds.ts";
+import { projectPageRows } from "#db/fill-together.ts";
 import { getImageFilenamesForItem, openItemImages } from "#db/images.ts";
 import { createKeyedCache } from "#db/keyed-cache.ts";
 import { syncListingPrices } from "#db/listing-price-sync.ts";
@@ -23,6 +24,7 @@ import {
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { slugTakenIn } from "#db/slug-registry.ts";
+import { type RowsStatement, typedSql } from "#db/sql.ts";
 import { byHashedKey, tableCache } from "#db/table-cache.ts";
 import { byId, mapParallel } from "#fp";
 import {
@@ -102,6 +104,17 @@ export const getStoredListingsWithCountsByIds = (
   openedListingRows(decryptStoredListingWithCount)({
     where: { ids: [...ids] },
   });
+
+const listingById = (id: number) =>
+  typedSql<RowsStatement<ListingRecordRow>>(
+    listingReader.statement({ where: { ids: [id] } }),
+  );
+
+/** The edit form needs stored values, not the defaults in the page header. */
+export const storedListingPart = (id: number) =>
+  projectPageRows(listingById(id), ([row]) =>
+    row ? decryptStoredListingWithCount(row) : null,
+  );
 
 /** Read one listing's stored values without overlaying inherited defaults. */
 export const getStoredListingWithCount = async (
@@ -242,9 +255,7 @@ export const getListingWithCount = (
 export const getListingWithCountPrimary = async (
   id: number,
 ): Promise<ListingWithCount | null> => {
-  const row = await queryOnePrimary<ListingRecordRow>(
-    listingReader.statement({ where: { ids: [id] } }),
-  );
+  const row = await queryOnePrimary(listingById(id));
   return row === null ? null : decryptListingWithCount(row);
 };
 

@@ -41,16 +41,12 @@ export type ChildCapacityInfo = {
   membership: ReadonlyMap<number, number[]>;
 };
 
-/** Assemble the child-capacity facts the sold-out projection reads: each
- * child's own per-listing remaining (its sold-out state), the per-group shared
- * capacity/remaining, and group membership. The membership covers parents and
- * children alike, so it stands in for `childCaps.membership`. */
+/** Membership covers both parents and children. */
 export const childCapacityInfo = (
   childCaps: Awaited<ReturnType<typeof getSharedGroupCapacities>>,
-  childOwnRemaining: ReadonlyMap<number, number>,
   membership: ReadonlyMap<number, number[]>,
 ): ChildCapacityInfo => ({
-  childOwnRemaining,
+  childOwnRemaining: childCaps.ownRemaining,
   membership,
   remainingByGroupId: childCaps.remaining,
   staticCapByGroupId: childCaps.staticCap,

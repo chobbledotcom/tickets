@@ -12,6 +12,7 @@ import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { kitIds } from "#db/stock/accessories.ts";
+import { itemAtLocation } from "#db/stock/item-choices.ts";
 import { locationTreeQuery } from "#db/stock/link-writes.ts";
 import { itemsAtLocations } from "#db/stock/listing-links.ts";
 import { listedStockItems, queryFilteredStockItems } from "#db/stock/query.ts";
@@ -99,11 +100,8 @@ const loadItemRowsWithPath = (ids: readonly number[]) =>
     itemsAtLocations()
       .where((item) => among(item.id, [...ids]))
       .select((item) => ({
-        id: item.id,
-        locationPath: item.location.path,
-        name: item.name,
+        ...itemAtLocation(item),
         scanToken: item.scanToken,
-        sku: item.sku,
       })),
   );
 

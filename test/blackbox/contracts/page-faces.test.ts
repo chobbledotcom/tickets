@@ -216,6 +216,7 @@ const PAGES_OF_RECORDS: Record<string, string> = {
   "/admin/attendee/:id/note": "/admin/attendees | no sub-nav | -",
   "/admin/attendees/:id": "/admin/attendees | no sub-nav | -",
   "/admin/attendees/:id/delete": "/admin/ | no sub-nav | -",
+  "/admin/attendees/:id/stock": "/admin/attendees | no sub-nav | -",
   "/admin/groups/:id": "/admin/groups | no sub-nav | -",
   "/admin/groups/:id/deactivate": "/admin/groups | no sub-nav | -",
   "/admin/groups/:id/delete": "/admin/groups | sub-nav | -",

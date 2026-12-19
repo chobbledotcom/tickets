@@ -45,7 +45,7 @@ import {
   type PageCtx,
   type TabDef,
 } from "#routes/admin/entity-pages.ts";
-import { writeFormTab } from "#routes/admin/entity-write-tab.ts";
+import { panelTab, writeFormTab } from "#routes/admin/entity-write-tab.ts";
 import { refundReferenceProblemMessage } from "#routes/admin/refunds/readiness-problem.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminRecordPath } from "#shared/admin-surface.ts";
@@ -332,7 +332,7 @@ export const attendeePage: EntityPage<AttendeePageEntity> = defineEntityPage({
       "entity.tab.logistics",
       loadLogisticsPanel,
     ),
-    writeFormTab<AttendeePageEntity>(
+    panelTab<AttendeePageEntity>(
       "stock",
       "entity.tab.stock",
       loadAttendeeStockPanel,

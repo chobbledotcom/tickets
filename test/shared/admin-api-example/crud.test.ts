@@ -7,8 +7,9 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { compact } from "#fp";
+import { compact, partition } from "#fp";
 import type { EndpointDoc } from "#shared/admin-api-example/endpoint-doc.ts";
+import { StockItemRowSchema } from "#shared/admin-api-stock.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { CategoryRowSchema } from "#shared/records/category-body.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
@@ -44,6 +45,16 @@ describe("documented admin CRUD endpoints", () => {
     expect(
       added.fields?.find(({ key }) => key === "location_id")?.required,
     ).toBe(true);
+    expect(added.fields?.find(({ key }) => key === "quantity")?.value).toEqual({
+      form: "whole_number_range",
+      max: 1_000_000,
+      min: 0,
+    });
+    const previous = {
+      ...JSON.parse(added.response).item,
+      quantity: 1_000_001,
+    };
+    expect(v.parse(StockItemRowSchema, previous)).toEqual(previous);
     const changed = adminDoc("PUT", "/api/admin/stock-items/:itemId");
     expect(
       changed.fields?.find(({ key }) => key === "revision")?.required,
@@ -232,7 +243,8 @@ describe("documented admin CRUD endpoints", () => {
     )
       // A null date is "no date set" (an attendee row of a date-less booking),
       // not a malformed datetime, so the timezone rule has nothing to check.
-      // Review dates and warehouse forecast days are calendar days, not instants.
+      // A review date is a calendar day, not an instant, so the datetime
+      // rule has nothing to check there.
       .filter(
         ({ field, value, where }) =>
           field === "date" &&
@@ -301,7 +313,7 @@ describe("documented admin CRUD endpoints", () => {
     ).map((e: EndpointDoc) => Object.keys(JSON.parse(e.response)));
 
     expect(singleResponses.map((keys) => keys.join(","))).toEqual(
-      "attribute category listing attendees group holiday status event question bookings page source links item notes images accessories,kit_summary,parents listings location notes images pool listings allocation affected_holds,affected_orders,affected_ranges,after_supply,allocation_id,before_supply,lost_quantity,past_orders,preview_token,revision,sku,stock_item_id,undated_orders image review".split(
+      "attribute category listing attendees group holiday status event question bookings page source links item notes images accessories,kit_summary,parents listings holds location notes images pool listings allocation affected_holds,affected_orders,affected_ranges,after_supply,allocation_id,before_supply,lost_quantity,past_orders,preview_token,revision,sku,stock_item_id,undated_orders image review".split(
         " ",
       ),
     );
@@ -323,21 +335,14 @@ describe("documented admin CRUD endpoints", () => {
       (e: EndpointDoc) => e.method === "DELETE",
     );
 
-    // The twenty-three confirmed content deletes answer with a plain ok. The four
-    // fixed-page deletes are refusals, because a fixed page cannot be
-    // deleted.
-    const okDeletes = deletes.filter(
-      (endpoint) => "status" in JSON.parse(endpoint.response),
-    );
-    expect(okDeletes.length).toBe(23);
+    const isFixed = (endpoint: EndpointDoc) =>
+      /^\/api\/admin\/site-pages\/(home|listings|contact|terms)$/.test(
+        endpoint.path,
+      );
+    const [fixedDeletes, okDeletes] = partition(isFixed)(deletes);
     for (const endpoint of okDeletes) {
       expect(JSON.parse(endpoint.response)).toEqual({ status: "ok" });
     }
-    const fixedDeletes = deletes.filter((endpoint) =>
-      /^\/api\/admin\/site-pages\/(home|listings|contact|terms)$/.test(
-        endpoint.path,
-      ),
-    );
     expect(fixedDeletes.length).toBe(4);
     for (const endpoint of fixedDeletes) {
       expect(JSON.parse(endpoint.response).error).toBe(

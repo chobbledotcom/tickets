@@ -268,12 +268,26 @@ their medians and call the result an end-to-end production observation.
 
 ## Regression guardrails
 
-- `test/lib/server-public/listings-query-scaling.test.ts` proves total query
-  count stays fixed as regular groups or packages are added. It also proves a
-  listing shared by several groups is projected once before being mapped back to
-  each group.
+- `test/test-utils/public/page-reads.ts` counts database calls on one client.
+  A batch counts once. On an idle site, a matching tag needs one revision
+  check. A full public response needs a check at each end.
+- `test/blackbox/order-page-reads.test.ts` checks one standard listing and
+  three standard listings. The first visit and the repeat visit each need
+  nine calls on `/listings` and `/order`. A category with those listings
+  needs ten calls per visit.
+- `test/features/public/group-liveness.test.ts` checks that more groups or
+  packages do not add calls. The server reads a listing once even when
+  several groups share it.
 - Existing public listings, package, ticket, and site-page tests lock the
   rendered behavior and dead-link gates.
+- `test/blackbox/order-page-reads.test.ts` limits a warm `GET /order` to
+  nine calls for one standard listing with an attribute. A redirect or a
+  live availability check does not read the menu or the attributes.
+- `test/blackbox/booking-page-reads.test.ts` limits a warm `GET /ticket/:slug`
+  to four calls for a plain listing. The same limit applies with linked reviews
+  or with a question, a promo code and an add-on without a stock limit.
+  The menu in this test has no links to other listings or groups. The test
+  counts each batch once. It does not measure the larger `booking-nav` fixture.
 - `test/features/public/site-nav.test.ts` and
   `specs/pages/the-menu-above-a-booking.feature` lock the menu marking that
   the booking-nav scenario measures.
@@ -281,6 +295,24 @@ their medians and call the result an end-to-end production observation.
   needs one boot read on a current database. That read checks the schema,
   migration history and build markers. It also gets the settings for the
   route and their version. After a migration or history repair, the page
-  reads the settings again. The two page revision checks stay separate.
+  reads the settings again.
+- On a current, idle site, a public `GET /` reads the revision with the
+  settings. It checks the revision again after the page renders. These two
+  calls suffice when the server has the menu and image URLs for that revision.
+  A cold start or a change to the revision adds one call for both. A valid
+  tag still needs only one revision read.
+- `test/blackbox/content-page-reads.test.ts` checks the same two-call limit
+  for warm visits to `/news`, `/reviews`, `/news/:slug` and `/page/:slug`.
+  It also checks `/terms` and `/contact` without a form. Each text page
+  needs three calls on a miss. A contact form always stays private.
+  The news and reviews lists need three calls on a miss. An article or a
+  custom page needs four, plus any checks for links to listings or groups.
+  A menu link can expire without a database write.
+  `test/blackbox/public-page-time.test.ts` checks that the next visit drops
+  the link when registration closes.
+- The server keeps one menu per text page, one news list and one reviews list.
+  It keeps up to 16 entries per detail route. If a page has more than 128
+  items across its lists, the server shows the full page but does not keep
+  its data for the next visit.
 - Production startup logs still report runtime/bundle load, request wait, boot
   setup, and Sentry separately.

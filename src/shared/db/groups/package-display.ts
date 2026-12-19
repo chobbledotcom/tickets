@@ -7,7 +7,7 @@ import type { TxScope } from "#db/client.ts";
 import { groupsAmong } from "#db/groups/table.ts";
 import { readExists, readRows } from "#db/read.ts";
 import { existsOn } from "#db/record-table.ts";
-import { equal, greaterThan } from "#db/select/expression.ts";
+import { and, equal, greaterThan } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 
@@ -17,9 +17,9 @@ export type PackageDisplay = { name: string; hideListings: boolean };
 
 /** The sold booking rows that hold the package id of this group. */
 const soldPackageLines = (groupId: number) =>
-  from(tables.listing_attendees)
-    .where({ packageGroupId: groupId })
-    .where((line) => greaterThan(line.quantity, 0));
+  from(tables.listing_attendees).where((line) =>
+    and(equal(line.packageGroupId, groupId), greaterThan(line.quantity, 0)),
+  );
 
 /** Whether any sold booking still holds this group's package id. */
 export const hasPackageBookings = (groupId: number): Promise<boolean> =>

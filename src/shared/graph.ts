@@ -66,7 +66,7 @@ const visitChildren = <Node>(
   }
 };
 
-/** Parents before descendants for an acyclic graph. */
+/** Reverse finish order puts parents before children on a graph without loops. */
 export const finishOrder = <Node>(
   nodes: Iterable<Node>,
   outgoing: Neighbours<Node>,

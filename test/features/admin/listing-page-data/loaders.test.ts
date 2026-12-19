@@ -11,9 +11,9 @@ import { attendeeNotes } from "#db/notes/target.ts";
 import { sql } from "#db/sql.ts";
 import type { PageCtx } from "#routes/admin/entity-pages.ts";
 import {
+  listingActivityPreviewPart,
   listingHasEmailableAttendees,
   loadListingActivity,
-  loadListingActivityPreview,
   loadListingForPage,
   loadListingOverviewPanel,
   loadListingRosterPanel,
@@ -24,6 +24,7 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { withTestSession } from "#test-utils/session.ts";
 
 const SESSION: AuthSession = {
@@ -59,7 +60,7 @@ const overviewHtml = async (
   );
 
 const loaded = async (id: number) => {
-  const listing = await loadListingForPage(id);
+  const listing = await loadListingForPage(id, SESSION);
   if (!listing) throw new Error(`no listing ${id}`);
   return listing;
 };
@@ -67,7 +68,7 @@ const loaded = async (id: number) => {
 describeWithEnv("loading a listing's admin page", { db: true }, () => {
   describe("finding the listing", () => {
     it("is nothing at all for an id that does not exist", async () => {
-      expect(await loadListingForPage(999_999)).toBeNull();
+      expect(await loadListingForPage(999_999, SESSION)).toBeNull();
     });
 
     it("carries the listing it found", async () => {
@@ -208,10 +209,10 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
       const listing = await createTestListing({});
       const found = await loaded(listing.id);
       const [preview, full] = await withTestSession(async () => [
-        await loadListingActivityPreview(found),
+        await readTestPart(listingActivityPreviewPart(found)),
         await loadListingActivity(found),
       ]);
-      expect(preview.length).toBeLessThanOrEqual(full.length);
+      expect(preview).toEqual(full.slice(0, 5));
     });
   });
 
@@ -229,7 +230,7 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
       }
       const found = await loaded(listing.id);
       const [preview, full] = await withTestSession(async () => [
-        await loadListingActivityPreview(found),
+        await readTestPart(listingActivityPreviewPart(found)),
         await loadListingActivity(found),
       ]);
       expect(full.length).toBeGreaterThan(5);

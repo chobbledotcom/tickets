@@ -20,7 +20,7 @@
 \* step. The checker explores every permitted order of steps, not one workflow.
 EXTENDS Apalache, Integers, StockCommandRules, StockLocationCommandsData
 
-\* scripts/verify-models/stock-location-commands.ts supplies CommandFacts. It
+\* scripts/verify-models/stock/location-commands.ts supplies CommandFacts. It
 \* runs the production commands on the production schema:
 \* transitionStockLocation and deleteStockLocation for a status event and a
 \* delete, stockLocationWrites for a save and for a child that arrives, and

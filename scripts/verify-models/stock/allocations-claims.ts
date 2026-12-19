@@ -8,7 +8,7 @@ import { lazyRef, sumOf } from "#fp";
 import { keyedWriteOutcome } from "#scripts/verify-models/stock/fixtures.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import type { StockHold } from "#shared/stock/holds.ts";
+import { holdRefusal, type StockHold } from "#shared/stock/holds.ts";
 import { JUNE_FRI, JUNE_SAT, JUNE_SUN } from "#test-utils/stock-fixtures.ts";
 
 const lastDays = {
@@ -80,22 +80,31 @@ export const placeHold = async (
   action: HoldAction,
   stockItemId: number,
   revision: number,
-) =>
-  keyedWriteOutcome(
-    await createStockHold({
-      heldFor: action === "holdWeekend" ? "Alice" : "Bob",
-      idempotencyKey: action,
-      lastDay: lastDays[action],
-      quantity: 1,
-      revision,
-      stockItemId,
-    }),
-  );
+) => {
+  const result = await createStockHold({
+    heldFor: action === "holdWeekend" ? "Alice" : "Bob",
+    idempotencyKey: action,
+    lastDay: lastDays[action],
+    quantity: 1,
+    revision,
+    stockItemId,
+  });
+  return result.ok
+    ? keyedWriteOutcome(okResult(result.value))
+    : errorResult(holdRefusal(result.error).code);
+};
 
-export const commandResult = <Value>(
-  result: Result<Value, { readonly code: string }>,
+export const commandResult = <
+  Value,
+  Failure extends string | { readonly code: string },
+>(
+  result: Result<Value, Failure>,
 ): Result<Value, string> =>
-  result.ok ? okResult(result.value) : errorResult(result.error.code);
+  result.ok
+    ? okResult(result.value)
+    : errorResult(
+        typeof result.error === "string" ? result.error : result.error.code,
+      );
 
 export const releaseHold = async ({ id, revision, stockItemId }: StoredHold) =>
   commandResult(await releaseStockHold({ holdId: id, revision, stockItemId }));

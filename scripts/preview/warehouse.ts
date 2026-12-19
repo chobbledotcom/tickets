@@ -22,9 +22,10 @@ import {
   PREVIEW_STOCK_ITEMS,
   PREVIEW_STOCK_LISTINGS,
   PREVIEW_STOCK_LOCATIONS,
+  PREVIEW_STOCK_POOL,
   PREVIEW_STOCK_POOL_LISTINGS,
   PREVIEW_STOCK_POOLS,
-} from "#scripts/preview/warehouse-fixtures.ts";
+} from "#scripts/preview/stock-fixtures.ts";
 import {
   type AdminApiTransport,
   adminApiChildCall,
@@ -95,13 +96,17 @@ const keptStatusLine = (
     ? `Warning: ${noun} ${key} is retired. Delete the record in the warehouse. The next deploy creates it again.`
     : `Warning: ${noun} ${key} kept status ${actual}. The example needs ${expected}. To match the example, set the status in the warehouse.`;
 
+/** Reserved is an available item with a live hold or hire reservation. */
+const physicalStatus = (status: string) =>
+  status === "reserved" ? "available" : status;
+
 const matchesStatus = (
   entry: StockResource,
   key: string,
   status: string,
   expected: string,
 ) =>
-  status === expected ||
+  physicalStatus(status) === expected ||
   (entry === ITEMS && hireUnitStatuses.get(key) === status);
 
 /** Build the ensure + transition operations for one stock resource kind. */
@@ -193,6 +198,15 @@ export const stockLinkLine = (
   attached: boolean,
 ): string =>
   `${noun} ${source} -> ${target} ${attached ? "attached" : "kept"}.`;
+
+/** Group preview stock links by their source SKU in seed execution order. */
+export const groupLinksBySku = <
+  Key extends string,
+  Link extends Readonly<Record<Key, string>>,
+>(
+  links: readonly Link[],
+  skuKey: Key,
+): Map<string, Link[]> => Map.groupBy(links, (link) => link[skuKey]);
 
 const linkedIds =
   <S extends v.GenericSchema>(
@@ -391,7 +405,9 @@ export const ensureWarehouse = async ({
       location_id: requiredMapValue(locationIdByPath, item.locationPath),
       ...("poolName" in item
         ? { pool_id: requiredMapValue(poolIdByName, item.poolName) }
-        : {}),
+        : "inPool" in item
+          ? { pool_id: requiredMapValue(poolIdByName, PREVIEW_STOCK_POOL.name) }
+          : {}),
     }),
   );
   // A retry keeps existing statuses, so finish the moves before any link can fail.
@@ -438,20 +454,20 @@ export const ensureWarehouse = async ({
     itemIdBySku,
     createdItemIds,
     "listings",
-    Map.groupBy(PREVIEW_STOCK_LISTINGS, (link) => link.itemSku),
+    groupLinksBySku(PREVIEW_STOCK_LISTINGS, "itemSku"),
   );
   const poolLinkLines = await listingLinks(
     poolIdByName,
     createdPoolIds,
     "pools",
-    Map.groupBy(PREVIEW_STOCK_POOL_LISTINGS, (link) => link.poolName),
+    groupLinksBySku(PREVIEW_STOCK_POOL_LISTINGS, "poolName"),
   );
   const linkLines = await ensureStockLinks(
     transport,
     itemIdBySku,
     createdItemIds,
     "accessories",
-    Map.groupBy(PREVIEW_STOCK_ACCESSORIES, (link) => link.parentSku),
+    groupLinksBySku(PREVIEW_STOCK_ACCESSORIES, "parentSku"),
     itemIdBySku,
     (link) => link.accessorySku,
     (link, accessoryId) => ({

@@ -7,13 +7,15 @@
  * config.
  */
 
+import { type PagePart, projectPageRows, readPage } from "#db/fill-together.ts";
 import { addNoteImageUrls, addPageImageUrls } from "#db/image-urls.ts";
 import {
   createOwnerNote,
   deleteNotes,
   getNote,
-  getNotesFor,
+  noteRowsStatement,
 } from "#db/notes/queries.ts";
+import { openNotes } from "#db/notes/sealing.ts";
 import { type NoteEntity, noteTargets } from "#db/notes/target.ts";
 import type { SystemNote } from "#db/notes/types.ts";
 import { t } from "#i18n";
@@ -151,6 +153,10 @@ export interface RecordNoteFeature<Record extends { id: number }> {
     /** One record's notes, decrypted, with image references resolved. Empty
      * for a session that cannot derive the owner key. */
     notesFor: (entity: Record, session: AuthSession) => Promise<SystemNote[]>;
+    notesPartFor: (
+      entity: Record,
+      session: AuthSession,
+    ) => Promise<PagePart<SystemNote[]>>;
   };
   routes: RecordNoteHandlers;
 }
@@ -289,15 +295,24 @@ export const recordNoteFeature = <Record extends { id: number }>(
    * that cannot derive the owner key reads none: a content-only editor, or a
    * session whose wrapped key is unavailable. The banner is decoration, and
    * must never break the page under it. */
-  const notesFor = async (
-    entity: Record,
-    session: AuthSession,
-  ): Promise<SystemNote[]> => {
+  const notesPartFor = async (entity: Record, session: AuthSession) => {
     const key = await getSessionPrivateKey(session);
-    if (!key) return [];
-    const loaded = await getNotesFor(targetOf(entity.id), key);
-    await addNoteImageUrls(loaded);
-    return loaded;
+    return projectPageRows(
+      key ? noteRowsStatement(entityKind, [entity.id]) : null,
+      async (rows) => {
+        if (!key) return [];
+        const loaded = await openNotes(rows, key);
+        await addNoteImageUrls(loaded);
+        return loaded;
+      },
+    );
+  };
+
+  const notesFor = async (entity: Record, session: AuthSession) => {
+    const { notes } = await readPage({
+      notes: await notesPartFor(entity, session),
+    });
+    return notes;
   };
 
   /** Whether the session can read owner-key-encrypted notes at all: the staff
@@ -335,6 +350,7 @@ export const recordNoteFeature = <Record extends { id: number }>(
       noteLinkFor: (recordOf) => (loaded, ctx) =>
         proseExtra(recordOf(loaded), ctx),
       notesFor,
+      notesPartFor,
     },
     routes: { addGet, addPost, deleteGet, deletePost },
   };

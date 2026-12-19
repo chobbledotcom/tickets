@@ -16,8 +16,14 @@ import {
   getAttendees,
 } from "#db/attendees/select.ts";
 import { dateToRange } from "#db/capacity.ts";
-import { queryAll, queryBatch, resultRows } from "#db/client.ts";
-import { type SqlStatement, sql } from "#db/sql.ts";
+import { queryBatch, resultRows } from "#db/client.ts";
+import { projectPageRows } from "#db/fill-together.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  typedSql,
+} from "#db/sql.ts";
 import { flatMap, sortStrings, unique } from "#fp";
 import { coveredDays } from "#shared/dates.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
@@ -43,31 +49,34 @@ export type ListingWithAttendees = {
   attendeesRaw: Attendee[];
 };
 
-/** Read one listing and a matching attendee batch in one round-trip. */
-const queryListingAttendeeBatch = (
+/** All roster lines, or one attendee's lines on this listing. */
+export const listingAttendeesStatement = (
   listingId: number,
-  options: Omit<
-    Parameters<typeof attendeeBatchStatement>[0],
-    "fields" | "owedScope"
-  >,
+  attendeeId?: number,
 ) =>
+  attendeeBatchStatement({
+    fields: ATTENDEE_FIELDS,
+    owedScope: "booking",
+    ...(attendeeId === undefined
+      ? { order: "created_desc", where: { listingIds: [listingId] } }
+      : {
+          join: "left",
+          where: { attendeeIds: [attendeeId], listingIds: [listingId] },
+        }),
+  });
+
+/** Read one listing and a matching attendee batch in one round-trip. */
+const queryListingAttendeeBatch = (listingId: number, attendeeId?: number) =>
   queryBatch([
     oneListing(listingId),
-    attendeeBatchStatement({
-      fields: ATTENDEE_FIELDS,
-      owedScope: "booking",
-      ...options,
-    }),
+    listingAttendeesStatement(listingId, attendeeId),
   ]);
 
 /** Read one listing and all its attendee rows in one round-trip. */
 export const getListingWithAttendeesRaw = async (
   id: number,
 ): Promise<ListingWithAttendees | null> => {
-  const [listingResult, attendeesResult] = await queryListingAttendeeBatch(id, {
-    order: "created_desc",
-    where: { listingIds: [id] },
-  });
+  const [listingResult, attendeesResult] = await queryListingAttendeeBatch(id);
   const attendeesRaw = resultRows<Attendee>(attendeesResult);
   return withBatchListing(listingResult, (listing) => ({
     attendeesRaw,
@@ -75,22 +84,25 @@ export const getListingWithAttendeesRaw = async (
   }));
 };
 
-/** Read every occupied date across daily listing bookings. */
-export const getDailyListingAttendeeDates = async (): Promise<string[]> => {
-  const rows = await queryAll<{ start_at: string; end_at: string }>(
-    sql`SELECT DISTINCT listingAttendee.start_at, listingAttendee.end_at
+type OccupiedRange = { start_at: string; end_at: string };
+
+const occupiedRanges = typedSql<RowsStatement<OccupiedRange>>(
+  sql`SELECT DISTINCT listingAttendee.start_at, listingAttendee.end_at
      FROM listing_attendees AS listingAttendee
      INNER JOIN listings AS listing ON listingAttendee.listing_id = listing.id
      WHERE listing.listing_type = 'daily'
        AND listingAttendee.start_at IS NOT NULL
        AND listingAttendee.end_at IS NOT NULL
        AND listingAttendee.quantity > 0`,
-  );
-  const dates = flatMap((row: { start_at: string; end_at: string }) =>
-    coveredDays(row.start_at.slice(0, 10), row.end_at.slice(0, 10)),
-  )(rows);
-  return sortStrings(unique(dates));
-};
+);
+/** Every occupied date across daily listing bookings. */
+export const dailyAttendeeDatesPart = () =>
+  projectPageRows(occupiedRanges, (rows) => {
+    const dates = flatMap((row: OccupiedRange) =>
+      coveredDays(row.start_at.slice(0, 10), row.end_at.slice(0, 10)),
+    )(rows);
+    return sortStrings(unique(dates));
+  });
 
 /** Booking rows with the chosen fields, in the given order — newest-first
  * unless the caller names another. The daily-range, the listing-filtered,
@@ -274,10 +286,7 @@ export const getListingWithAttendeeRaw = async (
 ): Promise<ListingWithAttendeeRaw | null> => {
   const [listingResult, attendeesResult] = await queryListingAttendeeBatch(
     listingId,
-    {
-      join: "left",
-      where: { attendeeIds: [attendeeId], listingIds: [listingId] },
-    },
+    attendeeId,
   );
   return withBatchListing(listingResult, (listing) => ({
     attendeeRows: resultRows<Attendee>(attendeesResult),

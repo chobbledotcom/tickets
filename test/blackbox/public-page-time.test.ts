@@ -16,8 +16,8 @@ import {
 } from "#test-utils/db-helpers/listings.ts";
 import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";
 import { withEnv } from "#test-utils/env.ts";
+import { countVisits, visitPage } from "#test-utils/public/page-reads.ts";
 import { rawDbClient } from "#test-utils/raw-db.ts";
-import { mockRequest } from "#test-utils/request.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 import {
   enableFeature,
@@ -26,9 +26,7 @@ import {
 } from "#test-utils/settings.ts";
 
 const visit = (path: string, tag?: string): Promise<Response> =>
-  inProcess(
-    mockRequest(path, tag ? { headers: { "if-none-match": tag } } : {}),
-  );
+  visitPage(path, tag ? { "if-none-match": tag } : {});
 
 const tagWithText = async (path: string, text: string): Promise<string> => {
   const response = await visit(path);
@@ -85,15 +83,31 @@ describeWithEnv("public page time limits", { db: true }, () => {
       itemType: "group",
     });
     const link = `/ticket/${group.slug}`;
+    const start = "2027-01-05T17:59:59.999Z";
+    await warmMaintenance(Date.parse(start) + 2);
+    {
+      using visits = countVisits();
+      using clock = new FakeTime(start);
+      const path = "/page/night-shows";
+      const tag = await tagWithText(path, link);
+      const warm = await visits.get(path, 2);
+      expect(await warm.text()).toContain(link);
+      expect(getHeader(warm, "etag")).toBe(tag);
+      clock.tick(1);
+      await visits.match(path, tag);
+      clock.tick(1);
+      const closed = await visit(path, tag);
+      expect(closed.status).toBe(200);
+      expect(await closed.text()).not.toContain(link);
+    }
     const pages = [
-      ["/page/night-shows", link],
       ["/sitemap.xml", link],
       ["/feeds/listings.rss", link],
       ["/feeds/listings.ics", link],
       ["/order", group.name],
       ["/listings", link],
     ] as const;
-    await expectTimedChange(pages, "2027-01-05T17:59:59.999Z", 1);
+    await expectTimedChange(pages, start, 1);
   });
 
   it("drops a public group from the feeds after its last open member closes", async () => {

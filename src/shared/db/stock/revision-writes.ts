@@ -43,6 +43,9 @@ import {
   sameRevisionAndStatus,
   writtenRowOn,
 } from "#db/stock/tx-writes.ts";
+
+export { firstRowOn, sameRevisionAndStatus, writtenRowOn };
+
 import { t } from "#i18n";
 import { columnName } from "#shared/column-names.ts";
 import { itemLinkTargets } from "#shared/item-links/target.ts";

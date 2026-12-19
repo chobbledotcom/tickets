@@ -3,6 +3,7 @@ import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { enabledFeaturesAreValidSql } from "#db/admin-feature-sql.ts";
 import {
   executeBatchWithoutCacheInvalidation,
+  queryOne,
   queryOnePrimary,
   requireOnePrimary,
   resultRows,
@@ -69,21 +70,22 @@ const featureField = (
     enabled,
   );
 
-const featureUsageSql = (feature: AdminFeatureDefinition) => {
+/** A hold can end at midnight without a write to the database. */
+const usageSql = (feature: AdminFeatureDefinition) => {
   if (feature.key !== "warehouse") return feature.inUseSql;
-  const holds = liveHoldRows(todayDateInTz(settingsRead.timezone));
-  return sql`${feature.inUseSql} OR ${holds.exists()}`;
+  const holds = liveHoldRows(todayDateInTz(settingsRead.timezone)).exists();
+  return feature.inUseSql ? sql`${feature.inUseSql} OR ${holds}` : holds;
 };
 
 const usageJsonEntry = (feature: AdminFeatureDefinition): SqlStatement =>
-  sql`${sqlLiteral(feature.key)}, json(IIF(${featureUsageSql(feature) ?? sql`FALSE`}, 'true', 'false'))`;
+  sql`${sqlLiteral(feature.key)}, json(IIF(${usageSql(feature) ?? sql`FALSE`}, 'true', 'false'))`;
 
 /** Read every feature's usage in one database round trip. Money deliberately
  * has no usage rule: its switch only controls display and is always changeable. */
 export const getAdminFeatureUsage = async (): Promise<EnabledFeatures> =>
   parseEnabledFeatures(
     parseStoredValue(
-      await queryOnePrimary<unknown>(
+      await queryOne<unknown>(
         sql`SELECT json_object(${sqlCommas(ADMIN_FEATURES.map(usageJsonEntry))}) AS value`,
       ),
     ),
@@ -102,9 +104,9 @@ const writeAdminFeatureEnabled = async (
   key: AdminFeatureKey,
   enabled: boolean,
 ): Promise<boolean> => {
-  const inUseSql = enabled ? null : featureUsageSql(ADMIN_FEATURES_BY_KEY[key]);
+  const inUseSql = usageSql(ADMIN_FEATURES_BY_KEY[key]);
   const stored = await featureField(key, enabled).write(
-    inUseSql === null ? sql`TRUE` : sql`NOT (${inUseSql})`,
+    !enabled && inUseSql ? sql`NOT (${inUseSql})` : sql`TRUE`,
     parseEnabledFeatures,
   );
   if (stored === null) return false;
@@ -251,8 +253,8 @@ export const isWarehouseEnabledFromRows = (
 ): boolean => parseEnabledFeatures(rows[0]?.value ?? "").warehouse;
 
 /** Change one feature without replacing other feature choices that were
- * saved at the same time. Logistics also removes its listing default in the
- * same transaction when it is disabled. */
+ *  saved at the same time. Logistics also removes its listing default in the
+ *  same transaction when it is disabled. */
 export const setAdminFeatureEnabled = (
   key: AdminFeatureKey,
   enabled: boolean,

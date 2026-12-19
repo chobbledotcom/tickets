@@ -7,7 +7,7 @@ import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getAttendeePiiBlobsForListings } from "#db/attendees/pii.ts";
-import { getListingsNotInGroup } from "#db/groups/candidates.ts";
+import { getGroupOverviewRows } from "#db/groups/candidates.ts";
 import {
   getAllListings,
   getListingWithCount,
@@ -240,7 +240,7 @@ describeWithEnv(
     it("the narrow group-candidate read empties the date", async () => {
       const listing = await dailyListingWithStoredDate();
       const group = await createTestGroup({ name: "Candidates" });
-      const candidates = await getListingsNotInGroup(group.id);
+      const { candidates } = await getGroupOverviewRows(group.id);
       expect(candidates.find((row) => row.id === listing.id)!.date).toBe("");
     });
 

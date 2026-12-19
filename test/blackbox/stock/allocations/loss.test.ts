@@ -112,7 +112,7 @@ describeWithEnv("blackbox > stock loss reviews", { db: true }, () => {
     );
     const without = await previewLoss(api, out);
     const recipient = "Private lease";
-    const held = await placeHold(api, cables, recipient, SAT);
+    const held = await placeHold(api, cables, recipient, SAT, 1);
     const post = (token: string) =>
       api.post(
         `${ALLOC_PATH}/${out.id}/transition`,
@@ -190,7 +190,7 @@ describeWithEnv("blackbox > stock loss reviews", { db: true }, () => {
       "Later",
     ]);
     expect((await releaseHold(api, held)).status).toBe(200);
-    const replacement = await placeHold(api, cables, "Different order", SAT);
+    const replacement = await placeHold(api, cables, "Different order", SAT, 1);
     await stale(preview.preview_token);
     const fresh = await previewLoss(api, out);
     expect(fresh.affected_holds.map((hold) => hold.id)).toEqual([

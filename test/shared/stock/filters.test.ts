@@ -45,11 +45,12 @@ describe("stock item filters", () => {
       measured: "missing_dims" as const,
       minWeightG: 100,
       q: "cable",
+      quantity: "on_hand" as const,
       statuses: ["available" as const, "reserved" as const],
       trackingMode: "bulk" as const,
     };
     expect(stockFilterHref("/admin/stock/items", filters)).toBe(
-      "/admin/stock/items?location_id=4&include_sublocations=0&listing_id=9&status=available%2Creserved&item_kind=accessory&tracking_mode=bulk&kit_state=incomplete&measured=missing_dims&min_weight_g=100&max_weight_g=5000&q=cable&attribute_1=3&attribute_2=7",
+      "/admin/stock/items?location_id=4&include_sublocations=0&listing_id=9&status=available%2Creserved&quantity=on_hand&item_kind=accessory&tracking_mode=bulk&kit_state=incomplete&measured=missing_dims&min_weight_g=100&max_weight_g=5000&q=cable&attribute_1=3&attribute_2=7",
     );
     expect(stockFilterHref("/admin/stock/items", EMPTY_STOCK_FILTERS)).toBe(
       "/admin/stock/items",
@@ -72,6 +73,7 @@ describe("stock item filters", () => {
       { measured: "complete" },
       { minWeightG: 0 },
       { q: "x" },
+      { quantity: "on_hand" },
       { statuses: ["available"] },
       { trackingMode: "unit" },
     ];
@@ -103,11 +105,13 @@ describe("stock item filters", () => {
       }),
     ];
     const baseContext = {
+      heldIds: new Set<number>(),
       kitReadinessByItem: new Map([
         [1, "complete" as const],
         [2, "no_accessories" as const],
         [3, "incomplete" as const],
       ]),
+      listingItemIds: null,
       locationIds: null,
     };
 
@@ -124,6 +128,14 @@ describe("stock item filters", () => {
         { ...baseContext, locationIds: new Set([10]) },
       ).map((i) => i.id),
     ).toEqual([1, 3]);
+
+    expect(
+      applyStockItemFilters(
+        items,
+        { ...EMPTY_STOCK_FILTERS, listingId: 5 },
+        { ...baseContext, listingItemIds: new Set([2]) },
+      ).map((i) => i.id),
+    ).toEqual([2]);
 
     expect(
       applyStockItemFilters(
@@ -234,7 +246,9 @@ describe("stock item filters", () => {
       makeItem(3, { weightG: null }),
     ];
     const context = {
+      heldIds: new Set<number>(),
       kitReadinessByItem: new Map(),
+      listingItemIds: null,
       locationIds: null,
     };
     const idsFor = (range: { maxWeightG?: number; minWeightG?: number }) =>
@@ -254,11 +268,17 @@ describe("stock item filters", () => {
     const items = [
       makeItem(1, { lengthMm: null }),
       makeItem(2, { status: "reserved", widthMm: null }),
-      makeItem(3, { heightMm: null, name: "Tall Stand" }),
+      makeItem(3, {
+        heightMm: null,
+        name: "Tall Stand",
+        status: "checked_out",
+      }),
       makeItem(4, { status: "damaged" }),
     ];
     const context = {
+      heldIds: new Set<number>(),
       kitReadinessByItem: new Map(),
+      listingItemIds: null,
       locationIds: null,
     };
     const idsFor = (filters: Partial<StockItemFilterState>) =>
@@ -268,6 +288,10 @@ describe("stock item filters", () => {
         context,
       ).map((i) => i.id);
     expect(idsFor({ statuses: ["reserved", "damaged"] })).toEqual([2, 4]);
+    expect(idsFor({ quantity: "on_hand" })).toEqual([1, 2, 4]);
+    expect(idsFor({ quantity: "on_hand", statuses: ["checked_out"] })).toEqual(
+      [],
+    );
     expect(idsFor({ measured: "missing_dims" })).toEqual([1, 2, 3]);
     expect(idsFor({ measured: "complete" })).toEqual([4]);
     expect(idsFor({ q: "TALL" })).toEqual([3]);

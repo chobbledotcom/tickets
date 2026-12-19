@@ -4,6 +4,7 @@
  */
 
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { stockHoldApi, stockItemApi } from "#shared/admin-api-stock.ts";
 import { generateQrSvg } from "#shared/qr.ts";
 import {
   DEFAULT_LABEL_PRESET,
@@ -12,7 +13,6 @@ import {
   stockScanUrl,
 } from "#shared/stock/labels-and-scans.ts";
 import { StockLabelPresetIdSchema } from "#shared/stock/primitives.ts";
-import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import {
   wireWarehouseLabels,
   wireWarehouseScanResult,
@@ -35,7 +35,6 @@ import {
   stockAllocationDocs,
   stockPoolDocs,
 } from "./stock-allocations.ts";
-import { stockHoldDocs } from "./stock-holds.ts";
 
 const WAREHOUSE_RESOURCE = ADMIN_API_RESOURCES.warehouse;
 const EXAMPLE_ITEM_SCAN_URL = stockScanUrl(
@@ -82,7 +81,14 @@ const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] =>
       {
         accessories: [],
         allocated_quantity: 0,
-        allowed_events: STOCK_SYSTEM.machines.item.eventsFrom("available"),
+        allowed_events: [
+          "check_out",
+          "dispatch_transfer",
+          "report_damaged",
+          "report_missing",
+          "retire",
+          "start_maintenance",
+        ],
         attributes: [],
         checked_out_quantity: 0,
         held_quantity: 0,
@@ -122,12 +128,57 @@ const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] =>
     ),
   ]);
 
-/** All warehouse admin API endpoint docs. */
+const hold = {
+  allocation_id: null,
+  first_day: "2099-06-12",
+  held_for: "Alice",
+  id: 7,
+  last_day: "2099-06-14",
+  outcome: "open",
+  quantity: 1,
+  revision: 1,
+  stock_item_id: WAREHOUSE_DOC_FIXTURES.item.id,
+} as const;
+
+const holdDoc = customRouteDoc(stockHoldApi.path);
+const holdDocs = (view: DocsView) =>
+  shownFor(view)(stockHoldApi, [
+    holdDoc(
+      {
+        bodySchema: stockHoldApi.createBodySchema,
+        method: "POST",
+        responseSchema: stockHoldApi.createResponseSchema,
+        subpath: "",
+      },
+      "Hold a quantity from today through last_day (YYYY-MM-DD) in the site time zone. Send the item revision and quantity. Use 1 for a unit. A new hold returns 201. An exact retry returns 200 with the saved hold. The outcome stays open after last_day unless you released the hold. Use the live holds list to check availability. A different request with the same key returns 409. If the quantity exceeds free stock, 409 gives available and conflict_day, the first day with that minimum.",
+      { hold, replayed: false },
+      {
+        held_for: hold.held_for,
+        idempotency_key: "hold-tents-alice-01",
+        last_day: hold.last_day,
+        quantity: hold.quantity,
+        revision: WAREHOUSE_DOC_FIXTURES.item.revision,
+        stock_item_id: hold.stock_item_id,
+      },
+    ),
+    customRouteDoc(ADMIN_API_RESOURCES["stock-items"].path)(
+      stockItemApi.custom.holds,
+      "List live holds for a stock item.",
+      { holds: [hold] },
+    ),
+    holdDoc(
+      stockHoldApi.custom.release,
+      "Release a live hold. Send the hold revision, not the item revision.",
+      { hold: { ...hold, outcome: "released", revision: 2 } },
+      { revision: hold.revision, stock_item_id: hold.stock_item_id },
+    ),
+  ]);
+
 export const warehouseDocs = (view: DocsView): EndpointDoc[] => [
   ...stockItemDocs(view),
+  ...holdDocs(view),
   ...stockLocationDocs(view),
   ...stockPoolDocs(view),
   ...stockAllocationDocs(view),
-  ...stockHoldDocs(view),
   ...warehouseEndpointDocs(view),
 ];

@@ -9,6 +9,8 @@
  * (attendee-page-data.ts / attendee-form-routes.ts).
  */
 
+import { maxBy } from "@std/collections/max-by";
+import { minBy } from "@std/collections/min-by";
 import {
   getOverlappingBookings,
   type OverlappingBooking,
@@ -16,7 +18,6 @@ import {
 import { getAttendeeNamesByIds } from "#db/attendees/queries.ts";
 import type { DayRange } from "#db/capacity.ts";
 import { listingNamesByIds } from "#db/listings/records.ts";
-import { settingsRead } from "#db/settings/read.ts";
 import { readAttendeeActiveAllocations } from "#db/stock/allocations/reads.ts";
 import { requiredMapValue, unique } from "#fp";
 import {
@@ -24,29 +25,18 @@ import {
   buildAttendeeLogisticsData,
   type LogisticsFormErrors,
   type LogisticsFormValues,
+  parseLogisticsPlan,
+  withSubmittedPlan,
 } from "#routes/admin/attendee-logistics.ts";
 import {
-  buildEditFormFromAttendee,
-  getRenderListings,
   type LoadedAttendee,
+  storedFormLines,
 } from "#routes/admin/attendee-page-data.ts";
-import { intervalBounds } from "#shared/dates.ts";
+import type { FormParams } from "#shared/form-data.ts";
+import { idSet } from "#shared/fp-records.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { AttendeeLogisticsPanel } from "#templates/admin/attendee-logistics-tab.tsx";
-
-/** Rebuild the attendee's form lines from their stored bookings. They are the
- * same lines the Edit tab renders, reused here so the logistics selectors
- * cover exactly the delivered listings. */
-export const storedFormLines = async (entity: LoadedAttendee) => {
-  const renderListings = await getRenderListings(entity.existing);
-  return buildEditFormFromAttendee(
-    entity.attendee,
-    entity.existing,
-    renderListings,
-    [],
-  ).parsed.lines;
-};
 
 /** The attendee's real dated booking windows (quantity > 0 only). */
 export const bookedIntervals = (entity: {
@@ -84,6 +74,16 @@ export const overlapsAnyInterval = (
       row.start_at < interval.endAt && row.end_at > interval.startAt,
   );
 
+/** Bound the SQL read without a sort or a copy of the dates. */
+const intervalBounds = (intervals: DayRange[]) => {
+  const first = minBy(intervals, (interval) => interval.startAt);
+  const last = maxBy(intervals, (interval) => interval.endAt);
+  return {
+    end: requireValue(last, "Booked intervals are non-empty").endAt,
+    start: requireValue(first, "Booked intervals are non-empty").startAt,
+  };
+};
+
 /** Load and label the other attendees booked on overlapping dates. One query
  * bounded to the whole booked span, then filtered to the actual windows. An
  * attendee booked only in a gap between this attendee's bookings never
@@ -93,29 +93,28 @@ const loadOtherAttendees = async (
 ): Promise<AttendeeLogisticsTabData["others"]> => {
   const intervals = bookedIntervals(entity);
   if (intervals.length === 0) return [];
-  const { end, start } = intervalBounds(
-    intervals,
-    (interval) => interval.startAt,
-    (interval) => interval.endAt,
-  );
+  const { start, end } = intervalBounds(intervals);
   const rows = (
     await getOverlappingBookings(entity.attendee.id, start, end)
   ).filter((row) => overlapsAnyInterval(intervals, row));
   if (rows.length === 0) return [];
-  const loadNames = async () =>
+  const missing = unique(rows.map((row) => row.listing_id)).filter(
+    (id) => !entity.bookedListings.has(id),
+  );
+  const [names, extraListings] = await Promise.all([
     getAttendeeNamesByIds(
       unique(rows.map((row) => row.attendee_id)),
       await requireRequestPrivateKey(),
-    );
-  const [names, namesByListing] = await Promise.all([
-    loadNames(),
-    listingNamesByIds(unique(rows.map((row) => row.listing_id))),
+    ),
+    missing.length > 0 ? listingNamesByIds(missing) : new Map<number, string>(),
   ]);
   return rows.map((row: OverlappingBooking) => ({
     attendeeId: row.attendee_id,
     endAt: row.end_at,
     endTime: row.end_time,
-    listingName: requiredMapValue(namesByListing, row.listing_id),
+    listingName:
+      entity.bookedListings.get(row.listing_id)?.name ??
+      requiredMapValue(extraListings, row.listing_id),
     name: requiredMapValue(names, row.attendee_id),
     quantity: row.quantity,
     startAt: row.start_at,
@@ -123,11 +122,13 @@ const loadOtherAttendees = async (
   }));
 };
 
-const loadLogisticsData = async (entity: LoadedAttendee) => {
-  if (!settingsRead.features.logistics) return;
-  return buildAttendeeLogisticsData(
-    await storedFormLines(entity),
-    entity.attendee,
+const loadSelectors = async (entity: LoadedAttendee, form?: FormParams) => {
+  const lines = await storedFormLines(entity);
+  const data = await buildAttendeeLogisticsData(lines, entity.attendee);
+  if (!form || !data) return data;
+  return withSubmittedPlan(
+    data,
+    parseLogisticsPlan(form, lines, idSet(data.agents)),
   );
 };
 
@@ -136,9 +137,10 @@ export const buildLogisticsTabData = async (
   entity: LoadedAttendee,
   values: LogisticsFormValues,
   errors: LogisticsFormErrors,
+  form?: FormParams,
 ): Promise<AttendeeLogisticsTabData> => {
   const [logistics, others, stockAllocations] = await Promise.all([
-    loadLogisticsData(entity),
+    loadSelectors(entity, form),
     loadOtherAttendees(entity),
     readAttendeeActiveAllocations(entity.attendee.id),
   ]);

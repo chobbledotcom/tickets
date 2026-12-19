@@ -19,6 +19,7 @@ import {
 } from "#db/migrations/schema/version.ts";
 import type { Migration } from "#db/migrations/types.ts";
 import { sql, sqlLiteral, sqlName } from "#db/sql.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   settingsValueOrNull,
@@ -62,6 +63,14 @@ describeWithEnv("db > migrations > markers", { db: true }, () => {
 
     expect(await settingsValueOrNull(LATEST_DB_UPDATE_KEY)).toBe(LATEST_UPDATE);
     expect(await settingsValueOrNull(DB_SCHEMA_HASH_KEY)).toBe(SCHEMA_HASH);
+  });
+
+  it("labels the newest update with its stored sentence", async () => {
+    const id = requireValue(MIGRATION_IDS.at(-1), "Missing migration");
+    const latest = await getDb().execute(
+      sql`SELECT description FROM ${sqlName(SCHEMA_MIGRATIONS_TABLE)} WHERE id = ${id}`,
+    );
+    expect(latest.rows).toEqual([{ description: LATEST_UPDATE }]);
   });
 
   it("the applied ids are every migration a fully-migrated database ran", async () => {

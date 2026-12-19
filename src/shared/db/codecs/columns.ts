@@ -232,9 +232,6 @@ export const CODECS = {
     scan_token: sealed,
     scan_token_index: typed<BlindIndex>(),
   },
-  stock_movements: {
-    receipt_json: nullable(sealed),
-  },
   stock_pools: {
     ...fieldCodecs("stock_pools", STOCK_POOL_FIELDS),
     name_index: typed<BlindIndex>(),

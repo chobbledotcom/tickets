@@ -105,41 +105,32 @@ export const writtenBatchOn = async <Row>(
 
 const movementRecords = recordsOf(tables.stock_movements);
 
-const movementInsertValues = <Receipt extends string | null>(
+const movementInsertValues = (
   stockItemId: number,
   movement: SavedMovement,
   toStatus: StockItemStatus,
   created: string,
-  receiptJson: Receipt,
 ) => ({
   created,
   fromLocationId: movement.fromLocationId,
   fromStatus: movement.fromStatus,
   idempotencyKey: movement.idempotencyKey ?? null,
   kind: movement.kind,
-  receiptJson,
   stockItemId,
   toLocationId: movement.toLocationId,
   toStatus,
 });
 
-/** Build one history insert statement for a stock item write (plain columns only). */
-const movementInsertStatement = (
+/** Build one history insert statement for a stock item write. */
+export const movementInsertStatement = (
   item: { readonly id: number; readonly status: StockItemStatus },
   movement: SavedMovement,
   created = nowIso(),
 ): SqlStatement =>
   insertInto(
     tables.stock_movements,
-    movementInsertValues(item.id, movement, item.status, created, null),
+    movementInsertValues(item.id, movement, item.status, created),
   );
-
-/** Add one row to the history of an item, on the transaction of its write. */
-export const recordMovement = (
-  tx: TxScope,
-  item: { readonly id: number; readonly status: StockItemStatus },
-  movement: SavedMovement,
-): Promise<unknown> => tx.execute(movementInsertStatement(item, movement));
 
 /** History movement paired with the item's known post-write status so the
  *  insert can run inside the same batch as the item update. */
@@ -250,8 +241,7 @@ export const plaintextStockItemEntries = (
       .returning("id"),
   }));
 
-/** Apply guarded stock-item updates and their history inserts in one batch,
- *  encoding any sealed movement receipt through the table's declared codec. */
+/** Apply guarded stock-item updates and their history inserts in one batch. */
 export const commitStockItemMovementsOn = async (
   tx: TxScope,
   writes: readonly GuardedStockItemMovementWrite[],
@@ -268,13 +258,7 @@ export const commitStockItemMovementsOn = async (
     Promise.all(
       writes.map(({ id, movement }) =>
         movementRecords.insertStatement(
-          movementInsertValues(
-            id,
-            movement,
-            movement.toStatus,
-            now,
-            movement.receiptJson ?? null,
-          ),
+          movementInsertValues(id, movement, movement.toStatus, now),
         ),
       ),
     ),

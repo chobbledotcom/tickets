@@ -17,7 +17,7 @@ import {
 } from "#db/stock/allocations/guards.ts";
 import { reviewAllocationLoss } from "#db/stock/allocations/loss.ts";
 import type { TransitionAllocationsInput } from "#db/stock/allocations/transitions.ts";
-import { activeHoldsQuery } from "#db/stock/hold-reads.ts";
+import { activeHoldRowsQuery } from "#db/stock/hold-reads.ts";
 import {
   orderStatusWrites,
   type PlaintextStockItemWrite,
@@ -165,7 +165,7 @@ const planWindowedItemSyncsOn = async (
   const [items, activeRows, holds] = await readBatchOn(tx, [
     stockItemsByIdsQuery(input.itemIds).pick(...TRANSITION_ITEM_COLS, "sku"),
     activeAllocationsWithWindowsQuery(input.itemIds),
-    activeHoldsQuery(input.today, input.itemIds),
+    activeHoldRowsQuery(input.today, input.itemIds),
   ]);
   const activeByItem = groupAllocationsByItem(activeRows, input.timezone);
   const { transition } = input;

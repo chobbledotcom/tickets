@@ -61,7 +61,7 @@ describeWithEnv(
         ]);
       });
 
-      it("decrypts the roster for a package paid only via a per-day override", async () => {
+      it("shows income when a package day price changes from zero to one penny", async () => {
         // Same principle one layer deeper: a customisable member free on its own
         // (zero base and day prices) can still charge through a per-day package
         // override, so the paid check must consult the group_day rows too.
@@ -80,11 +80,18 @@ describeWithEnv(
           name: "Free-Days Member",
           unitPrice: 0,
         });
-        // A one-penny per-day override is the tightest "paid" boundary (`> 0`,
-        // not `> 1`): any positive day price makes the package paid.
-        await setGroupPackageMembers(group.id, [
-          { dayPrices: { 2: 1 }, listingId: member.id, price: null },
-        ]);
+        const setDayPrice = (price: number) =>
+          setGroupPackageMembers(group.id, [
+            { dayPrices: { 2: price }, listingId: member.id, price: null },
+          ]);
+        await setDayPrice(0);
+        const free = await adminGet(`/admin/groups/${group.id}`);
+        expectStatus(200)(free);
+        const html = await free.text();
+        assertStringIncludes(html, "Free-Days Member");
+        assert(!html.includes("Total income earned"));
+
+        await setDayPrice(1);
         // A daily member needs a dated booking; the form helper posts date-less,
         // so book atomically like the checkout would.
         const { attendeesApi } = await import("#db/attendees/api.ts");

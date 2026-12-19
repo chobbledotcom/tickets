@@ -31,6 +31,7 @@ export const stockItemCommands: ModelGuide = {
     "Each observed command gets the required verdict, in every order the model permits. Each status change adds one history row that names both statuses. Each move adds one row that names both locations.",
   limits: [
     "The facts cover one item, two locations that are in use, and one kit link. They do not cover which locations take an item, quantities, or multi-hop kit graphs.",
+    "The item has no hold. Reserved describes availability, not a change of physical status.",
     "The model assumes that one transaction completes before the next. It does not prove database locks, HTTP status codes, or form display.",
   ],
   module: "StockItemCommands",

@@ -3,23 +3,33 @@
  * needs, so the submit, quote, and API flows never pay for them.
  */
 
-import {
-  getGroupRemainingByListingId,
-  getSharedGroupCapacities,
-} from "#db/attendees/capacity/groups.ts";
-import { getSelectedAttributesForListings } from "#db/attributes.ts";
+import { getSharedGroupCapacities } from "#db/attendees/capacity/groups.ts";
+import { listingAttributes } from "#db/attributes.ts";
+import { readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getActiveHolidays } from "#db/holidays.ts";
 import { addTicketPageImageUrls } from "#db/image-urls.ts";
-import { getImagesForItem } from "#db/images.ts";
-import { getReviewsForItem } from "#db/reviews.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { getIframeMode } from "#shared/request-context.ts";
 import { allChildListings } from "./child-listings.ts";
 import { childCapacityInfo } from "./discovery/combined-capacity.ts";
 import { applyBookingPageParentSoldOut } from "./discovery.ts";
-import { bookingNavKey, publicNavProps } from "./site-nav.ts";
+import { pageMedia } from "./page-media.ts";
+import { bookingNavKey, publicMenu } from "./site-nav.ts";
 import type { TicketCtx } from "./types.ts";
+
+/** Only the rendered form pays for the gallery, reviews and attributes. */
+const bookingDetails = (
+  target: TicketCtx["galleryTarget"],
+  listingIds: number[],
+) =>
+  readPage({
+    attributesByListing: listingAttributes(listingIds),
+    ...pageMedia(target),
+    ...(!getIframeMode() && settingsRead.features.site
+      ? { nav: publicMenu(bookingNavKey(target)) }
+      : {}),
+  });
 
 /** The render-only view of the context: a parent whose children are all
  * unavailable is projected to sold-out. The GET page shows the parent sold
@@ -31,46 +41,20 @@ import type { TicketCtx } from "./types.ts";
  * with its clear error. */
 export const renderCtx = async (ctx: TicketCtx): Promise<TicketCtx> => {
   const children = allChildListings(ctx.childrenByParentId);
-  const galleryRead = <T>(
-    read: (type: "group" | "listing", id: number) => Promise<T[]>,
-  ): Promise<T[]> =>
-    ctx.galleryTarget
-      ? read(ctx.galleryTarget.type, ctx.galleryTarget.id)
-      : Promise.resolve([]);
   const allListingIds = [
     ...ctx.listings.map((l) => l.listing.id),
     ...children.map((c) => c.id),
   ];
   const [
     childCaps,
-    childOwnRemaining,
     holidays,
     membership,
-    galleryImages,
-    reviews,
-    attributesByListing,
-    nav,
+    { attributesByListing, galleryImages, nav, reviews },
   ] = await Promise.all([
     getSharedGroupCapacities(children),
-    getGroupRemainingByListingId(children),
-    getActiveHolidays(),
+    children.length > 0 ? getActiveHolidays() : [],
     listingGroups.getIdsByKeys(allListingIds),
-    // The header entity's image gallery — read only here, on the render path,
-    // never on the submit/quote/API flows that do not show it.
-    galleryRead(getImagesForItem),
-    // The header entity's linked reviews, for the same render-only surface.
-    // The reviews flag gates this section too.
-    settingsRead.reviewsEnabled && !getIframeMode()
-      ? galleryRead(getReviewsForItem)
-      : Promise.resolve([]),
-    getSelectedAttributesForListings(allListingIds),
-    // The site menu shows above a normal booking page so a visitor can reach
-    // the rest of the site. It is dropped in an embedded iframe and skipped
-    // when the public site is off, so neither case builds a menu it does not
-    // show. The header entity's chain highlights. A combo highlights nothing.
-    getIframeMode() || !settingsRead.features.site
-      ? Promise.resolve(undefined)
-      : publicNavProps(bookingNavKey(ctx.galleryTarget)),
+    bookingDetails(ctx.galleryTarget, allListingIds),
     // The layout renders the site footer's markdown on the booking page, so
     // its references resolve like the page's other words. An embedded iframe
     // page shows no footer, so it runs no footer lookup.
@@ -79,7 +63,7 @@ export const renderCtx = async (ctx: TicketCtx): Promise<TicketCtx> => {
       footer: getIframeMode() ? null : settingsRead.siteFooter,
     }),
   ]);
-  const caps = childCapacityInfo(childCaps, childOwnRemaining, membership);
+  const caps = childCapacityInfo(childCaps, membership);
   return {
     ...ctx,
     attributesByListing,

@@ -45,7 +45,7 @@ const IN_USE_HELP =
   "This feature is in use. Remove its saved items before you disable it.";
 
 const WAREHOUSE_IN_USE_HELP =
-  "Before you turn Warehouse off, return or cancel assigned stock. Release all holds or wait until they end.";
+  "Release all holds or wait until they end before you disable Warehouse.";
 
 const apiDisabled = (feature: string): string =>
   `The ${feature} feature is disabled. Turn it on in Settings, then try again.`;
@@ -343,6 +343,11 @@ describeWithEnv("blackbox > feature gates", { db: true }, () => {
     for (const { apiLabel, apiPath } of apiGated) {
       expectApiError(await api.get(apiPath), 403, apiDisabled(apiLabel));
     }
+    expectApiError(
+      await api.post("/api/admin/stock-pools", { name: "Spare tents" }),
+      403,
+      apiDisabled("warehouse"),
+    );
 
     // Refused POST stores nothing and does not turn the feature on.
     expectApiError(

@@ -1,4 +1,4 @@
-import { stockHoldApi } from "#shared/admin-api-stock-holds.ts";
+import { stockHoldApi } from "#shared/admin-api-stock.ts";
 import {
   hire,
   SAT,

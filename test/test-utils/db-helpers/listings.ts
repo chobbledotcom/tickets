@@ -32,12 +32,6 @@ export const allDays: string[] = [...VALID_DAY_NAMES];
 export const pastCloseTime = (): string =>
   new Date(Date.now() - 60000).toISOString().slice(0, 16);
 
-/** A minute-precision ISO timestamp an hour in the future — always still
- * open, so a test can fetch a CSRF token before closing the listing out from
- * under it. */
-export const futureCloseTime = (): string =>
-  new Date(Date.now() + 3600000).toISOString().slice(0, 16);
-
 /** Write a test listing's group membership directly (the form helper is
  * single-value, so membership is set via setListingGroups rather than the
  * group_ids checkboxes). No-op for an empty list. */
@@ -163,7 +157,6 @@ export const duplicateTestListing = async (
 export const updateTestListing = async (
   listingId: number,
   updates: Partial<Omit<ListingInput, "groupIds">> & {
-    assignUndatedTo?: string;
     groupId?: number;
     groupIds?: number[];
   },
@@ -264,7 +257,7 @@ export const bookableStartDates = async (
  * day is one field, as a browser sends a checkbox group. */
 export const dailySwitchForm = (
   listing: Pick<ListingWithCount, "maxAttendees" | "name" | "slug">,
-  extra: TestFormValues = {},
+  extra: TestFormValues,
 ): TestFormValues => ({
   bookableDays: allDays,
   durationDays: "1",

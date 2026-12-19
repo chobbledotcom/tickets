@@ -29,6 +29,7 @@ import {
   refusal,
   refusalOf,
 } from "#test/blackbox/stock/locations.ts";
+import { addPool } from "#test/blackbox/stock/pools.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
@@ -46,6 +47,7 @@ const REFUSED_ADDS: readonly (readonly [
 ])[] = [
   [{ sku: " tent-01 " }, "sku_taken"],
   [{ location_id: 999 }, "location_missing"],
+  [{ pool_id: 999 }, "pool_missing"],
   [{ quantity: 2 }, "quantity_unit"],
   [{ quantity: 0 }, "quantity_unit"],
 ];
@@ -61,7 +63,13 @@ const BAD_ADDS: readonly (readonly [Record<string, unknown>, string])[] = [
   [{ tracking_mode: "pallet" }, "tracking_mode has an invalid value"],
   [{ quantity: -1 }, "quantity has an invalid value"],
   [{ quantity: 1.5 }, "quantity has an invalid value"],
+  [
+    { quantity: 1_000_001, tracking_mode: "bulk" },
+    "quantity has an invalid value",
+  ],
   [{ location_id: 0 }, "location_id has an invalid value"],
+  [{ pool_id: 0 }, "pool_id has an invalid value"],
+  [{ pool_id: 1.5 }, "pool_id has an invalid value"],
   [{ weight_g: 1_000_000_001 }, "weight_g has an invalid value"],
   [{ length_mm: 100_001 }, "length_mm has an invalid value"],
   [{ sku: "A".repeat(65) }, "SKU must be 64 characters or fewer"],
@@ -78,6 +86,7 @@ const BAD_CHANGES: readonly (readonly [
 ])[] = [
   [{ revision: 1, sku: "  " }, 400, "sku cannot be empty"],
   [{ listing_id: null, revision: 1 }, 400, LISTING_FIELD_ERROR],
+  [{ quantity: 1_000_001, revision: 1 }, 400, "quantity has an invalid value"],
   [{ name: "Late", revision: 0 }, 400, NO_REVISION],
   [{ name: "Late", revision: 1.5 }, 400, NO_REVISION],
   [{ name: "Late" }, 409, STALE],
@@ -214,6 +223,8 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
         Promise.resolve(emptyResultSet()),
       );
       expect(await room.api.statusOf("GET", `${PATH}/${tent.id}`)).toBe(404);
+      const bad = await changeItem(room.api, tent.id, { revision: 0 });
+      expect(refusalOf(bad)).toEqual([400, NO_REVISION]);
       const saved = savedItem(
         await changeItem(room.api, tent.id, {
           name: "New tent name",
@@ -223,26 +234,51 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
       expect(saved).toEqual({ ...tent, name: "New tent name", revision: 2 });
     });
 
+    it("answers 404 for a bad edit after deletion even if the replica still shows the item", async () => {
+      const room = await stockRoom();
+      const tent = await addRetiredItem(room.api, itemBody(room));
+      const path = `${PATH}/${tent.id}`;
+      const snapshot = await itemSnapshot(room.api, tent.id);
+      const removed = await room.api.del(path, {
+        confirm_identifier: tent.name,
+      });
+      expect(removed.status).toBe(200);
+      using _replica = aroundDbRead(readsItem, async () => snapshot);
+      expect(savedItem(await room.api.get(path))).toEqual(tent);
+      const bad = await room.api.put(path, { revision: 0 });
+      expect(refusalOf(bad)).toEqual([404, "Item not found"]);
+    });
+
     it("does not restore an omitted field from an older replica revision", async () => {
       const room = await stockRoom();
       const tent = await addItem(room.api, itemBody(room, { weight_g: 500 }));
+      const pool = await addPool(room.api, "Bell tents");
       const path = `${PATH}/${tent.id}`;
       const snapshot = await itemSnapshot(room.api, tent.id);
       const current = savedItem(
         await changeItem(room.api, tent.id, {
+          pool_id: pool.id,
           revision: tent.revision,
           weight_g: 900,
         }),
       );
-      using _replica = aroundDbRead(readsItem, async () => snapshot);
-      expect(savedItem(await room.api.get(path))).toEqual(tent);
-      const changed = savedItem(
-        await changeItem(room.api, tent.id, {
+      const expected = {
+        ...tent,
+        name: "Tent A",
+        pool_id: pool.id,
+        revision: 3,
+        weight_g: 900,
+      };
+      {
+        using _replica = aroundDbRead(readsItem, async () => snapshot);
+        expect(savedItem(await room.api.get(path))).toEqual(tent);
+        const changed = await changeItem(room.api, tent.id, {
           name: "Tent A",
           revision: current.revision,
-        }),
-      );
-      expect(changed).toEqual({ ...current, name: "Tent A", revision: 3 });
+        });
+        expect(savedItem(changed)).toEqual(expected);
+      }
+      expect(await listedItems(room.api)).toEqual([expected]);
     });
 
     it("refuses a blank field, a body with no revision, and an old or a later revision", async () => {
@@ -260,14 +296,19 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
     it("of two changes that read one revision and are sent together, exactly one is saved", async () => {
       const room = await stockRoom();
       const tent = await addItem(room.api, itemBody(room));
-      const answers = await raced(
-        ["One", "Two"].map((name) =>
-          changeItem(room.api, tent.id, { name, revision: 1 }),
+      const edits = [{ name: "Tent A" }, { weight_g: 750 }];
+      const answers = await Promise.all(
+        edits.map((edit) =>
+          changeItem(room.api, tent.id, { ...edit, revision: 1 }),
         ),
       );
-      expect(answers).toEqual([[200, null], itemRefusal("stale")]);
-      expect((await listedItems(room.api)).map((row) => row.revision)).toEqual([
-        2,
+      expect(answers.map(refusalOf).toSorted()).toEqual([
+        [200, null],
+        itemRefusal("stale"),
+      ]);
+      const winner = answers.findIndex((answer) => answer.status === 200);
+      expect(await listedItems(room.api)).toEqual([
+        { ...tent, ...edits[winner], revision: 2 },
       ]);
     });
 

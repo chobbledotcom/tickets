@@ -19,6 +19,7 @@ export const mustReadFromPrimary = (): boolean =>
 export interface PrimaryCacheRefill {
   afterInvalidation: (readFromPrimary: boolean) => void;
   fetch: <T>(load: () => Promise<T>) => Promise<T>;
+  needsPrimary: () => boolean;
 }
 
 /** Keep cache refills consistent after a local write without changing callers. */
@@ -27,13 +28,14 @@ export const createPrimaryCacheRefill = (
   catchUpMs: number = PRIMARY_READ_AFTER_WRITE_MS,
 ): PrimaryCacheRefill => {
   const primaryUntil = stateCell(0);
+  const needsPrimary = () => now() < primaryUntil.get();
   return {
     afterInvalidation: (readFromPrimary) => {
       if (readFromPrimary) {
         primaryUntil.update((until) => Math.max(until, now() + catchUpMs));
       }
     },
-    fetch: (load) =>
-      now() < primaryUntil.get() ? runWithPrimaryReads(load) : load(),
+    fetch: (load) => (needsPrimary() ? runWithPrimaryReads(load) : load()),
+    needsPrimary,
   };
 };

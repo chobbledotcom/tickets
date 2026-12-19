@@ -9,9 +9,11 @@ import { it } from "@std/testing/bdd";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { openApi } from "#test/blackbox/seed.ts";
 import { loggedIn } from "#test/blackbox/settings.ts";
+import { placeHold, releaseHold } from "#test/blackbox/stock/holds.ts";
 import {
   addItem,
   itemBody,
+  LIST,
   PATH,
   stockRoom,
 } from "#test/blackbox/stock/items.ts";
@@ -22,6 +24,7 @@ import { createTestScannerSession } from "#test-utils/role-sessions.ts";
 import { createTestManagerSession } from "#test-utils/session.ts";
 
 const SCANNER_HTML = "/admin/stock/scanner";
+const RESERVED = `${LIST}?status=reserved`;
 const INSPECT_API = "/api/admin/warehouse/inspect";
 const SCAN_API = "/api/admin/warehouse/scan";
 
@@ -67,6 +70,7 @@ describeWithEnv(
         'data-can-edit="true"',
         "Retire",
       ]);
+      expect(ownerPage.html).not.toMatch(/value="(?:reserve|release)"/);
 
       const scannerPage = await scanner.get(SCANNER_HTML);
       expect(scannerPage.status).toBe(200);
@@ -77,6 +81,7 @@ describeWithEnv(
       expect(scannerPage.html).not.toContain('value="retire"');
       expect(scannerPage.html).not.toContain('href="/admin/stock/items/new"');
       expect(scannerPage.html).not.toContain('href="/admin/stock/locations"');
+      expect((await scanner.get(RESERVED)).status).toBe(403);
 
       const doorsPage = await scanner.get("/admin/scanner");
       expect(doorsPage.status).toBe(200);
@@ -86,8 +91,12 @@ describeWithEnv(
       expectIncludesAll(stockMenu, [
         'href="/admin/stock/items/new"',
         'href="/admin/stock/locations"',
+        `href="${RESERVED}"`,
         `href="${SCANNER_HTML}"`,
       ]);
+      expect((await manager.get(RESERVED)).html).toContain(
+        "No stock is reserved.",
+      );
       const locations = (await manager.get("/admin/stock/locations")).html;
       expect(locations).toContain('href="/admin/stock/locations/new"');
 
@@ -160,15 +169,55 @@ describeWithEnv(
       });
       expect(scannerRetire.status).toBe(403);
 
+      const hold = await placeHold(room.api, item, "Private name");
+      for (const code of [item.sku, `whi:${fullItem.item.scan_token}`]) {
+        const scan = await scanner.get(
+          `${SCAN_API}?q=${encodeURIComponent(code)}`,
+        );
+        expect(JSON.parse(scan.html)).toMatchObject({
+          id: item.id,
+          kind: "stock_item",
+          status: "reserved",
+        });
+        expect(scan.html).not.toContain("Private name");
+      }
+      const held = await scanner.get(
+        `${INSPECT_API}?kind=stock_item&id=${item.id}`,
+      );
+      expect(held.html).not.toContain("Private name");
+      expect(JSON.parse(held.html)).toMatchObject({
+        allowed_events: [
+          "start_maintenance",
+          "report_damaged",
+          "report_missing",
+        ],
+        item: { id: item.id, revision: item.revision, status: "reserved" },
+      });
+      for (const [event, status] of [
+        ["reserve", 400],
+        ["release", 400],
+        ["check_out", 409],
+      ] as const) {
+        const denied = await scannerPost(`${PATH}/${item.id}/transition`, {
+          event,
+          idempotency_key: `scan-denied-${event}`,
+          revision: item.revision,
+        });
+        expect(denied.status).toBe(status);
+      }
+
       const scannerMove = await scannerPost(`${PATH}/${item.id}/move`, {
         idempotency_key: "scan-move-allowed-1",
         location_id: bin2.id,
         revision: fullItem.item.revision,
       });
-      expect(scannerMove.status).toBe(200);
-      const movedRev = (scannerMove.body as { item: { revision: number } }).item
-        .revision;
+      const movedRev = item.revision + 1;
+      expect(scannerMove).toMatchObject({
+        body: { item: { id: item.id, revision: movedRev, status: "reserved" } },
+        status: 200,
+      });
 
+      expect((await releaseHold(room.api, hold)).status).toBe(200);
       const scannerCheckout = await scannerPost(
         `${PATH}/${item.id}/transition`,
         {
@@ -250,6 +299,7 @@ describeWithEnv(
         required_in_kit: true,
       });
       expect(attach.status).toBe(201);
+      await placeHold(room.api, cable);
 
       const inspectedItem = (
         await room.api.get(`${INSPECT_API}?kind=stock_item&id=${parent.id}`)
@@ -263,6 +313,10 @@ describeWithEnv(
       ]);
       expect(inspectedItem.item.attribute_option_ids).toEqual([optionId]);
       expect(inspectedItem.accessories.map((a) => a.sku)).toEqual(["A-CABLE"]);
+      expect(inspectedItem).toMatchObject({
+        accessories: [{ status: "reserved" }],
+        kit_summary: { readiness: { reserved_count: 1 } },
+      });
 
       const inspectedLoc = (
         await room.api.get(`${INSPECT_API}?kind=stock_location&id=${bin.id}`)
@@ -275,6 +329,10 @@ describeWithEnv(
         "Z-SPK",
       ]);
       expect(inspectedLoc.location.attribute_option_ids).toEqual([optionId]);
+      expect(inspectedLoc.expected_items).toMatchObject([
+        { status: "reserved" },
+        { status: "available" },
+      ]);
     });
 
     it("hides warehouse scanner routes when warehouse feature is off", async () => {

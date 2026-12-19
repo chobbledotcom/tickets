@@ -2,13 +2,14 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import type {
-  StockCapacityLocation,
+  StockKitLink,
   StockMeasureItem,
 } from "#shared/stock/calculators.ts";
 import {
   computeAuditDiff,
   findMoveOverload,
   type MovableAccessoryCandidate,
+  type OverloadCheckLocation,
   planAccessoryMoves,
   STOCK_SCAN_MODES,
   STOCK_SCANNER_WORD_TABLE,
@@ -17,31 +18,35 @@ import {
   StockScannerWordsSchema,
   stockScannerWording,
 } from "#shared/stock/scanner.ts";
-import {
-  stockCapacityLocation,
-  stockKitLink,
-  stockMeasureItem,
-} from "#test-utils/stock-fixtures.ts";
+import { stockCapacityLocation } from "#test-utils/stock-fixtures.ts";
 
 const makeLoc = (
   id: number,
-  overrides: Partial<StockCapacityLocation> = {},
-): StockCapacityLocation => stockCapacityLocation(id, overrides);
+  overrides: Partial<OverloadCheckLocation> = {},
+): OverloadCheckLocation => ({
+  ...stockCapacityLocation(id),
+  path: `L${id}`,
+  ...overrides,
+});
 
 const makeItem = (
   id: number,
   locationId: number,
   overrides: Partial<StockMeasureItem> = {},
-): StockMeasureItem =>
-  stockMeasureItem(id, {
-    heightMm: null,
-    lengthMm: null,
-    locationId,
-    sku: `ITM-${id}`,
-    weightG: null,
-    widthMm: null,
-    ...overrides,
-  });
+): StockMeasureItem => ({
+  heightMm: null,
+  id,
+  lengthMm: null,
+  locationId,
+  name: `Item ${id}`,
+  quantity: 1,
+  sku: `ITM-${id}`,
+  status: "available",
+  trackingMode: "unit",
+  weightG: null,
+  widthMm: null,
+  ...overrides,
+});
 
 const makeCandidate = (
   id: number,
@@ -58,6 +63,8 @@ const makeCandidate = (
   ...overrides,
 });
 
+const noCheckedOut = new Map<number, number>();
+
 describe("shared > stock > scanner", () => {
   it("declares the four scan modes in tab order", () => {
     expect(STOCK_SCAN_MODES).toEqual(["inspect", "putaway", "status", "audit"]);
@@ -65,15 +72,16 @@ describe("shared > stock > scanner", () => {
   });
 
   it("detects new weight or volume overloads without false-triggering sibling moves under an overloaded zone", () => {
-    const locations: StockCapacityLocation[] = [
-      makeLoc(1, { maxWeightG: 500, parentId: null }),
-      makeLoc(2, { maxWeightG: 400, parentId: 1 }),
+    const locations: OverloadCheckLocation[] = [
+      makeLoc(1, { maxWeightG: 500, parentId: null, path: "Z1" }),
+      makeLoc(2, { maxWeightG: 400, parentId: 1, path: "Z1/B1" }),
       makeLoc(3, {
         maxVolumeCm3: 100,
         maxWeightG: 400,
         parentId: 1,
+        path: "Z1/B2",
       }),
-      makeLoc(4, { maxWeightG: null, parentId: null }),
+      makeLoc(4, { maxWeightG: null, parentId: null, path: "Z2" }),
     ];
     const items: StockMeasureItem[] = [
       makeItem(10, 2, { weightG: 300 }),
@@ -87,18 +95,11 @@ describe("shared > stock > scanner", () => {
       makeItem(13, 4, { weightG: 200 }),
     ];
 
-    const noCheckedOut = new Map<number, number>();
     // Moving item 13 (200g) from Z2 to Z1/B1 (300g, max 400g) overloads Z1/B1 first.
-    const weightRes = findMoveOverload(
-      locations,
-      items,
-      [],
-      [13],
-      2,
-      noCheckedOut,
-    );
+    const weightRes = findMoveOverload(locations, items, [], [13], 2);
     expect(weightRes.overload).toEqual({
       locationId: 2,
+      locationPath: "Z1/B1",
       maxVolumeCm3: null,
       maxWeightG: 400,
       projectedVolumeCm3: 0,
@@ -106,16 +107,10 @@ describe("shared > stock > scanner", () => {
     });
 
     // Moving item 12 (1000 cm3, 50g) from Z2 to Z1/B2 (max 100 cm3) overloads volume on Z1/B2.
-    const volRes = findMoveOverload(
-      locations,
-      items,
-      [],
-      [12],
-      3,
-      noCheckedOut,
-    );
+    const volRes = findMoveOverload(locations, items, [], [12], 3);
     expect(volRes.overload).toEqual({
       locationId: 3,
+      locationPath: "Z1/B2",
       maxVolumeCm3: 100,
       maxWeightG: 400,
       projectedVolumeCm3: 1000,
@@ -129,16 +124,9 @@ describe("shared > stock > scanner", () => {
       makeItem(11, 3, { weightG: 300 }),
       makeItem(14, 2, { weightG: 50 }),
     ];
-    const siblingRes = findMoveOverload(
-      locations,
-      siblingItems,
-      [],
-      [14],
-      3,
-      noCheckedOut,
-    );
+    const siblingRes = findMoveOverload(locations, siblingItems, [], [14], 3);
     expect(siblingRes.overload).toBeNull();
-    expect(siblingRes.after.get(3)?.weightG.used).toBe(350);
+    expect(siblingRes.locationCapacity.weightG.used).toBe(350);
 
     // Moving packed-inside accessory along with parent does not double-count packed volume.
     const packedParent = makeItem(20, 4, {
@@ -153,16 +141,46 @@ describe("shared > stock > scanner", () => {
       weightG: 10,
       widthMm: 40, // 100 cm3, packed inside parent
     });
+    const packedLinks: StockKitLink[] = [
+      {
+        accessoryItemId: 21,
+        packedInsideParent: true,
+        parentItemId: 20,
+        quantityRequired: 1,
+        requiredInKit: true,
+      },
+    ];
     const packedRes = findMoveOverload(
       locations,
       [packedParent, packedChild],
-      [stockKitLink(20, 21, { packedInsideParent: true })],
+      packedLinks,
       [20, 21],
       3,
-      noCheckedOut,
     );
     expect(packedRes.overload).toBeNull();
-    expect(packedRes.after.get(3)?.volumeCm3.used).toBe(100);
+    expect(packedRes.locationCapacity.volumeCm3.used).toBe(100);
+  });
+
+  it("warns when a move adds to a parent whose load already exceeds the API range", () => {
+    const locations = [
+      makeLoc(1, { maxWeightG: 100 }),
+      makeLoc(2, { parentId: 1 }),
+      makeLoc(3),
+    ];
+    const items = [
+      makeItem(1, 1, {
+        quantity: 10_000_000,
+        trackingMode: "bulk",
+        weightG: 1_000_000_000,
+      }),
+      makeItem(2, 3, { weightG: 1 }),
+    ];
+    const move = findMoveOverload(locations, items, [], [2], 2);
+    expect(move.overload).toMatchObject({
+      locationId: 1,
+      projectedWeightG: Number.MAX_SAFE_INTEGER,
+    });
+    expect(move.locationCapacity.weightG.used).toBe(1);
   });
 
   it("partitions reachable kit accessories across movable and all four skip reasons, deduplicating diamond DAGs", () => {
@@ -191,7 +209,6 @@ describe("shared > stock > scanner", () => {
       { id: 4, name: "Acc 4", reason: "different_location", sku: "ACC-4" },
       { id: 5, name: "Acc 5", reason: "not_movable", sku: "ACC-5" },
     ] as const;
-    const noCheckedOut = new Map<number, number>();
     const plan = planAccessoryMoves(
       1,
       10,

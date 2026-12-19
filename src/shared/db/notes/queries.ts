@@ -7,6 +7,7 @@
 
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import { execute, executeBatchWithResults, type TxScope } from "#db/client.ts";
+import { projectPageRows } from "#db/fill-together.ts";
 import { readOneRow, readRows } from "#db/read.ts";
 import { type Condition, wholeCondition } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -171,41 +172,26 @@ export const getNotesFor = async (
 ): Promise<SystemNote[]> =>
   openNotes(await getNoteRows(target.kind, [target.id]), privateKey);
 
-/** A "load the notes for <selector>" reader: takes the selector value and a way
- *  to get the owner private key, and answers with opened-up notes. */
-type NotesLoader<A> = (
-  selector: A,
+/** A list with no notes does not need the owner's key. */
+const openListNotes = async (
+  rows: SystemNoteRow[],
   getPrivateKey: () => Promise<CryptoKey>,
-) => Promise<SystemNote[]>;
+) => (rows.length === 0 ? [] : openNotes(rows, await getPrivateKey()));
 
-/**
- * Build a loader from a row-fetcher. Fetches the still-sealed rows and unwraps
- * the owner private key only when at least one note exists. A note-free view
- * never pays for a key unwrap.
- */
-const notesLoaderVia =
-  <A>(fetchRows: (selector: A) => Promise<SystemNoteRow[]>): NotesLoader<A> =>
-  async (selector, getPrivateKey) => {
-    const rows = await fetchRows(selector);
-    return rows.length === 0 ? [] : openNotes(rows, await getPrivateKey());
-  };
+export const attendeeNotesPart = (
+  attendeeIds: number[],
+  getPrivateKey: () => Promise<CryptoKey>,
+) =>
+  projectPageRows(
+    attendeeIds.length ? noteRowsStatement("attendee", attendeeIds) : null,
+    (rows) => openListNotes(rows, getPrivateKey),
+  );
 
-/**
- * The notes of several attendees, oldest first, for an attendee-list view.
- * Answers with [] when none of them have notes.
- */
-export const loadNotesForAttendees: NotesLoader<number[]> = notesLoaderVia(
-  (attendeeIds) => getNoteRows("attendee", attendeeIds),
-);
-
-/**
- * The notes of every real attendee on one listing, oldest first — chosen in SQL
- * (see {@link getNoteRowsForListing}). Answers with [] when none have notes, so
- * a note-free listing's Overview skips the key unwrap.
- */
-export const loadNotesForListing: NotesLoader<number> = notesLoaderVia(
-  getNoteRowsForListing,
-);
+/** Notes for every attendee on a listing, oldest first. */
+export const loadNotesForListing = async (
+  listingId: number,
+  getPrivateKey: () => Promise<CryptoKey>,
+) => openListNotes(await getNoteRowsForListing(listingId), getPrivateKey);
 
 /** One note, tied to the record it has to belong to, so a stray id cannot
  *  reach another record's note. */

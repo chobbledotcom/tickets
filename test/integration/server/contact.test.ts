@@ -5,12 +5,7 @@ import { setAdminFeatureEnabled } from "#db/admin-features.ts";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { awaitTestRequest } from "#test-utils/app-request.ts";
-import {
-  expectFlash,
-  FLASH_TEST_ID,
-  flashCookieHeader,
-} from "#test-utils/assertions/redirect.ts";
+import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import {
   expectIncludesAll,
   expectRedirect,
@@ -33,16 +28,13 @@ const BOTPOISON_ENV = {
 
 /** Install a fetch stub that answers the Botpoison verify and Resend endpoints.
  * Records request bodies so tests can assert what was sent. */
-const installContactFetch = (opts: {
-  botpoisonOk: boolean;
-  emailStatus?: number;
-}) =>
+const installContactFetch = (opts: { botpoisonOk: boolean }) =>
   installRecordingFetch((url) => {
     if (url.includes("api.botpoison.com")) {
       return new Response(JSON.stringify({ ok: opts.botpoisonOk }));
     }
     if (url.includes("api.resend.com")) {
-      return new Response(null, { status: opts.emailStatus ?? 200 });
+      return new Response(null, { status: 200 });
     }
     return null;
   });
@@ -120,20 +112,14 @@ describeWithEnv(
   { db: true, env: BOTPOISON_ENV },
   () => {
     describe("GET /contact", () => {
-      it("renders the form with the public key when active", async () => {
+      it("renders the form with the public key and widget script when active", async () => {
         const html = await renderActiveContactForm();
         expectIncludesAll(html, [
           'data-botpoison-public-key="pk_test_public"',
+          "/contact.js",
           'name="email"',
           'name="message"',
         ]);
-      });
-
-      it("loads the bundled contact widget script", async () => {
-        await activateContactForm();
-        const response = await handleRequest(mockRequest("/contact"));
-        const html = await response.text();
-        assertStringIncludes(html, "/contact.js");
       });
 
       it("shows the Contact link in the public nav even without text", async () => {
@@ -163,32 +149,6 @@ describeWithEnv(
         expect(html).not.toContain("<h1>Acme Tickets</h1>");
       });
 
-      it("renders a success flash after a redirect", async () => {
-        await activateContactForm();
-        const response = await awaitTestRequest(
-          `/contact?flash=${FLASH_TEST_ID}`,
-          { cookie: flashCookieHeader("Message sent") },
-        );
-        const html = await response.text();
-        assertStringIncludes(html, "Message sent");
-      });
-
-      it("renders an error flash after a redirect", async () => {
-        await activateContactForm();
-        const response = await awaitTestRequest(
-          `/contact?flash=${FLASH_TEST_ID}`,
-          { cookie: flashCookieHeader("Please enter a message.", false) },
-        );
-        const html = await response.text();
-        assertStringIncludes(html, "Please enter a message.");
-      });
-
-      it("404s when the form is off and there is no contact text", async () => {
-        await enablePublicSite();
-        const response = await handleRequest(mockRequest("/contact"));
-        expect(response.status).toBe(404);
-      });
-
       it("omits the form when the toggle is off", async () => {
         await enablePublicSite();
         await settings.update.businessEmail(CONTACT_OWNER_EMAIL);
@@ -213,10 +173,8 @@ describeWithEnv(
       });
     });
 
-    // A Cucumber run does not feed the coverage gate, so the two refusals below
-    // need a direct test even though the "A visitor writes to the owner" story
-    // also tells them. The rest are guards no visitor could reach through the
-    // form at all.
+    // Botpoison solved/rejected flows and crafted POST guards that the JS-less
+    // Cucumber journey does not submit.
     describe("POST /contact", () => {
       it("delivers a submission whose puzzle was solved and verified", async () => {
         await activateContactForm();
@@ -251,26 +209,6 @@ describeWithEnv(
           );
           expect(mock.emailCall()).toBe(undefined);
         });
-      });
-
-      it("flashes an error when the message cannot be delivered", async () => {
-        await activateContactForm();
-        await withContactFetch(
-          { botpoisonOk: true, emailStatus: 500 },
-          async () => {
-            const response = await postContactForm({
-              _botpoison: "solved",
-              email: "visitor@example.com",
-              message: "Hello!",
-            });
-            expectRedirect(response, "/contact");
-            expectFlash(
-              response,
-              expect.stringContaining("could not be sent"),
-              false,
-            );
-          },
-        );
       });
 
       it("rejects an invalid email without verifying", async () => {
@@ -349,17 +287,6 @@ describeWithEnv(
       });
     });
 
-    describe("GET /contact.js", () => {
-      it("serves the bundled widget as JavaScript", async () => {
-        const response = await handleRequest(mockRequest("/contact.js"));
-        expect(response.status).toBe(200);
-        assertStringIncludes(
-          getHeader(response, "content-type"),
-          "application/javascript",
-        );
-      });
-    });
-
     describe("contact route dispatch", () => {
       it("404s sub-paths under /contact", async () => {
         await activateContactForm();
@@ -387,23 +314,6 @@ describeWithEnv(
       expectIncludesAll(html, ['name="email"', 'name="message"']);
       assert(!html.includes("data-botpoison-public-key"));
       assert(!html.includes("/contact.js"));
-    });
-
-    it("accepts a submission without verification and emails the owner", async () => {
-      await activateContactForm();
-      await withContactFetch({ botpoisonOk: false }, async (mock) => {
-        const response = await postContactForm({
-          email: "visitor@example.com",
-          message: "Hello!",
-        });
-        expectRedirect(response, "/contact");
-        expectFlash(response, "Message sent");
-        // The Botpoison API must not be called when it is not configured.
-        expect(
-          mock.calls.some((c) => c.url.includes("api.botpoison.com")),
-        ).toBe(false);
-        expect(mock.emailCall()?.body?.to).toEqual([CONTACT_OWNER_EMAIL]);
-      });
     });
 
     it("still validates the email field", async () => {

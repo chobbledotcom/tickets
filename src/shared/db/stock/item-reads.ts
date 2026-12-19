@@ -8,12 +8,7 @@ import { desc } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import {
-  assembleItemKit,
-  itemKitReads,
-  kitMembersOf,
-  type StockItemKitMember,
-} from "#db/stock/accessories.ts";
+import { assembleItemKit, itemKitReads } from "#db/stock/accessories.ts";
 import { activeAllocationsWithWindowsQuery } from "#db/stock/allocations/guards.ts";
 import {
   decryptAttendeeRows,
@@ -26,6 +21,10 @@ import {
   type StockItemListingMember,
 } from "#db/stock/item-listings.ts";
 import { itemLinkOptionsQuery, type StockItem } from "#db/stock/items.ts";
+import {
+  kitMembersOf,
+  type StockItemKitMember,
+} from "#db/stock/kit-members.ts";
 import type {
   LinkOptionChoice,
   LocationPathRow,
@@ -156,11 +155,11 @@ export const stockItemOverviewData = async (
   const timezone = settingsRead.timezone;
   const today = todayDateInTz(timezone);
   const baseReads = [
-    ...itemKitReads(item.id, canAttach),
+    ...itemKitReads(item.id, canAttach, today),
     itemListingLinks.withNames(item.id),
     itemMovementsQuery(item.id),
     activeAllocationsWithWindowsQuery([item.id]),
-    liveHoldsQuery(today, [item.id]),
+    liveHoldsQuery(today, settingsRead.features.warehouse ? [item.id] : []),
     itemAllocationsQuery(item.id),
     ...(canAttach
       ? ([listingChoicesQuery(), itemLinkOptionsQuery()] as const)
@@ -172,6 +171,7 @@ export const stockItemOverviewData = async (
     links,
     locations,
     checkedOut,
+    kitHolds,
     linkedListings,
     movements,
     activeAllocRows,
@@ -196,6 +196,7 @@ export const stockItemOverviewData = async (
     items,
     links,
     checkedOut,
+    kitHolds,
   );
   const locationId = requiredMapValue(itemById, item.id).locationId;
   const allocations = await decryptAttendeeRows(recentAllocs, getPrivateKey);
@@ -205,7 +206,7 @@ export const stockItemOverviewData = async (
     holds,
   );
   return {
-    ...kitMembersOf(links, items, locations, item.id),
+    ...kitMembersOf(links, [...itemById.values()], locations, item.id),
     allocations,
     allowedEvents: allowedItemEventsWithAllocations(
       item.status,

@@ -113,6 +113,7 @@ Feature: An owner writes to the people who booked
       And one of them has asked not to hear about promotions
       When the owner writes a promotion to "the Gig" saying "Half price Friday."
       Then the owner is told 1 person will be left out
+      And the owner is shown that it would reach 1 person
       When the owner sends it
       Then it was written to everyone who booked onto "the Gig" but the one who asked
 
@@ -137,7 +138,9 @@ Feature: An owner writes to the people who booked
       Given the owner has an email provider of their own
       And 2 people have booked onto "the Gig"
       And one of them has asked not to hear about promotions
-      And the owner has written to "the Gig" saying "The doors have moved."
+      When the owner writes to "the Gig" saying "The doors have moved."
+      Then the owner is shown that it would reach 2 people
+      And nobody is marked as left out
       When the owner sends it
       Then it was written to everyone who booked onto "the Gig"
 

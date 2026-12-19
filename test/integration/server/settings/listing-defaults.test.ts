@@ -8,7 +8,7 @@ import {
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { expectIncludesAll, inputNamed } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { buildUpdateListingForm } from "#test-utils/db-helpers/listing-forms.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -314,9 +314,11 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
       ]);
     });
 
-    it("a template-picked new listing keeps Use-defaults off so the template wins", async () => {
+    it("a template-picked new listing starts with Use-defaults checked", async () => {
       await enableFeature("logistics");
-      // A logistics=no default would otherwise un-logistic the Hireable card.
+      // A logistics=no default contradicts the Hireable card's seed. The
+      // operator's default still starts on for every new listing while the
+      // card's own seed stays in the form for unticking.
       await adminFormPost("/admin/listing-defaults", {
         defaultUsesLogistics: "0",
       });
@@ -324,10 +326,9 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
         "/admin/listing/new?template=hireable-item",
       );
       const body = await response.text();
-      // The toggle is shown but NOT pre-checked, so the template's pinned
-      // logistics dimension is not overridden by the conflicting default.
-      assertStringIncludes(body, 'id="use-defaults"');
-      expect(body).not.toMatch(/checked[^>]*id="use-defaults"/);
+      assertStringIncludes(body, "listing-form--default-uses-logistics");
+      assertStringIncludes(inputNamed(body, "useDefaults"), "checked");
+      assertStringIncludes(inputNamed(body, "usesLogistics"), "checked");
     });
 
     it("edit form pre-fills a listing's own stored values, not the inherited defaults", async () => {
@@ -392,6 +393,7 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
       const pages = await Promise.all(
         [
           "/admin/listing/new?template=custom",
+          "/admin/listing/new?template=day-pass",
           `/admin/listing/${listing.id}/edit`,
         ].map(async (path) => (await adminGet(path)).text()),
       );

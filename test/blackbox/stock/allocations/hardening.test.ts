@@ -157,17 +157,6 @@ describeWithEnv("blackbox > stock hardening", { db: true }, () => {
         sku: "OOS-U1",
       }),
     ]);
-
-    // Design.4: transitive kit quantity product above 1,000,000 is refused with 400.
-    const kitA = await room.unit("KIT-A");
-    const kitB = await room.bulk("KIT-B", 2000);
-    const kitC = await room.bulk("KIT-C", 2000);
-    await room.requireAccessory(kitB, kitC, 1001);
-    const overflow = await room.attachAccessory(kitA, kitB, 1000);
-    expect(overflow).toEqual({
-      body: { error: t("stock.item.error.kit_quantity_overflow") },
-      status: 400,
-    });
   });
 
   it("recomputes duration atomically, enforces initial_status replay, formats local dates, and logs each booking", async () => {

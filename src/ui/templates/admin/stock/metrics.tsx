@@ -30,6 +30,7 @@ import type { KitBlocker, KitRollup } from "#shared/stock/kit-rollup.ts";
 import { itemStatusWord } from "#templates/admin/stock/shared.tsx";
 import { ActionButton } from "#templates/components/actions.tsx";
 import {
+  linkedValue,
   Panel,
   type StatItem,
   StatStrip,
@@ -185,10 +186,11 @@ const itemCountStat = (
     totalQuantity,
   }: Pick<StockCollectionSummary, "itemCount" | "totalQuantity">,
   labelKey: string,
+  href?: string,
 ): StatItem => ({
   detail: t("stock.metrics.total_quantity", { count: totalQuantity }),
   label: t(labelKey),
-  value: itemCount,
+  value: linkedValue({ href, value: itemCount }),
 });
 
 const footprintStat = (footprint: MeasuredTotal): StatItem => ({
@@ -228,21 +230,28 @@ export const StockSummaryBanner = ({
 export const LocationCapacityPanel = (
   props: LocationCapacityProps,
 ): JSX.Element => {
+  const href = locationStockHref(props.locationId);
   const overloaded =
     props.capacity.weightG.overloaded || props.capacity.volumeCm3.overloaded;
   return (
-    <Panel title={t("stock.location.capacity_heading")}>
+    <Panel
+      action={{
+        href,
+        label: t("stock.location.view_stock"),
+      }}
+      title={t("stock.location.capacity_heading")}
+    >
       {overloaded && (
         <p class="notice" role="alert">
           {t("stock.location.overloaded_notice")}{" "}
-          <ActionButton href={locationStockHref(props.locationId)}>
+          <ActionButton href={href}>
             {t("stock.location.move_stock")}
           </ActionButton>
         </p>
       )}
       <StatStrip
         items={[
-          itemCountStat(props.capacity, "stock.metrics.on_hand"),
+          itemCountStat(props.capacity, "stock.metrics.on_hand", href),
           ...CAPACITY_METERS.map((kind) => ({
             label: t(kind.labelKey),
             value: <CapacityMeter {...props} kind={kind} />,
@@ -262,7 +271,6 @@ const blockerDescription = (blocker: KitBlocker): string =>
     : t("stock.kit.short_quantity", {
         available: blocker.availableQuantity,
         required: blocker.requiredQuantity,
-        short: blocker.requiredQuantity - blocker.availableQuantity,
       });
 
 /** The counts that a reader needs to judge readiness by a different rule:

@@ -9,6 +9,8 @@
  * Uses requestAnimationFrame so the browser sends the form before controls
  * disable. Listeners that call preventDefault skip busy feedback.
  */
+import { lazyRef } from "#fp";
+import { objectMetadata } from "#shared/object-tag.ts";
 import { createTimerSlot } from "#src/ui/client/lifecycle.ts";
 import {
   isNavigatingClick,
@@ -18,7 +20,6 @@ import {
 } from "./loading-rules.ts";
 
 const NAV_LOADING_ATTR = "data-nav-loading";
-const SUBMITTING_ATTR = "data-submitting";
 
 const whenNotPrevented = (event: Event, run: () => void): void => {
   requestAnimationFrame(() => {
@@ -49,19 +50,19 @@ const submitButtonFor = (
 
 /** Lock POST form controls on native submit and mark the submitter busy. */
 export const initFormSubmitDisable = (): void => {
+  const [submissions, reset] = lazyRef(objectMetadata<HTMLFormElement, Event>);
   document.addEventListener("submit", (event) => {
     const form = event.target;
     if (!isPostForm(form)) return;
-    if (form.hasAttribute(SUBMITTING_ATTR)) {
+    // A later listener can cancel the first attempt before the next frame.
+    const previous = submissions().read(form);
+    if (previous && !previous.defaultPrevented) {
       event.preventDefault();
       return;
     }
-    form.setAttribute(SUBMITTING_ATTR, "true");
-    requestAnimationFrame(() => {
-      if (event.defaultPrevented) {
-        form.removeAttribute(SUBMITTING_ATTR);
-        return;
-      }
+    submissions().attach(form, event);
+    whenNotPrevented(event, () => {
+      if (submissions().read(form) !== event) return;
       const submitter = submitButtonFor(form, event);
       form.setAttribute("aria-busy", "true");
       submitter?.setAttribute("aria-busy", "true");
@@ -73,8 +74,8 @@ export const initFormSubmitDisable = (): void => {
 
   window.addEventListener("pageshow", (event) => {
     if (!event.persisted) return;
+    reset(null);
     for (const form of document.querySelectorAll('form[method="POST" i]')) {
-      form.removeAttribute(SUBMITTING_ATTR);
       form.removeAttribute("aria-busy");
       for (const busy of form.querySelectorAll('[aria-busy="true"]')) {
         busy.removeAttribute("aria-busy");

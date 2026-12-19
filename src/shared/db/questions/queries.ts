@@ -7,6 +7,7 @@
  */
 
 import { queryAll } from "#db/client.ts";
+import { projectPageRows } from "#db/fill-together.ts";
 import { linkTableSide } from "#db/link-table.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
 import { readRows } from "#db/read.ts";
@@ -126,38 +127,43 @@ const withAnswers = filter(
     q.displayType === "free_text" || q.answers.length > 0,
 );
 
-const fetchQuestions = (read: QuestionRead = questionsWithAnswers()) =>
-  readRows(joinedRowsOf(read));
-
 /** Get all questions with their answers, sorted by sort_order. */
 export const getAllQuestionsWithAnswers = async (): Promise<
   QuestionWithAnswers[]
-> => groupJoinedRows(await fetchQuestions());
+> => {
+  const rows = await readRows(joinedRowsOf(questionsWithAnswers()));
+  return groupJoinedRows(rows);
+};
+
+const listingQuestionRows = (listingId: number) =>
+  joinedRowsOf(
+    questionsWithAnswers()
+      .leftJoin("listingQuestion", tables.listing_questions, (question) =>
+        and(
+          equal(question.listingQuestion.questionId, question.id),
+          equal(question.listingQuestion.listingId, listingId),
+        ),
+      )
+      .where((question) =>
+        or(
+          asksEveryListing(question),
+          notEqual(question.listingQuestion.listingId, null),
+        ),
+      ),
+  );
+
+const assignedQuestions = (rows: JoinedRow[]) =>
+  withAnswers(groupJoinedRows(rows));
+
+export const listingQuestionsPart = (listingId: number) =>
+  projectPageRows(listingQuestionRows(listingId), assignedQuestions);
 
 /** Get questions assigned to a listing, in the global question order.
  * Questions with no answers are excluded (nothing useful to ask). */
 export const getQuestionsForListing = async (
   listingId: number,
 ): Promise<QuestionWithAnswers[]> =>
-  withAnswers(
-    groupJoinedRows(
-      await fetchQuestions(
-        questionsWithAnswers()
-          .leftJoin("listingQuestion", tables.listing_questions, (question) =>
-            and(
-              equal(question.listingQuestion.questionId, question.id),
-              equal(question.listingQuestion.listingId, listingId),
-            ),
-          )
-          .where((question) =>
-            or(
-              asksEveryListing(question),
-              notEqual(question.listingQuestion.listingId, null),
-            ),
-          ),
-      ),
-    ),
-  );
+  assignedQuestions(await readRows(listingQuestionRows(listingId)));
 
 /** Get the assigned question IDs for a listing, in the global question order. */
 export const getListingQuestionIds = async (
@@ -176,54 +182,43 @@ export const getListingQuestionIds = async (
 /** Map from question ID to the set of listing IDs that use it */
 export type QuestionListingMap = Map<number, number[]>;
 
-const emptyQuestionsWithListingIds = (): {
-  questions: QuestionWithAnswers[];
-  questionListingMap: QuestionListingMap;
-} => ({ questionListingMap: new Map(), questions: [] });
-
-/** Get questions for multiple listings with listing-ID mapping (for conditional display).
- * Uses a single query with a subquery filter to avoid row multiplication. */
-export const getQuestionsWithListingIds = async (
-  listingIds: number[],
-): Promise<{
-  questions: QuestionWithAnswers[];
-  questionListingMap: QuestionListingMap;
-}> => {
-  if (listingIds.length === 0) return emptyQuestionsWithListingIds();
+/** Keep one row per answer, even when several listings ask the question. */
+export const assignedQuestionRows = (listingIds: number[]) => {
+  if (listingIds.length === 0) return null;
 
   const assignments = () =>
     from(tables.listing_questions).where((assigned) =>
       among(assigned.listingId, listingIds),
     );
-  const rows = await queryAll(
-    questionsWithAnswers()
-      .where((question) =>
-        or(
-          asksEveryListing(question),
-          inQuery(
-            question.id,
-            assignments().values((assigned) => assigned.questionId),
-          ),
+  return questionsWithAnswers()
+    .where((question) =>
+      or(
+        asksEveryListing(question),
+        inQuery(
+          question.id,
+          assignments().values((assigned) => assigned.questionId),
         ),
-      )
-      .orderBy(inQuestionOrder)
-      .select((question) => {
-        const listings = assignments()
-          .where((assigned) => equal(assigned.questionId, question.id))
-          .scalar((assigned) =>
-            valued<string>(sql`GROUP_CONCAT(${assigned.listingId})`),
-          );
-        return {
-          ...joinedColumns(question),
-          listing_ids: valued<string | null>(
-            sql`CASE WHEN ${asksEveryListing(question)} THEN NULL ELSE ${listings} END`,
-          ),
-        };
-      }),
-  );
+      ),
+    )
+    .orderBy(inQuestionOrder)
+    .select((question) => {
+      const listings = assignments()
+        .where((assigned) => equal(assigned.questionId, question.id))
+        .scalar((assigned) =>
+          valued<string>(sql`GROUP_CONCAT(${assigned.listingId})`),
+        );
+      return {
+        ...joinedColumns(question),
+        listing_ids: valued<string | null>(
+          sql`CASE WHEN ${asksEveryListing(question)} THEN NULL ELSE ${listings} END`,
+        ),
+      };
+    });
+};
 
-  if (rows.length === 0) return emptyQuestionsWithListingIds();
-
+export const questionsWithAssignments = (
+  rows: (JoinedRow & { listing_ids: string | null })[],
+) => {
   const listingEntries = mapGroupedRows(
     rows,
     (row) => row.q_id,
@@ -236,8 +231,13 @@ export const getQuestionsWithListingIds = async (
     listingEntries.filter((entry) => entry !== null),
   );
 
-  const questions = withAnswers(groupJoinedRows(rows));
+  const questions = assignedQuestions(rows);
   return { questionListingMap, questions };
+};
+
+export const getQuestionsWithListingIds = async (listingIds: number[]) => {
+  const read = assignedQuestionRows(listingIds);
+  return questionsWithAssignments(read ? await queryAll(read) : []);
 };
 
 /** Get question with answers by ID. A write sequence creates a question and

@@ -4,7 +4,7 @@
  */
 
 import { pick } from "@std/collections/pick";
-import { decryptAttendeeNames } from "#db/attendees/queries.ts";
+import { attendeeNames } from "#db/attendees/queries.ts";
 import { queryOnePrimary } from "#db/client.ts";
 import { readBatchPrimary, readRows } from "#db/read.ts";
 import {
@@ -31,7 +31,7 @@ import {
 import { reviewAllocationLoss } from "#db/stock/allocations/loss.ts";
 import { activeAllocation } from "#db/stock/allocations/on-hand.ts";
 import type { StockAllocation } from "#db/stock/allocations/writes.ts";
-import { activeHoldsQuery, liveHoldRows } from "#db/stock/hold-reads.ts";
+import { activeHoldRowsQuery, liveHoldRows } from "#db/stock/hold-reads.ts";
 import { findStockRow } from "#db/stock/revision-writes.ts";
 import { byId, requiredMapValue, uniqueBy } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
@@ -249,7 +249,7 @@ export const decryptAttendeeRows = async <
   const contacts = uniqueBy((row: Row) => row.attendeeId)(rows).map(
     ({ attendeeId, piiBlob }) => ({ id: attendeeId, piiBlob }),
   );
-  const names = await decryptAttendeeNames(contacts, await getPrivateKey());
+  const names = await attendeeNames(contacts, await getPrivateKey());
   return rows.map(({ piiBlob: _piiBlob, ...row }) =>
     withAttendeeName(names)(row),
   );
@@ -288,7 +288,7 @@ const readLossPreview = async <
   const [[allocation], activeRows, holds] = await readBatchPrimary([
     lossAllocationQuery(id),
     rowsFor(itemIds),
-    activeHoldsQuery(today, itemIds),
+    activeHoldRowsQuery(today, itemIds),
   ]);
   if (allocation === undefined) return null;
   if (allocation.status !== "checked_out") {

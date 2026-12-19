@@ -11,6 +11,7 @@ import type {
 } from "#shared/rest/field-specs.ts";
 import {
   MAX_DIMENSION_MM,
+  MAX_STOCK_QUANTITY,
   MAX_WEIGHT_G,
   STOCK_ITEM_DEFAULTS,
   StockItemKindSchema,
@@ -186,6 +187,7 @@ export const STOCK_ITEM_FIELDS = [
     key: "quantity",
     kind: "count",
     label: "stock.item.quantity",
+    max: MAX_STOCK_QUANTITY,
     section: ITEM_PLACE,
   },
   {
@@ -200,13 +202,6 @@ export const STOCK_ITEM_FIELDS = [
   itemLength("heightMm", "stock.item.height_mm"),
 ] as const satisfies readonly FormField[];
 
-/* jscpd:ignore-end */
-
-/** What a write of a stock item sets. */
-export type StockItemFieldsInput = FieldsInput<typeof STOCK_ITEM_FIELDS>;
-
-/* jscpd:ignore-start -- static data, not code */
-/** The fields of a stock pool: a named group of interchangeable items. */
 export const STOCK_POOL_FIELDS = [
   {
     header: "common.name",
@@ -216,7 +211,9 @@ export const STOCK_POOL_FIELDS = [
     placeholder: "stock.pool.name_placeholder",
   },
 ] as const satisfies readonly ShownField[];
+
 /* jscpd:ignore-end */
 
-/** What a write of a stock pool sets. */
+/** What a write of a stock item sets. */
+export type StockItemFieldsInput = FieldsInput<typeof STOCK_ITEM_FIELDS>;
 export type StockPoolFieldsInput = FieldsInput<typeof STOCK_POOL_FIELDS>;

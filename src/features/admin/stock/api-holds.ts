@@ -1,52 +1,53 @@
 import { tables } from "#db/select/tables.ts";
-import {
-  createStockHold,
-  releaseStockHold,
-  type StockHoldError,
-} from "#db/stock/holds.ts";
+import { createStockHold, releaseStockHold } from "#db/stock/holds.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
-import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
-import type { RouteHandlerFn } from "#routes/router.ts";
-import {
-  stockHoldApi,
-  wireStockHoldConflict,
-  wireStockHoldCreate,
-  wireStockHoldRelease,
-} from "#shared/admin-api-stock-holds.ts";
+import { stockHoldApi } from "#shared/admin-api-stock.ts";
 import { camelCaseKeys } from "#shared/column-names.ts";
 import {
+  stockHoldFailureDetails,
+  stockHoldRefusals,
+} from "#shared/records/stock-items.ts";
+import {
   answerParsed,
+  apiBodyRoute,
   apiRowBodyRoute,
   parseApiBody,
 } from "#shared/rest/crud-parsers.ts";
 import { recordJsonPolicy } from "#shared/rest/record-api.ts";
-import { gatedByFeature } from "#shared/rest/resource-feature.ts";
-import { CreateHoldCommandSchema } from "#shared/stock/hold-wire.ts";
-import { holdFailureMessage, holdFailureStatus } from "./hold-errors.ts";
+import {
+  customResourceRoutes,
+  gatedByFeature,
+} from "#shared/rest/resource-feature.ts";
+import type { StockHoldFailure } from "#shared/stock/holds.ts";
+import { serializeWire } from "#shared/stock/wire.ts";
 
 const policy = recordJsonPolicy("stockItems");
+const wireCreate = serializeWire(stockHoldApi.createResponseSchema);
+const wireRelease = serializeWire(stockHoldApi.custom.release.responseSchema);
+const wireFailure = serializeWire(stockHoldApi.createConflictSchema);
 
-const refused = (failure: StockHoldError): Response =>
-  jsonResponse(
-    wireStockHoldConflict({ ...failure, error: holdFailureMessage(failure) }),
-    holdFailureStatus[failure.code],
+const refused = (failure: StockHoldFailure): Response => {
+  const details = stockHoldFailureDetails(failure);
+  return jsonResponse(
+    wireFailure(details),
+    stockHoldRefusals.status(details.code),
   );
+};
 
-const create: RouteHandlerFn = (request) =>
-  withAuth(request, policy, (_session, body) =>
-    answerParsed(
-      parseApiBody(CreateHoldCommandSchema, body),
-      async (command) => {
-        const result = await createStockHold(command);
-        if (!result.ok) return refused(result.error);
-        return jsonResponse(
-          wireStockHoldCreate(result.value),
-          result.value.replayed ? 200 : 201,
-        );
-      },
-    ),
-  );
+const create = apiBodyRoute(policy)((body) =>
+  answerParsed(
+    parseApiBody(stockHoldApi.createBodySchema, body),
+    async (parsed) => {
+      const result = await createStockHold(camelCaseKeys(parsed));
+      if (!result.ok) return refused(result.error);
+      return jsonResponse(
+        wireCreate(result.value),
+        result.value.replayed ? 200 : 201,
+      );
+    },
+  ),
+);
 
 const release = apiRowBodyRoute(
   {
@@ -58,12 +59,14 @@ const release = apiRowBodyRoute(
   async (holdId, body) => {
     const result = await releaseStockHold({ holdId, ...camelCaseKeys(body) });
     return result.ok
-      ? jsonResponse(wireStockHoldRelease({ hold: result.value }))
+      ? jsonResponse(wireRelease({ hold: result.value }))
       : refused(result.error);
   },
 );
 
-export const stockHoldApiRoutes = gatedByFeature(stockHoldApi, {
-  "POST /api/admin/stock-holds": create,
-  "POST /api/admin/stock-holds/:holdId/release": release,
-});
+export const stockHoldApiRoutes = {
+  ...gatedByFeature(stockHoldApi, {
+    [`POST /api/admin/${stockHoldApi.path}`]: create,
+  }),
+  ...customResourceRoutes(stockHoldApi, { release }),
+};

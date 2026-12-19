@@ -74,7 +74,18 @@ export const fakeHires = (options: { refuseReturn?: boolean }) => {
     path: string,
   ): Promise<Response | null> => {
     if (path === "/api/admin/warehouse/forecast")
-      return Response.json({ from: day });
+      return Response.json({
+        alert_count: 0,
+        bookings_needing_stock: 0,
+        days: [],
+        from: day,
+        out_of_service_items: 0,
+        plan_groups: [],
+        shortage_days: 0,
+        to: "2026-12-31",
+        undated_active_allocations: 0,
+        undated_alerts: [],
+      });
     const stock = path.match(/^\/admin\/attendees\/(\d+)\/stock$/);
     if (stock) {
       const line = Number(stock[1]) + 100;

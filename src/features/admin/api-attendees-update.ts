@@ -37,6 +37,7 @@ import {
   saveAttendeeEdit,
 } from "./attendee-edit-save.ts";
 
+/* jscpd:ignore-start -- static data, not code */
 /** What a caller reads when an update is not saved. */
 const REFUSALS: Record<AttendeeEditFailure, string> = {
   answers_held:
@@ -52,6 +53,7 @@ const REFUSALS: Record<AttendeeEditFailure, string> = {
   tax_changed:
     "The tax on this order has changed. Confirm the new tax on the customer page, then send the update again.",
 };
+/* jscpd:ignore-end */
 
 /** The attendee with its decrypted contact fields and its stored lines, or
  *  null when no attendee has the id. */

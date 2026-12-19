@@ -1,8 +1,8 @@
 // effects: pure
 /** Kit readiness, accessories, and parent items on a stock item Overview. */
 
-import type { StockItemKitMember } from "#db/stock/accessories.ts";
 import type { StockItemOverview } from "#db/stock/item-reads.ts";
+import type { StockItemKitMember } from "#db/stock/kit-members.ts";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
 import { stockItemLabel } from "#shared/stock/format.ts";

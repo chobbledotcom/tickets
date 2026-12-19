@@ -6,9 +6,11 @@
 
 import type { TicketListing } from "#booking/model.ts";
 import {
-  getSelectedAttributesForListings,
   type ListingAttributesById,
+  listingAttributes,
 } from "#db/attributes.ts";
+import { readPage } from "#db/fill-together.ts";
+import { listingGroups } from "#db/groups/table.ts";
 import type { Holiday } from "#db/holidays.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { partition } from "#fp";
@@ -52,18 +54,21 @@ export const startCardReads = async (
   listingsLoad: Promise<{ listings: ListingWithCount[] }>,
 ): Promise<CardReads> => {
   const { listings } = await listingsLoad;
-  const [ticketListings, attributesByListing] = await Promise.all([
+  const ids = listings.map((listing) => listing.id);
+  const details = listingGroups.withLinks(ids, (links) =>
+    readPage({ attributesByListing: listingAttributes(ids) }, links),
+  );
+  const [{ attributesByListing }, ticketListings] = await Promise.all([
+    details,
     buildTicketListingsWithGroupCapacity(listings),
-    getSelectedAttributesForListings(listings.map((listing) => listing.id)),
   ]);
   return { attributesByListing, ticketListings };
 };
 
 const buildPublicListingCards = async (
-  cardReads: Promise<CardReads>,
+  { attributesByListing, ticketListings }: CardReads,
   classification: Promise<DiscoveryClassification>,
 ) => {
-  const { attributesByListing, ticketListings } = await cardReads;
   const { addOnChildIds, nonStandaloneChildIds, soldOutParentIds } =
     await classification;
   return {
@@ -112,11 +117,10 @@ const loadPublicDateFilter = async (
   return { dateFilter, requestedDate, unavailableOnDate };
 };
 
-/** The listings page and category pages show the same capacity, dates and images.
- *  `cardReads` holds the reads `startCardReads` began. */
+/** The listings page and category pages show the same capacity, dates and images. */
 export const loadCatalogPageCards = async (
   request: Request,
-  cardReads: Promise<CardReads>,
+  cardReads: CardReads,
   rows: ListingWithCount[],
   publicGroups: readonly GroupWithMembers[],
   holidays: Holiday[],

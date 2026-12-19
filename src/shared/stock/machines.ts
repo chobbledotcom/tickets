@@ -70,6 +70,18 @@ export const STOCK_LOCATION_MACHINE = statusMachine({
   what: "stock location",
 });
 
+const MOVES_BLOCKED_BY_HOLD = {
+  check_out: "checked_out",
+  dispatch_transfer: "in_transit",
+  retire: "retired",
+} as const;
+
+const HELD_ITEM_MOVES = {
+  report_damaged: "damaged",
+  report_missing: "missing",
+  start_maintenance: "maintenance",
+} as const;
+
 /** The machine of a stock item. `retired` takes no event: a retired item is
  *  deleted, not used again. `deletable` says that an operator can delete the
  *  item. `movable` says that the item is in the warehouse, so an operator
@@ -91,20 +103,14 @@ export const STOCK_ITEM_MACHINE = statusMachine({
   facts: {
     deletable: false,
     kitReady: false,
+    kitReadyWhenReserved: false,
     movable: false,
     outOfUse: false,
     reserved: false,
     usable: false,
   },
   moves: {
-    available: {
-      check_out: "checked_out",
-      dispatch_transfer: "in_transit",
-      report_damaged: "damaged",
-      report_missing: "missing",
-      retire: "retired",
-      start_maintenance: "maintenance",
-    },
+    available: { ...HELD_ITEM_MOVES, ...MOVES_BLOCKED_BY_HOLD },
     checked_out: {
       check_in: "available",
       report_damaged: "damaged",
@@ -127,9 +133,7 @@ export const STOCK_ITEM_MACHINE = statusMachine({
     reserved: {
       check_out: "checked_out",
       dispatch_transfer: "in_transit",
-      report_damaged: "damaged",
-      report_missing: "missing",
-      start_maintenance: "maintenance",
+      ...HELD_ITEM_MOVES,
     },
     retired: {},
   },
@@ -141,7 +145,12 @@ export const STOCK_ITEM_MACHINE = statusMachine({
     in_transit: {},
     maintenance: { movable: true, outOfUse: true },
     missing: {},
-    reserved: { movable: true, reserved: true, usable: true },
+    reserved: {
+      kitReadyWhenReserved: true,
+      movable: true,
+      reserved: true,
+      usable: true,
+    },
     retired: { deletable: true },
   },
   statusIds: [
@@ -178,11 +187,19 @@ export const stockLocationAcceptsPutaway = STOCK_LOCATION_MACHINE.where(
 export const STOCK_LOCATION_EMPTY_STATUSES =
   STOCK_LOCATION_MACHINE.statusesWhere((node) => node.requiresEmpty);
 
+type MachineStatus<Machine extends { readonly StatusSchema: v.GenericSchema }> =
+  v.InferOutput<Machine["StatusSchema"]>;
+type MachineEvent<Machine extends { readonly EventSchema: v.GenericSchema }> =
+  v.InferOutput<Machine["EventSchema"]>;
+
 export const StockItemStatusSchema = STOCK_ITEM_MACHINE.StatusSchema;
 export type StockItemStatus = v.InferOutput<typeof StockItemStatusSchema>;
 export type StockItemEvent = v.InferOutput<
   typeof STOCK_ITEM_MACHINE.EventSchema
 >;
+
+export const itemEventBlockedByHold = (event: StockItemEvent): boolean =>
+  Object.hasOwn(MOVES_BLOCKED_BY_HOLD, event);
 
 const STAFF_ONLY_ITEM_EVENTS: readonly StockItemEvent[] = ["retire"];
 
@@ -206,9 +223,10 @@ const stockItemAlwaysKitReady = STOCK_ITEM_MACHINE.where(
   (node) => node.kitReady,
 );
 
-/** Whether a stock item currently holds the `reserved` status. */
+/** Whether a stock item has the status that the warehouse setting can count
+ *  as ready in a kit. */
 export const isStockItemReserved = STOCK_ITEM_MACHINE.where(
-  (node) => node.reserved,
+  (node) => node.kitReadyWhenReserved,
 );
 
 /** Whether a stock item status counts as ready in a kit under the site's
@@ -273,11 +291,11 @@ export const STOCK_ALLOCATION_MACHINE = statusMachine({
 
 export const StockAllocationStatusSchema =
   STOCK_ALLOCATION_MACHINE.StatusSchema;
-export type StockAllocationStatus = v.InferOutput<
-  typeof StockAllocationStatusSchema
+export type StockAllocationStatus = MachineStatus<
+  typeof STOCK_ALLOCATION_MACHINE
 >;
-export type StockAllocationEvent = v.InferOutput<
-  typeof STOCK_ALLOCATION_MACHINE.EventSchema
+export type StockAllocationEvent = MachineEvent<
+  typeof STOCK_ALLOCATION_MACHINE
 >;
 
 /** The statuses in which an allocation still holds stock on its booking. */

@@ -11,6 +11,7 @@ import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import type { StockItemTransition } from "#shared/stock/items.ts";
 import { activityLog, followed } from "#test/blackbox/settings.ts";
+import { placeHold, releaseHold } from "#test/blackbox/stock/holds.ts";
 import {
   addItem,
   addRetiredItem,
@@ -35,6 +36,7 @@ import {
   raced,
   refusalOf,
   shownAfterEach,
+  statusShown,
 } from "#test/blackbox/stock/locations.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import { tableRowCount } from "#test-utils/db/migration-test-helpers.ts";
@@ -238,7 +240,62 @@ describeWithEnv("the status of a stock item", { db: true }, () => {
     });
   });
 
+  it("shows all reserved stock even when a search hides it, until staff release it", async () => {
+    const { api, app, bin, tent } = await roomWithTent();
+    await addItem(api, itemBody({ bin }, { name: "Tent two", sku: "TENT-02" }));
+    const hold = await placeHold(api, tent);
+    const reserved = `${LIST}?status=reserved`;
+    const empty = t("stock.item.none_reserved");
+    for (const query of ["&q=TENT-02", "&status=available", "&quantity=bad"]) {
+      const { html } = await app.get(reserved + query);
+      expect(html).toContain(`href="${reserved}">View reserved stock</a>`);
+      expect(html).not.toContain(empty);
+    }
+    const review = (await app.get(reserved)).html;
+    expect(review).toContain(`href="${LIST}/${tent.id}">Tent one</a>`);
+    expect(review).toContain(t("stock.item.reserved_hint"));
+    expect(review).not.toContain("TENT-02");
+    expect((await releaseHold(api, hold)).status).toBe(200);
+    expect((await app.get(reserved)).html).toContain(empty);
+    expect(await historyOf(app, tent.id)).toEqual([["Added", "—", "B1"]]);
+  });
+
+  it("keeps a held item in the warehouse through damage, repair, loss and return", async () => {
+    const { api, app, tent } = await roomWithTent();
+    await placeHold(api, tent);
+    const reports = ["Report as damaged", "Report as missing"];
+    const held = ["Start maintenance", ...reports];
+    expect((await statusShown(app, LIST, tent.id))[1]).toEqual(held);
+    for (const event of ["check_out", "dispatch_transfer", "retire"] as const) {
+      expect((await moveItem(api, tent.id, event, 1)).status).toBe(409);
+    }
+    const steps = [
+      ["report_damaged", "damaged", ["Start maintenance"]],
+      ["start_maintenance", "maintenance", ["Finish maintenance", ...reports]],
+      ["finish_maintenance", "reserved", held],
+      ["report_missing", "missing", ["Check in"]],
+      ["check_in", "reserved", held],
+    ] as const;
+    for (const [at, [event, status, offered]] of steps.entries()) {
+      const answer = await moveItem(api, tent.id, event, at + 1);
+      expect(savedItem(answer)).toEqual({ ...tent, revision: at + 2, status });
+      expect((await statusShown(app, LIST, tent.id))[1]).toEqual(offered);
+    }
+  });
+
   describe("on the page of an item", () => {
+    it("rejects manual reserve and release commands without a status change", async () => {
+      const { app, tent } = await roomWithTent();
+      for (const event of ["reserve", "release"]) {
+        const answer = await followed(
+          app,
+          await press(app, LIST, tent.id, event),
+        );
+        expect(answer.html).toContain(t("stock.item.error.refused"));
+      }
+      expect(await historyOf(app, tent.id)).toEqual([["Added", "—", "B1"]]);
+    });
+
     it("shows the status and one button for each event that it takes", async () => {
       const { api, app, tent } = await roomWithTent();
       const shown = await shownAfterEach(

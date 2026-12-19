@@ -36,6 +36,7 @@ export const readsItem = (statement: string): boolean =>
   statement.includes("stock_items") &&
   statement.includes("sku_index");
 
+/** Keep the row that a replica can still serve after an edit or delete. */
 export const itemSnapshot = async (api: Api, id: number) => {
   const snapshot = stateCell<ResultSet | null>(null);
   using _capture = aroundDbRead(readsItem, async (read) => {

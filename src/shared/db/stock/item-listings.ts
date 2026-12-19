@@ -5,7 +5,7 @@
  * quantity per booking. All link checks run inside `withTransaction`.
  */
 
-import { pick } from "@std/collections/pick";
+import { columnsNamed } from "#db/picked-columns.ts";
 import { readBatchPrimary } from "#db/read.ts";
 import { among, not, notInQuery } from "#db/select/expression.ts";
 import { from, fromWhereEqual } from "#db/select/query.ts";
@@ -14,6 +14,7 @@ import {
   packedKitLinksQuery,
   STOCK_MEASURE_COLUMNS,
 } from "#db/stock/accessories.ts";
+import { stockHeld } from "#db/stock/attribute-snapshot.ts";
 import {
   itemSummaryQuery,
   multiUnitLinkQuery,
@@ -22,6 +23,7 @@ import {
 import { listingLinkResource } from "#db/stock/listing-links.ts";
 import { listingPoolReads, withPoolSupplyCounts } from "#db/stock/pools.ts";
 import { summarizeStockCollection } from "#shared/stock/calculators.ts";
+import { effectiveStockStatus } from "#shared/stock/holds.ts";
 import {
   attachItemListingRefusalOrNull,
   type NamedListingLink,
@@ -64,12 +66,15 @@ export const multiUnitListingLinkQuery = multiUnitLinkQuery(
   (link) => link.stockItemId,
 );
 
+const itemMeasures = columnsNamed(STOCK_MEASURE_COLUMNS);
+
 const linkedStockItemsQuery = (listingId: number) =>
   from(linksTable, { stockItem: { location: {} } })
     .where({ listingId })
     .sortedBy("stockItemId")
     .select((link) => ({
-      ...pick(link.stockItem, STOCK_MEASURE_COLUMNS),
+      ...itemMeasures(link.stockItem),
+      held: stockHeld("stock_item", link.stockItemId),
       itemId: link.stockItemId,
       listingId: link.listingId,
       locationPath: link.stockItem.location.path,
@@ -105,7 +110,10 @@ export const listingStockData = async (listingId: number) => {
   return {
     attachableItems,
     attachablePools,
-    linkedItems,
+    linkedItems: linkedItems.map(({ held, ...item }) => ({
+      ...item,
+      status: effectiveStockStatus(item.status, Boolean(held)),
+    })),
     linkedPools: withPoolSupplyCounts(rawLinkedPools, poolItems),
     summary: summarizeStockCollection(linkedItems, packedLinks),
   };

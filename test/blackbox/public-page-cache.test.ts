@@ -16,6 +16,7 @@ import {
 } from "#test-utils/db-helpers/misc.ts";
 import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
 import { withEnv } from "#test-utils/env.ts";
+import { expectNotModified } from "#test-utils/public/page-reads.ts";
 import { rawDbClient } from "#test-utils/raw-db.ts";
 import { recordQueries } from "#test-utils/record-queries.ts";
 import {
@@ -27,6 +28,16 @@ import {
 
 const browse = (path: string, headers: HeadersInit = {}): Promise<Response> =>
   inProcess(new Request(`https://shop.example${path}`, { headers }));
+
+const afterOpeningRead = (edit: () => Promise<unknown>) =>
+  aroundDbRead(
+    (query) => query.includes("pragma_schema_version"),
+    async (read) => {
+      const result = await read();
+      await edit();
+      return result;
+    },
+  );
 
 const expectPolicy = (response: Response, seconds: number) => {
   expect(getHeader(response, "vary")).toBe(
@@ -49,9 +60,7 @@ const tracePage = async (path: string, headers?: HeadersInit) => {
 
 const revalidate = async (path: string, tag: string) => {
   const { queries, response } = await tracePage(path, { "if-none-match": tag });
-  expect(response.status).toBe(304);
-  expect(await response.text()).toBe("");
-  expect(getHeader(response, "etag")).toBe(tag);
+  await expectNotModified(response, tag);
   expectPolicy(response, 60);
   return queries;
 };
@@ -257,11 +266,58 @@ describeWithEnv("public page revalidation", { db: true }, () => {
     expect(disabled.headers.get("etag")).toBeNull();
   });
 
+  it("refuses warm home and page tags if a page leaves the menu during the render", async () => {
+    await enablePublicSite();
+    await browse("/listings");
+    const db = rawDbClient();
+    const hideDuringVisit = async (slug: string, path: string) => {
+      const page = await createTestSitePage(slug);
+      const before = await browse(path);
+      using _edit = afterOpeningRead(() =>
+        db.execute({
+          args: [page.id],
+          sql: "UPDATE site_pages SET hidden = 1 WHERE id = ? AND hidden = 0",
+        }),
+      );
+      const raced = await browse(path);
+      expect(raced.headers.get("etag")).toBeNull();
+      expect(getHeader(raced, "cache-control")).toBe("private, no-store");
+      return { after: await browse(path), before, raced };
+    };
+    const home = await hideDuringVisit("directions", "/");
+    const link = 'href="/page/directions"';
+    expect(await home.before.text()).toContain(link);
+    expect(await home.raced.text()).toContain(link);
+    expect(await home.after.text()).not.toContain(link);
+    const page = await hideDuringVisit("programme", "/page/programme");
+    expect(getHeader(page.before, "x-robots-tag")).toBe("index, follow");
+    expect(getHeader(page.raced, "x-robots-tag")).toBe("index, follow");
+    expect(getHeader(page.after, "x-robots-tag")).toBe("noindex, nofollow");
+  });
+
+  it("keeps a home page private when a migration ends during the render", async () => {
+    await enablePublicSite();
+    const db = rawDbClient();
+    await db.execute({
+      args: [new Date().toISOString()],
+      sql: "INSERT INTO settings (key, value) VALUES ('migration_lock', ?)",
+    });
+    using _finish = afterOpeningRead(() =>
+      db.execute({ sql: "DELETE FROM settings WHERE key = 'migration_lock'" }),
+    );
+    const response = await browse("/");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("etag")).toBeNull();
+    expect(getHeader(response, "cache-control")).toBe("private, no-store");
+  });
+
   it("does not reuse a public page for a cookie or another resource", async () => {
     await enablePublicSite();
     await browse("/");
     const tag = getHeader(await browse("/"), "etag");
-    await revalidate("/", tag);
+    const reads = await revalidate("/", tag);
+    expect(reads).toHaveLength(1);
+    expect(reads[0]).not.toContain("SELECT key, value FROM settings");
     const personal = await browse("/", {
       cookie: "visitor=1",
       "if-none-match": tag,

@@ -1,15 +1,14 @@
 /**
- * Branch cover for the feature routes, beside the story
+ * Technical contracts for the feature routes, beside the story
  * `@story:settings.turning-features-on-and-off`.
  *
  * The story owns the owner's journey through the rendered pages: the list and
  * its statuses, each feature explaining itself, the choice being kept, Site
  * publishing the public site, and a feature in use offering no choice.
  *
- * These own what a browser cannot reach or a story cannot be the only cover
- * of: who may open each address, a slug the site has no feature for, a send
- * only a crafted POST can make, the settings cache, what is left in the
- * settings table, and the races and rollback around disabling Logistics.
+ * These own what a browser cannot reach: a send only a crafted POST can make,
+ * the settings cache, what is left in the settings table, and the races and
+ * rollback around disabling Logistics.
  */
 
 import { expect } from "@std/expect";
@@ -34,7 +33,7 @@ import { heldCables } from "#test/blackbox/stock/hold-calendar.ts";
 import { HOLD_API, holdBody, releaseHold } from "#test/blackbox/stock/holds.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
-import { adminFormPost, adminGet } from "#test-utils/session.ts";
+import { adminFormPost } from "#test-utils/session.ts";
 import {
   describeAdminSettings,
   saveAModifier,
@@ -58,11 +57,6 @@ const IN_USE_HELP =
   "This feature is in use. Remove its saved items before you disable it.";
 
 describeAdminSettings(() => {
-  it("shows the feature table on the Site Features page", async () => {
-    const html = await (await adminGet("/admin/settings/features")).text();
-    expect(html).toContain('id="settings-features"');
-  });
-
   it("treats an absent checkbox as disabled", async () => {
     const { response } = await adminFormPost("/admin/features/money", {});
     expect(response.status).toBe(302);
@@ -251,22 +245,22 @@ describeAdminSettings(() => {
   it("keeps a feature enabled when its first record appears during disable", async () => {
     await setAdminFeatureEnabled("modifiers", true);
     const db = getDb();
-    const originalBatch = db.batch.bind(db);
+    const originalExecute = db.execute.bind(db);
     let inserted = false;
     {
-      using _batchStub = stub(db, "batch", async (statements, mode) => {
-        const result = await originalBatch(statements, mode);
-        if (
-          !inserted &&
-          statements.some((statement) =>
-            statement.sql.includes("SELECT json_object"),
-          )
-        ) {
-          inserted = true;
-          await saveAModifier();
-        }
-        return result;
-      });
+      using _executeStub = stub(
+        db,
+        "execute",
+        async (statement: SqlStatement) => {
+          const result = await originalExecute(statement);
+          const sql = statement.sql;
+          if (!inserted && sql.includes("SELECT json_object")) {
+            inserted = true;
+            await saveAModifier();
+          }
+          return result;
+        },
+      );
       const { response } = await adminFormPost("/admin/features/modifiers", {
         enabled: "false",
       });

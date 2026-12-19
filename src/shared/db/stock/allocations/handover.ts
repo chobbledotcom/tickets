@@ -1,3 +1,4 @@
+import { customerBookingRows } from "#db/attendees/booking-lines.ts";
 import { readBatchPrimary } from "#db/read.ts";
 import { inQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -6,7 +7,6 @@ import type { SqlStatement } from "#db/sql.ts";
 import {
   activeAllocationWindows,
   allocationWindowSelect,
-  customerBookingRows,
 } from "#db/stock/allocations/guards.ts";
 import { demandReads } from "#db/stock/allocations/picker.ts";
 import {
@@ -17,7 +17,7 @@ import {
   customerStockLineWithDateSelect,
   toStockBooking,
 } from "#db/stock/forecast/catalog-reads.ts";
-import { activeHoldsQuery } from "#db/stock/hold-reads.ts";
+import { activeHoldRowsQuery } from "#db/stock/hold-reads.ts";
 import { stockPoolsWhere } from "#db/stock/listing-links.ts";
 import { poolListingLinks } from "#db/stock/pools.ts";
 import { byId, mapBy, requiredMapValue } from "#fp";
@@ -72,7 +72,7 @@ const checkoutReads = (lineIds: readonly number[], today: DateString) => {
       ...allocationWindowSelect(row, row.listing.date),
       attendeeId: row.listingAttendee.attendeeId,
     }));
-  return [claims, activeHoldsQuery(today, ids)] as const;
+  return [claims, activeHoldRowsQuery(today, ids)] as const;
 };
 
 type StockScope = {

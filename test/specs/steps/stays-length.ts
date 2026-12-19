@@ -2,15 +2,8 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { t } from "#i18n";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
-import {
-  adminBrowser,
-  keepsWhatTheOrganiserSaw,
-  openAdminPage,
-  savesServedForm,
-  scenarioBrowser,
-} from "#test/specs/support/browser.ts";
+import { openAdminPage, scenarioBrowser } from "#test/specs/support/browser.ts";
 import { boxFor } from "#test/specs/support/form-controls/reading.ts";
-import { expectCanReallySend } from "#test/specs/support/form-controls/rules.ts";
 import {
   listingIdNamed,
   listingNamed,
@@ -38,6 +31,7 @@ import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { twoGroupedListingsBookedOnAdjacentDays } from "#test-utils/db-helpers/grouped-days.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { expectStayCanBeBooked, expectStayRunsFor } from "./stays-booking.ts";
+import { saveSwitchWithRoom } from "./switch-to-daily.ts";
 
 const FIRST = "Retreat One";
 
@@ -282,16 +276,7 @@ Given(
 When(
   "the organiser puts the {word} on the day calendar",
   async function (this: TicketsWorld, name: string): Promise<void> {
-    // A listing with bookings that hold no day cannot switch yet: the save
-    // comes back as the assign page instead of the saved flash, so this step
-    // keeps whatever the organiser was served.
-    const browser = await adminBrowser(this);
-    await browser.visit(`/admin/listing/${listingIdNamed(this, name)}/edit`);
-    await savesServedForm(browser, (served) => {
-      expectCanReallySend(served, { listingType: "daily" });
-      return { listingType: "daily" };
-    });
-    keepsWhatTheOrganiserSaw(this, browser);
+    await saveSwitchWithRoom(this, name, null);
   },
 );
 

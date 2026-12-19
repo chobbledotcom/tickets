@@ -24,7 +24,7 @@ const SAMPLES: Record<FieldKind, [good: unknown, ...bad: unknown[]]> = {
   durationDays: [MAX_DURATION_DAYS, 0, MAX_DURATION_DAYS + 1],
   listingType: ["daily", "weekly"],
   name: [" Hall ", "  "],
-  optionalCount: [null, -1, 0.5],
+  optionalCount: [null, -1, 0, 0.5],
   optionalDatetime: [null, ""],
   optionalUrl: ["https://example.com", "ftp://example.com"],
   price: [0, -1],
@@ -99,6 +99,7 @@ describe("FIELD_KINDS rules", () => {
       optionalCount: [
         null,
         "Invalid value: Expected >=1 but received -1",
+        "Invalid value: Expected >=1 but received 0",
         "Invalid safe integer: Received 0.5",
         true,
       ],

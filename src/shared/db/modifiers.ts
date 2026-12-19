@@ -1,10 +1,7 @@
 /**
  * Modifiers table operations.
  *
- * Modifiers are owner-defined price rules (surcharges, discounts, add-ons).
- * There are typically only a handful, and they are read on admin pages.
- * Nothing reads them on the hot public path, so this layer queries the table
- * directly without a cache.
+ * Booking and admin pages read the current price rules without a cache.
  */
 
 import { inOwnTx, ledgerTx } from "#accounting/ledger-tx.ts";
@@ -21,6 +18,7 @@ import {
   type AggregateValues,
   aggregateRepairs,
 } from "#db/common-schema.ts";
+import { projectPageRows } from "#db/fill-together.ts";
 import { linkTableSide } from "#db/link-table.ts";
 import { queryAllOn } from "#db/on-tx.ts";
 import { pickedColumns } from "#db/picked-columns.ts";
@@ -36,8 +34,15 @@ import {
 } from "#db/select/expression.ts";
 import { from, tableNode } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  sqlList,
+  typedSql,
+} from "#db/sql.ts";
 import { update } from "#db/write.ts";
+import { map } from "#fp";
 import { groupToMapForKeys } from "#shared/fp-records.ts";
 import type {
   CalcKind,
@@ -97,17 +102,17 @@ const modifierRevenueSubquery = (): SqlStatement =>
 
 /** A modifier row with the ledger-projected totalRevenue its loader selected.
  * SQLite can give the sum back as a bigint. */
-const withRevenue = (
-  row: ModifierRow & { totalRevenue: number | bigint },
-): Modifier => ({ ...row, totalRevenue: Number(row.totalRevenue) });
+type StoredModifier = ModifierRow & { totalRevenue: number | bigint };
+
+const withRevenue = (row: StoredModifier): Modifier => ({
+  ...row,
+  totalRevenue: Number(row.totalRevenue),
+});
 
 const modifierSelect = (parts: readonly Condition[]): SqlStatement =>
   STORED_COLUMNS.decoded(
     sql`SELECT ${STORED_COLUMNS.list}, ${modifierRevenueSubquery()} FROM modifiers${whereTail(parts)} ORDER BY id ASC`,
   );
-
-/** The rows of a modifier read. */
-type StoredModifier = ModifierRow & { totalRevenue: number | bigint };
 
 /** Read the modifiers the clauses select, decrypted, oldest first. */
 const queryModifiersWhere = async (
@@ -116,6 +121,15 @@ const queryModifiersWhere = async (
 ): Promise<Modifier[]> =>
   (await queryAllOn<StoredModifier>(modifierSelect(parts), tx)).map(
     withRevenue,
+  );
+
+const activeOnly = () => [equal(MODIFIER_ROW.active, 1)];
+
+/** The booking form reads active price rules with its questions. */
+export const bookingModifierRows = () =>
+  projectPageRows(
+    typedSql<RowsStatement<StoredModifier>>(modifierSelect(activeOnly())),
+    map(withRevenue),
   );
 
 /** Get all modifiers, decrypted, ordered by id. */
@@ -129,7 +143,7 @@ export const getModifierNamesByIds = namesByIds(tables.modifiers);
  * reads the same rows through it, so a reachability guard inside a write
  * transaction sees that transaction's own earlier writes. */
 export const getActiveModifiers = (tx?: TxScope): Promise<Modifier[]> =>
-  queryModifiersWhere([equal(MODIFIER_ROW.active, 1)], tx);
+  queryModifiersWhere(activeOnly(), tx);
 
 /** Get a single modifier by id, decrypted, with its ledger-projected
  * totalRevenue. Admin edit and recalculate pages use this single-row read

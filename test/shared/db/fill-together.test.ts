@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
-import { fillTogether } from "#db/fill-together.ts";
+import { readPage } from "#db/fill-together.ts";
 import { hasNewsPosts, newsExistenceRead } from "#db/news-posts.ts";
 import { records } from "#db/record-table.ts";
 import { allPageItemsRead, getAllPageItems } from "#db/site-page-items.ts";
@@ -15,7 +15,7 @@ const navReads = [newsExistenceRead, sitePagesNavRead, allPageItemsRead];
 describeWithEnv("db > fill-together", { db: true }, () => {
   it("answers the nav's three reads in a single round trip", async () => {
     await withRequestContext(async () => {
-      const calls = await countDatabaseCalls(1, () => fillTogether(navReads));
+      const calls = await countDatabaseCalls(1, () => readPage({}, navReads));
 
       expect(calls).toBe(1);
     });
@@ -23,7 +23,7 @@ describeWithEnv("db > fill-together", { db: true }, () => {
 
   it("leaves every read's own cache holding the answer", async () => {
     await withRequestContext(async () => {
-      await fillTogether(navReads);
+      await readPage({}, navReads);
 
       // Nothing reads again: the batch's answers are what these serve.
       const calls = await countDatabaseCalls(0, async () => {
@@ -46,7 +46,7 @@ describeWithEnv("db > fill-together", { db: true }, () => {
     });
 
     await withRequestContext(async () => {
-      await fillTogether(navReads);
+      await readPage({}, navReads);
 
       expect(await sitePages.getAll()).toEqual([
         {
@@ -62,7 +62,7 @@ describeWithEnv("db > fill-together", { db: true }, () => {
   });
 
   it("asks nothing when there are no reads to fill", async () => {
-    const calls = await countDatabaseCalls(0, () => fillTogether([]));
+    const calls = await countDatabaseCalls(0, () => readPage({}));
 
     expect(calls).toBe(0);
   });

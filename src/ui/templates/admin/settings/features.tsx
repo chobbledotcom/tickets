@@ -7,13 +7,13 @@ import {
   type AdminFeatureDefinition,
   type EnabledFeatures,
 } from "#shared/admin-features.ts";
-import { adminPath } from "#shared/admin-surface.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import { renderField } from "#shared/forms/rendering.tsx";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { settingsPage } from "#templates/admin/settings/page-shell.tsx";
+import { attendeeStockHref } from "#templates/admin/stock/shared.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { ProseArticle } from "#templates/components/prose-article.tsx";
 import { renderTable } from "#templates/components/table.tsx";
@@ -58,6 +58,13 @@ export const FeaturesTable = ({
   </ProseArticle>
 );
 
+export const featureInUseHelp = (feature: AdminFeatureDefinition): string =>
+  t(
+    feature.key === "warehouse"
+      ? "features.warehouse.in_use_help"
+      : "features.in_use_help",
+  );
+
 export const adminFeaturePage = ({
   blockingOrders,
   enabled,
@@ -95,13 +102,7 @@ export const adminFeaturePage = ({
           {inUse && (
             <>
               <p>{t("features.in_use")}</p>
-              <p>
-                {t(
-                  feature.key === "warehouse"
-                    ? "features.warehouse.in_use_help"
-                    : "features.in_use_help",
-                )}
-              </p>
+              <p>{featureInUseHelp(feature)}</p>
               {blockingOrders !== undefined && blockingOrders.holdCount > 0 && (
                 <p>
                   {t("features.warehouse.active_holds", {
@@ -116,11 +117,7 @@ export const adminFeaturePage = ({
                   <ul>
                     {blockingOrders.orders.map((order) => (
                       <li>
-                        <a
-                          href={adminPath("attendeeStock", {
-                            attendeeId: order.attendeeId,
-                          })}
-                        >
+                        <a href={attendeeStockHref(order.attendeeId)}>
                           {order.attendeeName}
                         </a>
                       </li>

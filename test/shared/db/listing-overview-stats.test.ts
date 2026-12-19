@@ -8,7 +8,7 @@ import { postTransfers } from "#accounting/store.ts";
 import { balanceEventGroup } from "#db/attendees/balance.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { execute } from "#db/client.ts";
-import { getListingOverviewStats } from "#db/listing-overview-stats.ts";
+import { listingOverviewStatsPart } from "#db/listing-overview-stats.ts";
 import { getAttendeesByListingIds } from "#db/listings/attendees.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { reserveSession } from "#db/processed-payments.ts";
@@ -31,6 +31,7 @@ import {
   finalizeReservedPayment,
   taggedPaymentReference,
 } from "#test-utils/processed-payments.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { type Attendee, isPaidListing, type ListingWithCount } from "#types";
 
 const checkIn = (attendeeId: number, listingId: number): Promise<unknown> =>
@@ -160,7 +161,7 @@ describeWithEnv("db > listing-overview-stats", { db: true }, () => {
     );
 
     const { withCount, reference } = await referenceFor(listing.id);
-    const stats = await getListingOverviewStats(listing);
+    const stats = await readTestPart(listingOverviewStatsPart(listing));
     const { grossSales } = await listingMoneyTotals(emptyRange, [listing.id]);
 
     // Exact expected figures for the seeded scenario: A3's unpaid sale keeps
@@ -194,7 +195,7 @@ describeWithEnv("db > listing-overview-stats", { db: true }, () => {
     });
     await createPaidTestAttendee(listing.id, "F1", "f1@example.com", "", 0, 3);
 
-    const stats = await getListingOverviewStats(listing);
+    const stats = await readTestPart(listingOverviewStatsPart(listing));
     expect(stats).toMatchObject({
       completeQuantitySum: 3,
       incompleteQuantity: 0,
@@ -232,7 +233,7 @@ describeWithEnv("db > listing-overview-stats", { db: true }, () => {
       taggedPaymentReference("pi_overview_balance_paid"),
     );
 
-    const stats = await getListingOverviewStats(listing);
+    const stats = await readTestPart(listingOverviewStatsPart(listing));
     expect(stats).toMatchObject({
       completeQuantitySum: 1,
       incompleteQuantity: 0,
@@ -262,7 +263,7 @@ describeWithEnv("db > listing-overview-stats", { db: true }, () => {
       1,
     );
 
-    const stats = await getListingOverviewStats(listing);
+    const stats = await readTestPart(listingOverviewStatsPart(listing));
     expect(stats).toMatchObject({
       completeQuantitySum: 1,
       incompleteQuantity: 0,
@@ -283,7 +284,7 @@ describeWithEnv("db > listing-overview-stats", { db: true }, () => {
       "overview-other-order-payment",
     );
 
-    const stats = await getListingOverviewStats(listing);
+    const stats = await readTestPart(listingOverviewStatsPart(listing));
     expect(stats).toMatchObject({
       incompleteQuantity: 1,
       incompleteSales: 500,
@@ -318,7 +319,7 @@ describeWithEnv("db > listing-overview-stats", { db: true }, () => {
       },
     ]);
 
-    const stats = await getListingOverviewStats(listing);
+    const stats = await readTestPart(listingOverviewStatsPart(listing));
     expect(stats).toMatchObject({
       incompleteQuantity: 0,
       incompleteSales: 0,

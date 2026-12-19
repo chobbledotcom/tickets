@@ -19,6 +19,7 @@ import {
   inputFor,
   storedInputFor,
 } from "#test/shared/listings-actions/helpers.ts";
+import { optionChosen } from "#test/specs/support/form-controls/reading.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -263,8 +264,9 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
     const booked = await hallWithOneUndatedBooking();
     expect([
       (await planSwitch(untouched, { listingType: "standard" })).kind,
+      (await planSwitch(booked, { listingType: "standard" })).kind,
       (await planSwitch(booked, { name: "" })).kind,
-    ]).toEqual(["none", "invalid"]);
+    ]).toEqual(["none", "none", "invalid"]);
   });
 
   it("an unconfirmed plan serves the page and names the missing pick", async () => {
@@ -327,6 +329,7 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
     expect(full).toMatchObject({
       kind: "page",
       page: { card: { dates: [day], noneFits: true } },
+      status: 200,
     });
   });
 
@@ -355,7 +358,7 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
     });
   });
 
-  it("serves the Edit tab with the assign card and the submitted groups", async () => {
+  it("serves the Edit tab with the assign card, pending switch values, and submitted groups", async () => {
     const listing = await hallWithOneUndatedBooking();
     const group = await createTestGroup({ name: "Chosen group" });
 
@@ -363,7 +366,7 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
       `/admin/listing/${listing.id}/edit`,
       {
         ...buildUpdateListingForm(
-          { bookableDays: allDays, listingType: "daily" },
+          { bookableDays: allDays, listingType: "daily", maxAttendees: 1 },
           listing,
         ),
         groupIds: String(group.id),
@@ -379,6 +382,11 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
     expect(html).toContain(
       `<a aria-current="page" class="active" href="/admin/listing/${listing.id}/edit">Edit</a>`,
     );
+    expect(optionChosen(html, "listingType")).toBe("daily");
+    const room =
+      html.match(/name="maxAttendees"[^>]*value="([^"]*)"/)?.[1] ??
+      html.match(/value="([^"]*)"[^>]*name="maxAttendees"/)?.[1];
+    expect(room).toBe("1");
   });
 
   it("a confirmed pick carries the move into the save", async () => {

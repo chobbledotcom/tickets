@@ -15,9 +15,9 @@ import {
   loadCapacitySnapshot,
   perDayRemainingFromSnapshot,
 } from "#db/attendees/capacity/snapshot.ts";
-import { getSelectedAttributesForListings } from "#db/attributes.ts";
+import { listingAttributes } from "#db/attributes.ts";
+import { readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
-import { addPageImageUrls } from "#db/image-urls.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { compact, requiredMapValue, uniqueBy } from "#fp";
 import { t } from "#i18n";
@@ -47,7 +47,7 @@ import {
   loadOrderCatalog,
   type OrderCatalog,
 } from "./order-catalog.ts";
-import { publicNavProps } from "./site-nav.ts";
+import { pageLayout } from "./page-media.ts";
 
 const orderUnavailable = async (): Promise<Response | null> => {
   if (!settingsRead.features.site) return redirectResponse("/admin/login");
@@ -232,16 +232,11 @@ const handleOrder = withEvaluatedOrder(async (catalog, evaluation) => {
   );
   if (bookingUrl !== null) return redirectResponse(bookingUrl);
 
-  const attributesByListing = await getSelectedAttributesForListings(
-    catalog.ticketListings.map((info) => info.listing.id),
-  );
-  // The gallery's intro text and the site footer can carry the editor's
-  // img#N references. Both load after the redirect decision above, so a
-  // redirected request runs no lookup.
-  await addPageImageUrls([
-    settingsRead.orderIntroText,
-    settingsRead.siteFooter,
-  ]);
+  const listingIds = catalog.ticketListings.map((info) => info.listing.id);
+  const { attributesByListing, nav } = await readPage({
+    attributesByListing: listingAttributes(listingIds),
+    ...pageLayout(settingsRead.orderIntroText),
+  });
   return htmlResponse(
     orderGalleryPage(
       catalog.ticketListings,
@@ -251,7 +246,7 @@ const handleOrder = withEvaluatedOrder(async (catalog, evaluation) => {
         // The evaluator judges every option, and cards render only options.
         labelFor: (key) => stateLabel(requiredMapValue(evaluation.states, key)),
       },
-      await publicNavProps(null),
+      nav,
       settingsRead.websiteTitle,
       settingsRead.orderIntroText || null,
       attributesByListing,

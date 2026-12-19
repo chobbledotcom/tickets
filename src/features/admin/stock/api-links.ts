@@ -12,6 +12,7 @@ import {
   kitLinkOps,
   updateStockItemAccessory,
 } from "#db/stock/accessories.ts";
+import { getStockItemHolds } from "#db/stock/holds.ts";
 import { itemListingLinks } from "#db/stock/item-listings.ts";
 import type { DetachConfirmed } from "#db/stock/link-writes.ts";
 import type { ListingLinkWrite } from "#db/stock/listing-links.ts";
@@ -277,6 +278,12 @@ const listingRoutes = itemLinks.listingRoutes(
   stockItemListingRefusals,
 );
 
+const handleHoldsList = itemLinks.listRoute(
+  stockItemApi.custom.holds.responseSchema,
+  getStockItemHolds,
+  (holds) => ({ holds: holds.map(wireStockLink) }),
+);
+
 /** Child link write handlers and custom list handlers for stock items. */
 export const stockItemLinkApi = {
   childHandlers: {
@@ -295,6 +302,7 @@ export const stockItemLinkApi = {
   },
   customHandlers: {
     accessories: handleAccessoryList,
+    holds: handleHoldsList,
     listings: listingRoutes.list,
   },
 };

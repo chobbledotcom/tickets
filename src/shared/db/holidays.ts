@@ -2,9 +2,11 @@
  * Holidays table operations
  */
 
+import { fillRows } from "#db/fill-together.ts";
+import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { requestCachedTable } from "#db/table-cache.ts";
+import { requestCachedRows } from "#db/table-cache.ts";
 import { filter } from "#fp";
 import type { HOLIDAY_FIELDS } from "#shared/records/holiday-fields.ts";
 import type { FieldsInput } from "#shared/rest/field-specs.ts";
@@ -17,7 +19,8 @@ export type HolidayInput = FieldsInput<typeof HOLIDAY_FIELDS>;
 
 /** Every holiday in start order, cached for the request. The name is
  * decrypted by its codec. */
-export const holidays = requestCachedTable(tables.holidays, "startDate");
+const holidayRows = from(tables.holidays).sortedBy("startDate").everyColumn();
+export const holidays = requestCachedRows(tables.holidays, () => holidayRows);
 
 /**
  * Get active holidays (end_date >= today) for date computation (from cache).
@@ -29,3 +32,14 @@ export const getActiveHolidays = async (): Promise<Holiday[]> => {
   const today = todayInTz(settingsRead.timezone);
   return filter((h: Holiday) => h.endDate >= today)(all);
 };
+
+export const holidayRowsRead = fillRows(
+  holidayRows,
+  holidays.prime,
+  holidays.needsPrimary,
+);
+
+export const activeHolidaysPart = () => ({
+  reads: [holidayRowsRead],
+  rows: getActiveHolidays,
+});

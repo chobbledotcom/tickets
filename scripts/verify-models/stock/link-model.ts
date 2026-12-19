@@ -152,6 +152,43 @@ const mergeFields = <A extends object, B extends object>(
   ...b,
 });
 
+/** The last command is the only one that can carry a negative control. */
+export const stockTrail =
+  <Command, Fault>() =>
+  <Facts>(
+    run: (
+      commands: readonly Command[],
+      faultFor: (command: Command) => Fault | undefined,
+    ) => Promise<Facts>,
+  ) =>
+  (commands: readonly Command[], fault?: Fault) =>
+    withStockDb(() =>
+      run(commands, (command) =>
+        command === commands.at(-1) ? fault : undefined,
+      ),
+    );
+
+export const observedSteps = <
+  Snapshot extends { state: Record<string, unknown> },
+  Command,
+  Fields,
+>(
+  read: () => Promise<Snapshot>,
+  send: (command: Command, before: Snapshot) => Promise<Fields>,
+) => {
+  const [snapshot, save] = lazyRef(read);
+  return mapSequential(async (command: Command) => {
+    const before = await snapshot();
+    const fields = await send(command, before);
+    const next = read();
+    save(next);
+    return {
+      ...fields,
+      ...commandSides<Snapshot["state"]>(before.state, (await next).state),
+    };
+  });
+};
+
 /** Observe a sequence of commands on an isolated database, applying any
  *  negative-control fault only on the final command. */
 export const observeLinkTrail =

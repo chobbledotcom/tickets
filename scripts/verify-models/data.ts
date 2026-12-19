@@ -71,15 +71,10 @@ export const beforeAfterFields = <
   const State extends Readonly<Record<string, "Bool" | "Int" | "Str">>,
 >(
   state: State,
-) =>
-  ({
-    ...mapKeys(state, (key) => `before${key}`),
-    ...mapKeys(state, (key) => `after${key}`),
-  }) as {
-    readonly [Key in keyof State & string as `before${Key}`]: State[Key];
-  } & {
-    readonly [Key in keyof State & string as `after${Key}`]: State[Key];
-  };
+) => ({
+  ...prefixFields("before", state),
+  ...prefixFields("after", state),
+});
 
 /** A data source that builds one fixed data module. Every model generator
  *  uses it, so no generator re-declares the curried factory. */

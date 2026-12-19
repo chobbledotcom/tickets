@@ -1,6 +1,5 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import type { Owner } from "#scripts/preview/configure.ts";
 import {
   PREVIEW_ATTENDEES,
   PREVIEW_CATEGORIES,
@@ -14,64 +13,23 @@ import {
   PREVIEW_REVIEWS,
 } from "#scripts/preview/fixtures.ts";
 import { PREVIEW_HIRES } from "#scripts/preview/hires.ts";
-import { seedSite } from "#scripts/preview/seed.ts";
-import { createSiteClient } from "#scripts/preview/site-client.ts";
 import {
+  PREVIEW_HOLDS,
   PREVIEW_STOCK_ACCESSORIES,
   PREVIEW_STOCK_ITEMS,
   PREVIEW_STOCK_LISTINGS,
   PREVIEW_STOCK_LOCATIONS,
-} from "#scripts/preview/warehouse-fixtures.ts";
+} from "#scripts/preview/stock-fixtures.ts";
 import { serviceExamples } from "#shared/admin-api-example/service-fixtures.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { itemAt } from "#shared/required-value.ts";
-import { type FakeSeedOptions, fakeSeedSite } from "./fake-seed-site.ts";
 import { expectWarehouseStatuses, seedLines } from "./seed-lines.ts";
-
-const OWNER: Owner = { password: "pw", username: "owner" };
-const PACE = {
-  attempts: 1,
-  delayMs: 0,
-  sleep: () => Promise.resolve(),
-};
-
-const CREATED_LINES = seedLines("created");
-const KEPT_LINES = seedLines("kept");
-
-const run = async (options: FakeSeedOptions = {}) => {
-  const site = fakeSeedSite(options);
-  const client = createSiteClient("https://site.example", site.send);
-  const retry = () => seedSite(client, OWNER, PACE);
-  return { result: await retry(), retry, site };
-};
-
-/** Check that a wait for the update lock ends with growing quiet gaps, then
- * the seed creates every record. */
-const expectWaitsThenSeeds = async (
-  options: FakeSeedOptions,
-  expectedWaits: number[] = [7],
-) => {
-  const site = fakeSeedSite(options);
-  const waits: number[] = [];
-  const pace = {
-    attempts: expectedWaits.length + 1,
-    delayMs: 7,
-    sleep: (ms: number) => {
-      // single-assignment-ignore: test log collects waits
-      waits.push(ms);
-      return Promise.resolve();
-    },
-  };
-
-  expect(
-    await seedSite(
-      createSiteClient("https://site.example", site.send),
-      OWNER,
-      pace,
-    ),
-  ).toEqual({ ok: true, value: CREATED_LINES });
-  expect(waits).toEqual(expectedWaits);
-};
+import {
+  CREATED_LINES,
+  expectWaitsThenSeeds,
+  KEPT_LINES,
+  run,
+} from "./seed-test-helpers.ts";
 
 describe("seedSite", () => {
   it("turns on every feature and creates the example records", async () => {
@@ -147,29 +105,39 @@ describe("seedSite", () => {
       ]);
     }
     // Each multi-record collection is listed once, not once per item.
-    for (const path of [
-      "categories",
-      "images",
-      "reviews",
-      `listings/${listing?.id}/attendees`,
-      "stock-locations",
-      "stock-items",
-    ]) {
-      const request = `GET /api/admin/${path}`;
-      expect(site.calls.filter((call) => call === request)).toHaveLength(1);
-    }
+    expect(
+      site.calls.filter((call) => call === "GET /api/admin/categories"),
+    ).toHaveLength(1);
+    expect(
+      site.calls.filter((call) => call === "GET /api/admin/images"),
+    ).toHaveLength(1);
+    expect(
+      site.calls.filter((call) => call === "GET /api/admin/reviews"),
+    ).toHaveLength(1);
+    expect(
+      site.calls.filter(
+        (call) => call === `GET /api/admin/listings/${listing?.id}/attendees`,
+      ),
+    ).toHaveLength(1);
+    expect(
+      site.calls.filter((call) => call === "GET /api/admin/stock-locations"),
+    ).toHaveLength(1);
+    expect(
+      site.calls.filter((call) => call === "GET /api/admin/stock-items"),
+    ).toHaveLength(1);
     expectWarehouseStatuses(site);
-    expect(site.holds).toMatchObject([
-      { held_for: "Morgan Bell", outcome: "open", quantity: 1 },
-      { held_for: "Bob", last_day: "2027-01-02", outcome: "open", quantity: 1 },
-      {
-        held_for: "Alice",
-        last_day: "2027-01-03",
+    expect(site.holds.slice(0, PREVIEW_HOLDS.length)).toMatchObject(
+      PREVIEW_HOLDS.map(({ heldFor, quantity }) => ({
+        held_for: heldFor,
         outcome: "open",
-        quantity: 2,
-      },
-      { allocation_id: 1, held_for: "Sam Rivera", outcome: "transferred" },
-    ]);
+        quantity,
+      })),
+    );
+    expect(site.holds.at(-1)).toMatchObject({
+      allocation_id: 1,
+      held_for: "Sam Rivera",
+      outcome: "transferred",
+    });
     const skuByItemId = new Map(site.items.map((item) => [item.id, item.sku]));
     const nameByListingId = new Map(
       site.listings.map((row) => [row.id, row.name]),
@@ -212,23 +180,33 @@ describe("seedSite", () => {
 
   it("keeps unchanged records on a later run and replays cost receipts", async () => {
     const { result, retry, site } = await run();
-    expect(result).toEqual({ ok: true, value: CREATED_LINES });
+    expect(result).toEqual({
+      ok: true,
+      value: CREATED_LINES,
+    });
     const callsAfterFirst = site.calls.length;
-    expect(await retry()).toEqual({ ok: true, value: KEPT_LINES });
+    expect(await retry()).toEqual({
+      ok: true,
+      value: KEPT_LINES,
+    });
     const secondRunCalls = site.calls.slice(callsAfterFirst);
-    const writesAndServices = secondRunCalls.filter(
-      (call) =>
-        call.includes("/service-") ||
-        call.startsWith("POST /api/") ||
-        call.startsWith("POST /admin/features/") ||
-        call.startsWith("PUT ") ||
-        call.includes("/transition"),
+    expect(secondRunCalls).not.toContain("POST /api/admin/stock-holds");
+    expect(
+      secondRunCalls.filter((call) => call.startsWith("POST /admin/features/")),
+    ).toEqual([]);
+    expect(secondRunCalls.filter((call) => call.includes("/service-"))).toEqual(
+      [
+        "GET /api/admin/service-events",
+        "POST /api/admin/service-costs",
+        "POST /api/admin/service-costs",
+      ],
     );
-    expect(writesAndServices).toEqual([
-      "GET /api/admin/service-events",
-      "POST /api/admin/service-costs",
-      "POST /api/admin/service-costs",
-    ]);
+    expect(secondRunCalls.filter((call) => call.startsWith("PUT "))).toEqual(
+      [],
+    );
+    expect(
+      secondRunCalls.filter((call) => call.includes("/transition")),
+    ).toEqual([]);
     expect(site.groups).toHaveLength(1);
     expect(site.listings).toHaveLength(PREVIEW_LISTINGS.length);
     expect(site.categories).toHaveLength(PREVIEW_CATEGORIES.length);

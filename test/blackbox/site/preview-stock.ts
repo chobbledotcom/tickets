@@ -1,0 +1,169 @@
+import { expect } from "@std/expect";
+import { t } from "#i18n";
+import {
+  PREVIEW_ATTENDEES,
+  PREVIEW_LISTING,
+  PREVIEW_LISTINGS,
+} from "#scripts/preview/fixtures.ts";
+import { hireUnitStatuses } from "#scripts/preview/hires.ts";
+import {
+  PREVIEW_HOLDS,
+  PREVIEW_STOCK_ITEMS,
+  PREVIEW_STOCK_LISTINGS,
+  PREVIEW_STOCK_LOCATIONS,
+} from "#scripts/preview/stock-fixtures.ts";
+import { planStatusTrail } from "#scripts/preview/warehouse.ts";
+import { requireValue } from "#shared/required-value.ts";
+import { codeOf, depthOf, inTreeOrder } from "#shared/stock/hierarchy.ts";
+import { STOCK_SYSTEM } from "#shared/stock/system.ts";
+import type { App } from "#test/blackbox/driver.ts";
+import { listRows, tableRows } from "#test/blackbox/record-pages.ts";
+import { LIST } from "#test/blackbox/stock/items.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
+import {
+  findAllLinks,
+  findLinkByText,
+  pageRegion,
+  pageText,
+} from "#test-utils/test-browser/parsing.ts";
+
+export const expectPreviewStock = async (owner: App) => {
+  const locations = await listRows(owner, "/admin/stock/locations");
+  expect(locations.map(([label, , , status]) => [label, status])).toEqual(
+    inTreeOrder(PREVIEW_STOCK_LOCATIONS).map(({ events, path }) => [
+      `${"— ".repeat(depthOf(path))}${codeOf(path)}`,
+      t(
+        `stock.location_status.${planStatusTrail(STOCK_SYSTEM.machines.location, events).status}`,
+      ),
+    ]),
+  );
+  const itemList = await owner.get(LIST);
+  const items = tableRows(itemList);
+  const listingsBySku = Map.groupBy(
+    PREVIEW_STOCK_LISTINGS,
+    (link): string => link.itemSku,
+  );
+  expect(
+    items.map(([sku, , location, status, qty, , , linked]) => [
+      sku,
+      qty,
+      status,
+      location,
+      linked,
+    ]),
+  ).toEqual(
+    PREVIEW_STOCK_ITEMS.map(({ body, events, locationPath }) => {
+      const names = (listingsBySku.get(body.sku) ?? []).map(
+        (link) => link.listingName,
+      );
+      return [
+        body.sku,
+        String(body.quantity),
+        t(
+          `stock.item_status.${
+            PREVIEW_HOLDS.some((hold) => hold.sku === body.sku)
+              ? "reserved"
+              : (hireUnitStatuses.get(body.sku) ??
+                planStatusTrail(STOCK_SYSTEM.machines.item, events).status)
+          }`,
+        ),
+        locationPath,
+        names.length === 0 ? "—" : names.join(", "),
+      ];
+    }),
+  );
+  const firstItemPage = await owner.get(`${LIST}/1`);
+  const firstItemHistory = tableRows(firstItemPage)
+    .filter((row) => row.length === 4)
+    .map(([, ...rest]) => rest);
+  const expectedStatusMoves = planStatusTrail(
+    STOCK_SYSTEM.machines.item,
+    PREVIEW_STOCK_ITEMS[0].events,
+  )
+    .trail.toReversed()
+    .map(([from, to]) => [
+      t("stock.movement.kind.status_change"),
+      t(`stock.item_status.${from}`),
+      t(`stock.item_status.${to}`),
+    ]);
+  expect(firstItemHistory.slice(0, expectedStatusMoves.length)).toEqual(
+    expectedStatusMoves,
+  );
+  expect(firstItemHistory[expectedStatusMoves.length]?.slice(0, 2)).toEqual([
+    t("stock.movement.kind.receive"),
+    "—",
+  ]);
+  expectIncludesAll(firstItemPage.html, [
+    t("stock.listings.heading"),
+    PREVIEW_LISTINGS[0].name,
+    PREVIEW_LISTINGS[1].name,
+    PREVIEW_LISTINGS[2].name,
+    PREVIEW_LISTINGS[3].name,
+    t("stock.listings.attach"),
+    t("stock.kit.accessories_heading"),
+    "CBL-XLR",
+    "MIC-01",
+    "12 available, 13 needed",
+    "STND-01",
+  ]);
+
+  const links = findAllLinks(itemList);
+  const openItem = (name: string) => {
+    const { href } = requireValue(
+      links.find((link) => link.text === name),
+      `Missing preview link for ${name}`,
+    );
+    expect(href).toMatch(/^\/admin\/stock\/items\/\d+$/);
+    return owner.get(href);
+  };
+  const cablesPage = await openItem("XLR Cable Pack");
+  expectIncludesAll(cablesPage.html, [
+    PREVIEW_LISTINGS[0].name,
+    PREVIEW_LISTINGS[1].name,
+    t("stock.listings.attach"),
+    t("stock.kit.parents_heading"),
+    "PA-01",
+    "AMP-01",
+    "MIC-01",
+  ]);
+
+  const ampPage = await openItem("Backup Amplifier");
+  expectIncludesAll(ampPage.html, [
+    t("stock.listings.none"),
+    t("stock.listings.attach"),
+  ]);
+
+  const bigShowStock = await owner.get("/admin/listing/1/stock");
+  expectIncludesAll(bigShowStock.html, [
+    t("stock.listing_stock.heading"),
+    "PA-01",
+    "MIC-01",
+    "CBL-XLR",
+    "AMP-01 — Backup Amplifier",
+    t("stock.listing_stock.attach"),
+  ]);
+  const unlinkedListingStock = await owner.get("/admin/listing/3/stock");
+  expectIncludesAll(unlinkedListingStock.html, [
+    t("stock.listing_stock.none"),
+    t("stock.listing_stock.attach"),
+  ]);
+
+  const customers = await owner.get("/admin/attendees");
+  const customer = requireValue(
+    findLinkByText(customers, PREVIEW_ATTENDEES[0].name),
+    "Missing preview customer link",
+  );
+  const stockPath = `${customer.href}/stock`;
+  expect((await owner.get(customer.href)).html).toContain(
+    `href="${stockPath}"`,
+  );
+  const stock = await owner.get(stockPath);
+  const booking = pageRegion(stock, "section[data-booking-id]", "Booking");
+  expect(pageText(booking)).toContain(PREVIEW_LISTING.name);
+  expect(tableRows(booking).toSorted()).toEqual([
+    ["Microphone Clips", "MIC-CLIP", "1"],
+    ["PA Speaker", "PA-01", "1"],
+    ["Stage Microphone", "MIC-01", "1"],
+    ["XLR Cable Pack", "CBL-XLR", "13"],
+  ]);
+};

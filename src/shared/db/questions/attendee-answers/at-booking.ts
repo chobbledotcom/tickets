@@ -12,7 +12,7 @@ import {
   type AttendeeCreationWork,
   attendeeByToken,
 } from "#db/attendees/create-batch.ts";
-import { queryAll } from "#db/client.ts";
+import { projectPageRows } from "#db/fill-together.ts";
 import { pickedColumns } from "#db/picked-columns.ts";
 import {
   type AnswerBookingColumns,
@@ -49,6 +49,7 @@ import {
   sqlRows,
   typedSql,
 } from "#db/sql.ts";
+import { idSet } from "#shared/fp-records.ts";
 
 /** Save the booking's questions and the answers on its lines. `attendee` is
  * a known attendee id or the token subquery of the booking batch. */
@@ -235,16 +236,13 @@ const CHANGED = sql`(question.id IS NOT NULL AND (
 /** The attendees with at least one booking or listing answer changed since
  * booking. A listing answer counts on a booked row only: a removed row keeps
  * its original answer, which is no change. */
-export const attendeesWithChangedAnswers = async (
-  attendeeIds: number[],
-): Promise<Set<number>> =>
-  new Set(
-    (attendeeIds.length === 0
-      ? []
-      : await queryAll<{ attendee_id: number }>(
+export const changedAnswersPart = (attendeeIds: number[]) =>
+  projectPageRows(
+    attendeeIds.length
+      ? typedSql<RowsStatement<{ id: number }>>(
           sql`${comparedAnswers(
             attendeeIds,
-            sql`DISTINCT pair.attendee_id`,
+            sql`DISTINCT pair.attendee_id AS id`,
             sql`WHERE ${CHANGED}`,
           )}
           UNION SELECT booked.attendee_id
@@ -262,7 +260,8 @@ export const attendeesWithChangedAnswers = async (
           WHERE booked.attendee_id IN (${sqlList(attendeeIds)})
             AND booked.free_text_index IS NOT givenString.text_index`,
         )
-    ).map((row) => row.attendee_id),
+      : null,
+    idSet<number>,
   );
 
 export type ComparedRow = {

@@ -70,8 +70,10 @@ When(
     const customer = await openCustomerStockTab(this, name);
     expect(customer.pageText).toContain(t("stock.handover.blocked"));
     const match = requireValue(
-      recordRows(customer.page).find(({ cells }) =>
-        cells.some((cell) => cellText(cell).includes(sku)),
+      recordRows(customer.page).find(
+        ({ cells }) =>
+          cells.some((cell) => cellText(cell).includes(sku)) &&
+          cells.map(cellText).includes(t("stock.allocation_status.reserved")),
       ),
       `Missing assignment for ${sku}`,
     );

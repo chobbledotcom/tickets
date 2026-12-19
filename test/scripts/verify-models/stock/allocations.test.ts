@@ -35,10 +35,7 @@ const outcomes = {
   previewLoss: ["written"],
   releaseHold: ["stale", "written"],
   replayCheckedOut: ["idempotency_conflict"],
-  replayMove: [
-    "replayed_b2_SITE/SHELF/B2_m0_p0_snot_movable_now_DEPOT/SHELF/B2",
-    "replayed_b2_SITE/SHELF/B2_m0_p0_snot_movable_now_SITE/B3",
-  ],
+  replayMove: ["replayed"],
   replayMoveConflict: ["idempotency_conflict"],
   replayPlan: ["replayed_plan_cancelled:1,reserved:2"],
   replayReserved: ["replayed"],
@@ -110,15 +107,6 @@ const controls = [
       slot: 1,
     },
     { outcome: "replayed" },
-  ],
-  [
-    {
-      action: "replayMove",
-      item: 1,
-      outcome: "replayed_b2_SITE/SHELF/B2_m0_p0_snot_movable_now_SITE/B3",
-      slot: 0,
-    },
-    { outcome: "replayed_b2_SITE/SHELF/B2_m0_p0_s_now_SITE/B3" },
   ],
   [
     { action: "reserve", item: 2, outcome: "item_unavailable", slot: 1 },
@@ -239,7 +227,7 @@ describeLinkEvidence("stock allocation", {
     "BulkQty",
     "BulkStatus",
     "KeyInit",
-    "MoveReceipt",
+    "MoveKey",
     "TransferKey",
     "U1",
     "U2",

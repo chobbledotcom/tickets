@@ -102,9 +102,10 @@ const renderEdit = async (
     getServicingCosts(event.id),
   ]);
   const listings = listingsForServicingEdit(allListings, event);
-  const costListingNames = fieldById("name")(allListings);
   return renderServicingPage({
-    costListingNames,
+    costListingNames: costs.some((cost) => cost.listingId !== null)
+      ? fieldById("name")(allListings)
+      : new Map(),
     costs,
     event,
     guardConflict,
@@ -127,22 +128,16 @@ const handleServicingListGet: TypedRouteHandler<"GET /admin/servicing"> =
     return renderServicingList(session, events, listings);
   });
 
-const editPageResponse = async (
-  id: number,
-  session: AuthSession,
-): Promise<Response> => {
-  const event = await getServicingEvent(id);
-  if (!event) return notFoundResponse();
-  return htmlResponse(await renderEdit(event, session));
-};
-
 const handleServicingGet: TypedRouteHandler<"GET /admin/servicing/:id"> = (
   request,
   { id },
 ) =>
-  pageGuardAt("/admin/servicing/:id")(request, (session) => {
+  pageGuardAt("/admin/servicing/:id")(request, async (session) => {
     applyFlash(request);
-    return editPageResponse(id, session);
+    const event = await getServicingEvent(id);
+    return event
+      ? htmlResponse(await renderEdit(event, session))
+      : notFoundResponse();
   });
 
 /** Render the captured form in this request. A redirect can reach another isolate. */

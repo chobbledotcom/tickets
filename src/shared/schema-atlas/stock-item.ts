@@ -4,13 +4,14 @@
  *  and the fact that an operator reads at a glance. */
 
 import type { AtlasMachine } from "#shared/schema-atlas/types.ts";
+import { allowedItemEventsWithAllocations } from "#shared/stock/items.ts";
 import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 /** An item starts on the left and leaves on the right. The states in which
  *  it is away sit in the second column, and the states in which it cannot
  *  be used sit in the third. */
-export const stockItemAtlas: AtlasMachine = STOCK_ITEM_MACHINE.atlas({
+const machineAtlas = STOCK_ITEM_MACHINE.atlas({
   facts: ["movable", "outOfUse", "deletable"],
   layouts: {
     available: { x: 140, y: 280 },
@@ -23,4 +24,23 @@ export const stockItemAtlas: AtlasMachine = STOCK_ITEM_MACHINE.atlas({
     retired: { x: 980, y: 280 },
   },
 });
+
+/** The Reserved node shows the actions of an available item on hold. */
+export const stockItemAtlas: AtlasMachine = {
+  ...machineAtlas,
+  states: machineAtlas.states.map((state) =>
+    state.id === "reserved"
+      ? {
+          ...state,
+          edges: allowedItemEventsWithAllocations("available", "reserved").map(
+            (event) => ({
+              actor: "owner" as const,
+              labelKey: `schema.stock_items.edge.${event}`,
+              to: STOCK_ITEM_MACHINE.moveOrRefusal("available", event),
+            }),
+          ),
+        }
+      : state,
+  ),
+};
 /* jscpd:ignore-end */

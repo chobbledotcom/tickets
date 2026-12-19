@@ -8,18 +8,17 @@ import { logActivity } from "#db/activity-log.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { BROWSING_FIELDS, getAttendeesPage } from "#db/attendees/queries.ts";
 import { ATTENDEE_FIELDS } from "#db/attendees/select.ts";
-import { getAllGroupNames } from "#db/groups.ts";
-import { getActiveHolidays } from "#db/holidays.ts";
+import { getActiveHolidays, holidayRowsRead } from "#db/holidays.ts";
 import { addNoteImageUrls } from "#db/image-urls.ts";
 import {
   type AttendeeBrowserListing,
-  getAttendeeBrowserListings,
+  attendeeBrowserListingsPart,
+  readListingAndGroupChoices,
 } from "#db/listings/catalog.ts";
-import { loadNotesForAttendees } from "#db/notes/queries.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { fieldById, filter, unique } from "#fp";
+import { fieldById, filter } from "#fp";
 import { csvResponse } from "#routes/admin/actions.ts";
-import { loadBrowserAttendeeWarnings } from "#routes/admin/attendee-warnings.ts";
+import { loadAttendeeListDetails } from "#routes/admin/attendee-warnings.ts";
 import {
   generateCalendarCsv,
   toCalendarAttendees,
@@ -106,10 +105,11 @@ const withBrowserList = (
   handler: (session: AuthSession, list: BrowserList) => Promise<Response>,
 ): Promise<Response> =>
   withPageData(pattern, async (_session, request) => {
-    const [listings, groups] = await Promise.all([
-      getAttendeeBrowserListings(),
-      getAllGroupNames(),
-    ]);
+    // Only the HTML table sorts each buyer's bookings by date.
+    const { listings, groups } = await readListingAndGroupChoices(
+      attendeeBrowserListingsPart(),
+      pattern === "/admin/attendees" ? [holidayRowsRead] : [],
+    );
     const setup = browserListSetup(listings, groupScopeOptions(groups));
     const state = readAttendeeListState(
       setup,
@@ -154,11 +154,11 @@ export const handleAttendeesListGet: TypedRouteHandler<
         decrypted,
         sortListings(setup.listings, holidays),
       );
-      const attendeeIds = unique(decrypted.map((a) => a.id));
-      const [systemNotes, warnings] = await Promise.all([
-        loadNotesForAttendees(attendeeIds, () => Promise.resolve(privateKey)),
-        loadBrowserAttendeeWarnings(decrypted, setup.listings),
-      ]);
+      const { systemNotes, warnings } = await loadAttendeeListDetails(
+        decrypted,
+        privateKey,
+        { kind: "browser", listings: setup.listings },
+      );
 
       await addNoteImageUrls(systemNotes);
       return htmlResponse(

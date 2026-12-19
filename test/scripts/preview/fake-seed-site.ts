@@ -286,7 +286,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     Object.assign(row, planned.value);
     // single-assignment-ignore: test fake logs applied stock transitions
     transitions.push({ event: planned.event, id, kind });
-    return json({ [kind]: row });
+    return json({ [kind]: row, replayed: false });
   };
 
   const accessoryRoute = async (

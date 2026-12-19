@@ -7,6 +7,7 @@
 import type { TicketListing } from "#booking/model.ts";
 import {
   anyNonStandaloneChild,
+  canBookDirectly,
   listingChildren,
   listingParents,
 } from "#db/listing-parents.ts";
@@ -32,19 +33,20 @@ export type ListingPublicPageState = "available" | "child" | "inactive";
 /** Resolve the one share-eligibility state for a listing: `child` when it
  * cannot be booked alone, `inactive` when its page is switched off, else
  * `available`. */
-export const listingPublicPageState = async (
+export const listingPublicPageState = (
   listing: ListingWithCount,
-): Promise<ListingPublicPageState> =>
-  (await lacksStandalonePublicPage(listing.id))
-    ? "child"
-    : listing.active
-      ? "available"
-      : "inactive";
+  blocked: boolean,
+): ListingPublicPageState =>
+  blocked ? "child" : listing.active ? "available" : "inactive";
 
 /** Whether the listing's own public page serves right now. */
 export const standalonePageServes = async (
   listing: ListingWithCount,
-): Promise<boolean> => (await listingPublicPageState(listing)) === "available";
+): Promise<boolean> =>
+  listingPublicPageState(
+    listing,
+    await lacksStandalonePublicPage(listing.id),
+  ) === "available";
 
 /**
  * Drop child listings from an indirectly-loaded listing set (group/order pages).
@@ -86,9 +88,8 @@ export const withActiveListings = async (
 ): Promise<Response> => {
   const listings = await getListingsBySlugs(slugs);
   const active = compact(listings).filter((e) => e.active);
-  const activeListings = await buildTicketListingsWithGroupCapacity(active);
-  if (activeListings.length === 0) return notFoundResponse();
-  const ids = activeListings.map((e) => e.listing.id);
-  if (await anyNonStandaloneChild(ids)) return notFoundResponse();
-  return handler(activeListings);
+  if (active.length === 0 || !(await canBookDirectly(active))) {
+    return notFoundResponse();
+  }
+  return handler(await buildTicketListingsWithGroupCapacity(active));
 };

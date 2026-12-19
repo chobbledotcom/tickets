@@ -102,7 +102,7 @@ describeWithEnv("db > backup restore", { db: true, triggers: true }, () => {
     });
   });
 
-  it("restores stock pools, pool links, allocations, and sealed move receipts intact", async () => {
+  it("restores stock pools, pool links, and allocations intact", async () => {
     const room = await hire("Bell Tent Hire");
     const b2 = await addLocation(room.api, ["bin", "BR2"]);
     const pool = await addPool(room.api, "Bell Tents");
@@ -153,9 +153,7 @@ describeWithEnv("db > backup restore", { db: true, triggers: true }, () => {
       revision: tent.revision + 1,
     });
     expect(replayed.status).toBe(200);
-    expect((replayed.body as { receipt: unknown }).receipt).toEqual(
-      (moved.body as { receipt: unknown }).receipt,
-    );
+    expect(replayed.body).toMatchObject({ replayed: true });
   });
 
   it("backs up and restores selections before the attribute link migration", async () => {
@@ -447,16 +445,12 @@ describeWithEnv("db > backup restore", { db: true, triggers: true }, () => {
       expect(await settingsValueOrNull(CONTENT_REVISION_KEY)).toMatch(/\S/);
       await initDb();
       expect(
-        await queryAll<{
-          id: number;
-          idempotency_key: string | null;
-          receipt_json: string | null;
-        }>(
-          sql`SELECT id, idempotency_key, receipt_json FROM stock_movements ORDER BY id`,
+        await queryAll<{ id: number; idempotency_key: string | null }>(
+          sql`SELECT id, idempotency_key FROM stock_movements ORDER BY id`,
         ),
       ).toEqual([
-        { id: 1, idempotency_key: null, receipt_json: null },
-        { id: 2, idempotency_key: null, receipt_json: null },
+        { id: 1, idempotency_key: null },
+        { id: 2, idempotency_key: null },
       ]);
     });
   });

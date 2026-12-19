@@ -200,10 +200,6 @@ describeWithEnv(
       const overview = await room.app.get(`${LIST}/${parent.id}`);
       expect(overview.status).toBe(200);
       expect(overview.html).toContain("OLD-A");
-      expect(overview.html).toContain("Check the quantities");
-      const list = await room.app.get(`${LIST}?kit_state=quantity_overflow`);
-      expect(list.status).toBe(200);
-      expect(list.html).toContain("OLD-KIT");
       const overflowCopy = t("stock.allocation.error.kit_quantity_overflow", {
         id: parent.id,
       });

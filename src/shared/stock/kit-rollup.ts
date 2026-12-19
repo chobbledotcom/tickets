@@ -1,20 +1,11 @@
 // effects: pure
-/** Pure DAG kit rollups and readiness evaluation for assembled stock kits.
- *  Runs in O(V + E) topological order over reachable kit accessories. */
+/** Count the parts of one assembled kit, including shared accessories. */
 
 import { pick } from "@std/collections/pick";
+import { sortBy } from "@std/collections/sort-by";
 import * as v from "valibot";
-import {
-  addToBigIntTotal,
-  addToTotal,
-  iterateUntil,
-  mapNotNullish,
-  requiredMapValue,
-  sortedNumbers,
-  sumByKey,
-} from "#fp";
-import { reachableFrom } from "#shared/graph.ts";
-import { ancestorsOf } from "#shared/stock/accessories.ts";
+import { mapBy, mapNotNullish, requiredMapValue, sumOf } from "#fp";
+import { bindFirst } from "#shared/fp-bind.ts";
 import {
   onHandQuantityOf,
   type PhysicalTotals,
@@ -23,17 +14,18 @@ import {
   type StockMeasureItem,
   summarizeStockCollection,
 } from "#shared/stock/calculators.ts";
-import type { StockItemLabel } from "#shared/stock/format.ts";
+import {
+  effectiveStockStatus,
+  freeStockQuantity,
+  type HeldStock,
+  holdQuantity,
+} from "#shared/stock/holds.ts";
+import { kitPartsFor } from "#shared/stock/kit-counts.ts";
 import {
   isStockItemReadyForKit,
   isStockItemReserved,
-  type StockItemStatus,
 } from "#shared/stock/machines.ts";
-import {
-  MAX_KIT_TOTAL_QUANTITY,
-  MAX_SAFE_BIGINT,
-  UNIT_QUANTITY,
-} from "#shared/stock/primitives.ts";
+import { type TrackingMode, UNIT_QUANTITY } from "#shared/stock/primitives.ts";
 
 export const KitBlockerReasonSchema = v.picklist(["short_quantity", "status"]);
 
@@ -41,12 +33,11 @@ export const KitBlockerReasonSchema = v.picklist(["short_quantity", "status"]);
 type KitBlockerReason = v.InferOutput<typeof KitBlockerReasonSchema>;
 
 /** One required accessory blocking a kit from being ready. */
-export type KitBlocker = StockItemLabel & {
+export type KitBlocker = Pick<StockMeasureItem, "name" | "sku" | "status"> & {
   readonly availableQuantity: number;
   readonly itemId: number;
   readonly reason: KitBlockerReason;
   readonly requiredQuantity: number;
-  readonly status: StockItemStatus;
 };
 
 export const KitReadinessKindSchema = v.picklist([
@@ -57,9 +48,7 @@ export const KitReadinessKindSchema = v.picklist([
 ]);
 export type KitReadinessKind = v.InferOutput<typeof KitReadinessKindSchema>;
 
-/** The counts that every kit with accessories states. `reservedCount` counts
- *  the required accessories with the reserved status, whether or not the
- *  warehouse setting counts them as ready. */
+/** A hold counts once per required accessory, even during a repair. */
 type KitCounts = {
   readonly optionalCount: number;
   readonly ready: number;
@@ -67,16 +56,24 @@ type KitCounts = {
   readonly total: number;
 };
 
+const NO_ACCESSORIES_READINESS = {
+  blocking: [],
+  kind: "no_accessories",
+  optionalCount: 0,
+  ready: 0,
+  reservedCount: 0,
+  total: 0,
+} as const;
+
+const OVERFLOW_READINESS = {
+  ...NO_ACCESSORIES_READINESS,
+  kind: "quantity_overflow",
+} as const;
+
 /** Readiness state of one item's kit. */
 type KitReadiness =
-  | {
-      readonly blocking: readonly [];
-      readonly kind: "no_accessories" | "quantity_overflow";
-      readonly optionalCount: 0;
-      readonly ready: 0;
-      readonly reservedCount: 0;
-      readonly total: 0;
-    }
+  | typeof NO_ACCESSORIES_READINESS
+  | typeof OVERFLOW_READINESS
   | (KitCounts & {
       readonly blocking: readonly [];
       readonly kind: "complete";
@@ -91,47 +88,13 @@ export type KitRollup = PhysicalTotals & {
   readonly readiness: KitReadiness;
 };
 
-type KitQuantityEdge = Pick<
-  StockKitLink,
-  "accessoryItemId" | "parentItemId" | "quantityRequired"
-> &
-  Partial<Pick<StockKitLink, "requiredInKit">>;
-
-type WalkState = {
-  readonly inDegree: Map<number, number>;
-  readonly qtyByNode: Map<number, bigint>;
-  readonly requiredByNode: Map<number, bigint>;
-};
-
-type WalkOutcome =
-  | { readonly overflow: true }
-  | {
-      readonly ids: readonly number[];
-      readonly overflow: false;
-      readonly qtyByNode: ReadonlyMap<number, bigint>;
-      readonly requiredByNode: ReadonlyMap<number, bigint>;
-    };
-
-const groupByAccessory = <Edge extends { readonly accessoryItemId: number }>(
-  edges: readonly Edge[],
-) => Map.groupBy(edges, (edge) => edge.accessoryItemId);
-
-const reachableAccessories = (
-  rootId: number,
-  outgoing: ReadonlyMap<
-    number,
-    readonly { readonly accessoryItemId: number }[]
-  >,
-) =>
-  reachableFrom(rootId, (id) =>
-    (outgoing.get(id) ?? []).map((edge) => edge.accessoryItemId),
-  );
-
-/** A write refuses a link that closes a loop, so a loop is broken data. */
-const refuseKitLoop = (rootId: number, waiting: boolean): void => {
-  if (waiting) {
-    throw new Error(`The kit links of stock item ${rootId} form a loop`);
-  }
+type KitItem = StockMeasureItem & { readonly heldQuantity?: number };
+export type KitStatusItem = Pick<
+  StockItemCoreFields,
+  "id" | "quantity" | "status"
+> & {
+  readonly heldQuantity?: number;
+  readonly trackingMode?: TrackingMode;
 };
 
 export class KitQuantityOverflow extends Error {
@@ -150,156 +113,100 @@ export const readKitQuantity = <T>(read: () => T): T | KitQuantityOverflow => {
     return read();
   } catch (error) {
     if (error instanceof KitQuantityOverflow) return error;
+    if (error instanceof RangeError) return new KitQuantityOverflow(0);
     throw error;
   }
 };
 
-const propagateEdge = (
-  state: WalkState,
-  parentQty: bigint,
-  parentRequired: bigint,
-  edge: KitQuantityEdge,
-  limit: bigint,
-): { readonly overflow: boolean; readonly ready: number | null } => {
-  const target = edge.accessoryItemId;
-  const edgeQty = BigInt(edge.quantityRequired);
-  // Required paths are a subset of all paths. All quantities are positive.
-  if (addToBigIntTotal(state.qtyByNode, target, parentQty * edgeQty) > limit) {
-    return { overflow: true, ready: null };
-  }
-  if (parentRequired > 0n && edge.requiredInKit) {
-    addToBigIntTotal(state.requiredByNode, target, parentRequired * edgeQty);
-  }
-  return {
-    overflow: false,
-    ready: addToTotal(state.inDegree, target, -1) === 0 ? target : null,
+export const heldQuantityByItem = mapBy("stockItemId", holdQuantity);
+
+const withOnHand = <
+  Item extends Parameters<typeof onHandQuantityOf>[0] & { readonly id: number },
+>(
+  item: Item,
+  checkedOutByItem?: ReadonlyMap<number, number>,
+): Item & { readonly quantity: number } =>
+  checkedOutByItem === undefined
+    ? item
+    : {
+        ...item,
+        quantity: onHandQuantityOf(item, checkedOutByItem.get(item.id) ?? 0),
+      };
+
+export const showStockAvailability =
+  (heldIds: Pick<ReadonlySet<number>, "has">) =>
+  <Item extends KitStatusItem>(item: Item): Item => {
+    const status = effectiveStockStatus(item.status, heldIds.has(item.id));
+    return status === item.status ? item : { ...item, status };
   };
+
+/** A hold must still count when the physical status hides Reserved. */
+export const withKitHolds =
+  (totals: ReadonlyMap<number, number>) =>
+  <Item extends KitStatusItem>(item: Item) => {
+    const heldQuantity = totals.get(item.id);
+    if (heldQuantity === undefined) return item;
+    const status = effectiveStockStatus(item.status, true);
+    return { ...item, heldQuantity, status };
+  };
+
+export const kitAvailability = (
+  items: readonly StockMeasureItem[],
+  holds: readonly HeldStock[],
+): readonly KitItem[] => {
+  if (holds.length === 0) return items;
+  const totals = heldQuantityByItem(holds);
+  return items.map(withKitHolds(totals));
 };
 
-/** Sum accessory demand for `rootId` in topological order with exact BigInt
- *  math. Stop early if any node exceeds `limit`. */
-const walkKitDemand = (
-  rootId: number,
-  outgoing: ReadonlyMap<number, readonly KitQuantityEdge[]>,
-  limit: bigint,
-): WalkOutcome => {
-  const descendantIds = reachableAccessories(rootId, outgoing);
-  const kitIds = new Set<number>([rootId, ...descendantIds]);
-  const state: WalkState = {
-    inDegree: sumByKey(
-      (edge: KitQuantityEdge) => edge.accessoryItemId,
-      () => 1,
-    )([...kitIds].flatMap((id) => outgoing.get(id) ?? [])),
-    qtyByNode: new Map([[rootId, 1n]]),
-    requiredByNode: new Map([[rootId, 1n]]),
-  };
-  refuseKitLoop(rootId, state.inDegree.has(rootId));
-  const visitNode = (nodeId: number) => {
-    const parentQty = requiredMapValue(state.qtyByNode, nodeId);
-    const parentRequired = state.requiredByNode.get(nodeId) ?? 0n;
-    return (outgoing.get(nodeId) ?? []).map((edge) =>
-      propagateEdge(state, parentQty, parentRequired, edge, limit),
-    );
-  };
-  const outcome = iterateUntil<readonly number[], WalkOutcome>(
-    [rootId],
-    (frontier) => {
-      const step = frontier.flatMap(visitNode);
-      if (step.some((row) => row.overflow)) {
-        return { done: true, value: { overflow: true } };
-      }
-      const next = mapNotNullish(
-        (row: { readonly ready: number | null }) => row.ready,
-      )(step);
-      return next.length === 0
-        ? {
-            done: true,
-            value: {
-              ids: sortedNumbers([...descendantIds]),
-              overflow: false,
-              qtyByNode: state.qtyByNode,
-              requiredByNode: state.requiredByNode,
-            },
-          }
-        : { done: false, next };
-    },
-  );
-  if (!outcome.overflow) {
-    refuseKitLoop(
-      rootId,
-      [...state.inDegree.values()].some((degree) => degree > 0),
-    );
-  }
-  return outcome;
-};
-
-/** Minimal item fields needed to evaluate kit readiness without encrypted
- *  labels or physical dimensions. */
-export type KitStatusItem = Pick<
-  StockItemCoreFields,
-  "id" | "quantity" | "status" | "trackingMode"
->;
-
-type KitMember<Item extends KitStatusItem = StockMeasureItem> = {
-  readonly item: Item;
-  readonly quantity: number;
-  readonly requiredQuantity: number;
-};
-
-const blockerReason = (
-  { item, requiredQuantity }: KitMember<KitStatusItem>,
+/** Null means that the status blocks the part. An empty batch can still
+ *  have the status Available. */
+const kitQuantityOrNull = (
+  item: KitStatusItem,
   reservedCountsAsReady: boolean,
-): KitBlockerReason | null =>
-  !isStockItemReadyForKit(item, reservedCountsAsReady)
-    ? "status"
-    : item.quantity < requiredQuantity
-      ? "short_quantity"
-      : null;
+): number | null => {
+  if (isStockItemReadyForKit(item, reservedCountsAsReady)) return item.quantity;
+  if (item.heldQuantity === undefined) return null;
+  const free = freeStockQuantity(item, item.heldQuantity);
+  return free === 0 ? null : free;
+};
+
+type KitMember = {
+  readonly item: KitItem;
+  readonly required: number;
+};
 
 const blockerOrNull = (
-  member: KitMember,
   reservedCountsAsReady: boolean,
+  { item, required }: KitMember,
 ): KitBlocker | null => {
-  const reason = blockerReason(member, reservedCountsAsReady);
-  return reason === null
-    ? null
-    : {
-        ...pick(member.item, ["name", "sku", "status"]),
-        availableQuantity: member.item.quantity,
-        itemId: member.item.id,
-        reason,
-        requiredQuantity: member.requiredQuantity,
-      };
+  const quantity = kitQuantityOrNull(item, reservedCountsAsReady);
+  if (quantity !== null && quantity >= required) return null;
+  return {
+    ...pick(item, ["name", "sku", "status"]),
+    availableQuantity: quantity ?? 0,
+    itemId: item.id,
+    reason: quantity === null ? "status" : "short_quantity",
+    requiredQuantity: required,
+  };
 };
 
-const NO_ACCESSORIES_READINESS: KitReadiness = {
-  blocking: [],
-  kind: "no_accessories",
-  optionalCount: 0,
-  ready: 0,
-  reservedCount: 0,
-  total: 0,
-};
-
-const OVERFLOW_READINESS: KitReadiness = {
-  ...NO_ACCESSORIES_READINESS,
-  kind: "quantity_overflow",
-};
+const blockerFor = bindFirst(blockerOrNull);
+const reservedCount = sumOf(({ item }: KitMember) =>
+  Number(item.heldQuantity !== undefined || isStockItemReserved(item)),
+);
 
 const readinessOf = (
   members: readonly KitMember[],
   reservedCountsAsReady: boolean,
 ): KitReadiness => {
-  if (members.length === 0) return NO_ACCESSORIES_READINESS;
-  const required = members.filter((member) => member.requiredQuantity > 0);
-  const blocking = mapNotNullish((member: KitMember) =>
-    blockerOrNull(member, reservedCountsAsReady),
-  )(required);
+  const required = members.filter((member) => member.required > 0);
+  const blockers = mapNotNullish(blockerFor(reservedCountsAsReady))(required);
+  const blocking = sortBy(blockers, (blocker) => blocker.itemId);
   const counts: KitCounts = {
     optionalCount: members.length - required.length,
     ready: required.length - blocking.length,
-    reservedCount: required.filter(({ item }) => isStockItemReserved(item))
-      .length,
+    reservedCount: reservedCount(required),
     total: required.length,
   };
   return blocking.length === 0
@@ -320,46 +227,38 @@ const EMPTY_KIT_ROLLUP: KitRollup = kitRollupFrom(
   NO_ACCESSORIES_READINESS,
 );
 
-const kitDemandOf = (links: readonly StockKitLink[]) => {
-  const outgoing = Map.groupBy(links, (link) => link.parentItemId);
-  return (rootId: number) => {
-    const outcome = walkKitDemand(rootId, outgoing, MAX_SAFE_BIGINT);
-    if (outcome.overflow) throw new KitQuantityOverflow(rootId);
-    return {
-      ids: outcome.ids,
-      qtyByNode: outcome.qtyByNode,
-      requiredByNode: outcome.requiredByNode,
-    };
-  };
+/** Rollup for a kit whose exact part count exceeds the safe integer limit. */
+export const overflowKitRollup = (): KitRollup => ({
+  ...EMPTY_KIT_ROLLUP,
+  readiness: OVERFLOW_READINESS,
+});
+
+export type RequiredAccessory = {
+  readonly itemId: number;
+  readonly quantityRequired: number;
 };
 
-const kitMembersOf = <Item extends KitStatusItem>(
-  itemsById: ReadonlyMap<number, Item>,
-  links: readonly StockKitLink[],
-  checkedOutByItem?: ReadonlyMap<number, number>,
-) => {
-  const demandOf = kitDemandOf(links);
-  return (rootId: number): KitMember<Item>[] | KitQuantityOverflow => {
-    const demand = readKitQuantity(() => demandOf(rootId));
-    if (demand instanceof KitQuantityOverflow) return demand;
-    const { ids, qtyByNode, requiredByNode } = demand;
-    return ids.map((id) => {
-      const item = requiredMapValue(itemsById, id);
-      const out = checkedOutByItem?.get(id);
-      return {
-        item:
-          out === undefined
-            ? item
-            : { ...item, quantity: onHandQuantityOf(item, out) },
-        quantity: Number(requiredMapValue(qtyByNode, id)),
-        requiredQuantity: Number(requiredByNode.get(id) ?? 0n),
-      };
-    });
+/** Only paths of required edges add to a reservation. */
+export const requiredKitAccessories = (links: readonly StockKitLink[]) => {
+  const countKit = kitPartsFor(links);
+  const demandOf = (rootId: number) => {
+    try {
+      return countKit(rootId);
+    } catch (error) {
+      if (error instanceof RangeError) throw new KitQuantityOverflow(rootId);
+      throw error;
+    }
   };
+  return (rootId: number): readonly RequiredAccessory[] =>
+    demandOf(rootId)
+      .filter(({ required }) => required > 0)
+      .map(({ id, required }) => ({
+        itemId: id,
+        quantityRequired: required,
+      }));
 };
 
-/** Readiness kind alone for stock lists. Groups links once and avoids reading
- *  encrypted accessory labels or physical dimensions. */
+/** Readiness kind alone for stock lists, with checked-out bulk stock removed. */
 export const kitReadinessKindOf = ({
   checkedOutByItem,
   itemsById,
@@ -371,72 +270,41 @@ export const kitReadinessKindOf = ({
   readonly links: readonly StockKitLink[];
   readonly reservedCountsAsReady: boolean;
 }): ((rootId: number) => KitReadinessKind) => {
-  const membersOf = kitMembersOf(itemsById, links, checkedOutByItem);
+  const countKit = kitPartsFor(links);
+  const quantityOf = (item: KitStatusItem): KitStatusItem =>
+    withOnHand(item, checkedOutByItem);
   return (rootId: number): KitReadinessKind => {
     if (!itemsById.has(rootId)) return "no_accessories";
-    const members = membersOf(rootId);
-    if (members instanceof KitQuantityOverflow) return "quantity_overflow";
-    if (members.length === 0) return "no_accessories";
-    return members.some(
-      (member) =>
-        member.requiredQuantity > 0 &&
-        blockerReason(member, reservedCountsAsReady) !== null,
-    )
+    const demand = readKitQuantity(() => countKit(rootId));
+    if (demand instanceof KitQuantityOverflow) return "quantity_overflow";
+    if (demand.length === 0) return "no_accessories";
+    return demand.some(({ id, required }) => {
+      if (required === 0) return false;
+      const item = quantityOf(requiredMapValue(itemsById, id));
+      return required > (kitQuantityOrNull(item, reservedCountsAsReady) ?? 0);
+    })
       ? "incomplete"
       : "complete";
   };
 };
 
-export type RequiredAccessory = {
-  readonly itemId: number;
-  readonly quantityRequired: number;
-};
-
-/** Only paths of required edges add to a reservation. */
-export const requiredKitAccessories = (links: readonly StockKitLink[]) => {
-  const demandOf = kitDemandOf(links);
-  return (rootId: number): readonly RequiredAccessory[] => {
-    const { ids, requiredByNode } = demandOf(rootId);
-    return mapNotNullish((itemId: number) => {
-      const quantityRequired = requiredByNode.get(itemId);
-      return quantityRequired === undefined
-        ? null
-        : { itemId, quantityRequired: Number(quantityRequired) };
-    })(ids);
-  };
-};
-
-/** Check in exact BigInt arithmetic whether any kit rooted at an ancestor of
- *  `parentItemId` can accumulate an accessory quantity above MAX_KIT_TOTAL_QUANTITY. */
-export const kitQuantitiesExceedLimit = (
-  edges: readonly KitQuantityEdge[],
-  parentItemId: number,
-): boolean => {
-  const outgoing = Map.groupBy(edges, (edge) => edge.parentItemId);
-  const incoming = groupByAccessory(edges);
-  const roots = [...ancestorsOf(edges, parentItemId)].filter(
-    (id) => (incoming.get(id)?.length ?? 0) === 0,
-  );
-  const maxBig = BigInt(MAX_KIT_TOTAL_QUANTITY);
-  return roots.some(
-    (rootId) => walkKitDemand(rootId, outgoing, maxBig).overflow,
-  );
-};
-
-/** The rollup of one assembled kit rooted at `rootId`. */
+/** A delete can remove the root before this read. A missing accessory is
+ *  broken data and must fail the read. */
 export const kitRollupFor = (
   rootId: number,
-  itemsById: ReadonlyMap<number, StockMeasureItem>,
+  itemsById: ReadonlyMap<number, KitItem>,
   links: readonly StockKitLink[],
   reservedCountsAsReady: boolean,
   checkedOutByItem?: ReadonlyMap<number, number>,
 ): KitRollup => {
   const root = itemsById.get(rootId);
   if (root === undefined) return EMPTY_KIT_ROLLUP;
-  const members = kitMembersOf(itemsById, links, checkedOutByItem)(rootId);
-  if (members instanceof KitQuantityOverflow) {
-    return { ...EMPTY_KIT_ROLLUP, readiness: OVERFLOW_READINESS };
-  }
+  const demand = kitPartsFor(links)(rootId);
+  const members = demand.map(({ id, all, required }) => ({
+    item: withOnHand(requiredMapValue(itemsById, id), checkedOutByItem),
+    quantity: all,
+    required,
+  }));
   const summary = summarizeStockCollection(
     [
       { ...root, quantity: UNIT_QUANTITY },
@@ -445,5 +313,10 @@ export const kitRollupFor = (
     links,
     "assembled",
   );
-  return kitRollupFrom(summary, readinessOf(members, reservedCountsAsReady));
+  return kitRollupFrom(
+    summary,
+    members.length === 0
+      ? NO_ACCESSORIES_READINESS
+      : readinessOf(members, reservedCountsAsReady),
+  );
 };

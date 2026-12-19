@@ -74,7 +74,7 @@ describeWithEnv("blackbox > stock allocations API", { db: true }, () => {
       cables,
       2,
     );
-    const hold = await placeHold(room.api, cables, "Crew", SAT);
+    const hold = await placeHold(room.api, cables, "Crew", SAT, 1);
     expect(
       allocationConflict(await room.transition(order, "check_out")),
     ).toMatchObject({

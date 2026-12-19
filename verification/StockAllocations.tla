@@ -18,10 +18,10 @@ EXTENDS Apalache, Integers, ModelRules, StockAllocationsData
 \* bins B2 and B3, and three dated order slots: slot 1 (Saturday, tracking two distinct
 \* bulk claim IDs), slot 2 (Saturday to Sunday), and slot 3 (Sunday).
 \* stockLocationWrites moves SHELF from SITE to DEPOT. Bin B2 keeps its ID.
-\* Observed: the bin path, movement count for the unit, receipt, allocation
+\* Observed: the bin path, movement count for the unit, move key state, allocation
 \* rows, activeHoldsQuery, hold history and item states on both sides of a call.
 \* loadStockAllocationLossImpact supplies the review and its affected orders.
-\* moveStockItem returns the original receipt and live path. stockCommandOutcome
+\* moveStockItem reports whether a keyed move replayed and the live item state. stockCommandOutcome
 \* reports the original action and live status for reviewed reservations,
 \* transfers, and real approveStockPlan replays. No production guard sets the laws.
 \* Assumed: each transaction finishes before the next command starts.
@@ -29,8 +29,8 @@ EXTENDS Apalache, Integers, ModelRules, StockAllocationsData
 \* takes one unit. This is not evidence about locks, HTTP, or eventual progress.
 \* The rules describe possible states, not a fixed sequence. == defines a rule.
 VARIABLES
-  \* ul is the current bin ID. path is B2's live path. mr identifies the
-  \* stored receipt. pk marks whether the weekend plan has committed.
+  \* ul is the current bin ID. path is B2's live path. mk marks whether the
+  \* scanner move key has been recorded. pk marks whether the weekend plan has committed.
   \* reviewed is the reviewed reservation's current status.
   \* movements counts all history rows for the unit, not just keyed moves.
   \* uh, fh, wh and sh track the tent, Friday, weekend and Sunday holds.
@@ -38,7 +38,7 @@ VARIABLES
   \* peg and ps are the accessory assignment and item status. rows counts all
   \* allocation rows, including terminal ones. singles checks their quantities.
   \* loss records the last review, not an automatic refresh after a change.
-  \* @typeAlias: allocState = { us: Str, ul: Str, u1: Str, u2: Str, u3: Str, bs: Str, bq: Int, b1: Str, b1b: Str, b2: Str, b3: Str, ki: Str, ti: Str, mr: Str, pk: Str, path: Str, reviewed: Str, movements: Int, day: Str, uh: Str, fh: Str, wh: Str, sh: Str, held: Int, links: Bool, peg: Str, ps: Str, rows: Int, singles: Bool, loss: Str };
+  \* @typeAlias: allocState = { us: Str, ul: Str, u1: Str, u2: Str, u3: Str, bs: Str, bq: Int, b1: Str, b1b: Str, b2: Str, b3: Str, ki: Str, ti: Str, mk: Str, pk: Str, path: Str, reviewed: Str, movements: Int, day: Str, uh: Str, fh: Str, wh: Str, sh: Str, held: Int, links: Bool, peg: Str, ps: Str, rows: Int, singles: Bool, loss: Str };
   \* @type: $allocState;
   state,
   \* Model evidence, not a stored value. One failed check keeps it false.
@@ -52,7 +52,7 @@ SlotStates == {"none", "reserved", "checked_out"}
 KeyInitStates == {"none", "reserved"}
 TransferKeyStates == {"none", "reserved", "cancelled"}
 PlanKeyStates == {"none", "approved"}
-MoveReceipts == {"none", "b2_SITE/SHELF/B2_m0_p0_snot_movable"}
+MoveKeys == {"none", "b2"}
 BinPaths == {"SITE/SHELF/B2", "DEPOT/SHELF/B2"}
 Slots == {1, 2, 3}
 Items == {1, 2}
@@ -61,7 +61,7 @@ StateSpace ==
   [us : UnitStatuses, ul : UnitLocs, u1 : SlotStates, u2 : SlotStates, u3 : SlotStates,
    bs : BulkStatuses, bq : 0..2, b1 : SlotStates, b1b : SlotStates,
    b2 : SlotStates, b3 : SlotStates, ki : KeyInitStates, ti : TransferKeyStates,
-   mr : MoveReceipts, pk : PlanKeyStates, path : BinPaths,
+   mk : MoveKeys, pk : PlanKeyStates, path : BinPaths,
    reviewed : TransferKeyStates, movements : 1..32, day : {"2026-06-12", "2026-06-13", "2026-06-14"},
    uh : {"none", "open", "transferred"}, fh : {"none", "open", "expired"},
    wh : {"none", "open", "released"}, sh : {"none", "open", "transferred"},
@@ -69,10 +69,10 @@ StateSpace ==
    rows : 0..32, singles : BOOLEAN, loss : {"none", "unit:0", "bulk:0", "bulk:2"}]
 
 \* @type: (Str, Str, Str, Str, Str, Str, Int, Str, Str, Str, Str, Str, Str, Str, Str, Str, Str, Int, Str, Str, Str, Str, Str, Int, Bool, Str, Str, Int, Bool, Str) => $allocState;
-Snapshot(us, ul, s1, s2, s3, bs, bq, k1, k1b, k2, k3, ki, ti, mr, pk, path, reviewed, movements,
+Snapshot(us, ul, s1, s2, s3, bs, bq, k1, k1b, k2, k3, ki, ti, mk, pk, path, reviewed, movements,
          day, uh, fh, wh, sh, held, links, peg, ps, rows, singles, loss) ==
   [us |-> us, ul |-> ul, u1 |-> s1, u2 |-> s2, u3 |-> s3, bs |-> bs, bq |-> bq,
-   b1 |-> k1, b1b |-> k1b, b2 |-> k2, b3 |-> k3, ki |-> ki, ti |-> ti, mr |-> mr,
+   b1 |-> k1, b1b |-> k1b, b2 |-> k2, b3 |-> k3, ki |-> ki, ti |-> ti, mk |-> mk,
    pk |-> pk, path |-> path, reviewed |-> reviewed, movements |-> movements,
    day |-> day, uh |-> uh, fh |-> fh, wh |-> wh, sh |-> sh, held |-> held, links |-> links,
    peg |-> peg, ps |-> ps, rows |-> rows, singles |-> singles, loss |-> loss]
@@ -81,7 +81,7 @@ Snapshot(us, ul, s1, s2, s3, bs, bq, k1, k1b, k2, k3, ki, ti, mr, pk, path, revi
 Before(f) == Snapshot(f.beforeUnitStatus, f.beforeUnitLoc, f.beforeU1, f.beforeU2,
                       f.beforeU3, f.beforeBulkStatus, f.beforeBulkQty, f.beforeB1,
                       f.beforeB1b, f.beforeB2, f.beforeB3, f.beforeKeyInit,
-                      f.beforeTransferKey, f.beforeMoveReceipt, f.beforePlanKey,
+                      f.beforeTransferKey, f.beforeMoveKey, f.beforePlanKey,
                       f.beforeBinPath, f.beforeReviewed, f.beforeUnitMovements,
                       f.beforeDay, f.beforeUnitHold, f.beforeFridayHold, f.beforeWeekendHold,
                       f.beforeSundayHold, f.beforeHeld, f.beforeHoldLinks, f.beforePeg,
@@ -90,7 +90,7 @@ Before(f) == Snapshot(f.beforeUnitStatus, f.beforeUnitLoc, f.beforeU1, f.beforeU
 After(f) == Snapshot(f.afterUnitStatus, f.afterUnitLoc, f.afterU1, f.afterU2,
                      f.afterU3, f.afterBulkStatus, f.afterBulkQty, f.afterB1,
                      f.afterB1b, f.afterB2, f.afterB3, f.afterKeyInit,
-                     f.afterTransferKey, f.afterMoveReceipt, f.afterPlanKey,
+                     f.afterTransferKey, f.afterMoveKey, f.afterPlanKey,
                      f.afterBinPath, f.afterReviewed, f.afterUnitMovements,
                      f.afterDay, f.afterUnitHold, f.afterFridayHold, f.afterWeekendHold,
                      f.afterSundayHold, f.afterHeld, f.afterHoldLinks, f.afterPeg,
@@ -288,18 +288,10 @@ MaintVerdict(status, outCount, action) ==
 UnitMoveVerdict(s) ==
   IF s.us \notin {"available", "reserved"} THEN "not_movable" ELSE "written"
 
-\* The receipt must retain the old path and skipped peg. The live path
-\* must follow the shelf even before staff move the tent to another bin.
+\* A keyed retry reports the recorded move and never writes another movement.
 \* @type: ($allocState) => Str;
 MoveReplayVerdict(s) ==
-  IF s.mr = "none" THEN "not_movable"
-  ELSE IF s.ul = "b2" THEN
-         IF s.path = "DEPOT/SHELF/B2"
-         THEN "replayed_b2_SITE/SHELF/B2_m0_p0_snot_movable_now_DEPOT/SHELF/B2"
-         ELSE "replayed_b2_SITE/SHELF/B2_m0_p0_snot_movable_now_SITE/SHELF/B2"
-  ELSE IF s.ul = "b3"
-       THEN "replayed_b2_SITE/SHELF/B2_m0_p0_snot_movable_now_SITE/B3"
-  ELSE "replayed_b2_SITE/SHELF/B2_m0_p0_snot_movable_now_SITE"
+  IF s.mk = "none" THEN "not_movable" ELSE "replayed"
 
 \* Both Sunday claims lose coverage when stock falls from two to one.
 \* @type: ($allocState, Int) => Str;
@@ -348,13 +340,13 @@ UnitVerdict(s, f) ==
        [] f.action \in {"manualCheckout", "manualCheckIn"} ->
             UnitManualVerdict(s, f.action)
        [] f.action = "moveKey" ->
-            IF s.mr /= "none" THEN "idempotency_conflict"
+            IF s.mk /= "none" THEN "idempotency_conflict"
             ELSE UnitMoveVerdict(s)
        [] f.action = "moveLater" -> UnitMoveVerdict(s)
        [] f.action = "moveShelf" -> "written"
        [] f.action = "replayMove" -> MoveReplayVerdict(s)
        [] f.action = "replayMoveConflict" ->
-            IF s.mr /= "none" THEN "idempotency_conflict" ELSE "written"
+            IF s.mk /= "none" THEN "idempotency_conflict" ELSE "written"
        [] OTHER -> TerminalVerdict(cur, f.action)
 
 \* @type: ($allocState, $allocFactsFact) => Str;
@@ -494,7 +486,7 @@ Expected(s, f, verdict) ==
            nul == IF f.item = 1 /\ f.action = "moveKey" THEN "b2"
                   ELSE IF f.item = 1 /\ f.action = "moveLater" THEN "b3"
                   ELSE s.ul
-           nmr == IF f.action = "moveKey" THEN "b2_SITE/SHELF/B2_m0_p0_snot_movable" ELSE s.mr
+           nmk == IF f.action = "moveKey" THEN "b2" ELSE s.mk
            npk == IF f.action = "approvePlan" THEN "approved" ELSE s.pk
            newPath == IF f.action = "moveShelf" THEN "DEPOT/SHELF/B2" ELSE s.path
            newReview == NextKeyStatus(s.reviewed, f, "reserveReviewed")
@@ -518,7 +510,7 @@ Expected(s, f, verdict) ==
                    WrittenBulkStatus(s, f), nbq,
                    WrittenBulkSlot(s, f, 1), WrittenBulkB1b(s, f),
                    WrittenBulkSlot(s, f, 2), WrittenBulkSlot(s, f, 3),
-                   nki, nti, nmr, npk, newPath, newReview, WrittenMovements(s, f, nus, nul),
+                  nki, nti, nmk, npk, newPath, newReview, WrittenMovements(s, f, nus, nul),
                    day, uh, fh, wh, sh, held, TRUE, nti, ps, s.rows + AddedRows(f.action), TRUE, loss)
 
 \* The first history row records receipt of the unit at SITE.

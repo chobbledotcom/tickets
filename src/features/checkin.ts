@@ -37,8 +37,7 @@ import { getSearchParam } from "#routes/url.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { addDays } from "#shared/dates.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import { todayInTz } from "#shared/timezone.ts";
-import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
+import { todayDateInTz } from "#shared/timezone.ts";
 import { checkinAdminPage, checkinPublicPage } from "#templates/checkin.tsx";
 import { type Attendee, isDoorRole, isStaffRole } from "#types";
 
@@ -59,10 +58,7 @@ const decryptEntries = async (entries: TokenEntry[]): Promise<TokenEntry[]> => {
 };
 
 const agentRunSheetDates = (): string[] => {
-  const today = parseDateStringOrThrow(
-    todayInTz(settingsRead.timezone),
-    "the configured timezone's clock",
-  );
+  const today = todayDateInTz(settingsRead.timezone);
   return [today, addDays(today, 1)];
 };
 

@@ -1,5 +1,12 @@
-/** The edit save path directly: the role rule over submitted aggregates. The
- * route wiring has its own suite; this pins the role decision itself. */
+/**
+ * Direct unit and route-boundary tests for `listings-edit-save.ts` — the
+ * role-gated aggregate parser, multi-group overflow ordering, non-overflowing
+ * stay flash, and Edit-tab error rendering.
+ *
+ * Full end-to-end edit outcomes and switch notices sit in
+ * `listings-edit/edit.test.ts`, `changing-how-long-a-stay-lasts.feature`, and
+ * `switching-a-listing-to-booked-by-the-day.feature`.
+ */
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
@@ -10,14 +17,10 @@ import { tables } from "#db/select/tables.ts";
 import { update } from "#db/write.ts";
 import {
   earliestGroupCapOverflow,
-  handleListingEditSuccess,
   parseAggregatesForRole,
 } from "#routes/admin/listings-edit-save.ts";
-import { formDataToParams } from "#routes/csrf.ts";
-import type { FormParams } from "#shared/form-data.ts";
-import { activityMessages } from "#test-utils/activity-log.ts";
 import { parseFlashCookie } from "#test-utils/assertions/redirect.ts";
-import { expectIncludesAll, expectRedirect } from "#test-utils/assertions.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -26,22 +29,15 @@ import {
   createDailyTestListing,
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
+import { testFormParams } from "#test-utils/form-values.ts";
 import { adminMultipartPost } from "#test-utils/session.ts";
 import type { AdminSession } from "#types";
 
 const sessionOf = (adminLevel: "owner" | "editor"): AdminSession =>
   ({ adminLevel }) as AdminSession;
 
-/** An edit form's counters: both trigger-maintained fields always submit. */
-const formWithAggregates = (
-  bookedQuantity: string,
-  ticketsCount: string,
-): FormParams => {
-  const body = new FormData();
-  body.set("bookedQuantity", bookedQuantity);
-  body.set("ticketsCount", ticketsCount);
-  return formDataToParams(body);
-};
+const formWithAggregates = (bookedQuantity: string, ticketsCount: string) =>
+  testFormParams({ bookedQuantity, ticketsCount });
 
 describe("edit save path > aggregates by role", () => {
   it("an editor's crafted owner-level figures are ignored, never trusted", () => {
@@ -67,12 +63,10 @@ describe("edit save path > aggregates by role", () => {
 const DAY_1 = "2026-09-01";
 const DAY_2 = "2026-09-02";
 
-/** Caps the group at 10. createTestGroup's maxAttendees override does not
- * survive the create form, so the cap is set the way the edit path sets it. */
 const capGroup = (id: number) =>
   execute(update(tables.groups, { maxAttendees: 10 }).where({ id }));
 
-describeWithEnv("db > edit save path duration warnings", { db: true }, () => {
+describeWithEnv("db > edit save path", { db: true }, () => {
   it("warns with the earliest overflow day across every group", async () => {
     // The day-later group carries the smaller id, so iteration meets its
     // overflow first: the warning must still name the earliest day.
@@ -105,140 +99,35 @@ describeWithEnv("db > edit save path duration warnings", { db: true }, () => {
 
     expect(await earliestGroupCapOverflow(target.id)).toBe(DAY_1);
   });
-});
 
-type ListingOverrides = Parameters<typeof createTestListing>[0];
-
-/** A two-day stay with room for every booking these tests make. */
-const stay = (overrides: ListingOverrides) =>
-  createDailyTestListing({
-    durationDays: 2,
-    maxAttendees: 100,
-    maximumDaysAfter: 100,
-    name: "Retreat",
-    ...overrides,
-  });
-
-/** A one-day stay in the group, with six places booked on the date. */
-const bookedStay = async (
-  group: { id: number },
-  name: string,
-  date: string,
-) => {
-  const listing = await stay({ durationDays: 1, groupId: group.id, name });
-  await bookAttendee(listing, { date, quantity: 6 });
-  return listing;
-};
-
-const saveEdit = (
-  listing: { id: number },
-  values: ReturnType<typeof buildUpdateListingForm>,
-) => adminMultipartPost(`/admin/listing/${listing.id}/edit`, values);
-
-describeWithEnv("db > edit save path outcomes", { db: true }, () => {
-  for (const [label, create, updates] of [
-    [
-      "a listing that is not daily",
-      () => createTestListing({ name: "Plain" }),
-      { durationDays: 3 },
-    ],
-    [
-      "a visitor-chosen stay",
-      () =>
-        stay({
-          customisableDays: true,
-          dayPrices: { 1: 1000, 2: 1800 },
-          name: "Chosen",
-        }),
-      { durationDays: 5 },
-    ],
-    [
-      "a stay of the same length",
-      () => stay({ name: "Same" }),
-      { maxAttendees: 90 },
-    ],
-  ] as const) {
-    it(`says only that the listing was updated for ${label}`, async () => {
-      const listing = await create();
-
-      const { response } = await saveEdit(
-        listing,
-        buildUpdateListingForm(updates, listing),
-      );
-
-      expect(parseFlashCookie(response).success).toBe("Listing updated");
-      expect(expectRedirect(response)).toMatch(
-        new RegExp(`^/admin/listing/${listing.id}\\b`),
-      );
+  it("adds no warning to the flash when a longer stay fits every group", async () => {
+    const listing = await createDailyTestListing({
+      durationDays: 2,
+      maxAttendees: 100,
+      maximumDaysAfter: 100,
+      name: "Retreat",
     });
-  }
 
-  it("logs a longer stay and adds no warning when every group fits", async () => {
-    const listing = await stay({});
-
-    const { response } = await saveEdit(
-      listing,
+    const { response } = await adminMultipartPost(
+      `/admin/listing/${listing.id}/edit`,
       buildUpdateListingForm({ durationDays: 4 }, listing),
     );
 
     expect(parseFlashCookie(response).success).toBe("Listing updated");
-    expect(await activityMessages()).toContain(
-      "Listing 'Retreat' duration changed to 4 day(s)",
-    );
-    expect(
-      (await activityMessages()).filter((one) => one.includes("overflow")),
-    ).toEqual([]);
-  });
-
-  it("warns and logs when a longer stay overflows a group", async () => {
-    const group = await createTestGroup({ maxAttendees: 0, name: "Shared" });
-    const stretched = await bookedStay(group, "Stretched", DAY_1);
-    await bookedStay(group, "Neighbour", DAY_2);
-    await capGroup(group.id);
-
-    const { response } = await saveEdit(stretched, {
-      ...buildUpdateListingForm({ durationDays: 3 }, stretched),
-      groupIds: String(group.id),
-    });
-
-    expect(parseFlashCookie(response).success).toBe(
-      `Listing updated Warning: group capacity exceeded on ${DAY_2}`,
-    );
-    const messages = await activityMessages();
-    expect(messages).toContain(
-      "Listing 'Stretched' duration changed to 3 day(s)",
-    );
-    expect(messages).toContain(
-      `Duration change caused group capacity overflow on ${DAY_2}`,
-    );
-  });
-
-  it("names the bookings that a confirmed switch moved", async () => {
-    const listing = await createTestListing({ name: "Switched" });
-
-    const response = await handleListingEditSuccess(
-      listing,
-      listing,
-      null,
-      new FormData(),
-      listing.id,
-      { count: 2, date: DAY_1 },
-    );
-
-    expect(parseFlashCookie(response).success).toBe(
-      "Listing updated — 2 bookings were given 2026-09-01.",
-    );
   });
 
   it("re-opens the Edit tab with the submitted groups when refused", async () => {
     const listing = await createTestListing({ name: "Refused" });
     const group = await createTestGroup({ name: "Chosen" });
 
-    const { response } = await saveEdit(listing, {
-      ...buildUpdateListingForm({}, listing),
-      groupIds: String(group.id),
-      name: "",
-    });
+    const { response } = await adminMultipartPost(
+      `/admin/listing/${listing.id}/edit`,
+      {
+        ...buildUpdateListingForm({}, listing),
+        groupIds: String(group.id),
+        name: "",
+      },
+    );
 
     expect(response.status).toBe(400);
     expectIncludesAll(await response.text(), [

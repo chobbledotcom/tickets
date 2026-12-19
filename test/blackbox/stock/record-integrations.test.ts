@@ -15,7 +15,9 @@ import { addItem, itemBody, stockRoom } from "#test/blackbox/stock/items.ts";
 import { moveLocation } from "#test/blackbox/stock/locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { rawDbClient, runWrite } from "#test-utils/raw-db.ts";
+import { createTestScannerSession } from "#test-utils/role-sessions.ts";
 import {
+  createTestAgentSession,
   createTestEditorSession,
   createTestManagerSession,
 } from "#test-utils/session.ts";
@@ -42,6 +44,36 @@ describeWithEnv(
   "blackbox > stock record integrations",
   { db: true, storage: "local" },
   () => {
+    it("lets only warehouse staff follow a location count to its stock and labels", async () => {
+      const room = await stockRoom();
+      const item = await addItem(room.api, itemBody(room));
+      const location = `/admin/stock/locations/${room.bin.id}`;
+      const query = `?location_id=${room.bin.id}&quantity=on_hand`;
+      const stock = `/admin/stock/items${query}`;
+      const labels = `/admin/stock/labels${query}`;
+      for (const staff of [room.app, await managerApp()]) {
+        expect((await staff.get(location)).html).toContain(
+          `href="${stock.replaceAll("&", "&amp;")}">1</a>`,
+        );
+        expect((await staff.get(stock)).html).toContain(`<td>${item.sku}</td>`);
+        expect((await staff.get(labels)).html).toContain(item.sku);
+      }
+      for (const other of [
+        await editorApp(),
+        createApp(inProcess, (await createTestAgentSession()).cookie),
+        createApp(inProcess, (await createTestScannerSession()).cookie),
+      ]) {
+        for (const path of [
+          location,
+          stock,
+          labels,
+          `/admin/stock/items/${item.id}`,
+        ]) {
+          expect((await other.get(path)).status).toBe(403);
+        }
+      }
+    });
+
     describe("notes on stock items and locations", () => {
       it("lets staff add notes, hides delete from managers, lets owner delete, and prunes notes on record delete", async () => {
         const room = await stockRoom();

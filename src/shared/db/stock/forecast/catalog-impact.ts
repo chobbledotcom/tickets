@@ -1,7 +1,7 @@
 /** Transactional impact check for pool, kit, and listing-link edits against
  *  active customer bookings. */
 
-import { decryptAttendeeNames } from "#db/attendees/queries.ts";
+import { attendeeNames } from "#db/attendees/queries.ts";
 import { sealedContactsOf } from "#db/attendees/reads.ts";
 import type { TxScope } from "#db/client.ts";
 import { readBatchOn, readRowsPrimary } from "#db/read.ts";
@@ -109,7 +109,7 @@ export const hydrateImpactAttendeeNames = async (
 ): Promise<CatalogEditImpact> => {
   const ids = unique(impact.affected.map((entry) => entry.attendeeId));
   const contacts = await readRowsPrimary(sealedContactsOf(ids));
-  const names = await decryptAttendeeNames(contacts, await privateKey());
+  const names = await attendeeNames(contacts, await privateKey());
   return {
     ...impact,
     affected: impact.affected.map((entry) => ({

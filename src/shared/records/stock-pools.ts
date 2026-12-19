@@ -1,6 +1,6 @@
-/** The stock pool record: shared declaration and refusal messages across admin
- *  pages and the JSON API. */
+/** The pages and the API share each write and its activity line. */
 
+import { withTransaction } from "#db/client.ts";
 import {
   deleteStockPool,
   getStockPool,
@@ -12,8 +12,8 @@ import {
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { stockRefusals } from "#shared/records/stock-refusals.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
-import type { RecordShapeOf } from "#shared/rest/record.ts";
-import { sharedResultWrites } from "#shared/rest/record-command.ts";
+import type { DeleteVerdict, RecordShapeOf } from "#shared/rest/record.ts";
+import { refusalVerdict, resultWrites } from "#shared/rest/record-command.ts";
 import type { StockPoolFieldsInput } from "#shared/stock/fields.ts";
 import {
   STOCK_POOL_FAILURE_STATUS,
@@ -22,10 +22,7 @@ import {
 import { STOCK_POOL_ACTIVITY_NAME } from "#shared/stock/primitives.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 
-const stockPoolRefusals = stockRefusals(
-  "stock.pool.error",
-  STOCK_POOL_FAILURE_STATUS,
-);
+const refusals = stockRefusals("stock.pool.error", STOCK_POOL_FAILURE_STATUS);
 
 /** Refusal messages and HTTP statuses for stock pool listing link writes. */
 export const stockPoolListingRefusals = stockRefusals(
@@ -47,10 +44,25 @@ export const stockPoolRecord = defineNamedRowRecord<
   fields: STOCK_SYSTEM.fields.pool,
   getAll: getStockPoolListRows,
   load: getStockPool,
-  nameLabel: "common.name",
+  nameLabel: "stock.pool.delete.confirm_label",
   surface: "stockPools",
-  write: sharedResultWrites(stockPoolRefusals)(
-    stockPoolWrites,
-    deleteStockPool,
-  ),
+  write: resultWrites<
+    StockPool,
+    StockPoolFieldsInput,
+    keyof typeof STOCK_POOL_FAILURE_STATUS,
+    DeleteVerdict
+  >({
+    ...refusals,
+    ...stockPoolWrites,
+    remove:
+      ({ log }) =>
+      (id, input) =>
+        withTransaction<DeleteVerdict>(async (tx) => {
+          const removed = await deleteStockPool(tx, id, input);
+          if (!removed.ok) return refusalVerdict(refusals, removed.error);
+          await log(removed.value, "deleted", tx);
+          return { kind: "deleted" };
+        }),
+    transaction: "shared",
+  }),
 });

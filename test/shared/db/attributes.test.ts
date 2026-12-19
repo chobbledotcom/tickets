@@ -9,7 +9,7 @@ import { it } from "@std/testing/bdd";
 import {
   ATTRIBUTE_OPTION_LINKS,
   deleteAttribute,
-  getSelectedAttributesForListings,
+  getSelectedAttributesForTargets,
   listingAttributeOptions,
   splitOptionIds,
 } from "#db/attributes.ts";
@@ -50,7 +50,7 @@ describeWithEnv("db > attributes", { db: true }, () => {
     // A stock_item link sharing morning.id must not leak into listing results.
     await ATTRIBUTE_OPTION_LINKS.stock_item.setIds(morning.id, [volts.id]);
 
-    const byListing = await getSelectedAttributesForListings([
+    const byListing = await getSelectedAttributesForTargets("listing", [
       morning.id,
       evening.id,
       morning.id,
@@ -71,7 +71,9 @@ describeWithEnv("db > attributes", { db: true }, () => {
       ]),
     ).toEqual([["Difficulty", ["Easy", "Hard"]]]);
     expect(byListing.has(999_999)).toBe(false);
-    expect(await getSelectedAttributesForListings([])).toEqual(new Map());
+    expect(await getSelectedAttributesForTargets("listing", [])).toEqual(
+      new Map(),
+    );
   });
 
   it("splits the submitted option ids by whether a target kind can select them", async () => {

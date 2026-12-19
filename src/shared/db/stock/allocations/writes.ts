@@ -1,6 +1,7 @@
 /** Reserve or check out the root item and its required kit in one transaction. */
 
 import { logActivity } from "#db/activity-log.ts";
+import { customerBookingRows } from "#db/attendees/booking-lines.ts";
 import { type TxScope, withTransaction } from "#db/client.ts";
 import { equalIf } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -11,7 +12,6 @@ import { createAllocationsOn } from "#db/stock/allocations/create.ts";
 import {
   allocationsByKeyGlobOn,
   customerBookingFields,
-  customerBookingRows,
   type LiveAllocationItem,
   readAllocationLiveStateOn,
 } from "#db/stock/allocations/guards.ts";

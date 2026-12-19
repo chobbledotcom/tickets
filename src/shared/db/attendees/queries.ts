@@ -14,6 +14,7 @@ import {
   type AttendeeField,
   type AttendeeKindFilter,
   type AttendeeRowFor,
+  attendeeBatchStatement,
   bookingRow,
   type GetAttendeesQuery,
   getAttendees,
@@ -22,6 +23,7 @@ import {
   refundedRowOf,
 } from "#db/attendees/select.ts";
 import { queryOne } from "#db/client.ts";
+import { pageRows, projectPageRows } from "#db/fill-together.ts";
 import { columnFrom } from "#db/query.ts";
 import { readExists, readRows } from "#db/read.ts";
 import { records } from "#db/record-table.ts";
@@ -123,19 +125,19 @@ export const getAttendeeBookingRowsRaw = (
  * whole table. The outer LEFT JOIN returns every booking line for those
  * attendees, so grouped dashboard rows carry each attendee's full listings.
  */
-export const getNewestAttendeesRaw = (
-  limit: number,
-): Promise<BrowsingAttendee[]> =>
-  getAttendees({
-    fields: BROWSING_FIELDS,
-    join: "left",
-    order: "id_desc",
-    where: {
-      attendeeIdsSubquery: sql`SELECT newest.id FROM attendees AS newest
+export const newestAttendeesPart = (limit: number) =>
+  pageRows(
+    attendeeBatchStatement({
+      fields: BROWSING_FIELDS,
+      join: "left",
+      order: "id_desc",
+      where: {
+        attendeeIdsSubquery: sql`SELECT newest.id FROM attendees AS newest
            WHERE newest.kind = ${sqlLiteral(ATTENDEE_KIND)}
            ORDER BY newest.id DESC LIMIT ${limit}`,
-    },
-  });
+      },
+    }),
+  );
 
 /**
  * Attendees per page in the admin attendees browser. Fixed here so the
@@ -351,19 +353,7 @@ export const getAttendeesByIds = (
     }),
   );
 
-/**
- * Bounded id → name lookup for the given attendees. Decrypts only the name
- * from each PII blob with the owner private key (no booking join, one row per
- * attendee). Empty ids ⇒ empty map. Used for link labels in the activity log.
- * A deleted attendee's id has no entry.
- */
-export const getAttendeeNamesByIds = async (
-  ids: number[],
-  privateKey: CryptoKey,
-): Promise<Map<number, string>> =>
-  decryptAttendeeNames(await readRows(sealedContactsOf(ids)), privateKey);
-
-export const decryptAttendeeNames = async (
+export const attendeeNames = async (
   rows: { id: number; piiBlob: string }[],
   privateKey: CryptoKey,
 ): Promise<Map<number, string>> =>
@@ -379,13 +369,27 @@ export const decryptAttendeeNames = async (
     )(rows),
   );
 
-/** Bounded id → kind lookup for attendee-linked admin surfaces. Empty ids ⇒
- * empty map. Unknown/deleted ids are omitted. */
-export const getAttendeeKindsByIds = async (
+export const getAttendeeNamesByIds = async (
   ids: number[],
+  privateKey: CryptoKey,
 ): Promise<Map<number, string>> =>
-  fieldById("kind")(
-    await readRows(records.attendees.byId(ids).pick("id", "kind")),
+  attendeeNames(await readRows(sealedContactsOf(ids)), privateKey);
+
+/** The name and the link target must come from the same row. */
+export const attendeeLinksPart = (
+  ids: number[],
+  key: () => Promise<CryptoKey>,
+) =>
+  projectPageRows(
+    ids.length
+      ? records.attendees.byId(ids).pick("id", "kind", "piiBlob")
+      : null,
+    async (rows) => ({
+      kinds: fieldById("kind")(rows),
+      names: rows.length
+        ? await attendeeNames(rows, await key())
+        : new Map<number, string>(),
+    }),
   );
 
 /**

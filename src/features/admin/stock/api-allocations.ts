@@ -224,7 +224,10 @@ const handleTransitionAllocation: RouteHandlerFn = apiRowBodyRoute(
       command.event === "mark_lost"
         ? {
             event: command.event,
-            expectedPreviewToken: command.preview_token,
+            expectedPreviewToken: requireValue(
+              command.preview_token,
+              "mark_lost needs a preview_token",
+            ),
             targets: [target],
           }
         : { event: command.event, targets: [{ ...target, ...destination }] },

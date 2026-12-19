@@ -71,12 +71,16 @@ export type RequestStore = {
    * seeding (src/shared/config.ts). Unset until the request seeds it, so
    * reads fall back instead of carrying another request's domain. */
   effectiveDomain?: string;
+  /** Only the first settings read can supply the page revision. */
+  publicPageOpening?: "pending" | { revision: string | null };
+  /** Publish only after the final revision check accepts this response. */
+  saveVerifiedPageRead?: (deadline: number) => void;
   /** The clock and first time limit of a cacheable anonymous page. */
   publicPageClock?: PublicPageClock;
   /** The page content's id→image-URL table, merged in by the page's markdown
    * loaders (src/shared/db/images.ts) and read by renderMarkdown's default.
    * Unset until one writes it, so reads resolve no img#N reference. */
-  pageImageUrls?: Map<number, string>;
+  pageImageUrls?: ReadonlyMap<number, string>;
   /** Extra CSP `frame-src` origins collected from rendered `[embed:...]`
    * shortcodes on the current response. */
   embedFrameOrigins?: readonly string[];
@@ -269,6 +273,12 @@ export const getRequestEffectiveDomain = (): string | undefined => {
  *  renderers to pick up. */
 export const setRequestEffectiveDomain = (domain: string): void =>
   writeRequestField("effectiveDomain", domain);
+
+/** Private requests and pages without a safe opening read have no revision. */
+export const openingRevisionOrNull = (): string | null => {
+  const opening = currentRequestStore()?.publicPageOpening;
+  return opening === "pending" ? null : (opening?.revision ?? null);
+};
 
 /** The shared empty table reads get before a loader writes. */
 const noPageImageUrls: ReadonlyMap<number, string> = new Map();

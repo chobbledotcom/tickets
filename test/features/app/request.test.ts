@@ -257,6 +257,46 @@ describeWithEnv("request pipeline", { db: true }, () => {
     expect(errors.contains("E_CDN_REQUEST")).toBe(true);
   });
 
+  for (const table of ["group_listings", "modifiers", "image_uses"]) {
+    it(`retries the booking page after a busy read of ${table}`, async () => {
+      await enablePublicSite();
+      const listing = await createTestListing({ name: "Live concert" });
+      const path = `/ticket/${listing.slug}`;
+      const db = getDb();
+      const batch = db.batch.bind(db);
+      {
+        using _busy = stub(db, "batch", (statements, mode) => {
+          if (statements.some(({ sql }) => sql.includes(table))) {
+            throw new DatabaseBusyError();
+          }
+          return batch(statements, mode);
+        });
+        const failed = await handleRequest(mockRequest(path));
+        expect(failed.status).toBe(503);
+        expect(failed.headers.get("cache-control")).toBe("private, no-store");
+      }
+      const retried = await handleRequest(mockRequest(path));
+      expect(retried.status).toBe(200);
+      expectIncludesAll(await retried.text(), [
+        "Live concert",
+        `action="${path}"`,
+      ]);
+    });
+  }
+
+  it("does not validate a page if the primary revision read fails", async () => {
+    await enablePublicSite();
+    const before = await handleRequest(mockRequest("/"));
+    const headers = { "if-none-match": getHeader(before, "etag") };
+    using _busy = stub(getDb(), "batch", () => {
+      throw new DatabaseBusyError();
+    });
+    const response = await handleRequest(mockRequest("/", { headers }));
+    expect(response.status).toBe(503);
+    expect(response.headers.get("etag")).toBeNull();
+    expect(getHeader(response, "cache-control")).toBe("private, no-store");
+  });
+
   it("keeps the public page theme when a later listing read fails", async () => {
     await enablePublicSite();
     await getDb().batch([
@@ -278,12 +318,12 @@ describeWithEnv("request pipeline", { db: true }, () => {
     ]);
   });
 
-  for (const [path, method, operation] of [
-    ["/ticket/anything", "HEAD", "execute"],
-    ["/", "GET", "batch"],
+  for (const [path, method] of [
+    ["/ticket/anything", "HEAD"],
+    ["/", "GET"],
   ] as const) {
     it(`turns a busy database error on ${method} ${path} into the retry page`, async () => {
-      using _read = stub(getDb(), operation, () => {
+      using _read = stub(getDb(), "execute", () => {
         throw new DatabaseBusyError();
       });
       const response = await handleRequest(mockRequest(path, { method }));

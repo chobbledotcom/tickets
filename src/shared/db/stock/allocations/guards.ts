@@ -6,7 +6,6 @@ import {
   bookingRowDelete,
   repointMergedBookingRows,
 } from "#db/attendees/booking-rows.ts";
-import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import { resultRows, type TxScope } from "#db/client.ts";
 import { readBatchOn } from "#db/read.ts";
 import { records } from "#db/record-table.ts";
@@ -33,7 +32,7 @@ import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { activeAllocation } from "#db/stock/allocations/on-hand.ts";
-import { activeHoldsQuery } from "#db/stock/hold-reads.ts";
+import { activeHoldRowsQuery } from "#db/stock/hold-reads.ts";
 import { firstRowOn } from "#db/stock/tx-writes.ts";
 import { deleteFrom } from "#db/write.ts";
 import { byId } from "#fp";
@@ -201,11 +200,6 @@ export const bookingLineBaseSelect = (
   listingDate: line.listing.date,
   listingName: line.listing.name,
 });
-
-export const customerBookingRows = () =>
-  from(tables.listing_attendees, { attendee: {}, listing: {} }).where((line) =>
-    equal(line.attendee.kind, ATTENDEE_KIND),
-  );
 
 export const customerBookingFields = (
   line: Parameters<typeof bookingLineBaseSelect>[0],
@@ -383,7 +377,7 @@ export const readAllocationLiveStateOn = async (
   const [itemRows, activeRows, holds] = await readBatchOn(tx, [
     allocationItemsQuery(itemIds),
     activeAllocationsWithWindowsQuery(itemIds, bounds),
-    activeHoldsQuery(today, itemIds),
+    activeHoldRowsQuery(today, itemIds),
   ]);
   return {
     activeByItem: groupAllocationsByItem(activeRows, timezone),

@@ -3,55 +3,79 @@
 import * as v from "valibot";
 import { camelCaseKeys } from "#shared/column-names.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
+import { textField } from "#shared/rest/api-body-fields.ts";
 import { StockHoldOutcomeSchema } from "#shared/stock/holds.ts";
 import {
   IdempotencyKeySchema,
+  MAX_STOCK_QUANTITY,
   NonNegativeWholeNumber,
   PositiveWholeNumber,
-  StockQuantitySchema,
 } from "#shared/stock/primitives.ts";
 import { RevisionSchema } from "#shared/stock/revision.ts";
 import {
   IsoDateSchema,
+  isIsoDate,
   parseDateStringOrThrow,
 } from "#shared/validation/date-string.ts";
-import { PositiveIntSchema } from "#shared/validation/number.ts";
+import {
+  PositiveIntSchema,
+  positiveIntegerSchema,
+} from "#shared/validation/number.ts";
 import {
   NonEmptyTextSchema,
   RequiredTextSchema,
 } from "#shared/validation/string.ts";
 
+/** The first free day must still fit in YYYY-MM-DD. */
 export const LAST_HOLD_DAY = "9999-12-30";
-
-const holdDetails = {
-  held_for: RequiredTextSchema,
-  last_day: v.pipe(IsoDateSchema, v.maxValue(LAST_HOLD_DAY)),
-  quantity: StockQuantitySchema,
-};
-
-const commandDay = v.pipe(
-  holdDetails.last_day,
-  v.transform((day) => parseDateStringOrThrow(day, "last_day")),
-);
 
 export const ReleaseStockHoldBodySchema = v.strictObject({
   revision: RevisionSchema,
-  stock_item_id: PositiveWholeNumber,
+  stock_item_id: positiveIntegerSchema(
+    "stock_item_id must be a positive whole number",
+  ),
 });
 
-export const CreateStockHoldBodySchema = v.strictObject({
+const holdDetails = {
+  held_for: v.pipe(
+    textField("held_for").create,
+    v.maxLength(
+      MAX_INPUT_LENGTH,
+      `held_for must be ${MAX_INPUT_LENGTH} characters or fewer`,
+    ),
+  ),
+  last_day: v.pipe(
+    v.string("last_day is required"),
+    v.check(isIsoDate, "last_day has an invalid value"),
+    v.maxValue(LAST_HOLD_DAY, `last_day must be ${LAST_HOLD_DAY} or earlier`),
+  ),
+  quantity: v.pipe(
+    positiveIntegerSchema("quantity must be a positive whole number"),
+    v.maxValue(
+      MAX_STOCK_QUANTITY,
+      `quantity must be ${MAX_STOCK_QUANTITY} or less`,
+    ),
+  ),
+};
+
+const details = {
   ...ReleaseStockHoldBodySchema.entries,
   ...holdDetails,
+};
+
+export const CreateStockHoldBodySchema = v.strictObject({
+  ...details,
   idempotency_key: IdempotencyKeySchema,
 });
 
 export const StockHoldRowSchema = v.object({
-  ...ReleaseStockHoldBodySchema.entries,
-  ...holdDetails,
+  ...details,
   allocation_id: v.nullable(PositiveWholeNumber),
   first_day: IsoDateSchema,
   id: PositiveWholeNumber,
   outcome: StockHoldOutcomeSchema,
+  quantity: PositiveWholeNumber,
 });
 
 export const StockHoldConflictSchema = v.variant("code", [
@@ -64,6 +88,7 @@ export const StockHoldConflictSchema = v.variant("code", [
   v.object({
     code: v.picklist([
       "hold_invalid",
+      "hold_missing",
       "idempotency_conflict",
       "item_missing",
       "stale",
@@ -73,16 +98,26 @@ export const StockHoldConflictSchema = v.variant("code", [
   }),
 ]);
 
+const commandDay = v.pipe(
+  holdDetails.last_day,
+  v.transform((day) => parseDateStringOrThrow(day, "last_day")),
+);
+
 const holdForm = {
   csrfToken: v.optional(v.string()),
   revision: PositiveIntSchema,
 };
 
+const formQuantity = v.pipe(PositiveIntSchema, holdDetails.quantity);
+
 const reviewFields = {
   ...holdForm,
-  ...camelCaseKeys(holdDetails),
+  ...camelCaseKeys({
+    held_for: RequiredTextSchema,
+    last_day: holdDetails.last_day,
+    quantity: formQuantity,
+  }),
   lastDay: commandDay,
-  quantity: v.pipe(PositiveIntSchema, StockQuantitySchema),
 };
 
 const createForm = v.variant("intent", [

@@ -1,6 +1,6 @@
 /** Warehouse stock and customer demand for the selected days. */
 
-import { decryptAttendeeNames } from "#db/attendees/queries.ts";
+import { attendeeNames } from "#db/attendees/queries.ts";
 import { sealedContactsOf } from "#db/attendees/reads.ts";
 import { resultRows, type TxScope, withReadSnapshot } from "#db/client.ts";
 import { readBatchOn } from "#db/read.ts";
@@ -31,7 +31,7 @@ import {
   stockCatalogLinkReads,
   toStockBooking,
 } from "#db/stock/forecast/catalog-reads.ts";
-import { activeHoldsQuery } from "#db/stock/hold-reads.ts";
+import { activeHoldRowsQuery } from "#db/stock/hold-reads.ts";
 import {
   fieldById,
   iterateUntilAsync,
@@ -272,7 +272,7 @@ export const readForecastSnapshotOn = async (
       "stockItemId",
     ),
     stockLinkedStandardListings(),
-    activeHoldsQuery(input.today),
+    activeHoldRowsQuery(input.today),
   ]);
   const timezone = settingsRead.timezone;
   const display =
@@ -433,10 +433,7 @@ export const loadStockForecastData = async (
   const result = await withReadSnapshot((tx) => forecastOn(tx, input));
   if (result.ready === false) return result.forecast;
   if (result.ready === "empty") return result.loaded;
-  const names = await decryptAttendeeNames(
-    result.contacts,
-    await input.privateKey(),
-  );
+  const names = await attendeeNames(result.contacts, await input.privateKey());
   const forecast = hydrateForecastNames(
     result.forecast,
     names,

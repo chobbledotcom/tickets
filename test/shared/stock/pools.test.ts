@@ -2,81 +2,45 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import {
-  groupItemsByPool,
-  poolSupplyCounts,
-  STOCK_POOL_FAILURE_STATUS,
-  STOCK_POOL_LISTING_FAILURE_STATUS,
-  StockPoolListingRowSchema,
-  StockPoolRowSchema,
-} from "#shared/stock/pools.ts";
-import { stockDemandItem } from "#test-utils/stock-fixtures.ts";
+  type StockItemStatus,
+  StockItemStatusSchema,
+} from "#shared/stock/machines.ts";
+import { poolSupplyCounts, StockPoolRowSchema } from "#shared/stock/pools.ts";
 
-describe("stock pool rules", () => {
-  it("maps each pool and pool-listing failure to its HTTP status", () => {
-    expect(STOCK_POOL_FAILURE_STATUS).toEqual({
-      name_taken: 400,
-      notFound: 404,
-      pool_in_use: 409,
-    });
-    expect(STOCK_POOL_LISTING_FAILURE_STATUS).toEqual({
-      listing_already_attached: 409,
-      listing_missing: 400,
-      notFound: 404,
-    });
-  });
-
-  it("requires a positive quantity on each pool link", () => {
-    const pool = { id: 3, name: "3m Bell Tent" };
-    const link = { listing_id: 7, pool_id: 3, quantity_required: 2 };
+describe("stock pool supply", () => {
+  it("requires an id of at least one and a name", () => {
+    const pool = { id: 1, name: "Bell tents" };
     expect(v.parse(StockPoolRowSchema, pool)).toEqual(pool);
-    expect(v.parse(StockPoolListingRowSchema, link)).toEqual(link);
-    const quantity = StockPoolListingRowSchema.entries.quantity_required;
-    expect(v.is(quantity, 0)).toBe(false);
+    expect(v.is(StockPoolRowSchema, { ...pool, id: 0 })).toBe(false);
+    expect(v.is(StockPoolRowSchema, { id: 2 })).toBe(false);
   });
 
-  it("groups items by pool including standalone items and counts live supply", () => {
-    const items = [
-      stockDemandItem(1, { poolId: 2, quantity: 3, trackingMode: "bulk" }),
-      stockDemandItem(2, { poolId: 2, status: "reserved" }),
-      stockDemandItem(3, { poolId: 2, status: "checked_out" }),
-      stockDemandItem(4, {
-        poolId: 2,
-        quantity: 4,
-        status: "maintenance",
-        trackingMode: "bulk",
-      }),
-      stockDemandItem(5, {
-        poolId: 2,
-        quantity: 2,
-        status: "damaged",
-        trackingMode: "bulk",
-      }),
-      stockDemandItem(6, {
-        poolId: 2,
-        quantity: 5,
-        status: "retired",
-        trackingMode: "bulk",
-      }),
-      stockDemandItem(7, { status: "missing" }),
-      stockDemandItem(8, {
-        poolId: 2,
-        quantity: 2,
-        status: "reserved",
-        trackingMode: "bulk",
-      }),
-    ];
-    const grouped = groupItemsByPool(items);
-    expect(grouped.get(2)?.map((item) => item.id)).toEqual([
-      1, 2, 3, 4, 5, 6, 8,
-    ]);
-    expect(grouped.get(null)?.map((item) => item.id)).toEqual([7]);
-    expect(poolSupplyCounts(grouped.get(2) ?? [])).toEqual({
-      outOfServiceCount: 8,
-      usableCount: 5,
+  const counts = {
+    available: [1, 0, 5, 0],
+    checked_out: [1, 0, 0, 5],
+    damaged: [0, 1, 0, 5],
+    in_transit: [0, 1, 0, 5],
+    maintenance: [0, 1, 0, 5],
+    missing: [0, 1, 0, 5],
+    reserved: [1, 0, 0, 5],
+    retired: [0, 0, 0, 0],
+  } satisfies Record<StockItemStatus, [number, number, number, number]>;
+
+  for (const status of StockItemStatusSchema.options) {
+    it(`counts usable and out of service stock for ${status} units and batches`, () => {
+      const item = { status };
+      const unit = poolSupplyCounts([
+        { ...item, quantity: 1, trackingMode: "unit" },
+      ]);
+      const batch = poolSupplyCounts([
+        { ...item, quantity: 5, trackingMode: "bulk" },
+      ]);
+      expect([
+        unit.usableCount,
+        unit.outOfServiceCount,
+        batch.usableCount,
+        batch.outOfServiceCount,
+      ]).toEqual(counts[status]);
     });
-    expect(poolSupplyCounts(grouped.get(null) ?? [])).toEqual({
-      outOfServiceCount: 1,
-      usableCount: 0,
-    });
-  });
+  }
 });

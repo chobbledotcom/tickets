@@ -7,10 +7,17 @@
 
 import type { BuiltSite } from "#db/built-sites/types.ts";
 import { builtSites, requireBuiltSiteByIdPrimary } from "#db/built-sites.ts";
-import { execute, queryAll, withTransaction } from "#db/client.ts";
+import { execute, withTransaction } from "#db/client.ts";
+import { projectPageRows } from "#db/fill-together.ts";
 import { type Expr, equal, plus, valued } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
-import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  sqlList,
+  typedSql,
+} from "#db/sql.ts";
 import { update } from "#db/write.ts";
 import { mapMapValues } from "#shared/fp-records.ts";
 import { firstOf } from "#shared/required-value.ts";
@@ -31,11 +38,10 @@ type BuyerPlanRead<Result> = (
   listingIds: readonly number[],
 ) => Result;
 
-/** A read over a list of buyers on their plan listings. */
-export type BuyersPlanRead<Result> = (
-  attendeeIds: readonly number[],
-  listingIds: readonly number[],
-) => Promise<Result>;
+type SiteAssignment = {
+  assigned_attendee_id: number;
+  assigned_listing_id: number;
+};
 
 /** A statement scoped to one buyer's plan listings. */
 export type BuyerPlanStatement = BuyerPlanRead<SqlStatement>;
@@ -57,29 +63,34 @@ export const hasAssignedBuiltSite: BuyerPlanRead<Promise<boolean>> = async (
   return (await execute(exists)).rows.length > 0;
 };
 
-/** The plan listings that each buyer holds a site for, in one read for the
- * whole list. A buyer with no site is absent. Pair the result with each
- * buyer's own plan listings: the read takes every listed buyer on every
- * listed listing. */
-export const assignedSiteListings: BuyersPlanRead<
-  Map<number, Set<number>>
-> = async (attendeeIds, listingIds) => {
-  const rows =
-    attendeeIds.length > 0 && listingIds.length > 0
-      ? await queryAll<{
-          assigned_attendee_id: number;
-          assigned_listing_id: number;
-        }>(
-          sql`SELECT assigned_attendee_id, assigned_listing_id FROM built_sites
-           WHERE assigned_attendee_id IN (${sqlList(attendeeIds)})
-             AND assigned_listing_id IN (${sqlList(listingIds)})`,
-        )
-      : [];
-  return mapMapValues(
-    Map.groupBy(rows, (row) => row.assigned_attendee_id),
-    (sites) => new Set(sites.map((site) => site.assigned_listing_id)),
-  );
-};
+/** Sales and assignments cover the same buyers and plans. */
+export const buyerPlanPart =
+  <Row, Value>(
+    select: (buyers: SqlStatement, plans: SqlStatement) => SqlStatement,
+    project: (rows: Row[]) => Value,
+  ) =>
+  (attendeeIds: readonly number[], listingIds: readonly number[]) =>
+    projectPageRows(
+      attendeeIds.length && listingIds.length
+        ? typedSql<RowsStatement<Row>>(
+            select(sqlList(attendeeIds), sqlList(listingIds)),
+          )
+        : null,
+      project,
+    );
+
+/** The caller checks each assignment against that buyer's own plan rows. */
+export const assignedSiteListingsPart = buyerPlanPart(
+  (buyers, plans) =>
+    sql`SELECT assigned_attendee_id, assigned_listing_id FROM built_sites
+        WHERE assigned_attendee_id IN (${buyers})
+          AND assigned_listing_id IN (${plans})`,
+  (rows: SiteAssignment[]) =>
+    mapMapValues(
+      Map.groupBy(rows, (row) => row.assigned_attendee_id),
+      (sites) => new Set(sites.map((site) => site.assigned_listing_id)),
+    ),
+);
 
 /** The claim as one statement: it takes the first still-assignable candidate,
  * in the pool order the caller passes. It also bumps the blob revision so a

@@ -11,6 +11,7 @@ import {
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import type { RowsStatement, SqlStatement } from "#db/sql.ts";
+import { quantityByStockItem } from "#db/stock/quantity-totals.ts";
 import type { HoldInterval, StockHold } from "#shared/stock/holds.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
@@ -30,7 +31,7 @@ export const HOLD_COLUMNS = [
   "allocationId",
 ] as const;
 
-/** The last day is inclusive. The site day also controls the feature switch. */
+/** The last day is inclusive. The partial index names the same open outcome. */
 export const liveHoldRows = (
   today: DateString,
   itemIds?: SqlStatement | readonly number[],
@@ -45,8 +46,12 @@ export const liveHoldRows = (
     ),
   ]);
 
-/** The calendar and scanner must not open names. */
-export const activeHoldsQuery = (
+/** Total live held quantity for each named item. */
+export const activeHoldsQuery = (...args: Parameters<typeof liveHoldRows>) =>
+  quantityByStockItem(liveHoldRows(...args));
+
+/** Each live hold with its dates, for date-aware capacity checks. */
+export const activeHoldRowsQuery = (
   today: DateString,
   itemIds?: SqlStatement | readonly number[],
 ): RowsStatement<HoldInterval & Pick<StockHold, "id" | "revision">> =>
