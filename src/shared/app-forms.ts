@@ -171,18 +171,21 @@ const invalidAuthedResponse = <TParams, TContext>(
   return errorRedirect(path, args.error, config.formId);
 };
 
+const resolveForm = <TForm, TContext>(
+  formSpec: TForm | ((context: TContext) => TForm),
+  context: TContext,
+): TForm =>
+  typeof formSpec === "function"
+    ? (formSpec as (context: TContext) => TForm)(context)
+    : formSpec;
+
 const validateRouteForm = <TValues, TContext>(
   formSpec:
     | FormValidator<TValues>
     | ((context: TContext) => FormValidator<TValues>),
   form: FormParams,
   context: TContext,
-): ValidationResult<TValues> => {
-  const resolved =
-    typeof formSpec === "function" ? formSpec(context) : formSpec;
-  if (resolved.fields) stripSensitiveSavedFields(resolved.fields);
-  return resolved.validate(form);
-};
+): ValidationResult<TValues> => resolveForm(formSpec, context).validate(form);
 
 /** Require auth, optionally load context, validate a typed form, then dispatch. */
 export const createAuthedFormRoute = <
@@ -226,8 +229,8 @@ type PublicHandlerArgs<TValues, TParams> = {
 type PublicFormRouteConfig<TValues, TParams> = {
   /** Redirect path on invalid form or CSRF failure. */
   errorRedirect: string;
-  /** Form validator — static, or per-request builder. */
-  form: FormValidator<TValues> | (() => FormValidator<TValues>);
+  /** Form schema — static, or per-request builder. */
+  form: FormSchema<TValues> | (() => FormSchema<TValues>);
   onValid: ResponseHandler<[args: PublicHandlerArgs<TValues, TParams>]>;
   /** Skip stashing submitted fields on refusal (for capability links). */
   skipStash?: boolean;
@@ -253,8 +256,15 @@ export const createFormRoute =
     config: PublicFormRouteConfig<TValues, TParams>,
   ) =>
   async (request: Request, params: TParams): Promise<Response> => {
+    const scrub = (): void => {
+      if (config.skipStash) {
+        clearSavedFormData();
+        return;
+      }
+      stripSensitiveSavedFields(resolveForm(config.form, undefined).fields);
+    };
     const refuse = (error: string): Response => {
-      if (config.skipStash) clearSavedFormData();
+      scrub();
       return errorRedirect(config.errorRedirect, error);
     };
     const csrf = await requireCsrfFormWithMessage(request, refuse);
@@ -262,8 +272,7 @@ export const createFormRoute =
 
     const { form } = csrf;
     const result = validateRouteForm(config.form, form, undefined);
-
-    return result.valid
-      ? config.onValid({ form, params, values: result.values })
-      : refuse(result.error);
+    if (!result.valid) return refuse(result.error);
+    if (config.skipStash) clearSavedFormData();
+    return config.onValid({ form, params, values: result.values });
   };

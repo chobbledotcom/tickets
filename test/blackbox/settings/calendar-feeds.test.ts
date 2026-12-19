@@ -83,7 +83,9 @@ describeWithEnv(
     it("a grouping that the form does not offer saves as attendees", async () => {
       const app = await loggedIn();
       await save(app, true, "listings");
-      await save(app, true, "nonsense");
+      expect(await save(app, true, "nonsense")).toContain(
+        "Calendar feeds enabled (attendees)",
+      );
       expect(await shownNow(app)).toEqual({
         enabled: true,
         groupBy: "attendees",

@@ -63,9 +63,7 @@ describeWithEnv("blackbox > admin question answers", { db: true }, () => {
       `${ADMIN_QUESTIONS}/999999/answers`,
       { csrfToken, text: "" },
     );
-    expect((await followed(app, blankMissing)).html).toContain(
-      "Answer text is required",
-    );
+    expect(blankMissing.status).toBe(404);
     expect(
       (
         await app.postRaw(`${ADMIN_QUESTIONS}/999999/answers`, {

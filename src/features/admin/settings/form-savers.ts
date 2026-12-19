@@ -67,6 +67,9 @@ const columnOrderSaver = (
   };
 };
 
+const calendarFeedsGroupByOf = (value: string): "attendees" | "listings" =>
+  value === "listings" ? "listings" : "attendees";
+
 const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
   addressLookup: addressLookupSaver,
   appleWallet: appleWalletSaver,
@@ -83,14 +86,14 @@ const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
   calendarFeeds: {
     log: ({ calendarFeedsEnabled, calendarFeedsGroupBy }) =>
       calendarFeedsEnabled
-        ? `Calendar feeds enabled (${calendarFeedsGroupBy})`
+        ? `Calendar feeds enabled (${calendarFeedsGroupByOf(calendarFeedsGroupBy)})`
         : "Calendar feeds disabled",
     save: async ({ calendarFeedsEnabled, calendarFeedsGroupBy }) => {
       await settings.update.calendarFeedsEnabled(calendarFeedsEnabled);
       // The select has no invalidKey: a value it does not offer saves as
       // attendees.
       await settings.update.calendarFeedsGroupBy(
-        calendarFeedsGroupBy === "listings" ? "listings" : "attendees",
+        calendarFeedsGroupByOf(calendarFeedsGroupBy),
       );
     },
   },

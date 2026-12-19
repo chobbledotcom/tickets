@@ -259,7 +259,10 @@ export const cappedBoxText = (
 /** An unlabelled hidden field (with optional extra constraints). */
 export const hiddenField = <
   const TName extends string,
-  const TExtra extends Partial<InputField<TName>> = Record<never, never>,
+  const TExtra extends Omit<
+    Partial<InputField<TName>>,
+    "label" | "name" | "type"
+  > = Record<never, never>,
 >(
   name: TName,
   extra: TExtra = {} as TExtra,

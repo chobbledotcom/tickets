@@ -12,6 +12,7 @@ import {
   cappedBoxText,
   type Field,
 } from "#shared/forms/field.ts";
+import { stripSensitiveSavedFields } from "#shared/forms/saved-data.ts";
 import {
   processSecretField,
   type SecretFieldResult,
@@ -164,6 +165,7 @@ export const validateForm = <T = FieldValues>(
   form: FormParams,
   fields: readonly Field[],
 ): ValidationResult<T> => {
+  stripSensitiveSavedFields(fields);
   // A box the page does not draw holds no value to check. Its key stays out
   // of the values, and the read that builds the input drops it too.
   const visible = fields.filter((field) => field.visible !== false);

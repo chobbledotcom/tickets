@@ -155,7 +155,13 @@ describeWithEnv("declarative form route contracts", { db: true }, () => {
       action: "unsubscribe",
       csrfToken: unsubToken,
     });
-    expect(parseFlashCookie(unsubMissing).formToken).toBeUndefined();
+    expect(parseFlashCookie(unsubMissing)).toEqual({
+      error: "That link is invalid.",
+      formToken: undefined,
+      info: undefined,
+      result: undefined,
+      success: undefined,
+    });
     await followTo(
       visitor,
       unsubMissing,
@@ -170,7 +176,13 @@ describeWithEnv("declarative form route contracts", { db: true }, () => {
       email: "hash1",
     });
     expect(unsubBadCsrf.status).toBe(302);
-    expect(parseFlashCookie(unsubBadCsrf).formToken).toBeUndefined();
+    expect(parseFlashCookie(unsubBadCsrf)).toEqual({
+      error: "Invalid or expired form. Please try again.",
+      formToken: undefined,
+      info: undefined,
+      result: undefined,
+      success: undefined,
+    });
     await followTo(visitor, unsubBadCsrf, "/unsubscribe", "Invalid", "error");
     // Reopening the recipient link proves the invalid CSRF left them subscribed.
     const stillSubscribed = await visitor.get("/unsubscribe?email=hash1");
@@ -207,6 +219,16 @@ describeWithEnv(
       });
       expect(badCsrf.status).toBe(403);
       expect(badCsrf.html).toContain("Invalid CSRF token");
+
+      await app.submit("/admin/features/questions", { enabled: "true" });
+      const missingParent = await app.postRaw(
+        "/admin/questions/99999/answers",
+        {
+          csrfToken,
+          text: "",
+        },
+      );
+      expect(missingParent.status).toBe(404);
     });
   },
 );

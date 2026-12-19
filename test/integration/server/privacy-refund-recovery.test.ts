@@ -78,16 +78,19 @@ describeWithEnv("server (provider refund recovery)", { db: true }, () => {
   });
 
   it("requires one declared choice and a positive seen revision", async () => {
-    await expectFlashRedirect(
-      MISSING_CASE_PATH,
-      "Choose exactly what the payment provider shows.",
-      false,
-    )(
-      await submitRefundCase(await testCookie(), {
-        choice: "",
-        revision: "not-a-revision",
-      }),
-    );
+    const cookie = await testCookie();
+    for (const fields of [
+      { choice: "check_again", revision: "not-a-revision" },
+      { choice: "check_again", revision: "0" },
+      { choice: "", revision: "1" },
+      { choice: "unknown", revision: "1" },
+    ]) {
+      await expectFlashRedirect(
+        MISSING_CASE_PATH,
+        "Choose exactly what the payment provider shows.",
+        false,
+      )(await submitRefundCase(cookie, fields));
+    }
   });
 
   it("refuses a malformed refund queue cursor", async () => {

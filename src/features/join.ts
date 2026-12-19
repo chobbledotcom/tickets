@@ -18,39 +18,36 @@ import {
 import { createRouter, defineRoutes } from "#routes/router.ts";
 import { createFormRoute, publicFormPage } from "#shared/app-forms.ts";
 import { fieldsMatch } from "#shared/forms/constraints.ts";
-import { defineForm } from "#shared/forms/definition.ts";
+import { defineFieldsForm } from "#shared/forms/definition.ts";
 import { MAX_INPUT_LENGTH, PASSWORD_MIN_LENGTH } from "#shared/limits.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { joinCompletePage, joinErrorPage, joinPage } from "#templates/join.tsx";
 import type { User } from "#types";
 
-const joinForm = defineForm({
-  fields: [
-    {
-      autocomplete: "new-password" as const,
-      hint: t("join.set_password.min_chars"),
-      label: t("join.set_password.password"),
-      maxlength: MAX_INPUT_LENGTH,
-      minlength: PASSWORD_MIN_LENGTH,
-      name: "password" as const,
-      required: true,
-      type: "password" as const,
-    },
-    {
-      autocomplete: "new-password" as const,
-      label: t("join.set_password.confirm_password"),
-      maxlength: MAX_INPUT_LENGTH,
-      name: "passwordConfirm" as const,
-      required: true,
-      type: "password" as const,
-    },
-  ] as const,
-  validate: fieldsMatch(
-    "password",
-    "passwordConfirm",
-    "error.passwords_mismatch",
-  ),
-});
+const getJoinForm = defineFieldsForm(
+  () =>
+    [
+      {
+        autocomplete: "new-password" as const,
+        hint: t("join.set_password.min_chars"),
+        label: t("join.set_password.password"),
+        maxlength: MAX_INPUT_LENGTH,
+        minlength: PASSWORD_MIN_LENGTH,
+        name: "password" as const,
+        required: true,
+        type: "password" as const,
+      },
+      {
+        autocomplete: "new-password" as const,
+        label: t("join.set_password.confirm_password"),
+        maxlength: MAX_INPUT_LENGTH,
+        name: "passwordConfirm" as const,
+        required: true,
+        type: "password" as const,
+      },
+    ] as const,
+  fieldsMatch("password", "passwordConfirm", "error.passwords_mismatch"),
+);
 
 /** The page an invite that names nobody usable answers with. */
 const invalidInviteResponse = (): Promise<Response> =>
@@ -121,14 +118,14 @@ const joinRoute =
  */
 const handleJoinGet = joinRoute((request, code, _user, username) =>
   publicFormPage(request, (flash) =>
-    joinPage(code, username, joinForm.render(), flash.error),
+    joinPage(code, username, getJoinForm().render(), flash.error),
   ),
 );
 
 const setPasswordRoute = (code: string, user: User) =>
   createFormRoute({
     errorRedirect: `/join/${code}`,
-    form: joinForm,
+    form: getJoinForm,
     onValid: async ({ values }) => {
       // Editors activate keyless with no DATA_KEY to unwrap. Every other role
       // unwraps the handoff with this invite code and re-wraps it under the new
@@ -151,6 +148,7 @@ const setPasswordRoute = (code: string, user: User) =>
       }
       return redirect("/join/complete", t("success.password_set"), true);
     },
+    skipStash: true,
   });
 
 /**

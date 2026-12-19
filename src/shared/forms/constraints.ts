@@ -3,6 +3,7 @@ import { isMaskSentinel } from "#db/settings/mask.ts";
 import { t } from "#i18n";
 import type { FormParams } from "#shared/form-data.ts";
 import { effectiveMaxLength, type Field } from "#shared/forms/field.ts";
+import { stripSensitiveSavedFields } from "#shared/forms/saved-data.ts";
 import { isValidEmail } from "#shared/validation/email.ts";
 
 /** The range refusal for a parsed number, from the field's declared min/max.
@@ -71,6 +72,7 @@ export const formFieldError = (
   form: FormParams,
   fields: readonly Field[],
 ): string | null => {
+  stripSensitiveSavedFields(fields);
   for (const field of fields) {
     const value = form.getString(field.name);
     if (isMaskSentinel(value)) continue;

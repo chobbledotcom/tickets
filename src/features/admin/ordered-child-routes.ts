@@ -26,7 +26,6 @@ import { formPolicyFor, pageGuardFor } from "#routes/auth.ts";
 import {
   createEntityHandler,
   type IdRouteHandler,
-  orNotFound,
   throughParent,
 } from "#routes/entity.ts";
 import { errorRedirect, htmlResponse, redirect } from "#routes/response.ts";
@@ -231,21 +230,21 @@ export const orderedTextChildRoutes = <
 
   const { add, remove, rename } = config.writes;
   const { messagePrefix } = config;
-  const handleAdd = createAuthedFormRoute<{ text: string }, { id: number }>({
+  const handleAdd = createAuthedFormRoute<
+    { text: string },
+    { id: number },
+    Parent
+  >({
     auth: formPolicyFor(adminDestinationAt(collectionPath)),
     errorRedirect: ({ params }) => parentPath(params.id),
     form: config.form,
-    onValid: ({ params, values: { text } }) =>
-      orNotFound(config.loadParent(params.id), async (parent) => {
-        const refusal = config.refuseAdd?.(parent);
-        if (refusal) return errorRedirect(parentPath(parent.id), refusal);
-        await add(parent, text);
-        return redirect(
-          parentPath(parent.id),
-          t(`${messagePrefix}_added`),
-          true,
-        );
-      }),
+    loadContext: ({ id }) => config.loadParent(id),
+    onValid: async ({ context: parent, values: { text } }) => {
+      const refusal = config.refuseAdd?.(parent);
+      if (refusal) return errorRedirect(parentPath(parent.id), refusal);
+      await add(parent, text);
+      return redirect(parentPath(parent.id), t(`${messagePrefix}_added`), true);
+    },
   });
 
   const handleDeleteGet = entity(

@@ -226,12 +226,12 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
 
     it("preserves trailing spaces in literal name replacements", async () => {
       const group = await createTestGroup({ name: "Space Source" });
-      await createTestListing({ groupId: group.id, name: "SummerFair" });
+      await createTestListing({ groupId: group.id, name: "Summer Fair" });
 
       const { response } = await adminFormPost(
         `/admin/groups/${group.id}/duplicate`,
         {
-          nameFind: "Summer",
+          nameFind: "Summer ",
           nameReplace: "Winter ",
           newName: "Space Copy",
         },
@@ -250,15 +250,20 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
       const group = await createTestGroup({ name: "Empty Clone Source" });
       await createTestListing({ groupId: group.id, name: "OnlyName" });
 
-      const { response } = await adminFormPost(
-        `/admin/groups/${group.id}/duplicate`,
-        {
-          nameFind: "OnlyName",
-          nameReplace: "",
-          newName: "Empty Clone Copy",
-        },
-      );
-      expectErrorFlash(response, "Name is required");
+      for (const nameReplace of ["", "   "]) {
+        const { response } = await adminFormPost(
+          `/admin/groups/${group.id}/duplicate`,
+          {
+            nameFind: "OnlyName",
+            nameReplace,
+            newName: "Empty Clone Copy",
+          },
+        );
+        expectErrorFlash(response, "Name is required");
+        expect(response.headers.get("location")).toContain(
+          `/admin/groups/${group.id}/duplicate`,
+        );
+      }
       expect(
         (await groups.getAll()).some((g) => g.name === "Empty Clone Copy"),
       ).toBe(false);
