@@ -19,6 +19,7 @@ import { redactPath } from "#shared/redact-path.ts";
 import { createScope, type PromiseTask } from "#shared/request-scoped.ts";
 import type { SessionState } from "#shared/session-context.ts";
 import {
+  hasControlCharacter,
   localDestinationPath,
   localDestinationUrlOrNull,
 } from "#shared/url-safety.ts";
@@ -311,13 +312,15 @@ export const addEmbedFrameOrigin = (origin: string): void => {
 export const detectIframeMode = (url: URL): void =>
   writeRequestField("iframe", url.searchParams.get("iframe") === "true");
 
-/** Append iframe=true query param to a URL when in iframe mode */
+/** Append iframe=true query param to a site-local URL when in iframe mode.
+ *  Whole external URLs keep their host unchanged. */
 export const appendIframeParam = (url: string): string => {
   if (!getIframeMode()) return url;
   const parsed = localDestinationUrlOrNull(url);
-  if (!parsed) {
-    throw new TypeError("Invalid iframe redirect URL");
+  if (parsed) {
+    parsed.searchParams.set("iframe", "true");
+    return localDestinationPath(parsed);
   }
-  parsed.searchParams.set("iframe", "true");
-  return localDestinationPath(parsed);
+  if (!hasControlCharacter(url) && URL.canParse(url)) return url;
+  throw new TypeError("Invalid iframe redirect URL");
 };

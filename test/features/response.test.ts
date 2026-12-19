@@ -235,6 +235,12 @@ describeWithEnv("route responses", { db: true }, () => {
         }
       }));
 
+    it("resolves an empty default url to the site root", () =>
+      withRequestContext(() => {
+        const response = redirect("", "Saved", true);
+        expectRedirectWithFlash("/", "Saved")(response);
+      }));
+
     it("throws a TypeError for a target that cannot be parsed", () => {
       assertThrows(
         () => redirect("http://[::1", "bad", false),

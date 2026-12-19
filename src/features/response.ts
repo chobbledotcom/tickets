@@ -165,14 +165,10 @@ export const redirectResponse = (url: string, cookie?: string): Response =>
 
 /**
  * Create a 301 redirect response to a saved address. A path of this site keeps
- * the iframe marker. A whole URL is left as saved, because the marker cuts
- * its host.
+ * the iframe marker. A whole external URL is left as saved.
  */
 export const permanentRedirectResponse = (target: string): Response =>
-  htmlRedirect(
-    301,
-    target.startsWith("/") ? appendIframeParam(target) : target,
-  );
+  htmlRedirect(301, appendIframeParam(target));
 
 /** Options for redirect */
 type RedirectOpts = {
@@ -249,7 +245,7 @@ const applyRedirectForm = (url: URL, formId: string): URL => {
 export const redirect: UrlRedirect = (url, message, succeeded, opts) => {
   const u =
     localDestinationUrlOrNull(opts?.form?.get("returnUrl")) ??
-    localDestinationUrlOrNull(url);
+    localDestinationUrlOrNull(url || "/");
   if (!u) {
     throw new TypeError("Invalid redirect URL");
   }
