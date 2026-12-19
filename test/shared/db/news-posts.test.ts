@@ -11,7 +11,6 @@ import { getDb, queryAll } from "#db/client.ts";
 import { appendImageToItem, getImagesForItem } from "#db/images.ts";
 import {
   deleteNewsPostWithImages,
-  getNewsPostCards,
   getNewsPostNames,
   hasNewsPosts,
 } from "#db/news-posts.ts";
@@ -19,6 +18,7 @@ import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
 import { BROKEN_IMAGE_FILENAME } from "#shared/images/broken.ts";
 import { insertBrokenImage, makeImage } from "#test-utils/admin-images.ts";
+import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import { expectEncryptedAtRest } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestNewsPost } from "#test-utils/db-helpers/misc.ts";
@@ -26,6 +26,7 @@ import { setupErrorSpy } from "#test-utils/error-spy.ts";
 import { withExpectedError } from "#test-utils/mocks.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import { adminFormPost } from "#test-utils/session.ts";
+import { enablePublicSite } from "#test-utils/settings.ts";
 
 describeWithEnv("db > news-posts", { db: true }, () => {
   const errors = setupErrorSpy();
@@ -96,9 +97,12 @@ describeWithEnv("db > news-posts", { db: true }, () => {
       kind: "news",
     });
 
-    const cards = await getNewsPostCards();
-    expect(cards[0]?.imageUrl).toBe(BROKEN_IMAGE_FILENAME);
-    expect(cards[0]?.imageThumbUrl).toBe(BROKEN_IMAGE_FILENAME);
+    await enablePublicSite();
+    await assertPublicHtml(
+      "/news",
+      `src="/image/${BROKEN_IMAGE_FILENAME}"`,
+      post.name,
+    );
     expect(
       errors.contains(`news post ${post.id} image decrypted to an empty value`),
     ).toBe(true);
@@ -145,6 +149,6 @@ describeWithEnv("db > news-posts", { db: true }, () => {
     );
 
     expect(response.status).toBe(503);
-    expect(await getNewsPostCards()).toEqual([]);
+    expect(await hasNewsPosts()).toBe(false);
   });
 });
