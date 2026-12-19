@@ -3,10 +3,7 @@
  * needs, so the submit, quote, and API flows never pay for them.
  */
 
-import {
-  getGroupRemainingByListingId,
-  getSharedGroupCapacities,
-} from "#db/attendees/capacity/groups.ts";
+import { getSharedGroupCapacities } from "#db/attendees/capacity/groups.ts";
 import { readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getActiveHolidays } from "#db/holidays.ts";
@@ -49,13 +46,11 @@ export const renderCtx = async (ctx: TicketCtx): Promise<TicketCtx> => {
   ];
   const [
     childCaps,
-    childOwnRemaining,
     holidays,
     membership,
     { attributesByListing, galleryImages, nav, reviews },
   ] = await Promise.all([
     getSharedGroupCapacities(children),
-    getGroupRemainingByListingId(children),
     children.length > 0 ? getActiveHolidays() : [],
     listingGroups.getIdsByKeys(allListingIds),
     bookingDetails(ctx.galleryTarget, allListingIds),
@@ -67,7 +62,7 @@ export const renderCtx = async (ctx: TicketCtx): Promise<TicketCtx> => {
       footer: getIframeMode() ? null : settingsRead.siteFooter,
     }),
   ]);
-  const caps = childCapacityInfo(childCaps, childOwnRemaining, membership);
+  const caps = childCapacityInfo(childCaps, membership);
   return {
     ...ctx,
     attributesByListing,

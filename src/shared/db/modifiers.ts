@@ -130,8 +130,8 @@ export const bookingModifierRows = () => {
     typedSql<RowsStatement<StoredModifier>>(modifierSelect(activeOnly())),
   );
   return {
-    modifiers: () => active.rows().map(withRevenue),
     reads: active.reads,
+    rows: () => active.rows().map(withRevenue),
   };
 };
 

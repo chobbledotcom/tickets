@@ -5,7 +5,7 @@ import {
   getGroupPerDayRemaining,
   getGroupRemainingByGroupId,
   getGroupRemainingByListingId,
-  getGroupStaticCapByGroupId,
+  getSharedGroupCapacities,
   remainingByListingOverGroups,
 } from "#db/attendees/capacity/groups.ts";
 import { listingGroups } from "#db/groups/table.ts";
@@ -63,14 +63,22 @@ describeWithEnv(
       });
       const uncapped = await createTestGroup({ name: "Uncapped Pool" });
 
-      const capacities = await getGroupStaticCapByGroupId([
-        capped.id,
-        uncapped.id,
-      ]);
-
-      expect(capacities.get(capped.id)).toBe(5);
-      expect(capacities.has(uncapped.id)).toBe(false);
-      expect(capacities.size).toBe(1);
+      const daily = await createDailyTestListing({
+        groupIds: [capped.id, uncapped.id],
+      });
+      const standard = await createTestListing({ groupId: capped.id });
+      const dailyOnly = await createTestGroup({ maxAttendees: 2 });
+      const other = await createDailyTestListing({ groupId: dailyOnly.id });
+      const { ownRemaining, remaining, staticCap } =
+        await getSharedGroupCapacities([standard, daily, other]);
+      expect(staticCap).toEqual(
+        new Map([
+          [capped.id, 5],
+          [dailyOnly.id, 2],
+        ]),
+      );
+      expect(remaining).toEqual(new Map([[capped.id, 5]]));
+      expect(ownRemaining).toEqual(new Map([[standard.id, 5]]));
     });
   },
 );

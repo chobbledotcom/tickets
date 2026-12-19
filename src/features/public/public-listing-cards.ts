@@ -5,10 +5,9 @@
  */
 
 import type { TicketListing } from "#booking/model.ts";
-import {
-  getSelectedAttributesForListings,
-  type ListingAttributesById,
-} from "#db/attributes.ts";
+import type { ListingAttributesById } from "#db/attributes.ts";
+import { readPage } from "#db/fill-together.ts";
+import { listingGroups } from "#db/groups/table.ts";
 import type { Holiday } from "#db/holidays.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { partition } from "#fp";
@@ -36,6 +35,7 @@ import {
   soldOutPackageIds,
 } from "./group-liveness.ts";
 import { loadDailyDateAvailability } from "./listing-date-availability.ts";
+import { listingAttributes } from "./page-media.ts";
 import { buildTicketListingsWithGroupCapacity } from "./ticket-listings.ts";
 
 /** The card reads that need only the page's own listings: the capacity each
@@ -52,9 +52,13 @@ export const startCardReads = async (
   listingsLoad: Promise<{ listings: ListingWithCount[] }>,
 ): Promise<CardReads> => {
   const { listings } = await listingsLoad;
-  const [ticketListings, attributesByListing] = await Promise.all([
+  const ids = listings.map((listing) => listing.id);
+  const details = listingGroups.withLinks(ids, (links) =>
+    readPage({ attributesByListing: listingAttributes(ids) }, links),
+  );
+  const [{ attributesByListing }, ticketListings] = await Promise.all([
+    details,
     buildTicketListingsWithGroupCapacity(listings),
-    getSelectedAttributesForListings(listings.map((listing) => listing.id)),
   ]);
   return { attributesByListing, ticketListings };
 };
