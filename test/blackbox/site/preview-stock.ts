@@ -16,10 +16,11 @@ import { requireValue } from "#shared/required-value.ts";
 import { codeOf, depthOf, inTreeOrder } from "#shared/stock/hierarchy.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { App } from "#test/blackbox/driver.ts";
-import { listRows, recordRows } from "#test/blackbox/record-pages.ts";
+import { listRows, tableRows } from "#test/blackbox/record-pages.ts";
+import { LIST } from "#test/blackbox/stock/items.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
-  cellText,
+  findAllLinks,
   findLinkByText,
   pageRegion,
   pageText,
@@ -35,7 +36,8 @@ export const expectPreviewStock = async (owner: App) => {
       ),
     ]),
   );
-  const items = await listRows(owner, "/admin/stock/items");
+  const itemList = await owner.get(LIST);
+  const items = tableRows(itemList);
   const listingsBySku = Map.groupBy(
     PREVIEW_STOCK_LISTINGS,
     (link): string => link.itemSku,
@@ -55,7 +57,7 @@ export const expectPreviewStock = async (owner: App) => {
       );
       return [
         body.sku,
-        String(body.quantity ?? 1),
+        String(body.quantity),
         PREVIEW_HOLDS.some((hold) => hold.sku === body.sku)
           ? "Reserved"
           : t(
@@ -66,8 +68,8 @@ export const expectPreviewStock = async (owner: App) => {
       ];
     }),
   );
-  const firstItemPage = await owner.get("/admin/stock/items/1");
-  const firstItemHistory = (await listRows(owner, "/admin/stock/items/1"))
+  const firstItemPage = await owner.get(`${LIST}/1`);
+  const firstItemHistory = tableRows(firstItemPage)
     .filter((row) => row.length === 4)
     .map(([, ...rest]) => rest);
   const expectedStatusMoves = planStatusTrail(
@@ -101,11 +103,16 @@ export const expectPreviewStock = async (owner: App) => {
     "STND-01",
   ]);
 
-  const cablesHref = (await owner.get("/admin/stock/items")).html.match(
-    /href="(\/admin\/stock\/items\/\d+)">XLR Cable Pack/,
-  )?.[1];
-  expect(cablesHref).toMatch(/^\/admin\/stock\/items\/\d+$/);
-  const cablesPage = await owner.get(cablesHref ?? "");
+  const links = findAllLinks(itemList);
+  const openItem = (name: string) => {
+    const { href } = requireValue(
+      links.find((link) => link.text === name),
+      `Missing preview link for ${name}`,
+    );
+    expect(href).toMatch(/^\/admin\/stock\/items\/\d+$/);
+    return owner.get(href);
+  };
+  const cablesPage = await openItem("XLR Cable Pack");
   expectIncludesAll(cablesPage.html, [
     PREVIEW_LISTINGS[0].name,
     PREVIEW_LISTINGS[1].name,
@@ -116,11 +123,7 @@ export const expectPreviewStock = async (owner: App) => {
     "MIC-01",
   ]);
 
-  const ampHref = (await owner.get("/admin/stock/items")).html.match(
-    /href="(\/admin\/stock\/items\/\d+)">Backup Amplifier/,
-  )?.[1];
-  expect(ampHref).toMatch(/^\/admin\/stock\/items\/\d+$/);
-  const ampPage = await owner.get(ampHref ?? "");
+  const ampPage = await openItem("Backup Amplifier");
   expectIncludesAll(ampPage.html, [
     t("stock.listings.none"),
     t("stock.listings.attach"),
@@ -153,8 +156,7 @@ export const expectPreviewStock = async (owner: App) => {
   const stock = await owner.get(stockPath);
   const booking = pageRegion(stock, "section[data-booking-id]", "Booking");
   expect(pageText(booking)).toContain(PREVIEW_LISTING.name);
-  const needed = recordRows(booking).map(({ cells }) => cells.map(cellText));
-  expect(needed.toSorted()).toEqual([
+  expect(tableRows(booking).toSorted()).toEqual([
     ["Microphone Clips", "MIC-CLIP", "1"],
     ["PA Speaker", "PA-01", "1"],
     ["Stage Microphone", "MIC-01", "1"],
