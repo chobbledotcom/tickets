@@ -55,13 +55,9 @@ describe("ui > client > stock-scanner", () => {
           () =>
             Response.json({
               item: {
-                id: 10,
-                name: "Speaker",
-                quantity: 1,
+                ...ITEM_INSPECT().item,
                 revision: 3,
-                sku: "SPK-1",
                 status: "checked_out",
-                weight_g: 500,
               },
               replayed: false,
             }),
@@ -189,13 +185,9 @@ describe("ui > client > stock-scanner", () => {
             () =>
               Response.json({
                 item: {
-                  id: 10,
-                  name: "Speaker",
-                  quantity: 1,
+                  ...ITEM_INSPECT().item,
                   revision: 3,
-                  sku: "SPK-1",
                   status: "checked_out",
-                  weight_g: 500,
                 },
                 replayed: true,
               }),

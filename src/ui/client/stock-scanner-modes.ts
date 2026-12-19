@@ -6,6 +6,8 @@
  */
 
 import { pick } from "@std/collections/pick";
+import { requireValue } from "#shared/required-value.ts";
+import { isStockItemOnHand } from "#shared/stock/machines.ts";
 import { computeAuditDiff, type StockScanMode } from "#shared/stock/scanner.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
 import {
@@ -38,24 +40,38 @@ import {
 
 const SCAN_API = "/api/admin/warehouse/scan";
 
-/** Replace any existing row with the same `id` and append `item`. */
-export const upsertById = <Item extends { readonly id: number }>(
-  list: readonly Item[],
-  item: Item,
-): Item[] => [...list.filter((row) => row.id !== item.id), item];
+export const activeAuditBin = (ctx: ScannerContext) =>
+  requireValue(ctx.state.get().auditLocation, "No active audit location");
 
-/** Convert an inspected or moved stock item plus its location into an audit row. */
-export const toAuditItem = (
-  item: Pick<
-    InspectWireItem["item"],
-    "id" | "name" | "quantity" | "revision" | "sku" | "status"
-  >,
-  location: { readonly id: number; readonly path: string },
-): AuditWireItem => ({
-  ...pick(item, ["id", "name", "quantity", "revision", "sku", "status"]),
-  location_id: location.id,
-  location_path: location.path,
-});
+/** Report missing updates the expected list but does not count as a scan. */
+export const updateAuditItem = (
+  ctx: ScannerContext,
+  item: InspectWireItem["item"],
+  source: InspectWireItem["location"] | "move" | "missing",
+): boolean => {
+  const bin = activeAuditBin(ctx);
+  const inBin = item.location_id === bin.id;
+  const expected = inBin && isStockItemOnHand(item);
+  const path = typeof source === "object" ? source.path : null;
+  const row: AuditWireItem = {
+    ...pick(item, ["id", "location_id", "name", "revision", "sku", "status"]),
+    location_path: path,
+  };
+  const update = (rows: AuditWireItem[], keep: boolean) => {
+    const others = rows.filter((other) => other.id !== item.id);
+    return keep ? [...others, row] : others;
+  };
+  const renamed = inBin && path !== null && path !== bin.path;
+  if (renamed) ctx.auditTargetEl.textContent = path;
+  ctx.state.patch(({ auditExpected, auditScanned }) => ({
+    auditExpected: update(auditExpected, expected),
+    auditLocation: renamed ? { ...bin, path } : bin,
+    auditScanned:
+      source === "missing" ? auditScanned : update(auditScanned, true),
+  }));
+  ctx.renderAudit();
+  return expected;
+};
 
 const lockLocation = (
   ctx: ScannerContext,
@@ -168,21 +184,16 @@ const handleAuditScan = locationFirstMode({
   getTarget: (ctx) => ctx.state.get().auditLocation,
   needLocationWord: "auditNeedLocation",
   onItem: (ctx, _loc, data) => {
-    const summary = toAuditItem(data.item, data.location);
-    const { auditExpected } = ctx.state.patch((current) => ({
-      auditScanned: upsertById(current.auditScanned, summary),
-    }));
-    const isExpected = auditExpected.some((item) => item.id === summary.id);
+    const isExpected = updateAuditItem(ctx, data.item, data.location);
     ctx.say(
       isExpected
-        ? ctx.wording.format("auditMatched", { sku: summary.sku })
+        ? ctx.wording.format("auditMatched", { sku: data.item.sku })
         : ctx.wording.format("auditUnexpected", {
-            path: summary.location_path,
-            sku: summary.sku,
+            path: data.location.path,
+            sku: data.item.sku,
           }),
       isExpected ? "success" : "warning",
     );
-    ctx.renderAudit();
     return Promise.resolve();
   },
   onLocation: (ctx, loc) => {
@@ -247,7 +258,7 @@ export const renderActiveAudit = (
   if (auditLocation === null) return;
   renderAuditPanel(
     ctx.panelEl,
-    auditLocation.path,
+    auditLocation,
     computeAuditDiff(auditExpected, auditScanned),
     ctx.wording,
   );

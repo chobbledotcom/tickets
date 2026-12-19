@@ -44,11 +44,11 @@ import {
   type ScannerState,
 } from "#src/ui/client/stock-scanner-api.ts";
 import {
+  activeAuditBin,
   inspectAndShow,
   renderActiveAudit,
   scanRawInput,
-  toAuditItem,
-  upsertById,
+  updateAuditItem,
 } from "#src/ui/client/stock-scanner-modes.ts";
 import { actionButton } from "#src/ui/client/stock-scanner-view.ts";
 
@@ -170,10 +170,7 @@ const wireDelegatedActions = (
   });
 
   onWrite("[data-audit-move]", (ctx, btn) => {
-    const loc = requireValue(
-      ctx.state.get().auditLocation,
-      "audit move button clicked without active audit location",
-    );
+    const loc = activeAuditBin(ctx);
     const base = readButtonCommand(btn, "data-audit-move");
     return runMove(
       ctx,
@@ -183,27 +180,21 @@ const wireDelegatedActions = (
         locationId: loc.id,
         locationPath: loc.path,
       },
-      (moved) => {
-        const updated = toAuditItem(moved.item, loc);
-        ctx.state.patch((current) => ({
-          auditExpected: upsertById(current.auditExpected, updated),
-          auditScanned: upsertById(current.auditScanned, updated),
-        }));
-        ctx.renderAudit();
+      ({ item }) => {
+        updateAuditItem(ctx, item, "move");
       },
     );
   });
 
   onWrite("[data-audit-missing]", (ctx, btn) => {
     const base = readButtonCommand(btn, "data-audit-missing");
-    return runTransition(ctx, { ...base, event: "report_missing" }, () => {
-      ctx.state.patch((current) => ({
-        auditExpected: current.auditExpected.filter(
-          (item) => item.id !== base.itemId,
-        ),
-      }));
-      ctx.renderAudit();
-    });
+    return runTransition(
+      ctx,
+      { ...base, event: "report_missing" },
+      ({ item }) => {
+        updateAuditItem(ctx, item, "missing");
+      },
+    );
   });
 };
 

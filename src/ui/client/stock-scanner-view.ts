@@ -9,6 +9,7 @@
 import type * as v from "valibot";
 import { compact } from "#fp";
 import { formatVolumeCm3, formatWeightG } from "#shared/stock/format.ts";
+import { isStockItemOnHand } from "#shared/stock/machines.ts";
 import type { AuditDiff, stockScannerWording } from "#shared/stock/scanner.ts";
 import {
   STOCK_TARGETS,
@@ -56,11 +57,11 @@ type MoveOverloadConflict = v.InferOutput<
   typeof StockLocationOverloadConflictSchema
 >;
 type WireLocationCapacity = v.InferOutput<typeof LocationCapacitySchema>;
-/**
- * @unread-fields schema-driven: Valibot response shape parsed from
- *   `GET /api/admin/warehouse/inspect` by stock-scanner-modes.ts
- */
-export type AuditWireItem = InspectWireLocation["expected_items"][number];
+type AuditItem = InspectWireLocation["expected_items"][number];
+export type AuditWireItem = Omit<AuditItem, "location_path" | "quantity"> & {
+  /** Move and status replies give the location ID but not its path. */
+  readonly location_path: string | null;
+};
 export type StockWording = ReturnType<typeof stockScannerWording>;
 
 /** One button that the page's click delegate reads through `attrs`. */
@@ -308,6 +309,7 @@ export const renderInspected = (
 const auditSection = (
   heading: string,
   items: readonly AuditWireItem[],
+  bin: InspectWireLocation["location"],
   wording: StockWording,
   buildAction?: (item: AuditWireItem) => HTMLButtonElement,
 ): HTMLElement => {
@@ -320,11 +322,16 @@ const auditSection = (
   const list = createElement("ul");
   list.append(
     ...items.map((item) => {
+      const path =
+        item.location_id === bin.id
+          ? bin.path
+          : (item.location_path ?? wording.word("auditScanAgain"));
       const li = textElement(
         "li",
-        `${stockOptionLabel({ code: item.sku, name: item.name })} (${item.location_path}, ${wording.word(`itemStatus_${item.status}`)}) `,
+        `${stockOptionLabel({ code: item.sku, name: item.name })} (${path}, ${wording.word(`itemStatus_${item.status}`)}) `,
       );
-      if (buildAction !== undefined) li.append(buildAction(item));
+      if (buildAction !== undefined && isStockItemOnHand(item))
+        li.append(buildAction(item));
       return li;
     }),
   );
@@ -346,7 +353,7 @@ const auditActionButton = (
 /** Render the live bin audit diff with explicit 1-click reconciliation buttons. */
 export const renderAuditPanel = (
   panel: HTMLElement,
-  locationPath: string,
+  bin: InspectWireLocation["location"],
   diff: AuditDiff<AuditWireItem>,
   wording: StockWording,
 ): void => {
@@ -358,15 +365,17 @@ export const renderAuditPanel = (
     items: readonly AuditWireItem[],
   ): string => wording.format(word, { count: items.length });
   panel.replaceChildren(
-    textElement("h2", wording.format("auditHeading", { path: locationPath })),
+    textElement("h2", wording.format("auditHeading", { path: bin.path })),
     auditSection(
       heading("auditMatchedHeading", diff.matched),
       diff.matched,
+      bin,
       wording,
     ),
     auditSection(
       heading("auditUnexpectedHeading", diff.unexpected),
       diff.unexpected,
+      bin,
       wording,
       (item) =>
         auditActionButton(wording.word("moveHere"), "data-audit-move", item),
@@ -374,6 +383,7 @@ export const renderAuditPanel = (
     auditSection(
       heading("auditMissingHeading", diff.missing),
       diff.missing,
+      bin,
       wording,
       (item) =>
         auditActionButton(

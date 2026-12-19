@@ -94,6 +94,89 @@ describe("warehouse scanner retries", () => {
     expect(text("panel")).toContain("MIC-1");
   });
 
+  it("keeps a returned item on the audit with its latest revision until it leaves the bin", async () => {
+    await scanBin("audit");
+    const item = { ...ITEM_INSPECT().item, location_id: 2, revision: 4 };
+    using requests = stubFetch(
+      Response.json({ item, replayed: true }),
+      Response.json({
+        item: { ...item, location_id: 1, revision: 7 },
+        replayed: true,
+      }),
+    );
+    const selector = '[data-audit-missing="10"]';
+    button(selector).click();
+    await drain();
+    expect(text("panel")).toContain("SPK-1");
+    button(selector).click();
+    await drain();
+    expect(postBodies(requests).map((body) => body.revision)).toEqual([2, 4]);
+    expect(text("panel")).not.toContain("SPK-1");
+    expect(text("panel")).toContain("MIC-1");
+  });
+
+  it("uses the latest scan and move result instead of the initial bin list", async () => {
+    await scanBin("audit");
+    const otherBin = ITEM_INSPECT();
+    const here = LOC_INSPECT(2, "WEST/B2");
+    const inspected = (location_id: number, revision: number) => ({
+      ...otherBin.item,
+      location_id,
+      revision,
+    });
+    using requests = stubFetch(
+      Response.json(SCAN_SPK),
+      Response.json(otherBin),
+      Response.json({
+        item: inspected(3, 4),
+        location_capacity: CAP(),
+        moved_accessories: [],
+        replayed: true,
+        skipped_accessories: [],
+      }),
+      Response.json(SCAN_SPK),
+      Response.json(
+        ITEM_INSPECT({ item: inspected(2, 5), location: here.location }),
+      ),
+    );
+    await submitCode("SPK-1");
+    const selector = '[data-audit-move="10"]';
+    expect(text("status")).toContain("auditUnexpected");
+    button(selector).click();
+    await drain();
+    expect(text("panel")).toContain("auditUnexpectedHeading:1");
+    expect(button(selector).getAttribute("data-item-revision")).toBe("4");
+    expect(text("panel")).not.toContain("A1");
+    expect(text("panel")).toContain("auditScanAgain");
+    expect(text("audit-target")).toBe("B2");
+    await submitCode("SPK-1");
+    expect(text("audit-target")).toBe("WEST/B2");
+    expect(text("panel")).toContain("auditMatchedHeading:1");
+    expect(text("panel")).toContain("MIC-1 — Mic (WEST/B2, Available)");
+    expect(postBodies(requests)).toHaveLength(1);
+  });
+
+  it("does not offer Move here for a checked-out item in the same bin", async () => {
+    await scanBin("audit");
+    using _fetch = stubFetch(
+      Response.json(SCAN_SPK),
+      Response.json(
+        ITEM_INSPECT({
+          item: {
+            ...ITEM_INSPECT().item,
+            location_id: 2,
+            status: "checked_out",
+          },
+          location: LOC_INSPECT().location,
+        }),
+      ),
+    );
+    await submitCode("SPK-1");
+    expect(text("panel")).toContain("SPK-1 — Speaker (B2, Checked out)");
+    expect(text("panel")).toContain("auditUnexpectedHeading:1");
+    expect(document.querySelector('[data-audit-move="10"]')).toBeNull();
+  });
+
   it("retries only the confirmed move, even if the accessory choice changes", async () => {
     await scanBin("putaway");
     using requests = stubFetch(

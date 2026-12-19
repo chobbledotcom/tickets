@@ -375,6 +375,7 @@ export const inspectResponseSchema = <
 /** Browser-pure item/location wire projections for `/stock-scanner.js`. */
 const ScannerItemWireSchema = v.looseObject({
   id: PositiveWholeNumber,
+  location_id: PositiveWholeNumber,
   name: v.string(),
   quantity: NonNegativeWholeNumber,
   revision: RevisionSchema,
