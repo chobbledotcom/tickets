@@ -16,6 +16,7 @@ import {
   parseEach,
   type Result,
 } from "#shared/result.ts";
+import { singleTextParamSchema } from "#shared/validation/params.ts";
 import { blankOr } from "#shared/validation/string.ts";
 
 /** One refused query parameter. */
@@ -83,11 +84,7 @@ export const codedAs =
   });
 
 /** A parameter that can appear at most once, trimmed. */
-export const SingleTextParamSchema = v.pipe(
-  v.array(v.string()),
-  v.maxLength(1),
-  v.transform((values) => (values[0] ?? "").trim()),
-);
+export const SingleTextParamSchema = singleTextParamSchema();
 
 /** One single-value parameter that must hold a value. */
 export const requiredSingle = <Value>(

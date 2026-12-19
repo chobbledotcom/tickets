@@ -8,8 +8,8 @@ import type {
   FieldsSettingsFormConfig,
   FormCopyBase,
   HostOverride,
+  SchemaSettingsFormConfig,
   SettingsField,
-  SettingsFormConfig,
   SingleFormCopy,
   SingleSettingsFormConfig,
 } from "#shared/settings/form-schema.ts";
@@ -71,11 +71,11 @@ const description = (copy: FormCopyBase, note: Child): Child => {
   );
 };
 
-const submitLabel = (copy: SettingsFormConfig["copy"]): string =>
+const submitLabel = (copy: SchemaSettingsFormConfig["copy"]): string =>
   copy.submitLabelKey !== undefined ? t(copy.submitLabelKey) : t("common.save");
 
 const formSection = (
-  definition: Pick<SettingsFormConfig, "copy" | "name">,
+  definition: Pick<SchemaSettingsFormConfig, "copy" | "name">,
   children: Child,
   note?: Child,
 ): JSX.Element =>
@@ -180,7 +180,7 @@ const fieldsForm = (
  * state fields must be real fields of the page state handed in. A typo'd or
  * misplaced definition then fails to compile instead of rendering blank. */
 export const settingsForm = <
-  const Definition extends SettingsFormConfig,
+  const Definition extends SchemaSettingsFormConfig,
   State extends object,
 >(
   definition: Definition & FitsState<Definition, State>,
@@ -192,7 +192,7 @@ export const settingsForm = <
 
 /** Several settings forms in one block. */
 export const settingsForms = <
-  const Definitions extends readonly SettingsFormConfig[],
+  const Definitions extends readonly SchemaSettingsFormConfig[],
   State extends object,
 >(
   definitions: Definitions & {

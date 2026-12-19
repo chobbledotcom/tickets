@@ -4,61 +4,47 @@
 
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
+import type {
+  SettingsFormSaver,
+  SettingsFormValues,
+} from "#routes/admin/settings/form-handler.ts";
 import {
   saveSecret,
   settingsEndpointOk,
-  settingsHandler,
   settingsPost,
 } from "#routes/admin/settings/helpers.ts";
-import {
-  getEmailConfig,
-  isEmailProvider,
-  sendTestEmail,
-} from "#shared/email.ts";
-import {
-  processSecretField,
-  type SecretFieldResult,
-} from "#shared/forms/secret.ts";
+import { getEmailConfig, sendTestEmail } from "#shared/email.ts";
+import type { SETTINGS_FORMS } from "#shared/settings/forms.ts";
 import { isValidEmail, parseEmail } from "#shared/validation/email.ts";
 
-/** Handle POST /admin/settings/email - owner only */
-type EmailFormData = {
-  provider: string;
-  apiKey: SecretFieldResult;
-  fromAddress: string;
-};
-
-export const handleEmailPost = settingsHandler<EmailFormData>({
-  endpoint: "email",
-  extract: (form) => ({
-    apiKey: processSecretField(form, "emailApiKey"),
-    fromAddress: form.getString("emailFromAddress"),
-    provider: form.getString("emailProvider"),
-  }),
-  log: ({ provider }) =>
-    provider === ""
+/** Save handler for POST /admin/settings/email — owner only. */
+export const emailSaver: SettingsFormSaver<
+  SettingsFormValues<typeof SETTINGS_FORMS.email>
+> = {
+  log: ({ emailProvider }) =>
+    emailProvider === null
       ? t("success.email_provider_disabled")
       : t("success.email_settings_updated"),
-  save: async ({ provider, apiKey, fromAddress }) => {
-    if (provider === "") {
+  save: async ({ emailApiKey, emailFromAddress, emailProvider }) => {
+    if (emailProvider === null) {
       await settings.update.email.provider("");
       await settings.update.email.apiKey("");
       await settings.update.email.fromAddress("");
       return;
     }
-    await settings.update.email.provider(provider);
-    await saveSecret(apiKey, settings.update.email.apiKey);
-    if (fromAddress) await settings.update.email.fromAddress(fromAddress);
-  },
-  validate: ({ provider, fromAddress }) => {
-    if (provider === "") return null;
-    if (!isEmailProvider(provider)) return t("error.invalid_email_provider");
-    if (fromAddress && !isValidEmail(fromAddress)) {
-      return t("error.from_address_format");
+    await settings.update.email.provider(emailProvider);
+    await saveSecret(emailApiKey, settings.update.email.apiKey);
+    if (emailFromAddress) {
+      await settings.update.email.fromAddress(emailFromAddress);
     }
-    return null;
   },
-});
+  validate: ({ emailFromAddress, emailProvider }) =>
+    emailProvider !== null &&
+    emailFromAddress !== "" &&
+    !isValidEmail(emailFromAddress)
+      ? t("error.from_address_format")
+      : null,
+};
 
 /** Handle POST /admin/settings/email/test - send test email to business email */
 export const handleEmailTestPost = settingsPost({ endpoint: "emailTest" })(

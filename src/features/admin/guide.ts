@@ -7,7 +7,8 @@ import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import { guardedDestinationRoutes } from "#routes/route-gates.ts";
-import { EMAIL_PROVIDER_LABELS, hostEmail } from "#shared/email.ts";
+import { EMAIL_PROVIDER_LABELS } from "#shared/email/providers.ts";
+import { hostEmail } from "#shared/email.ts";
 import {
   adminFormattingHelpPage,
   adminGuidePage,

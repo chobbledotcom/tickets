@@ -4,7 +4,10 @@
 
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { t } from "#i18n";
-import { EMAIL_PROVIDER_LABELS, VALID_EMAIL_PROVIDERS } from "#shared/email.ts";
+import {
+  EMAIL_PROVIDER_LABELS,
+  VALID_EMAIL_PROVIDERS,
+} from "#shared/email/providers.ts";
 import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import { settingsFormFieldAttributes } from "#shared/settings/forms.ts";
 import { guideHref } from "#templates/admin/guide-footer.tsx";

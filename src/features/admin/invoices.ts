@@ -1,5 +1,6 @@
 /** Admin invoice routes: list, create, view, cancel, and delete. */
 
+import * as v from "valibot";
 import { decryptWithOwnerKey } from "#crypto/hybrid.ts";
 import {
   getAttendeeBalanceState,
@@ -63,7 +64,8 @@ import { requireValue } from "#shared/required-value.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { parseEmail, type ValidEmail } from "#shared/validation/email.ts";
-import { parsePositiveInt } from "#shared/validation/number.ts";
+import { PositiveIntSchema } from "#shared/validation/number.ts";
+import { paramOr, readSearchParams } from "#shared/validation/params.ts";
 import {
   adminInvoiceNewPage,
   adminInvoicePage,
@@ -114,11 +116,18 @@ const handleInvoicesGet = authPageAt("invoices")(
   },
 );
 
+const InvoiceNewQuerySchema = v.object({
+  attendee: paramOr(PositiveIntSchema, null),
+});
+
 const handleInvoiceNewGet: TypedRouteHandler<"GET /admin/invoices/new"> =
   authPageAt("invoiceNew")(async (session, request, flash) => {
-    const attendee = new URL(request.url).searchParams.get("attendee");
+    const { attendee: attendeeId } = readSearchParams(
+      request,
+      InvoiceNewQuerySchema,
+    );
     return adminInvoiceNewPage({
-      attendeeId: attendee === null ? null : parsePositiveInt(attendee),
+      attendeeId,
       flash,
       nextNumber: await nextInvoiceNumber(),
       session,

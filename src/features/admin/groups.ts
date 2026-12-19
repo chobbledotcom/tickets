@@ -23,12 +23,14 @@ import {
   GROUP_DEMO_FIELDS,
 } from "#shared/demo/overrides.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import { pickListError } from "#shared/forms/constraints.ts";
 import type { FormValues } from "#shared/forms/definition.ts";
 import { GROUP_FIELDS, type GroupInput } from "#shared/records/group-fields.ts";
 import { groupRecord, soldHiddenPackageError } from "#shared/records/groups.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { normalizeSlug } from "#shared/slug.ts";
+import { parseIdList } from "#shared/validation/params.ts";
 import { adminGroupDeletePage } from "#templates/admin/groups/delete.tsx";
 import {
   adminGroupNewPage,
@@ -57,11 +59,12 @@ const categoryIdsFromForm = (
 const validateGroupForm = (form: FormParams): string | null => {
   const packageError = validatePackageMemberForm(form);
   if (packageError !== null) return packageError;
-  if (!form.getPositiveIdArray("categoryIds").ok) {
-    return t("fields.validation.pick_from_list", {
-      label: t("terms.categories"),
-    });
-  }
+  const parsed = parseIdList(
+    form,
+    "categoryIds",
+    pickListError("terms.categories"),
+  );
+  if (!parsed.ok) return parsed.error;
   return !settingsRead.features.categories &&
     form.getAll("categoryIds").length > 0
     ? t("fields.validation.unshown_field")

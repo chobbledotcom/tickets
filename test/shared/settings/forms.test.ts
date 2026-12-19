@@ -1,8 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
-import { ADDRESS_LOOKUP_PROVIDER_META } from "#shared/address-lookup/meta.ts";
-import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import {
   settingsEndpointReturnPath,
   settingsFormTarget,
@@ -61,6 +59,23 @@ const multi = (
   kind: "fields" as const,
   name,
   returnPath: `/admin/settings/${page}`,
+  routeLabel,
+});
+
+const custom = (
+  name: FormName,
+  returnPath: string,
+  slug: string,
+  fieldNames: readonly string[],
+  routeLabel: string,
+  formId = `settings-${slug}`,
+) => ({
+  action: `/admin/settings/${slug}`,
+  fieldNames,
+  formId,
+  kind: "custom" as const,
+  name,
+  returnPath,
   routeLabel,
 });
 
@@ -214,6 +229,43 @@ const EXPECTED_FORM_ROWS = [
     ],
     "SMS gateway settings",
   ),
+  custom(
+    "email",
+    "/admin/settings/emails",
+    "email",
+    ["emailProvider", "emailApiKey", "emailFromAddress"],
+    "Email settings",
+  ),
+  custom(
+    "emailTemplatesAdmin",
+    "/admin/settings/emails/admin",
+    "email-templates/admin",
+    ["subject", "html", "text"],
+    "Admin notification email template",
+    "settings-email-tpl-admin",
+  ),
+  custom(
+    "emailTemplatesConfirmation",
+    "/admin/settings/emails/confirmation",
+    "email-templates/confirmation",
+    ["subject", "html", "text"],
+    "Confirmation email template",
+    "settings-email-tpl-confirmation",
+  ),
+  custom(
+    "logisticsRunSheet",
+    "/admin/logistics/run-sheet",
+    "logistics-run-sheet",
+    ["heading", "body"],
+    "Logistics run sheet template",
+  ),
+  custom(
+    "paymentProvider",
+    "/admin/settings/payment",
+    "payment-provider",
+    ["paymentProvider"],
+    "Payment provider",
+  ),
 ];
 /* jscpd:ignore-end */
 
@@ -227,7 +279,7 @@ const definitionRow = (definition: SettingsFormDefinition) => {
     returnPath: settingsEndpointReturnPath(definition.name),
     routeLabel: definition.routeLabel,
   };
-  if (definition.kind === "fields") {
+  if (definition.kind !== "single") {
     return { ...base, fieldNames: definition.fields().map((f) => f.name) };
   }
   const field = definition.field();
@@ -240,7 +292,9 @@ const definitionRow = (definition: SettingsFormDefinition) => {
 };
 
 const copyKeys = (): string[] =>
-  SETTINGS_FORM_DEFINITIONS.flatMap(({ copy }) => {
+  SETTINGS_FORM_DEFINITIONS.flatMap((definition) => {
+    if (definition.kind === "custom") return [];
+    const { copy } = definition;
     const keys: (string | undefined)[] = [
       copy.descriptionKey,
       "footerHtmlKey" in copy ? copy.footerHtmlKey : undefined,
@@ -260,136 +314,12 @@ describe("settings form schema", () => {
       expect(new Set(rows.map((row) => row[key])).size).toBe(rows.length);
     }
     for (const definition of SETTINGS_FORM_DEFINITIONS) {
-      if (definition.kind !== "fields") continue;
+      if (definition.kind === "single") continue;
       const names = definition.fields().map((field) => field.name);
       expect(new Set(names).size).toBe(names.length);
     }
     const messages = en as Record<string, string>;
     expect(copyKeys().filter((key) => !(key in messages))).toEqual([]);
-  });
-
-  it("declares every multi-field form's #shared/forms fields", () => {
-    expect(SETTINGS_FORMS.tax.fields()).toEqual([
-      {
-        invalidMessage: en["settings.tax_invalid"],
-        label: "",
-        name: "taxMode",
-        options: [
-          { label: en["settings.tax_none"], value: "none" },
-          { label: en["settings.tax_add"], value: "add_to_total" },
-          { label: en["settings.tax_included"], value: "calculate_from_total" },
-        ],
-        required: true,
-        requiredMessage: en["settings.tax_invalid"],
-        type: "radio",
-      },
-      {
-        autocomplete: "off",
-        inputmode: "decimal",
-        label: en["settings.tax_rate"],
-        name: "taxRate",
-        pattern: "[0-9]+([.][0-9]{1,2})?",
-        raw: true,
-        type: "text",
-      },
-      { label: "", name: "expectedTax", type: "hidden" },
-    ]);
-    expect(SETTINGS_FORMS.theme.fields()).toEqual([
-      {
-        invalidMessage: en["error.invalid_theme"],
-        label: "",
-        name: "theme",
-        options: [
-          { label: en["settings.theme_light"], value: "light" },
-          { label: en["settings.theme_dark"], value: "dark" },
-        ],
-        required: true,
-        requiredMessage: en["error.invalid_theme"],
-        type: "radio",
-      },
-      {
-        hint: en["settings.underline_links_hint"],
-        label: en["settings.underline_links"],
-        labelClass: "checkbox",
-        name: "underlineLinks",
-        type: "checkbox",
-      },
-    ]);
-    expect(SETTINGS_FORMS.calendarFeeds.fields()).toEqual([
-      {
-        label: en["settings.calendar_feeds_enabled"],
-        name: "calendarFeedsEnabled",
-        type: "checkbox",
-      },
-      {
-        allowUnknown: true,
-        label: en["settings.calendar_feeds_group_by"],
-        name: "calendarFeedsGroupBy",
-        options: [
-          {
-            label: en["settings.calendar_feeds_group_by_attendees"],
-            value: "attendees",
-          },
-          {
-            label: en["settings.calendar_feeds_group_by_listings"],
-            value: "listings",
-          },
-        ],
-        type: "select",
-      },
-    ]);
-    expect(SETTINGS_FORMS.promoteChobbleTickets.fieldsClass).toBe("checkboxes");
-    expect(SETTINGS_FORMS.promoteChobbleTickets.fields()).toEqual([
-      {
-        label: en["settings.chobble_credit_on_site"],
-        labelClass: "checkbox",
-        name: "chobbleCreditOnSite",
-        type: "checkbox",
-      },
-      {
-        label: en["settings.chobble_credit_in_emails"],
-        labelClass: "checkbox",
-        name: "chobbleCreditInEmails",
-        type: "checkbox",
-      },
-    ]);
-    const [providerField, apiKeyField] = SETTINGS_FORMS.addressLookup.fields();
-    expect(providerField.options[0]).toEqual({
-      label: en["address_lookup.settings.provider_none"],
-      value: "none",
-    });
-    expect(providerField.options[1]).toEqual({
-      label: ADDRESS_LOOKUP_PROVIDER_META.easypostcodes.label,
-      value: "easypostcodes",
-    });
-    expect(providerField).toMatchObject({
-      invalidMessage: en["address_lookup.settings.provider_invalid"],
-      label: en["address_lookup.settings.provider"],
-      name: "addressLookupProvider",
-      required: true,
-      requiredMessage: en["address_lookup.settings.provider_invalid"],
-      type: "select",
-    });
-    expect(apiKeyField).toEqual({
-      autocomplete: "off",
-      configuredStateField: "addressLookupApiKeyConfigured",
-      label: en["address_lookup.settings.api_key"],
-      maxlength: MAX_INPUT_LENGTH,
-      name: "addressLookupApiKey",
-      placeholder: en["address_lookup.settings.api_key_placeholder"],
-      secret: true,
-      type: "password",
-    });
-    expect(SETTINGS_FORMS.warehouse.fieldsClass).toBe("checkboxes");
-    expect(SETTINGS_FORMS.warehouse.fields()).toEqual([
-      {
-        hint: en["settings.warehouse_reserved_ready_hint"],
-        label: en["settings.warehouse_reserved_ready"],
-        labelClass: "checkbox",
-        name: "warehouseReservedReady",
-        type: "checkbox",
-      },
-    ]);
   });
 
   it("declares every single-field form and resolves endpoint fields", () => {

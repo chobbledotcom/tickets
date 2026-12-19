@@ -18,7 +18,8 @@ import {
   isBunnyCdnEnabled,
   isBunnyDnsEnabled,
 } from "#shared/config.ts";
-import { EMAIL_PROVIDER_LABELS, hostEmail } from "#shared/email.ts";
+import { EMAIL_PROVIDER_LABELS } from "#shared/email/providers.ts";
+import { hostEmail } from "#shared/email.ts";
 import { existingPaymentProviderState } from "#shared/existing-payment-provider.ts";
 import {
   paymentProviderHasCredentials,
