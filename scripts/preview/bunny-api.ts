@@ -156,7 +156,8 @@ export const previewApi = (io: BunnyIo) => {
   const client = clientFor(io);
   const db = bunnyDbClient(client);
   return {
-    configureZone: (id: PullZoneId) => configureSiteCache(io, id, "apply"),
+    configureZone: async (id: PullZoneId) =>
+      bunnyVoidResult(await configureSiteCache(io, id, "apply")),
     createDatabase: (name: string) => createDatabase(db, name),
     createScript: (name: string, code: string) =>
       createScript(client, name, code),

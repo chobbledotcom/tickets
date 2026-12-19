@@ -74,9 +74,15 @@ build answers, they check the zone again and enable HTML caching before they
 lift update mode. They save only missing or changed rules and send only changed
 zone settings. If the policy already matches, they send no cache writes.
 
-Each deploy workflow runs one deploy at a time per target. If the cache step
-fails after publication, the site stays in update mode. Fix the cause and repeat
-the deploy.
+Each deploy workflow runs one deploy at a time per target. If Bunny rejects a
+cache change, the deploy continues with a warning in two cases:
+
+- The shared cache is off. No active rule or browser setting forces a cache lifetime.
+- The privacy rules and settings are in place. Only cache activation failed.
+
+The next deploy tries the missing changes again. All other cache failures stop
+the deploy. If the deploy stops after publication, the site stays in update mode.
+Check the site with the command below. Fix the cause and repeat the deploy.
 
 #### Check or repair a site manually
 

@@ -217,6 +217,25 @@ const headerSet = (value: string | null): Set<string> =>
 /** Rollout mode: check only, install guards without HTML caching, or apply all. */
 export type CachePolicyMode = "check" | "guard" | "apply";
 
+export type CacheFailureStage =
+  | "read"
+  | "lifetime"
+  | "headers"
+  | "conflict"
+  | "rule"
+  | "settings"
+  | "activation";
+
+export type CachePolicyResult =
+  | { ok: true }
+  | { ok: false; error: string; stage: CacheFailureStage; canDeploy: boolean };
+
+const policyFailure = (
+  stage: CacheFailureStage,
+  error: string,
+  canDeploy = false,
+) => ({ canDeploy, error, ok: false as const, stage });
+
 const HTML_CACHE_ACTIVATION_KEYS: readonly string[] = [
   "CacheControlMaxAgeOverride",
   "EnableSmartCache",
@@ -322,14 +341,12 @@ const preflight = (
   return okResult(managed);
 };
 
-const checkedHeaders = (
-  zoneId: number,
-  zone: ZoneCacheData,
-): Result<string[]> => {
+const checkedHeaders = (zoneId: number, zone: ZoneCacheData) => {
   // Smart Cache excludes HTML. A zero lifetime disables the edge cache.
   const { CacheControlMaxAgeOverride, EnableSmartCache } = zone;
   if (!EnableSmartCache && CacheControlMaxAgeOverride > 0) {
-    return errorResult(
+    return policyFailure(
+      "lifetime",
       `Pull zone ${zoneId} forces an HTML cache lifetime of ${CacheControlMaxAgeOverride} seconds. Before you deploy, disable caching in Bunny. Set Cache expiration time to "Override: do not cache". Clear old cache entries. Then repeat the dry run.`,
     );
   }
@@ -339,11 +356,12 @@ const checkedHeaders = (
       (name) => name === "*" || !/^[!#$%&'*+.^_`|~a-z\d-]+$/i.test(name),
     )
   ) {
-    return errorResult(
+    return policyFailure(
+      "headers",
       `Pull zone ${zoneId} has an invalid cache key header. Review its Vary Cache settings in Bunny.`,
     );
   }
-  return okResult(headers);
+  return { ok: true as const, value: headers };
 };
 
 type EdgeRuleWrite = ReturnType<typeof cacheRules>[number] & {
@@ -357,40 +375,65 @@ type PullZoneCacheTarget = {
   zoneId: number;
 };
 
+const policyReady = { ok: true } as const;
+
 const saveDriftedRules = async (
   saveRule: PullZoneCacheTarget["saveRule"],
   rules: ReturnType<typeof cacheRules>,
   existing: Map<string, ManagedRule>,
-): Promise<Result<void>> => {
-  for (const rule of rules) {
-    const savedRule = existing.get(rule.Description);
-    if (savedRule && equal(ruleKey(savedRule), ruleKey(rule))) continue;
-    const body = savedRule ? { ...rule, Guid: savedRule.Guid } : rule;
+  cacheOff: boolean,
+): Promise<CachePolicyResult> => {
+  for (const [index, rule] of rules.entries()) {
+    const current = existing.get(rule.Description);
+    if (current && equal(ruleKey(current), ruleKey(rule))) continue;
+    const body = current ? { ...rule, Guid: current.Guid } : rule;
     const saved = await saveRule(body);
-    if (!saved.ok) return errorResult(saved.error);
+    if (!saved.ok) {
+      // An active rule that still needs repair can override a zero lifetime.
+      const safe =
+        cacheOff &&
+        rules.every((entry, i) => {
+          if (i < index) return true;
+          const active = existing.get(entry.Description);
+          return !active?.Enabled || equal(ruleKey(active), ruleKey(entry));
+        });
+      return policyFailure("rule", saved.error, safe);
+    }
   }
-  return okResult(undefined);
+  return policyReady;
 };
 
 /** Apply or verify the shared cache policy against one pull zone. */
 export const applyPullZoneCachePolicy = async (
   target: PullZoneCacheTarget,
   mode: CachePolicyMode,
-): Promise<Result<void>> => {
+): Promise<CachePolicyResult> => {
   const zone = await target.readZone();
-  if (!zone.ok) return zone;
+  if (!zone.ok) return policyFailure("read", zone.error);
   const headers = checkedHeaders(target.zoneId, zone.value);
   if (!headers.ok) return headers;
   const { rules, settings } = siteCachePolicy(headers.value);
   const existing = preflight(target.zoneId, zone.value.EdgeRules, rules);
-  if (!existing.ok) return existing;
-  if (mode === "check") return okResult(undefined);
+  if (!existing.ok) return policyFailure("conflict", existing.error);
+  if (mode === "check") return policyReady;
 
-  // Install the privacy rules before any zone setting can cache HTML.
-  const saved = await saveDriftedRules(target.saveRule, rules, existing.value);
+  // Smart Cache alone still permits shared responses for some file types.
+  const cacheOff =
+    zone.value.CacheControlMaxAgeOverride === 0 &&
+    zone.value.CacheControlPublicMaxAgeOverride <= 0;
+  const saved = await saveDriftedRules(
+    target.saveRule,
+    rules,
+    existing.value,
+    cacheOff,
+  );
   if (!saved.ok) return saved;
   const changes = changedSettings(zone.value, settings, mode);
-  if (Object.keys(changes).length === 0) return okResult(undefined);
+  const keys = Object.keys(changes);
+  if (keys.length === 0) return policyReady;
   const updated = await target.updateZone(changes);
-  return updated.ok ? okResult(undefined) : errorResult(updated.error);
+  if (updated.ok) return policyReady;
+  return keys.every((key) => HTML_CACHE_ACTIVATION_KEYS.includes(key))
+    ? policyFailure("activation", updated.error, true)
+    : policyFailure("settings", updated.error, cacheOff);
 };
