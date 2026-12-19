@@ -158,7 +158,7 @@ export type ListingMetadata = v.InferOutput<typeof ListingMetadataSchema>;
 
 /** One listing as the admin API answers with it: the fields the client's
  *  callers read. The server owns the rest of the stored row. */
-const ListingRowSchema = v.looseObject({
+export const ListingRowSchema = v.looseObject({
   ...IdNameRow,
   category_ids: OptionalIdList,
   group_ids: OptionalIdList,
