@@ -7,22 +7,19 @@
  */
 
 import { executeWithoutCacheInvalidation } from "#db/client.ts";
-import { type Expr, equal, equalIf, valued } from "#db/select/expression.ts";
+import { equal, equalIf } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import {
   plaintextUpdate,
   publishStoredSetting,
+  storedVersion,
 } from "#db/settings/raw-writes.ts";
 import { sql } from "#db/sql.ts";
 import { insertInto, update } from "#db/write.ts";
 import { t } from "#i18n";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 
-/** The stored settings version, or 0 when no version row exists. */
-export const storedVersion = (): Expr<number> =>
-  valued(
-    sql`CAST(COALESCE((SELECT value FROM settings WHERE key = ${CONFIG_KEYS.SETTINGS_VERSION}), '0') AS INTEGER)`,
-  );
+export { storedVersion };
 
 /* jscpd:ignore-start -- simple error result literal coincidence */
 const staleTask = (): { error: string; ok: false } => ({

@@ -20,6 +20,7 @@ import {
   plaintextUpdate,
   publishStoredSetting,
   syncStoredSetting,
+  upsertSettingsWithVersion,
   writeRawBatch,
 } from "#db/settings/raw-writes.ts";
 import { setSnapshotField } from "#db/settings/snapshot.ts";
@@ -61,12 +62,6 @@ const CURRENT_LAST_ACTIVE = sql`COALESCE(${STORED_LAST_ACTIVE}, '')`;
  * already exist. Both recovery and activation turn on this state. */
 const NOTHING_CHOSEN_YET = sql`${CURRENT_PROVIDER} = 'none'
       AND ${CURRENT_LAST_ACTIVE} = ''`;
-
-/** Every settings write bumps the version, which is what invalidates the
- * per-request snapshot. */
-const NEXT_VERSION = sql`CAST(
-      COALESCE((SELECT value FROM settings WHERE key = 'settings_version'), '0') AS INTEGER
-    ) + 1`;
 
 /** The facts one provider change binds. */
 type ProviderChange = {
@@ -139,16 +134,14 @@ const changeProviderStatement = ({
         WHERE key IN (${sqlList(CREDENTIAL_KEYS)}) AND value <> ''
       ) > 1
     )`;
-  return sql`INSERT INTO settings (key, value)
-  SELECT key, value FROM (
-    SELECT 'payment_provider' AS key, ${newProvider} AS value
-    UNION ALL SELECT 'last_active_payment_provider', ${newLastActive}
-    UNION ALL SELECT 'settings_version', ${NEXT_VERSION}
-  )
-  WHERE (${recoveryAllowed})
-  AND (${activationAllowed})
-  ON CONFLICT(key) DO UPDATE SET value = excluded.value
-  RETURNING key, value`;
+  return upsertSettingsWithVersion(
+    [
+      [CONFIG_KEYS.PAYMENT_PROVIDER, newProvider],
+      [CONFIG_KEYS.LAST_ACTIVE_PAYMENT_PROVIDER, newLastActive],
+    ],
+    sql`(${recoveryAllowed}) AND (${activationAllowed})`,
+    { returning: true },
+  );
 };
 
 const changePaymentProvider = async (

@@ -39,8 +39,15 @@ type ChoiceSettingConfig = {
   access?: ValueAccess;
 };
 
+type JsonSettingConfig = {
+  kind: "json";
+  key: Lowercase<string>;
+  storage: StringStorage;
+};
+
 type SettingConfig =
   | StringSettingConfig
+  | JsonSettingConfig
   | BoolSettingConfig
   | ChoiceSettingConfig
   | { key: Lowercase<string>; kind: "snapshot" | "control" };
@@ -53,6 +60,15 @@ const stringSetting =
 
 const stringSettingEncrypted = stringSetting("encrypted");
 const stringSettingPlaintext = stringSetting("plaintext");
+
+/** A JSON-encoded setting decoded on read and memoized by stored text. */
+const jsonSetting = <
+  const Storage extends StringStorage,
+  const Key extends string,
+>(
+  storage: Storage,
+  key: Key,
+) => definition({ key, kind: "json", storage });
 
 /** Refresh the email body when a template or credential changes. */
 const emailBodySetting = <const Key extends string>(key: Key) =>
@@ -137,14 +153,22 @@ export const SETTING_CATALOGUE = [
     ["default", "submenu", "categories", "hidden"],
     "default",
   ),
+  // Read and written under settings.addressLookup.provider.
+  definition({
+    access: "none",
+    default: "none",
+    key: "address_lookup_provider",
+    kind: "choice",
+    options: ["none", "easypostcodes"],
+  }),
+  choiceSetting("superuser_choice", ["", "self-managed", "enabled"], ""),
   choiceSetting("theme", ["light", "dark"], "light"),
   accessorSetting("plaintext", "terms", "terms_and_conditions"),
   accessorSetting("plaintext", "bulkEmailDraft", "bulk_email_draft"),
   stringSettingPlaintext("email_provider"),
-  stringSettingPlaintext("address_lookup_provider"),
   stringSettingEncrypted("address_lookup_api_key"),
-  stringSettingPlaintext("enabled_features"),
-  stringSettingPlaintext("tax"),
+  jsonSetting("plaintext", "enabled_features"),
+  jsonSetting("plaintext", "tax"),
   // Custom CSS is served verbatim as a public stylesheet at /custom.css, so it
   // is stored unencrypted. There is nothing secret about it.
   accessorSetting("plaintext", "customCss", "custom_css"),
@@ -167,7 +191,6 @@ export const SETTING_CATALOGUE = [
   // in-flight completions of payments that already exist keep running against
   // the provider that captured them. The money does not get stranded.
   stringSettingPlaintext("last_active_payment_provider"),
-  stringSettingPlaintext("superuser_choice"),
   readOnlySetting("supportFormLastSubmitted", "support_form_last_submitted"),
   accessorSetting("plaintext", "listingColumnOrder", "listing_column_order"),
   accessorSetting("plaintext", "attendeeColumnOrder", "attendee_column_order"),
@@ -234,7 +257,7 @@ export const SETTING_CATALOGUE = [
   // The defaults blob can carry a webhook / thank-you URL, which commonly hold
   // bearer tokens or private endpoints. The same fields are encrypted on
   // listings, so the shared default is encrypted at rest too.
-  stringSettingEncrypted("listing_defaults"),
+  jsonSetting("encrypted", "listing_defaults"),
   { key: "country", kind: "snapshot" },
   { key: "orphan_purge_retention", kind: "snapshot" },
   { key: "payment_provider", kind: "snapshot" },

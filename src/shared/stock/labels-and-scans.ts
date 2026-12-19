@@ -11,6 +11,7 @@ import {
   paramSpec,
   picklistOr,
   readParam,
+  readParams,
   requiredSingle,
   SingleTextParamSchema,
   singleOr,
@@ -280,22 +281,25 @@ const PageSpec = asWholeNumber(
   singleOr(PositiveIntSchema, POSITIVE_WHOLE_NUMBER_RULE, 1),
 );
 
+const SHEET_QUERY_PARAMS = {
+  page: PageSpec,
+  preset: PresetSpec,
+  source: SourceSpec,
+};
+
 /** Parse query params for `/admin/stock/labels` and `/api/admin/warehouse/labels`. */
 export const parseStockLabelQuery = (
   params: URLSearchParams,
   options: { readonly attributesEnabled: boolean },
 ): Result<StockLabelQuery, StockLabelFault> => {
-  const preset = readParam(params, "preset", PresetSpec);
-  if (!preset.ok) return preset;
-  const page = readParam(params, "page", PageSpec);
-  if (!page.ok) return page;
-  const source = readParam(params, "source", SourceSpec);
-  if (!source.ok) return source;
-  const sheet = { page: page.value, preset: preset.value };
-  if (source.value === "locations") {
+  const base = readParams(params, SHEET_QUERY_PARAMS);
+  if (!base.ok) return base;
+  const { page, preset, source } = base.value;
+  const sheet = { page, preset };
+  if (source === "locations") {
     return okResult({ ...sheet, source: "locations" });
   }
-  if (source.value === "items") {
+  if (source === "items") {
     const { errors, filters } = parseStockItemFilters(params, options);
     const [first] = errors;
     return first === undefined
@@ -304,17 +308,13 @@ export const parseStockLabelQuery = (
   }
   const id = readParam(params, "id", IdSpec);
   if (!id.ok) return id;
-  const include = readParam(
-    params,
-    RELATED_INCLUDE_PARAM[source.value],
-    FlagSpec,
-  );
+  const include = readParam(params, RELATED_INCLUDE_PARAM[source], FlagSpec);
   return include.ok
     ? okResult({
         ...sheet,
         id: id.value,
         includeRelated: include.value !== "0",
-        source: source.value,
+        source,
       })
     : include;
 };
