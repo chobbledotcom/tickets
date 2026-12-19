@@ -7,7 +7,6 @@
  */
 
 import { toAdminListing } from "#routes/admin/api.ts";
-import { ATTENDEE_WRITE_FIELDS } from "#routes/admin/api-attendee-body.ts";
 import type { AdminApiAttendee } from "#routes/admin/api-attendees.ts";
 import {
   ADMIN_API_RESOURCES,
@@ -42,8 +41,8 @@ import {
 } from "./admin-api-example/endpoint-doc.ts";
 import { EXTERNAL_SOURCE_ENDPOINTS } from "./admin-api-example/external-sources.ts";
 import {
-  extraFieldDocs,
   type FieldDocRow,
+  schemaRows,
 } from "./admin-api-example/field-docs.ts";
 import { IMAGE_ENDPOINTS } from "./admin-api-example/images.ts";
 import { publicApiEndpoints } from "./admin-api-example/public.ts";
@@ -213,8 +212,11 @@ const attendeeExample = (access: WriteAccess): Record<string, unknown> =>
     new Set(featureClosedKeys(ATTENDEE_FEATURE_KEYS, access.features)),
   )(ADMIN_API_EXAMPLE_ATTENDEE);
 
-/** The fields of the two attendee writes. */
-const ATTENDEE_FIELD_DOCS = extraFieldDocs(ATTENDEE_WRITE_FIELDS);
+/** The fields of the two attendee writes, derived from the wire schemas. */
+const ATTENDEE_FIELD_DOCS = {
+  create: schemaRows(ADMIN_API_RESOURCES.attendees.createBodySchema),
+  update: schemaRows(ADMIN_API_RESOURCES.attendees.updateBodySchema),
+};
 
 /** The answer of an attendee write: the stored attendee row. */
 const attendeeAnswer = (access: WriteAccess) =>
@@ -345,7 +347,7 @@ const adminApiEndpoints = (view: DocsView): EndpointDoc[] => {
     },
     {
       description:
-        "Update a booking. Every field is optional, and a field the body leaves out keeps its stored value. Listing and ticket answers change only the rows and tickets named in answers. An empty freeText clears that answer. If you send booking answers, they replace the answers to questions the booking asks now. An empty answers list clears those booking answers only. lines is the complete set of booking lines, and a stored line that no line names is removed. A removed line takes its answers with it, so the update refuses to remove a line that holds answers unless deleteRemovedAnswers is true. payments and adjustments are the complete lists, in the create's shape: a receipt that is already stored adds nothing, and a receipt already stored as different money is refused. A line change moves no money. The ticketToken and created fields name the booking, so an update refuses both.",
+        "Update a booking. Every field is optional, and a field the body leaves out keeps its stored value. Listing and ticket answers change only the rows and tickets named in answers. An empty freeText clears that answer. If you send booking answers, they replace the answers to questions the booking asks now. An empty answers list clears those booking answers only. lines is the complete set of booking lines, and a stored line that no line names is removed. A removed line takes its answers with it, so the update refuses to remove a line that holds answers unless deleteRemovedAnswers is true. payments and adjustments are the complete lists, in the create's shape: a receipt that is already stored adds nothing, and a receipt already stored as different money is refused. A line change moves no money. The create-only fields (created, external_id, external_source_id, notifications, ticketToken) cannot be changed.",
       fields: ATTENDEE_FIELD_DOCS.update,
       method: "PUT",
       path: "/api/admin/attendees/:attendeeId",

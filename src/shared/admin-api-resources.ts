@@ -1,21 +1,18 @@
 // effects: pure
 /**
  * The one admin JSON API contract: per resource, the URL path, the response
- * envelope keys, and valibot schemas for every wire shape. The CLI client and
- * the tests read this table. No side can disagree with another about a path
- * or a shape (#2502).
- *
- * Types derive from the schemas with v.InferOutput — the schemas are the one
- * vocabulary for the wire shapes. The client validates every response against
- * them before it returns it.
+ * envelope keys, and valibot schemas for every wire shape (#2502).
  */
 
 import * as v from "valibot";
-
 import {
   QuestionAnswerLevelSchema,
   QuestionDisplayTypeSchema,
 } from "#db/question-types.ts";
+import {
+  CreateAttendeeBodySchema,
+  UpdateAttendeeBodySchema,
+} from "#shared/admin-api-attendees.ts";
 import {
   CreateExternalLinkBodySchema,
   ExternalSourceLinkRowSchema,
@@ -352,14 +349,14 @@ export const ADMIN_API_RESOURCES = {
     ...resourceTableRow("Status", "attendee-statuses", AttendeeStatusRowSchema),
   },
   attendees: {
+    createBodySchema: CreateAttendeeBodySchema,
     idParam: "attendeeId",
     // The create and the update are the standard routes this surface serves.
-    // A booking needs the server's full validation, so the table declares no
-    // client body schema. The server owns the request shape.
     label: "Customer",
     path: "attendees",
     serves: { create: true, update: true },
     singleSchema: v.looseObject({ attendee: AttendeeRowSchema }),
+    updateBodySchema: UpdateAttendeeBodySchema,
   },
   attributes: {
     children: {

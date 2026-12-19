@@ -13,14 +13,18 @@ import { asksEachLine } from "#db/questions/line-answers.ts";
 import { findAnswerById } from "#db/questions/parsing.ts";
 import type { QuestionListingMap } from "#db/questions/queries.ts";
 import { byId } from "#fp";
-import { parseEach } from "#shared/booking-inputs.ts";
+import type { AttendeeAnswerItem } from "#shared/admin-api-attendees.ts";
 import { withinCaps } from "#shared/forms/text-cap.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import {
+  errorResult,
+  okResult,
+  parseEach,
+  type Result,
+} from "#shared/result.ts";
 import { firstDuplicateOrNull } from "#shared/seen-before.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { OptionalNullableStringSchema } from "#shared/validation/string.ts";
-import { isRecord } from "#types";
 import {
   type AnswerSlot,
   asksOnSlot,
@@ -95,7 +99,7 @@ const hasNamedFields = (
     slot.bookingPackageGroupId === line.package_group_id);
 
 const parseScopedText = (
-  entry: Record<string, unknown>,
+  entry: AttendeeAnswerItem,
   question: ScopedQuestion<QuestionWithAnswers>,
   { booked, questionListingMap }: AnswerContext,
   at: string,
@@ -138,7 +142,7 @@ const parseScopedText = (
 
 /** Validate which of the two answer fields the question accepts. */
 const readAnswerKind = (
-  entry: Record<string, unknown>,
+  entry: AttendeeAnswerItem,
   question: QuestionWithAnswers,
   at: string,
 ): Result<"choice" | "text"> => {
@@ -156,7 +160,7 @@ const readAnswerKind = (
 };
 
 const parseBookingAnswer = (
-  entry: Record<string, unknown>,
+  entry: AttendeeAnswerItem,
   question: QuestionWithAnswers,
   kind: "choice" | "text",
   at: string,
@@ -167,17 +171,10 @@ const parseBookingAnswer = (
 };
 
 const parseAnswer = (
-  raw: unknown,
+  entry: AttendeeAnswerItem,
   context: AnswerContext,
   at: string,
 ): Result<ApiAnswer> => {
-  if (!isRecord(raw)) {
-    return errorResult(`${at} must name a question and an answer`);
-  }
-  const entry = raw;
-  if (!v.is(POSITIVE_ID, entry.questionId)) {
-    return errorResult(`${at}.questionId must be a positive whole number`);
-  }
   const question = context.questionsById.get(entry.questionId);
   const scoped = entry.line !== undefined && entry.line !== null;
   if (!question || (!scoped && asksEachLine(question))) {
@@ -261,7 +258,7 @@ const answerSetFor = (
  * answers and replaces the visible booking answers only if it names booking
  * answers or is empty. A scoped-only list never clears booking answers. */
 const parseApiAnswers = async (
-  raw: unknown,
+  raw: readonly AttendeeAnswerItem[] | undefined,
   desired: AnswerSlot[],
 ): Promise<Result<AttendeeAnswerSet | null>> => {
   if (raw === undefined) return okResult(null);
@@ -273,15 +270,15 @@ const parseApiAnswers = async (
     questionListingMap,
     questionsById: byId(questions),
   };
-  const answers = parseEach(raw, "answers", (entry, at) =>
-    parseAnswer(entry, context, at),
-  );
+  const answers = parseEach((entry: AttendeeAnswerItem, index) =>
+    parseAnswer(entry, context, `answers[${index}]`),
+  )(raw);
   return answers.ok ? answerSetFor(answers.value, questions) : answers;
 };
 
 /** Complete a validated booking only after its answer selection is valid. */
 export const withApiAnswers = async <T>(
-  raw: unknown,
+  raw: readonly AttendeeAnswerItem[] | undefined,
   slots: AnswerSlot[],
   finish: (answers: AttendeeAnswerSet | null) => T,
 ): Promise<Result<T>> => {

@@ -302,6 +302,8 @@ export const apiBodyPair = <
 export const parseApiBody = <Schema extends v.GenericSchema>(
   schema: Schema,
   body: Record<string, unknown>,
+  formatIssue: (issue: v.BaseIssue<unknown>) => string = (issue) =>
+    issue.message,
 ): Result<v.InferOutput<Schema>> => {
   const entries = objectEntries(schema);
   const supplied =
@@ -316,7 +318,7 @@ export const parseApiBody = <Schema extends v.GenericSchema>(
   const parsed = v.safeParse(schema, supplied);
   return parsed.success
     ? okResult(parsed.output)
-    : errorResult(parsed.issues[0].message);
+    : errorResult(formatIssue(parsed.issues[0]));
 };
 
 /** Name both write schemas for the resource table. */

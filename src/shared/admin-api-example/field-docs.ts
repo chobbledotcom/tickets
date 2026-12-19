@@ -67,58 +67,11 @@ const createRow = (field: FieldSpec): FieldDocRow => {
   };
 };
 
-/** A body key that a write declares for itself, such as a list of linked ids
- *  or a booking line. */
-export type ExtraField =
-  | {
-      /** Only update takes this key. Update keys are optional. */
-      only: "update";
-      required?: never;
-      value: ValueForm;
-    }
-  | {
-      /** Create-only when `"create"`. Both verbs take it when absent. */
-      only?: "create";
-      /** Whether a create must supply the key. */
-      required?: boolean;
-      value: ValueForm;
-    };
-
-/** The body keys a write declares for itself, by key. */
-export type ExtraFieldMap = Readonly<Record<string, ExtraField>>;
-
-const byKey = (rows: FieldDocRow[]): FieldDocRow[] =>
+export const byKey = (rows: FieldDocRow[]): FieldDocRow[] =>
   rows.toSorted((a, b) => a.key.localeCompare(b.key));
-
-/** The row of one declared body key. */
-const extraRow = (
-  verb: "create" | "update",
-  key: string,
-  field: ExtraField,
-): FieldDocRow => ({
-  defaultJson: null,
-  key,
-  required: verb === "create" && field.required === true,
-  value: field.value,
-});
 
 /** An update keeps each stored field that the body does not name. */
 const UPDATE_FACTS = { defaultJson: null, required: false };
-
-/** Whether a verb takes one declared key: no other verb owns it. */
-const takesKey =
-  (verb: "create" | "update") =>
-  ([, field]: readonly [string, ExtraField]): boolean =>
-    field.only === undefined || field.only === verb;
-
-/** The rows of the body keys that a write declares for itself. */
-export const extraFieldDocs = (extras: ExtraFieldMap): FieldDocs => {
-  const rowsFor = (verb: "create" | "update"): FieldDocRow[] =>
-    Object.entries(extras)
-      .filter(takesKey(verb))
-      .map((entry) => extraRow(verb, ...entry));
-  return { create: byKey(rowsFor("create")), update: byKey(rowsFor("update")) };
-};
 
 /** Body schemas and update-required keys for body keys outside a field list. */
 export type ExtraBodySchemas = {
