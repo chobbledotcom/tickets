@@ -15,7 +15,7 @@ import {
   loadCapacitySnapshot,
   perDayRemainingFromSnapshot,
 } from "#db/attendees/capacity/snapshot.ts";
-import { getSelectedAttributesForListings } from "#db/attributes.ts";
+import { readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { compact, requiredMapValue, uniqueBy } from "#fp";
@@ -46,7 +46,7 @@ import {
   loadOrderCatalog,
   type OrderCatalog,
 } from "./order-catalog.ts";
-import { publicNavProps } from "./site-nav.ts";
+import { listingAttributes, pageLayout } from "./page-media.ts";
 
 const orderUnavailable = async (): Promise<Response | null> => {
   if (!settingsRead.features.site) return redirectResponse("/admin/login");
@@ -231,9 +231,11 @@ const handleOrder = withEvaluatedOrder(async (catalog, evaluation) => {
   );
   if (bookingUrl !== null) return redirectResponse(bookingUrl);
 
-  const attributesByListing = await getSelectedAttributesForListings(
-    catalog.ticketListings.map((info) => info.listing.id),
-  );
+  const listingIds = catalog.ticketListings.map((info) => info.listing.id);
+  const { attributesByListing, nav } = await readPage({
+    attributesByListing: listingAttributes(listingIds),
+    ...pageLayout(settingsRead.orderIntroText),
+  });
   return htmlResponse(
     orderGalleryPage(
       catalog.ticketListings,
@@ -243,7 +245,7 @@ const handleOrder = withEvaluatedOrder(async (catalog, evaluation) => {
         // The evaluator judges every option, and cards render only options.
         labelFor: (key) => stateLabel(requiredMapValue(evaluation.states, key)),
       },
-      await publicNavProps(null, { content: settingsRead.orderIntroText }),
+      nav,
       settingsRead.websiteTitle,
       settingsRead.orderIntroText || null,
       attributesByListing,

@@ -11,6 +11,7 @@
 
 import { hmacHash } from "#crypto/hashing.ts";
 import type { BlindIndex } from "#crypto/sealed.ts";
+import { readPage } from "#db/fill-together.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { getSitePageBySlugIndex } from "#db/site-pages.ts";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";
@@ -23,8 +24,8 @@ import { sitePageItemTargets } from "#shared/site-pages/target.ts";
 import type { PublicNavProps } from "#templates/public/shared.tsx";
 import { sitePagePage } from "#templates/public/site-page.tsx";
 import type { Image } from "#types";
-import { loadPageMedia } from "./page-media.ts";
-import { publicNavProps } from "./site-nav.ts";
+import { pageLayout, pageMedia } from "./page-media.ts";
+import { publicMenu } from "./site-nav.ts";
 import { applyNoindex } from "./types.ts";
 import { verifiedPageRead } from "./verified-page-read.ts";
 
@@ -40,7 +41,7 @@ type ContentPageRender<T> = (
 type ContentPage<T> = {
   find: (index: BlindIndex) => Promise<T | null>;
   kind: "news" | "page";
-  navTargetFor: (item: T) => Parameters<typeof publicNavProps>[0];
+  navTargetFor: (item: T) => Parameters<typeof publicMenu>[0];
   render: ContentPageRender<T>;
   noindexWhen?: (item: T) => boolean;
 };
@@ -60,15 +61,13 @@ export const publicSlugRoute = <
   const lookup = verifiedPageRead(16, async (index: BlindIndex) => {
     const item = await find(index);
     if (!item) return null;
-    const media = await loadPageMedia(
-      { id: item.id, type: kind },
-      (pageReads) =>
-        publicNavProps(navTargetFor(item), {
-          content: item.content,
-          pageReads,
-          section: kind,
-        }),
-    );
+    const media = await readPage({
+      ...pageMedia({ id: item.id, type: kind }),
+      ...pageLayout(
+        item.content,
+        publicMenu(navTargetFor(item), { section: kind }),
+      ),
+    });
     return { item, ...media };
   });
   const handle = async (slug: string) => {

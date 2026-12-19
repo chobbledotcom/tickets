@@ -274,6 +274,9 @@ their medians and call the result an end-to-end production observation.
   each group.
 - Existing public listings, package, ticket, and site-page tests lock the
   rendered behavior and dead-link gates.
+- `test/blackbox/order-page-reads.test.ts` limits a warm `GET /order` to
+  nine calls for one standard listing with an attribute. A redirect or a
+  live availability check does not read the menu or the attributes.
 - `test/blackbox/booking-page-reads.test.ts` limits a warm `GET /ticket/:slug`
   to four calls for a plain listing. The same limit applies with linked reviews
   or with a question, a promo code and an add-on without a stock limit.
