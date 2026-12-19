@@ -10,11 +10,10 @@ import {
   type AdminApiCreateExternalSourceBody,
 } from "#shared/admin-api-resources.ts";
 import {
-  childDocBase,
   childWriteDocs,
   crudDocs,
+  customRouteDoc,
   type EndpointDoc,
-  json,
 } from "./endpoint-doc.ts";
 
 /** One source as every answer shows it. */
@@ -58,26 +57,18 @@ const UPDATE_LINK_BODY = {
   external_id: "in_4Qb2Lm",
 } satisfies AdminApiCreateExternalLinkBody;
 
-const LINKS_BASE = childDocBase(
-  ADMIN_API_RESOURCES["external-sources"],
-  "links",
-);
-
-/** Every source's links that name one record, with the source that holds each. */
-const SEARCH_BASE = `/api/admin/${ADMIN_API_RESOURCES["external-sources"].path}/links`;
-
-/** The record one external id names, in every source that holds it. */
-const LOOKUP_PATH = `/api/admin/${ADMIN_API_RESOURCES["external-sources"].path}/lookup`;
+const EXTERNAL_SOURCES_RESOURCE = ADMIN_API_RESOURCES["external-sources"];
+const externalCustomDoc = customRouteDoc(EXTERNAL_SOURCES_RESOURCE.path);
 
 /** One link as a cross-source answer shows it: the row and its source's name. */
-const SOURCE_LINK_ANSWER = json({
+const SOURCE_LINK_ANSWER = {
   links: [
     {
       ...ADMIN_API_EXAMPLE_EXTERNAL_SOURCE_LINK,
       source_name: ADMIN_API_EXAMPLE_EXTERNAL_SOURCE.name,
     },
   ],
-});
+};
 
 export const EXTERNAL_SOURCE_ENDPOINTS: EndpointDoc[] = [
   ...crudDocs({
@@ -89,32 +80,26 @@ export const EXTERNAL_SOURCE_ENDPOINTS: EndpointDoc[] = [
       "Update an external source (all fields optional)",
       "Delete an external source and its links (requires name confirmation)",
     ],
-    entry: ADMIN_API_RESOURCES["external-sources"],
+    entry: EXTERNAL_SOURCES_RESOURCE,
     example: ADMIN_API_EXAMPLE_EXTERNAL_SOURCE,
     updateBody: UPDATE_SOURCE_BODY,
   }),
-  {
-    description:
-      "Find the record one external id names, in every source that holds it. Nothing is decrypted to search: the id is hashed once per source and matched by index.",
-    method: "GET",
-    path: LOOKUP_PATH,
-    response: SOURCE_LINK_ANSWER,
-  },
-  {
-    description:
-      "List every source's links that name one record. Both link_type and link_id are required. Each link names the source that holds it.",
-    method: "GET",
-    path: SEARCH_BASE,
-    response: SOURCE_LINK_ANSWER,
-  },
-  {
-    description:
-      "List one source's links. Add ?external_id= to find the links that hold that external id, or ?link_type= and ?link_id= to find the links of one record. The external id is found through its blind index, so nothing is decrypted to search.",
-    method: "GET",
-    path: LINKS_BASE,
-    response: json({ links: [ADMIN_API_EXAMPLE_EXTERNAL_SOURCE_LINK] }),
-  },
-  ...childWriteDocs([ADMIN_API_RESOURCES["external-sources"], "links"], {
+  externalCustomDoc(
+    EXTERNAL_SOURCES_RESOURCE.custom.linkLookup,
+    "Find the record one external id names, in every source that holds it. Nothing is decrypted to search: the id is hashed once per source and matched by index.",
+    SOURCE_LINK_ANSWER,
+  ),
+  externalCustomDoc(
+    EXTERNAL_SOURCES_RESOURCE.custom.linkSearch,
+    "List every source's links that name one record. Both link_type and link_id are required. Each link names the source that holds it.",
+    SOURCE_LINK_ANSWER,
+  ),
+  externalCustomDoc(
+    EXTERNAL_SOURCES_RESOURCE.custom.links,
+    "List one source's links. Add ?external_id= to find the links that hold that external id, or ?link_type= and ?link_id= to find the links of one record. The external id is found through its blind index, so nothing is decrypted to search.",
+    { links: [ADMIN_API_EXAMPLE_EXTERNAL_SOURCE_LINK] },
+  ),
+  ...childWriteDocs([EXTERNAL_SOURCES_RESOURCE, "links"], {
     createBody: CREATE_LINK_BODY,
     created: { link: ADMIN_API_EXAMPLE_EXTERNAL_SOURCE_LINK },
     deleteBody: {

@@ -61,6 +61,7 @@ const stockDocs =
     example: { readonly name: string },
     newName: string,
     event: NoInfer<Event>,
+    listExtras?: Record<string, unknown>,
   ) =>
   (view: DocsView): EndpointDoc[] => {
     const resource = ADMIN_API_RESOURCES[path];
@@ -86,6 +87,7 @@ const stockDocs =
       ...recordDocsFor(view.access)(path, one, {
         createBody,
         example: startRow,
+        ...(listExtras === undefined ? {} : { listExtras }),
         updateBody: { name: newName, revision: 1 } satisfies ApiBody<
           Entry["updateBodySchema"]
         > &
@@ -98,12 +100,12 @@ const stockDocs =
         method: "POST",
         path: `/api/admin/${path}/${resource.custom.transition.subpath}`,
         request: json(transitionRequest),
-        response: json({
-          ...v.parse(resource.singleSchema, {
+        response: json(
+          v.parse(resource.custom.transition.responseSchema, {
             [responseKey]: { ...startRow, ...moved },
+            replayed: false,
           }),
-          replayed: false,
-        }),
+        ),
       },
       ...stockAttachmentDocs(path, one),
     ];
@@ -213,6 +215,10 @@ const ITEM_EXAMPLE = {
 
 const ITEM_RESOURCE = ADMIN_API_RESOURCES["stock-items"];
 
+const EXAMPLE_ITEM_SUMMARY = wireStockSummary(
+  summarizeStockCollection([EXAMPLE_MEASURE_ITEM]),
+);
+
 const baseStockItemDocs = stockDocs(
   "stock-items",
   STOCK_SYSTEM.machines.item,
@@ -221,6 +227,7 @@ const baseStockItemDocs = stockDocs(
   ITEM_EXAMPLE,
   "Festival tents",
   "check_out",
+  { summary: EXAMPLE_ITEM_SUMMARY },
 );
 
 const withImpactRetry = (action: string) =>
@@ -310,10 +317,6 @@ const EXAMPLE_KIT_SUMMARY = wireKitSummary(
     ],
     false,
   ),
-);
-
-const EXAMPLE_ITEM_SUMMARY = wireStockSummary(
-  summarizeStockCollection([EXAMPLE_MEASURE_ITEM]),
 );
 /* jscpd:ignore-end */
 
@@ -425,14 +428,6 @@ export const stockItemDocs = (view: DocsView): EndpointDoc[] => {
       ? {
           ...endpoint,
           description: `List stock items and totals. Filters: ${STOCK_FILTERS}${attributes}. Use quantity=on_hand for stock at its location. Repeat status or separate its values with commas. An invalid filter or a repeated single value returns 400`,
-          response: json(
-            v.parse(ITEM_RESOURCE.listSchema, {
-              "stock-items": [
-                visibleStockItem(view, { revision: 1, status: "available" }),
-              ],
-              summary: EXAMPLE_ITEM_SUMMARY,
-            }),
-          ),
         }
       : endpoint,
   );

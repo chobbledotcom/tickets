@@ -55,6 +55,37 @@ export const ExternalSourceLinkRowSchema = v.looseObject({
   url: v.nullable(v.string()),
 });
 
+/** One link returned by a cross-source search, naming the source that holds it. */
+export const CrossSourceLinkRowSchema = v.looseObject({
+  ...ExternalSourceLinkRowSchema.entries,
+  source_name: v.string(),
+});
+
+const CrossSourceLinksResponseSchema = v.object({
+  links: v.array(CrossSourceLinkRowSchema),
+});
+
+/** Custom read routes for external source links. Literal paths win over `:sourceId`. */
+export const EXTERNAL_SOURCE_CUSTOM_ROUTES = {
+  linkLookup: {
+    method: "GET" as const,
+    responseSchema: CrossSourceLinksResponseSchema,
+    subpath: "lookup",
+  },
+  linkSearch: {
+    method: "GET" as const,
+    responseSchema: CrossSourceLinksResponseSchema,
+    subpath: "links",
+  },
+  links: {
+    method: "GET" as const,
+    responseSchema: v.object({
+      links: v.array(ExternalSourceLinkRowSchema),
+    }),
+    subpath: ":sourceId/links",
+  },
+} as const;
+
 /** @unread-fields external-output: jsonResponse serialises the full source link row. */
 export type AdminApiExternalSourceLink = v.InferOutput<
   typeof ExternalSourceLinkRowSchema
@@ -71,7 +102,7 @@ export const RequiredExternalIdSchema: v.GenericSchema<string> = v.pipe(
   ),
 );
 
-/** One external source id as a body carries it. */
+/** Positive external source id accepted on linked create requests. */
 export const ExternalSourceIdSchema: v.GenericSchema<number> =
   positiveIntegerSchema(
     "external_source_id must be a whole number of 1 or more",

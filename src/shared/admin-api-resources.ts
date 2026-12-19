@@ -7,16 +7,13 @@
 
 import * as v from "valibot";
 import {
-  QuestionAnswerLevelSchema,
-  QuestionDisplayTypeSchema,
-} from "#db/question-types.ts";
-import {
   CreateAttendeeBodySchema,
   UpdateAttendeeBodySchema,
 } from "#shared/admin-api-attendees.ts";
 import type { DeleteBodySchema } from "#shared/admin-api-delete.ts";
 import {
   CreateExternalLinkBodySchema,
+  EXTERNAL_SOURCE_CUSTOM_ROUTES,
   ExternalSourceLinkRowSchema,
   ExternalSourceRowSchema,
   UpdateExternalLinkBodySchema,
@@ -30,6 +27,12 @@ import {
   ItemLinkOptionSchema,
   ItemLinksAnswerSchema,
 } from "#shared/admin-api-item-links.ts";
+import {
+  IdTextFields,
+  QUESTION_CUSTOM_ROUTES,
+  QuestionRowSchema,
+  questionApi,
+} from "#shared/admin-api-questions.ts";
 import {
   CreateReviewBodySchema,
   ReviewRowSchema,
@@ -60,7 +63,6 @@ import {
   LISTING_FIELDS,
   LISTING_WRITE_KEYS,
 } from "#shared/records/listing-fields.ts";
-import { QUESTION_FIELDS } from "#shared/records/question-fields.ts";
 import { REDIRECT_FIELDS } from "#shared/records/redirect-fields.ts";
 import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
 import {
@@ -93,23 +95,9 @@ const IdNameRow = {
   name: v.string(),
 };
 
-/** The id-and-text pair a choice option row and a question row both carry. */
-const IdTextRow = {
-  id: v.number(),
-  text: v.string(),
-};
-
 /** One choice option as the admin API answers with it: the server-owned id
  *  and its text. */
-const OptionRowSchema = v.looseObject({ ...IdTextRow });
-
-/** One answer as the admin API answers with it: its text and the stored
- *  selection total the question page shows ("Times selected"). The server owns
- *  the rest of the stored row. */
-const AnswerRowSchema = v.looseObject({
-  ...IdTextRow,
-  times_selected: v.number(),
-});
+const OptionRowSchema = v.looseObject(IdTextFields);
 
 export const AttributeRowSchema = v.looseObject({
   ...IdNameRow,
@@ -117,18 +105,6 @@ export const AttributeRowSchema = v.looseObject({
 });
 
 export type AdminApiAttribute = v.InferOutput<typeof AttributeRowSchema>;
-
-/** One question as the admin API answers with it. The row holds the decrypted
- *  text, the display type, the answer level, the assign-all switch, and the
- *  answers in display order. Each answer carries its selection total. A
- *  question's display name is its text, so the row has no separate name. */
-export const QuestionRowSchema = v.looseObject({
-  answer_level: QuestionAnswerLevelSchema,
-  answers: v.array(AnswerRowSchema),
-  assign_all: v.boolean(),
-  display_type: QuestionDisplayTypeSchema,
-  ...IdTextRow,
-});
 
 export const GroupRowSchema = v.looseObject({
   ...IdNameRow,
@@ -221,18 +197,6 @@ export const AttendeeRowSchema = v.looseObject({
 export const OptionBodySchema = v.object({
   text: requiredTextSchema("text is required"),
 });
-/** A question create requires the text and the display type, the same two
- *  fields the question form requires. The assign-all switch is optional and
- *  defaults to off. The answer level is optional and defaults to booking.
- *  The docs of a question and of a source read these body
- *  schemas, because the docs of both do not know the viewer. */
-const questionApi = fieldBodySchemas(QUESTION_FIELDS);
-export type AdminApiCreateQuestionBody = ApiBody<
-  typeof questionApi.createBodySchema
->;
-export type AdminApiUpdateQuestionBody = ApiBody<
-  typeof questionApi.updateBodySchema
->;
 
 /** A source create requires its name and its URL pattern. */
 const externalSourceApi = fieldBodySchemas(EXTERNAL_SOURCE_FIELDS);
@@ -285,7 +249,7 @@ export type AdminApiCustomRoute = {
   /** A custom action inherits the record list unless it names another destination. */
   destination?: AdminDestinationId;
   method: "DELETE" | "GET" | "POST" | "PUT";
-  responseSchema?: v.GenericSchema;
+  responseSchema: v.GenericSchema;
   /** The URL segment under the resource root, including the id param. */
   subpath: string;
 };
@@ -338,6 +302,8 @@ const attributeTableRow = resourceTableRow(
   AttributeRowSchema,
 );
 
+const listingSingleResponse = v.looseObject({ listing: ListingRowSchema });
+
 export const ADMIN_API_RESOURCES = {
   "attendee-statuses": {
     ...writeSchemas(attendeeStatusApi.bodies),
@@ -347,7 +313,6 @@ export const ADMIN_API_RESOURCES = {
   attendees: {
     createBodySchema: CreateAttendeeBodySchema,
     idParam: "attendeeId",
-    // The create and the update are the standard routes this surface serves.
     label: "Customer",
     path: "attendees",
     serves: { create: true, update: true },
@@ -383,15 +348,7 @@ export const ADMIN_API_RESOURCES = {
         updateBodySchema: UpdateExternalLinkBodySchema,
       },
     },
-    // The read of one source's links, which a filter narrows by external id
-    // or by the record they point at.
-    custom: {
-      // The read of every source's links for one record, then the read of one
-      // source's links. The literal paths win over the id segment.
-      linkLookup: { method: "GET", subpath: "lookup" },
-      linkSearch: { method: "GET", subpath: "links" },
-      links: { method: "GET", subpath: ":sourceId/links" },
-    },
+    custom: EXTERNAL_SOURCE_CUSTOM_ROUTES,
     ...externalSourceApi,
     ...resourceTableRow("Source", "external-sources", ExternalSourceRowSchema),
   },
@@ -427,16 +384,19 @@ export const ADMIN_API_RESOURCES = {
       attendees: {
         destination: "listingDelete",
         method: "GET",
+        responseSchema: v.object({ attendees: v.array(AttendeeRowSchema) }),
         subpath: ":listingId/attendees",
       },
       deactivate: {
         destination: "listingDelete",
         method: "POST",
+        responseSchema: listingSingleResponse,
         subpath: ":listingId/deactivate",
       },
       reactivate: {
         destination: "listingDelete",
         method: "POST",
+        responseSchema: listingSingleResponse,
         subpath: ":listingId/reactivate",
       },
     },
@@ -459,11 +419,7 @@ export const ADMIN_API_RESOURCES = {
         updateBodySchema: OptionBodySchema,
       },
     },
-    custom: {
-      // The bookings that answered the question: the read side of the
-      // attendee-answers link, newest booking first.
-      bookings: { method: "GET", subpath: ":questionId/bookings" },
-    },
+    custom: QUESTION_CUSTOM_ROUTES,
     ...questionApi,
     ...resourceTableRow("Question", "questions", QuestionRowSchema),
   },

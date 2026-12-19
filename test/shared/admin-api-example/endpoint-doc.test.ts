@@ -199,8 +199,23 @@ describe("endpoint docs", () => {
   });
 
   it("a resource with a declared field list documents the list and its extra body keys", () => {
-    const [, , create, update] = docsOf(ADMIN_API_RESOURCES.holidays);
-    const [, , groupCreate, groupUpdate] = docsOf(ADMIN_API_RESOURCES.groups);
+    const [, , create, update] = docsOf(ADMIN_API_RESOURCES.holidays, {
+      createBody: {
+        end_date: "2026-12-26",
+        name: "Winter break",
+        start_date: "2026-12-24",
+      },
+      example: {
+        end_date: "2026-12-26",
+        id: 1,
+        name: "Winter break",
+        start_date: "2026-12-24",
+      },
+    });
+    const [, , groupCreate, groupUpdate] = docsOf(ADMIN_API_RESOURCES.groups, {
+      createBody: { name: "Weekend" },
+      example: { id: 1, is_package: false, name: "Weekend" },
+    });
 
     expect(fieldKeys(create)).toEqual(["end_date", "name", "start_date"]);
     expect(fieldKeys(update)).toEqual(["end_date", "name", "start_date"]);
@@ -255,7 +270,7 @@ describe("endpoint docs", () => {
     for (const example of [{ id: 9 }, { id: 9, name: "   " }]) {
       expect(() =>
         crudDocsFor(OPEN_ACCESS)({
-          createBody: {},
+          createBody: { name: "Harbour walk" },
           desc: ["List", "Get", "Create", "Update", "Delete"],
           entry: TOUR,
           example,
@@ -327,46 +342,73 @@ describe("endpoint docs", () => {
   });
 
   it("a closed key leaves the table and both bodies, and a hidden key leaves the answers", () => {
+    const features = { ...OPEN_ACCESS.features, logistics: false };
     const docs = crudDocsFor({
-      features: { ...OPEN_ACCESS.features, logistics: false },
+      features,
       locks: OPEN_ACCESS.locks,
     })({
-      createBody: { name: "Walk", uses_logistics: true },
+      createBody: { max_attendees: 10, name: "Walk", uses_logistics: true },
       desc: ["List", "Get", "Create", "Update", "Delete"],
       entry: ADMIN_API_RESOURCES.listings,
-      example: { id: 4, name: "Tour", uses_logistics: false },
-      listExtras: { admin_level: "owner" },
+      example: { id: 4, name: "Tour", slug: "tour", uses_logistics: false },
+      listExtras: { admin_level: "owner", currency: "GBP", features },
       updateBody: { uses_logistics: true },
     });
     const [list, get, create, update] = docs.map((endpoint) => ({
-      request: endpoint.request,
-      response: endpoint.response,
+      request:
+        endpoint.request === undefined
+          ? undefined
+          : JSON.parse(endpoint.request),
+      response: JSON.parse(endpoint.response),
     }));
 
     expect([list, get, create, update]).toEqual([
       {
         request: undefined,
-        response: json({
+        response: {
           admin_level: "owner",
-          listings: [{ id: 4, name: "Tour" }],
-        }),
+          currency: "GBP",
+          features,
+          listings: [{ id: 4, name: "Tour", slug: "tour" }],
+        },
       },
       {
         request: undefined,
-        response: json({ listing: { id: 4, name: "Tour" } }),
+        response: { listing: { id: 4, name: "Tour", slug: "tour" } },
       },
       {
-        request: json({ name: "Walk" }),
-        response: json({ listing: { id: 4, name: "Walk" } }),
+        request: { max_attendees: 10, name: "Walk" },
+        response: {
+          listing: { id: 4, max_attendees: 10, name: "Walk", slug: "tour" },
+        },
       },
       {
-        request: json({}),
-        response: json({ listing: { id: 4, name: "Tour" } }),
+        request: {},
+        response: { listing: { id: 4, name: "Tour", slug: "tour" } },
       },
     ]);
     expect(fieldKeys(docs[2])).not.toContain("uses_logistics");
     expect(fieldKeys(docs[3])).not.toContain("uses_logistics");
     expect(fieldKeys(docs[2])).toContain("name");
+  });
+
+  it("refuses malformed request or response examples against declared schemas", () => {
+    expect(() =>
+      docsOf(TOUR, {
+        createBody: { name: 42 },
+        example: { id: 9, name: "Walk" },
+      }),
+    ).toThrow();
+    expect(() =>
+      childWriteDocs([TOUR, "stops"], {
+        createBody: { text: 42 },
+        created: { stop: { id: 1 } },
+        deleteBody: { confirm_identifier: "Harbour" },
+        desc: ["Add", "Change", "Delete"],
+        updateBody: { text: "Castle" },
+        updated: { stop: { id: 2 } },
+      }),
+    ).toThrow();
   });
 
   it("the docs of a resource stay while its feature is on, and go while it is off", () => {
