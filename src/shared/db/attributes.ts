@@ -18,12 +18,7 @@ import {
   removalWithChildren,
   targetRowsRemoval,
 } from "#db/child-rows.ts";
-import {
-  executeBatch,
-  queryAll,
-  queryIdColumn,
-  type TxScope,
-} from "#db/client.ts";
+import { executeBatch, queryIdColumn, type TxScope } from "#db/client.ts";
 import { linkTableSide } from "#db/link-table.ts";
 import { listWithChildOrders } from "#db/ordered-collection.ts";
 import { readRows } from "#db/read.ts";
@@ -112,10 +107,6 @@ type JoinedAttributeRow = {
   option_text: string | null;
 };
 
-type SelectedAttributeRow = JoinedAttributeRow & {
-  listing_id: number;
-};
-
 const rowOption = (row: JoinedAttributeRow): AttributeOption | null =>
   row.option_id === null
     ? null
@@ -152,7 +143,7 @@ const groupAttributeRows = (
     }),
   );
 
-const attributeJoinedSql = (id?: number): SqlStatement =>
+const attributeJoinedSql = (id?: number) =>
   from(tables.attributes, {
     option: via(tables.attribute_options, "attribute").optional(),
   })
@@ -167,8 +158,7 @@ const attributeJoinedSql = (id?: number): SqlStatement =>
 
 export const getAllAttributesWithOptions = async (): Promise<
   AttributeWithOptions[]
-> =>
-  groupAttributeRows(await queryAll<JoinedAttributeRow>(attributeJoinedSql()));
+> => groupAttributeRows(await readRows(attributeJoinedSql()));
 
 const attributeFromRows = (
   rows: JoinedAttributeRow[],
@@ -293,7 +283,7 @@ export const getSelectedAttributesForTargets = async (
   entityIds: number[],
 ): Promise<ListingAttributesById> => {
   const options = selectedAttributeOptions(kind, unique(entityIds));
-  const rows = await readRows<SelectedAttributeRow>(
+  const rows = await readRows(
     options.select((link) => ({
       listing_id: link.entityId,
       ...joinedAttributeColumns(link.option.attribute, link.option),

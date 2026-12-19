@@ -5,7 +5,10 @@
  */
 
 import { parseArgs } from "@std/cli/parse-args";
+import * as v from "valibot";
 import { ensureUnique } from "#scripts/importers/etsy/unique.ts";
+import { parseOrThrow } from "#shared/validation/parse.ts";
+import { RequiredTextSchema } from "#shared/validation/string.ts";
 
 /** The snapshot path both commands use when the operator gives none. */
 export const DEFAULT_SNAPSHOT = ".scratch/etsy-apify.json";
@@ -69,26 +72,24 @@ const optionalValue = (
 ): string | undefined =>
   value === undefined ? undefined : requiredValue(value, flag);
 
-/** A whole count of at least zero. */
-const whole = (value: string, flag: string): number => {
-  if (!/^\d+$/.test(value)) {
-    throw new EtsyUsageError(`${flag} needs a whole number.`);
-  }
-  const count = Number(value);
-  if (!Number.isSafeInteger(count)) {
-    throw new EtsyUsageError(`${flag} needs a safe whole number.`);
-  }
-  return count;
-};
+const parseFlag = <Schema extends v.GenericSchema>(
+  schema: Schema,
+  value: string,
+): v.InferOutput<Schema> =>
+  parseOrThrow(schema, value, ([first]) => new EtsyUsageError(first.message));
 
 /** A whole count of at least `minimum`. */
-const countAtLeast = (value: string, flag: string, minimum: number): number => {
-  const count = whole(value, flag);
-  if (count < minimum) {
-    throw new EtsyUsageError(`${flag} needs a number of ${minimum} or more.`);
-  }
-  return count;
-};
+const countAtLeast = (value: string, flag: string, minimum: number): number =>
+  parseFlag(
+    v.pipe(
+      v.string(),
+      v.digits(`${flag} needs a whole number.`),
+      v.transform(Number),
+      v.safeInteger(`${flag} needs a safe whole number.`),
+      v.minValue(minimum, `${flag} needs a number of ${minimum} or more.`),
+    ),
+    value,
+  );
 
 /** A letter code, read and checked once. */
 const code = (
@@ -96,13 +97,16 @@ const code = (
   flag: string,
   letters: number,
   name: string,
-): string => {
-  const text = value.trim().toUpperCase();
-  if (!new RegExp(`^[A-Z]{${letters}}$`).test(text)) {
-    throw new EtsyUsageError(`${flag} needs a ${name}.`);
-  }
-  return text;
-};
+): string =>
+  parseFlag(
+    v.pipe(
+      v.string(),
+      v.trim(),
+      v.toUpperCase(),
+      v.regex(new RegExp(`^[A-Z]{${letters}}$`), `${flag} needs a ${name}.`),
+    ),
+    value,
+  );
 
 /** A currency code from an optional override, or null when the operator gave
  *  none. */
@@ -116,14 +120,21 @@ const readCurrency = (value: string | undefined): string | null =>
         "three-letter currency code",
       );
 
+const ScoreSchema = v.pipe(
+  RequiredTextSchema,
+  v.transform(Number),
+  v.finite(),
+  v.minValue(0),
+  v.maxValue(1),
+);
+
 /** A quarter-turn score: a number from 0 to 1. */
-const score = (value: string): number => {
-  const number = value.trim() === "" ? Number.NaN : Number(value);
-  if (!Number.isFinite(number) || number < 0 || number > 1) {
-    throw new EtsyUsageError("--min-score needs a number from 0 to 1.");
-  }
-  return number;
-};
+const score = (value: string): number =>
+  parseOrThrow(
+    ScoreSchema,
+    value,
+    () => new EtsyUsageError("--min-score needs a number from 0 to 1."),
+  );
 
 /** A manual Etsy-to-listing pair. */
 const linkPair = (value: string): readonly [string, number] => {

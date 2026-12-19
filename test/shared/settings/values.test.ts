@@ -48,6 +48,14 @@ const EXPECTED_VALUE_ROWS = [
     ["default", "submenu", "categories", "hidden"],
     null,
   ],
+  [
+    "address_lookup_provider",
+    "choice",
+    "none",
+    ["none", "easypostcodes"],
+    "none",
+  ],
+  ["superuser_choice", "choice", "", ["", "self-managed", "enabled"], null],
   ["theme", "choice", "light", ["light", "dark"], null],
 ];
 /* jscpd:ignore-end */

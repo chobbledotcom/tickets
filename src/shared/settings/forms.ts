@@ -3,6 +3,7 @@ import { t } from "#i18n";
 import { ADDRESS_LOOKUP_PROVIDER_META } from "#shared/address-lookup/meta.ts";
 import {
   ADDRESS_LOOKUP_SETTINGS,
+  type AddressLookupProvider,
   type AddressLookupSetting,
 } from "#shared/address-lookup/types.ts";
 import {
@@ -38,7 +39,9 @@ const availableTags = (layout: { keys: readonly string[] }): string =>
 /** Picklist options: "none" uses translated copy, real providers show their
  *  brand. */
 const addressLookupOptions = (): ChoiceOptions<AddressLookupSetting> => {
-  const [, ...providers] = ADDRESS_LOOKUP_SETTINGS;
+  const providers = ADDRESS_LOOKUP_SETTINGS.filter(
+    (provider): provider is AddressLookupProvider => provider !== "none",
+  );
   return [
     { label: t("address_lookup.settings.provider_none"), value: "none" },
     ...providers.map((provider) => ({
