@@ -31,6 +31,7 @@ describe("resource features", () => {
       "stock-holds": "warehouse",
       "stock-items": "warehouse",
       "stock-locations": "warehouse",
+      "stock-pools": "warehouse",
       warehouse: "warehouse",
     });
   });

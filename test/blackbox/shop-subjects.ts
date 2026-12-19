@@ -17,6 +17,7 @@ import {
   type SeededListing,
   type Shop,
 } from "#test/blackbox/seed.ts";
+import { addPool } from "#test/blackbox/stock/pools.ts";
 
 /** Add a record through the form of its create page and return its id. */
 export const addThroughForm = (
@@ -185,6 +186,7 @@ export interface SeededSubjects {
   statusId: number;
   stockItemId: number;
   stockLocationId: number;
+  stockPoolId: number;
   userId: number;
 }
 
@@ -240,6 +242,7 @@ export const seedAllSubjects = async ({
     statusId,
     stockItemId,
     stockLocationId,
+    stockPoolId: (await addPool(api, "Festival tents")).id,
     userId,
   };
 };

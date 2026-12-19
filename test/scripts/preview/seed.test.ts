@@ -12,13 +12,15 @@ import {
   PREVIEW_LISTINGS_PAGE,
   PREVIEW_PAGE,
   PREVIEW_REVIEWS,
+} from "#scripts/preview/fixtures.ts";
+import { seedSite } from "#scripts/preview/seed.ts";
+import { createSiteClient } from "#scripts/preview/site-client.ts";
+import {
   PREVIEW_STOCK_ACCESSORIES,
   PREVIEW_STOCK_ITEMS,
   PREVIEW_STOCK_LISTINGS,
   PREVIEW_STOCK_LOCATIONS,
-} from "#scripts/preview/fixtures.ts";
-import { seedSite } from "#scripts/preview/seed.ts";
-import { createSiteClient } from "#scripts/preview/site-client.ts";
+} from "#scripts/preview/stock-fixtures.ts";
 import { serviceExamples } from "#shared/admin-api-example/service-fixtures.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
 import { itemAt } from "#shared/required-value.ts";
@@ -217,6 +219,7 @@ describe("seedSite", () => {
       value: KEPT_LINES,
     });
     const secondRunCalls = site.calls.slice(callsAfterFirst);
+    expect(secondRunCalls).not.toContain("POST /api/admin/stock-holds");
     expect(
       secondRunCalls.filter((call) => call.startsWith("POST /admin/features/")),
     ).toEqual([]);

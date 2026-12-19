@@ -296,7 +296,7 @@ const attributesByTarget = (
     groupAttributeRows,
   );
 
-/** The attribute selections for every listing on a public page. */
+/** The attribute selections for the listings on a page. */
 export const listingAttributes = (ids: number[]) =>
   projectPageRows(
     ids.length ? selectedOptionRows("listing", ids) : null,
@@ -309,9 +309,3 @@ export const getSelectedAttributesForTargets = async (
   entityIds: number[],
 ): Promise<ListingAttributesById> =>
   attributesByTarget(await readRows(selectedOptionRows(kind, entityIds)));
-
-/** Selected attributes grouped by listing id. */
-export const getSelectedAttributesForListings = (
-  listingIds: number[],
-): Promise<ListingAttributesById> =>
-  getSelectedAttributesForTargets("listing", listingIds);

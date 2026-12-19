@@ -15,6 +15,7 @@ export type SchemaAnomalyKey =
   | "stock_accessory_cycle"
   | "stock_dangling_link"
   | "stock_item_missing_location"
+  | "stock_item_missing_pool"
   | "stock_item_retired_with_links"
   | "stock_location_invalid_parent"
   | "stock_location_retired_non_empty"

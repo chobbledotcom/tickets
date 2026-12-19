@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import * as v from "valibot";
+import { requireValue } from "#shared/required-value.ts";
 import {
   ScannerInspectItemSchema,
   WarehouseScanResultSchema,
@@ -12,9 +13,60 @@ import {
 } from "#test/blackbox/record-pages.ts";
 import { adminBrowser, scenarioBrowser } from "#test/specs/support/browser.ts";
 import { cookiesOf, sendDoorJson } from "#test/specs/support/door.ts";
+import {
+  choicesOffered,
+  rowsOnList,
+} from "#test/specs/support/form-controls/reading.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
-import { type DataTable, Then, When } from "#test-utils/cucumber.ts";
+import { type DataTable, Given, Then, When } from "#test-utils/cucumber.ts";
 import { pageRoot } from "#test-utils/test-browser/page.ts";
+import {
+  cellText,
+  pageRegion,
+  pageText,
+} from "#test-utils/test-browser/parsing.ts";
+
+const openPools = async (world: TicketsWorld) => {
+  const browser = await adminBrowser(world);
+  await browser.clickLink("Warehouse");
+  await browser.clickLink("Pools");
+  return browser;
+};
+
+Given(
+  "the owner creates a stock pool named {string}",
+  async function (this: TicketsWorld, name: string) {
+    const browser = await openPools(this);
+    await browser.clickLink("Add pool");
+    expect(browser.pageText).toContain("Pool name");
+    await browser.submitForm({ name }, "Create pool");
+  },
+);
+
+When(
+  "the owner chooses {string} as the item's pool",
+  async function (this: TicketsWorld, name: string) {
+    const browser = scenarioBrowser(this);
+    await browser.clickLink("Edit");
+    const edit = browser.selectForm("Save Changes", ["poolId"]);
+    const pool = requireValue(
+      choicesOffered(edit.form, "poolId").find(({ label }) => label === name),
+      `The Pool list does not offer ${name}`,
+    );
+    await browser.sendSelectedForm(edit, { poolId: pool.value });
+  },
+);
+
+Then(
+  "the stock pool {string} lists only {string}",
+  async function (this: TicketsWorld, pool: string, item: string) {
+    const browser = await openPools(this);
+    await browser.clickLink(pool);
+    const panel = recordPanel(browser.page, "Items in this pool");
+    const members = rowsOnList(panel, /^\/admin\/stock\/items\/(\d+)$/);
+    expect(members.map(({ name }) => name)).toEqual([item]);
+  },
+);
 
 When(
   "the owner puts away {string} in {string} with the warehouse scanner",
@@ -88,5 +140,29 @@ Then(
       v.strictTuple([v.string(), v.string(), v.string()]),
     );
     expect(rows).toEqual(v.parse(changes, expected.raw()));
+  },
+);
+
+When(
+  "the owner opens Stock on the customer record",
+  async function (this: TicketsWorld) {
+    await scenarioBrowser(this).clickLink("Stock");
+  },
+);
+
+Then(
+  "the {string} booking needs {int} of {string} with SKU {string}",
+  function (
+    this: TicketsWorld,
+    listing: string,
+    quantity: number,
+    item: string,
+    sku: string,
+  ) {
+    const page = scenarioBrowser(this).page;
+    const booking = pageRegion(page, "section[data-booking-id]", listing);
+    expect(pageText(booking)).toContain(`${listing} · Booking #`);
+    const rows = recordRows(booking).map(({ cells }) => cells.map(cellText));
+    expect(rows).toEqual([[item, sku, String(quantity)]]);
   },
 );

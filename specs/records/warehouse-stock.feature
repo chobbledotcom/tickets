@@ -20,6 +20,20 @@ Feature: The owner keeps stock in the warehouse
       When the owner adds stock named "Spare tent" with SKU "tent-01" to "B1"
       Then the stock list shows "Spare tent" with SKU "TENT-01" in "B1"
 
+  @rule:warehouse.pool-membership
+  @surface:admin
+  Rule: A pool lists only the items that staff put in it
+    Two items can have the same use without sharing a pool.
+
+    @case:warehouse.choose-an-item-pool
+    Scenario: The owner puts one of two microphones in a pool
+      Given the owner adds stock named "Stage Microphone" with SKU "MIC-01" to "B1"
+      And the owner adds stock named "Vocal Microphone" with SKU "MIC-02" to "B1"
+      And the owner creates a stock pool named "Stage Microphones"
+      And the owner opens "Vocal Microphone" from the warehouse "items" list
+      When the owner chooses "Stage Microphones" as the item's pool
+      Then the stock pool "Stage Microphones" lists only "Vocal Microphone"
+
   @rule:warehouse.stock-blocks-retirement
   @surface:admin
   Rule: A location that holds stock cannot retire
@@ -51,6 +65,18 @@ Feature: The owner keeps stock in the warehouse
         | Status changed | Available | Checked out |
         | Moved          | B1        | B2          |
         | Added          | —         | B1          |
+
+  @rule:warehouse.batch-holds
+  @surface:admin
+  Rule: A hold sets aside only the chosen quantity of a batch
+    More than one group can hold stock from the same batch.
+
+    @case:warehouse.two-groups-share-a-batch
+    Scenario: Two groups need cables from the same batch
+      Given the owner adds bulk stock named "XLR Cables" with SKU "CBL-01" and quantity "5" to "B1"
+      When the owner holds 2 of "XLR Cables" for "Ada"
+      And the owner holds 1 of "XLR Cables" for "Ben"
+      Then the batch has 5 on hand, 3 held and 2 free
 
   @rule:warehouse.item-kit-accessories
   @surface:admin
@@ -89,6 +115,22 @@ Feature: The owner keeps stock in the warehouse
       And the owner links "XLR Cables" to listing "Festival Hire" with needed quantity "4"
       Then the stock list shows "XLR Cables" linked to "Weekend Camp, Festival Hire"
       And "Weekend Camp" cannot be deleted while stock is linked to it
+
+  @rule:warehouse.stock-needed-for-bookings
+  @surface:admin
+  Rule: A customer's Stock tab shows what each booking needs
+    A hold for someone else does not change how much stock the booking needs.
+
+    @case:warehouse.customer-needs-held-stock
+    Scenario: The owner checks what to pack when all the cables are on hold
+      Given the site sells a Stage
+      And the owner adds bulk stock named "XLR Cables" with SKU "CBL-01" and quantity "5" to "B1"
+      And the owner links "XLR Cables" to listing "Stage" with needed quantity "2"
+      And the owner holds 5 of "XLR Cables" for "Ben"
+      And the batch has 5 on hand, 5 held and 0 free
+      And the organiser adds "Alice Hart" as a customer for the Stage
+      When the owner opens Stock on the customer record
+      Then the "Stage" booking needs 2 of "XLR Cables" with SKU "CBL-01"
 
   @rule:warehouse.notes-match-api
   @surface:admin

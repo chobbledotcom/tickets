@@ -91,6 +91,7 @@ export const AREA_FACE = {
   stockItems: { guide: "warehouse", section: "stockItems" },
   stockLabels: { guide: "warehouse", section: "stockItems" },
   stockLocations: { guide: "warehouse", section: "stockItems" },
+  stockPools: { guide: "warehouse", section: "stockItems" },
   stockScanner: { guide: "warehouse", section: "stockItems" },
   subscriptions: { guide: "subscriptions", section: "subscriptions" },
   support: { guide: "support", section: "guide" },

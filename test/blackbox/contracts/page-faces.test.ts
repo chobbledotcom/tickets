@@ -199,6 +199,10 @@ const PAGES_WITHOUT_A_RECORD: Record<string, string> = {
     "/admin/stock/items > /admin/stock/locations | sub-nav | warehouse",
   "/admin/stock/locations/new":
     "/admin/stock/items > /admin/stock/locations > /admin/stock/locations/new | sub-nav | -",
+  "/admin/stock/pools":
+    "/admin/stock/items > /admin/stock/pools | sub-nav | warehouse",
+  "/admin/stock/pools/new":
+    "/admin/stock/items > /admin/stock/pools > /admin/stock/pools/new | sub-nav | -",
   "/admin/stock/scanner":
     "/admin/stock/items > /admin/stock/scanner | sub-nav | warehouse",
   "/admin/subscriptions": "/admin/subscriptions | no sub-nav | -",
@@ -210,6 +214,7 @@ const PAGES_OF_RECORDS: Record<string, string> = {
   "/admin/attendee/:id/note": "/admin/attendees | no sub-nav | -",
   "/admin/attendees/:id": "/admin/attendees | no sub-nav | -",
   "/admin/attendees/:id/delete": "/admin/ | no sub-nav | -",
+  "/admin/attendees/:id/stock": "/admin/attendees | no sub-nav | -",
   "/admin/groups/:id": "/admin/groups | no sub-nav | -",
   "/admin/groups/:id/deactivate": "/admin/groups | no sub-nav | -",
   "/admin/groups/:id/delete": "/admin/groups | sub-nav | -",

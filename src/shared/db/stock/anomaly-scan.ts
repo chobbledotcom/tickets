@@ -9,6 +9,7 @@ import {
   equal,
   greaterThan,
   not,
+  notEqual,
   or,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -53,13 +54,13 @@ const hasRow = <Name extends TableName>(
 const hasRef = <Name extends TableName>(
   table: TableHandle<Name>,
   column: (row: Node<Name>) => Expr<string | number | null>,
-  id: Expr<number>,
+  id: Expr<number | null>,
   alias?: string,
 ): Expr<boolean> => hasRow(table, (row) => equal(column(row), id), alias);
 
 const missingIn = (
   table: TableHandle<TableWithId>,
-  id: Expr<number>,
+  id: Expr<number | null>,
 ): Expr<boolean> => not(hasRef(table, (row) => row.id, id));
 
 const hasOverUnitQuantity = <
@@ -139,6 +140,11 @@ const ITEM_MISSING_LOCATION_SPEC = itemSpec(
   "stock_item_missing_location",
   (item) => missingIn(tables.stock_locations, item.locationId),
 );
+
+const ITEM_MISSING_POOL_SPEC = itemSpec("stock_item_missing_pool", (item) => [
+  notEqual(item.poolId, null),
+  missingIn(tables.stock_pools, item.poolId),
+]);
 
 const ITEM_RETIRED_LINKS_SPEC = itemSpec(
   "stock_item_retired_with_links",
@@ -222,6 +228,7 @@ export const scanStockAnomalies = async (
     kitRows,
     nonEmptyRows,
     missingLocRows,
+    missingPoolRows,
     retiredLinkRows,
     unitQtyRows,
     danglingAccRows,
@@ -239,6 +246,7 @@ export const scanStockAnomalies = async (
       .pick("parentItemId", "accessoryItemId"),
     tableSpecQuery(limit, LOCATION_NON_EMPTY_SPEC),
     tableSpecQuery(limit, ITEM_MISSING_LOCATION_SPEC),
+    tableSpecQuery(limit, ITEM_MISSING_POOL_SPEC),
     tableSpecQuery(limit, ITEM_RETIRED_LINKS_SPEC),
     tableSpecQuery(limit, ITEM_UNIT_QUANTITY_SPEC),
     danglingEdgeQuery(limit, {
@@ -284,6 +292,7 @@ export const scanStockAnomalies = async (
       ...locations.anomalies,
       ...tableSpecAnomalies(LOCATION_NON_EMPTY_SPEC, nonEmptyRows),
       ...tableSpecAnomalies(ITEM_MISSING_LOCATION_SPEC, missingLocRows),
+      ...tableSpecAnomalies(ITEM_MISSING_POOL_SPEC, missingPoolRows),
       ...tableSpecAnomalies(ITEM_RETIRED_LINKS_SPEC, retiredLinkRows),
       ...kits.anomalies,
       ...tableSpecAnomalies(ITEM_UNIT_QUANTITY_SPEC, unitQtyRows),

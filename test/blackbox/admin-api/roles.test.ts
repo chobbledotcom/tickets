@@ -108,6 +108,7 @@ const RESOURCE_AUDIENCES: Record<AdminApiResourceName, ResourceAudience> = {
         "stockLocationImages",
     },
   },
+  "stock-pools": { base: "stockPools", delete: "stockPoolDelete" },
   warehouse: {
     base: "stockItems",
     overrides: {

@@ -75,7 +75,11 @@ export const getAllPageItems = (): Promise<SitePageItem[]> =>
   itemsCache.getAll();
 
 /** The same read, as one the nav can batch with its other small ones. */
-export const allPageItemsRead = fillRows(allItemsStatement, itemsCache.prime);
+export const allPageItemsRead = fillRows(
+  allItemsStatement,
+  itemsCache.prime,
+  itemsCache.needsPrimary,
+);
 
 /** Invalidate the edge cache (writes do this automatically). */
 export const invalidatePageItemsCache = (): void => itemsCache.invalidate();

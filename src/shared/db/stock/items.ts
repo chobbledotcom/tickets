@@ -1,17 +1,11 @@
-/**
- * Stock items table operations.
- *
- * An item keeps its SKU as sealed text and as a blind index, so no two items
- * share a SKU. A save reads the location that it names inside its
- * transaction. A parallel write cannot remove it between the check and the
- * write.
- */
+/** A save checks the location and pool in the same transaction as the write.
+ *  A concurrent deletion cannot leave the item without its parent. */
 
-import { queryAllPrimary, type TxScope } from "#db/client.ts";
+import { resultRows, type TxScope } from "#db/client.ts";
 import { columnsNamed } from "#db/picked-columns.ts";
-import { readBatchPrimary, readRows } from "#db/read.ts";
+import { readBatchOn, readBatchPrimary, readRows } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
-import { desc } from "#db/select/expression.ts";
+import { desc, inQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
@@ -23,8 +17,9 @@ import {
   type StockItemKitMember,
 } from "#db/stock/accessories.ts";
 import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
-import { liveHoldsQuery } from "#db/stock/hold-reads.ts";
+import { activeHoldsQuery, liveHoldsQuery } from "#db/stock/hold-reads.ts";
 import { hasLiveHold } from "#db/stock/holds.ts";
+import { listingChoicesQuery } from "#db/stock/item-choices.ts";
 import {
   hasListingLinks,
   hasMultiUnitListingLink,
@@ -59,7 +54,6 @@ import { requireValue } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { attachableAccessoryChoices } from "#shared/stock/accessories.ts";
 import type { StockItemFieldsInput } from "#shared/stock/fields.ts";
-import { inTreeOrder } from "#shared/stock/hierarchy.ts";
 import type { StockHold } from "#shared/stock/holds.ts";
 import { attachableListingChoices } from "#shared/stock/item-listings.ts";
 import {
@@ -113,22 +107,6 @@ export const getStockItemLinkOptions = (): Promise<
   Pick<StockItem, "id" | "name" | "sku" | "status">[]
 > => readRows(itemLinkOptionsQuery());
 
-/** The id and the name of each listing, for a list of choices. */
-export const listingChoicesQuery = () =>
-  from(tables.listings).sortedBy("id").pick("id", "name");
-
-const locationChoicesQuery = () =>
-  from(tables.stock_locations).pick("id", "path");
-
-export type StockItemChoices = {
-  readonly locations: readonly LocationPathRow[];
-};
-
-/** Read just the location paths on the primary, not a cache of the catalogue. */
-export const stockItemChoices = async (): Promise<StockItemChoices> => ({
-  locations: inTreeOrder(await queryAllPrimary(locationChoicesQuery())),
-});
-
 /** One item by id, or null when it is gone. */
 export const getStockItem = (id: number): Promise<StockItem | null> =>
   recordsOf(table).find(id);
@@ -164,16 +142,23 @@ const savedFacts = async (
   values: SavedValues,
   stored: StoredItem | undefined,
 ): Promise<StockItemFacts> => {
-  const location = await firstRowOn(
-    tx,
-    from(tables.stock_locations).where({ id: locationId }).pick("id", "status"),
-  );
+  const place = recordsOf(tables.stock_locations)
+    .byId(locationId)
+    .pick("id", "status");
+  const [[location], pool] =
+    values.poolId === null
+      ? ([resultRows(await tx.execute(place))] as const)
+      : await readBatchOn(tx, [
+          place,
+          recordsOf(tables.stock_pools).byId(values.poolId).probe(),
+        ]);
   return {
     hasMultiUnitAccessoryLink:
       id === null ? false : await hasMultiUnitAccessoryLink(tx, id),
     hasMultiUnitListingLink:
       id === null ? false : await hasMultiUnitListingLink(tx, id),
     location: location ?? null,
+    poolMissing: pool?.length === 0,
     quantity: values.quantity,
     status: stored?.status ?? STOCK_ITEM_MACHINE.start,
     storedLocationId: stored?.locationId ?? null,
@@ -289,6 +274,7 @@ export type StockItemOverview = {
   readonly location: LocationPathRow;
   readonly movements: readonly StockMovement[];
   readonly parents: readonly StockItemKitMember[];
+  readonly pool: LinkOptionChoice | null;
   readonly today: DateString;
 };
 
@@ -299,6 +285,9 @@ export const stockItemOverviewData = async (
 ): Promise<StockItemOverview> => {
   const canAttach = writable && !STOCK_ITEM_MACHINE.deletable(item);
   const today = todayDateInTz(settingsRead.timezone);
+  const poolIds = recordsOf(table)
+    .byId(item.id)
+    .values((row) => row.poolId);
   const choiceReads = canAttach
     ? ([listingChoicesQuery(), itemLinkOptionsQuery()] as const)
     : ([] as const);
@@ -310,6 +299,7 @@ export const stockItemOverviewData = async (
     holds,
     linkedListings,
     movements,
+    [pool],
     listings,
     choices,
   ] = await readBatchPrimary([
@@ -317,6 +307,9 @@ export const stockItemOverviewData = async (
     liveHoldsQuery(today, settingsRead.features.warehouse ? [item.id] : []),
     itemListingsQuery(item.id),
     itemMovementsQuery(item.id),
+    from(tables.stock_pools)
+      .where((row) => inQuery<number | null>(row.id, poolIds))
+      .pick("id", "name"),
     ...choiceReads,
   ]);
   const items = kitAvailability(physicalItems, kitHolds);
@@ -343,25 +336,38 @@ export const stockItemOverviewData = async (
     linkedListings,
     location: requiredMapValue(byId(locations), locationId),
     movements: movements.map(shownMovement),
+    pool: pool ?? null,
     today,
   };
+};
+
+const conflictsWithHolds = async (
+  tx: TxScope,
+  id: number,
+  stored: StoredItem,
+  values: SavedValues,
+) => {
+  const modeChanged = stored.trackingMode !== values.trackingMode;
+  if (!modeChanged && values.quantity >= stored.quantity) return false;
+  const day = todayDateInTz(settingsRead.timezone);
+  const live = await firstRowOn(tx, activeHoldsQuery(day, [id]));
+  return live !== undefined && (modeChanged || values.quantity < live.quantity);
 };
 
 /** The create and the update of an item. Each one checks the rules and then
  *  writes. A create starts the history of the item, and a move adds a row. */
 export const stockItemWrites = revisionWrites({
-  read: async (tx, id) => {
-    const stored: StoredItem | undefined =
+  read: async (tx, id) => ({
+    stored:
       id === null
         ? undefined
         : await firstRowOn(
             tx,
-            from(table)
-              .where({ id })
+            recordsOf(table)
+              .byId(id)
               .pick(...savedColumns),
-          );
-    return { stored };
-  },
+          ),
+  }),
   save: async (
     tx,
     id,
@@ -373,9 +379,7 @@ export const stockItemWrites = revisionWrites({
     if (
       stored &&
       id !== null &&
-      (stored.quantity !== values.quantity ||
-        stored.trackingMode !== values.trackingMode) &&
-      (await hasLiveHold(tx, id))
+      (await conflictsWithHolds(tx, id, stored, values))
     )
       return errorResult("has_hold");
     const refusal = stockItemRefusalOrNull(

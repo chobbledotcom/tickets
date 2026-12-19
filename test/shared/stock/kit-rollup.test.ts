@@ -64,7 +64,7 @@ describe("stock kit rollup", () => {
     expect(strictRollup.readiness).toEqual({
       blocking: [
         {
-          availableQuantity: 1,
+          availableQuantity: 0,
           itemId: 3,
           name: "Item 3",
           reason: "status",

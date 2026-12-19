@@ -29,6 +29,7 @@ import {
   refusal,
   refusalOf,
 } from "#test/blackbox/stock/locations.ts";
+import { addPool } from "#test/blackbox/stock/pools.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
@@ -46,6 +47,7 @@ const REFUSED_ADDS: readonly (readonly [
 ])[] = [
   [{ sku: " tent-01 " }, "sku_taken"],
   [{ location_id: 999 }, "location_missing"],
+  [{ pool_id: 999 }, "pool_missing"],
   [{ quantity: 2 }, "quantity_unit"],
   [{ quantity: 0 }, "quantity_unit"],
 ];
@@ -66,6 +68,8 @@ const BAD_ADDS: readonly (readonly [Record<string, unknown>, string])[] = [
     "quantity has an invalid value",
   ],
   [{ location_id: 0 }, "location_id has an invalid value"],
+  [{ pool_id: 0 }, "pool_id has an invalid value"],
+  [{ pool_id: 1.5 }, "pool_id has an invalid value"],
   [{ weight_g: 1_000_000_001 }, "weight_g has an invalid value"],
   [{ length_mm: 100_001 }, "length_mm has an invalid value"],
   [{ sku: "A".repeat(65) }, "SKU must be 64 characters or fewer"],
@@ -124,6 +128,7 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
           length_mm: null,
           location_id: room.bin.id,
           name: "Tent one",
+          pool_id: null,
           quantity: 1,
           revision: 1,
           scan_token: tent.scan_token,
@@ -141,6 +146,7 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
           item_kind: "accessory",
           location_id: room.bin.id,
           name: "Pegs",
+          pool_id: null,
           quantity: 40,
           revision: 1,
           scan_token: pegs.scan_token,
@@ -246,15 +252,23 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
     it("does not restore an omitted field from an older replica revision", async () => {
       const room = await stockRoom();
       const tent = await addItem(room.api, itemBody(room, { weight_g: 500 }));
+      const pool = await addPool(room.api, "Bell tents");
       const path = `${PATH}/${tent.id}`;
       const snapshot = await itemSnapshot(room.api, tent.id);
       const current = savedItem(
         await changeItem(room.api, tent.id, {
+          pool_id: pool.id,
           revision: tent.revision,
           weight_g: 900,
         }),
       );
-      const expected = { ...tent, name: "Tent A", revision: 3, weight_g: 900 };
+      const expected = {
+        ...tent,
+        name: "Tent A",
+        pool_id: pool.id,
+        revision: 3,
+        weight_g: 900,
+      };
       {
         using _replica = aroundDbRead(readsItem, async () => snapshot);
         expect(savedItem(await room.api.get(path))).toEqual(tent);

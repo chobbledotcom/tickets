@@ -6,12 +6,16 @@
  */
 
 import type { TxScope } from "#db/client.ts";
+import { columnsNamed } from "#db/picked-columns.ts";
 import { readBatchOn, readBatchPrimary } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
 import { among, not, notInQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import { packedKitLinksQuery } from "#db/stock/accessories.ts";
+import {
+  packedKitLinksQuery,
+  STOCK_MEASURE_COLUMNS,
+} from "#db/stock/accessories.ts";
 import { stockHeld } from "#db/stock/attribute-snapshot.ts";
 import {
   commitLinkWrite,
@@ -75,32 +79,21 @@ export const allItemListingLinksQuery = () => listingLinksWithNames();
 export const itemListingsQuery = (stockItemId: number) =>
   listingLinksWithNames(stockItemId);
 
+const itemMeasures = columnsNamed(STOCK_MEASURE_COLUMNS);
+
 const linkedStockItemsQuery = (listingId: number) =>
   from(linksTable, { stockItem: { location: {} } })
     .where({ listingId })
     .sortedBy("stockItemId")
-    .select((link) => {
-      const item = link.stockItem;
-      return {
-        heightMm: item.heightMm,
-        held: stockHeld("stock_item", link.stockItemId),
-        id: link.stockItemId,
-        itemId: link.stockItemId,
-        lengthMm: item.lengthMm,
-        listingId: link.listingId,
-        locationId: item.locationId,
-        locationPath: item.location.path,
-        name: item.name,
-        quantity: item.quantity,
-        quantityRequired: link.quantityRequired,
-        sku: item.sku,
-        status: item.status,
-        stockItemId: link.stockItemId,
-        trackingMode: item.trackingMode,
-        weightG: item.weightG,
-        widthMm: item.widthMm,
-      };
-    });
+    .select((link) => ({
+      ...itemMeasures(link.stockItem),
+      held: stockHeld("stock_item", link.stockItemId),
+      itemId: link.stockItemId,
+      listingId: link.listingId,
+      locationPath: link.stockItem.location.path,
+      quantityRequired: link.quantityRequired,
+      stockItemId: link.stockItemId,
+    }));
 
 const attachableStockItemsQuery = (listingId: number) => {
   const linkedIds = from(linksTable)

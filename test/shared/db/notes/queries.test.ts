@@ -4,6 +4,7 @@ import { it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
 import { execute, queryOne } from "#db/client.ts";
 import {
+  attendeeNotesPart,
   createOwnerNote,
   createSystemNote,
   deleteNotes,
@@ -11,7 +12,6 @@ import {
   getNoteRows,
   getNoteRowsForListing,
   getNotesFor,
-  loadNotesForAttendees,
   loadNotesForListing,
   noteDeleteStatement,
 } from "#db/notes/queries.ts";
@@ -25,6 +25,7 @@ import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createListingPair } from "#test-utils/db-helpers/listing-pair.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { runAndCountRoundTrips } from "#test-utils/query-log.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 /** Create a listing + attendee and return the attendee id. */
 const makeAttendee = async (name = "Note Target"): Promise<number> => {
@@ -230,20 +231,19 @@ describeWithEnv("db > notes", { db: true }, () => {
     expect(await getNoteRows("attendee", [])).toEqual([]);
   });
 
-  it("loadNotesForAttendees derives the key only when notes exist", async () => {
+  it("derives the key only when attendees have notes", async () => {
     const withNotes = await makeAttendee("Has Notes");
     const withoutNotes = await makeAttendee("No Notes");
     await createSystemNote(attendeeNotes(withNotes), "hi");
 
     const lazyKey = spy(() => getTestPrivateKey());
 
-    const none = await loadNotesForAttendees([withoutNotes], lazyKey);
+    const none = await readTestPart(attendeeNotesPart([withoutNotes], lazyKey));
     expect(none).toEqual([]);
     expect(lazyKey.calls).toHaveLength(0);
 
-    const some = await loadNotesForAttendees(
-      [withNotes, withoutNotes],
-      lazyKey,
+    const some = await readTestPart(
+      attendeeNotesPart([withNotes, withoutNotes], lazyKey),
     );
     expect(some.map((n) => n.note)).toEqual(["hi"]);
     expect(lazyKey.calls).toHaveLength(1);

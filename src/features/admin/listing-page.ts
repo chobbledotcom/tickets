@@ -146,15 +146,13 @@ const ownerFeatureWriteTab = (
 /** The listing's banner wiring comes from its note feature. The loader below
  * composes the deactivated alert above the shared notes section, so it cannot
  * use the feature's whole-banner helper. */
-const loadBanner: SlotLoader<LoadedListing> = async ({ listing }, ctx) => {
-  const notes = await listingNoteFeature.page.notesFor(listing, ctx.session);
-  return ListingBanner({
+const loadBanner: SlotLoader<LoadedListing> = async ({ listing, notes }, ctx) =>
+  ListingBanner({
     active: listing.active,
     deleteHref: listingNoteFeature.page.noteDeleteUrl,
     isOwner: isOwnerRole(ctx.session.adminLevel),
     notes,
   });
-};
 
 /** The tabbed listing page. */
 export const listingPage: EntityPage<LoadedListing> = defineEntityPage({

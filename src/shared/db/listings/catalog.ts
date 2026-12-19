@@ -1,5 +1,12 @@
 /** Narrow listing reads for catalogs and site-page pickers. */
 
+import {
+  type FillableRead,
+  type PagePart,
+  projectPageRows,
+  readPage,
+} from "#db/fill-together.ts";
+import { groupNamesPart } from "#db/groups.ts";
 import { LISTING_ORDER_SQL, LISTING_ROW } from "#db/listings/select.ts";
 import { readOneRow, readRows } from "#db/read.ts";
 import {
@@ -15,7 +22,6 @@ import { from } from "#db/select/query.ts";
 import type { Node, Where } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import type { RowsStatement } from "#db/sql.ts";
 import type { CatalogSourceListing } from "#shared/external-order.ts";
 import {
   type ResolvableListing,
@@ -79,10 +85,9 @@ const newestListings = from(tables.listings).orderBy(() => [
 ]);
 
 /** Both pickers sort daily listings by their effective bookable dates. */
-const effectiveListingChoices = async <Row extends ResolvableListing>(
-  statement: RowsStatement<Row>,
-): Promise<Omit<Row, "useDefaults">[]> => {
-  const rows = await readRows(statement);
+const effectiveListingChoices = <Row extends ResolvableListing>(
+  rows: Row[],
+): Omit<Row, "useDefaults">[] => {
   const defaults = settingsRead.listingDefaults;
   const logistics = settingsRead.features.logistics;
   return rows.map((row) => {
@@ -96,17 +101,23 @@ const effectiveListingChoices = async <Row extends ResolvableListing>(
 };
 
 /** The choices that match a condition, with their effective bookable dates. */
-export const getListingChoicesWhere = (where: Where<Node<"listings">>) =>
-  effectiveListingChoices(
+export const listingChoicesPart = (where: Where<Node<"listings">>) =>
+  projectPageRows(
     newestListings.where(where).pick(...LISTING_CHOICE_COLUMNS, "useDefaults"),
+    effectiveListingChoices,
   );
 
+/** Each picker needs all group names but a different set of listing fields. */
+export const readListingAndGroupChoices = <T>(
+  listings: PagePart<T>,
+  prime?: readonly FillableRead[],
+) => readPage({ groups: groupNamesPart(), listings }, prime);
+
 /** Include inactive listings: their bookings still appear in the browser. */
-export const getAttendeeBrowserListings = (): Promise<
-  AttendeeBrowserListing[]
-> =>
-  effectiveListingChoices(
+export const attendeeBrowserListingsPart = () =>
+  projectPageRows(
     newestListings.pick(...ATTENDEE_LISTING_COLUMNS, "useDefaults"),
+    effectiveListingChoices,
   );
 
 /** Every listing in id order. */
@@ -128,15 +139,16 @@ export const getListingOfferFlags = async (
   return row ?? undefined;
 };
 
-/** Read names and offer flags for the admin site-page picker. */
-export const getListingPickerNames = async (): Promise<
-  Map<number, ListingPickerRow>
-> => {
-  const rows = await readRows(
-    listingsInIdOrder.pick("id", "name", ...OFFER_FLAG_COLUMNS),
-  );
-  return new Map(rows.map(({ id, ...listing }) => [id, listing] as const));
-};
+const pickerRows = listingsInIdOrder.pick("id", "name", ...OFFER_FLAG_COLUMNS);
+
+const pickerNames = (rows: (ListingPickerRow & { id: number })[]) =>
+  new Map(rows.map(({ id, ...listing }) => [id, listing] as const));
+
+export const listingPickerNamesPart = () =>
+  projectPageRows(pickerRows, pickerNames);
+
+export const getListingPickerNames = async () =>
+  pickerNames(await readRows(pickerRows));
 
 const catalogVisible = (hiddenDefault: boolean | undefined): Expr<boolean> => {
   const shown = equal(LISTING_ROW.hidden, literal(0));

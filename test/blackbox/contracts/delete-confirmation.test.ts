@@ -73,6 +73,7 @@ const seededShop = async (): Promise<DoomedShop> => {
     redirectId,
     sourceId,
     statusId,
+    stockPoolId,
     userId,
   } = await seedAllSubjects(shop);
   const { api, app } = shop;
@@ -143,6 +144,12 @@ const seededShop = async (): Promise<DoomedShop> => {
       `/admin/holidays/${holidayId}/delete`,
       `/api/admin/holidays/${holidayId}`,
       "Holiday name",
+    ),
+    both(
+      "Festival tents",
+      `/admin/stock/pools/${stockPoolId}/delete`,
+      `/api/admin/stock-pools/${stockPoolId}`,
+      "Pool name",
     ),
     {
       api: {

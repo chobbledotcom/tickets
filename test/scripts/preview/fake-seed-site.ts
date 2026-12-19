@@ -79,6 +79,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     listing: [],
     location: [],
     page: [],
+    pool: [],
     review: [],
   };
   const transitions: {
@@ -122,51 +123,30 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
   const forms = fakeAdminFormRoutes(options);
   const service = fakeServiceCosts(options, takeId);
 
+  const listRoute = (kind: ResourceKind, key: string, extra = {}) => ({
+    kind,
+    list: () => ({ ...extra, [key]: rows[kind] }),
+  });
   const API_ROUTES: Record<
     string,
     { kind: ResourceKind; list?: () => unknown }
   > = {
     "/api/admin/attendees": { kind: "attendee" },
-    "/api/admin/attributes": {
-      kind: "attribute",
-      list: () => ({ attributes: rows.attribute }),
-    },
-    "/api/admin/categories": {
-      kind: "category",
-      list: () => ({ categories: rows.category }),
-    },
-    "/api/admin/groups": {
-      kind: "group",
-      list: () => ({ groups: rows.group }),
-    },
-    "/api/admin/images": {
-      kind: "image",
-      list: () => ({ images: rows.image }),
-    },
-    "/api/admin/listings": {
-      kind: "listing",
-      list: () => ({ currency: "GBP", listings: rows.listing }),
-    },
-    "/api/admin/reviews": {
-      kind: "review",
-      list: () => ({ reviews: rows.review }),
-    },
-    "/api/admin/service-events": {
-      kind: "event",
-      list: () => ({ "service-events": rows.event }),
-    },
-    "/api/admin/site-pages": {
-      kind: "page",
-      list: () => ({ "site-pages": rows.page }),
-    },
-    "/api/admin/stock-items": {
-      kind: "item",
-      list: () => ({ "stock-items": rows.item, summary: EMPTY_STOCK_SUMMARY }),
-    },
-    "/api/admin/stock-locations": {
-      kind: "location",
-      list: () => ({ "stock-locations": rows.location }),
-    },
+    "/api/admin/attributes": listRoute("attribute", "attributes"),
+    "/api/admin/categories": listRoute("category", "categories"),
+    "/api/admin/groups": listRoute("group", "groups"),
+    "/api/admin/images": listRoute("image", "images"),
+    "/api/admin/listings": listRoute("listing", "listings", {
+      currency: "GBP",
+    }),
+    "/api/admin/reviews": listRoute("review", "reviews"),
+    "/api/admin/service-events": listRoute("event", "service-events"),
+    "/api/admin/site-pages": listRoute("page", "site-pages"),
+    "/api/admin/stock-items": listRoute("item", "stock-items", {
+      summary: EMPTY_STOCK_SUMMARY,
+    }),
+    "/api/admin/stock-locations": listRoute("location", "stock-locations"),
+    "/api/admin/stock-pools": listRoute("pool", "stock-pools"),
   };
 
   const featurePage = (slug: string): Response =>
@@ -432,7 +412,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     pathname: string,
   ): Promise<Response> => {
     if (pathname === "/api/admin/stock-holds")
-      return json(previewHoldAnswer(await request.json()), 201);
+      return json(previewHoldAnswer(takeId(), await request.json()), 201);
     for (const handler of specialApiRoutes) {
       const matched = await handler(request, pathname);
       if (matched !== null) return matched;

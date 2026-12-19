@@ -13,6 +13,7 @@ import { settings } from "#db/settings.ts";
 import { readStockSnapshots } from "#db/stock/attribute-snapshot.ts";
 import { loadStockLabelsForParams } from "#db/stock/labels.ts";
 import { getStockLocationSnapshots } from "#db/stock/locations.ts";
+import { getAllStockPools } from "#db/stock/pools.ts";
 import {
   hydrateLocationCapacity,
   parseStockRequestFilters,
@@ -40,9 +41,11 @@ import {
   stockLocationRecord,
   stockLocationStatus,
 } from "#shared/records/stock-locations.ts";
+import { stockPoolRecord } from "#shared/records/stock-pools.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
 import { parseApiBody } from "#shared/rest/crud-parsers.ts";
+import { bodyMappers } from "#shared/rest/field-reads.ts";
 import {
   recordApi,
   recordJsonPolicy,
@@ -223,6 +226,15 @@ const stockLocationApiRoutes = recordApi(
   },
 );
 
+const stockPoolApiRoutes = recordApi(
+  { ...stockPoolRecord, getAll: getAllStockPools },
+  {
+    ...bodyMappers(STOCK_SYSTEM.fields.pool),
+    deleteInput: (body) => body.confirm_identifier,
+    stripKeys: ["name_index"],
+  },
+);
+
 /** Door staff send the status commands of an item from the scanner. Only
  *  staff send a staff-only event. */
 const itemOptions = stockApiOptions("stock_item", stockItemRecord, {
@@ -376,5 +388,6 @@ export const warehouseApiRoutes = {
   ...stockHoldApiRoutes,
   ...stockItemApiRoutes,
   ...stockLocationApiRoutes,
+  ...stockPoolApiRoutes,
   ...warehouseSettingsApiRoutes,
 };

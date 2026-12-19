@@ -2,7 +2,12 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
-import { createApp, inProcess } from "#test/blackbox/driver.ts";
+import {
+  type App,
+  createApp,
+  inProcess,
+  type Page,
+} from "#test/blackbox/driver.ts";
 import {
   errorOn,
   expectAbsentAll,
@@ -27,6 +32,7 @@ import {
   itemBody,
   LIST,
   moveItem,
+  PATH,
   stockRoom,
 } from "#test/blackbox/stock/items.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -38,27 +44,99 @@ import {
 } from "#test-utils/session.ts";
 import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
 
-const invalid = "Enter a name and a last day of today or later.";
+const invalid =
+  "Enter a name and a whole quantity from 1 to 1,000,000. Choose today or a later date for the last day.";
 const stale = "The item or hold changed. Open the item again.";
-const fields = { heldFor: "Alex & Pat", lastDay: "2099-01-01" };
+const fields = { heldFor: "Alex & Pat", lastDay: "2099-01-01", quantity: "2" };
 const longestName = "A".repeat(MAX_INPUT_LENGTH);
 
-const batchPage = async () => {
+const batchPage = async (details: Record<string, unknown> = {}) => {
   const room = await stockRoom();
-  const item = await addBulkItem(room);
+  const item = await addBulkItem(room, details);
   const path = `${LIST}/${item.id}`;
   const action = `${path}/holds`;
   return { ...room, action, item, path, release: `${action}/release` };
 };
 
+const confirm = async (app: App, review: Page, action: string) =>
+  followed(app, await app.submitPage(review, action));
+
 describeWithEnv("warehouse hold forms", { db: true }, () => {
+  it("reviews the free quantity before and after a hold without changing stock", async () => {
+    using _clock = new FakeTime("2026-12-19T12:00:00Z");
+    const { app, api, action, item, path } = await batchPage({ quantity: 5 });
+    const page = await app.get(path);
+    expect(boxText(page.html, "quantity")).toBe("1");
+    expect(page.html).not.toContain("Place hold");
+    const review = await app.submitPage(page, action, fields);
+    expect(review.status).toBe(200);
+    const summary = recordPanel(review, "Review hold");
+    expectIncludesAll(pageText(summary), [
+      "Held for Alex & Pat",
+      "Quantity 2",
+      "Last day Thursday 1 January 2099",
+      "Lowest free quantity before 5",
+      "Lowest free quantity after 3",
+      "First day with the least free stock Saturday 19 December 2026",
+      "Place hold",
+      "Cancel",
+    ]);
+    expect(await api.get(`${PATH}/${item.id}/holds`)).toEqual({
+      body: { holds: [] },
+      status: 200,
+    });
+    const held = await confirm(app, review, action);
+    const next = await app.submitPage(held, action, { heldFor: "Ben" });
+    expectIncludesAll(pageText(recordPanel(next, "Review hold")), [
+      "Lowest free quantity before 3",
+      "Lowest free quantity after 2",
+    ]);
+    const both = await confirm(app, next, action);
+    expect(recordFacts(both)).toMatchObject({
+      "On hand": "5",
+      Status: "Reserved",
+    });
+    expectIncludesAll(pageText(recordPanel(both, "Holds")), [
+      "Held 3 Free 2",
+      "First day with the least free stock Saturday 19 December 2026",
+      "Held for Alex & Pat Quantity 2",
+      "Held for Ben Quantity 1",
+    ]);
+  });
+
+  it("refuses both review and confirmation after staff delete the item", async () => {
+    const { app, api, action, item, path } = await batchPage();
+    const page = await app.get(path);
+    const review = await app.submitPage(page, action, fields);
+    await moveItem(api, item.id, "retire", item.revision);
+    const removed = await api.del(`${PATH}/${item.id}`, {
+      confirm_identifier: item.name,
+    });
+    expect(removed.status).toBe(200);
+    expect((await app.submitPage(page, action, fields)).status).toBe(404);
+    expect((await app.submitPage(review, action)).status).toBe(404);
+  });
+
+  it("reports the first short day if another hold takes stock after review", async () => {
+    using _clock = new FakeTime("2026-12-19T12:00:00Z");
+    const { app, api, action, item, path } = await batchPage({ quantity: 5 });
+    const review = await app.submit(path, fields, action);
+    await placeHold(api, item, "Ada", fields.lastDay, 4);
+    const changed = await app.submitPage(review, action);
+    expect([changed.status, errorOn(changed)]).toEqual([
+      409,
+      "Free on Saturday 19 December 2026: 1. Check the quantity and the current holds.",
+    ]);
+    expectBoxes(changed.html, fields);
+    expect(pageText(recordPanel(changed, "Holds"))).toContain("Held 4 Free 1");
+    expect(changed.html).not.toContain("Place hold");
+  });
+
   it("hides hold actions and refuses old forms when Warehouse is off", async () => {
     const { app, action, path, release } = await batchPage();
     const page = await app.get(path);
-    const held = await followed(
-      app,
-      await app.submitPage(page, action, fields),
-    );
+    const review = await app.submitPage(page, action, fields);
+    const held = await confirm(app, review, action);
     await followed(app, await app.submitPage(held, release));
     await toggleFeature(
       app,
@@ -67,12 +145,14 @@ describeWithEnv("warehouse hold forms", { db: true }, () => {
       false,
     );
     expectAbsentAll((await app.get(path)).html, [
+      "Review hold",
       "Place hold",
       "Release hold",
       "Alex",
     ]);
     expect((await app.get(LIST)).html).not.toContain("View reserved stock");
     expect((await app.submitPage(page, action, fields)).status).toBe(404);
+    expect((await app.submitPage(review, action)).status).toBe(404);
     expect((await app.submitPage(held, release)).status).toBe(404);
   });
 
@@ -121,12 +201,12 @@ describeWithEnv("warehouse hold forms", { db: true }, () => {
     );
     const box = pageRegion(page, 'input[name="heldFor"]', "Held for");
     expect(box.getAttribute("maxlength")).toBe(String(MAX_INPUT_LENGTH));
-    const saved = await app.submitPage(page, action, { heldFor: longestName });
-    const held = await followed(app, saved);
+    const review = await app.submitPage(page, action, { heldFor: longestName });
+    const held = await confirm(app, review, action);
     expect(pageText(recordPanel(held, "Holds"))).toContain(longestName);
   });
 
-  it("keeps the name and date after refusals and shows the new batch size before a retry", async () => {
+  it("keeps the answers after refusals and shows the new batch size before a retry", async () => {
     using _clock = new FakeTime("2026-12-19T12:00:00Z");
     const { app, api, action, item, path } = await batchPage();
     const correction = await expectRefusedForm(
@@ -141,7 +221,14 @@ describeWithEnv("warehouse hold forms", { db: true }, () => {
       { heldFor: ["Ada", "Pat"] },
       { lastDay: "2099-02-29" },
       { lastDay: "9999-12-31" },
-      { quantity: "2" },
+      { quantity: null },
+      { quantity: "0" },
+      { quantity: "1.2" },
+      { quantity: "1e2" },
+      { quantity: "1000001" },
+      { quantity: ["1", "2"] },
+      { intent: null },
+      { intent: "unknown" },
       { revision: "1e0" },
       { idempotencyKey: null },
     ]) {
@@ -151,21 +238,25 @@ describeWithEnv("warehouse hold forms", { db: true }, () => {
       });
       expect([refused.status, errorOn(refused)]).toEqual([400, invalid]);
     }
+    const review = await app.submitPage(correction, action, fields);
+    const malformed = await app.submitPage(review, action, { quantity: null });
+    expect([malformed.status, errorOn(malformed)]).toEqual([400, invalid]);
     await changeItem(api, item.id, { quantity: 15, revision: item.revision });
-    const changed = await app.submitPage(correction, action, {
-      lastDay: fields.lastDay,
-    });
+    const rejected = await app.submitPage(review, action);
+    expect([rejected.status, errorOn(rejected)]).toEqual([409, stale]);
+    const changed = await app.submitPage(correction, action, fields);
     expect([changed.status, errorOn(changed)]).toEqual([409, stale]);
     expectBoxes(changed.html, fields);
-    expect(recordPanel(changed, "Holds").textContent).toContain("15");
-    const held = await followed(app, await app.submitPage(changed, action));
+    expect(pageText(recordPanel(changed, "Holds"))).toContain("Free 15");
+    const retry = await app.submitPage(changed, action);
+    const held = await confirm(app, retry, action);
     expect(recordFacts(held)).toMatchObject({
       "On hand": "15",
       Status: "Reserved",
     });
     expectIncludesAll(pageText(recordPanel(held, "Holds")), [
       fields.heldFor,
-      "15",
+      "Held 2 Free 13",
       "19 December 2026",
       "1 January 2099",
     ]);
@@ -175,7 +266,8 @@ describeWithEnv("warehouse hold forms", { db: true }, () => {
     const { app, action, path, release } = await batchPage();
     const staff = createApp(inProcess, await createTestManagerSession());
     const page = await staff.get(path);
-    const submit = () => staff.submitPage(page, action, fields);
+    const review = await staff.submitPage(page, action, fields);
+    const submit = () => staff.submitPage(review, action);
     const saved = await followed(staff, await submit());
     const id = boxText(saved.html, "holdId");
     expect(saved.html).toContain(`Hold ${id} placed.`);
@@ -194,6 +286,7 @@ describeWithEnv("warehouse hold forms", { db: true }, () => {
     for (const denied of [
       await editor.get(path),
       await editor.submitPage(page, action, fields),
+      await editor.submitPage(review, action),
       await editor.submitPage(saved, release),
     ]) {
       expect(denied.status).toBe(403);
@@ -231,7 +324,8 @@ describeWithEnv("warehouse hold forms", { db: true }, () => {
     const { app, action, path } = await batchPage();
     const page = await app.get(path);
     expect(boxText(page.html, "lastDay")).toBe("2026-12-19");
-    const send = () => app.submitPage(page, action, { heldFor: "Ada" });
+    const review = await app.submitPage(page, action, { heldFor: "Ada" });
+    const send = () => app.submitPage(review, action);
     const saved = await followed(app, await send());
     const id = boxText(saved.html, "holdId");
     expect(saved.html).toContain("Saturday 19 December 2026");
@@ -254,28 +348,43 @@ describeWithEnv("warehouse hold forms", { db: true }, () => {
       "On hand": "0",
       SKU: empty.sku,
     });
-    expect(emptyPage.html).not.toContain("Place hold");
+    expect(emptyPage.html).not.toContain("Review hold");
     const unit = await addItem(api, itemBody({ bin }));
+    const unitPath = `${LIST}/${unit.id}`;
+    const unitForm = await app.get(unitPath);
+    const quantity = pageRegion(unitForm, 'input[name="quantity"]', "Quantity");
+    expect([
+      quantity.getAttribute("type"),
+      quantity.getAttribute("value"),
+    ]).toEqual(["hidden", "1"]);
+    const badUnit = await app.submitPage(unitForm, `${unitPath}/holds`, fields);
+    expect(badUnit.status).toBe(409);
+    expect(errorOn(badUnit)).toContain(": 1. Check the quantity");
     const form = await app.get(path);
-    await placeHold(api, item, "Another group");
+    await placeHold(api, item, "Another group", fields.lastDay, 11);
     const conflict = await app.submitPage(form, action, fields);
     expect(conflict.status).toBe(409);
     expect(conflict.html).toContain("Another group");
-    expect(conflict.html).not.toContain("Place hold");
+    expectBoxes(conflict.html, fields);
     await moveItem(api, item.id, "report_damaged", item.revision);
     const damaged = await app.get(path);
-    expect(recordFacts(damaged).Status).toBe("Damaged");
+    expect(recordFacts(damaged)).toMatchObject({
+      "On hand": "12",
+      Status: "Damaged",
+    });
+    expect(pageText(recordPanel(damaged, "Holds"))).toContain("Held 11 Free 0");
+    expect(damaged.html).not.toContain("Review hold");
     expect(damaged.html).toContain(`action="${release}"`);
     expect((await app.get(`${LIST}?status=reserved`)).html).toContain(item.sku);
     using _readOnly = withEnv(READ_ONLY_ENV);
     const read = await app.get(path);
     expect(read.html).toContain("Another group");
     expect(read.html).not.toContain("Release hold");
-    const unitPage = await app.get(`${LIST}/${unit.id}`);
+    const unitPage = await app.get(unitPath);
     expect(recordFacts(unitPage)).toMatchObject({
       SKU: unit.sku,
       Status: "Available",
     });
-    expect(unitPage.html).not.toContain("Place hold");
+    expect(unitPage.html).not.toContain("Review hold");
   });
 });

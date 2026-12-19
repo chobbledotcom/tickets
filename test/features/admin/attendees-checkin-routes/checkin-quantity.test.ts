@@ -126,6 +126,8 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
         "cara-merged@example.com",
       );
 
+      const roster = await adminGet(`/admin/listing/${listing.id}/attendees`);
+      await expectHtmlResponse(roster, 200, "Cara Merged", 'name="checkIn"');
       const response = await adminGet(
         `/admin/listing/${listing.id}/attendee/${attendee.id}/checkin`,
       );

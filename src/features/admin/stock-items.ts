@@ -5,16 +5,17 @@ import * as v from "valibot";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { attachStockItemAccessory, kitLinkOps } from "#db/stock/accessories.ts";
-import { createStockHold, releaseStockHold } from "#db/stock/holds.ts";
+import {
+  createStockHold,
+  releaseStockHold,
+  reviewStockHold,
+} from "#db/stock/holds.ts";
+import { stockItemChoices } from "#db/stock/item-choices.ts";
 import {
   attachStockItemListing,
   listingLinkOps,
 } from "#db/stock/item-listings.ts";
-import {
-  type StockItem,
-  stockItemChoices,
-  stockItemOverviewData,
-} from "#db/stock/items.ts";
+import { type StockItem, stockItemOverviewData } from "#db/stock/items.ts";
 import {
   getStockFilterChoices,
   listedStockItems,
@@ -42,6 +43,7 @@ import type { FormParams } from "#shared/form-data.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import {
+  stockHoldFailureDetails,
   stockHoldRefusals,
   stockItemAccessoryRefusals,
   stockItemListingRefusals,
@@ -53,11 +55,12 @@ import { recordPages } from "#shared/rest/record-pages.ts";
 import type { Result } from "#shared/result.ts";
 import { readAttachAccessoryForm } from "#shared/stock/accessories.ts";
 import { CreateStockHoldBodySchema } from "#shared/stock/hold-wire.ts";
-import { holdState, type StockHoldError } from "#shared/stock/holds.ts";
+import { holdState, type StockHoldFailure } from "#shared/stock/holds.ts";
 import { readLinkTargetForm } from "#shared/stock/item-listings.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 import { PositiveIntSchema } from "#shared/validation/number.ts";
+import { stockHoldReview } from "#templates/admin/stock/holds.tsx";
 import {
   getStockItemForm,
   StockItemEditPanel,
@@ -104,7 +107,12 @@ const createForm = v.strictObject({
   ...holdFields,
   heldFor: CreateStockHoldBodySchema.entries.held_for,
   idempotencyKey: CreateStockHoldBodySchema.entries.idempotency_key,
+  intent: v.picklist(["review", "create"]),
   lastDay: CreateStockHoldBodySchema.entries.last_day,
+  quantity: v.pipe(
+    PositiveIntSchema,
+    CreateStockHoldBodySchema.entries.quantity,
+  ),
 });
 const releaseForm = v.strictObject({
   ...holdFields,
@@ -116,21 +124,20 @@ const singleFields = (form: FormParams) => {
   return form.size === Object.keys(fields).length ? fields : null;
 };
 
-const itemExists = stockRowExistsPrimary(tables.stock_items);
-const holdAction = createIdEntityHandler(async (id) =>
-  settingsRead.features.warehouse && (await itemExists(id)) ? id : null,
+// Review and confirmation each read the item with its current holds.
+const holdAction = createIdEntityHandler((id) =>
+  Promise.resolve(settingsRead.features.warehouse ? id : null),
 );
 
 const placeHold = holdAction(formGuardAt("stockItemHold"))(
   async (stockItemId, session, form) => {
-    const reject = (
-      error: StockHoldError,
-      message = stockHoldRefusals.message(error),
-    ) =>
-      stockItemPage.renderPage(session, stockItemId, "", {
-        panel: overviewPanel(message),
-        status: stockHoldRefusals.status(error),
+    const reject = (failure: StockHoldFailure, message?: string) => {
+      const { code, error } = stockHoldFailureDetails(failure);
+      return stockItemPage.renderPage(session, stockItemId, "", {
+        panel: overviewPanel(message ?? error),
+        status: stockHoldRefusals.status(code),
       });
+    };
     const parsed = v.safeParse(createForm, singleFields(form));
     if (!parsed.success) {
       return reject(
@@ -143,14 +150,24 @@ const placeHold = holdAction(formGuardAt("stockItemHold"))(
           : undefined,
       );
     }
-    const { heldFor, idempotencyKey, lastDay, revision } = parsed.output;
-    const result = await createStockHold({
+    const { heldFor, idempotencyKey, intent, lastDay, quantity, revision } =
+      parsed.output;
+    const claim = {
       heldFor,
       idempotencyKey,
       lastDay,
+      quantity,
       revision,
       stockItemId,
-    });
+    };
+    if (intent === "review") {
+      const review = await reviewStockHold(claim);
+      if (!review.ok) return reject(review.error);
+      return stockItemPage.renderPage(session, stockItemId, "", {
+        panel: () => Promise.resolve(stockHoldReview(claim, review.value)),
+      });
+    }
+    const result = await createStockHold(claim);
     if (!result.ok) return reject(result.error);
     const { hold, replayed } = result.value;
     const target = adminPath("stockItem", { id: stockItemId });
@@ -164,7 +181,11 @@ const placeHold = holdAction(formGuardAt("stockItemHold"))(
   },
 );
 
-const releaseHold = holdAction(formGuardAt("stockItemHoldRelease"))(
+const itemExists = stockRowExistsPrimary(tables.stock_items);
+const releaseAction = createIdEntityHandler(async (id) =>
+  settingsRead.features.warehouse && (await itemExists(id)) ? id : null,
+);
+const releaseHold = releaseAction(formGuardAt("stockItemHoldRelease"))(
   async (stockItemId, _session, form) => {
     const target = adminPath("stockItem", { id: stockItemId });
     const parsed = v.safeParse(releaseForm, singleFields(form));

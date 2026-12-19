@@ -26,15 +26,18 @@ export type DetailRow = {
 // Attendee stats helpers
 // ---------------------------------------------------------------------------
 
+/** Group totals need no personal fields from the booking. */
+export type CheckInLine = Pick<Attendee, "checked_in" | "quantity">;
+
 /** Sum the quantity field across a list of attendees */
-export const sumQuantity = sumOf((a: Attendee) => a.quantity);
+export const sumQuantity = sumOf((a: CheckInLine) => a.quantity);
 
 /** How many people the doors admitted: the sum of every line's count. */
-export const countCheckedIn = sumOf((a: Attendee) => a.checked_in);
+export const countCheckedIn = sumOf((a: CheckInLine) => a.checked_in);
 
 /** Count attendee rows that are fully checked in. Partial bookings do not
  * count until every ticket on the row is admitted. */
-export const countCheckedInRows = (attendees: Attendee[]): number =>
+export const countCheckedInRows = (attendees: CheckInLine[]): number =>
   attendees.filter((a) => a.checked_in === a.quantity).length;
 
 /** Calculate total revenue in cents from attendees */
@@ -61,7 +64,9 @@ export type CheckedInStats = {
  * lines count, because a no-quantity sentinel row is not a ticket. Sentinel
  * rows must not inflate counts or force a false multi-quantity split, though
  * they still show in the unfiltered admin roster. */
-export const getCheckedInStats = (allAttendees: Attendee[]): CheckedInStats => {
+export const getCheckedInStats = (
+  allAttendees: CheckInLine[],
+): CheckedInStats => {
   const attendees = allAttendees.filter(hasTicketQuantity);
   const ticketsTotal = sumQuantity(attendees);
   return {

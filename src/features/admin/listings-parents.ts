@@ -8,15 +8,14 @@ import { type TxScope, withTransaction } from "#db/client.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { copyGroupChildSetsTx } from "#db/listing-edge-copy.ts";
 import {
-  hydrateListingLinks,
   linkIdsOf,
   listingChildren,
-  listingParents,
   setListingChildrenWithPackageCheckTx,
 } from "#db/listing-parents.ts";
 import {
   getAllListings,
   getListingsWithCountsByIds,
+  requireListingsWithCountsByIds,
 } from "#db/listings/records.ts";
 import {
   childOnlyAddOnNameWithScopes,
@@ -57,28 +56,25 @@ import { listingWithCountHandler } from "./listing-entity.ts";
 export const loadListingParentsSection = async (
   listing: ListingWithCount,
 ): Promise<ListingParentsSection> => {
-  const [allListings, childIds, offeredUnderLinks] = await Promise.all([
-    getAllListings(),
-    listingChildren.getIds(listing.id),
-    hydrateListingLinks(listingParents, [listing.id]),
-  ]);
-  const linkedParents = offeredUnderLinks.listingsByKey.get(listing.id);
-  const offeredUnder = linkedParents === undefined ? [] : linkedParents;
-  const others = allListings.filter((other) => other.id !== listing.id);
-  // Single-level nesting: a listing already offered as a child cannot also be
-  // a parent, so every candidate is ineligible in that case.
-  const parentIsChild = offeredUnder.length > 0;
-  // One query for which candidates are themselves parents (so they cannot be
-  // a child), instead of an N+1 over each candidate's children.
-  const childrenOf = await listingChildren.getIdsByKeys(
-    others.map((other) => other.id),
+  const others = (await getAllListings()).filter(
+    (other) => other.id !== listing.id,
   );
+  const { childIdsByParent, parentIdsByChild } = await linkIdsOf([
+    listing.id,
+    ...others.map((other) => other.id),
+  ]);
+  const childIds = requiredMapValue(childIdsByParent, listing.id);
+  const offeredUnder = await requireListingsWithCountsByIds(
+    requiredMapValue(parentIdsByChild, listing.id),
+  );
+  // A child cannot also be a parent.
+  const parentIsChild = offeredUnder.length > 0;
   const candidates = others.map((candidate) => ({
     ineligibleReason: childEdgeIneligibility(
       listing,
       candidate,
       parentIsChild,
-      requiredMapValue(childrenOf, candidate.id).length > 0,
+      requiredMapValue(childIdsByParent, candidate.id).length > 0,
     ),
     listing: candidate,
   }));

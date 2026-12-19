@@ -43,7 +43,14 @@ import {
 import { from, tableNode } from "#db/select/query.ts";
 import type { Node, Query } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
-import { type SqlStatement, sql, sqlCommas, sqlName } from "#db/sql.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  sqlCommas,
+  sqlName,
+  typedSql,
+} from "#db/sql.ts";
 import type { Attendee, ListingType } from "#types";
 
 export type RefundedRowExprs = {
@@ -481,7 +488,7 @@ const attendeeStatement = (
  */
 export const attendeeBatchStatement = <F extends AttendeeField>(
   query: GetAttendeesQuery<F>,
-): SqlStatement => attendeeStatement(query);
+): RowsStatement<AttendeeRowFor<F>> => typedSql(attendeeStatement(query));
 
 /** Runs the read and returns raw rows typed to exactly the fields asked for. */
 export const getAttendees = <F extends AttendeeField>(

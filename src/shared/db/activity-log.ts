@@ -240,31 +240,27 @@ export const decryptLogRows = async (
   );
 };
 
-/** Query activity log with optional listing filter, decrypts messages */
-const queryActivityLog = async (
-  listingId: number | null,
-  limit: number,
-): Promise<ActivityLogEntry[]> =>
-  decryptLogRows(
-    await readRows(
-      // A null listing means "every listing", which is no filter at all.
-      newestEntries(listingId === null ? {} : { listingId }, limit),
-    ),
-  );
+/** The Overview reads the newest entries with its other listing data. */
+export const listingActivityLogStatement = (listingId: number, limit: number) =>
+  newestEntries({ listingId }, limit);
 
-/**
- * Get activity log entries for an listing (most recent first)
- */
-export const getListingActivityLog = (
-  listingId: number,
-  limit = 100,
-): Promise<ActivityLogEntry[]> => queryActivityLog(listingId, limit);
+const readLog = async (statement: RowsStatement<StoredActivityLogEntry>) =>
+  decryptLogRows(await readRows(statement));
 
-/**
- * Get all activity log entries (most recent first)
- */
-export const getAllActivityLog = (limit = 100): Promise<ActivityLogEntry[]> =>
-  queryActivityLog(null, limit);
+const activityFor =
+  (
+    statement: (
+      id: number,
+      limit: number,
+    ) => RowsStatement<StoredActivityLogEntry>,
+  ) =>
+  (id: number, limit = 100) =>
+    readLog(statement(id, limit));
+
+export const getListingActivityLog = activityFor(listingActivityLogStatement);
+
+export const getAllActivityLog = (limit = 100) =>
+  readLog(newestEntries({}, limit));
 
 /** Typed statement for one attendee's newest activity log rows. */
 export const attendeeActivityLogStatement = (
@@ -275,12 +271,4 @@ export const attendeeActivityLogStatement = (
     newestEntries({ attendeeId }, limit),
   );
 
-/**
- * Get activity log entries for a specific attendee (most recent first),
- * decrypting messages.
- */
-export const getAttendeeActivityLog = async (
-  attendeeId: number,
-  limit = 100,
-): Promise<ActivityLogEntry[]> =>
-  decryptLogRows(await readRows(newestEntries({ attendeeId }, limit)));
+export const getAttendeeActivityLog = activityFor(attendeeActivityLogStatement);

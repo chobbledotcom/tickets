@@ -17,10 +17,10 @@ import {
 import {
   applyPullZoneCachePolicy,
   type CachePolicyMode,
+  type CachePolicyResult,
   ZoneCacheSchema,
 } from "#shared/bunny-cache-policy.ts";
 import { getBunnyScriptId } from "#shared/config.ts";
-import type { Result } from "#shared/result.ts";
 import { toStableHostname } from "#shared/site-address.ts";
 
 const HOSTNAME_ALREADY_REGISTERED = "pullzone.hostname_already_registered";
@@ -177,7 +177,7 @@ export const configurePullZoneCache = (
   pullZoneId: number,
   mode: CachePolicyMode = "apply",
   client: BunnyClient = bunnyClient,
-): Promise<Result<void>> =>
+): Promise<CachePolicyResult> =>
   applyPullZoneCachePolicy(
     {
       readZone: async () =>

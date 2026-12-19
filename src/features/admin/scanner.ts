@@ -1,5 +1,8 @@
-import { getAllGroupNames, getGroupById } from "#db/groups.ts";
-import { getListingPickerNames } from "#db/listings/catalog.ts";
+import { getGroupById } from "#db/groups.ts";
+import {
+  listingPickerNamesPart,
+  readListingAndGroupChoices,
+} from "#db/listings/catalog.ts";
 import { PRUNE_SCAN_OPERATIONS_RETENTION_DAYS } from "#db/processed-scan-operations.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { sortedByString } from "#fp-strings";
@@ -75,10 +78,9 @@ const loadDoors = async (): Promise<{
   groupDoors: ScannerDoor[];
   listingDoors: ScannerDoor[];
 }> => {
-  const [listings, groups] = await Promise.all([
-    getListingPickerNames(),
-    getAllGroupNames(),
-  ]);
+  const { listings, groups } = await readListingAndGroupChoices(
+    listingPickerNamesPart(),
+  );
   const listingDoors = [...listings]
     .filter(([, listing]) => listingHasDoor(listing))
     .map(

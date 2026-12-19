@@ -296,13 +296,31 @@ describe("adminListingNewPage", () => {
   it("keeps the use-defaults tick when the rejected create posted it", () => {
     settings.setForTest({ listing_defaults: '{"hidden":true}' });
     try {
-      const ticked = adminListingNewPage([], OWNER_SESSION, {
-        values: { useDefaults: "1" },
+      for (const templateId of [undefined, "day-pass"] as const) {
+        const ticked = adminListingNewPage([], OWNER_SESSION, {
+          ...(templateId === undefined ? {} : { templateId }),
+          values: { useDefaults: "1" },
+        });
+        const unticked = adminListingNewPage([], OWNER_SESSION, {
+          ...(templateId === undefined ? {} : { templateId }),
+          values: {},
+        });
+        assertStringIncludes(inputNamed(ticked, "useDefaults"), "checked");
+        assert(!inputNamed(unticked, "useDefaults").includes("checked"));
+      }
+    } finally {
+      settings.clearTestOverride("listing_defaults");
+    }
+  });
+
+  it("ticks use-defaults on a template-picked new listing while keeping template seeds", () => {
+    settings.setForTest({ listing_defaults: '{"hidden":true}' });
+    try {
+      const html = adminListingNewPage([], OWNER_SESSION, {
+        templateId: "day-pass",
       });
-      const unticked = adminListingNewPage([], OWNER_SESSION, { values: {} });
-      expect(ticked).toMatch(/checked[^>]*id="use-defaults"/);
-      expect(unticked).not.toMatch(/checked[^>]*id="use-defaults"/);
-      assertStringIncludes(unticked, 'id="use-defaults"');
+      assertStringIncludes(inputNamed(html, "useDefaults"), "checked");
+      assert(!inputNamed(html, "hidden").includes("checked"));
     } finally {
       settings.clearTestOverride("listing_defaults");
     }

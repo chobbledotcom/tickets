@@ -11,6 +11,7 @@
 
 import * as v from "valibot";
 import { execute, queryAll, type TxScope } from "#db/client.ts";
+import { projectPageRows } from "#db/fill-together.ts";
 import { requireTouchingRelationshipsTx } from "#db/listing-relationship-validation.ts";
 import {
   dayPricesFromRows,
@@ -30,7 +31,13 @@ import {
 import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
-import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  sqlList,
+  typedSql,
+} from "#db/sql.ts";
 import { deleteFrom, insertingAll, type NewValues } from "#db/write.ts";
 import { mapNotNullish, requiredMapValue } from "#fp";
 import { foldGroupedForKeys, loadByUniqueIds } from "#shared/fp-records.ts";
@@ -225,6 +232,20 @@ export const getGroupDayPrices = async (
 ): Promise<Map<number, Map<number, number>>> =>
   requiredMapValue(await getGroupDayPricesByGroupIds([groupId]), groupId);
 
+const groupDayPriceRows = (ids: readonly number[]) =>
+  typedSql<RowsStatement<DayPriceRow>>(
+    sql`SELECT listingPrice.listing_id, listingPrice.price_id, listingPrice.unit_price
+       FROM listing_prices AS listingPrice
+       JOIN group_listings AS groupListing
+         ON groupListing.listing_id = listingPrice.listing_id
+        AND listingPrice.price_id LIKE (groupListing.group_id || '/%')
+      WHERE listingPrice.price_type = ${PRICE_TYPE_GROUP_DAY}
+        AND groupListing.group_id IN (${sqlList(ids)})`,
+  );
+
+export const groupDayPricesPart = (groupId: number) =>
+  projectPageRows(groupDayPriceRows([groupId]), foldGroupDayRows);
+
 /** Per-day member overrides for several groups in one query, keyed by group id.
  * Every requested group is present. Joins `group_listings` to read only current
  * members' `group_day` rows, matching {@link getGroupDayPrices}. Splits results
@@ -233,15 +254,7 @@ export const getGroupDayPricesByGroupIds = (
   groupIds: readonly number[],
 ): Promise<Map<number, Map<number, Map<number, number>>>> =>
   loadByUniqueIds(groupIds, async (ids) => {
-    const rows = await queryAll<DayPriceRow>(
-      sql`SELECT listingPrice.listing_id, listingPrice.price_id, listingPrice.unit_price
-       FROM listing_prices AS listingPrice
-       JOIN group_listings AS groupListing
-         ON groupListing.listing_id = listingPrice.listing_id
-        AND listingPrice.price_id LIKE (groupListing.group_id || '/%')
-      WHERE listingPrice.price_type = ${PRICE_TYPE_GROUP_DAY}
-        AND groupListing.group_id IN (${sqlList(ids)})`,
-    );
+    const rows = await queryAll(groupDayPriceRows(ids));
     return foldGroupedForKeys(
       ids,
       (row: DayPriceRow) => parseGroupDayPriceId(row.price_id).groupId,

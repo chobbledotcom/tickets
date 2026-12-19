@@ -16,20 +16,20 @@ export const stockSupplyConservation: ModelGuide = {
     },
     {
       meaning:
-        "A promise of the whole item to one person. It ends on release or after the last day.",
+        "A promise of a quantity to one person. It ends on release or after the last day.",
       term: "live hold",
     },
   ],
   claim:
-    "Only one person at a time can have a live hold on an item. The hold covers the whole item.",
+    "Each hold gets the exact quantity that the person requested. Together the holds cannot exceed stock on hand.",
   limits: [
-    "The examples use an Available item. They cover one unit and batches of zero, two and one million units.",
+    "The examples use an Available item. They cover one unit and batches of zero, two, five and one million units.",
     "Each write ends before the next starts. A separate API test sends two requests together. The model does not prove database locks or retries.",
     "The model tracks the person, not the request key or hold number. It does not cover allocations or transfers.",
   ],
   module: "StockSupplyConservation",
   safety:
-    "Held units stay on hand. A second claim cannot displace a live hold. Release and expiry free the item without a change to the item itself.",
+    "Held units stay on hand. Release or expiry frees only the units in that hold.",
   steps: [
     {
       code: [
@@ -37,22 +37,22 @@ export const stockSupplyConservation: ModelGuide = {
           path: "scripts/verify-models/stock-supply.ts",
           symbol: "stockSupplyModel",
         },
-        { path: rules, symbol: "canPlaceHold" },
+        { path: rules, symbol: "freeStockQuantity" },
       ],
       rules: ["Capacities", "People", "Init", "FactDomain"],
       title: "Start with an item on hand",
-      values: [{ name: "onHand", value: "2" }],
-      what: "The warehouse has two cables. No one has a hold yet. An empty batch cannot take a hold.",
+      values: [{ name: "onHand", value: "5" }],
+      what: "The warehouse has five cables. No one has a hold yet. An empty batch cannot take a hold.",
     },
     {
       code: [{ path: writes, symbol: "createStockHold" }],
       rules: ["Verdict", "NextOwner", "Observe", "Next"],
-      title: "Give the first person the whole batch",
+      title: "Share a batch between two people",
       values: [
-        { name: "owner", value: "Ada" },
-        { name: "held", value: "2" },
+        { name: "owner", value: "Ada,Ben" },
+        { name: "held", value: "3" },
       ],
-      what: "Ada gets a hold. Ben asks for the same cables. His request fails. Ada keeps both cables on hold.",
+      what: "Ada holds two cables. Ben holds one. Cara asks for three more. The warehouse has only two free, so her request fails.",
     },
     {
       code: [
@@ -60,13 +60,13 @@ export const stockSupplyConservation: ModelGuide = {
         { path: rules, symbol: "holdState" },
         { path: "src/shared/db/stock/hold-reads.ts", symbol: "liveHoldsQuery" },
       ],
-      rules: ["Whole", "SafeCommand", "Safety"],
-      title: "Free the item without a stock change",
+      rules: ["Supply", "HoldCount", "SafeCommand", "Safety"],
+      title: "Free only the units on one hold",
       values: [
-        { name: "held", value: "0" },
-        { name: "onHand", value: "2" },
+        { name: "held", value: "1" },
+        { name: "onHand", value: "5" },
       ],
-      what: "After release, Ben can get a hold. His hold still counts on the last day. The next day Cara can claim the cables. Both cables stay on hand throughout.",
+      what: "Ada releases two cables. Ben still has one on hold through its last day. The next day all five are free.",
     },
   ],
   title: "Keep held stock on hand",

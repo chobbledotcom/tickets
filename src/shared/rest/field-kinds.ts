@@ -182,10 +182,11 @@ const choiceValues = (field: FieldSpec): [string, ...string[]] => {
   );
 };
 
-/** The largest number an optional count accepts: its declared `max`, or the
- *  largest whole number that JavaScript holds exactly. */
-export const largestCount = (field: FieldSpec): number =>
-  field.max ?? Number.MAX_SAFE_INTEGER;
+/** The form, API and field guide use the same count limits. */
+export const optionalCountRange = (field: FieldSpec) => ({
+  max: field.max ?? Number.MAX_SAFE_INTEGER,
+  min: field.min ?? 0,
+});
 
 /** The refusal of a time that is not a UTC instant of a real day. */
 const utcInstantRefusal = (key: string) => `${key} ${UTC_INSTANT_MESSAGE}`;
@@ -354,9 +355,11 @@ export const FIELD_KINDS = {
   },
   name: REQUIRED_TEXT,
   optionalCount: {
-    ...optionalWholeNumber((field) => ({ max: largestCount(field), min: 0 })),
-    value: (message, field): v.GenericSchema<number | null> =>
-      v.nullable(wholeCount(0, largestCount(field), message)),
+    ...optionalWholeNumber(optionalCountRange),
+    value: (message, field): v.GenericSchema<number | null> => {
+      const { min, max } = optionalCountRange(field);
+      return v.nullable(wholeCount(min, max, message));
+    },
   },
   optionalDatetime: {
     ...EMPTIED_BY_NULL,

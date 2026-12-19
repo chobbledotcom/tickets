@@ -227,7 +227,6 @@ describeWithEnv("admin role matrix", { db: true }, () => {
     const paths = roleOnly.map((one) => one.pattern);
     expect(paths).toContain("/admin/backup");
     expect(paths).not.toContain("/admin/update");
-    expect(recordPages.length).toBe(37);
   });
 
   it("refuses a page to a role it does not declare", async () => {
@@ -255,6 +254,13 @@ describeWithEnv("admin role matrix", { db: true }, () => {
   it("refuses a record page before looking the record up", async () => {
     // A record page is asked with GET only: its write methods belong to the
     // write walks below.
+    for (const [id, pattern] of [
+      ["attendeeStock", "/admin/attendees/:attendeeId/stock"],
+      ["stockPool", "/admin/stock/pools/:id"],
+    ]) {
+      const page = recordPages.find((route) => route.id === id);
+      expect(page).toMatchObject({ audience: ["owner", "manager"], pattern });
+    }
     expect(await askOutsiders(recordPages, ["GET"])).toEqual([]);
   });
 

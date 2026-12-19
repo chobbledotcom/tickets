@@ -214,6 +214,11 @@ const PATHS = {
   stockLocationNoteDelete: "/admin/stock/locations/:id/note/:noteId/delete",
   stockLocationStatus: "/admin/stock/locations/:id/status",
   stockLocations: "/admin/stock/locations",
+  stockPool: "/admin/stock/pools/:id",
+  stockPoolDelete: "/admin/stock/pools/:id/delete",
+  stockPoolEdit: "/admin/stock/pools/:id/edit",
+  stockPoolNew: "/admin/stock/pools/new",
+  stockPools: "/admin/stock/pools",
   stockScanItem: "/admin/stock/scan/i/:token",
   stockScanLocation: "/admin/stock/scan/l/:token",
   stockScanner: "/admin/stock/scanner",
@@ -258,6 +263,7 @@ describe("the M-Z admin areas", () => {
       stockItems: ["stock"],
       stockLabels: ["stock"],
       stockLocations: ["stock"],
+      stockPools: ["stock"],
       stockScanner: ["stock"],
       subscriptions: ["subscriptions"],
       support: ["support"],
@@ -281,6 +287,8 @@ describe("the M-Z admin areas", () => {
       ["stockItemEdit", "stockItem"],
       ["stockLocations", "stockLocation"],
       ["stockLocationEdit", "stockLocation"],
+      ["stockPools", "stockPool"],
+      ["stockPoolEdit", "stockPool"],
     ]);
   });
 

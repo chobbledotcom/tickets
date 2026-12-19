@@ -37,6 +37,8 @@ import {
   moveLocation,
   warehouseOwner,
 } from "#test/blackbox/stock/locations.ts";
+import { addPool, POOLS_LIST } from "#test/blackbox/stock/pools.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { createTestManagerSession } from "#test-utils/session.ts";
@@ -59,7 +61,7 @@ const typed = ({ bin }: StockRoom, more: Fields = {}): Fields => ({
 
 /* jscpd:ignore-start -- static data, not code */
 const FIELDSETS = [
-  ["Details", ["sku", "name", "itemKind", "description"]],
+  ["Details", ["sku", "name", "itemKind", "poolId", "description"]],
   ["Where and how many", ["locationId", "trackingMode", "quantity"]],
   ["Weight and size", ["weightG", "lengthMm", "widthMm", "heightMm"]],
 ];
@@ -79,6 +81,8 @@ const REFUSED_ADDS: readonly (readonly [Fields, string])[] = [
     { locationId: "999" },
     "That location does not exist. Choose a location from the list.",
   ],
+  [{ poolId: "999" }, "That pool does not exist. Choose a pool from the list."],
+  [{ poolId: "0" }, "Pool must be 1 or greater"],
   [{ locationId: "" }, "Location is required"],
   [{ quantity: "" }, "Quantity is required"],
   [
@@ -107,19 +111,23 @@ describeWithEnv("stock items", { db: true }, () => {
       const home = (await app.get("/admin")).html;
       const list = (await app.get(LIST)).html;
       expect(home).toContain(`<a href="${LIST}"`);
-      const said = [
-        "stock.item.none",
-        "stock.item.intro",
-        "nav.warehouse.locations",
-      ].filter((key) => list.includes(t(key)));
-      expect(said).toHaveLength(3);
+      expectIncludesAll(list, [
+        t("stock.item.none"),
+        t("stock.item.intro"),
+        t("nav.warehouse.locations"),
+        `href="${POOLS_LIST}"`,
+      ]);
     });
 
-    it("the guide says how to add stock", async () => {
+    it("the guide explains how to add stock and see what a booking needs", async () => {
       const app = await warehouseOwner();
-      expect((await app.get("/admin/guide")).html).toContain(
+      expectIncludesAll((await app.get("/admin/guide")).html, [
         t("guide.q.warehouse_add_stock"),
-      );
+        t("guide.q.warehouse_pools"),
+        t("guide.q.warehouse_booking_stock"),
+        "Open the customer and select <strong>Stock</strong>.",
+        "The list does not check availability or set stock aside.",
+      ]);
     });
   });
 
@@ -195,6 +203,7 @@ describeWithEnv("stock items", { db: true }, () => {
       expect(recordFacts(overview)).toEqual({
         Location: "B1",
         "On hand": "1",
+        Pool: "—",
         SKU: "TENT-01",
         Status: "Available",
         "Total stock": "1",
@@ -252,6 +261,38 @@ describeWithEnv("stock items", { db: true }, () => {
   });
 
   describe("the owner changes stock", () => {
+    it("adds an item to a pool, links to the pool and saves No pool", async () => {
+      const room = await stockRoom();
+      const pool = await addPool(room.api, "Bell tents");
+      const poolId = String(pool.id);
+      const form = await room.app.get(ADD.page);
+      expect(choicesOf(form, "poolId")).toEqual([
+        ["", "No pool"],
+        [poolId, pool.name],
+      ]);
+      const sent = await room.app.submitPage(
+        form,
+        LIST,
+        typed(room, { poolId }),
+      );
+      const overview = await followed(room.app, sent);
+      const link = pageRegion(
+        overview,
+        `aside a[href="${POOLS_LIST}/${pool.id}"]`,
+        "Pool",
+      );
+      expect(pageText(link)).toBe(pool.name);
+      const [tent] = await listedItems(room.api);
+      expect(tent!.pool_id).toBe(pool.id);
+      await save(room.app, tent!.id, { name: "Tent A" });
+      const changed = { ...tent, name: "Tent A", revision: 2 };
+      expect(await listedItems(room.api)).toEqual([changed]);
+      await save(room.app, tent!.id, { poolId: "" });
+      expect(await listedItems(room.api)).toEqual([
+        { ...changed, pool_id: null, revision: 3 },
+      ]);
+    });
+
     it("a save writes the new values and logs the change", async () => {
       const room = await stockRoom();
       const tent = await addItem(room.api, itemBody(room));
@@ -422,16 +463,21 @@ describeWithEnv("stock items", { db: true }, () => {
     it("adds and changes stock, but cannot delete it", async () => {
       const room = await stockRoom();
       const tent = await addRetiredItem(room.api, itemBody(room));
+      const pool = await addPool(room.api, "Bell tents");
       const manager = createApp(inProcess, await createTestManagerSession());
       const page = `${LIST}/${tent.id}`;
-      await save(manager, tent.id, { name: "Renamed" });
+      await save(manager, tent.id, {
+        name: "Renamed",
+        poolId: String(pool.id),
+      });
       await add(manager, typed(room, { name: "Tent two", sku: "TENT-02" }));
-      const names = (await listedItems(room.api)).map((row) => row.name);
+      const items = await listedItems(room.api);
       const deletePage = await manager.get(`${page}/delete`);
-      expect([names, deletePage.status]).toEqual([
-        ["Renamed", "Tent two"],
-        403,
+      expect(items.map((row) => [row.name, row.pool_id])).toEqual([
+        ["Renamed", pool.id],
+        ["Tent two", null],
       ]);
+      expect(deletePage.status).toBe(403);
       const actions = `${page}/actions`;
       const [ownerView, managerView] = await Promise.all([
         room.app.get(actions),

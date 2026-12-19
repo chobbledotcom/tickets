@@ -6,6 +6,7 @@
 import {
   STOCK_ITEM_FIELDS,
   STOCK_LOCATION_FIELDS,
+  STOCK_POOL_FIELDS,
 } from "#shared/stock/fields.ts";
 import {
   STOCK_ITEM_MACHINE,
@@ -20,7 +21,11 @@ import { STOCK_TARGETS } from "#shared/stock/targets.ts";
 export const STOCK_SYSTEM = {
   /** The admin feature that shows the warehouse. */
   feature: "warehouse",
-  fields: { item: STOCK_ITEM_FIELDS, location: STOCK_LOCATION_FIELDS },
+  fields: {
+    item: STOCK_ITEM_FIELDS,
+    location: STOCK_LOCATION_FIELDS,
+    pool: STOCK_POOL_FIELDS,
+  },
   locationKinds: STOCK_LOCATION_KINDS,
   locationRank: STOCK_LOCATION_RANK,
   machines: {

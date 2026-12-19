@@ -1,0 +1,157 @@
+import { expect } from "@std/expect";
+import { it } from "@std/testing/bdd";
+import * as v from "valibot";
+import { hmacHashSync } from "#crypto/hashing.ts";
+import { sql } from "#db/sql.ts";
+import { StockHoldRowSchema } from "#shared/stock/hold-wire.ts";
+import { unzipSync } from "#shared/zip.ts";
+import { expectJson } from "#test/blackbox/api.ts";
+import {
+  holdBody,
+  placeHold,
+  releaseHold,
+} from "#test/blackbox/stock/holds.ts";
+import {
+  addBulkItem,
+  listedItems,
+  PATH,
+  stockRoom,
+} from "#test/blackbox/stock/items.ts";
+import { addPool, POOLS_PATH } from "#test/blackbox/stock/pools.ts";
+import { expectEncryptedAtRest } from "#test-utils/assertions.ts";
+import {
+  appliedMigrationIds,
+  indexExists,
+  runUpgradeFromRelease,
+  simulateUpgradeFromRelease,
+} from "#test-utils/migrations.ts";
+import { rawDbClient, runWrite, runWriteBatch } from "#test-utils/raw-db.ts";
+
+const PREVIOUS = "Add named stock holds.";
+const POOL_MIGRATION = "2026-12-21_stock_pools";
+
+/** The backup suite supplies the ZIP operations. The operator uses the admin API. */
+export const stockBackupCases = (
+  backup: () => Promise<Uint8Array>,
+  restore: (zip: Uint8Array) => Promise<void>,
+) => {
+  it("leaves existing items outside a pool on upgrade and on restore", async () => {
+    const room = await stockRoom();
+    const item = await addBulkItem(room);
+    await runWriteBatch([
+      sql`DROP INDEX idx_stock_items_pool`,
+      sql`ALTER TABLE stock_items DROP COLUMN pool_id`,
+      sql`DROP TABLE stock_pools`,
+    ]);
+    await simulateUpgradeFromRelease(PREVIOUS, POOL_MIGRATION);
+    const zip = await backup();
+
+    const ungrouped = [{ ...item, pool_id: null }];
+    expect(await listedItems(room.api)).toEqual(ungrouped);
+    expect(await appliedMigrationIds()).toContain(POOL_MIGRATION);
+    expect(await indexExists("idx_stock_items_pool")).toBe(true);
+    expect(await indexExists("idx_stock_pools_name")).toBe(true);
+    await addPool(room.api, item.name);
+    expect(await listedItems(room.api)).toEqual(ungrouped);
+
+    await restore(zip);
+    expect(await listedItems(room.api)).toEqual(ungrouped);
+    expect(await room.api.get(POOLS_PATH)).toEqual({
+      body: { "stock-pools": [] },
+      status: 200,
+    });
+  });
+
+  it("keeps the sealed pool name, unique index and member on a repeat upgrade and restore", async () => {
+    const room = await stockRoom();
+    const { api } = room;
+    await addPool(api, "Other stock");
+    const pool = await addPool(api, "Sound cables");
+    const member = await addBulkItem(room, { pool_id: pool.id });
+    const stored = async () => {
+      const result = await rawDbClient().execute(sql`
+        SELECT stockPool.name, stockPool.name_index, stockItem.pool_id
+        FROM stock_items AS stockItem
+        JOIN stock_pools AS stockPool ON stockPool.id = stockItem.pool_id
+        WHERE stockItem.id = ${member.id}`);
+      return result.rows;
+    };
+    const before = await stored();
+    const [row] = before;
+    expectEncryptedAtRest(v.parse(v.string(), row?.name));
+    expect(row?.name_index).toBe(hmacHashSync("SOUND CABLES"));
+    expect(row?.pool_id).toBe(pool.id);
+    await runUpgradeFromRelease(PREVIOUS, POOL_MIGRATION);
+    expect(await stored()).toEqual(before);
+
+    const zip = await backup();
+    await runWriteBatch([
+      sql`UPDATE stock_items SET pool_id = NULL`,
+      sql`DELETE FROM stock_pools`,
+    ]);
+    await restore(zip);
+    expect(await stored()).toEqual(before);
+    expect(await api.get(`${POOLS_PATH}/${pool.id}`)).toEqual({
+      body: { pool },
+      status: 200,
+    });
+    expect(await listedItems(api)).toEqual([{ ...member, pool_id: pool.id }]);
+    await expect(
+      runWrite(sql`INSERT INTO stock_pools (name, name_index)
+        SELECT name, name_index FROM stock_pools WHERE id = ${pool.id}`),
+    ).rejects.toThrow("UNIQUE constraint failed: stock_pools.name_index");
+  });
+
+  it("restores stock from before named holds without a claim", async () => {
+    const room = await stockRoom();
+    const item = await addBulkItem(room);
+    await runWrite(sql`DROP TABLE stock_holds`);
+    await simulateUpgradeFromRelease(
+      "Allow service events without linked listings.",
+      "2026-12-20_named_stock_holds",
+    );
+    await restore(await backup());
+    expect(await listedItems(room.api)).toEqual([item]);
+    expect((await placeHold(room.api, item)).quantity).toBe(item.quantity);
+  });
+
+  it("restores open and released holds with the original seals, ids, revisions and retry keys", async () => {
+    const room = await stockRoom();
+    const { api } = room;
+    const item = await addBulkItem(room);
+    const old = await placeHold(api, item, "Previous customer");
+    expect((await releaseHold(api, old)).status).toBe(200);
+    const body = holdBody(item, "Private customer");
+    const path = "/api/admin/stock-holds";
+    const { hold } = expectJson(
+      await api.post(path, body),
+      201,
+      v.object({ hold: StockHoldRowSchema }),
+    );
+    const stored = async () => {
+      const result = await rawDbClient().execute(sql`
+        SELECT id, stock_item_id, item_revision, held_for, quantity, first_day,
+               last_day, revision, idempotency_key, outcome
+        FROM stock_holds ORDER BY id`);
+      return result.rows;
+    };
+    const before = await stored();
+    expect(before.map(({ outcome }) => outcome)).toEqual(["released", "open"]);
+    const zip = await backup();
+    const dump = new TextDecoder().decode(unzipSync(zip)["stock_holds.sql"]);
+    expect(dump).not.toContain(old.held_for);
+    expect(dump).not.toContain(body.held_for);
+    expect(dump).toContain(body.idempotency_key);
+    await runWrite(sql`DELETE FROM stock_holds`);
+    await restore(zip);
+    expect(await stored()).toEqual(before);
+    expect(await api.get(`${PATH}/${item.id}/holds`)).toEqual({
+      body: { holds: [hold] },
+      status: 200,
+    });
+    expect(await api.post(path, body)).toEqual({
+      body: { hold, replayed: true },
+      status: 200,
+    });
+  });
+};

@@ -69,6 +69,7 @@ export type ResourceKind =
   | "listing"
   | "location"
   | "page"
+  | "pool"
   | "review";
 
 export type AnyRow = Record<string, unknown> & { id: number; name: string };
@@ -106,8 +107,8 @@ export const planStockTransition = <
   return { event: command.event, value };
 };
 
-export const previewHoldAnswer = (body: unknown) => {
-  const { held_for, last_day, stock_item_id } = v.parse(
+export const previewHoldAnswer = (id: number, body: unknown) => {
+  const { held_for, last_day, quantity, stock_item_id } = v.parse(
     ADMIN_API_RESOURCES["stock-holds"].createBodySchema,
     body,
   );
@@ -115,10 +116,10 @@ export const previewHoldAnswer = (body: unknown) => {
     hold: {
       first_day: "2026-01-01",
       held_for,
-      id: 1,
+      id,
       last_day,
       outcome: "open",
-      quantity: 1,
+      quantity,
       revision: 1,
       stock_item_id,
     },
@@ -199,6 +200,7 @@ export const seedRowBuilders = (
     attribute_option_ids: [],
     height_mm: null,
     length_mm: null,
+    pool_id: null,
     width_mm: null,
     ...body,
     id,
@@ -243,6 +245,10 @@ export const seedRowBuilders = (
     name: body.name as string,
     parent: null,
     slug: body.slug as string,
+  }),
+  pool: (id, body) => ({
+    id,
+    ...v.parse(ADMIN_API_RESOURCES["stock-pools"].createBodySchema, body),
   }),
   review: (id, body) => ({
     date: body.date as string,

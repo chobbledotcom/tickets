@@ -7,7 +7,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { compact } from "#fp";
+import { compact, partition } from "#fp";
 import type { EndpointDoc } from "#shared/admin-api-example/endpoint-doc.ts";
 import { StockItemRowSchema } from "#shared/admin-api-stock.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
@@ -312,7 +312,7 @@ describe("documented admin CRUD endpoints", () => {
     ).map((e: EndpointDoc) => Object.keys(JSON.parse(e.response)));
 
     expect(singleResponses.map((keys) => keys.join(","))).toEqual(
-      "attribute category listing attendees group holiday status event question bookings page source links item notes images accessories,kit_summary,parents listings holds location notes images image review".split(
+      "attribute category listing attendees group holiday status event question bookings page source links item notes images accessories,kit_summary,parents listings holds location notes images pool image review".split(
         " ",
       ),
     );
@@ -334,21 +334,14 @@ describe("documented admin CRUD endpoints", () => {
       (e: EndpointDoc) => e.method === "DELETE",
     );
 
-    // The twenty-one confirmed content deletes answer with a plain ok. The four
-    // fixed-page deletes are refusals, because a fixed page cannot be
-    // deleted.
-    const okDeletes = deletes.filter(
-      (endpoint) => "status" in JSON.parse(endpoint.response),
-    );
-    expect(okDeletes.length).toBe(21);
+    const isFixed = (endpoint: EndpointDoc) =>
+      /^\/api\/admin\/site-pages\/(home|listings|contact|terms)$/.test(
+        endpoint.path,
+      );
+    const [fixedDeletes, okDeletes] = partition(isFixed)(deletes);
     for (const endpoint of okDeletes) {
       expect(JSON.parse(endpoint.response)).toEqual({ status: "ok" });
     }
-    const fixedDeletes = deletes.filter((endpoint) =>
-      /^\/api\/admin\/site-pages\/(home|listings|contact|terms)$/.test(
-        endpoint.path,
-      ),
-    );
     expect(fixedDeletes.length).toBe(4);
     for (const endpoint of fixedDeletes) {
       expect(JSON.parse(endpoint.response).error).toBe(

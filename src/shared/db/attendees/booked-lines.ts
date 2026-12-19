@@ -1,23 +1,13 @@
-/** The listings that a list of attendees books. */
-
 import type { TicketPair } from "#booking/ticket-moves.ts";
-import { mapBookingRows } from "#db/logistics.ts";
-import { rowsForIds } from "#db/rows-for-ids.ts";
-import { sql } from "#db/sql.ts";
+import { peopleWithLinesOn } from "#db/attendees/queries.ts";
+import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
 
-/** Each line of the attendees that books at least one ticket, as its person
- * and listing, in one indexed read. A no-quantity line books nothing, so it is
- * left out. */
-export const getBookedLines = async (
-  attendeeIds: readonly number[],
-): Promise<TicketPair[]> =>
-  mapBookingRows(
-    await rowsForIds<{ attendee_id: number; listing_id: number }>(
-      attendeeIds,
-      (idSlots) =>
-        sql`SELECT line.attendee_id, line.listing_id
-           FROM listing_attendees AS line
-          WHERE line.attendee_id IN (${idSlots}) AND line.quantity > 0`,
-    ),
-    () => ({}),
+/** A roster shows one listing, but its warnings cover each buyer's whole order. */
+export const rosterBookedLines = (listingId: number) =>
+  typedSql<RowsStatement<TicketPair>>(
+    sql`SELECT line.attendee_id AS attendeeId, line.listing_id AS listingId
+        FROM listing_attendees AS line
+        WHERE line.attendee_id IN (
+          SELECT pageAttendee.id FROM ${peopleWithLinesOn([listingId])}
+        ) AND line.quantity > 0`,
   );

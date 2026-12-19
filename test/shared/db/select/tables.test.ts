@@ -72,6 +72,11 @@ describe("referenceOf", () => {
       optional: true,
       target: tables.attendee_statuses,
     });
+    expect(referenceOf(tables.stock_items, "pool")).toEqual({
+      column: "pool_id",
+      optional: true,
+      target: tables.stock_pools,
+    });
   });
 
   it("refuses a key with no column", () => {

@@ -24,12 +24,17 @@ const readWithHolds = async <T>(request: () => Promise<T>) => {
   const held = results
     .flat()
     .flatMap((result) =>
-      result?.columns.length === 1 && result.columns[0] === "stockItemId"
+      result?.columns.length === 2 && result.columns.includes("stockItemId")
         ? result.rows.map((row) => row.stockItemId)
         : [],
     );
   return { answer, held };
 };
+
+const kitDetails = (id: number) => [
+  `${PATH}/${id}/accessories`,
+  `/api/admin/warehouse/inspect?kind=stock_item&id=${id}`,
+];
 
 const attachPart = async (
   room: StockRoom,
@@ -67,14 +72,17 @@ describeWithEnv("stock accessory quantities", { db: true }, () => {
     });
     const sheet = await app.get(`/admin/stock/labels${filter}`);
     expect(sheet.html).toContain(kit.sku);
-    for (const path of [
-      `${PATH}/${kit.id}/accessories`,
-      `/api/admin/warehouse/inspect?kind=stock_item&id=${kit.id}`,
-    ]) {
+    for (const path of kitDetails(kit.id)) {
       const detail = await readWithHolds(() => api.get(path));
       expect(detail.held).toEqual([cable.id]);
       expect(detail.answer.body).toMatchObject({
-        kit_summary: { readiness: { kind: "incomplete", reserved_count: 1 } },
+        kit_summary: {
+          readiness: {
+            blocking: [{ available_quantity: 0, reason: "status" }],
+            kind: "incomplete",
+            reserved_count: 1,
+          },
+        },
       });
     }
 
@@ -91,7 +99,7 @@ describeWithEnv("stock accessory quantities", { db: true }, () => {
     });
   });
 
-  it("counts cables through both required paths even when the list excludes the parts", async () => {
+  it("shares the free cables between required paths even when the list excludes the parts", async () => {
     const room = await stockRoom();
     const kit = await addItem(room.api, itemBody(room));
     const bag = await addBulkItem(room, {
@@ -99,29 +107,85 @@ describeWithEnv("stock accessory quantities", { db: true }, () => {
       quantity: 2,
       sku: "BAG",
     });
-    const cable = await addBulkItem(room, { quantity: 6 });
+    const cable = await addBulkItem(room, { quantity: 9, weight_g: 100 });
     await attachPart(room, kit.id, cable.id, 1);
     await attachPart(room, kit.id, bag.id, 2);
     await attachPart(room, bag.id, cable.id, 3);
 
     const query = "?tracking_mode=unit&kit_state=";
-    const selected = (state: string) => room.api.get(PATH + query + state);
-    expect((await selected("incomplete")).body).toMatchObject({
-      "stock-items": [{ id: kit.id }],
-    });
+    const selected = async (state: string) =>
+      (await room.api.get(PATH + query + state)).body;
+    const result = { "stock-items": [kit] };
+    await placeHold(room.api, cable, "Ada", undefined, 2);
+    expect(await selected("complete")).toMatchObject(result);
+    await placeHold(room.api, cable, "Lee", undefined, 1);
+    expect(await selected("incomplete")).toMatchObject(result);
+    for (const path of kitDetails(kit.id)) {
+      expect((await room.api.get(path)).body).toMatchObject({
+        kit_summary: {
+          readiness: {
+            blocking: [
+              {
+                available_quantity: 6,
+                item_id: cable.id,
+                reason: "short_quantity",
+                required_quantity: 7,
+                status: "reserved",
+              },
+            ],
+            kind: "incomplete",
+            ready: 1,
+            reserved_count: 1,
+            total: 2,
+          },
+          weight_g: { total: 700 },
+        },
+      });
+    }
     const page = await room.app.get(`${LIST}/${kit.id}`);
-    expect(page.html).toContain("6 on hand, 7 needed");
+    expectIncludesAll(page.html, [
+      "6 available, 7 needed",
+      "(1/2 required ready) · 1 reserved",
+    ]);
 
     const changed = await room.api.put(
       `${PATH}/${kit.id}/accessories/${bag.id}`,
       { required_in_kit: false },
     );
     expect(changed.status).toBe(200);
-    expect((await selected("complete")).body).toMatchObject({
-      "stock-items": [{ id: kit.id }],
-    });
+    expect(await selected("complete")).toMatchObject(result);
     const list = await room.app.get(`${LIST}${query}complete`);
     expectIncludesAll(list.html, ["<td>TENT-01</td>", "<td>Ready</td>"]);
+  });
+
+  it("counts held cables as ready by site choice but not during maintenance", async () => {
+    const room = await stockRoom();
+    const { api } = room;
+    const kit = await addItem(api, itemBody(room));
+    const cables = await addBulkItem(room, { quantity: 5 });
+    await attachPart(room, kit.id, cables.id, 4);
+    await placeHold(api, cables, "Ada", undefined, 2);
+    const setting = await api.put("/api/admin/warehouse/settings", {
+      reserved_ready_for_kit: true,
+    });
+    expect(setting.status).toBe(200);
+    const summary = async () =>
+      (await api.get(`${PATH}/${kit.id}/accessories`)).body;
+    expect(await summary()).toMatchObject({
+      kit_summary: {
+        readiness: { blocking: [], kind: "complete", reserved_count: 1 },
+      },
+    });
+    await moveItem(api, cables.id, "start_maintenance", cables.revision);
+    expect(await summary()).toMatchObject({
+      kit_summary: {
+        readiness: {
+          blocking: [{ available_quantity: 0, status: "maintenance" }],
+          kind: "incomplete",
+          reserved_count: 1,
+        },
+      },
+    });
   });
 
   it("accepts 10,000 per link and keeps the saved count after a larger edit", async () => {

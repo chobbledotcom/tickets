@@ -4,7 +4,10 @@ import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { jsonResponse } from "#routes/response.ts";
 import { stockHoldApi } from "#shared/admin-api-stock.ts";
 import { camelCaseKeys } from "#shared/column-names.ts";
-import { stockHoldRefusals } from "#shared/records/stock-items.ts";
+import {
+  stockHoldFailureDetails,
+  stockHoldRefusals,
+} from "#shared/records/stock-items.ts";
 import {
   answerParsed,
   apiBodyRoute,
@@ -15,7 +18,7 @@ import {
   customResourceRoutes,
   gatedByFeature,
 } from "#shared/rest/resource-feature.ts";
-import type { StockHoldError } from "#shared/stock/holds.ts";
+import type { StockHoldFailure } from "#shared/stock/holds.ts";
 import { serializeWire } from "#shared/stock/wire.ts";
 import { stockRowBodyRoute } from "./api-stock-links.ts";
 
@@ -24,11 +27,13 @@ const wireCreate = serializeWire(stockHoldApi.createResponseSchema);
 const wireRelease = serializeWire(stockHoldApi.custom.release.responseSchema);
 const wireFailure = serializeWire(stockHoldApi.createConflictSchema);
 
-const refused = (code: StockHoldError): Response =>
-  jsonResponse(
-    wireFailure({ code, error: stockHoldRefusals.message(code) }),
-    stockHoldRefusals.status(code),
+const refused = (failure: StockHoldFailure): Response => {
+  const details = stockHoldFailureDetails(failure);
+  return jsonResponse(
+    wireFailure(details),
+    stockHoldRefusals.status(details.code),
   );
+};
 
 const create = apiBodyRoute(policy)((body) =>
   answerParsed(

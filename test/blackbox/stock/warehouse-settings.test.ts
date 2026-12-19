@@ -220,7 +220,7 @@ describeWithEnv("blackbox > warehouse settings", { db: true }, () => {
       "MIC-1 — Vocal Mic",
       "Reserved",
       "CBL-1 — Power Cable",
-      "2 on hand, 4 needed",
+      "2 available, 4 needed",
       "(0/2 required ready) · 1 reserved",
     ]);
 

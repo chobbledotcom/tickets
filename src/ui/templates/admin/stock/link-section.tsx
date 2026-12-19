@@ -3,6 +3,7 @@
  * kit accessories, and a listing's Stock tab).
  */
 
+import type { StockItemSummary } from "#db/stock/item-choices.ts";
 import type { StockItem } from "#db/stock/items.ts";
 import type {
   LinkOptionChoice,
@@ -39,7 +40,7 @@ export const quantityRequiredColumn = <Row,>(
     String(quantityOf(row)),
   );
 
-export const stockIdentityColumns = <
+const stockIdentityColumns = <
   Row extends Pick<StockMemberSummary, "name" | "sku">,
 >(
   idOf: (row: Row) => number,
@@ -48,13 +49,31 @@ export const stockIdentityColumns = <
   recordLinkColumn("common.name", "stockItem", idOf, (row) => row.name),
 ];
 
+const itemStatusColumn = wordColumn(
+  "stock.item.status",
+  "stock.item_status",
+  "status",
+);
+const locationColumn = translatedTableColumn(
+  "stock.item.location",
+  (row: Pick<StockMemberSummary, "locationPath">) => row.locationPath,
+);
+
+export const stockItemSummaryColumns: readonly TableColumn<StockItemSummary>[] =
+  [
+    ...stockIdentityColumns<StockItemSummary>((row) => row.id),
+    locationColumn,
+    itemStatusColumn,
+    translatedTableColumn("stock.item.quantity", (row) => row.quantity),
+  ];
+
 /** Linked stock shows the quantity that the parent needs. */
 export const stockMemberColumns = <
   Row extends StockMemberSummary & { readonly quantityRequired: number },
 >(): TableColumn<Row>[] => [
   ...stockIdentityColumns<Row>((row) => row.itemId),
-  wordColumn("stock.item.status", "stock.item_status", "status"),
-  translatedTableColumn("stock.item.location", (row) => row.locationPath),
+  itemStatusColumn,
+  locationColumn,
   quantityRequiredColumn((row) => row.quantityRequired),
 ];
 

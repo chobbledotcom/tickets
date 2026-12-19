@@ -182,6 +182,7 @@ describe("admin api resource table", () => {
       "stock-locations": declared("Location", "stock-locations", {
         custom: warehouseRoutes("locationId"),
       }),
+      "stock-pools": declared("Pool", "stock-pools"),
       warehouse: declared("Warehouse", "warehouse", {
         custom: {
           inspect: route("GET", "inspect"),

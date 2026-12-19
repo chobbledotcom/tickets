@@ -56,7 +56,11 @@ import {
   contentSlugInput,
   saveContent,
 } from "./content-save.ts";
-import { buildListModel, offerableListing } from "./site-pages-data.ts";
+import {
+  buildListModel,
+  loadPageList,
+  offerableListing,
+} from "./site-pages-data.ts";
 import { getSitePageEditForm, getSitePageForm } from "./site-pages-form.ts";
 import { sitePageEntityPage } from "./site-pages-page.ts";
 
@@ -66,22 +70,25 @@ const LIST_PATH = adminPattern("sitePages");
 
 const pageSlugInput = contentSlugInput(SITE_PAGE_FIELDS);
 
-const pages = recordPages(sitePageRecord, {
-  ...contentPagePaths(sitePageRecord),
-  editForm: getSitePageEditForm(),
-  form: getSitePageForm(),
-  renderDelete: adminSitePageDeletePage,
-  renderEditError: sitePageEntityPage.renderEditError,
-  renderList: async (navRows, session, successMessage) =>
-    adminSitePagesListPage(
-      await buildListModel(navRows),
-      session,
-      successMessage,
-    ),
-  renderNew: adminSitePageNewPage,
-  toEditInput: pageSlugInput,
-  toInput: pageSlugInput,
-});
+const pages = recordPages(
+  { ...sitePageRecord, getAll: loadPageList },
+  {
+    ...contentPagePaths(sitePageRecord),
+    editForm: getSitePageEditForm(),
+    form: getSitePageForm(),
+    renderDelete: adminSitePageDeletePage,
+    renderEditError: sitePageEntityPage.renderEditError,
+    renderList: async (navRows, session, successMessage) =>
+      adminSitePagesListPage(
+        await buildListModel(navRows),
+        session,
+        successMessage,
+      ),
+    renderNew: adminSitePageNewPage,
+    toEditInput: pageSlugInput,
+    toInput: pageSlugInput,
+  },
+);
 
 /** The Items and Images tabs live under the entity page. Their POST
  * sub-actions bounce back to the relevant tab, not the Edit form. */

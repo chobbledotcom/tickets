@@ -45,7 +45,7 @@ const setup = async () => {
 
 const holdEvents = (log: string) => log.match(/Stock item '[^']+' [^<]+ hold/g);
 
-describeWithEnv("whole stock holds", { db: true }, () => {
+describeWithEnv("named stock holds", { db: true }, () => {
   it("keeps one sealed recipient and returns the current hold on a retry, even after release", async () => {
     const { api, app, item, read } = await setup();
     const body = holdBody(item, "  Ada Moss  ");
@@ -74,6 +74,7 @@ describeWithEnv("whole stock holds", { db: true }, () => {
     for (const changed of [
       { held_for: "Grace" },
       { last_day: "2099-02-02" },
+      { quantity: 2 },
       { revision: 2 },
       { stock_item_id: item.id + 1 },
     ]) {
@@ -112,7 +113,12 @@ describeWithEnv("whole stock holds", { db: true }, () => {
     const body = holdBody(item);
     for (const change of [
       { held_for: " " },
-      { quantity: 1 },
+      { quantity: undefined },
+      { quantity: 0 },
+      { quantity: -1 },
+      { quantity: 1.5 },
+      { quantity: "1" },
+      { quantity: 1_000_001 },
       { first_day: body.last_day },
       { revision: 0 },
       { idempotency_key: "!" },
@@ -137,6 +143,7 @@ describeWithEnv("whole stock holds", { db: true }, () => {
       item,
       body.held_for,
       body.last_day,
+      body.quantity,
       body.idempotency_key,
     );
     const path = `${HOLD_API}/${hold.id}/release`;
@@ -167,7 +174,13 @@ describeWithEnv("whole stock holds", { db: true }, () => {
     const cables = await addBulkItem(room);
     await withSetting({ timezone: "Europe/London" }, async () => {
       const lastDay = "2026-03-29";
-      const request = [cables, "Sima", lastDay, crypto.randomUUID()] as const;
+      const request = [
+        cables,
+        "Sima",
+        lastDay,
+        cables.quantity,
+        crypto.randomUUID(),
+      ] as const;
       const hold = await placeHold(api, ...request);
       expect(hold).toMatchObject({
         first_day: lastDay,
@@ -240,7 +253,8 @@ describeWithEnv("whole stock holds", { db: true }, () => {
     const room = await stockRoom();
     const { api } = room;
     const empty = await addBulkItem(room, { quantity: 0 });
-    expect((await api.post(HOLD_API, holdBody(empty))).status).toBe(409);
+    const attempt = holdBody(empty, "Ada", undefined, 1);
+    expect((await api.post(HOLD_API, attempt)).status).toBe(409);
     const filled = savedItem(
       await changeItem(api, empty.id, { quantity: 3, revision: 1 }),
     );

@@ -12,15 +12,18 @@
  */
 
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
-import {
-  executeBatch,
-  queryOne,
-  resultRows,
-  withTransaction,
-} from "#db/client.ts";
+import { executeBatch, resultRows, withTransaction } from "#db/client.ts";
+import { projectPageRows } from "#db/fill-together.ts";
 import { among, greaterThan } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
-import { type SqlStatement, sql, sqlLiteral, sqlName } from "#db/sql.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  sqlLiteral,
+  sqlName,
+  typedSql,
+} from "#db/sql.ts";
 import { type Changes, type ColumnName, update } from "#db/write.ts";
 import {
   PENDING_NOTIFICATION,
@@ -185,22 +188,21 @@ const bookedLineSql = (attendeeRef: string): SqlStatement => sql`EXISTS (
 // and it falls back to the kind index over every attendee row. With it the
 // plan seeks idx_attendees_pending_flags, and the second conjunct keeps
 // the email and booking rules. EXPLAIN QUERY PLAN pins this.
-export const pendingFlagsCountStatement = (): SqlStatement =>
-  sql`SELECT COUNT(*) AS n FROM attendees
+export const pendingFlagsCountStatement = (): RowsStatement<{ n: number }> =>
+  typedSql(sql`SELECT COUNT(*) AS n FROM attendees
      WHERE kind = ${sqlLiteral(ATTENDEE_KIND)}
        AND (email_pending > 0 OR webhooks_pending > 0)
        AND ((email_pending > 0 AND ${emailOwedSql("attendees")})
-            OR (webhooks_pending > 0 AND ${bookedLineSql("attendees")}))`;
+            OR (webhooks_pending > 0 AND ${bookedLineSql("attendees")}))`);
 
 /** How many attendees still owe a notification send. The dashboard shows this
  * count when it is above zero. Only customer attendee rows count, the rows
  * the attendee list and the badges can show. An email flag counts only while
  * a booked listing still collects an email, the same rule the badge applies.
  * A webhook flag counts only while a booking still points at the attendee. */
-export const countAttendeesWithPendingFlags = async (): Promise<number> => {
-  const row = await queryOne<{ n: number }>(pendingFlagsCountStatement());
-  // A COUNT always yields one row. A missing row means the query broke.
-  return Number(
-    requireValue(row, "The pending-notification count returned no row").n,
+export const pendingNotificationsPart = () =>
+  projectPageRows(pendingFlagsCountStatement(), ([row]) =>
+    Number(
+      requireValue(row, "The pending-notification count returned no row").n,
+    ),
   );
-};

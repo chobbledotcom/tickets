@@ -119,6 +119,7 @@ export type StockLabelPresetId = v.InferOutput<typeof StockLabelPresetIdSchema>;
 
 /** The words the activity log uses for a stock item. */
 export const STOCK_ITEM_ACTIVITY_NAME = "Stock item";
+export const STOCK_POOL_ACTIVITY_NAME = "Stock pool";
 
 /** What a new stock item holds when its write names no value: a single
  *  main item. The column defaults, the form, and the write all read these. */

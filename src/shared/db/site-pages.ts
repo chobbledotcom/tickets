@@ -41,7 +41,11 @@ export const sitePages = requestCachedRows(
 );
 
 /** The nav rows as a read the nav can batch with its other small ones. */
-export const sitePagesNavRead = fillRows(navRowsRead, sitePages.prime);
+export const sitePagesNavRead = fillRows(
+  navRowsRead,
+  sitePages.prime,
+  sitePages.needsPrimary,
+);
 
 export const sitePageOrder = defineOrderedCollection({
   key: "id",

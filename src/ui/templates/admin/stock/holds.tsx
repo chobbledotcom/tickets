@@ -3,6 +3,7 @@ import type { StockItem } from "#db/stock/items.ts";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
+import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import {
   savedFormValue,
   savedFormValueOrNull,
@@ -10,7 +11,12 @@ import {
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { LAST_HOLD_DAY } from "#shared/stock/hold-wire.ts";
-import { canPlaceHold, type StockHold } from "#shared/stock/holds.ts";
+import {
+  type HoldRequest,
+  holdAvailability,
+  type StockHold,
+} from "#shared/stock/holds.ts";
+import { UNIT_QUANTITY, UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import { RevisionInput } from "#templates/admin/stock/shared.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
@@ -19,12 +25,17 @@ import { KeyValueList, Panel } from "#templates/components/dashboard.tsx";
 
 type HoldFormProps = { item: StockItem; today: DateString };
 
-const HoldForm = ({ item, today }: HoldFormProps) => (
+const HoldForm = ({
+  item,
+  today,
+  available,
+}: HoldFormProps & { available: number }) => (
   <AdminPostForm
     action={adminPath("stockItemHold", { id: item.id })}
     layout="inline"
   >
-    <p>{t("stock.hold.hint", { quantity: item.quantity })}</p>
+    <p>{t("stock.hold.hint")}</p>
+    <input name="intent" type="hidden" value="review" />
     <RevisionInput revision={item.revision} />
     <input name="idempotencyKey" type="hidden" value={crypto.randomUUID()} />
     <label>
@@ -37,6 +48,21 @@ const HoldForm = ({ item, today }: HoldFormProps) => (
         value={savedFormValue("heldFor")}
       />
     </label>
+    {item.trackingMode === UNIT_TRACKING_MODE ? (
+      <input name="quantity" type="hidden" value={UNIT_QUANTITY} />
+    ) : (
+      <label>
+        {t("stock.item.quantity")}
+        <input
+          max={available}
+          min={UNIT_QUANTITY}
+          name="quantity"
+          required
+          type="number"
+          value={savedFormValueOrNull("quantity") ?? UNIT_QUANTITY}
+        />
+      </label>
+    )}
     <label>
       {t("stock.hold.last_day")}
       <input
@@ -48,26 +74,61 @@ const HoldForm = ({ item, today }: HoldFormProps) => (
         value={savedFormValueOrNull("lastDay") ?? today}
       />
     </label>
-    <SubmitButton icon="plus">{t("stock.hold.create")}</SubmitButton>
+    <SubmitButton icon="arrow-right">{t("stock.hold.review")}</SubmitButton>
   </AdminPostForm>
 );
 
-const HoldDetails = ({ hold }: { hold: StockHold }) => (
-  <>
+const holdFacts = (
+  hold: Pick<HoldRequest, "heldFor" | "lastDay" | "quantity">,
+  firstDay: DateString,
+) => [
+  { label: t("stock.hold.held_for"), value: hold.heldFor },
+  { label: t("stock.item.quantity"), value: hold.quantity },
+  { label: t("stock.hold.first_day"), value: formatDateLabel(firstDay) },
+  { label: t("stock.hold.last_day"), value: formatDateLabel(hold.lastDay) },
+];
+
+const minimumDay = (day: DateString) => ({
+  label: t("stock.hold.minimum_day"),
+  value: formatDateLabel(day),
+});
+
+export const stockHoldReview = (
+  claim: HoldRequest & { readonly idempotencyKey: string },
+  { available, conflictDay }: { available: number; conflictDay: DateString },
+) => (
+  <Panel title={t("stock.hold.review")}>
     <KeyValueList
       items={[
-        { label: t("stock.hold.held_for"), value: hold.heldFor },
-        { label: t("stock.item.quantity"), value: hold.quantity },
-        {
-          label: t("stock.hold.first_day"),
-          value: formatDateLabel(hold.firstDay),
-        },
-        {
-          label: t("stock.hold.last_day"),
-          value: formatDateLabel(hold.lastDay),
-        },
+        ...holdFacts(claim, conflictDay),
+        { label: t("stock.hold.before"), value: available },
+        { label: t("stock.hold.after"), value: available - claim.quantity },
+        minimumDay(conflictDay),
       ]}
     />
+    <AdminPostForm
+      action={adminPath("stockItemHold", { id: claim.stockItemId })}
+      layout="inline"
+    >
+      <RevisionInput revision={claim.revision} />
+      {hiddenInputs([
+        ["intent", "create"],
+        ["idempotencyKey", claim.idempotencyKey],
+        ["heldFor", claim.heldFor],
+        ["quantity", String(claim.quantity)],
+        ["lastDay", claim.lastDay],
+      ])}
+      <SubmitButton icon="plus">{t("stock.hold.create")}</SubmitButton>
+      <a href={adminPath("stockItem", { id: claim.stockItemId })}>
+        {t("common.cancel")}
+      </a>
+    </AdminPostForm>
+  </Panel>
+);
+
+const HoldDetails = ({ hold }: { hold: StockHold }) => (
+  <article aria-label={hold.heldFor}>
+    <KeyValueList items={holdFacts(hold, hold.firstDay)} />
     {!isReadOnly() && (
       <AdminPostForm
         action={adminPath("stockItemHoldRelease", { id: hold.stockItemId })}
@@ -78,7 +139,7 @@ const HoldDetails = ({ hold }: { hold: StockHold }) => (
         <SubmitButton icon="x">{t("stock.hold.release")}</SubmitButton>
       </AdminPostForm>
     )}
-  </>
+  </article>
 );
 
 export const StockHoldsPanel = ({
@@ -87,14 +148,21 @@ export const StockHoldsPanel = ({
   today,
 }: HoldFormProps & { holds: readonly StockHold[] }) => {
   if (!settingsRead.features.warehouse) return null;
-  const [hold] = holds;
-  if (!hold && (isReadOnly() || !canPlaceHold(item))) return null;
+  const { available, conflictDay, held } = holdAvailability(item, holds, today);
   return (
     <Panel title={t("stock.hold.heading")}>
-      {hold ? (
+      <KeyValueList
+        items={[
+          { label: t("stock.hold.held"), value: held },
+          { label: t("stock.hold.free"), value: available },
+          minimumDay(conflictDay),
+        ]}
+      />
+      {holds.map((hold) => (
         <HoldDetails hold={hold} />
-      ) : (
-        <HoldForm item={item} today={today} />
+      ))}
+      {available > 0 && !isReadOnly() && (
+        <HoldForm available={available} item={item} today={today} />
       )}
     </Panel>
   );

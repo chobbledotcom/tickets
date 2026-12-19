@@ -28,7 +28,7 @@ import {
   ReleaseStockHoldBodySchema,
   StockHoldRowSchema,
 } from "#shared/stock/hold-wire.ts";
-import { StockHoldErrorSchema } from "#shared/stock/holds.ts";
+import { StockHoldRefusalSchema } from "#shared/stock/holds.ts";
 import {
   AttachItemListingBodySchema,
   StockItemListingRowSchema,
@@ -38,6 +38,7 @@ import {
   StockItemStatusSchema,
   StockLocationStatusSchema,
 } from "#shared/stock/machines.ts";
+import { StockPoolRowSchema } from "#shared/stock/pools.ts";
 import {
   PositiveWholeNumber,
   StockScanTokenSchema,
@@ -60,6 +61,7 @@ import {
   WarehouseSettingsResponseSchema,
   WarehouseSettingsSchema,
 } from "#shared/stock/wire.ts";
+import { IsoDateSchema } from "#shared/validation/date-string.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { stringFields } from "#shared/validation/string.ts";
 
@@ -251,6 +253,15 @@ const locationResource = stockResource({
 export const StockLocationRowSchema = locationResource.row;
 export const stockLocationApi = locationResource.api;
 
+const poolBodies = apiBodyPair(apiFieldsOf(STOCK_SYSTEM.fields.pool));
+export const stockPoolApi = {
+  ...resourceTableRow("Pool", "stock-pools", StockPoolRowSchema),
+  createBodySchema: poolBodies.create,
+  feature: STOCK_SYSTEM.feature,
+  fields: STOCK_SYSTEM.fields.pool,
+  updateBodySchema: poolBodies.update,
+} as const;
+
 const FORBIDDEN_LISTING_ID_MESSAGE =
   "Do not send listing_id on a stock item. Use /api/admin/stock-items/:itemId/listings instead.";
 
@@ -294,10 +305,15 @@ const holdCreated = v.object({
   ...holdResponse.entries,
   replayed: v.boolean(),
 });
-const holdConflict = v.object({
-  code: StockHoldErrorSchema,
-  error: v.string(),
-});
+const holdConflict = v.variant("code", [
+  v.object({ code: StockHoldRefusalSchema, error: v.string() }),
+  v.object({
+    available: integerAtLeast(0),
+    code: v.literal("hold_unavailable"),
+    conflict_day: IsoDateSchema,
+    error: v.string(),
+  }),
+]);
 
 export const stockHoldApi = {
   createBodySchema: CreateStockHoldBodySchema,
@@ -410,6 +426,7 @@ export const stockApiResources = {
       StockLocationRowSchema,
     ),
   },
+  "stock-pools": stockPoolApi,
   warehouse: {
     custom: {
       inspect: warehouseGetRoute("inspect", WarehouseInspectResponseSchema),

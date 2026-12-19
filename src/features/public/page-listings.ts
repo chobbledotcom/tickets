@@ -33,19 +33,20 @@ export type ListingPublicPageState = "available" | "child" | "inactive";
 /** Resolve the one share-eligibility state for a listing: `child` when it
  * cannot be booked alone, `inactive` when its page is switched off, else
  * `available`. */
-export const listingPublicPageState = async (
+export const listingPublicPageState = (
   listing: ListingWithCount,
-): Promise<ListingPublicPageState> =>
-  (await lacksStandalonePublicPage(listing.id))
-    ? "child"
-    : listing.active
-      ? "available"
-      : "inactive";
+  blocked: boolean,
+): ListingPublicPageState =>
+  blocked ? "child" : listing.active ? "available" : "inactive";
 
 /** Whether the listing's own public page serves right now. */
 export const standalonePageServes = async (
   listing: ListingWithCount,
-): Promise<boolean> => (await listingPublicPageState(listing)) === "available";
+): Promise<boolean> =>
+  listingPublicPageState(
+    listing,
+    await lacksStandalonePublicPage(listing.id),
+  ) === "available";
 
 /**
  * Drop child listings from an indirectly-loaded listing set (group/order pages).

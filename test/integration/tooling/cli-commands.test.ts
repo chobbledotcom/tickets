@@ -59,6 +59,7 @@ describe("CLI describe", () => {
       "stock-holds",
       "stock-items",
       "stock-locations",
+      "stock-pools",
       "warehouse",
     ]);
     // The attendee resource describes only the create and the update verbs.
