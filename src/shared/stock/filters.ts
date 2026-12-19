@@ -14,7 +14,10 @@ import {
   type KitReadinessKind,
   KitReadinessKindSchema,
 } from "#shared/stock/kit-rollup.ts";
-import type { StockItemStatus } from "#shared/stock/machines.ts";
+import {
+  isStockItemOnHand,
+  type StockItemStatus,
+} from "#shared/stock/machines.ts";
 import {
   type StockItemKind,
   StockItemKindSchema,
@@ -31,6 +34,8 @@ export type StockMeasuredFilter = v.InferOutput<
   typeof StockMeasuredFilterSchema
 >;
 
+export const StockQuantityFilterSchema = v.picklist(["on_hand"]);
+
 /** Parsed stock item filter choices. */
 export type StockItemFilterState = {
   readonly attributes: SelectedAttributeFilters;
@@ -43,6 +48,7 @@ export type StockItemFilterState = {
   readonly measured: StockMeasuredFilter | null;
   readonly minWeightG: number | null;
   readonly q: string;
+  readonly quantity: v.InferOutput<typeof StockQuantityFilterSchema> | null;
   readonly statuses: readonly StockItemStatus[];
   readonly trackingMode: TrackingMode | null;
 };
@@ -58,46 +64,23 @@ export const EMPTY_STOCK_FILTERS: StockItemFilterState = {
   measured: null,
   minWeightG: null,
   q: "",
+  quantity: null,
   statuses: [],
   trackingMode: null,
 };
 
-const picklistFilter = <
-  Key extends "itemKind" | "kitState" | "measured" | "trackingMode",
-  Option extends string,
->(
-  key: Key,
-  param: string,
-  prefix: string,
-  schema: v.PicklistSchema<readonly [Option, ...Option[]], undefined>,
-) => ({ key, param, prefix, schema });
-
-/** Single-choice picklist filters shared by query writing and the filter bar. */
+/** The state key, URL parameter, label prefix and choices of each filter. */
 export const STOCK_PICKLIST_FILTERS = [
-  picklistFilter(
-    "itemKind",
-    "item_kind",
-    "stock.item_kind",
-    StockItemKindSchema,
-  ),
-  picklistFilter(
-    "trackingMode",
-    "tracking_mode",
-    "stock.tracking_mode",
-    TrackingModeSchema,
-  ),
-  picklistFilter(
-    "kitState",
-    "kit_state",
-    "stock.kit.state",
-    KitReadinessKindSchema,
-  ),
-  picklistFilter(
+  ["quantity", "quantity", "stock.metrics", StockQuantityFilterSchema],
+  ["itemKind", "item_kind", "stock.item_kind", StockItemKindSchema],
+  ["trackingMode", "tracking_mode", "stock.tracking_mode", TrackingModeSchema],
+  ["kitState", "kit_state", "stock.kit.state", KitReadinessKindSchema],
+  [
     "measured",
     "measured",
     "stock.filter.measured_option",
     StockMeasuredFilterSchema,
-  ),
+  ],
 ] as const;
 
 const optStr = (value: number | null): string | null =>
@@ -123,7 +106,7 @@ const STOCK_FILTER_WRITERS: readonly ParamWriter<StockItemFilterState>[] = [
   fieldWriter("status", "statuses", (statuses) =>
     statuses.length === 0 ? null : statuses.join(","),
   ),
-  ...STOCK_PICKLIST_FILTERS.map(({ key, param }) =>
+  ...STOCK_PICKLIST_FILTERS.map(([key, param]) =>
     fieldWriter(param, key, identity),
   ),
   fieldWriter("min_weight_g", "minWeightG", optStr),
@@ -194,10 +177,9 @@ const matchesWeightRange = (
 
 const matchesQuery = (
   item: Pick<StockMeasureItem, "name" | "sku">,
-  query: string,
+  needle: string,
 ): boolean => {
-  if (query === "") return true;
-  const needle = query.toLowerCase();
+  if (needle === "") return true;
   return (
     item.sku.toLowerCase().includes(needle) ||
     item.name.toLowerCase().includes(needle)
@@ -212,6 +194,7 @@ export const applyStockItemFilters = <Item extends FilterableStockItem>(
   filters: StockItemFilterState,
   context: StockFilterContext,
 ): Item[] => {
+  const needle = filters.q.toLowerCase();
   const statusSet =
     filters.statuses.length === 0 ? null : new Set(filters.statuses);
   return items.filter(
@@ -221,6 +204,7 @@ export const applyStockItemFilters = <Item extends FilterableStockItem>(
       (context.listingItemIds === null ||
         context.listingItemIds.has(item.id)) &&
       (statusSet === null || statusSet.has(item.status)) &&
+      (filters.quantity === null || isStockItemOnHand(item)) &&
       (filters.itemKind === null || item.itemKind === filters.itemKind) &&
       (filters.trackingMode === null ||
         item.trackingMode === filters.trackingMode) &&
@@ -232,6 +216,6 @@ export const applyStockItemFilters = <Item extends FilterableStockItem>(
         filters.minWeightG,
         filters.maxWeightG,
       ) &&
-      matchesQuery(item, filters.q),
+      matchesQuery(item, needle),
   );
 };

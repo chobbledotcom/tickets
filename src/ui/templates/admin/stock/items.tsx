@@ -19,6 +19,7 @@ import {
 } from "#shared/stock/filters.ts";
 import type { MovementPlace } from "#shared/stock/items.ts";
 import type { KitReadinessKind } from "#shared/stock/kit-rollup.ts";
+import { isStockItemOnHand } from "#shared/stock/machines.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
@@ -212,7 +213,11 @@ export const StockItemOverviewPanel = (
         value: overview.location.path,
       },
       { label: t("stock.item.status"), value: statusWord(item.status) },
-      { label: t("stock.item.quantity"), value: item.quantity },
+      { label: t("stock.metrics.total_stock"), value: item.quantity },
+      {
+        label: t("stock.metrics.on_hand"),
+        value: isStockItemOnHand(item) ? item.quantity : 0,
+      },
     ]}
     name={item.name}
   >

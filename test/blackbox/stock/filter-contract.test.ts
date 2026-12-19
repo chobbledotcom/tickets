@@ -6,6 +6,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { recordFacts } from "#test/blackbox/record-pages.ts";
 import {
   addItem,
   errorOf,
@@ -20,7 +21,7 @@ import { addLocation, inTurn } from "#test/blackbox/stock/locations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
-const ON_HAND_QUERY = "status=available%2Creserved%2Cmaintenance%2Cdamaged";
+const ON_HAND_QUERY = "quantity=on_hand";
 
 /** The SKUs that a list page shows, read from its table cells. */
 const skusOn = (html: string, skus: readonly string[]): string[] =>
@@ -92,6 +93,16 @@ describeWithEnv("blackbox > stock filter contract", { db: true }, () => {
     expect(
       errorOf(await room.api.get(`${PATH}?include_sublocations=true`)),
     ).toEqual([400, "include_sublocations must be one of: 0, 1"]);
+    expect(errorOf(await room.api.get(`${PATH}?quantity=some`))).toEqual([
+      400,
+      "quantity must be one of: on_hand",
+    ]);
+    expect(
+      errorOf(await room.api.get(`${PATH}?${ON_HAND_QUERY}&quantity=`)),
+    ).toEqual([400, "quantity must appear once"]);
+    expect(
+      (await room.app.get("/admin/stock/labels?quantity=some")).status,
+    ).toBe(400);
   });
 
   it("shows no rows and no totals under a refused filter, with the message at its field and the typed value kept", async () => {
@@ -114,7 +125,7 @@ describeWithEnv("blackbox > stock filter contract", { db: true }, () => {
     );
 
     const bad = await room.app.get(
-      `${LIST}?q=tent&location_id=abc&kit_state=x&min_weight_g=500&max_weight_g=100`,
+      `${LIST}?q=tent&location_id=abc&kit_state=x&quantity=%3Cbad%3E&min_weight_g=500&max_weight_g=100`,
     );
     expect(bad.status).toBe(400);
     expect(skusOn(bad.html, ["TENT-01"])).toEqual([]);
@@ -125,6 +136,7 @@ describeWithEnv("blackbox > stock filter contract", { db: true }, () => {
       "<strong>Selected filters:</strong> search “tent”",
       "Location has a value that is not in the list. Choose one from the list.",
       "Kit has a value that is not in the list. Choose one from the list.",
+      "Quantity has a value that is not in the list. Choose one from the list. · &lt;bad&gt;",
       "Min weight cannot be more than max weight. Change one of them.",
       "Fix the filters to see your stock.",
       "Clear filters",
@@ -153,7 +165,7 @@ describeWithEnv("blackbox > stock filter contract", { db: true }, () => {
     const repeated = await room.app.get(`${LIST}?q=a&q=b`);
     expect(repeated.status).toBe(400);
     expect(repeated.html).toContain(
-      "Search was sent more than once. Choose one value.",
+      "Search was sent more than once. Choose one value. · a · b",
     );
 
     const attributesOff = await room.app.get(`${LIST}?attribute_1=2`);
@@ -181,6 +193,10 @@ describeWithEnv("blackbox > stock filter contract", { db: true }, () => {
       (await moveItem(room.api, out.id, "check_out", out.revision)).status,
     ).toBe(200);
     const skus = ["HERE-1", "NOWT-1", "OUT-1"];
+    expect(recordFacts(await room.app.get(`${LIST}/${out.id}`))).toMatchObject({
+      "On hand": "0",
+      "Total stock": "1",
+    });
 
     const locations = (await room.app.get("/admin/stock/locations")).html;
     const onHandHref = `${LIST}?location_id=${room.bin.id}&${ON_HAND_QUERY}`;
@@ -194,16 +210,33 @@ describeWithEnv("blackbox > stock filter contract", { db: true }, () => {
     const onHand = await room.app.get(onHandHref);
     expect(skusOn(onHand.html, skus)).toEqual(["HERE-1", "NOWT-1"]);
     expect(onHand.html).toContain(
-      "<strong>Showing:</strong> B1 and inside · Available, Reserved, Under maintenance, Damaged",
+      "<strong>Showing:</strong> B1 and inside · On hand",
     );
     expect(
       ["available", "reserved", "maintenance", "damaged", "checked_out"].map(
         (status) => statusTicked(onHand.html, status),
       ),
-    ).toEqual([true, true, true, true, false]);
+    ).toEqual([false, false, false, false, false]);
 
     const missing = await room.app.get(missingHref);
     expect(skusOn(missing.html, skus)).toEqual(["NOWT-1"]);
+    const narrowed = `location_id=${room.bin.id}&status=available%2Cchecked_out&${ON_HAND_QUERY}&measured=missing_weight`;
+    const labels = `/admin/stock/labels?${narrowed}`;
+    const list = await room.app.get(`${LIST}?${narrowed}`);
+    expect(skusOn(list.html, skus)).toEqual(["NOWT-1"]);
+    expect(list.html).toContain(`href="${labels.replaceAll("&", "&amp;")}"`);
+    const sheet = await room.app.get(labels);
+    expect(skus.filter((sku) => sheet.html.includes(sku))).toEqual(["NOWT-1"]);
+    expect((await room.api.get(`${PATH}?${narrowed}`)).body).toMatchObject({
+      "stock-items": [{ sku: "NOWT-1" }],
+      summary: { item_count: 1, total_quantity: 1 },
+    });
+    expect(
+      skusOn(
+        (await room.app.get(`${onHandHref}&status=checked_out`)).html,
+        skus,
+      ),
+    ).toEqual([]);
 
     // The form sends one `status` for each ticked box.
     const resent = await room.app.get(
@@ -409,6 +442,13 @@ describeWithEnv("blackbox > stock filter contract", { db: true }, () => {
     const shelfPage = (await room.app.get(`/admin/stock/locations/${shelf.id}`))
       .html;
     expect(shelfPage).toContain("0 g · no limit");
+    expect(
+      (await room.api.get(`${PATH}?location_id=${shelf.id}&${ON_HAND_QUERY}`))
+        .body,
+    ).toMatchObject({
+      "stock-items": [{ quantity: 0, sku: "ZERO-1" }],
+      summary: { item_count: 1, total_quantity: 0, weight_g: { total: 0 } },
+    });
 
     // Refused filters keep block error notes outside <label> elements.
     const bad = (await room.app.get(`${LIST}?min_weight_g=-5`)).html;

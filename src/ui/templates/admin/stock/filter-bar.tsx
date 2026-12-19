@@ -118,10 +118,10 @@ const selectSpecs = ({
       options: [allOption, ...idOptions(listings, (listing) => listing.name)],
       selected: selectedOf(filters.listingId),
     },
-    ...STOCK_PICKLIST_FILTERS.map((field) => ({
-      name: field.param,
-      options: blankThenPicklistOptions(allLabel, field.schema, field.prefix),
-      selected: selectedOf(filters[field.key]),
+    ...STOCK_PICKLIST_FILTERS.map(([key, name, prefix, schema]) => ({
+      name,
+      options: blankThenPicklistOptions(allLabel, schema, prefix),
+      selected: selectedOf(filters[key]),
     })),
   ];
 };
@@ -213,9 +213,9 @@ const showingWords = ({
     filters.statuses.length === 0
       ? null
       : filters.statuses.map(statusLabel).join(", "),
-    ...STOCK_PICKLIST_FILTERS.map((field) => {
-      const value = filters[field.key];
-      return value === null ? null : catalogLabel(field.prefix)(value);
+    ...STOCK_PICKLIST_FILTERS.map(([key, , prefix]) => {
+      const value = filters[key];
+      return value === null ? null : catalogLabel(prefix)(value);
     }),
     weightWords(filters),
     ...selectedAttributeWords(
@@ -242,8 +242,10 @@ export const StockFilterBar = ({
         optionId,
       ),
     });
+  const message = (error: StockFilterError) =>
+    [errorText(error), ...params.getAll(error.param)].join(" · ");
   const errorByParam = new Map(
-    errors.map((error) => [error.param, errorText(error)]),
+    errors.map((error) => [error.param, message(error)]),
   );
   const errorOf = (param: string): string | undefined =>
     errorByParam.get(param);
@@ -258,7 +260,7 @@ export const StockFilterBar = ({
   return (
     <section class="stock-filters">
       {looseErrors.map((error) => (
-        <ErrorAlert>{errorText(error)}</ErrorAlert>
+        <ErrorAlert>{message(error)}</ErrorAlert>
       ))}
       <form action={basePath} method="get">
         <fieldset>
