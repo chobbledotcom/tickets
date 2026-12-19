@@ -21,10 +21,7 @@ import {
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import {
-  defineAdminRoutes,
-  destinationRoutes,
-} from "#routes/admin/route-tables.ts";
+import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { applyFlash } from "#routes/csrf.ts";
 import { createIdEntityHandler, entityFormById } from "#routes/entity.ts";
 import {
@@ -33,7 +30,10 @@ import {
   infoRedirect,
   redirect,
 } from "#routes/response.ts";
-import { formGuardAt, pageGuardAt } from "#routes/route-gates.ts";
+import {
+  type DestinationGates,
+  guardedDestinationRoutes,
+} from "#routes/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
@@ -113,9 +113,13 @@ const singleFields = (form: FormParams) => {
 };
 
 // Review and confirmation each read the item with its current holds.
-const placeHold = entityFormById(
-  "stockItemHold",
-  async (stockItemId, session, form) => {
+const holdAction = createIdEntityHandler((id) =>
+  Promise.resolve(settingsRead.features.warehouse ? id : null),
+);
+
+const placeHold = ({ formGuard }: DestinationGates) =>
+  holdAction(formGuard)(
+async (stockItemId, session, form) => {
     const reject = (failure: StockHoldFailure, message?: string) => {
       const { code, error } = stockHoldFailureDetails(failure);
       return stockItemPage.renderPage(session, stockItemId, "", {
@@ -163,15 +167,15 @@ const placeHold = entityFormById(
       target,
       t(`stock.hold.replay.${state}`, { id: hold.id }),
     );
-  },
-);
+  });
 
 const itemExists = stockRowExistsPrimary(tables.stock_items);
 const releaseAction = createIdEntityHandler(async (id) =>
   (await itemExists(id)) ? id : null,
 );
-const releaseHold = releaseAction(formGuardAt("stockItemHoldRelease"))(
-  async (stockItemId, _session, form) => {
+const releaseHold = ({ formGuard }: DestinationGates) =>
+  releaseAction(formGuard)(
+async (stockItemId, _session, form) => {
     const target = adminPath("stockItem", { id: stockItemId });
     const parsed = v.safeParse(releaseForm, singleFields(form));
     if (!parsed.success)
@@ -181,8 +185,7 @@ const releaseHold = releaseAction(formGuardAt("stockItemHoldRelease"))(
     return result.ok
       ? redirect(target, t("stock.hold.released", { id: holdId }), true)
       : errorRedirect(target, stockHoldRefusals.message(result.error));
-  },
-);
+  });
 
 /** The rows and totals of the list, or none of either when the page refuses
  *  its filters. A wider list under a refused filter reads as the answer. */
@@ -240,15 +243,17 @@ const stockItemListContent = async (
   };
 };
 
-const handleStockItemsListGet = (request: Request) =>
-  pageGuardAt("stockItems")(request, async (session) => {
-    const flash = applyFlash(request);
-    const { rows, status, view } = await stockItemListContent(request);
-    return htmlResponse(
-      stockItemListPage(rows, view, session, flash.success, flash.error),
-      status,
-    );
-  });
+const renderStockItemsList = async (
+  request: Request,
+  session: Parameters<typeof stockItemListPage>[2],
+) => {
+  const flash = applyFlash(request);
+  const { rows, status, view } = await stockItemListContent(request);
+  return htmlResponse(
+    stockItemListPage(rows, view, session, flash.success, flash.error),
+    status,
+  );
+};
 
 const pages = recordPages(stockItemRecord, {
   ...revisionForm(STOCK_SYSTEM.fields.item, getStockItemForm),
@@ -260,9 +265,7 @@ const pages = recordPages(stockItemRecord, {
 
 const accessoryHandlers = stockLinkHandlers("stockItem", "accessoryId", {
   attach: attachStockItemAccessory,
-  attachDestination: "stockItemAccessoryAttach",
   detach: kitLinkOps.detach,
-  detachDestination: "stockItemAccessoryDetach",
   detached: (id, from, accessoryId) => [
     adminPath("stockItem", { id: from === "accessory" ? accessoryId : id }),
     "stock.item.success.accessory_detached",
@@ -281,13 +284,18 @@ export const adminHandlers = defineAdminRoutes({
     tabs: stockItemPage,
   }),
   ...itemExtras.routes,
-  ...destinationRoutes({
+  ...guardedDestinationRoutes({
     stockItemAccessoryAttach: { post: accessoryHandlers.attach },
     stockItemAccessoryDetach: { post: accessoryHandlers.detach },
     stockItemHold: { post: placeHold },
     stockItemHoldRelease: { post: releaseHold },
     stockItemListingAttach: { post: itemListingForms.attach },
     stockItemListingDetach: { post: itemListingForms.detach },
-    stockItems: { get: handleStockItemsListGet },
+    stockItems: {
+      get: ({ responsePage }) =>
+        responsePage((session, request) =>
+          renderStockItemsList(request, session),
+        ),
+    },
   }),
 });

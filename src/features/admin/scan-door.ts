@@ -12,14 +12,19 @@ import { getGroupById } from "#db/groups.ts";
 import { getListingPickerNames } from "#db/listings/catalog.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { sumOf } from "#fp";
-import { type AuthSession, SCANNER_JSON, withAuth } from "#routes/auth.ts";
+import { type AuthSession, withAuth } from "#routes/auth.ts";
 import type { IdRouteHandler } from "#routes/entity.ts";
 import { jsonResponse } from "#routes/response.ts";
+import {
+  type DestinationGates,
+  guardedDestinationRoute,
+} from "#routes/route-gates.ts";
 import {
   type AdminDestinationId,
   adminRecordPath,
 } from "#shared/admin-surface.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
+import { SCANNER_CSRF_MAX_AGE_S } from "#shared/limits.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { RosterOption } from "#shared/roster-option.ts";
 import type { DoorPaths } from "#templates/admin/scanner.tsx";
@@ -85,7 +90,7 @@ export type ListingNames = ReadonlyMap<number, string> | null;
 
 /** Load one door by id. Null is the documented answer for a door that does
  * not exist, or a listing marked "No check-in". */
-export type ScanDoorLoader = (id: number) => Promise<ScanDoor | null>;
+type ScanDoorLoader = (id: number) => Promise<ScanDoor | null>;
 
 /** One call to a door route: the request, its parsed JSON body, and the
  * session that sent it. */
@@ -99,20 +104,41 @@ export type DoorCall = {
  * the call, to `answer`. A door that does not exist answers 404 with the
  * scan API's `not_found`, never an empty scope. A broken link then cannot
  * pass every ticket off as "wrong listing". */
-export const doorRoute =
+const doorRoute =
   (answer: (door: ScanDoor, call: DoorCall) => Promise<Response>) =>
-  (load: ScanDoorLoader): IdRouteHandler =>
-  (request, { id }) =>
-    withAuth(request, SCANNER_JSON, async (session, body) => {
-      const door = await load(id);
-      return door
-        ? answer(door, { body, request, session })
-        : jsonResponse({ status: "not_found" }, 404);
-    });
+  (load: ScanDoorLoader) =>
+  ({ jsonPolicy }: DestinationGates): IdRouteHandler => {
+    const policy = jsonPolicy(SCANNER_CSRF_MAX_AGE_S);
+    return (request, { id }) =>
+      withAuth(request, policy, async (session, body) => {
+        const door = await load(id);
+        return door
+          ? answer(door, { body, request, session })
+          : jsonResponse({ status: "not_found" }, 404);
+      });
+  };
+
+/** Bind one door endpoint for both group and listing doors, deriving both
+ *  mount path and JSON policy from `DOOR_ROUTES`. */
+export const doorRoutes = (
+  action: keyof DoorPaths,
+  method: "get" | "post",
+  answer: (door: ScanDoor, call: DoorCall) => Promise<Response>,
+) => {
+  const bind = doorRoute(answer);
+  return {
+    ...guardedDestinationRoute(DOOR_ROUTES.group[action], {
+      [method]: bind(loadGroupDoor),
+    }),
+    ...guardedDestinationRoute(DOOR_ROUTES.listing[action], {
+      [method]: bind(loadListingDoor),
+    }),
+  };
+};
 
 /** The listing door. A "No check-in" listing has no door, so a guessed URL
  * meets the same answer as an unknown listing. */
-export const loadListingDoor: ScanDoorLoader = async (id) => {
+const loadListingDoor: ScanDoorLoader = async (id) => {
   const listing = await getListingWithCount(id);
   return !listing || !listingHasDoor(listing)
     ? null
@@ -139,7 +165,7 @@ export const doorListingNames = async (
 
 /** The group door. A missing group answers 404 rather than an empty set, so
  * a broken link cannot pass every ticket off as absent. */
-export const loadGroupDoor: ScanDoorLoader = async (id) => {
+const loadGroupDoor: ScanDoorLoader = async (id) => {
   const group = await getGroupById(id);
   return group
     ? {

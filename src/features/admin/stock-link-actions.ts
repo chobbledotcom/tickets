@@ -5,13 +5,14 @@ import { itemListingLinks } from "#db/stock/item-listings.ts";
 import type { ListingWrite } from "#db/stock/listing-links.ts";
 import { poolListingLinks } from "#db/stock/pool-listings.ts";
 import { t } from "#i18n";
+import type { AuthSession } from "#routes/auth.ts";
 import {
   createEntityHandler,
   type EntityLoader,
   type IdParam,
 } from "#routes/entity.ts";
 import { htmlResponse, redirect } from "#routes/response.ts";
-import { formGuardAt } from "#routes/route-gates.ts";
+import type { DestinationGates } from "#routes/route-gates.ts";
 import { parseRequest } from "#routes/url.ts";
 import { type AdminDestinationId, adminPath } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
@@ -96,13 +97,22 @@ const runLinkAttachForm = async <Input, Failure extends string>(
   );
 };
 
-const stockLinkForm = <Params extends IdParam = IdParam>(
-  load: EntityLoader<IdParam>,
-  destination: AdminDestinationId,
-) =>
-  createEntityHandler<Params, IdParam>(({ id }) => load(id))(
-    formGuardAt(destination),
-  );
+const stockLinkForm =
+  <Params extends IdParam = IdParam>(load: EntityLoader<IdParam>) =>
+  (
+    run: (
+      route: AdminDestinationId,
+      session: AuthSession,
+      form: FormParams,
+      request: Request,
+      params: Params,
+    ) => Promise<Response>,
+  ) =>
+  ({ destination, formGuard }: DestinationGates) =>
+    createEntityHandler<Params, IdParam>(({ id }) => load(id))(formGuard)(
+      (_row, session, form, request, params) =>
+        run(destination, session, form, request, params),
+    );
 
 export const stockLinkHandlers = <
   Param extends string,
@@ -113,9 +123,7 @@ export const stockLinkHandlers = <
   param: Param,
   spec: {
     attach: LinkWrite<Input, Failure>;
-    attachDestination: AdminDestinationId;
     detach: LinkWrite<number, Failure>;
-    detachDestination: AdminDestinationId;
     detached: (id: number, from: string, childId: number) => [string, string];
     load: EntityLoader<IdParam>;
     read: (form: FormParams) => Result<Input, LinkFormError>;
@@ -123,10 +131,7 @@ export const stockLinkHandlers = <
     successKey: string;
   },
 ) => ({
-  attach: stockLinkForm(
-    spec.load,
-    spec.attachDestination,
-  )(({ id }, session, form, request) =>
+  attach: stockLinkForm(spec.load)((route, session, form, request, { id }) =>
     runLinkAttachForm({
       attach: spec.attach,
       form,
@@ -135,30 +140,33 @@ export const stockLinkHandlers = <
       refusals: spec.refusals,
       request,
       returnPath: adminPath(parent, { id }),
-      route: spec.attachDestination,
+      route,
       session,
       successKey: spec.successKey,
     }),
   ),
-  detach: stockLinkForm<IdParam & Record<Param, number>>(
-    spec.load,
-    spec.detachDestination,
-  )(({ id }, session, form, request, params) => {
-    const childId = params[param];
-    const [path, message] = spec.detached(id, form.getString("from"), childId);
-    return runLinkAction(
-      {
-        form,
-        refusals: spec.refusals,
-        request,
-        returnPath: path,
-        route: spec.detachDestination,
-        session,
-        successKey: message,
-      },
-      (token) => spec.detach(id, childId, token),
-    );
-  }),
+  detach: stockLinkForm<IdParam & Record<Param, number>>(spec.load)(
+    (route, session, form, request, params) => {
+      const childId = params[param];
+      const [returnPath, successKey] = spec.detached(
+        params.id,
+        form.getString("from"),
+        childId,
+      );
+      return runLinkAction(
+        {
+          form,
+          refusals: spec.refusals,
+          request,
+          returnPath,
+          route,
+          session,
+          successKey,
+        },
+        (token) => spec.detach(params.id, childId, token),
+      );
+    },
+  ),
 });
 
 const listingForms = <Failure extends string>(
@@ -172,8 +180,8 @@ const listingForms = <Failure extends string>(
 ) => {
   const spec = LISTING_FORMS[parent];
   const read = readLinkTargetForm(spec.field, spec.missing);
-  const listingForm = stockLinkForm(records.listings.find, spec.destination);
-  const fromListing = listingForm((listing, session, form, request) =>
+  const listingForm = stockLinkForm(records.listings.find);
+  const fromListing = listingForm((route, session, form, request, listing) =>
     runLinkAttachForm({
       attach: (listingId, { id, quantityRequired }, token) =>
         links.attach(id, listingId, quantityRequired, token),
@@ -189,7 +197,7 @@ const listingForms = <Failure extends string>(
       },
       request,
       returnPath: adminPath("listingStock", { id: listing.id }),
-      route: spec.destination,
+      route,
       session,
       successKey: spec.attached,
     }),
@@ -202,9 +210,7 @@ const listingForms = <Failure extends string>(
         input: { id: number; quantityRequired: number },
         token,
       ) => links.attach(parentId, input.id, input.quantityRequired, token),
-      attachDestination: `${parent}ListingAttach`,
       detach: links.ops.detach,
-      detachDestination: `${parent}ListingDetach`,
       detached: (id, from, listingId) =>
         from === "listing"
           ? [adminPath("listingStock", { id: listingId }), spec.detached]
@@ -220,14 +226,12 @@ const listingForms = <Failure extends string>(
 const LISTING_FORMS = {
   stockItem: {
     attached: "stock.listing_stock.attached",
-    destination: "listingStock",
     detached: "stock.listing_stock.detached",
     field: "stockItemId",
     missing: "item_missing",
   },
   stockPool: {
     attached: "stock.listing_stock.pool_attached",
-    destination: "listingStockPoolAttach",
     detached: "stock.listing_stock.pool_detached",
     field: "poolId",
     missing: "pool_missing",

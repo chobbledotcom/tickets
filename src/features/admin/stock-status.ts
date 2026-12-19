@@ -4,13 +4,12 @@
 import { t } from "#i18n";
 import {
   defineAdminRoutes,
-  destinationRoutes,
   type RouteTable,
   recordRoutes,
 } from "#routes/admin/route-tables.ts";
 import { createIdEntityHandler, type EntityLoader } from "#routes/entity.ts";
 import { adminRedirect } from "#routes/response.ts";
-import { formGuardAt } from "#routes/route-gates.ts";
+import { guardedDestinationRoute } from "#routes/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import {
@@ -59,28 +58,30 @@ export const stockRecordRoutes = <
   tabs: Parameters<typeof recordRoutes>[2];
 }) => {
   const { kind, page } = NAMES[spec.record.surface];
-  const press = createIdEntityHandler(spec.record.load)(
-    formGuardAt(`${page}Status`),
-  )(async (row, _session, form) => {
-    const command = spec.status.machine.readForm(form);
-    const moved = command.success
-      ? await spec.status.move(row.id, command.output)
-      : errorResult("refused" as const);
-    if (moved.ok) {
-      return adminRedirect(
-        page,
-        { id: row.id },
-        t(`stock.${kind}.success.moved`),
-        true,
-      );
-    }
-    return pageFailureResponse(
-      refusalVerdict(spec.status.refusals, moved.error),
-      adminPath(page, { id: row.id }),
-    );
-  });
   return defineAdminRoutes({
     ...recordRoutes(spec.record, spec.pages, spec.tabs),
-    ...destinationRoutes({ [`${page}Status`]: { post: press } }),
+    ...guardedDestinationRoute(`${page}Status`, {
+      post: ({ formGuard }) =>
+        createIdEntityHandler(spec.record.load)(formGuard)(
+          async (row, _session, form) => {
+            const command = spec.status.machine.readForm(form);
+            const moved = command.success
+              ? await spec.status.move(row.id, command.output)
+              : errorResult("refused" as const);
+            if (moved.ok) {
+              return adminRedirect(
+                page,
+                { id: row.id },
+                t(`stock.${kind}.success.moved`),
+                true,
+              );
+            }
+            return pageFailureResponse(
+              refusalVerdict(spec.status.refusals, moved.error),
+              adminPath(page, { id: row.id }),
+            );
+          },
+        ),
+    }),
   });
 };

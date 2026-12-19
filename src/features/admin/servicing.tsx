@@ -48,7 +48,12 @@ import {
   renderServicingList,
   renderServicingPage,
 } from "#routes/admin/servicing/page.tsx";
-import { type AuthSession, withAuth } from "#routes/auth.ts";
+import {
+  type AuthSession,
+  authPage,
+  type Guard,
+  type SessionGuard,
+} from "#routes/auth.ts";
 import { applyFlash } from "#routes/csrf.ts";
 import { createEntityHandler, createIdEntityHandler } from "#routes/entity.ts";
 import {
@@ -57,10 +62,8 @@ import {
   notFoundResponse,
 } from "#routes/response.ts";
 import {
-  authPageAt,
-  formGuardAt,
-  formPolicyAt,
-  pageGuardAt,
+  type DestinationGates,
+  guardedDestinationRoutes,
 } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { setFlashContext } from "#shared/flash-context.ts";
@@ -114,13 +117,15 @@ const renderEdit = async (
   });
 };
 
-const handleServicingNewGet: TypedRouteHandler<"GET /admin/servicing/new"> =
-  authPageAt("/admin/servicing/new")((session, request) =>
-    renderCreate(request, session),
-  );
+const servicingNewGet = (
+  pageGuard: SessionGuard<AuthSession>,
+): TypedRouteHandler<"GET /admin/servicing/new"> =>
+  authPage(pageGuard)((session, request) => renderCreate(request, session));
 
-const handleServicingListGet: TypedRouteHandler<"GET /admin/servicing"> =
-  authPageAt("/admin/servicing")(async (session) => {
+const servicingListGet = (
+  pageGuard: SessionGuard<AuthSession>,
+): TypedRouteHandler<"GET /admin/servicing"> =>
+  authPage(pageGuard)(async (session) => {
     const [listings, events] = await Promise.all([
       getAllListings(),
       getAllServicingEvents(await requireRequestPrivateKey()),
@@ -128,17 +133,18 @@ const handleServicingListGet: TypedRouteHandler<"GET /admin/servicing"> =
     return renderServicingList(session, events, listings);
   });
 
-const handleServicingGet: TypedRouteHandler<"GET /admin/servicing/:id"> = (
-  request,
-  { id },
-) =>
-  pageGuardAt("/admin/servicing/:id")(request, async (session) => {
-    applyFlash(request);
-    const event = await getServicingEvent(id);
-    return event
-      ? htmlResponse(await renderEdit(event, session))
-      : notFoundResponse();
-  });
+const servicingGet =
+  (
+    pageGuard: SessionGuard<AuthSession>,
+  ): TypedRouteHandler<"GET /admin/servicing/:id"> =>
+  (request, { id }) =>
+    pageGuard(request, async (session) => {
+      applyFlash(request);
+      const event = await getServicingEvent(id);
+      return event
+        ? htmlResponse(await renderEdit(event, session))
+        : notFoundResponse();
+    });
 
 /** Render the captured form in this request. A redirect can reach another isolate. */
 const refusedEdit = async (
@@ -226,13 +232,14 @@ const eventRefusal = (
     ? refused(error.message)
     : missingEventToNotFound(error);
 
-const handleServicingNewPost: TypedRouteHandler<"POST /admin/servicing/new"> = (
-  request,
-) =>
-  withAuth(
-    request,
-    formPolicyAt("/admin/servicing/new"),
-    async (session, form) => {
+type ServicingFormGuard = Guard<[session: AuthSession, form: FormParams]>;
+
+const servicingNewPost =
+  (
+    formGuard: ServicingFormGuard,
+  ): TypedRouteHandler<"POST /admin/servicing/new"> =>
+  (request) =>
+    formGuard(request, async (session, form) => {
       try {
         const input = await parseServiceInput(form);
         const event = await createServicingEvent(input);
@@ -245,15 +252,15 @@ const handleServicingNewPost: TypedRouteHandler<"POST /admin/servicing/new"> = (
           SERVICING_REFUSED_STATUS.invalid,
         );
       }
-    },
-  );
+    });
 
-const servicingFormHandler = createIdEntityHandler<ServicingEvent>(
-  getServicingEvent,
-)(formGuardAt("/admin/servicing/:id"));
+const servicingEntity =
+  createIdEntityHandler<ServicingEvent>(getServicingEvent);
 
-const handleServicingPost: TypedRouteHandler<"POST /admin/servicing/:id"> =
-  servicingFormHandler(async (event, session, form, _request, { id }) => {
+const servicingPost = (
+  formGuard: ServicingFormGuard,
+): TypedRouteHandler<"POST /admin/servicing/:id"> =>
+  servicingEntity(formGuard)(async (event, session, form, _request, { id }) => {
     const kind = draftFormKind(form);
     if (kind === SERVICING_FORM_KINDS.cost) {
       return handleCostPost(event, session, form).catch(missingEventToNotFound);
@@ -283,28 +290,32 @@ const handleServicingPost: TypedRouteHandler<"POST /admin/servicing/:id"> =
     }
   });
 
-const servicingAction = (run: (id: number) => Promise<Response>) =>
-  servicingFormHandler((event) => run(event.id));
+const servicingAction = (
+  formGuard: ServicingFormGuard,
+  run: (id: number) => Promise<Response>,
+) => servicingEntity(formGuard)((event) => run(event.id));
 
-const handleServicingDeletePost = servicingAction(async (id) => {
-  try {
-    await deleteServicingEvent(id);
-    return adminRedirect("home", {}, t("servicing.success.deleted"), true);
-  } catch (err) {
-    return missingEventToNotFound(err);
-  }
-});
+const servicingDeletePost = (formGuard: ServicingFormGuard) =>
+  servicingAction(formGuard, async (id) => {
+    try {
+      await deleteServicingEvent(id);
+      return adminRedirect("home", {}, t("servicing.success.deleted"), true);
+    } catch (err) {
+      return missingEventToNotFound(err);
+    }
+  });
 
-const handleServicingDuplicatePost = servicingAction(async (id) => {
-  try {
-    const copy = await duplicateServicingEvent(id);
-    return savedEvent(copy, "servicing.success.duplicated");
-  } catch (err) {
-    return eventRefusal(err, (message) =>
-      adminRedirect("servicingEdit", { id }, message, false),
-    );
-  }
-});
+const servicingDuplicatePost = (formGuard: ServicingFormGuard) =>
+  servicingAction(formGuard, async (id) => {
+    try {
+      const copy = await duplicateServicingEvent(id);
+      return savedEvent(copy, "servicing.success.duplicated");
+    } catch (err) {
+      return eventRefusal(err, (message) =>
+        adminRedirect("servicingEdit", { id }, message, false),
+      );
+    }
+  });
 
 const costMutationRedirect = (
   id: number,
@@ -333,9 +344,7 @@ const servicingCostEntity = createEntityHandler<
 >(({ id }) => getServicingEvent(id));
 
 const costRowMutation = (
-  path:
-    | "/admin/servicing/:id/cost/:costId"
-    | "/admin/servicing/:id/cost/:costId/reverse",
+  formGuard: ServicingFormGuard,
   run: (
     costId: number,
     revision: number | null,
@@ -346,7 +355,7 @@ const costRowMutation = (
     | "servicing.success.cost_updated"
     | "servicing.success.cost_reversed",
 ) =>
-  servicingCostEntity(formGuardAt(path))(
+  servicingCostEntity(formGuard)(
     async (_event, _session, form, _request, { costId, id }) => {
       const revision = parsePositiveInt(
         form.getString(SERVICING_FIELDS.costRevision),
@@ -358,9 +367,11 @@ const costRowMutation = (
     },
   );
 
-const handleServicingCostPost: TypedRouteHandler<"POST /admin/servicing/:id/cost/:costId"> =
+const servicingCostPost = (
+  formGuard: ServicingFormGuard,
+): TypedRouteHandler<"POST /admin/servicing/:id/cost/:costId"> =>
   costRowMutation(
-    "/admin/servicing/:id/cost/:costId",
+    formGuard,
     (costId, revision, id, form) => {
       const amount = parsePositiveMinorUnits(
         form.getString(SERVICING_FIELDS.amount),
@@ -379,22 +390,35 @@ const handleServicingCostPost: TypedRouteHandler<"POST /admin/servicing/:id/cost
     "servicing.success.cost_updated",
   );
 
-const handleServicingCostReversePost: TypedRouteHandler<"POST /admin/servicing/:id/cost/:costId/reverse"> =
+const servicingCostReversePost = (
+  formGuard: ServicingFormGuard,
+): TypedRouteHandler<"POST /admin/servicing/:id/cost/:costId/reverse"> =>
   costRowMutation(
-    "/admin/servicing/:id/cost/:costId/reverse",
+    formGuard,
     (costId, revision, id) => reverseServiceCost(costId, revision, id),
     "servicing.success.cost_reversed",
   );
 
-export const adminHandlers = defineAdminRoutes({
-  "GET /admin/servicing": handleServicingListGet,
-  "GET /admin/servicing/:id": handleServicingGet,
-  "GET /admin/servicing/new": handleServicingNewGet,
-  "POST /admin/servicing/:id": handleServicingPost,
-  "POST /admin/servicing/:id/cost/:costId": handleServicingCostPost,
-  "POST /admin/servicing/:id/cost/:costId/reverse":
-    handleServicingCostReversePost,
-  "POST /admin/servicing/:id/delete": handleServicingDeletePost,
-  "POST /admin/servicing/:id/duplicate": handleServicingDuplicatePost,
-  "POST /admin/servicing/new": handleServicingNewPost,
+const postWithGuard = <P extends string>(
+  build: (formGuard: ServicingFormGuard) => TypedRouteHandler<P>,
+) => ({
+  post: ({ formGuard }: DestinationGates) => build(formGuard),
 });
+
+export const adminHandlers = defineAdminRoutes(
+  guardedDestinationRoutes({
+    servicing: { get: ({ pageGuard }) => servicingListGet(pageGuard) },
+    servicingCost: postWithGuard(servicingCostPost),
+    servicingCostReverse: postWithGuard(servicingCostReversePost),
+    servicingDelete: postWithGuard(servicingDeletePost),
+    servicingDuplicate: postWithGuard(servicingDuplicatePost),
+    servicingEdit: {
+      get: ({ pageGuard }) => servicingGet(pageGuard),
+      ...postWithGuard(servicingPost),
+    },
+    servicingNew: {
+      get: ({ pageGuard }) => servicingNewGet(pageGuard),
+      ...postWithGuard(servicingNewPost),
+    },
+  }),
+);

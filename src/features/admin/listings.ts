@@ -1,8 +1,8 @@
 import {
   defineAdminRoutes,
-  destinationRoutes,
   entityTabRoutes,
 } from "#routes/admin/route-tables.ts";
+import { guardedDestinationRoutes } from "#routes/route-gates.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 /**
  * Admin listing management routes — assembled from per-feature modules:
@@ -77,7 +77,7 @@ export const adminHandlers = defineAdminRoutes({
   "POST /admin/listing/:id/income": handleAdminListingIncomePost,
   ...listingOrderRoutes,
   "POST /admin/listings/recalculate/:listingId": handleListingRecalculatePost,
-  ...destinationRoutes({
+  ...guardedDestinationRoutes({
     listingStock: { post: itemListingForms.fromListing },
     listingStockPoolAttach: { post: poolListingForms.fromListing },
   }),
