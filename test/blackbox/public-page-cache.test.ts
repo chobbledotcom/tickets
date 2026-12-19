@@ -16,6 +16,7 @@ import {
 } from "#test-utils/db-helpers/misc.ts";
 import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
 import { withEnv } from "#test-utils/env.ts";
+import { expectNotModified } from "#test-utils/public/page-reads.ts";
 import { rawDbClient } from "#test-utils/raw-db.ts";
 import { recordQueries } from "#test-utils/record-queries.ts";
 import {
@@ -59,9 +60,7 @@ const tracePage = async (path: string, headers?: HeadersInit) => {
 
 const revalidate = async (path: string, tag: string) => {
   const { queries, response } = await tracePage(path, { "if-none-match": tag });
-  expect(response.status).toBe(304);
-  expect(await response.text()).toBe("");
-  expect(getHeader(response, "etag")).toBe(tag);
+  await expectNotModified(response, tag);
   expectPolicy(response, 60);
   return queries;
 };

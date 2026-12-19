@@ -10,11 +10,9 @@ import type { App } from "#test/blackbox/driver.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { countVisits } from "#test-utils/public/page-reads.ts";
 import { rawDbClient } from "#test-utils/raw-db.ts";
-import {
-  measureWarmRequest,
-  recordQueries,
-} from "#test-utils/record-queries.ts";
+import { recordQueries } from "#test-utils/record-queries.ts";
 import {
   enablePublicSite,
   setReviewsPageEnabled,
@@ -51,9 +49,8 @@ describeWithEnv(
       await enablePublicSite();
       // Let due maintenance commit before the two visits to the same revision.
       await assertPublicHtml("/listings");
-      const home = () => assertPublicHtml("/", 'href="/listings"');
-      const { calls } = await measureWarmRequest(home, home);
-      expect(calls).toBe(2);
+      using visits = countVisits();
+      await visits.check("/", 3, 2, ['href="/listings"']);
     });
 
     it("reads only news and root links for a plain home or listings menu", async () => {
@@ -78,34 +75,21 @@ describeWithEnv(
       const url = `src="/image/${image.filename}"`;
       const link = `href="/category/${category.slug}"`;
       const peer = rawDbClient();
-      const seen: string[] = [];
-      const restore = recordQueries(seen);
-      const visit = async (calls: number) => {
-        const start = seen.length;
-        const html = await assertPublicHtml("/");
-        expect(seen.length - start).toBe(calls);
-        expect(seen[start]).toContain("pragma_schema_version");
-        expect(seen.at(-1)).toContain("pragma_schema_version");
-        return html;
-      };
-      try {
-        for (const calls of [3, 2]) {
-          const html = await visit(calls);
-          expect(html).toContain(link);
-          expect(html.split(url)).toHaveLength(3);
-        }
-        await peer.batch([
-          { args: [category.id], sql: "DELETE FROM categories WHERE id = ?" },
-          { args: [image.id], sql: "DELETE FROM images WHERE id = ?" },
-        ]);
-        for (const calls of [3, 2]) {
-          const html = await visit(calls);
-          expect(html).not.toContain(link);
-          expect(html).not.toContain(url);
-          expect(html).toContain("Concert");
-        }
-      } finally {
-        restore();
+      using visits = countVisits();
+      for (const calls of [3, 2]) {
+        const html = await (await visits.get("/", calls)).text();
+        expect(html).toContain(link);
+        expect(html.split(url)).toHaveLength(3);
+      }
+      await peer.batch([
+        { args: [category.id], sql: "DELETE FROM categories WHERE id = ?" },
+        { args: [image.id], sql: "DELETE FROM images WHERE id = ?" },
+      ]);
+      for (const calls of [3, 2]) {
+        const html = await (await visits.get("/", calls)).text();
+        expect(html).not.toContain(link);
+        expect(html).not.toContain(url);
+        expect(html).toContain("Concert");
       }
     });
 
