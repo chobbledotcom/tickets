@@ -31,11 +31,15 @@ export const parseRequest = (
 };
 
 /**
+ * Get search params from request URL
+ */
+export const getSearchParams = (request: Request): URLSearchParams =>
+  new URL(request.url).searchParams;
+
+/**
  * Get search param from request URL
  */
-export const getSearchParam = (request: Request, key: string): string => {
-  const url = new URL(request.url);
-  return url.searchParams.get(key) ?? "";
-};
+export const getSearchParam = (request: Request, key: string): string =>
+  getSearchParams(request).get(key) ?? "";
 
 import { normalizePath } from "#shared/path.ts";

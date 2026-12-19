@@ -13,10 +13,9 @@ import {
   imagesTab,
   panelTab,
 } from "#routes/admin/entity-write-tab.ts";
-import { destinationRoutes } from "#routes/admin/route-tables.ts";
 import { createIdEntityHandler, type EntityLoader } from "#routes/entity.ts";
 import { redirect } from "#routes/response.ts";
-import { formGuardAt } from "#routes/route-gates.ts";
+import { guardedDestinationRoute } from "#routes/route-gates.ts";
 import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import { formRevisionOrNull } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
@@ -85,23 +84,6 @@ export const stockRecordExtras = <
     },
   );
 
-  const attributesPost = createIdEntityHandler(load)(
-    formGuardAt(attributeDestination),
-  )(async (row, _session, form) => {
-    const path = `${meta.basePath}/${row.id}/attributes`;
-    const submitted = form.getPositiveIdArray("optionIds");
-    if (!submitted.ok)
-      return redirect(path, t("attributes.record.invalid_choice"), false);
-    const verdict = await STOCK_EDITS[kind].updateFromBody(row.id, {
-      attribute_option_ids: submitted.value,
-      attributeRefusalMessage: t("attributes.record.invalid_choice"),
-      revision: formRevisionOrNull(form),
-    });
-    return verdict.kind === "written"
-      ? redirect(path, t("attributes.record.saved"), true)
-      : pageFailureResponse(verdict, path);
-  });
-
   const routes = {
     ...bindNoteRoutes(meta.basePath, "id", notes.routes),
     ...imagePanelRoutes({
@@ -109,8 +91,22 @@ export const stockRecordExtras = <
       load,
       nameOf: (row: Row) => row.name,
     }),
-    ...destinationRoutes({
-      [attributeDestination]: { post: attributesPost },
+    ...guardedDestinationRoute(attributeDestination, {
+      post: ({ formGuard }) =>
+        createIdEntityHandler(load)(formGuard)(async (row, _session, form) => {
+          const path = `${meta.basePath}/${row.id}/attributes`;
+          const submitted = form.getPositiveIdArray("optionIds");
+          if (!submitted.ok)
+            return redirect(path, t("attributes.record.invalid_choice"), false);
+          const verdict = await STOCK_EDITS[kind].updateFromBody(row.id, {
+            attribute_option_ids: submitted.value,
+            attributeRefusalMessage: t("attributes.record.invalid_choice"),
+            revision: formRevisionOrNull(form),
+          });
+          return verdict.kind === "written"
+            ? redirect(path, t("attributes.record.saved"), true)
+            : pageFailureResponse(verdict, path);
+        }),
     }),
   };
 

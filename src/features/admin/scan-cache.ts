@@ -39,10 +39,8 @@ import type { Attendee } from "#types";
 import type { ScanScope } from "./scan-answer.ts";
 import {
   doorListingNames,
-  doorRoute,
+  doorRoutes,
   type ListingNames,
-  loadGroupDoor,
-  loadListingDoor,
   personFacts,
   type ScanDoor,
 } from "./scan-door.ts";
@@ -182,36 +180,34 @@ const logListDownload = async (
   );
 };
 
-/** One page of the door's digest set. A request with no `from` is the first
- * page, and it writes the activity log entry. Every later page needs the
- * signed cursor that the page before it issued, so no page reaches a device
- * without a logged first page. */
-const handleScanCacheGet = doorRoute(async (loaded, { request, session }) => {
-  const owner = { door: loaded.door, userId: session.userId };
-  const from = new URL(request.url).searchParams.get("from");
-  const cursor =
-    from === null ? { a: 0, m: null } : await cacheCursor.verify(owner, from);
-  if (cursor === null) return apiErrorResponse("Invalid page cursor");
-  if (from === null) await logListDownload(loaded, session);
-  return jsonResponse(
-    await ticketCachePage(
-      loaded.scope,
-      await doorListingNames(loaded.scope),
-      deriveDoorCacheKey(loaded.door),
-      cursor.a,
-      cursor.m,
-      (attendeeId, mark) =>
-        cacheCursor.sign(owner, {
-          a: attendeeId,
-          e: expiresIn(CURSOR_MAX_AGE_S),
-          m: mark,
-        }),
-    ),
-  );
-});
-
-/** The cache routes of both door kinds: one page of the door's list. */
-export const scanCacheRoutes = {
-  "GET /admin/groups/:id/scan-cache": handleScanCacheGet(loadGroupDoor),
-  "GET /admin/listing/:id/scan-cache": handleScanCacheGet(loadListingDoor),
-};
+/** The cache routes of both door kinds: one page of the door's list. A request
+ * with no `from` is the first page, and it writes the activity log entry. Every
+ * later page needs the signed cursor that the page before it issued, so no page
+ * reaches a device without a logged first page. */
+export const scanCacheRoutes = doorRoutes(
+  "cache",
+  "get",
+  async (loaded, { request, session }) => {
+    const owner = { door: loaded.door, userId: session.userId };
+    const from = new URL(request.url).searchParams.get("from");
+    const cursor =
+      from === null ? { a: 0, m: null } : await cacheCursor.verify(owner, from);
+    if (cursor === null) return apiErrorResponse("Invalid page cursor");
+    if (from === null) await logListDownload(loaded, session);
+    return jsonResponse(
+      await ticketCachePage(
+        loaded.scope,
+        await doorListingNames(loaded.scope),
+        deriveDoorCacheKey(loaded.door),
+        cursor.a,
+        cursor.m,
+        (attendeeId, mark) =>
+          cacheCursor.sign(owner, {
+            a: attendeeId,
+            e: expiresIn(CURSOR_MAX_AGE_S),
+            m: mark,
+          }),
+      ),
+    );
+  },
+);

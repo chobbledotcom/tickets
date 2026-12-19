@@ -18,14 +18,14 @@ import {
   queryFilteredStockItems,
 } from "#db/stock/query.ts";
 import { requiredMapValue } from "#fp";
-import {
-  defineAdminRoutes,
-  destinationRoutes,
-} from "#routes/admin/route-tables.ts";
+import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { applyFlash } from "#routes/csrf.ts";
 import { createEntityHandler, createIdEntityHandler } from "#routes/entity.ts";
 import { htmlResponse } from "#routes/response.ts";
-import { formGuardAt, pageGuardAt } from "#routes/route-gates.ts";
+import {
+  guardedDestinationRoute,
+  guardedDestinationRoutes,
+} from "#routes/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import {
@@ -134,15 +134,17 @@ const stockItemListContent = async (
   };
 };
 
-const handleStockItemsListGet = (request: Request) =>
-  pageGuardAt("stockItems")(request, async (session) => {
-    const flash = applyFlash(request);
-    const { rows, status, view } = await stockItemListContent(request);
-    return htmlResponse(
-      stockItemListPage(rows, view, session, flash.success, flash.error),
-      status,
-    );
-  });
+const renderStockItemsList = async (
+  request: Request,
+  session: Parameters<typeof stockItemListPage>[2],
+) => {
+  const flash = applyFlash(request);
+  const { rows, status, view } = await stockItemListContent(request);
+  return htmlResponse(
+    stockItemListPage(rows, view, session, flash.success, flash.error),
+    status,
+  );
+};
 
 const pages = recordPages(stockItemRecord, {
   ...revisionForm(STOCK_SYSTEM.fields.item, getStockItemForm),
@@ -167,7 +169,7 @@ const ITEM_LINK_CONFIG = {
 } as const;
 /* jscpd:ignore-end */
 
-const itemLinkHandlers = <
+const itemLinkRoutes = <
   Kind extends keyof typeof ITEM_LINK_CONFIG,
   Input,
   Failure extends string,
@@ -200,39 +202,41 @@ const itemLinkHandlers = <
     ITEM_LINK_CONFIG[kind];
   type Param = (typeof ITEM_LINK_CONFIG)[Kind]["param"];
   return {
-    attach: createIdEntityHandler(stockItemRecord.load)(
-      formGuardAt(attachDestination),
-    )((item, _session, form) =>
-      runLinkAttachForm({
-        attach: (input) => spec.attach(item.id, input),
-        form,
-        read: spec.read,
-        refusals: spec.refusals,
-        returnPath: adminPath("stockItem", { id: item.id }),
-        successKey: `stock.item.success.${kind}_attached`,
-      }),
-    ),
-    detach: createEntityHandler<
-      { id: number } & Record<Param, number>,
-      StockItem
-    >(({ id }) => stockItemRecord.load(id))(formGuardAt(detachDestination))(
-      async (item, _session, form, _request, params) => {
-        const childId = params[param as Param];
-        return itemLinkActionResponse(
-          spec.refusals,
-          spec.detachReturnPath(item, form, childId),
-          spec.detachSuccessKey?.(form) ??
-            `stock.item.success.${kind}_detached`,
-          await spec.detach(item.id, childId),
-        );
-      },
-    ),
+    ...guardedDestinationRoute(attachDestination, {
+      post: ({ formGuard }) =>
+        createIdEntityHandler(stockItemRecord.load)(formGuard)(
+          (item, _session, form) =>
+            runLinkAttachForm({
+              attach: (input) => spec.attach(item.id, input),
+              form,
+              read: spec.read,
+              refusals: spec.refusals,
+              returnPath: adminPath("stockItem", { id: item.id }),
+              successKey: `stock.item.success.${kind}_attached`,
+            }),
+        ),
+    }),
+    ...guardedDestinationRoute(detachDestination, {
+      post: ({ formGuard }) =>
+        createEntityHandler<{ id: number } & Record<Param, number>, StockItem>(
+          ({ id }) => stockItemRecord.load(id),
+        )(formGuard)(async (item, _session, form, _request, params) => {
+          const childId = params[param as Param];
+          return itemLinkActionResponse(
+            spec.refusals,
+            spec.detachReturnPath(item, form, childId),
+            spec.detachSuccessKey?.(form) ??
+              `stock.item.success.${kind}_detached`,
+            await spec.detach(item.id, childId),
+          );
+        }),
+    }),
   };
 };
 
 const readListingLinkForm = readLinkTargetForm("listingId", "listing_missing");
 
-const accessoryHandlers = itemLinkHandlers("accessory", {
+const accessoryRoutes = itemLinkRoutes("accessory", {
   attach: attachStockItemAccessory,
   detach: kitLinkOps.detach,
   detachReturnPath: (item, form, accessoryId) =>
@@ -243,7 +247,7 @@ const accessoryHandlers = itemLinkHandlers("accessory", {
   refusals: stockItemAccessoryRefusals,
 });
 
-const listingHandlers = itemLinkHandlers("listing", {
+const listingRoutes = itemLinkRoutes("listing", {
   attach: (stockItemId, { id, quantityRequired }) =>
     attachStockItemListing(stockItemId, id, quantityRequired),
   detach: listingLinkOps.detach,
@@ -267,11 +271,14 @@ export const adminHandlers = defineAdminRoutes({
     tabs: stockItemPage,
   }),
   ...itemExtras.routes,
-  ...destinationRoutes({
-    stockItemAccessoryAttach: { post: accessoryHandlers.attach },
-    stockItemAccessoryDetach: { post: accessoryHandlers.detach },
-    stockItemListingAttach: { post: listingHandlers.attach },
-    stockItemListingDetach: { post: listingHandlers.detach },
-    stockItems: { get: handleStockItemsListGet },
+  ...accessoryRoutes,
+  ...listingRoutes,
+  ...guardedDestinationRoutes({
+    stockItems: {
+      get: ({ responsePage }) =>
+        responsePage((session, request) =>
+          renderStockItemsList(request, session),
+        ),
+    },
   }),
 });

@@ -5,16 +5,11 @@
  */
 
 import { findStockIdByScanToken } from "#db/stock/scan.ts";
-import {
-  defineAdminRoutes,
-  destinationRoutes,
-} from "#routes/admin/route-tables.ts";
-import {
-  htmlResponse,
-  notFoundResponse,
-  redirectResponse,
-} from "#routes/response.ts";
-import { pageGuardAt } from "#routes/route-gates.ts";
+import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
+import type { AuthSession, SessionGuard } from "#routes/auth.ts";
+import { notFoundResponse, redirectResponse } from "#routes/response.ts";
+import { guardedDestinationRoutes } from "#routes/route-gates.ts";
+import { getSearchParam } from "#routes/url.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { StockScanTokenSchema } from "#shared/stock/primitives.ts";
 import {
@@ -26,20 +21,10 @@ import { parseOrNull } from "#shared/validation/parse.ts";
 import { stockScannerPage } from "#templates/admin/stock/scanner.tsx";
 import { isStaffRole } from "#types";
 
-const handleStockScannerGet = (request: Request): Promise<Response> =>
-  pageGuardAt("stockScanner")(request, (session) =>
-    htmlResponse(
-      stockScannerPage({
-        initialQuery: new URL(request.url).searchParams.get("q") ?? "",
-        session,
-      }),
-    ),
-  );
-
 const scanRedirectHandler =
-  (kind: StockTargetKind, route: "stockScanItem" | "stockScanLocation") =>
+  (kind: StockTargetKind, pageGuard: SessionGuard<AuthSession>) =>
   (request: Request, params: { readonly token: string }): Promise<Response> =>
-    pageGuardAt(route)(request, async (session) => {
+    pageGuard(request, async (session) => {
       const token = parseOrNull(StockScanTokenSchema, params.token);
       if (token === null) return notFoundResponse();
       const id = await findStockIdByScanToken(kind, token);
@@ -51,14 +36,22 @@ const scanRedirectHandler =
       return redirectResponse(`${adminPath("stockScanner", {})}?q=${q}`);
     });
 
-export const adminHandlers = defineAdminRoutes({
-  ...destinationRoutes({
+export const adminHandlers = defineAdminRoutes(
+  guardedDestinationRoutes({
     stockScanItem: {
-      get: scanRedirectHandler("stock_item", "stockScanItem"),
+      get: ({ pageGuard }) => scanRedirectHandler("stock_item", pageGuard),
     },
     stockScanLocation: {
-      get: scanRedirectHandler("stock_location", "stockScanLocation"),
+      get: ({ pageGuard }) => scanRedirectHandler("stock_location", pageGuard),
     },
-    stockScanner: { get: handleStockScannerGet },
+    stockScanner: {
+      get: ({ page }) =>
+        page((session, request) =>
+          stockScannerPage({
+            initialQuery: getSearchParam(request, "q"),
+            session,
+          }),
+        ),
+    },
   }),
-});
+);

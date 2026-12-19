@@ -25,6 +25,7 @@ import {
 } from "#routes/admin/route-tables.ts";
 import { formPolicyFor } from "#routes/auth.ts";
 import { redirect } from "#routes/response.ts";
+import { guardedDestinationRoutes } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { adminDestinationAt, adminPattern } from "#shared/admin-surface.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
@@ -66,9 +67,9 @@ import {
   handleAttendeeDelete,
 } from "./attendee-delete.ts";
 import {
-  handleAttendeeEditPost,
+  createAttendeePost,
+  editAttendeePost,
   handleAttendeeNewGet,
-  handleAttendeeNewPost,
 } from "./attendee-form-routes.ts";
 import { hiddenAnswerHandlers } from "./attendee-hidden-answers.ts";
 import { handleAttendeeLogisticsPost } from "./attendee-logistics-routes.ts";
@@ -455,8 +456,14 @@ export const adminHandlers = defineAdminRoutes({
   ...entityTabRoutes(adminPattern("attendee"), attendeePage),
   ...paymentReviewHandlers,
   ...hiddenAnswerHandlers,
+  ...guardedDestinationRoutes({
+    attendee: { post: ({ formPolicy }) => editAttendeePost(formPolicy) },
+    attendeeNew: {
+      get: () => handleAttendeeNewGet,
+      post: ({ formPolicy }) => createAttendeePost(formPolicy),
+    },
+  }),
   ...destinationRoutes({
-    attendee: { post: handleAttendeeEditPost },
     attendeeDelete: {
       delete: handleAttendeeDelete,
       get: handleAdminAttendeeDeleteGet,
@@ -464,7 +471,6 @@ export const adminHandlers = defineAdminRoutes({
     },
     attendeeLogistics: { post: handleAttendeeLogisticsPost },
     attendeeMerge: { post: handleMergePost },
-    attendeeNew: { get: handleAttendeeNewGet, post: handleAttendeeNewPost },
     attendeeRefreshPayment: { post: handleRefreshPayment },
     attendeeResend: {
       get: handleAdminResendNotificationGet,
