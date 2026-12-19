@@ -4,6 +4,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { checkAdminPage } from "#test/blackbox/admin-reads/shop.ts";
 import {
   bookedThree,
   hidden,
@@ -103,7 +104,12 @@ describeWithEnv(
 
       await addGlowPack(shop, [shop.discoA]);
 
-      expect(await rosterText(shop, shop.discoB)).toContain(
+      const roster = await checkAdminPage(shop.owner)(
+        `/admin/listing/${shop.discoB.id}/attendees`,
+        5,
+        "PTA Parent",
+      );
+      expect(textOf(roster)).toContain(
         `1 ${ROSTER_SUMMARY} PTA Parent ${withoutGlowPack("Disco A")}`,
       );
       expect(await filteredBrowserText(shop, shop.discoB)).toContain(

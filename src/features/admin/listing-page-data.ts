@@ -13,19 +13,20 @@
 
 import { listingMoneyTotals } from "#accounting/listing-money-totals.ts";
 import { emptyRange } from "#accounting/range.ts";
-import { linePair } from "#booking/ticket-moves.ts";
+import { rosterBookings } from "#booking/ticket-moves.ts";
 import {
   type ActivityLogEntry,
   decryptLogRows,
   getListingActivityLog,
   listingActivityLogStatement,
 } from "#db/activity-log.ts";
+import { rosterBookedLines } from "#db/attendees/booked-lines.ts";
+import { listingGroupPart } from "#db/attendees/capacity/groups.ts";
 import {
   decryptAttendees,
   hasListingRecipientEmail,
 } from "#db/attendees/pii.ts";
 import { getAttendeeNamesByIds } from "#db/attendees/queries.ts";
-import { getPairBookings } from "#db/attendees/ticket-lines.ts";
 import { categoryListingLinks, getAdminCategories } from "#db/categories.ts";
 import { pageRows, projectPageRows, readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
@@ -44,18 +45,14 @@ import {
 } from "#db/listings/aggregates.ts";
 import { listingAttendeesStatement } from "#db/listings/attendees.ts";
 import { storedListingPart } from "#db/listings/records.ts";
-import {
-  loadNotesForAttendees,
-  loadNotesForListing,
-} from "#db/notes/queries.ts";
+import { loadNotesForListing } from "#db/notes/queries.ts";
 import type { SystemNote } from "#db/notes/types.ts";
-import { getAttendeeIdsWithPaymentReference } from "#db/payment-references.ts";
 import { deleteAllStaleReservations } from "#db/processed-payments.ts";
 import { getListingChoiceAnswerMap } from "#db/questions/attendee-answers/reads.ts";
 import { listingQuestionsPart } from "#db/questions/queries.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { unique } from "#fp";
-import { loadAttendeeWarnings } from "#routes/admin/attendee-warnings.ts";
+import { loadAttendeeListDetails } from "#routes/admin/attendee-warnings.ts";
 import type { PageCtx } from "#routes/admin/entity-pages.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import {
@@ -83,8 +80,6 @@ import { listingNoteFeature } from "./catalog-notes.ts";
 import {
   dateOptionsFor,
   filterByDate,
-  loadGroupContext,
-  loadListingQuestionData,
   rosterListSetup,
 } from "./listings-view.ts";
 import { loadListingOr } from "./load-listing.ts";
@@ -188,26 +183,20 @@ export const listingHasEmailableAttendees = async (
 /** The Overview counts choices without access to free-text answers. */
 const overviewDetails = async (loaded: LoadedListing) => {
   const { listing } = loaded;
-  const { activity, questions, stats, totals } = await listingGroups.withLinks(
-    [listing.id],
-    (links) =>
-      readPage(
-        {
-          activity: listingActivityPreviewPart(loaded),
-          questions: listingQuestionsPart(listing.id),
-          stats: listingOverviewStatsPart(listing),
-          totals: listingAggregatePart(listing.id),
-        },
-        links,
-      ),
-  );
+  const { activity, groupContext, questions, stats, totals } = await readPage({
+    activity: listingActivityPreviewPart(loaded),
+    groupContext: listingGroupPart(listing.id, null),
+    questions: listingQuestionsPart(listing.id),
+    stats: listingOverviewStatsPart(listing),
+    totals: listingAggregatePart(listing.id),
+  });
   const questionData = questions.length
     ? {
         attendeeAnswerMap: await getListingChoiceAnswerMap(listing.id),
         questions,
       }
     : undefined;
-  return { activity, questionData, stats, totals };
+  return { activity, groupContext, questionData, stats, totals };
 };
 
 /** Display names for the (few) attendees that authored a note, decrypting just
@@ -232,15 +221,12 @@ export const loadListingOverviewPanel = async (
 ): Promise<JSX.Element> => {
   const { listing, publicPage } = loaded;
   const [
-    { activity, questionData, stats, totals },
+    { activity, groupContext, questionData, stats, totals },
     moneyTotals,
-    groupContext,
     systemNotes,
   ] = await Promise.all([
     overviewDetails(loaded),
     listingMoneyTotals(emptyRange, [listing.id]),
-    // The Overview shows whole-listing totals across all dates.
-    loadGroupContext(listing, null),
     loadNotesForListing(listing.id, requireRequestPrivateKey),
     deleteAllStaleReservations(),
   ]);
@@ -276,47 +262,40 @@ export const loadListingRosterPanel = async (
 ): Promise<JSX.Element> => {
   const privateKey = await requireRequestPrivateKey();
   const ids = [listing.id];
-  const { questions, raw } = await listingChildren.withLinks(ids, (children) =>
-    listingGroups.withLinks(ids, (groups) =>
+  const controls = rosterListSetup(listing, []);
+  const state = readAttendeeListState(controls, ctx.query);
+  const { groupContext, orders, questions, raw } =
+    await listingChildren.withLinks(ids, (children) =>
       readPage(
         {
+          groupContext: listingGroupPart(listing.id, state.date),
+          orders: pageRows(rosterBookedLines(listing.id)),
           questions: listingQuestionsPart(listing.id),
           raw: pageRows(listingAttendeesStatement(listing.id)),
         },
-        [...children, ...groups],
+        children,
       ),
-    ),
-  );
+    );
   const attendees = await decryptAttendees(raw, privateKey);
-  const setup = rosterListSetup(listing, dateOptionsFor(listing, attendees));
-  const state = readAttendeeListState(setup, ctx.query);
+  const setup = { ...controls, dates: dateOptionsFor(listing, attendees) };
   const filteredByDate = filterByDate(attendees, state.date);
-  const attendeeIds = filteredByDate.map((a) => a.id);
-  const paymentReferences = getAttendeeIdsWithPaymentReference(filteredByDate);
-  const [
-    questionData,
-    childrenLinks,
-    groupContext,
-    systemNotes,
-    paymentReferenceAttendeeIds,
-    pairBookings,
-    warnings,
-  ] = await Promise.all([
-    loadListingQuestionData(listing.id, attendeeIds, questions),
+  // The warning and notes summaries include Failed Payments and ignore check-in.
+  const [childrenLinks, details] = await Promise.all([
     hydrateListingLinks(listingChildren, ids),
-    // The date-scoped group cap for the per-date capacity summary. A no-op
-    // (null date) when no daily date is selected.
-    loadGroupContext(listing, state.date),
-    // The notes and warnings summaries cover the same people: everyone
-    // booked for the chosen date, Failed Payments included, whatever the
-    // check-in filter shows.
-    loadNotesForAttendees(attendeeIds, requireRequestPrivateKey),
-    paymentReferences,
-    getPairBookings(filteredByDate.map(linePair)),
-    attendeeIds.length
-      ? loadAttendeeWarnings(filteredByDate, () => paymentReferences)
-      : new Map(),
+    loadAttendeeListDetails(filteredByDate, privateKey, {
+      kind: "roster",
+      listingId: listing.id,
+      orders,
+      questions,
+    }),
   ]);
+  const {
+    attendeeIds,
+    paymentReferenceAttendeeIds,
+    questionData,
+    systemNotes,
+    warnings,
+  } = details;
   await addNoteImageUrls(systemNotes);
   return ListingRosterPanel({
     allowedDomain: getEffectiveDomain(),
@@ -328,7 +307,7 @@ export const loadListingRosterPanel = async (
     isOwner: isOwnerRole(ctx.session.adminLevel),
     list: { setup, state },
     listing,
-    pairBookings,
+    pairBookings: rosterBookings(listing.id, attendeeIds, attendees),
     paymentReferenceAttendeeIds,
     phonePrefix: settingsRead.phonePrefix,
     questionData,

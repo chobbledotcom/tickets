@@ -18,7 +18,7 @@ import {
 import { settingsRead } from "#db/settings/read.ts";
 import { fieldById, filter } from "#fp";
 import { csvResponse } from "#routes/admin/actions.ts";
-import { loadBrowserNotesAndWarnings } from "#routes/admin/attendee-warnings.ts";
+import { loadAttendeeListDetails } from "#routes/admin/attendee-warnings.ts";
 import {
   generateCalendarCsv,
   toCalendarAttendees,
@@ -154,10 +154,10 @@ export const handleAttendeesListGet: TypedRouteHandler<
         decrypted,
         sortListings(setup.listings, holidays),
       );
-      const { systemNotes, warnings } = await loadBrowserNotesAndWarnings(
+      const { systemNotes, warnings } = await loadAttendeeListDetails(
         decrypted,
-        setup.listings,
         privateKey,
+        { kind: "browser", listings: setup.listings },
       );
 
       await addNoteImageUrls(systemNotes);

@@ -27,6 +27,7 @@ import {
 } from "#fp";
 import { t } from "#i18n";
 import { countsPerDate } from "#shared/capacity-rules.ts";
+import { idSet } from "#shared/fp-records.ts";
 import {
   type EdgeListing,
   edgeFieldError,
@@ -115,7 +116,7 @@ const nonStandaloneChildren = (ids: readonly number[]) =>
 export const nonStandaloneChildIdsPart = (ids: readonly number[]) =>
   projectPageRows(
     ids.length ? nonStandaloneChildren(ids) : null,
-    (rows) => new Set(rows.map((row) => row.id)),
+    idSet<number>,
   );
 
 /** Read the live sale rule with the links for child choices and group limits.

@@ -75,11 +75,7 @@ const groupQuestions = async (
   if (questions.length === 0) return;
   const attendeeIds = unique(attendees.map(({ id }) => id));
   if (privateKey) {
-    return answeredQuestionData(() => Promise.resolve(assigned))(
-      listingIds,
-      attendeeIds,
-      privateKey,
-    );
+    return answeredQuestionData(assigned, listingIds, attendeeIds, privateKey);
   }
   const attendeeAnswerMap = questions.some(
     (question) => question.answers.length > 0,

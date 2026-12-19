@@ -8,16 +8,18 @@
 import { decryptWithOwnerKey } from "#crypto/hybrid.ts";
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
-import { queryAll, queryAllPrimary } from "#db/client.ts";
+import { queryAll } from "#db/client.ts";
+import { type PagePart, projectPageRows, readPage } from "#db/fill-together.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import type { ListsByIds } from "#db/query.ts";
 import type {
   AnswerBookingColumns,
   QuestionWithAnswers,
 } from "#db/question-types.ts";
-import { attendeesWithChangedAnswers } from "#db/questions/attendee-answers/at-booking.ts";
+import { changedAnswersPart } from "#db/questions/attendee-answers/at-booking.ts";
 import {
   type OwnerKeyReader,
-  readOwnerAnswers,
+  openOwnerAnswerRowsWith,
 } from "#db/questions/attendee-answers/owner-text.ts";
 import {
   asksEachLine,
@@ -26,16 +28,17 @@ import {
 } from "#db/questions/line-answers.ts";
 import { getQuestionsWithListingIds } from "#db/questions/queries.ts";
 import { readRows } from "#db/read.ts";
-import { rowsForIds } from "#db/rows-for-ids.ts";
 import { equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import {
+  type RowsStatement,
   type SqlStatement,
   sql,
   sqlList,
   sqlLiteral,
   sqlName,
+  typedSql,
 } from "#db/sql.ts";
 import { groupToMap, mapParallel } from "#fp";
 import { groupToNestedMap } from "#shared/nested-map.ts";
@@ -54,44 +57,31 @@ const selectAttendeeAnswerRows = <R>(
   column: string,
   selectColumns: SqlStatement,
   join: SqlStatement = sql``,
-  readAll: typeof queryAll = queryAll,
-): Promise<R[]> =>
-  rowsForIds<R>(
-    attendeeIds,
-    (idSlots) =>
-      sql`SELECT ${selectColumns}
+) =>
+  attendeeIds.length
+    ? typedSql<RowsStatement<R>>(
+        sql`SELECT ${selectColumns}
        FROM attendee_answers AS attendee_answer
        ${join}
       WHERE ${sqlName(`attendee_answer.${column}`)} IS NOT NULL
         AND attendee_answer.booking_row_id IS NULL
-        AND attendee_answer.attendee_id IN (${idSlots})`,
-    readAll,
+        AND attendee_answer.attendee_id IN (${sqlList(attendeeIds)})`,
+      )
+    : null;
+
+const choiceAnswersPart = (attendeeIds: number[]) =>
+  projectPageRows(
+    selectAttendeeAnswerRows<{ attendee_id: number; answer_id: number }>(
+      attendeeIds,
+      "answer_id",
+      sql`attendee_answer.attendee_id, attendee_answer.answer_id`,
+    ),
+    choiceAnswerMapFromRows,
   );
 
-/** The choice-id read over the two readers: the shared shape, the caller
- * decides which side of the replication it needs. */
-const choiceAnswerIdsWith =
-  (readAll: typeof queryAll): ListsByIds =>
-  async (attendeeIds) =>
-    choiceAnswerMapFromRows(
-      await selectAttendeeAnswerRows<{
-        attendee_id: number;
-        answer_id: number;
-      }>(
-        attendeeIds,
-        "answer_id",
-        sql`attendee_answer.attendee_id, attendee_answer.answer_id`,
-        sql``,
-        readAll,
-      ),
-    );
-
-const choiceAnswerIdsBatch = choiceAnswerIdsWith(queryAll);
-
-/** Attendee → chosen-answer-ids read pinned to the primary. Registration
- * emails read answers saved earlier in the same request, before a replica
- * catches up. */
-export const choiceAnswerIdsPrimary = choiceAnswerIdsWith(queryAllPrimary);
+/** Registration emails need the answers that this request just saved. */
+export const choiceAnswerIdsPrimary: ListsByIds = (ids) =>
+  runWithPrimaryReads(() => getAttendeeAnswersBatch(ids, { texts: false }));
 
 /**
  * Attendee → chosen-answer-ids map for every real (`kind = 'attendee'`)
@@ -125,16 +115,21 @@ type TextAnswerRow = {
 
 /** Decrypted free-text answers for several attendees: attendeeId → (questionId
  * → text). Needs the owner private key, so callers must opt in deliberately. */
-export const getAttendeeTextAnswersBatch = async (
-  attendeeIds: number[],
-  privateKey: CryptoKey,
-): Promise<Map<number, Map<number, string>>> => {
-  const rows = await selectAttendeeAnswerRows<TextAnswerRow>(
-    attendeeIds,
-    "question_id",
-    sql`attendee_answer.attendee_id, attendee_answer.question_id, string.encrypted_text`,
-    sql`JOIN strings AS string ON string.id = attendee_answer.string_id`,
+const textAnswersPart = (attendeeIds: number[], privateKey: CryptoKey) =>
+  projectPageRows(
+    selectAttendeeAnswerRows<TextAnswerRow>(
+      attendeeIds,
+      "question_id",
+      sql`attendee_answer.attendee_id, attendee_answer.question_id, string.encrypted_text`,
+      sql`JOIN strings AS string ON string.id = attendee_answer.string_id`,
+    ),
+    (rows) => openTextAnswers(rows, privateKey),
   );
+
+const openTextAnswers = async (
+  rows: TextAnswerRow[],
+  privateKey: CryptoKey,
+) => {
   // Decrypt in parallel, then group by attendee into questionId→text maps.
   const decrypted = await mapParallel(async (row: TextAnswerRow) => ({
     attendeeId: row.attendee_id,
@@ -174,12 +169,12 @@ export async function getAttendeeAnswersBatch(
   attendeeIds: number[],
   option: BatchTextOption,
 ): Promise<Map<number, number[]> | AttendeeAnswersBatch> {
-  if (!option.texts) return choiceAnswerIdsBatch(attendeeIds);
-  const [answerIds, textAnswers] = await Promise.all([
-    choiceAnswerIdsBatch(attendeeIds),
-    getAttendeeTextAnswersBatch(attendeeIds, option.privateKey),
-  ]);
-  return { answerIds, textAnswers };
+  const answerIds = choiceAnswersPart(attendeeIds);
+  if (!option.texts) return (await readPage({ answerIds })).answerIds;
+  return readPage({
+    answerIds,
+    textAnswers: textAnswersPart(attendeeIds, option.privateKey),
+  });
 }
 
 /** Questions across a set of listings plus each attendee's selected answers —
@@ -209,44 +204,54 @@ type QuestionDataLoader = (
   privateKey?: CryptoKey,
 ) => Promise<AttendeeQuestionData | undefined>;
 
-/** The questions that `loadQuestions` reads, with each attendee's chosen
- * answers and changed marks, or `undefined` when there are no questions. A
- * private key adds the decrypted free texts: the booking answers, and the
- * listing answers on the listings. The listing answers are read only when a
- * question asks once for each listing. */
-export const answeredQuestionData =
-  (
-    loadQuestions: () => Promise<{
-      questionListingMap?: Map<number, number[]>;
-      questions: QuestionWithAnswers[];
-    }>,
-  ): QuestionDataLoader =>
-  async (listingIds, attendeeIds, privateKey) => {
-    const [
-      { questionListingMap, questions },
-      attendeeAnswerMap,
-      changedAttendeeIds,
-    ] = await Promise.all([
-      loadQuestions(),
-      choiceAnswerIdsBatch(attendeeIds),
-      attendeesWithChangedAnswers(attendeeIds),
-    ]);
-    if (questions.length === 0) return;
-    const loaded: AttendeeQuestionData = {
-      attendeeAnswerMap,
-      changedAttendeeIds,
-      ...(questionListingMap ? { questionListingMap } : {}),
-      questions,
-    };
-    if (privateKey === undefined) return loaded;
-    const [textAnswerMap, lineAnswerMap] = await Promise.all([
-      getAttendeeTextAnswersBatch(attendeeIds, privateKey),
-      questions.some(asksEachLine)
-        ? getLineAnswersOnListings(attendeeIds, listingIds, privateKey)
-        : new Map<number, LineAnswer[]>(),
-    ]);
-    return { ...loaded, lineAnswerMap, textAnswerMap };
+type AssignedQuestions = Pick<
+  AttendeeQuestionData,
+  "questions" | "questionListingMap"
+>;
+
+type QuestionRead<Result> = (
+  assigned: AssignedQuestions,
+  ...scope: Parameters<QuestionDataLoader>
+) => Result;
+
+/** The table marks changes even when it does not show the answer text. */
+export const questionDataPart: QuestionRead<
+  PagePart<AttendeeQuestionData | undefined>
+> = (assigned, listingIds, attendeeIds, privateKey) => {
+  if (!assigned.questions.length) return { reads: [], rows: () => undefined };
+  const choices = choiceAnswersPart(attendeeIds);
+  const changes = changedAnswersPart(attendeeIds);
+  const reads = [...choices.reads, ...changes.reads];
+  const rows = () => ({
+    ...assigned,
+    attendeeAnswerMap: choices.rows(),
+    changedAttendeeIds: changes.rows(),
+  });
+  if (!privateKey) return { reads, rows };
+  const texts = textAnswersPart(attendeeIds, privateKey);
+  const lines = lineAnswersPart(
+    assigned.questions.some(asksEachLine) ? attendeeIds : [],
+    listingIds,
+    privateKey,
+  );
+  return {
+    reads: [...reads, ...texts.reads, ...lines.reads],
+    rows: async () => {
+      const [textAnswerMap, lineAnswerMap] = await Promise.all([
+        texts.rows(),
+        lines.rows(),
+      ]);
+      return { ...rows(), lineAnswerMap, textAnswerMap };
+    },
   };
+};
+
+export const answeredQuestionData: QuestionRead<
+  ReturnType<QuestionDataLoader>
+> = async (assigned, listingIds, attendeeIds, privateKey) => {
+  const data = questionDataPart(assigned, listingIds, attendeeIds, privateKey);
+  return (await readPage({ data })).data;
+};
 
 /**
  * Load the questions for a set of listings together with each attendee's chosen
@@ -260,7 +265,8 @@ export const loadAttendeeQuestionData: QuestionDataLoader = async (
   privateKey,
 ) => {
   if (attendeeIds.length === 0 || listingIds.length === 0) return;
-  return answeredQuestionData(() => getQuestionsWithListingIds(listingIds))(
+  return answeredQuestionData(
+    await getQuestionsWithListingIds(listingIds),
     listingIds,
     attendeeIds,
     privateKey,
@@ -278,9 +284,9 @@ export const getAttendeeTextAnswers = async (
   attendeeId: number,
   privateKey: CryptoKey,
 ): Promise<Map<number, string>> =>
-  (await getAttendeeTextAnswersBatch([attendeeId], privateKey)).get(
-    attendeeId,
-  ) ?? new Map();
+  (
+    await readPage({ texts: textAnswersPart([attendeeId], privateKey) })
+  ).texts.get(attendeeId) ?? new Map();
 
 /** One answer for one ticket of one booking line, with the line's booked
  * quantity. A ticket at or above the quantity is no longer booked. */
@@ -298,11 +304,8 @@ type LineAnswerRow = AnswerBookingColumns & {
 
 /** The line answers that `where` picks, decrypted for the owner, in the
  * owner's question order, then by line, then by ticket. */
-const readLineAnswers = async (
-  where: SqlStatement,
-  privateKey: OwnerKeyReader,
-): Promise<(LineAnswer & { attendeeId: number })[]> =>
-  readOwnerAnswers(
+const lineAnswersStatement = (where: SqlStatement) =>
+  typedSql<RowsStatement<LineAnswerRow & { attendee_id: number }>>(
     sql`SELECT attendee_answer.attendee_id, line.listing_id,
          line.parent_listing_id, line.package_group_id, line.quantity,
          line.start_at, attendee_answer.question_id, attendee_answer.unit_index,
@@ -315,37 +318,48 @@ const readLineAnswers = async (
       WHERE ${where}
       ORDER BY question.id IS NULL, question.sort_order,
         attendee_answer.question_id, line.id, attendee_answer.unit_index`,
-    privateKey,
-    async (row: LineAnswerRow & { attendee_id: number }, readFreeText) => ({
-      attendeeId: row.attendee_id,
-      ...storedLineSlotOf(row),
-      questionId: row.question_id,
-      text: await readFreeText(row.encrypted_text),
-      unit: row.unit_index,
-    }),
   );
+
+const openLineAnswers = openOwnerAnswerRowsWith(
+  async (row: LineAnswerRow & { attendee_id: number }, readFreeText) => ({
+    attendeeId: row.attendee_id,
+    ...storedLineSlotOf(row),
+    questionId: row.question_id,
+    text: await readFreeText(row.encrypted_text),
+    unit: row.unit_index,
+  }),
+);
 
 /** The attendee's answers for each line and ticket, decrypted for the owner,
  * in the owner's question order, then by line, then by ticket. */
-export const getAttendeeLineAnswers = (
+export const getAttendeeLineAnswers = async (
   attendeeId: number,
   privateKey: OwnerKeyReader,
-): Promise<LineAnswer[]> =>
-  readLineAnswers(sql`attendee_answer.attendee_id = ${attendeeId}`, privateKey);
+): Promise<LineAnswer[]> => {
+  const where = sql`attendee_answer.attendee_id = ${attendeeId}`;
+  return openLineAnswers(
+    await readRows(lineAnswersStatement(where)),
+    privateKey,
+  );
+};
 
-/** Each attendee's line answers on these listings, for the CSV. */
-export const getLineAnswersOnListings = async (
+const lineAnswersPart = (
   attendeeIds: number[],
   listingIds: number[],
   privateKey: CryptoKey,
-): Promise<Map<number, LineAnswer[]>> =>
-  Map.groupBy(
-    await readLineAnswers(
-      sql`attendee_answer.attendee_id IN (${sqlList(attendeeIds)})
-        AND line.listing_id IN (${sqlList(listingIds)})`,
-      () => Promise.resolve(privateKey),
-    ),
-    ({ attendeeId }) => attendeeId,
+) =>
+  projectPageRows(
+    attendeeIds.length
+      ? lineAnswersStatement(
+          sql`attendee_answer.attendee_id IN (${sqlList(attendeeIds)})
+           AND line.listing_id IN (${sqlList(listingIds)})`,
+        )
+      : null,
+    async (rows) =>
+      Map.groupBy(
+        await openLineAnswers(rows, () => Promise.resolve(privateKey)),
+        ({ attendeeId }) => attendeeId,
+      ),
   );
 
 /** Get attendee answers mapped by question ID.

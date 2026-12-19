@@ -6,6 +6,7 @@
  * authenticated request.
  */
 
+import { projectPageRows, readPage } from "#db/fill-together.ts";
 import { isAnchorSession } from "#db/payment-anchor/session.ts";
 import {
   loadSelectedPaymentReferenceRows,
@@ -16,8 +17,7 @@ import {
   loadIndexedPaymentReference,
   matchingPaymentReferenceIndexes,
 } from "#db/payment-reference-store.ts";
-import { rowsForIds } from "#db/rows-for-ids.ts";
-import { type SqlStatement, sql } from "#db/sql.ts";
+import { type RowsStatement, sql, sqlList, typedSql } from "#db/sql.ts";
 import {
   identity,
   keepAndTake,
@@ -133,34 +133,9 @@ type LoadedReferenceRow = {
   row: PaymentReferenceRow;
 };
 
-const queryProcessedReferences = <Row>(
-  attendeeIds: readonly number[],
-  select: SqlStatement,
-): Promise<Row[]> =>
-  rowsForIds<Row>(
-    attendeeIds,
-    (idSlots) =>
-      sql`SELECT ${select}
-           FROM processed_payments
-          WHERE attendee_id IN (${idSlots})
-            AND payment_reference != ''
-            AND payment_reference_index != ''`,
-  );
-
 const attendeeIdsOf = (
   attendees: readonly { readonly id: number }[],
 ): number[] => attendees.map((attendee) => attendee.id);
-
-/** Attendees that have a durable indexed provider-payment row. */
-export const attendeeIdsWithIndexedPaymentReferences = async (
-  attendeeIds: readonly number[],
-): Promise<Set<number>> =>
-  attendeeIdSet(
-    await queryProcessedReferences<PaymentReferenceAttendeeRow>(
-      attendeeIds,
-      sql`DISTINCT attendee_id`,
-    ),
-  );
 
 const realSessionIds = (row: PaymentReferenceRow): string[] =>
   isAnchorSession(row.payment_session_id) ? [] : [row.payment_session_id];
@@ -338,18 +313,32 @@ export const stillWithTheProvider = (
   );
 };
 
+/** Check the indexed rows without a second read of encrypted payment data. */
+export const paymentReferenceIdsPart = (
+  attendees: readonly RefundPaymentReferenceSource[],
+) => {
+  const ids = attendeeIdsOf(attendees);
+  const statement = ids.length
+    ? typedSql<RowsStatement<PaymentReferenceAttendeeRow>>(
+        sql`SELECT DISTINCT attendee_id FROM processed_payments
+            WHERE attendee_id IN (${sqlList(ids)})
+              AND payment_reference != ''
+              AND payment_reference_index != ''`,
+      )
+    : null;
+  return projectPageRows(statement, (rows) => {
+    const piiIds = keepAndTake(
+      (attendee: RefundPaymentReferenceSource) => attendee.payment_id !== "",
+      (attendee) => attendee.id,
+    )(attendees);
+    return new Set([...piiIds, ...rows.map((row) => Number(row.attendee_id))]);
+  });
+};
+
 export const getAttendeeIdsWithPaymentReference = async (
   attendees: readonly RefundPaymentReferenceSource[],
-): Promise<Set<number>> => {
-  const piiIds = keepAndTake(
-    (attendee: RefundPaymentReferenceSource) => attendee.payment_id !== "",
-    (attendee) => attendee.id,
-  )(attendees);
-  const indexedIds = await attendeeIdsWithIndexedPaymentReferences(
-    attendeeIdsOf(attendees),
-  );
-  return new Set([...piiIds, ...indexedIds]);
-};
+): Promise<Set<number>> =>
+  (await readPage({ ids: paymentReferenceIdsPart(attendees) })).ids;
 
 export const hasAnyPaymentReference = async (
   attendee: RefundPaymentReferenceSource,
