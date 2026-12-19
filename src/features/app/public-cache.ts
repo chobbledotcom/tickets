@@ -129,7 +129,7 @@ export const servePublicPage = async (
   const context =
     check === "pending" ? tagContext(variant, revision) : check.context;
   const validator = { deadline, tag: publicPageTag(context, deadline) };
-  currentRequestStore()?.saveVerifiedPageRead?.();
+  currentRequestStore()?.saveVerifiedPageRead?.(deadline);
   return condition?.trim() === "*"
     ? notModified(validator, maintain)
     : { maintain, response, validator };

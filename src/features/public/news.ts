@@ -17,19 +17,28 @@ import { requirePublicSite } from "#shared/public-site.ts";
 import { newsListPage, newsPostPage } from "#templates/public/news.tsx";
 import { publicNavProps } from "./site-nav.ts";
 import { publicSlugRoute } from "./site-page.ts";
+import { verifiedPageRead } from "./verified-page-read.ts";
 
-const handleNewsList = async (): Promise<Response> => {
+const readNewsIndex = verifiedPageRead(1, async () => {
   const cards = newsPostCards();
-  const content = settingsRead.newsIntroText;
   const nav = await publicNavProps(null, {
-    content,
+    content: settingsRead.newsIntroText,
     onNewsPage: true,
     pageReads: cards.reads,
   });
-  const posts = await cards.open();
+  return { nav, posts: await cards.open() };
+});
+
+const handleNewsList = async (): Promise<Response> => {
+  const { nav, posts } = await readNewsIndex(PUBLIC_PAGES.news.path);
   if (posts.length === 0) return notFoundResponse();
   return htmlResponse(
-    newsListPage(posts, nav, settingsRead.websiteTitle, content),
+    newsListPage(
+      posts,
+      nav,
+      settingsRead.websiteTitle,
+      settingsRead.newsIntroText,
+    ),
   );
 };
 

@@ -74,7 +74,7 @@ export type RequestStore = {
   /** Only the first settings read can supply the page revision. */
   publicPageOpening?: "pending" | { revision: string | null };
   /** Publish only after the final revision check accepts this response. */
-  saveVerifiedPageRead?: () => void;
+  saveVerifiedPageRead?: (deadline: number) => void;
   /** The clock and first time limit of a cacheable anonymous page. */
   publicPageClock?: PublicPageClock;
   /** The page content's id→image-URL table, merged in by the page's markdown

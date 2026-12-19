@@ -17,6 +17,7 @@ import {
 import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { rawDbClient } from "#test-utils/raw-db.ts";
+import { recordQueries } from "#test-utils/record-queries.ts";
 import { mockRequest } from "#test-utils/request.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 import {
@@ -85,15 +86,35 @@ describeWithEnv("public page time limits", { db: true }, () => {
       itemType: "group",
     });
     const link = `/ticket/${group.slug}`;
+    const start = "2027-01-05T17:59:59.999Z";
+    await warmMaintenance(Date.parse(start) + 2);
+    const reads: string[] = [];
+    const restore = recordQueries(reads);
+    try {
+      using clock = new FakeTime(start);
+      const path = "/page/night-shows";
+      const first = await tagWithText(path, link);
+      const before = reads.length;
+      const tag = await tagWithText(path, link);
+      expect(reads.length - before).toBe(2);
+      expect(tag).toBe(first);
+      clock.tick(1);
+      expect((await visit(path, tag)).status).toBe(304);
+      clock.tick(1);
+      const closed = await visit(path, tag);
+      expect(closed.status).toBe(200);
+      expect(await closed.text()).not.toContain(link);
+    } finally {
+      restore();
+    }
     const pages = [
-      ["/page/night-shows", link],
       ["/sitemap.xml", link],
       ["/feeds/listings.rss", link],
       ["/feeds/listings.ics", link],
       ["/order", group.name],
       ["/listings", link],
     ] as const;
-    await expectTimedChange(pages, "2027-01-05T17:59:59.999Z", 1);
+    await expectTimedChange(pages, start, 1);
   });
 
   it("drops a public group from the feeds after its last open member closes", async () => {
