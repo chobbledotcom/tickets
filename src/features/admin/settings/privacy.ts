@@ -48,7 +48,8 @@ import {
   getPrivacyEraseForm,
   getPrivacyOrphansForm,
   getPrivacyRefundCaseForm,
-  OWNER_CHOICE_LOG,
+  REFUND_CHECK,
+  REFUND_OWNER_CHOICES,
 } from "#shared/forms/privacy.ts";
 import { nowIso, nowMs } from "#shared/now.ts";
 import { orphanRetentionCutoffIso } from "#shared/orphan-retention.ts";
@@ -228,11 +229,11 @@ const handleRefundCasePost: RefundCaseRoute = createAuthedFormRoute({
   errorRedirect: ({ params }) => refundCasePath(params.id),
   form: getPrivacyRefundCaseForm,
   onValid: async ({ params: { id }, values: { choice, revision } }) => {
-    if (choice === "check_again") {
+    if (choice === REFUND_CHECK) {
       return await checkProviderAgain(id, revision);
     }
     const result = await resolveProviderRefundCase({
-      activityMessage: t(OWNER_CHOICE_LOG[choice], { id }),
+      activityMessage: t(REFUND_OWNER_CHOICES[choice].log, { id }),
       choice,
       id,
       privateKey: await requireRequestPrivateKey(),

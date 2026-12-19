@@ -29,7 +29,9 @@ import { ADMIN_AREA_LOADERS } from "#routes/admin/area-loaders.ts";
 import type { AdminDestinationDef } from "#shared/admin-surface/definitions.ts";
 import { ADMIN_SURFACE, oneServedPath } from "#shared/admin-surface.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
+import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withEnv } from "#test-utils/env.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";
 import {
   createTestAgentSession,
@@ -254,6 +256,23 @@ describeWithEnv("admin role matrix", { db: true }, () => {
     // A record page is asked with GET only: its write methods belong to the
     // write walks below.
     expect(await askOutsiders(recordPages, ["GET"])).toEqual([]);
+  });
+
+  it("refuses a bad CSRF token on every registered admin form POST", async () => {
+    using _env = withEnv({
+      ADMIN_EMAIL_ADDRESS: "host@support.test",
+      CAN_BUILD_SITES: "true",
+    });
+    const owner = createApp(inProcess, requiredMapValue(cookies, "owner"));
+    for (const route of writableRoutes()) {
+      if (route.id === "login" || JSON_API_WRITE_IDS.has(route.id)) continue;
+      if (!methodsOf(route).includes("POST")) continue;
+      const answer = await owner.postRaw(oneServedPath(route.pattern), {
+        csrfToken: "invalid-csrf-token",
+      });
+      expect(answer.status, route.pattern).toBe(FORBIDDEN);
+      expect(answer.html, route.pattern).toContain("Invalid CSRF token");
+    }
   });
 
   it("refuses a write from a role the route does not declare", async () => {

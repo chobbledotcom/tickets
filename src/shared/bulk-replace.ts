@@ -8,6 +8,7 @@
  */
 
 import { DAY_MS } from "#shared/time-constants.ts";
+import { parseDateString } from "#shared/validation/date-string.ts";
 
 /** Inputs describing a single find/replace pass over a group's listings */
 export interface DuplicateReplacements {
@@ -56,8 +57,11 @@ export const applyNameReplacement = (
  * malformed values return 0 (no shift).
  */
 export const computeDayOffset = (find: string, replace: string): number => {
-  const offset = Math.round((Date.parse(replace) - Date.parse(find)) / DAY_MS);
-  return Number.isFinite(offset) ? offset : 0;
+  const from = parseDateString(find);
+  if (from === null) return 0;
+  const to = parseDateString(replace);
+  if (to === null) return 0;
+  return (Date.parse(to) - Date.parse(from)) / DAY_MS;
 };
 
 /**

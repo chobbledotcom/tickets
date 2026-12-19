@@ -53,11 +53,26 @@ export const CONTACT_CHANNEL_LABELS = {
   sms: "privacy.erase.type_phone",
 } as const satisfies Record<ContactChannel, string>;
 
-export const OWNER_CHOICE_LOG = {
-  money_recorded: "privacy.refunds.log_money_recorded",
-  provider_confirmed_not_sent: "privacy.refunds.log_not_sent",
-  provider_confirmed_returned: "privacy.refunds.log_returned",
-} as const satisfies Record<ProviderRefundOwnerChoice, string>;
+export const REFUND_CHECK = "check_again";
+export const REFUND_RECORDED = "money_recorded";
+
+export const REFUND_OWNER_CHOICES = {
+  [REFUND_RECORDED]: {
+    label: "privacy.refunds.recorded_choice",
+    log: "privacy.refunds.log_money_recorded",
+  },
+  provider_confirmed_not_sent: {
+    label: "privacy.refunds.choice_not_sent",
+    log: "privacy.refunds.log_not_sent",
+  },
+  provider_confirmed_returned: {
+    label: "privacy.refunds.choice_returned",
+    log: "privacy.refunds.log_returned",
+  },
+} as const satisfies Record<
+  ProviderRefundOwnerChoice,
+  { label: string; log: string }
+>;
 
 /** GDPR contact erasure form: identifier plus channel choice. */
 export const getPrivacyEraseForm = defineFieldsForm(
@@ -79,18 +94,16 @@ export const getPrivacyEraseForm = defineFieldsForm(
     ] as const satisfies readonly Field[],
 );
 
+const REFUND_ACTIONS = [
+  REFUND_CHECK,
+  ...(Object.keys(REFUND_OWNER_CHOICES) as ProviderRefundOwnerChoice[]),
+] as const;
+
 /** Provider refund case resolution form: revision plus owner action choice. */
 export const getPrivacyRefundCaseForm = defineFieldsForm(() => {
   const choiceError = t("privacy.refunds.error_choice");
   return [
     requiredPositiveIntField("revision", choiceError),
-    strictSelect(
-      "choice",
-      [
-        "check_again",
-        ...(Object.keys(OWNER_CHOICE_LOG) as ProviderRefundOwnerChoice[]),
-      ],
-      choiceError,
-    ),
+    strictSelect("choice", REFUND_ACTIONS, choiceError),
   ] as const satisfies readonly Field[];
 });

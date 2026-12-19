@@ -184,7 +184,7 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
       );
     });
 
-    it("refuses malformed reference dates without throwing on POST or restored preview", async () => {
+    it("keeps the original date in the preview after a date refusal", async () => {
       const group = await createTestGroup({ name: "Date Guard Source" });
       await createTestListing({
         date: "2026-03-02T18:00",
@@ -192,25 +192,36 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
         name: "Dated Night",
       });
 
-      const { response } = await adminFormPost(
-        `/admin/groups/${group.id}/duplicate`,
-        {
-          dateFind: "not-a-date",
-          dateReplace: "2026-03-09",
-          newName: "Date Guard Copy",
-        },
+      for (const dates of [
+        { dateFind: "not-a-date", dateReplace: "2026-03-09" },
+        { dateFind: "2026-02-30", dateReplace: "2026-03-09" },
+        { dateFind: "2026-03-09", dateReplace: "2026-03" },
+      ]) {
+        const { response } = await adminFormPost(
+          `/admin/groups/${group.id}/duplicate`,
+          {
+            ...dates,
+            nameFind: "Night",
+            nameReplace: "Day",
+            newName: "Date Guard Copy",
+          },
+        );
+        expectErrorFlash(response, "valid date");
+        const redirected = await followRedirectWithFlash(
+          response,
+          handleRequest,
+          await testCookie(),
+        );
+        expect(redirected.status).toBe(200);
+        const html = await redirected.text();
+        expect(html).toContain("Dated Day");
+        expect(html).toMatch(
+          /data-preview-new-date[^>]*>2026-03-02 18:00<\/td>/,
+        );
+      }
+      expect((await groups.getAll()).map((g) => g.name)).not.toContain(
+        "Date Guard Copy",
       );
-      expectErrorFlash(response, "valid date");
-      expect(
-        (await groups.getAll()).some((g) => g.name === "Date Guard Copy"),
-      ).toBe(false);
-      const redirected = await followRedirectWithFlash(
-        response,
-        handleRequest,
-        await testCookie(),
-      );
-      expect(redirected.status).toBe(200);
-      expect(await redirected.text()).toContain("Dated Night");
     });
 
     it("preserves trailing spaces in literal name replacements", async () => {

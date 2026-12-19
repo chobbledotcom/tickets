@@ -53,6 +53,10 @@ describe("bulk-replace", () => {
       expect(computeDayOffset("2026-04-16", "")).toBe(0);
       expect(computeDayOffset("not-a-date", "2026-04-23")).toBe(0);
       expect(computeDayOffset("2026-04-16", "not-a-date")).toBe(0);
+      for (const invalid of ["2026-02-30", "2026-03"]) {
+        expect(computeDayOffset(invalid, "2026-03-09")).toBe(0);
+        expect(computeDayOffset("2026-03-09", invalid)).toBe(0);
+      }
     });
   });
 

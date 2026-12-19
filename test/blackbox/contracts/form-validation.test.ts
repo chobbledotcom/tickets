@@ -15,6 +15,7 @@ import {
   loggedIn,
   redirectOf,
 } from "#test/blackbox/settings.ts";
+import { parseFlashCookie } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("declarative form route contracts", { db: true }, () => {
@@ -154,6 +155,7 @@ describeWithEnv("declarative form route contracts", { db: true }, () => {
       action: "unsubscribe",
       csrfToken: unsubToken,
     });
+    expect(parseFlashCookie(unsubMissing).formToken).toBeUndefined();
     await followTo(
       visitor,
       unsubMissing,
@@ -168,9 +170,7 @@ describeWithEnv("declarative form route contracts", { db: true }, () => {
       email: "hash1",
     });
     expect(unsubBadCsrf.status).toBe(302);
-    // Refusals on capability links must never stash the contact hash for refill.
-    const unsubSetCookie = unsubBadCsrf.headers.get("set-cookie") ?? "";
-    expect(decodeURIComponent(unsubSetCookie)).not.toContain('"form":');
+    expect(parseFlashCookie(unsubBadCsrf).formToken).toBeUndefined();
     await followTo(visitor, unsubBadCsrf, "/unsubscribe", "Invalid", "error");
     // Reopening the recipient link proves the invalid CSRF left them subscribed.
     const stillSubscribed = await visitor.get("/unsubscribe?email=hash1");

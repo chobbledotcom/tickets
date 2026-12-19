@@ -1,3 +1,4 @@
+import { mapValues } from "@std/collections/map-values";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { FormParams } from "#shared/form-data.ts";
@@ -6,7 +7,7 @@ import {
   getPrivacyEraseForm,
   getPrivacyOrphansForm,
   getPrivacyRefundCaseForm,
-  OWNER_CHOICE_LOG,
+  REFUND_OWNER_CHOICES,
 } from "#shared/forms/privacy.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
@@ -111,7 +112,7 @@ describe("privacy forms", () => {
       email: "privacy.erase.type_email",
       sms: "privacy.erase.type_phone",
     });
-    expect(OWNER_CHOICE_LOG).toEqual({
+    expect(mapValues(REFUND_OWNER_CHOICES, ({ log }) => log)).toEqual({
       money_recorded: "privacy.refunds.log_money_recorded",
       provider_confirmed_not_sent: "privacy.refunds.log_not_sent",
       provider_confirmed_returned: "privacy.refunds.log_returned",
