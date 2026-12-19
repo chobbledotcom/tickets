@@ -23,17 +23,14 @@ import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { applyFlash } from "#routes/csrf.ts";
-import { createIdEntityHandler, entityFormById } from "#routes/entity.ts";
+import { createIdEntityHandler, type IdFormHandler } from "#routes/entity.ts";
 import {
   errorRedirect,
   htmlResponse,
   infoRedirect,
   redirect,
 } from "#routes/response.ts";
-import {
-  type DestinationGates,
-  guardedDestinationRoutes,
-} from "#routes/route-gates.ts";
+import { guardedDestinationRoutes } from "#routes/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
@@ -113,79 +110,68 @@ const singleFields = (form: FormParams) => {
 };
 
 // Review and confirmation each read the item with its current holds.
-const holdAction = createIdEntityHandler((id) =>
-  Promise.resolve(settingsRead.features.warehouse ? id : null),
-);
-
-const placeHold = ({ formGuard }: DestinationGates) =>
-  holdAction(formGuard)(
-async (stockItemId, session, form) => {
-    const reject = (failure: StockHoldFailure, message?: string) => {
-      const { code, error } = stockHoldFailureDetails(failure);
-      return stockItemPage.renderPage(session, stockItemId, "", {
-        panel: overviewPanel(message ?? error),
-        status: stockHoldRefusals.status(code),
-      });
-    };
-    const parsed = v.safeParse(createForm, singleFields(form));
-    if (!parsed.success) {
-      return reject(
-        "hold_invalid",
-        parsed.issues[0].type === "max_length"
-          ? t("fields.validation.max_length", {
-              label: t("stock.hold.held_for"),
-              max: MAX_INPUT_LENGTH,
-            })
-          : undefined,
-      );
-    }
-    const { heldFor, idempotencyKey, intent, lastDay, quantity, revision } =
-      parsed.output;
-    const claim = {
-      heldFor,
-      idempotencyKey,
-      lastDay,
-      quantity,
-      revision,
-      stockItemId,
-    };
-    if (intent === "review") {
-      const review = await reviewStockHold(claim);
-      if (!review.ok) return reject(review.error);
-      return stockItemPage.renderPage(session, stockItemId, "", {
-        panel: () => Promise.resolve(stockHoldReview(claim, review.value)),
-      });
-    }
-    const result = await createStockHold(claim);
-    if (!result.ok) return reject(result.error);
-    const { hold, replayed } = result.value;
-    const target = adminPath("stockItem", { id: stockItemId });
-    if (!replayed)
-      return redirect(target, t("stock.hold.created", { id: hold.id }), true);
-    const state = holdState(hold, todayDateInTz(settingsRead.timezone));
-    return infoRedirect(
-      target,
-      t(`stock.hold.replay.${state}`, { id: hold.id }),
+const placeHold: IdFormHandler = async (stockItemId, session, form) => {
+  const reject = (failure: StockHoldFailure, message?: string) => {
+    const { code, error } = stockHoldFailureDetails(failure);
+    return stockItemPage.renderPage(session, stockItemId, "", {
+      panel: overviewPanel(message ?? error),
+      status: stockHoldRefusals.status(code),
+    });
+  };
+  const parsed = v.safeParse(createForm, singleFields(form));
+  if (!parsed.success) {
+    return reject(
+      "hold_invalid",
+      parsed.issues[0].type === "max_length"
+        ? t("fields.validation.max_length", {
+            label: t("stock.hold.held_for"),
+            max: MAX_INPUT_LENGTH,
+          })
+        : undefined,
     );
-  });
+  }
+  const { heldFor, idempotencyKey, intent, lastDay, quantity, revision } =
+    parsed.output;
+  const claim = {
+    heldFor,
+    idempotencyKey,
+    lastDay,
+    quantity,
+    revision,
+    stockItemId,
+  };
+  if (intent === "review") {
+    const review = await reviewStockHold(claim);
+    if (!review.ok) return reject(review.error);
+    return stockItemPage.renderPage(session, stockItemId, "", {
+      panel: () => Promise.resolve(stockHoldReview(claim, review.value)),
+    });
+  }
+  const result = await createStockHold(claim);
+  if (!result.ok) return reject(result.error);
+  const { hold, replayed } = result.value;
+  const target = adminPath("stockItem", { id: stockItemId });
+  if (!replayed)
+    return redirect(target, t("stock.hold.created", { id: hold.id }), true);
+  const state = holdState(hold, todayDateInTz(settingsRead.timezone));
+  return infoRedirect(target, t(`stock.hold.replay.${state}`, { id: hold.id }));
+};
 
 const itemExists = stockRowExistsPrimary(tables.stock_items);
 const releaseAction = createIdEntityHandler(async (id) =>
   (await itemExists(id)) ? id : null,
 );
-const releaseHold = ({ formGuard }: DestinationGates) =>
-  releaseAction(formGuard)(
-async (stockItemId, _session, form) => {
-    const target = adminPath("stockItem", { id: stockItemId });
-    const parsed = v.safeParse(releaseForm, singleFields(form));
-    if (!parsed.success)
-      return errorRedirect(target, stockHoldRefusals.message("stale"));
-    const { holdId, revision } = parsed.output;
-    const result = await releaseStockHold({ holdId, revision, stockItemId });
-    return result.ok
-      ? redirect(target, t("stock.hold.released", { id: holdId }), true)
-      : errorRedirect(target, stockHoldRefusals.message(result.error));
-  });
+const releaseHold: IdFormHandler = async (stockItemId, _session, form) => {
+  const target = adminPath("stockItem", { id: stockItemId });
+  const parsed = v.safeParse(releaseForm, singleFields(form));
+  if (!parsed.success)
+    return errorRedirect(target, stockHoldRefusals.message("stale"));
+  const { holdId, revision } = parsed.output;
+  const result = await releaseStockHold({ holdId, revision, stockItemId });
+  return result.ok
+    ? redirect(target, t("stock.hold.released", { id: holdId }), true)
+    : errorRedirect(target, stockHoldRefusals.message(result.error));
+};
 
 /** The rows and totals of the list, or none of either when the page refuses
  *  its filters. A wider list under a refused filter reads as the answer. */
@@ -287,8 +273,15 @@ export const adminHandlers = defineAdminRoutes({
   ...guardedDestinationRoutes({
     stockItemAccessoryAttach: { post: accessoryHandlers.attach },
     stockItemAccessoryDetach: { post: accessoryHandlers.detach },
-    stockItemHold: { post: placeHold },
-    stockItemHoldRelease: { post: releaseHold },
+    stockItemHold: {
+      post:
+        ({ formGuard }) =>
+        (request, { id }) =>
+          formGuard(request, (session, form) => placeHold(id, session, form)),
+    },
+    stockItemHoldRelease: {
+      post: ({ formGuard }) => releaseAction(formGuard)(releaseHold),
+    },
     stockItemListingAttach: { post: itemListingForms.attach },
     stockItemListingDetach: { post: itemListingForms.detach },
     stockItems: {
