@@ -6,14 +6,20 @@
 import { hmacHash } from "#crypto/hashing.ts";
 import type { TxScope } from "#db/client.ts";
 import { getVisits, hashEmail, hashPhone } from "#db/contact-preferences.ts";
+import { fillTogether, pageRows } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { modifierUsedQuantities } from "#db/modifier-usage.ts";
 import {
+  bookingModifierRows,
   getActiveModifiers,
   getModifierGroupListingIdsByModifierId,
   modifierIdsByAnswerId,
   modifierListings,
 } from "#db/modifiers.ts";
+import {
+  assignedQuestionRows,
+  questionsWithAssignments,
+} from "#db/questions/queries.ts";
 import { addToTotal, byId, requiredMapValue, unique } from "#fp";
 import { t } from "#i18n";
 import { itemsSubtotal } from "#shared/booking-fee.ts";
@@ -360,9 +366,17 @@ export const optionalAddOnsWithScopes = async (
 ): Promise<OptionalAddOns> =>
   scopeAddOns(await getActiveModifiers(tx), resolveGroupScopes, tx);
 
-/** The promo code field and the add-ons use the same active modifiers. */
-export const getBookingModifiers = async (pageListingIds: number[]) => {
-  const active = await getActiveModifiers();
+/** Child questions belong on the form. Only the page listings decide add-ons. */
+export const getBookingFields = async (
+  pageListingIds: number[],
+  childIds: number[] = [],
+) => {
+  const questionListingIds =
+    childIds.length === 0 ? pageListingIds : [...pageListingIds, ...childIds];
+  const questions = pageRows(assignedQuestionRows(questionListingIds));
+  const modifiers = bookingModifierRows();
+  await fillTogether([...questions.reads, ...modifiers.reads]);
+  const active = modifiers.modifiers();
   const { optional, scopes } = await scopeAddOns(active);
   const pageIds = new Set(pageListingIds);
   const scoped = optional.filter((modifier) =>
@@ -385,6 +399,7 @@ export const getBookingModifiers = async (pageListingIds: number[]) => {
       requiresPayment: addOnCanRequirePayment(modifier),
     }));
   return {
+    ...questionsWithAssignments(questions.rows()),
     addOns,
     promoCodesEnabled: active.some((m) => m.trigger === "code"),
   };

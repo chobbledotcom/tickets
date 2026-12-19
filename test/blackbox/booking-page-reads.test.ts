@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { addQuestion } from "#test/blackbox/bookings/discos.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { expectOrder } from "#test/blackbox/record-pages.ts";
 import {
@@ -9,11 +10,16 @@ import {
 } from "#test/blackbox/reviews/support.ts";
 import { addListing, openShop } from "#test/blackbox/seed.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { extractCsrfToken } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { rawDbClient } from "#test-utils/raw-db.ts";
 import { measureWarmRequest } from "#test-utils/record-queries.ts";
+import {
+  createOptionalAddOn,
+  createSave10Promo,
+} from "#test-utils/reservation/helpers.ts";
 import {
   enablePublicSite,
   setReviewsPageEnabled,
@@ -24,12 +30,12 @@ const warmBookingPage = async (slug: string) => {
   const visit = () =>
     assertPublicHtml(path, `action="${path}"`, 'href="/listings"');
   const { calls, result } = await measureWarmRequest(visit, visit);
-  expect(calls).toBeLessThanOrEqual(6);
+  expect(calls).toBeLessThanOrEqual(4);
   return result;
 };
 
 describeWithEnv("booking page reads", { db: true, triggers: true }, () => {
-  it("serves a plain listing in six calls with a fresh form per visitor", async () => {
+  it("serves a plain listing in four calls with a fresh form per visitor", async () => {
     await enablePublicSite();
     await setReviewsPageEnabled(false);
     const listing = await createTestListing({ name: "Concert" });
@@ -63,6 +69,16 @@ describeWithEnv("booking page reads", { db: true, triggers: true }, () => {
         "First visitor",
       ]);
     }));
+
+  it("keeps assigned questions, add-ons and the promo box in the same budget", async () => {
+    const { api, app } = await openShop();
+    const listing = await addListing(api, { max_attendees: 10, name: "Play" });
+    await addQuestion(app, "Access needs", "listing", listing);
+    await createOptionalAddOn();
+    await createSave10Promo();
+    const page = await warmBookingPage(listing.slug);
+    expectIncludesAll(page, ["Access needs", "Programme", 'name="promoCode"']);
+  });
 
   it("checks the current standalone flag even with a warm listing", async () => {
     const { api } = await openShop();
