@@ -1,0 +1,183 @@
+import { expect } from "@std/expect";
+import { it } from "@std/testing/bdd";
+import { stub } from "@std/testing/mock";
+import { DatabaseBusyError } from "#db/busy-error.ts";
+import { inProcess } from "#test/blackbox/driver.ts";
+import { ADMIN_NEWS } from "#test/blackbox/news/support.ts";
+import {
+  addLinkedReview,
+  withReviews,
+} from "#test/blackbox/reviews/support.ts";
+import { makeImage } from "#test-utils/admin-images.ts";
+import { assertPublicHtml } from "#test-utils/assertions/html.ts";
+import { expectIncludesAll, getHeader } from "#test-utils/assertions.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import {
+  createTestNewsPost,
+  createTestSitePage,
+} from "#test-utils/db-helpers/misc.ts";
+import { rawDbClient } from "#test-utils/raw-db.ts";
+import {
+  measureWarmRequest,
+  recordQueries,
+} from "#test-utils/record-queries.ts";
+import { mockRequest } from "#test-utils/request.ts";
+import { disablePublicSite, enablePublicSite } from "#test-utils/settings.ts";
+
+const visit = (path: string, headers: HeadersInit = {}) =>
+  inProcess(mockRequest(path, { headers }));
+
+const countVisits = () => {
+  const reads: string[] = [];
+  const restore = recordQueries(reads);
+  return {
+    [Symbol.dispose]: restore,
+    async get(path: string, calls: number, headers?: HeadersInit) {
+      const start = reads.length;
+      const response = await visit(path, headers);
+      expect(reads.length - start).toBe(calls);
+      expect(reads[start]).toContain("pragma_schema_version");
+      expect(reads.at(-1)).toContain("pragma_schema_version");
+      return response;
+    },
+  };
+};
+
+describeWithEnv(
+  "public content reads",
+  { db: true, storage: "local", triggers: true },
+  () => {
+    it("serves the news index and two pages with the same slug in three calls each", () =>
+      withReviews(async (app) => {
+        const image = await makeImage("Poster");
+        const content = `![Poster](img#${image.id})`;
+        const picture = `src="/image/${image.filename}"`;
+        const post = await createTestNewsPost("Doors open", { content });
+        const page = await createTestSitePage(post.slug, {
+          content,
+          name: "Directions",
+        });
+        const other = await createTestSitePage("programme", {
+          name: "Programme",
+        });
+        await app.submit(
+          ADMIN_NEWS,
+          { newsIntroText: content },
+          `${ADMIN_NEWS}/intro`,
+        );
+        await app.submit(`${ADMIN_NEWS}/${post.id}/images`, {
+          imageIds: [String(image.id)],
+        });
+        await addLinkedReview(
+          app,
+          "Reader",
+          "https://example.com/reviews/article",
+          `news:${post.id}`,
+        );
+        await assertPublicHtml("/listings");
+        using visits = countVisits();
+        const cases = [
+          {
+            expected: [
+              picture,
+              `href="/news/${post.slug}"`,
+              `/image/${image.filenameThumb}`,
+            ],
+            path: "/news",
+          },
+          {
+            expected: [
+              picture,
+              "<h1>Doors open</h1>",
+              "news-gallery-full",
+              "Reader",
+            ],
+            path: `/news/${post.slug}`,
+          },
+          {
+            expected: [picture, "<h1>Directions</h1>"],
+            path: `/page/${page.slug}`,
+          },
+          { expected: ["<h1>Programme</h1>"], path: `/page/${other.slug}` },
+        ];
+        for (const entry of cases) {
+          const first = await visits.get(
+            entry.path,
+            entry.path === "/news" ? 3 : 4,
+          );
+          expectIncludesAll(await first.text(), entry.expected);
+        }
+        for (const { path, expected } of cases) {
+          const warm = await visits.get(path, 3);
+          expect(warm.status).toBe(200);
+          expectIncludesAll(await warm.text(), [...expected, 'href="/news"']);
+          const hit = await visits.get(path, 1, {
+            "if-none-match": getHeader(warm, "etag"),
+          });
+          expect(hit.status).toBe(304);
+          expect(await hit.text()).toBe("");
+        }
+      }));
+
+    it("refreshes the robots header and drops a deleted article after a peer write", async () => {
+      await enablePublicSite();
+      const post = await createTestNewsPost("Retired post");
+      const page = await createTestSitePage("directions");
+      const article = `/news/${post.slug}`;
+      const path = `/page/${page.slug}`;
+      await assertPublicHtml("/listings");
+      const before = await visit(path);
+      expect(getHeader(before, "x-robots-tag")).toBe("index, follow");
+      const tag = getHeader(await visit(article), "etag");
+      await rawDbClient().batch([
+        {
+          args: [page.id],
+          sql: "UPDATE site_pages SET hidden = 1 WHERE id = ?",
+        },
+        { args: [post.id], sql: "DELETE FROM news_posts WHERE id = ?" },
+      ]);
+      const hidden = await visit(path, {
+        "if-none-match": getHeader(before, "etag"),
+      });
+      expect(hidden.status).toBe(200);
+      expect(getHeader(hidden, "x-robots-tag")).toBe("noindex, nofollow");
+      expect(await hidden.text()).not.toContain('href="/news"');
+      expect((await visit(article, { "if-none-match": tag })).status).toBe(404);
+      expect((await visit("/news")).status).toBe(404);
+      await disablePublicSite();
+      for (const address of [path, article, "/news"]) {
+        expect(getHeader(await visit(address), "location")).toBe(
+          "/admin/login",
+        );
+      }
+    });
+
+    it("does not publish a private read or a row from a failed render", async () => {
+      await enablePublicSite();
+      const page = await createTestSitePage("hours", {
+        content: "Tuesday only",
+      });
+      const path = `/page/${page.slug}`;
+      await assertPublicHtml("/listings");
+      const { calls, result } = await measureWarmRequest(
+        async () => {
+          const personal = await visit(path, { cookie: "visitor=1" });
+          expect(await personal.text()).toContain("Tuesday only");
+          expect(getHeader(personal, "cache-control")).toBe(
+            "private, no-store",
+          );
+          using _busy = stub(rawDbClient(), "batch", () => {
+            throw new DatabaseBusyError();
+          });
+          const failed = await visit(path);
+          expect(failed.status).toBe(503);
+          expect(failed.headers.get("etag")).toBeNull();
+        },
+        () => visit(path),
+      );
+      expect(calls).toBe(4);
+      expect(result.status).toBe(200);
+      expect(await result.text()).toContain("Tuesday only");
+    });
+  },
+);

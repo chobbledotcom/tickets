@@ -18,7 +18,7 @@ import {
   useTransaction,
 } from "#db/client.ts";
 import { existenceProbe } from "#db/existence.ts";
-import type { FillableRead } from "#db/fill-together.ts";
+import { type FillableRead, pageRows } from "#db/fill-together.ts";
 import {
   itemImageValues,
   openItemImages,
@@ -69,8 +69,7 @@ const unclaimedNewsSlugCondition = unclaimedInTable("slug_index", "news_posts");
 export const newsSlugBase = (created: string, name: string): string =>
   slugify(`${created.slice(0, 10)}-${name}`);
 
-// The existence probe every public page's nav runs: one indexed LIMIT 1 read,
-// nothing decrypted. Request-scoped and auto-cleared on any news_posts write.
+// Outside the news pages, the menu needs only one id.
 const newsExistence = existenceProbe(
   "news_posts",
   sql`SELECT id FROM news_posts LIMIT 1`,
@@ -102,17 +101,18 @@ const openCard = async ({
   )),
 });
 
-/** Load the card projection for every post, newest first: the summary plus
- * the post's first linked image. Used by the public /news list, the one
- * reader that shows pictures. */
-export const getNewsPostCards = async (): Promise<NewsPostCard[]> => {
-  const rows = await readRows(
+/** The news index reads each summary and its first picture with the menu. */
+export const newsPostCards = () => {
+  const cards = pageRows(
     newestFirst.select((post) => ({
       ...summaryColumns(post),
       ...itemImageValues("news", post.id),
     })),
   );
-  return mapParallel(openCard)(rows);
+  return {
+    open: () => mapParallel(openCard)(cards.rows()),
+    reads: cards.reads,
+  };
 };
 
 /** id → decrypted name for every post, newest first — the image library's
@@ -121,9 +121,6 @@ export const getNewsPostNames = async (): Promise<Map<number, string>> => {
   const rows = await readRows(newestFirst.pick("id", "name"));
   return fieldById("name")(rows);
 };
-
-/** One full post (fully decrypted) by id — the admin single-post views.
- * Null when absent. */
 
 /** One full post (fully decrypted) by blind-index slug lookup — the public
  * `/news/:slug` read. Null when absent. */

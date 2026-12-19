@@ -267,24 +267,33 @@ describeWithEnv("public page revalidation", { db: true }, () => {
     expect(disabled.headers.get("etag")).toBeNull();
   });
 
-  it("refuses a warm home page tag if the menu changes after the first read", async () => {
+  it("refuses warm home and page tags if a page leaves the menu during the render", async () => {
     await enablePublicSite();
     await browse("/listings");
-    const page = await createTestSitePage("directions");
-    const link = 'href="/page/directions"';
-    expect(await (await browse("/")).text()).toContain(link);
     const db = rawDbClient();
-    using _edit = afterOpeningRead(() =>
-      db.execute({
-        args: [page.id],
-        sql: "UPDATE site_pages SET hidden = 1 WHERE id = ? AND hidden = 0",
-      }),
-    );
-    const raced = await browse("/");
-    expect(await raced.text()).toContain(link);
-    expect(raced.headers.get("etag")).toBeNull();
-    expect(getHeader(raced, "cache-control")).toBe("private, no-store");
-    expect(await (await browse("/")).text()).not.toContain(link);
+    const hideDuringVisit = async (slug: string, path: string) => {
+      const page = await createTestSitePage(slug);
+      const before = await browse(path);
+      using _edit = afterOpeningRead(() =>
+        db.execute({
+          args: [page.id],
+          sql: "UPDATE site_pages SET hidden = 1 WHERE id = ? AND hidden = 0",
+        }),
+      );
+      const raced = await browse(path);
+      expect(raced.headers.get("etag")).toBeNull();
+      expect(getHeader(raced, "cache-control")).toBe("private, no-store");
+      return { after: await browse(path), before, raced };
+    };
+    const home = await hideDuringVisit("directions", "/");
+    const link = 'href="/page/directions"';
+    expect(await home.before.text()).toContain(link);
+    expect(await home.raced.text()).toContain(link);
+    expect(await home.after.text()).not.toContain(link);
+    const page = await hideDuringVisit("programme", "/page/programme");
+    expect(getHeader(page.before, "x-robots-tag")).toBe("index, follow");
+    expect(getHeader(page.raced, "x-robots-tag")).toBe("index, follow");
+    expect(getHeader(page.after, "x-robots-tag")).toBe("noindex, nofollow");
   });
 
   it("keeps a home page private when a migration ends during the render", async () => {

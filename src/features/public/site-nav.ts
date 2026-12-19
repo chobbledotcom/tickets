@@ -242,6 +242,9 @@ const categorySource = (
   return fresh && activeCategoryId === undefined ? "roots" : "tree";
 };
 
+const pageMenuReads = (current: TargetKey | null) =>
+  current === null ? [rootPages.read] : [sitePagesNavRead, allPageItemsRead];
+
 /** The full prop set {@link PublicNav} renders: the settings-driven page
  * flags, the news flag (see {@link hasNewsPosts}), the category links, and the
  * site-pages tree. Each public handler builds it once per request. */
@@ -250,10 +253,12 @@ export const publicNavProps = async (
   {
     activeCategoryId,
     content,
+    onNewsPage = false,
     pageReads = [],
   }: {
     activeCategoryId?: number;
     content?: string | null;
+    onNewsPage?: boolean;
     pageReads?: FillableRead[];
   } = {},
 ): Promise<PublicNavProps> => {
@@ -269,11 +274,9 @@ export const publicNavProps = async (
   const [, categories] = await Promise.all([
     fillTogether([
       ...pageReads,
-      newsExistenceRead,
+      ...(onNewsPage ? [] : [newsExistenceRead]),
       ...(showReviews ? [reviewsExistenceRead] : []),
-      ...(current === null
-        ? [rootPages.read]
-        : [sitePagesNavRead, allPageItemsRead]),
+      ...pageMenuReads(current),
       ...(source === "roots" ? [rootCategories.read] : []),
       ...(fresh && texts ? pageImageReads(texts) : []),
     ]),
@@ -282,7 +285,7 @@ export const publicNavProps = async (
   ]);
   return {
     ...navFlags(),
-    hasNews: await hasNewsPosts(),
+    hasNews: onNewsPage || (await hasNewsPosts()),
     hasReviews: showReviews && (await hasReviews()),
     listingsNav: await loadPublicListingsNav(
       mode,

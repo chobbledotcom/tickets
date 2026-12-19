@@ -2,11 +2,7 @@
  * Public pages - home, listings, terms, contact
  */
 
-import { getDb } from "#db/client.ts";
-import type { ImageUrls } from "#db/image-urls.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import type { StatementClient } from "#db/statement-client.ts";
-import { lazyRef } from "#fp";
 import { t } from "#i18n";
 import { requireMessageField, withCsrfForm } from "#routes/csrf.ts";
 import {
@@ -16,7 +12,6 @@ import {
   redirect,
 } from "#routes/response.ts";
 import { BOTPOISON_FIELD, verifyBotpoisonSolution } from "#shared/botpoison.ts";
-import { registerCacheReset } from "#shared/cache-registry.ts";
 import { getBotpoisonPublicKey, isBotpoisonEnabled } from "#shared/config.ts";
 import { sendContactMessage } from "#shared/contact-form.ts";
 import { isContactFormActive } from "#shared/contact-form-state.ts";
@@ -29,7 +24,6 @@ import { publicListingsPageServes } from "#shared/public-listings-mode.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
 import {
   getPageImageUrls,
-  openingRevisionOrNull,
   writeRequestField,
 } from "#shared/request-context.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
@@ -47,38 +41,24 @@ import {
   startCardReads,
 } from "./public-listing-cards.ts";
 import { publicNavProps } from "./site-nav.ts";
-
-type HomeMenu = {
-  client: StatementClient;
-  revision: string;
-  nav: PublicNavProps;
-  images: ImageUrls;
-};
-
-const [getHomeMenu, setHomeMenu] = lazyRef<HomeMenu | null>(() => null);
-registerCacheReset(() => setHomeMenu(null));
+import { verifiedPageRead } from "./verified-page-read.ts";
 
 /** Keep one verified menu and its image URLs, never the HTML or page text. */
+const readHomeMenu = verifiedPageRead(1, async () => {
+  const nav = await publicNavProps(null, {
+    content: settingsRead.homepageText,
+  });
+  return { images: getPageImageUrls(), nav };
+});
+
 const pageNav = async (
   pageType: PublicPageType,
   content: string | null,
 ): Promise<PublicNavProps> => {
-  const revision = pageType === "home" ? openingRevisionOrNull() : null;
-  if (revision === null) return publicNavProps(null, { content });
-
-  const client = getDb();
-  const cached = getHomeMenu();
-  if (cached?.client === client && cached.revision === revision) {
-    writeRequestField("pageImageUrls", cached.images);
-    return { ...cached.nav, ...navFlags() };
-  }
-
-  const nav = await publicNavProps(null, { content });
-  const images = getPageImageUrls();
-  writeRequestField("saveVerifiedHomeMenu", () =>
-    setHomeMenu({ client, images, nav, revision }),
-  );
-  return nav;
+  if (pageType !== "home") return publicNavProps(null, { content });
+  const { images, nav } = await readHomeMenu(pageType);
+  writeRequestField("pageImageUrls", images);
+  return { ...nav, ...navFlags() };
 };
 
 const renderPublicPage = async (
