@@ -1,5 +1,4 @@
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
 
 /**
  * Admin dashboard route
@@ -34,7 +33,7 @@ import {
 } from "#routes/admin/actions.ts";
 import { generateListingsCsv } from "#routes/admin/listings-csv.ts";
 import { returnPathFromQuery } from "#routes/admin/login-return.ts";
-import { formPost, pageGuardFor, withSession } from "#routes/auth.ts";
+import { formPost, withSession } from "#routes/auth.ts";
 import { flashForPage } from "#routes/flash-for-page.ts";
 import { htmlResponse, redirect, redirectResponse } from "#routes/response.ts";
 import { guardedDestinationRoutes } from "#routes/route-gates.ts";
@@ -218,30 +217,27 @@ const renderAdminListings = async (
  * full listing set, before the type filter narrows it. An attribute that only
  * exists on a different listing type is then still recognised by
  * selectedAttributeFiltersFromRequest rather than silently dropped. */
-const handleListingsCsvExport: TypedRouteHandler<"GET /admin/listings/csv"> = (
-  request,
-) =>
-  pageGuardRun("/admin/listings/csv", request, async () => {
-    const {
-      attributeContext: { activeAttributeFilters, attributesByListing },
-      groupId,
-      names: groupNames,
-      shownListings: inGroupListings,
-    } = await listingIndex(request, false);
-    const type = listingTypeFromRequest(request);
-    const filteredListings = filterByAttributes(
-      activeAttributeFilters,
-      attributesByListing,
-    )(filterListingsByType(type)(inGroupListings));
-    const csv = generateListingsCsv(filteredListings, settings.timezone);
-    const suffix = type === "all" ? "" : `_${type}`;
-    await logActivity(
-      `Listings CSV exported${type === "all" ? "" : ` (type: ${type})`}${
-        groupId === null ? "" : ` (group: ${groupNames.get(groupId)})`
-      }`,
-    );
-    return csvResponse(csv, `listings${suffix}.csv`);
-  });
+const exportListingsCsv = async (request: Request) => {
+  const {
+    attributeContext: { activeAttributeFilters, attributesByListing },
+    groupId,
+    names: groupNames,
+    shownListings: inGroupListings,
+  } = await listingIndex(request, false);
+  const type = listingTypeFromRequest(request);
+  const filteredListings = filterByAttributes(
+    activeAttributeFilters,
+    attributesByListing,
+  )(filterListingsByType(type)(inGroupListings));
+  const csv = generateListingsCsv(filteredListings, settings.timezone);
+  const suffix = type === "all" ? "" : `_${type}`;
+  await logActivity(
+    `Listings CSV exported${type === "all" ? "" : ` (type: ${type})`}${
+      groupId === null ? "" : ` (group: ${groupNames.get(groupId)})`
+    }`,
+  );
+  return csvResponse(csv, `listings${suffix}.csv`);
+};
 
 const LOG_DISPLAY_LIMIT = 200;
 
@@ -282,9 +278,12 @@ const renderAdminLog = async (
 
 export const adminHandlers = defineAdminRoutes({
   "GET /admin": handleAdminGet,
-  "GET /admin/listings/csv": handleListingsCsvExport,
   ...guardedDestinationRoutes({
     listings: { get: ({ page }) => page(renderAdminListings) },
+    listingsCsv: {
+      get: ({ responsePage }) =>
+        responsePage((_session, request) => exportListingsCsv(request)),
+    },
     log: { get: ({ page }) => page(renderAdminLog) },
     /** The owner chose "Got it": store the welcome flag as off for the site, so no
      *  later login shows the message again. Owner-only, with the form CSRF check
