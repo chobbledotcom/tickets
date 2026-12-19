@@ -31,7 +31,6 @@ import {
   publicSitePage,
 } from "#templates/public/basic-pages.tsx";
 import { homepagePage } from "#templates/public/homepage.tsx";
-import type { PublicNavProps } from "#templates/public/shared.tsx";
 import { loadBookableGroupsAndClassification } from "./group-liveness.ts";
 import { pageLayout } from "./page-media.ts";
 import {
@@ -39,20 +38,20 @@ import {
   startCardReads,
 } from "./public-listing-cards.ts";
 import { publicNavProps } from "./site-nav.ts";
-import { verifiedPageRead } from "./verified-page-read.ts";
+import { definePageRead } from "./verified-page-read.ts";
 
-/** Keep one verified menu and its image URLs, never the HTML or page text. */
-const readHomeMenu = verifiedPageRead(1, () =>
-  readPage(pageLayout(settingsRead.homepageText)),
-);
+/** One entry per page. Only the menu and picture URLs outlive a request. */
+const fixedMenu = (text: () => string | null) =>
+  definePageRead({
+    cache: "fixed",
+    read: () => readPage(pageLayout(text())),
+  });
 
-const pageNav = async (
-  pageType: PublicPageType,
-  content: string | null,
-): Promise<PublicNavProps> =>
-  pageType === "home"
-    ? (await readHomeMenu(pageType)).nav
-    : (await readPage(pageLayout(content))).nav;
+const textMenus = {
+  contact: fixedMenu(() => settingsRead.contactPageText),
+  home: fixedMenu(() => settingsRead.homepageText),
+  terms: fixedMenu(() => settingsRead.terms),
+} satisfies Record<PublicPageType, ReturnType<typeof fixedMenu>>;
 
 const renderPublicPage = async (
   pageType: PublicPageType,
@@ -61,7 +60,7 @@ const renderPublicPage = async (
   htmlResponse(
     publicSitePage(
       pageType,
-      await pageNav(pageType, content),
+      (await textMenus[pageType]()).nav,
       settingsRead.websiteTitle,
       content,
     ),
@@ -145,12 +144,15 @@ const renderContactPage = async (): Promise<Response> => {
   const formActive = isContactFormActive();
   if (!settingsRead.contactPageText && !formActive) return notFoundResponse();
   if (formActive) await signCsrfToken();
+  const { nav } = formActive
+    ? await readPage(pageLayout(settingsRead.contactPageText))
+    : await textMenus.contact();
   return htmlResponse(
     contactPage({
       botpoisonPublicKey: getBotpoisonPublicKey(),
       content: settingsRead.contactPageText || null,
       formActive,
-      nav: (await readPage(pageLayout(settingsRead.contactPageText))).nav,
+      nav,
       websiteTitle: settingsRead.websiteTitle,
     }),
   );

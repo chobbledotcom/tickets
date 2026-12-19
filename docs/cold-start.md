@@ -297,12 +297,14 @@ their medians and call the result an end-to-end production observation.
   tag still needs only one revision read.
 - `test/blackbox/content-page-reads.test.ts` checks the same two-call limit
   for warm visits to `/news`, `/reviews`, `/news/:slug` and `/page/:slug`.
+  It also checks `/terms` and `/contact` without a form. Each text page
+  needs three calls on a miss. A contact form always stays private.
   The news and reviews lists need three calls on a miss. An article or a
   custom page needs four, plus any checks for links to listings or groups.
   A menu link can expire without a database write.
   `test/blackbox/public-page-time.test.ts` checks that the next visit drops
   the link when registration closes.
-- The server keeps one home menu, one news list and one reviews list.
+- The server keeps one menu per text page, one news list and one reviews list.
   It keeps up to 16 entries per detail route. If a page has more than 128
   items across its lists, the server shows the full page but does not keep
   its data for the next visit.
