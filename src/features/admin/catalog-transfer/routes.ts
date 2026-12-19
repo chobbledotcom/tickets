@@ -12,18 +12,16 @@ import type { TypedRouteHandler } from "#routes/router.ts";
 
 import { logActivity } from "#db/activity-log.ts";
 import { t } from "#i18n";
-import {
-  type ContentRecordLoad,
-  contentRecordPage,
-} from "#routes/admin/content-record.ts";
-import { contentMultipartRoute, contentPage } from "#routes/auth.ts";
+import type { AuthSession, SessionGuard } from "#routes/auth.ts";
 import { requireUploadedFile } from "#routes/csrf.ts";
+import { withEntity } from "#routes/entity.ts";
 import {
   downloadResponse,
   encodeBody,
   errorRedirect,
   redirect,
 } from "#routes/response.ts";
+import { guardedDestinationRoutes } from "#routes/route-gates.ts";
 import type {
   GroupTransfer,
   ListingTransfer,
@@ -52,109 +50,113 @@ const catalogFilename = (kind: string, name: string): string =>
  * stream it as a named JSON attachment. `load` receives the session so an
  * export can apply role policy (for example, hide editor-forbidden columns).
  * Shared by both entity kinds. */
-const downloadExport = <T>(
-  request: Request,
-  id: number,
-  load: ContentRecordLoad<T | CatalogExportError>,
-  kind: string,
-  nameOf: (blob: T) => string,
-): Promise<Response> =>
-  contentRecordPage<T | CatalogExportError>(request, id, load, async (blob) =>
-    // A row created through the JSON API can hold a value the transfer
-    // format rejects, for example an unrecognised bookable day. Surface
-    // that as an operator-facing 422 rather than a raw 500.
-    blob instanceof CatalogExportError
-      ? new Response(blob.message, {
-          headers: { "content-type": "text/plain; charset=utf-8" },
-          status: 422,
-        })
-      : jsonDownload(blob, catalogFilename(kind, nameOf(blob))),
-  );
-
-const handleListingExport: TypedRouteHandler<
-  "GET /admin/listing/:id/export.json"
-> = (request, { id }) =>
-  downloadExport<ListingTransfer>(
-    request,
-    id,
-    (listingId, session) => exportListing(listingId, session.adminLevel),
-    "listing",
-    (b) => b.listing.name,
-  );
-
-const handleGroupExport: TypedRouteHandler<
-  "GET /admin/groups/:id/export.json"
-> = (request, { id }) =>
-  downloadExport<GroupTransfer>(
-    request,
-    id,
-    (groupId) => exportGroup(groupId),
-    "group",
-    (b) => b.group.name,
-  );
-
-const handleImportGet: TypedRouteHandler<"GET /admin/catalog/import"> =
-  contentPage((session, _request, flash) =>
-    adminCatalogImportPage(session, flash.error, flash.success),
-  );
-
-const handleImportPost: TypedRouteHandler<"POST /admin/catalog/import"> =
-  contentMultipartRoute(async (session, formData) => {
-    // The interactive create paths scrub demo-mapped fields, and clear
-    // webhook URLs, as they parse the form. A raw import blob bypasses all
-    // of that. Disable catalog import entirely in demo mode rather than
-    // persist arbitrary names, descriptions, locations, or an external
-    // webhook into a public demo.
-    if (isDemoMode()) {
-      return errorRedirect(IMPORT_PATH, t("catalog_transfer.demo_disabled"));
-    }
-    const file = requireUploadedFile(formData, "catalogFile", () =>
-      errorRedirect(IMPORT_PATH, t("catalog_transfer.no_file")),
+const downloadExport =
+  <T>(
+    guard: SessionGuard<AuthSession>,
+    load: (
+      id: number,
+      session: AuthSession,
+    ) => Promise<T | CatalogExportError | null>,
+    kind: string,
+    nameOf: (blob: T) => string,
+  ): TypedRouteHandler<"GET /admin/listing/:id/export.json"> =>
+  (request, { id }) =>
+    guard(request, (session) =>
+      withEntity<T | CatalogExportError>(async (blob) =>
+        // A row created through the JSON API can hold a value the transfer
+        // format rejects, for example an unrecognised bookable day. Surface
+        // that as an operator-facing 422 rather than a raw 500.
+        blob instanceof CatalogExportError
+          ? new Response(blob.message, {
+              headers: { "content-type": "text/plain; charset=utf-8" },
+              status: 422,
+            })
+          : jsonDownload(blob, catalogFilename(kind, nameOf(blob))),
+      )(() => load(id, session)),
     );
-    if (file instanceof Response) return file;
 
-    const parsed = await readJson(async () => JSON.parse(await file.text()));
-    if (!parsed.ok) {
-      return errorRedirect(IMPORT_PATH, t("catalog_transfer.invalid_json"));
-    }
+const handleImportPost = async (
+  session: AuthSession,
+  formData: FormData,
+): Promise<Response> => {
+  // The interactive create paths scrub demo-mapped fields, and clear
+  // webhook URLs, as they parse the form. A raw import blob bypasses all
+  // of that. Disable catalog import entirely in demo mode rather than
+  // persist arbitrary names, descriptions, locations, or an external
+  // webhook into a public demo.
+  if (isDemoMode()) {
+    return errorRedirect(IMPORT_PATH, t("catalog_transfer.demo_disabled"));
+  }
+  const file = requireUploadedFile(formData, "catalogFile", () =>
+    errorRedirect(IMPORT_PATH, t("catalog_transfer.no_file")),
+  );
+  if (file instanceof Response) return file;
 
-    const result = await importCatalog(parsed.value, session.adminLevel);
-    if (!result.ok) return errorRedirect(IMPORT_PATH, result.error);
-    const imported = result.value;
+  const parsed = await readJson(async () => JSON.parse(await file.text()));
+  if (!parsed.ok) {
+    return errorRedirect(IMPORT_PATH, t("catalog_transfer.invalid_json"));
+  }
 
-    if (imported.kind === "bundle") {
-      await logActivity(
-        `Bundle import: ${imported.listings} listings and ${imported.groups} groups created`,
-      );
-      return redirect(
-        "/admin/listings",
-        t("catalog_transfer.imported_bundle", {
-          groups: imported.groups,
-          listings: imported.listings,
-        }),
-        true,
-      );
-    }
-    if (imported.kind === "listing") {
-      await logActivity(`Listing '${imported.name}' imported`, imported.id);
-      return redirect(
-        "/admin/listings",
-        t("catalog_transfer.imported_listing", { name: imported.name }),
-        true,
-      );
-    }
-    await logActivity(`Group '${imported.name}' imported`);
+  const result = await importCatalog(parsed.value, session.adminLevel);
+  if (!result.ok) return errorRedirect(IMPORT_PATH, result.error);
+  const imported = result.value;
+
+  if (imported.kind === "bundle") {
+    await logActivity(
+      `Bundle import: ${imported.listings} listings and ${imported.groups} groups created`,
+    );
     return redirect(
-      "/admin/groups",
-      t("catalog_transfer.imported_group", { name: imported.name }),
+      "/admin/listings",
+      t("catalog_transfer.imported_bundle", {
+        groups: imported.groups,
+        listings: imported.listings,
+      }),
       true,
     );
-  });
+  }
+  if (imported.kind === "listing") {
+    await logActivity(`Listing '${imported.name}' imported`, imported.id);
+    return redirect(
+      "/admin/listings",
+      t("catalog_transfer.imported_listing", { name: imported.name }),
+      true,
+    );
+  }
+  await logActivity(`Group '${imported.name}' imported`);
+  return redirect(
+    "/admin/groups",
+    t("catalog_transfer.imported_group", { name: imported.name }),
+    true,
+  );
+};
 
 /** Catalog import/export routes. */
-export const adminHandlers = defineAdminRoutes({
-  "GET /admin/catalog/import": handleImportGet,
-  "GET /admin/groups/:id/export.json": handleGroupExport,
-  "GET /admin/listing/:id/export.json": handleListingExport,
-  "POST /admin/catalog/import": handleImportPost,
-});
+export const adminHandlers = defineAdminRoutes(
+  guardedDestinationRoutes({
+    catalogImport: {
+      get: ({ page }) =>
+        page((session, _request, flash) =>
+          adminCatalogImportPage(session, flash.error, flash.success),
+        ),
+      post: ({ multipart }) => multipart(handleImportPost),
+    },
+    groupExportJson: {
+      get: ({ pageGuard }) =>
+        downloadExport<GroupTransfer>(
+          pageGuard,
+          (groupId) => exportGroup(groupId),
+          "group",
+          (b) => b.group.name,
+        ),
+    },
+    listingExportJson: {
+      get: ({ pageGuard }) =>
+        downloadExport<ListingTransfer>(
+          pageGuard,
+          (listingId, session) => exportListing(listingId, session.adminLevel),
+          "listing",
+          (b) => b.listing.name,
+        ),
+    },
+  }),
+);

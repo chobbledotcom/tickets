@@ -36,12 +36,7 @@ import type { FormParams } from "#shared/form-data.ts";
 import type { RequestRoute, ResponseHandler } from "#shared/response-steps.ts";
 import { featureOffResponse } from "#shared/rest/resource-feature.ts";
 import { siteFeatures } from "#shared/site-features.ts";
-import {
-  type AdminLevel,
-  type AdminSession,
-  CONTENT_ADMIN_LEVELS,
-  isStaffRole,
-} from "#types";
+import { type AdminLevel, type AdminSession, isStaffRole } from "#types";
 
 /** Session with wrapped data key for private key derivation, and user role. */
 export type AuthSession = AdminSession & {
@@ -90,20 +85,6 @@ const sessionRoleAllowed = (
   if (role) return level === role;
   return isStaffRole(level);
 };
-
-/** Auth policy presets — use with withAuth to avoid repeating policy objects. */
-/* jscpd:ignore-start -- declarative auth policy presets */
-/** Content-editing form gate: staff plus the content-only `editor`. */
-export const CONTENT_FORM: AuthPolicy<"form"> = {
-  body: "form",
-  roles: CONTENT_ADMIN_LEVELS,
-};
-/** Content-editing multipart gate (listing create/edit with image uploads). */
-export const CONTENT_MULTIPART: AuthPolicy<"multipart"> = {
-  body: "multipart",
-  roles: CONTENT_ADMIN_LEVELS,
-};
-/* jscpd:ignore-end */
 
 /** Get the current cookie session, or the channel's not-authenticated failure. */
 const cookieSessionOrFailure = async (
@@ -195,9 +176,6 @@ const requireRolesOr =
     return refusal === null ? handler(result) : refusal;
   };
 
-/** Require a content-editing session (staff or editor). */
-export const requireContentOr = requireRolesOr(CONTENT_ADMIN_LEVELS);
-
 /** A GET page's gate, admitting the roles and features its route declares. */
 export const pageGuardFor = (
   route: AdminDestinationDef,
@@ -279,20 +257,6 @@ export const authPage =
       htmlResponse(await render(session, request, flash)),
     );
 
-/** A role's response-page helper that wraps a Response builder. */
-type ResponsePageFactory = (
-  build: ResponseHandler<
-    [session: AuthSession, request: Request, flash: Flash]
-  >,
-) => RequestRoute;
-
-/** Content-editing GET route whose builder returns a full Response. */
-export const contentResponsePage: ResponsePageFactory =
-  authResponsePage(requireContentOr);
-
-/** Content-editing GET page (staff or editor). */
-export const contentPage = authPage(requireContentOr);
-
 /** Look up the current session (or null) and hand it to `handler`. */
 export const withOptionalSession = async (
   request: Request,
@@ -356,11 +320,6 @@ export const gatedPost =
   (handle: ResponseHandler<[session: AuthSession, body: ParsedBody<T>]>) =>
   (request: Request): Promise<Response> =>
     withAuth(request, policy, handle);
-
-/** A content-editor POST whose body carries uploaded files. */
-export const contentMultipartRoute: (
-  handle: ResponseHandler<[session: AuthSession, body: FormData]>,
-) => RequestRoute = gatedPost(CONTENT_MULTIPART);
 
 /** A {@link gatedPost} whose handler reads only the parsed form. */
 export const formPost =
