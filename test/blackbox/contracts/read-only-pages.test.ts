@@ -129,6 +129,10 @@ describeWithEnv(
         { contains: ["Ann Lee"], path: "/admin/attendees" },
         { contains: ["Ann Lee"], path: `/admin/attendees/${s.attendeeId}` },
         {
+          contains: ["Stock needed", "Big Show", "No stock needed."],
+          path: `/admin/attendees/${s.attendeeId}/stock`,
+        },
+        {
           contains: ["Shows", "Evening Shows"],
           path: "/admin/categories",
         },

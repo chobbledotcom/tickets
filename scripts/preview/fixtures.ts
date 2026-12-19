@@ -476,5 +476,12 @@ export const PREVIEW_STOCK_ACCESSORIES = [
     quantityRequired: 11,
     requiredInKit: true,
   },
+  {
+    accessorySku: "MIC-CLIP",
+    packedInsideParent: false,
+    parentSku: "MIC-01",
+    quantityRequired: 1,
+    requiredInKit: true,
+  },
 ] as const satisfies readonly PreviewStockAccessory[];
 /* jscpd:ignore-end */

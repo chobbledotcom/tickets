@@ -4,6 +4,7 @@ import { identity, mapBy, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { configureSite, type SitePlan } from "#scripts/preview/configure.ts";
 import {
+  PREVIEW_ATTENDEES,
   PREVIEW_CATEGORIES,
   PREVIEW_GROUP,
   PREVIEW_HOLDS,
@@ -33,10 +34,16 @@ import { codeOf, depthOf, inTreeOrder } from "#shared/stock/hierarchy.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { expectJson } from "#test/blackbox/api.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
-import { listRows } from "#test/blackbox/record-pages.ts";
+import { listRows, recordRows } from "#test/blackbox/record-pages.ts";
 import { seedLines } from "#test/scripts/preview/seed-lines.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { createTestDb, describeWithEnv, resetDb } from "#test-utils/db.ts";
+import {
+  cellText,
+  findLinkByText,
+  pageRegion,
+  pageText,
+} from "#test-utils/test-browser/parsing.ts";
 
 const ORIGIN = "http://localhost";
 
@@ -255,6 +262,28 @@ describeWithEnv(
       expectIncludesAll(unlinkedListingStock.html, [
         t("stock.listing_stock.none"),
         t("stock.listing_stock.attach"),
+      ]);
+
+      const customers = await owner.get("/admin/attendees");
+      const customer = requireValue(
+        findLinkByText(customers, PREVIEW_ATTENDEES[0].name),
+        "Missing preview customer link",
+      );
+      const stockPath = `${customer.href}/stock`;
+      expect((await owner.get(customer.href)).html).toContain(
+        `href="${stockPath}"`,
+      );
+      const stock = await owner.get(stockPath);
+      const booking = pageRegion(stock, "section[data-booking-id]", "Booking");
+      expect(pageText(booking)).toContain(PREVIEW_LISTING.name);
+      const needed = recordRows(booking).map(({ cells }) =>
+        cells.map(cellText),
+      );
+      expect(needed.toSorted()).toEqual([
+        ["Microphone Clips", "MIC-CLIP", "1"],
+        ["PA Speaker", "PA-01", "1"],
+        ["Stage Microphone", "MIC-01", "1"],
+        ["XLR Cable Pack", "CBL-XLR", "13"],
       ]);
 
       const [linked, unlinked] = serviceExamples(2);

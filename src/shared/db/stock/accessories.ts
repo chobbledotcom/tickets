@@ -111,9 +111,9 @@ export const kitItemChoicesQuery = () =>
     .pick(...STOCK_MEASURE_COLUMNS);
 
 /** The roots and every item that their kits reach in one direction. */
-const kitIds = (
+export const kitIds = (
   roots: number | ValuesStatement<number>,
-  direction: "parents" | "accessories",
+  direction: "parents" | "accessories" | "required",
 ) => {
   const parent = sql`link.parent_item_id`;
   const accessory = sql`link.accessory_item_id`;
@@ -123,6 +123,7 @@ const kitIds = (
     UNION
     SELECT ${up ? parent : accessory} FROM stock_item_accessories AS link
     JOIN kit ON ${up ? accessory : parent} = kit.id
+    ${direction === "required" ? sql`WHERE link.required_in_kit = 1` : sql``}
   ) SELECT id FROM kit`;
 };
 
