@@ -3,12 +3,10 @@
  */
 
 import { loadStockLabelsForParams } from "#db/stock/labels.ts";
-import {
-  defineAdminRoutes,
-  destinationRoutes,
-} from "#routes/admin/route-tables.ts";
+import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";
-import { pageGuardAt } from "#routes/route-gates.ts";
+import { guardedDestinationRoutes } from "#routes/route-gates.ts";
+import { getSearchParams } from "#routes/url.ts";
 import {
   DEFAULT_LABEL_PRESET,
   STOCK_LABEL_PRESETS,
@@ -25,34 +23,34 @@ const EMPTY_SHEET: StockLabelPage = {
   total: 0,
 };
 
-const handleStockLabelsGet = (request: Request): Promise<Response> =>
-  pageGuardAt("stockLabels")(request, async (session) => {
-    const params = new URL(request.url).searchParams;
-    const loaded = await loadStockLabelsForParams(params);
-    if (!loaded.ok) {
-      return htmlResponse(
-        stockLabelSheetPage({
-          fault: loaded.error,
-          params,
-          session,
-          sheet: EMPTY_SHEET,
+export const adminHandlers = defineAdminRoutes(
+  guardedDestinationRoutes({
+    stockLabels: {
+      get: ({ responsePage }) =>
+        responsePage(async (session, request) => {
+          const params = getSearchParams(request);
+          const loaded = await loadStockLabelsForParams(params);
+          if (!loaded.ok) {
+            return htmlResponse(
+              stockLabelSheetPage({
+                fault: loaded.error,
+                params,
+                session,
+                sheet: EMPTY_SHEET,
+              }),
+              400,
+            );
+          }
+          if (loaded.value === null) return notFoundResponse();
+          return htmlResponse(
+            stockLabelSheetPage({
+              fault: null,
+              params,
+              session,
+              sheet: loaded.value,
+            }),
+          );
         }),
-        400,
-      );
-    }
-    if (loaded.value === null) return notFoundResponse();
-    return htmlResponse(
-      stockLabelSheetPage({
-        fault: null,
-        params,
-        session,
-        sheet: loaded.value,
-      }),
-    );
-  });
-
-export const adminHandlers = defineAdminRoutes({
-  ...destinationRoutes({
-    stockLabels: { get: handleStockLabelsGet },
+    },
   }),
-});
+);

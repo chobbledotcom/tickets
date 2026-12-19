@@ -33,7 +33,6 @@ import {
 import { adminPageAudience } from "#shared/admin-surface.ts";
 import type { Flash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { SCANNER_CSRF_MAX_AGE_S } from "#shared/limits.ts";
 import type { RequestRoute, ResponseHandler } from "#shared/response-steps.ts";
 import { featureOffResponse } from "#shared/rest/resource-feature.ts";
 import { siteFeatures } from "#shared/site-features.ts";
@@ -41,7 +40,6 @@ import {
   type AdminLevel,
   type AdminSession,
   CONTENT_ADMIN_LEVELS,
-  DOOR_ADMIN_LEVELS,
   isStaffRole,
 } from "#types";
 
@@ -105,21 +103,7 @@ export const CONTENT_MULTIPART: AuthPolicy<"multipart"> = {
   body: "multipart",
   roles: CONTENT_ADMIN_LEVELS,
 };
-/** Door check-in form gate: staff + the door-only `scanner`. */
-export const DOOR_FORM: AuthPolicy<"form"> = {
-  body: "form",
-  roles: DOOR_ADMIN_LEVELS,
-};
 /* jscpd:ignore-end */
-/**
- * Scanner check-in API: cookie-authenticated JSON with a CSRF max-age matching
- * the session lifetime. Door roles only.
- */
-export const SCANNER_JSON: AuthPolicy<"json"> = {
-  body: "json",
-  csrfMaxAge: SCANNER_CSRF_MAX_AGE_S,
-  roles: DOOR_ADMIN_LEVELS,
-};
 
 /** Get the current cookie session, or the channel's not-authenticated failure. */
 const cookieSessionOrFailure = async (
@@ -232,10 +216,13 @@ export const recordPageGuardFor = (
 ): SessionGuard<AuthSession> => requireRolesOr(audience, route.features);
 
 const destinationPolicy =
-  <T extends "form" | "multipart">(body: T) =>
-  (route: AdminDestinationDef): AuthPolicy<T> => ({
+  <T extends BodyMode>(body: T) =>
+  (route: AdminDestinationDef, csrfMaxAge?: number): AuthPolicy<T> => ({
     body,
-    ...(route.features === undefined ? {} : { features: route.features }),
+    ...(csrfMaxAge === undefined ? {} : { csrfMaxAge }),
+    ...(route.features === undefined
+      ? {}
+      : { features: route.features as readonly PolicyFeatureByMode[T][] }),
     roles: route.audience,
   });
 
@@ -246,6 +233,9 @@ export const formPolicyFor = destinationPolicy("form");
  *  declares. */
 export const multipartPolicyFor = destinationPolicy("multipart");
 
+/** A JSON route's policy, admitting the roles and feature its route declares. */
+export const jsonPolicyFor = destinationPolicy("json");
+
 /** A gate a route runs before its handler. */
 export type Guard<TArgs extends unknown[]> = (
   request: Request,
@@ -255,13 +245,14 @@ export type Guard<TArgs extends unknown[]> = (
 /** Session guard: require auth and call handler with session. */
 export type SessionGuard<TSession> = Guard<[TSession]>;
 
-/** Turn a form auth policy into a route gate that yields its session and form. */
+/** Turn a form or multipart auth policy into a route gate that yields its
+ *  session and parsed body. */
 export const formGuard =
-  (
-    policy: AuthPolicy<"form">,
-  ): Guard<[session: AuthSession, form: FormParams]> =>
+  <T extends "form" | "multipart">(
+    policy: AuthPolicy<T>,
+  ): Guard<[session: AuthSession, body: ParsedBody<T>]> =>
   (request, handler) =>
-    withAuth(request, policy, (session, form) => handler(session, form));
+    withAuth(request, policy, (session, body) => handler(session, body));
 
 /** Factory for authenticated GET routes whose builder returns a Response. */
 export const authResponsePage =

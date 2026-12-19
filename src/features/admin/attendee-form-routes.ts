@@ -57,10 +57,10 @@ import {
   emptySelectedQuestionAnswers,
   loadQuestionsForExisting,
 } from "#routes/admin/attendee-questions.ts";
-import { type AuthSession, withAuth } from "#routes/auth.ts";
+import { type AuthPolicy, type AuthSession, withAuth } from "#routes/auth.ts";
 import { applyFlash } from "#routes/csrf.ts";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";
-import { formPolicyAt, pageGuardRun } from "#routes/route-gates.ts";
+import { pageGuardRun } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { getSearchParam } from "#routes/url.ts";
 import {
@@ -268,9 +268,13 @@ const submitEdit = async (
 
 /** Common submit handler for create + edit. `attendeeId` is null in create. */
 const handleSubmit =
-  (mode: "create" | "edit", attendeeId: number | null) =>
+  (
+    mode: "create" | "edit",
+    attendeeId: number | null,
+    policy: AuthPolicy<"form">,
+  ) =>
   (request: Request): Promise<Response> =>
-    withAuth(request, formPolicyAt("/admin/attendees/new"), (session, form) =>
+    withAuth(request, policy, (session, form) =>
       handleSubmitInner(mode, attendeeId, session, form),
     );
 
@@ -395,10 +399,15 @@ const handleSubmitInner = async (
 // ---------------------------------------------------------------------------
 
 /** Handle POST /admin/attendees/new — create a new attendee. */
-export const handleAttendeeNewPost: TypedRouteHandler<"POST /admin/attendees/new"> =
-  handleSubmit("create", null);
+export const createAttendeePost = (
+  policy: AuthPolicy<"form">,
+): TypedRouteHandler<"POST /admin/attendees/new"> =>
+  handleSubmit("create", null, policy);
 
 /** Handle POST /admin/attendees/:attendeeId — update an existing attendee. */
-export const handleAttendeeEditPost: TypedRouteHandler<
-  "POST /admin/attendees/:attendeeId"
-> = (request, { attendeeId }) => handleSubmit("edit", attendeeId)(request);
+export const editAttendeePost =
+  (
+    policy: AuthPolicy<"form">,
+  ): TypedRouteHandler<"POST /admin/attendees/:attendeeId"> =>
+  (request, { attendeeId }) =>
+    handleSubmit("edit", attendeeId, policy)(request);

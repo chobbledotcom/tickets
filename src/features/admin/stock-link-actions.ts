@@ -6,9 +6,9 @@
 import { records } from "#db/record-table.ts";
 import { attachStockItemListing } from "#db/stock/item-listings.ts";
 import { t } from "#i18n";
+import type { AuthSession, Guard } from "#routes/auth.ts";
 import { createIdEntityHandler } from "#routes/entity.ts";
 import { redirect } from "#routes/response.ts";
-import { formGuardAt } from "#routes/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { stockItemListingRefusals } from "#shared/records/stock-items.ts";
@@ -64,22 +64,24 @@ export const runLinkAttachForm = async <Input, Failure extends string>(spec: {
 const readStockItemLinkForm = readLinkTargetForm("stockItemId", "item_missing");
 
 /** Attach a stock item to a listing from the listing's Stock tab. */
-export const listingStockAttach = createIdEntityHandler(records.listings.find)(
-  formGuardAt("listingStock"),
-)((listing, _session, form) =>
-  runLinkAttachForm({
-    attach: ({ id, quantityRequired }) =>
-      attachStockItemListing(id, listing.id, quantityRequired),
-    form,
-    read: readStockItemLinkForm,
-    refusals: {
-      message: (error) =>
-        error === "notFound"
-          ? t(LINK_FORM_ERRORS.item_missing)
-          : stockItemListingRefusals.message(error),
-      notFound: "listing_missing",
-    },
-    returnPath: adminPath("listingStock", { id: listing.id }),
-    successKey: "stock.listing_stock.attached",
-  }),
-);
+export const listingStockAttach = (
+  formGuard: Guard<[session: AuthSession, form: FormParams]>,
+) =>
+  createIdEntityHandler(records.listings.find)(formGuard)(
+    (listing, _session, form) =>
+      runLinkAttachForm({
+        attach: ({ id, quantityRequired }) =>
+          attachStockItemListing(id, listing.id, quantityRequired),
+        form,
+        read: readStockItemLinkForm,
+        refusals: {
+          message: (error) =>
+            error === "notFound"
+              ? t(LINK_FORM_ERRORS.item_missing)
+              : stockItemListingRefusals.message(error),
+          notFound: "listing_missing",
+        },
+        returnPath: adminPath("listingStock", { id: listing.id }),
+        successKey: "stock.listing_stock.attached",
+      }),
+  );
