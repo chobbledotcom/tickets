@@ -78,9 +78,7 @@ const resetRoute = createFormRoute({
 });
 
 /** Handle POST /demo/reset - reset the database */
-const handleDemoResetPost = demoResetRoute((request) =>
-  resetRoute(request, {}),
-);
+const handleDemoResetPost = demoResetRoute(resetRoute);
 
 /** Demo reset routes */
 export const demoResetRoutes = defineRoutes({

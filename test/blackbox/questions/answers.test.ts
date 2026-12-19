@@ -223,6 +223,8 @@ describeWithEnv("blackbox > admin question answers", { db: true }, () => {
     ]);
     expect(boxText(afterLink, "timesSelected")).toBe("15");
     expect(afterLink).not.toContain('<input checked name="active"');
+    const sibling = await app.get(`${detailUrl}/answers/${small.id}/edit`);
+    expect(sibling.html).toContain('<option selected value="">');
     expect((await app.get(detailUrl)).html).toContain(
       '<td class="col-quantity">15</td>',
     );

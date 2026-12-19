@@ -4,6 +4,7 @@ import { describe, it } from "@std/testing/bdd";
 import { setAdminFeatureEnabled } from "#db/admin-features.ts";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
+import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import {
   expectIncludesAll,
@@ -192,18 +193,28 @@ describeWithEnv(
         });
       });
 
-      it("skips Botpoison verification when form validation fails", async () => {
-        await activateContactForm();
-        await withContactFetch({ botpoisonOk: true }, async (mock) => {
-          const response = await postContactForm({
-            _botpoison: "solved",
-            email: "not-an-email",
-            message: "Hello!",
+      for (const [email, message, error] of [
+        ["not-an-email", "Hello!", "valid email address"],
+        [
+          "visitor@example.com",
+          "x".repeat(MAX_TEXTAREA_LENGTH + 1),
+          "characters or fewer",
+        ],
+      ] as const) {
+        it(`skips Botpoison and delivery on refusal: ${error}`, async () => {
+          await activateContactForm();
+          await withContactFetch({ botpoisonOk: true }, async (mock) => {
+            const response = await postContactForm({
+              _botpoison: "solved",
+              email,
+              message,
+            });
+            expectRedirect(response, "/contact");
+            expectFlash(response, expect.stringContaining(error), false);
+            expect(mock.calls).toEqual([]);
           });
-          expectRedirect(response, "/contact");
-          expect(mock.calls.length).toBe(0);
         });
-      });
+      }
 
       it("redirects to login when the public site is disabled", async () => {
         await activateContactForm();

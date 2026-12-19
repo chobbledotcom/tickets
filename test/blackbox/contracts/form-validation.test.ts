@@ -1,8 +1,4 @@
-/**
- * Declarative form-route contract: every migrated authed and public form route
- * rejects invalid POST payloads through its declared schema and redirects to
- * its declared error target with a flash message.
- */
+/** Form refusals that redirect with a flash or show the error directly. */
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
@@ -170,20 +166,19 @@ describeWithEnv("declarative form route contracts", { db: true }, () => {
       "error",
     );
 
-    const unsubBadCsrf = await visitor.postRaw("/unsubscribe", {
+    const unsubBadCsrf = await createApp(inProcess).postRaw("/unsubscribe", {
       action: "unsubscribe",
       csrfToken: "bad-token",
       email: "hash1",
     });
-    expect(unsubBadCsrf.status).toBe(302);
-    expect(parseFlashCookie(unsubBadCsrf)).toEqual({
-      error: "Invalid or expired form. Please try again.",
-      formToken: undefined,
-      info: undefined,
-      result: undefined,
-      success: undefined,
-    });
-    await followTo(visitor, unsubBadCsrf, "/unsubscribe", "Invalid", "error");
+    expect(unsubBadCsrf.status).toBe(403);
+    expect(unsubBadCsrf.html).toContain(
+      "Invalid or expired form. Please try again.",
+    );
+    expect(unsubBadCsrf.html).not.toContain("hash1");
+    expect(unsubBadCsrf.headers.getSetCookie().join("")).not.toContain(
+      "flash_",
+    );
     // Reopening the recipient link proves the invalid CSRF left them subscribed.
     const stillSubscribed = await visitor.get("/unsubscribe?email=hash1");
     expect(stillSubscribed.html).toContain('value="unsubscribe"');

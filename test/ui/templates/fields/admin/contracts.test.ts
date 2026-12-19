@@ -6,7 +6,6 @@ import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { storedListingFields } from "#shared/listing-fields.ts";
 import { getAddAttendeeFields } from "#templates/fields/add-attendee.ts";
 import {
-  getBuiltSiteForm,
   getChangePasswordForm,
   getInviteUserForm,
   getLoginForm,
@@ -16,11 +15,7 @@ import {
   squareAccessTokenFields,
   sumupFields,
 } from "#templates/fields/admin.ts";
-import {
-  validateHttpsDomainUrl,
-  validateUpdateTier,
-  validateUsername,
-} from "#templates/fields/validators.ts";
+import { validateUsername } from "#templates/fields/validators.ts";
 import { byName, hasField } from "#test-utils/fields.ts";
 import { expectInvalid } from "#test-utils/validation.ts";
 import { AdminLevelSchema } from "#types";
@@ -69,23 +64,6 @@ describe("fields contracts", () => {
         { label: "1 day", value: "1" },
         { label: "3 days", value: "3" },
       ]);
-    });
-  });
-
-  describe("getBuiltSiteForm", () => {
-    it("requires name and HTTPS domain URL and validates update channels", () => {
-      const fields = getBuiltSiteForm().fields;
-      expect(byName(fields, "name").required).toBe(true);
-      const siteUrl = byName(fields, "siteUrl");
-      expect(siteUrl.required).toBe(true);
-      expect(siteUrl.validate).toBe(validateHttpsDomainUrl);
-      const updates = byName(fields, "updates");
-      expect((updates.options ?? []).map((o) => o.value)).toEqual([
-        "release",
-        "beta",
-        "alpha",
-      ]);
-      expect(updates.validate).toBe(validateUpdateTier);
     });
   });
 

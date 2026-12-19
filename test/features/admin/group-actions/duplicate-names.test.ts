@@ -9,10 +9,7 @@ import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
-/** POST a duplicate that must be rejected on name uniqueness: assert it
- * redirects back to the form with the cause-specific refusal, and creates no
- * new group or listing rows (a regression that wrote an orphan before
- * rejecting would pass a group-count-only check). */
+/** Check both counts. A group count alone misses a stray listing. */
 const expectDuplicateRejected = async (
   groupId: number,
   body: Record<string, string>,
@@ -49,6 +46,20 @@ describeWithEnv(
   "Group actions — duplicate name invariant",
   { db: true },
   () => {
+    it("names the source of a blank name and refuses the whole copy", async () => {
+      const group = await createTestGroup({ name: "Empty Clone Source" });
+      await createTestListing({ groupId: group.id, name: "A Summer Show" });
+      await createTestListing({ groupId: group.id, name: "Summer" });
+
+      for (const nameReplace of ["", "   "]) {
+        await expectDuplicateRejected(
+          group.id,
+          duplicateForm({ nameFind: "Summer", nameReplace }),
+          'The copy of "Summer" would have a blank name. Change "Find in listing names" or "Replace with".',
+        );
+      }
+    });
+
     it("rejects a new group name already used by another entity", async () => {
       // Sits beside the Cucumber story `catalogue.copy-a-group-of-listings`
       // (case `catalogue.copy-refuses-a-clashing-name`), which proves the

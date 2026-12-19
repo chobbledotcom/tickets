@@ -36,12 +36,17 @@ const isSensitiveField = (field: Field): boolean =>
 export const stripSensitiveSavedFields = (fields: readonly Field[]): void => {
   const saved = getSavedFormData();
   if (!saved) return;
-  const sensitive = new Set(
-    fields.filter(isSensitiveField).map((field) => field.name),
-  );
-  setSavedFormData(
-    new FormParams([...saved.entries()].filter(([key]) => !sensitive.has(key))),
-  );
+  if (
+    !fields.some((field) => isSensitiveField(field) && saved.has(field.name))
+  ) {
+    return;
+  }
+  // Validation still needs the original values, including repeated keys.
+  const searchParams = new FormParams(saved);
+  for (const field of fields) {
+    if (isSensitiveField(field)) searchParams.delete(field.name);
+  }
+  setSavedFormData(searchParams);
 };
 
 export const getSavedFormData = (): FormParams | null =>

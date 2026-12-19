@@ -26,7 +26,12 @@ import {
   type TestBooking,
 } from "#test-utils/db-helpers/subscriptions.ts";
 import { withMocks } from "#test-utils/mocks.ts";
-import { adminFormPost } from "#test-utils/session.ts";
+import {
+  adminFormPost,
+  createTestEditorSession,
+  createTestManagerSession,
+  postFormAs,
+} from "#test-utils/session.ts";
 import {
   stripePaidInvoice,
   stripeSubscription,
@@ -123,6 +128,27 @@ describeWithEnv("server (cancel a subscription)", { db: true }, () => {
       expect(await wasActivityLogged("Subscription sub_ada cancelled")).toBe(
         true,
       );
+    });
+  }
+
+  const staffCookies = {
+    editor: async () => (await createTestEditorSession()).cookie,
+    manager: createTestManagerSession,
+  };
+
+  for (const [role, cookieOf] of Object.entries(staffCookies)) {
+    it(`refuses cancellation by the ${role} without contacting Stripe`, async () => {
+      const ada = await subscribe("Ada", MONTHLY);
+      const path = await cancelPath(ada);
+      const cookie = await cookieOf();
+      await withStripe({ cancel: found("canceled") }, async (mocks) => {
+        const response = await postFormAs(path, cookie);
+        expect(response.status).toBe(403);
+        expect(mocks.cancel.calls).toEqual([]);
+        expect(mocks.read.calls).toEqual([]);
+        expect(mocks.invoices.calls).toEqual([]);
+      });
+      expect(await statusOf(ada)).toBe("trialing");
     });
   }
 

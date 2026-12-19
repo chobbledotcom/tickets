@@ -1,8 +1,8 @@
 // effects: pure
 import { isMaskSentinel } from "#db/settings/mask.ts";
+import { t } from "#i18n";
 import type { FormParams } from "#shared/form-data.ts";
 import {
-  emailFormatError,
   invalidFieldMessage,
   minLengthError,
   outOfRangeError,
@@ -30,6 +30,7 @@ import {
   parseEach,
   type Result,
 } from "#shared/result.ts";
+import { parseEmail } from "#shared/validation/email.ts";
 
 export type ValidationResult<T = FieldValues> =
   | { valid: true; values: T }
@@ -40,7 +41,7 @@ type ValidatedFieldValue = string | number | boolean | SecretFieldResult | null;
 const isStrictChoiceField = (
   field: Field,
 ): field is ChoiceField<"select" | "radio"> =>
-  field.type === "radio" || (field.type === "select" && !field.allowUnknown);
+  field.type === "radio" || (field.type === "select" && !field.parse);
 
 const parseFieldValue = (
   field: Field,
@@ -110,8 +111,6 @@ const validateFieldText = (field: Field, value: string): string | null => {
   }
   const short = minLengthError(field, value);
   if (short !== null) return short;
-  const badEmail = emailFormatError(field, value);
-  if (badEmail !== null) return badEmail;
   return tooLongErrorOrNull(cappedBoxText(field, value));
 };
 
@@ -144,14 +143,23 @@ const validateSingleField = (
   const collected = collectFieldValue(form, field);
   if (typeof collected !== "string") return collected;
 
-  const trimmed = collected;
-  if (field.required && !trimmed) return requiredFieldError(field);
+  if (field.required && !collected) return requiredFieldError(field);
 
-  const textError = validateFieldText(field, trimmed);
+  const textError = validateFieldText(field, collected);
   if (textError !== null) return errorResult(textError);
+  return parseCheckedField(field, collected);
+};
 
-  const value = parseFieldValue(field, trimmed);
-  if (trimmed && isUnusableParsedValue(value)) {
+const parseCheckedField = (
+  field: Field,
+  submitted: string,
+): Result<ValidatedFieldValue> => {
+  const text =
+    field.type === "email" && submitted ? parseEmail(submitted) : submitted;
+  if (text === null) return errorResult(t("fields.validation.email"));
+
+  const value = parseFieldValue(field, text);
+  if (text && isUnusableParsedValue(value)) {
     return invalidFieldError(field);
   }
   if (typeof value === "number") {

@@ -2,14 +2,12 @@
  * Email provider configuration and single-message delivery.
  */
 
-import * as v from "valibot";
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { withPromotionFooter } from "#shared/email/footer.ts";
 import {
-  EMAIL_PROVIDER_LABELS,
   type EmailProvider,
-  VALID_EMAIL_PROVIDERS,
+  isEmailProvider,
 } from "#shared/email-providers.ts";
 import { getEnv } from "#shared/env.ts";
 import { errorMessage } from "#shared/error-message.ts";
@@ -21,7 +19,6 @@ import {
   parseEmail,
   type ValidEmail,
 } from "#shared/validation/email.ts";
-import { guardFor } from "#shared/validation/guard.ts";
 import type { WebhookAttendee, WebhookListing } from "#shared/webhook.ts";
 import type { Attendee, ListingWithCount } from "#types";
 
@@ -242,12 +239,6 @@ const PROVIDERS = {
     }),
   ),
 } as const satisfies Record<EmailProvider, ProviderRequest>;
-
-const EmailProviderSchema = v.picklist(VALID_EMAIL_PROVIDERS);
-
-export { EMAIL_PROVIDER_LABELS, type EmailProvider, VALID_EMAIL_PROVIDERS };
-
-export const isEmailProvider = guardFor(EmailProviderSchema);
 
 const postBody = (
   url: string,

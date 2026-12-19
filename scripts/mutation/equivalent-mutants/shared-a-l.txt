@@ -50,9 +50,7 @@ src/shared/db/admin-features.ts::usageJsonEntry~104o1bm  ?? → || audited:0l8xx
 # savedFormValue: form?.getString(name) is string|undefined; the only falsy
 # non-null string is "" which equals the "" fallback, so ?? and || agree.
 
-# getSavedFormData: the store slot is undefined outside a request and the
-# fallback is null, so only undefined reaches the fallback either way.
-src/shared/forms/saved-data.ts::getSavedFormData~0y6c9q6  ?? → || audited:052g9oi
+src/shared/forms/saved-data.ts::getSavedFormData~0y6c9q6  ?? → || audited:1ef7l0y # The saved form is an object or absent. An object is always truthy.
 
 # getSavedFieldValue: readSubmittedFieldValue answers string|null; the only
 # nullish value is null, and "" already equals the "" fallback, so ?? and || agree.
@@ -74,8 +72,8 @@ src/shared/listing-templates.ts::inferTemplate~1l4j8xo  ?? → || audited:09e7b6
 # replacement string feeds never matches here, so the replacement's own
 # content is unobservable in this test environment. Same class as
 # src/shared/images/codecs.ts's edge-only codec init below.
-src/shared/bulk-replace.ts::formatIsoForPreview~1q55zua  $1 00: → "" audited:1y935ox # this runtime's ICU never renders local midnight as "24:00", so the regex this feeds never matches
-src/shared/bulk-replace.ts::formatIsoForPreview~1q55zua  $1 00: → "$1 00: mutated" audited:1y935ox # same as above
+src/shared/bulk-replace.ts::formatIsoForPreview~1q55zua  $1 00: → "" audited:1tkyk4a # this runtime's ICU never renders local midnight as "24:00", so the regex this feeds never matches
+src/shared/bulk-replace.ts::formatIsoForPreview~1q55zua  $1 00: → "$1 00: mutated" audited:1tkyk4a # same as above
 
 # childHasDateOrStockForDays' `days ?? 1` fallback: normalizeDurationDays
 # (called downstream in isBookingRangeValid) clamps any non-finite or
@@ -185,8 +183,8 @@ src/shared/crypto/hashing.ts::verifyPassword.iterations~10pid9h  10 → 0 audite
 # attendee-failures.ts: refusedOrderItem picks its fallback with .find over an
 # array of order items — objects, always truthy — so ?? and || agree.
 src/shared/attendee-failures.ts::refusedOrderItem.named~1wyyjdl  ?? → || audited:1ubot7z # find over item objects → undefined|truthy; never falsy-non-null
-src/shared/email.ts::getEmailConfig.fromAddress~0agyu29  → "mutated" audited:1kyumr5 # only reached when both stored addresses are falsy, and parseEmail("mutated") === parseEmail("") === null
-src/shared/email.ts::getHostEmailConfigFromEnv.fromAddress~1alw5li  → "mutated" audited:1c15j2l # only reached when the env var is unset, and parseEmail("mutated") === parseEmail("") === null
+src/shared/email.ts::getEmailConfig.fromAddress~0agyu29  → "mutated" audited:0to15pq # only reached when both stored addresses are falsy, and parseEmail("mutated") === parseEmail("") === null
+src/shared/email.ts::getHostEmailConfigFromEnv.fromAddress~1alw5li  → "mutated" audited:0to15pq # only reached when the env var is unset, and parseEmail("mutated") === parseEmail("") === null
 src/shared/email-renderer.ts::buildTemplateData.displays~00l98s9  ?? → || audited:1ehnxti # A Map is truthy even when empty. Only undefined selects the default.
 src/shared/email-renderer.ts::collapsedPackageEntry.attendee.date~1xxdsvp  ?? → || audited:1ehnxti # A stored YYYY-MM-DD date is non-empty. Only an absent date selects the null fallback.
 

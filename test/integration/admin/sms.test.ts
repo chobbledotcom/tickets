@@ -6,9 +6,9 @@
  * replace the compose form, sending a text and being told, the history, and
  * the refusals a real send can reach.
  *
- * These own what a browser cannot reach: a target that does not exist, malformed
- * GET target ids, the gateway id recorded so an inbound reply can find its way
- * back, and the contact-history write failing after the text has already gone.
+ * These tests cover malformed targets, oversized messages, and the gateway id
+ * that links an inbound reply to its recipient. They also cover a failure to
+ * record contact history after the gateway accepts the text.
  */
 
 import { assert, assertStringIncludes } from "@std/assert";
@@ -83,13 +83,13 @@ describeWithEnv("admin sms", { db: true }, () => {
     assert(!html.includes("Send a text message"));
   });
 
-  it("POST records the gateway id against the attendee", async () => {
+  it("POST records the gateway id for a 1000-character message", async () => {
     // The webhook that reports delivery or carries a reply knows only the
     // gateway's own id, so this row is the only way back to the person.
     await configureGateway();
     const { attendee, form } = await setup();
     using _fetch = stubFetch(new Response('{"id":"msg-9"}'));
-    await adminFormPost("/admin/sms", { ...form, message: "Hello Jane" });
+    await adminFormPost("/admin/sms", { ...form, message: "x".repeat(1000) });
 
     const row = await getSmsMessageByProviderId("msg-9");
     expect(row).not.toBeNull();
@@ -136,25 +136,56 @@ describeWithEnv("admin sms", { db: true }, () => {
     await expectNothingSent(attendee.id);
   });
 
-  it("POST redirects back to the target compose page on an invalid message", async () => {
+  it("POST refuses a malformed target before it contacts the gateway", async () => {
     await configureGateway();
     const { attendee, form } = await setup();
+    using gateway = stubFetch(new Response('{"id":"msg-9"}'));
     const { response } = await adminFormPost("/admin/sms", {
       ...form,
-      message: "   ",
+      listing: `${form.listing}x`,
+      message: "Hi",
     });
-    expect(response.headers.get("location")).toContain(
-      `/admin/sms?listing=${form.listing}&attendee=${form.attendee}`,
-    );
-    expectErrorFlash(response, "Message cannot be empty");
+    expectErrorFlash(response, "Invalid SMS target");
+    expect(gateway.calls).toHaveLength(0);
     await expectNothingSent(attendee.id);
   });
 
-  it("POST refuses when the attendee has no phone number", async () => {
+  for (const [reason, message, error] of [
+    ["a blank message", "   ", "Message cannot be empty"],
+    [
+      "a 1001-character message",
+      "x".repeat(1001),
+      "Message must be 1000 characters or fewer",
+    ],
+  ] as const) {
+    it(`POST returns to the recipient without a send for ${reason}`, async () => {
+      await configureGateway();
+      const { attendee, form } = await setup();
+      using gateway = stubFetch(new Response('{"id":"msg-9"}'));
+      const { response } = await adminFormPost("/admin/sms", {
+        ...form,
+        message,
+      });
+      expect(response.headers.get("location")).toContain(
+        `/admin/sms?listing=${form.listing}&attendee=${form.attendee}`,
+      );
+      expectErrorFlash(response, error);
+      expect(gateway.calls).toHaveLength(0);
+      await expectNothingSent(attendee.id);
+    });
+  }
+
+  it("POST reports a missing phone number before it checks the message", async () => {
     await configureGateway();
     const { attendee, form } = await setup("");
-    await adminFormPost("/admin/sms", { ...form, message: "Hi" });
-    await expectNothingSent(attendee.id);
+    for (const message of ["Hi", "   "]) {
+      const { response } = await adminFormPost("/admin/sms", {
+        ...form,
+        message,
+      });
+      expectErrorFlash(response, "Customer has no phone number on file");
+      await expectNothingSent(attendee.id);
+    }
   });
 
   it("POST 404s for an unknown attendee even with a blank message", async () => {
@@ -172,10 +203,7 @@ describeWithEnv("admin sms", { db: true }, () => {
       ...form,
       message: "   ",
     });
-    expect(response.status).toBe(302);
-    expect(response.headers.get("set-cookie") ?? "").toContain(
-      "not%20configured",
-    );
+    expectErrorFlash(response, "SMS gateway is not configured");
     await expectNothingSent(attendee.id);
   });
 });

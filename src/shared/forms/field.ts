@@ -77,7 +77,6 @@ interface FieldBase<
   TSection extends string,
 > {
   accept?: never;
-  allowUnknown?: never;
   autocomplete?: string;
   autofocus?: boolean;
   /** Trusted template HTML rendered immediately before the field's label. */
@@ -181,9 +180,8 @@ export type ChoiceField<
       TName,
       TSection,
       {
-        allowUnknown?: TType extends "select" ? true : never;
         options: ChoiceOptions<TValue>;
-        parse?: never;
+        parse?: TType extends "select" ? (value: string) => TValue : never;
       }
     >
   : never;

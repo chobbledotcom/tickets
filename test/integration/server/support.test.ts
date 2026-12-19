@@ -13,6 +13,8 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
+import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
+import { expectErrorFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { installRecordingFetch } from "#test-utils/mocks.ts";
@@ -57,6 +59,20 @@ describeWithEnv(
             message: "Please help me",
           });
           expect(mock.emailCall()?.body?.reply_to).toBe("owner@example.com");
+        } finally {
+          mock.restore();
+        }
+      });
+
+      it("refuses an oversized message before delivery to the host", async () => {
+        await configureEmail();
+        const mock = installSupportFetch();
+        try {
+          const { response } = await adminFormPost("/admin/support", {
+            message: "x".repeat(MAX_TEXTAREA_LENGTH + 1),
+          });
+          expectErrorFlash(response, "characters or fewer");
+          expect(mock.calls).toEqual([]);
         } finally {
           mock.restore();
         }

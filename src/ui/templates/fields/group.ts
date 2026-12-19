@@ -5,8 +5,10 @@
  * the form order and the box texts.
  */
 
+import { mapValues } from "@std/collections/map-values";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
+import { REPLACEMENT_FIELDS } from "#shared/bulk-replace.ts";
 import { columnName } from "#shared/column-names.ts";
 import { defineFieldsForm } from "#shared/forms/definition.ts";
 import { type Field, requiredTextField } from "#shared/forms/field.ts";
@@ -117,30 +119,31 @@ const GROUP_FORM_FIELDS = [
 
 export const groupForms = sluggedFieldsForms(GROUP_FORM_FIELDS);
 
-const RAW_TEXT = { raw: true, type: "text" } as const;
-const DATE_SPEC = { type: "date", validate: validateDate } as const;
+const REPLACEMENT_RULES = {
+  date: { dateMax: "9999-12-31", type: "date", validate: validateDate },
+  text: { raw: true, type: "text" },
+} as const;
 
-const duplicateField = <
-  const TName extends string,
-  const TSpec extends typeof RAW_TEXT | typeof DATE_SPEC,
->(
-  name: TName,
-  labelKey: string,
-  spec: TSpec,
-) => ({ ...spec, label: t(labelKey), name }) as const;
-
-const getDuplicateGroupFields = () =>
-  [
-    requiredTextField(
-      "newName",
-      t("group_actions.form_new_group_name"),
-      t("group_actions.new_name_required"),
-    ),
-    duplicateField("nameFind", "group_actions.form_find_in_names", RAW_TEXT),
-    duplicateField("nameReplace", "group_actions.form_replace_with", RAW_TEXT),
-    duplicateField("dateFind", "group_actions.form_reference_date", DATE_SPEC),
-    duplicateField("dateReplace", "group_actions.form_target_date", DATE_SPEC),
+const getDuplicateGroupFields = () => {
+  const replacements = mapValues(REPLACEMENT_FIELDS, (field, name) => ({
+    ...REPLACEMENT_RULES[field.type],
+    ...("placeholder" in field ? { placeholder: t(field.placeholder) } : {}),
+    duplicate: true,
+    label: t(field.label),
+    name,
+  }));
+  return [
+    {
+      ...requiredTextField(
+        "newName",
+        t("group_actions.form_new_group_name"),
+        t("group_actions.new_name_required"),
+      ),
+      autofocus: true,
+    },
+    ...Object.values(replacements),
   ] as const satisfies readonly Field[];
+};
 
 /** Group duplication form: new group name plus optional find/replace inputs. */
 export const getDuplicateGroupForm = defineFieldsForm(getDuplicateGroupFields);

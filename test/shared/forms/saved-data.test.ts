@@ -45,11 +45,10 @@ describe("saved form data", () => {
 
   it("stripSensitiveSavedFields removes password, secret, and file entries from the saved form", async () => {
     await withRequestContext(async () => {
-      setSavedFormData(
-        new FormParams(
-          "name=Alice&passphrase=top-secret&cert=pem-data&photo=a.jpg",
-        ),
+      const original = new FormParams(
+        "name=Alice&passphrase=top-secret&cert=pem-data&photo=a.jpg&name=Bob&cert=more",
       );
+      setSavedFormData(original);
       stripSensitiveSavedFields([
         field({ label: "Name", name: "name" }),
         field({
@@ -62,10 +61,8 @@ describe("saved form data", () => {
         field({ label: "Photo", name: "photo", type: "file" }),
       ]);
       const saved = getSavedFormData();
-      expect(saved?.get("name")).toBe("Alice");
-      expect(saved?.has("passphrase")).toBe(false);
-      expect(saved?.has("cert")).toBe(false);
-      expect(saved?.has("photo")).toBe(false);
+      expect(saved?.toString()).toBe("name=Alice&name=Bob");
+      expect(original.getAll("cert")).toEqual(["pem-data", "more"]);
     });
   });
 

@@ -1,6 +1,8 @@
 // effects: pure
-/** Supported outbound email providers and their display labels. */
+import * as v from "valibot";
+import { guardFor } from "#shared/validation/guard.ts";
 
+/** Supported outbound email providers and their display labels. */
 export const EMAIL_PROVIDER_LABELS = {
   "mailgun-eu": "Mailgun (EU)",
   "mailgun-us": "Mailgun (US)",
@@ -15,3 +17,5 @@ export const VALID_EMAIL_PROVIDERS = Object.keys(EMAIL_PROVIDER_LABELS) as [
   EmailProvider,
   ...EmailProvider[],
 ];
+
+export const isEmailProvider = guardFor(v.picklist(VALID_EMAIL_PROVIDERS));

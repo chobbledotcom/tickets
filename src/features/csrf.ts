@@ -95,22 +95,11 @@ export const withCsrfForm = async (
   onInvalid: (message: string, status: number) => Response | Promise<Response>,
   handler: ResponseHandler<[form: FormParams]>,
 ): Promise<Response> => {
-  const csrf = await requireCsrfFormWithMessage(request, (message) =>
-    onInvalid(message, 403),
+  const csrf = await requireCsrfForm(request, () =>
+    onInvalid(csrfInvalidFormMessage(), 403),
   );
   return csrf.ok ? handler(csrf.form) : csrf.response;
 };
-
-/**
- * Parse a CSRF form, building the failure response from the standard
- * invalid/expired token message. The message-to-Response step stays the
- * caller's, so each surface can pick its own status and shape.
- */
-export const requireCsrfFormWithMessage = (
-  request: Request,
-  onInvalid: (message: string) => Response | Promise<Response>,
-): Promise<CsrfFormResult> =>
-  requireCsrfForm(request, () => onInvalid(csrfInvalidFormMessage()));
 
 /**
  * Record the form a redirect targeted (`?form=`) so a matching CsrfForm renders

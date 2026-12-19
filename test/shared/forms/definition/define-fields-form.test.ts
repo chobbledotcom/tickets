@@ -56,7 +56,7 @@ describe("defineFieldsForm", () => {
     if (result.valid) expect(readAge(result.values)).toBe(25);
   });
 
-  it("infers checkbox, secret, radio, and allowUnknown select values in FormValues", () => {
+  it("infers checkbox, secret, radio, and parsed select values in FormValues", () => {
     const getControlForm = defineFieldsForm(
       () =>
         [
@@ -78,10 +78,10 @@ describe("defineFieldsForm", () => {
             type: "radio",
           },
           {
-            allowUnknown: true,
             label: "Group by",
             name: "groupBy",
             options: [{ label: "Listings", value: "listings" }],
+            parse: () => "listings" as const,
             type: "select",
           },
         ] as const,
@@ -107,7 +107,7 @@ describe("defineFieldsForm", () => {
       expect(summarise(result.values)).toEqual({
         apiKeyAction: "provided",
         enabled: true,
-        groupBy: "other",
+        groupBy: "listings",
         theme: "dark",
       });
     }

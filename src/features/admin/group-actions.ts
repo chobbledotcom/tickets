@@ -203,7 +203,6 @@ const firstDuplicateNameError = async (
     entries.map(({ index, key }) => [key, index] as const).toReversed(),
   );
   for (const { index, key, name } of entries) {
-    if (!name.trim()) return t("error.name_required");
     // The length rule is re-checked for the same reason as the uniqueness
     // rule: the batch insert bypasses the validators the form and API run.
     // One over-long clone name breaks Square checkouts like any other.
@@ -253,8 +252,14 @@ const handleDuplicateGroupPost = createAuthedFormRoute({
         sourceId: listing.id,
       };
     });
-    // Reject before any write if the new group name or a clone name collides
-    // (with an existing entity or another clone) — upholding the name invariant.
+    const unnamed = cloneInputs.find(({ input }) => !input.name.trim());
+    if (unnamed) {
+      const source = requiredMapValue(storedById, unnamed.sourceId);
+      return errorRedirect(
+        formUrl,
+        t("group_actions.blank_copy_name", { name: source.name }),
+      );
+    }
     const nameError = await firstDuplicateNameError(newName, cloneInputs);
     if (nameError) return errorRedirect(formUrl, nameError);
     // The clone batch bypasses the membership validators, so refuse the whole

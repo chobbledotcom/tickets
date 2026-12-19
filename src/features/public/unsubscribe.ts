@@ -46,9 +46,14 @@ export const handleUnsubscribeGet = async (
 };
 
 /** POST /unsubscribe — toggle subscription state for the link's hash. */
-const unsubscribeRoute = createFormRoute({
+export const handleUnsubscribePost = createFormRoute({
   errorRedirect: UNSUBSCRIBE_PATH,
   form: getUnsubscribeForm,
+  onInvalidCsrf: (error, status) =>
+    publicPageResponse(
+      () => unsubscribePage({ error, hash: null, unsubscribed: false }),
+      status,
+    ),
   onValid: async ({ values: { action, email: hash } }) => {
     if (action === "resubscribe") {
       await resubscribeHash(hash);
@@ -67,6 +72,3 @@ const unsubscribeRoute = createFormRoute({
   },
   skipStash: true,
 });
-
-export const handleUnsubscribePost = (request: Request): Promise<Response> =>
-  unsubscribeRoute(request, {});

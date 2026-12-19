@@ -44,8 +44,16 @@ const wrappedKeyOf = async (username: string): Promise<string | null> => {
 };
 
 describeWithEnv("inviting a user", { db: true }, () => {
-  it("hands the owner a join link on the users page", async () => {
-    const { response } = await invite("newmanager");
+  it("leaves the username free for a valid invite after an invalid role", async () => {
+    const username = "newmanager";
+    const refused = await invite(username, "superadmin");
+    await expectFlashRedirect(
+      NEW_PATH,
+      t("error.invalid_role"),
+      false,
+    )(refused.response);
+
+    const { response } = await invite(username);
 
     const location = response.headers.get("location")!;
     expect(location.split("?")[0]).toBe(LIST_PATH);

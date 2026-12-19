@@ -16,6 +16,7 @@ export const TextField = ({
   type,
   value,
   placeholder,
+  autocomplete = "off",
   autofocus,
   required,
   duplicate,
@@ -32,6 +33,7 @@ export const TextField = ({
   type: string;
   value?: string | undefined;
   placeholder?: string | undefined;
+  autocomplete?: "email" | "off" | undefined;
   autofocus?: boolean | undefined;
   required?: boolean | undefined;
   duplicate?: boolean | undefined;
@@ -47,14 +49,14 @@ export const TextField = ({
   /** Shortest value the browser accepts (omitted for no minimum). */
   minlength?: number | undefined;
   step?: string | undefined;
-  inputmode?: "decimal" | undefined;
+  inputmode?: "decimal" | "email" | undefined;
   pattern?: string | undefined;
 }): JSX.Element => (
   <label>
     {label}
     <RequiredMark required={required} />
     <input
-      autocomplete="off"
+      autocomplete={autocomplete}
       autofocus={autofocus}
       data-duplicate-field={duplicate ? name : undefined}
       inputmode={inputmode}

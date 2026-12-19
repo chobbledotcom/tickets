@@ -1,12 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
-import {
-  EMAIL_PROVIDER_LABELS,
-  type EmailMessage,
-  sendEmail,
-  sendTestEmail,
-} from "#shared/email.ts";
+import { type EmailMessage, sendEmail, sendTestEmail } from "#shared/email.ts";
 import {
   minimalEmailMessage,
   sendWithProvider,
@@ -191,16 +186,6 @@ describe("sendEmail", () => {
     });
 
     expect(fetch.getFetchFormBody().get("h:Reply-To")).toBeNull();
-  });
-});
-
-it("email providers have display labels", () => {
-  expect(EMAIL_PROVIDER_LABELS).toEqual({
-    "mailgun-eu": "Mailgun (EU)",
-    "mailgun-us": "Mailgun (US)",
-    postmark: "Postmark",
-    resend: "Resend",
-    sendgrid: "SendGrid",
   });
 });
 

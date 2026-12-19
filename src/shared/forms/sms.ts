@@ -12,8 +12,8 @@ import { SMS_MESSAGE_MAX_LENGTH } from "#shared/sms/message-limit.ts";
 export const getSmsTargetForm = defineFieldsForm(() => {
   const message = t("sms.error.invalid_target");
   return [
-    requiredPositiveIntField("listing", message),
-    requiredPositiveIntField("attendee", message),
+    { ...requiredPositiveIntField("listing", message), id: "sms-listing" },
+    { ...requiredPositiveIntField("attendee", message), id: "sms-attendee" },
   ] as const satisfies readonly Field[];
 });
 
@@ -22,11 +22,13 @@ export const getSmsMessageForm = defineFieldsForm(
   () =>
     [
       {
+        id: "sms-message",
         label: t("sms.contact.message_label"),
         maxlength: SMS_MESSAGE_MAX_LENGTH,
         name: "message",
         required: true,
         requiredMessage: t("sms.error.message_empty"),
+        rows: 4,
         type: "textarea",
       },
     ] as const satisfies readonly Field[],

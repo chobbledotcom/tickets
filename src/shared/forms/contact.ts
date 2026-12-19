@@ -2,7 +2,6 @@
 import { t } from "#i18n";
 import { defineFieldsForm } from "#shared/forms/definition.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { parseEmail } from "#shared/validation/email.ts";
 
 const contactEmailField = () =>
   ({
@@ -10,7 +9,6 @@ const contactEmailField = () =>
     label: t("public.contact_email_label"),
     maxlength: MAX_INPUT_LENGTH,
     name: "email",
-    parse: parseEmail,
     required: true,
     requiredMessage: t("fields.validation.email"),
     type: "email",

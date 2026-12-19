@@ -188,5 +188,5 @@ export const handlePublicContactSubmit: ResponseHandler<[request: Request]> = (
   request,
 ) => {
   if (!isContactFormActive()) return notFoundResponse();
-  return requirePublicSite(() => contactSubmitRoute(request, {}));
+  return requirePublicSite(() => contactSubmitRoute(request));
 };

@@ -10,17 +10,25 @@
 import { DAY_MS } from "#shared/time-constants.ts";
 import { parseDateString } from "#shared/validation/date-string.ts";
 
-/** Inputs describing a single find/replace pass over a group's listings */
-export interface DuplicateReplacements {
-  /** Reference date (YYYY-MM-DD). Empty → no date shift. */
-  dateFind: string;
-  /** Target date (YYYY-MM-DD). Empty → no date shift. */
-  dateReplace: string;
-  /** Substring to find inside listing names (empty → no name change) */
-  nameFind: string;
-  /** Substring to substitute for `nameFind` */
-  nameReplace: string;
-}
+/** The preview reads these keys. Only the server needs the message catalog. */
+/* jscpd:ignore-start -- static data, not code */
+const NAME_FIELDS = {
+  nameFind: {
+    label: "group_actions.form_find_in_names",
+    placeholder: "group_actions.form_find_placeholder",
+    type: "text",
+  },
+  nameReplace: { label: "group_actions.form_replace_with", type: "text" },
+} as const;
+
+export const REPLACEMENT_FIELDS = {
+  ...NAME_FIELDS,
+  dateFind: { label: "group_actions.form_reference_date", type: "date" },
+  dateReplace: { label: "group_actions.form_target_date", type: "date" },
+} as const;
+/* jscpd:ignore-end */
+
+type DuplicateReplacements = Record<keyof typeof REPLACEMENT_FIELDS, string>;
 
 /** Preview of what a single listing becomes after replacements are applied */
 export interface DuplicatePreviewRow {

@@ -28,19 +28,17 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
   });
 
   describe("POST /admin/settings", () => {
-    it("rejects incorrect current password", async () => {
-      const { response } = await adminFormPost("/admin/settings", {
-        currentPassword: "wrongpassword",
-        newPassword: "newpassword123",
-        newPasswordConfirm: "newpassword123",
+    for (const currentPassword of ["wrongpassword", "x".repeat(501)]) {
+      it(`verifies a ${currentPassword.length}-character current password before it refuses the change`, async () => {
+        const { response } = await adminFormPost("/admin/settings", {
+          currentPassword,
+          newPassword: "newpassword123",
+          newPasswordConfirm: "newpassword123",
+        });
+        expect(response.status).toBe(302);
+        expectFlash(response, "Current password is incorrect", false);
       });
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("Current password is incorrect"),
-        false,
-      );
-    });
+    }
 
     it("clears the session and records the change in the activity log", async () => {
       const { response } = await adminFormPost("/admin/settings", {

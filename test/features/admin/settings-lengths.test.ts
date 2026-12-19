@@ -1,6 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
-import { it } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { mapSequential } from "#fp";
 import { effectiveMaxLength } from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
@@ -10,9 +10,12 @@ import {
   settingsEndpointReturnPath,
 } from "#shared/settings/endpoints.ts";
 import { settingsFormFields } from "#shared/settings/forms.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFlash,
+  expectRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { stubFetch } from "#test-utils/fetch-stub.ts";
+import { stubFetch, useFetchStub } from "#test-utils/fetch-stub.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 /** Every settings field that declares or inherits a length cap, derived from
@@ -94,6 +97,49 @@ describeWithEnv("settings length refusals", { db: true }, () => {
       );
     }
     expect(fetch.calls).toHaveLength(0);
+  });
+
+  describe("email provider changes", () => {
+    const fetch = useFetchStub();
+    const key = "k".repeat(MAX_INPUT_LENGTH);
+    const tooLong = "x".repeat(MAX_INPUT_LENGTH + 1);
+    for (const field of ["emailApiKey", "emailFromAddress"]) {
+      it(`keeps the provider, key and sender when ${field} exceeds the limit`, async () => {
+        await adminFormPost("/admin/settings/business-email", {
+          businessEmail: "owner@example.com",
+        });
+        const { response: connected } = await adminFormPost(
+          "/admin/settings/email",
+          {
+            emailApiKey: key,
+            emailFromAddress: "live@example.com",
+            emailProvider: "resend",
+          },
+        );
+        expectFlash(connected, "Email settings updated");
+
+        const { response } = await adminFormPost("/admin/settings/email", {
+          emailApiKey: "new-key",
+          emailFromAddress: "new@example.com",
+          emailProvider: "postmark",
+          [field]: tooLong,
+        });
+        expectRedirectWithFlash(
+          "/admin/settings/emails?form=settings-email#settings-email",
+          expect.stringContaining(`${MAX_INPUT_LENGTH} characters or fewer`),
+          false,
+        )(response);
+        expect(fetch.callCount()).toBe(0);
+
+        // A test send reveals which key the site kept behind the mask.
+        await adminFormPost("/admin/settings/email/test");
+        expect(fetch.callCount()).toBe(1);
+        const [url] = fetch.getFetchArgs();
+        expect(url).toBe("https://api.resend.com/emails");
+        expect(fetch.getFetchHeaders().Authorization).toBe(`Bearer ${key}`);
+        expect(fetch.getFetchJsonBody().from).toBe("live@example.com");
+      });
+    }
   });
 
   it("renders and enforces the listing defaults button text limit", async () => {

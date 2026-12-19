@@ -181,6 +181,42 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       )(response);
     });
 
+    const expectRefusedSite = async (
+      fields: { siteUrl: string; updates?: string },
+      message: string,
+    ): Promise<void> => {
+      const { response } = await adminFormPost("/admin/built-sites", {
+        name: "Test site",
+        ...fields,
+      });
+      await expectFlashRedirect(
+        "/admin/built-sites/new",
+        message,
+        false,
+      )(response);
+      await expectHtmlResponse(
+        await adminGet("/admin/built-sites"),
+        200,
+        "No built sites recorded",
+      );
+    };
+
+    for (const siteUrl of [
+      "http://test.b-cdn.net",
+      "https://localhost",
+      "https://1.1.1.1",
+      "https://[::1]/",
+    ]) {
+      it(`refuses the unsafe site URL ${siteUrl}`, () =>
+        expectRefusedSite({ siteUrl }, "URL must use https://"));
+    }
+
+    it("refuses an unknown update channel", () =>
+      expectRefusedSite(
+        { siteUrl: "https://chan.b-cdn.net", updates: "stable" },
+        "Update channel must be alpha, beta or release",
+      ));
+
     const providerCases: {
       title: string;
       input: Partial<BuiltSiteFormInput>;

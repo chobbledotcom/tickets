@@ -13,6 +13,7 @@ import {
   validateForm,
 } from "#shared/forms/validation.ts";
 import type { FieldValues } from "#shared/forms/values.ts";
+import type { ValidEmail } from "#shared/validation/email.ts";
 
 export type FormFieldDefinition = Readonly<Field>;
 export type FormFieldDefinitions = readonly FormFieldDefinition[];
@@ -28,21 +29,17 @@ type ChoiceOptionValue<F extends FormFieldDefinition> = F extends {
   ? Exclude<TValue, "">
   : never;
 
-type ChoiceFieldValue<F extends FormFieldDefinition> = F extends {
-  allowUnknown: true;
-}
-  ? string
-  : ChoiceOptionValue<F> | null;
-
 type ScalarFieldValue<F extends FormFieldDefinition> = F["type"] extends
   | "radio"
   | "select"
-  ? ChoiceFieldValue<F>
-  : F["type"] extends "number"
-    ? number | null
-    : F["type"] extends "file"
-      ? null
-      : string;
+  ? ChoiceOptionValue<F> | null
+  : F extends { type: "email"; required: true }
+    ? ValidEmail
+    : F["type"] extends "number"
+      ? number | null
+      : F["type"] extends "file"
+        ? null
+        : string;
 
 type ParsedFieldValue<F extends FormFieldDefinition> = F extends {
   type: "checkbox";

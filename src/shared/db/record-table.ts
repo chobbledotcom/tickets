@@ -23,7 +23,7 @@ import {
   named,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
-import type { Node, Query, Where } from "#db/select/shape.ts";
+import type { ColumnOf, Node, Query, Where } from "#db/select/shape.ts";
 import {
   type DecodedRowOf,
   type RequiredFieldsOf,
@@ -124,6 +124,15 @@ const findRow = findRowWith(readOneRow);
 /** The row with this id, read on the primary. A write that reads its own
  *  row back uses this, because a replica can lag behind the write. */
 const findRowPrimary = findRowWith(queryOnePrimary);
+
+/** Read just the fields a write needs. A deleted parent gives null. */
+export const primaryFieldsByIdOrNull =
+  <Name extends TableWithId, Column extends ColumnOf<Node<Name>>>(
+    table: TableHandle<Name>,
+    ...columns: readonly Column[]
+  ) =>
+  (id: number) =>
+    queryOnePrimary(rowsById(table, id).pick(...columns));
 
 /** The name of each row with one of these ids, by id. The read opens only the
  *  name, so a label never loads the whole row. */

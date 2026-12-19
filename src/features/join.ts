@@ -17,37 +17,10 @@ import {
 } from "#routes/response.ts";
 import { createRouter, defineRoutes } from "#routes/router.ts";
 import { createFormRoute, publicFormPage } from "#shared/app-forms.ts";
-import { fieldsMatch } from "#shared/forms/constraints.ts";
-import { defineFieldsForm } from "#shared/forms/definition.ts";
-import { MAX_INPUT_LENGTH, PASSWORD_MIN_LENGTH } from "#shared/limits.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
+import { getJoinForm } from "#templates/fields/admin.ts";
 import { joinCompletePage, joinErrorPage, joinPage } from "#templates/join.tsx";
 import type { User } from "#types";
-
-const getJoinForm = defineFieldsForm(
-  () =>
-    [
-      {
-        autocomplete: "new-password" as const,
-        hint: t("join.set_password.min_chars"),
-        label: t("join.set_password.password"),
-        maxlength: MAX_INPUT_LENGTH,
-        minlength: PASSWORD_MIN_LENGTH,
-        name: "password" as const,
-        required: true,
-        type: "password" as const,
-      },
-      {
-        autocomplete: "new-password" as const,
-        label: t("join.set_password.confirm_password"),
-        maxlength: MAX_INPUT_LENGTH,
-        name: "passwordConfirm" as const,
-        required: true,
-        type: "password" as const,
-      },
-    ] as const,
-  fieldsMatch("password", "passwordConfirm", "error.passwords_mismatch"),
-);
 
 /** The page an invite that names nobody usable answers with. */
 const invalidInviteResponse = (): Promise<Response> =>
@@ -117,9 +90,7 @@ const joinRoute =
  * Handle GET /join/:code
  */
 const handleJoinGet = joinRoute((request, code, _user, username) =>
-  publicFormPage(request, (flash) =>
-    joinPage(code, username, getJoinForm().render(), flash.error),
-  ),
+  publicFormPage(request, (flash) => joinPage(code, username, flash.error)),
 );
 
 const setPasswordRoute = (code: string, user: User) =>
@@ -155,7 +126,7 @@ const setPasswordRoute = (code: string, user: User) =>
  * Handle POST /join/:code
  */
 const handleJoinPost = joinRoute((request, code, user) =>
-  setPasswordRoute(code, user)(request, {}),
+  setPasswordRoute(code, user)(request),
 );
 
 /**

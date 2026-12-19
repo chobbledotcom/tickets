@@ -402,11 +402,18 @@ describeWithEnv("server (admin settings superuser)", { db: true }, () => {
   // ---------------------------------------------------------------------------
 
   describe("POST validation variants", () => {
-    it("POST with empty superuserChoice returns validation error", async () => {
-      restoreAdminEmail("admin@example.com");
-      const { response } = await postChoice("");
-      expectErrorFlash(response, "Invalid choice");
-    });
+    for (const choice of [undefined, "", "enable", "Self-Managed"]) {
+      const label = choice === undefined ? "missing" : `"${choice}"`;
+      it(`creates no recovery account and sends no email for ${label}`, async () => {
+        setupForEnable("admin@example.com");
+        using mail = stubFetch(new Response());
+        const { response } = await postChoice(choice);
+        expectErrorFlash(response, "Invalid choice");
+        expect(mail.calls).toEqual([]);
+        expect(await getUserByUsername("admin")).toBeNull();
+        expect(settings.superuserChoice).toBe("");
+      });
+    }
   });
 });
 

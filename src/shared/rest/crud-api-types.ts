@@ -91,11 +91,14 @@ export interface CrudChildHandlers {
   update: RouteHandlerFn;
 }
 
-/** The three core domain writes every text-named child resource shares. */
+/** The parent facts and writes that both child editors use. */
 export type TextChildMutations<Parent, Child extends { id: number }> = {
-  add: (parent: Parent, text: string) => Promise<unknown>;
-  remove: (parent: Parent, child: Child) => Promise<unknown>;
-  rename: (parent: Parent, child: Child, text: string) => Promise<unknown>;
+  add: (parent: Parent, text: string) => Promise<void>;
+  loadForAdd: (id: number) => Promise<Parent | null>;
+  refuseAdd?: ((parent: Parent) => string | null) | undefined;
+  remove: (parent: Parent, child: Child) => Promise<void>;
+  /** False if a delete won the race. */
+  rename: (parent: Parent, child: Child, text: string) => Promise<boolean>;
 };
 
 /** Re-read the parent row from the primary and answer with its JSON envelope. */

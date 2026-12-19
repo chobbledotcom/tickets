@@ -4,7 +4,7 @@ import {
   formPolicyFor,
   withAuth,
 } from "#routes/auth.ts";
-import { applyFlash, requireCsrfFormWithMessage } from "#routes/csrf.ts";
+import { applyFlash, withCsrfForm } from "#routes/csrf.ts";
 import {
   errorRedirect,
   notFoundResponse,
@@ -220,18 +220,11 @@ export const createAuthedFormRoute = <
 
 // ── createFormRoute: public CSRF-only (no auth) ───────────────────────
 
-type PublicHandlerArgs<TValues, TParams> = {
-  form: FormParams;
-  params: TParams;
-  values: TValues;
-};
-
-type PublicFormRouteConfig<TValues, TParams> = {
-  /** Redirect path on invalid form or CSRF failure. */
+type PublicFormRouteConfig<TValues> = {
   errorRedirect: string;
-  /** Form schema — static, or per-request builder. */
   form: FormSchema<TValues> | (() => FormSchema<TValues>);
-  onValid: ResponseHandler<[args: PublicHandlerArgs<TValues, TParams>]>;
+  onInvalidCsrf?: ResponseHandler<[message: string, status: number]>;
+  onValid: ResponseHandler<[args: { form: FormParams; values: TValues }]>;
   /** Skip stashing submitted fields on refusal (for capability links). */
   skipStash?: boolean;
 };
@@ -252,27 +245,24 @@ export const publicFormPage = async (
 
 /** CSRF-only (no auth): validate a typed form, then dispatch. */
 export const createFormRoute =
-  <TValues, TParams = Record<string, never>>(
-    config: PublicFormRouteConfig<TValues, TParams>,
-  ) =>
-  async (request: Request, params: TParams): Promise<Response> => {
-    const scrub = (): void => {
-      if (config.skipStash) {
-        clearSavedFormData();
-        return;
-      }
-      stripSensitiveSavedFields(resolveForm(config.form, undefined).fields);
-    };
-    const refuse = (error: string): Response => {
-      scrub();
-      return errorRedirect(config.errorRedirect, error);
-    };
-    const csrf = await requireCsrfFormWithMessage(request, refuse);
-    if (!csrf.ok) return csrf.response;
-
-    const { form } = csrf;
-    const result = validateRouteForm(config.form, form, undefined);
-    if (!result.valid) return refuse(result.error);
-    if (config.skipStash) clearSavedFormData();
-    return config.onValid({ form, params, values: result.values });
-  };
+  <TValues>(config: PublicFormRouteConfig<TValues>) =>
+  (request: Request): Promise<Response> =>
+    withCsrfForm(
+      request,
+      (message, status) => {
+        // A CSRF refusal never reaches the schema's validation step.
+        if (config.skipStash) clearSavedFormData();
+        else
+          stripSensitiveSavedFields(resolveForm(config.form, undefined).fields);
+        return config.onInvalidCsrf
+          ? config.onInvalidCsrf(message, status)
+          : errorRedirect(config.errorRedirect, message);
+      },
+      (form) => {
+        if (config.skipStash) clearSavedFormData();
+        const result = validateRouteForm(config.form, form, undefined);
+        return result.valid
+          ? config.onValid({ form, values: result.values })
+          : errorRedirect(config.errorRedirect, result.error);
+      },
+    );

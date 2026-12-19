@@ -60,7 +60,7 @@ src/shared/payment/admit-move.ts::WORST_FIRST~1pf7lh6  - → / audited:0638s1z #
 # decimal digit strings ("0","182","365",...) that never start with "0x"/"0o"/
 # "0b". Radix 0 (auto-detect) and radix 10 agree on every value in that set
 # (confirmed directly), so no input safeValue can ever take distinguishes them.
-src/shared/orphan-retention.ts::orphanRetentionCutoffIso.days~0npvuhc  10 → 0 audited:1sk2j91 # safeValue is a closed set of plain decimal strings; radix 0 and 10 agree on all of them
+src/shared/orphan-retention.ts::orphanRetentionCutoffIso.days~0npvuhc  10 → 0 audited:1oko2ga # safeValue is a closed set of plain decimal strings; radix 0 and 10 agree on all of them
 
 # renewal-helpers.ts's formatDeadlineLabel: `diffMs < 0` is only reached when
 # diffDays !== 0 (the line above already returns "today" otherwise), and
