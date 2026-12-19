@@ -5,14 +5,16 @@
  */
 
 import { t } from "#i18n";
-import { adminPattern } from "#shared/admin-surface.ts";
-import { isDestinationAllowed } from "#shared/site-features.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
+import {
+  adminDestinationAllowed,
+  adminPattern,
+} from "#shared/admin-surface.ts";
 import {
   type GuideSectionId,
   sectionHeading,
 } from "#templates/admin/guide/anchors.ts";
 import { GuideLink } from "#templates/components/actions.tsx";
-import type { AdminLevel } from "#types";
 
 /** The address of one guide section. */
 export const guideHref = (id: GuideSectionId): string =>
@@ -22,9 +24,9 @@ export const guideHref = (id: GuideSectionId): string =>
  *  who can open it, so a viewer that the route refuses gets no link. */
 export const guideFooter = (
   id: GuideSectionId,
-  adminLevel: AdminLevel,
+  surface: AdminSurfaceContext,
 ): JSX.Element | null => {
-  if (!isDestinationAllowed("guide", adminLevel)) return null;
+  if (!adminDestinationAllowed("guide", surface)) return null;
   const section = t(`guide.sections.${sectionHeading(id).titleKey}`);
   return (
     <p class="guide-footer">

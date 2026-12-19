@@ -32,6 +32,7 @@ import { KeyValueList, Panel } from "#templates/components/dashboard.tsx";
 import { MapsLinks } from "#templates/components/maps-links.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
 import { PhoneLinks } from "#templates/components/phone-links.tsx";
+import { SurfaceLink } from "#templates/components/surface-link.tsx";
 import type { Attendee } from "#types";
 
 /** One channel's contact record plus the URL-safe HMAC param that keys its
@@ -209,14 +210,15 @@ const ContactRecordSection = ({
     <section class="panel-subsection">
       <div class="panel-subsection-header">
         <h4>{label}</h4>
-        {adminDestinationAllowed("contactHistory", surface) && (
-          <a
-            class="small"
-            href={adminPath("contactHistory", { hmac: hashParam })}
-          >
-            {t("attendee_form.edit_contact_record")}
-          </a>
-        )}
+        <SurfaceLink
+          class="small"
+          fallback="hide"
+          params={{ hmac: hashParam }}
+          route="contactHistory"
+          surface={surface}
+        >
+          {t("attendee_form.edit_contact_record")}
+        </SurfaceLink>
       </div>
       <div class="contact-summary-stats">
         <KeyValueList

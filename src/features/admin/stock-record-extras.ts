@@ -61,8 +61,8 @@ export const stockRecordExtras = <
     ),
   );
 
-  const images = imagesTab<Row>((row) =>
-    loadItemImagesPanel(kind, row.id, `${meta.basePath}/${row.id}`),
+  const images = imagesTab<Row>((row, { surface }) =>
+    loadItemImagesPanel(kind, row.id, `${meta.basePath}/${row.id}`, surface),
   );
 
   const attributesTab = destinationWriteTab<Row>(

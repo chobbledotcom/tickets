@@ -9,11 +9,11 @@
 import type { AttendeeStatus } from "#db/attendee-statuses.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { adminPath, adminPattern } from "#shared/admin-surface.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
+import { adminPattern } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { entityToFieldValues } from "#shared/forms/values.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
 import { STATUS_FIELDS } from "#shared/records/status-fields.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { recordEditPanel } from "#templates/admin/admin-page.tsx";
@@ -23,7 +23,7 @@ import {
   recordDeletePage,
   recordName,
 } from "#templates/admin/delete-page.tsx";
-import { writableNameColumn } from "#templates/admin/resource-pages.tsx";
+import { destinationNameColumn } from "#templates/admin/resource-pages.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { Badge } from "#templates/components/badge.tsx";
 import { ProseIntro } from "#templates/components/prose-heading.tsx";
@@ -48,11 +48,10 @@ const statusBadges = (s: AttendeeStatus): JSX.Element => (
 
 /** The attendee-status data columns. Ordering controls are added by the
  * shared table renderer. */
-const statusColumns: TableColumn<AttendeeStatus>[] = [
-  writableNameColumn(
-    (s) => adminPath("status", { id: s.id }),
-    (s) => s.name,
-  ),
+const statusColumns = (
+  surface: AdminSurfaceContext,
+): TableColumn<AttendeeStatus>[] => [
+  destinationNameColumn("status", surface, "statusEdit"),
   translatedTableColumn("statuses.flags_header", (s) => statusBadges(s)),
 ];
 
@@ -155,47 +154,48 @@ export const statusPages = {
     success?: string,
     error?: string,
     values?: FormParams,
-  ): string => {
-    const writable = !isReadOnly();
-    return renderAdminPageSpec({
-      body: (
-        <div
-          class={
-            writable
-              ? "settings-status-columns"
-              : "settings-status-columns settings-status-columns--single"
-          }
-        >
-          <section>
-            <ProseIntro html={t("statuses.attendee_statuses_description")} />
-            {statuses.length === 0
-              ? null
-              : renderListPartTable(
-                  statusColumns,
-                  statuses,
-                  ORDERED_LISTS.status.column(),
-                  undefined,
-                )}
-          </section>
-          {writable ? (
+  ): string =>
+    renderAdminPageSpec({
+      body: (surface) => {
+        const writable = !surface.isReadOnly;
+        return (
+          <div
+            class={
+              writable
+                ? "settings-status-columns"
+                : "settings-status-columns settings-status-columns--single"
+            }
+          >
             <section>
-              <AdminSaveForm
-                action={adminPattern("statuses")}
-                legend={t("statuses.add.heading")}
-                submitIcon="plus"
-                submitLabel={t("statuses.add.submit")}
-              >
-                {statusFields(undefined, values)}
-              </AdminSaveForm>
+              <ProseIntro html={t("statuses.attendee_statuses_description")} />
+              {statuses.length === 0
+                ? null
+                : renderListPartTable(
+                    statusColumns(surface),
+                    statuses,
+                    ORDERED_LISTS.status.column(),
+                    undefined,
+                  )}
             </section>
-          ) : null}
-        </div>
-      ),
+            {writable ? (
+              <section>
+                <AdminSaveForm
+                  action={adminPattern("statuses")}
+                  legend={t("statuses.add.heading")}
+                  submitIcon="plus"
+                  submitLabel={t("statuses.add.submit")}
+                >
+                  {statusFields(undefined, values)}
+                </AdminSaveForm>
+              </section>
+            ) : null}
+          </div>
+        );
+      },
       flash: { error, success },
       guide: true,
       route: "statuses",
       session,
       title: t("terms.statuses"),
-    });
-  },
+    }),
 };

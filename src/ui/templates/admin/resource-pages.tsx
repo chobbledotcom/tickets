@@ -10,6 +10,7 @@
 
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import { navEntryAtOrNull } from "#shared/admin-surface/faces.ts";
 import type {
   AdminDestinationId,
@@ -20,7 +21,6 @@ import { adminPath, adminPattern } from "#shared/admin-surface.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import type { FieldValues } from "#shared/forms/values.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
 import type {
   AdminRecord,
   FullRowOf,
@@ -39,6 +39,7 @@ import { ActionButton } from "#templates/components/actions.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { FormSections } from "#templates/components/aggregate-sections.tsx";
 import { HeadedContent } from "#templates/components/prose-heading.tsx";
+import { SurfaceLink } from "#templates/components/surface-link.tsx";
 import {
   translatedTableColumn,
   translatedTableHeader,
@@ -141,23 +142,27 @@ export const writableNameColumn = <TEntity,>(
   header: translatedTableHeader("common.name"),
 });
 
-/** A "Name" column whose text links to the row's edit page at `route`. The
- *  edit page refuses read-only mode, so that mode shows bare text. */
-export const editNameColumn = <
+/** A "Name" column whose text links to the row's admin route when the viewer's
+ *  surface allows it, and shows bare text otherwise. Pass `gate` when the
+ *  target route is a read-page shell around an edit-only view. */
+export const destinationNameColumn = <
   Id extends AdminRecordDestinationId,
   TEntity extends { id: number; name: string },
 >(
   route: Id,
+  surface: AdminSurfaceContext,
+  gate?: AdminDestinationId,
 ): TableColumn<TEntity> =>
-  translatedTableColumn("common.name", (entity) =>
-    isReadOnly() ? (
-      entity.name
-    ) : (
-      <a href={adminPath(route, { id: entity.id } as AdminPathParams<Id>)}>
-        {entity.name}
-      </a>
-    ),
-  );
+  translatedTableColumn("common.name", (entity) => (
+    <SurfaceLink
+      gate={gate}
+      params={{ id: entity.id } as AdminPathParams<Id>}
+      route={route}
+      surface={surface}
+    >
+      {entity.name}
+    </SurfaceLink>
+  ));
 
 /** A table column whose link opens a row's admin page even in read-only mode. */
 export const recordLinkColumn = <TEntity, Id extends AdminRecordDestinationId>(

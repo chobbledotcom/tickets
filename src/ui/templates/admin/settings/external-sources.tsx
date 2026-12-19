@@ -13,8 +13,7 @@ import type {
 import { externalLinkUrl } from "#db/external-sources/url.ts";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
-import { adminPath } from "#shared/admin-surface.ts";
-import { isDestinationAllowed } from "#shared/site-features.ts";
+import { adminDestinationAllowed, adminPath } from "#shared/admin-surface.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
@@ -114,11 +113,8 @@ const sourceSection = (
 export const adminExternalSourcesPage = dataPageRenderer(
   "externalSources",
   "features.external_sources.name",
-  (entries: readonly ExternalSourceEntry[], session) => {
-    const canEditReviews = isDestinationAllowed(
-      "reviewEdit",
-      session.adminLevel,
-    );
+  (entries: readonly ExternalSourceEntry[], _session, surface) => {
+    const canEditReviews = adminDestinationAllowed("reviewEdit", surface);
     return (
       <div class="prose">
         {entries.length === 0 ? (
