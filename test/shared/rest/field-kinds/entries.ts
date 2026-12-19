@@ -13,17 +13,18 @@ export const ENTRIES: [FieldKind, Entry][] = Object.entries(FIELD_KINDS).map(
  *  takes two unless the test gives its own. */
 export const boxOf = (
   kind: FieldKind,
-  facts: Partial<FieldSpec> = {},
-): FieldSpec => ({
-  ...(kind === "select"
-    ? {
-        choices: [
-          { label: "a", value: "a" },
-          { label: "b", value: "b" },
-        ],
-      }
-    : {}),
-  key: "boxName",
-  kind,
-  ...facts,
-});
+  facts: Record<string, unknown> = {},
+): FieldSpec =>
+  ({
+    ...(kind === "select"
+      ? {
+          choices: [
+            { label: "a", value: "a" },
+            { label: "b", value: "b" },
+          ],
+        }
+      : {}),
+    key: "boxName",
+    kind,
+    ...facts,
+  }) as FieldSpec;

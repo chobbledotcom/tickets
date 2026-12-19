@@ -14,11 +14,11 @@ const PATH_FIELD = {
 } as const;
 
 describe("the field caps", () => {
-  it("give a name and a sealed text the input limit, an explicit max its own, and other kinds none", () => {
+  it("give a name and a sealed text the input limit, an explicit maxLength its own, and other kinds none", () => {
     expect([
       fieldCapOrNull(NAME_FIELD),
       fieldCapOrNull(PATH_FIELD),
-      fieldCapOrNull({ key: "text", kind: "text", max: 9 }),
+      fieldCapOrNull({ key: "text", kind: "text", maxLength: 9 }),
       fieldCapOrNull({ key: "text", kind: "text" }),
       fieldCapOrNull({ key: "notes", kind: "privateText", markdown: true }),
       fieldCapOrNull({ key: "months", kind: "count", max: 24 }),

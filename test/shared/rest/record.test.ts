@@ -474,7 +474,9 @@ describe("the record read defaults", () => {
 
   it("refuses a write whose text is past the cap of its field", async () => {
     const record = bareRecord({
-      fields: [{ key: "name", kind: "text", label: "common.name", max: 3 }],
+      fields: [
+        { key: "name", kind: "text", label: "common.name", maxLength: 3 },
+      ],
     });
     const refusal = {
       kind: "refused",
