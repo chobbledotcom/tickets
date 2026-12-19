@@ -8,7 +8,7 @@ import {
   addLinkedReview,
   withReviews,
 } from "#test/blackbox/reviews/support.ts";
-import { makeImage } from "#test-utils/admin-images.ts";
+import { listingWithImages, makeImage } from "#test-utils/admin-images.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import { expectIncludesAll, getHeader } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -47,7 +47,7 @@ describeWithEnv(
   "public content reads",
   { db: true, storage: "local", triggers: true },
   () => {
-    it("serves the news index and two pages with the same slug in three calls each", () =>
+    it("serves the news index, an article and a page with the same slug in two calls each", () =>
       withReviews(async (app) => {
         const image = await makeImage("Poster");
         const content = `![Poster](img#${image.id})`;
@@ -108,7 +108,7 @@ describeWithEnv(
           expectIncludesAll(await first.text(), entry.expected);
         }
         for (const { path, expected } of cases) {
-          const warm = await visits.get(path, 3);
+          const warm = await visits.get(path, 2);
           expect(warm.status).toBe(200);
           expectIncludesAll(await warm.text(), [...expected, 'href="/news"']);
           const hit = await visits.get(path, 1, {
@@ -117,7 +117,78 @@ describeWithEnv(
           expect(hit.status).toBe(304);
           expect(await hit.text()).toBe("");
         }
+        const frame = await visit(`/news/${post.slug}?iframe=true`);
+        expect(await frame.text()).not.toContain("Reader");
+        expect(frame.headers.get("etag")).toBeNull();
+
+        await rawDbClient().batch([
+          "DELETE FROM review_uses",
+          "DELETE FROM image_uses",
+          { args: [image.id], sql: "DELETE FROM images WHERE id = ?" },
+        ]);
+        for (const { path } of cases) {
+          await assertPublicHtml(path);
+          const refreshed = await visits.get(path, 2);
+          const html = await refreshed.text();
+          expect(html).not.toContain(picture);
+          expect(html).not.toContain(image.filenameThumb);
+          expect(html).not.toContain("news-gallery-full");
+          expect(html).not.toContain("Reader");
+        }
       }));
+
+    it("shows every picture but does not retain an oversized news index", () =>
+      withReviews(async (app) => {
+        const { images } = await listingWithImages(
+          "Exhibition",
+          Array.from({ length: 128 }, (_, index) => `Poster${index}`),
+        );
+        await createTestNewsPost("Exhibition opens");
+        const setIntro = (count: number) =>
+          app.submit(
+            ADMIN_NEWS,
+            {
+              newsIntroText: images
+                .slice(0, count)
+                .map(({ id }) => `![Poster](img#${id})`)
+                .join("\n\n"),
+            },
+            `${ADMIN_NEWS}/intro`,
+          );
+        await assertPublicHtml("/listings");
+        using visits = countVisits();
+        for (const [pictures, calls] of [
+          [127, 2],
+          [128, 3],
+        ] as const) {
+          await setIntro(pictures);
+          const first = await visits.get("/news", 3);
+          const warm = await visits.get("/news", calls);
+          for (const response of [first, warm]) {
+            const html = await response.text();
+            expect(html).toContain("Exhibition opens");
+            expect(html.match(/alt="Poster"/g)).toHaveLength(pictures);
+          }
+        }
+      }));
+
+    it("drops only the oldest page when the seventeenth slug arrives", async () => {
+      await enablePublicSite();
+      const pages = await Promise.all(
+        Array.from({ length: 17 }, (_, index) =>
+          createTestSitePage(`room-${index}`),
+        ),
+      );
+      await assertPublicHtml("/listings");
+      using visits = countVisits();
+      for (const page of pages) {
+        await assertPublicHtml(`/page/${page.slug}`, `<h1>${page.name}</h1>`);
+      }
+      const retained = await visits.get("/page/room-1", 2);
+      expect(await retained.text()).toContain("<h1>Page room-1</h1>");
+      const evicted = await visits.get("/page/room-0", 4);
+      expect(await evicted.text()).toContain("<h1>Page room-0</h1>");
+    });
 
     it("refreshes the robots header and drops a deleted article after a peer write", async () => {
       await enablePublicSite();

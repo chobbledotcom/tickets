@@ -292,5 +292,14 @@ their medians and call the result an end-to-end production observation.
   calls suffice when the server has the menu and image URLs for that revision.
   A cold start or a change to the revision adds one call for both. A valid
   tag still needs only one revision read.
+- `test/blackbox/content-page-reads.test.ts` checks the same two-call limit
+  for warm visits to `/news`, `/news/:slug` and `/page/:slug`. The news index
+  needs three calls on a miss. An article or a custom page needs four, plus
+  any checks for links to listings or groups. A menu link can expire without
+  a database write. `test/blackbox/public-page-time.test.ts` checks that the
+  next visit drops the link when registration closes.
+- The server keeps one home menu, one news index and up to 16 entries per
+  detail route. If a page has more than 128 items across its lists, the
+  server shows the full page but does not keep its data for the next visit.
 - Production startup logs still report runtime/bundle load, request wait, boot
   setup, and Sentry separately.

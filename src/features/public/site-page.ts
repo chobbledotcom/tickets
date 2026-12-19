@@ -46,8 +46,7 @@ type ContentPage<T> = {
   noindexWhen?: (item: T) => boolean;
 };
 
-/** News and pages can share a slug. Each route keeps its own recent rows.
- * The menu and its live booking links still load on every visit. */
+/** News and pages can share a slug. Each route keeps its own recent pages. */
 export const publicSlugRoute = <
   T extends { id: number; content: string | null },
 >({
@@ -59,11 +58,10 @@ export const publicSlugRoute = <
 }: ContentPage<T>): ResponseHandler<
   [request: Request, params: { slug: string }]
 > => {
-  const lookup = verifiedPageRead(16, find);
-  const handle = async (slug: string) => {
-    const item = await lookup(await hmacHash(slug));
-    if (!item) return notFoundResponse();
-    const { galleryImages, nav, reviews } = await loadPageMedia(
+  const lookup = verifiedPageRead(16, async (index: BlindIndex) => {
+    const item = await find(index);
+    if (!item) return null;
+    const media = await loadPageMedia(
       { id: item.id, type: kind },
       (pageReads) =>
         publicNavProps(navTargetFor(item), {
@@ -72,6 +70,12 @@ export const publicSlugRoute = <
           pageReads,
         }),
     );
+    return { item, ...media };
+  });
+  const handle = async (slug: string) => {
+    const page = await lookup(await hmacHash(slug));
+    if (!page) return notFoundResponse();
+    const { item, galleryImages, nav, reviews } = page;
     const response = htmlResponse(
       render(item, galleryImages, nav, settingsRead.websiteTitle, reviews),
     );

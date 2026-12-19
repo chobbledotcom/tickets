@@ -22,10 +22,6 @@ import { MESSAGE_SEND_FAILED } from "#shared/inbound-message.ts";
 import { isPublicListing } from "#shared/listing-visibility.ts";
 import { publicListingsPageServes } from "#shared/public-listings-mode.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
-import {
-  getPageImageUrls,
-  writeRequestField,
-} from "#shared/request-context.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { loadSortedListings } from "#shared/sort-listings.ts";
 import {
@@ -34,7 +30,7 @@ import {
   publicSitePage,
 } from "#templates/public/basic-pages.tsx";
 import { homepagePage } from "#templates/public/homepage.tsx";
-import { navFlags, type PublicNavProps } from "#templates/public/shared.tsx";
+import type { PublicNavProps } from "#templates/public/shared.tsx";
 import { loadBookableGroupsAndClassification } from "./group-liveness.ts";
 import {
   loadCatalogPageCards,
@@ -44,22 +40,17 @@ import { publicNavProps } from "./site-nav.ts";
 import { verifiedPageRead } from "./verified-page-read.ts";
 
 /** Keep one verified menu and its image URLs, never the HTML or page text. */
-const readHomeMenu = verifiedPageRead(1, async () => {
-  const nav = await publicNavProps(null, {
-    content: settingsRead.homepageText,
-  });
-  return { images: getPageImageUrls(), nav };
-});
+const readHomeMenu = verifiedPageRead(1, async () => ({
+  nav: await publicNavProps(null, { content: settingsRead.homepageText }),
+}));
 
 const pageNav = async (
   pageType: PublicPageType,
   content: string | null,
-): Promise<PublicNavProps> => {
-  if (pageType !== "home") return publicNavProps(null, { content });
-  const { images, nav } = await readHomeMenu(pageType);
-  writeRequestField("pageImageUrls", images);
-  return { ...nav, ...navFlags() };
-};
+): Promise<PublicNavProps> =>
+  pageType === "home"
+    ? (await readHomeMenu(pageType)).nav
+    : publicNavProps(null, { content });
 
 const renderPublicPage = async (
   pageType: PublicPageType,

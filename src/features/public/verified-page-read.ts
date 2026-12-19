@@ -1,22 +1,58 @@
 import { getDb } from "#db/client.ts";
+import type { ImageUrls } from "#db/image-urls.ts";
 import type { StatementClient } from "#db/statement-client.ts";
-import { ttlCache } from "#fp";
+import { sumOf, ttlCache } from "#fp";
 import { registerCacheReset } from "#shared/cache-registry.ts";
 import { nowMs } from "#shared/now.ts";
 import {
+  publicPageNow,
+  reachedPublicPageCutoff,
+} from "#shared/public-page-deadline.ts";
+import {
+  getPageImageUrls,
   openingRevisionOrNull,
   writeRequestField,
 } from "#shared/request-context.ts";
+import type { Review } from "#shared/reviews/types.ts";
+import type { NavLevel } from "#shared/site-pages/types.ts";
+import { navFlags, type PublicNavProps } from "#templates/public/shared.tsx";
+import type { Image, NewsPostCard } from "#types";
+
+type PageData = {
+  nav: PublicNavProps;
+  posts?: readonly NewsPostCard[];
+  galleryImages?: readonly Image[];
+  reviews?: readonly Review[];
+};
+
+const submenuLinks = sumOf((level: NavLevel) => level.nodes.length);
+
+/** Limit the rows per entry as well as the number of entries. The last
+ * submenu already includes the current page's children. */
+const fitsCache = (data: PageData, images: ImageUrls) => {
+  const { listingsNav, pages } = data.nav;
+  const rows =
+    images.size +
+    pages.rootPageNodes.length +
+    submenuLinks(pages.submenuLevels) +
+    ("nodes" in listingsNav ? listingsNav.nodes.length : 0) +
+    (data.posts?.length ?? 0) +
+    (data.galleryImages?.length ?? 0) +
+    (data.reviews?.length ?? 0);
+  return rows <= 128;
+};
 
 type Verified<Value> = {
   client: StatementClient;
+  deadline: number;
+  images: ImageUrls;
   revision: string;
-  value: Value;
+  value: NonNullable<Value>;
 };
 
-/** One read per public route can survive a request. The revision, not age,
- * decides freshness. Only the final check of a successful response can publish it. */
-export const verifiedPageRead = <Key, Value>(
+/** A link can expire without a write. A hit must pass the same deadline
+ * to the next response and its validator. */
+export const verifiedPageRead = <Key, Value extends PageData | null>(
   capacity: number,
   read: (key: Key) => Promise<Value>,
 ) => {
@@ -31,13 +67,22 @@ export const verifiedPageRead = <Key, Value>(
     if (revision === null) return read(key);
     const client = getDb();
     const cached = cache.get(key);
-    if (cached?.client === client && cached.revision === revision) {
-      return cached.value;
+    if (
+      cached?.client === client &&
+      cached.revision === revision &&
+      !reachedPublicPageCutoff(publicPageNow(), cached.deadline)
+    ) {
+      writeRequestField("pageImageUrls", cached.images);
+      return { ...cached.value, nav: { ...cached.value.nav, ...navFlags() } };
     }
+
     const value = await read(key);
-    writeRequestField("saveVerifiedPageRead", () =>
-      cache.put(key, { client, revision, value }),
-    );
+    const images = getPageImageUrls();
+    if (value !== null && fitsCache(value, images)) {
+      writeRequestField("saveVerifiedPageRead", (deadline) =>
+        cache.put(key, { client, deadline, images, revision, value }),
+      );
+    }
     return value;
   };
 };
