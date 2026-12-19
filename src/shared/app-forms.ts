@@ -143,7 +143,7 @@ type FormRouteConfig<TValues, TParams, TContext> = AuthedBase<
   TContext
 > &
   InvalidDisposition<TParams, TContext> & {
-    /** Transform or override the form before validation (demo overrides, legacy fields, etc.). */
+    /** Transform or override the form before validation (demo overrides, etc.). */
     preprocessForm?: (
       form: FormParams,
       context: TContext,
