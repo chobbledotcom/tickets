@@ -20,6 +20,7 @@ import {
 import { compact, reduce } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import {
   adminDestinationAllowed,
   adminPattern,
@@ -30,9 +31,7 @@ import {
   storeSlot,
   withRequestStore,
 } from "#shared/request-context.ts";
-import { adminSurfaceContext } from "#shared/site-features.ts";
 import { getUptimeSeconds } from "#shared/uptime.ts";
-import type { AdminLevel } from "#types";
 
 /** Data passed to the debug-details renderer */
 export type DebugFooterData = {
@@ -43,20 +42,20 @@ export type DebugFooterData = {
 };
 
 /** Set while an admin page renders so its footer is emitted by the Layout. Holds
- * the viewer's role to gate utility links (for example, the activity log is
+ * the viewer's surface to gate utility links (for example, the activity log is
  * staff-only, and the footer hides the guide from delivery agents). */
-export type AdminFooterState = { adminLevel: AdminLevel | null };
+export type AdminFooterState = { surface: AdminSurfaceContext | null };
 
 const ADMIN_FOOTER_SLOT = storeSlot(
   "adminFooter",
-  (): AdminFooterState => ({ adminLevel: null }),
+  (): AdminFooterState => ({ surface: null }),
 );
 
 /** Flag the current render as an admin page so its footer (with logout) shows,
- * recording the viewer's role for the footer's role-aware links. No-op outside
+ * recording the viewer's surface for the footer's gated links. No-op outside
  * a request: an ambient marker can never leak into the next one. */
-export const markAdminFooter = (adminLevel: AdminLevel): void => {
-  withRequestStore((store) => ADMIN_FOOTER_SLOT.write(store, { adminLevel }));
+export const markAdminFooter = (surface: AdminSurfaceContext): void => {
+  withRequestStore((store) => ADMIN_FOOTER_SLOT.write(store, { surface }));
 };
 
 /** Total query work: the sum of every query's duration, counting concurrent
@@ -128,10 +127,9 @@ export const debugDetailsHtml = (data: DebugFooterData): string => {
   );
 };
 
-const footerLinks = (adminLevel: AdminLevel): string => {
-  const viewer = adminSurfaceContext(adminLevel);
+const footerLinks = (surface: AdminSurfaceContext): string => {
   const link = (id: "log" | "guide", labelKey: string) =>
-    adminDestinationAllowed(id, viewer)
+    adminDestinationAllowed(id, surface)
       ? `<a href="${adminPattern(id)}">${t(labelKey)}</a>`
       : null;
   return compact([
@@ -145,14 +143,14 @@ const footerLinks = (adminLevel: AdminLevel): string => {
  * the left, role-gated utility links on the right. */
 export const adminFooterHtml = (
   debug: DebugFooterData | null,
-  adminLevel: AdminLevel,
+  surface: AdminSurfaceContext,
 ): string =>
   `<footer class="admin-footer">` +
   `<div class="admin-footer-top">` +
   `<span class="admin-footer-brand"><a href="https://github.com/chobbledotcom/tickets">${t(
     "admin.footer.chobble_tickets",
   )}</a></span>` +
-  `<div class="admin-footer-links">${footerLinks(adminLevel)}</div>` +
+  `<div class="admin-footer-links">${footerLinks(surface)}</div>` +
   "</div>" +
   (debug
     ? `<div class="admin-footer-info">${debugDetailsHtml(debug)}</div>`
@@ -167,8 +165,8 @@ export const adminFooterHtml = (
  */
 export const renderAdminFooter = (): string => {
   const store = currentRequestStore();
-  const adminLevel = store?.adminFooter?.adminLevel ?? null;
-  if (!store || !adminLevel) return "";
+  const surface = store?.adminFooter?.surface ?? null;
+  if (!store || !surface) return "";
   ADMIN_FOOTER_SLOT.write(store, ADMIN_FOOTER_SLOT.fresh());
   const debug = isFooterDebugEnabled()
     ? {
@@ -178,5 +176,5 @@ export const renderAdminFooter = (): string => {
         uptimeSeconds: getUptimeSeconds(),
       }
     : null;
-  return adminFooterHtml(debug, adminLevel);
+  return adminFooterHtml(debug, surface);
 };

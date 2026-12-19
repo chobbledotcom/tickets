@@ -16,6 +16,7 @@ import {
 import { createEntityHandler } from "#routes/entity.ts";
 import { notFoundResponse, redirect } from "#routes/response.ts";
 import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import { IMAGE_TAILS } from "#shared/admin-surface/record-area.ts";
 import {
   adminDestinationAt,
@@ -60,6 +61,7 @@ export const loadItemImagesPanel = async (
   itemType: ItemLinkType,
   itemId: number,
   path: string,
+  surface: AdminSurfaceContext,
 ): Promise<JSX.Element> => {
   const [linkedImages, allImages] = await Promise.all([
     getImagesForItem(itemType, itemId),
@@ -70,6 +72,7 @@ export const loadItemImagesPanel = async (
     allImages: allImages.filter((image) => !image.deletePending),
     linkedImages,
     reorder: IMAGE_ORDERS[itemType].column(itemId),
+    surface,
     uploadAction: `${path}/images/upload`,
   });
 };

@@ -15,7 +15,6 @@ import type {
   AttendeeSort,
 } from "#shared/attendee-list-controls.ts";
 import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
-import { adminSurfaceContext } from "#shared/site-features.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { AttendeeNotesSummary } from "#templates/admin/attendee-notes.tsx";
 import { AttendeeWarningsSummary } from "#templates/admin/attendee-warnings.tsx";
@@ -42,12 +41,9 @@ export type AttendeesListPageProps = {
 };
 
 /** Admin attendees browser page */
-export const adminAttendeesListPage = (
-  props: AttendeesListPageProps,
-): string => {
-  const surface = adminSurfaceContext(props.session.adminLevel);
-  return renderAdminPageSpec({
-    body: (
+export const adminAttendeesListPage = (props: AttendeesListPageProps): string =>
+  renderAdminPageSpec({
+    body: (surface) => (
       <PageBlock>
         <AttendeeWarningsSummary
           names={props.names}
@@ -83,4 +79,3 @@ export const adminAttendeesListPage = (
     session: props.session,
     title: t("terms.attendees"),
   });
-};

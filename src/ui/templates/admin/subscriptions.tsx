@@ -28,6 +28,7 @@ import type { TableColumn } from "#shared/tables/column.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { InlineFormButton } from "#templates/components/inline-form-button.tsx";
 import { linkCell } from "#templates/components/link-cell.tsx";
+import { SurfaceLink } from "#templates/components/surface-link.tsx";
 import {
   labelColumn,
   translatedTableColumn,
@@ -78,23 +79,17 @@ const subscriberColumns: readonly TableColumn<SubscriberRow>[] = [
  * links to the subscriber's ledger statement only while Money is on. */
 const paymentColumns = (
   payments: ReadonlyMap<number, PaymentSummary>,
-  linkLedger: boolean,
+  surface: AdminSurfaceContext,
 ): readonly TableColumn<SubscriberRow>[] => [
-  translatedTableColumn("subscriptions.column.payments", (row) => {
-    const count = String(requiredMapValue(payments, row.attendeeId).count);
-    return linkLedger ? (
-      <a
-        href={adminPath("ledgerAccount", {
-          ref: String(row.attendeeId),
-          type: ATTENDEE,
-        })}
-      >
-        {count}
-      </a>
-    ) : (
-      count
-    );
-  }),
+  translatedTableColumn("subscriptions.column.payments", (row) => (
+    <SurfaceLink
+      params={{ ref: String(row.attendeeId), type: ATTENDEE }}
+      route="ledgerAccount"
+      surface={surface}
+    >
+      {String(requiredMapValue(payments, row.attendeeId).count)}
+    </SurfaceLink>
+  )),
   translatedTableColumn("subscriptions.column.total_paid", (row) =>
     formatCurrency(requiredMapValue(payments, row.attendeeId).total),
   ),
@@ -137,12 +132,7 @@ export const adminSubscriptionsPage = ({
   const canCancel = adminDestinationAllowed("subscriptionCancel", surface);
   const columns: TableColumn<SubscriberRow>[] = [
     ...subscriberColumns,
-    ...(payments !== null
-      ? paymentColumns(
-          payments,
-          adminDestinationAllowed("ledgerAccount", surface),
-        )
-      : []),
+    ...(payments !== null ? paymentColumns(payments, surface) : []),
     ...(canCancel ? [cancelColumn] : []),
   ];
   return renderAdminPageSpec({
@@ -164,6 +154,7 @@ export const adminSubscriptionsPage = ({
     },
     route: "subscriptions",
     session,
+    surface,
     title: t("subscriptions.title"),
   });
 };

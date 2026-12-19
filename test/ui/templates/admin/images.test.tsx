@@ -2,6 +2,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
+import { adminSurfaceContext } from "#shared/site-features.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
 import {
   adminImageDeletePage,
@@ -324,15 +325,28 @@ describe("admin image templates", () => {
       ),
     );
 
-    expectIncludesAll(body, [
-      '<form action="/admin/images/3/edit"',
-      'value="Poster"',
-    ]);
+    expectIncludesAll(body, ["<fieldset disabled>", 'value="Poster"']);
+    assert(!body.includes("<form"));
     // The delete route refuses a read-only session, so the body names no
     // delete action.
     assert(!body.includes('href="/admin/images/3/delete"'));
     assert(!body.includes("Danger zone"));
   });
+
+  const renderItemImagesPanel = (
+    allImages: Image[],
+    linkedImages: Image[],
+  ): string =>
+    String(
+      ItemImagesPanel({
+        action: "/admin/listing/1/images",
+        allImages,
+        linkedImages,
+        reorder: IMAGE_ORDERS.listing.column(1),
+        surface: adminSurfaceContext("owner"),
+        uploadAction: "/admin/listing/1/images/upload",
+      }),
+    );
 
   it("renders the delete confirmation page", () => {
     const html = withStorageEnabled(() =>
@@ -350,14 +364,9 @@ describe("admin image templates", () => {
 
   it("renders item image storage-disabled state", () =>
     withStorageDisabled(() => {
-      const html = String(
-        ItemImagesPanel({
-          action: "/admin/listing/1/images",
-          allImages: [image(1, "Current"), image(2, "Other")],
-          linkedImages: [image(1, "Current")],
-          reorder: IMAGE_ORDERS.listing.column(1),
-          uploadAction: "/admin/listing/1/images/upload",
-        }),
+      const html = renderItemImagesPanel(
+        [image(1, "Current"), image(2, "Other")],
+        [image(1, "Current")],
       );
 
       assertStringIncludes(html, "File storage is not configured.");
@@ -370,14 +379,9 @@ describe("admin image templates", () => {
   it("renders linked item images without edit links in read-only mode", () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     withStorageEnabled(() => {
-      const html = String(
-        ItemImagesPanel({
-          action: "/admin/listing/1/images",
-          allImages: [image(1, "Current")],
-          linkedImages: [image(1, "Current")],
-          reorder: IMAGE_ORDERS.listing.column(1),
-          uploadAction: "/admin/listing/1/images/upload",
-        }),
+      const html = renderItemImagesPanel(
+        [image(1, "Current")],
+        [image(1, "Current")],
       );
 
       expectIncludesAll(html, ["Current", "/image/current-thumb.webp"]);
@@ -387,15 +391,7 @@ describe("admin image templates", () => {
 
   it("renders empty item image selection and enabled upload form", () =>
     withStorageEnabled(() => {
-      const html = String(
-        ItemImagesPanel({
-          action: "/admin/listing/1/images",
-          allImages: [],
-          linkedImages: [],
-          reorder: IMAGE_ORDERS.listing.column(1),
-          uploadAction: "/admin/listing/1/images/upload",
-        }),
-      );
+      const html = renderItemImagesPanel([], []);
 
       expectIncludesAll(html, [
         "No images linked.",
@@ -407,18 +403,9 @@ describe("admin image templates", () => {
 
   it("renders selected item image checkboxes in current item order", () =>
     withStorageEnabled(() => {
-      const html = String(
-        ItemImagesPanel({
-          action: "/admin/listing/1/images",
-          allImages: [
-            image(3, "Library"),
-            image(2, "Second"),
-            image(1, "First"),
-          ],
-          linkedImages: [image(1, "First"), image(2, "Second")],
-          reorder: IMAGE_ORDERS.listing.column(1),
-          uploadAction: "/admin/listing/1/images/upload",
-        }),
+      const html = renderItemImagesPanel(
+        [image(3, "Library"), image(2, "Second"), image(1, "First")],
+        [image(1, "First"), image(2, "Second")],
       );
 
       expectIncludesAll(html, [
@@ -436,15 +423,7 @@ describe("admin image templates", () => {
   it("continues the lazy thumbnail count from the linked table into the image picker", () =>
     withStorageEnabled(() => {
       const linked = images(9);
-      const html = String(
-        ItemImagesPanel({
-          action: "/admin/listing/1/images",
-          allImages: linked,
-          linkedImages: linked,
-          reorder: IMAGE_ORDERS.listing.column(1),
-          uploadAction: "/admin/listing/1/images/upload",
-        }),
-      );
+      const html = renderItemImagesPanel(linked, linked);
 
       // Nine linked rows above push the picker past the eager nine, so every
       // picker thumbnail is the tenth image of the page or later.
@@ -458,15 +437,7 @@ describe("admin image templates", () => {
   it("counts picker thumbnails from the linked rows, not from the library size", () =>
     withStorageEnabled(() => {
       const library = images(12);
-      const html = String(
-        ItemImagesPanel({
-          action: "/admin/listing/1/images",
-          allImages: library,
-          linkedImages: library.slice(0, 2),
-          reorder: IMAGE_ORDERS.listing.column(1),
-          uploadAction: "/admin/listing/1/images/upload",
-        }),
-      );
+      const html = renderItemImagesPanel(library, library.slice(0, 2));
 
       // Two linked rows above put the picker entry for Image 8 at position 9.
       expectThumbnailRule(html, 14);
@@ -478,15 +449,7 @@ describe("admin image templates", () => {
 
   it("starts the picker thumbnail count at the page top with nothing linked", () =>
     withStorageEnabled(() => {
-      const html = String(
-        ItemImagesPanel({
-          action: "/admin/listing/1/images",
-          allImages: images(12),
-          linkedImages: [],
-          reorder: IMAGE_ORDERS.listing.column(1),
-          uploadAction: "/admin/listing/1/images/upload",
-        }),
-      );
+      const html = renderItemImagesPanel(images(12), []);
 
       assertStringIncludes(html, "No images linked.");
       expectThumbnailRule(html, 12);

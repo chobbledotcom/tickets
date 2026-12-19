@@ -3,6 +3,7 @@
 
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { reviewRecord } from "#shared/records/reviews.ts";
 import type { Review } from "#shared/reviews/types.ts";
@@ -14,7 +15,7 @@ import {
   catalogParagraph,
   defineRecordPages,
   deleteLinkColumn,
-  writableNameColumn,
+  destinationNameColumn,
 } from "#templates/admin/resource-pages.tsx";
 import { sitePageTextForm, sitePageToggle } from "#templates/admin/site.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
@@ -29,11 +30,8 @@ import { translatedTableColumn } from "#templates/components/translated-table-co
 import { getReviewForm } from "#templates/fields/reviews.ts";
 import type { AdminSession } from "#types";
 
-const reviewColumns = (): TableColumn<Review>[] => [
-  writableNameColumn(
-    (review) => `/admin/site/reviews/${review.id}/edit`,
-    (review) => review.name,
-  ),
+const reviewColumns = (surface: AdminSurfaceContext): TableColumn<Review>[] => [
+  destinationNameColumn("reviewEdit", surface),
   translatedTableColumn("reviews.col.rating", (review) =>
     review.rating === null ? "" : String(review.rating),
   ),
@@ -104,7 +102,7 @@ export const getReviewPages = (
   defineRecordPages(reviewRecord, {
     list: {
       add: "reviews.add.submit",
-      columns: reviewColumns(),
+      columns: reviewColumns,
       empty: catalogParagraph("reviews.list.empty"),
       guide: true,
       intro: listIntro,

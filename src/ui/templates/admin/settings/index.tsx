@@ -3,7 +3,6 @@ import {
   type SettingsIndexItem,
   visibleSettingsIndex,
 } from "#shared/admin-pages.ts";
-import { adminSurfaceContext } from "#shared/site-features.ts";
 import {
   SettingsPageIntro,
   settingsPage,
@@ -43,12 +42,8 @@ const SettingsIndexBody = ({
 export const adminSettingsIndexPage = (
   session: AdminSession,
   theme: Theme,
-): string => {
-  const { entries, footer } = visibleSettingsIndex(
-    adminSurfaceContext(session.adminLevel),
-    t,
-  );
-  return settingsPage(t("settings.title"), "settings")(session, theme)(
-    <SettingsIndexBody entries={entries} footer={footer} />,
-  );
-};
+): string =>
+  settingsPage(t("settings.title"), "settings")(session, theme)((surface) => {
+    const { entries, footer } = visibleSettingsIndex(surface, t);
+    return <SettingsIndexBody entries={entries} footer={footer} />;
+  });

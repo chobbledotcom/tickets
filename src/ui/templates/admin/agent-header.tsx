@@ -5,10 +5,17 @@
  * admin page makes the logout button appear in the footer.
  */
 
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import { markAdminFooter } from "#templates/admin/footer.tsx";
 
-export const AgentHeader = ({ title }: { title: string }): JSX.Element => {
-  markAdminFooter("agent");
+export const AgentHeader = ({
+  surface,
+  title,
+}: {
+  surface: AdminSurfaceContext;
+  title: string;
+}): JSX.Element => {
+  markAdminFooter(surface);
   return (
     <header class="agent-header">
       <h1>{title}</h1>

@@ -9,6 +9,7 @@ import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import { settingsFormFieldAttributes } from "#shared/settings/forms.ts";
 import type { AdvancedSettingsPageState } from "#templates/admin/settings/advanced-state.ts";
 import { DomainPaymentWebhookWarning } from "#templates/admin/settings/domain-payment-warning.tsx";
+import { WritableOnly } from "#templates/admin/writable-only.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import {
   AdminPostForm,
@@ -40,9 +41,11 @@ export const CustomDomainForm = (
           type="text"
           value={s.customDomain}
         />
-        <SubmitButton disabled={s.paymentProviderRecoveryNeeded} icon="save">
-          {t("settings.advanced.save_custom_domain")}
-        </SubmitButton>
+        <WritableOnly>
+          <SubmitButton disabled={s.paymentProviderRecoveryNeeded} icon="save">
+            {t("settings.advanced.save_custom_domain")}
+          </SubmitButton>
+        </WritableOnly>
         <DomainPaymentWebhookWarning {...s} />
       </AdminPostForm>
 

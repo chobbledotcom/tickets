@@ -45,6 +45,7 @@ import {
 } from "#templates/admin/groups/form.tsx";
 import { GroupOverviewPanel } from "#templates/admin/groups/overview.tsx";
 import { type Group, isPaidListing, type ListingWithCount } from "#types";
+import type { PageCtx } from "./entity-pages.ts";
 import { loadItemImagesPanel } from "./item-images.ts";
 
 /** The group page's loaded row: the stored group plus the member sale state
@@ -233,5 +234,8 @@ export const loadGroupEditPanel = async (
 };
 
 /** Build the Images tab: current linked images plus upload/existing selection. */
-export const loadGroupImagesPanel = (group: Group): Promise<JSX.Element> =>
-  loadItemImagesPanel("group", group.id, `/admin/groups/${group.id}`);
+export const loadGroupImagesPanel = (
+  group: Group,
+  { surface }: PageCtx,
+): Promise<JSX.Element> =>
+  loadItemImagesPanel("group", group.id, `/admin/groups/${group.id}`, surface);

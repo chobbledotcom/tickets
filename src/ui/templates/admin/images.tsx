@@ -4,7 +4,8 @@
 
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { adminPath } from "#shared/admin-surface.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
+import { adminDestinationAllowed, adminPath } from "#shared/admin-surface.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import { idSet } from "#shared/fp-records.ts";
@@ -31,7 +32,7 @@ import {
   type AdminResourcePages,
   catalogParagraph,
   defineRecordPages,
-  editNameColumn,
+  destinationNameColumn,
 } from "#templates/admin/resource-pages.tsx";
 import {
   ActionButton,
@@ -48,6 +49,7 @@ import {
   type ItemLinks,
   itemLinkGridLabels,
 } from "#templates/components/item-link-checkboxes.tsx";
+import { SurfaceLink } from "#templates/components/surface-link.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import type { AdminSession, Image } from "#types";
@@ -56,6 +58,7 @@ export type ItemImagePanelProps = {
   action: string;
   /** The drag handle and arrows of the record's ordered images. */
   reorder: ReorderColumnOptions<Image>;
+  surface: AdminSurfaceContext;
   uploadAction: string;
   linkedImages: Image[];
   allImages: Image[];
@@ -78,32 +81,39 @@ const thumbnail = (image: Image, position: number): JSX.Element => (
   />
 );
 
-const imageColumns: readonly TableColumn<Image>[] = [
+const imageColumns = (
+  surface: AdminSurfaceContext,
+): readonly TableColumn<Image>[] => [
   translatedTableColumn(
     "images.column.thumbnail",
     (image, _context, position) => thumbnail(image, position),
   ),
-  editNameColumn("imageEdit"),
+  destinationNameColumn("imageEdit", surface),
   translatedTableColumn("images.field.alt_text", (image) => image.altText),
 ];
-
-const imageTable = defineTable(imageColumns);
 
 /** One library grid item: the name and thumbnail as one real link, then the
  *  alt text in a box that scrolls rather than growing. Read-only sessions get
  *  the same item without the link, because the edit page refuses them. */
-const imageGridItem = (image: Image, position: number): JSX.Element => {
+const imageGridItem = (
+  image: Image,
+  position: number,
+  surface: AdminSurfaceContext,
+): JSX.Element => {
   const name = <h2 class="image-library-name">{image.name}</h2>;
   if (image.deletePending) {
     return (
       <li class="image-library-item">
         {name}
         <p>{t("images.delete.pending")}</p>
-        {isReadOnly() ? null : (
-          <a href={adminPath("imageDelete", { id: image.id })}>
-            {t("images.delete.retry")}
-          </a>
-        )}
+        <SurfaceLink
+          fallback="hide"
+          params={{ id: image.id }}
+          route="imageDelete"
+          surface={surface}
+        >
+          {t("images.delete.retry")}
+        </SurfaceLink>
       </li>
     );
   }
@@ -111,12 +121,7 @@ const imageGridItem = (image: Image, position: number): JSX.Element => {
   const picture = thumbnail(image, position);
   return (
     <li class="image-library-item">
-      {isReadOnly() ? (
-        <>
-          {name}
-          {picture}
-        </>
-      ) : (
+      {adminDestinationAllowed("imageEdit", surface) ? (
         <a
           class="image-library-open"
           data-image-edit-id={String(image.id)}
@@ -126,6 +131,11 @@ const imageGridItem = (image: Image, position: number): JSX.Element => {
           {name}
           {picture}
         </a>
+      ) : (
+        <>
+          {name}
+          {picture}
+        </>
       )}
       {image.altText === "" ? null : (
         <p class="image-library-alt" tabindex="0">
@@ -137,13 +147,16 @@ const imageGridItem = (image: Image, position: number): JSX.Element => {
 };
 
 /** The library uses the shared modal shell for image edits. */
-const imageGrid = (images: readonly Image[]): JSX.Element => (
+const imageGrid = (
+  images: readonly Image[],
+  surface: AdminSurfaceContext,
+): JSX.Element => (
   <ul
     class="image-library-grid"
     data-image-library
     data-modal-loading={t("images.edit.loading")}
   >
-    {images.map((image, position) => imageGridItem(image, position))}
+    {images.map((image, position) => imageGridItem(image, position, surface))}
   </ul>
 );
 
@@ -190,9 +203,10 @@ export const getImagePages = (): Pick<AdminResourcePages<Image>, "listPage"> =>
 
 export const adminImageNewPage: FlashPageRenderer = (session, error, success) =>
   renderAdminPageSpec({
-    body: isStorageEnabled()
-      ? imageUploadForm("/admin/images", "save", t("images.new.submit"))
-      : storageDisabledNotice(),
+    body: (surface) =>
+      surface.features.storage
+        ? imageUploadForm("/admin/images", "save", t("images.new.submit"))
+        : storageDisabledNotice(),
     flash: { error, success },
     route: "images",
     session,
@@ -315,8 +329,9 @@ export const ItemImagesPanel = ({
   allImages,
   error,
   reorder,
+  surface,
 }: ItemImagePanelProps): JSX.Element => {
-  if (!isStorageEnabled()) {
+  if (!surface.features.storage) {
     return (
       <>
         <Flash error={error} />
@@ -332,7 +347,9 @@ export const ItemImagesPanel = ({
       {linkedImages.length === 0 ? (
         <p>{t("images.item.none")}</p>
       ) : (
-        renderTable(imageTable, linkedImages, { reorder })
+        renderTable(defineTable(imageColumns(surface)), linkedImages, {
+          reorder,
+        })
       )}
       <AdminPostForm action={action} legend={t("images.item.select_existing")}>
         {imagesOrEmpty(allImages, () =>

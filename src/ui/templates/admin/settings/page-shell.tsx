@@ -14,7 +14,10 @@ import {
   type EmailsTab,
   settingsPagePath,
 } from "#shared/settings/pages.ts";
-import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
+import {
+  renderAdminPageSpec,
+  type SurfaceBody,
+} from "#templates/admin/admin-page-spec.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { TabStrip } from "#templates/components/tab-strip.tsx";
 import type { AdminSession, Theme } from "#types";
@@ -87,7 +90,7 @@ export const SettingsPageIntro = ({
 export const settingsPage =
   (title: string, route: AdminDestinationId) =>
   (session: AdminSession, theme: Theme) =>
-  (body: JSX.Element): string =>
+  (body: SurfaceBody): string =>
     renderAdminPageSpec({
       body,
       guide: true,

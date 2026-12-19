@@ -36,11 +36,12 @@ export const defineSiteContentPage = <Shape extends NamedShape>(
   def: SiteContentPageDef<FullRowOf<Shape>>,
 ): EditEntityPage<FullRowOf<Shape>> => {
   const { destination } = recordPageIds(record);
-  const images = imagesTab<FullRowOf<Shape>>((entity) =>
+  const images = imagesTab<FullRowOf<Shape>>((entity, { surface }) =>
     loadItemImagesPanel(
       def.itemType,
       entity.id,
       adminRecordPath(destination, entity.id),
+      surface,
     ),
   );
   return recordPanelPage(record, def.editPanel, {
