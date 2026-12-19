@@ -15,7 +15,7 @@ import {
 } from "#shared/forms/field.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import { fieldCapOrNull } from "#shared/rest/field-caps.ts";
-import { largestCount } from "#shared/rest/field-kinds.ts";
+import { optionalCountRange } from "#shared/rest/field-kinds.ts";
 import type { FormField, FormFieldKind } from "#shared/rest/field-specs.ts";
 import {
   type RecurringIntervalChoice,
@@ -88,7 +88,7 @@ const BOX_RULES: Record<
     validate: wholeNumberCheck(() => t("fields.validation.duration_whole")),
   },
   name: {},
-  optionalCount: { min: 0, required: false },
+  optionalCount: { required: false },
   optionalDatetime: { validate: validateDatetime },
   optionalUrl: { required: false },
   price: {},
@@ -409,9 +409,11 @@ const OTHER_BOXES: Partial<Record<FormFieldKind, BoxBuilder>> = {
       { invalidMessage: t("fields.validation.listing_type") },
     ),
   optionalCount: (field, params) =>
-    wholeNumberBox(field as FormField & { kind: "optionalCount" }, params, {
-      max: largestCount(field),
-    }),
+    wholeNumberBox(
+      field as FormField & { kind: "optionalCount" },
+      params,
+      optionalCountRange(field),
+    ),
   price: (field, params) => ({
     ...textFacts(field as FormField & { kind: "price" }, params),
     inputmode: "decimal",

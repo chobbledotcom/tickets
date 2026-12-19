@@ -82,6 +82,8 @@ export type RecordApiConfig<
     WriteBody<Entry["updateBodySchema"]>,
     FullRowOf<Shape>
   >;
+  /** A delete can check the submitted identifier again in its transaction. */
+  deleteInput?: (body: Record<string, unknown>) => unknown;
   /** A side effect run around the row write: its `validate` runs before the
    * write, its `persist` inside it. */
   sideEffect?: CrudSideEffect<
@@ -403,7 +405,9 @@ export const recordApi = <
       `${singular} name`,
     );
     if (error) return apiErrorResponse(error);
-    const verdict = await record.remove(id, undefined, { session });
+    const verdict = await record.remove(id, config.deleteInput?.(body), {
+      session,
+    });
     if (verdict.kind !== "deleted")
       return apiFailureResponse(singular, verdict);
     return jsonResponse({ status: "ok" });

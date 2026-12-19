@@ -5,12 +5,15 @@ import {
   PREVIEW_IMAGES,
   PREVIEW_LISTINGS,
   PREVIEW_REVIEWS,
+} from "#scripts/preview/fixtures.ts";
+import {
   PREVIEW_STOCK_ACCESSORIES,
   PREVIEW_STOCK_ATTRIBUTE,
   PREVIEW_STOCK_ITEMS,
   PREVIEW_STOCK_LISTINGS,
   PREVIEW_STOCK_LOCATIONS,
-} from "#scripts/preview/fixtures.ts";
+  PREVIEW_STOCK_POOL,
+} from "#scripts/preview/stock-fixtures.ts";
 import {
   groupLinksBySku,
   planStatusTrail,
@@ -120,6 +123,7 @@ export const seedLines = (
           : planStatusTrail(STOCK_SYSTEM.machines.location, events).status,
       ),
     ),
+    warehouseRecordLine("Stock pool", PREVIEW_STOCK_POOL.name, created, null),
     ...PREVIEW_STOCK_ITEMS.map(({ body, events }) =>
       warehouseRecordLine(
         "Stock item",

@@ -4,20 +4,14 @@ import { identity, mapBy, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { configureSite, type SitePlan } from "#scripts/preview/configure.ts";
 import {
-  PREVIEW_ATTENDEES,
   PREVIEW_CATEGORIES,
   PREVIEW_GROUP,
-  PREVIEW_HOLDS,
   PREVIEW_HOME,
   PREVIEW_LISTING,
   PREVIEW_LISTINGS,
   PREVIEW_LISTINGS_PAGE,
   PREVIEW_PAGE,
   PREVIEW_ROOT_CATEGORIES,
-  PREVIEW_STOCK_ACCESSORIES,
-  PREVIEW_STOCK_ITEMS,
-  PREVIEW_STOCK_LISTINGS,
-  PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
 import { seedSite } from "#scripts/preview/seed.ts";
 import {
@@ -25,25 +19,23 @@ import {
   transportFor,
 } from "#scripts/preview/site-client.ts";
 import type { Pace } from "#scripts/preview/steps.ts";
-import { planStatusTrail } from "#scripts/preview/warehouse.ts";
+import {
+  PREVIEW_HOLDS,
+  PREVIEW_STOCK_ACCESSORIES,
+  PREVIEW_STOCK_LISTINGS,
+  PREVIEW_STOCK_POOL,
+} from "#scripts/preview/stock-fixtures.ts";
 import { adminApiList } from "#shared/admin-api-client.ts";
 import { serviceExamples } from "#shared/admin-api-example/service-fixtures.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { codeOf, depthOf, inTreeOrder } from "#shared/stock/hierarchy.ts";
-import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import { expectJson } from "#test/blackbox/api.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
-import { listRows, recordRows } from "#test/blackbox/record-pages.ts";
+import { listRows } from "#test/blackbox/record-pages.ts";
+import { expectPreviewStock } from "#test/blackbox/site/preview-stock.ts";
 import { seedLines } from "#test/scripts/preview/seed-lines.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { createTestDb, describeWithEnv, resetDb } from "#test-utils/db.ts";
-import {
-  cellText,
-  findLinkByText,
-  pageRegion,
-  pageText,
-} from "#test-utils/test-browser/parsing.ts";
 
 const ORIGIN = "http://localhost";
 
@@ -150,141 +142,7 @@ describeWithEnv(
 
       const owner = createApp(inProcess);
       await owner.logIn(PLAN.owner.username, PLAN.owner.password);
-      const locations = await listRows(owner, "/admin/stock/locations");
-      expect(locations.map(([label, , , status]) => [label, status])).toEqual(
-        inTreeOrder(PREVIEW_STOCK_LOCATIONS).map(({ events, path }) => [
-          `${"— ".repeat(depthOf(path))}${codeOf(path)}`,
-          t(
-            `stock.location_status.${planStatusTrail(STOCK_SYSTEM.machines.location, events).status}`,
-          ),
-        ]),
-      );
-      const items = await listRows(owner, "/admin/stock/items");
-      const listingsBySku = Map.groupBy(
-        PREVIEW_STOCK_LISTINGS,
-        (link): string => link.itemSku,
-      );
-      expect(
-        items.map(([sku, , location, status, qty, , , linked]) => [
-          sku,
-          qty,
-          status,
-          location,
-          linked,
-        ]),
-      ).toEqual(
-        PREVIEW_STOCK_ITEMS.map(({ body, events, locationPath }) => {
-          const names = (listingsBySku.get(body.sku) ?? []).map(
-            (link) => link.listingName,
-          );
-          return [
-            body.sku,
-            String(body.quantity ?? 1),
-            PREVIEW_HOLDS.some((hold) => hold.sku === body.sku)
-              ? "Reserved"
-              : t(
-                  `stock.item_status.${planStatusTrail(STOCK_SYSTEM.machines.item, events).status}`,
-                ),
-            locationPath,
-            names.length === 0 ? "—" : names.join(", "),
-          ];
-        }),
-      );
-      const firstItemPage = await owner.get("/admin/stock/items/1");
-      const firstItemHistory = (await listRows(owner, "/admin/stock/items/1"))
-        .filter((row) => row.length === 4)
-        .map(([, ...rest]) => rest);
-      const expectedStatusMoves = planStatusTrail(
-        STOCK_SYSTEM.machines.item,
-        PREVIEW_STOCK_ITEMS[0].events,
-      )
-        .trail.toReversed()
-        .map(([from, to]) => [
-          t("stock.movement.kind.status_change"),
-          t(`stock.item_status.${from}`),
-          t(`stock.item_status.${to}`),
-        ]);
-      expect(firstItemHistory.slice(0, expectedStatusMoves.length)).toEqual(
-        expectedStatusMoves,
-      );
-      expect(firstItemHistory[expectedStatusMoves.length]?.slice(0, 2)).toEqual(
-        [t("stock.movement.kind.receive"), "—"],
-      );
-      expectIncludesAll(firstItemPage.html, [
-        t("stock.listings.heading"),
-        PREVIEW_LISTINGS[0].name,
-        PREVIEW_LISTINGS[1].name,
-        PREVIEW_LISTINGS[2].name,
-        PREVIEW_LISTINGS[3].name,
-        t("stock.listings.attach"),
-        t("stock.kit.accessories_heading"),
-        "CBL-XLR",
-        "MIC-01",
-        "12 available, 13 needed",
-        "STND-01",
-      ]);
-
-      const cablesHref = (await owner.get("/admin/stock/items")).html.match(
-        /href="(\/admin\/stock\/items\/\d+)">XLR Cable Pack/,
-      )?.[1];
-      expect(cablesHref).toMatch(/^\/admin\/stock\/items\/\d+$/);
-      const cablesPage = await owner.get(cablesHref ?? "");
-      expectIncludesAll(cablesPage.html, [
-        PREVIEW_LISTINGS[0].name,
-        PREVIEW_LISTINGS[1].name,
-        t("stock.listings.attach"),
-        t("stock.kit.parents_heading"),
-        "PA-01",
-        "AMP-01",
-        "MIC-01",
-      ]);
-
-      const ampHref = (await owner.get("/admin/stock/items")).html.match(
-        /href="(\/admin\/stock\/items\/\d+)">Backup Amplifier/,
-      )?.[1];
-      expect(ampHref).toMatch(/^\/admin\/stock\/items\/\d+$/);
-      const ampPage = await owner.get(ampHref ?? "");
-      expectIncludesAll(ampPage.html, [
-        t("stock.listings.none"),
-        t("stock.listings.attach"),
-      ]);
-
-      const bigShowStock = await owner.get("/admin/listing/1/stock");
-      expectIncludesAll(bigShowStock.html, [
-        t("stock.listing_stock.heading"),
-        "PA-01",
-        "MIC-01",
-        "CBL-XLR",
-        "AMP-01 — Backup Amplifier",
-        t("stock.listing_stock.attach"),
-      ]);
-      const unlinkedListingStock = await owner.get("/admin/listing/3/stock");
-      expectIncludesAll(unlinkedListingStock.html, [
-        t("stock.listing_stock.none"),
-        t("stock.listing_stock.attach"),
-      ]);
-
-      const customers = await owner.get("/admin/attendees");
-      const customer = requireValue(
-        findLinkByText(customers, PREVIEW_ATTENDEES[0].name),
-        "Missing preview customer link",
-      );
-      const stockPath = `${customer.href}/stock`;
-      expect((await owner.get(customer.href)).html).toContain(
-        `href="${stockPath}"`,
-      );
-      const stock = await owner.get(stockPath);
-      const booking = pageRegion(stock, "section[data-booking-id]", "Booking");
-      expect(pageText(booking)).toContain(PREVIEW_LISTING.name);
-      const needed = recordRows(booking).map(({ cells }) =>
-        cells.map(cellText),
-      );
-      expect(needed.toSorted()).toEqual([
-        ["Microphone Clips", "MIC-CLIP", "1"],
-        ["PA Speaker", "PA-01", "1"],
-        ["Stage Microphone", "MIC-01", "1"],
-        ["XLR Cable Pack", "CBL-XLR", "13"],
-      ]);
+      await expectPreviewStock(owner);
 
       const [linked, unlinked] = serviceExamples(2);
       const servicingRows = await listRows(owner, "/admin/servicing");
@@ -360,6 +218,12 @@ describeWithEnv(
         transport,
         ADMIN_API_RESOURCES["stock-items"],
       );
+      const { "stock-pools": pools } = await adminApiList(
+        transport,
+        ADMIN_API_RESOURCES["stock-pools"],
+      );
+      expect(pools).toMatchObject([PREVIEW_STOCK_POOL]);
+      const pool = requireValue(pools[0], "Missing preview pool");
       const { listings: shows } = await adminApiList(
         transport,
         ADMIN_API_RESOURCES.listings,
@@ -454,6 +318,14 @@ describeWithEnv(
         transport,
         ADMIN_API_RESOURCES["stock-items"],
       );
+      expect(
+        after["stock-items"]
+          .filter((item) => item.pool_id === pool.id)
+          .map((item) => [item.sku, item.status]),
+      ).toEqual([
+        ["MIC-02", "available"],
+        ["MIC-03", "damaged"],
+      ]);
       expect(
         after["stock-items"].filter((row) => row.status === "reserved"),
       ).toMatchObject([

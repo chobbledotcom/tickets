@@ -401,6 +401,7 @@ describe("fieldsToBoxes for listing-shaped kinds and copy parameters", () => {
         kind: "optionalCount",
         label: "modifiers.stock.label",
         max: 50,
+        min: 1,
       },
     ] as const satisfies readonly FormField[]);
 
@@ -411,7 +412,7 @@ describe("fieldsToBoxes for listing-shaped kinds and copy parameters", () => {
     expect(months).toMatchObject({ max: 24, min: 0, required: true });
     expect(months).not.toHaveProperty("maxlength");
     expect(optionalCount).toMatchObject({ min: 0, required: false });
-    expect(optionalCap).toMatchObject({ max: 50, min: 0, required: false });
+    expect(optionalCap).toMatchObject({ max: 50, min: 1, required: false });
   });
 
   it("supports plain multiline textareas and shared formattingHelp hints", () => {

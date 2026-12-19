@@ -10,15 +10,12 @@ import {
   releaseStockHold,
   reviewStockHold,
 } from "#db/stock/holds.ts";
+import { stockItemChoices } from "#db/stock/item-choices.ts";
 import {
   attachStockItemListing,
   listingLinkOps,
 } from "#db/stock/item-listings.ts";
-import {
-  type StockItem,
-  stockItemChoices,
-  stockItemOverviewData,
-} from "#db/stock/items.ts";
+import { type StockItem, stockItemOverviewData } from "#db/stock/items.ts";
 import {
   getStockFilterChoices,
   listedStockItems,

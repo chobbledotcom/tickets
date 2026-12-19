@@ -1,6 +1,4 @@
-/** The stock item record: the row the admin pages and the JSON API read, and
- *  the writes that both doors share. The write decides each refusal inside
- *  its transaction, where it reads the listing and the location. */
+/** The admin pages and the JSON API share the same stock item commands. */
 
 import {
   deleteStockItem,

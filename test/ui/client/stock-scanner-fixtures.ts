@@ -132,6 +132,7 @@ export const ITEM_INSPECT = (overrides: Record<string, unknown> = {}) => ({
     length_mm: null,
     location_id: 1,
     name: "Speaker",
+    pool_id: null,
     quantity: 1,
     revision: 2,
     scan_token: "1234567890123456789012",

@@ -4,7 +4,11 @@
  */
 
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import { stockHoldApi, stockItemApi } from "#shared/admin-api-stock.ts";
+import {
+  stockHoldApi,
+  stockItemApi,
+  stockPoolApi,
+} from "#shared/admin-api-stock.ts";
 import { generateQrSvg } from "#shared/qr.ts";
 import {
   DEFAULT_LABEL_PRESET,
@@ -21,6 +25,7 @@ import {
   customRouteDoc,
   type DocsView,
   type EndpointDoc,
+  recordDocsFor,
   shownFor,
 } from "./endpoint-doc.ts";
 import {
@@ -152,10 +157,18 @@ const holdDocs = (view: DocsView) =>
     ),
   ]);
 
-/** All warehouse endpoints (stock items, stock locations, scan, labels, and settings). */
+const pool = { name: "Festival tents" };
+const poolDocs = (view: DocsView) =>
+  recordDocsFor(view.access)(stockPoolApi.path, "a stock pool", {
+    createBody: pool,
+    example: { id: 3, ...pool },
+    updateBody: { name: "Large tents" },
+  });
+
 export const warehouseDocs = (view: DocsView): EndpointDoc[] => [
   ...stockItemDocs(view),
   ...holdDocs(view),
   ...stockLocationDocs(view),
+  ...shownFor(view)(stockPoolApi, poolDocs(view)),
   ...warehouseEndpointDocs(view),
 ];

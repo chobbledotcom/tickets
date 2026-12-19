@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { PREVIEW_STOCK_ITEMS } from "#scripts/preview/fixtures.ts";
+import { PREVIEW_STOCK_ITEMS } from "#scripts/preview/stock-fixtures.ts";
 import {
   addBulkItem,
   addItem,

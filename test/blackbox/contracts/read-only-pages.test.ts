@@ -172,6 +172,11 @@ describeWithEnv(
           contains: ["Shelf A1"],
           path: `/admin/stock/locations/${s.stockLocationId}`,
         },
+        { contains: ["Festival tents"], path: "/admin/stock/pools" },
+        {
+          contains: ["Festival tents"],
+          path: `/admin/stock/pools/${s.stockPoolId}`,
+        },
         { path: "/admin/settings" },
         { path: "/admin/ledger" },
         { path: "/admin/calendar" },

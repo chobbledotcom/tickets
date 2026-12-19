@@ -200,6 +200,7 @@ describeWithEnv(
         "site-pages": s.pageId,
         "stock-items": s.stockItemId,
         "stock-locations": s.stockLocationId,
+        "stock-pools": s.stockPoolId,
       };
 
       await expectListContracts(clients, "seeded");

@@ -4,8 +4,6 @@ import {
   PREVIEW_ATTENDEES,
   PREVIEW_CATEGORIES,
   PREVIEW_REVIEW,
-  PREVIEW_STOCK_ITEMS,
-  PREVIEW_STOCK_LOCATIONS,
 } from "#scripts/preview/fixtures.ts";
 import {
   PREVIEW_USAGE,
@@ -13,6 +11,10 @@ import {
   runPreview,
 } from "#scripts/preview/run.ts";
 import { createSiteClient } from "#scripts/preview/site-client.ts";
+import {
+  PREVIEW_STOCK_ITEMS,
+  PREVIEW_STOCK_LOCATIONS,
+} from "#scripts/preview/stock-fixtures.ts";
 import { planStatusTrail } from "#scripts/preview/warehouse.ts";
 import { serviceExamples } from "#shared/admin-api-example/service-fixtures.ts";
 import { itemAt } from "#shared/required-value.ts";
@@ -369,6 +371,7 @@ describe("runPreview", () => {
         ["Stock item PA-01", "missing", "checked_out"],
         ["Stock item AMP-01", "available", "maintenance"],
         ["Stock item STND-01", "available", "in_transit"],
+        ["Stock item MIC-03", "available", "damaged"],
       ];
       const lines = err[1]!.split("\n");
       expect(lines.filter((line) => line.startsWith("Warning:"))).toEqual(

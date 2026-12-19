@@ -152,6 +152,9 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
   featureSection("ledger", "nav.ledger", "money"),
   featureSection("stockItems", "nav.warehouse", "warehouse", [
     navLink("stockItemNew", "stock.item.add.heading"),
+    navLink("stockPools", "nav.warehouse.pools", {
+      children: [navLink("stockPoolNew", "stock.pool.add.heading")],
+    }),
     navLink("stockLocations", "nav.warehouse.locations", {
       children: [navLink("stockLocationNew", "stock.location.add.heading")],
     }),

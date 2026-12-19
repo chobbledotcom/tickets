@@ -2,8 +2,11 @@
 
 import { settingsRead } from "#db/settings/read.ts";
 import type {
-  StockItem,
   StockItemChoices,
+  StockItemSummary,
+} from "#db/stock/item-choices.ts";
+import type {
+  StockItem,
   StockItemOverview,
   StockMovement,
 } from "#db/stock/items.ts";
@@ -44,7 +47,7 @@ import {
 } from "#templates/admin/stock/filter-bar.tsx";
 import { StockHoldsPanel } from "#templates/admin/stock/holds.tsx";
 import { StockItemListingsPanel } from "#templates/admin/stock/item-listings.tsx";
-import { stockIdentityColumns } from "#templates/admin/stock/link-section.tsx";
+import { stockItemSummaryColumns } from "#templates/admin/stock/link-section.tsx";
 import { StockSummaryBanner } from "#templates/admin/stock/metrics.tsx";
 import {
   revisionEditPanel,
@@ -68,17 +71,25 @@ import type { AdminSession } from "#types";
 
 export const getStockItemForm = fieldsForm(STOCK_SYSTEM.fields.item);
 
-/** The box of one field. `locationId` becomes a list of location paths. */
+/** Show names and paths instead of numeric ids. */
 const boxWithChoices =
-  ({ locations }: StockItemChoices) =>
+  ({ locations, pools }: StockItemChoices) =>
   (field: Field): Field => {
-    if (field.name !== "locationId") return field;
+    if (field.name !== "locationId" && field.name !== "poolId") return field;
+    const pool = field.name === "poolId";
     const list: ChoiceField<"select"> = {
       label: field.label,
       name: field.name,
       options: [
-        { label: t("stock.item.choose_location"), value: "" },
-        ...idOptions(locations, (location) => location.path),
+        {
+          label: pool
+            ? t("stock.item.no_pool")
+            : t("stock.item.choose_location"),
+          value: "",
+        },
+        ...(pool
+          ? idOptions(pools, (row) => row.name)
+          : idOptions(locations, (row) => row.path)),
       ],
       required: field.required === true,
       section: sectionOf(field),
@@ -103,14 +114,11 @@ export const stockItemDeletePage = recordDeletePage<StockItem>(
 );
 
 /** One stock item row rendered in `/admin/stock/items`. */
-export type StockItemListRow = Pick<
-  StockItem,
-  "id" | "itemKind" | "name" | "quantity" | "sku" | "status"
-> & {
-  readonly kitReadiness: KitReadinessKind;
-  readonly listingNames: readonly string[];
-  readonly locationPath: string;
-};
+export type StockItemListRow = StockItemSummary &
+  Pick<StockItem, "itemKind"> & {
+    readonly kitReadiness: KitReadinessKind;
+    readonly listingNames: readonly string[];
+  };
 
 /** The filter form and the totals beside the stock items table. A page that
  *  refuses its filters shows no rows and so has no totals. */
@@ -166,10 +174,7 @@ const kitReadinessWord = catalogLabel("stock.kit.state");
 /** The columns of the list. A row names its location by the path, its kit
  *  readiness, and its linked listings by their names. */
 const itemColumns: TableColumn<StockItemListRow>[] = [
-  ...stockIdentityColumns<StockItemListRow>((item) => item.id),
-  translatedTableColumn("stock.item.location", (item) => item.locationPath),
-  wordColumn("stock.item.status", "stock.item_status", "status"),
-  translatedTableColumn("stock.item.quantity", (item) => item.quantity),
+  ...stockItemSummaryColumns,
   wordColumn("stock.item.kind", "stock.item_kind", "itemKind"),
   translatedTableColumn("stock.kit.readiness", (item) =>
     kitReadinessWord(item.kitReadiness),
@@ -251,6 +256,13 @@ export const StockItemOverviewPanel = (
         href: adminPath("stockLocation", { id: overview.location.id }),
         label: t("stock.item.location"),
         value: overview.location.path,
+      },
+      {
+        href: overview.pool
+          ? adminPath("stockPool", { id: overview.pool.id })
+          : undefined,
+        label: t("stock.item.pool"),
+        value: overview.pool?.name ?? "—",
       },
       {
         label: t("stock.item.status"),

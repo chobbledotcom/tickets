@@ -317,6 +317,11 @@ describeWithEnv("blackbox > feature gates", { db: true }, () => {
     for (const { apiLabel, apiPath } of apiGated) {
       expectApiError(await api.get(apiPath), 403, apiDisabled(apiLabel));
     }
+    expectApiError(
+      await api.post("/api/admin/stock-pools", { name: "Spare tents" }),
+      403,
+      apiDisabled("warehouse"),
+    );
 
     // Refused POST stores nothing and does not turn the feature on.
     expectApiError(

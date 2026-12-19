@@ -96,6 +96,17 @@ export const stockTables = declaredTables([
     },
   ],
   [
+    "stock_pools",
+    {
+      columns: [
+        ["id", rowId],
+        ["name", text],
+        ["name_index", text],
+      ],
+      indexes: [uniqueIndex("idx_stock_pools_name", "name_index")],
+    },
+  ],
+  [
     // One row of stock: one physical unit, or a batch of the same thing.
     // `sku` is sealed text, and `sku_index` is its blind index, so no two
     // items share a SKU. A unit has a quantity of 1. `status` says where the
@@ -144,9 +155,11 @@ export const stockTables = declaredTables([
         ["revision", wholeNumberStartingAtOne],
         ["scan_token", textStartingBlank],
         ["scan_token_index", textStartingBlank],
+        ["pool_id", wholeNumberStartingAtNull],
       ],
       indexes: [
         plainIndex("idx_stock_items_location", "location_id"),
+        plainIndex("idx_stock_items_pool", "pool_id"),
         uniqueIndex("idx_stock_items_sku", "sku_index"),
         {
           ...uniqueIndex("idx_stock_items_scan_token", "scan_token_index"),

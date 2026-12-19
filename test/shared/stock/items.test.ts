@@ -18,6 +18,7 @@ const GOOD: StockItemFacts = {
   hasMultiUnitAccessoryLink: false,
   hasMultiUnitListingLink: false,
   location: { id: 4, status: "active" },
+  poolMissing: false,
   quantity: 1,
   status: "available",
   storedLocationId: null,
@@ -57,6 +58,7 @@ const CASES: readonly (readonly [
   ["a batch of 40", { quantity: 40, trackingMode: "bulk" }, null],
   ["an empty batch", { quantity: 0, trackingMode: "bulk" }, null],
   ["a location that does not exist", { location: null }, "location_missing"],
+  ["a pool that does not exist", { poolMissing: true }, "pool_missing"],
   [
     "a new item in a full location",
     { location: { id: 4, status: "full" } },
@@ -179,6 +181,7 @@ const STATUSES = {
   not_movable: 409,
   not_retired: 409,
   notFound: 404,
+  pool_missing: 400,
   quantity_unit: 400,
   refused: 409,
   sku_taken: 400,
@@ -261,6 +264,7 @@ describe("stock item rules", () => {
   it("fills each value that a save leaves out", () => {
     expect(stockItemValues({})).toEqual({
       itemKind: "primary",
+      poolId: null,
       quantity: 1,
       trackingMode: "unit",
     });
@@ -269,6 +273,7 @@ describe("stock item rules", () => {
   it("keeps each value that a save names, also a zero", () => {
     const named = {
       itemKind: "accessory",
+      poolId: 7,
       quantity: 0,
       trackingMode: "bulk",
     };
