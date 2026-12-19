@@ -61,7 +61,10 @@ import { readAttendeeListState } from "#shared/attendee-list-controls.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { listingLedgerHref } from "#shared/ledger-links.ts";
 import { resolveListingDate } from "#shared/listing-defaults.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import {
+  getSessionPrivateKey,
+  requireRequestPrivateKey,
+} from "#shared/session-private-key.ts";
 import {
   ListingOverviewPanel,
   overviewStatsFromDbStats,
@@ -156,7 +159,10 @@ export const loadListingForPage = (
   loadListingOr(id, async (listing) => {
     const { blocked, notes } = await readPage({
       blocked: nonStandaloneChildIdsPart([id]),
-      notes: await listingNoteFeature.page.notesPartFor(listing, session),
+      notes: listingNoteFeature.page.notesPartFor(
+        listing,
+        await getSessionPrivateKey(session),
+      ),
     });
     return {
       hasEmailableAttendees: false,

@@ -70,7 +70,7 @@ const selectAttendeeAnswerRows = <R>(
       )
     : null;
 
-const choiceAnswersPart = (attendeeIds: number[]) =>
+export const choiceAnswersPart = (attendeeIds: number[]) =>
   projectPageRows(
     selectAttendeeAnswerRows<{ attendee_id: number; answer_id: number }>(
       attendeeIds,

@@ -1,13 +1,13 @@
 /** Each group tab reads only the fields that it shows. */
 
-import { listingMoneyTotals } from "#accounting/listing-money-totals.ts";
+import { listingMoneyTotalsPart } from "#accounting/listing-money-totals.ts";
 import { emptyRange } from "#accounting/range.ts";
 import { linePair } from "#booking/ticket-moves.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { getPairBookings } from "#db/attendees/ticket-lines.ts";
 import { categoryGroupLinks, getAdminCategories } from "#db/categories.ts";
 import { pageRows, readPage } from "#db/fill-together.ts";
-import { getGroupOverviewRows } from "#db/groups/candidates.ts";
+import { groupOverviewParts } from "#db/groups/candidates.ts";
 import {
   getGroupPackagePricesByGroupIds,
   getListingsByGroupId,
@@ -17,11 +17,9 @@ import {
 import { getGroupDayPrices, groupDayPricesPart } from "#db/listing-prices.ts";
 import { getAttendeesByListingIds } from "#db/listings/attendees.ts";
 import {
-  type AttendeeQuestionData,
-  answeredQuestionData,
-  getAttendeeAnswersBatch,
+  choiceAnswersPart,
+  loadAttendeeQuestionData,
 } from "#db/questions/attendee-answers/reads.ts";
-import { getQuestionsWithListingIds } from "#db/questions/queries.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { requiredMapValue, unique } from "#fp";
 import {
@@ -39,6 +37,7 @@ import {
 } from "#templates/admin/groups/form.tsx";
 import { GroupOverviewPanel } from "#templates/admin/groups/overview.tsx";
 import { type Group, isPaidListing, type ListingWithCount } from "#types";
+import { groupNoteFeature } from "./catalog-notes.ts";
 import { loadItemImagesPanel } from "./item-images.ts";
 
 /** A free member can have a positive package price. Keep those rows for the
@@ -62,28 +61,9 @@ const groupPricing = async (group: Group, listings: ListingWithCount[]) => {
   return { hasPaidListing: false, pricesByGroup };
 };
 
-/** Only the roster shows free text, per-ticket answers and change marks.
- * The overview counts choices once per customer, not once per line. */
-const groupQuestions = async (
-  listingIds: number[],
-  attendees: readonly { id: number }[],
-  privateKey?: CryptoKey,
-): Promise<AttendeeQuestionData | undefined> => {
-  if (attendees.length === 0) return;
-  const assigned = await getQuestionsWithListingIds(listingIds);
-  const { questions } = assigned;
-  if (questions.length === 0) return;
-  const attendeeIds = unique(attendees.map(({ id }) => id));
-  if (privateKey) {
-    return answeredQuestionData(assigned, listingIds, attendeeIds, privateKey);
-  }
-  const attendeeAnswerMap = questions.some(
-    (question) => question.answers.length > 0,
-  )
-    ? await getAttendeeAnswersBatch(attendeeIds, { texts: false })
-    : new Map<number, number[]>();
-  return { attendeeAnswerMap, questions };
-};
+/** One customer can hold tickets for several members. */
+const customerIds = (lines: readonly { id: number }[]) =>
+  unique(lines.map(({ id }) => id));
 
 /** A regular group still has a public page when its members sell out. */
 const overviewFlags = async (group: Group, listings: ListingWithCount[]) => {
@@ -98,22 +78,29 @@ const overviewFlags = async (group: Group, listings: ListingWithCount[]) => {
   return { hasPaidListing: pricing.hasPaidListing, shareable };
 };
 
-export const loadGroupOverviewPanel = async (
+export const loadGroupOverview = async (
   group: Group,
   canViewLedger = false,
-): Promise<JSX.Element> => {
-  // Keep the session key check even though the counts need no personal data.
-  await requireRequestPrivateKey();
+) => {
+  const key = await requireRequestPrivateKey();
   const includeChoices = !isReadOnly();
-  const { attendees, listings, candidates, holidays } =
-    await getGroupOverviewRows(group.id, includeChoices);
+  const { attendees, listings, candidates, holidays, notes, questions } =
+    await readPage({
+      ...groupOverviewParts(group.id, includeChoices),
+      notes: groupNoteFeature.page.notesPartFor(group, key),
+    });
   const listingIds = listings.map((listing) => listing.id);
-  const [flags, money, questionData] = await Promise.all([
+  const hasChoices = questions.some((question) => question.answers.length > 0);
+  const [flags, { attendeeAnswerMap, money }] = await Promise.all([
     overviewFlags(group, listings),
-    listingMoneyTotals(emptyRange, listingIds),
-    groupQuestions(listingIds, attendees),
+    readPage({
+      attendeeAnswerMap: choiceAnswersPart(
+        hasChoices ? customerIds(attendees) : [],
+      ),
+      money: listingMoneyTotalsPart(emptyRange, listingIds),
+    }),
   ]);
-  return GroupOverviewPanel({
+  const panel = GroupOverviewPanel({
     ...flags,
     allowedDomain: getEffectiveDomain(),
     attendees,
@@ -121,11 +108,12 @@ export const loadGroupOverviewPanel = async (
     ...(canViewLedger ? { ledgerHref: `/admin/ledger?group=${group.id}` } : {}),
     listings: includeChoices ? sortListings(listings, holidays) : listings,
     money,
-    ...(questionData !== undefined ? { questionData } : {}),
+    questionData: { attendeeAnswerMap, questions },
     ungroupedListings: includeChoices
       ? sortListings(candidates, holidays)
       : candidates,
   });
+  return { notes, panel };
 };
 
 /** The booking rows set the roster order. The listings supply labels by id. */
@@ -143,7 +131,7 @@ export const loadGroupAttendeesPanel = async (
     (await groupPricing(group, listings)).hasPaidListing;
   const [attendees, questionData, pairBookings] = await Promise.all([
     decryptAttendees(rawAttendees, privateKey, hasPaidListing),
-    groupQuestions(listingIds, rawAttendees, privateKey),
+    loadAttendeeQuestionData(listingIds, customerIds(rawAttendees), privateKey),
     getPairBookings(rawAttendees.map(linePair)),
   ]);
   return GroupAttendeesPanel({

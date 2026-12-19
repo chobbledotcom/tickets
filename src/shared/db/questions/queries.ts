@@ -21,10 +21,11 @@ import {
   literal,
   notEqual,
   or,
+  type ValuesStatement,
   valued,
 } from "#db/select/expression.ts";
 import { from, via } from "#db/select/query.ts";
-import type { NodeOf, Out } from "#db/select/shape.ts";
+import type { Node, NodeOf, Out, Query } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { filter, map } from "#fp";
@@ -187,26 +188,40 @@ export const getListingQuestionIds = async (
 export type QuestionListingMap = Map<number, number[]>;
 
 /** Keep one row per answer, even when several listings ask the question. */
+const questionsForAssignments = (
+  assignments: Query<Node<"listing_questions">>,
+) =>
+  questionsWithAnswers().where((question) =>
+    or(
+      asksEveryListing(question),
+      inQuery(
+        question.id,
+        assignments.values((assigned) => assigned.questionId),
+      ),
+    ),
+  );
+
+/** An empty roster has no answer summary, even for a site-wide question. */
+export const groupQuestionsPart = (
+  memberIds: ValuesStatement<number>,
+  hasAttendees: Expr<boolean>,
+) => {
+  const assignments = from(tables.listing_questions).where((assigned) =>
+    inQuery(assigned.listingId, memberIds),
+  );
+  const read = questionsForAssignments(assignments).where(() => hasAttendees);
+  return projectPageRows(joinedRowsOf(read), assignedQuestions);
+};
+
 export const assignedQuestionRows = (listingIds: number[]) => {
   if (listingIds.length === 0) return null;
-
-  const assignments = () =>
-    from(tables.listing_questions).where((assigned) =>
-      among(assigned.listingId, listingIds),
-    );
-  return questionsWithAnswers()
-    .where((question) =>
-      or(
-        asksEveryListing(question),
-        inQuery(
-          question.id,
-          assignments().values((assigned) => assigned.questionId),
-        ),
-      ),
-    )
+  const assignments = from(tables.listing_questions).where((assigned) =>
+    among(assigned.listingId, listingIds),
+  );
+  return questionsForAssignments(assignments)
     .orderBy(inQuestionOrder)
     .select((question) => {
-      const listings = assignments()
+      const listings = assignments
         .where((assigned) => equal(assigned.questionId, question.id))
         .scalar((assigned) =>
           valued<string>(sql`GROUP_CONCAT(${assigned.listingId})`),

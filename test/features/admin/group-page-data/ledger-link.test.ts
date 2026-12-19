@@ -1,6 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { it } from "@std/testing/bdd";
-import { loadGroupOverviewPanel } from "#routes/admin/group-page-data.ts";
+import { loadGroupOverview } from "#routes/admin/group-page-data.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -19,12 +19,9 @@ describeWithEnv("the group Overview tab's ledger link", { db: true }, () => {
 
     // The ledger is owner-only, so the safe default hides its link.
     const [withDefault, forOwner] = await withTestSession(() =>
-      Promise.all([
-        loadGroupOverviewPanel(group),
-        loadGroupOverviewPanel(group, true),
-      ]),
+      Promise.all([loadGroupOverview(group), loadGroupOverview(group, true)]),
     );
-    assert(!String(withDefault).includes(ledgerHref));
-    assertStringIncludes(String(forOwner), ledgerHref);
+    assert(!String(withDefault.panel).includes(ledgerHref));
+    assertStringIncludes(String(forOwner.panel), ledgerHref);
   });
 });

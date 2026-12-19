@@ -5,11 +5,12 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { getGroupOverviewRows } from "#db/groups/candidates.ts";
+import { groupOverviewParts } from "#db/groups/candidates.ts";
 import { settings } from "#db/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 describeWithEnv("db > groups > add-listing candidates", { db: true }, () => {
   it("the add-listing candidates exclude current members", async () => {
@@ -17,7 +18,9 @@ describeWithEnv("db > groups > add-listing candidates", { db: true }, () => {
     await createTestListing({ groupId: group.id, name: "Current Member" });
     const candidate = await createTestListing({ name: "Candidate" });
 
-    const { candidates } = await getGroupOverviewRows(group.id);
+    const candidates = await readTestPart(
+      groupOverviewParts(group.id, true).candidates,
+    );
     expect(candidates.map(({ id }) => id)).toEqual([candidate.id]);
   });
 
@@ -34,7 +37,9 @@ describeWithEnv("db > groups > add-listing candidates", { db: true }, () => {
       useDefaults: true,
     });
 
-    const { candidates } = await getGroupOverviewRows(group.id);
+    const candidates = await readTestPart(
+      groupOverviewParts(group.id, true).candidates,
+    );
 
     expect(
       candidates.find(({ id }) => id === candidate.id)?.bookableDays,

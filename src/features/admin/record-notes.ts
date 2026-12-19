@@ -144,7 +144,11 @@ export interface RecordNoteFeature<Record extends { id: number }> {
     /** The notes section as the record page's whole banner, or null for a
      * session that cannot decrypt notes (a content-only editor). A page whose
      * banner carries more composes its own from notesFor and noteDeleteUrl. */
-    banner: SlotLoader<Record>;
+    banner: (
+      entity: Record,
+      ctx: PageCtx,
+      loadedNotes?: SystemNote[],
+    ) => Promise<JSX.Element | null>;
     noteDeleteUrl: (note: SystemNote) => string;
     /** The staff note link for a page that holds the record. */
     noteLinkFor: <Loaded>(
@@ -155,8 +159,8 @@ export interface RecordNoteFeature<Record extends { id: number }> {
     notesFor: (entity: Record, session: AuthSession) => Promise<SystemNote[]>;
     notesPartFor: (
       entity: Record,
-      session: AuthSession,
-    ) => Promise<PagePart<SystemNote[]>>;
+      key: CryptoKey | null,
+    ) => PagePart<SystemNote[]>;
   };
   routes: RecordNoteHandlers;
 }
@@ -295,9 +299,8 @@ export const recordNoteFeature = <Record extends { id: number }>(
    * that cannot derive the owner key reads none: a content-only editor, or a
    * session whose wrapped key is unavailable. The banner is decoration, and
    * must never break the page under it. */
-  const notesPartFor = async (entity: Record, session: AuthSession) => {
-    const key = await getSessionPrivateKey(session);
-    return projectPageRows(
+  const notesPartFor = (entity: Record, key: CryptoKey | null) =>
+    projectPageRows(
       key ? noteRowsStatement(entityKind, [entity.id]) : null,
       async (rows) => {
         if (!key) return [];
@@ -306,11 +309,10 @@ export const recordNoteFeature = <Record extends { id: number }>(
         return loaded;
       },
     );
-  };
 
   const notesFor = async (entity: Record, session: AuthSession) => {
     const { notes } = await readPage({
-      notes: await notesPartFor(entity, session),
+      notes: notesPartFor(entity, await getSessionPrivateKey(session)),
     });
     return notes;
   };
@@ -335,7 +337,7 @@ export const recordNoteFeature = <Record extends { id: number }>(
 
   return {
     page: {
-      banner: async (entity, ctx) => {
+      banner: async (entity, ctx, loadedNotes) => {
         if (!staffSession(ctx)) return null;
         const isOwner = isOwnerRole(ctx.session.adminLevel);
         return NotesSection({
@@ -343,7 +345,7 @@ export const recordNoteFeature = <Record extends { id: number }>(
             ? noteDeleteUrl
             : undefined,
           isOwner,
-          notes: await notesFor(entity, ctx.session),
+          notes: loadedNotes ?? (await notesFor(entity, ctx.session)),
         });
       },
       noteDeleteUrl,

@@ -11,6 +11,7 @@ import {
   getGroupSaleState,
 } from "#db/groups/sale-state.ts";
 import { getGroupById } from "#db/groups.ts";
+import { once } from "#fp";
 import {
   type ActionDef,
   defineEntityPage,
@@ -35,10 +36,24 @@ import {
   loadGroupAttendeesPanel,
   loadGroupEditPanel,
   loadGroupImagesPanel,
-  loadGroupOverviewPanel,
+  loadGroupOverview,
 } from "./group-page-data.ts";
 
-type LoadedGroup = Group & { readonly saleState?: GroupSaleState };
+type LoadedGroup = Group & {
+  readonly loadOverview: () => ReturnType<typeof loadGroupOverview>;
+  readonly saleState?: GroupSaleState;
+};
+
+/** Only the Overview tab shares its read with the notes banner. */
+const loadGroupForPage = async (id: number, session: AuthSession) => {
+  const group = await getGroupById(id);
+  if (!group) return null;
+  const canViewLedger = isOwnerRole(session.adminLevel);
+  return {
+    ...group,
+    loadOverview: once(() => loadGroupOverview(group, canViewLedger)),
+  };
+};
 
 const saleStateOf = (group: LoadedGroup) =>
   requireValue(group.saleState, "Group actions need the member sale state");
@@ -132,16 +147,21 @@ const actionsTab = (): TabDef<LoadedGroup> => ({
 export const groupPage: EntityPage<LoadedGroup> = defineEntityPage<LoadedGroup>(
   {
     audience: CONTENT_ADMIN_LEVELS,
-    banner: groupNoteFeature.page.banner,
+    banner: async (group, ctx) => {
+      const notes =
+        ctx.activeTabSlug === ""
+          ? (await group.loadOverview()).notes
+          : undefined;
+      return groupNoteFeature.page.banner(group, ctx, notes);
+    },
     destination: "group",
-    load: getGroupById,
+    load: loadGroupForPage,
     proseExtra: groupNoteFeature.page.noteLinkFor((group) => group),
     tabs: [
       panelTab<LoadedGroup>(
         "",
         "entity.tab.overview",
-        (group, ctx) =>
-          loadGroupOverviewPanel(group, isOwnerRole(ctx.session.adminLevel)),
+        async (group) => (await group.loadOverview()).panel,
         staffOnly,
       ),
       panelTab<LoadedGroup>(
