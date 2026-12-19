@@ -8,11 +8,13 @@ import { requiredMapValue } from "#fp";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiChild,
+  type AdminApiCustomRoute,
   type AdminApiResource,
   type AdminApiResourceName,
   type AdminApiServes,
   adminApiIdParam,
   adminApiServes,
+  DeleteBodySchema,
 } from "#shared/admin-api-resources.ts";
 import type { EnabledFeatures } from "#shared/admin-features.ts";
 import { withoutKeys } from "#shared/fp-records.ts";
@@ -69,49 +71,89 @@ export const childDocBase = <Children extends Record<string, AdminApiChild>>(
   return `/api/admin/${entry.path}/:${adminApiIdParam(entry.label, entry.idParam)}/${child.path}`;
 };
 
-/** One documented write that carries a body and names the body's fields. */
-const writeDoc = (
-  method: "POST" | "PUT",
-  path: string,
-  description: string,
-  fields: readonly FieldDocRow[],
-  body: unknown,
-  response: string,
-): EndpointDoc => ({
-  description,
-  fields,
-  method,
-  path,
-  request: json(body),
-  response,
-});
+/** Validate an example value against `schema` when one is declared, returning
+ *  the original JSON text so normalizing codecs do not alter wire examples. */
+export const validatedJson = (
+  schema: v.GenericSchema | undefined,
+  value: unknown,
+): string => {
+  if (schema !== undefined) v.parse(schema, value);
+  return json(value);
+};
+
+/** Build lazy documented endpoints for the create, update, and delete verbs of
+ *  a resource or child surface. */
+const surfaceWriteRoutes = (
+  [base, byId]: readonly [string, string],
+  [create, update, del]: readonly [string, string, string],
+  fields: FieldDocs,
+  [createBody, updateBody, deleteBody]: readonly [
+    unknown,
+    unknown,
+    () => DeleteBody,
+  ],
+  [created, updated]: readonly [unknown, unknown],
+  schemas: {
+    createBodySchema?: v.GenericSchema;
+    updateBodySchema?: v.GenericSchema;
+  },
+  responseSchema: v.GenericSchema | undefined,
+): readonly (readonly [
+  "create" | "update" | "delete",
+  () => EndpointDoc,
+])[] => [
+  ...(
+    [
+      [
+        "create",
+        "POST",
+        base,
+        create,
+        fields.create,
+        schemas.createBodySchema,
+        createBody,
+        created,
+      ],
+      [
+        "update",
+        "PUT",
+        byId,
+        update,
+        fields.update,
+        schemas.updateBodySchema,
+        updateBody,
+        updated,
+      ],
+    ] as const
+  ).map(
+    ([route, method, path, description, rows, bodySchema, body, response]) =>
+      [
+        route,
+        () => ({
+          description,
+          fields: rows,
+          method,
+          path,
+          request: validatedJson(bodySchema, body),
+          response: validatedJson(responseSchema, response),
+        }),
+      ] as const,
+  ),
+  ["delete", () => deleteDoc(byId, del, deleteBody())],
+];
 
 /** One documented delete: the confirmation in, a plain ok out. */
 const deleteDoc = (
   path: string,
   description: string,
-  body: unknown,
+  body: DeleteBody,
 ): EndpointDoc => ({
   description,
   method: "DELETE",
   path,
-  request: json(body),
+  request: validatedJson(DeleteBodySchema, body),
   response: json({ status: "ok" }),
 });
-
-/** The three write entries of one surface: create, update, delete. Each
- *  list names its parts in that order. */
-const writeDocs = (
-  [base, byId]: [string, string],
-  [create, update, del]: [string, string, string],
-  fields: FieldDocs,
-  [createBody, updateBody, deleteBody]: [unknown, unknown, unknown],
-  [created, updated]: [string, string],
-): [EndpointDoc, EndpointDoc, EndpointDoc] => [
-  writeDoc("POST", base, create, fields.create, createBody, created),
-  writeDoc("PUT", byId, update, fields.update, updateBody, updated),
-  deleteDoc(byId, del, deleteBody),
-];
 
 /** A child surface whose write body the resource table declares. */
 type ChildWithBody = AdminApiChild & {
@@ -148,14 +190,15 @@ export const childWriteDocs = <Children extends Record<string, ChildWithBody>>(
 ): EndpointDoc[] => {
   const child = entry.children[childKey];
   const base = childDocBase(entry, childKey);
-  const byId = `${base}/:${child.idParam}`;
-  return writeDocs(
-    [base, byId],
+  return surfaceWriteRoutes(
+    [base, `${base}/:${child.idParam}`],
     c.desc,
     schemaFieldDocs(child.createBodySchema, child.updateBodySchema),
-    [c.createBody, c.updateBody, c.deleteBody],
-    [json(c.created), json(c.updated)],
-  );
+    [c.createBody, c.updateBody, () => c.deleteBody],
+    [c.created, c.updated],
+    child,
+    child.responseSchema,
+  ).map(([, build]) => build());
 };
 
 /** The three write entries of a list of choices under a record: the options
@@ -305,17 +348,18 @@ export const crudDocsFor =
     const createBody = openOf(c.createBody);
     const updateBody = openOf(c.updateBody);
     const listResponse = { ...c.listExtras, [c.entry.path]: [example] };
-    const answerWith = (...changes: unknown[]): string =>
-      json({ [singular]: Object.assign({}, example, ...changes) });
-    const one = answerWith();
+    const answerData = (...changes: unknown[]) => ({
+      [singular]: Object.assign({}, example, ...changes),
+    });
+    const oneData = answerData();
     // An update answers with the record as it now reads. A create answers with
     // the record as just stored: what the caller sent, over the defaults, with
     // nothing yet booked against it.
-    const updated = answerWith(updateBody, c.updatedRecord ?? {});
-    const created =
+    const updatedData = answerData(updateBody, c.updatedRecord ?? {});
+    const createdData =
       c.createResponse === undefined
-        ? answerWith(c.newRecordDefaults ?? {}, createBody, c.freshRecord ?? {})
-        : json({ [singular]: c.createResponse });
+        ? answerData(c.newRecordDefaults ?? {}, createBody, c.freshRecord ?? {})
+        : { [singular]: c.createResponse };
     const fields = resourceFieldDocs(c.entry, closed);
     const [list, get, create, update, del] = c.desc;
     const routes: readonly (readonly [
@@ -328,31 +372,31 @@ export const crudDocsFor =
           description: list,
           method: "GET",
           path: base,
-          response: json(listResponse),
+          response: validatedJson(c.entry.listSchema, listResponse),
         }),
       ],
       [
         "get",
-        () => ({ description: get, method: "GET", path: byId, response: one }),
+        () => ({
+          description: get,
+          method: "GET",
+          path: byId,
+          response: validatedJson(c.entry.singleSchema, oneData),
+        }),
       ],
-      [
-        "create",
-        () =>
-          writeDoc("POST", base, create, fields.create, createBody, created),
-      ],
-      [
-        "update",
-        () => writeDoc("PUT", byId, update, fields.update, updateBody, updated),
-      ],
-      [
-        "delete",
-        () =>
-          deleteDoc(
-            byId,
-            del,
-            confirmBody(example, c.deleteBody, c.entry.label),
-          ),
-      ],
+      ...surfaceWriteRoutes(
+        [base, byId],
+        [create, update, del],
+        fields,
+        [
+          createBody,
+          updateBody,
+          () => confirmBody(example, c.deleteBody, c.entry.label),
+        ],
+        [createdData, updatedData],
+        c.entry,
+        c.entry.singleSchema,
+      ),
     ];
     // The docs follow the routes the resource serves, in the order above.
     return routes.flatMap(([route, build]) =>
@@ -420,14 +464,7 @@ export const shownFor = ({ features }: DocsView) => {
 /** Build one documented custom route from its resource-table declaration. */
 export const customRouteDoc =
   (resourcePath: string) =>
-  <
-    Route extends {
-      readonly bodySchema?: v.GenericSchema;
-      readonly method: EndpointDoc["method"];
-      readonly responseSchema: v.GenericSchema;
-      readonly subpath: string;
-    },
-  >(
+  <Route extends AdminApiCustomRoute>(
     route: Route,
     description: string,
     response: v.InferInput<Route["responseSchema"]>,

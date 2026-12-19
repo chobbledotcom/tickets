@@ -20,6 +20,7 @@ import {
   type StockMeasureItem,
   summarizeStockCollection,
 } from "#shared/stock/calculators.ts";
+import { STOCK_FILTER_PARAM_NAMES } from "#shared/stock/filter-parse.ts";
 import type { StockItemListingRowSchema } from "#shared/stock/item-listings.ts";
 import { kitRollupFor } from "#shared/stock/kit-rollup.ts";
 import type { StatusPlanner } from "#shared/stock/status-machine.ts";
@@ -110,6 +111,7 @@ const stockDocs =
     example: { readonly name: string },
     newName: string,
     event: NoInfer<Event>,
+    listExtras?: Record<string, unknown>,
   ) =>
   (view: DocsView): EndpointDoc[] => {
     const resource = ADMIN_API_RESOURCES[path];
@@ -135,6 +137,7 @@ const stockDocs =
       ...recordDocsFor(view.access)(path, one, {
         createBody,
         example: startRow,
+        ...(listExtras === undefined ? {} : { listExtras }),
         updateBody: { name: newName, revision: 1 } satisfies ApiBody<
           Entry["updateBodySchema"]
         > &
@@ -147,12 +150,12 @@ const stockDocs =
         method: "POST",
         path: `/api/admin/${path}/${resource.custom.transition.subpath}`,
         request: json(transitionRequest),
-        response: json({
-          ...v.parse(resource.singleSchema, {
+        response: json(
+          v.parse(resource.custom.transition.responseSchema, {
             [responseKey]: { ...startRow, ...moved },
+            replayed: false,
           }),
-          replayed: false,
-        }),
+        ),
       },
       ...stockAttachmentDocs(path, one),
     ];
@@ -261,6 +264,10 @@ const ITEM_EXAMPLE = {
 
 const ITEM_RESOURCE = ADMIN_API_RESOURCES["stock-items"];
 
+const EXAMPLE_ITEM_SUMMARY = wireStockSummary(
+  summarizeStockCollection([EXAMPLE_MEASURE_ITEM]),
+);
+
 const baseStockItemDocs = stockDocs(
   "stock-items",
   STOCK_SYSTEM.machines.item,
@@ -269,6 +276,7 @@ const baseStockItemDocs = stockDocs(
   ITEM_EXAMPLE,
   "Festival tents",
   "check_out",
+  { summary: EXAMPLE_ITEM_SUMMARY },
 );
 
 const itemChildEndpoints = <Child extends keyof typeof ITEM_RESOURCE.children>(
@@ -349,10 +357,6 @@ const EXAMPLE_KIT_SUMMARY = wireKitSummary(
     ],
     false,
   ),
-);
-
-const EXAMPLE_ITEM_SUMMARY = wireStockSummary(
-  summarizeStockCollection([EXAMPLE_MEASURE_ITEM]),
 );
 /* jscpd:ignore-end */
 
@@ -436,32 +440,14 @@ const itemMoveDoc = (view: DocsView): EndpointDoc =>
 
 export const stockItemDocs = (view: DocsView): EndpointDoc[] => {
   const filters = [
-    "location_id",
-    "include_sublocations",
-    "listing_id",
-    "status",
-    "item_kind",
-    "tracking_mode",
-    "kit_state",
-    "measured",
-    "min_weight_g",
-    "max_weight_g",
-    "q",
+    ...STOCK_FILTER_PARAM_NAMES,
     ...(view.access.features.attributes ? ["attribute_<id>"] : []),
   ].join(", ");
   const base = baseStockItemDocs(view).map((endpoint) =>
     endpoint.method === "GET" && endpoint.path === "/api/admin/stock-items"
       ? {
           ...endpoint,
-          description: `List stock items with optional filters (${filters}) and calculated summary totals. An invalid or repeated filter answers 400`,
-          response: json(
-            v.parse(ITEM_RESOURCE.listSchema, {
-              "stock-items": [
-                visibleStockItem(view, { revision: 1, status: "available" }),
-              ],
-              summary: EXAMPLE_ITEM_SUMMARY,
-            }),
-          ),
+          description: `List stock items with optional filters (${filters}) and calculated summary totals. Repeat or comma-separate status; any other repeated or invalid filter answers 400`,
         }
       : endpoint,
   );

@@ -66,11 +66,22 @@ export const fixedPageRouteTable = <Value>(
 
 /** The custom routes of the fixed pages. The literal name segment beats the
  *  content pages' `:pageId` route, which only matches digits. */
-const FIXED_PAGE_ROUTES = fixedPageRouteTable((page, method) => ({
-  destination: page.destination,
-  method,
-  subpath: page.name,
-}));
+const FixedPageRefusalSchema = v.object({ error: v.string() });
+
+const fixedPageRoutes = (
+  pageResponse: v.GenericSchema,
+  putBodyFor: (page: FixedPage) => v.GenericSchema,
+) =>
+  fixedPageRouteTable((page, method) => ({
+    ...(method === "PUT" ? { bodySchema: putBodyFor(page) } : {}),
+    destination: page.destination,
+    method,
+    responseSchema:
+      method === "GET" || method === "PUT"
+        ? pageResponse
+        : FixedPageRefusalSchema,
+    subpath: page.name,
+  }));
 
 const sitePageFields = {
   ...apiFieldsOf(SITE_PAGE_FIELDS),
@@ -140,10 +151,18 @@ export const SitePageRowSchema = v.looseObject({
 /** @unread-fields external-output: jsonResponse serialises the complete site-page row. */
 export type AdminApiSitePage = v.InferOutput<typeof SitePageRowSchema>;
 
+const sitePageTableRow = resourceTableRow(
+  "Page",
+  "site-pages",
+  SitePageRowSchema,
+);
+
 /** Site pages resource entry in the admin API table. */
 export const sitePagesApiResource = {
   createBodySchema: CreateSitePageBodySchema,
-  custom: FIXED_PAGE_ROUTES,
-  ...resourceTableRow("Page", "site-pages", SitePageRowSchema),
+  custom: fixedPageRoutes(sitePageTableRow.singleSchema, (page) =>
+    page.name === "listings" ? ListingsPageBodySchema : FixedPageBodySchema,
+  ),
+  ...sitePageTableRow,
   updateBodySchema: UpdateSitePageBodySchema,
 } as const;
