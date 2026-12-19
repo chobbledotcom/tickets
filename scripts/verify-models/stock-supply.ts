@@ -25,6 +25,7 @@ import { requireValue } from "#shared/required-value.ts";
 import { requireSuccess } from "#shared/result.ts";
 import {
   freeStockQuantity,
+  holdRefusal,
   holdState,
   type StockHold,
 } from "#shared/stock/holds.ts";
@@ -132,8 +133,7 @@ const send = async (
       revision: before.state.revision,
       stockItemId,
     });
-    if (result.ok) return "written";
-    return typeof result.error === "string" ? result.error : result.error.code;
+    return result.ok ? "written" : holdRefusal(result.error).code;
   }
   const hold = requireValue(
     before.holds.find((row) => row.heldFor === name),

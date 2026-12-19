@@ -28,6 +28,9 @@ export type StockHoldError =
   | v.InferOutput<typeof StockHoldRefusalSchema>
   | "hold_unavailable";
 
+export const holdRefusal = (failure: StockHoldFailure) =>
+  typeof failure === "string" ? { code: failure } : failure;
+
 export type StockHold = {
   readonly id: number;
   readonly stockItemId: number;
@@ -53,8 +56,7 @@ export const freeStockQuantity = (item: Supply, held: number) =>
     : 0;
 
 /** A database sum can be a bigint. The item quantity bounds the total. */
-export type HeldStock = {
-  readonly stockItemId: number;
+export type HeldStock = Pick<StockHold, "stockItemId"> & {
   readonly quantity: number | bigint;
 };
 

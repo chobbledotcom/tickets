@@ -124,6 +124,7 @@ Observe ==
 Safety ==
   /\ onHand \in Capacities
   /\ owner \in (People \cup {"", "Ada,Ben"})
+  /\ held \in (Capacities \cup {3})
   /\ 0 <= held /\ held <= onHand
   /\ safeSoFar = TRUE
   /\ Supply(onHand, owner, held)

@@ -24,7 +24,11 @@ import {
   STOCK_ACCESSORY_FAILURE_STATUS,
   type StockAccessoryFailure,
 } from "#shared/stock/accessories.ts";
-import type { StockHoldError, StockHoldFailure } from "#shared/stock/holds.ts";
+import {
+  holdRefusal,
+  type StockHoldError,
+  type StockHoldFailure,
+} from "#shared/stock/holds.ts";
 import {
   STOCK_ITEM_LISTING_FAILURE_STATUS,
   type StockItemListingFailure,
@@ -54,16 +58,17 @@ export const stockHoldRefusals = stockRefusals<StockHoldError>(
   },
 );
 
-export const stockHoldFailureDetails = (failure: StockHoldFailure) =>
-  typeof failure === "string"
-    ? { code: failure, error: stockHoldRefusals.message(failure) }
-    : {
-        ...failure,
-        error: t("stock.hold.shortage", {
-          count: failure.available,
-          day: formatDateLabel(failure.conflictDay),
-        }),
-      };
+export const stockHoldFailureDetails = (failure: StockHoldFailure) => {
+  const refusal = holdRefusal(failure);
+  const error =
+    refusal.code === "hold_unavailable"
+      ? t("stock.hold.shortage", {
+          count: refusal.available,
+          day: formatDateLabel(refusal.conflictDay),
+        })
+      : stockHoldRefusals.message(refusal.code);
+  return { ...refusal, error };
+};
 
 /** The answers of a kit accessory link command that writes nothing. */
 export const stockItemAccessoryRefusals = stockRefusals<StockAccessoryFailure>(
