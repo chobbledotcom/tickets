@@ -210,14 +210,18 @@ describe("endpoint docs", () => {
   });
 
   it("a resource with no field list and no pair of body schemas stops the docs", () => {
-    const { attendees } = ADMIN_API_RESOURCES;
+    const bare: AdminApiResource = {
+      label: "Customer",
+      path: "attendees",
+      singleSchema: v.unknown(),
+    };
     const oneSchema = v.object({});
     const refusal = "Customer has no declared field list and no body schemas";
 
     for (const entry of [
-      attendees,
-      { ...attendees, createBodySchema: oneSchema },
-      { ...attendees, updateBodySchema: oneSchema },
+      bare,
+      { ...bare, createBodySchema: oneSchema },
+      { ...bare, updateBodySchema: oneSchema },
     ]) {
       expect(() => docsOf(entry)).toThrow(refusal);
     }

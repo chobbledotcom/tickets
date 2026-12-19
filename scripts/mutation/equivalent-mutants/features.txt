@@ -196,7 +196,6 @@ src/features/admin/auth.ts::loginTarget~0rdw3o5  ?? → || audited:1tedlou # ret
 # Admin API attendee create (features/admin/api-attendees-parse.ts): the
 # daily-line count is clamped to the booking range, and a site always has a
 # public default status.
-src/features/admin/api-attendees-parse.ts::LINE_SCHEMA.durationDays~1x7kj9p  1 → 0  audited:0h2jj1j   # the schema's floor feeds clampDurationDays, which clamps to 1..MAX_DURATION_DAYS, so a slipped 0 stores the same one day
 src/features/admin/api-attendees-parse.ts::resolveLineDate.date~0ch97uo  ?? → ||  audited:0h2jj1j   # date reaches the fallback only as undefined or a daily line's real calendar day; "" cannot arrive, because a non-daily line refuses any present date and a daily line demands a real YYYY-MM-DD day
 src/features/admin/api-attendees-parse.ts::parseLine.durationDays~1y2h8m9  ?? → ||  audited:0h2jj1j   # the line schema admits undefined or a whole number from 1, never a falsy non-null
 src/features/admin/api-attendees-parse.ts::parseLine.durationDays~1y2h8m9  1 → 0  audited:0h2jj1j   # the fallback feeds clampDurationDays, whose floor is 1

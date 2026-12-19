@@ -6,12 +6,15 @@
  */
 
 import * as v from "valibot";
-
 import {
   QuestionAnswerLevelSchema,
   QuestionDisplayTypeSchema,
 } from "#db/question-types.ts";
 import type { DeleteBodySchema } from "#shared/admin-api-delete.ts";
+import {
+  CreateAttendeeBodySchema,
+  UpdateAttendeeBodySchema,
+} from "#shared/admin-api-attendees.ts";
 import {
   CreateExternalLinkBodySchema,
   ExternalSourceLinkRowSchema,
@@ -342,14 +345,14 @@ export const ADMIN_API_RESOURCES = {
     ...resourceTableRow("Status", "attendee-statuses", AttendeeStatusRowSchema),
   },
   attendees: {
+    createBodySchema: CreateAttendeeBodySchema,
     idParam: "attendeeId",
     // The create and the update are the standard routes this surface serves.
-    // A booking needs the server's full validation, so the table declares no
-    // client body schema. The server owns the request shape.
     label: "Customer",
     path: "attendees",
     serves: { create: true, update: true },
     singleSchema: v.looseObject({ attendee: AttendeeRowSchema }),
+    updateBodySchema: UpdateAttendeeBodySchema,
   },
   attributes: {
     children: {

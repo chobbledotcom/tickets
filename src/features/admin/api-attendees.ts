@@ -17,7 +17,6 @@ import { settingsRead } from "#db/settings/read.ts";
 import { byId } from "#fp";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { jsonResponse } from "#routes/response.ts";
-import { externalLinkReference } from "#shared/admin-api-external-sources.ts";
 import {
   type CreateAdjustment,
   taxableChargeAmounts,
@@ -186,14 +185,12 @@ export const handleCreateAttendee = jsonRoute(
   (session, body) => {
     const access = authorizeCustomerLink(body, session);
     if (!access.ok) return apiErrorResponse(access.error, access.status);
-    return answerParsed(externalLinkReference(body), (externalLink) =>
-      answerParsed(parseCreateBody(body, externalLink), async (parsedValue) => {
-        // A caller token or external id makes a retry a no-op. The booking
-        // exists under it, so nothing is written. The existing attendee is
-        // returned.
-        const retried = await retriedAttendeeResponse(parsedValue);
-        return retried !== null ? retried : createFromParsed(parsedValue);
-      }),
-    );
+    return answerParsed(parseCreateBody(body), async (parsedValue) => {
+      // A caller token or external id makes a retry a no-op. The booking
+      // exists under it, so nothing is written. The existing attendee is
+      // returned.
+      const retried = await retriedAttendeeResponse(parsedValue);
+      return retried !== null ? retried : createFromParsed(parsedValue);
+    });
   },
 );
