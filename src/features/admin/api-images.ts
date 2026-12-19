@@ -5,10 +5,7 @@
  * links and proxy URLs.
  */
 
-import {
-  getImageUsesForImageOnPrimary,
-  getImageUsesForImages,
-} from "#db/images.ts";
+import { getImageUsesForImages } from "#db/images.ts";
 import { wireItemRefs } from "#shared/admin-api-item-links.ts";
 import type { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
@@ -48,18 +45,6 @@ const hydrateImages = (rows: readonly Image[]): Promise<HydratedRows> =>
     imageExtras(row, uses ?? []),
   );
 
-/** The rows a write answered, hydrated from the primary: a write's answer must
- *  show the links it just stored, not a lagging replica's. */
-const hydrateImageAfterWrite = async (rows: Image[]): Promise<HydratedRows> => {
-  const extras = await Promise.all(
-    rows.map(async (row) => {
-      const uses = await getImageUsesForImageOnPrimary(row.id);
-      return [row.id, imageExtras(row, uses)] as const;
-    }),
-  );
-  return new Map(extras);
-};
-
 /** The upload and the record one create body names. The files go up at the
  *  door because the wire carries bytes, not a form. The record then inserts
  *  the row and logs it. */
@@ -97,7 +82,6 @@ const toUpdateInput: WriteMapper<
 
 export const imageApiRoutes = recordApi(imageRecord, {
   hydrate: hydrateImages,
-  hydrateAfterWrite: hydrateImageAfterWrite,
   response: () => ({
     listExtras: () => ({ storage_enabled: isStorageEnabled() }),
   }),

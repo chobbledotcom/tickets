@@ -17,6 +17,10 @@ import { getSavedFormData } from "#shared/forms/saved-data.ts";
 import { appendIframeParam, getRequestId } from "#shared/request-context.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import {
+  localDestinationPath,
+  localDestinationUrlOrNull,
+} from "#shared/url-safety.ts";
+import {
   databaseBusyPage,
   MIGRATION_IN_PROGRESS_REFRESH_SECONDS,
   migrationInProgressPage,
@@ -243,12 +247,13 @@ const applyRedirectForm = (url: URL, formId: string): URL => {
  * browser scrolls to the form that was just submitted.
  */
 export const redirect: UrlRedirect = (url, message, succeeded, opts) => {
-  const target = opts?.form?.get("returnUrl") || url;
-  if (!URL.canParse(target, "http://localhost")) {
+  const u =
+    localDestinationUrlOrNull(opts?.form?.get("returnUrl")) ??
+    localDestinationUrlOrNull(url);
+  if (!u) {
     throw new TypeError("Invalid redirect URL");
   }
 
-  const u = new URL(target, "http://localhost");
   const flashId = getRequestId();
   u.searchParams.set("flash", flashId);
   const destination = opts?.formId ? applyRedirectForm(u, opts.formId) : u;
@@ -260,10 +265,7 @@ export const redirect: UrlRedirect = (url, message, succeeded, opts) => {
     opts?.level,
     succeeded ? undefined : (maybeStashForm(opts?.form) ?? undefined),
   );
-  const response = redirectResponse(
-    destination.pathname + destination.search + destination.hash,
-    flash,
-  );
+  const response = redirectResponse(localDestinationPath(destination), flash);
   if (opts?.cookie) withCookie(response, opts.cookie);
   return response;
 };

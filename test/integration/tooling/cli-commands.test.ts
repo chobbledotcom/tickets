@@ -134,6 +134,9 @@ describe("CLI describe", () => {
       deactivate: { method: "POST", subpath: ":listingId/deactivate" },
       reactivate: { method: "POST", subpath: ":listingId/reactivate" },
     });
+    expect(doc.resources.attendees!.idParam).toBe("attendeeId");
+    expect("idParam" in doc.resources["item-links"]!).toBe(false);
+    expect("idParam" in doc.resources.settings!).toBe(false);
   });
 
   it("derives requiredness from the schema the table declares", () => {

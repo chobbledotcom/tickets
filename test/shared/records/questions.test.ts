@@ -28,6 +28,7 @@ import {
   recordPrimaryBatches,
   withPoisonedWrite,
 } from "#test-utils/db-poison.ts";
+import { withEnv } from "#test-utils/env.ts";
 import { describeWithQuestions } from "#test-utils/feature-suites.ts";
 import { addAnswer, createQuestion } from "#test-utils/questions/helpers.ts";
 import { adminFormPost, apiRequest } from "#test-utils/session.ts";
@@ -65,6 +66,7 @@ describeWithQuestions(
       const questionId = await createQuestion("Shirt size?");
       const smallId = await addAnswer(questionId, "Small");
       const largeId = await addAnswer(questionId, "Large");
+      using _env = withEnv({ DB_URL: "libsql://replica.test" });
       const database = getDb();
       const liveExecute = database.execute.bind(database);
       using _laggingReplica = stub(

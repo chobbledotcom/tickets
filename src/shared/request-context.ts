@@ -18,6 +18,10 @@ import type { PublicPageClock } from "#shared/public-page-deadline.ts";
 import { redactPath } from "#shared/redact-path.ts";
 import { createScope, type PromiseTask } from "#shared/request-scoped.ts";
 import type { SessionState } from "#shared/session-context.ts";
+import {
+  localDestinationPath,
+  localDestinationUrlOrNull,
+} from "#shared/url-safety.ts";
 import type { AdminFooterState } from "#templates/admin/footer.tsx";
 
 /** The safe-to-report identity of one request. */
@@ -310,11 +314,10 @@ export const detectIframeMode = (url: URL): void =>
 /** Append iframe=true query param to a URL when in iframe mode */
 export const appendIframeParam = (url: string): string => {
   if (!getIframeMode()) return url;
-  if (!URL.canParse(url, "http://localhost")) {
+  const parsed = localDestinationUrlOrNull(url);
+  if (!parsed) {
     throw new TypeError("Invalid iframe redirect URL");
   }
-
-  const parsed = new URL(url, "http://localhost");
   parsed.searchParams.set("iframe", "true");
-  return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  return localDestinationPath(parsed);
 };

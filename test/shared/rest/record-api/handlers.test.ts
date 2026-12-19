@@ -82,7 +82,6 @@ describeWithEnv("the record API handlers", { db: true }, () => {
     const projected: [Record<string, unknown>, string][] = [];
     const routes = widgetRoutes({
       hydrate: tagged("read", seen),
-      hydrateAfterWrite: tagged("written", []),
       response: (session) => ({
         project: (row) => {
           projected.push([row, session.adminLevel]);
@@ -136,13 +135,12 @@ describeWithEnv("the record API handlers", { db: true }, () => {
     expect(await answerOf(response)).toEqual(notFoundAnswer);
   });
 
-  it("a create answers 201 with the row its write hydration builds", async () => {
+  it("a create answers 201 with the row its hydration builds", async () => {
     const calls = newCalls();
     const sessions: (string | undefined)[] = [];
     const routes = widgetRoutes(
       {
-        hydrate: tagged("read", []),
-        hydrateAfterWrite: tagged("written", []),
+        hydrate: tagged("hydrated", []),
         toCreateInput: (body, existing, session) => {
           sessions.push(`${existing}:${session?.adminLevel}`);
           return okResult({ name: body.name });
@@ -158,7 +156,7 @@ describeWithEnv("the record API handlers", { db: true }, () => {
 
     expect(await answerOf(response)).toEqual([
       201,
-      { widget: { id: 9, name: "Made", tag: "written" } },
+      { widget: { id: 9, name: "Made", tag: "hydrated" } },
     ]);
     expect(calls.create).toEqual([[{ name: "Made" }, undefined]]);
     expect(sessions).toEqual(["null:owner"]);

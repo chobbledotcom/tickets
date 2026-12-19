@@ -12,7 +12,8 @@
  * hidden.
  */
 
-import { ownNameOf } from "#shared/fp-records.ts";
+import { VALID_DAY_NAMES } from "#shared/day-names.ts";
+import { requireValue } from "#shared/required-value.ts";
 import type { Listing } from "#types";
 
 export type TemplateId =
@@ -34,29 +35,34 @@ export type ListingCopyContext =
   | "subscription"
   | "ticket";
 
-const COPY_CONTEXT_BY_TEMPLATE: Record<
-  TemplateId | "custom",
-  ListingCopyContext
-> = {
-  custom: "item",
-  "day-pass": "ticket",
-  donation: "donation",
-  "hireable-item": "hire",
-  "one-off-event": "ticket",
-  "online-digital": "item",
-  "physical-product": "item",
-  subscription: "subscription",
-  "weekly-event": "ticket",
-};
+/* jscpd:ignore-start -- static string literal unions, not code */
+/** Sprite symbol shown on a named listing template's picker card. */
+export type ListingTemplateIcon =
+  | "calendar-check"
+  | "calendar-days"
+  | "heart"
+  | "key-round"
+  | "package"
+  | "party-popper"
+  | "repeat"
+  | "ticket";
 
-/** The form vocabulary for a template. An unknown or absent template uses the
- *  neutral item vocabulary, which also covers the Custom form. */
-export const listingCopyContext = (
-  templateId: string | null | undefined,
-): ListingCopyContext =>
-  templateId === null || templateId === undefined
-    ? "item"
-    : (COPY_CONTEXT_BY_TEMPLATE[templateId as TemplateId | "custom"] ?? "item");
+/** Form field keys seeded by a named listing template. */
+export type ListingSeedKey =
+  | "bookableDays"
+  | "canPayMore"
+  | "durationDays"
+  | "fields"
+  | "listingType"
+  | "maximumDaysAfter"
+  | "minimumDaysBefore"
+  | "purchaseOnly"
+  | "recurringInterval"
+  | "usesLogistics";
+/* jscpd:ignore-end */
+
+/** Initial create-form values seeded by a named listing template. */
+export type ListingTemplateSeed = Partial<Record<ListingSeedKey, string>>;
 
 /** A site feature that a template needs before the picker offers it. */
 export type TemplateRequirement = "logistics" | "subscriptions";
@@ -80,57 +86,94 @@ export type TemplateSignature = {
 };
 
 export type ListingTemplate = {
+  /** Whether the create form collects pictures before the listing exists. */
+  collectsImages: boolean;
+  copyContext: ListingCopyContext;
   /** i18n key for the picker card description. */
   description: string;
+  /** Recorded guide slug for this template's create form. */
+  guideSlug: string;
+  icon: ListingTemplateIcon;
   id: TemplateId;
   /** i18n key for the picker card title. */
   label: string;
   /** Whether the form offers the listing's location box. A physical or digital
    *  item, a donation, and a subscription have no place to show. */
   location: boolean;
+  /** Storefront-first card position in the new-listing picker. */
+  pickerOrder: number;
   requires: TemplateRequirement | null;
+  seed: ListingTemplateSeed;
   signature: TemplateSignature;
 };
 
-/** One picker entry's flags and dimension signature. The i18n keys derive
- *  from the id (`template_<id>` / `template_<id>_description`), so an entry
- *  is one line of real choices. The exact keys are pinned in
- *  test/shared/listing-templates.test.ts. */
-const listingTemplate = (
+const ALL_BOOKABLE_DAYS = VALID_DAY_NAMES.join(",");
+
+/** A purchase-only, non-dated product seed: the buyer pays, nothing is
+ *  checked in, and the form collects exactly the given contact fields. */
+const purchaseSeed = (fields: string): ListingTemplateSeed => ({
+  fields,
+  listingType: "standard",
+  purchaseOnly: "1",
+  usesLogistics: "",
+});
+
+/** A checked-in seed booked on a day the buyer picks from the given days. */
+const dailySeed = (bookableDays: string): ListingTemplateSeed => ({
+  bookableDays,
+  durationDays: "1",
+  fields: "email",
+  listingType: "daily",
+  maximumDaysAfter: "90",
+  minimumDaysBefore: "1",
+  purchaseOnly: "",
+  usesLogistics: "",
+});
+
+/** One picker entry's facts and dimension signature. The i18n keys derive
+ *  from the id (`template_<id>` / `template_<id>_description`). The exact
+ *  keys are pinned in test/shared/listing-templates.test.ts. */
+const listingTemplateEntry = (
   id: TemplateId,
-  flags: {
+  spec: {
+    collectsImages?: boolean;
+    copyContext: ListingCopyContext;
+    guideSlug: string;
+    icon: ListingTemplateIcon;
     location?: boolean;
+    pickerOrder: number;
     requires: TemplateRequirement | null;
+    seed: ListingTemplateSeed;
   },
   signature: TemplateSignature,
 ): ListingTemplate => {
   const label = `listings_table.template_${id.replaceAll("-", "_")}`;
   return {
+    collectsImages: spec.collectsImages ?? false,
+    copyContext: spec.copyContext,
     description: `${label}_description`,
+    guideSlug: spec.guideSlug,
+    icon: spec.icon,
     id,
     label,
-    location: flags.location ?? true,
-    requires: flags.requires,
+    location: spec.location ?? true,
+    pickerOrder: spec.pickerOrder,
+    requires: spec.requires,
+    seed: spec.seed,
     signature,
   };
 };
 
-/** No site feature needed. */
-const NOT_DATED = { requires: null };
-
 /** Booked on a day the buyer picks, and checked in. */
-const DAILY = {
+const DAILY: TemplateSignature = {
   daily: true,
   logistics: false,
   purchaseable: false,
   subscribed: false,
 };
 
-/** A digital or physical item, or a donation: nothing to post. */
-const SOLD_UNDATED = { location: false, requires: null };
-
 /** Bought, with nothing to check in and nothing dated. */
-const PURCHASABLE = {
+const PURCHASABLE: TemplateSignature = {
   daily: false,
   dated: false,
   logistics: false,
@@ -144,37 +187,164 @@ const PURCHASABLE = {
  *  picker card, its copy, and the create form's seed differ.
  *
  *  Entry ORDER pins inference precedence. matchesSignature returns the first
- *  match, so the template that a shared signature infers comes first. The
- *  picker sets its own card order. */
+ *  match, so the template that a shared signature infers comes first.
+ *  `pickerOrder` sets the storefront-first picker card order. */
+/* jscpd:ignore-start -- declarative listing template table, not code */
 export const LISTING_TEMPLATES: readonly ListingTemplate[] = [
-  listingTemplate("one-off-event", NOT_DATED, {
-    daily: false,
-    dated: true,
-    logistics: false,
-    purchaseable: false,
-    subscribed: false,
-  }),
-  listingTemplate("weekly-event", NOT_DATED, DAILY),
-  listingTemplate("day-pass", NOT_DATED, DAILY),
-  listingTemplate("online-digital", SOLD_UNDATED, PURCHASABLE),
-  listingTemplate(
+  listingTemplateEntry(
+    "one-off-event",
+    {
+      copyContext: "ticket",
+      guideSlug: "create-an-event",
+      icon: "party-popper",
+      pickerOrder: 3,
+      requires: null,
+      seed: {
+        fields: "email",
+        listingType: "standard",
+        purchaseOnly: "",
+        usesLogistics: "",
+      },
+    },
+    {
+      daily: false,
+      dated: true,
+      logistics: false,
+      purchaseable: false,
+      subscribed: false,
+    },
+  ),
+  listingTemplateEntry(
+    "weekly-event",
+    {
+      copyContext: "ticket",
+      guideSlug: "create-a-weekly-class",
+      icon: "calendar-check",
+      pickerOrder: 4,
+      requires: null,
+      // One day ticked, so the operator picks the day the class runs.
+      seed: dailySeed(VALID_DAY_NAMES[0]),
+    },
+    DAILY,
+  ),
+  listingTemplateEntry(
+    "day-pass",
+    {
+      copyContext: "ticket",
+      guideSlug: "create-a-day-pass",
+      icon: "calendar-days",
+      pickerOrder: 5,
+      requires: null,
+      seed: dailySeed(ALL_BOOKABLE_DAYS),
+    },
+    DAILY,
+  ),
+  listingTemplateEntry(
+    "online-digital",
+    {
+      copyContext: "item",
+      guideSlug: "create-a-digital-product",
+      icon: "ticket",
+      location: false,
+      pickerOrder: 2,
+      requires: null,
+      seed: purchaseSeed("email"),
+    },
+    PURCHASABLE,
+  ),
+  listingTemplateEntry(
     "hireable-item",
-    { requires: "logistics" },
+    {
+      copyContext: "hire",
+      guideSlug: "create-a-hireable-item",
+      icon: "key-round",
+      pickerOrder: 6,
+      requires: "logistics",
+      seed: {
+        ...dailySeed(ALL_BOOKABLE_DAYS),
+        fields: "email,phone,address",
+        purchaseOnly: "1",
+        usesLogistics: "1",
+      },
+    },
     // daily and dated are both omitted: a hireable item can be daily or
     // standard and any dated state, so listing_type stays visible on the
     // form.
     { logistics: true, purchaseable: true, subscribed: false },
   ),
-  listingTemplate("physical-product", SOLD_UNDATED, PURCHASABLE),
-  listingTemplate("donation", SOLD_UNDATED, PURCHASABLE),
-  listingTemplate(
+  listingTemplateEntry(
+    "physical-product",
+    {
+      collectsImages: true,
+      copyContext: "item",
+      guideSlug: "create-a-physical-product",
+      icon: "package",
+      location: false,
+      pickerOrder: 1,
+      requires: null,
+      seed: purchaseSeed("email,address"),
+    },
+    PURCHASABLE,
+  ),
+  listingTemplateEntry(
+    "donation",
+    {
+      copyContext: "donation",
+      guideSlug: "create-a-donation",
+      icon: "heart",
+      location: false,
+      pickerOrder: 8,
+      requires: null,
+      seed: { ...purchaseSeed("email"), canPayMore: "1" },
+    },
+    PURCHASABLE,
+  ),
+  listingTemplateEntry(
     "subscription",
-    { location: false, requires: "subscriptions" },
+    {
+      copyContext: "subscription",
+      guideSlug: "create-a-subscription",
+      icon: "repeat",
+      location: false,
+      pickerOrder: 7,
+      requires: "subscriptions",
+      seed: {
+        fields: "email",
+        listingType: "standard",
+        purchaseOnly: "",
+        recurringInterval: "month",
+        usesLogistics: "",
+      },
+    },
     // A subscription can also be posted, or need no check-in, so only the
     // undated standard shape is pinned.
     { daily: false, dated: false, subscribed: true },
   ),
 ];
+/* jscpd:ignore-end */
+
+/** Look up a named listing template by raw id, or null for absent, "custom",
+ *  or unknown values (including prototype keys like "toString"). */
+export const listingTemplateOrNull = (
+  templateId: string | null | undefined,
+): ListingTemplate | null =>
+  templateId
+    ? (LISTING_TEMPLATES.find((template) => template.id === templateId) ?? null)
+    : null;
+
+/** Look up a declared listing template by its typed id. */
+export const listingTemplate = (id: TemplateId): ListingTemplate =>
+  requireValue(
+    listingTemplateOrNull(id),
+    `No listing template is declared as "${id}"`,
+  );
+
+/** The form vocabulary for a template. An unknown or absent template uses the
+ *  neutral item vocabulary, which also covers the Custom form. */
+export const listingCopyContext = (
+  templateId: string | null | undefined,
+): ListingCopyContext =>
+  listingTemplateOrNull(templateId)?.copyContext ?? "item";
 
 export type DimensionSource = Pick<
   Listing,
@@ -213,27 +383,11 @@ export const inferTemplate = (
 
 /** The new-listing forms that collect pictures before the listing exists.
  *  The custom form shows every option, so it collects pictures too. */
-const IMAGE_TEMPLATES: Record<TemplateId | "custom", boolean> = {
-  custom: true,
-  "day-pass": false,
-  donation: false,
-  "hireable-item": false,
-  "one-off-event": false,
-  "online-digital": false,
-  "physical-product": true,
-  subscription: false,
-  "weekly-event": false,
-};
-
-const isImageTemplate = ownNameOf(IMAGE_TEMPLATES);
-
 export const newListingCollectsImages = (
   templateId: string | null | undefined,
 ): boolean =>
-  templateId !== null &&
-  templateId !== undefined &&
-  isImageTemplate(templateId) &&
-  IMAGE_TEMPLATES[templateId];
+  templateId === "custom" ||
+  (listingTemplateOrNull(templateId)?.collectsImages ?? false);
 
 /**
  * Both halves of the condition are needed. The template choice alone rejects
