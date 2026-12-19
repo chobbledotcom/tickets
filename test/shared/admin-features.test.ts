@@ -21,61 +21,60 @@ const EXPECTED_FEATURES = [
     "attributes",
     "attributes",
     "attributes",
-    "EXISTS (SELECT 1 FROM attributes AS attribute)",
+    "EXISTS (SELECT 1 FROM attributes)",
   ],
   [
     "questions",
     "questions",
     "questions",
-    "EXISTS (SELECT 1 FROM questions AS question) OR EXISTS (SELECT 1 FROM modifiers AS modifier WHERE modifier.trigger = 'answer')",
+    "EXISTS (SELECT 1 FROM questions) OR EXISTS (SELECT 1 FROM modifiers WHERE trigger = 'answer')",
   ],
-  [
-    "modifiers",
-    "modifiers",
-    "modifiers",
-    "EXISTS (SELECT 1 FROM modifiers AS modifier)",
-  ],
+  ["modifiers", "modifiers", "modifiers", "EXISTS (SELECT 1 FROM modifiers)"],
   [
     "logistics",
     "logistics",
     "logistics",
-    "EXISTS (SELECT 1 FROM logistics_agents AS logisticsAgent) OR EXISTS (SELECT 1 FROM listings AS listing WHERE listing.uses_logistics = 1)",
+    "EXISTS (SELECT 1 FROM logistics_agents) OR EXISTS (SELECT 1 FROM listings WHERE uses_logistics = 1)",
   ],
-  [
-    "apiKeys",
-    "api-keys",
-    "api_keys",
-    "EXISTS (SELECT 1 FROM api_keys AS apiKey)",
-  ],
+  ["apiKeys", "api-keys", "api_keys", "EXISTS (SELECT 1 FROM api_keys)"],
   [
     "servicing",
     "servicing",
     "servicing",
-    "EXISTS (SELECT 1 FROM attendees AS attendee WHERE attendee.kind = 'servicing')",
+    "EXISTS (SELECT 1 FROM attendees WHERE kind = 'servicing')",
   ],
   ["money", "money", "money", ""],
   ["externalSources", "external-sources", "external_sources", ""],
-  [
-    "invoices",
-    "invoices",
-    "invoices",
-    "EXISTS (SELECT 1 FROM invoices AS invoice)",
-  ],
+  ["invoices", "invoices", "invoices", "EXISTS (SELECT 1 FROM invoices)"],
   [
     "subscriptions",
     "subscriptions",
     "subscriptions",
-    "EXISTS (SELECT 1 FROM listings AS listing WHERE listing.recurring_price > 0) OR EXISTS (SELECT 1 FROM listing_attendees AS listingAttendee WHERE listingAttendee.subscription_status IN (?1, ?2, ?3, ?4, ?5, ?6))",
+    "EXISTS (SELECT 1 FROM listings WHERE recurring_price > 0) OR EXISTS (SELECT 1 FROM listing_attendees WHERE subscription_status IN (?1, ?2, ?3, ?4, ?5, ?6))",
   ],
   [
     "categories",
     "categories",
     "categories",
-    "EXISTS (SELECT 1 FROM categories AS category)",
+    "EXISTS (SELECT 1 FROM categories)",
   ],
   ["warehouse", "warehouse", "warehouse", ""],
 ] as const;
 /* jscpd:ignore-end */
+
+const featureSummary = ({
+  descriptionKey,
+  inUseSql,
+  key,
+  labelKey,
+  slug,
+}: (typeof ADMIN_FEATURES)[number]) => ({
+  descriptionKey,
+  inUseSql: sqlText(inUseSql),
+  key,
+  labelKey,
+  slug,
+});
 
 const featureDefinition = ([
   key,
@@ -92,7 +91,7 @@ const featureDefinition = ([
 
 describe("admin features", () => {
   it("defines the complete feature list in display order", () => {
-    expect(sqlText(ADMIN_FEATURES)).toEqual(
+    expect(ADMIN_FEATURES.map(featureSummary)).toEqual(
       EXPECTED_FEATURES.map(featureDefinition),
     );
   });
