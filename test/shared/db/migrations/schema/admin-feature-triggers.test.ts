@@ -152,12 +152,7 @@ it("declares every feature trigger source and dependency", () => {
     },
     ...listingTriggers("subscriptions", "recurring_price", "> 0"),
     ...savedColumnTriggers("questions", "modifiers", "trigger", "= 'answer'"),
-    ...[
-      SAVED_FEATURE_RECORDS[1],
-      SAVED_FEATURE_RECORDS[0],
-      SAVED_FEATURE_RECORDS[2],
-      SAVED_FEATURE_RECORDS[3],
-    ].map(({ feature, table }) => ({
+    ...SAVED_FEATURE_RECORDS.toReversed().map(({ feature, table }) => ({
       condition: expect.stringContaining(`'$.${feature}'`),
       event: `AFTER INSERT ON ${table}`,
       name: `trg_admin_feature_${table}_insert`,
