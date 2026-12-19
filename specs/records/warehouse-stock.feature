@@ -102,6 +102,22 @@ Feature: The owner keeps stock in the warehouse
       Then the stock list shows "XLR Cables" linked to "Weekend Camp, Festival Hire"
       And "Weekend Camp" cannot be deleted while stock is linked to it
 
+  @rule:warehouse.stock-needed-for-bookings
+  @surface:admin
+  Rule: A customer's Stock tab shows what each booking needs
+    A hold for someone else does not change how much stock the booking needs.
+
+    @case:warehouse.customer-needs-held-stock
+    Scenario: The owner checks what to pack when all the cables are on hold
+      Given the site sells a Stage
+      And the owner adds bulk stock named "XLR Cables" with SKU "CBL-01" and quantity "5" to "B1"
+      And the owner links "XLR Cables" to listing "Stage" with needed quantity "2"
+      And the owner holds 5 of "XLR Cables" for "Ben"
+      And the batch has 5 on hand, 5 held and 0 free
+      And the organiser adds "Alice Hart" as a customer for the Stage
+      When the owner opens Stock on the customer record
+      Then the "Stage" booking needs 2 of "XLR Cables" with SKU "CBL-01"
+
   @rule:warehouse.notes-match-api
   @surface:admin
   Rule: The warehouse and the admin API share private notes

@@ -14,6 +14,7 @@ import type { ExistingLine } from "#db/attendees/atomic-update.ts";
 import type { BookedListingMeta } from "#db/attendees/page-read.ts";
 import { mapNotNullish, requiredMapValue } from "#fp";
 import {
+  type BookingPeriod,
   resolveBookingTimings,
   type SharedDates,
 } from "#shared/booking-timing.ts";
@@ -25,14 +26,11 @@ import type { ListingType } from "#types";
  * A read-only summary of one listing the attendee currently books — quantity,
  * dates, status — shown in the bookings table at the top of the edit page.
  */
-export type AttendeeBooking = {
-  date: string;
+export type AttendeeBooking = BookingPeriod & {
   listingId: number;
   listingName: string;
   listingActive: boolean;
   quantity: number;
-  startAt: string | null;
-  endAt: string | null;
   checkedIn: number;
   refunded: boolean;
   /** The parent listing this booking was chosen under as an add-on (a folded

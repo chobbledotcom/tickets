@@ -37,6 +37,7 @@ import {
   moveLocation,
   warehouseOwner,
 } from "#test/blackbox/stock/locations.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { createTestManagerSession } from "#test-utils/session.ts";
@@ -115,11 +116,14 @@ describeWithEnv("stock items", { db: true }, () => {
       expect(said).toHaveLength(3);
     });
 
-    it("the guide says how to add stock", async () => {
+    it("the guide explains how to add stock and see what a booking needs", async () => {
       const app = await warehouseOwner();
-      expect((await app.get("/admin/guide")).html).toContain(
+      expectIncludesAll((await app.get("/admin/guide")).html, [
         t("guide.q.warehouse_add_stock"),
-      );
+        t("guide.q.warehouse_booking_stock"),
+        "Open the customer and select <strong>Stock</strong>.",
+        "The list does not check availability or set stock aside.",
+      ]);
     });
   });
 

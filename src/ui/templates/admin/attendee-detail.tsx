@@ -16,6 +16,7 @@ import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
 import type { LineAnswerRow } from "#routes/admin/attendee-line-answers.ts";
+import type { BookingPeriod } from "#shared/booking-timing.ts";
 import {
   formatRecordBookingRange,
   formatRecordDate,
@@ -80,6 +81,16 @@ export const InactiveNote = ({
       {leadingSpace ? " " : ""}({t("common.inactive")})
     </span>
   );
+
+/** A daily range or a fixed date. An undated listing has neither. */
+export const bookingDateLabelOrNull = (
+  booking: BookingPeriod,
+): string | null => {
+  if (booking.startAt) {
+    return formatRecordBookingRange(booking.startAt, booking.endAt);
+  }
+  return booking.date ? formatRecordDate(booking.date) : null;
+};
 
 type BookingTableContext = {
   childNamesByParentId: Map<number, string[]>;

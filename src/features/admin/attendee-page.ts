@@ -12,6 +12,7 @@ import {
 } from "#db/payment-admit-move.ts";
 import type { RefundPaymentReferenceSet } from "#db/payment-references.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { loadBookingStock } from "#db/stock/booking-stock.ts";
 import { once } from "#fp";
 import type { PaymentWorkStatus } from "#payment/admit-move.ts";
 import { bookingsFromExisting } from "#routes/admin/attendee-form-dates.ts";
@@ -45,7 +46,7 @@ import {
   type PageCtx,
   type TabDef,
 } from "#routes/admin/entity-pages.ts";
-import { writeFormTab } from "#routes/admin/entity-write-tab.ts";
+import { panelTab, writeFormTab } from "#routes/admin/entity-write-tab.ts";
 import { refundReferenceProblemMessage } from "#routes/admin/refunds/readiness-problem.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminRecordPath } from "#shared/admin-surface.ts";
@@ -57,6 +58,7 @@ import {
   attendeeBanner,
   attendeeSummaryRows,
 } from "#templates/admin/attendee-page.tsx";
+import { AttendeeStockPanel } from "#templates/admin/attendee-stock.tsx";
 import type { PaymentRefreshControl } from "#templates/admin/attendees.tsx";
 import { isOwnerRole } from "#types";
 import {
@@ -326,6 +328,13 @@ export const attendeePage: EntityPage<AttendeePageEntity> = defineEntityPage({
       "logistics",
       "entity.tab.logistics",
       loadLogisticsPanel,
+    ),
+    panelTab<AttendeePageEntity>(
+      "stock",
+      "entity.tab.stock",
+      async (entity) =>
+        AttendeeStockPanel({ bookings: await loadBookingStock(entity) }),
+      () => settingsRead.features.warehouse,
     ),
     {
       labelKey: "entity.tab.ledger",
