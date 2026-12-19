@@ -72,4 +72,11 @@ describeWithEnv("the setting /admin/settings/booking-fee", { db: true }, () => {
     expect(await save(app, "0xA")).toContain("Order fee set to 10%");
     expect(await feeNow(app)).toBe("10");
   });
+
+  it("refuses a fee above the maximum without overwriting the saved fee", async () => {
+    const app = await withProvider();
+    await save(app, "2.5");
+    expect(await save(app, "15")).toContain("10 or fewer");
+    expect(await feeNow(app)).toBe("2.5");
+  });
 });

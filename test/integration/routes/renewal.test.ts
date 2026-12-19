@@ -7,6 +7,7 @@ import { builtSites, insertBuiltSite } from "#db/built-sites.ts";
 import { handleRequest } from "#routes";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
 import { addMonthsIso } from "#shared/dates.ts";
+import { postExpectingNoCheckout } from "#test/integration/routes/_shared-checkout.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
@@ -359,6 +360,27 @@ describeWithEnv("routes > renewal", { db: true }, () => {
         (c) => c.args[1] === "READ_ONLY_FROM",
       );
       expect(readOnlyCalls).toHaveLength(1);
+    });
+
+    it("redirects (no checkout) when CSRF token is missing", async () => {
+      const tier = await createTestListing({
+        hidden: true,
+        maxAttendees: 100,
+        monthsPerUnit: 1,
+        purchaseOnly: true,
+        unitPrice: 500,
+      });
+      const { token } = await setupRenewalSite();
+
+      const { response, checkoutCalls } = await postExpectingNoCheckout(
+        mockFormRequest(`/renew/?t=${encodeURIComponent(token)}`, {
+          email: "renew@example.com",
+          name: "Renewer",
+          [`quantity${tier.id}`]: "1",
+        }),
+      );
+      expect(response.status).toBe(302);
+      expect(checkoutCalls).toBe(0);
     });
   });
 });

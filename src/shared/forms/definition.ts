@@ -80,7 +80,6 @@ type FormSectionId<TFields extends FormFieldDefinitions> =
     : never;
 
 export interface FormSchema<TValues> {
-  /** @unread-fields schema-driven: render and validate read declared fields. */
   fields: readonly Field[];
   validate: (form: FormParams) => ValidationResult<TValues>;
 }

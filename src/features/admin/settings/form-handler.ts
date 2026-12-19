@@ -22,6 +22,7 @@ import type {
   FormValuesFor,
 } from "#shared/forms/definition.ts";
 import type { Field } from "#shared/forms/field.ts";
+import { stripSensitiveSavedFields } from "#shared/forms/saved-data.ts";
 import {
   type ValidationResult,
   validateForm,
@@ -67,6 +68,7 @@ const parseDefinition = <Definition extends SettingsFormConfig>(
     definition.kind === "single"
       ? singleField(definition.field())
       : { fields: definition.fields(), singleName: null };
+  stripSensitiveSavedFields(fields);
   const result = validateForm<Record<string, unknown>>(form, fields);
   if (!result.valid) return result;
   const values =

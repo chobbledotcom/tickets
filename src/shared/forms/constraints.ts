@@ -26,12 +26,8 @@ export const outOfRangeError = (field: Field, value: number): string | null => {
 
 /** Cross-field validator ensuring two named fields carry the same value. */
 export const fieldsMatch =
-  <TKey extends string>(
-    first: TKey,
-    second: TKey,
-    messageKey: string,
-  ): ((values: Record<TKey, unknown>) => string | null) =>
-  (values) =>
+  <TKey extends string>(first: TKey, second: TKey, messageKey: string) =>
+  (values: Record<TKey, unknown>): string | null =>
     values[first] !== values[second] ? t(messageKey) : null;
 
 /** The refusal for a value shorter than the field's declared minlength. */

@@ -157,12 +157,25 @@ describeWithEnv("admin sms", { db: true }, () => {
     await expectNothingSent(attendee.id);
   });
 
-  it("POST 404s for an unknown attendee", async () => {
+  it("POST 404s for an unknown attendee even with a blank message", async () => {
     const { response } = await adminFormPost("/admin/sms", {
       attendee: "999",
       listing: "1",
-      message: "Hi",
+      message: "   ",
     });
     expect(response.status).toBe(404);
+  });
+
+  it("POST reports unconfigured gateway before validating a blank message", async () => {
+    const { attendee, form } = await setup("+447700900123");
+    const { response } = await adminFormPost("/admin/sms", {
+      ...form,
+      message: "   ",
+    });
+    expect(response.status).toBe(302);
+    expect(response.headers.get("set-cookie") ?? "").toContain(
+      "not%20configured",
+    );
+    await expectNothingSent(attendee.id);
   });
 });

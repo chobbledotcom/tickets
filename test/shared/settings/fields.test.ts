@@ -198,6 +198,21 @@ describe("getEmailSettingsForm", () => {
         emailProvider: null,
       },
     });
+    expect(
+      form.validate(
+        new FormParams({
+          emailFromAddress: "sender@localhost",
+          emailProvider: "",
+        }),
+      ),
+    ).toEqual({
+      valid: true,
+      values: {
+        emailApiKey: { action: "cleared" },
+        emailFromAddress: "sender@localhost",
+        emailProvider: null,
+      },
+    });
     for (const provider of VALID_EMAIL_PROVIDERS) {
       expect(
         form.validate(

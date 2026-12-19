@@ -101,13 +101,20 @@ describeWithEnv("server (public balance page) > POST", { db: true }, () => {
   });
 
   it("POST rejects an invalid CSRF token before checkout", async () => {
+    await setupStripe();
     const attendeeId = await createReserved(1500);
     const token = await signBalanceToken(attendeeId);
+    using checkoutStub = stub(
+      stripePaymentProvider,
+      "createCheckoutSession",
+      () => Promise.resolve({ error: "unexpected checkout" }),
+    );
     const response = await handleRequest(
       mockFormRequest(`/pay/${token}`, { csrfToken: "wrong-token" }, ""),
     );
     expect(response.status).toBe(200);
     assertStringIncludes(await response.text(), "not valid");
+    expect(checkoutStub.calls).toHaveLength(0);
   });
 
   it("POST shows an error when no payment provider is configured", async () => {

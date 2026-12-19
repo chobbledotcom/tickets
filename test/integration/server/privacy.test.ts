@@ -288,5 +288,21 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
       expect(settings.autoPurgeOrphans).toBe(false);
       expect(await attendeeExists(id)).toBe(true);
     });
+
+    it("accepts both pre-deploy '1' and 'true' for autoPurge, and keeps omission false", async () => {
+      for (const [label, fields, expected] of [
+        ["previous checked value '1'", { autoPurge: "1" }, true],
+        ["unchecked omission", {}, false],
+        ["current checked value 'true'", { autoPurge: "true" }, true],
+      ] as const) {
+        const { response } = await adminFormPost("/admin/privacy/orphans", {
+          action: "save",
+          retention: "182",
+          ...fields,
+        });
+        expect(response.status, label).toBe(302);
+        expect(settings.autoPurgeOrphans, label).toBe(expected);
+      }
+    });
   });
 });

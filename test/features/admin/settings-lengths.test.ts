@@ -61,15 +61,22 @@ describeWithEnv("settings length refusals", { db: true }, () => {
         ],
       )(pages),
     );
-    for (const { field, limit, returnPath } of visible) {
+    for (const { field, limit, path, returnPath } of visible) {
       const html = htmlByPage.get(returnPath) ?? "";
-      const control = html.match(
+      const escapedPath = path.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const formBlock =
+        html.match(
+          new RegExp(
+            `<form\\b[^>]*action="${escapedPath}"[^>]*>[\\s\\S]*?<\\/form>`,
+          ),
+        )?.[0] ?? "";
+      const control = formBlock.match(
         new RegExp(`<(?:input|textarea)\\b[^>]*name="${field}"[^>]*>`),
       );
       assertStringIncludes(
         control?.[0] ?? "",
         `maxlength="${limit}"`,
-        `${returnPath} ${field}`,
+        `${returnPath} ${path} ${field}`,
       );
     }
   });

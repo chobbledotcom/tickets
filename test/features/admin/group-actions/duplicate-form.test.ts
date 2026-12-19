@@ -183,5 +183,74 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
         /data-preview-original-date[^>]*>2026-03-02 18:00<\/td>/,
       );
     });
+
+    it("refuses malformed reference dates without throwing on POST or restored preview", async () => {
+      const group = await createTestGroup({ name: "Date Guard Source" });
+      await createTestListing({
+        date: "2026-03-02T18:00",
+        groupId: group.id,
+        name: "Dated Night",
+      });
+
+      const { response } = await adminFormPost(
+        `/admin/groups/${group.id}/duplicate`,
+        {
+          dateFind: "not-a-date",
+          dateReplace: "2026-03-09",
+          newName: "Date Guard Copy",
+        },
+      );
+      expectErrorFlash(response, "valid date");
+      expect(
+        (await groups.getAll()).some((g) => g.name === "Date Guard Copy"),
+      ).toBe(false);
+      const redirected = await followRedirectWithFlash(
+        response,
+        handleRequest,
+        await testCookie(),
+      );
+      expect(redirected.status).toBe(200);
+      expect(await redirected.text()).toContain("Dated Night");
+    });
+
+    it("preserves trailing spaces in literal name replacements", async () => {
+      const group = await createTestGroup({ name: "Space Source" });
+      await createTestListing({ groupId: group.id, name: "SummerFair" });
+
+      const { response } = await adminFormPost(
+        `/admin/groups/${group.id}/duplicate`,
+        {
+          nameFind: "Summer",
+          nameReplace: "Winter ",
+          newName: "Space Copy",
+        },
+      );
+      expect(response.status).toBe(302);
+      const redirected = await followRedirectWithFlash(
+        response,
+        handleRequest,
+        await testCookie(),
+      );
+      expect(redirected.status).toBe(200);
+      expect(await redirected.text()).toContain("Winter Fair");
+    });
+
+    it("refuses a replacement that empties a cloned listing name", async () => {
+      const group = await createTestGroup({ name: "Empty Clone Source" });
+      await createTestListing({ groupId: group.id, name: "OnlyName" });
+
+      const { response } = await adminFormPost(
+        `/admin/groups/${group.id}/duplicate`,
+        {
+          nameFind: "OnlyName",
+          nameReplace: "",
+          newName: "Empty Clone Copy",
+        },
+      );
+      expectErrorFlash(response, "Name is required");
+      expect(
+        (await groups.getAll()).some((g) => g.name === "Empty Clone Copy"),
+      ).toBe(false);
+    });
   });
 });

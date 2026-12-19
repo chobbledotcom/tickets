@@ -116,6 +116,29 @@ describeWithEnv("server (demo reset)", { db: true }, () => {
       );
     });
 
+    it("rejects an invalid CSRF token and preserves seeded records", async () => {
+      setDemoModeForTest(true);
+      const listing = await createTestListing({ maxAttendees: 10 });
+
+      const response = await handleRequest(
+        mockFormRequest("/demo/reset", {
+          confirmPhrase: RESET_DATABASE_PHRASE,
+          csrfToken: "invalid-csrf-token",
+        }),
+      );
+
+      expect(response.status).toBe(302);
+      expect(
+        new URL(response.headers.get("location")!, "http://localhost").pathname,
+      ).toBe("/demo/reset");
+      expectFlash(response, expect.stringContaining("Invalid"), false);
+      const listingsResponse = await adminGet("/admin/listings");
+      expect(listingsResponse.status).toBe(200);
+      expect(await listingsResponse.text()).toContain(
+        `/admin/listing/${listing.id}`,
+      );
+    });
+
     it("resets database and redirects to setup in demo mode", async () => {
       setDemoModeForTest(true);
       const response = await submitDemoResetForm({

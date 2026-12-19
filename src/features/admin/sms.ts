@@ -17,14 +17,14 @@ import { hashPhone, recordContacts } from "#db/contact-preferences.ts";
 import { recordSmsMessage } from "#db/sms-messages.ts";
 import { t } from "#i18n";
 import { pageGuardFor } from "#routes/auth.ts";
-import { htmlResponse, redirect } from "#routes/response.ts";
+import { errorRedirect, htmlResponse, redirect } from "#routes/response.ts";
 import { formPolicyAt } from "#routes/route-gates.ts";
 import { getSearchParam } from "#routes/url.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { getSmsComposeForm } from "#shared/forms/sms.ts";
+import { getSmsMessageForm, getSmsTargetForm } from "#shared/forms/sms.ts";
 import { bestEffort } from "#shared/logger.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {
@@ -42,15 +42,6 @@ const SMS_LOG_PREFIX = "SMS";
 
 const smsUrl = (listingId: number, attendeeId: number): string =>
   `/admin/sms?listing=${listingId}&attendee=${attendeeId}`;
-
-/** Return to the attendee compose page when target ids parse, or /admin/sms. */
-const smsErrorRedirect = (form: FormParams): string => {
-  const listingId = parsePositiveInt(form.getString("listing"));
-  const attendeeId = parsePositiveInt(form.getString("attendee"));
-  return listingId !== null && attendeeId !== null
-    ? smsUrl(listingId, attendeeId)
-    : "/admin/sms";
-};
 
 /** Conversation history for an attendee, read from the activity log. */
 const historyFor = async (attendeeId: number): Promise<SmsHistoryItem[]> =>
@@ -93,7 +84,7 @@ const handleSmsGet = (request: Request): Promise<Response> =>
 const sendSms = (
   listingId: number,
   attendeeId: number,
-  message: string,
+  form: FormParams,
 ): Promise<Response> => {
   const backUrl = smsUrl(listingId, attendeeId);
 
@@ -110,6 +101,10 @@ const sendSms = (
     if (!phone) {
       return redirect(backUrl, t("sms.error.no_phone_number"), false);
     }
+
+    const parsed = getSmsMessageForm().validate(form);
+    if (!parsed.valid) return errorRedirect(backUrl, parsed.error);
+    const { message } = parsed.values;
 
     // Record a blind-index of the number so inbound replies can be matched
     // back to this attendee (lazy, set once).
@@ -161,10 +156,10 @@ const sendSms = (
 /** POST /admin/sms */
 const handleSmsPost = createAuthedFormRoute({
   auth: formPolicyAt("/admin/sms"),
-  errorRedirect: ({ form }) => smsErrorRedirect(form),
-  form: getSmsComposeForm,
-  onValid: ({ values: { attendee, listing, message } }) =>
-    sendSms(listing, attendee, message),
+  errorRedirect: "/admin/sms",
+  form: getSmsTargetForm,
+  onValid: ({ form, values: { attendee, listing } }) =>
+    sendSms(listing, attendee, form),
 });
 
 export const adminHandlers = defineAdminRoutes({

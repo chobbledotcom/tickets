@@ -203,6 +203,7 @@ const firstDuplicateNameError = async (
     entries.map(({ index, key }) => [key, index] as const).toReversed(),
   );
   for (const { index, key, name } of entries) {
+    if (!name.trim()) return t("error.name_required");
     // The length rule is re-checked for the same reason as the uniqueness
     // rule: the batch insert bypasses the validators the form and API run.
     // One over-long clone name breaks Square checkouts like any other.

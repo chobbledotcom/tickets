@@ -52,12 +52,12 @@ export const applyNameReplacement = (
 
 /**
  * Compute the day offset between `find` and `replace` dates (replace - find).
- * Both must be YYYY-MM-DD strings from a `<input type="date">`. Empty values
- * short-circuit to 0 (no shift).
+ * Both must be YYYY-MM-DD strings from a `<input type="date">`. Empty or
+ * malformed values return 0 (no shift).
  */
 export const computeDayOffset = (find: string, replace: string): number => {
-  if (!find || !replace) return 0;
-  return Math.round((Date.parse(replace) - Date.parse(find)) / DAY_MS);
+  const offset = Math.round((Date.parse(replace) - Date.parse(find)) / DAY_MS);
+  return Number.isFinite(offset) ? offset : 0;
 };
 
 /**

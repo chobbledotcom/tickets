@@ -14,12 +14,16 @@ import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import type { Flash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import type { FormSchema } from "#shared/forms/definition.ts";
+import {
+  clearSavedFormData,
+  stripSensitiveSavedFields,
+} from "#shared/forms/saved-data.ts";
 import type { ValidationResult } from "#shared/forms/validation.ts";
 import type { ParamsRoute, ResponseHandler } from "#shared/response-steps.ts";
 
-export type FormValidator<TValues> = {
-  validate: (form: FormParams) => ValidationResult<TValues>;
-};
+export type FormValidator<TValues> = Pick<FormSchema<TValues>, "validate"> &
+  Partial<Pick<FormSchema<TValues>, "fields">>;
 
 // ── createAuthedHandler: shared auth + load primitive ─────────────────
 
@@ -139,8 +143,11 @@ type FormRouteConfig<TValues, TParams, TContext> = AuthedBase<
   TContext
 > &
   InvalidDisposition<TParams, TContext> & {
-    /** Mutate the form before validation (demo overrides, secret triage, etc.). */
-    preprocessForm?: (form: FormParams, context: TContext) => void;
+    /** Transform or override the form before validation (demo overrides, legacy fields, etc.). */
+    preprocessForm?: (
+      form: FormParams,
+      context: TContext,
+    ) => FormParams | undefined;
     /** Form validator — static, or built from the loaded context. */
     form:
       | FormValidator<TValues>
@@ -170,10 +177,12 @@ const validateRouteForm = <TValues, TContext>(
     | ((context: TContext) => FormValidator<TValues>),
   form: FormParams,
   context: TContext,
-): ValidationResult<TValues> =>
-  (typeof formSpec === "function" ? formSpec(context) : formSpec).validate(
-    form,
-  );
+): ValidationResult<TValues> => {
+  const resolved =
+    typeof formSpec === "function" ? formSpec(context) : formSpec;
+  if (resolved.fields) stripSensitiveSavedFields(resolved.fields);
+  return resolved.validate(form);
+};
 
 /** Require auth, optionally load context, validate a typed form, then dispatch. */
 export const createAuthedFormRoute = <
@@ -185,8 +194,8 @@ export const createAuthedFormRoute = <
 ) =>
   authedHandlerWithStep<TParams, TContext>(
     config,
-    ({ context, form, params, session }) => {
-      config.preprocessForm?.(form, context);
+    ({ context, form: rawForm, params, session }) => {
+      const form = config.preprocessForm?.(rawForm, context) ?? rawForm;
       const result = validateRouteForm(config.form, form, context);
       return result.valid
         ? config.onValid({
@@ -220,6 +229,8 @@ type PublicFormRouteConfig<TValues, TParams> = {
   /** Form validator — static, or per-request builder. */
   form: FormValidator<TValues> | (() => FormValidator<TValues>);
   onValid: ResponseHandler<[args: PublicHandlerArgs<TValues, TParams>]>;
+  /** Skip stashing submitted fields on refusal (for capability links). */
+  skipStash?: boolean;
 };
 
 /** Render a public page that carries a form: sign a CSRF token for it, pick
@@ -242,9 +253,11 @@ export const createFormRoute =
     config: PublicFormRouteConfig<TValues, TParams>,
   ) =>
   async (request: Request, params: TParams): Promise<Response> => {
-    const csrf = await requireCsrfFormWithMessage(request, (error) =>
-      errorRedirect(config.errorRedirect, error),
-    );
+    const refuse = (error: string): Response => {
+      if (config.skipStash) clearSavedFormData();
+      return errorRedirect(config.errorRedirect, error);
+    };
+    const csrf = await requireCsrfFormWithMessage(request, refuse);
     if (!csrf.ok) return csrf.response;
 
     const { form } = csrf;
@@ -252,5 +265,5 @@ export const createFormRoute =
 
     return result.valid
       ? config.onValid({ form, params, values: result.values })
-      : errorRedirect(config.errorRedirect, result.error);
+      : refuse(result.error);
   };

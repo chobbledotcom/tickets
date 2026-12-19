@@ -1,37 +1,33 @@
 // effects: pure
 /**
- * Declarative form schema for the admin SMS compose route (`POST /admin/sms`).
+ * Declarative form schemas for the admin SMS compose route (`POST /admin/sms`).
  */
 
 import { t } from "#i18n";
 import { defineFieldsForm } from "#shared/forms/definition.ts";
-import { type Field, hiddenField } from "#shared/forms/field.ts";
+import { type Field, requiredPositiveIntField } from "#shared/forms/field.ts";
 import { SMS_MESSAGE_MAX_LENGTH } from "#shared/sms/message-limit.ts";
-import { parsePositiveInt } from "#shared/validation/number.ts";
 
-const targetIdField = <const TName extends string>(name: TName) => {
+/** Admin SMS target form: listing and attendee ids checked before lookup. */
+export const getSmsTargetForm = defineFieldsForm(() => {
   const message = t("sms.error.invalid_target");
-  return hiddenField(name, {
-    invalidMessage: message,
-    parse: parsePositiveInt,
-    required: true as const,
-    requiredMessage: message,
-  });
-};
-
-const getSmsComposeFields = () =>
-  [
-    targetIdField("listing"),
-    targetIdField("attendee"),
-    {
-      label: t("sms.contact.message_label"),
-      maxlength: SMS_MESSAGE_MAX_LENGTH,
-      name: "message",
-      required: true,
-      requiredMessage: t("sms.error.message_empty"),
-      type: "textarea",
-    },
+  return [
+    requiredPositiveIntField("listing", message),
+    requiredPositiveIntField("attendee", message),
   ] as const satisfies readonly Field[];
+});
 
-/** Admin SMS compose form: target ids plus message body. */
-export const getSmsComposeForm = defineFieldsForm(getSmsComposeFields);
+/** Admin SMS body form: checked once the recipient and gateway are ready. */
+export const getSmsMessageForm = defineFieldsForm(
+  () =>
+    [
+      {
+        label: t("sms.contact.message_label"),
+        maxlength: SMS_MESSAGE_MAX_LENGTH,
+        name: "message",
+        required: true,
+        requiredMessage: t("sms.error.message_empty"),
+        type: "textarea",
+      },
+    ] as const satisfies readonly Field[],
+);

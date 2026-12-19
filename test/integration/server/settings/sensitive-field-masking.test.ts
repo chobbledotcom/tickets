@@ -108,18 +108,20 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       expect(settings.square.locationId).toBe("L_updated");
     });
 
-    it("submitting sentinel for email API key does not overwrite existing key", async () => {
+    it("submitting sentinel or blank email API key does not overwrite existing key", async () => {
       await postSettings("/admin/settings/email", {
         emailApiKey: "re_original_key",
         emailFromAddress: "from@test.com",
         emailProvider: "resend",
       });
-      const response = await postSettings("/admin/settings/email", {
-        emailApiKey: MASK_SENTINEL,
-        emailProvider: "resend",
-      });
-      expect(response.status).toBe(302);
-      expect(settings.email.apiKey).toBe("re_original_key");
+      for (const submittedKey of [MASK_SENTINEL, ""]) {
+        const response = await postSettings("/admin/settings/email", {
+          emailApiKey: submittedKey,
+          emailProvider: "resend",
+        });
+        expect(response.status).toBe(302);
+        expect(settings.email.apiKey).toBe("re_original_key");
+      }
     });
 
     it("empty Stripe key rejected when no key is configured", async () => {

@@ -16,10 +16,7 @@ import {
   getOrphanPaymentWorkPage,
   purgeOrphanedAttendees,
 } from "#db/orphan-attendees.ts";
-import {
-  type ProviderRefundOwnerChoice,
-  resolveProviderRefundCase,
-} from "#db/provider-refund-case-resolution.ts";
+import { resolveProviderRefundCase } from "#db/provider-refund-case-resolution.ts";
 import {
   listProviderRefundCases,
   loadProviderRefundCase,
@@ -46,10 +43,12 @@ import {
 import { getSearchParam } from "#routes/url.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
+import { FormParams } from "#shared/form-data.ts";
 import {
   getPrivacyEraseForm,
   getPrivacyOrphansForm,
   getPrivacyRefundCaseForm,
+  OWNER_CHOICE_LOG,
 } from "#shared/forms/privacy.ts";
 import { nowIso, nowMs } from "#shared/now.ts";
 import { orphanRetentionCutoffIso } from "#shared/orphan-retention.ts";
@@ -127,12 +126,6 @@ const handleRefundCaseGet: RefundCaseRoute = (request, { id }) =>
           adminProviderRefundCasePage(session, refundCase, applyFlash(request)),
         );
   });
-
-const OWNER_CHOICE_LOG = {
-  money_recorded: "privacy.refunds.log_money_recorded",
-  provider_confirmed_not_sent: "privacy.refunds.log_not_sent",
-  provider_confirmed_returned: "privacy.refunds.log_returned",
-} as const satisfies Record<ProviderRefundOwnerChoice, string>;
 
 type ExistingProviderRefundResult = Exclude<
   ProviderRefundResult,
@@ -282,6 +275,14 @@ const handleOrphansPost = createAuthedFormRoute({
     }
     return privacyRedirect(t("privacy.orphans.flash_saved"), true);
   },
+  // Accept pre-deploy forms that submitted "1" for a checked box.
+  preprocessForm: (form) =>
+    new FormParams(
+      [...form.entries()].map(([key, value]) => [
+        key,
+        key === "autoPurge" && value === "1" ? "true" : value,
+      ]),
+    ),
 });
 
 /**

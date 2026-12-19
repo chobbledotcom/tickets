@@ -2,6 +2,7 @@
 import type { CappedText } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { firstOf } from "#shared/required-value.ts";
+import { parsePositiveInt } from "#shared/validation/number.ts";
 
 /** One value offered by a select or checkbox group. */
 export interface FieldOption<TValue extends string = string> {
@@ -279,3 +280,24 @@ export const requiredTextField = <const TName extends string>(
   label: string,
   requiredMessage: string,
 ) => ({ label, name, required: true, requiredMessage, type: "text" }) as const;
+
+/** Build choice options where each option's label matches its value. */
+export const valueOptions = <const TValue extends string>([
+  first,
+  ...rest
+]: readonly [TValue, ...TValue[]]): ChoiceOptions<TValue> => [
+  { label: first, value: first },
+  ...rest.map((value) => ({ label: value, value })),
+];
+
+/** A required positive-integer hidden field with one error message. */
+export const requiredPositiveIntField = <const TName extends string>(
+  name: TName,
+  message: string,
+) =>
+  hiddenField(name, {
+    invalidMessage: message,
+    parse: parsePositiveInt,
+    required: true as const,
+    requiredMessage: message,
+  });

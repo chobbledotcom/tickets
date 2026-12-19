@@ -2,9 +2,11 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { FormParams } from "#shared/form-data.ts";
 import {
+  CONTACT_CHANNEL_LABELS,
   getPrivacyEraseForm,
   getPrivacyOrphansForm,
   getPrivacyRefundCaseForm,
+  OWNER_CHOICE_LOG,
 } from "#shared/forms/privacy.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
@@ -102,5 +104,17 @@ describe("privacy forms", () => {
         values: { choice, revision: 2 },
       });
     }
+  });
+
+  it("maps every contact channel and owner choice to its catalog key", () => {
+    expect(CONTACT_CHANNEL_LABELS).toEqual({
+      email: "privacy.erase.type_email",
+      sms: "privacy.erase.type_phone",
+    });
+    expect(OWNER_CHOICE_LOG).toEqual({
+      money_recorded: "privacy.refunds.log_money_recorded",
+      provider_confirmed_not_sent: "privacy.refunds.log_not_sent",
+      provider_confirmed_returned: "privacy.refunds.log_returned",
+    });
   });
 });

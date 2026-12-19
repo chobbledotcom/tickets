@@ -9,6 +9,7 @@ import {
   savedFormValue,
   savedFormValueOrNull,
   setSavedFormData,
+  stripSensitiveSavedFields,
 } from "#shared/forms/saved-data.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { field } from "#test-utils/field.ts";
@@ -39,6 +40,32 @@ describe("saved form data", () => {
       assert(!html.includes("secret123"));
       assert(!html.includes("private-pem"));
       assert(!html.includes("hack.jpg"));
+    });
+  });
+
+  it("stripSensitiveSavedFields removes password, secret, and file entries from the saved form", async () => {
+    await withRequestContext(async () => {
+      setSavedFormData(
+        new FormParams(
+          "name=Alice&passphrase=top-secret&cert=pem-data&photo=a.jpg",
+        ),
+      );
+      stripSensitiveSavedFields([
+        field({ label: "Name", name: "name" }),
+        field({
+          label: "Passphrase",
+          name: "passphrase",
+          secret: true,
+          type: "password",
+        }),
+        { label: "Cert", name: "cert", secret: true, type: "textarea" },
+        field({ label: "Photo", name: "photo", type: "file" }),
+      ]);
+      const saved = getSavedFormData();
+      expect(saved?.get("name")).toBe("Alice");
+      expect(saved?.has("passphrase")).toBe(false);
+      expect(saved?.has("cert")).toBe(false);
+      expect(saved?.has("photo")).toBe(false);
     });
   });
 

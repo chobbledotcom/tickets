@@ -20,7 +20,10 @@ import {
   createTestAttendee,
   getAttendeesRaw,
 } from "#test-utils/db-helpers/attendees.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import {
+  createDailyTestListing,
+  createTestListing,
+} from "#test-utils/db-helpers/listings.ts";
 import {
   adminFormPost,
   adminGet,
@@ -292,6 +295,84 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
           unitPrice: 2500,
           url: "https://hooks.example.test/quick-add",
         });
+      });
+
+      it("refuses quantity 0 with no attendee created and no webhook fired", async () => {
+        const { listing, cookie, csrfToken } = await setupListingAndLogin({
+          fields: "email",
+          maxAttendees: 100,
+          unitPrice: 2500,
+          webhookUrl: "https://hooks.example.test/quick-add-ghost",
+        });
+        const response = await submitAddAttendee(
+          listing.id,
+          cookie,
+          csrfToken,
+          {
+            email: "ghost@example.com",
+            name: "Quick Add Ghost",
+            quantity: "0",
+          },
+        );
+        expectRedirect(response, `/admin/listing/${listing.id}/attendees`);
+        expectFlash(response, "Quantity must be 1 or greater", false);
+        expect(await getAttendeesRaw(listing.id)).toHaveLength(0);
+        expect(fetchSpy.calls).toHaveLength(0);
+      });
+    });
+
+    describe("daily stay date refusals", () => {
+      it("refuses a daily stay with no date and writes no booking", async () => {
+        const listing = await createDailyTestListing({
+          bookableDays: ["Tuesday"],
+          maxAttendees: 10,
+          minimumDaysBefore: 0,
+          name: "Needs A Day",
+        });
+        const { cookie, csrfToken } = await setupListingAndLogin({
+          maxAttendees: 1,
+        });
+        const response = await submitAddAttendee(
+          listing.id,
+          cookie,
+          csrfToken,
+          {
+            email: "vague@example.com",
+            name: "No Day Given",
+            quantity: "1",
+          },
+        );
+        expect(response.status).toBe(302);
+        expect(await getAttendeesRaw(listing.id)).toHaveLength(0);
+      });
+
+      it("refuses an unoffered stay length and writes no booking", async () => {
+        const listing = await createDailyTestListing({
+          bookableDays: ["Tuesday"],
+          customisableDays: true,
+          dayPrices: { 1: 1000, 2: 1800 },
+          durationDays: 2,
+          maxAttendees: 10,
+          minimumDaysBefore: 0,
+          name: "Only Two",
+        });
+        const { cookie, csrfToken } = await setupListingAndLogin({
+          maxAttendees: 1,
+        });
+        const response = await submitAddAttendee(
+          listing.id,
+          cookie,
+          csrfToken,
+          {
+            date: "2026-09-01",
+            dayCount: "5",
+            email: "toolong@example.com",
+            name: "Five Nights",
+            quantity: "1",
+          },
+        );
+        expect(response.status).toBe(302);
+        expect(await getAttendeesRaw(listing.id)).toHaveLength(0);
       });
     });
   });

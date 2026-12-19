@@ -9,7 +9,9 @@ import {
   hiddenField,
   requireCheckboxOptions,
   requireChoiceOptions,
+  requiredPositiveIntField,
   requiredTextField,
+  valueOptions,
 } from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 
@@ -181,5 +183,17 @@ describe("field builders", () => {
       requiredMessage: "Title required",
       type: "text",
     });
+    expect(valueOptions(["a", "b"])).toEqual([
+      { label: "a", value: "a" },
+      { label: "b", value: "b" },
+    ]);
+    const idField = requiredPositiveIntField("listing", "Invalid id");
+    expect(idField.name).toBe("listing");
+    expect(idField.type).toBe("hidden");
+    expect(idField.required).toBe(true);
+    expect(idField.invalidMessage).toBe("Invalid id");
+    expect(idField.requiredMessage).toBe("Invalid id");
+    expect(idField.parse("42")).toBe(42);
+    expect(idField.parse("0")).toBe(null);
   });
 });

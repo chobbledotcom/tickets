@@ -101,6 +101,27 @@ describeWithEnv("the admin guards", { db: true }, () => {
     expect(wrong).toEqual([]);
   });
 
+  const classifyCsrfAnswer = (answer: {
+    html: string;
+    status: number;
+  }): string =>
+    answer.status === 403 && answer.html.includes("Invalid CSRF token")
+      ? "refused"
+      : answer.status === 404
+        ? "absent"
+        : `${answer.status}`;
+
+  const LIVE_CSRF_WRITES = [
+    "/admin/backup/create",
+    "/admin/groups",
+    "/admin/listing",
+    "/admin/privacy/orphans",
+    "/admin/settings",
+    "/admin/settings/business-email",
+    "/admin/site",
+    "/admin/users",
+  ] as const;
+
   it("every admin form refuses the owner's form when it carries a wrong token", async () => {
     // A path that takes no form answers 404.
     const app = createApp(inProcess);
@@ -113,18 +134,58 @@ describeWithEnv("the admin guards", { db: true }, () => {
         app.cookieHeader(),
         { csrfToken: "invalid-csrf-token" },
       );
-      const kind =
-        answer.status === 403 && answer.html.includes("Invalid CSRF token")
-          ? "refused"
-          : answer.status === 404
-            ? "absent"
-            : `${answer.status}`;
+      const kind = classifyCsrfAnswer(answer);
       answers.set(kind, [...(answers.get(kind) ?? []), destination.pattern]);
     }
     expect([...answers.keys()].sort()).toEqual(["absent", "refused"]);
-    const refused = answers.get("refused");
-    expect(refused).toContain("/admin/backup/create");
+    const refused = answers.get("refused") ?? [];
+    for (const liveWrite of LIVE_CSRF_WRITES) {
+      expect(refused, liveWrite).toContain(liveWrite);
+    }
     expect(refused).not.toContain("/admin/update");
     expect(refused).not.toContain("/admin/built-sites/:id/update");
+  });
+
+  it("a bad CSRF token on a valid payload leaves state unchanged across guard paths", async () => {
+    const app = createApp(inProcess);
+    await app.logIn();
+    const cases: readonly {
+      action: string;
+      checkPage: string;
+      marker: string;
+      payload: Record<string, string>;
+    }[] = [
+      {
+        action: "/admin/settings/business-email",
+        checkPage: "/admin/settings/emails",
+        marker: "blocked-owner@example.test",
+        payload: { businessEmail: "blocked-owner@example.test" },
+      },
+      {
+        action: "/admin/groups",
+        checkPage: "/admin/groups",
+        marker: "Blocked Group Name",
+        payload: { maxAttendees: "0", name: "Blocked Group Name" },
+      },
+      {
+        action: "/admin/site",
+        checkPage: "/admin/site",
+        marker: "Blocked Site Title",
+        payload: {
+          homepageText: "Blocked body",
+          websiteTitle: "Blocked Site Title",
+        },
+      },
+    ];
+    for (const entry of cases) {
+      const refused = await app.postRaw(entry.action, {
+        csrfToken: "invalid-csrf-token",
+        ...entry.payload,
+      });
+      expect(refused.status, entry.action).toBe(403);
+      expect((await app.get(entry.checkPage)).html, entry.action).not.toContain(
+        entry.marker,
+      );
+    }
   });
 });

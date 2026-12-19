@@ -1,5 +1,5 @@
 // effects: pure
-import type { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/form-data.ts";
 import type { Field, FieldType } from "#shared/forms/field.ts";
 import { readSubmittedFieldValue } from "#shared/forms/submitted-value.ts";
 import { type StateCell, stateCell } from "#shared/fp-cells.ts";
@@ -27,6 +27,21 @@ const stashForm = (form: FormParams | null): void => {
 export const setSavedFormData = (form: FormParams): void => stashForm(form);
 
 export const clearSavedFormData = (): void => stashForm(null);
+
+/** Drop declared password, file, and secret fields from the request's saved
+ *  form so a follow-up error redirect never stashes them. */
+export const stripSensitiveSavedFields = (fields: readonly Field[]): void => {
+  const saved = getSavedFormData();
+  if (!saved) return;
+  const sensitive = new Set(
+    fields
+      .filter((field) => SENSITIVE_FIELD_TYPES.has(field.type) || field.secret)
+      .map((field) => field.name),
+  );
+  setSavedFormData(
+    new FormParams([...saved.entries()].filter(([key]) => !sensitive.has(key))),
+  );
+};
 
 export const getSavedFormData = (): FormParams | null =>
   currentRequestStore()?.savedForm?.get() ?? null;

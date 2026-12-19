@@ -157,6 +157,46 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
         false,
       )(joinPostResponse);
     });
+
+    it("refuses short passwords and invalid CSRF while keeping the invite usable", async () => {
+      const { inviteCode } = await createTestInvite("joiner-refusal");
+
+      const shortResponse = await submitJoinForm(inviteCode, {
+        password: "1234567",
+        passwordConfirm: "1234567",
+      });
+      await expectFlashRedirect(
+        `/join/${inviteCode}`,
+        expect.stringContaining("at least 8 characters"),
+        false,
+      )(shortResponse);
+
+      const badCsrfResponse = await handleRequest(
+        mockFormRequest(`/join/${inviteCode}`, {
+          csrfToken: "invalid-csrf-token",
+          password: "validpassword123",
+          passwordConfirm: "validpassword123",
+        }),
+      );
+      await expectFlashRedirect(
+        `/join/${inviteCode}`,
+        expect.stringContaining("Invalid"),
+        false,
+      )(badCsrfResponse);
+
+      // Invite remains unconsumed and still activates on a valid submission.
+      const okResponse = await submitJoinForm(inviteCode, {
+        password: "validpassword123",
+        passwordConfirm: "validpassword123",
+      });
+      expectRedirectWithFlash(
+        "/join/complete",
+        "Password set successfully",
+      )(okResponse);
+      expect(
+        (await getUserByUsername("joiner-refusal"))?.wrappedDataKey,
+      ).not.toBeNull();
+    });
   });
 
   describe("join flow (expired invite)", () => {

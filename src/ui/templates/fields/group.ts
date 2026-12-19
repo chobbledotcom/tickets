@@ -14,7 +14,10 @@ import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import type { FormField } from "#shared/rest/field-specs.ts";
 import { sluggedFieldsForms } from "#templates/fields/record-fields.ts";
-import { validateDescription } from "#templates/fields/validators.ts";
+import {
+  validateDate,
+  validateDescription,
+} from "#templates/fields/validators.ts";
 
 /** The group fields by key. The list is static, so every key is present. */
 const GROUP_BY_KEY: ReadonlyMap<string, (typeof GROUP_FIELDS)[number]> =
@@ -114,14 +117,17 @@ const GROUP_FORM_FIELDS = [
 
 export const groupForms = sluggedFieldsForms(GROUP_FORM_FIELDS);
 
+const RAW_TEXT = { raw: true, type: "text" } as const;
+const DATE_SPEC = { type: "date", validate: validateDate } as const;
+
 const duplicateField = <
   const TName extends string,
-  const TType extends "text" | "date",
+  const TSpec extends typeof RAW_TEXT | typeof DATE_SPEC,
 >(
   name: TName,
   labelKey: string,
-  type: TType,
-) => ({ label: t(labelKey), name, type }) as const;
+  spec: TSpec,
+) => ({ ...spec, label: t(labelKey), name }) as const;
 
 const getDuplicateGroupFields = () =>
   [
@@ -130,10 +136,10 @@ const getDuplicateGroupFields = () =>
       t("group_actions.form_new_group_name"),
       t("group_actions.new_name_required"),
     ),
-    duplicateField("nameFind", "group_actions.form_find_in_names", "text"),
-    duplicateField("nameReplace", "group_actions.form_replace_with", "text"),
-    duplicateField("dateFind", "group_actions.form_reference_date", "date"),
-    duplicateField("dateReplace", "group_actions.form_target_date", "date"),
+    duplicateField("nameFind", "group_actions.form_find_in_names", RAW_TEXT),
+    duplicateField("nameReplace", "group_actions.form_replace_with", RAW_TEXT),
+    duplicateField("dateFind", "group_actions.form_reference_date", DATE_SPEC),
+    duplicateField("dateReplace", "group_actions.form_target_date", DATE_SPEC),
   ] as const satisfies readonly Field[];
 
 /** Group duplication form: new group name plus optional find/replace inputs. */

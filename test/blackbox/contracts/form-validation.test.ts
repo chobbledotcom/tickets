@@ -168,7 +168,14 @@ describeWithEnv("declarative form route contracts", { db: true }, () => {
       email: "hash1",
     });
     expect(unsubBadCsrf.status).toBe(302);
+    // Refusals on capability links must never stash the contact hash for refill.
+    const unsubSetCookie = unsubBadCsrf.headers.get("set-cookie") ?? "";
+    expect(decodeURIComponent(unsubSetCookie)).not.toContain('"form":');
     await followTo(visitor, unsubBadCsrf, "/unsubscribe", "Invalid", "error");
+    // Reopening the recipient link proves the invalid CSRF left them subscribed.
+    const stillSubscribed = await visitor.get("/unsubscribe?email=hash1");
+    expect(stillSubscribed.html).toContain('value="unsubscribe"');
+    expect(stillSubscribed.html).not.toContain('value="resubscribe"');
   });
 });
 

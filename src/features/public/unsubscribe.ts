@@ -65,6 +65,7 @@ const unsubscribeRoute = createFormRoute({
     await unsubscribeHash(hash);
     return infoRedirect(pagePath(hash), t("unsubscribe.unsubscribed_flash"));
   },
+  skipStash: true,
 });
 
 export const handleUnsubscribePost = (request: Request): Promise<Response> =>
