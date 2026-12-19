@@ -9,6 +9,7 @@
 import { getGroupRemainingByGroupId } from "#db/attendees/capacity/groups.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getGroupsByIds } from "#db/groups.ts";
+import type { QuestionWithAnswers } from "#db/question-types.ts";
 import {
   type AttendeeQuestionData,
   answeredQuestionData,
@@ -141,10 +142,16 @@ export const filteredAttendeesHandler =
 export const loadListingQuestionData = async (
   listingId: number,
   attendeeIds: number[],
-): Promise<AttendeeQuestionData | undefined> =>
-  answeredQuestionData(async () => ({
-    questions: await getQuestionsForListing(listingId),
-  }))([listingId], attendeeIds, await requireRequestPrivateKey());
+  assigned?: QuestionWithAnswers[],
+): Promise<AttendeeQuestionData | undefined> => {
+  const questions = assigned ?? (await getQuestionsForListing(listingId));
+  if (questions.length === 0) return;
+  return answeredQuestionData(() => Promise.resolve({ questions }))(
+    [listingId],
+    attendeeIds,
+    await requireRequestPrivateKey(),
+  );
+};
 
 /** Fetch group + current usage when the listing sits in a capped group, so the
  *  detail page can render a row for the shared cap. Returns undefined for

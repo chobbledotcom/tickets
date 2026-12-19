@@ -25,7 +25,7 @@ import {
   refundedForBooking,
   refundedRowOf,
 } from "#db/attendees/select.ts";
-import { requireOne } from "#db/client.ts";
+import { type PagePart, pageRows } from "#db/fill-together.ts";
 import type { WholeNumberRow } from "#db/query.ts";
 import {
   and,
@@ -41,7 +41,8 @@ import {
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { sql, sqlLiteral } from "#db/sql.ts";
+import { type RowsStatement, sql, sqlLiteral, typedSql } from "#db/sql.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { isPaidListing, type Listing } from "#types";
 
 /**
@@ -126,50 +127,32 @@ type OverviewCountsRow = WholeNumberRow<
 /** Σ of the `sale` legs recognised into the listing's revenue account for
  *  bookings that never received a payment — the revenue to exclude from the
  *  confirmed total. Zero for a free listing (queried only when paid). */
-const incompleteSales = async (listingId: number): Promise<number> => {
-  const row = await requireOne(
-    ledgerLegs()
-      .as("saleLeg")
-      .where((sale) => {
-        const attendeeId = valued<number>(
-          sql`CAST(${sale.sourceId} AS INTEGER)`,
-        );
-        return [
-          equal(sale.kind, literal(KIND.sale)),
-          onAccount("dest", REVENUE, String(listingId))(sale),
-          // Every row here has a sale leg, so no row is a placeholder.
-          unpaidButSettled(
-            {
-              attendeeId,
-              eventGroup: sale.eventGroup,
-              listingId: valued<number>(sql`CAST(${sale.destId} AS INTEGER)`),
-              placeholderWhen: false,
-            },
-            paymentLegExists(sale.sourceId, sale.eventGroup),
-          ),
-        ];
-      })
-      .select((sale) => ({ incomplete_sales: orZero(sum(sale.amount)) })),
-  );
-  return Number(row.incomplete_sales);
-};
+const incompleteSales = (listingId: number) =>
+  ledgerLegs()
+    .as("saleLeg")
+    .where((sale) => {
+      const attendeeId = valued<number>(sql`CAST(${sale.sourceId} AS INTEGER)`);
+      return [
+        equal(sale.kind, literal(KIND.sale)),
+        onAccount("dest", REVENUE, String(listingId))(sale),
+        // Every row here has a sale leg, so no row is a placeholder.
+        unpaidButSettled(
+          {
+            attendeeId,
+            eventGroup: sale.eventGroup,
+            listingId: valued<number>(sql`CAST(${sale.destId} AS INTEGER)`),
+            placeholderWhen: false,
+          },
+          paymentLegExists(sale.sourceId, sale.eventGroup),
+        ),
+      ];
+    })
+    .select((sale) => ({ incomplete_sales: orZero(sum(sale.amount)) }));
 
-/**
- * Load the Overview tab's collated stats for one listing without touching its
- * attendee rows. The caller subtracts {@link ListingOverviewStats.incompleteSales}
- * from the listing's gross sales (which it already holds) to show received
- * revenue.
- */
-export const getListingOverviewStats = async (
-  listing: Pick<
-    Listing,
-    "id" | "unitPrice" | "canPayMore" | "customisableDays" | "dayPrices"
-  >,
-): Promise<ListingOverviewStats> => {
-  const paid = isPaidListing(listing);
+const overviewCounts = (listingId: number, paid: boolean) => {
   const incomplete = incompleteRowPredicate(paid);
   const confirmed = sql`NOT (${incomplete}) AND listingAttendee.quantity > 0`;
-  const countsPromise = requireOne<OverviewCountsRow>(
+  return typedSql<RowsStatement<OverviewCountsRow>>(
     sql`SELECT
        COALESCE(SUM(CASE WHEN ${incomplete} THEN listingAttendee.quantity ELSE 0 END), 0) AS incomplete_quantity,
        COALESCE(SUM(CASE WHEN NOT (${incomplete}) THEN listingAttendee.quantity ELSE 0 END), 0) AS complete_quantity_sum,
@@ -179,21 +162,42 @@ export const getListingOverviewStats = async (
        COALESCE(SUM(CASE WHEN ${confirmed} AND listingAttendee.checked_in = listingAttendee.quantity THEN 1 ELSE 0 END), 0) AS rows_checked_in
      FROM listing_attendees AS listingAttendee
      JOIN attendees AS attendee ON attendee.id = listingAttendee.attendee_id
-     WHERE listingAttendee.listing_id = ${listing.id} AND attendee.kind = ${sqlLiteral(ATTENDEE_KIND)}`,
+     WHERE listingAttendee.listing_id = ${listingId} AND attendee.kind = ${sqlLiteral(ATTENDEE_KIND)}`,
   );
-  // Only a paid listing can carry never-paid sales, so a free listing skips the
-  // ledger scan entirely.
-  const [row, incompleteSaleTotal] = await Promise.all([
-    countsPromise,
-    paid ? incompleteSales(listing.id) : Promise.resolve(0),
-  ]);
+};
+
+/**
+ * Load the Overview tab's collated stats for one listing without touching its
+ * attendee rows. The caller subtracts {@link ListingOverviewStats.incompleteSales}
+ * from the listing's gross sales (which it already holds) to show received
+ * revenue.
+ */
+export const listingOverviewStatsPart = (
+  listing: Pick<
+    Listing,
+    "id" | "unitPrice" | "canPayMore" | "customisableDays" | "dayPrices"
+  >,
+): PagePart<ListingOverviewStats> => {
+  const paid = isPaidListing(listing);
+  const counts = pageRows(overviewCounts(listing.id, paid));
+  const sales = pageRows(paid ? incompleteSales(listing.id) : null);
   return {
-    completeQuantitySum: Number(row.complete_quantity_sum),
-    incompleteQuantity: Number(row.incomplete_quantity),
-    incompleteSales: incompleteSaleTotal,
-    rowsCheckedIn: Number(row.rows_checked_in),
-    rowsTotal: Number(row.rows_total),
-    ticketsCheckedIn: Number(row.tickets_checked_in),
-    ticketsTotal: Number(row.tickets_total),
+    reads: [...counts.reads, ...sales.reads],
+    rows: () => {
+      const row = requireValue(counts.rows()[0], "Missing overview counts");
+      return {
+        completeQuantitySum: Number(row.complete_quantity_sum),
+        incompleteQuantity: Number(row.incomplete_quantity),
+        incompleteSales: paid
+          ? Number(
+              requireValue(sales.rows()[0], "Missing sales").incomplete_sales,
+            )
+          : 0,
+        rowsCheckedIn: Number(row.rows_checked_in),
+        rowsTotal: Number(row.rows_total),
+        ticketsCheckedIn: Number(row.tickets_checked_in),
+        ticketsTotal: Number(row.tickets_total),
+      };
+    },
   };
 };
