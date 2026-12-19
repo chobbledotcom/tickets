@@ -186,7 +186,7 @@ const NEW_PASSWORD_FIELD = {
 
 const newPasswordPair = <Name extends string>(
   name: Name,
-  keys: { confirm: string; hint: string; label: string; mismatch: string },
+  keys: (typeof PASSWORD_COPY)[keyof typeof PASSWORD_COPY],
 ) => {
   const confirmName = `${name}Confirm` as const;
   return {
@@ -194,17 +194,17 @@ const newPasswordPair = <Name extends string>(
       [
         {
           ...NEW_PASSWORD_FIELD,
-          hint: t(keys.hint),
-          label: t(keys.label),
+          hint: t(keys.hintKey),
+          label: t(keys.labelKey),
           minlength: PASSWORD_MIN_LENGTH,
           name,
         },
-        { ...NEW_PASSWORD_FIELD, label: t(keys.confirm), name: confirmName },
+        { ...NEW_PASSWORD_FIELD, label: t(keys.confirmKey), name: confirmName },
       ] as const satisfies readonly Field[],
     validate: fieldsMatch<Name | typeof confirmName>(
       name,
       confirmName,
-      keys.mismatch,
+      keys.mismatchKey,
     ),
   };
 };
@@ -212,22 +212,22 @@ const newPasswordPair = <Name extends string>(
 /* jscpd:ignore-start -- static data, not code */
 const PASSWORD_COPY = {
   change: {
-    confirm: "fields.change_password.confirm",
-    hint: "fields.setup.password_hint",
-    label: "fields.change_password.new",
-    mismatch: "error.new_passwords_mismatch",
+    confirmKey: "fields.change_password.confirm",
+    hintKey: "fields.setup.password_hint",
+    labelKey: "fields.change_password.new",
+    mismatchKey: "error.new_passwords_mismatch",
   },
   join: {
-    confirm: "join.set_password.confirm_password",
-    hint: "join.set_password.min_chars",
-    label: "join.set_password.password",
-    mismatch: "error.passwords_mismatch",
+    confirmKey: "join.set_password.confirm_password",
+    hintKey: "join.set_password.min_chars",
+    labelKey: "join.set_password.password",
+    mismatchKey: "error.passwords_mismatch",
   },
   setup: {
-    confirm: "fields.setup.confirm_password",
-    hint: "fields.setup.password_hint",
-    label: "fields.setup.password",
-    mismatch: "error.passwords_mismatch",
+    confirmKey: "fields.setup.confirm_password",
+    hintKey: "fields.setup.password_hint",
+    labelKey: "fields.setup.password",
+    mismatchKey: "error.passwords_mismatch",
   },
 } as const;
 /* jscpd:ignore-end */
