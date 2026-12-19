@@ -63,7 +63,7 @@ describeWithEnv("declarative form route contracts", { db: true }, () => {
       },
       {
         action: "/admin/sms",
-        body: { attendee: "1", listing: "1x", message: "x".repeat(1001) },
+        body: { attendee: "1", listing: "1x", message: "Hi" },
         expectedPath: "/admin/sms",
         flash: "Invalid SMS target",
       },
@@ -146,6 +146,7 @@ describeWithEnv("declarative form route contracts", { db: true }, () => {
       email: "a@b.test",
       message: "Hello",
     });
+    expect(contactBadCsrf.status).toBe(302);
     await followTo(visitor, contactBadCsrf, "/contact", "Invalid", "error");
 
     const unsubToken = await formToken(visitor, "/unsubscribe?email=hash1");
@@ -166,8 +167,8 @@ describeWithEnv("declarative form route contracts", { db: true }, () => {
       csrfToken: "bad-token",
       email: "hash1",
     });
-    expect(unsubBadCsrf.status).toBe(403);
-    expect(unsubBadCsrf.html).toContain("Invalid or expired form");
+    expect(unsubBadCsrf.status).toBe(302);
+    await followTo(visitor, unsubBadCsrf, "/unsubscribe", "Invalid", "error");
   });
 });
 

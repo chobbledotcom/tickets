@@ -2,6 +2,7 @@
 import { isMaskSentinel } from "#db/settings/mask.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import {
+  emailFormatError,
   invalidFieldMessage,
   minLengthError,
   outOfRangeError,
@@ -28,7 +29,6 @@ import {
   parseEach,
   type Result,
 } from "#shared/result.ts";
-import { isValidEmail } from "#shared/validation/email.ts";
 
 export type ValidationResult<T = FieldValues> =
   | { valid: true; values: T }
@@ -109,9 +109,8 @@ const validateFieldText = (field: Field, value: string): string | null => {
   }
   const short = minLengthError(field, value);
   if (short !== null) return short;
-  if (field.type === "email" && !isValidEmail(value)) {
-    return invalidFieldMessage(field);
-  }
+  const badEmail = emailFormatError(field, value);
+  if (badEmail !== null) return badEmail;
   return tooLongErrorOrNull(cappedBoxText(field, value));
 };
 
@@ -121,10 +120,7 @@ const directFieldResult = (
 ): Result<ValidatedFieldValue> | null => {
   if (field.type === "file") return okResult(null);
   if (field.type === "checkbox") {
-    const checked = form.get(field.name) === (field.checkedValue || "true");
-    return field.required && !checked
-      ? requiredFieldError(field)
-      : okResult(checked);
+    return okResult(form.get(field.name) === "true");
   }
   if (field.secret) {
     const secret = processSecretField(form, field.name);

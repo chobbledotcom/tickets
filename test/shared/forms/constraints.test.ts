@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import {
+  emailFormatError,
   fieldsMatch,
   formFieldError,
   minLengthError,
@@ -84,7 +85,7 @@ describe("formFieldError", () => {
 });
 
 describe("minLengthError", () => {
-  it("refuses a value shorter than minlength using the default or custom message", () => {
+  it("refuses a value shorter than minlength using the field label", () => {
     const plain: Field = {
       label: "Passphrase",
       minlength: 4,
@@ -96,12 +97,20 @@ describe("minLengthError", () => {
     );
     expect(minLengthError(plain, "abcd")).toBeNull();
     expect(
-      minLengthError({ ...plain, minlengthMessage: "Too short" }, "abc"),
-    ).toBe("Too short");
-    expect(minLengthError({ ...plain, minlengthMessage: "" }, "abc")).toBe("");
-    expect(
       minLengthError({ label: "Passphrase", name: "p", type: "password" }, "a"),
     ).toBeNull();
+  });
+});
+
+describe("emailFormatError", () => {
+  it("refuses invalid email syntax on email fields only", () => {
+    const emailField: Field = { label: "Email", name: "e", type: "email" };
+    const textField: Field = { label: "Email", name: "e", type: "text" };
+    expect(emailFormatError(emailField, "bad")).toBe(
+      "Please enter a valid email address",
+    );
+    expect(emailFormatError(emailField, "a@b.test")).toBeNull();
+    expect(emailFormatError(textField, "bad")).toBeNull();
   });
 });
 

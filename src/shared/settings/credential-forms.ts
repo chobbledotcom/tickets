@@ -83,15 +83,12 @@ export const CREDENTIAL_FORM_DEFINITIONS = [
           "settings.advanced.google_issuer_id",
           "3388000000012345678",
         ),
-        {
-          ...textInput(
-            "googleWalletServiceAccountEmail",
-            "email",
-            "settings.advanced.google_service_email",
-            "wallet@project.iam.gserviceaccount.com",
-          ),
-          invalidMessage: t("error.email_format"),
-        },
+        textInput(
+          "googleWalletServiceAccountEmail",
+          "email",
+          "settings.advanced.google_service_email",
+          "wallet@project.iam.gserviceaccount.com",
+        ),
         pemSecret("googleWalletConfigured")(
           "googleWalletServiceAccountKey",
           "settings.advanced.google_service_key",

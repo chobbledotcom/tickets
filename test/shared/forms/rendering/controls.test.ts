@@ -50,20 +50,6 @@ describe("renderField settings controls", () => {
     expect(
       renderField(
         {
-          checkedValue: "1",
-          label: "Agree",
-          name: "agree",
-          required: true,
-          type: "checkbox",
-        },
-        "1",
-      ),
-    ).toBe(
-      '<label><input checked name="agree" required type="checkbox" value="1"> Agree<span aria-hidden="true" class="field-requirement">*</span><span class="visually-hidden">Required</span></label>',
-    );
-    expect(
-      renderField(
-        {
           label: "",
           name: "flag",
           options: [{ label: "Active", value: "1" }],

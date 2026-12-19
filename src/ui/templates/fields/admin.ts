@@ -182,10 +182,7 @@ export const getBuiltSiteForm = defineFieldsForm(getBuiltSiteFields);
 const newPasswordField = <TName extends string>(
   name: TName,
   label: string,
-  {
-    confirm,
-    minlengthMessage,
-  }: { confirm?: boolean; minlengthMessage?: string } = {},
+  { confirm }: { confirm?: boolean } = {},
 ): InputField<TName> & { required: true } => ({
   autocomplete: "new-password",
   label,
@@ -196,7 +193,6 @@ const newPasswordField = <TName extends string>(
   ...(!confirm && {
     hint: t("fields.setup.password_hint"),
     minlength: PASSWORD_MIN_LENGTH,
-    ...(minlengthMessage !== undefined && { minlengthMessage }),
   }),
 });
 
@@ -205,12 +201,9 @@ const newPasswordFields = <TName extends string, TConfirmName extends string>(
   label: string,
   confirmName: TConfirmName,
   confirmLabel: string,
-  minlengthMessage?: string,
 ) =>
   [
-    newPasswordField(name, label, {
-      ...(minlengthMessage !== undefined && { minlengthMessage }),
-    }),
+    newPasswordField(name, label),
     newPasswordField(confirmName, confirmLabel, { confirm: true }),
   ] as const;
 
@@ -238,7 +231,6 @@ const getSetupFields = () =>
       t("fields.setup.password"),
       "adminPasswordConfirm",
       t("fields.setup.confirm_password"),
-      t("error.password_min"),
     ),
   ] as const satisfies readonly Field[];
 

@@ -24,7 +24,6 @@
   "fields.change_password.current": "Current password",
   "fields.change_password.new": "New password",
   "fields.change_password.confirm": "Confirm new password",
-  "error.password_min": "Password must be at least 8 characters",
   "error.passwords_mismatch": "Passwords do not match",
   "error.too_many_attempts": "Too many login attempts. Please try again later.",
   "error.account_not_activated": "Your account has not been activated yet. Please contact the site owner.",

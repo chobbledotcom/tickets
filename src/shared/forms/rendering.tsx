@@ -265,16 +265,14 @@ const renderRadioOrCheckboxField = (
       </fieldset>
     );
   }
-  const checkedValue = field.checkedValue || "true";
   return (
     <>
       <label class={field.labelClass}>
         <input
-          checked={value === checkedValue}
+          checked={value === "true"}
           name={field.name}
-          required={field.required}
           type="checkbox"
-          value={checkedValue}
+          value="true"
         />{" "}
         {label}
       </label>

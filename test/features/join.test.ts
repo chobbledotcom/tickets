@@ -3,7 +3,6 @@ import { describe, it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { createInvitedUser, getUserByUsername } from "#db/users.ts";
 import { handleRequest } from "#routes";
-import { FormParams } from "#shared/form-data.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
@@ -20,39 +19,6 @@ import { mockAdminLoginRequest } from "#test-utils/mocks.ts";
 import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 
 describeWithEnv("server (multi-user admin)", { db: true }, () => {
-  describe("the join form", () => {
-    // The expected labels, hints, and bounds are written out here so a
-    // changed form definition fails this test instead of moving along.
-    it("serves both password boxes with their labels, hints, and bounds", async () => {
-      const { joinForm } = await import("#routes/join.ts");
-      const html = joinForm.render();
-      expectIncludesAll(html, [
-        "Password",
-        "Confirm password",
-        "Minimum 8 characters",
-      ]);
-      const password = inputNamed(html, "password");
-      expectIncludesAll(password, [
-        'minlength="8"',
-        'autocomplete="new-password"',
-        "required",
-      ]);
-      const confirm = inputNamed(html, "passwordConfirm");
-      expectIncludesAll(confirm, ['autocomplete="new-password"', "required"]);
-      expect(confirm).not.toContain("minlength");
-      expect(
-        joinForm.validate(
-          new FormParams({ password: "", passwordConfirm: "abcdefgh" }),
-        ).valid,
-      ).toBe(false);
-      expect(
-        joinForm.validate(
-          new FormParams({ password: "abcdefgh", passwordConfirm: "" }),
-        ).valid,
-      ).toBe(false);
-    });
-  });
-
   describe("login flow", () => {
     it("login with wrong username returns 401", async () => {
       const response = await handleRequest(
@@ -75,7 +41,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       await expectHtmlResponse(response, 404, "invalid");
     });
 
-    it("GET /join/:code returns join page for valid invite", async () => {
+    it("GET /join/:code returns join page with both password boxes and their bounds", async () => {
       const { inviteCode } = await createTestInvite("joiner");
 
       const joinResponse = await handleRequest(
@@ -83,7 +49,26 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       );
       expect(joinResponse.status).toBe(200);
       const joinHtml = await joinResponse.text();
-      expectIncludesAll(joinHtml, ["joiner", "password"]);
+      expectIncludesAll(joinHtml, [
+        "joiner",
+        "Password",
+        "Confirm password",
+        "Minimum 8 characters",
+      ]);
+      const password = inputNamed(joinHtml, "password");
+      expectIncludesAll(password, [
+        'minlength="8"',
+        'maxlength="250"',
+        'autocomplete="new-password"',
+        "required",
+      ]);
+      const confirm = inputNamed(joinHtml, "passwordConfirm");
+      expectIncludesAll(confirm, [
+        'maxlength="250"',
+        'autocomplete="new-password"',
+        "required",
+      ]);
+      expect(confirm).not.toContain("minlength");
     });
 
     it("GET /join/complete shows confirmation page", async () => {

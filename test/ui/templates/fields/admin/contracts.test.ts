@@ -120,7 +120,7 @@ describe("fields contracts", () => {
           }),
         ),
       ).toEqual({
-        error: "Password must be at least 8 characters",
+        error: "Admin password must be at least 8 characters",
         valid: false,
       });
       expect(

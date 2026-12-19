@@ -395,7 +395,6 @@ describe("settings form schema", () => {
   it("declares every single-field form and resolves endpoint fields", () => {
     expect(SETTINGS_FORMS.businessEmail.field()).toEqual({
       autocomplete: "off",
-      invalidMessage: en["error.email_format"],
       label: en["settings.business_email"],
       name: "businessEmail",
       placeholder: en["settings.business_email_placeholder"],

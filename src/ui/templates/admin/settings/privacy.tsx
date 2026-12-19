@@ -134,7 +134,7 @@ const OrphansForm = ({
         checked={autoPurgeOrphans}
         name="autoPurge"
         type="checkbox"
-        value="1"
+        value="true"
       />{" "}
       {t("privacy.orphans.auto_label")}
     </label>

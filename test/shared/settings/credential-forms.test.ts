@@ -38,7 +38,6 @@ describe("CREDENTIAL_FORM_DEFINITIONS", () => {
       },
       {
         autocomplete: "off",
-        invalidMessage: en["error.email_format"],
         label: en["settings.advanced.google_service_email"],
         name: "googleWalletServiceAccountEmail",
         placeholder: "wallet@project.iam.gserviceaccount.com",

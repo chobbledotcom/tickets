@@ -130,7 +130,7 @@ describeWithEnv("admin sms", { db: true }, () => {
     const { attendee, form } = await setup();
     const { response } = await adminFormPost("/admin/sms", {
       ...form,
-      message: "",
+      message: "Hi",
     });
     expectErrorFlash(response, "SMS gateway is not configured");
     await expectNothingSent(attendee.id);
@@ -157,11 +157,11 @@ describeWithEnv("admin sms", { db: true }, () => {
     await expectNothingSent(attendee.id);
   });
 
-  it("POST 404s for an unknown attendee even with an empty message", async () => {
+  it("POST 404s for an unknown attendee", async () => {
     const { response } = await adminFormPost("/admin/sms", {
       attendee: "999",
       listing: "1",
-      message: "",
+      message: "Hi",
     });
     expect(response.status).toBe(404);
   });

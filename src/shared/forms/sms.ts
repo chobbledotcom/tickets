@@ -1,6 +1,6 @@
 // effects: pure
 /**
- * Declarative form schemas for the admin SMS compose route (`POST /admin/sms`).
+ * Declarative form schema for the admin SMS compose route (`POST /admin/sms`).
  */
 
 import { t } from "#i18n";
@@ -19,17 +19,10 @@ const targetIdField = <const TName extends string>(name: TName) => {
   });
 };
 
-const getSmsTargetFields = () =>
+const getSmsComposeFields = () =>
   [
     targetIdField("listing"),
     targetIdField("attendee"),
-  ] as const satisfies readonly Field[];
-
-/** Admin SMS compose target ids (validated before loading the attendee). */
-export const getSmsTargetForm = defineFieldsForm(getSmsTargetFields);
-
-const getSmsMessageFields = () =>
-  [
     {
       label: t("sms.contact.message_label"),
       maxlength: SMS_MESSAGE_MAX_LENGTH,
@@ -40,5 +33,5 @@ const getSmsMessageFields = () =>
     },
   ] as const satisfies readonly Field[];
 
-/** Admin SMS compose message body (validated once target and gateway exist). */
-export const getSmsMessageForm = defineFieldsForm(getSmsMessageFields);
+/** Admin SMS compose form: target ids plus message body. */
+export const getSmsComposeForm = defineFieldsForm(getSmsComposeFields);

@@ -389,7 +389,7 @@
   "test/features/images/proxy.test.ts": 1,
   "test/features/images/urls.test.ts": 7,
   "test/features/instance.test.ts": 3,
-  "test/features/join.test.ts": 3,
+  "test/features/join.test.ts": 2,
   "test/features/middleware.test.ts": 2,
   "test/features/payment-response.test.ts": 1,
   "test/features/public/address-lookup.test.ts": 3,

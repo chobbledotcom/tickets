@@ -2,11 +2,11 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { FormParams } from "#shared/form-data.ts";
-import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
+import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { getDuplicateGroupForm, groupForms } from "#templates/fields/group.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 
-await allEnglishMessages();
+const en = await allEnglishMessages();
 
 describe("group fields", () => {
   it("the create form has every field in order, with no slug", () => {
@@ -116,8 +116,48 @@ describe("group fields", () => {
 
   it("duplicate group form requires newName and reads replacement fields", () => {
     const form = getDuplicateGroupForm();
+    expect(
+      form.fields.map(({ label, name, type }) => ({ label, name, type })),
+    ).toEqual([
+      {
+        label: en["group_actions.form_new_group_name"],
+        name: "newName",
+        type: "text",
+      },
+      {
+        label: en["group_actions.form_find_in_names"],
+        name: "nameFind",
+        type: "text",
+      },
+      {
+        label: en["group_actions.form_replace_with"],
+        name: "nameReplace",
+        type: "text",
+      },
+      {
+        label: en["group_actions.form_reference_date"],
+        name: "dateFind",
+        type: "date",
+      },
+      {
+        label: en["group_actions.form_target_date"],
+        name: "dateReplace",
+        type: "date",
+      },
+    ]);
     expect(form.validate(new FormParams({ newName: "   " }))).toEqual({
       error: "New group name is required",
+      valid: false,
+    });
+    expect(
+      form.validate(
+        new FormParams({
+          nameFind: "x".repeat(MAX_INPUT_LENGTH + 1),
+          newName: "Copied Group",
+        }),
+      ),
+    ).toEqual({
+      error: `${en["group_actions.form_find_in_names"]} must be ${MAX_INPUT_LENGTH} characters or fewer`,
       valid: false,
     });
     expect(

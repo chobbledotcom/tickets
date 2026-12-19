@@ -105,7 +105,6 @@ interface FieldBase<
   maxlength?: number;
   min?: number;
   minlength?: number;
-  minlengthMessage?: string;
   name: TName;
   options?: never;
   parse?: (value: string) => string | number | null;
@@ -210,12 +209,7 @@ export type Field<
   | ChoiceField<"select", string, TName, TSection>
   | ChoiceField<"radio", string, TName, TSection>
   | ChoiceField<"checkbox-group", string, TName, TSection>
-  | DirectField<
-      "checkbox",
-      { checkedValue?: string; labelClass?: string },
-      TName,
-      TSection
-    >
+  | DirectField<"checkbox", { labelClass?: string }, TName, TSection>
   | DirectField<
       "file",
       { accept?: string; defaultValue?: never },

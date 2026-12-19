@@ -168,7 +168,6 @@ export const SETTINGS_FORM_DEFINITIONS = [
     },
     field: () => ({
       autocomplete: "off",
-      invalidMessage: t("error.email_format"),
       label: t("settings.business_email"),
       name: "businessEmail",
       placeholder: t("settings.business_email_placeholder"),

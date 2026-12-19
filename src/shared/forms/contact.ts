@@ -4,18 +4,15 @@ import { defineFieldsForm } from "#shared/forms/definition.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { parseEmail } from "#shared/validation/email.ts";
 
-const invalidEmail = "Please enter a valid email address.";
-
 const contactEmailField = () =>
   ({
     autocomplete: "email",
-    invalidMessage: invalidEmail,
     label: t("public.contact_email_label"),
     maxlength: MAX_INPUT_LENGTH,
     name: "email",
     parse: parseEmail,
     required: true,
-    requiredMessage: invalidEmail,
+    requiredMessage: t("fields.validation.email"),
     type: "email",
   }) as const;
 

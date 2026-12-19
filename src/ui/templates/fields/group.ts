@@ -9,11 +9,7 @@ import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { columnName } from "#shared/column-names.ts";
 import { defineFieldsForm } from "#shared/forms/definition.ts";
-import {
-  type Field,
-  hiddenField,
-  requiredTextField,
-} from "#shared/forms/field.ts";
+import { type Field, requiredTextField } from "#shared/forms/field.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import type { FormField } from "#shared/rest/field-specs.ts";
@@ -118,17 +114,26 @@ const GROUP_FORM_FIELDS = [
 
 export const groupForms = sluggedFieldsForms(GROUP_FORM_FIELDS);
 
+const duplicateField = <
+  const TName extends string,
+  const TType extends "text" | "date",
+>(
+  name: TName,
+  labelKey: string,
+  type: TType,
+) => ({ label: t(labelKey), name, type }) as const;
+
 const getDuplicateGroupFields = () =>
   [
     requiredTextField(
       "newName",
-      t("common.name"),
+      t("group_actions.form_new_group_name"),
       t("group_actions.new_name_required"),
     ),
-    hiddenField("nameFind"),
-    hiddenField("nameReplace"),
-    hiddenField("dateFind"),
-    hiddenField("dateReplace"),
+    duplicateField("nameFind", "group_actions.form_find_in_names", "text"),
+    duplicateField("nameReplace", "group_actions.form_replace_with", "text"),
+    duplicateField("dateFind", "group_actions.form_reference_date", "date"),
+    duplicateField("dateReplace", "group_actions.form_target_date", "date"),
   ] as const satisfies readonly Field[];
 
 /** Group duplication form: new group name plus optional find/replace inputs. */

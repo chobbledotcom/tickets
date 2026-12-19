@@ -215,12 +215,10 @@ type PublicHandlerArgs<TValues, TParams> = {
 };
 
 type PublicFormRouteConfig<TValues, TParams> = {
-  /** Redirect path on invalid form (and CSRF unless onCsrfError overrides). */
+  /** Redirect path on invalid form or CSRF failure. */
   errorRedirect: string;
   /** Form validator — static, or per-request builder. */
   form: FormValidator<TValues> | (() => FormValidator<TValues>);
-  /** Custom CSRF failure handler when returning a page instead of redirecting. */
-  onCsrfError?: (error: string, status: number) => Response | Promise<Response>;
   onValid: ResponseHandler<[args: PublicHandlerArgs<TValues, TParams>]>;
 };
 
@@ -245,9 +243,7 @@ export const createFormRoute =
   ) =>
   async (request: Request, params: TParams): Promise<Response> => {
     const csrf = await requireCsrfFormWithMessage(request, (error) =>
-      config.onCsrfError
-        ? config.onCsrfError(error, 403)
-        : errorRedirect(config.errorRedirect, error),
+      errorRedirect(config.errorRedirect, error),
     );
     if (!csrf.ok) return csrf.response;
 

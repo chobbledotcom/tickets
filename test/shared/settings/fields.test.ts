@@ -19,7 +19,7 @@ import {
 import { byName } from "#test-utils/fields.ts";
 import { allEnglishMessages } from "#test-utils/i18n.ts";
 
-const en = await allEnglishMessages(["settings"]);
+const en = await allEnglishMessages(["settings", "validation"]);
 
 /** The custom endpoints whose routes check their fields. */
 const ROUTE_ENDPOINTS = [
@@ -181,17 +181,7 @@ describe("getEmailSettingsForm", () => {
           emailProvider: "resend",
         }),
       ),
-    ).toEqual({ error: en["error.from_address_format"], valid: false });
-    expect(
-      form.validate(new FormParams({ emailFromAddress: "not-an-email" })),
-    ).toEqual({
-      valid: true,
-      values: {
-        emailApiKey: { action: "cleared" },
-        emailFromAddress: "not-an-email",
-        emailProvider: null,
-      },
-    });
+    ).toEqual({ error: en["fields.validation.email"], valid: false });
     expect(form.validate(new FormParams({ emailProvider: "resend" }))).toEqual({
       valid: true,
       values: {

@@ -24,7 +24,7 @@ import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import { getSmsMessageForm, getSmsTargetForm } from "#shared/forms/sms.ts";
+import { getSmsComposeForm } from "#shared/forms/sms.ts";
 import { bestEffort } from "#shared/logger.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {
@@ -42,6 +42,15 @@ const SMS_LOG_PREFIX = "SMS";
 
 const smsUrl = (listingId: number, attendeeId: number): string =>
   `/admin/sms?listing=${listingId}&attendee=${attendeeId}`;
+
+/** Return to the attendee compose page when target ids parse, or /admin/sms. */
+const smsErrorRedirect = (form: FormParams): string => {
+  const listingId = parsePositiveInt(form.getString("listing"));
+  const attendeeId = parsePositiveInt(form.getString("attendee"));
+  return listingId !== null && attendeeId !== null
+    ? smsUrl(listingId, attendeeId)
+    : "/admin/sms";
+};
 
 /** Conversation history for an attendee, read from the activity log. */
 const historyFor = async (attendeeId: number): Promise<SmsHistoryItem[]> =>
@@ -84,7 +93,7 @@ const handleSmsGet = (request: Request): Promise<Response> =>
 const sendSms = (
   listingId: number,
   attendeeId: number,
-  form: FormParams,
+  message: string,
 ): Promise<Response> => {
   const backUrl = smsUrl(listingId, attendeeId);
 
@@ -96,12 +105,6 @@ const sendSms = (
     if (!config) {
       return redirect(backUrl, t("sms.error.gateway_not_configured"), false);
     }
-
-    const parsed = getSmsMessageForm().validate(form);
-    if (!parsed.valid) {
-      return redirect(backUrl, parsed.error, false);
-    }
-    const { message } = parsed.values;
 
     const phone = data.attendee.phone.trim();
     if (!phone) {
@@ -158,10 +161,10 @@ const sendSms = (
 /** POST /admin/sms */
 const handleSmsPost = createAuthedFormRoute({
   auth: formPolicyAt("/admin/sms"),
-  errorRedirect: "/admin/sms",
-  form: getSmsTargetForm,
-  onValid: ({ form, values: { attendee, listing } }) =>
-    sendSms(listing, attendee, form),
+  errorRedirect: ({ form }) => smsErrorRedirect(form),
+  form: getSmsComposeForm,
+  onValid: ({ values: { attendee, listing, message } }) =>
+    sendSms(listing, attendee, message),
 });
 
 export const adminHandlers = defineAdminRoutes({

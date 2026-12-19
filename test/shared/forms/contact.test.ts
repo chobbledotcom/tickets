@@ -7,7 +7,7 @@ import { getContactForm, getSupportForm } from "#shared/forms/contact.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
-const invalidEmailMessage = "Please enter a valid email address.";
+const invalidEmailMessage = "Please enter a valid email address";
 
 describe("getContactForm", () => {
   it("declares required email and message fields with caps", () => {

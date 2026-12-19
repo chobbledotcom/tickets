@@ -52,7 +52,6 @@ const getPrivacyOrphansFields = () =>
       t("privacy.orphans.error_retention"),
     ),
     {
-      checkedValue: "1",
       label: AUTO_PURGE_FIELD,
       name: AUTO_PURGE_FIELD,
       type: "checkbox",

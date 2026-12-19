@@ -69,7 +69,7 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
         `/admin/groups/${group.id}/duplicate`,
         {
           nameFind: "Lengthy",
-          nameReplace: "L".repeat(251),
+          nameReplace: "L".repeat(245),
           newName: "Short Copy",
         },
       );

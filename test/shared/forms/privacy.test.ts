@@ -26,12 +26,12 @@ describe("privacy forms", () => {
       });
     }
     expect(
-      check(form, { action: "purge", autoPurge: "1", retention: "365" }),
+      check(form, { action: "purge", autoPurge: "true", retention: "365" }),
     ).toEqual({
       valid: true,
       values: { action: "purge", autoPurge: true, retention: "365" },
     });
-    expect(check(form, { autoPurge: "true", retention: "0" })).toEqual({
+    expect(check(form, { autoPurge: "1", retention: "0" })).toEqual({
       valid: true,
       values: { action: "", autoPurge: false, retention: "0" },
     });

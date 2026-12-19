@@ -3,6 +3,7 @@ import { isMaskSentinel } from "#db/settings/mask.ts";
 import { t } from "#i18n";
 import type { FormParams } from "#shared/form-data.ts";
 import { effectiveMaxLength, type Field } from "#shared/forms/field.ts";
+import { isValidEmail } from "#shared/validation/email.ts";
 
 /** The range refusal for a parsed number, from the field's declared min/max.
  *  The browser applies the same attributes. The server answers with the
@@ -36,11 +37,16 @@ export const fieldsMatch =
 /** The refusal for a value shorter than the field's declared minlength. */
 export const minLengthError = (field: Field, value: string): string | null =>
   field.minlength !== undefined && value.length < field.minlength
-    ? (field.minlengthMessage ??
-      t("fields.validation.min_length", {
+    ? t("fields.validation.min_length", {
         label: field.label,
         min: field.minlength,
-      }))
+      })
+    : null;
+
+/** The refusal for a value that is not a valid email address. */
+export const emailFormatError = (field: Field, value: string): string | null =>
+  field.type === "email" && !isValidEmail(value)
+    ? t("fields.validation.email")
     : null;
 
 /** The refusal for a value the field's declared type turns down. */

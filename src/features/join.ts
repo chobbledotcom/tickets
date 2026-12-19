@@ -24,7 +24,7 @@ import type { ResponseHandler } from "#shared/response-steps.ts";
 import { joinCompletePage, joinErrorPage, joinPage } from "#templates/join.tsx";
 import type { User } from "#types";
 
-export const joinForm = defineForm({
+const joinForm = defineForm({
   fields: [
     {
       autocomplete: "new-password" as const,
