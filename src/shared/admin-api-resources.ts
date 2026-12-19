@@ -484,6 +484,10 @@ export const ADMIN_API_RESOURCES = {
   reviews: {
     createBodySchema: CreateReviewBodySchema,
     ...resourceTableRow("Review", "reviews", ReviewRowSchema),
+    listSchema: v.looseObject({
+      external_ids_enabled: v.optional(v.boolean()),
+      reviews: v.array(ReviewRowSchema),
+    }),
     updateBodySchema: UpdateReviewBodySchema,
   },
   ...servicingApiResources,

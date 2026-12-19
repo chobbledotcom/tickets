@@ -29,6 +29,25 @@ const listingTriggers = (feature: string, column: string, inUse: string) =>
     uses: { listings: [column], ...SETTINGS_USE },
   }));
 
+const savedColumnTriggers = (
+  feature: string,
+  table: string,
+  column: string,
+  inUse: string,
+) =>
+  (
+    [
+      ["insert", `AFTER INSERT ON ${table}`],
+      ["update", `AFTER UPDATE OF ${column} ON ${table}`],
+    ] as const
+  ).map(([event, sql]) => ({
+    condition: expect.stringContaining(`NEW.${column} ${inUse} AND NOT`),
+    event: sql,
+    name: `trg_admin_feature_${feature}_${table}_${event}`,
+    table,
+    uses: { [table]: [column], ...SETTINGS_USE },
+  }));
+
 it("declares every feature trigger source and dependency", () => {
   expect(ADMIN_FEATURE_TRIGGERS.map(triggerContract)).toEqual([
     {
@@ -139,5 +158,6 @@ it("declares every feature trigger source and dependency", () => {
       table,
       uses: { [table]: [], ...SETTINGS_USE },
     })),
+    ...savedColumnTriggers("questions", "modifiers", "trigger", "= 'answer'"),
   ]);
 });

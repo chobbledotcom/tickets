@@ -7,6 +7,7 @@ import { assert } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 import { pairKey } from "#shared/keys.ts";
 import { checkinAdminPage } from "#templates/checkin.tsx";
+import { surfaceCtx } from "#test-utils/admin-surface.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { withCsrfRequest } from "#test-utils/csrf-request.ts";
 import { testTokenEntry } from "#test-utils/factories.ts";
@@ -17,6 +18,7 @@ const STAFF_PAGE_OPTIONS = {
   canCheckIn: true,
   doorOnly: false,
   linkAdminPages: true,
+  surface: surfaceCtx("owner", false, "servicing"),
 } as const;
 
 describe("the staff bulk form on the check-in admin page", () => {

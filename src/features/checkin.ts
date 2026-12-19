@@ -162,8 +162,10 @@ const handleCheckinGet: TokenMethodHandler = (request, tokens) =>
     // login (a scanner) reads door facts only. An agent's own delivery rows
     // still show contact details, which the run sheet needs. The toggle form
     // renders only when POST can change a row.
+    const surface = adminSurfaceContext(session.adminLevel);
     const door = isDoorRole(session.adminLevel);
     const canCheckIn =
+      !surface.isUpdating &&
       door &&
       entries.some((e) => !e.attendee.refunded && !e.listing.purchaseOnly);
     return visibleEntries.length === 0
@@ -172,7 +174,7 @@ const handleCheckinGet: TokenMethodHandler = (request, tokens) =>
           canCheckIn,
           doorOnly: door && !isStaffRole(session.adminLevel),
           linkAdminPages: isStaffRole(session.adminLevel),
-          surface: adminSurfaceContext(session.adminLevel),
+          surface,
         });
   });
 

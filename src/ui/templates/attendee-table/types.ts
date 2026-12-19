@@ -17,7 +17,7 @@ export type AttendeeColumnOpts = {
   answerTextMap: Map<number, string>;
   answerQuestionMap: Map<number, string>;
   questionData?: AttendeeQuestionData | undefined;
-  surface?: AdminSurfaceContext | undefined;
+  surface: AdminSurfaceContext;
 };
 
 /** Options for the unified attendee table. */
@@ -41,5 +41,5 @@ export type AttendeeTableOptions = {
   presorted?: boolean | undefined;
   questionData?: AttendeeQuestionData | undefined;
   columnLayout?: TableLayout<AttendeeColumnKey> | undefined;
-  surface?: AdminSurfaceContext | undefined;
+  surface: AdminSurfaceContext;
 };

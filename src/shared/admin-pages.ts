@@ -171,12 +171,14 @@ export const readOnlyWriteRoutePatterns = (
 
 /** A write whose declaration carries `readOnlyGet` serves a page on its GET
  * (the built-site support message), so read-only mode keeps serving it instead
- * of redirecting it. A write declared `readOnlyWrite` keeps its GET through
- * the same declaration. */
-export const readOnlyGetRoutePatterns = (): readonly string[] =>
+ * of redirecting it. A write declared `readOnlyWrite` keeps its GET only while
+ * that write remains open (update mode closes `"read-only"` writes). */
+export const readOnlyGetRoutePatterns = (
+  updating: boolean,
+): readonly string[] =>
   routePatterns(
     (route) =>
       route.intent === "write-form" &&
       route.readOnlyGet !== true &&
-      route.readOnlyWrite === undefined,
+      !isReadOnlyWriteOpen(route, updating),
   );

@@ -86,6 +86,8 @@ describeWithEnv(
       expect(newMod.status).toBe(200);
       expect(newMod.html).toContain(">Automatic (always)</option>");
       expect(newMod.html).not.toContain('value="answer"');
+      expect(newMod.html).not.toContain('name="maxPerOrder"');
+      expect(newMod.html).not.toContain("question answers apply");
 
       const badMod = await followed(
         app,
@@ -107,10 +109,30 @@ describeWithEnv(
         "Blocked Answer Mod",
       );
 
-      // Seed an answer-triggered modifier while both are on, then turn questions off.
+      const badCap = await followed(
+        app,
+        await app.postRaw("/admin/modifiers", {
+          active: "1",
+          calcKind: "fixed",
+          calcValue: "5",
+          csrfToken,
+          direction: "discount",
+          maxPerOrder: "1",
+          minSubtotal: "0",
+          minVisits: "0",
+          name: "Blocked Cap Mod",
+          scope: "all",
+          trigger: "automatic",
+        }),
+      );
+      expect(badCap.html).toContain("This form sent a field it does not show.");
+
+      // An answer-triggered modifier keeps questions locked on so an unrelated
+      // edit can never silently rewrite trigger to automatic or drop maxPerOrder.
       await toggleFeature(app, csrfToken, "questions", true);
       const modId = await seedModifier(app, "Answer Mod");
       await app.submit(`/admin/modifiers/${modId}/edit`, {
+        maxPerOrder: "2",
         trigger: "answer",
       });
       expect((await app.get(`/admin/modifiers/${modId}/edit`)).html).toContain(
@@ -118,11 +140,16 @@ describeWithEnv(
       );
 
       await toggleFeature(app, csrfToken, "questions", false);
-      const editWithoutQuestions = await app.get(
-        `/admin/modifiers/${modId}/edit`,
-      );
-      expect(editWithoutQuestions.status).toBe(200);
-      expect(editWithoutQuestions.html).not.toContain(
+      expect((await app.get("/admin/questions")).status).toBe(200);
+      const renamed = await app.submit(`/admin/modifiers/${modId}/edit`, {
+        name: "Renamed Answer Mod",
+      });
+      expect(renamed.status).toBe(302);
+      const afterRename = await app.get(`/admin/modifiers/${modId}/edit`);
+      expect(afterRename.html).toContain('value="answer" selected');
+      expect(afterRename.html).toContain('name="maxPerOrder"');
+      expect(afterRename.html).toContain('value="2"');
+      expect(afterRename.html).toContain(
         `action="/admin/modifiers/${modId}/answers"`,
       );
 
@@ -132,7 +159,7 @@ describeWithEnv(
       const answerId = await seedAnswer(api, questionId, "Extra option");
       // Remove modifier so modifiers can be turned off cleanly.
       const deleted = await app.submit(`/admin/modifiers/${modId}/delete`, {
-        confirmIdentifier: "Answer Mod",
+        confirmIdentifier: "Renamed Answer Mod",
       });
       expect(deleted.status).toBe(302);
       await followed(
@@ -256,7 +283,7 @@ describeWithEnv(
         '<a href="/admin/built-sites">Built Sites</a>',
       );
       expect(ownerGuide.html).toContain(
-        '<a href="/admin/builder">/admin/builder</a>',
+        '<code><a href="/admin/builder">/admin/builder</a></code>',
       );
       expect(ownerGuide.html).toContain("customer, listing, group, or review");
 
@@ -265,6 +292,51 @@ describeWithEnv(
       expect(managerGuide.html).toContain("Built Sites");
       expect(managerGuide.html).not.toContain('href="/admin/built-sites"');
       expect(managerGuide.html).not.toContain('href="/admin/builder"');
+    });
+
+    it("keeps check-in controls open in read-only mode and hides them in update mode", async () => {
+      const { api, app } = await openShop();
+      const listing = await addListing(api, {
+        max_attendees: 5,
+        max_quantity: 2,
+        name: "Door Show",
+      });
+      const booked = await api.post("/api/admin/attendees", {
+        email: "door@example.com",
+        lines: [{ listingId: listing.id, quantity: 2 }],
+        name: "Door Guest",
+      });
+      expect(booked.status).toBe(201);
+      const attendee = (
+        booked.body as { attendee: { id: number; ticket_token: string } }
+      ).attendee;
+
+      {
+        using _readOnly = withEnv(READ_ONLY_ENV);
+        const overview = await app.get(`/admin/attendees/${attendee.id}`);
+        expect(overview.status).toBe(200);
+        expect(overview.html).toContain("attendee-checkins-template");
+        const roster = await app.get(`/admin/listing/${listing.id}/attendees`);
+        expect(roster.status).toBe(200);
+        expect(roster.html).toContain(`/attendee/${attendee.id}/checkin`);
+        const checkinPage = await app.get(`/checkin/${attendee.ticket_token}`);
+        expect(checkinPage.status).toBe(200);
+        expect(checkinPage.html).toContain("bulk-checkin");
+      }
+
+      {
+        using _updating = withEnv({ UPDATE_IN_PROGRESS: "1" });
+        const overview = await app.get(`/admin/attendees/${attendee.id}`);
+        expect(overview.status).toBe(200);
+        expect(overview.html).not.toContain("attendee-checkins-template");
+        expect(overview.html).not.toContain("refresh-payment");
+        const roster = await app.get(`/admin/listing/${listing.id}/attendees`);
+        expect(roster.status).toBe(200);
+        expect(roster.html).not.toContain(`/attendee/${attendee.id}/checkin`);
+        const checkinPage = await app.get(`/checkin/${attendee.ticket_token}`);
+        expect(checkinPage.status).toBe(200);
+        expect(checkinPage.html).not.toContain("bulk-checkin");
+      }
     });
   },
 );

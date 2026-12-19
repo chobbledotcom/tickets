@@ -8,7 +8,6 @@
  * `resolveListingDefaults`).
  */
 
-import { invalidateListingsCache } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import { settingsHandler } from "#routes/admin/settings/helpers.ts";
@@ -210,8 +209,6 @@ export const handleListingDefaultsPost = settingsHandler<
     ) {
       return t("error.settings_changed");
     }
-    // Cached listings include the defaults that they inherit.
-    invalidateListingsCache();
     return null;
   },
   validate: (result) => result.error,

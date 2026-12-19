@@ -8,6 +8,7 @@ import type { Child } from "#jsx/jsx-runtime.ts";
 import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
 import type { LineAnswerRow } from "#routes/admin/attendee-line-answers.ts";
 import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
+import { adminDestinationAllowed } from "#shared/admin-surface.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { RecordActivityPanel } from "#templates/admin/activity-log.tsx";
 import { AttendeeCheckins } from "#templates/admin/attendee-checkins.tsx";
@@ -64,10 +65,11 @@ const summaryItems = (rows: readonly SummaryRow[]) =>
   }));
 
 /** Top-of-rail check-in metric: links straight to the check-in modal when the
- * order has places, or shows muted "No quantity" when it has none. */
+ * order has places and check-in writes are open, or shows plain text otherwise. */
 const checkedInStat = (
   attendeeId: number,
   bookings: readonly AttendeeBooking[],
+  canCheckIn: boolean,
 ): StatItem => {
   const totalQuantity = sumOf((booking: AttendeeBooking) => booking.quantity)(
     bookings,
@@ -90,13 +92,16 @@ const checkedInStat = (
             total: totalQuantity,
           })
         : t("attendee_form.checked_in");
+  const ratio = `${checkedIn}/${totalQuantity}`;
   return {
     detail,
     label: t("attendee_form.checked_in"),
-    value: (
+    value: canCheckIn ? (
       <CheckinTriggerButton attendeeId={attendeeId} className="link-button">
-        {`${checkedIn}/${totalQuantity}`}
+        {ratio}
       </CheckinTriggerButton>
+    ) : (
+      ratio
     ),
   };
 };
@@ -167,6 +172,11 @@ export const AttendeeOverviewRecordSheet = ({
   surface,
 }: AttendeeOverviewProps): JSX.Element => {
   const isOwner = isOwnerRole(surface.adminLevel);
+  const canCheckIn = adminDestinationAllowed("listingAttendeeCheckin", surface);
+  const canRefreshPayment = adminDestinationAllowed(
+    "attendeeRefreshPayment",
+    surface,
+  );
   return (
     <RecordSheet
       className="attendee-record"
@@ -177,7 +187,7 @@ export const AttendeeOverviewRecordSheet = ({
           {AttendeeAnswersTable(atBooking)}
           <PaymentDetails
             attendee={attendee}
-            refresh={paymentRefresh}
+            refresh={canRefreshPayment ? paymentRefresh : { kind: "none" }}
             showBalanceLink={isOwner}
           />
           <ContactHistory
@@ -201,11 +211,16 @@ export const AttendeeOverviewRecordSheet = ({
         <>
           <SidebarDetails
             action={
-              <AttendeeCheckins attendeeId={attendee.id} bookings={bookings} />
+              canCheckIn ? (
+                <AttendeeCheckins
+                  attendeeId={attendee.id}
+                  bookings={bookings}
+                />
+              ) : null
             }
             rows={orderRows}
             stats={[
-              checkedInStat(attendee.id, bookings),
+              checkedInStat(attendee.id, bookings, canCheckIn),
               paymentStat(attendee, isOwner),
             ]}
             title={t("attendee_detail.this_order")}

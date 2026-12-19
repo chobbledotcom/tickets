@@ -138,18 +138,15 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       ["defaults stock to unlimited (null) when blank", {}, { stock: null }],
     ]);
 
-    createAcceptanceTests([
-      [
-        "drops the max times per order for other triggers",
-        { maxPerOrder: "1" },
-        { maxPerOrder: null },
-      ],
-    ]);
-
     describe("answer trigger max per order", () => {
       useFeatures("questions");
 
       createAcceptanceTests([
+        [
+          "drops the max times per order for other triggers",
+          { maxPerOrder: "1" },
+          { maxPerOrder: null },
+        ],
         [
           "stores the max times per order on a question-answer modifier",
           {

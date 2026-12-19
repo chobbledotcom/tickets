@@ -59,20 +59,24 @@ const recordSources = <Key extends LockedFeature>(
   },
 ];
 
-/** A listing saved with `column` set puts `feature` in use, on create and on
- * edit. */
-const listingColumnSources = <Key extends LockedFeature>(
+/** A row saved with `column` matching `inUse` puts `feature` in use, on create
+ * and on edit. */
+const tableColumnSources = <Key extends LockedFeature>(
   feature: Key,
+  table: string,
   column: string,
   inUse: SqlStatement,
+  onlyWhenOff = false,
 ): FeatureWriteSource<Key>[] =>
   (["INSERT", "UPDATE"] as const).map((event) => ({
     columns: [column],
     event,
     feature,
-    name: `trg_admin_feature_${feature}_listings_${event.toLowerCase()}`,
-    table: "listings",
-    when: sql`NEW.${sqlName(column)} ${inUse}`,
+    name: `trg_admin_feature_${feature}_${table}_${event.toLowerCase()}`,
+    table,
+    when: onlyWhenOff
+      ? sql`NEW.${sqlName(column)} ${inUse} AND NOT ${storedFeatureEnabledSql(feature)}`
+      : sql`NEW.${sqlName(column)} ${inUse}`,
   }));
 
 /** The sources that the 2026-07-15 migration made triggers for. */
@@ -100,7 +104,7 @@ const FIRST_SOURCES = [
     "min_visits",
   ]),
   ...recordSources("logistics", "logistics_agents", ["name"]),
-  ...listingColumnSources("logistics", "uses_logistics", sql`= 1`),
+  ...tableColumnSources("logistics", "listings", "uses_logistics", sql`= 1`),
   recordInsert("apiKeys", "api_keys"),
   {
     columns: ["kind"],
@@ -122,8 +126,9 @@ const FIRST_SOURCES = [
 
 /** These read listing columns that the 2026-11-10 migration adds, so that
  * migration owns their triggers. */
-const SUBSCRIPTION_SOURCES = listingColumnSources(
+const SUBSCRIPTION_SOURCES = tableColumnSources(
   "subscriptions",
+  "listings",
   "recurring_price",
   sql`> 0`,
 );
@@ -143,17 +148,33 @@ const SAVED_RECORD_TABLES = {
   [string, ...string[]]
 >;
 
-export const SAVED_RECORD_FEATURES = Object.keys(
-  SAVED_RECORD_TABLES,
-) as (keyof typeof SAVED_RECORD_TABLES)[];
+const SAVED_RECORD_COLUMN_SOURCES = [
+  ...tableColumnSources(
+    "questions",
+    "modifiers",
+    "trigger",
+    sql`= 'answer'`,
+    true,
+  ),
+] satisfies FeatureWriteSource[];
 
-const SAVED_RECORD_SOURCES = SAVED_RECORD_FEATURES.flatMap((feature) => {
-  const when = sql`NOT ${storedFeatureEnabledSql(feature)}`;
-  return SAVED_RECORD_TABLES[feature].map((table) => ({
-    ...recordInsert(feature, table),
-    when,
-  }));
-});
+export const SAVED_RECORD_FEATURES = [
+  ...(Object.keys(SAVED_RECORD_TABLES) as (keyof typeof SAVED_RECORD_TABLES)[]),
+  "questions",
+] as const;
+
+const SAVED_RECORD_SOURCES: FeatureWriteSource[] = [
+  ...(
+    Object.keys(SAVED_RECORD_TABLES) as (keyof typeof SAVED_RECORD_TABLES)[]
+  ).flatMap((feature) => {
+    const when = sql`NOT ${storedFeatureEnabledSql(feature)}`;
+    return SAVED_RECORD_TABLES[feature].map((table) => ({
+      ...recordInsert(feature, table),
+      when,
+    }));
+  }),
+  ...SAVED_RECORD_COLUMN_SOURCES,
+];
 
 const FEATURE_WRITE_SOURCES = [
   ...FIRST_SOURCES,

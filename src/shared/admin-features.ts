@@ -27,7 +27,7 @@ export const ADMIN_FEATURES = [
   },
   {
     descriptionKey: "features.questions.description",
-    inUseSql: sql`EXISTS (SELECT 1 FROM questions AS question)`,
+    inUseSql: sql`EXISTS (SELECT 1 FROM questions AS question) OR EXISTS (SELECT 1 FROM modifiers AS modifier WHERE modifier.trigger = 'answer')`,
     key: "questions",
     labelKey: "features.questions.name",
     slug: "questions",

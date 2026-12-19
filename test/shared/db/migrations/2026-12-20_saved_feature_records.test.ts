@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { SAVED_RECORD_TRIGGER_NAMES } from "#db/migrations/schema/admin-feature-triggers.ts";
 import { sql, sqlName } from "#db/sql.ts";
 import { parseEnabledFeatures } from "#shared/admin-features.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
@@ -20,10 +21,17 @@ const ID = "2026-12-20_saved_feature_records";
 const upgrade = () =>
   runUpgradeFromRelease("Allow service events without linked listings.", ID);
 
-const dropTriggers = SAVED_FEATURE_RECORDS.map(
-  ({ table }) =>
-    sql`DROP TRIGGER ${sqlName(`trg_admin_feature_${table}_insert`)}`,
+const dropTriggers = SAVED_RECORD_TRIGGER_NAMES.map(
+  (name) => sql`DROP TRIGGER ${sqlName(name)}`,
 );
+
+const SAVED_COLUMN_RECORDS = [
+  {
+    feature: "questions" as const,
+    insert: sql`INSERT INTO modifiers (name, calc_kind, calc_value, direction, active, trigger, scope) VALUES ('Answer fee', 'fixed', 100, 'charge', 1, 'answer', 'all')`,
+    label: "answer-triggered modifiers",
+  },
+] as const;
 
 const stored = () => settingValue(CONFIG_KEYS.ENABLED_FEATURES);
 
@@ -63,6 +71,22 @@ describeWithEnv("db > migrations > saved feature records", { db: true }, () => {
       const saved = await stored();
       expect(JSON.parse(saved)).toEqual(featuresOn(feature));
       expect(parseEnabledFeatures(saved)).toEqual(featuresOn(feature));
+    });
+  }
+
+  for (const { feature, insert, label } of SAVED_COLUMN_RECORDS) {
+    it(`finds existing ${label} without a stored feature list`, async () => {
+      await runWriteBatch([
+        ...dropTriggers,
+        sql`DELETE FROM settings WHERE key = ${CONFIG_KEYS.ENABLED_FEATURES}`,
+        insert,
+      ]);
+
+      await upgrade();
+
+      const saved = await stored();
+      expect(JSON.parse(saved)[feature]).toBe(true);
+      expect(parseEnabledFeatures(saved)[feature]).toBe(true);
     });
   }
 });

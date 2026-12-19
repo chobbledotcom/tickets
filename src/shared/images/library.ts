@@ -58,9 +58,11 @@ export const itemLinkTargetsRefusal = (
   if (adminLevel === undefined || !items?.length) return null;
   const features = siteFeatures();
   return items.reduce<ImageTargetRefusal | null>((first, { kind }) => {
+    if (first !== null && !isLinkFeature(first)) return first;
     const refusal = itemLinkKindRefusal(adminLevel, features, kind);
-    if (refusal !== null && !isLinkFeature(refusal)) return refusal;
-    return first ?? refusal;
+    return refusal !== null && !isLinkFeature(refusal)
+      ? refusal
+      : (first ?? refusal);
   }, null);
 };
 

@@ -183,6 +183,8 @@ const sectionBlocks = sectionsRenderer((section: GuideSection) => (
 ));
 
 const isDestination = ownNameOf<AdminDestinationId>(ADMIN_SURFACE.destinations);
+const GUIDE_TOKEN_PATTERN = /\[\[([^\]]+)\]\]/g;
+const GUIDE_LINK_PATTERN = /^(\w+)((?:#[\w-]+)?)\|([^<>]+)$/;
 
 /** The catalogue marks admin links as [[destination#anchor|label]].
  * Keep the label alone in a guide excerpt without a viewer. */
@@ -191,8 +193,17 @@ export const renderGuideSections = (
   viewer?: AdminSurfaceContext,
 ): JSX.Element => {
   const html = String(sectionBlocks(sections)).replaceAll(
-    /\[\[(\w+)((?:#[\w-]+)?)\|([^\]<>]+)\]\]/g,
-    (_, id: string, anchor: string, label: string) => {
+    GUIDE_TOKEN_PATTERN,
+    (_, token: string) => {
+      const match = GUIDE_LINK_PATTERN.exec(token);
+      if (match === null) {
+        throw new Error(`Invalid guide link token: [[${token}]]`);
+      }
+      const [id, anchor, label] = [
+        match[1] as string,
+        match[2] as string,
+        match[3] as string,
+      ];
       if (!isDestination(id)) {
         throw new Error(`Unknown guide destination: ${id}`);
       }

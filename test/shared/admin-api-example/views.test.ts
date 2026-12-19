@@ -177,6 +177,46 @@ describe("the docs one viewer sees", () => {
     expect(keys).toContain("idempotency_key");
   });
 
+  it("hides external source link fields and item-link kinds when their features are off", () => {
+    const open = docsWith({});
+    const openReviewsGet = documented(open, "GET", "/api/admin/reviews");
+    const openReviewsPost = documented(open, "POST", "/api/admin/reviews");
+    const openAttendeesPost = documented(open, "POST", "/api/admin/attendees");
+    expect(JSON.parse(openReviewsGet.response)).toHaveProperty(
+      "external_ids_enabled",
+      true,
+    );
+    expect(openReviewsPost.fields?.map((r) => r.key)).toEqual(
+      expect.arrayContaining(["external_id", "external_source_id"]),
+    );
+    expect(openAttendeesPost.fields?.map((r) => r.key)).toEqual(
+      expect.arrayContaining(["external_id", "external_source_id"]),
+    );
+
+    const noExternal = docsWith({ off: ["externalSources"] });
+    expect(
+      JSON.parse(documented(noExternal, "GET", "/api/admin/reviews").response),
+    ).not.toHaveProperty("external_ids_enabled");
+    for (const path of ["/api/admin/reviews", "/api/admin/attendees"]) {
+      const post = documented(noExternal, "POST", path);
+      expect(post.fields?.map((r) => r.key)).not.toContain("external_id");
+      expect(post.fields?.map((r) => r.key)).not.toContain(
+        "external_source_id",
+      );
+      expect(post.description).not.toContain("external_source_id");
+    }
+
+    const noWarehouse = docsWith({ off: ["warehouse"] });
+    expect(
+      documented(noWarehouse, "GET", "/api/admin/item-links").description,
+    ).not.toContain("stock items");
+
+    const noSite = docsWith({ off: ["site"] });
+    expect(
+      documented(noSite, "GET", "/api/admin/item-links").description,
+    ).not.toContain("news posts");
+  });
+
   it("names the owner on all four Terms routes, and keeps editors on Home", () => {
     const descriptions = (name: string) =>
       ADMIN_API_ENDPOINTS.filter(

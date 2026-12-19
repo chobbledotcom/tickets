@@ -1,10 +1,7 @@
 // effects: pure
 import { isServicing } from "#db/attendees/kind.ts";
 import { t } from "#i18n";
-import {
-  attendeeAdminHref,
-  attendeeAdminPath,
-} from "#shared/attendee-links.ts";
+import { attendeeAdminHref } from "#shared/attendee-links.ts";
 import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
@@ -35,9 +32,7 @@ const name: AttendeeRenderer = {
   ...attendeeColumnText("name"),
   cell: (row, options) => {
     const href = options.adminLinks
-      ? options.surface
-        ? attendeeAdminHref(row.attendee, options.surface)
-        : attendeeAdminPath(row.attendee)
+      ? attendeeAdminHref(row.attendee, options.surface)
       : null;
     // The badges sit beside the name, outside the link. A flag is a label on
     // the row, not part of where the link goes. Only staff read an owed

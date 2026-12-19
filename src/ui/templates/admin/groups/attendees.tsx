@@ -53,7 +53,7 @@ export const GroupAttendeesPanel = ({
   pairBookings: PairBookings;
   phonePrefix?: string;
   questionData?: AttendeeQuestionData;
-  surface?: AdminSurfaceContext;
+  surface: AdminSurfaceContext;
 }): JSX.Element => (
   <article>
     <h2 id="attendees">{t("terms.attendees")}</h2>

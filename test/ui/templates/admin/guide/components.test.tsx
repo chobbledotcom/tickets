@@ -33,6 +33,29 @@ describe("admin guide components", () => {
     );
   });
 
+  it("rejects malformed guide tokens and keeps inline code in labels", () => {
+    const malformed = [
+      {
+        entries: [custom("setup_email", <p>[[broken-token]]</p>)],
+        titleKey: "email_notifications",
+      },
+    ];
+    expect(() => renderGuideSections(malformed)).toThrow(
+      "Invalid guide link token: [[broken-token]]",
+    );
+    const builder = [
+      { entries: ["how_do_i_create_a_new_tickets"], titleKey: "custom_domain" },
+    ];
+    expect(
+      String(renderGuideSections(builder, surfaceCtx("manager", false))),
+    ).toContain("<code>/admin/builder</code>");
+    expect(
+      String(
+        renderGuideSections(builder, surfaceCtx("owner", false, "builder")),
+      ),
+    ).toContain('<code><a href="/admin/builder">/admin/builder</a></code>');
+  });
+
   it("keeps the Domains instructions when the host lacks Domains", () => {
     const sections = [
       { entries: ["setup_custom_domain"], titleKey: "custom_domain" },

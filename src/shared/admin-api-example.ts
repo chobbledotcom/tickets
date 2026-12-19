@@ -23,6 +23,7 @@ import type {
   UpdateListingBody,
 } from "#shared/records/listing-body.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
+import { requireValue } from "#shared/required-value.ts";
 import {
   featureClosedKeys,
   fieldOfKey,
@@ -40,7 +41,10 @@ import {
   shownFor,
 } from "./admin-api-example/endpoint-doc.ts";
 import { EXTERNAL_SOURCE_ENDPOINTS } from "./admin-api-example/external-sources.ts";
-import { extraFieldDocs } from "./admin-api-example/field-docs.ts";
+import {
+  extraFieldDocs,
+  type FieldDocRow,
+} from "./admin-api-example/field-docs.ts";
 import { IMAGE_ENDPOINTS } from "./admin-api-example/images.ts";
 import { publicApiEndpoints } from "./admin-api-example/public.ts";
 import { QUESTION_ENDPOINTS } from "./admin-api-example/questions.ts";
@@ -276,11 +280,45 @@ const listingDocs = (access: WriteAccess): EndpointDoc[] => {
   ];
 };
 
+/** External source link fields are shown only to owners while External sources is on. */
+const EXTERNAL_LINK_FIELD_NAMES = new Set([
+  "external_id",
+  "external_source_id",
+]);
+
+const withoutExternalFields = (
+  fields: readonly FieldDocRow[],
+  canLinkExternal: boolean,
+): readonly FieldDocRow[] =>
+  canLinkExternal
+    ? fields
+    : fields.filter(({ key }) => !EXTERNAL_LINK_FIELD_NAMES.has(key));
+
+const itemLinksDescription = (view: DocsView): string => {
+  const kinds = [
+    "listings",
+    "groups",
+    ...(view.features.site ? ["news posts", "pages"] : []),
+    ...(view.features.warehouse
+      ? ["(for staff) stock items", "stock locations"]
+      : []),
+  ];
+  return `List the records a review or an image can link to: ${kinds.slice(0, -1).join(", ")}, and ${kinds.at(-1)}.`;
+};
+
 /** Every documented admin route, as one viewer of one site sees the docs.
  *  A resource whose feature is off has no routes here. */
 const adminApiEndpoints = (view: DocsView): EndpointDoc[] => {
   const { access } = view;
   const recordDocs = recordDocsFor(access);
+  const canLinkExternal =
+    !access.locks.nonOwner && view.features.externalSources;
+  const attendeeExternalNote = canLinkExternal
+    ? " The body can name an external_source_id and an external_id, both or neither. The attendee and its link then save in one transaction, and a retry with the same external_id answers with the stored attendee."
+    : "";
+  const reviewDocsInput = canLinkExternal
+    ? { ...REVIEW_DOCS, listExtras: { external_ids_enabled: true } }
+    : REVIEW_DOCS;
   return [
     ...attributeDocs(access),
     ...recordDocs("categories", "a category", CATEGORY_DOCS),
@@ -295,9 +333,11 @@ const adminApiEndpoints = (view: DocsView): EndpointDoc[] => {
       "owner",
     ),
     {
-      description:
-        "Create a booking. The answer is the stored attendee row. In answers, send { questionId, answerId } for a choice or { questionId, freeText } for free text. For a listing or ticket answer, add a line object with listing_id and ticket, which is 0 for a listing answer or the zero-based ticket number. Copy the line from the question's bookings endpoint, or add parent_listing_id, package_group_id, and start_at as needed to name one booked row. The create never emails the buyer; a caller-chosen ticketToken makes a retry a no-op. Set notifications to false for an imported booking: it owes no email and fires no webhook. When notifications is absent, the booking owes its email and fires the listing's webhooks. The body can name an external_source_id and an external_id, both or neither. The attendee and its link then save in one transaction, and a retry with the same external_id answers with the stored attendee. This needs the external sources feature. An optional created stamps the business time the booking happened. An adjustment with taxable: true is a charge that the tax counts, such as delivery. An update refuses taxable.",
-      fields: ATTENDEE_FIELD_DOCS.create,
+      description: `Create a booking. The answer is the stored attendee row. In answers, send { questionId, answerId } for a choice or { questionId, freeText } for free text. For a listing or ticket answer, add a line object with listing_id and ticket, which is 0 for a listing answer or the zero-based ticket number. Copy the line from the question's bookings endpoint, or add parent_listing_id, package_group_id, and start_at as needed to name one booked row. The create never emails the buyer; a caller-chosen ticketToken makes a retry a no-op. Set notifications to false for an imported booking: it owes no email and fires no webhook. When notifications is absent, the booking owes its email and fires the listing's webhooks.${attendeeExternalNote} An optional created stamps the business time the booking happened. An adjustment with taxable: true is a charge that the tax counts, such as delivery. An update refuses taxable.`,
+      fields: withoutExternalFields(
+        ATTENDEE_FIELD_DOCS.create,
+        canLinkExternal,
+      ),
       method: "POST",
       path: "/api/admin/attendees",
       request: json(ADMIN_API_ATTENDEE_CREATE_BODY),
@@ -319,18 +359,22 @@ const adminApiEndpoints = (view: DocsView): EndpointDoc[] => {
     ...warehouseDocs(view),
     ...settingsDocs(),
     ...IMAGE_ENDPOINTS,
-    ...recordDocs("reviews", "a review", REVIEW_DOCS).map((doc) =>
+    ...recordDocs("reviews", "a review", reviewDocsInput).map((doc) =>
       doc.method === "POST"
         ? {
             ...doc,
-            description:
-              "Create a review. With External sources on, the owner can send external_source_id and external_id together to link the review to its source.",
+            description: canLinkExternal
+              ? "Create a review. With External sources on, the owner can send external_source_id and external_id together to link the review to its source."
+              : "Create a review.",
+            fields: withoutExternalFields(
+              requireValue(doc.fields, "POST /api/admin/reviews omits fields"),
+              canLinkExternal,
+            ),
           }
         : doc,
     ),
     {
-      description:
-        "List the records a review or an image can link to: listings, groups, news posts, pages, and (for staff when warehouse is on) stock items and stock locations.",
+      description: itemLinksDescription(view),
       method: "GET",
       path: "/api/admin/item-links",
       response: json({

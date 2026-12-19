@@ -59,6 +59,7 @@
   "modifiers.form.value_hint": "Fixed: an amount in your currency. Percentage: e.g. 10 for 10%. Multiplier: e.g. 1.5. Direction is ignored for multipliers (the factor sets it).",
   "modifiers.form.trigger": "Trigger",
   "modifiers.form.trigger_hint": "When this applies. Promo codes are entered by the buyer at checkout; optional add-ons are chosen by the buyer; question answers apply when the buyer picks a linked answer (choose the answers on the edit page after saving).",
+  "modifiers.form.trigger_hint_no_questions": "When this applies. Promo codes are entered by the buyer at checkout. Optional add-ons are chosen by the buyer.",
   "modifiers.form.code": "Promo code",
   "modifiers.form.code_hint": "The code buyers enter at checkout. Required for promo-code modifiers; ignored otherwise.",
   "modifiers.form.code_placeholder": "SUMMER20",

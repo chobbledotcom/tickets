@@ -223,6 +223,14 @@ describeWithEnv("db > settings > cache", { db: true }, () => {
       });
     });
 
+    it("reads the new version from the primary after a feature trigger bumps settings", async () => {
+      await expectPrimaryVersionAfter(async () => {
+        await execute(
+          sql`INSERT INTO categories (slug, slug_index, name) VALUES (${"trigger-cat"}, ${"trigger-cat-idx"}, ${"Trigger Cat"})`,
+        );
+      });
+    });
+
     it("increments the version on each settings write", async () => {
       const before = await getCurrentSettingsVersion();
       await settings.update.theme("dark");

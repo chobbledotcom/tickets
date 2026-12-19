@@ -24,12 +24,10 @@ const WRITES = Object.values(ADMIN_SURFACE.destinations).filter(
   (route) => route.intent === "write-form",
 );
 
-/** The pages a write route offers on its GET, which read-only mode redirects. */
-const BLOCKED_GETS = readOnlyGetRoutePatterns();
-
 /** One mode's blocked writes and its API refusal. */
 type Mode = {
   apiStatus: number;
+  blockedGets: readonly string[];
   env: Record<string, string | undefined>;
   name: string;
   /** The writes this mode keeps open. */
@@ -42,6 +40,7 @@ type Mode = {
 const MODES: readonly Mode[] = [
   {
     apiStatus: 403,
+    blockedGets: readOnlyGetRoutePatterns(false),
     env: { READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" },
     name: "read-only",
     safe: new Set(readOnlyWriteRoutePatterns(false)),
@@ -49,6 +48,7 @@ const MODES: readonly Mode[] = [
   },
   {
     apiStatus: 503,
+    blockedGets: readOnlyGetRoutePatterns(true),
     env: { READ_ONLY_FROM: undefined, UPDATE_IN_PROGRESS: "1" },
     name: "update-mode",
     safe: new Set(readOnlyWriteRoutePatterns(true)),
@@ -81,9 +81,12 @@ const pageBlocked = (page: {
 }): boolean => page.status === 302 && page.location === "/read-only";
 
 /** Why the listed pages were not redirected to the read-only page. */
-const getFailures = async (app: App): Promise<string[]> => {
+const getFailures = async (
+  app: App,
+  blockedGets: readonly string[],
+): Promise<string[]> => {
   const failures = await Promise.all(
-    BLOCKED_GETS.map(async (pattern) => {
+    blockedGets.map(async (pattern) => {
       const path = oneServedPath(pattern);
       const page = await app.get(path);
       return pageBlocked(page)
@@ -147,7 +150,9 @@ const apiFailures = async (app: App, status: number): Promise<string[]> => {
 for (const mode of MODES) {
   describeWithEnv(`${mode.name} writes`, { db: true, env: mode.env }, () => {
     it("every write page redirects to the read-only page", async () => {
-      expect(await getFailures(createApp(inProcess))).toEqual([]);
+      expect(await getFailures(createApp(inProcess), mode.blockedGets)).toEqual(
+        [],
+      );
     });
 
     it("every blocked admin write redirects to the read-only page", async () => {

@@ -66,11 +66,17 @@ const renderModifierFormFields = (
   const form = getModifierForm();
   const fields = siteFeatures().questions
     ? form.fields
-    : form.fields.map((field) =>
-        field.name === "trigger"
-          ? { ...field, options: baseTriggerOptions() }
-          : field,
-      );
+    : form.fields
+        .filter((field) => field.name !== "maxPerOrder")
+        .map((field) =>
+          field.name === "trigger"
+            ? {
+                ...field,
+                hint: t("modifiers.form.trigger_hint_no_questions"),
+                options: baseTriggerOptions(),
+              }
+            : field,
+        );
   return groupedRecordFields(
     fields,
     ({ name }) => MODIFIER_SECTIONS[name],

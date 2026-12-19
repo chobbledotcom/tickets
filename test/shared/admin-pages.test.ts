@@ -81,8 +81,18 @@ describe("admin navigation", () => {
   });
 
   it("derives read-only blocks from destination intent", () => {
-    assertArrayIncludes(readOnlyGetRoutePatterns(), ["/admin/listing/new"]);
-    assert(!readOnlyGetRoutePatterns().includes("/admin/listings"));
+    assertArrayIncludes(readOnlyGetRoutePatterns(false), [
+      "/admin/listing/new",
+    ]);
+    assert(!readOnlyGetRoutePatterns(false).includes("/admin/listings"));
+    assert(
+      !readOnlyGetRoutePatterns(false).includes(
+        "/admin/listing/:listingId/attendee/:attendeeId/checkin",
+      ),
+    );
+    assertArrayIncludes(readOnlyGetRoutePatterns(true), [
+      "/admin/listing/:listingId/attendee/:attendeeId/checkin",
+    ]);
   });
 
   it("keeps only the declared writes open, by mode", () => {

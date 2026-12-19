@@ -32,7 +32,7 @@ type CheckinAdminPageOptions = {
   canCheckIn: boolean;
   doorOnly: boolean;
   linkAdminPages: boolean;
-  surface?: AdminSurfaceContext;
+  surface: AdminSurfaceContext;
 };
 
 /** Fixed door-safe columns for a door-only login's ticket page. The projection

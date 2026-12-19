@@ -70,10 +70,9 @@ const pathFor = (opts: RedirectOpts): string => {
     : SETTINGS_PATH;
 };
 
-/** The flash form id of a handler's endpoint, when it has one. */
-const formIdOf = (
-  endpoint: SettingsEndpointName | undefined,
-): string | undefined => (endpoint ? settingsFormId(endpoint) : undefined);
+/** The flash form id of a handler's config, falling back to its endpoint. */
+const resolvedFormId = (opts: RedirectOpts): string | undefined =>
+  opts.formId ?? (opts.endpoint ? settingsFormId(opts.endpoint) : undefined);
 
 /** Check the declared POST route before the form reads any fields. */
 const asRoute = (
@@ -81,7 +80,7 @@ const asRoute = (
   handler: SettingsFormHandler,
 ): RequestRoute => {
   const path = pathFor(opts);
-  const defaultFormId = opts.formId ?? formIdOf(opts.endpoint);
+  const defaultFormId = resolvedFormId(opts);
   const policy = opts.endpoint
     ? formPolicyAt(settingsEndpointPath(opts.endpoint))
     : (opts.auth ?? formPolicyAt(path));
@@ -111,9 +110,7 @@ const withSettingsFields =
   (form, errorPage, session) => {
     const fields = endpoint ? settingsFormFields(endpoint) : [];
     const error = formFieldError(form, fields);
-    return error
-      ? errorPage(error, formIdOf(endpoint))
-      : handler(form, errorPage, session);
+    return error ? errorPage(error) : handler(form, errorPage, session);
   };
 
 /** A custom settings form shares the route and field checks of a table form. */
@@ -211,7 +208,7 @@ const settingsValueHandler =
   <T = string>(cfg: SettingsHandlerConfig<T>): SettingsFormHandler =>
   async (form, errorPage) => {
     const value = cfg.extract(form);
-    const flashFormId = formIdOf(cfg.endpoint);
+    const flashFormId = resolvedFormId(cfg);
     return afterValidation(
       cfg.validate,
       value,
@@ -249,7 +246,7 @@ const settingsFormRouteHandler = <T>(
 ): RequestRoute =>
   asRoute(cfg, (form, errorPage, session) => {
     const parsed = cfg.parse(form);
-    if (!parsed.valid) return errorPage(parsed.error, formIdOf(cfg.endpoint));
+    if (!parsed.valid) return errorPage(parsed.error);
     return settingsValueHandler({ ...cfg, extract: () => parsed.values })(
       form,
       errorPage,

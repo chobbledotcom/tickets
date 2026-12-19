@@ -1,13 +1,16 @@
+import * as v from "valibot";
 import {
   type AdminApiTransport,
   adminApiChildCreate,
   adminApiList,
+  adminApiListWithSchema,
   adminApiWrite,
 } from "#shared/admin-api-client.ts";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiAttribute,
   type AdminApiGroup,
+  ListingRowSchema,
 } from "#shared/admin-api-resources.ts";
 import { listingApiBody } from "#shared/catalog-transfer/listing-api-body.ts";
 import type { ListingData } from "#shared/catalog-transfer/schema.ts";
@@ -361,6 +364,13 @@ const importProduct = async <A extends ImportAction>(
   return { ...afterWrite, filesUpdated: afterWrite.filesUpdated + 1 };
 };
 
+/** Only the listing fields this importer reads. Older sites can omit newer
+ *  feature keys or viewer metadata. */
+const ImportListingsSchema = v.looseObject({
+  features: v.looseObject({ attributes: v.boolean() }),
+  listings: v.array(ListingRowSchema),
+});
+
 /** One import run against one API client: read the catalog, plan, sync, and
  *  report. Split from the entry point so tests can run it against a stubbed
  *  client. */
@@ -380,9 +390,10 @@ export const runImport = async (
     `${flags.dir}/src/categories`,
     catalog.flatMap(({ product }) => product.categories),
   );
-  const { features, listings: existing } = await adminApiList(
+  const { features, listings: existing } = await adminApiListWithSchema(
     transport,
     ADMIN_API_RESOURCES.listings,
+    ImportListingsSchema,
   );
   const existingGroups = (
     await adminApiList(transport, ADMIN_API_RESOURCES.groups)

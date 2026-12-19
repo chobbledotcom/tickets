@@ -3,6 +3,7 @@
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { GroupAttendeesPanel } from "#templates/admin/groups/attendees.tsx";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
+import { surfaceCtx } from "#test-utils/admin-surface.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { shownLineBookings } from "#test-utils/attendees/pair-bookings.ts";
 import {
@@ -33,6 +34,7 @@ describe("GroupAttendeesPanel", () => {
         pairBookings: shownLineBookings(
           attendees.map((a) => ({ ...a, listingId: a.listing_id })),
         ),
+        surface: surfaceCtx("owner", false, "servicing"),
       }),
     );
     // Per-line check-in is the point of this roster: the attendee's two
@@ -56,6 +58,7 @@ describe("GroupAttendeesPanel", () => {
         group,
         listings,
         pairBookings: shownLineBookings([{ ...guest, listingId: 1 }]),
+        surface: surfaceCtx("owner", false, "servicing"),
       }),
     );
     expectIncludesAll(html, [

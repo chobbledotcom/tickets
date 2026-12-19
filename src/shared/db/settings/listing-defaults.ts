@@ -1,6 +1,7 @@
 import { encrypt } from "#crypto/encryption.ts";
 import { storedFeatureEnabledSql } from "#db/admin-feature-sql.ts";
 import { executeWithoutCacheInvalidation } from "#db/client.ts";
+import { invalidateListingsCache } from "#db/listings/records.ts";
 import { and, equalIf, valued } from "#db/select/expression.ts";
 import { storedVersion } from "#db/settings/current-task.ts";
 import { publishStoredSetting } from "#db/settings/raw-writes.ts";
@@ -34,5 +35,6 @@ export const updateListingDefaults = async (
   const result = await executeWithoutCacheInvalidation(statement);
   if (result.rowsAffected === 0) return false;
   publishStoredSetting(CONFIG_KEYS.LISTING_DEFAULTS, encrypted, plain);
+  invalidateListingsCache();
   return true;
 };

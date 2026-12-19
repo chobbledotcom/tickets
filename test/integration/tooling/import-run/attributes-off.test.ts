@@ -85,19 +85,38 @@ describe("frontmatter import into a site with attributes off", () => {
     ]);
   });
 
-  it("refuses a listing answer that does not name the site features", async () => {
-    const dir = await seedCatalog(PRODUCT_FRONTMATTER);
+  it("accepts older sites that omit admin_level, currency, and newer feature keys", async () => {
+    const dir = await seedCatalog(NO_ATTRIBUTES);
     const { api } = scriptedApi({
       ...siteRoutes(false),
       "GET /api/admin/listings": () => ({
-        admin_level: "owner",
-        currency: "GBP",
+        features: { attributes: false },
         listings: [],
       }),
     });
 
-    await expect(
-      runImport({ dir, plan: false, update: false }, api),
-    ).rejects.toThrow("features");
+    const report = await runImport({ dir, plan: true, update: false }, api);
+
+    expect(report.lines).toEqual([
+      "would create group Tarpaulins",
+      "would create listing Tumble Tower Hire (1 rental options, 0 attributes)",
+    ]);
+  });
+
+  it("refuses a listing answer that does not name the site features", async () => {
+    const dir = await seedCatalog(PRODUCT_FRONTMATTER);
+    for (const bad of [
+      { admin_level: "owner", currency: "GBP", listings: [] },
+      { features: { attributes: "yes" }, listings: [] },
+    ]) {
+      const { api } = scriptedApi({
+        ...siteRoutes(false),
+        "GET /api/admin/listings": () => bad,
+      });
+
+      await expect(
+        runImport({ dir, plan: false, update: false }, api),
+      ).rejects.toThrow(/features|attributes/);
+    }
   });
 });
