@@ -2,12 +2,16 @@
  *  actor row. All three providers build the same dataset, so the import loop
  *  never knows which provider supplied a row. */
 
+import * as v from "valibot";
 import type { SiteSource } from "#scripts/importers/site.ts";
 import type { AdminApiTransport } from "#shared/admin-api-client.ts";
 import type { AdminApiExternalSourceLink } from "#shared/admin-api-external-sources.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
 import { parseDateString } from "#shared/validation/date-string.ts";
+import { integerAtLeast } from "#shared/validation/number.ts";
+import { parserFor } from "#shared/validation/parse.ts";
 import { isRating } from "#shared/validation/rating.ts";
+import { RequiredTextSchema } from "#shared/validation/string.ts";
 
 export type ReviewFields = {
   readonly date: string;
@@ -70,35 +74,44 @@ export type LegacyLinker = (
 
 export type ActorRow = Readonly<Record<string, unknown>>;
 
+export const NumericIdSchema: v.GenericSchema<number, string> = v.pipe(
+  integerAtLeast(1),
+  v.transform(String),
+);
+
+const ActorIdSchema = v.union([
+  NumericIdSchema,
+  v.pipe(RequiredTextSchema, v.regex(/^[A-Za-z0-9_@.:|=+/-]+$/)),
+]);
+
+const ActorRatingSchema = v.pipe(v.number(), v.check(isRating));
+
+const ActorDateSchema = v.pipe(
+  RequiredTextSchema,
+  v.check(
+    (text) =>
+      text.length === 10 ||
+      (/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})$/.test(text) &&
+        Number.isFinite(Date.parse(text))),
+  ),
+  v.transform((text): string | null => parseDateString(text.slice(0, 10))),
+  v.check((date): date is string => date !== null),
+);
+
 export const asRow = (value: unknown): ActorRow =>
   typeof value === "object" && value !== null ? (value as ActorRow) : {};
 
-export const readText = (value: unknown): string | null =>
-  typeof value === "string" ? value.trim() || null : null;
+export const readText: (value: unknown) => string | null =
+  parserFor(RequiredTextSchema);
 
-export const readId = (value: unknown): string | null => {
-  if (typeof value === "number") {
-    return Number.isSafeInteger(value) && value > 0 ? String(value) : null;
-  }
-  const id = readText(value);
-  return id !== null && /^[A-Za-z0-9_@.:|=+/-]+$/.test(id) ? id : null;
-};
+export const readId: (value: unknown) => string | null =
+  parserFor(ActorIdSchema);
 
-export const readRating = (value: unknown): number | null =>
-  typeof value === "number" && isRating(value) ? value : null;
+export const readRating: (value: unknown) => number | null =
+  parserFor(ActorRatingSchema);
 
-export const readDate = (value: unknown): string | null => {
-  const text = readText(value);
-  if (text === null) return null;
-  if (
-    text.length !== 10 &&
-    (!/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})$/.test(text) ||
-      !Number.isFinite(Date.parse(text)))
-  ) {
-    return null;
-  }
-  return parseDateString(text.slice(0, 10));
-};
+export const readDate: (value: unknown) => string | null =
+  parserFor(ActorDateSchema);
 
 export const firstValue = <T>(
   parse: (value: unknown) => T | null,

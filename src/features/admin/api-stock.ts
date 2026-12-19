@@ -313,9 +313,8 @@ const warehouseHandlers: Record<keyof typeof WAREHOUSE_CUSTOM, RouteHandlerFn> =
     ),
     scan: jsonQueryRoute(
       WAREHOUSE_CUSTOM.scan.destination,
-      "q",
-      WarehouseScanQuerySpec,
-      async (query) => {
+      { q: WarehouseScanQuerySpec },
+      async ({ q: query }) => {
         const lookup = await resolveWarehouseScan(query);
         if (lookup.kind === "invalid") {
           return apiErrorResponse(

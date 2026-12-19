@@ -23,8 +23,9 @@ import { type SnakeCased, snakeCaseKeys } from "#shared/column-names.ts";
 import { withoutKeys } from "#shared/fp-records.ts";
 import {
   apiFaultText,
-  type ParamSpec,
-  readParam,
+  type ParamSpecMap,
+  type ParsedParams,
+  readParams,
 } from "#shared/param-faults.ts";
 import { standardRoutes } from "#shared/records/api-routes.ts";
 import {
@@ -86,15 +87,16 @@ export const jsonRoute = (
     withAuth(request, policy, (session, body) => run(session, body, request));
 };
 
-/** A JSON API route that validates one query parameter before running `run`. */
-export const jsonQueryRoute = <T>(
+/** A JSON API route that validates declared query parameters before running `run`. */
+export const jsonQueryRoute = <Specs extends ParamSpecMap>(
   destination: AdminDestinationId,
-  param: string,
-  spec: ParamSpec<T>,
-  run: ResponseHandler<[value: T, session: AuthSession, request: Request]>,
+  specs: Specs,
+  run: ResponseHandler<
+    [values: ParsedParams<Specs>, session: AuthSession, request: Request]
+  >,
 ): RouteHandlerFn =>
   jsonRoute(destination, (session, _body, request) => {
-    const parsed = readParam(new URL(request.url).searchParams, param, spec);
+    const parsed = readParams(new URL(request.url).searchParams, specs);
     return parsed.ok
       ? run(parsed.value, session, request)
       : apiErrorResponse(apiFaultText(parsed.error));

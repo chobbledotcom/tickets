@@ -8,7 +8,8 @@
 import * as v from "valibot";
 import { ensureUnique } from "#scripts/importers/etsy/unique.ts";
 import { parseJsonWith } from "#shared/read-json.ts";
-import { parseOrThrow } from "#shared/validation/parse.ts";
+import { integerAtLeast } from "#shared/validation/number.ts";
+import { parseOrThrow, parserFor } from "#shared/validation/parse.ts";
 import { OptionalNullableStringSchema } from "#shared/validation/string.ts";
 
 /** The snapshot format version. A file at another version is refused. */
@@ -184,39 +185,52 @@ export const currencyFromText = (text: string): string | null => {
   return null;
 };
 
+const NumericPriceSchema = v.pipe(
+  AmountSchema,
+  v.transform((amount): EtsyPrice => ({ amount, currency: null })),
+);
+
+const TextPriceSchema = v.pipe(
+  v.string(),
+  v.transform((value): EtsyPrice | null => {
+    const amountText = /\d[\d,]*(?:\.\d+)?/.exec(value)?.[0];
+    if (amountText === undefined) return null;
+    const amount = Number(amountText.replace(/,/g, ""));
+    return Number.isFinite(amount)
+      ? { amount, currency: currencyFromText(value) }
+      : null;
+  }),
+  v.check((price): price is EtsyPrice => price !== null),
+);
+
+const ActorPriceSchema = v.union([NumericPriceSchema, TextPriceSchema]);
+
+const ActorIdSchema = v.pipe(
+  v.union([
+    v.pipe(v.number(), v.transform(String)),
+    v.pipe(v.string(), v.trim()),
+  ]),
+  v.regex(/^\d+$/),
+);
+
 /** A price as the actor writes it: a number, or text such as "Now£61.65". A
  *  missing or unreadable price has no amount. */
-export const parsePrice = (value: unknown): EtsyPrice | null => {
-  if (typeof value === "number") {
-    return Number.isFinite(value) && value >= 0
-      ? { amount: value, currency: null }
-      : null;
-  }
-  if (typeof value !== "string") return null;
-  const amountText = /\d[\d,]*(?:\.\d+)?/.exec(value)?.[0];
-  if (amountText === undefined) return null;
-  const amount = Number(amountText.replace(/,/g, ""));
-  if (!Number.isFinite(amount)) return null;
-  return { amount, currency: currencyFromText(value) };
-};
+export const parsePrice: (value: unknown) => EtsyPrice | null =
+  parserFor(ActorPriceSchema);
 
 /** The count the actor gave, or null when it gave none. */
-const countOf = (value: unknown): number | null => {
-  if (typeof value !== "number" || !Number.isSafeInteger(value)) return null;
-  return value < 0 ? null : value;
-};
+const countOf = parserFor(integerAtLeast(0));
 
 /** The listing id the actor gave, or a refusal. */
 const idOf = (
   row: v.InferOutput<typeof ActorRowSchema>,
   index: number,
-): string => {
-  const id = typeof row.id === "number" ? String(row.id) : row.id.trim();
-  if (!/^\d+$/.test(id)) {
-    throw new Error(`Apify row ${index + 1} has no whole listing id.`);
-  }
-  return id;
-};
+): string =>
+  parseOrThrow(
+    ActorIdSchema,
+    row.id,
+    () => new Error(`Apify row ${index + 1} has no whole listing id.`),
+  );
 
 /** The normalised row for one actor row. */
 const rowOf = (raw: unknown, index: number): EtsySnapshotRow => {

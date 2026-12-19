@@ -45,7 +45,7 @@ import { snakeCaseKeys } from "#shared/column-names.ts";
 import {
   apiFaultText,
   oneOfRule,
-  readParam,
+  readParams,
   requiredSingle,
 } from "#shared/param-faults.ts";
 import { EXTERNAL_SOURCE_FIELDS } from "#shared/records/external-source-fields.ts";
@@ -76,6 +76,11 @@ const LINK_ID_PARAM = requiredSingle(
 );
 const EXTERNAL_ID_PARAM = requiredSingle(NonEmptyTextSchema, "is required");
 
+const RECORD_SEARCH_PARAMS = {
+  link_id: LINK_ID_PARAM,
+  link_type: LINK_TYPE_PARAM,
+};
+
 /** The one record a links read asks for. Both parts are required. */
 const parseRecordSearch = (
   params: URLSearchParams,
@@ -83,11 +88,12 @@ const parseRecordSearch = (
   if (params.get("link_type") === null || params.get("link_id") === null) {
     return errorResult("link_type and link_id go together");
   }
-  const linkType = readParam(params, "link_type", LINK_TYPE_PARAM);
-  if (!linkType.ok) return errorResult(apiFaultText(linkType.error));
-  const linkId = readParam(params, "link_id", LINK_ID_PARAM);
-  if (!linkId.ok) return errorResult(apiFaultText(linkId.error));
-  return okResult(externalLinkTargets.of(linkType.value)(linkId.value));
+  const parsed = readParams(params, RECORD_SEARCH_PARAMS);
+  return parsed.ok
+    ? okResult(
+        externalLinkTargets.of(parsed.value.link_type)(parsed.value.link_id),
+      )
+    : errorResult(apiFaultText(parsed.error));
 };
 
 /** The filter a links read keeps: by external id, by the record a link points
@@ -241,9 +247,8 @@ const handleLinkSearch = jsonRoute(
  *  hashed once per source, so nothing is decrypted to find it. */
 const handleLinkLookup = jsonQueryRoute(
   externalSourceRecord.list,
-  "external_id",
-  EXTERNAL_ID_PARAM,
-  async (externalId) => {
+  { external_id: EXTERNAL_ID_PARAM },
+  async ({ external_id: externalId }) => {
     const matches = await lookupExternalLinks(externalId);
     return jsonResponse({
       links: matches.map(({ link, source }) =>

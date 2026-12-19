@@ -6,27 +6,20 @@
  * the same state.
  */
 
-import { snap } from "#db/settings/snapshot.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { isSupportEnabled } from "#shared/admin-email.ts";
-import {
-  parseEnabledFeatures,
-  type SiteFeatures,
-} from "#shared/admin-features.ts";
+import type { SiteFeatures } from "#shared/admin-features.ts";
 import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminDestinationAllowed } from "#shared/admin-surface.ts";
 import { isBuilderEnabled, isDomainsEnabled } from "#shared/config.ts";
 import { isReadOnly, isUpdateInProgress } from "#shared/read-only-mode.ts";
-import { memoizeLast } from "#shared/remembered.ts";
-import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import type { AdminLevel } from "#types";
 
-const parsedEnabledFeatures = memoizeLast(parseEnabledFeatures);
-
 /** Live snapshot of DB-toggled admin features and deployment capabilities. */
 export const siteFeatures = (): SiteFeatures => ({
-  ...parsedEnabledFeatures(snap(CONFIG_KEYS.ENABLED_FEATURES)),
+  ...settingsRead.features,
   builder: isBuilderEnabled(),
   domains: isDomainsEnabled(),
   storage: isStorageEnabled(),

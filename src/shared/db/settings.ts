@@ -46,15 +46,10 @@ import {
 } from "#db/settings/snapshot.ts";
 import { updateTaxPolicy } from "#db/settings/tax.ts";
 import { cssUsesBunnyFonts } from "#routes/public/bunny-fonts.ts";
-import type { AddressLookupSetting } from "#shared/address-lookup/types.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { appleWallet } from "#shared/wallets/apple-wallet-settings.ts";
 import { googleWallet } from "#shared/wallets/google-wallet-settings.ts";
-import type {
-  EmailTemplateFormat,
-  EmailTemplateType,
-  SuperuserChoice,
-} from "#types";
+import type { EmailTemplateFormat, EmailTemplateType } from "#types";
 
 export type { SettingsData };
 export {
@@ -101,9 +96,7 @@ const settingsIo = {
     // --- Address lookup writes ---
     addressLookup: {
       apiKey: encryptedUpdate(CONFIG_KEYS.ADDRESS_LOOKUP_API_KEY),
-      provider: plaintextUpdate(CONFIG_KEYS.ADDRESS_LOOKUP_PROVIDER) as (
-        v: AddressLookupSetting,
-      ) => Promise<void>,
+      provider: rawUpdate(CONFIG_KEYS.ADDRESS_LOOKUP_PROVIDER),
     },
     // --- Apple Wallet writes ---
     appleWallet: appleWallet.createUpdateSettings(encryptedUpdate),
@@ -158,9 +151,6 @@ const settingsIo = {
       await writeRawBatch(choices.map(([key, value]) => [key, String(value)]));
       for (const [key, value] of choices) setSnapshotField(key, value);
     },
-    superuserChoice: plaintextUpdate(CONFIG_KEYS.SUPERUSER_CHOICE) as (
-      v: SuperuserChoice,
-    ) => Promise<void>,
     supportFormLastSubmitted: timestampUpdate(
       CONFIG_KEYS.SUPPORT_FORM_LAST_SUBMITTED,
     ),

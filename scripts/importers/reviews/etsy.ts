@@ -14,6 +14,7 @@ import {
   type ExternalClaim,
   type LegacyLinker,
   literalProse,
+  NumericIdSchema,
   type ReviewFields,
   readDate,
   readText,
@@ -49,7 +50,7 @@ const SHOP_HANDLE = /^[a-z0-9]+$/i;
 
 const EtsyIdSchema = v.union([
   v.pipe(v.string(), v.regex(ETSY_ID)),
-  v.pipe(v.number(), v.safeInteger(), v.minValue(1), v.transform(String)),
+  NumericIdSchema,
 ]);
 
 const ReviewRowSchema = v.object({
