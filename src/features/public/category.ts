@@ -2,11 +2,7 @@
  * GET /category/:slug - one public category page.
  */
 
-import {
-  getAllCategories,
-  getCategoryBySlug,
-  getCategoryLinkIds,
-} from "#db/categories.ts";
+import { getCategoryBySlug, getCategoryLinkIds } from "#db/categories.ts";
 import { getGroupsInOrder } from "#db/groups.ts";
 import { getActiveHolidays } from "#db/holidays.ts";
 import { getListingsWithCountsByIds } from "#db/listings/records.ts";
@@ -25,33 +21,25 @@ import {
 } from "./public-listing-cards.ts";
 import { publicNavProps } from "./site-nav.ts";
 
-/** Load the category tree, public listings, and bookable groups of one
- *  category, with the one classification its cards and listings share. */
-export const loadPublicCategoryContents = async (categoryId: number) => {
+const loadCategoryCandidates = async (categoryId: number) => {
   const { groupIds, listingIds } = await getCategoryLinkIds(categoryId);
-  const [allCategories, listingRows, groupRows] = await Promise.all([
-    getAllCategories(),
+  const [rows, candidates] = await Promise.all([
     getListingsWithCountsByIds(listingIds),
     getGroupsInOrder(groupIds),
   ]);
-  const listings = compact(listingRows).filter(isPublicListing);
-  // Start the card reads beside the group decision that still runs.
-  const cardReads = startCardReads(Promise.resolve({ listings }));
-  // The card reads must not outlive the decision unobserved.
-  const [loaded] = await Promise.all([
-    decidePublicGroupsAndClassification(groupRows, {
-      gate: "bookable",
-      listings: Promise.resolve(listings),
-    }),
-    cardReads,
-  ]);
-  return {
-    allCategories,
-    cardReads,
-    classification: loaded.classification,
-    groups: loaded.groups,
-    listings,
+  return { candidates, listings: compact(rows).filter(isPublicListing) };
+};
+
+/** Only the HTML page needs card attributes. It can start those reads
+ * before the decision on which groups to show. */
+export const publicCategoryReads = (categoryId: number) => {
+  const contents = loadCategoryCandidates(categoryId);
+  const classified = async () => {
+    const rows = await contents;
+    const decision = await decidePublicGroupsAndClassification(rows);
+    return { listings: rows.listings, ...decision };
   };
+  return { classified, contents };
 };
 
 export const handlePublicCategory: TypedRouteHandler<
@@ -61,12 +49,15 @@ export const handlePublicCategory: TypedRouteHandler<
     if (!settingsRead.features.categories) return notFoundResponse();
     const category = await getCategoryBySlug(slug);
     if (category === null) return notFoundResponse();
+    const { contents, classified } = publicCategoryReads(category.id);
     const [
-      { cardReads, groups: publicGroups, listings: rows, classification },
+      cardReads,
+      { listings: rows, groups: publicGroups, classification },
       nav,
       holidays,
     ] = await Promise.all([
-      loadPublicCategoryContents(category.id),
+      startCardReads(contents),
+      classified(),
       publicNavProps(null, { activeCategoryId: category.id }),
       getActiveHolidays(),
     ]);

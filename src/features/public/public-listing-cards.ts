@@ -5,7 +5,10 @@
  */
 
 import type { TicketListing } from "#booking/model.ts";
-import type { ListingAttributesById } from "#db/attributes.ts";
+import {
+  type ListingAttributesById,
+  listingAttributes,
+} from "#db/attributes.ts";
 import { readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import type { Holiday } from "#db/holidays.ts";
@@ -35,7 +38,6 @@ import {
   soldOutPackageIds,
 } from "./group-liveness.ts";
 import { loadDailyDateAvailability } from "./listing-date-availability.ts";
-import { listingAttributes } from "./page-media.ts";
 import { buildTicketListingsWithGroupCapacity } from "./ticket-listings.ts";
 
 /** The card reads that need only the page's own listings: the capacity each
@@ -64,10 +66,9 @@ export const startCardReads = async (
 };
 
 const buildPublicListingCards = async (
-  cardReads: Promise<CardReads>,
+  { attributesByListing, ticketListings }: CardReads,
   classification: Promise<DiscoveryClassification>,
 ) => {
-  const { attributesByListing, ticketListings } = await cardReads;
   const { addOnChildIds, nonStandaloneChildIds, soldOutParentIds } =
     await classification;
   return {
@@ -116,11 +117,10 @@ const loadPublicDateFilter = async (
   return { dateFilter, requestedDate, unavailableOnDate };
 };
 
-/** The listings page and category pages show the same capacity, dates and images.
- *  `cardReads` holds the reads `startCardReads` began. */
+/** The listings page and category pages show the same capacity, dates and images. */
 export const loadCatalogPageCards = async (
   request: Request,
-  cardReads: Promise<CardReads>,
+  cardReads: CardReads,
   rows: ListingWithCount[],
   publicGroups: readonly GroupWithMembers[],
   holidays: Holiday[],

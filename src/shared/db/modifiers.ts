@@ -18,7 +18,7 @@ import {
   type AggregateValues,
   aggregateRepairs,
 } from "#db/common-schema.ts";
-import { pageRows } from "#db/fill-together.ts";
+import { projectPageRows } from "#db/fill-together.ts";
 import { linkTableSide } from "#db/link-table.ts";
 import { queryAllOn } from "#db/on-tx.ts";
 import { pickedColumns } from "#db/picked-columns.ts";
@@ -42,6 +42,7 @@ import {
   typedSql,
 } from "#db/sql.ts";
 import { update } from "#db/write.ts";
+import { map } from "#fp";
 import { groupToMapForKeys } from "#shared/fp-records.ts";
 import type {
   CalcKind,
@@ -125,15 +126,11 @@ const queryModifiersWhere = async (
 const activeOnly = () => [equal(MODIFIER_ROW.active, 1)];
 
 /** The booking form reads active price rules with its questions. */
-export const bookingModifierRows = () => {
-  const active = pageRows(
+export const bookingModifierRows = () =>
+  projectPageRows(
     typedSql<RowsStatement<StoredModifier>>(modifierSelect(activeOnly())),
+    map(withRevenue),
   );
-  return {
-    reads: active.reads,
-    rows: () => active.rows().map(withRevenue),
-  };
-};
 
 /** Get all modifiers, decrypted, ordered by id. */
 export const getAllModifiers = (): Promise<Modifier[]> =>

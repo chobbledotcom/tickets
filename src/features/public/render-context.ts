@@ -4,6 +4,7 @@
  */
 
 import { getSharedGroupCapacities } from "#db/attendees/capacity/groups.ts";
+import { listingAttributes } from "#db/attributes.ts";
 import { readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getActiveHolidays } from "#db/holidays.ts";
@@ -13,7 +14,7 @@ import { getIframeMode } from "#shared/request-context.ts";
 import { allChildListings } from "./child-listings.ts";
 import { childCapacityInfo } from "./discovery/combined-capacity.ts";
 import { applyBookingPageParentSoldOut } from "./discovery.ts";
-import { listingAttributes, pageMedia } from "./page-media.ts";
+import { pageMedia } from "./page-media.ts";
 import { bookingNavKey, publicMenu } from "./site-nav.ts";
 import type { TicketCtx } from "./types.ts";
 

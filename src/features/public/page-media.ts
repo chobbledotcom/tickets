@@ -1,4 +1,3 @@
-import { attributesByTarget, selectedOptionRows } from "#db/attributes.ts";
 import { pageRows } from "#db/fill-together.ts";
 import { addPageImageUrls, pageImageReads } from "#db/image-urls.ts";
 import { fullImagesOfItem } from "#db/images.ts";
@@ -20,16 +19,6 @@ export const pageLayout = (content: string | null, nav = publicMenu(null)) => {
       rows: getPageImageUrls,
     },
     nav,
-  };
-};
-
-export const listingAttributes = (ids: number[]) => {
-  const options = pageRows(
-    ids.length ? selectedOptionRows("listing", ids) : null,
-  );
-  return {
-    reads: options.reads,
-    rows: () => attributesByTarget(options.rows()),
   };
 };
 

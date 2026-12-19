@@ -17,6 +17,8 @@ import {
   PublicCategorySummarySchema,
 } from "#test-utils/api-schemas.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { visitPage } from "#test-utils/public/page-reads.ts";
+import { recordQueries } from "#test-utils/record-queries.ts";
 
 const ADMIN_CATEGORIES = "/api/admin/categories";
 const ADMIN_LISTINGS = "/api/admin/listings";
@@ -44,14 +46,10 @@ const PublicCategoryDetailAnswer = v.strictObject({
   category: PublicCategoryDetailSchema,
 });
 
-/** Request one public JSON API path with no auth. */
-const publicGet = async (
-  path: string,
-): Promise<{ body: Record<string, unknown>; status: number }> => {
-  const response = await inProcess(
-    new Request(`http://localhost${path}`, { headers: { host: "localhost" } }),
-  );
-  return { body: await response.json(), status: response.status };
+const publicGet = async (path: string) => {
+  const response = await visitPage(path);
+  const body: unknown = await response.json();
+  return { body, status: response.status };
 };
 
 const addCategory = async (api: Api, body: Record<string, unknown>) =>
@@ -252,9 +250,8 @@ describeWithEnv("categories admin and public JSON API", { db: true }, () => {
       `${ADMIN_LISTINGS}/${createdListing.id}`,
     );
     expect(listingWhileOff.status).toBe(200);
-    expect(() =>
-      v.parse(ListingWithoutCategoriesAnswer, listingWhileOff.body),
-    ).not.toThrow();
+    const off = v.parse(ListingWithoutCategoriesAnswer, listingWhileOff.body);
+    expect(off.listing.id).toBe(createdListing.id);
 
     const blockedWrite = await api.put(
       `${ADMIN_LISTINGS}/${createdListing.id}`,
@@ -272,15 +269,12 @@ describeWithEnv("categories admin and public JSON API", { db: true }, () => {
 
   it("exposes the category tree and per-category public listings over the public JSON API", async () => {
     const { api, app } = await openShop();
-    expect(
-      (
-        await app.submit(
-          "/admin/settings/advanced",
-          { showPublicApi: "true" },
-          "/admin/settings/show-public-api",
-        )
-      ).status,
-    ).toBe(302);
+    const enabled = await app.submit(
+      "/admin/settings/advanced",
+      { showPublicApi: "true" },
+      "/admin/settings/show-public-api",
+    );
+    expect(enabled.status).toBe(302);
     const first = await addTicket(api, "Alpha Talk");
     const second = await addTicket(api, "Beta Talk");
     const deactivated = await addTicket(api, "Cancelled Talk");
@@ -345,10 +339,11 @@ describeWithEnv("categories admin and public JSON API", { db: true }, () => {
       ],
     });
 
-    // Category detail returns child categories and public listings in category
-    // order, omitting hidden and inactive listings.
+    const reads: string[] = [];
+    using _trace = { [Symbol.dispose]: recordQueries(reads) };
     const detail = await publicGet(`${PUBLIC_CATEGORIES}/talks`);
     expect(detail.status).toBe(200);
+    expect(reads.join(" ")).not.toContain("attribute_option_links");
     const category = v.parse(PublicCategoryDetailAnswer, detail.body).category;
     expect(category).toMatchObject({
       children: [

@@ -18,7 +18,7 @@ import {
   useTransaction,
 } from "#db/client.ts";
 import { existenceProbe } from "#db/existence.ts";
-import { type FillableRead, pageRows } from "#db/fill-together.ts";
+import { type FillableRead, projectPageRows } from "#db/fill-together.ts";
 import {
   itemImageValues,
   openItemImages,
@@ -102,18 +102,14 @@ const openCard = async ({
 });
 
 /** The news index reads each summary and its first picture with the menu. */
-export const newsPostCards = () => {
-  const cards = pageRows(
+export const newsPostCards = () =>
+  projectPageRows(
     newestFirst.select((post) => ({
       ...summaryColumns(post),
       ...itemImageValues("news", post.id),
     })),
+    mapParallel(openCard),
   );
-  return {
-    reads: cards.reads,
-    rows: () => mapParallel(openCard)(cards.rows()),
-  };
-};
 
 /** id → decrypted name for every post, newest first — the image library's
  * link-target labels (nothing but the name decrypted). */

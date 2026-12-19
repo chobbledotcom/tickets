@@ -24,6 +24,7 @@ import {
   queryIdColumn,
   type TxScope,
 } from "#db/client.ts";
+import { projectPageRows } from "#db/fill-together.ts";
 import { linkTableSide } from "#db/link-table.ts";
 import { listWithChildOrders } from "#db/ordered-collection.ts";
 import { readRows } from "#db/read.ts";
@@ -269,10 +270,7 @@ export const deleteAttribute = (attributeId: number): Promise<void> =>
     deleteFrom(tables.attributes).where({ id: attributeId }),
   ]);
 
-export const selectedOptionRows = (
-  kind: AttributeTargetKind,
-  entityIds: number[],
-) =>
+const selectedOptionRows = (kind: AttributeTargetKind, entityIds: number[]) =>
   from(tables.attribute_option_links, { option: { attribute: {} } })
     .where((link) => [
       equal(link.entityType, kind),
@@ -290,12 +288,19 @@ export const selectedOptionRows = (
       ...joinedAttributeColumns(link.option.attribute, link.option),
     }));
 
-export const attributesByTarget = (
+const attributesByTarget = (
   rows: SelectedAttributeRow[],
 ): ListingAttributesById =>
   mapMapValues(
     Map.groupBy(rows, (row) => row.listing_id),
     groupAttributeRows,
+  );
+
+/** The attribute selections for every listing on a public page. */
+export const listingAttributes = (ids: number[]) =>
+  projectPageRows(
+    ids.length ? selectedOptionRows("listing", ids) : null,
+    attributesByTarget,
   );
 
 /** Selected attributes grouped by record id for one target kind. */
