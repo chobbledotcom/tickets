@@ -105,6 +105,12 @@ maps its status to the exit code above.
 Deletes are confirmed: every delete takes `{"confirm_identifier":"<the
 resource's current name>"}`, and the answer is `{"status":"ok"}`.
 
+If a stock link changes what a booking needs, the server returns `409`.
+The command exits with code `6`.
+Review the quantities in `error.impact.affected_orders`.
+To confirm, repeat the command with `error.impact.confirm_impact` in the `confirm_impact` field of the body.
+If the quantities or affected bookings change, review the new reply before you confirm.
+
 ## Markdown frontmatter importer
 
 `cli/import-frontmatter.ts` fills a Tickets site from a directory of markdown

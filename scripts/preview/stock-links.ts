@@ -8,11 +8,13 @@ import {
   PREVIEW_STOCK_POOL,
 } from "#scripts/preview/stock-fixtures.ts";
 import {
+  AdminApiError,
   type AdminApiTransport,
   adminApiChildCall,
   adminApiCustomRoute,
 } from "#shared/admin-api-client.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { ImpactConflictSchema } from "#shared/stock/impact-wire.ts";
 
 const items = ADMIN_API_RESOURCES["stock-items"];
 const pools = ADMIN_API_RESOURCES["stock-pools"];
@@ -45,6 +47,26 @@ const linkedIds =
   ) =>
   (raw: unknown) =>
     v.parse(schema, raw)[key].map((link) => link[id]);
+
+/** A deploy cannot confirm a change to a booking on behalf of staff. */
+const attachExample = async (
+  label: string,
+  attach: () => Promise<unknown>,
+  success: string,
+) => {
+  try {
+    await attach();
+  } catch (error) {
+    if (
+      error instanceof AdminApiError &&
+      v.is(ImpactConflictSchema, error.data)
+    ) {
+      return `Warning: ${label} needs confirmation. Review the change in the warehouse.`;
+    }
+    throw error;
+  }
+  return success;
+};
 
 /** Keep each link that an operator already set, including its quantity. */
 export const seedStockLinks = async (
@@ -82,7 +104,8 @@ export const seedStockLinks = async (
           ) {
             return `Warning: ${noun} ${source} -> ${key} skipped while a stock item is retired.`;
           }
-          await namedStep(`${source} -> ${key}`, () =>
+          const label = `${source} -> ${key}`;
+          const attach = () =>
             adminApiChildCall(
               transport,
               entry,
@@ -91,9 +114,14 @@ export const seedStockLinks = async (
               id,
               undefined,
               spec.body(link, target),
+            );
+          return namedStep(label, () =>
+            attachExample(
+              label,
+              attach,
+              stockLinkLine(noun, source, key, true),
             ),
           );
-          return stockLinkLine(noun, source, key, true);
         })(links);
       },
     )([...spec.groups]);

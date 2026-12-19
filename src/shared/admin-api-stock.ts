@@ -5,6 +5,7 @@
  *  them from here. */
 
 import * as v from "valibot";
+import { DeleteBodySchema } from "#shared/admin-api-delete.ts";
 import { CreateImageBodySchema } from "#shared/admin-api-images.ts";
 import {
   readWriteCustomRoutes,
@@ -29,6 +30,7 @@ import {
   StockHoldRowSchema,
 } from "#shared/stock/hold-wire.ts";
 import { StockHoldRefusalSchema } from "#shared/stock/holds.ts";
+import { stockLinkBody } from "#shared/stock/impact-wire.ts";
 import {
   AttachItemListingBodySchema,
   StockItemListingRowSchema,
@@ -254,17 +256,23 @@ const locationResource = stockResource({
 export const StockLocationRowSchema = locationResource.row;
 export const stockLocationApi = locationResource.api;
 
+const deleteBodySchema = stockLinkBody(DeleteBodySchema.entries);
+const listingBodies = {
+  createBodySchema: stockLinkBody(AttachItemListingBodySchema.entries),
+  deleteBodySchema,
+  updateBodySchema: stockLinkBody(UpdateItemListingBodySchema.entries),
+};
+
 const listingApi = <const Id extends string, Row extends v.GenericSchema>(
   id: Id,
   row: Row,
 ) =>
   ({
     child: {
-      createBodySchema: AttachItemListingBodySchema,
+      ...listingBodies,
       idParam: "listingId",
       path: "listings",
       responseSchema: v.looseObject({ listing: row }),
-      updateBodySchema: UpdateItemListingBodySchema,
     },
     list: {
       method: "GET",
@@ -366,11 +374,12 @@ export const stockItemApi = {
   ...itemResource.api,
   children: {
     accessories: {
-      createBodySchema: AttachAccessoryBodySchema,
+      createBodySchema: stockLinkBody(AttachAccessoryBodySchema.entries),
+      deleteBodySchema,
       idParam: "accessoryId",
       path: "accessories",
       responseSchema: v.looseObject({ accessory: StockItemAccessoryRowSchema }),
-      updateBodySchema: UpdateAccessoryBodySchema,
+      updateBodySchema: stockLinkBody(UpdateAccessoryBodySchema.entries),
     },
     listings: itemLinks.child,
   },

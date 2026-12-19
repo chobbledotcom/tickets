@@ -8,6 +8,8 @@ import type { ResultSet } from "@libsql/client";
 import { expect } from "@std/expect";
 import * as v from "valibot";
 import { t } from "#i18n";
+import { adminApiChildCreate } from "#shared/admin-api-client.ts";
+import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { stateCell } from "#shared/fp-cells.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
@@ -18,7 +20,7 @@ import {
 import type { Answer, Api } from "#test/blackbox/api.ts";
 import type { App } from "#test/blackbox/driver.ts";
 import { recordPanel, recordRows } from "#test/blackbox/record-pages.ts";
-import { addListing } from "#test/blackbox/seed.ts";
+import { addListing, createdId } from "#test/blackbox/seed.ts";
 import {
   addLocation,
   listedRows,
@@ -139,6 +141,43 @@ export const addBulkItem = (
       tracking_mode: "bulk",
       ...more,
     }),
+  );
+
+export const bookTwoDates = (api: Api, listingId: number) =>
+  createdId(api, "/api/admin/attendees", "attendee", {
+    lines: [
+      { date: "2027-01-02", durationDays: 2, listingId, quantity: 2 },
+      { date: "2027-01-04", durationDays: 1, listingId, quantity: 3 },
+    ],
+    name: "Kai",
+  });
+
+export const link = (api: Api, listingId: number, item: Row, count: number) =>
+  adminApiChildCreate(
+    api.transport,
+    ADMIN_API_RESOURCES["stock-items"],
+    "listings",
+    item.id,
+    { listing_id: listingId, quantity_required: count },
+  );
+
+export const attach = (
+  api: Api,
+  parent: Row,
+  part: Row,
+  count: number,
+  required = true,
+) =>
+  adminApiChildCreate(
+    api.transport,
+    ADMIN_API_RESOURCES["stock-items"],
+    "accessories",
+    parent.id,
+    {
+      accessory_item_id: part.id,
+      quantity_required: count,
+      required_in_kit: required,
+    },
   );
 
 /** Every item that the list route answers, in its order. */

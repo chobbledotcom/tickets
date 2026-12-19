@@ -1,9 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { adminApiChildCreate } from "#shared/admin-api-client.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { requireValue } from "#shared/required-value.ts";
-import type { Api } from "#test/blackbox/api.ts";
 import {
   deliverPayment,
   useCardShop,
@@ -27,11 +24,13 @@ import { placeHold } from "#test/blackbox/stock/holds.ts";
 import {
   addBulkItem,
   addItem,
+  attach,
+  bookTwoDates,
   itemBody,
   LIST,
+  link,
   listedItems,
   PATH,
-  type Row,
   stockRoom,
   stockRoomWithListing,
 } from "#test/blackbox/stock/items.ts";
@@ -52,34 +51,6 @@ import {
 } from "#test-utils/session.ts";
 import { pageRoot } from "#test-utils/test-browser/page.ts";
 import { pageText } from "#test-utils/test-browser/parsing.ts";
-
-const link = (api: Api, listingId: number, item: Row, count: number) =>
-  adminApiChildCreate(
-    api.transport,
-    ADMIN_API_RESOURCES["stock-items"],
-    "listings",
-    item.id,
-    { listing_id: listingId, quantity_required: count },
-  );
-
-const attach = (
-  api: Api,
-  parent: Row,
-  part: Row,
-  count: number,
-  required = true,
-) =>
-  adminApiChildCreate(
-    api.transport,
-    ADMIN_API_RESOURCES["stock-items"],
-    "accessories",
-    parent.id,
-    {
-      accessory_item_id: part.id,
-      quantity_required: count,
-      required_in_kit: required,
-    },
-  );
 
 const attendeePath = (id: number) => `/admin/attendees/${id}`;
 
@@ -139,10 +110,10 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
   it("admits a manager in read-only mode but not an editor, agent or scanner", async () => {
     const room = await stockRoom();
     const { api, listing } = room;
-    const id = await addBooking(api, listing, { name: "Morgan Reed" });
-    const path = attendeePath(id);
     const cables = await addBulkItem(room);
     await link(api, listing.id, cables, 3);
+    const id = await addBooking(api, listing, { name: "Morgan Reed" });
+    const path = attendeePath(id);
     const manager = createApp(inProcess, await createTestManagerSession());
     for (const session of [
       createTestAgentSession,
@@ -172,17 +143,16 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
       max_quantity: 5,
       name: "Concert",
     });
-    const id = await addBooking(api, show, { name: "Jo", quantity: 2 });
-    await toggleFeature(app, await formToken(app), "servicing", true);
-    await createServiceEvent(app, {
-      name: "Private repair",
-      [`quantity${show.id}`]: "3",
-    });
     const kit = await addItem(api, itemBody(room, { name: "Amp", sku: "AMP" }));
     const bag = await addBulkItem(room, { name: "Bag", sku: "BAG" });
     const cables = await addBulkItem(room);
     const ties = await addBulkItem(room, { name: "Cable ties", sku: "TIE" });
     const spare = await addBulkItem(room, { name: "Extra mic", sku: "MIC" });
+    await toggleFeature(app, await formToken(app), "servicing", true);
+    await createServiceEvent(app, {
+      name: "Private repair",
+      [`quantity${show.id}`]: "3",
+    });
     await link(api, show.id, kit, 1);
     await link(api, show.id, bag, 3);
     await link(api, show.id, cables, 4);
@@ -191,6 +161,7 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
     await attach(api, bag, cables, 3);
     await attach(api, cables, ties, 2);
     await attach(api, kit, spare, 1, false);
+    const id = await addBooking(api, show, { name: "Jo", quantity: 2 });
     const hold = await placeHold(api, cables, "Private recipient");
     const before = await listedItems(api);
 
@@ -230,13 +201,13 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
   it("shows even an empty pool without a choice of item or its accessories", async () => {
     const room = await stockRoom();
     const { api, app, listing } = room;
-    const id = await addBooking(api, listing, { name: "Ellis" });
     const tents = await addPool(api, "Tents");
     const lights = await addPool(api, "Lights");
     const tent = await addItem(api, itemBody(room, { pool_id: tents.id }));
     await attach(api, tent, await addBulkItem(room), 2);
     await linkPoolListing(api, tents.id, listing.id, 3);
     await linkPoolListing(api, lights.id, listing.id, 4);
+    const id = await addBooking(api, listing, { name: "Ellis" });
 
     const { bookings } = await stockTab(app, id);
     const booking = bookingFor(bookings, "Tent");
@@ -265,13 +236,7 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
     const cables = await addBulkItem(room, { pool_id: pool.id });
     await link(api, listingId, cables, 3);
     await linkPoolListing(api, pool.id, listingId, 5);
-    const id = await createdId(api, "/api/admin/attendees", "attendee", {
-      lines: [
-        { date: "2027-01-02", durationDays: 2, listingId, quantity: 2 },
-        { date: "2027-01-04", durationDays: 1, listingId, quantity: 3 },
-      ],
-      name: "Kai",
-    });
+    const id = await bookTwoDates(api, listingId);
     const { bookings } = await stockTab(app, id);
     expect(bookings).toHaveLength(2);
     const first = bookingFor(bookings, "2 Jan 27 – 3 Jan 27");
@@ -291,13 +256,6 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
   it("shows a warning only for the booking whose kit count is unsafe", async () => {
     const room = await stockRoomWithListing("Lights");
     const { app, api, listing, secondListing } = room;
-    const id = await createdId(api, "/api/admin/attendees", "attendee", {
-      lines: [
-        { listingId: listing.id, quantity: 1 },
-        { listingId: secondListing.id, quantity: 1 },
-      ],
-      name: "Lou",
-    });
     const packs = await addBulkItem(room, { name: "Packs", sku: "PACK" });
     const poles = await addBulkItem(room, { name: "Poles", sku: "POLE" });
     const clips = await addBulkItem(room, { name: "Clips", sku: "CLIP" });
@@ -309,6 +267,13 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
     await link(api, secondListing.id, pins, 2);
     const pool = await addPool(api, "Spare parts");
     await linkPoolListing(api, pool.id, listing.id);
+    const id = await createdId(api, "/api/admin/attendees", "attendee", {
+      lines: [
+        { listingId: listing.id, quantity: 1 },
+        { listingId: secondListing.id, quantity: 1 },
+      ],
+      name: "Lou",
+    });
 
     const { bookings } = await stockTab(app, id);
     const broken = bookingFor(bookings, "Tent");
@@ -325,7 +290,8 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
   it("drops a line when the owner keeps it with no quantity", async () => {
     const room = await stockRoom();
     const { app, api, listing } = room;
-    await link(api, listing.id, await addBulkItem(room), 2);
+    const cables = await addBulkItem(room);
+    await link(api, listing.id, cables, 2);
     const id = await addBooking(api, listing, { name: "Paz" });
     const path = attendeePath(id);
     const edit = await app.get(`${path}/edit`);
@@ -336,19 +302,25 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
     });
     expect(saved.status).toBe(302);
     await expectNoBookings(app, id);
+    const updated = await api.put(
+      `${PATH}/${cables.id}/listings/${listing.id}`,
+      { quantity_required: 3 },
+    );
+    expect(updated.status).toBe(200);
   });
 
   it("removes the stock needed after the owner refunds the booking", async () => {
     const { checkout, opened } = await checkedOut();
     const { owner, api, listing } = opened;
+    await toggleFeature(owner, await formToken(owner), "warehouse", true);
+    const bin = await addLocation(api, ["bin", "B1"]);
+    const cables = await addBulkItem({ api, bin });
+    await link(api, listing.id, cables, 2);
+    const pool = await addPool(api, "Mics");
+    await linkPoolListing(api, pool.id, listing.id);
     expect((await deliverPayment(opened, checkout)).status).toBe(200);
     const [buyer] = await attendeeIds(api, listing);
     const id = requireValue(buyer, "Missing paid booking");
-    await toggleFeature(owner, await formToken(owner), "warehouse", true);
-    const bin = await addLocation(api, ["bin", "B1"]);
-    await link(api, listing.id, await addBulkItem({ api, bin }), 2);
-    const pool = await addPool(api, "Mics");
-    await linkPoolListing(api, pool.id, listing.id);
     const { bookings } = await stockTab(owner, id);
     expect(tableRows(bookingFor(bookings, "Quiz Night"))).toEqual([
       ["XLR Cables", "CBL-XLR", "4"],
@@ -363,5 +335,10 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
       { amount: checkout.amountTotal, paymentIntent: checkout.paymentIntent },
     ]);
     await expectNoBookings(owner, id);
+    const detached = await api.del(
+      `${PATH}/${cables.id}/listings/${listing.id}`,
+      { confirm_identifier: "Quiz Night" },
+    );
+    expect(detached.body).toEqual({ status: "ok" });
   });
 });

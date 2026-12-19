@@ -141,6 +141,21 @@ Feature: The owner keeps stock in the warehouse
       When the owner opens Stock on the customer record
       Then the "Stage" booking needs 2 from the "Stage Microphones" pool
 
+  @rule:warehouse.review-stock-changes
+  @surface:admin
+  Rule: The owner must confirm a change to the stock that a booking needs
+    The owner sees how much stock each booking needs before and after the change.
+
+    @case:warehouse.link-stock-after-booking
+    Scenario: The owner adds cables to a listing after a customer books it
+      Given the site sells a Stage
+      And the owner adds bulk stock named "XLR Cables" with SKU "CBL-01" and quantity "5" to "B1"
+      And the organiser adds "Alice Hart" as a customer for the Stage
+      When the owner links "XLR Cables" to listing "Stage" with needed quantity "2"
+      Then the owner sees that the "Stage" booking will need 2 of "CBL-01 — XLR Cables" instead of 0
+      When the owner confirms the stock change
+      Then the stock list shows "XLR Cables" linked to "Stage"
+
   @rule:warehouse.notes-match-api
   @surface:admin
   Rule: The warehouse and the admin API share private notes

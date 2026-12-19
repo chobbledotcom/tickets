@@ -6,11 +6,13 @@ import { and, type Expr, equal, greaterThan } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Joins, Node, Query, Selection, Spec } from "#db/select/shape.ts";
 import { type TableHandle, tables } from "#db/select/tables.ts";
+import { checkImpactOn } from "#db/stock/catalogue-impact.ts";
 import { firstRowOn } from "#db/stock/revision-writes.ts";
 import { deleteFrom, update } from "#db/write.ts";
 import { requiredMapValue } from "#fp";
 import { logNameActivity } from "#shared/rest/record.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { errorResult, okResult } from "#shared/result.ts";
+import type { LinkResult } from "#shared/stock/catalogue-impact.ts";
 import type { StockItemStatus } from "#shared/stock/machines.ts";
 import {
   STOCK_ITEM_ACTIVITY_NAME,
@@ -79,23 +81,42 @@ const confirmLinkDetach =
       ? null
       : "confirmation_mismatch";
 
+export const neededUnits = (row: {
+  quantityRequired: number;
+  requiredInKit?: boolean;
+}) => (row.requiredInKit === false ? 0 : row.quantityRequired);
+
 /** Run a planned link write inside a transaction and log the change. */
 export const commitLinkWrite = <Row, Failure extends string>(spec: {
   readonly table: LinkTableName;
+  readonly parentId: number;
+  readonly childId: number;
+  readonly confirmImpact: string | undefined;
   readonly run: (tx: TxScope) => Promise<
     | { readonly refusal: Failure }
     | {
         readonly itemName: string;
+        readonly previous: number;
+        readonly quantityRequired: number;
         readonly row: Row;
         readonly targetName: string;
         readonly write: Parameters<TxScope["execute"]>[0];
       }
   >;
-  readonly verb: "attached" | "updated";
-}): Promise<Result<Row, Failure>> =>
+  readonly verb: "attached" | "updated" | "detached";
+}): Promise<LinkResult<Row, Failure>> =>
   withTransaction(async (tx) => {
     const planned = await spec.run(tx);
     if ("refusal" in planned) return errorResult(planned.refusal);
+    const { table, parentId, childId, confirmImpact } = spec;
+    const impact = await checkImpactOn(
+      tx,
+      { childId, parentId, quantityRequired: planned.quantityRequired, table },
+      planned.previous,
+      planned.itemName,
+      confirmImpact,
+    );
+    if (impact) return errorResult(impact);
     await tx.execute(planned.write);
     await logLinkActivity(
       tx,
@@ -183,6 +204,7 @@ export const pairLinkOps = <
   Picked extends Selection & {
     itemName: Expr<string>;
     targetName: Expr<string>;
+    quantityRequired: Expr<number>;
   },
 >(
   table: TableHandle<Name>,
@@ -203,34 +225,44 @@ export const pairLinkOps = <
     itemId: number,
     childId: number,
     refusal: (targetName: string) => Failure | null,
-  ): Promise<Result<void, "notFound" | Failure>> =>
-    withTransaction(async (tx) => {
-      const stored = await read(tx, itemId, childId);
-      if (stored === undefined) return errorResult("notFound" as const);
-      const error = refusal(stored.targetName);
-      if (error !== null) return errorResult(error);
-      await tx.execute(deleteFrom(table).where(where(itemId, childId)));
-      await logLinkActivity(
-        tx,
-        stored.itemName,
-        "detached",
-        table.name,
-        stored.targetName,
-      );
-      return okResult(undefined);
+    confirmImpact?: string,
+  ) =>
+    commitLinkWrite<void, "notFound" | Failure>({
+      childId,
+      confirmImpact,
+      parentId: itemId,
+      run: async (tx) => {
+        const stored = await read(tx, itemId, childId);
+        if (stored === undefined) return { refusal: "notFound" };
+        const error = refusal(stored.targetName);
+        if (error !== null) return { refusal: error };
+        return {
+          itemName: stored.itemName,
+          previous: neededUnits(stored),
+          quantityRequired: 0,
+          row: undefined,
+          targetName: stored.targetName,
+          write: deleteFrom(table).where(where(itemId, childId)),
+        };
+      },
+      table: table.name,
+      verb: "detached",
     });
   return {
-    detach: (
-      itemId: number,
-      childId: number,
-    ): Promise<Result<void, "notFound">> =>
-      runDetach<never>(itemId, childId, () => null),
+    detach: (itemId: number, childId: number, confirmImpact?: string) =>
+      runDetach<never>(itemId, childId, () => null, confirmImpact),
     detachConfirmed: (
       itemId: number,
       childId: number,
       confirmation: string | null,
-    ): Promise<Result<void, "notFound" | "confirmation_mismatch">> =>
-      runDetach(itemId, childId, confirmLinkDetach(confirmation)),
+      confirmImpact?: string,
+    ) =>
+      runDetach(
+        itemId,
+        childId,
+        confirmLinkDetach(confirmation),
+        confirmImpact,
+      ),
     read,
     update: change,
   };

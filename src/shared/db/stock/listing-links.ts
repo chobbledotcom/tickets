@@ -5,10 +5,13 @@ import type { Node, Query, Selection } from "#db/select/shape.ts";
 import { type TableHandle, tables } from "#db/select/tables.ts";
 import type { RowsStatement, SqlStatement } from "#db/sql.ts";
 import { commitLinkWrite, requireAttachPair } from "#db/stock/link-writes.ts";
-import type { Result } from "#shared/result.ts";
+import type { LinkResult } from "#shared/stock/catalogue-impact.ts";
 
 type Names = { readonly itemName: string; readonly targetName: string };
 type LinkTable = "stock_item_listings" | "stock_pool_listings";
+type LinkedListing =
+  | Node<"stock_item_listings", { listing: object }>
+  | Node<"stock_pool_listings", { listing: object }>;
 
 /** The pair that identifies a link also supplies both IDs on insert. */
 export const listingKeys = <
@@ -33,15 +36,17 @@ export const listingKeys = <
   };
 };
 
-export const listingNames = (
+export const listingPair = (
   parent: Pick<Node<"stock_pools"> | Node<"stock_items">, "name">,
-  listing: Node<"listings">,
-) => ({ itemName: parent.name, targetName: listing.name });
+  link: LinkedListing,
+) => ({
+  itemName: parent.name,
+  quantityRequired: link.quantityRequired,
+  targetName: link.listing.name,
+});
 
 export const namedListings = <
-  Link extends
-    | Node<"stock_item_listings", { listing: object }>
-    | Node<"stock_pool_listings", { listing: object }>,
+  Link extends LinkedListing,
   First,
   Parent extends Selection,
 >(
@@ -61,13 +66,14 @@ export type ListingWrite<Row, Failure> = (
   id: number,
   listingId: number,
   quantity: number,
-) => Promise<Result<Row, Failure>>;
+  confirmImpact?: string,
+) => Promise<LinkResult<Row, Failure>>;
 
 /** A link and its activity entry use the names read under the write lock. */
 export const listingLinkCommands = <
   Row,
   Parent extends { name: string },
-  Stored extends Names,
+  Stored extends Names & { quantityRequired: number },
   Failure extends string,
 >(spec: {
   table: LinkTable;
@@ -102,11 +108,22 @@ export const listingLinkCommands = <
   type Write = ListingWrite<Row, FailureReason>;
   const commit = (
     verb: "attached" | "updated",
+    parentId: number,
+    childId: number,
+    confirmImpact: string | undefined,
     run: Parameters<typeof commitLinkWrite<Row, FailureReason>>[0]["run"],
-  ) => commitLinkWrite<Row, FailureReason>({ run, table: spec.table, verb });
+  ) =>
+    commitLinkWrite<Row, FailureReason>({
+      childId,
+      confirmImpact,
+      parentId,
+      run,
+      table: spec.table,
+      verb,
+    });
 
-  const attach: Write = (id, listingId, quantity) =>
-    commit("attached", async (tx) => {
+  const attach: Write = (id, listingId, quantity, confirmImpact) =>
+    commit("attached", id, listingId, confirmImpact, async (tx) => {
       const [parents, listings, existing] = await readBatchOn(tx, [
         spec.parent(id),
         from(tables.listings).where({ id: listingId }).pick("id", "name"),
@@ -123,20 +140,24 @@ export const listingLinkCommands = <
       const row = spec.row(id, listingId, quantity);
       return {
         itemName: pair.item.name,
+        previous: 0,
+        quantityRequired: quantity,
         row,
         targetName: pair.target.name,
         write: spec.insert(row),
       };
     });
 
-  const update: Write = (id, listingId, quantityRequired) =>
-    commit("updated", async (tx) => {
+  const update: Write = (id, listingId, quantityRequired, confirmImpact) =>
+    commit("updated", id, listingId, confirmImpact, async (tx) => {
       const stored = await spec.ops.read(tx, id, listingId);
       if (!stored) return { refusal: "notFound" };
       const refusal = spec.checkUpdate?.(stored, quantityRequired);
       if (refusal) return { refusal };
       return {
         ...stored,
+        previous: stored.quantityRequired,
+        quantityRequired,
         row: spec.row(id, listingId, quantityRequired),
         write: spec.ops.update(id, listingId, { quantityRequired }),
       };

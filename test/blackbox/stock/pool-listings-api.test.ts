@@ -99,6 +99,22 @@ describeWithEnv("stock pool listings API", { db: true }, () => {
     });
   });
 
+  it("refuses a non-text impact token before any link change", async () => {
+    const { api, listing, member, path, pool } = await fixture();
+    const error = "confirm_impact must be text";
+    const create = { listing_id: listing.id };
+    const invalid = await api.post(path, { ...create, confirm_impact: true });
+    expectApiError(invalid, 400, error);
+    expect((await api.post(path, create)).status).toBe(201);
+    const update = { confirm_impact: 1, quantity_required: 3 };
+    expectApiError(await api.put(member, update), 400, error);
+    const remove = { confirm_identifier: "Tent", confirm_impact: null };
+    expectApiError(await api.del(member, remove), 400, error);
+    expect((await api.get(path)).body).toEqual({
+      listings: [{ ...create, pool_id: pool.id, quantity_required: 1 }],
+    });
+  });
+
   it("distinguishes a missing pool, listing and link even for a bad request", async () => {
     const { api, listing, member, path, pool } = await fixture();
     const missing = links(99_999);

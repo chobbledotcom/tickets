@@ -127,8 +127,7 @@ const execute = async (
       body,
     );
   }
-  // The body already passed DeleteBodySchema above — bodySchemaFor answers
-  // it for every delete — so it is the body the client asks for.
+  // The body of a top-level delete already passed DeleteBodySchema.
   const deleteBody = body as Parameters<typeof adminApiDelete>[3];
   return adminApiDelete(transport, command.entry, command.parentId, deleteBody);
 };

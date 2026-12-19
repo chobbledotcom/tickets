@@ -23,6 +23,7 @@ import {
   type StockMeasureItem,
   summarizeStockCollection,
 } from "#shared/stock/calculators.ts";
+import { IMPACT_CODE } from "#shared/stock/impact-wire.ts";
 import { kitRollupFor } from "#shared/stock/kit-rollup.ts";
 import { MAX_STOCK_LINK_QUANTITY } from "#shared/stock/primitives.ts";
 import type { StatusPlanner } from "#shared/stock/status-machine.ts";
@@ -275,6 +276,9 @@ const baseStockItemDocs = stockDocs(
   "check_out",
 );
 
+const withImpactRetry = (action: string) =>
+  `${action} On 409 ${IMPACT_CODE}, check before_required and after_required in affected_orders. To accept, repeat the same request with the returned confirm_impact. If the impact changes, check the new preview first.`;
+
 const stockChildEndpoints = <
   Child extends string,
   Parent extends AdminApiResource & {
@@ -311,7 +315,11 @@ const stockChildEndpoints = <
     createBody: spec.createBody,
     created: { [spec.responseKey]: spec.row },
     deleteBody: { confirm_identifier: spec.deleteName },
-    desc: [spec.desc[1], spec.desc[2], spec.desc[3]],
+    desc: [
+      withImpactRetry(spec.desc[1]),
+      withImpactRetry(spec.desc[2]),
+      withImpactRetry(spec.desc[3]),
+    ],
     updateBody: spec.updateBody,
     updated: { [spec.responseKey]: { ...spec.row, ...spec.updateBody } },
   }),
@@ -404,9 +412,9 @@ const ITEM_CHILD_ENDPOINTS: EndpointDoc[] = [
     deleteName: "Tent pegs",
     desc: [
       "List accessories attached to a stock item, its parents, and its kit summary",
-      "Attach an accessory to a stock item",
-      "Update the options of an attached accessory link",
-      "Detach an accessory by confirming its current name",
+      "Attach an accessory to a stock item.",
+      "Update the options of an attached accessory link.",
+      "Detach an accessory. Send its current name in confirm_identifier.",
     ],
     listResponse: {
       accessories: [ACCESSORY_ROW],

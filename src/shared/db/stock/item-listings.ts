@@ -26,7 +26,7 @@ import {
 import {
   listingKeys,
   listingLinkCommands,
-  listingNames,
+  listingPair,
   namedListings,
 } from "#db/stock/listing-links.ts";
 import { listingPoolReads, totalsByPool } from "#db/stock/pool-listings.ts";
@@ -138,7 +138,7 @@ const ops = pairLinkOps(
   { listing: {}, stockItem: {} },
   keys.pair,
   (link) => ({
-    ...listingNames(link.stockItem, link.listing),
+    ...listingPair(link.stockItem, link),
     itemTrackingMode: link.stockItem.trackingMode,
   }),
 );

@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { itemChangesFor } from "#shared/stock/catalogue-impact.ts";
 import { bookingNeedsFor } from "#shared/stock/kit-counts.ts";
 import { stockKitLink } from "#test/shared/stock/stock-measure-fixtures.ts";
 
@@ -78,6 +79,19 @@ describe("Stock needed for a booking", () => {
         pools: [],
       });
     }
+  });
+
+  it("stops a proposed link when its nested kit count exceeds the safe integer limit", () => {
+    const changes = itemChangesFor(
+      {
+        childId: 10,
+        parentId: 1,
+        quantityRequired: 10_000,
+        table: "stock_item_listings",
+      },
+      [items, [], [part(1, 2, 10_000), part(2, 3, 10_000), part(3, 4, 10_000)]],
+    );
+    expect(() => changes(10)).toThrow("Cannot count the stock for listing 10");
   });
 
   it("keeps a pool separate from a kit with the same id and rejects an unsafe total", () => {

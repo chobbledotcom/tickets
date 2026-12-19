@@ -29,6 +29,7 @@ import { adminApiList } from "#shared/admin-api-client.ts";
 import { serviceExamples } from "#shared/admin-api-example/service-fixtures.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { ImpactConflictSchema } from "#shared/stock/impact-wire.ts";
 import { expectJson } from "#test/blackbox/api.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { listRows } from "#test/blackbox/record-pages.ts";
@@ -250,15 +251,27 @@ describeWithEnv(
         const path = `${itemsPath}/${id}/accessories/${cables.id}`;
         return [path, cables.name] as const;
       });
-      for (const [path, confirmIdentifier] of [...listings, ...kits]) {
-        const detached = await client.json(
-          "DELETE",
-          path,
-          { confirm_identifier: confirmIdentifier },
-          csrf,
-        );
-        expect(detached.status).toBe(200);
-      }
+      const showId = requiredMapValue(listingByName, PREVIEW_LISTING.name);
+      const poolLink = `/api/admin/stock-pools/${pool.id}/listings/${showId}`;
+      const detach = async (path: string, confirm_identifier: string) => {
+        const send = (confirm_impact?: string) =>
+          client.json(
+            "DELETE",
+            path,
+            { confirm_identifier, confirm_impact },
+            csrf,
+          );
+        const first = await send();
+        if (first.status === 200) return;
+        const review = expectJson(first, 409, ImpactConflictSchema);
+        expect(
+          review.affected_orders.map((order) => order.listing_name),
+        ).toEqual(["Big Show", "Big Show"]);
+        expect((await send(review.confirm_impact)).status).toBe(200);
+      };
+      for (const [path, name] of [...listings, ...kits])
+        await detach(path, name);
+      await detach(poolLink, PREVIEW_LISTING.name);
       const [unit, choir, band] = PREVIEW_HOLDS;
       const mic = requiredMapValue(itemBySku, unit.sku);
       const clips = requiredMapValue(itemBySku, choir.sku);
@@ -310,10 +323,15 @@ describeWithEnv(
         "Warning: Stock item CBL-XLR is retired. Delete the record in the warehouse. The next deploy creates it again.",
         "Warning: Listing link CBL-XLR -> Big Show skipped while a stock item is retired.",
         "Warning: Listing link CBL-XLR -> Acoustic Night skipped while a stock item is retired.",
+        `Warning: ${pool.name} -> Big Show needs confirmation. Review the change in the warehouse.`,
         "Warning: Kit link PA-01 -> CBL-XLR skipped while a stock item is retired.",
         "Warning: Kit link AMP-01 -> CBL-XLR skipped while a stock item is retired.",
         "Warning: Kit link MIC-01 -> CBL-XLR skipped while a stock item is retired.",
       ]);
+      expect(
+        (await client.json("GET", `/api/admin/stock-pools/${pool.id}/listings`))
+          .body,
+      ).toEqual({ listings: [] });
       const after = await adminApiList(
         transport,
         ADMIN_API_RESOURCES["stock-items"],

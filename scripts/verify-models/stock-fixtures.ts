@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import { generateKeyPair } from "#crypto/hybrid.ts";
 import { type StockItemInput, stockItemWrites } from "#db/stock/items.ts";
 import {
@@ -19,11 +20,12 @@ import {
   withSubscriptionDb,
 } from "#scripts/verify-models/subscriptions/environment.ts";
 import { type Result, requireSuccess } from "#shared/result.ts";
+import type { LinkResult } from "#shared/stock/catalogue-impact.ts";
 import { STOCK_ITEM_DEFAULTS } from "#shared/stock/primitives.ts";
 
-/** One write result rendered as its TLA outcome word (`written` or its error). */
-export const writeOutcome = (result: Result<unknown, string>): string =>
-  result.ok ? "written" : result.error;
+/** These fixtures have no bookings. An impact preview is not a valid outcome. */
+export const writeOutcome = (result: LinkResult<unknown, string>): string =>
+  result.ok ? "written" : v.parse(v.string(), result.error);
 
 /** The form of one location with no limit. A location at the top is a site. */
 export const locationForm = (
@@ -148,7 +150,7 @@ const observeCommand = async <
     send: (
       action: Action | "save",
       revision: number,
-    ) => Promise<Result<unknown, string>>;
+    ) => Promise<LinkResult<unknown, string>>;
     stale: boolean;
   } & RowAccess<State>,
 ): Promise<Observed<State, Action>> => {
