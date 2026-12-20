@@ -9,12 +9,22 @@ export type RouteParamNames<Path extends string> =
       ? Param
       : never;
 
+export const ROUTE_PARAM_PATTERN = /:(\w+)/g;
+
+/** Parameter names in the order that the router captures them. */
+export const routeParamNames = (pattern: string): string[] =>
+  Array.from(pattern.matchAll(ROUTE_PARAM_PATTERN), (match) =>
+    requireValue(match[1], "Route param name missing"),
+  );
+
 /** A route pattern with each `:name` replaced by the value it names. */
 export const fillRoutePattern = (
   pattern: string,
   paramValue: (name: string) => unknown,
 ): string =>
-  pattern.replace(/:(\w+)/g, (_, name: string) => String(paramValue(name)));
+  pattern.replaceAll(ROUTE_PARAM_PATTERN, (_, name: string) =>
+    String(paramValue(name)),
+  );
 
 export const isNumericRouteParam = (name: string): boolean =>
   name.endsWith("Id") || name === "id";
@@ -43,12 +53,10 @@ export const compileRoutePathPattern = (
   pattern: string,
 ): { regex: RegExp; paramNames: string[]; numericParams: Set<string> } => {
   const escaped = escapeRegExp(pattern);
-  const paramNames = Array.from(escaped.matchAll(/:(\w+)/g), (match) =>
-    requireValue(match[1], "Route param name missing"),
-  );
+  const paramNames = routeParamNames(escaped);
   const numericParams = new Set(paramNames.filter(isNumericRouteParam));
-  const regex = escaped.replace(
-    /:(\w+)/g,
+  const regex = escaped.replaceAll(
+    ROUTE_PARAM_PATTERN,
     (_, name: string) => `(${routeParamPattern(name)})`,
   );
   return { numericParams, paramNames, regex: new RegExp(`^${regex}$`) };

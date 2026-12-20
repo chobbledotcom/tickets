@@ -29,6 +29,7 @@ import {
 import { getFlash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { ParamsRoute, ResponseHandler } from "#shared/response-steps.ts";
+import { fillRoutePattern } from "#shared/route-pattern.ts";
 import { verifyIdentifier } from "#shared/validation/confirmation.ts";
 
 /** Form guard: require auth + CSRF, call handler with session and form */
@@ -235,7 +236,7 @@ export const createConfirmedHandlers = <T, TSession = AuthSession>(
     typeof config.successRedirect === "function"
       ? config.successRedirect(model, id)
       : config.successRedirect;
-  const confirmPath = (id: number) => config.path.replace(/:(\w+)/, String(id));
+  const confirmPath = (id: number) => fillRoutePattern(config.path, () => id);
 
   const guardError = (model: T, id: number, session: TSession) =>
     config.guardError ? config.guardError(model, id, session) : null;
