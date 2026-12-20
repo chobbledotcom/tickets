@@ -14,7 +14,6 @@ import {
   type PagePart,
   projectPageRows,
   projectPart,
-  readPage,
   readPart,
 } from "#db/fill-together.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
@@ -90,7 +89,7 @@ export const choiceAnswersPart = (attendeeIds: number[]) =>
 
 /** Registration emails need the answers that this request just saved. */
 export const choiceAnswerIdsPrimary: ListsByIds = (ids) =>
-  runWithPrimaryReads(() => getAttendeeAnswersBatch(ids, { texts: false }));
+  runWithPrimaryReads(() => readPart(choiceAnswersPart(ids)));
 
 /** Only choices on this listing count. No free text or private key is needed. */
 export const listingChoiceAnswersPart = (listingId: number) =>
@@ -139,41 +138,6 @@ const openTextAnswers = async (
     (d) => [d.questionId, d.text] as const,
   )(decrypted);
 };
-
-/** Choice answer ids plus, when requested, decrypted free-text answers. */
-export type AttendeeAnswersBatch = {
-  answerIds: Map<number, number[]>;
-  textAnswers: Map<number, Map<number, string>>;
-};
-
-/** Whether {@link getAttendeeAnswersBatch} also fetches and decrypts free-text
- * answer strings. Pass `{ texts: false }` for choice-only contexts (the edit
- * form loads text itself, and the count summary cannot show free text). Pass
- * `{ texts: true, privateKey }` for tables and CSVs that show attendee text. */
-export type BatchTextOption =
-  | { texts: false }
-  | { texts: true; privateKey: CryptoKey };
-
-/** Get answers for multiple attendees in a single query. */
-export function getAttendeeAnswersBatch(
-  attendeeIds: number[],
-  option: { texts: false },
-): Promise<Map<number, number[]>>;
-export function getAttendeeAnswersBatch(
-  attendeeIds: number[],
-  option: { texts: true; privateKey: CryptoKey },
-): Promise<AttendeeAnswersBatch>;
-export async function getAttendeeAnswersBatch(
-  attendeeIds: number[],
-  option: BatchTextOption,
-): Promise<Map<number, number[]> | AttendeeAnswersBatch> {
-  const answerIds = choiceAnswersPart(attendeeIds);
-  if (!option.texts) return readPart(answerIds);
-  return readPage({
-    answerIds,
-    textAnswers: textAnswersPart(attendeeIds, option.privateKey),
-  });
-}
 
 /** Questions across a set of listings plus each attendee's selected answers —
  * the shape the attendee table, calendar, groups and edit form all render. */

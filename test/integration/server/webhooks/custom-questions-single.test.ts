@@ -1,12 +1,10 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
-import {
-  getAttendeeAnswersBatch,
-  getAttendeeTextAnswers,
-} from "#db/questions/attendee-answers/reads.ts";
+import { getAttendeeTextAnswers } from "#db/questions/attendee-answers/reads.ts";
 import { sql } from "#db/sql.ts";
 import { assembleCheckoutMetadata } from "#shared/payment-helpers.ts";
+import { attendeeAnswerIds } from "#test-utils/attendees/helpers.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -72,11 +70,7 @@ describeWithEnv(
 
       const attendeeId = await soleAttendeeId(listing.id);
 
-      // Verify custom question answers were saved
-      const batch = await getAttendeeAnswersBatch([attendeeId], {
-        texts: false,
-      });
-      expect(batch.get(attendeeId)).toEqual([a1.id]);
+      expect(await attendeeAnswerIds(attendeeId)).toEqual([a1.id]);
     });
 
     it("keeps submitted text sealed until the paid webhook books it", async () => {

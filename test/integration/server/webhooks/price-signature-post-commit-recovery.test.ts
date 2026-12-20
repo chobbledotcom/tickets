@@ -16,7 +16,6 @@ import { hashEmail, hashPhone } from "#db/contact-preferences.ts";
 import { modifierUsedQuantities } from "#db/modifier-usage.ts";
 import { decryptSessionTokens } from "#db/processed-payments.ts";
 import { bookedAnswersPart } from "#db/questions/attendee-answers/at-booking.ts";
-import { getAttendeeAnswersBatch } from "#db/questions/attendee-answers/reads.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
 import {
@@ -27,6 +26,7 @@ import {
 } from "#test/integration/webhook-price-signature/helpers.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { assertJson, expectIncludesAll } from "#test-utils/assertions.ts";
+import { attendeeAnswerIds } from "#test-utils/attendees/helpers.ts";
 import { readBookingTokens } from "#test-utils/contact-tokens.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -176,10 +176,7 @@ describeWithEnv("paid booking lost-result recovery", { db: true }, () => {
         const [attendee] = await getAttendeesRaw(listing.id);
         expect(attendee?.quantity).toBe(1);
         expect(attendee?.price_paid).toBe(1000);
-        const answers = await getAttendeeAnswersBatch([attendee!.id], {
-          texts: false,
-        });
-        expect(answers.get(attendee!.id)).toEqual([answer.id]);
+        expect(await attendeeAnswerIds(attendee!.id)).toEqual([answer.id]);
         const privateKey = await getTestPrivateKey();
         // The owner-key reader resolves both the chosen answer and the
         // typed answer's owner-sealed copy, in question order.
@@ -351,11 +348,7 @@ describeWithEnv("paid booking lost-result recovery", { db: true }, () => {
         expect(await modifierUsedQuantities([modifier.id])).toEqual(
           new Map([[modifier.id, 1]]),
         );
-        expect(
-          (await getAttendeeAnswersBatch([attendee!.id], { texts: false })).get(
-            attendee!.id,
-          ),
-        ).toEqual([answer.id]);
+        expect(await attendeeAnswerIds(attendee!.id)).toEqual([answer.id]);
         // The replays re-read the same persisted answers: the typed copy
         // still resolves through the owner key, unchanged.
         expect(

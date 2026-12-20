@@ -4,7 +4,6 @@ import { queryAll } from "#db/client.ts";
 import { bookedAnswersPart } from "#db/questions/attendee-answers/at-booking.ts";
 import {
   attendeeQuestionDataPart,
-  getAttendeeAnswersBatch,
   getAttendeeTextAnswers,
 } from "#db/questions/attendee-answers/reads.ts";
 import { listingQuestions } from "#db/questions/queries.ts";
@@ -15,6 +14,7 @@ import {
   createQuestion,
 } from "#test/shared/db/questions/helpers.ts";
 import { assertJson } from "#test-utils/assertions.ts";
+import { attendeeAnswerIds } from "#test-utils/attendees/helpers.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createBooking } from "#test-utils/db-helpers/attendees.ts";
@@ -61,14 +61,7 @@ describeWithEnv(
         await seedBookedAnswers("Answer Fair");
 
       const privateKey = await getTestPrivateKey();
-      const answers = await getAttendeeAnswersBatch([attendeeId], {
-        privateKey,
-        texts: true,
-      });
-      expect(answers.answerIds.get(attendeeId)).toEqual([veggie.id]);
-      expect(answers.textAnswers.get(attendeeId)?.get(allergies.id)).toBe(
-        "Peanuts",
-      );
+      expect(await attendeeAnswerIds(attendeeId)).toEqual([veggie.id]);
       expect(
         (await getAttendeeTextAnswers(attendeeId, privateKey)).get(
           allergies.id,
@@ -185,10 +178,7 @@ describeWithEnv(
         201,
       );
       const attendeeId = created.attendee.id as number;
-      const answers = await getAttendeeAnswersBatch([attendeeId], {
-        texts: false,
-      });
-      expect(answers.get(attendeeId)).toEqual([veggie.id]);
+      expect(await attendeeAnswerIds(attendeeId)).toEqual([veggie.id]);
       // The snapshot records the assign-all question too.
       const booked = await readTestPart(
         bookedAnswersPart(attendeeId, getTestPrivateKey),

@@ -1,10 +1,8 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import {
-  getAttendeeAnswersBatch,
-  getAttendeeTextAnswers,
-} from "#db/questions/attendee-answers/reads.ts";
+import { getAttendeeTextAnswers } from "#db/questions/attendee-answers/reads.ts";
 import { handleRequest } from "#routes";
+import { attendeeAnswerIds } from "#test-utils/attendees/helpers.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createListingPair } from "#test-utils/db-helpers/listing-pair.ts";
@@ -69,10 +67,6 @@ describeWithEnv(
         unitPrice: 500,
       });
 
-      // Create a question and answer via DB
-      const { getAttendeeAnswersBatch } = await import(
-        "#db/questions/attendee-answers/reads.ts"
-      );
       const {
         answers: [a],
       } = await seedQuestion({
@@ -112,11 +106,7 @@ describeWithEnv(
       );
       const attendees = await getAttendeesRaw(listing1.id);
       expect(attendees.length).toBe(1);
-      const answerMap = await getAttendeeAnswersBatch([attendees[0]!.id], {
-        texts: false,
-      });
-      const attendeeAnswers = answerMap.get(attendees[0]!.id) ?? [];
-      expect(attendeeAnswers).toEqual([a.id]);
+      expect(await attendeeAnswerIds(attendees[0]!.id)).toEqual([a.id]);
     });
 
     it("saves custom question answers for paid multi-ticket checkout", async () => {
@@ -183,10 +173,7 @@ describeWithEnv(
       // With multi-listing attendees, one attendee is linked to both listings.
       // Answers are stored on the shared attendee ID.
       const attendeeId = await expectSharedAttendee(listing1.id, listing2.id);
-      const batch = await getAttendeeAnswersBatch([attendeeId], {
-        texts: false,
-      });
-      expect(batch.get(attendeeId)).toEqual([a1.id]);
+      expect(await attendeeAnswerIds(attendeeId)).toEqual([a1.id]);
     });
 
     it("saves free-text answers for a multi-listing checkout shared across listings", async () => {
