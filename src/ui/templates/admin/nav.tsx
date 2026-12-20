@@ -9,6 +9,7 @@
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { adminNavigation } from "#shared/admin-pages.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import type { NavActive } from "#shared/admin-surface/faces.ts";
 import {
   getReadOnlyCutoffIso,
@@ -68,16 +69,21 @@ const renderReadOnlyBanner = (
 interface AdminNavProps {
   active: NavActive;
   session: AdminSession;
+  surface?: AdminSurfaceContext | undefined;
 }
 
 /**
  * The admin navigation derives the menu from the route that the page names.
  */
-export const AdminNav = ({ active, session }: AdminNavProps): JSX.Element => {
+export const AdminNav = ({
+  active,
+  session,
+  surface,
+}: AdminNavProps): JSX.Element => {
+  const ctx = surface ?? adminSurfaceContext(session.adminLevel);
   // Flag this render as an admin page so the Layout emits the admin footer
   // (Chobble link, optional debug menu, and the logout button).
-  markAdminFooter(session.adminLevel);
-  const ctx = adminSurfaceContext(session.adminLevel);
+  markAdminFooter(ctx);
   const { levels, root } = adminNavigation(active, ctx, t);
   return (
     <>
@@ -109,7 +115,8 @@ export const AdminNav = ({ active, session }: AdminNavProps): JSX.Element => {
 export const StaffAdminNav = ({
   active,
   session,
+  surface,
 }: AdminNavProps): JSX.Element | null =>
   session.adminLevel === "agent" ? null : (
-    <AdminNav active={active} session={session} />
+    <AdminNav active={active} session={session} surface={surface} />
   );

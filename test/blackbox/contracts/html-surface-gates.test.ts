@@ -33,7 +33,7 @@ import {
 
 describeWithEnv(
   "blackbox > HTML surface and cross-feature gates",
-  { db: true },
+  { db: true, storage: "local" },
   () => {
     it("hides the Actions tab on stock items and locations from managers", async () => {
       const { api, app } = await openShop();
@@ -219,6 +219,17 @@ describeWithEnv(
         await fake.close();
       }
 
+      // Configure email notifications so Email Settings renders Send Test Email when writable.
+      await app.submit(
+        "/admin/settings/emails",
+        {
+          emailApiKey: "re_test_surface",
+          emailFromAddress: "tickets@example.com",
+          emailProvider: "resend",
+        },
+        "/admin/settings/email",
+      );
+
       // Manager on dashboard sees the upcoming holiday name without a 403 link.
       const manager = createApp(inProcess, await createTestManagerSession());
       const managerHome = await manager.get("/admin/");
@@ -228,9 +239,13 @@ describeWithEnv(
         `href="/admin/holidays/${holidayId}"`,
       );
 
-      // Writable Payment Settings has the Test Connection button; read-only mode hides it.
-      expect((await app.get("/admin/settings/payment")).html).toContain(
-        'id="stripe-test-btn"',
+      // Writable Payment and Email Settings offer save/action POST forms and Test Connection.
+      const writablePayment = await app.get("/admin/settings/payment");
+      expect(writablePayment.html).toContain('id="stripe-test-btn"');
+      expect(writablePayment.html).toContain('action="/admin/settings/stripe"');
+      const writableEmails = await app.get("/admin/settings/emails");
+      expect(writableEmails.html).toContain(
+        'action="/admin/settings/email/test"',
       );
 
       const { cookie: editorCookie } = await createTestEditorSession();
@@ -238,9 +253,36 @@ describeWithEnv(
 
       {
         using _ro = withEnv(READ_ONLY_ENV);
-        expect((await app.get("/admin/settings/payment")).html).not.toContain(
-          'id="stripe-test-btn"',
+        // Payment Settings retains readable settings in disabled fieldsets with zero blocked POST forms.
+        const roPayment = await app.get("/admin/settings/payment");
+        expect(roPayment.status).toBe(200);
+        expect(roPayment.html).not.toContain('id="stripe-test-btn"');
+        expect(roPayment.html).not.toContain('action="/admin/settings/stripe"');
+        expect(roPayment.html).not.toContain(
+          'action="/admin/settings/payment-provider"',
         );
+        expect(roPayment.html).not.toContain("Update Stripe credentials");
+        expect(roPayment.html).toContain(
+          '<fieldset class="admin-form-section" disabled>',
+        );
+        expect(roPayment.html).toContain("Stripe");
+
+        // Email Settings omits Send Test Email and keeps readable values disabled with no POST form.
+        const roEmails = await app.get("/admin/settings/emails");
+        expect(roEmails.status).toBe(200);
+        expect(roEmails.html).not.toContain('action="/admin/settings/email"');
+        expect(roEmails.html).not.toContain(
+          'action="/admin/settings/email/test"',
+        );
+        expect(roEmails.html).toContain("tickets@example.com");
+        expect(roEmails.html).toContain(
+          '<fieldset class="admin-form-section" disabled>',
+        );
+
+        // Read-only-safe POST forms (backup creation) stay open in ordinary read-only mode.
+        const roBackup = await app.get("/admin/backup");
+        expect(roBackup.status).toBe(200);
+        expect(roBackup.html).toContain('action="/admin/backup/create"');
 
         // Editor on /admin/listings links to /admin/listing/:id (not /edit) and opening it returns 200.
         const editorList = await editor.get("/admin/listings");
@@ -336,6 +378,12 @@ describeWithEnv(
         const checkinPage = await app.get(`/checkin/${attendee.ticket_token}`);
         expect(checkinPage.status).toBe(200);
         expect(checkinPage.html).not.toContain("bulk-checkin");
+        // Backup creation POST stays open in read-only mode but disappears in update mode.
+        const updatingBackup = await app.get("/admin/backup");
+        expect(updatingBackup.status).toBe(200);
+        expect(updatingBackup.html).not.toContain(
+          'action="/admin/backup/create"',
+        );
       }
     });
   },

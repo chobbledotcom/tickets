@@ -202,5 +202,8 @@ export const loadGroupEditPanel = async (
 };
 
 /** Build the Images tab: current linked images plus upload/existing selection. */
-export const loadGroupImagesPanel = (group: Group): Promise<JSX.Element> =>
-  loadItemImagesPanel("group", group.id, `/admin/groups/${group.id}`);
+export const loadGroupImagesPanel = (
+  group: Group,
+  { surface }: PageCtx,
+): Promise<JSX.Element> =>
+  loadItemImagesPanel("group", group.id, `/admin/groups/${group.id}`, surface);

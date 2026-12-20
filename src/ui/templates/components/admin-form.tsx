@@ -1,6 +1,8 @@
 // effects: pure
-import type { Child } from "#jsx/jsx-runtime.ts";
+import { type Child, SafeHtml } from "#jsx/jsx-runtime.ts";
+import { readOnlyBlock } from "#routes/app/read-only.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
+import { isReadOnly, isUpdateInProgress } from "#shared/read-only-mode.ts";
 import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
 
@@ -13,6 +15,16 @@ type LayoutProps = AdminFormLayout & {
   children?: Child;
   class?: string | undefined;
 };
+
+const resolvedClass = (
+  layout: AdminFormLayout["layout"],
+  className: string | undefined,
+): string | undefined =>
+  layout === "inline"
+    ? className
+      ? `${className} inline`
+      : "inline"
+    : className;
 
 const formProps = <P extends LayoutProps>({
   legend,
@@ -27,25 +39,53 @@ const formProps = <P extends LayoutProps>({
     ) : (
       <AdminFieldset legend={legend}>{children}</AdminFieldset>
     ),
-  class:
-    layout === "inline"
-      ? props.class
-        ? `${props.class} inline`
-        : "inline"
-      : props.class,
+  class: resolvedClass(layout, props.class),
 });
 
-const withAdminLayout =
-  <P extends LayoutProps>(
+const isPostBlocked = (action: string): boolean =>
+  isReadOnly() &&
+  readOnlyBlock(
+    new URL(action, "http://localhost").pathname,
+    "POST",
+    isUpdateInProgress(),
+  ) !== null;
+
+/** Render a blocked POST form without a form tag or submit button. Action-only
+ *  forms disappear, while forms with fields keep readable values disabled. */
+const renderBlockedForm = ({
+  children,
+  class: className,
+  id,
+  layout,
+  legend,
+}: LayoutProps & { id?: string | undefined }): JSX.Element => {
+  if (children === undefined) return new SafeHtml("");
+  return (
+    <div class={resolvedClass(layout, className)} id={id}>
+      {legend === undefined ? (
+        <fieldset disabled>{children}</fieldset>
+      ) : (
+        <AdminFieldset disabled legend={legend}>
+          {children}
+        </AdminFieldset>
+      )}
+    </div>
+  );
+};
+
+const withAdminPostLayout =
+  <P extends LayoutProps & { action: string; id?: string | undefined }>(
     render: (props: ReturnType<typeof formProps<P>>) => JSX.Element,
   ) =>
   (props: P): JSX.Element =>
-    render(formProps(props));
+    isPostBlocked(props.action)
+      ? renderBlockedForm(props)
+      : render(formProps(props));
 
-export const AdminPostForm = withAdminLayout<
+export const AdminPostForm = withAdminPostLayout<
   Parameters<typeof CsrfForm>[0] & AdminFormLayout
 >(CsrfForm);
-export const AdminSaveForm = withAdminLayout<
+export const AdminSaveForm = withAdminPostLayout<
   Parameters<typeof SaveForm>[0] & AdminFormLayout
 >(SaveForm);
 

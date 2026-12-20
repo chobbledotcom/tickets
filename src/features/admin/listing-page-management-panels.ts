@@ -59,6 +59,7 @@ export const loadListingEditPanel = async (
     selectedCategoryIds: selectedCategoryIds ?? ctxData.selectedCategoryIds,
     selectedGroupIds: selectedGroupIds ?? ctxData.selectedGroupIds,
     session: ctx.session,
+    surface: ctx.surface,
   });
 };
 

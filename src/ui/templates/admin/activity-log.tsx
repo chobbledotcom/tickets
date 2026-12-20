@@ -7,21 +7,17 @@ import { t } from "#i18n";
 import type { Child, SafeHtml } from "#jsx/jsx-runtime.ts";
 import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import {
-  adminDestinationAllowed,
-  adminPattern,
-} from "#shared/admin-surface.ts";
-import {
   type AttendeeLinkRefs,
   attendeeAdminHref,
 } from "#shared/attendee-links.ts";
 import { formatRecordDate } from "#shared/date-labels.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
 import { ErrorCode, errorCodeLabel } from "#shared/logger.ts";
-import { adminSurfaceContext } from "#shared/site-features.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { Panel } from "#templates/components/dashboard.tsx";
+import { SurfaceLink } from "#templates/components/surface-link.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import type { AdminSession } from "#types";
@@ -31,7 +27,7 @@ import type { AdminSession } from "#types";
 const activityLogPage =
   (title: string) =>
   (session: AdminSession) =>
-  (body: Child): string =>
+  (body: (surface: AdminSurfaceContext) => Child): string =>
     renderAdminPageSpec({
       body,
       guide: "activity-log",
@@ -51,20 +47,17 @@ const SquareSignatureHint = ({
   surface,
 }: {
   surface: AdminSurfaceContext;
-}): SafeHtml => {
-  const label = t("admin.log.square_signature_hint");
-  return (
-    <>
-      {adminDestinationAllowed("settingsPayment", surface) ? (
-        <a href={`${adminPattern("settingsPayment")}#settings-square-webhook`}>
-          {label}
-        </a>
-      ) : (
-        label
-      )}{" "}
-    </>
-  );
-};
+}): SafeHtml => (
+  <>
+    <SurfaceLink
+      fragment="settings-square-webhook"
+      route="settingsPayment"
+      surface={surface}
+    >
+      {t("admin.log.square_signature_hint")}
+    </SurfaceLink>{" "}
+  </>
+);
 
 /**
  * Display names for the global log's optional Attendee and Listing columns:
@@ -252,13 +245,9 @@ export const adminGlobalActivityLogPage = (
   session: AdminSession,
   refs: ActivityLogRefs,
 ): string =>
-  activityLogPage(t("admin.log.heading"))(session)(
+  activityLogPage(t("admin.log.heading"))(session)((surface) => (
     <>
-      <ActivityLogTable
-        entries={entries}
-        refs={refs}
-        surface={adminSurfaceContext(session.adminLevel)}
-      />
+      <ActivityLogTable entries={entries} refs={refs} surface={surface} />
       {truncated && <p>{t("admin.log.recent_entries")}</p>}
-    </>,
-  );
+    </>
+  ));

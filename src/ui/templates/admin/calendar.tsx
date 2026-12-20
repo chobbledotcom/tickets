@@ -18,7 +18,6 @@ import {
   agentFilterOptions,
   agentFilterParam,
 } from "#shared/logistics-filter.ts";
-import { adminSurfaceContext } from "#shared/site-features.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import {
   AvailabilityChecker,
@@ -124,10 +123,8 @@ export const adminCalendarPage = (
         })
       : [];
 
-  const surface = adminSurfaceContext(session.adminLevel);
-
   return renderAdminPageSpec({
-    body: (
+    body: (surface) => (
       <article id="attendees">
         <DatePicker
           ariaLabel="Select a date"
