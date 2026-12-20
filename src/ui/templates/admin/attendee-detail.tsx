@@ -11,6 +11,7 @@
  */
 
 import type { BookedAnswer } from "#db/question-types.ts";
+import type { BookingStock } from "#db/stock/booking-stock.ts";
 import { compact, groupToMap, sumOf } from "#fp";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
@@ -98,7 +99,7 @@ export const StockBookingSection = ({
   attendeeId,
   children,
 }: {
-  booking: BookingPeriod & { listingName: string; quantity: number };
+  booking: BookingPeriod & Pick<BookingStock, "listingName" | "quantity">;
   bookingId: number;
   attendeeId?: number;
   children: JSX.Element;
