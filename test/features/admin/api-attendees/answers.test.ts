@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { queryAll } from "#db/client.ts";
-import { getBookedAnswers } from "#db/questions/attendee-answers/at-booking.ts";
+import { bookedAnswersPart } from "#db/questions/attendee-answers/at-booking.ts";
 import {
   attendeeQuestionDataPart,
   getAttendeeAnswersBatch,
@@ -109,7 +109,9 @@ describeWithEnv(
       expect(text.free_text_index).not.toBeNull();
 
       // Decrypted, every answer the booking wrote reads back unchanged.
-      const booked = await getBookedAnswers(attendeeId, getTestPrivateKey);
+      const booked = await readTestPart(
+        bookedAnswersPart(attendeeId, getTestPrivateKey),
+      );
       expect(booked).toHaveLength(2);
       const mealRow = booked.find((row) => row.questionId === meal.id)!;
       expect(mealRow.answer).toBe("Veggie");
@@ -142,7 +144,9 @@ describeWithEnv(
       );
       for (const row of rows) expect(row.answer_id).toBeNull();
 
-      const booked = await getBookedAnswers(attendeeId, getTestPrivateKey);
+      const booked = await readTestPart(
+        bookedAnswersPart(attendeeId, getTestPrivateKey),
+      );
       expect(booked).toHaveLength(2);
       for (const row of booked) {
         expect(row.answer).toBeNull();
@@ -186,7 +190,9 @@ describeWithEnv(
       });
       expect(answers.get(attendeeId)).toEqual([veggie.id]);
       // The snapshot records the assign-all question too.
-      const booked = await getBookedAnswers(attendeeId, getTestPrivateKey);
+      const booked = await readTestPart(
+        bookedAnswersPart(attendeeId, getTestPrivateKey),
+      );
       expect(booked).toHaveLength(1);
       expect(booked[0]!.answer).toBe("Veggie");
     });

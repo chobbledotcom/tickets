@@ -7,6 +7,8 @@
 
 import type { AttendeeStatus } from "#db/attendee-statuses.ts";
 import { balanceStateOf } from "#db/attendees/balance.ts";
+import { readPage } from "#db/fill-together.ts";
+import { packagePathsPart } from "#db/groups.ts";
 import type { SystemNote } from "#db/notes/types.ts";
 import {
   loadPaymentMoveSnapshot,
@@ -21,8 +23,10 @@ import {
   type CustomerMoneyRecord,
   loadAttendeeLedger,
 } from "#routes/admin/attendee-ledger-panel.ts";
-import { loadLogisticsPanel } from "#routes/admin/attendee-logistics-tab.ts";
+import { loadAttendeeLogistics } from "#routes/admin/attendee-logistics-tab.ts";
 import {
+  attendeeBannerPart,
+  type CustomerRecord,
   loadAttendeeBannerData,
   loadAttendeeOverview,
   loadAttendeeRecord,
@@ -31,11 +35,9 @@ import {
   buildEditFormFromAttendee,
   buildTemplateData,
   getRenderListings,
-  type LoadedAttendee,
   loadAttendeeActivity,
-  loadPackagePaths,
 } from "#routes/admin/attendee-page-data.ts";
-import { loadQuestionsForExisting } from "#routes/admin/attendee-questions.ts";
+import { questionsForExistingPart } from "#routes/admin/attendee-questions.ts";
 import type { AttendeePageWarnings } from "#routes/admin/attendee-warnings.ts";
 import { loadMergePanel } from "#routes/admin/attendees-merge.ts";
 import {
@@ -50,15 +52,17 @@ import {
   type PageCtx,
   panelWithBanner,
 } from "#routes/admin/entity-pages.ts";
-import { panelTab, writeFormTab } from "#routes/admin/entity-write-tab.ts";
+import { panelTab } from "#routes/admin/entity-write-tab.ts";
 import { refundReferenceProblemMessage } from "#routes/admin/refunds/readiness-problem.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminRecordPath } from "#shared/admin-surface.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
+import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { AttendeeFormPanel } from "#templates/admin/attendee-form.tsx";
 import { AttendeeLedgerPanel } from "#templates/admin/attendee-ledger-panel.tsx";
+import { AttendeeLogisticsPanel } from "#templates/admin/attendee-logistics-tab.tsx";
 import { AttendeeOverviewRecordSheet } from "#templates/admin/attendee-overview.tsx";
 import {
   attendeeBanner,
@@ -229,25 +233,35 @@ const ATTENDEE_ACTIONS: readonly ActionDef<AttendeePageEntity>[] = [
 /** Build the Edit tab's form panel from the stored attendee. The POST
  * failure path bypasses this and re-renders the submitted values instead
  * (attendee-form-routes.ts). */
-const loadEditPanel = async (
-  entity: LoadedAttendee,
-  ctx: PageCtx,
-): Promise<JSX.Element> => {
+const loadEditPanel = async (entity: CustomerRecord, ctx: PageCtx) => {
   const { attendee, existing } = entity;
-  const renderListings = await getRenderListings(existing);
+  const key = await requireRequestPrivateKey();
+  const [renderListings, { header, paths, selection }] = await Promise.all([
+    getRenderListings(existing),
+    readPage({
+      header: attendeeBannerPart(entity, key),
+      paths: packagePathsPart(),
+      selection: questionsForExistingPart(attendee.id, existing, key),
+    }),
+  ]);
   const { parsed, hasMixedTimings } = buildEditFormFromAttendee(
     attendee,
     existing,
     renderListings,
-    await loadPackagePaths(),
+    paths,
   );
-  const questionData = await loadQuestionsForExisting(attendee.id, existing);
-  const data = await buildTemplateData("edit", parsed, attendee, {
-    ...questionData,
-    hasMixedTimings,
-    returnUrl: ctx.query.get("return_url") ?? "",
-  });
-  return AttendeeFormPanel({ data });
+  const { assigned, ...questions } = selection;
+  const details = await buildTemplateData(
+    paths,
+    parsed,
+    { assigned, attendee },
+    {
+      ...questions,
+      hasMixedTimings,
+      returnUrl: ctx.query.get("return_url") ?? "",
+    },
+  );
+  return { banner: header.banner, details };
 };
 
 type CustomerPanel = {
@@ -270,10 +284,26 @@ const bannerFor = (
     ...banner,
   });
 
-const loadOverview = panelWithBanner({
-  banner: bannerFor,
-  load: loadAttendeeOverview,
-  render: (entity, ctx, { details }) => {
+const customerPanel = <Details>(
+  load: (
+    entity: AttendeePageEntity,
+    ctx: PageCtx,
+  ) => Promise<CustomerPanel & { details: Details }>,
+  render: (
+    details: Details,
+    entity: AttendeePageEntity,
+    ctx: PageCtx,
+  ) => JSX.Element,
+) =>
+  panelWithBanner({
+    banner: bannerFor,
+    load,
+    render: (entity, ctx, { details }) => render(details, entity, ctx),
+  });
+
+const loadOverview = customerPanel(
+  loadAttendeeOverview,
+  (details, entity, ctx) => {
     const { attendee, existing, bookedListings, invoices, paymentReferences } =
       entity;
     return AttendeeOverviewRecordSheet({
@@ -291,7 +321,7 @@ const loadOverview = panelWithBanner({
       }),
     });
   },
-});
+);
 
 /** The tabbed attendee page. */
 export const attendeePage: EntityPage<AttendeePageEntity> = defineEntityPage({
@@ -304,12 +334,22 @@ export const attendeePage: EntityPage<AttendeePageEntity> = defineEntityPage({
   ),
   tabs: [
     overviewTab(loadOverview),
-    writeFormTab<AttendeePageEntity>("edit", "entity.tab.edit", loadEditPanel),
-    writeFormTab<AttendeePageEntity>(
-      "logistics",
-      "entity.tab.logistics",
-      loadLogisticsPanel,
-    ),
+    {
+      intent: "write-form",
+      labelKey: "entity.tab.edit",
+      loadPanel: customerPanel(loadEditPanel, (data) =>
+        AttendeeFormPanel({ data }),
+      ),
+      slug: "edit",
+    },
+    {
+      intent: "write-form",
+      labelKey: "entity.tab.logistics",
+      loadPanel: customerPanel(loadAttendeeLogistics, (data) =>
+        AttendeeLogisticsPanel({ data }),
+      ),
+      slug: "logistics",
+    },
     panelTab<AttendeePageEntity>(
       "stock",
       "entity.tab.stock",
@@ -322,11 +362,7 @@ export const attendeePage: EntityPage<AttendeePageEntity> = defineEntityPage({
     ),
     {
       labelKey: "entity.tab.ledger",
-      loadPanel: panelWithBanner({
-        banner: bannerFor,
-        load: loadAttendeeLedger,
-        render: (_entity, _ctx, { details }) => AttendeeLedgerPanel(details),
-      }),
+      loadPanel: customerPanel(loadAttendeeLedger, AttendeeLedgerPanel),
       slug: "ledger",
       visible: (_entity, session) => isOwnerRole(session.adminLevel),
     },

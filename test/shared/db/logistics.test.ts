@@ -4,8 +4,8 @@ import { getDb, queryAll } from "#db/client.ts";
 import {
   bookingAssignmentKey,
   clearLogisticsAgentReferences,
-  getLogisticsAssignments,
   getLogisticsAssignmentsForAttendees,
+  logisticsAssignmentsPart,
   setLogisticsAssignments,
 } from "#db/logistics.ts";
 import { logisticsAgents } from "#db/logistics-agents.ts";
@@ -23,6 +23,7 @@ import {
   insertSecondBookingRow,
   logisticsAgentAssignment,
 } from "#test-utils/logistics.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 const D1 = "2026-06-16";
 const D2 = "2026-06-17";
@@ -89,7 +90,7 @@ describeWithEnv("db logistics assignments", { db: true }, () => {
     const { assignment, attendeeId, listingId } =
       await setupDropoffAndCollection(true);
 
-    const got = await getLogisticsAssignments(attendeeId);
+    const got = await readTestPart(logisticsAssignmentsPart(attendeeId));
     expect(got.get(listingId)).toEqual(assignment);
   });
 
@@ -286,7 +287,7 @@ describeWithEnv("db logistics assignments", { db: true }, () => {
 
     await clearLogisticsAgentReferences(drop.id);
 
-    const got = await getLogisticsAssignments(attendeeId);
+    const got = await readTestPart(logisticsAssignmentsPart(attendeeId));
     // Drop reference cleared, the (different) end agent and times are untouched.
     expect(got.get(listingId)).toEqual({ ...assignment, startAgentId: null });
   });
@@ -298,13 +299,15 @@ describeWithEnv("db logistics assignments", { db: true }, () => {
     await clearLogisticsAgentReferences(first.coll.id);
 
     // The end reference is cleared; the start agent and times survive.
-    const got = await getLogisticsAssignments(first.attendeeId);
+    const got = await readTestPart(logisticsAssignmentsPart(first.attendeeId));
     expect(got.get(first.listingId)).toEqual({
       ...first.assignment,
       endAgentId: null,
     });
     // Another booking's references to DIFFERENT agents are untouched.
-    const other = await getLogisticsAssignments(second.attendeeId);
+    const other = await readTestPart(
+      logisticsAssignmentsPart(second.attendeeId),
+    );
     expect(other.get(second.listingId)).toEqual(second.assignment);
   });
 });

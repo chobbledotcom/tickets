@@ -3,8 +3,8 @@ import { it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { execute, queryAll } from "#db/client.ts";
 import {
+  bookedAnswersPart,
   bookedAnswersTail,
-  getBookedAnswers,
 } from "#db/questions/attendee-answers/at-booking.ts";
 import {
   type AttendeeAnswerSet,
@@ -27,6 +27,7 @@ import { readStoredLineAnswers } from "#test-utils/db-helpers/line-answers.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { seedListingLevelQuestion } from "#test-utils/db-helpers/question-seeds.ts";
 import { testLineAnswer } from "#test-utils/factories-questions.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import type { Attendee } from "#types";
 
 const storedRows = (attendeeId: number) =>
@@ -264,9 +265,9 @@ describeWithEnv("db > attendee answers > line answers", { db: true }, () => {
     expect(original?.free_text).toBe(original?.encrypted_text);
     expect(original?.free_text_index).toBe(original?.text_index);
     expect(
-      (await getBookedAnswers(attendee.id, getTestPrivateKey)).map(
-        ({ questionId }) => questionId,
-      ),
+      (
+        await readTestPart(bookedAnswersPart(attendee.id, getTestPrivateKey))
+      ).map(({ questionId }) => questionId),
     ).toEqual([note.id]);
   });
 });

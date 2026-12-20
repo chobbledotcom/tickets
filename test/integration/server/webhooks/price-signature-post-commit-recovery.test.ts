@@ -15,7 +15,7 @@ import { execute, queryOne } from "#db/client.ts";
 import { hashEmail, hashPhone } from "#db/contact-preferences.ts";
 import { modifierUsedQuantities } from "#db/modifier-usage.ts";
 import { decryptSessionTokens } from "#db/processed-payments.ts";
-import { getBookedAnswers } from "#db/questions/attendee-answers/at-booking.ts";
+import { bookedAnswersPart } from "#db/questions/attendee-answers/at-booking.ts";
 import { getAttendeeAnswersBatch } from "#db/questions/attendee-answers/reads.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
@@ -44,6 +44,7 @@ import {
   getProcessedPayment,
   taggedPaymentReference,
 } from "#test-utils/processed-payments.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { mockRequest } from "#test-utils/request.ts";
 import { stubRetrieveCheckoutSession } from "#test-utils/webhooks/stripe.ts";
 
@@ -182,7 +183,9 @@ describeWithEnv("paid booking lost-result recovery", { db: true }, () => {
         const privateKey = await getTestPrivateKey();
         // The owner-key reader resolves both the chosen answer and the
         // typed answer's owner-sealed copy, in question order.
-        const booked = await getBookedAnswers(attendee!.id, getTestPrivateKey);
+        const booked = await readTestPart(
+          bookedAnswersPart(attendee!.id, getTestPrivateKey),
+        );
         expect(booked).toEqual([
           {
             answer: "Recovered",
@@ -355,9 +358,11 @@ describeWithEnv("paid booking lost-result recovery", { db: true }, () => {
         ).toEqual([answer.id]);
         // The replays re-read the same persisted answers: the typed copy
         // still resolves through the owner key, unchanged.
-        expect(await getBookedAnswers(attendee!.id, getTestPrivateKey)).toEqual(
-          booked,
-        );
+        expect(
+          await readTestPart(
+            bookedAnswersPart(attendee!.id, getTestPrivateKey),
+          ),
+        ).toEqual(booked);
         const finalMessages = (await getAllActivityLog()).map(
           ({ message }) => message,
         );

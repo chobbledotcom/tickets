@@ -97,7 +97,7 @@ export const loadAttendeeOverview = async (record: CustomerRecord) => {
   ]);
   const { activity, atBooking, contacts, details } = await readPage({
     activity: attendeeActivityPart(attendee.id, ATTENDEE_LOG_PREVIEW),
-    atBooking: bookedAnswersPart(attendee.id, key),
+    atBooking: bookedAnswersPart(attendee.id, () => Promise.resolve(key)),
     contacts: contactPreferencesPart(presentContactHashes(hashes)),
     details: attendeeBannerPart(record, key),
   });

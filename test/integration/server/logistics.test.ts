@@ -2,7 +2,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
-import { getLogisticsAssignments } from "#db/logistics.ts";
+import { logisticsAssignmentsPart } from "#db/logistics.ts";
 import { logisticsAgents } from "#db/logistics-agents.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
@@ -20,6 +20,7 @@ import { createAgentAssignedToFirstUser } from "#test-utils/db-helpers/logistics
 import { createLogisticsAgent } from "#test-utils/db-helpers/logistics-agents.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { withExpectedError } from "#test-utils/mocks.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import {
   adminFormPost,
   adminGet,
@@ -241,7 +242,7 @@ describeWithEnv("server (admin logistics)", { db: true }, () => {
         confirmIdentifier: "Assigned Van",
       });
 
-      const got = await getLogisticsAssignments(attendeeId);
+      const got = await readTestPart(logisticsAssignmentsPart(attendeeId));
       expect(got.get(listingId)).toEqual({
         endAgentId: null,
         endTime: "",

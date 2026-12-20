@@ -7,24 +7,24 @@
  */
 
 import { getAttendeeActivityLog } from "#db/activity-log.ts";
-import { attendeeStatuses } from "#db/attendee-statuses.ts";
+import { attendeeStatusesPart } from "#db/attendee-statuses.ts";
 import {
-  answeredListingIds,
+  answeredListingsPart,
   type ExistingLine,
   existingListingIds,
 } from "#db/attendees/atomic-update.ts";
-import { getAttendeeOrderSummary } from "#db/attendees/balance.ts";
+import { orderMoneyPart } from "#db/attendees/balance.ts";
 import {
   type AttendeeCoreBundle,
   attendeeCorePart,
 } from "#db/attendees/page-read.ts";
-import { readPart } from "#db/fill-together.ts";
-import { packageMemberMaps } from "#db/groups/statements.ts";
 import {
-  getGroupPackagePricesByGroupIds,
-  groups,
-  readGroupMembersWith,
-} from "#db/groups.ts";
+  combinePageParts,
+  knownPart,
+  readPage,
+  readPart,
+} from "#db/fill-together.ts";
+import { packagePathsPart } from "#db/groups.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import {
   getAllListings,
@@ -34,21 +34,22 @@ import type { RefundPaymentReferenceSet } from "#db/payment-references.ts";
 import type { BookedAnswer, QuestionWithAnswers } from "#db/question-types.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { byId, fieldById, filter, requiredMapValue } from "#fp";
-import { loadEditLineAnswerFields } from "#routes/admin/attendee-form-answers.ts";
+import { editLineAnswerFieldsPart } from "#routes/admin/attendee-form-answers.ts";
 import { resolveSharedDates } from "#routes/admin/attendee-form-dates.ts";
 import type {
   AttendeeFormLine,
   ParsedAttendeeForm,
 } from "#routes/admin/attendee-form-model.ts";
 import { attendeeBalanceNotice } from "#routes/admin/attendee-form-validation.ts";
-import { buildAttendeeLogisticsData } from "#routes/admin/attendee-logistics.ts";
-import { computeWarnings } from "#routes/admin/booking-warnings.ts";
+import { attendeeLogisticsPart } from "#routes/admin/attendee-logistics.ts";
+import type { EditQuestions } from "#routes/admin/attendee-questions.ts";
+import { bookingWarningsPart } from "#routes/admin/booking-warnings.ts";
 import { refundWorkRemains } from "#routes/admin/refunds/candidates.ts";
 import { BLANK_CONTACT_INFO, pickContactInfo } from "#shared/contact-info.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { groupToNestedMap } from "#shared/nested-map.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import { buildTaxSavePlan } from "#shared/tax/save.ts";
+import { taxSavePlanPart } from "#shared/tax/save.ts";
 import type { AttendeeFormTemplateData } from "#templates/admin/attendee-form/types.ts";
 import type { Attendee, ListingWithCount } from "#types";
 
@@ -125,30 +126,8 @@ export type PackagePath = {
   memberPrices: Map<number, number>;
 };
 
-/** Every (package, member) path the editor offers blank lines for, in group
- * order. Members are the package's CURRENT listings. A package with no
- * members offers nothing. */
-export const loadPackagePaths = async (): Promise<PackagePath[]> => {
-  const packages = (await groups.getAll()).filter((group) => group.isPackage);
-  const { members: membersByGroupId, more: priceRowsByGroupId } =
-    await readGroupMembersWith(
-      packages,
-      getGroupPackagePricesByGroupIds,
-      false,
-    );
-  return packages.map((group) => ({
-    groupId: group.id,
-    // The members loader seeds every requested group id, so that lookup
-    // always hits. The price loader returns only groups with membership
-    // rows, so a memberless package prices from an empty row set.
-    memberListingIds: requiredMapValue(membersByGroupId, group.id).map(
-      (listing) => listing.id,
-    ),
-    memberPrices: packageMemberMaps(priceRowsByGroupId.get(group.id) ?? [])
-      .prices,
-    packageName: group.name,
-  }));
-};
+export const loadPackagePaths = (): Promise<PackagePath[]> =>
+  readPart(packagePathsPart());
 
 /** The packages each listing can book through, with each path's price
  * override. The parser validates a blank line's chosen path against this map
@@ -344,63 +323,17 @@ interface BuildTemplateDataOpts {
   selectedTextAnswers?: Map<number, string> | undefined;
 }
 
-/** Load the package and parent names used to explain each booking path. */
-const loadPathNames = async (
-  lines: AttendeeFormLine[],
-): Promise<
-  Pick<AttendeeFormTemplateData, "packageNamesById" | "parentNamesById">
-> => {
-  // Path labels: package names for "via <package>", and parent names for
-  // "add-on under <parent>". A row tagged with a since-deleted package falls
-  // back to its id in the template.
-  const parentIds = new Set(
+type StoredForm = { attendee: Attendee; assigned: EditQuestions["assigned"] };
+
+/** An inactive parent can be absent from the form but present in the catalogue. */
+const parentNames = async (lines: AttendeeFormLine[]) => {
+  const ids = new Set(
     lines.map((line) => line.parentListingId).filter((id) => id > 0),
   );
-  const [packagePaths, parentListings] = await Promise.all([
-    loadPackagePaths(),
-    parentIds.size === 0 ? Promise.resolve([]) : getAllListings(),
-  ]);
-  const packageNamesById = new Map(
-    packagePaths.map((path) => [path.groupId, path.packageName]),
-  );
-  /* jscpd:ignore-start -- standard id-to-name map lookup */
-  const parentNamesById = new Map(
-    parentListings
-      .filter((listing) => parentIds.has(listing.id))
-      .map((listing) => [listing.id, listing.name] as const),
-  );
-  /* jscpd:ignore-end */
-  return { packageNamesById, parentNamesById };
+  if (!ids.size) return new Map<number, string>();
+  const listings = await getAllListings();
+  return fieldById("name")(listings.filter((listing) => ids.has(listing.id)));
 };
-
-/** Load the independent form data in parallel. */
-const loadTemplateParts = async (
-  parsed: ParsedAttendeeForm,
-  attendee: Attendee | null,
-) => {
-  // The order totals come from the saved booking (edit only). Create has none.
-  const summary = attendee
-    ? getAttendeeOrderSummary(attendee.id)
-    : Promise.resolve(null);
-  const [statuses, orderSummary, warnings, logistics, pathNames] =
-    await Promise.all([
-      attendeeStatuses.getAll(),
-      summary,
-      computeWarnings(parsed, attendee?.id),
-      buildAttendeeLogisticsData(parsed.lines, attendee),
-      loadPathNames(parsed.lines),
-    ]);
-  return { logistics, orderSummary, pathNames, statuses, warnings };
-};
-
-type TemplateParts = Awaited<ReturnType<typeof loadTemplateParts>>;
-
-interface TemplateDataInput {
-  attendee: Attendee | null;
-  mode: "create" | "edit";
-  opts: BuildTemplateDataOpts;
-  parsed: ParsedAttendeeForm;
-}
 
 const templateOptions = (opts: BuildTemplateDataOpts) => ({
   atBooking: opts.atBooking ?? [],
@@ -416,23 +349,68 @@ const templateOptions = (opts: BuildTemplateDataOpts) => ({
   selectedTextAnswers: opts.selectedTextAnswers ?? new Map(),
 });
 
-/** Assemble the form view model from already-loaded data. */
-const assembleTemplateData = (
-  input: TemplateDataInput,
-  parts: TemplateParts,
-): AttendeeFormTemplateData => {
-  const { attendee, mode, opts, parsed } = input;
-  const { logistics, orderSummary, pathNames, statuses, warnings } = parts;
+/** Only saved lines can have answers. The tax and answer guards require
+ * the primary for the whole batch. */
+const storedFormPart = (
+  { attendee, assigned }: StoredForm,
+  parsed: ParsedAttendeeForm,
+  opts: BuildTemplateDataOpts,
+) => {
+  const rows = parsed.lines.flatMap(({ existingBooking }) =>
+    existingBooking === null ? [] : [existingBooking],
+  );
+  return combinePageParts(
+    {
+      answered: answeredListingsPart(attendee.id, rows),
+      fields: editLineAnswerFieldsPart(
+        attendee.id,
+        rows,
+        assigned,
+        opts.lineAnswerInput,
+      ),
+      money: orderMoneyPart(attendee.id),
+      tax: taxSavePlanPart(attendee.id),
+    },
+    ({ answered, fields, money, tax }) => ({
+      ...money,
+      holdsLineAnswers: answered.length > 0,
+      lineAnswerFields: fields,
+      remainingBalance: attendee.remaining_balance,
+      taxPreview: tax.preview,
+    }),
+  );
+};
+
+export const buildTemplateData = async (
+  paths: PackagePath[],
+  parsed: ParsedAttendeeForm,
+  stored: StoredForm | null,
+  opts: BuildTemplateDataOpts = {},
+): Promise<AttendeeFormTemplateData> => {
+  const attendee = stored?.attendee ?? null;
+  const options = templateOptions(opts);
+  const [{ logistics, order, statuses, warnings }, parentNamesById] =
+    await Promise.all([
+      readPage({
+        logistics: attendeeLogisticsPart(parsed.lines, attendee),
+        order: stored ? storedFormPart(stored, parsed, opts) : knownPart(null),
+        statuses: attendeeStatusesPart,
+        warnings: bookingWarningsPart(parsed, attendee?.id),
+      }),
+      parentNames(parsed.lines),
+      addPageImageUrls(options.questions.map((question) => question.text)),
+    ]);
   return {
-    ...templateOptions(opts),
+    ...options,
     attendee,
-    balanceNotice: attendeeBalanceNotice(
-      statuses.find((status) => status.id === parsed.statusId) ?? null,
-      // The balance is ledger-projected (no form field). Create mode starts at 0.
-      attendee?.remaining_balance ?? 0,
-      orderSummary?.fullPrice ?? 0,
-      orderSummary?.depositPaid ?? 0,
-    ),
+    balanceNotice: order
+      ? attendeeBalanceNotice(
+          statuses.find((status) => status.id === parsed.statusId) ?? null,
+          order.remainingBalance,
+          order.fullPrice,
+          order.depositPaid,
+        )
+      : null,
     currency: settingsRead.currency,
     // The shared date range only affects daily listings. The form's rendered
     // lines cover every active listing plus any inactive one this attendee
@@ -440,57 +418,19 @@ const assembleTemplateData = (
     hasDailyListings: parsed.lines.some(
       (l) => l.listing?.listingType === "daily",
     ),
-    holdsLineAnswers: false,
-    lineAnswerFields: [],
+    holdsLineAnswers: order?.holdsLineAnswers ?? false,
+    lineAnswerFields: order?.lineAnswerFields ?? [],
     lineWarnings: warnings.byListing,
     logistics,
-    mode,
-    packageNamesById: pathNames.packageNamesById,
-    parentNamesById: pathNames.parentNamesById,
+    mode: stored ? "edit" : "create",
+    packageNamesById: new Map(
+      paths.map((path) => [path.groupId, path.packageName]),
+    ),
+    parentNamesById,
     parsed,
     statuses,
     taxPolicy: settingsRead.tax,
+    ...(order ? { taxPreview: order.taxPreview } : {}),
     topWarnings: warnings.top,
   };
-};
-
-/** The parts of the page that only a stored booking has. */
-const storedParts = async (
-  attendee: Attendee,
-  parsed: ParsedAttendeeForm,
-  opts: BuildTemplateDataOpts,
-) => {
-  const rows = parsed.lines.flatMap(({ existingBooking }) =>
-    existingBooking === null ? [] : [existingBooking],
-  );
-  const [taxPlan, lineAnswerFields, answeredListings] = await Promise.all([
-    buildTaxSavePlan(attendee.id),
-    loadEditLineAnswerFields(attendee.id, rows, opts.lineAnswerInput),
-    answeredListingIds(attendee.id, rows),
-  ]);
-  const holdsLineAnswers = answeredListings.length > 0;
-  return { holdsLineAnswers, lineAnswerFields, taxPreview: taxPlan.preview };
-};
-
-/** Build the form template data: everything the editable form itself renders
- * (statuses, balance notice, warnings, logistics). It includes nothing the
- * other tabs own (log, ledger, notes, contact history). The question texts
- * render as markdown, so their img#N references need the id→uid-URL table.
- * Bounded by the ids the texts reference. */
-export const buildTemplateData = async (
-  mode: "create" | "edit",
-  parsed: ParsedAttendeeForm,
-  attendee: Attendee | null,
-  opts: BuildTemplateDataOpts = {},
-): Promise<AttendeeFormTemplateData> => {
-  const assembled = assembleTemplateData(
-    { attendee, mode, opts, parsed },
-    await loadTemplateParts(parsed, attendee),
-  );
-  const data =
-    attendee === null
-      ? assembled
-      : { ...assembled, ...(await storedParts(attendee, parsed, opts)) };
-  await addPageImageUrls(data.questions.map((q) => q.text));
-  return data;
 };

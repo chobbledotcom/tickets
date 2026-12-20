@@ -3,9 +3,9 @@ import { it } from "@std/testing/bdd";
 import { deleteAttendee } from "#db/attendees/delete.ts";
 import { execute, queryAll } from "#db/client.ts";
 import {
+  bookedAnswersPart,
   bookedAnswersTail,
   changedAnswersPart,
-  getBookedAnswers,
 } from "#db/questions/attendee-answers/at-booking.ts";
 import {
   type AttendeeAnswerSet,
@@ -59,7 +59,7 @@ const recordRows = (attendeeId: number) =>
   );
 
 const bookedAnswers = (attendeeId: number) =>
-  getBookedAnswers(attendeeId, getTestPrivateKey);
+  readTestPart(bookedAnswersPart(attendeeId, getTestPrivateKey));
 
 const recordedQuestionIds = async (attendeeId: number): Promise<number[]> =>
   (await recordRows(attendeeId)).map((row) => row.question_id);
@@ -310,7 +310,9 @@ describeWithEnv("db > attendee answers > at booking", { db: true }, () => {
 
     const privateKey = await getTestPrivateKey();
     const readBooked = (attendeeId: number) =>
-      getBookedAnswers(attendeeId, () => Promise.resolve(privateKey));
+      readTestPart(
+        bookedAnswersPart(attendeeId, () => Promise.resolve(privateKey)),
+      );
 
     await runUpgradeFromRelease(
       "Keep the original answers for each booking line.",
@@ -363,10 +365,12 @@ describeWithEnv("db > attendee answers > at booking", { db: true }, () => {
     await book({ answerIds: [small.id] });
     let keyReads = 0;
 
-    await getBookedAnswers(attendee.id, () => {
-      keyReads++;
-      return getTestPrivateKey();
-    });
+    await readTestPart(
+      bookedAnswersPart(attendee.id, () => {
+        keyReads++;
+        return getTestPrivateKey();
+      }),
+    );
     expect(keyReads).toBe(0);
   });
 

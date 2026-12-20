@@ -31,7 +31,6 @@ import {
   combinePageParts,
   knownPart,
   type PagePart,
-  pageRows,
   projectPageRows,
   readPart,
 } from "#db/fill-together.ts";
@@ -166,6 +165,17 @@ const attendeeOrderLinesStatement = (attendeeId: number) =>
       ORDER BY listingAttendee.id`,
   );
 
+/** The Edit tab needs the totals, not another copy of the booked lines. */
+export const orderMoneyPart = (attendeeId: number) =>
+  projectPageRows(attendeeOrderMoneyStatement(attendeeId), ([row]) => {
+    const money = requireValue(row, "Order money query returned no row");
+    return {
+      depositPaid: Number(money.amount_paid),
+      fullPrice: Number(money.full_price),
+      reservationSubtotal: Number(money.reservation_subtotal),
+    };
+  });
+
 const orderSummaryPart = (
   attendeeId: number,
   orderLines: PagePart<OrderLine[]>,
@@ -173,18 +183,13 @@ const orderSummaryPart = (
   combinePageParts(
     {
       lines: orderLines,
-      moneyRows: pageRows(attendeeOrderMoneyStatement(attendeeId)),
+      money: orderMoneyPart(attendeeId),
     },
-    ({ lines, moneyRows: [paidRow] }) => {
-      const money = requireValue(paidRow, "Order money query returned no row");
-      return {
-        depositPaid: Number(money.amount_paid),
-        fullPrice: Number(money.full_price),
-        lines,
-        reservationSubtotal: Number(money.reservation_subtotal),
-        totalQuantity: sumOf((line: OrderLine) => line.quantity)(lines),
-      };
-    },
+    ({ lines, money }) => ({
+      ...money,
+      lines,
+      totalQuantity: sumOf((line: OrderLine) => line.quantity)(lines),
+    }),
   );
 
 /** The customer page already holds the booked lines and their listing names. */

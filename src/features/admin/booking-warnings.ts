@@ -5,7 +5,8 @@
  * saved booking, so the attendee page warns about it on every tab.
  */
 
-import { checkLinesCapacity } from "#db/attendees/capacity/checks.ts";
+import { linesCapacityPart } from "#db/attendees/capacity/checks.ts";
+import { projectPart } from "#db/fill-together.ts";
 import { compact, mapNotNullish, sumOf } from "#fp";
 import { t } from "#i18n";
 import {
@@ -54,25 +55,20 @@ type GroupedListingDemand = {
  * batched self-excluding pass (the same one the save uses) over each
  * listing's summed lines. A daily listing with no valid shared date is
  * skipped — the date error already blocks saving. */
-const overbookedListingIds = async (
+const checkableDemand = (
   groups: readonly GroupedListingDemand[],
   parsed: ParsedAttendeeForm,
-  excludeAttendeeId: number | undefined,
-): Promise<Set<number>> => {
+) => {
   const dailyRange =
     isIsoDate(parsed.startDate) && parsed.dayCount !== null
       ? { date: parsed.startDate, durationDays: parsed.dayCount }
       : null;
-  const checkable = mapNotNullish(
+  return mapNotNullish(
     ({ first, listingId, quantity }: GroupedListingDemand) => {
       const range = bookingRangeFor(first, dailyRange);
       return range ? { ...range, listingId, quantity } : null;
     },
   )(groups);
-  const fits = await checkLinesCapacity(checkable, excludeAttendeeId);
-  return new Set(
-    checkable.flatMap(({ listingId }, i) => (fits[i] ? [] : [listingId])),
-  );
 };
 
 /** Overbooking message for one listing's summed booked lines. */
@@ -87,10 +83,10 @@ const overbookMessage = (line: BookedFormLine, quantity: number): string =>
  * listing id plus a flat list for the top-of-form summary. The capacity side
  * is one batched query for the whole form, not one per line.
  */
-export const computeWarnings = async (
+export const bookingWarningsPart = (
   parsed: ParsedAttendeeForm,
   excludeAttendeeId: number | undefined,
-): Promise<{ byListing: Map<number, string[]>; top: string[] }> => {
+) => {
   const booked = parsed.lines.filter(isBookedLine);
   const groups: GroupedListingDemand[] = [
     ...Map.groupBy(booked, ({ listingId }) => listingId),
@@ -99,11 +95,20 @@ export const computeWarnings = async (
     listingId,
     quantity: sumOf((line: BookedFormLine) => line.quantity)(lines),
   }));
-  const overbooked = await overbookedListingIds(
-    groups,
-    parsed,
-    excludeAttendeeId,
-  );
+  const demand = checkableDemand(groups, parsed);
+  return projectPart(linesCapacityPart(demand, excludeAttendeeId), (fits) => {
+    const overbooked = new Set(
+      demand.flatMap(({ listingId }, i) => (fits[i] ? [] : [listingId])),
+    );
+    return warningsFor(groups, parsed, overbooked);
+  });
+};
+
+const warningsFor = (
+  groups: GroupedListingDemand[],
+  parsed: ParsedAttendeeForm,
+  overbooked: Set<number>,
+) => {
   // One warning set per LISTING (its lines share capacity and the date range).
   // It attaches to the listing's first booked line and shows on each of its rows.
   const entries = mapNotNullish(

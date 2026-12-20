@@ -46,13 +46,33 @@ const deliveryShop = async () => {
       logisticsEndTime: "16:30",
     });
     expect(saved.status).toBe(302);
+    return id;
   };
-  await deliver(today, "Sam Reed");
+  const sam = await deliver(today, "Sam Reed");
   await deliver(later, "Pat Lane");
-  return { api, check: checkAdminPage(app), van };
+  return { api, check: checkAdminPage(app), sam, van };
 };
 
 describeWithEnv("daily operations reads", { db: true, triggers: true }, () => {
+  it("shows the saved van and collection time and only names customers on the same day", async () => {
+    const { api, check, sam } = await deliveryShop();
+    const root = `/admin/attendees/${sam}`;
+    await check(`${root}/edit`, 4, "Gate for Sam Reed", "Stage hire");
+    const path = `${root}/logistics`;
+    await check(path, 3, "West van", "16:30");
+    const stall = await addListing(api, {
+      listing_type: "daily",
+      max_attendees: 4,
+      name: "Cake stall",
+    });
+    await createdId(api, "/api/admin/attendees", "attendee", {
+      lines: linesOnDates(stall, [today]),
+      name: "Chris Wood",
+    });
+    const html = await check(path, 4, "Chris Wood", "Cake stall", "16:30");
+    expect(html).not.toContain("Pat Lane");
+  });
+
   it("shows fixed and daily bookings together and limits answers to the selected day and agent", async () => {
     using _clock = new FakeTime(`${today}T12:00:00Z`);
     const { api, check, van } = await deliveryShop();

@@ -1,5 +1,5 @@
 /**
- * `getOverlappingBookings` — the Logistics tab's "Other attendees" query.
+ * The Logistics tab's "Other attendees" query.
  *
  * Locks the half-open overlap contract (`start_at < windowEnd AND end_at >
  * windowStart`), the exclusions (the queried attendee itself, servicing-kind
@@ -13,7 +13,7 @@ import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { SERVICING_KIND } from "#db/attendees/kind.ts";
-import { getOverlappingBookings } from "#db/attendees/overlap.ts";
+import { overlappingBookingsPart } from "#db/attendees/overlap.ts";
 import { dateToRange } from "#db/capacity.ts";
 import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
@@ -23,6 +23,7 @@ import {
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { makeAttendee } from "#test-utils/logistics-tab.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 /**
  * The query window, with each bound made byte-for-byte equal to the stored
@@ -58,10 +59,13 @@ const bookOne = (
   booking: Omit<BookingLine, "listingId"> = {},
 ): Promise<number> => makeAttendee(name, [{ listingId, ...booking }]);
 
-const overlappingIds = async (excludeId: number): Promise<number[]> =>
-  (await getOverlappingBookings(excludeId, WINDOW.startAt, WINDOW.endAt)).map(
-    (row) => row.attendee_id,
+const overlaps = (excludeId: number) =>
+  readTestPart(
+    overlappingBookingsPart(excludeId, WINDOW.startAt, WINDOW.endAt),
   );
+
+const overlappingIds = async (excludeId: number): Promise<number[]> =>
+  (await overlaps(excludeId)).map((row) => row.attendee_id);
 
 /** A real booking on a daily listing that `breakHold` turns into a row the
  *  overlap query must filter out — a servicing hold (`attendee.kind`) or a
@@ -119,11 +123,7 @@ describeWithEnv("db > attendees > overlap", { db: true }, () => {
       date: "2030-05-01",
       durationDays: 1,
     });
-    const results = await getOverlappingBookings(
-      self,
-      WINDOW.startAt,
-      WINDOW.endAt,
-    );
+    const results = await overlaps(self);
     return {
       adjacentAfter,
       adjacentBefore,
@@ -213,9 +213,7 @@ describeWithEnv("db > attendees > overlap", { db: true }, () => {
       { date: "2030-03-10", durationDays: 1, listingId: listingA.id },
       { date: "2030-03-11", durationDays: 1, listingId: listingB.id },
     ]);
-    const rows = (
-      await getOverlappingBookings(0, WINDOW.startAt, WINDOW.endAt)
-    ).filter((row) => row.attendee_id === multi);
+    const rows = (await overlaps(0)).filter((row) => row.attendee_id === multi);
     // Both booking lines overlap, so both rows come back — not one per attendee.
     expect(rows.map((row) => row.listing_id).sort()).toEqual(
       [listingA.id, listingB.id].sort(),
