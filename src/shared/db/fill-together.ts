@@ -54,6 +54,19 @@ export type PagePart<Value> = {
   rows: () => Value | Promise<Value>;
 };
 
+/** The page already knows the answer. */
+export const knownPart = <Value>(value: Value): PagePart<Value> => ({
+  reads: [],
+  rows: () => value,
+});
+
+/** Fill the request cache before the page asks it for the result. */
+export const cachedPart = <Value>(
+  reads: readonly FillableRead[],
+  rows: () => Value | Promise<Value>,
+  alongside?: Promise<unknown>,
+): PagePart<Value> => ({ alongside, reads, rows });
+
 type PageValues<Parts extends Record<string, PagePart<unknown>>> = {
   [Name in keyof Parts]: Awaited<ReturnType<Parts[Name]["rows"]>>;
 };
@@ -84,23 +97,28 @@ export const combinePageParts = <
   };
 };
 
-/** One stage per set of known inputs. Finish the batch before any part
- * consumes its rows. Each result keeps its input name and type. */
-export const readPage = async <Parts extends Record<string, PagePart<unknown>>>(
-  parts: Parts,
+/** Run a part on its own or with extra cache reads. */
+export const readPart = async <Value>(
+  part: PagePart<Value>,
   prime: readonly FillableRead[] = [],
-): Promise<PageValues<Parts>> => {
-  const page = combinePageParts(parts, identity<PageValues<Parts>>);
-  const batch = prime.length ? [...prime, ...page.reads] : page.reads;
+): Promise<Awaited<Value>> => {
+  const batch = prime.length ? [...prime, ...part.reads] : part.reads;
   const fill = () => fillTogether(batch);
   await Promise.all([
     batch.some((read) => read.needsPrimary?.())
       ? runWithPrimaryReads(fill)
       : fill(),
-    page.alongside,
+    part.alongside,
   ]);
-  return page.rows();
+  return await part.rows();
 };
+
+/** One batch per set of known inputs. Keep each result under its name. */
+export const readPage = <Parts extends Record<string, PagePart<unknown>>>(
+  parts: Parts,
+  prime?: readonly FillableRead[],
+): Promise<PageValues<Parts>> =>
+  readPart(combinePageParts(parts, identity<PageValues<Parts>>), prime);
 
 /** Answer every read in one round trip, then prime each one's cache. */
 const fillTogether = async (reads: readonly FillableRead[]): Promise<void> => {

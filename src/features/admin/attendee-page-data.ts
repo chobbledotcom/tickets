@@ -18,7 +18,7 @@ import {
   type AttendeeCoreBundle,
   attendeeCorePart,
 } from "#db/attendees/page-read.ts";
-import { readPage } from "#db/fill-together.ts";
+import { readPart } from "#db/fill-together.ts";
 import { packageMemberMaps } from "#db/groups/statements.ts";
 import {
   getGroupPackagePricesByGroupIds,
@@ -95,9 +95,8 @@ export const withRefundOffer = (
 export const loadAttendeeForEdit = async (
   id: number,
 ): Promise<LoadedAttendee | null> => {
-  const { record } = await readPage({
-    record: attendeeCorePart(id, await requireRequestPrivateKey()),
-  });
+  const key = await requireRequestPrivateKey();
+  const record = await readPart(attendeeCorePart(id, key));
   return record === null ? null : withRefundOffer(record);
 };
 

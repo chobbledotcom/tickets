@@ -9,7 +9,7 @@ import { execute, queryAll, queryOne } from "#db/client.ts";
 import {
   type FillableRead,
   projectPageRows,
-  readPage,
+  readPart,
 } from "#db/fill-together.ts";
 import { pickedColumns } from "#db/picked-columns.ts";
 import { createPrimaryCacheRefill } from "#db/primary-reads.ts";
@@ -186,10 +186,7 @@ export const getSessionWithUser = async (
   const lookup = projectPageRows(statement, ([row]) =>
     joinedSessionOrNull(tokenHash, row),
   );
-  const { found } = await primaryRefill.fetch(() =>
-    readPage({ found: lookup }, prime),
-  );
-  return found;
+  return primaryRefill.fetch(() => readPart(lookup, prime));
 };
 
 /**
