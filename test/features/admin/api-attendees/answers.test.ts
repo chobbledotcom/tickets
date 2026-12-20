@@ -3,9 +3,9 @@ import { it } from "@std/testing/bdd";
 import { queryAll } from "#db/client.ts";
 import { getBookedAnswers } from "#db/questions/attendee-answers/at-booking.ts";
 import {
+  attendeeQuestionDataPart,
   getAttendeeAnswersBatch,
   getAttendeeTextAnswers,
-  loadAttendeeQuestionData,
 } from "#db/questions/attendee-answers/reads.ts";
 import { listingQuestions } from "#db/questions/queries.ts";
 import { sql } from "#db/sql.ts";
@@ -20,6 +20,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createBooking } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { stringUsedCounts } from "#test-utils/db-helpers/questions.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 /** A listing that asks a choice question and a free-text question, both
  * answered in the body — the shared fixture behind the answers tests. */
@@ -75,10 +76,8 @@ describeWithEnv(
       ).toBe("Peanuts");
 
       // The admin attendee page's own loader shows both answers.
-      const page = await loadAttendeeQuestionData(
-        [listing.id],
-        [attendeeId],
-        privateKey,
+      const page = await readTestPart(
+        attendeeQuestionDataPart([listing.id], [attendeeId], privateKey),
       );
       expect(page?.attendeeAnswerMap.get(attendeeId)).toEqual([veggie.id]);
       expect(page?.textAnswerMap?.get(attendeeId)?.get(allergies.id)).toBe(

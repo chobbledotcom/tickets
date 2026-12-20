@@ -33,8 +33,9 @@ import {
   storedLineSlotOf,
 } from "#db/questions/line-answers.ts";
 import {
-  getQuestionsWithListingIds,
+  assignedQuestionRows,
   listingChoiceIds,
+  questionsWithAssignments,
 } from "#db/questions/queries.ts";
 import { readRows } from "#db/read.ts";
 import { equal } from "#db/select/expression.ts";
@@ -243,17 +244,18 @@ export const answeredQuestionData: QuestionRead<
  * no attendees, or no assigned questions). Callers can skip the answers UI
  * without an extra emptiness check.
  */
-export const loadAttendeeQuestionData: QuestionDataLoader = async (
-  listingIds,
-  attendeeIds,
-  privateKey,
-) => {
-  if (attendeeIds.length === 0 || listingIds.length === 0) return;
-  return answeredQuestionData(
-    await getQuestionsWithListingIds(listingIds),
-    listingIds,
-    attendeeIds,
-    privateKey,
+export const attendeeQuestionDataPart = (
+  ...[listingIds, attendeeIds, privateKey]: Parameters<QuestionDataLoader>
+): PagePart<AttendeeQuestionData | undefined> => {
+  if (attendeeIds.length === 0 || listingIds.length === 0)
+    return knownPart(undefined);
+  return projectPageRows(assignedQuestionRows(listingIds), (rows) =>
+    answeredQuestionData(
+      questionsWithAssignments(rows),
+      listingIds,
+      attendeeIds,
+      privateKey,
+    ),
   );
 };
 

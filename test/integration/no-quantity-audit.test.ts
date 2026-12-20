@@ -16,7 +16,7 @@ import {
 } from "#db/attendees/pii.ts";
 import { hasActiveBookingLine } from "#db/attendees/queries.ts";
 import { getDb } from "#db/client.ts";
-import { getAgentRunSheet, setLegDone } from "#db/logistics-run-sheet.ts";
+import { agentRunSheetPart, setLegDone } from "#db/logistics-run-sheet.ts";
 import { sql } from "#db/sql.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import {
@@ -26,6 +26,7 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 /** Make the attendee's single line a quantity-0 sentinel (price 0, invariant). */
 const ghostLine = (attendeeId: number): Promise<unknown> =>
@@ -193,7 +194,7 @@ describeWithEnv("no-quantity audit > logistics", { db: true }, () => {
       [2, 0],
     ]);
 
-    const legs = await getAgentRunSheet([AGENT], ["2026-07-01"]);
+    const legs = await readTestPart(agentRunSheetPart([AGENT], ["2026-07-01"]));
     // Only the real line's drop-off leg appears (the ghost is excluded).
     expect(
       legs.filter((l) => l.kind === "start").map((l) => l.attendeeId),
