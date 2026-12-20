@@ -10,9 +10,11 @@ import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { attendeeIdsOnListing } from "#db/attendees/booked-lines.ts";
 import {
   combinePageParts,
+  knownPart,
   type PagePart,
   projectPageRows,
   readPage,
+  readPart,
 } from "#db/fill-together.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import type { ListsByIds } from "#db/query.ts";
@@ -165,7 +167,7 @@ export async function getAttendeeAnswersBatch(
   option: BatchTextOption,
 ): Promise<Map<number, number[]> | AttendeeAnswersBatch> {
   const answerIds = choiceAnswersPart(attendeeIds);
-  if (!option.texts) return (await readPage({ answerIds })).answerIds;
+  if (!option.texts) return readPart(answerIds);
   return readPage({
     answerIds,
     textAnswers: textAnswersPart(attendeeIds, option.privateKey),
@@ -213,7 +215,7 @@ type QuestionRead<Result> = (
 export const questionDataPart: QuestionRead<
   PagePart<AttendeeQuestionData | undefined>
 > = (assigned, listingIds, attendeeIds, privateKey) => {
-  if (!assigned.questions.length) return { reads: [], rows: () => undefined };
+  if (!assigned.questions.length) return knownPart(undefined);
   const parts = {
     attendeeAnswerMap: choiceAnswersPart(attendeeIds),
     changedAttendeeIds: changedAnswersPart(attendeeIds),
@@ -233,10 +235,7 @@ export const questionDataPart: QuestionRead<
 
 export const answeredQuestionData: QuestionRead<
   ReturnType<QuestionDataLoader>
-> = async (assigned, listingIds, attendeeIds, privateKey) => {
-  const data = questionDataPart(assigned, listingIds, attendeeIds, privateKey);
-  return (await readPage({ data })).data;
-};
+> = (...args) => readPart(questionDataPart(...args));
 
 /**
  * Load the questions for a set of listings together with each attendee's chosen
@@ -268,10 +267,10 @@ export const textAnswersOf = (
 export const getAttendeeTextAnswers = async (
   attendeeId: number,
   privateKey: CryptoKey,
-): Promise<Map<number, string>> =>
-  (
-    await readPage({ texts: textAnswersPart([attendeeId], privateKey) })
-  ).texts.get(attendeeId) ?? new Map();
+): Promise<Map<number, string>> => {
+  const texts = await readPart(textAnswersPart([attendeeId], privateKey));
+  return texts.get(attendeeId) ?? new Map();
+};
 
 /** One answer for one ticket of one booking line, with the line's booked
  * quantity. A ticket at or above the quantity is no longer booked. */
