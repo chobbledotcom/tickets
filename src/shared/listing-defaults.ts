@@ -16,7 +16,12 @@ import { mapNotNullish } from "#fp";
 import { columnName } from "#shared/column-names.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { prefixedBoxName } from "#shared/forms/prefixed-name.ts";
-import type { ClosedFields } from "#shared/rest/field-specs.ts";
+import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
+import {
+  type ClosedFields,
+  closedFields,
+  fieldOfKey,
+} from "#shared/rest/field-specs.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { defineStoredJson } from "#shared/validation/stored-json.ts";
 import type { Listing } from "#types";
@@ -60,7 +65,7 @@ export type ListingDefaultField = {
   /** Key in {@link ListingDefaults}. */
   key: keyof ListingDefaults;
   /** Matching listing field, which is also the listing-form field name. */
-  field: keyof Listing;
+  field: (typeof LISTING_FIELDS)[number]["key"];
   kind: ListingDefaultKind;
   /**
    * When present, the default overlays only listings where this returns true.
@@ -233,3 +238,27 @@ export const showUseDefaultsToggle = (
   closed: ClosedFields,
   defaults: ListingDefaults,
 ): boolean => hasAnyListingDefault(defaults) && !closed.has("useDefaults");
+
+/** Defaultable fields open for the given logistics flag and demo lock.
+ *  Reads `feature` and `lockedFor` from `LISTING_FIELDS`. */
+export const openListingDefaultFields = (
+  hasLogistics: boolean,
+  demoMode = false,
+): ListingDefaultField[] => {
+  const closed = closedFields(
+    LISTING_DEFAULT_FIELDS.map((field) =>
+      fieldOfKey(LISTING_FIELDS, field.field),
+    ),
+    {
+      features: {
+        attributes: true,
+        builder: true,
+        categories: true,
+        logistics: hasLogistics,
+        subscriptions: true,
+      },
+      locks: { demo: demoMode, editor: false, nonOwner: false },
+    },
+  );
+  return LISTING_DEFAULT_FIELDS.filter((field) => !closed.has(field.field));
+};
