@@ -2,31 +2,16 @@
 import { t } from "#i18n";
 import {
   consumeFlash,
-  getConflictPage,
   getFlash,
+  getLatestEditPage,
 } from "#shared/flash-context.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
-import { getSavedFormData } from "#shared/forms/saved-data.ts";
 import { appendIframeParam } from "#shared/request-context.ts";
 import { ErrorAlert } from "#templates/components/error.tsx";
 
-/** A stale row move needs the list address, but has no draft to review. */
-const draftLink = () => {
-  const page = getConflictPage();
-  if (!page) return null;
-  const draft = getSavedFormData();
-  const marks = [
-    "settingsOriginal",
-    "settingsVersion",
-    "reviewedItem",
-    "mergeVersion",
-  ];
-  return draft && marks.some((key) => draft.has(key)) ? page : null;
-};
-
 export const Flash = ({ error, success, info }: FlashFields): JSX.Element => {
   if (error || success || info) consumeFlash();
-  const current = error && draftLink();
+  const current = error && getLatestEditPage();
   return (
     <>
       {success ? (

@@ -231,7 +231,7 @@ const applyRedirectForm = (url: URL, formId: string): URL => {
 const localTarget = (target: string, submitted?: string | null): URL => {
   const destination = localDestinationUrlOrNull(submitted);
   if (destination?.pathname.startsWith("/admin/")) return destination;
-  const fallback = localDestinationUrlOrNull(target);
+  const fallback = localDestinationUrlOrNull(target === "" ? "/" : target);
   if (!fallback) throw new TypeError("Invalid redirect URL");
   return fallback;
 };

@@ -1,6 +1,7 @@
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import type { SettingsFormValues } from "#routes/admin/settings/form-handler.ts";
+import { staleEditMessage } from "#shared/flash-context.ts";
 import { parseJsonOrNull } from "#shared/read-json.ts";
 import { SETTINGS_FORMS } from "#shared/settings/forms.ts";
 import { type TaxPolicy, TaxPolicySchema } from "#shared/tax/types.ts";
@@ -56,5 +57,7 @@ export const saveTaxSettings = async (values: TaxValues) => {
   const parsed = parseTaxSettings(values);
   if (!parsed.ok) return { error: parsed.error, status: 422 };
   const saved = await settings.update.tax(parsed.policy, parsed.expected);
-  return saved ? null : { error: t("settings.tax_stale"), status: 409 };
+  return saved
+    ? null
+    : { error: staleEditMessage(t("settings.tax_stale")), status: 409 };
 };

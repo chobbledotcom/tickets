@@ -300,7 +300,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
   describe("pruneOrphanAttendees", () => {
     const setPolicy = async (age: string, automatic = true) =>
       settings.update.orphanPolicy(
-        await getCurrentSettingsVersion(),
+        { original: null, version: await getCurrentSettingsVersion() },
         age,
         automatic,
       );

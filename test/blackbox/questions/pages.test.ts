@@ -12,6 +12,7 @@ import {
   ADMIN_QUESTIONS,
   API_QUESTIONS,
   addAnswerApi,
+  createQuestionApi,
 } from "#test/blackbox/questions/support.ts";
 import {
   expectAbsentAll,
@@ -19,7 +20,7 @@ import {
   expectOrder,
   selectedValue,
 } from "#test/blackbox/record-pages.ts";
-import { addListing, openApi } from "#test/blackbox/seed.ts";
+import { addListing, openApi, openShop } from "#test/blackbox/seed.ts";
 import {
   activityLog,
   boxText,
@@ -30,6 +31,7 @@ import {
   loggedIn,
   READ_ONLY_ENV,
   redirectOf,
+  refusedPage,
 } from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -39,6 +41,40 @@ const DISPLAY_TYPE_ERROR =
   "Display as must be radio buttons, a select box, or free text";
 
 describeWithEnv("blackbox > admin questions", { db: true }, () => {
+  it("keeps a stale question draft separate from the saved question", async () => {
+    const { api, app } = await openShop();
+    const { id } = await createQuestionApi(api, {
+      display_type: "radio",
+      text: "Size?",
+    });
+    const path = `${ADMIN_QUESTIONS}/${id}`;
+    const edit = `${path}/edit`;
+    const original = await app.get(path);
+    const saved = await app.submitPage(original, edit, { text: "Shirt size?" });
+    expect(saved.status).toBe(303);
+
+    const stale = refusedPage(
+      await app.submitPage(original, edit, { text: "Shoe size?" }),
+      409,
+    );
+    expectIncludesAll(stale.html, [
+      "Someone else changed this item.",
+      `href="${path}">Open the latest version</a>`,
+    ]);
+    expect(boxText(stale.html, "text")).toBe("Shoe size?");
+    expect(boxText(stale.html, "reviewedItem")).toBe(
+      boxText(original.html, "reviewedItem"),
+    );
+    expect((await app.submitPage(stale, edit)).status).toBe(409);
+    expect(boxText((await app.get(path)).html, "text")).toBe("Shirt size?");
+
+    const deleted = await app.submit(`${path}/delete`, {
+      confirmIdentifier: "Shirt size?",
+    });
+    expect(deleted.status).toBe(303);
+    expect((await app.submitPage(stale, edit)).status).toBe(404);
+  });
+
   it("runs HTML list, create with auto-enable, detail, edit, read-only filtering, and delete", async () => {
     const app = await loggedIn();
     const api = await openApi(app);

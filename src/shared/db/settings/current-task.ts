@@ -7,6 +7,7 @@ import { publishStoredSetting } from "#db/settings/raw-writes.ts";
 import { sql } from "#db/sql.ts";
 import { insertInto, update } from "#db/write.ts";
 import { t } from "#i18n";
+import { staleEditMessage } from "#shared/flash-context.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 
 /** The stored settings version, or 0 when no version row exists. */
@@ -17,7 +18,7 @@ const storedVersion = (): Expr<number> =>
 
 /* jscpd:ignore-start -- simple error result literal coincidence */
 const staleTask = (): { error: string; ok: false } => ({
-  error: t("error.settings_changed"),
+  error: staleEditMessage(t("error.settings_changed")),
   ok: false,
 });
 /* jscpd:ignore-end */

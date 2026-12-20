@@ -89,7 +89,7 @@ const formNames = Object.keys(FORM_KEYS) as (keyof typeof FORM_KEYS)[];
 const actions = (group: Group, ...names: SettingsEndpointName[]) =>
   names.map((name) => [settingsEndpointPath(name), group] as const);
 
-export const groupForAction = new Map<string, Group>([
+export const groupForAction: ReadonlyMap<string, Group> = new Map([
   ...formNames.map((name) => [settingsEndpointPath(name), name] as const),
   ...actions("credit", "promoteChobbleTickets"),
   ...actions("domain", "customDomain", "customDomainValidate", "hostSubdomain"),

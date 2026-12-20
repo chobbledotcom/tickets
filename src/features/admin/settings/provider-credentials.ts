@@ -85,7 +85,7 @@ const credentialRefusalOrNull = async <T>({
 } | null> => {
   const invalid = await cfg.validate(fields, secret);
   if (invalid) return { error: invalid, status: isDemoMode() ? 403 : 422 };
-  if (secret.action === "cleared" && activateFromMissing) {
+  if (secret.action !== "provided" && activateFromMissing) {
     return { error: cfg.secretRequiredError, status: 422 };
   }
   return null;

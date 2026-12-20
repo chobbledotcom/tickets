@@ -8,12 +8,7 @@ import { type Api, createApi } from "#test/blackbox/api.ts";
 import { inProcess } from "#test/blackbox/driver.ts";
 import { addGroup, addListing } from "#test/blackbox/seed.ts";
 import { times } from "#test-utils/arrays.ts";
-import {
-  expectFlash,
-  expectFormError,
-  expectRedirectWithFlash,
-} from "#test-utils/assertions/redirect.ts";
-import { expectIncludesAll, expectSeeOther } from "#test-utils/assertions.ts";
+import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";
 import { baseListingForm } from "#test-utils/factories.ts";
@@ -30,7 +25,7 @@ import {
   createTestApiKeyToken,
 } from "#test-utils/session.ts";
 import { extractFormEntries } from "#test-utils/test-browser/forms.ts";
-import { pageText } from "#test-utils/test-browser/parsing.ts";
+import { expectGroupCopy } from "./duplicate-relationship.ts";
 
 const Listings = v.object({
   listings: v.array(v.object({ id: v.number(), name: v.string() })),
@@ -165,8 +160,7 @@ describeWithEnv("Duplicate with required child listings", { db: true }, () => {
       const { calls, response } = await measurePost(form, () =>
         copyFestival(form, name),
       );
-      expectSeeOther(response, /^\/admin\/groups\/\d+\?/);
-      expectFlash(response, `Duplicated 'Festival' to '${name}' (x6 listings)`);
+      await expectGroupCopy(api, response, "Festival", name, 6);
       const ids = await listingIds(api);
       const pass = requiredMapValue(ids, `${name} pass`);
       for (const [index, stage] of stages.entries()) {
@@ -215,11 +209,9 @@ describeWithEnv("Duplicate with required child listings", { db: true }, () => {
       (a, b) => requiredMapValue(ids, a) - requiredMapValue(ids, b),
     );
     const [earlier, later] = names;
-    await expectFormError(
-      response,
+    await expectGroupCopy(api, response, "Festival", "Spring", 3, [
       t("listings_table.children_err_parent_is_child", { name: later! }),
-      409,
-    );
+    ]);
     await expectChildren(requiredMapValue(ids, earlier!), [
       seat.id,
       pass.id,
@@ -243,14 +235,9 @@ describeWithEnv("Duplicate with required child listings", { db: true }, () => {
       await setChildren(api, outsideParent.id, [child.id]);
 
       const { response } = await copyDuringPackageSave(api, group, hidden);
-      const html = await expectFormError(
-        response,
-        "Duplicated 'Festival' to 'Spring' (x2 listings)",
-        409,
-      );
-      expectIncludesAll(pageText(html), [
-        t("error.package_child_is_member"),
+      await expectGroupCopy(api, response, "Festival", "Spring", 2, [
         ...(hidden ? [t("error.package_gate_in_hidden")] : []),
+        t("error.package_child_is_member"),
       ]);
       const ids = await listingIds(api);
       await expectChildren(

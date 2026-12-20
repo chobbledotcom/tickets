@@ -7,6 +7,7 @@ import type {
   SettingsFormSaver,
   SettingsFormValues,
 } from "#routes/admin/settings/form-handler.ts";
+import { staleEditMessage } from "#shared/flash-context.ts";
 import type { SecretFieldResult } from "#shared/forms/secret.ts";
 import { normalizePath } from "#shared/path.ts";
 import type { SETTINGS_FORMS } from "#shared/settings/forms.ts";
@@ -44,7 +45,10 @@ const secretValue = (secret: SecretFieldResult): string | undefined => {
   return secret.action === "cleared" ? "" : undefined;
 };
 
-const changed = () => ({ error: t("error.settings_changed"), status: 409 });
+const changed = () => ({
+  error: staleEditMessage(t("error.settings_changed")),
+  status: 409,
+});
 
 /** A mask belongs to the saved phone account, not to the rejected draft. */
 const retainedSecretError = (

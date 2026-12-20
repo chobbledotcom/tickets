@@ -22,6 +22,7 @@ import {
 } from "#routes/auth.ts";
 import { errorRedirect, jsonResponse, redirect } from "#routes/response.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
+import { staleEditMessage } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { formFieldError } from "#shared/forms/constraints.ts";
 import { stripSensitiveSavedFields } from "#shared/forms/saved-data.ts";
@@ -65,9 +66,11 @@ type ValidateFn<T> = (value: T) => string | null | Promise<string | null>;
 
 type SaveRefusal = { error: string; status: number };
 
-type SaveFn<T> =
-  | ((value: T, form: FormParams) => Promise<void> | void)
-  | ((value: T, form: FormParams) => Promise<SaveRefusal | null>);
+type SaveResult<Success = void> =
+  | Success
+  | Promise<Success | SaveRefusal | null>;
+
+type SaveFn<T> = (value: T, form: FormParams) => SaveResult;
 
 /** Redirect target: the page and form of a settings endpoint, a custom path
  * for a page outside settings, or else the main settings page. `auth`
@@ -115,7 +118,12 @@ export const settingsPageRoute = (page: SettingsPageKey) =>
   wrapRoute(settingsPagePath(page));
 
 export const settingsChanged = (path: string, formId: string): Response =>
-  errorRedirect(path, t("error.settings_changed"), formId, 409);
+  errorRedirect(
+    path,
+    staleEditMessage(t("error.settings_changed")),
+    formId,
+    409,
+  );
 
 /** A success message beside one form on a settings page. */
 export const settingsPageOk = (
@@ -190,13 +198,13 @@ type SettingsSaveConfig<T> = RedirectOpts &
   SettingsMessage<T> & {
     /** Validate the value. Return error string or null if valid. */
     validate?: ValidateFn<T> | undefined;
-    save: SaveFn<T>;
     taskName?: string | undefined;
   };
 
 type SettingsHandlerConfig<T> = SettingsSaveConfig<T> & {
   /** Extract the value from form data */
   extract: (form: FormParams) => T;
+  save: (value: T) => SaveResult;
 };
 
 const validatedSettings =
@@ -235,7 +243,7 @@ const runSave = async <T>(
     (form.has("settingsOriginal") && cfg.endpoint !== "smsGateway"
       ? cfg.endpoint
       : undefined);
-  const save = () => Promise.resolve(cfg.save(value, form));
+  const save = () => Promise.resolve(cfg.save(value));
   if (!taskName) return save();
   const task = await formTask(taskName, form, save);
   return task.ok ? task.value : { error: task.error, status: 409 };
@@ -280,6 +288,7 @@ const settingsHandler: <T = string>(
 const settingsFormRouteHandler = <T>(
   cfg: SettingsSaveConfig<T> & {
     parse: (form: FormParams) => ValidationResult<T>;
+    save: SaveFn<T>;
   },
 ): RequestRoute =>
   asRoute(cfg, (form, errorPage, session) => {
@@ -288,6 +297,7 @@ const settingsFormRouteHandler = <T>(
     return settingsValueHandler({
       ...cfg,
       extract: () => parsed.values,
+      save: (value) => cfg.save(value, form),
     })(form, errorPage, session);
   });
 

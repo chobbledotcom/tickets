@@ -447,6 +447,12 @@ export const recordPages = <
     );
   };
 
+  const editPlan = async (form: FormParams) => {
+    const plan = await config.editPlan?.(form);
+    const reviewedItem = form.get("reviewedItem");
+    return reviewedItem === null ? plan : { ...plan, reviewedItem };
+  };
+
   const editAuth = auth.edit;
   const editPost: IdRouteHandler | null =
     editPath === null || editAuth === null
@@ -460,15 +466,9 @@ export const recordPages = <
               async (input) =>
                 editVerdict(
                   editPath,
-                  await record.update(
-                    id,
-                    input,
-                    {
-                      ...(await config.editPlan?.(form)),
-                      reviewedItem: form.get("reviewedItem"),
-                    },
-                    { session },
-                  ),
+                  await record.update(id, input, await editPlan(form), {
+                    session,
+                  }),
                   id,
                   session,
                   form,

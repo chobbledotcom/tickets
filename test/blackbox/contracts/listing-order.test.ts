@@ -70,7 +70,7 @@ describeWithEnv("listing order", { db: true }, () => {
     const { app, listings } = await openShop();
 
     const moved = await move(app, listings.alpha, "after", listings.bravo, {
-      returnUrl: `${LIST}?type=standard`,
+      returnUrl: `${LIST}?type=standard&type=private-value&token=secret`,
     });
 
     expect(moved.status).toBe(303);

@@ -57,13 +57,15 @@ export const saveTaxedCharge = async (
 
 /** Run a guarded tax batch. The answer is null when it saved, or "changed"
  * when a tax guard refused it. */
-const savedOrChanged = (
+const savedOrChanged = async (
   statements: SqlStatement[],
-): Promise<"changed" | null> =>
-  onTaxConflict(
-    executeBatch(statements).then(() => null),
+): Promise<"changed" | null> => {
+  const conflict = await onTaxConflict(
+    executeBatch(statements),
     "changed" as const,
   );
+  return conflict ?? null;
+};
 
 /** Add a taxed charge of `gross` to the order that the form chose from
  * `orders`. The answer is null when it saved, or "changed" when that order is

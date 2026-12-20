@@ -22,7 +22,7 @@ export type Flash = {
 };
 
 /**
- * Internal store shape: the flash message plus two render-coordination fields.
+ * Internal store shape: the flash message and its display state.
  * The `formId` field names the form a redirect targeted (`?form=`), so a
  * matching CsrfForm renders the flash inline. The `consumed` flag is set once
  * any component renders it, so the Layout backstop does not render it twice.
@@ -31,10 +31,22 @@ export type FlashStore = Flash & {
   formId?: string;
   consumed?: boolean;
   conflictPage?: string;
+  staleEdit?: boolean;
 };
 
 const FLASH_SLOT = storeSlot("flash", () => ({}));
 const patchFlash = patchRequestSlot(FLASH_SLOT);
+
+/** A full date or a busy task can also give 409, but a reload cannot fix it. */
+export const staleEditMessage = (message: string): string => {
+  patchFlash({ staleEdit: true });
+  return message;
+};
+
+export const getLatestEditPage = requestField(
+  (store) => (store.flash?.staleEdit ? store.flash.conflictPage : undefined),
+  undefined,
+);
 
 /** Only an authorised GET page can offer a fresh copy of the record. */
 export const setConflictPage = (conflictPage: string): void => {

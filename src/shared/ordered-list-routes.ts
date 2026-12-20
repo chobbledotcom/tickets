@@ -15,6 +15,7 @@ import { notFoundResponse, redirect } from "#routes/response.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { authedHandlerWithStep } from "#shared/app-forms.ts";
 import { attributeIdFromKey } from "#shared/attribute-filter.ts";
+import { isListingFilter } from "#shared/listing-filter.ts";
 import type {
   IdRow,
   OrderedListSpec,
@@ -141,6 +142,8 @@ const listReturnUrl = (path: string, submitted: string): string => {
   const { searchParams } = new URL(submitted, "http://localhost");
   const filters = searchParams.entries().filter(([name, value]) => {
     if (name === "iframe") return value === "true";
+    if (path !== "/admin/listings") return false;
+    if (name === "type") return isListingFilter(value);
     return (
       (name === "group" || attributeIdFromKey(name) !== null) &&
       parsePositiveInt(value) !== null

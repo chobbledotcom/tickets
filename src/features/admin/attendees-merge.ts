@@ -26,6 +26,7 @@ import {
 import { errorRedirect, redirect } from "#routes/response.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { contactInfoFrom, pickContactInfo } from "#shared/contact-info.ts";
+import { staleEditMessage } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { prefixedBoxName } from "#shared/forms/prefixed-name.ts";
 import {
@@ -457,9 +458,10 @@ export const handleMergePost: ParamsRoute<AttendeeRouteParams> = mergeHandler(
     )}`;
     const validation = validateAttendeeMergeDecision(diff, decision);
     if (!validation.valid) {
+      const message = validation.errors.join("; ");
       return errorRedirect(
         mergePanel,
-        validation.errors.join("; "),
+        decision.version === diff.version ? message : staleEditMessage(message),
         undefined,
         validation.conflict ? 409 : 422,
       );

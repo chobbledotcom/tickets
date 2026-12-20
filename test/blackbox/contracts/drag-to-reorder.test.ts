@@ -177,14 +177,14 @@ describeWithEnv("drag to reorder", { db: true }, () => {
     const first = await addListing(api, { ...member, name: "Alpha" });
     const last = await addListing(api, { ...member, name: "Bravo" });
     await addListing(api, { max_attendees: 10, name: "Other" });
-    const list = `/admin/listings?group=${group}&attribute_42=7`;
+    const list = `/admin/listings?type=standard&group=${group}&attribute_42=7`;
     const action = `/admin/listing/${last.id}/move-before`;
     const conflict = refusedPage(
       await app.submit(
         list,
         {
           anchor: "999999",
-          returnUrl: `${list}&form=other&token=private-value`,
+          returnUrl: `${list}&form=other&token=private-value&attribute_7=bad`,
         },
         action,
       ),
@@ -213,7 +213,9 @@ describeWithEnv("drag to reorder", { db: true }, () => {
 
   for (const [title, address, expected] of [
     ["a POST address", `${LIST}/1/move-after`, LIST],
+    ["another site", `https://example.com${LIST}?iframe=true`, LIST],
     ["private data", `${LIST}?token=secret&group=invalid&iframe=no`, LIST],
+    ["listing filters", `${LIST}?type=daily&group=1&attribute_2=3`, LIST],
     ["a frame", `${LIST}?iframe=true`, `${LIST}?iframe=true`],
   ] as const) {
     it(`returns to the list when the move form names ${title}`, async () => {
