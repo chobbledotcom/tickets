@@ -11,6 +11,7 @@
 import { requiredMapValue } from "#fp";
 import { columnName, type SnakeWord } from "#shared/column-names.ts";
 import { definedValuesBy } from "#shared/defined-values.ts";
+import type { ChoiceOptions } from "#shared/forms/field.ts";
 import type { StoredValue } from "#shared/rest/field-kinds.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
@@ -61,12 +62,6 @@ export type ClosedReason = Feature | Lock;
 export type WriteAccess = {
   readonly features: Readonly<Record<Feature, boolean>>;
   readonly locks: Readonly<Record<Lock, boolean>>;
-};
-
-/** The label names a catalogue entry. */
-type SelectChoice = {
-  readonly label: string;
-  readonly value: string;
 };
 
 /** Properties shared across every field kind. */
@@ -138,7 +133,7 @@ type VariantFor<Kind extends FieldKind> = Kind extends
   : Kind extends "select"
     ? {
         /** The choices a select field offers. Each label names a catalog entry. */
-        readonly choices: readonly SelectChoice[];
+        readonly choices: ChoiceOptions;
         readonly default?: string;
         /** The catalog key of the refusal for a value the select does not offer. */
         readonly invalidMessageKey?: string;
