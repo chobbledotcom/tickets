@@ -31,7 +31,9 @@ export const picklistOptions = <TValue extends string>(
     schema.options.map((value) => {
       const label = labelOf(value);
       const feature = featureOf?.(value);
-      return feature === undefined ? { label, value } : { feature, label, value };
+      return feature === undefined
+        ? { label, value }
+        : { feature, label, value };
     }),
     "A picklist must declare at least one choice",
   );
