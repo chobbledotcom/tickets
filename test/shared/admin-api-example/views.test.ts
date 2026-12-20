@@ -15,6 +15,7 @@ import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import type { WriteAccess } from "#shared/rest/field-specs.ts";
 import {
   ADMIN_API_ENDPOINTS,
+  documented,
   documentedRoutes,
   everyFeature,
   jsonLeaves,
@@ -151,6 +152,21 @@ describe("the docs one viewer sees", () => {
         expect(routesUnder(publicDocs, "/api/categories")).toEqual([]);
       }
     }
+  });
+
+  it("keeps stock status filters when attribute filters are unavailable", () => {
+    const stockFilters = (docs: EndpointDoc[]) =>
+      documented(docs, "GET", "/api/admin/stock-items").description;
+    const without = stockFilters(
+      docsWith({ features: { attributes: false }, off: ["attributes"] }),
+    );
+
+    expect(stockFilters(ADMIN_API_ENDPOINTS)).toContain("attribute_<id>");
+    expect(without).not.toContain("attribute_<id>");
+    expect(without).toContain("include_sublocations");
+    expect(without).toContain(
+      "Repeat status or separate its values with commas",
+    );
   });
 
   it("each resource of a feature leaves the docs with its feature, and no other does", () => {
