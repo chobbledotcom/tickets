@@ -132,8 +132,9 @@ export const attendeeBrowserListingsPart = () =>
 const listingsInIdOrder = from(tables.listings).sortedBy("id");
 
 /** Read the choices and their sort fields for the admin item picker. */
-export const getAllListingLinkOptions = () =>
-  readRows(listingsInIdOrder.pick(...LISTING_CHOICE_COLUMNS));
+export const listingLinkRows = listingsInIdOrder.pick(
+  ...LISTING_CHOICE_COLUMNS,
+);
 
 /** Read the flags that decide whether one listing can be offered. */
 export const getListingOfferFlags = async (

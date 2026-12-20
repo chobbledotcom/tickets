@@ -11,8 +11,8 @@ import { getDb, queryAll } from "#db/client.ts";
 import { appendImageToItem, getImagesForItem } from "#db/images.ts";
 import {
   deleteNewsPostWithImages,
-  getNewsPostNames,
   hasNewsPosts,
+  newsLinkRows,
 } from "#db/news-posts.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
@@ -113,12 +113,14 @@ describeWithEnv("db > news-posts", { db: true }, () => {
     ).toBe(true);
   });
 
-  it("maps post names, invalidates the existence cache mid-request, and keeps images on delete", async () => {
+  it("lists post names, invalidates the existence cache mid-request, and keeps images on delete", async () => {
     await withRequestContext(async () => {
       expect(await hasNewsPosts()).toBe(false);
       const post = await createTestNewsPost("Doomed");
       expect(await hasNewsPosts()).toBe(true);
-      expect((await getNewsPostNames()).get(post.id)).toBe("Doomed");
+      expect(await queryAll(newsLinkRows)).toEqual([
+        { id: post.id, name: "Doomed" },
+      ]);
 
       const image = await makeImage("Kept Image");
       await appendImageToItem(image.id, { id: post.id, kind: "news" });

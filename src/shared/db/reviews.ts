@@ -94,10 +94,13 @@ export const getItemTargetsForReviews = async (
 };
 
 /** The item links of one review. */
-export const getItemTargetsForReview = async (
-  reviewId: number,
-): Promise<readonly ItemLinkTarget[]> =>
-  (await getItemTargetsForReviews([reviewId])).get(reviewId) ?? [];
+export const reviewTargetsPart = (reviewId: number) =>
+  pageRows(
+    itemLinksOfOwner(tables.review_uses, tables.reviews, reviewId).pick(
+      "itemType",
+      "itemId",
+    ),
+  );
 
 /** Only reviews of this item, newest first. */
 const reviewsForItem = (target: ItemLinkTarget) => {

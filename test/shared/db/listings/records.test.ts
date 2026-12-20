@@ -2,9 +2,9 @@ import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
-import { execute, queryOne } from "#db/client.ts";
+import { execute, queryAll, queryOne } from "#db/client.ts";
 import { getListingDayPrices } from "#db/listing-prices.ts";
-import { getAllListingLinkOptions } from "#db/listings/catalog.ts";
+import { listingLinkRows } from "#db/listings/catalog.ts";
 import {
   createListing,
   getAllListings,
@@ -89,7 +89,7 @@ describeWithEnv("db > listings > records", { db: true, triggers: true }, () => {
 
       await withRequestContext(async () => {
         enableQueryLog();
-        const options = await getAllListingLinkOptions();
+        const options = await queryAll(listingLinkRows);
 
         expect(options).toMatchObject([
           { active: true, id: alpha.id, name: "Alpha", sortOrder: 0 },
@@ -101,8 +101,8 @@ describeWithEnv("db > listings > records", { db: true, triggers: true }, () => {
       });
     });
 
-    it("getAllListingLinkOptions returns an empty list with no listings", async () => {
-      expect(await getAllListingLinkOptions()).toEqual([]);
+    it("offers no choices with no listings", async () => {
+      expect(await queryAll(listingLinkRows)).toEqual([]);
     });
 
     it("listingNamesByIds returns decrypted names only for the given ids", async () => {

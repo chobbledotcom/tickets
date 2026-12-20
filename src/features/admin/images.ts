@@ -2,7 +2,7 @@
  * First-class image library admin routes.
  */
 
-import { getImageUsesForImage } from "#db/images.ts";
+import { imageTargetsPart } from "#db/images.ts";
 import { records } from "#db/record-table.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
@@ -30,7 +30,7 @@ import { getSearchParam } from "#routes/url.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { imageOptionsOf } from "#shared/images/picker.ts";
 import { parseItemLinkTargets } from "#shared/item-links/form.ts";
-import { itemLinkOptions } from "#shared/item-links/options.ts";
+import { readItemLinkChoices } from "#shared/item-links/options.ts";
 import { imageRecord } from "#shared/records/images.ts";
 import { featureGate, type ResponseHandler } from "#shared/response-steps.ts";
 import type { DeleteVerdict, WriteVerdict } from "#shared/rest/record.ts";
@@ -43,7 +43,7 @@ import {
   type ImageEditContent,
   imageEditBody,
 } from "#templates/admin/images.tsx";
-import type { AdminLevel, Image } from "#types";
+import type { Image } from "#types";
 import { withUploadedImage } from "./image-upload.ts";
 
 /** The search value that asks the edit route for the form body alone, the way
@@ -92,25 +92,6 @@ const handleImageCreatePost: TypedRouteHandler<"POST /admin/images"> = (
     ),
   );
 
-const selectedUses = async (imageId: number): Promise<Set<string>> =>
-  new Set(
-    (await getImageUsesForImage(imageId)).map(
-      (use) => `${use.itemType}:${use.itemId}`,
-    ),
-  );
-
-/** The edit form's content, from the image and the session's own link targets. */
-const editContent = async (
-  image: Image,
-  adminLevel: AdminLevel,
-): Promise<ImageEditContent> => {
-  const [options, selected] = await Promise.all([
-    itemLinkOptions(adminLevel),
-    selectedUses(image.id),
-  ]);
-  return { image, options, selected };
-};
-
 const handleImageEditGet: TypedRouteHandler<"GET /admin/images/:id/edit"> =
   imageHandlers.get((image, session, request) =>
     withStorageEnabled(async () => {
@@ -125,7 +106,11 @@ const handleImageEditGet: TypedRouteHandler<"GET /admin/images/:id/edit"> =
       // the modal takes no flash of its own.
       const modal = getSearchParam(request, MODAL_VIEW) !== "";
       if (!modal) applyFlash(request);
-      const content = await editContent(image, session.adminLevel);
+      const links = await readItemLinkChoices(
+        session.adminLevel,
+        imageTargetsPart(image.id),
+      );
+      const content: ImageEditContent = { image, ...links };
       return htmlResponse(
         modal
           ? String(imageEditBody(content))

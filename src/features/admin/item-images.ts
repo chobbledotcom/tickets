@@ -3,8 +3,10 @@
  */
 
 import { logActivity } from "#db/activity-log.ts";
+import { readPart } from "#db/fill-together.ts";
 import { chooseItemImages } from "#db/image-selection.ts";
-import { getAllImages, getImagesForItem, moveItemImage } from "#db/images.ts";
+import { imageChoicesPart, moveItemImage } from "#db/images.ts";
+import { byId, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import {
   declaredPathOrNull,
@@ -37,6 +39,7 @@ import type { ChangeOrder } from "#shared/reorder.ts";
 import { fillRoutePattern } from "#shared/route-pattern.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import { ItemImagesPanel } from "#templates/admin/images.tsx";
+import type { Image } from "#types";
 import { withUploadedImage } from "./image-upload.ts";
 
 /** The record facts every image panel needs. */
@@ -62,19 +65,23 @@ type ImagePanelPaths = {
 
 type ItemImageConfig<T> = ImagePanelConfig<T> & ImagePanelPaths;
 
+const imagesInOrder = (options: Image[], selected: number[]): Image[] => {
+  if (selected.length === 0) return [];
+  const images = byId(options);
+  return selected.map((id) => requiredMapValue(images, id));
+};
+
 export const loadItemImagesPanel = async (
   itemType: ItemLinkType,
   itemId: number,
   path: string,
 ): Promise<JSX.Element> => {
-  const [linkedImages, allImages] = await Promise.all([
-    getImagesForItem(itemType, itemId),
-    getAllImages(),
-  ]);
+  const target = itemLinkTargets.of(itemType)(itemId);
+  const { options, selected } = await readPart(imageChoicesPart(target));
   return ItemImagesPanel({
     action: `${path}/images`,
-    allImages: allImages.filter((image) => !image.deletePending),
-    linkedImages,
+    allImages: options,
+    linkedImages: imagesInOrder(options, selected),
     reorder: IMAGE_ORDERS[itemType].column(itemId),
     uploadAction: `${path}/images/upload`,
   });
