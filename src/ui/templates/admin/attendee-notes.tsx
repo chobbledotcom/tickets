@@ -26,7 +26,6 @@ import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { renderMarkdown, withoutLinksTo } from "#shared/markdown.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
-import { adminSurfaceContext } from "#shared/site-features.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { ConfirmPage } from "#templates/admin/confirm-page.tsx";
 import { WritableOnly } from "#templates/admin/writable-only.tsx";
@@ -83,6 +82,16 @@ const noteText = ({ note, surface }: NoteViewProps): string => {
 
 const NoteBody = (props: NoteViewProps): JSX.Element => (
   <Raw html={renderMarkdown(noteText(props))} />
+);
+
+const NoteCard = ({
+  alert,
+  note,
+  surface,
+}: NoteViewProps & { alert?: boolean }): JSX.Element => (
+  <div class={alert ? "system-note system-note-alert" : "system-note"}>
+    <NoteBody note={note} surface={surface} />
+  </div>
 );
 
 const NoteActions = ({
@@ -251,11 +260,7 @@ export const AttendeeNotesSummary = ({
   AttendeeAlertsSummary({
     alerts: groupNotesByTargetId(notes),
     names,
-    render: (note: SystemNote) => (
-      <div class="system-note">
-        <NoteBody note={note} surface={surface} />
-      </div>
-    ),
+    render: (note: SystemNote) => <NoteCard note={note} surface={surface} />,
     summary,
   });
 
@@ -340,19 +345,8 @@ export const adminNoteDeletePage = ({
     error,
     label: "",
     name: "",
-    prefix: (
-      <div
-        class={
-          note.type === "system"
-            ? "system-note system-note-alert"
-            : "system-note"
-        }
-      >
-        <NoteBody
-          note={note}
-          surface={adminSurfaceContext(session.adminLevel)}
-        />
-      </div>
+    prefix: (surface) => (
+      <NoteCard alert={note.type === "system"} note={note} surface={surface} />
     ),
     returnUrl,
     route,

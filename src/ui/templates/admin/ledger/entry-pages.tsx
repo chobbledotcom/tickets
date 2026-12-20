@@ -8,10 +8,12 @@ import { formatCurrency } from "#shared/currency.ts";
 import { formatDateLongLabel } from "#shared/date-labels.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
-import { adminSurfaceContext } from "#shared/site-features.ts";
 import type { TaxedOrder } from "#shared/tax/charges.ts";
 import { taxRatePercent } from "#shared/tax/types.ts";
-import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
+import {
+  resolveSurfaceBody,
+  type SurfaceBody,
+} from "#templates/admin/admin-page-spec.tsx";
 import {
   defineLedgerEntryAddForm,
   type LedgerEntryAddOption,
@@ -22,6 +24,7 @@ import {
   accountCellFor,
   accountLabelText,
   type LedgerNames,
+  ledgerPage,
 } from "#templates/admin/ledger.tsx";
 import { ActionButton, SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
@@ -59,20 +62,19 @@ const ledgerEntryPage = (
   headingKey: string,
   session: AdminSession,
   error: string | undefined,
-  child: Child,
+  child: SurfaceBody,
 ): string =>
-  renderAdminPageSpec({
-    body: (
+  ledgerPage(
+    session,
+    t(headingKey),
+    (surface) => (
       <>
         <h1>{t(headingKey)}</h1>
-        {child}
+        {resolveSurfaceBody(child, surface)}
       </>
     ),
-    flash: { error },
-    route: "ledger",
-    session,
-    title: t(headingKey),
-  });
+    { error },
+  );
 
 const LedgerEntryForm = ({
   action,
@@ -195,18 +197,10 @@ export const adminLedgerEntryEditPage = ({
   taxRevision: number | null;
   transfer: Transfer;
 }): string =>
-  ledgerEntryPage(
-    "admin.ledger.edit.heading",
-    session,
-    error,
+  ledgerEntryPage("admin.ledger.edit.heading", session, error, (surface) => (
     <>
       <div class="prose">
-        <p>
-          {humanDescription(
-            transfer,
-            accountCellFor(names, adminSurfaceContext(session.adminLevel)),
-          )}
-        </p>
+        <p>{humanDescription(transfer, accountCellFor(names, surface))}</p>
         {taxRevision === null ? null : (
           <p>{t("admin.ledger.taxed_charge.hint")}</p>
         )}
@@ -244,5 +238,5 @@ export const adminLedgerEntryEditPage = ({
         </p>
       </ConfirmForm>
       <LedgerEntryCancel returnUrl={returnUrl} />
-    </>,
-  );
+    </>
+  ));

@@ -12,13 +12,13 @@
 
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
-import { adminPath } from "#shared/admin-surface.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
+import { adminDestinationAllowed, adminPath } from "#shared/admin-surface.ts";
 import { getFlash, getFlashFormId } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
 import { flashNotice } from "#shared/forms/flash.tsx";
 import { entityToFieldValues } from "#shared/forms/values.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
 import { LOGISTICS_AGENT_FIELDS } from "#shared/records/logistics-agent-fields.ts";
 import {
   LOGISTICS_RUN_SHEET_PATH,
@@ -28,24 +28,23 @@ import { recordEditPanel } from "#templates/admin/admin-page.tsx";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import { fieldTableColumns } from "#templates/admin/field-columns.tsx";
-import { catalogParagraph } from "#templates/admin/resource-pages.tsx";
 import {
   type LogisticsRunSheetState,
   LogisticsRunSheetTemplateForm,
 } from "#templates/admin/settings/logistics-run-sheet.tsx";
 import {
+  InlineCreateForm,
   SettingsTabStrip,
+  settingsListTable,
   settingsPage,
 } from "#templates/admin/settings/page-shell.tsx";
 import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
-import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import {
   CheckboxFieldset,
   CheckboxLabel,
 } from "#templates/components/aggregate-sections.tsx";
 import { ProseArticle } from "#templates/components/prose-article.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
-import { renderListPartTable } from "#templates/components/table.tsx";
 import { getLogisticsAgentForm } from "#templates/fields/admin.ts";
 import type { AdminLevel, AdminSession, LogisticsAgent, Theme } from "#types";
 
@@ -116,11 +115,12 @@ export type LogisticsAgentCreateError = {
 export const LogisticsAgentsPanel = ({
   agents,
   createError,
+  surface,
 }: {
   agents: LogisticsAgent[];
   createError?: LogisticsAgentCreateError | undefined;
+  surface: AdminSurfaceContext;
 }): JSX.Element => {
-  const writable = !isReadOnly();
   const pageFlash =
     getFlashFormId() === undefined ? flashNotice(getFlash()) : null;
   return agentsArticle(
@@ -129,31 +129,28 @@ export const LogisticsAgentsPanel = ({
       {createError === undefined ? null : (
         <p class="error">{createError.error}</p>
       )}
-      {writable ? (
-        <AdminSaveForm
-          action="/admin/logistics"
-          id="logistics-agent-create"
-          legend={t("logistics.add.heading")}
-          submitIcon="plus"
-          submitLabel={t("logistics.add.submit")}
-        >
-          <Raw
-            html={getLogisticsAgentForm().render(
-              createError?.values.toRenderValues(),
-            )}
-          />
-        </AdminSaveForm>
-      ) : null}
-      {agents.length === 0
-        ? catalogParagraph("logistics.no_agents_yet")
-        : renderListPartTable(
-            fieldTableColumns(LOGISTICS_AGENT_FIELDS, (agent) =>
-              adminPath("logisticsAgent", { id: agent.id }),
-            ),
-            agents,
-            undefined,
-            undefined,
+      <InlineCreateForm
+        action="logistics"
+        id="logistics-agent-create"
+        resource="logistics"
+        surface={surface}
+      >
+        <Raw
+          html={getLogisticsAgentForm().render(
+            createError?.values.toRenderValues(),
           )}
+        />
+      </InlineCreateForm>
+      {settingsListTable(
+        agents,
+        fieldTableColumns(
+          LOGISTICS_AGENT_FIELDS,
+          adminDestinationAllowed("logisticsEdit", surface)
+            ? (agent) => adminPath("logisticsAgent", { id: agent.id })
+            : null,
+        ),
+        { emptyKey: "logistics.no_agents_yet" },
+      )}
     </>,
   );
 };
@@ -183,10 +180,15 @@ export const adminLogisticsAgentsPage = (
   createError?: LogisticsAgentCreateError,
 ): string =>
   renderAdminPageSpec({
-    body: logisticsTabBody(
-      "agents",
-      <LogisticsAgentsPanel agents={agents} createError={createError} />,
-    ),
+    body: (surface) =>
+      logisticsTabBody(
+        "agents",
+        <LogisticsAgentsPanel
+          agents={agents}
+          createError={createError}
+          surface={surface}
+        />,
+      ),
     guide: true,
     route: "logistics",
     session,

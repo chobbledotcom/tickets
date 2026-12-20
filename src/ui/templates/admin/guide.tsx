@@ -32,7 +32,10 @@ import { ticketsSections } from "#templates/admin/guide/tickets.tsx";
 import type { AdminSession } from "#types";
 
 /** The whole guide as one ordered list of sections. */
-export const guideSections = (hostConfig?: GuideHostConfig): GuideSection[] => [
+export const guideSections = (
+  hostConfig?: GuideHostConfig,
+  surface?: AdminSurfaceContext,
+): GuideSection[] => [
   ...gettingStartedSections(),
   ...listingsSections(),
   ...importExportSections(),
@@ -41,7 +44,7 @@ export const guideSections = (hostConfig?: GuideHostConfig): GuideSection[] => [
   ...ticketsSections(hostConfig),
   ...accountsSections(),
   ...emailSections(hostConfig),
-  ...domainsSections(hostConfig),
+  ...domainsSections(surface),
   ...integrationsSections(),
   externalSourcesSection,
   ...operationsSections(),
@@ -94,7 +97,7 @@ export const adminGuidePage = (
     proseExtra: <p class="search-hint">{t("guide.search_hint")}</p>,
     route: "guide",
     sections: (surface) =>
-      renderGuideSections(guideSections(hostConfig), surface),
+      renderGuideSections(guideSections(hostConfig, surface), surface),
     session: adminSession,
     title: t("guide.title"),
   });
