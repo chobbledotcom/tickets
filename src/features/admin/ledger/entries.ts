@@ -53,6 +53,7 @@ import {
   taxedOrders,
 } from "#shared/tax/charges.ts";
 import { utcToLocalInput } from "#shared/timezone.ts";
+import { localDestinationOr } from "#shared/url-safety.ts";
 import { verifyIdentifier } from "#shared/validation/confirmation.ts";
 import {
   defineLedgerEntryAddForm,
@@ -65,20 +66,14 @@ import {
 } from "#templates/admin/ledger/entry-pages.tsx";
 import type { LedgerNames } from "#templates/admin/ledger.tsx";
 
-const pathFromUrlValue = (value: string | null, fallback: string): string => {
-  if (!value || !URL.canParse(value, "http://localhost")) return fallback;
-  const url = new URL(value, "http://localhost");
-  return `${url.pathname}${url.search}${url.hash}`;
-};
-
 const returnUrlFromRequest = (request: Request, fallback: string): string =>
-  pathFromUrlValue(
+  localDestinationOr(
     new URL(request.url).searchParams.get("return_url"),
     fallback,
   );
 
 const returnUrlFromForm = (form: FormParams, fallback: string): string =>
-  pathFromUrlValue(form.getString("returnUrl"), fallback);
+  localDestinationOr(form.getString("returnUrl"), fallback);
 
 /** The amount an entry's page shows and confirms. A taxed charge shows the
  * amount that its booking's tax counts. That can differ from its ledger leg. */

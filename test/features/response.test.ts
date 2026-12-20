@@ -221,6 +221,26 @@ describeWithEnv("route responses", { db: true }, () => {
         expectRedirectWithFlash("/admin/groups?tab=a", "Saved")(response);
       }));
 
+    it("falls back to the default URL when returnUrl is not a local destination", () =>
+      withRequestContext(() => {
+        for (const bad of [
+          "https://evil.com/admin",
+          "//evil.com/admin",
+          "/\\evil.com/admin",
+          "http://[::1",
+        ]) {
+          const form = new URLSearchParams({ returnUrl: bad });
+          const response = redirect("/admin", "Saved", true, { form });
+          expectRedirectWithFlash("/admin", "Saved")(response);
+        }
+      }));
+
+    it("resolves an empty default url to the site root", () =>
+      withRequestContext(() => {
+        const response = redirect("", "Saved", true);
+        expectRedirectWithFlash("/", "Saved")(response);
+      }));
+
     it("throws a TypeError for a target that cannot be parsed", () => {
       assertThrows(
         () => redirect("http://[::1", "bad", false),
