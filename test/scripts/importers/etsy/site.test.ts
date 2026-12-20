@@ -108,7 +108,9 @@ describe("Etsy site lookups", () => {
     const { transport } = scriptedTransport({
       "GET /api/admin/external-sources/2/links": () => ({}),
     });
-    await expect(siteLinks(transport, 2)).rejects.toThrow(/answer is invalid/);
+    await expect(siteLinks(transport, 2)).rejects.toThrow(
+      /external-sources response failed validation: links:/,
+    );
   });
 
   it("requires an Etsy source to refresh listing links", async () => {
