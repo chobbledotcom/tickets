@@ -170,6 +170,11 @@ const PARAM_SPECS = {
   readonly [string, FilterSpec<unknown>]
 >;
 
+/** The fixed query parameters for GET /api/admin/stock-items. */
+export const STOCK_FILTER_PARAM_NAMES: readonly string[] = Object.values(
+  PARAM_SPECS,
+).map(([param]) => param);
+
 const readFilter = <Value>(
   params: URLSearchParams,
   param: string,

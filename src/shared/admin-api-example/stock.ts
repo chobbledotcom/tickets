@@ -15,6 +15,7 @@ import type {
   StockImageRowSchema,
   StockNoteRowSchema,
 } from "#shared/admin-api-stock.ts";
+import { ATTRIBUTE_PREFIX } from "#shared/attribute-filter.ts";
 import type { ApiBody } from "#shared/rest/api-body-fields.ts";
 import { requireSuccess } from "#shared/result.ts";
 import type { StockItemAccessoryRowSchema } from "#shared/stock/accessories.ts";
@@ -23,6 +24,7 @@ import {
   type StockMeasureItem,
   summarizeStockCollection,
 } from "#shared/stock/calculators.ts";
+import { STOCK_FILTER_PARAM_NAMES } from "#shared/stock/filter-parse.ts";
 import { IMPACT_CODE } from "#shared/stock/impact-wire.ts";
 import { kitRollupFor } from "#shared/stock/kit-rollup.ts";
 import { MAX_STOCK_LINK_QUANTITY } from "#shared/stock/primitives.ts";
@@ -447,13 +449,17 @@ const ITEM_MOVE_DOC = customRouteDoc("stock-items")(
   },
 );
 
+const STOCK_FILTERS = STOCK_FILTER_PARAM_NAMES.join(", ");
+
 export const stockItemDocs = (view: DocsView): EndpointDoc[] => {
+  const attributes = view.access.features.attributes
+    ? `, ${ATTRIBUTE_PREFIX}<id>`
+    : "";
   const base = baseStockItemDocs(view).map((endpoint) =>
     endpoint.method === "GET" && endpoint.path === "/api/admin/stock-items"
       ? {
           ...endpoint,
-          description:
-            "List stock items and totals. Use quantity=on_hand for stock at its location. Combine it with location_id, include_sublocations, listing_id, status, item_kind, tracking_mode, kit_state, measured, min_weight_g, max_weight_g, q or attribute_<id>. An invalid filter or a repeated single value returns 400",
+          description: `List stock items and totals. Filters: ${STOCK_FILTERS}${attributes}. Use quantity=on_hand for stock at its location. Repeat status or separate its values with commas. An invalid filter or a repeated single value returns 400`,
           response: json(
             v.parse(ITEM_RESOURCE.listSchema, {
               "stock-items": [
