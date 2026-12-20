@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { bookingError } from "#booking/form.ts";
 import { toMinorUnits } from "#shared/currency.ts";
 import { buildQrBookPayload, signQrBookToken } from "#shared/qr-token.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
@@ -44,6 +45,30 @@ describeWithEnv("QR booking submission", { db: true }, () => {
         });
         expectStripeCheckoutAtPrice(response, stripe, overridePrice);
       });
+    });
+
+    it("keeps a verified QR price when the buyer must choose fewer tickets", async () => {
+      const listing = await createTestListing({
+        maxAttendees: 2,
+        maxQuantity: 5,
+        unitPrice: 500,
+      });
+      const token = await bookToken(listing.slug, { quantity: 1, value: 250 });
+      const response = await submitTicketForm(listing.slug, {
+        [`quantity${listing.id}`]: "3",
+        name: "Ada",
+        qrToken: token,
+      });
+      const html = await expectFormError(
+        response,
+        bookingError.maximum(listing.name, 2),
+        422,
+      );
+      expect(extractInputValue(html, "qrToken")).toBe(token);
+      expect(html).toContain(
+        "That quantity is not available. Choose another quantity.",
+      );
+      expect(await getAttendeesRaw(listing.id)).toEqual([]);
     });
 
     it("keeps the signed price and the buyer's quantity after a contact error", async () => {
