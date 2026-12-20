@@ -23,7 +23,8 @@ import { isReadOnly } from "#shared/read-only-mode.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import { CONTENT_ADMIN_LEVELS, type Group, isContentRole } from "#types";
-import { catalogTabs, groupNoteFeature, staffOnly } from "./catalog-notes.ts";
+import { groupNoteFeature } from "./catalog-notes.ts";
+import { catalogTabs, staffOnly } from "./catalog-tabs.ts";
 import {
   loadGroupEditPanel,
   loadGroupImagesPanel,
@@ -128,14 +129,10 @@ export const groupPage: EntityPage<LoadedGroup> = defineEntityPage<LoadedGroup>(
     load: getGroupById,
     proseExtra: groupNoteFeature.page.noteLinkFor((group) => group),
     tabs: [
-      ...catalogTabs(
-        loadGroupOverview,
-        loadGroupRoster,
-        async (group, ctx, { notes, panel }) => ({
-          banner: await groupNoteFeature.page.banner(group, ctx, notes),
-          panel,
-        }),
-      ),
+      ...catalogTabs({
+        attendees: loadGroupRoster,
+        overview: loadGroupOverview,
+      }),
       {
         // The scanner route owns the panel. Only its link belongs here.
         labelKey: "groups.detail.scanner",

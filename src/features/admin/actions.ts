@@ -5,11 +5,10 @@
 import { logActivity } from "#db/activity-log.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { attendeeLinksPart } from "#db/attendees/queries.ts";
-import { projectPageRows, readPage } from "#db/fill-together.ts";
+import { readPage } from "#db/fill-together.ts";
 import { getListingWithAttendeesRaw } from "#db/listings/attendees.ts";
-import { nameRows } from "#db/record-table.ts";
+import { namesByIdsPart } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
-import { fieldById } from "#fp";
 import {
   type AuthPolicy,
   type AuthSession,
@@ -65,10 +64,7 @@ export const loadAttendeeAndListingRefs = (
 }> =>
   readPage({
     attendees: attendeeLinksPart(attendeeIds, requireRequestPrivateKey),
-    listings: projectPageRows(
-      listingIds.length ? nameRows(tables.listings, listingIds) : null,
-      (rows) => fieldById("name")(rows),
-    ),
+    listings: namesByIdsPart(tables.listings, listingIds),
   });
 
 /** Handler that receives a decrypted listing with its attendees */

@@ -1,6 +1,7 @@
 /** Listing reads batched with attendee data and daily attendee queries. */
 
 import type { ResultSet } from "@libsql/client";
+import { rosterBookedLines } from "#db/attendees/booked-lines.ts";
 import {
   BROWSING_FIELDS,
   type BrowsingAttendee,
@@ -17,7 +18,7 @@ import {
 } from "#db/attendees/select.ts";
 import { dateToRange } from "#db/capacity.ts";
 import { queryBatch, resultRows } from "#db/client.ts";
-import { projectPageRows } from "#db/fill-together.ts";
+import { pageRows, projectPageRows } from "#db/fill-together.ts";
 import {
   type RowsStatement,
   type SqlStatement,
@@ -50,10 +51,7 @@ export type ListingWithAttendees = {
 };
 
 /** All roster lines, or one attendee's lines on this listing. */
-export const listingAttendeesStatement = (
-  listingId: number,
-  attendeeId?: number,
-) =>
+const listingAttendeesStatement = (listingId: number, attendeeId?: number) =>
   attendeeBatchStatement({
     fields: ATTENDEE_FIELDS,
     owedScope: "booking",
@@ -64,6 +62,12 @@ export const listingAttendeesStatement = (
           where: { attendeeIds: [attendeeId], listingIds: [listingId] },
         }),
   });
+
+/** The filtered roster still needs each customer's complete order for warnings. */
+export const rosterCustomerParts = (listingId: number) => ({
+  orders: pageRows(rosterBookedLines(listingId)),
+  raw: pageRows(listingAttendeesStatement(listingId)),
+});
 
 /** Read one listing and a matching attendee batch in one round-trip. */
 const queryListingAttendeeBatch = (listingId: number, attendeeId?: number) =>

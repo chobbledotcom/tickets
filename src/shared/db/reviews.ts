@@ -109,12 +109,15 @@ export const getItemTargetsForReview = async (
   (await getItemTargetsForReviews([reviewId])).get(reviewId) ?? [];
 
 /** Only reviews of this item, newest first. */
-export const reviewsForItem = (itemType: ItemLinkType, itemId: number) => {
+const reviewsForItem = (target: ItemLinkTarget) => {
   const links = from(tables.review_uses)
-    .where({ itemId, itemType })
+    .where({ itemId: target.id, itemType: target.kind })
     .values((use) => use.reviewId);
   return newestFirst.where((review) => inQuery(review.id, links)).everyColumn();
 };
+
+export const itemReviews = (target: ItemLinkTarget | null) =>
+  pageRows(target && reviewsForItem(target));
 
 /** The existence probe the public nav and sitemap run without decrypting a
  *  row or reading the table. Cleared on every reviews write. */

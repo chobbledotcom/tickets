@@ -8,7 +8,7 @@
  */
 
 import { queryIdColumn, resultRows, type TxScope } from "#db/client.ts";
-import { pageRows, projectPageRows, readPage } from "#db/fill-together.ts";
+import { projectPageRows, readPart } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { type LinkTableSide, selfLinkTableSides } from "#db/link-table.ts";
 import { guardEdgeWriteTx } from "#db/listing-edge-write.ts";
@@ -128,15 +128,12 @@ export const canBookDirectly = async (
   const groupKeys = mapNotNullish((listing: ListingWithCount) =>
     countsPerDate(listing.listingType) ? null : listing.id,
   )(listings);
-  const { blocked } = await listingChildren.withLinks(ids, (children) =>
+  const blocked = await listingChildren.withLinks(ids, (children) =>
     listingGroups.withLinks(groupKeys, (groups) =>
-      readPage({ blocked: pageRows(nonStandaloneChildren(ids)) }, [
-        ...children,
-        ...groups,
-      ]),
+      readPart(nonStandaloneChildIdsPart(ids), [...children, ...groups]),
     ),
   );
-  return blocked.length === 0;
+  return blocked.size === 0;
 };
 
 /** Of the given listing ids, the set that are children not sold on their own

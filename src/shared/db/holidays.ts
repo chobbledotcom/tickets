@@ -2,7 +2,7 @@
  * Holidays table operations
  */
 
-import { fillRows } from "#db/fill-together.ts";
+import { cachedPart, fillRows } from "#db/fill-together.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
@@ -39,7 +39,5 @@ export const holidayRowsRead = fillRows(
   holidays.needsPrimary,
 );
 
-export const activeHolidaysPart = () => ({
-  reads: [holidayRowsRead],
-  rows: getActiveHolidays,
-});
+export const activeHolidaysPart = () =>
+  cachedPart([holidayRowsRead], getActiveHolidays);

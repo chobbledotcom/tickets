@@ -2,16 +2,63 @@
 
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import { attendeeBatchStatement } from "#db/attendees/select.ts";
-import { pageRows } from "#db/fill-together.ts";
-import { groupListingsPart } from "#db/groups.ts";
+import {
+  combinePageParts,
+  knownPart,
+  type PagePart,
+  pageRows,
+} from "#db/fill-together.ts";
+import { groupListingsPart, groupPackagePriceRows } from "#db/groups.ts";
 import { activeHolidaysPart, type Holiday } from "#db/holidays.ts";
+import { groupDayPricesPart } from "#db/listing-prices.ts";
 import { listingChoicesPart } from "#db/listings/catalog.ts";
 import { groupQuestionsPart } from "#db/questions/queries.ts";
 import { equal, inQuery, literal, notInQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import type { OrderedListing } from "#shared/catalog-order.ts";
-import type { LinkableItem } from "#types";
+import {
+  type Group,
+  type GroupListing,
+  isPaidListing,
+  type LinkableItem,
+  type ListingWithCount,
+} from "#types";
+
+export const groupPriceParts = (id: number) => ({
+  dayPrices: groupDayPricesPart(id),
+  rows: pageRows(groupPackagePriceRows([id])),
+});
+
+export type GroupPricing = {
+  hasPaidListing: boolean;
+  members?: GroupListing[];
+};
+
+const hasPaidDay = (prices: Map<number, Map<number, number>>) => {
+  for (const byDay of prices.values()) {
+    for (const price of byDay.values()) {
+      if (price > 0) return true;
+    }
+  }
+  return false;
+};
+
+/** A free member can have a positive package price. Keep the member rows
+ * for the capacity check on the overview. */
+export const groupPricingPart = (
+  group: Group,
+  listings: ListingWithCount[],
+): PagePart<GroupPricing> => {
+  const hasPaidListing = listings.some(isPaidListing);
+  if (hasPaidListing || !group.isPackage || listings.length === 0) {
+    return knownPart({ hasPaidListing });
+  }
+  return combinePageParts(groupPriceParts(group.id), ({ dayPrices, rows }) => {
+    const paid = rows.some((row) => (row.packagePrice ?? 0) > 0);
+    return { hasPaidListing: paid || hasPaidDay(dayPrices), members: rows };
+  });
+};
 
 /** A candidate listing for the form: enough to sort it, name it, and show
  *  whether it is active. The form needs nothing else, so this read skips

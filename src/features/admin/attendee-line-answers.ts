@@ -3,15 +3,13 @@ import {
   getBookedLineAnswers,
   type LineAnswerScope,
 } from "#db/questions/attendee-answers/at-booking.ts";
+import { loadAnswerLineNames } from "#db/questions/attendee-answers/names.ts";
 import type { LineNames } from "#db/questions/line-answers.ts";
 import { t } from "#i18n";
 import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { answerNote, noteLines } from "#templates/admin/answer-rows.ts";
-import {
-  datedTicketAnswerName,
-  loadAnswerLineNames,
-} from "./attendee-answer-slots.ts";
+import { datedTicketAnswerName } from "./attendee-answer-slots.ts";
 
 /** An answer on the attendee page, with its notes about the original. */
 export type LineAnswerRow = {

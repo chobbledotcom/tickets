@@ -9,7 +9,7 @@ import {
   type ListingAttributesById,
   listingAttributes,
 } from "#db/attributes.ts";
-import { readPage } from "#db/fill-together.ts";
+import { readPart } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import type { Holiday } from "#db/holidays.ts";
 import { settingsRead } from "#db/settings/read.ts";
@@ -56,9 +56,9 @@ export const startCardReads = async (
   const { listings } = await listingsLoad;
   const ids = listings.map((listing) => listing.id);
   const details = listingGroups.withLinks(ids, (links) =>
-    readPage({ attributesByListing: listingAttributes(ids) }, links),
+    readPart(listingAttributes(ids), links),
   );
-  const [{ attributesByListing }, ticketListings] = await Promise.all([
+  const [attributesByListing, ticketListings] = await Promise.all([
     details,
     buildTicketListingsWithGroupCapacity(listings),
   ]);

@@ -1,37 +1,22 @@
 /** The customer record supplies the ids for the banner and the active tab. */
 
-import {
-  attendeeActivityLogStatement,
-  decryptLogRows,
-} from "#db/activity-log.ts";
-import {
-  attendeeStatuses,
-  attendeeStatusesStatement,
-} from "#db/attendee-statuses.ts";
+import { attendeeActivityPart } from "#db/activity-log.ts";
+import { attendeeStatusesPart } from "#db/attendee-statuses.ts";
 import {
   attendeeCorePart,
-  attendeeParentChildrenStatement,
+  attendeeParentChildrenPart,
   bookedListingNames,
 } from "#db/attendees/page-read.ts";
 import { assignedSiteListingsPart } from "#db/built-sites/claims.ts";
-import { contactPreferencesStatement } from "#db/contact-preferences.ts";
+import { contactPreferencesPart } from "#db/contact-preferences.ts";
+import { combinePageParts, readPage, readPart } from "#db/fill-together.ts";
 import {
-  combinePageParts,
-  fillRows,
-  pageRows,
-  projectPageRows,
-  readPage,
-} from "#db/fill-together.ts";
-import {
-  bookedAnswersStatement,
-  comparedLineAnswersStatement,
-  openBookedAnswers,
-  openBookedLineAnswers,
+  bookedAnswersPart,
+  sealedLineAnswersPart,
 } from "#db/questions/attendee-answers/at-booking.ts";
-import { lineSlotOfRow } from "#db/questions/line-answers.ts";
+import { namedLineAnswersPart } from "#db/questions/attendee-answers/names.ts";
 import { partition } from "#fp";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import { answerLineNamesPart } from "./attendee-answer-slots.ts";
 import {
   buildLineAnswerRows,
   type KeyedLineAnswerRow,
@@ -49,20 +34,14 @@ import {
 } from "./contact-records.ts";
 import { loadPreviousBookingsFromRows } from "./previous-bookings.ts";
 
-const statusRead = fillRows(
-  attendeeStatusesStatement(),
-  attendeeStatuses.prime,
-  attendeeStatuses.needsPrimary,
-);
-
-/** Every staff tab shows hidden answers. Only the unconditional Overview
- * needs the rest. Leave the answer text sealed until the tab passes its gate. */
+/** Every staff tab shows hidden answers. Only Overview needs the rest. */
 export const loadAttendeeRecord = async (id: number, requestedTab: string) => {
+  const key = await requireRequestPrivateKey();
   const scope = requestedTab === "" ? "all" : "hidden";
   const { record, answerRows, statuses } = await readPage({
-    answerRows: pageRows(comparedLineAnswersStatement(id, scope)),
-    record: attendeeCorePart(id, await requireRequestPrivateKey()),
-    statuses: { reads: [statusRead], rows: attendeeStatuses.getAll },
+    answerRows: sealedLineAnswersPart(id, scope),
+    record: attendeeCorePart(id, key),
+    statuses: attendeeStatusesPart,
   });
   if (!record) return null;
   return { ...withRefundOffer(record), answerRows, statuses };
@@ -72,25 +51,26 @@ export type CustomerRecord = NonNullable<
   Awaited<ReturnType<typeof loadAttendeeRecord>>
 >;
 
-/** Resolve names once for both the visible answers and the warning. */
+/** The warning and the order share one set of answers. */
 const bannerPart = (record: CustomerRecord, key: CryptoKey) => {
   const { attendee, answerRows, bookedListings, statuses } = record;
-  const slots = answerRows.map(lineSlotOfRow);
+  const parts = {
+    assigned: assignedSiteListingsPart(
+      [attendee.id],
+      bookedPlanListingIds(record),
+    ),
+    lines: namedLineAnswersPart(
+      answerRows,
+      bookedListingNames(bookedListings),
+      key,
+    ),
+    notes: attendeeNoteFeature.page.notesPartFor(attendee, key),
+    parentChildren: attendeeParentChildrenPart(attendee.id),
+  };
   return combinePageParts(
-    {
-      assigned: assignedSiteListingsPart(
-        [attendee.id],
-        bookedPlanListingIds(record),
-      ),
-      names: answerLineNamesPart(slots, bookedListingNames(bookedListings)),
-      notes: attendeeNoteFeature.page.notesPartFor(attendee, key),
-      parentChildren: pageRows(attendeeParentChildrenStatement(attendee.id)),
-    },
-    async ({ assigned, names, notes, parentChildren }) => {
-      const answers = await openBookedLineAnswers(answerRows, () =>
-        Promise.resolve(key),
-      );
-      const rows = buildLineAnswerRows(answers, names);
+    parts,
+    ({ assigned, lines, notes, parentChildren }) => {
+      const rows = buildLineAnswerRows(lines.answers, lines.names);
       const [hiddenAnswers, lineAnswers] = partition(
         (row: KeyedLineAnswerRow) => row.hidden,
       )(rows);
@@ -105,10 +85,9 @@ const bannerPart = (record: CustomerRecord, key: CryptoKey) => {
 };
 
 export const loadAttendeeBannerData = async (record: CustomerRecord) => {
-  const { details } = await readPage({
-    details: bannerPart(record, await requireRequestPrivateKey()),
-  });
-  return details.banner;
+  const key = await requireRequestPrivateKey();
+  const { banner } = await readPart(bannerPart(record, key));
+  return banner;
 };
 
 export const loadAttendeeOverview = async (record: CustomerRecord) => {
@@ -117,30 +96,30 @@ export const loadAttendeeOverview = async (record: CustomerRecord) => {
     contactHashesForAttendee(attendee),
     requireRequestPrivateKey(),
   ]);
-  const contacts = presentContactHashes(hashes);
-  const { activity, atBooking, contactRows, details } = await readPage({
-    activity: projectPageRows(
-      attendeeActivityLogStatement(attendee.id, ATTENDEE_LOG_PREVIEW),
-      decryptLogRows,
-    ),
-    atBooking: projectPageRows(bookedAnswersStatement(attendee.id), (rows) =>
-      openBookedAnswers(rows, () => Promise.resolve(key)),
-    ),
-    contactRows: pageRows(
-      contacts.length ? contactPreferencesStatement(contacts) : null,
-    ),
+  const { activity, atBooking, contacts, details } = await readPage({
+    activity: attendeeActivityPart(attendee.id, ATTENDEE_LOG_PREVIEW),
+    atBooking: bookedAnswersPart(attendee.id, key),
+    contacts: contactPreferencesPart(presentContactHashes(hashes)),
     details: bannerPart(record, key),
   });
-  const byHash = new Map(contactRows.map((row) => [row.contactHash, row]));
   const [contactRecords, pastOrders] = await Promise.all([
-    decodeContactRecordsFromRows(hashes, byHash, key),
+    decodeContactRecordsFromRows(hashes, contacts, key),
     loadPreviousBookingsFromRows(
       attendee.ticket_token,
       hashes,
-      byHash,
+      contacts,
       key,
       statuses,
     ),
   ]);
-  return { activity, atBooking, contactRecords, ...details, ...pastOrders };
+  return {
+    banner: details.banner,
+    details: {
+      activity,
+      atBooking,
+      contactRecords,
+      lineAnswers: details.lineAnswers,
+      ...pastOrders,
+    },
+  };
 };

@@ -9,7 +9,6 @@ import { decryptAttendees } from "#db/attendees/pii.ts";
 import { BROWSING_FIELDS, getAttendeesPage } from "#db/attendees/queries.ts";
 import { ATTENDEE_FIELDS } from "#db/attendees/select.ts";
 import { getActiveHolidays, holidayRowsRead } from "#db/holidays.ts";
-import { addNoteImageUrls } from "#db/image-urls.ts";
 import {
   type AttendeeBrowserListing,
   attendeeBrowserListingsPart,
@@ -160,7 +159,6 @@ export const handleAttendeesListGet: TypedRouteHandler<
         { kind: "browser", listings: setup.listings },
       );
 
-      await addNoteImageUrls(systemNotes);
       return htmlResponse(
         adminAttendeesListPage({
           allowedDomain: getEffectiveDomain(),

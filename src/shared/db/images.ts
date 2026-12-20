@@ -12,6 +12,7 @@ import {
   type TxScope,
   useTransaction,
 } from "#db/client.ts";
+import { pageRows } from "#db/fill-together.ts";
 import { defineItemLinkTable, itemLinksOfOwner } from "#db/item-link-table.ts";
 import { defineOrderedCollection } from "#db/ordered-collection.ts";
 import { columnsNamed, pickedColumns } from "#db/picked-columns.ts";
@@ -156,13 +157,10 @@ export const getImagesByIds = async (
 /** The images attached to one item, in the order the operator arranged them.
  * Both image reads below want the same rows and differ only in which columns
  * they open, so they say it once here. */
-const imagesOfItem = (itemType: ItemLinkType, itemId: number) =>
+const imagesOfItem = (target: ItemLinkTarget) =>
   from(tables.image_uses, { image: {} })
     .where((use) => [
-      ...itemLinkTargets.where(
-        itemLinkTargets.of(itemType)(itemId),
-        "imageUse",
-      ),
+      ...itemLinkTargets.where(target, "imageUse"),
       equal(use.image.deletePending, 0),
     ])
     .orderBy((use) => [use.sortOrder, use.imageId]);
@@ -172,7 +170,7 @@ export const getImageFilenamesForItem = async (
   itemId: number,
 ): Promise<ItemImageColumns> => {
   const image = await readOneRow(
-    imagesOfItem(itemType, itemId)
+    imagesOfItem(itemLinkTargets.of(itemType)(itemId))
       .limit(1)
       .select((use) => imageFileColumns(use.image)),
   );
@@ -184,17 +182,23 @@ export const getImageFilenamesForItem = async (
   };
 };
 
-export const fullImagesOfItem = (itemType: ItemLinkType, itemId: number) =>
-  imagesOfItem(itemType, itemId).select((use) => ({
+const fullImagesOfItem = (target: ItemLinkTarget) =>
+  imagesOfItem(target).select((use) => ({
     ...imageFileColumns(use.image),
     deletePending: use.image.deletePending,
     name: use.image.name,
   }));
 
+export const itemGallery = (target: ItemLinkTarget | null) =>
+  pageRows(target && fullImagesOfItem(target));
+
 export const getImagesForItem = (
   itemType: ItemLinkType,
   itemId: number,
-): Promise<Image[]> => readRows(fullImagesOfItem(itemType, itemId));
+): Promise<Image[]> => {
+  const target = itemLinkTargets.of(itemType)(itemId);
+  return readRows(fullImagesOfItem(target));
+};
 
 const openGroupImage = async (row: SealedItemImages & { id: number }) =>
   [row.id, await openItemImages(row, `group ${row.id}`)] as const;
@@ -269,7 +273,7 @@ export const moveItemImage = (
   change: ChangeOrder<number>,
 ) =>
   useTransaction(undefined, async (transaction) => {
-    const query = imagesOfItem(target.kind, target.id).select((use) => ({
+    const query = imagesOfItem(target).select((use) => ({
       id: use.imageId,
     }));
     const rows = resultRows(await transaction.execute(query));
