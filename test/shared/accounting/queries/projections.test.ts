@@ -5,7 +5,7 @@ import { listingMoneyTotals } from "#accounting/listing-money-totals.ts";
 import { MANUAL_LISTING_INCOME } from "#accounting/manual-entries.ts";
 import {
   allTransfers,
-  ledgerTotals,
+  ledgerTotalsPart,
   transfersByAccount,
 } from "#accounting/queries.ts";
 import { emptyRange } from "#accounting/range.ts";
@@ -15,6 +15,7 @@ import { legMatches, sumLegs } from "#shared/ledger/legs.ts";
 import { balanceOf } from "#shared/ledger/project.ts";
 import type { Transfer } from "#shared/ledger/types.ts";
 import { tx, useTransactionalDb } from "#test-utils/ledger.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 const world = account("external", "world");
 const feeIncome = account("fee_income", "booking");
@@ -160,7 +161,7 @@ describe("db > accounting > SQL figures agree with pure projections", () => {
   it("ledgerTotals equals the pure folds over the whole ledger", async () => {
     await seedMixedLedger();
     const all = await allTransfers();
-    const totals = await ledgerTotals(emptyRange);
+    const totals = await readTestPart(ledgerTotalsPart(emptyRange));
     expect(totals.refunded).toBe(
       sumLegs(legMatches({ kind: KIND.refundCash }))(all),
     );
@@ -184,7 +185,7 @@ describe("db > accounting > SQL figures agree with pure projections", () => {
 
   it("listingMoneyTotals equals the pure folds over selected listing legs", async () => {
     await seedMixedLedger();
-    const totals = await ledgerTotals(emptyRange);
+    const totals = await readTestPart(ledgerTotalsPart(emptyRange));
     for (const [listingId, revenue] of [
       [1, revenue1],
       [2, revenue2],
@@ -214,7 +215,7 @@ describe("db > accounting > SQL figures agree with pure projections", () => {
 
   it("service costs include every listing and other business costs once", async () => {
     await seedMixedLedger();
-    const totals = await ledgerTotals(emptyRange);
+    const totals = await readTestPart(ledgerTotalsPart(emptyRange));
     const breakdowns = await Promise.all(
       [1, 2, 3].map((listingId) => listingMoneyTotals(emptyRange, [listingId])),
     );

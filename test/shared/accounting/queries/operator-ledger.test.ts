@@ -5,10 +5,10 @@ import {
   MANUAL_LISTING_INCOME,
 } from "#accounting/manual-entries.ts";
 import {
-  businessCostTotal,
-  ledgerTotals,
-  transferActivityBounds,
-  visibleTransfers,
+  businessCostTotalsPart,
+  ledgerTotalsPart,
+  transferActivityBoundsPart,
+  visibleTransfersPart,
 } from "#accounting/queries.ts";
 import { emptyRange, type LedgerRange } from "#accounting/range.ts";
 import { postTransfers } from "#accounting/store.ts";
@@ -16,7 +16,14 @@ import { enableQueryLog } from "#db/query-log.ts";
 import { getQueryLog } from "#db/query-log-read.ts";
 import { account } from "#shared/ledger/account.ts";
 import { tx, useTransactionalDb } from "#test-utils/ledger.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
+
+const visibleTransfers = (...args: Parameters<typeof visibleTransfersPart>) =>
+  readTestPart(visibleTransfersPart(...args));
+
+const ledgerTotals = (range: LedgerRange) =>
+  readTestPart(ledgerTotalsPart(range));
 
 const world = account("external", "world");
 const feeIncome = account("fee_income", "booking");
@@ -240,7 +247,9 @@ describe("db > accounting > operator ledger stats and visible list", () => {
       "biz-cost-1",
       "biz-cost-reduce",
     ]);
-    expect(await businessCostTotal(emptyRange)).toBe(2000);
+    expect(await readTestPart(businessCostTotalsPart(emptyRange))).toEqual({
+      servicingCosts: 2000,
+    });
     expect((await ledgerTotals(emptyRange)).servicingCosts).toBe(3000);
   });
 
@@ -302,13 +311,13 @@ describe("db > accounting > operator ledger stats and visible list", () => {
         reference: "b",
       }),
     ]);
-    expect(await transferActivityBounds()).toEqual({
+    expect(await readTestPart(transferActivityBoundsPart())).toEqual({
       maxMs: epochMs("2026-06-24T12:00:00.000Z"),
       minMs: epochMs("2026-06-20T12:00:00.000Z"),
     });
   });
 
   it("transferActivityBounds is null for an empty ledger", async () => {
-    expect(await transferActivityBounds()).toBeNull();
+    expect(await readTestPart(transferActivityBoundsPart())).toBeNull();
   });
 });

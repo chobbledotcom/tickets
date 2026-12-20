@@ -4,7 +4,7 @@ import { it } from "@std/testing/bdd";
 import { revenueAccount } from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
 import { listingMoneyTotals } from "#accounting/listing-money-totals.ts";
-import { allTransfers, visibleTransfers } from "#accounting/queries.ts";
+import { allTransfers, visibleTransfersPart } from "#accounting/queries.ts";
 import { emptyRange } from "#accounting/range.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { account } from "#shared/ledger/account.ts";
@@ -13,6 +13,7 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import {
   createDatedServicingScenario,
   createServicingHold,
@@ -160,10 +161,12 @@ describeWithEnv(
       });
       await recordBoilerCost(other.id, other.listing.id);
 
-      const legs = await visibleTransfers(
-        emptyRange,
-        { ids: [listing.id], kind: "listings" },
-        100,
+      const legs = await readTestPart(
+        visibleTransfersPart(
+          emptyRange,
+          { ids: [listing.id], kind: "listings" },
+          100,
+        ),
       );
       expect(legs).toHaveLength(1);
       expect(legs[0]?.kind).toBe(KIND.serviceCost);

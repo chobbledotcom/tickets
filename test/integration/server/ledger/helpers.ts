@@ -22,6 +22,13 @@ export const ledgerPageHtml = async (path: string): Promise<string> => {
   return html;
 };
 
+/** Check the sale in the Activity cell, not the filter options or debug log. */
+export const saleActivity = (
+  { attendeeId, listingId }: { attendeeId: number; listingId: number },
+  name: string,
+) =>
+  `<td><a href="/admin/attendees/${attendeeId}">Ada Lovelace</a> ordered <a href="/admin/listing/${listingId}">${name}</a>.</td>`;
+
 /** Seed a listing and registered attendee, then post a fully paid sale. */
 export const seededSale = async (
   name = "Summer Concert",

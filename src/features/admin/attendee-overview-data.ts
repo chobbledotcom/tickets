@@ -52,7 +52,7 @@ export type CustomerRecord = NonNullable<
 >;
 
 /** The warning and the order share one set of answers. */
-const bannerPart = (record: CustomerRecord, key: CryptoKey) => {
+export const attendeeBannerPart = (record: CustomerRecord, key: CryptoKey) => {
   const { attendee, answerRows, bookedListings, statuses } = record;
   const parts = {
     assigned: assignedSiteListingsPart(
@@ -86,8 +86,7 @@ const bannerPart = (record: CustomerRecord, key: CryptoKey) => {
 
 export const loadAttendeeBannerData = async (record: CustomerRecord) => {
   const key = await requireRequestPrivateKey();
-  const { banner } = await readPart(bannerPart(record, key));
-  return banner;
+  return readPart(attendeeBannerPart(record, key));
 };
 
 export const loadAttendeeOverview = async (record: CustomerRecord) => {
@@ -100,7 +99,7 @@ export const loadAttendeeOverview = async (record: CustomerRecord) => {
     activity: attendeeActivityPart(attendee.id, ATTENDEE_LOG_PREVIEW),
     atBooking: bookedAnswersPart(attendee.id, key),
     contacts: contactPreferencesPart(presentContactHashes(hashes)),
-    details: bannerPart(record, key),
+    details: attendeeBannerPart(record, key),
   });
   const [contactRecords, pastOrders] = await Promise.all([
     decodeContactRecordsFromRows(hashes, contacts, key),

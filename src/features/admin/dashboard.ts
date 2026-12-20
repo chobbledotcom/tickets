@@ -28,8 +28,9 @@ import { settings } from "#db/settings.ts";
 import { compact, mapNotNullish, unique } from "#fp";
 import { t } from "#i18n";
 import {
+  attendeeAndListingParts,
   csvResponse,
-  loadAttendeeAndListingRefs,
+  listingsAndPrivateKey,
 } from "#routes/admin/actions.ts";
 import { generateListingsCsv } from "#routes/admin/listings-csv.ts";
 import { returnPathFromQuery } from "#routes/admin/login-return.ts";
@@ -56,7 +57,6 @@ import {
   groupIdFromRequest,
   listingTypeFromRequest,
 } from "#shared/listing-filter.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { groupMemberIds, sortListings } from "#shared/sort-listings.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import {
@@ -113,10 +113,7 @@ const fullDashboard = async (
   request: Request,
 ): Promise<Response> => {
   const { error: imageError, success: successMessage } = getFlash();
-  const [listings, privateKey] = await Promise.all([
-    getAllListings(),
-    requireRequestPrivateKey(),
-  ]);
+  const [listings, privateKey] = await listingsAndPrivateKey();
   const activeIds = mapNotNullish((listing: ListingWithCount) =>
     listing.active ? listing.id : null,
   )(listings);
@@ -260,9 +257,11 @@ const idsOf = (
 const loadActivityLogRefs = (
   entries: ActivityLogEntry[],
 ): Promise<ActivityLogRefs> =>
-  loadAttendeeAndListingRefs(
-    idsOf(entries, (entry) => entry.attendeeId),
-    idsOf(entries, (entry) => entry.listingId),
+  readPage(
+    attendeeAndListingParts(
+      idsOf(entries, (entry) => entry.attendeeId),
+      idsOf(entries, (entry) => entry.listingId),
+    ),
   );
 
 const handleAdminLog: TypedRouteHandler<"GET /admin/log"> = authPageAt(

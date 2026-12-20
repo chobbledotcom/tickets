@@ -5,6 +5,9 @@
  * attendee-page-data.ts.
  */
 
+import type { AttendeeStatus } from "#db/attendee-statuses.ts";
+import { balanceStateOf } from "#db/attendees/balance.ts";
+import type { SystemNote } from "#db/notes/types.ts";
 import {
   loadPaymentMoveSnapshot,
   type PaymentMoveSnapshot,
@@ -14,10 +17,12 @@ import { settingsRead } from "#db/settings/read.ts";
 import { loadBookingStock } from "#db/stock/booking-stock.ts";
 import type { PaymentWorkStatus } from "#payment/admit-move.ts";
 import { bookingsFromExisting } from "#routes/admin/attendee-form-dates.ts";
-import { loadAttendeeLedgerPanel } from "#routes/admin/attendee-ledger-panel.ts";
+import {
+  type CustomerMoneyRecord,
+  loadAttendeeLedger,
+} from "#routes/admin/attendee-ledger-panel.ts";
 import { loadLogisticsPanel } from "#routes/admin/attendee-logistics-tab.ts";
 import {
-  type CustomerRecord,
   loadAttendeeBannerData,
   loadAttendeeOverview,
   loadAttendeeRecord,
@@ -31,6 +36,7 @@ import {
   loadPackagePaths,
 } from "#routes/admin/attendee-page-data.ts";
 import { loadQuestionsForExisting } from "#routes/admin/attendee-questions.ts";
+import type { AttendeePageWarnings } from "#routes/admin/attendee-warnings.ts";
 import { loadMergePanel } from "#routes/admin/attendees-merge.ts";
 import {
   attendeeActions,
@@ -52,6 +58,7 @@ import { adminRecordPath } from "#shared/admin-surface.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { withReturnUrl } from "#shared/return-url-field.tsx";
 import { AttendeeFormPanel } from "#templates/admin/attendee-form.tsx";
+import { AttendeeLedgerPanel } from "#templates/admin/attendee-ledger-panel.tsx";
 import { AttendeeOverviewRecordSheet } from "#templates/admin/attendee-overview.tsx";
 import {
   attendeeBanner,
@@ -66,10 +73,7 @@ import {
 } from "./attendee-invoice-link.ts";
 import { attendeeNoteFeature } from "./attendee-notes.ts";
 
-type AttendeePageEntity = CustomerRecord & {
-  /** Whether the site offers to invoice this booking — one fact, read by the
-   *  Actions tab's link. */
-  readonly canCreateInvoice: boolean;
+type AttendeePageEntity = CustomerMoneyRecord & {
   readonly paymentMove: PaymentMoveSnapshot | "not_loaded";
 };
 
@@ -100,13 +104,12 @@ const loadAttendeePageEntity = async (
 ): Promise<AttendeePageEntity | null> => {
   const entity = await loadAttendeeRecord(id, requestedTab);
   if (entity === null) return null;
+  const balance = balanceStateOf(entity.attendee);
   return {
     ...entity,
+    balance,
     canCreateInvoice: canCreateInvoice({
-      balance: {
-        remainingBalance: entity.attendee.remaining_balance,
-        statusId: entity.attendee.status_id,
-      },
+      balance,
       hasNewInvoice: entity.invoices.some(
         (invoice) => invoice.status === "new",
       ),
@@ -247,21 +250,28 @@ const loadEditPanel = async (
   return AttendeeFormPanel({ data });
 };
 
+type CustomerPanel = {
+  banner: {
+    notes: SystemNote[];
+    statuses: AttendeeStatus[];
+    warnings: AttendeePageWarnings;
+  };
+};
+
 const bannerFor = (
   entity: AttendeePageEntity,
   ctx: PageCtx,
-  data: Awaited<ReturnType<typeof loadAttendeeBannerData>>,
+  { banner }: CustomerPanel,
 ) =>
   attendeeBanner({
     attendee: entity.attendee,
     isOwner: isOwnerRole(ctx.session.adminLevel),
     returnUrl: ctx.returnUrl,
-    ...data,
+    ...banner,
   });
 
 const loadOverview = panelWithBanner({
-  banner: (entity: AttendeePageEntity, ctx, { banner }) =>
-    bannerFor(entity, ctx, banner),
+  banner: bannerFor,
   load: loadAttendeeOverview,
   render: (entity, ctx, { details }) => {
     const { attendee, existing, bookedListings, invoices, paymentReferences } =
@@ -310,18 +320,16 @@ export const attendeePage: EntityPage<AttendeePageEntity> = defineEntityPage({
         }),
       () => settingsRead.features.warehouse,
     ),
-    panelTab<AttendeePageEntity>(
-      "ledger",
-      "entity.tab.ledger",
-      ({ attendee }, ctx) =>
-        loadAttendeeLedgerPanel(
-          attendee.id,
-          ctx.baseUrl,
-          ctx.returnUrl,
-          ctx.tabHref("activity"),
-        ),
-      (_entity, session) => isOwnerRole(session.adminLevel),
-    ),
+    {
+      labelKey: "entity.tab.ledger",
+      loadPanel: panelWithBanner({
+        banner: bannerFor,
+        load: loadAttendeeLedger,
+        render: (_entity, _ctx, { details }) => AttendeeLedgerPanel(details),
+      }),
+      slug: "ledger",
+      visible: (_entity, session) => isOwnerRole(session.adminLevel),
+    },
     {
       labelKey: "entity.tab.activity",
       sections: [

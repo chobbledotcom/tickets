@@ -16,7 +16,7 @@ import {
   orderTotalSubquery,
   reservationSubtotalSubquery,
 } from "#accounting/projection-sql.ts";
-import { ledgerTotals, transfersByAccount } from "#accounting/queries.ts";
+import { ledgerTotalsPart, transfersByAccount } from "#accounting/queries.ts";
 import { emptyRange } from "#accounting/range.ts";
 import { postTransferGroups, postTransfers } from "#accounting/store.ts";
 import { balanceEventGroup } from "#db/attendees/balance.ts";
@@ -41,6 +41,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createBooking } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { refundLedgerResult } from "#test-utils/refund-ledger.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
@@ -367,7 +368,7 @@ describeWithEnv("refund ledger > tax assessment chains", { db: true }, () => {
       price: 909,
       total: 1000,
     });
-    expect((await ledgerTotals(emptyRange)).income).toBe(909);
+    expect((await readTestPart(ledgerTotalsPart(emptyRange))).income).toBe(909);
     const before = await listingMoneyTotals(emptyRange, [1]);
     expect(before.recognisedIncome).toBe(909);
     expect(before.manualAdjustments).toBe(0);

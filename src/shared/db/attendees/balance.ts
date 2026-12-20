@@ -22,11 +22,20 @@ import { decrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { logActivity } from "#db/activity-log.ts";
 import { requirePaidDefaultStatus } from "#db/attendee-statuses.ts";
+import type { ExistingLine } from "#db/attendees/atomic-update.ts";
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
+import type { AttendeeCoreBundle } from "#db/attendees/page-read.ts";
 import { remainingBalanceFromLedger } from "#db/attendees/select.ts";
 import { executeBatchWithResults, queryOne } from "#db/client.ts";
+import {
+  combinePageParts,
+  knownPart,
+  type PagePart,
+  pageRows,
+  projectPageRows,
+  readPart,
+} from "#db/fill-together.ts";
 import { markOpenInvoicesPaidStatement } from "#db/invoices.ts";
-import { readBatch } from "#db/read.ts";
 import { type Condition, equal, inQuery } from "#db/select/expression.ts";
 import { from, tableNode } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
@@ -38,7 +47,13 @@ import {
   typedSql,
 } from "#db/sql.ts";
 import { update } from "#db/write.ts";
-import { compact, mapParallel, sumOf } from "#fp";
+import {
+  compact,
+  mapNotNullish,
+  mapParallel,
+  requiredMapValue,
+  sumOf,
+} from "#fp";
 import { formatCurrency } from "#shared/currency.ts";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -58,24 +73,27 @@ export type AttendeeBalanceState = {
   remainingBalance: number;
 };
 
+type BalanceRow = {
+  status_id: number | null;
+  remaining_balance: number;
+};
+
+/** The customer page and the payment routes use the same ledger projection. */
+export const balanceStateOf = (row: BalanceRow): AttendeeBalanceState => ({
+  remainingBalance: Number(row.remaining_balance),
+  statusId: row.status_id,
+});
+
 /** Read an attendee's status and outstanding balance (no decryption). */
 export const getAttendeeBalanceState = async (
   attendeeId: number,
 ): Promise<AttendeeBalanceState | null> => {
-  const row = await queryOne<{
-    status_id: number | null;
-    remaining_balance: number;
-  }>(
+  const row = await queryOne<BalanceRow>(
     sql`SELECT status_id, ${remainingBalanceFromLedger(
       tableNode(tables.attendees, "attendees").id,
     )} FROM attendees WHERE id = ${attendeeId} AND kind = ${ATTENDEE_KIND}`,
   );
-  return row
-    ? {
-        remainingBalance: Number(row.remaining_balance),
-        statusId: row.status_id,
-      }
-    : null;
+  return row ? balanceStateOf(row) : null;
 };
 
 /** One product line of an attendee's order (no PII). */
@@ -119,30 +137,26 @@ const attendeeOrderMoneyStatement = (attendeeId: number) => {
   );
 };
 
+const orderLine = (
+  row: Omit<OrderRow, "listing_name">,
+  name: string,
+): OrderLine => ({
+  listingId: row.listing_id,
+  name,
+  packageGroupId: Number(row.package_group_id),
+  quantity: row.quantity,
+});
+
+/** A deleted listing has no line in the order summary. */
 const orderLineFromRow = async (row: OrderRow): Promise<OrderLine | null> =>
   row.listing_name === null
     ? null
-    : {
-        listingId: row.listing_id,
-        name: await decrypt(row.listing_name),
-        packageGroupId: Number(row.package_group_id),
-        quantity: row.quantity,
-      };
+    : orderLine(row, await decrypt(row.listing_name));
 
-/**
- * Build a PII-free recap of an attendee's booked products: line names, the
- * original order price, the quantity, and the amount paid so far. Used by the
- * admin balance panel and the public balance page.
- */
-export const getAttendeeOrderSummary = async (
-  attendeeId: number,
-): Promise<OrderSummary> => {
-  const [rows, [paidRow]] = await readBatch([
-    // quantity > 0: a no-quantity sentinel line is not an order line. The pay
-    // page must show, and check out against, a real product, never a lower-id
-    // ghost.
-    typedSql<RowsStatement<OrderRow>>(
-      sql`SELECT listingAttendee.listing_id,
+/** A line without a quantity does not count towards the order. */
+const attendeeOrderLinesStatement = (attendeeId: number) =>
+  typedSql<RowsStatement<OrderRow>>(
+    sql`SELECT listingAttendee.listing_id,
             listingAttendee.package_group_id,
             listingAttendee.quantity,
             listing.name AS listing_name
@@ -150,24 +164,49 @@ export const getAttendeeOrderSummary = async (
        LEFT JOIN listings AS listing ON listing.id = listingAttendee.listing_id
       WHERE listingAttendee.attendee_id = ${attendeeId} AND listingAttendee.quantity > 0
       ORDER BY listingAttendee.id`,
-    ),
-    attendeeOrderMoneyStatement(attendeeId),
-  ]);
-  // The scalar SELECT has no FROM clause, so SQLite always returns one row.
-  const money = requireValue(paidRow, "Order money query returned no row");
-  const depositPaid = Number(money.amount_paid);
+  );
 
-  // The LEFT JOIN keeps dangling booking rows visible so we can preserve the
-  // previous behavior of dropping lines whose listing has since been deleted.
-  const lines = compact(await mapParallel(orderLineFromRow)(rows));
+const orderSummaryPart = (
+  attendeeId: number,
+  orderLines: PagePart<OrderLine[]>,
+): PagePart<OrderSummary> =>
+  combinePageParts(
+    {
+      lines: orderLines,
+      moneyRows: pageRows(attendeeOrderMoneyStatement(attendeeId)),
+    },
+    ({ lines, moneyRows: [paidRow] }) => {
+      const money = requireValue(paidRow, "Order money query returned no row");
+      return {
+        depositPaid: Number(money.amount_paid),
+        fullPrice: Number(money.full_price),
+        lines,
+        reservationSubtotal: Number(money.reservation_subtotal),
+        totalQuantity: sumOf((line: OrderLine) => line.quantity)(lines),
+      };
+    },
+  );
 
-  return {
-    depositPaid,
-    fullPrice: Number(money.full_price),
-    lines,
-    reservationSubtotal: Number(money.reservation_subtotal),
-    totalQuantity: sumOf((l: OrderLine) => l.quantity)(lines),
-  };
+/** The customer page already holds the booked lines and their listing names. */
+export const attendeeOrderSummaryPart = ({
+  attendee,
+  bookedListings,
+  existing,
+}: AttendeeCoreBundle) => {
+  const lines = mapNotNullish(({ booking }: ExistingLine) => {
+    if (booking.quantity === 0) return null;
+    const listing = requiredMapValue(bookedListings, booking.listing_id);
+    return orderLine(booking, listing.name);
+  })(existing);
+  return orderSummaryPart(attendee.id, knownPart(lines));
+};
+
+export const getAttendeeOrderSummary = (attendeeId: number) => {
+  const lines = projectPageRows(
+    attendeeOrderLinesStatement(attendeeId),
+    async (rows) => compact(await mapParallel(orderLineFromRow)(rows)),
+  );
+  return readPart(orderSummaryPart(attendeeId, lines));
 };
 
 /** Result of attempting to settle a balance. */
