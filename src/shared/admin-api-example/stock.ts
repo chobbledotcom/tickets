@@ -11,10 +11,6 @@ import {
   type AdminApiChild,
   type AdminApiResource,
 } from "#shared/admin-api-resources.ts";
-import type {
-  StockImageRowSchema,
-  StockNoteRowSchema,
-} from "#shared/admin-api-stock.ts";
 import { ATTRIBUTE_PREFIX } from "#shared/attribute-filter.ts";
 import { withoutKeys } from "#shared/fp-records.ts";
 import type { ApiBody } from "#shared/rest/api-body-fields.ts";
@@ -47,59 +43,7 @@ import {
   recordDocsFor,
 } from "./endpoint-doc.ts";
 import { schemaRows } from "./field-docs.ts";
-import { ADMIN_API_IMAGE_CREATE_BODY } from "./images.ts";
-
-const STOCK_IMAGE_EXAMPLE = {
-  alt_text: "Front view of the equipment",
-  id: 12,
-  name: "Equipment photo",
-  thumb_url: "/image/0b6f3c1e-9a2d-4c8f-b5e7-3d1a8c2f4e60.webp",
-  url: "/image/7c4e2a90-5b1d-4f3a-8e6c-9a2b7d5f1c38.webp",
-} satisfies v.InferOutput<typeof StockImageRowSchema>;
-
-const STOCK_NOTE_EXAMPLE = {
-  created: "2026-06-01T09:30:00.000Z",
-  id: 5,
-  note: "Checked straps before packing.",
-} satisfies v.InferOutput<typeof StockNoteRowSchema>;
-
-const stockAttachmentDocs = (
-  path: "stock-items" | "stock-locations",
-  one: string,
-): EndpointDoc[] => {
-  const { custom } = ADMIN_API_RESOURCES[path];
-  const doc = customRouteDoc(path);
-  return [
-    doc(custom.notes, `List notes on ${one}`, { notes: [STOCK_NOTE_EXAMPLE] }),
-    doc(
-      custom.saveNote,
-      `Add a note to ${one}`,
-      { note: { id: STOCK_NOTE_EXAMPLE.id, note: STOCK_NOTE_EXAMPLE.note } },
-      { note: STOCK_NOTE_EXAMPLE.note },
-    ),
-    doc(
-      custom.deleteNote,
-      `Delete a note from ${one}`,
-      { status: "ok" },
-      { note_id: STOCK_NOTE_EXAMPLE.id },
-    ),
-    doc(custom.images, `List images linked to ${one}`, {
-      images: [STOCK_IMAGE_EXAMPLE],
-    }),
-    doc(
-      custom.saveImages,
-      `Replace the ordered images linked to ${one}`,
-      { image_ids: [STOCK_IMAGE_EXAMPLE.id] },
-      { image_ids: [STOCK_IMAGE_EXAMPLE.id] },
-    ),
-    doc(
-      custom.uploadImage,
-      `Upload a new image and link it to ${one}`,
-      { image: STOCK_IMAGE_EXAMPLE },
-      ADMIN_API_IMAGE_CREATE_BODY,
-    ),
-  ];
-};
+import { stockAttachmentDocs } from "./stock-attachments.ts";
 
 /** The documented routes of one stock resource, while the warehouse feature
  *  is on. The delete names the example row, and the update sends the

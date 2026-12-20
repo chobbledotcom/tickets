@@ -15,7 +15,7 @@ import { apiErrorResponse } from "#routes/api/cors.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn } from "#routes/router.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
-import type { StockImageRowSchema } from "#shared/admin-api-stock.ts";
+import type { StockImageRowSchema } from "#shared/admin-api-stock-attachments.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import type { ItemLinkTarget } from "#shared/item-links/target.ts";
