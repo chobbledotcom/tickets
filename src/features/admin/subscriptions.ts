@@ -1,10 +1,12 @@
 /** The Subscriptions page: who subscribed, to what, and where Stripe says each
  * subscription stands. Only an owner can cancel a subscription. */
 
-import { paymentSummaries } from "#accounting/attendee-payments.ts";
+import { paymentSummariesPart } from "#accounting/attendee-payments.ts";
 import { logActivity } from "#db/activity-log.ts";
-import { getAttendeeNamesByIds } from "#db/attendees/queries.ts";
-import { listingNamesByIds } from "#db/listings/records.ts";
+import { attendeeNamesPart } from "#db/attendees/queries.ts";
+import { readPage } from "#db/fill-together.ts";
+import { namesByIdsPart } from "#db/record-table.ts";
+import { tables } from "#db/select/tables.ts";
 import {
   getSubscribedRowOrNull,
   getSubscribedRows,
@@ -38,12 +40,16 @@ const idsOf = (
 const subscriberRows = async (
   rows: SubscribedRow[],
 ): Promise<SubscriberRow[]> => {
+  if (rows.length === 0) return [];
   const attendeeIds = idsOf(rows, (row) => row.attendeeId);
-  const [names, tickets, payments] = await Promise.all([
-    getAttendeeNamesByIds(attendeeIds, await requireRequestPrivateKey()),
-    listingNamesByIds(idsOf(rows, (row) => row.listingId)),
-    paymentSummaries(attendeeIds),
-  ]);
+  const { names, tickets, payments } = await readPage({
+    names: attendeeNamesPart(attendeeIds, await requireRequestPrivateKey()),
+    payments: paymentSummariesPart(attendeeIds),
+    tickets: namesByIdsPart(
+      tables.listings,
+      idsOf(rows, (row) => row.listingId),
+    ),
+  });
   return rows.map((row) => ({
     attendeeId: row.attendeeId,
     bookingId: row.id,

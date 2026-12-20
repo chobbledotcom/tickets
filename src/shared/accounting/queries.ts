@@ -27,7 +27,7 @@ import {
   recognisedIncomeOf,
 } from "#accounting/figures.ts";
 import { KIND } from "#accounting/kinds.ts";
-import { readMeasures } from "#accounting/measure-reads.ts";
+import { measuresPart } from "#accounting/measure-reads.ts";
 import {
   accountBalanceSubquery,
   accountsAmong,
@@ -50,15 +50,10 @@ import {
 import {
   selectByEventGroup,
   selectTransfers,
-  selectTransfersScope,
+  transfersPart,
 } from "#accounting/rows.ts";
-import {
-  queryAll,
-  queryBatch,
-  requireOne,
-  resultRows,
-  type TxScope,
-} from "#db/client.ts";
+import { queryAll, queryBatch, resultRows, type TxScope } from "#db/client.ts";
+import { type PagePart, projectPageRows, readPart } from "#db/fill-together.ts";
 import {
   among,
   type Condition,
@@ -69,12 +64,18 @@ import {
   valued,
   wholeCondition,
 } from "#db/select/expression.ts";
-import { type SqlStatement, sql, sqlLiteral } from "#db/sql.ts";
-import { groupToMap, requiredMapValue, unique, uniqueBy } from "#fp";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  sqlLiteral,
+  typedSql,
+} from "#db/sql.ts";
+import { groupToMap, unique, uniqueBy } from "#fp";
 import { accountKey } from "#shared/ledger/account.ts";
 import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
 import type { TransferListScope } from "#shared/ledger-scope.ts";
-import { firstOf } from "#shared/required-value.ts";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 
 /** Newest first by business time, ties broken by id so the order is stable. */
 const newestFirst = (leg: Leg): SqlStatement[] => [
@@ -87,14 +88,14 @@ const newestFirst = (leg: Leg): SqlStatement[] => [
 const newestTransfers = (
   limit: number,
   conditions: (leg: Leg) => readonly Condition[],
-): Promise<Transfer[]> =>
-  selectTransfers(queryBatch, (ledger) =>
+) =>
+  transfersPart((ledger) =>
     ledger.where(conditions).orderBy(newestFirst).limit(limit),
   );
 
 /** The WHERE scope for "every transfer touching any of these accounts".
  *  One group per account type. */
-const accountsScope = (accounts: readonly AccountRef[]): SqlStatement =>
+const accountsScope = (accounts: readonly AccountRef[]): Expr<boolean> =>
   or(
     ...[...Map.groupBy(accounts, ({ type }) => type)].flatMap(
       ([type, sameType]) =>
@@ -107,6 +108,9 @@ const accountsScope = (accounts: readonly AccountRef[]): SqlStatement =>
     ),
   );
 
+const accountTransfersPart = (accounts: readonly AccountRef[]) =>
+  transfersPart((ledger) => ledger.where(() => accountsScope(accounts)));
+
 /** Every transfer touching any requested account, grouped by account key. */
 export const transfersByAccounts = async (
   accounts: readonly AccountRef[],
@@ -114,10 +118,7 @@ export const transfersByAccounts = async (
   const requested = uniqueBy(accountKey)([...accounts]);
   if (requested.length === 0) return new Map();
   const wanted = new Set(requested.map(accountKey));
-  const transfers = await selectTransfersScope(
-    queryBatch,
-    accountsScope(requested),
-  );
+  const transfers = await readPart(accountTransfersPart(requested));
   const touching = transfers.flatMap((transfer) =>
     uniqueBy(accountKey)([transfer.source, transfer.destination])
       .filter((account) => wanted.has(accountKey(account)))
@@ -133,10 +134,11 @@ export const transfersByAccounts = async (
 };
 
 /** Every transfer touching `account`, as source or destination. */
-export const transfersByAccount = async (
-  account: AccountRef,
-): Promise<Transfer[]> =>
-  requiredMapValue(await transfersByAccounts([account]), accountKey(account));
+export const transfersByAccountPart = (account: AccountRef) =>
+  accountTransfersPart([account]);
+
+export const transfersByAccount = (account: AccountRef): Promise<Transfer[]> =>
+  readPart(transfersByAccountPart(account));
 
 /** Every leg of one business event (booking, refund, …). */
 export const transfersByEventGroup = (
@@ -223,37 +225,39 @@ const transferLegScope =
  * cost legs stay visible. Order and limit run in SQL so the whole ledger is
  * never loaded.
  */
-export const visibleTransfers = (
+export const visibleTransfersPart = (
   range: LedgerRange,
   scope: TransferListScope,
   limit: number,
-): Promise<Transfer[]> =>
+) =>
   newestTransfers(limit, (leg) => [
     VISIBLE_TRANSFER_SCOPE,
     ...occurredAtRange(range),
     transferLegScope(scope)(leg),
   ]);
 
-/** Distinct-day bounds (earliest/latest `occurred_at`) over the whole ledger, or
- *  null when it is empty — the span the date-range pickers offer as selectable. */
-export const transferActivityBounds = async (): Promise<{
-  minMs: number;
-  maxMs: number;
-} | null> => {
-  // An ungrouped aggregate always yields exactly one row. MIN and MAX are NULL
-  // together iff the table is empty.
-  const row = await requireOne<{
-    min_ms: number | bigint | null;
-    max_ms: number | bigint | null;
-  }>(
-    sql`SELECT MIN(occurred_at) AS min_ms, MAX(occurred_at) AS max_ms FROM transfers`,
-  );
+type ActivityBoundsRow = {
+  min_ms: number | bigint | null;
+  max_ms: number | bigint | null;
+};
+
+const transferActivityBounds = ([answer]: ActivityBoundsRow[]) => {
+  const row = requireValue(answer, "Missing transfer date bounds");
   if (row.min_ms === null || row.max_ms === null) return null;
   return { maxMs: Number(row.max_ms), minMs: Number(row.min_ms) };
 };
 
+/** The date pickers always span the whole ledger, even for one group. */
+export const transferActivityBoundsPart = () =>
+  projectPageRows(
+    typedSql<RowsStatement<ActivityBoundsRow>>(
+      sql`SELECT MIN(occurred_at) AS min_ms, MAX(occurred_at) AS max_ms FROM transfers`,
+    ),
+    transferActivityBounds,
+  );
+
 /** The headline figures the ledger stats table shows for a range. */
-export type LedgerTotals = {
+type LedgerTotals = {
   /** Recognised revenue across all listings (gross sales ± write-off adjustments). */
   income: number;
   /** Net receivable arising in the range (Σ attendee debits − credits). */
@@ -268,11 +272,11 @@ export type LedgerTotals = {
 
 /**
  * The headline ledger figures over `range`, in one pass. Income reads the
- * same definitions as `listingMoneyTotals`, over every revenue account. Over
+ * same definitions as `listingMoneyTotalsPart`, over every revenue account. Over
  * "forever", `due` is the current total outstanding.
  */
-export const ledgerTotals = (range: LedgerRange): Promise<LedgerTotals> =>
-  readMeasures(
+export const ledgerTotalsPart = (range: LedgerRange): PagePart<LedgerTotals> =>
+  measuresPart(
     {
       due: owedBy(everyAccountOf(ATTENDEE)),
       fees: balanceIn(everyAccountOf(FEE_INCOME)),
@@ -287,18 +291,13 @@ export const ledgerTotals = (range: LedgerRange): Promise<LedgerTotals> =>
   );
 
 /** Total other business costs (on `business_cost:*` accounts) over `range`. */
-export const businessCostTotal = async (range: LedgerRange): Promise<number> =>
-  (
-    await readMeasures(
-      {
-        servicingCosts: figureOf(
-          "servicingCosts",
-          everyAccountOf(BUSINESS_COST),
-        ),
-      },
-      range,
-    )
-  ).servicingCosts;
+export const businessCostTotalsPart = (range: LedgerRange) =>
+  measuresPart(
+    {
+      servicingCosts: figureOf("servicingCosts", everyAccountOf(BUSINESS_COST)),
+    },
+    range,
+  );
 
 /**
  * Read a single projected money figure (a scalar `transfers` subquery) THROUGH an

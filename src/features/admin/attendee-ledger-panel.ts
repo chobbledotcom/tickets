@@ -8,43 +8,44 @@
  */
 
 import { attendeeAccount } from "#accounting/accounts.ts";
-import { getAttendeeStatus } from "#db/attendee-statuses.ts";
 import {
-  getAttendeeBalanceState,
-  getAttendeeOrderSummary,
+  type AttendeeBalanceState,
+  attendeeOrderSummaryPart,
 } from "#db/attendees/balance.ts";
-import { getOpenInvoice } from "#db/invoices.ts";
-import { loadAccountLedger } from "#routes/admin/ledger/statements.ts";
+import { readPage } from "#db/fill-together.ts";
+import type { PageCtx } from "#routes/admin/entity-pages.ts";
+import { accountLedgerPart } from "#routes/admin/ledger/statements.ts";
 import { signBalanceToken } from "#shared/balance-link.ts";
 import { isPaymentsEnabled } from "#shared/config.ts";
-import { requireValue } from "#shared/required-value.ts";
 import { computeReservationDeposit } from "#shared/reservation-amount.ts";
-import { AttendeeLedgerPanel } from "#templates/admin/attendee-ledger-panel.tsx";
+import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { invoiceCreatePath } from "./attendee-invoice-link.ts";
 import {
-  canCreateInvoice,
-  invoiceCreatePath,
-} from "./attendee-invoice-link.ts";
+  attendeeBannerPart,
+  type CustomerRecord,
+} from "./attendee-overview-data.ts";
 
-/** Build the Ledger tab's merged panel for an already-loaded attendee. */
-export const loadAttendeeLedgerPanel = async (
-  attendeeId: number,
-  baseUrl: string,
-  returnUrl: string,
-  activityHref: string,
-): Promise<JSX.Element> => {
-  const account = attendeeAccount(attendeeId);
-  // The entity page already loaded this attendee, so its balance state exists.
-  const state = requireValue(
-    await getAttendeeBalanceState(attendeeId),
-    `Missing balance state for attendee ${attendeeId}`,
-  );
+export type CustomerMoneyRecord = CustomerRecord & {
+  readonly balance: AttendeeBalanceState;
+  readonly canCreateInvoice: boolean;
+};
 
-  const [status, summary, token, ledger, openInvoice] = await Promise.all([
-    state.statusId ? getAttendeeStatus(state.statusId) : Promise.resolve(null),
-    getAttendeeOrderSummary(attendeeId),
-    signBalanceToken(attendeeId),
-    loadAccountLedger(account),
-    getOpenInvoice(attendeeId),
+/** The record already holds the status, balance and invoice decision. */
+export const loadAttendeeLedger = async (
+  record: CustomerMoneyRecord,
+  ctx: PageCtx,
+) => {
+  const { attendee, statuses, balance, canCreateInvoice } = record;
+  const key = await requireRequestPrivateKey();
+  const account = attendeeAccount(attendee.id);
+  const status = statuses.find(({ id }) => id === balance.statusId) ?? null;
+  const [{ header, ledger, summary }, token] = await Promise.all([
+    readPage({
+      header: attendeeBannerPart(record, key),
+      ledger: accountLedgerPart(account),
+      summary: attendeeOrderSummaryPart(record),
+    }),
+    signBalanceToken(attendee.id),
   ]);
 
   const deposit = status?.isReservation
@@ -55,27 +56,20 @@ export const loadAttendeeLedgerPanel = async (
       )
     : 0;
 
-  return AttendeeLedgerPanel({
-    activityHref,
-    deposit,
-    fullLedgerHref: `/admin/ledger/${account.type}/${account.id}`,
-    // An invoice bills what the booking still owes. The link shows only under
-    // the rule the Actions tab reads: Invoices on, money owing, and no new
-    // invoice.
-    invoiceHref: canCreateInvoice({
-      balance: state,
-      hasNewInvoice: openInvoice !== null,
-    })
-      ? invoiceCreatePath(attendeeId)
-      : null,
-    ledger,
-    link: `${baseUrl}/pay/${token}`,
-    // The customer pay link only works when a provider can take the payment.
-    // Without one, the /pay POST dead-ends, so the template withholds it.
-    paymentsEnabled: isPaymentsEnabled(),
-    remainingBalance: state.remainingBalance,
-    returnUrl,
-    status,
-    summary,
-  });
+  return {
+    banner: header.banner,
+    details: {
+      activityHref: ctx.tabHref("activity"),
+      deposit,
+      fullLedgerHref: `/admin/ledger/${account.type}/${account.id}`,
+      invoiceHref: canCreateInvoice ? invoiceCreatePath(attendee.id) : null,
+      ledger,
+      link: `${ctx.baseUrl}/pay/${token}`,
+      paymentsEnabled: isPaymentsEnabled(),
+      remainingBalance: balance.remainingBalance,
+      returnUrl: ctx.returnUrl,
+      status,
+      summary,
+    },
+  };
 };

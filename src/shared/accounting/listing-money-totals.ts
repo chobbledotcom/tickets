@@ -4,7 +4,7 @@ import {
   incomeParts,
   recognisedIncomeOf,
 } from "#accounting/figures.ts";
-import { measuresPart, readMeasures } from "#accounting/measure-reads.ts";
+import { measuresPart } from "#accounting/measure-reads.ts";
 import {
   accountsAmong,
   balanceIn,
@@ -46,12 +46,6 @@ const listingMeasures = (listingIds: readonly number[]) => {
     transferCount: countOf(some(touching(revenue), touching(cost))),
   };
 };
-
-export const listingMoneyTotals = (
-  range: LedgerRange,
-  listingIds: readonly number[],
-): Promise<ListingMoneyTotals> =>
-  readMeasures(listingMeasures(listingIds), range);
 
 export const listingMoneyTotalsPart = (
   range: LedgerRange,

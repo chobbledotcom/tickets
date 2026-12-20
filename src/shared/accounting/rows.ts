@@ -10,6 +10,7 @@
 import type { ResultSet } from "@libsql/client";
 import { ATTENDEE } from "#accounting/accounts.ts";
 import { type BatchExecutor, resultRows } from "#db/client.ts";
+import { projectPageRows } from "#db/fill-together.ts";
 import {
   among,
   type Expr,
@@ -19,7 +20,12 @@ import {
 import { from } from "#db/select/query.ts";
 import type { Node, Query } from "#db/select/shape.ts";
 import { type RowOf, tables } from "#db/select/tables.ts";
-import { type SqlStatement, sql } from "#db/sql.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  typedSql,
+} from "#db/sql.ts";
 import { type InsertOptions, insertInto, type NewValues } from "#db/write.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
 import { account } from "#shared/ledger/account.ts";
@@ -209,8 +215,17 @@ export const byColumnIn =
     // The column is a text or a number column, as `values` is.
     ledger.where((leg) => among(leg[column] as Expr<string | number>, values));
 
-const transferStatement = (read: LedgerRead): SqlStatement =>
-  read.columns(() => COLUMNS);
+const transferStatement = (read: LedgerRead): RowsStatement<TransferRow> =>
+  typedSql(read.columns(() => COLUMNS));
+
+/** An empty scope needs no statement in the page batch. */
+export const transfersPart = (query: TransferRead) => {
+  const read = query(from(tables.transfers));
+  return projectPageRows(
+    read.matchesNothing() ? null : transferStatement(read),
+    (rows) => rows.map(rowToTransfer),
+  );
+};
 
 /** One set of rows for each query, in the order the queries were given. A
  *  caller can then name them by destructuring rather than counting positions. */

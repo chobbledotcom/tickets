@@ -23,9 +23,9 @@ import {
   refundedRowOf,
 } from "#db/attendees/select.ts";
 import { queryOne } from "#db/client.ts";
-import { pageRows, projectPageRows } from "#db/fill-together.ts";
+import { pageRows, projectPageRows, readPart } from "#db/fill-together.ts";
 import { columnFrom } from "#db/query.ts";
-import { readExists, readRows } from "#db/read.ts";
+import { readExists } from "#db/read.ts";
 import { records } from "#db/record-table.ts";
 import { readForIds } from "#db/rows-for-ids.ts";
 import { greaterThan } from "#db/select/expression.ts";
@@ -369,10 +369,13 @@ export const attendeeNames = async (
     )(rows),
   );
 
-export const getAttendeeNamesByIds = async (
-  ids: number[],
-  privateKey: CryptoKey,
-) => attendeeNames(await readRows(sealedContactsOf(ids)), privateKey);
+export const attendeeNamesPart = (ids: number[], privateKey: CryptoKey) =>
+  projectPageRows(ids.length ? sealedContactsOf(ids) : null, (rows) =>
+    attendeeNames(rows, privateKey),
+  );
+
+export const getAttendeeNamesByIds = (ids: number[], privateKey: CryptoKey) =>
+  readPart(attendeeNamesPart(ids, privateKey));
 
 /** The name and the link target must come from the same row. */
 export const attendeeLinksPart = (

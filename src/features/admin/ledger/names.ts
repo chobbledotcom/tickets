@@ -6,9 +6,11 @@ import {
   REVENUE,
   type RowAccountType,
 } from "#accounting/accounts.ts";
-import { getModifierNamesByIds } from "#db/modifiers.ts";
+import { readPage } from "#db/fill-together.ts";
+import { namesByIdsPart } from "#db/record-table.ts";
+import { tables } from "#db/select/tables.ts";
 import { mapNotNullish, unique } from "#fp";
-import { loadAttendeeAndListingRefs } from "#routes/admin/actions.ts";
+import { attendeeAndListingParts } from "#routes/admin/actions.ts";
 import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
 import {
   type LedgerNames,
@@ -34,7 +36,7 @@ const referencedAccountIds = (
 export const accountsOf = (transfers: Transfer[]): AccountRef[] =>
   transfers.flatMap((transfer) => [transfer.source, transfer.destination]);
 
-export const loadLedgerNamesForAccounts = async (
+export const loadLedgerNamesForAccounts = (
   accounts: AccountRef[],
 ): Promise<LedgerNames> => {
   const attendeeIds = unique([
@@ -46,11 +48,10 @@ export const loadLedgerNamesForAccounts = async (
     ...referencedAccountIds(accounts, COST),
   ]);
   const modifierIds = referencedAccountIds(accounts, MODIFIER);
-  const [named, modifiers] = await Promise.all([
-    loadAttendeeAndListingRefs(attendeeIds, listingIds),
-    getModifierNamesByIds(modifierIds),
-  ]);
-  return { ...named, modifiers };
+  return readPage({
+    ...attendeeAndListingParts(attendeeIds, listingIds),
+    modifiers: namesByIdsPart(tables.modifiers, modifierIds),
+  });
 };
 
 export const loadLedgerNames = (transfers: Transfer[]): Promise<LedgerNames> =>

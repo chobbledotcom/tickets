@@ -8,7 +8,7 @@ import {
   WORLD,
 } from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
-import { listingMoneyTotals } from "#accounting/listing-money-totals.ts";
+import { listingMoneyTotalsPart } from "#accounting/listing-money-totals.ts";
 import { bookingEventGroup, mapRefund } from "#accounting/mappers.ts";
 import {
   bookingSaleTotalSubquery,
@@ -16,7 +16,7 @@ import {
   orderTotalSubquery,
   reservationSubtotalSubquery,
 } from "#accounting/projection-sql.ts";
-import { ledgerTotals, transfersByAccount } from "#accounting/queries.ts";
+import { ledgerTotalsPart, transfersByAccount } from "#accounting/queries.ts";
 import { emptyRange } from "#accounting/range.ts";
 import { postTransferGroups, postTransfers } from "#accounting/store.ts";
 import { balanceEventGroup } from "#db/attendees/balance.ts";
@@ -41,6 +41,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createBooking } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { refundLedgerResult } from "#test-utils/refund-ledger.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
@@ -367,12 +368,12 @@ describeWithEnv("refund ledger > tax assessment chains", { db: true }, () => {
       price: 909,
       total: 1000,
     });
-    expect((await ledgerTotals(emptyRange)).income).toBe(909);
-    const before = await listingMoneyTotals(emptyRange, [1]);
+    expect((await readTestPart(ledgerTotalsPart(emptyRange))).income).toBe(909);
+    const before = await readTestPart(listingMoneyTotalsPart(emptyRange, [1]));
     expect(before.recognisedIncome).toBe(909);
     expect(before.manualAdjustments).toBe(0);
     await recordAttendeeRefund(ATTENDEE, [sessionReference("tax-chain")]);
-    const after = await listingMoneyTotals(emptyRange, [1]);
+    const after = await readTestPart(listingMoneyTotalsPart(emptyRange, [1]));
     expect(after.recognisedIncome).toBe(909);
     expect(after.refunds).toBe(909);
     expect(after.netBalance).toBe(0);

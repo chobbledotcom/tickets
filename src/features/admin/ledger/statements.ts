@@ -4,9 +4,10 @@ import {
   ROW_ACCOUNT_CONSTRUCTORS,
   SINGLETON_ACCOUNTS,
 } from "#accounting/accounts.ts";
-import { transfersByAccount } from "#accounting/queries.ts";
+import { transfersByAccountPart } from "#accounting/queries.ts";
 import { decrypt, ENCRYPTION_PREFIX } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
+import { combinePageParts, readPart } from "#db/fill-together.ts";
 import {
   accountsOf,
   loadLedgerNamesForAccounts,
@@ -14,7 +15,7 @@ import {
 import { pageTypeRefHtml } from "#routes/admin/ledger/route-helpers.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { statementFor } from "#shared/ledger/project.ts";
-import type { AccountRef } from "#shared/ledger/types.ts";
+import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import {
   type AccountLedgerData,
@@ -43,10 +44,10 @@ export const readableMemo = async (
   return decrypt(memo as EnvKeyEncrypted<string>);
 };
 
-export const loadAccountLedger = async (
+const accountLedger = async (
   account: AccountRef,
+  transfers: Transfer[],
 ): Promise<AccountLedgerData> => {
-  const transfers = await transfersByAccount(account);
   const readable = await Promise.all(
     transfers.map(async (transfer) => ({
       ...transfer,
@@ -62,6 +63,15 @@ export const loadAccountLedger = async (
     ]),
   };
 };
+
+export const accountLedgerPart = (account: AccountRef) =>
+  combinePageParts(
+    { transfers: transfersByAccountPart(account) },
+    ({ transfers }) => accountLedger(account, transfers),
+  );
+
+export const loadAccountLedger = (account: AccountRef) =>
+  readPart(accountLedgerPart(account));
 
 export const handleAccountStatementGet: TypedRouteHandler<"GET /admin/ledger/:type/:ref"> =
   pageTypeRefHtml("/admin/ledger/:type/:ref")(
