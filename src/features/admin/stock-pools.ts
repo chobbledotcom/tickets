@@ -3,11 +3,8 @@
 import { poolInUse, stockPoolOverviewData } from "#db/stock/pools.ts";
 import { t } from "#i18n";
 import { recordPanelPage } from "#routes/admin/record-edit-page.ts";
-import {
-  defineAdminRoutes,
-  destinationRoutes,
-  recordRoutes,
-} from "#routes/admin/route-tables.ts";
+import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
+import { guardedDestinationRoutes } from "#routes/route-gates.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { stockPoolRecord } from "#shared/records/stock-pools.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
@@ -50,7 +47,7 @@ const pages = recordPages(stockPoolRecord, {
 
 export const adminHandlers = defineAdminRoutes({
   ...recordRoutes(stockPoolRecord, pages, stockPoolPage),
-  ...destinationRoutes({
+  ...guardedDestinationRoutes({
     stockPoolListingAttach: { post: poolListingForms.attach },
     stockPoolListingDetach: { post: poolListingForms.detach },
   }),

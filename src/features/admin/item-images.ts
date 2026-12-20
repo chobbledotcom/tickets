@@ -12,9 +12,8 @@ import {
   formGuard,
   formPolicyFor,
   multipartPolicyFor,
-  withAuth,
 } from "#routes/auth.ts";
-import { createEntityHandler, withEntity } from "#routes/entity.ts";
+import { createEntityHandler } from "#routes/entity.ts";
 import { notFoundResponse, redirect } from "#routes/response.ts";
 import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
 import { IMAGE_TAILS } from "#shared/admin-surface/record-area.ts";
@@ -185,12 +184,10 @@ const createItemImageHandlers = <T>(
   const upload: RouteHandlerFn | null =
     multipartPolicy === null
       ? null
-      : (request, { id }) =>
-          withAuth(request, multipartPolicy, async (_session, formData) =>
-            withEntity((item: T) => uploadItem(formData, item, id))(() =>
-              config.load(Number(id)),
-            ),
-          );
+      : itemHandler(formGuard(multipartPolicy))(
+          (item, _session, formData, _request, { id }) =>
+            uploadItem(formData, item, id),
+        );
   return { set, upload };
 };
 

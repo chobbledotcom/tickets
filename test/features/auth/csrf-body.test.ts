@@ -10,8 +10,10 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { type AuthPolicy, SCANNER_JSON, withAuth } from "#routes/auth.ts";
+import { type AuthPolicy, jsonPolicyFor, withAuth } from "#routes/auth.ts";
+import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
+import { SCANNER_CSRF_MAX_AGE_S } from "#shared/limits.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 import {
@@ -112,7 +114,17 @@ describeWithEnv("a JSON call that only reads", { db: true }, () => {
       contentType: "application/json",
     });
 
-    expect((await run(SCANNER_JSON, request)).status).toBe(FORBIDDEN);
+    expect(
+      (
+        await run(
+          jsonPolicyFor(
+            adminDestinationAt("listingScan"),
+            SCANNER_CSRF_MAX_AGE_S,
+          ),
+          request,
+        )
+      ).status,
+    ).toBe(FORBIDDEN);
   });
 });
 

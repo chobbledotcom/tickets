@@ -18,7 +18,7 @@ import {
 import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
 import { filter, map, requiredMapValue } from "#fp";
-import { type AuthSession, DOOR_FORM, withAuth } from "#routes/auth.ts";
+import { type AuthPolicy, type AuthSession, withAuth } from "#routes/auth.ts";
 import { authFailure } from "#routes/auth-failures.ts";
 import { getAuthenticatedSession } from "#routes/auth-session.ts";
 import {
@@ -41,7 +41,17 @@ import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { adminSurfaceContext } from "#shared/site-features.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 import { checkinAdminPage, checkinPublicPage } from "#templates/checkin.tsx";
-import { type Attendee, isDoorRole, isStaffRole } from "#types";
+import {
+  type Attendee,
+  DOOR_ADMIN_LEVELS,
+  isDoorRole,
+  isStaffRole,
+} from "#types";
+
+const CHECKIN_FORM: AuthPolicy<"form"> = {
+  body: "form",
+  roles: DOOR_ADMIN_LEVELS,
+};
 
 const checkinPath = (tokens: string[]): string =>
   `/checkin/${tokens.join("+")}`;
@@ -200,7 +210,7 @@ const commitDoorMoves = async (
 
 /** Handle POST /checkin/:tokens - set check-in status from form field */
 const handleCheckinPost: TokenMethodHandler = (request, tokens) =>
-  withAuth(request, DOOR_FORM, (_session, form) =>
+  withAuth(request, CHECKIN_FORM, (_session, form) =>
     withResolvedTokenEntries(tokens, async (entries) => {
       const checkedIn = form.get("checkIn") === "true";
       // The write needs no contact details, so the rows stay sealed.

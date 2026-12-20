@@ -186,7 +186,7 @@ type MethodHandlers<Pattern extends string> = {
 
 /** Handlers named by the route they serve. Each route's path stays in the
  * surface declaration, so a table cannot bind a path the surface lacks. */
-type DestinationHandlers = {
+export type DestinationHandlers = {
   readonly [Id in AdminDestinationId]?: MethodHandlers<
     AdminPatternFor<Id> & string
   >;

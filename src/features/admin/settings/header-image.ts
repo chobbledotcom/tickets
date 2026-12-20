@@ -10,9 +10,9 @@ import {
   settingsEndpointOk,
   settingsPost,
 } from "#routes/admin/settings/helpers.ts";
-import { gatedPost, multipartPolicyFor } from "#routes/auth.ts";
+import { gatedPost } from "#routes/auth.ts";
 import { errorRedirect } from "#routes/response.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
+import { multipartPolicyAt } from "#routes/route-gates.ts";
 import { FULL_IMAGE_TARGET } from "#shared/images/targets.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import {
@@ -69,8 +69,6 @@ const applyHeaderImageChange = async <T>(
   return headerError(opts.failMessage, opts.endpoint);
 };
 
-const headerUpload = adminDestinationAt(settingsEndpointPath("headerImage"));
-
 const withHeaderStorage =
   <Args extends unknown[]>(run: (...args: Args) => Promise<Response>) =>
   (...args: Args): Promise<Response> =>
@@ -80,7 +78,7 @@ const withHeaderStorage =
 
 /** Handle POST /admin/settings/header-image - owner only (multipart) */
 export const handleHeaderImagePost = gatedPost(
-  multipartPolicyFor(headerUpload),
+  multipartPolicyAt(settingsEndpointPath("headerImage")),
 )(
   withHeaderStorage(async (_session, formData) => {
     const entry = formData.get("headerImage");
