@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { attendeeAccount, WORLD } from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
-import { listingMoneyTotals } from "#accounting/listing-money-totals.ts";
+import { listingMoneyTotalsPart } from "#accounting/listing-money-totals.ts";
 import { emptyRange } from "#accounting/range.ts";
 import { postTransfers } from "#accounting/store.ts";
 import { balanceEventGroup } from "#db/attendees/balance.ts";
@@ -162,7 +162,9 @@ describeWithEnv("db > listing-overview-stats", { db: true }, () => {
 
     const { withCount, reference } = await referenceFor(listing.id);
     const stats = await readTestPart(listingOverviewStatsPart(listing));
-    const { grossSales } = await listingMoneyTotals(emptyRange, [listing.id]);
+    const { grossSales } = await readTestPart(
+      listingMoneyTotalsPart(emptyRange, [listing.id]),
+    );
 
     // Exact expected figures for the seeded scenario: A3's unpaid sale keeps
     // one booking out of the complete split; A1 and A4 are checked in.

@@ -272,7 +272,7 @@ type LedgerTotals = {
 
 /**
  * The headline ledger figures over `range`, in one pass. Income reads the
- * same definitions as `listingMoneyTotals`, over every revenue account. Over
+ * same definitions as `listingMoneyTotalsPart`, over every revenue account. Over
  * "forever", `due` is the current total outstanding.
  */
 export const ledgerTotalsPart = (range: LedgerRange): PagePart<LedgerTotals> =>

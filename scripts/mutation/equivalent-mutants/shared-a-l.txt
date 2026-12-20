@@ -34,7 +34,7 @@ src/shared/builder.ts::getDbCredentials.provider~07qz5jj  ?? → || audited:1krg
 src/shared/builder.ts::buildSite~1ql9xrg  ?? → || audited:1krgpoc # hostingProvider is a non-empty provider value or undefined, so only undefined reaches the fallback
 src/shared/storage.ts::uploadRaw.contentType~1aiucvn  application/octet-stream → "" audited:04a0gwv # the pinned Bunny SDK normalizes an empty contentType to application/octet-stream, as the request-level upload test proves
 src/shared/deno-deploy-api.ts::revisionOutcome~0hg2lm6  ?? → || audited:0g9ve4i # failure_reason is null or a non-empty picklist value, so both use the status only for null
-src/shared/accounting/queries.ts::transferActivityBounds~0ioze8t  || → && audited:060mp64 # MIN and MAX read the same column of the same rows. Both are null together.
+src/shared/accounting/queries.ts::transferActivityBounds~0ioze8t  || → && audited:1kaa82p # MIN and MAX read the same column of the same rows. Both are null together.
 src/shared/admin-features.ts::featureBySlug~1rzgri8  ?? → || audited:0na2wcp # find(): AdminFeatureDefinition|undefined; a feature object is always truthy
 src/shared/admin-surface/definitions.ts::groupDestinations.audience~1c9r0s3  ?? → || audited:1n1qo4p # `object.audience ?? areaAudience`: a declared audience is a readonly array, and an array (even empty) is always truthy, so only undefined reaches the fallback
 src/shared/db/admin-features.ts::requireSettingCondition~0lymkcw  __required_setting_condition__ → "" audited:0l8xxu5 # the placeholder key is never stored: a failed condition always aborts on its NULL value

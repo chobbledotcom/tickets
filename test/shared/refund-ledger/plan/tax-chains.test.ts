@@ -8,7 +8,7 @@ import {
   WORLD,
 } from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
-import { listingMoneyTotals } from "#accounting/listing-money-totals.ts";
+import { listingMoneyTotalsPart } from "#accounting/listing-money-totals.ts";
 import { bookingEventGroup, mapRefund } from "#accounting/mappers.ts";
 import {
   bookingSaleTotalSubquery,
@@ -369,11 +369,11 @@ describeWithEnv("refund ledger > tax assessment chains", { db: true }, () => {
       total: 1000,
     });
     expect((await readTestPart(ledgerTotalsPart(emptyRange))).income).toBe(909);
-    const before = await listingMoneyTotals(emptyRange, [1]);
+    const before = await readTestPart(listingMoneyTotalsPart(emptyRange, [1]));
     expect(before.recognisedIncome).toBe(909);
     expect(before.manualAdjustments).toBe(0);
     await recordAttendeeRefund(ATTENDEE, [sessionReference("tax-chain")]);
-    const after = await listingMoneyTotals(emptyRange, [1]);
+    const after = await readTestPart(listingMoneyTotalsPart(emptyRange, [1]));
     expect(after.recognisedIncome).toBe(909);
     expect(after.refunds).toBe(909);
     expect(after.netBalance).toBe(0);

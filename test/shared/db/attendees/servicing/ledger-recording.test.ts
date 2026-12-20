@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { revenueAccount } from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
-import { listingMoneyTotals } from "#accounting/listing-money-totals.ts";
+import { listingMoneyTotalsPart } from "#accounting/listing-money-totals.ts";
 import { allTransfers, visibleTransfersPart } from "#accounting/queries.ts";
 import { emptyRange } from "#accounting/range.ts";
 import { formatCurrency } from "#shared/currency.ts";
@@ -41,7 +41,9 @@ describeWithEnv(
       listingId: number,
       money: { cost: number; income: number; net: number; profit: number },
     ): Promise<void> => {
-      const breakdown = await listingMoneyTotals(emptyRange, [listingId]);
+      const breakdown = await readTestPart(
+        listingMoneyTotalsPart(emptyRange, [listingId]),
+      );
       expect(breakdown.recognisedIncome).toBe(money.income);
       expect(breakdown.netBalance).toBe(money.net);
       expect(await listingCostOf(listingId)).toBe(money.cost);

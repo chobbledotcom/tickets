@@ -9,12 +9,7 @@ import {
   measureOf,
   some,
 } from "#accounting/projection-sql.ts";
-import {
-  emptyRange,
-  type LedgerRange,
-  occurredAtRange,
-} from "#accounting/range.ts";
-import { requireOne } from "#db/client.ts";
+import { type LedgerRange, occurredAtRange } from "#accounting/range.ts";
 import { projectPageRows, readPart } from "#db/fill-together.ts";
 import { type Counted, valued } from "#db/select/expression.ts";
 import {
@@ -69,14 +64,6 @@ const asNumbers = <Set extends Measures>(row: StoredRow): MeasuresRow<Set> =>
       value === null ? null : Number(value),
     ]),
   ) as MeasuresRow<Set>;
-
-/** Every measure of `set` over the rows inside `range`, by default the whole
- * ledger. An aggregate read always gives one row. */
-export const readMeasures = async <Set extends Measures>(
-  set: Set,
-  range: LedgerRange = emptyRange,
-): Promise<MeasuresRow<Set>> =>
-  asNumbers<Set>(await requireOne(measuresStatement(set, range)));
 
 export const measuresPart = <Set extends Measures>(
   set: Set,
