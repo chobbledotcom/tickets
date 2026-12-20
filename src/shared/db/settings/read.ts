@@ -11,20 +11,19 @@ import { getCacheState, getRawCached } from "#db/settings/cache-state.ts";
 import { keyModeOf } from "#db/settings/constants.ts";
 import {
   isSet,
-  known,
   parsed,
   snapGetters,
   withProperties,
 } from "#db/settings/namespace.ts";
 import { type SettingsData, snap } from "#db/settings/snapshot.ts";
 import { parseTaxPolicy } from "#db/settings/tax-codec.ts";
-import { isAddressLookupSetting } from "#shared/address-lookup/types.ts";
 import { parseEnabledFeatures } from "#shared/admin-features.ts";
 import { type CamelWord, fieldName } from "#shared/column-names.ts";
 import { parseListingDefaults } from "#shared/listing-defaults.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import {
   type AccessorSpec,
+  type JsonSettingKey,
   STRING_ACCESSORS,
   type StringAccessors,
   type StringSettingKey,
@@ -41,7 +40,6 @@ import {
   type EmailTemplateFormat,
   type EmailTemplateType,
   isPaymentProvider,
-  isSuperuserChoice,
   type PaymentProviderType,
 } from "#types";
 
@@ -122,6 +120,14 @@ export const paymentProviderGetters = withProperties(
   },
 );
 
+/** Every `kind: "json"` setting in SETTING_CATALOGUE must register a pure
+ *  decoder here. `parsed(...)` memoizes each decoder by stored string value. */
+const JSON_SETTING_PARSERS = {
+  [CONFIG_KEYS.ENABLED_FEATURES]: parseEnabledFeatures,
+  [CONFIG_KEYS.LISTING_DEFAULTS]: parseListingDefaults,
+  [CONFIG_KEYS.TAX]: parseTaxPolicy,
+} satisfies Record<JsonSettingKey, (stored: string) => unknown>;
+
 const storedSettingGetters = snapGetters({
   attendeeColumnLayout: parsed(
     "attendee_column_order",
@@ -130,20 +136,21 @@ const storedSettingGetters = snapGetters({
   bookingFee: "booking_fee",
   country: "country",
   currency: "currency",
-  features: parsed(CONFIG_KEYS.ENABLED_FEATURES, parseEnabledFeatures),
+  features: parsed(
+    CONFIG_KEYS.ENABLED_FEATURES,
+    JSON_SETTING_PARSERS.enabled_features,
+  ),
   listingColumnLayout: parsed(
     "listing_column_order",
     configurableTableLayouts.listing.parse,
   ),
-  listingDefaults: parsed(CONFIG_KEYS.LISTING_DEFAULTS, parseListingDefaults),
+  listingDefaults: parsed(
+    CONFIG_KEYS.LISTING_DEFAULTS,
+    JSON_SETTING_PARSERS.listing_defaults,
+  ),
   orphanPurgeRetention: "orphan_purge_retention",
   phonePrefix: "phone_prefix",
-  superuserChoice: known({
-    fallback: "",
-    isKnown: isSuperuserChoice,
-    key: "superuser_choice",
-  }),
-  tax: parsed(CONFIG_KEYS.TAX, parseTaxPolicy),
+  tax: parsed(CONFIG_KEYS.TAX, JSON_SETTING_PARSERS.tax),
   timezone: "timezone",
 });
 
@@ -151,11 +158,7 @@ const settingsReadBase = {
   addressLookup: snapGetters({
     apiKey: "address_lookup_api_key",
     hasKey: isSet("address_lookup_api_key"),
-    provider: known({
-      fallback: "none",
-      isKnown: isAddressLookupSetting,
-      key: "address_lookup_provider",
-    }),
+    provider: "address_lookup_provider",
   }),
   appleWallet: appleWallet.createReadSettings(snap as (k: string) => string),
   email: withProperties(

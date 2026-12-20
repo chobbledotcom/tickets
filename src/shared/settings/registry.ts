@@ -20,7 +20,23 @@ export type StringSettingDefinition = Extract<
   SettingDefinition,
   { kind: "string" }
 >;
-export type StringSettingKey = StringSettingDefinition["key"];
+export type JsonSettingDefinition = Extract<
+  SettingDefinition,
+  { kind: "json" }
+>;
+export type JsonSettingKey = JsonSettingDefinition["key"];
+type StoredStringSettingDefinition =
+  | StringSettingDefinition
+  | JsonSettingDefinition;
+export type StringSettingKey = StoredStringSettingDefinition["key"];
+export type PlaintextSettingKey = Extract<
+  StoredStringSettingDefinition,
+  { storage: "plaintext" }
+>["key"];
+export type EncryptedSettingKey = Extract<
+  StoredStringSettingDefinition,
+  { storage: "encrypted" }
+>["key"];
 
 type SettingKind = SettingDefinition["kind"];
 
@@ -36,6 +52,7 @@ export const settingsOfKind = <Kind extends SettingKind>(
 };
 
 export const STRING_SETTING_DEFINITIONS = settingsOfKind("string");
+const STORED_STRING_DEFINITIONS = settingsOfKind("string", "json");
 
 type SettingWithAccessor = Extract<
   StringSettingDefinition,
@@ -88,7 +105,7 @@ export const STRING_ACCESSORS = Object.fromEntries(
 ) as StringAccessors;
 
 const keysWithStorage = (storage: StringStorage): readonly StringSettingKey[] =>
-  STRING_SETTING_DEFINITIONS.filter(
+  STORED_STRING_DEFINITIONS.filter(
     (definition) => definition.storage === storage,
   ).map((definition) => definition.key);
 
@@ -99,8 +116,12 @@ const keysWithTag = (tag: StringTag): readonly StringSettingKey[] =>
       (definition.tags as readonly StringTag[]).includes(tag),
   ).map((definition) => definition.key);
 
-export const PLAINTEXT_KEYS = keysWithStorage("plaintext");
-export const ENCRYPTED_KEYS = keysWithStorage("encrypted");
+export const PLAINTEXT_KEYS = keysWithStorage(
+  "plaintext",
+) as readonly PlaintextSettingKey[];
+export const ENCRYPTED_KEYS = keysWithStorage(
+  "encrypted",
+) as readonly EncryptedSettingKey[];
 
 /** Keys that registration emails read before delivery. */
 export const EMAIL_SETTINGS: readonly string[] = [

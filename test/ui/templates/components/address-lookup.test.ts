@@ -30,8 +30,8 @@ describe("renderAddressLookupPanel", () => {
     expect(renderAddressLookupPanel()).toBe("");
   });
 
-  it("renders nothing for an unrecognised stored provider value", () => {
-    settings.setForTest({ address_lookup_provider: "surprise" });
+  it("renders nothing when provider is explicitly set to none", () => {
+    settings.setForTest({ address_lookup_provider: "none" });
     expect(renderAddressLookupPanel()).toBe("");
   });
 

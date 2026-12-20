@@ -16,6 +16,7 @@ import {
   executeBatchWithoutCacheInvalidation,
   executeWithoutCacheInvalidation,
 } from "#db/client.ts";
+import { type Expr, valued } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import {
   bumpSettingsVersion,
@@ -28,9 +29,14 @@ import {
   setSnapshotField,
 } from "#db/settings/snapshot.ts";
 import { recordSettingsLoaded } from "#db/settings-audit.ts";
-import type { SqlStatement } from "#db/sql.ts";
+import { type SqlSlot, type SqlStatement, sql, sqlJoin } from "#db/sql.ts";
 import { deleteFrom, insertInto } from "#db/write.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
+import { CONFIG_KEYS } from "#shared/settings/keys.ts";
+import type {
+  EncryptedSettingKey,
+  PlaintextSettingKey,
+} from "#shared/settings/registry.ts";
 import type { EncryptedUpdateFn } from "#shared/wallets/wallet-settings-types.ts";
 
 /** One settings (key, value) pair. */
@@ -61,15 +67,57 @@ export const syncStoredSetting = (key: string, value: string | null): void => {
 export const syncWrittenSetting = (key: string, value: string): Promise<void> =>
   afterSettingChange(() => syncStoredSetting(key, value));
 
-/** The raw cache keeps the stored value. The snapshot needs the plaintext. */
-export const publishStoredSetting = (
+/** The stored settings version, or 0 when no version row exists. */
+export const storedVersion = (): Expr<number> =>
+  valued(
+    sql`CAST(COALESCE((SELECT value FROM settings WHERE key = ${CONFIG_KEYS.SETTINGS_VERSION}), '0') AS INTEGER)`,
+  );
+
+const UNION_ALL = sql` UNION ALL `;
+
+/** Guarded upsert for one or more settings rows alongside a `settings_version`
+ *  increment in one SQL statement. Nothing writes when `where` fails. */
+export const upsertSettingsWithVersion = (
+  entries: readonly (readonly [string, SqlSlot])[],
+  where: SqlStatement,
+  options: { readonly returning?: boolean } = {},
+): SqlStatement => {
+  const rows: readonly (readonly [string, SqlSlot])[] = [
+    ...entries,
+    [CONFIG_KEYS.SETTINGS_VERSION, sql`${storedVersion()} + 1`],
+  ];
+  const selects = rows.map(([key, value], index) =>
+    index === 0
+      ? sql`SELECT ${key} AS key, ${value} AS value`
+      : sql`SELECT ${key}, ${value}`,
+  );
+  const returning = options.returning ? sql` RETURNING key, value` : sql``;
+  return sql`INSERT INTO settings (key, value)
+    SELECT key, value FROM (${sqlJoin(selects, UNION_ALL)})
+    WHERE ${where}
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value${returning}`;
+};
+
+/** The raw cache keeps the stored value. The snapshot needs the plaintext.
+ *  Plaintext keys pass one value. Encrypted keys must supply both ciphertext
+ *  and plaintext. */
+export function publishStoredSetting(
+  key: PlaintextSettingKey,
+  stored: string,
+): void;
+export function publishStoredSetting(
+  key: EncryptedSettingKey,
+  stored: string,
+  plain: string,
+): void;
+export function publishStoredSetting(
   key: StringSettingKey,
   stored: string,
-  plain = stored,
-): void => {
+  plain?: string,
+): void {
   syncStoredSetting(key, stored);
-  setSnapshotField(key, plain);
-};
+  setSnapshotField(key, plain ?? stored);
+}
 
 /** Write a setting to the DB, update the raw cache in-place, and bump the
  *  shared version so other isolates reload on their next request. */
