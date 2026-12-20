@@ -16,7 +16,6 @@ import {
   type TxScope,
   withTransaction,
 } from "#db/client.ts";
-import { cachedPart, fillRows } from "#db/fill-together.ts";
 import { defineOrderedCollection } from "#db/ordered-collection.ts";
 
 import { type NewRecord, records, rowValuesOf } from "#db/record-table.ts";
@@ -25,7 +24,7 @@ import { from } from "#db/select/query.ts";
 import type { CountRow } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { type RowsStatement, type SqlStatement, sql } from "#db/sql.ts";
-import { requestCachedRows } from "#db/table-cache.ts";
+import { requestCachedTable } from "#db/table-cache.ts";
 import { deleteFrom, update } from "#db/write.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
@@ -129,18 +128,8 @@ export const statusDeleteProspects = async (
 };
 
 /** Every status in list order. The column codec decrypts each name. */
-const statusRows = from(tables.attendee_statuses)
-  .sortedBy("sortOrder", "id")
-  .everyColumn();
-export const attendeeStatuses = requestCachedRows(
-  tables.attendee_statuses,
-  () => statusRows,
-);
-
-export const attendeeStatusesPart = cachedPart(
-  [fillRows(statusRows, attendeeStatuses.prime, attendeeStatuses.needsPrimary)],
-  attendeeStatuses.getAll,
-);
+export const { cache: attendeeStatuses, part: attendeeStatusesPart } =
+  requestCachedTable(tables.attendee_statuses, "sortOrder", "id");
 
 export const attendeeStatusOrder = defineOrderedCollection({
   key: "id",

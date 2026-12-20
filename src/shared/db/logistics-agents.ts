@@ -17,7 +17,5 @@ export type LogisticsAgentInput = FieldsInput<typeof LOGISTICS_AGENT_FIELDS>;
 
 /** Every logistics agent in id order, cached for the request. The name is
  * decrypted by its codec. */
-export const logisticsAgents = requestCachedTable(
-  tables.logistics_agents,
-  "id",
-);
+export const { cache: logisticsAgents, part: logisticsAgentsPart } =
+  requestCachedTable(tables.logistics_agents, "id");

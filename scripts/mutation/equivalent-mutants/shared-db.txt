@@ -74,7 +74,7 @@ src/shared/db/groups/membership/package-writes.ts::packageGroupMembersErrorTx~1n
 # the shared create resolver. The seed inserts a public default and the status
 # save and delete refuse to remove the last one, so no write path can make the
 # state the message names.
-src/shared/db/attendee-statuses.ts::publicDefaultStatusOf~134bvb3 No public default status is configured→""  audited:1wpd1t9   # the seed inserts a public default and the status save and delete refuse to remove the last one, so no write path can make the state the message names
+src/shared/db/attendee-statuses.ts::publicDefaultStatusOf~134bvb3 No public default status is configured→""  audited:1vaxsum   # The seed inserts a public default status. Neither a save nor a delete can remove the last one.
 
 # Attendee PII (db/attendees/pii.ts) — provably-equivalent survivors.
 src/shared/db/attendees/pii.ts::buildPiiBlob~06cnp7l  attendees.pii_blob → "" audited:04hqesq # buildPiiBlob receives AttendeePii: every field is already a string, and it supplies the only literal/version fields itself, so the stored-JSON writer cannot reject any contract input; its error label is never observed
@@ -211,7 +211,7 @@ src/shared/db/prune.ts::paymentStatement~0tukn2g  charge.→ "" audited:09a3gem 
 src/shared/db/attendees/queries.ts::getAttendeeRawByToken~101nq7k  ?? → || audited:07b2z60 # loadAttendeeRows answers an Attendee row object or undefined, and a row object is always truthy
 src/shared/db/select/expression.ts::and.tagged~0es27cz  1 → 0 audited:0ldiljv # With one needed condition, joinedBy returns that condition itself. The mutant records it as a list of itself, and the flatMap gives the same list for an unrecorded condition.
 src/shared/db/attributes.ts::attributeFromRows~0ce2746  ?? → || audited:0yjmfj7 # the first grouped attribute is an object or undefined, and an object is never falsy
-src/shared/db/attendee-statuses.ts::writtenStatus~18ifnw3  The status write gave back no row → "" audited:1wpd1t9 # an insert or update with a returning clause always gives back its row inside the write transaction, so requireValue never throws
+src/shared/db/attendee-statuses.ts::writtenStatus~18ifnw3  The status write gave back no row → "" audited:1vaxsum # The insert and the update of an existing row both return the row in the same transaction.
 src/shared/db/notes/queries.ts::createSystemNote~09ifz39  ?? → || audited:0vku3hx # name: SystemNoteName|undefined — a SystemNoteName is an object, always truthy, so only undefined reaches null either way
 src/shared/db/listing-edge-copy.ts::copyGroupChildSetsTx.warning~147llcm  ?? → || audited:0rss1dp # childSelectionError returns null or a nonempty catalogue message. Both operators select the package check only for null.
 src/shared/db/listing-edge-write.ts::guardEdgeWriteTx.state~0n1ua00  Edge state query returned no row → "" audited:0tpjclx # the outer SELECT has no FROM or WHERE clause. Its EXISTS and COUNT subqueries give values even for empty sets, so success always returns one row. A query error throws before requireValue reads the result.
