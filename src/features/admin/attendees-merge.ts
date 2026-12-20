@@ -3,37 +3,35 @@
  */
 
 import { logActivity } from "#db/activity-log.ts";
-import type { ListingAttendeeRow } from "#db/attendee-types.ts";
-import { decryptAttendeeOrNull, decryptPiiBlob } from "#db/attendees/pii.ts";
+import { decryptAttendeeOrNull } from "#db/attendees/pii.ts";
 import {
   getAttendeeRaw,
-  LISTING_ATTENDEE_ROW_COLS,
+  getAttendeeRawByToken,
 } from "#db/attendees/queries.ts";
-import { getAttendeesByTokens } from "#db/attendees/tokens.ts";
 import { updateAttendeePII } from "#db/attendees/update.ts";
-import { queryAll, type TxScope } from "#db/client.ts";
+import type { TxScope } from "#db/client.ts";
 import { syncAttendeeContactTokens } from "#db/contact-tokens.ts";
 import { loadPaymentMoveSnapshot, orRefusal } from "#db/payment-admit-move.ts";
-import { getQuestionsWithListingIds } from "#db/questions/queries.ts";
-import { sql } from "#db/sql.ts";
-import { filter, map, mapNotNullish, pipe, unique } from "#fp";
+import { filter, map, mapNotNullish, pipe } from "#fp";
 import { t } from "#i18n";
 import { formGuard, formPolicyFor } from "#routes/auth.ts";
 import {
   type AttendeeRouteParams,
   createEntityHandler,
 } from "#routes/entity.ts";
-import { errorRedirect, redirect } from "#routes/response.ts";
+import { errorRedirect, notFoundResponse, redirect } from "#routes/response.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
-import { contactInfoFrom, pickContactInfo } from "#shared/contact-info.ts";
-import { staleEditMessage } from "#shared/flash-context.ts";
+import { contactInfoFrom } from "#shared/contact-info.ts";
+import { getConflictPage, staleEditMessage } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { prefixedBoxName } from "#shared/forms/prefixed-name.ts";
+import { getSavedFormData } from "#shared/forms/saved-data.ts";
 import {
   applyAttendeeMerge,
   buildAttendeeMergeDiff,
 } from "#shared/merge/attendee-merge.ts";
 import type {
+  AttendeeMergeApplySummary,
   AttendeeMergeDecisionInput,
   AttendeeMergeDiff,
 } from "#shared/merge/attendee-merge-types.ts";
@@ -44,90 +42,19 @@ import {
 import type { ParamsRoute } from "#shared/response-steps.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { AttendeeMergePanel } from "#templates/admin/attendees/merge-panel.tsx";
-import type { Attendee, ContactInfo } from "#types";
+import type { Attendee } from "#types";
 
-/** Load and decrypt a target attendee by ID for merge operations */
-const loadMergeTarget = async (
-  attendeeId: number,
-): Promise<Attendee | null> => {
-  const pk = await requireRequestPrivateKey();
-  const raw = await getAttendeeRaw(attendeeId);
-  return decryptAttendeeOrNull(raw, pk);
-};
-
-type MergeSourceLookup = ContactInfo &
-  Pick<Attendee, "email_owed" | "email_pending" | "webhooks_pending"> & {
-    id: number;
-    lat: string;
-    lng: string;
-    payment_id: string;
-    ticket_token: string;
-    bookings: ListingAttendeeRow[];
-  };
-
-/** Look up and decrypt a source attendee by ticket token */
-const loadMergeSource = async (
-  token: string,
-): Promise<MergeSourceLookup | null> => {
-  const pk = await requireRequestPrivateKey();
-  const results = await getAttendeesByTokens([token]);
-  const raw = results[0];
-  if (!raw) return null;
-  // The token read selects only what the merge reads back: id, the queue
-  // counters, bookings and the PII blob. Opening the blob directly skips the
-  // attendee-shaped decrypt. That decrypt fabricates columns the read never
-  // selected. The default paidListing: false omits payment_id: no reader wants
-  // the source's payment pointer — the target keeps its own.
-  return {
-    bookings: raw.bookings,
-    email_owed: raw.email_owed,
-    email_pending: raw.email_pending,
-    id: raw.id,
-    webhooks_pending: raw.webhooks_pending,
-    ...(await decryptPiiBlob(raw.pii_blob, pk)),
-  };
-};
-
-/** Collect unique listing IDs from two sets of bookings */
-const collectListingIds = (
-  targetBookings: ListingAttendeeRow[],
-  sourceBookings: ListingAttendeeRow[],
-): number[] =>
-  unique([...targetBookings, ...sourceBookings].map((b) => b.listing_id));
-
-type MergeSummary = Awaited<ReturnType<typeof applyAttendeeMerge>>["summary"];
-
-/** Build merge diff from source + target */
-const buildMergeDiffFor = async (
-  target: Attendee,
-  source: MergeSourceLookup,
-  attendeeId: number,
-): Promise<AttendeeMergeDiff> => {
-  const targetBookings = await queryAll<ListingAttendeeRow>(
-    sql`SELECT ${LISTING_ATTENDEE_ROW_COLS}
-     FROM listing_attendees WHERE attendee_id = ${attendeeId} ORDER BY start_at, listing_id`,
+const loadMergeSource = async (token: string) =>
+  decryptAttendeeOrNull(
+    await getAttendeeRawByToken(token),
+    await requireRequestPrivateKey(),
   );
-  const allListingIds = collectListingIds(targetBookings, source.bookings);
-  const { questions } = await getQuestionsWithListingIds(allListingIds);
-
-  return buildAttendeeMergeDiff(
-    {
-      sourceBookings: source.bookings,
-      sourceId: source.id,
-      sourcePii: pickContactInfo(source),
-      targetBookings,
-      targetId: attendeeId,
-      targetPii: pickContactInfo(target),
-    },
-    questions,
-  );
-};
 
 /** Update target attendee PII based on merge decisions */
 const updateTargetPiiFromDecision = async (
   attendeeId: number,
   decision: AttendeeMergeDecisionInput,
-  source: MergeSourceLookup,
+  source: Attendee,
   target: Attendee,
   transaction: TxScope,
 ): Promise<void> => {
@@ -183,7 +110,9 @@ const mergeCountParts = (fields: [number, string][]): string[] =>
 /** The booking-movement counts every merge message leads with, before each
  *  surface adds its own (the log is fuller, and the flash is a short
  *  confirmation). */
-const bookingMoveParts = (summary: MergeSummary): [number, string][] => [
+const bookingMoveParts = (
+  summary: AttendeeMergeApplySummary,
+): [number, string][] => [
   [summary.bookingsMoved, "order(s) moved"],
   [summary.bookingsSkipped, "order(s) skipped"],
 ];
@@ -193,10 +122,10 @@ const bookingMoveParts = (summary: MergeSummary): [number, string][] => [
 const mergeMessageParts =
   (
     lead: (sourceName: string, mergedPiiName: string) => string,
-    extraCounts: (summary: MergeSummary) => [number, string][],
+    extraCounts: (summary: AttendeeMergeApplySummary) => [number, string][],
   ) =>
   (
-    summary: MergeSummary,
+    summary: AttendeeMergeApplySummary,
     sourceName: string,
     mergedPiiName: string,
   ): string[] => [
@@ -231,7 +160,7 @@ const validateMergePostInput = async (
   attendeeId: number,
   form: FormParams,
 ): Promise<
-  | { ok: true; source: MergeSourceLookup; sourceToken: string }
+  | { ok: true; source: Attendee; sourceToken: string }
   | { ok: false; response: Response }
 > => {
   const actionsTab = `/admin/attendees/${attendeeId}/actions`;
@@ -248,7 +177,7 @@ const validateMergePostInput = async (
     return {
       ok: false,
       response: errorRedirect(
-        `${actionsTab}?token=${encodeURIComponent(sourceToken)}`,
+        actionsTab,
         t("attendees.merge_source_token_not_found"),
         undefined,
         404,
@@ -273,12 +202,13 @@ const validateMergePostInput = async (
 
 /** Apply merge decisions and return the success redirect response */
 const applyMergeDecisions = async (
-  attendeeId: number,
+  mergePanel: string,
   target: Attendee,
-  source: MergeSourceLookup,
+  source: Attendee,
   diff: AttendeeMergeDiff,
   decision: AttendeeMergeDecisionInput,
 ): Promise<Response> => {
+  const attendeeId = target.id;
   const result = await applyAttendeeMerge({
     decision,
     diff,
@@ -289,6 +219,12 @@ const applyMergeDecisions = async (
     updateTargetPii: (tx) =>
       updateTargetPiiFromDecision(attendeeId, decision, source, target, tx),
   });
+
+  if ("refusal" in result) {
+    return result.refusal === "missing"
+      ? notFoundResponse()
+      : errorRedirect(mergePanel, t("attendees.merge_changed"), undefined, 409);
+  }
 
   const mergedPiiName =
     decision.pii.name === "source" ? source.name : target.name;
@@ -405,7 +341,11 @@ const parseMergeDecisionForm = (
 });
 
 const mergeHandler = createEntityHandler<AttendeeRouteParams, Attendee>(
-  ({ attendeeId }) => loadMergeTarget(attendeeId),
+  async ({ attendeeId }) =>
+    decryptAttendeeOrNull(
+      await getAttendeeRaw(attendeeId),
+      await requireRequestPrivateKey(),
+    ),
 )(
   formGuard(
     formPolicyFor(adminDestinationAt("/admin/attendees/:attendeeId/merge")),
@@ -440,8 +380,16 @@ export const loadMergePanel = async (
   if (admission.kind === "blocked") {
     return AttendeeMergePanel(target, source, token, admission.reason);
   }
-  const diff = await buildMergeDiffFor(target, source, target.id);
-  return AttendeeMergePanel(target, source, token, undefined, diff);
+  const diff = await buildAttendeeMergeDiff({
+    sourcePii: source,
+    targetPii: target,
+  });
+  const saved = getSavedFormData();
+  const choices =
+    !getConflictPage() && saved?.get("mergeVersion") === diff.version
+      ? parseMergeDecisionForm(saved, diff)
+      : undefined;
+  return AttendeeMergePanel(target, source, token, undefined, diff, choices);
 };
 
 /** Handle POST /admin/attendees/:attendeeId/merge — validate + apply decisions */
@@ -450,7 +398,10 @@ export const handleMergePost: ParamsRoute<AttendeeRouteParams> = mergeHandler(
     const input = await validateMergePostInput(target.id, form);
     if (!input.ok) return input.response;
     const { source, sourceToken } = input;
-    const diff = await buildMergeDiffFor(target, source, target.id);
+    const diff = await buildAttendeeMergeDiff({
+      sourcePii: source,
+      targetPii: target,
+    });
     const decision = parseMergeDecisionForm(form, diff);
     // Show the current preview with the reason that the merge stopped.
     const mergePanel = `/admin/attendees/${target.id}/actions?token=${encodeURIComponent(
@@ -467,7 +418,7 @@ export const handleMergePost: ParamsRoute<AttendeeRouteParams> = mergeHandler(
       );
     }
     return orRefusal(
-      () => applyMergeDecisions(target.id, target, source, diff, decision),
+      () => applyMergeDecisions(mergePanel, target, source, diff, decision),
       (message) => errorRedirect(mergePanel, message, undefined, 409),
     );
   },

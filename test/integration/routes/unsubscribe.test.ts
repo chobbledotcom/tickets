@@ -1,11 +1,14 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { hashEmail } from "#db/contact-preferences.ts";
+import { hashEmail, isHashUnsubscribed } from "#db/contact-preferences.ts";
 import { settings } from "#db/settings.ts";
 import { resetI18nForTest } from "#i18n";
 import { handleRequest } from "#routes";
 import { signCsrfToken } from "#shared/csrf.ts";
-import { followRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFormError,
+  followRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -28,6 +31,23 @@ const postUnsubscribe = async (
 // form contracts; these own the website-title render and I18N_REPLACEMENTS
 // rebrand copy.
 describeWithEnv("routes (unsubscribe)", { db: true }, () => {
+  it("offers no controls and records no opt-out for a truncated email link", async () => {
+    const hash = await hashEmail("truncated@example.com");
+    const email = hash.slice(0, -1);
+    const page = await getUnsubscribe(`?email=${encodeURIComponent(email)}`);
+    const html = await expectHtmlResponse(
+      page,
+      200,
+      "This link is invalid or incomplete.",
+    );
+    expect(html).not.toContain('action="/unsubscribe"');
+    expect(html).not.toContain(email);
+    const response = await postUnsubscribe({ action: "unsubscribe", email });
+    await expectFormError(response, "That link is invalid.", 422);
+    expect(await isHashUnsubscribed(email)).toBe(false);
+    expect(await isHashUnsubscribed(hash)).toBe(false);
+  });
+
   describe("GET /unsubscribe", () => {
     it("includes the website title when one is set", async () => {
       settings.setForTest({ website_title: "Acme Tickets" });

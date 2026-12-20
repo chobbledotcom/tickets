@@ -177,17 +177,17 @@ const remove = (): Promise<boolean> =>
   ]);
 
 const merge = async (input: RecordScenario, keys: Keys) => {
-  const diff = await buildAttendeeMergeDiff(
-    {
-      sourceBookings: (await loadExistingLines(1)).map((line) => line.booking),
-      sourceId: 1,
-      sourcePii: pii,
-      targetBookings: (await loadExistingLines(2)).map((line) => line.booking),
-      targetId: 2,
-      targetPii: pii,
-    },
-    [],
-  );
+  const contact = {
+    ...pii,
+    email_pending: 0,
+    pii_blob: "",
+    status_id: null,
+    webhooks_pending: 0,
+  } as const;
+  const diff = await buildAttendeeMergeDiff({
+    sourcePii: { ...contact, id: 1 },
+    targetPii: { ...contact, id: 2 },
+  });
   const takeSource =
     input.operation === "merge-take-source" ||
     input.operation === "merge-drop-target";
@@ -226,7 +226,7 @@ const merge = async (input: RecordScenario, keys: Keys) => {
     validationUnchanged,
   };
   return outcomeOf(async () => {
-    await applyAttendeeMerge({
+    const result = await applyAttendeeMerge({
       decision,
       diff,
       privateKey: await importPrivateKey(keys.privateKey),
@@ -242,6 +242,7 @@ const merge = async (input: RecordScenario, keys: Keys) => {
         if (input.operation === "merge-fault") throw fault;
       },
     });
+    assert("summary" in result, "The reviewed customers did not change");
     return { ...applied, accepted: true };
   }, [[(error) => error === fault, { ...applied, accepted: false }]]);
 };

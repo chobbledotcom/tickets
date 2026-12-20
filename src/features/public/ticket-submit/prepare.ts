@@ -50,9 +50,9 @@ import type { CheckoutItem } from "#shared/payments.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { validateSiteAssignmentConfig } from "#shared/site-assignment.ts";
 import {
-  applyQrTokenOverride,
   computeListingAnswerMap,
   parseCustomPrices,
+  type QrPriceOverride,
   resolvePageQuantities,
   validateFormState,
 } from "./parse.ts";
@@ -95,12 +95,13 @@ const refusedOrder = (
 /**
  * Validate and price a submitted booking form up to (but not including) contact
  * details and any database writes. Shared by {@link processSubmission} (which
- * continues on to charge/save) and {@link calculateTicket} (which renders the
+ * continues on to charge/save) and {@link renderQuote} (which renders the
  * priced order as a quote). Both pages show the same refusal and status.
  */
 export const prepareOrder = async (
   ctx: TicketCtx,
   form: FormParams,
+  qr: QrPriceOverride | null = null,
 ): Promise<PrepareResult> => {
   const tree = buildBookingTree(ctxToBuildTreeInput(ctx));
   const stateError = validateFormState(form, ctx, tree);
@@ -119,11 +120,15 @@ export const prepareOrder = async (
   // Resolve the order's date and day-count *before* folding children, so the
   // child bookability filter and inherited durations evaluate against the real
   // values.
-  const dateResult = resolvePageDate(ctx.dates, form.getString("date"));
-  if (!dateResult.ok) return refusedOrder(dateResult.error);
+  const pageSelected = listingsWithQuantity(ctx.listings, pageQuantities);
+  const dateResult = resolvePageDate(
+    ctx.dates,
+    form.getString("date"),
+    pageSelected,
+  );
+  if (!dateResult.ok) return dateResult;
   const date = dateResult.date;
 
-  const pageSelected = listingsWithQuantity(ctx.listings, pageQuantities);
   const baseHasCustomisable = pageSelected.some(
     ({ listing }) => listing.customisableDays,
   );
@@ -151,13 +156,12 @@ export const prepareOrder = async (
   );
   if ("error" in dayResult) return refusedOrder(dayResult.error);
 
-  // Parse the page listings' pay-more prices, then apply any signed QR
-  // override. Both apply to page listings only, never to folded children.
-  const customPricesResult = parseCustomPrices(form, ctx, pageQuantities);
+  const customPricesResult = qr
+    ? new Map([[qr.listingId, qr.price]])
+    : parseCustomPrices(form, ctx, pageQuantities);
   if (typeof customPricesResult === "string") {
     return refusedOrder(customPricesResult);
   }
-  await applyQrTokenOverride(form, ctx, customPricesResult);
 
   const fold = await foldSelectedChildren(
     ctx,

@@ -15,16 +15,24 @@ import {
   assignMergeAnswers,
   expectAnswerConflictMerged,
   expectNonConflictingAnswerMerged,
+  getMergeVersion,
   mergePair,
   mergePairWithQuestion,
   submitBookingDecision,
   submitMerge,
   submitTakeSourceMerge,
 } from "#test-utils/attendees/merge.ts";
+import { hasCheckedInput } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
+import {
+  createTestAttendeeDirect,
+  setPendingNotificationFlags,
+  submitAttendeeEdit,
+} from "#test-utils/db-helpers/attendees.ts";
+import { dropAttendeeBookings } from "#test-utils/db-helpers/booking-shapes.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describeWithEnv(
@@ -71,17 +79,85 @@ describeWithEnv(
         expectFlash(response, expect.stringContaining("1 order(s) skipped"));
       });
 
-      it("stale preview version rejected", async () => {
-        const { target, sourceToken } = await mergePair();
-
-        // A stale decision must show a fresh preview for the same source.
+      it("refuses a changed name without carrying choices to the new preview", async () => {
+        const { target, source, sourceToken } = await mergePair();
+        const mergeVersion = await getMergeVersion(target.id, sourceToken);
+        const edit = await submitAttendeeEdit(source.id, {
+          email: source.email,
+          name: "New name",
+        });
+        expect(edit.status).toBe(303);
         const { response } = await adminFormPost(
           `/admin/attendees/${target.id}/merge`,
-          { mergeVersion: "stale-version", sourceToken: sourceToken },
+          { mergeVersion, piiName: "source", sourceToken },
         );
         const html = await expectFormError(response, "out of date", 409);
-        expect(html).toContain("Merge Preview");
+        expect(html).toContain("Open the latest version");
+        expect(html).toContain("New name");
+        expect(hasCheckedInput(html, "piiName", "target")).toBe(true);
+        expect(hasCheckedInput(html, "piiName", "source")).toBe(false);
+      });
+
+      it("refuses a new quantity on the same order just before the merge writes", async () => {
+        const { target, source, sourceToken, listing1 } = await mergePair({
+          sameListing: true,
+          source: { quantity: 2 },
+        });
+        const mergeVersion = await getMergeVersion(target.id, sourceToken);
+        const booking = `booking${listing1.id}:null:0:0`;
+        using _race = writeBeforeTransaction(
+          sql`UPDATE listing_attendees SET quantity = 4 WHERE attendee_id = ${source.id}`,
+        );
+        const { response } = await adminFormPost(
+          `/admin/attendees/${target.id}/merge`,
+          { mergeVersion, sourceToken, [booking]: "take_source" },
+        );
+        const html = await expectFormError(response, "out of date", 409);
+        expect(html).toContain("Current quantity: 1. Source quantity: 4.");
+        expect(hasCheckedInput(html, booking, "take_source")).toBe(false);
+        expect(
+          await queryAll(
+            sql`SELECT attendee_id, quantity FROM listing_attendees
+              WHERE listing_id = ${listing1.id} ORDER BY attendee_id`,
+          ),
+        ).toEqual([
+          { attendee_id: target.id, quantity: 1 },
+          { attendee_id: source.id, quantity: 4 },
+        ]);
+      });
+
+      it("does not discard a send that became due after the preview", async () => {
+        const { source, sourceToken, target } = await mergePair();
+        await setPendingNotificationFlags(source.id, 0, 0);
+        const mergeVersion = await getMergeVersion(target.id, sourceToken);
+        await setPendingNotificationFlags(source.id, 0, 1);
+        const { response } = await adminFormPost(
+          `/admin/attendees/${target.id}/merge`,
+          { mergeVersion, sourceToken },
+        );
+        const html = await expectFormError(response, "out of date", 409);
+        expect(html).toContain("Webhooks not sent");
         expect(html).toContain(`value="${sourceToken}"`);
+      });
+
+      it("returns 404 if the source disappears before the write", async () => {
+        const { source, sourceToken, target } = await mergePair();
+        await dropAttendeeBookings(source.id);
+        const mergeVersion = await getMergeVersion(target.id, sourceToken);
+        using _race = writeBeforeTransaction(
+          sql`DELETE FROM attendees WHERE id = ${source.id}`,
+        );
+        const { response } = await adminFormPost(
+          `/admin/attendees/${target.id}/merge`,
+          { mergeVersion, piiName: "source", sourceToken },
+        );
+        expect(response.status).toBe(404);
+        expect(response.headers.get("location")).toBeNull();
+        await expectHtmlResponse(
+          await adminGet(`/admin/attendees/${target.id}`),
+          200,
+          target.name,
+        );
       });
 
       it("POST merge with clear answer choice clears the answer", async () => {

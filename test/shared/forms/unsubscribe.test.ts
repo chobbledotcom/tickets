@@ -14,13 +14,24 @@ describe("getUnsubscribeForm", () => {
       error: en["unsubscribe.invalid_link_flash"],
       valid: false,
     });
-    expect(check({ action: "resubscribe", email: "hash1" })).toEqual({
+    const email = btoa("\xfb\xff".repeat(16));
+    for (const malformed of [
+      ` ${email}`,
+      email.replace("+", "-"),
+      `${email.slice(0, -2)}B=`,
+    ]) {
+      expect(check({ action: "forget", email: malformed })).toEqual({
+        error: en["unsubscribe.invalid_link_flash"],
+        valid: false,
+      });
+    }
+    expect(check({ action: "resubscribe", email })).toEqual({
       valid: true,
-      values: { action: "resubscribe", email: "hash1" },
+      values: { action: "resubscribe", email },
     });
-    expect(check({ email: "hash1" })).toEqual({
+    expect(check({ email })).toEqual({
       valid: true,
-      values: { action: "", email: "hash1" },
+      values: { action: "", email },
     });
   });
 });

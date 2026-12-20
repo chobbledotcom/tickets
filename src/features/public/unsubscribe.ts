@@ -21,7 +21,10 @@ import {
 } from "#routes/response.ts";
 import { createFormRoute } from "#shared/app-forms.ts";
 import { encodedAfter } from "#shared/encoded-after.ts";
-import { getUnsubscribeForm } from "#shared/forms/unsubscribe.ts";
+import {
+  getUnsubscribeForm,
+  parseUnsubscribeHash,
+} from "#shared/forms/unsubscribe.ts";
 import { unsubscribePage } from "#templates/public/unsubscribe.tsx";
 
 const UNSUBSCRIBE_PATH = "/unsubscribe";
@@ -32,7 +35,9 @@ export const handleUnsubscribeGet = async (
   request: Request,
 ): Promise<Response> => {
   const flash = await flashForPage(request);
-  const hash = new URL(request.url).searchParams.get("email");
+  const hash = parseUnsubscribeHash(
+    new URL(request.url).searchParams.get("email") ?? "",
+  );
   const unsubscribed = hash ? await isHashUnsubscribed(hash) : false;
   return publicPageResponse(() =>
     unsubscribePage({

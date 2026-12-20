@@ -31,6 +31,7 @@ import { dayCountPriceStatements } from "#db/listing-prices.ts";
 import { requireCurrentRelationshipRules } from "#db/listing-relationship-validation.ts";
 import { newListingValues } from "#db/listings/records.ts";
 import { records } from "#db/record-table.ts";
+import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { freshSlugs } from "#db/slug-registry.ts";
 import { type SqlStatement, sql, sqlList, sqlName } from "#db/sql.ts";
@@ -52,7 +53,11 @@ import {
 } from "./bundle-plan.ts";
 import { siteIdsOfRefs } from "./bundle-refs.ts";
 import { type BundleValidation, validateBundle } from "./bundle-validate.ts";
-import { groupDataToInput, type ImportedEntity } from "./import-listing.ts";
+import {
+  groupDataToInput,
+  type ImportedEntity,
+  nameTakenError,
+} from "./import-listing.ts";
 import { type ImportedMembership, membershipStatements } from "./membership.ts";
 
 /** Refuse when a row this import links to no longer exists at write time.
@@ -105,15 +110,30 @@ const insertedIds = (
   to: number,
 ): number[] => results.slice(from, to).map((result) => insertedRowId(result));
 
-/** Each planned row's new id, keyed by the row's normalised name. */
-const plannedIdsOf = <Plan>(
+const importedByName = <Plan>(
+  kind: ImportedEntity["kind"],
   plans: readonly Plan[],
   ids: readonly number[],
   nameOf: (plan: Plan) => string,
-): ReadonlyMap<string, number> =>
+): ReadonlyMap<string, ImportedEntity> =>
   new Map(
-    plans.map((plan, index) => [matchKey(nameOf(plan)), idAt(ids, index)]),
+    plans.map((plan, index) => {
+      const name = nameOf(plan);
+      return [matchKey(name), { id: idAt(ids, index), kind, name }] as const;
+    }),
   );
+
+const requireAvailableNames = (
+  names: readonly { name: string }[],
+  listings: ReadonlyMap<string, ImportedEntity>,
+  groups: ReadonlyMap<string, ImportedEntity>,
+): void => {
+  for (const { name } of names) {
+    const key = matchKey(name);
+    const clash = listings.get(key) ?? groups.get(key);
+    if (clash) throw new TransactionValidationError(nameTakenError(clash.name));
+  }
+};
 
 /** Create every planned row in one transaction. Before the edges commit,
  *  re-run the single import's own write guards against the transaction's
@@ -149,28 +169,40 @@ const writeBundle = async (
         );
       }),
     );
-    const results = await tx.batch([...listingStatements, ...groupStatements]);
+    // Names are encrypted. Read only those columns before the inserts, in
+    // the same batch, so a concurrent rename cannot bypass the cached check.
+    const [listingNames, groupNames, ...results] = await tx.batch([
+      from(tables.listings).pick("name"),
+      from(tables.groups).pick("name"),
+      ...listingStatements,
+      ...groupStatements,
+    ]);
     const listingIds = insertedIds(results, 0, listingCount);
     const groupIds = insertedIds(results, listingCount, results.length);
-    const listingIdByKey = plannedIdsOf(
+    const listings = importedByName(
+      "listing",
       listingPlans,
       listingIds,
       (plan) => plan.input.name,
     );
-    const groupIdByKey = plannedIdsOf(
+    const groups = importedByName(
+      "group",
       groupPlans,
       groupIds,
       (plan) => plan.body.group.name,
     );
+    for (const result of [listingNames, groupNames]) {
+      requireAvailableNames(resultRows(result), listings, groups);
+    }
     const idOf = (
       ref: BundleRef,
-      idsByKey: ReadonlyMap<string, number>,
+      imported: ReadonlyMap<string, ImportedEntity>,
     ): number =>
       "bundleKey" in ref
-        ? requiredMapValue(idsByKey, ref.bundleKey)
+        ? requiredMapValue(imported, ref.bundleKey).id
         : ref.siteId;
-    const listingIdOf = (ref: BundleRef): number => idOf(ref, listingIdByKey);
-    const groupIdOf = (ref: BundleRef): number => idOf(ref, groupIdByKey);
+    const listingIdOf = (ref: BundleRef): number => idOf(ref, listings);
+    const groupIdOf = (ref: BundleRef): number => idOf(ref, groups);
     const memberships: ImportedMembership[] = pairs.map((pair) => ({
       ...pair.spec,
       groupId: groupIdOf(pair.group),
@@ -241,18 +273,7 @@ const writeBundle = async (
       await tx.execute(statement);
     }
     await syncListingPricesForIds(listingIds, tx);
-    return [
-      ...listingPlans.map((listingPlan, index) => ({
-        id: idAt(listingIds, index),
-        kind: "listing" as const,
-        name: listingPlan.input.name,
-      })),
-      ...groupPlans.map((groupPlan, index) => ({
-        id: idAt(groupIds, index),
-        kind: "group" as const,
-        name: groupPlan.body.group.name,
-      })),
-    ];
+    return [...listings.values(), ...groups.values()];
   });
 };
 

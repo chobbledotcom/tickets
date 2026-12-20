@@ -1,31 +1,32 @@
-import { attendeeAccount, revenueAccount } from "#accounting/accounts.ts";
 import { writeoffAdjustmentInserts } from "#accounting/adjustments.ts";
-import { KIND } from "#accounting/kinds.ts";
-import { transfersByEventGroup } from "#accounting/queries.ts";
+import { amountOf, measureOf, saleLeg } from "#accounting/projection-sql.ts";
 import { repointAttendeeStatements } from "#accounting/repoint.ts";
+import { decrypt } from "#crypto/encryption.ts";
+import { hmacHashSync } from "#crypto/hashing.ts";
+import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import {
   attendeesRemoval,
   checkoutStageDeleteStatements,
   repointAttendeeDependents,
 } from "#db/attendees/delete.ts";
-import { withTransaction } from "#db/client.ts";
+import { listingAttendeeRowColumnsFrom } from "#db/attendees/queries.ts";
+import { BOOKING_ROW } from "#db/attendees/select.ts";
+import { type TxScope, withTransaction } from "#db/client.ts";
 import { assertRowsFreeToMove } from "#db/payment-admit-move.ts";
-import type { QuestionWithAnswers } from "#db/question-types.ts";
-import { getAttendeeAnswersByQuestion } from "#db/questions/attendee-answers/reads.ts";
 import {
   prepareAttendeeAnswerSave,
   saveAttendeeAnswersTx,
 } from "#db/questions/attendee-answers/save.ts";
+import { readBatch, readBatchOn } from "#db/read.ts";
 import { equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { sql } from "#db/sql.ts";
+import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
 import { update } from "#db/write.ts";
-import { map, mapParallel } from "#fp";
+import { byId, mapParallel, partition, requiredMapValue } from "#fp";
 import { CONTACT_INFO_KEYS } from "#shared/contact-info.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
-import { legMatches, sumLegs } from "#shared/ledger/legs.ts";
 import {
   mergedFreeTexts,
   targetLineAnswersDelete,
@@ -38,121 +39,162 @@ import type {
   AttendeeMergeDiff,
   AttendeeMergeDiffBookingItem,
   BuildAttendeeMergeDiffInput,
+  ReviewedCustomer,
 } from "#shared/merge/attendee-merge-types.ts";
 import { applyAnswerDecisions } from "#shared/merge/decisions.ts";
 import {
   buildAnswerDiffItems,
   classifyBooking,
-  computeVersion,
   contactFieldDiff,
   copiesSourceBooking,
+  type MergeChoiceRow,
   moneyReversalLegs,
   rowBookingKey,
 } from "#shared/merge/diff-rules.ts";
 import { nowIso } from "#shared/now.ts";
 
-/**
- * Load the recognised sale amount for one booking from the ledger.
- * Returns 0 for a free or pre-ledger booking.
- */
-const bookingSaleAmount = async (
-  attendeeId: number,
-  listingId: number,
-  eventGroup: string,
-): Promise<number> => {
-  if (!eventGroup) return 0;
-  const legs = await transfersByEventGroup(eventGroup);
-  return sumLegs(
-    legMatches({
-      from: attendeeAccount(attendeeId),
-      kind: KIND.sale,
-      to: revenueAccount(listingId),
-    }),
-  )(legs);
+type ReviewedBooking = ListingAttendeeRow & {
+  attendee_id: number;
+  saleAmount: number;
 };
 
-/** Compare source bookings against target bookings and load conflict sale totals. */
-const buildBookingDiffItems = (
+type StoredChoice = Omit<MergeChoiceRow, "answerText" | "questionText"> & {
+  answerText: EnvKeyEncrypted;
+  questionText: EnvKeyEncrypted | null;
+};
+
+const openChoices = mapParallel(
+  async (row: StoredChoice): Promise<MergeChoiceRow> => ({
+    ...row,
+    answerText: await decrypt(row.answerText),
+    questionText:
+      row.questionText === null ? null : await decrypt(row.questionText),
+  }),
+);
+
+const grossSale = measureOf(
+  amountOf(
+    saleLeg(
+      BOOKING_ROW.attendeeId,
+      BOOKING_ROW.listingId,
+      BOOKING_ROW.ledgerEventGroup,
+    ),
+  ),
+);
+
+/** One batch for both sides. The write repeats these reads on its own transaction.
+ * Interned string ids cover free text without a second decryption. */
+const reviewReads = (targetId: number, sourceId: number) => {
+  const ids = sql`(${targetId}, ${sourceId})`;
+  return [
+    typedSql<RowsStatement<ReviewedBooking>>(sql`
+      SELECT listingAttendee.id, listingAttendee.attendee_id,
+             ${listingAttendeeRowColumnsFrom("listingAttendee")},
+             CASE WHEN listingAttendee.ledger_event_group = '' THEN 0 ELSE ${grossSale} END AS saleAmount
+        FROM listing_attendees AS listingAttendee
+       WHERE listingAttendee.attendee_id IN ${ids}
+       ORDER BY listingAttendee.start_at, listingAttendee.listing_id, listingAttendee.id`),
+    typedSql<RowsStatement<StoredChoice>>(sql`
+      SELECT given.attendee_id AS attendeeId, answer.question_id AS questionId,
+             question.text AS questionText, answer.id AS answerId, answer.text AS answerText
+        FROM attendee_answers AS given
+        JOIN answers AS answer ON answer.id = given.answer_id
+        LEFT JOIN questions AS question ON question.id = answer.question_id
+          AND (question.assign_all = 1 OR EXISTS (
+            SELECT 1 FROM listing_questions AS assignment
+            JOIN listing_attendees AS line ON line.listing_id = assignment.listing_id
+            WHERE assignment.question_id = question.id AND line.attendee_id IN ${ids}))
+       WHERE given.attendee_id IN ${ids}
+       ORDER BY answer.question_id, given.attendee_id, answer.id`),
+    sql`SELECT attendee_id, question_id, booking_row_id, unit_index, string_id
+          FROM attendee_answers
+         WHERE attendee_id IN ${ids} AND string_id IS NOT NULL
+         ORDER BY attendee_id, question_id, booking_row_id, unit_index`,
+  ] as const;
+};
+
+/** The badges matter too: the merge deletes the source's pending sends. */
+const customerFacts = (customer: ReviewedCustomer) => [
+  customer.id,
+  customer.pii_blob,
+  customer.status_id,
+  customer.email_pending,
+  customer.webhooks_pending,
+];
+
+/** Only the mark goes into the hidden field, never the actual records. */
+const reviewVersion = (
+  target: ReviewedCustomer,
+  source: ReviewedCustomer,
+  rows: [ReviewedBooking[], StoredChoice[], unknown[]],
+) =>
+  hmacHashSync(
+    JSON.stringify([
+      "merge",
+      customerFacts(target),
+      customerFacts(source),
+      rows,
+    ]),
+  );
+
+/** Either customer can disappear between the preview and the write. */
+const currentReviewOrNull = async (
+  tx: TxScope,
   targetId: number,
   sourceId: number,
-  targetBookings: ListingAttendeeRow[],
-  sourceBookings: ListingAttendeeRow[],
-): Promise<AttendeeMergeDiffBookingItem[]> => {
-  const targetByKey = new Map(
-    map((b: ListingAttendeeRow) => [rowBookingKey(b), b] as const)(
-      targetBookings,
-    ),
+) => {
+  const [contacts, ...rows] = await readBatchOn(tx, [
+    typedSql<RowsStatement<ReviewedCustomer>>(sql`
+      SELECT id, pii_blob, status_id, email_pending, webhooks_pending
+        FROM attendees WHERE id IN (${targetId}, ${sourceId})`),
+    ...reviewReads(targetId, sourceId),
+  ]);
+  if (contacts.length !== 2) return null;
+  const customers = byId(contacts);
+  return reviewVersion(
+    requiredMapValue(customers, targetId),
+    requiredMapValue(customers, sourceId),
+    rows,
   );
-
-  return mapParallel(
-    async (sb: ListingAttendeeRow): Promise<AttendeeMergeDiffBookingItem> => {
-      const tb = targetByKey.get(rowBookingKey(sb)) ?? null;
-      const conflictClass = classifyBooking(sb, tb);
-      const sourceSaleAmount =
-        conflictClass === "moveable"
-          ? 0
-          : await bookingSaleAmount(
-              sourceId,
-              sb.listing_id,
-              sb.ledger_event_group,
-            );
-      const targetSaleAmount =
-        tb === null
-          ? 0
-          : await bookingSaleAmount(
-              targetId,
-              tb.listing_id,
-              tb.ledger_event_group,
-            );
-      return {
-        conflictClass,
-        listingId: sb.listing_id,
-        packageGroupId: sb.package_group_id,
-        parentListingId: sb.parent_listing_id,
-        sourceBooking: sb,
-        sourceSaleAmount,
-        startAt: sb.start_at,
-        targetBooking: tb,
-        targetSaleAmount,
-      };
-    },
-  )(sourceBookings);
 };
 
-/** Build a merge diff between target and source attendees. */
+const buildBookingDiffItems = (
+  rows: ReviewedBooking[],
+  targetId: number,
+): AttendeeMergeDiffBookingItem[] => {
+  const [target, source] = partition(
+    (row: ReviewedBooking) => row.attendee_id === targetId,
+  )(rows);
+  const targetByKey = new Map(target.map((row) => [rowBookingKey(row), row]));
+  return source.map((sb) => {
+    const tb = targetByKey.get(rowBookingKey(sb)) ?? null;
+    return {
+      conflictClass: classifyBooking(sb, tb),
+      listingId: sb.listing_id,
+      packageGroupId: sb.package_group_id,
+      parentListingId: sb.parent_listing_id,
+      sourceBooking: sb,
+      sourceSaleAmount: tb ? sb.saleAmount : 0,
+      startAt: sb.start_at,
+      targetBooking: tb,
+      targetSaleAmount: tb?.saleAmount ?? 0,
+    };
+  });
+};
+
+/** Build the preview and its version from the same rows. */
 export const buildAttendeeMergeDiff = async (
   input: BuildAttendeeMergeDiffInput,
-  questions: QuestionWithAnswers[],
 ): Promise<AttendeeMergeDiff> => {
-  const { targetId, sourceId, targetBookings, sourceBookings } = input;
-  const piiFields = CONTACT_INFO_KEYS.map(bindFirst(contactFieldDiff)(input));
-
-  const [targetAnswers, sourceAnswers] = await Promise.all([
-    getAttendeeAnswersByQuestion(targetId),
-    getAttendeeAnswersByQuestion(sourceId),
-  ]);
-
-  const answerItems = buildAnswerDiffItems(
-    questions,
-    targetAnswers,
-    sourceAnswers,
-  );
-  const bookingItems = await buildBookingDiffItems(
-    targetId,
-    sourceId,
-    targetBookings,
-    sourceBookings,
-  );
-  const version = computeVersion(
-    targetId,
-    sourceId,
-    targetAnswers,
-    sourceAnswers,
-    targetBookings,
-    sourceBookings,
-  );
-
-  return { answerItems, bookingItems, piiFields, version };
+  const { targetPii, sourcePii } = input;
+  const rows = await readBatch(reviewReads(targetPii.id, sourcePii.id));
+  const [bookings, choices] = rows;
+  return {
+    answerItems: buildAnswerDiffItems(await openChoices(choices), targetPii.id),
+    bookingItems: buildBookingDiffItems(bookings, targetPii.id),
+    piiFields: CONTACT_INFO_KEYS.map(bindFirst(contactFieldDiff)(input)),
+    version: reviewVersion(targetPii, sourcePii, rows),
+  };
 };
 
 /** Apply a validated merge with explicit decisions. */
@@ -161,8 +203,8 @@ export const applyAttendeeMerge = async (
 ): Promise<AttendeeMergeApplyResult> => {
   const { targetId, sourceId, diff, decision, privateKey } = input;
 
-  const { finalAnswers, answersTakenFromSource, answersCleared } =
-    await applyAnswerDecisions(targetId, diff, decision);
+  const { answerIds, answersTakenFromSource, answersCleared } =
+    applyAnswerDecisions(diff, decision);
 
   const {
     rowStatements,
@@ -216,20 +258,13 @@ export const applyAttendeeMerge = async (
     nowIso(),
   );
   const mergedAnswerSet = {
-    answerIds: [...finalAnswers.values()],
+    answerIds,
     ...freeTexts,
   };
   // Re-encrypt answers before opening the transaction to keep the lock short.
   const answerSave = await prepareAttendeeAnswerSave(
     new Map([[targetId, mergedAnswerSet]]),
   );
-
-  await withTransaction(async (tx) => {
-    await assertRowsFreeToMove(tx, [targetId, sourceId], "merge");
-    await tx.batch([...allStatements, ...adjustmentInserts]);
-    await saveAttendeeAnswersTx(tx, answerSave);
-    await input.updateTargetPii(tx);
-  });
 
   const summary: AttendeeMergeApplySummary = {
     answersCleared,
@@ -241,5 +276,14 @@ export const applyAttendeeMerge = async (
     bookingsWrittenOff,
   };
 
-  return { summary };
+  return withTransaction<AttendeeMergeApplyResult>(async (tx) => {
+    const version = await currentReviewOrNull(tx, targetId, sourceId);
+    if (version === null) return { refusal: "missing" };
+    if (version !== diff.version) return { refusal: "changed" };
+    await assertRowsFreeToMove(tx, [targetId, sourceId], "merge");
+    await tx.batch([...allStatements, ...adjustmentInserts]);
+    await saveAttendeeAnswersTx(tx, answerSave);
+    await input.updateTargetPii(tx);
+    return { summary };
+  });
 };

@@ -17,7 +17,6 @@ import {
   createMergePair,
   createQuestionWithAnswers,
   mergedLineTexts,
-  oneQuestion,
   runMerge,
   saveChoice,
   saveLineAnswer,
@@ -71,14 +70,9 @@ const expectMergeKeepsTargetAnswer = async (
   source: MergePair["source"],
   target: MergePair["target"],
   question: QuestionSetup["question"],
-  answers: QuestionSetup["answers"],
   expectedAnswerId: number,
 ) => {
-  const { result } = await runMerge({
-    questions: oneQuestion(question, answers),
-    source,
-    target,
-  });
+  const { result } = await runMerge({ source, target });
   await expectKeptTargetAnswer(
     result,
     target.id,
@@ -118,7 +112,6 @@ describeWithEnv("attendee merge service", { db: true }, () => {
           money: {},
           pii: { email: "target", name: "source" },
         }),
-        questions: oneQuestion(question, answers),
         source,
         target,
       });
@@ -215,7 +208,6 @@ describeWithEnv("attendee merge service", { db: true }, () => {
           money: {},
           pii: {},
         }),
-        questions: oneQuestion(question, answers),
         source,
         target,
       });
@@ -236,7 +228,6 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       await saveChoice(source.id, answers[1]!.id);
 
       const { result } = await runMerge({
-        questions: oneQuestion(question, answers),
         source,
         target,
       });
@@ -298,7 +289,6 @@ describeWithEnv("attendee merge service", { db: true }, () => {
           money: {},
           pii: {},
         }),
-        questions: oneQuestion(question, answers),
         source,
         target,
       });
@@ -324,7 +314,6 @@ describeWithEnv("attendee merge service", { db: true }, () => {
         source,
         target,
         question,
-        answers,
         answers[0]!.id,
       );
     });
@@ -345,7 +334,6 @@ describeWithEnv("attendee merge service", { db: true }, () => {
         source,
         target,
         question,
-        answers,
         answers[0]!.id,
       );
     });

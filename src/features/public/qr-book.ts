@@ -48,7 +48,12 @@ const buildListingPrefills = (
   listingId: number,
   payload: QrBookPayload,
 ): Map<number, TicketPrefill> =>
-  new Map([[listingId, { customPriceMinor: payload.v, quantity: payload.q }]]);
+  new Map([
+    [
+      listingId,
+      { customPriceMinor: payload.v, exactQuantity: true, quantity: payload.q },
+    ],
+  ]);
 
 /** Build the booking prefill context for the ticket page */
 const buildPrefill = (

@@ -221,16 +221,12 @@ const resolveByTokens = async <Row extends TokenResultRow, Booking, Result>(
 
 const IS_ATTENDEE_KIND = sql`attendee.kind = ${sqlLiteral(ATTENDEE_KIND)}`;
 
-/** The attendee columns a scan needs: identity, the token index its ticket
- * resolves by, the PII blob for the name, and the ledger balance. The
- * pending-notification flags ride along with the email badge's read-time
- * rule, so the merge preview's badges resolve like every other read. */
+/** The scan reads the email badge for each line, not for the whole order. */
 const ATTENDEE_SCAN_COLUMNS = sqlCommas([
   ...ATTENDEE_IDENTITY_COLUMNS,
   remainingBalanceFromLedger(ATTENDEE_ROW.id),
   sql`attendee.email_pending`,
   sql`attendee.webhooks_pending`,
-  emailOwedColumn(),
 ]);
 
 type AttendeeScanRow = Omit<AttendeeWithBookings, "bookings" | "ticket_token">;

@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { encrypt } from "#crypto/encryption.ts";
 import { countRows, execute, withTransaction } from "#db/client.ts";
 import { sql, sqlLiteral, sqlName } from "#db/sql.ts";
 import { requireRowsTx } from "#routes/admin/catalog-transfer/bundle.ts";
@@ -11,6 +12,7 @@ import { importUpload } from "#test-utils/catalog-import.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { racedBy } from "#test-utils/record-queries.ts";
 import { adminGet } from "#test-utils/session.ts";
 
 type ImportedRow = { id: number; name: string; slug: string };
@@ -67,6 +69,42 @@ describeWithEnv("bundle write guards", { db: true }, () => {
 
   for (const reference of references) {
     const { create, field, kind, links, path, relation, table } = reference;
+    const exportedName = async (id: number): Promise<string> => {
+      const exported = await assertJson(
+        adminGet(`/admin/${path}/${id}/export.json`),
+        200,
+      );
+      return exported[field].name;
+    };
+
+    it(`refuses the whole bundle when a ${field} takes the other kind's name before the write`, async () => {
+      const row = await create({ name: "Original" });
+      const target = field === "listing" ? "New group" : "New listing";
+      const winner = target.toUpperCase();
+      const sealed = await encrypt(winner);
+      const response = await racedBy(
+        () =>
+          execute(
+            sql`UPDATE ${sqlName(table)} SET name = ${sealed} WHERE id = ${row.id}`,
+          ),
+        () =>
+          importUpload({
+            groups: [{ group: { name: "New group" } }],
+            kind: "bundle",
+            listings: [{ listing: { maxAttendees: 5, name: "New listing" } }],
+            version: 1,
+          }),
+      );
+      await expectFormError(
+        response,
+        `A listing or group named "${target}" already exists — rename or remove it before importing.`,
+        409,
+      );
+      expect(await countRows("groups")).toBe(field === "group" ? 1 : 0);
+      expect(await countRows("listings")).toBe(field === "listing" ? 1 : 0);
+      expect(await exportedName(row.id)).toBe(winner);
+    });
+
     it(`rolls back when one ${kind} vanishes during import`, async () => {
       const name = `Vanishing ${kind}`;
       const row = await create({ name });
@@ -95,11 +133,7 @@ describeWithEnv("bundle write guards", { db: true }, () => {
         409,
       );
       expect(await rowCounts()).toEqual(before);
-      const exported = await assertJson(
-        adminGet(`/admin/${path}/${row.id}/export.json`),
-        200,
-      );
-      expect(exported[field].name).toBe(name);
+      expect(await exportedName(row.id)).toBe(name);
     });
   }
 

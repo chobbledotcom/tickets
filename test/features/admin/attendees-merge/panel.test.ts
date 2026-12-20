@@ -188,8 +188,7 @@ describeWithEnv("server (admin attendees) > merge panel", { db: true }, () => {
       ).ticket_token;
 
       const response = await mergeActionsPage(target.id, sourceToken);
-      // start_at is set for daily listings — exercises the b.start_at ? `— date` : "" branch
-      await expectHtmlResponse(response, 200, "2026-05-01");
+      await expectHtmlResponse(response, 200, "Friday 1 May 2026");
     });
 
     it("shows moveable booking row without decision column when no conflicts", async () => {

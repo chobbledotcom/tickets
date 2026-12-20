@@ -94,6 +94,7 @@ describeWithEnv("QR booking parent gate", { db: true }, () => {
       );
       expect(response.status).toBe(200);
       expect(stripe.calls()).toBe(0);
+      expect(await response.text()).toContain("Choose another quantity.");
     });
 
     const freshToken = await signQrBookToken(

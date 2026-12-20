@@ -5,6 +5,7 @@ import { formatCurrency } from "#shared/currency.ts";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
 import { prefixedBoxName } from "#shared/forms/prefixed-name.ts";
 import type {
+  AttendeeMergeDecisionInput,
   AttendeeMergeDiff,
   AttendeeMergeDiffAnswerItem,
   AttendeeMergeDiffBookingItem,
@@ -56,18 +57,22 @@ const renderFieldValue = (value: string, multiline: boolean): Child =>
     value || "—"
   );
 
-const MergePiiDecisionTable = ({
-  fields,
-  sourceName,
-  targetName,
-}: {
-  fields: AttendeeMergeDiffPiiField[];
+type DecisionProps = {
+  diff: AttendeeMergeDiff;
+  choices?: AttendeeMergeDecisionInput | undefined;
   sourceName: string;
   targetName: string;
-}): JSX.Element => (
+};
+
+const MergePiiDecisionTable = ({
+  diff,
+  choices,
+  sourceName,
+  targetName,
+}: DecisionProps): JSX.Element => (
   <DecisionTable
     heading={t("attendee_form.details_heading")}
-    rows={fields}
+    rows={diff.piiFields}
     table={defineTable<AttendeeMergeDiffPiiField>([
       {
         cell: (field) => field.label,
@@ -77,7 +82,7 @@ const MergePiiDecisionTable = ({
       {
         cell: (field) => (
           <MergeRadioOption
-            checked={true}
+            checked={field.same || choices?.pii[field.field] !== "source"}
             name={prefixedBoxName("pii", field.field)}
             value="target"
           >
@@ -92,7 +97,7 @@ const MergePiiDecisionTable = ({
             <span class="muted">{t("admin.attendees.merge_same")}</span>
           ) : (
             <MergeRadioOption
-              checked={false}
+              checked={choices?.pii[field.field] === "source"}
               name={prefixedBoxName("pii", field.field)}
               value="source"
             >
@@ -123,10 +128,11 @@ const automaticAnswerTable = defineTable<AttendeeMergeDiffAnswerItem>([
   }),
 ]);
 
-const conflictAnswerColumns = (
-  targetName: string,
-  sourceName: string,
-): TableColumn<AttendeeMergeDiffAnswerItem>[] => {
+const conflictAnswerColumns = ({
+  targetName,
+  sourceName,
+  choices,
+}: DecisionProps): TableColumn<AttendeeMergeDiffAnswerItem>[] => {
   const choiceColumn = (
     value: "source" | "clear",
     header: Child,
@@ -134,7 +140,7 @@ const conflictAnswerColumns = (
   ): TableColumn<AttendeeMergeDiffAnswerItem> => ({
     cell: (item) => (
       <MergeRadioOption
-        checked={false}
+        checked={choices?.answers[item.questionId] === value}
         name={`answer${item.questionId}`}
         value={value}
       >
@@ -148,7 +154,7 @@ const conflictAnswerColumns = (
     {
       cell: (item) => (
         <MergeRadioOption
-          checked={true}
+          checked={(choices?.answers[item.questionId] ?? "target") === "target"}
           name={`answer${item.questionId}`}
           value="target"
         >
@@ -175,15 +181,10 @@ const conflictAnswerColumns = (
   ];
 };
 
-const MergeAnswersDecisionTable = ({
-  diff,
-  targetName,
-  sourceName,
-}: {
-  diff: AttendeeMergeDiff;
-  targetName: string;
-  sourceName: string;
-}): JSX.Element | null => {
+const MergeAnswersDecisionTable = (
+  props: DecisionProps,
+): JSX.Element | null => {
+  const { diff } = props;
   if (diff.answerItems.length === 0) return null;
   const automaticAnswers = filter(
     (item: AttendeeMergeDiffAnswerItem) => !item.conflict,
@@ -196,29 +197,15 @@ const MergeAnswersDecisionTable = ({
       {automaticAnswers.length > 0 &&
         renderTable(automaticAnswerTable, automaticAnswers)}
       {conflicts.length > 0 &&
-        renderTable(
-          defineTable(conflictAnswerColumns(targetName, sourceName)),
-          conflicts,
-        )}
+        renderTable(defineTable(conflictAnswerColumns(props)), conflicts)}
     </AdminFieldset>
   );
 };
 
-const BreakRadio = ({
-  name,
-  value,
-  children,
-}: {
-  name: string;
-  value: string;
-  children: Child;
-}): JSX.Element => (
+const BreakRadio = (props: RadioOptionProps): JSX.Element => (
   <>
     <br />
-    <RadioOption checked={false} name={name} value={value}>
-      {" "}
-      {children}
-    </RadioOption>
+    <MergeRadioOption {...props} />
   </>
 );
 
@@ -249,25 +236,38 @@ const bookingStatus = (item: AttendeeMergeDiffBookingItem): JSX.Element => {
   );
 };
 
-const BookingChoice = ({
-  item,
-}: {
-  item: AttendeeMergeDiffBookingItem;
-}): JSX.Element | null => {
+const bookingChoice = (
+  item: AttendeeMergeDiffBookingItem,
+  choices: DecisionProps["choices"],
+): JSX.Element | null => {
   if (item.conflictClass === "moveable") return null;
   const key = itemBookingKey(item);
   const name = `booking${key}`;
+  const booking = choices?.bookings[key] ?? "keep_target";
+  const money = choices?.money[key];
   const moneyAtStake = Math.max(item.sourceSaleAmount, item.targetSaleAmount);
   return (
     <>
-      <RadioOption checked name={name} value="keep_target">
+      <RadioOption
+        checked={booking === "keep_target"}
+        name={name}
+        value="keep_target"
+      >
         {" "}
         {t("admin.attendees.merge_keep_booking")}
       </RadioOption>
-      <BreakRadio name={name} value="take_source">
+      <BreakRadio
+        checked={booking === "take_source"}
+        name={name}
+        value="take_source"
+      >
         {t("admin.attendees.merge_use_booking")}
       </BreakRadio>
-      <BreakRadio name={name} value="skip_source">
+      <BreakRadio
+        checked={booking === "skip_source"}
+        name={name}
+        value="skip_source"
+      >
         {t("admin.attendees.merge_skip_booking")}
       </BreakRadio>
       {moneyAtStake > 0 && (
@@ -279,11 +279,19 @@ const BookingChoice = ({
               source: formatCurrency(item.sourceSaleAmount),
             })}
           </p>
-          <RadioOption checked={false} name={`money${key}`} value="credit">
+          <RadioOption
+            checked={money === "credit"}
+            name={`money${key}`}
+            value="credit"
+          >
             {" "}
             {t("admin.attendees.merge_keep_credit")}
           </RadioOption>
-          <BreakRadio name={`money${key}`} value="writeoff">
+          <BreakRadio
+            checked={money === "writeoff"}
+            name={`money${key}`}
+            value="writeoff"
+          >
             {t("admin.attendees.merge_write_off")}
           </BreakRadio>
         </div>
@@ -294,6 +302,7 @@ const BookingChoice = ({
 
 const bookingColumns = (
   hasConflicts: boolean,
+  choices: DecisionProps["choices"],
 ): TableColumn<AttendeeMergeDiffBookingItem>[] => [
   translatedTableColumn("terms.listing", (item) =>
     t("admin.attendees.merge_listing_number", { id: item.listingId }),
@@ -308,7 +317,7 @@ const bookingColumns = (
     ? [
         translatedTableColumn(
           "admin.attendees.decision",
-          (item: AttendeeMergeDiffBookingItem) => BookingChoice({ item }),
+          (item: AttendeeMergeDiffBookingItem) => bookingChoice(item, choices),
         ),
       ]
     : []),
@@ -316,40 +325,23 @@ const bookingColumns = (
 
 const MergeBookingsDecisionTable = ({
   diff,
-}: {
-  diff: AttendeeMergeDiff;
-}): JSX.Element => {
+  choices,
+}: DecisionProps): JSX.Element => {
   const hasConflicts = hasBookingConflicts(diff.bookingItems);
   return (
     <DecisionTable
       heading={t("admin.attendees.listing_registrations")}
       rows={diff.bookingItems}
-      table={defineTable(bookingColumns(hasConflicts))}
+      table={defineTable(bookingColumns(hasConflicts, choices))}
     />
   );
 };
 
 /** Render every choice needed to merge one attendee into another. */
-export const MergeDecisionTables = ({
-  diff,
-  sourceName,
-  targetName,
-}: {
-  diff: AttendeeMergeDiff;
-  sourceName: string;
-  targetName: string;
-}): JSX.Element => (
+export const MergeDecisionTables = (props: DecisionProps): JSX.Element => (
   <>
-    <MergePiiDecisionTable
-      fields={diff.piiFields}
-      sourceName={sourceName}
-      targetName={targetName}
-    />
-    <MergeAnswersDecisionTable
-      diff={diff}
-      sourceName={sourceName}
-      targetName={targetName}
-    />
-    <MergeBookingsDecisionTable diff={diff} />
+    <MergePiiDecisionTable {...props} />
+    <MergeAnswersDecisionTable {...props} />
+    <MergeBookingsDecisionTable {...props} />
   </>
 );

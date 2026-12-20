@@ -1,4 +1,5 @@
 import { assert } from "@std/assert";
+import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { addDays } from "#shared/dates.ts";
 import { todayInTz } from "#shared/timezone.ts";
@@ -8,12 +9,14 @@ import {
 } from "#test/integration/server/public/daily-listing.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import { expectFormError } from "#test-utils/assertions/redirect.ts";
+import { expectAttendeeCounts } from "#test-utils/assertions/requests.ts";
 import {
   expectCheckoutRedirect,
   expectReservedRedirectWithTokens,
 } from "#test-utils/assertions.ts";
 import {
   bookTwoListingsAsTestUser,
+  postRunningTotal,
   submitMultiTicketForm,
 } from "#test-utils/csrf.ts";
 import { testDate } from "#test-utils/dates.ts";
@@ -124,7 +127,7 @@ describeWithEnv(
     });
 
     describe("cart conflict notes", () => {
-      it("names both listings when their booking windows never overlap", async () => {
+      it("refuses quotes and bookings when the listings have no common date", async () => {
         // 0-2 days out vs 5-7 days out: each has dates, none shared.
         const near = await createDailyListing({
           maximumDaysAfter: 2,
@@ -135,10 +138,32 @@ describeWithEnv(
           minimumDaysBefore: 5,
           name: "Far Window",
         });
+        const slugs = `${near.slug}+${far.slug}`;
         await assertPublicHtml(
-          `/ticket/${near.slug}+${far.slug}`,
+          `/ticket/${slugs}`,
           "'Near Window' and 'Far Window' do not share an available date. Order them separately.",
         );
+        const selected = {
+          [`quantity${near.id}`]: "1",
+          [`quantity${far.id}`]: "1",
+        };
+        const quote = await postRunningTotal(slugs, slugs, {
+          ...selected,
+          date: addDays(testDate(todayInTz("UTC")), 1),
+        });
+        const message = "No dates are currently available for booking";
+        expect(quote.status).toBe(409);
+        expect(await quote.text()).toContain(message);
+        const response = await submitMultiTicketForm(slugs, {
+          ...selected,
+          email: "buyer@example.com",
+          name: "Buyer",
+        });
+        await expectFormError(response, message, 409);
+        await expectAttendeeCounts([
+          { count: 0, listingId: near.id },
+          { count: 0, listingId: far.id },
+        ]);
       });
 
       it("names the listing that has no dates at all", async () => {
