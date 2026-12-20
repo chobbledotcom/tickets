@@ -11,27 +11,19 @@ import {
   getGroupSaleState,
 } from "#db/groups/sale-state.ts";
 import { getGroupById } from "#db/groups.ts";
-import { once } from "#fp";
 import {
   type ActionDef,
   defineEntityPage,
   type EntityPage,
   type TabDef,
 } from "#routes/admin/entity-pages.ts";
-import { panelTab, writeFormTab } from "#routes/admin/entity-write-tab.ts";
-import type { AuthSession } from "#routes/auth.ts";
+import { writeFormTab } from "#routes/admin/entity-write-tab.ts";
 import { adminDestinationAllowed } from "#shared/admin-surface.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
-import {
-  CONTENT_ADMIN_LEVELS,
-  type Group,
-  isContentRole,
-  isOwnerRole,
-  isStaffRole,
-} from "#types";
-import { groupNoteFeature } from "./catalog-notes.ts";
+import { CONTENT_ADMIN_LEVELS, type Group, isContentRole } from "#types";
+import { catalogTabs, groupNoteFeature, staffOnly } from "./catalog-notes.ts";
 import {
   loadGroupEditPanel,
   loadGroupImagesPanel,
@@ -40,29 +32,11 @@ import {
 } from "./group-page-data.ts";
 
 type LoadedGroup = Group & {
-  readonly loadOverview: () => ReturnType<typeof loadGroupOverview>;
-  readonly loadRoster: () => ReturnType<typeof loadGroupRoster>;
   readonly saleState?: GroupSaleState;
-};
-
-/** The banner and panel share one read after the staff tab passes its gate. */
-const loadGroupForPage = async (id: number, session: AuthSession) => {
-  const group = await getGroupById(id);
-  if (!group) return null;
-  const canViewLedger = isOwnerRole(session.adminLevel);
-  return {
-    ...group,
-    loadOverview: once(() => loadGroupOverview(group, canViewLedger)),
-    loadRoster: once(() => loadGroupRoster(group)),
-  };
 };
 
 const saleStateOf = (group: LoadedGroup) =>
   requireValue(group.saleState, "Group actions need the member sale state");
-
-/** Gate tabs that expose attendee PII or staff operations. */
-const staffOnly = (_group: Group, session: AuthSession): boolean =>
-  isStaffRole(session.adminLevel);
 
 /** The Actions tab entries. Each destination's declaration gives the action
  * its audience and its address. A route that narrows also hides its link.
@@ -149,39 +123,21 @@ const actionsTab = (): TabDef<LoadedGroup> => ({
 export const groupPage: EntityPage<LoadedGroup> = defineEntityPage<LoadedGroup>(
   {
     audience: CONTENT_ADMIN_LEVELS,
-    banner: async (group, ctx) => {
-      const tab =
-        ctx.activeTabSlug === ""
-          ? await group.loadOverview()
-          : ctx.activeTabSlug === "attendees"
-            ? await group.loadRoster()
-            : undefined;
-      return groupNoteFeature.page.banner(group, ctx, tab?.notes);
-    },
+    banner: groupNoteFeature.page.banner,
     destination: "group",
-    load: loadGroupForPage,
+    load: getGroupById,
     proseExtra: groupNoteFeature.page.noteLinkFor((group) => group),
     tabs: [
-      panelTab<LoadedGroup>(
-        "",
-        "entity.tab.overview",
-        async (group) => (await group.loadOverview()).panel,
-        staffOnly,
-      ),
-      panelTab<LoadedGroup>(
-        "attendees",
-        "entity.tab.attendees",
-        async (group) => (await group.loadRoster()).panel,
-        staffOnly,
+      ...catalogTabs(
+        loadGroupOverview,
+        loadGroupRoster,
+        async (group, ctx, { notes, panel }) => ({
+          banner: await groupNoteFeature.page.banner(group, ctx, notes),
+          panel,
+        }),
       ),
       {
-        // The scanner is served by its own route (GET /admin/groups/:id/
-        // scanner, scanner.ts), not by this tab framework's section loaders.
-        // The router tries literal paths before this page's /:tab wildcard, so
-        // that route always wins. This tab renders no content of its own. Its
-        // entry here exists only to promote the link into the top-level tab
-        // strip, the same promotion the listing page's scanner tab uses. The
-        // gate matches the staff-only gate its route enforces.
+        // The scanner route owns the panel. Only its link belongs here.
         labelKey: "groups.detail.scanner",
         sections: [],
         slug: "scanner",

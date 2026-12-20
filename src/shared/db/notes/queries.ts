@@ -8,7 +8,11 @@
 import { attendeeIdsOnListing } from "#db/attendees/booked-lines.ts";
 import { attendeeNames } from "#db/attendees/queries.ts";
 import { execute, executeBatchWithResults, type TxScope } from "#db/client.ts";
-import { pageRows, projectPageRows } from "#db/fill-together.ts";
+import {
+  combinePageParts,
+  pageRows,
+  projectPageRows,
+} from "#db/fill-together.ts";
 import { readOneRow, readRows } from "#db/read.ts";
 import {
   type Condition,
@@ -185,20 +189,16 @@ export const listingNotesPart = (
       .where((attendee) => inQuery(attendee.id, ids))
       .pick("id", "piiBlob"),
   );
-  return {
-    reads: [...sealed.reads, ...contacts.reads],
-    rows: async () => {
-      const rows = sealed.rows();
-      if (!rows.length)
-        return { noteNames: new Map<number, string>(), systemNotes: [] };
-      const key = await getPrivateKey();
-      const [systemNotes, noteNames] = await Promise.all([
-        openNotes(rows, key),
-        attendeeNames(contacts.rows(), key),
-      ]);
-      return { noteNames, systemNotes };
-    },
-  };
+  return combinePageParts({ contacts, sealed }, async (data) => {
+    if (!data.sealed.length)
+      return { noteNames: new Map<number, string>(), systemNotes: [] };
+    const key = await getPrivateKey();
+    const [systemNotes, noteNames] = await Promise.all([
+      openNotes(data.sealed, key),
+      attendeeNames(data.contacts, key),
+    ]);
+    return { noteNames, systemNotes };
+  });
 };
 
 /** One note, tied to the record it has to belong to, so a stray id cannot

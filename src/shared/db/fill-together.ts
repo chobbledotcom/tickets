@@ -4,7 +4,7 @@ import type { ResultSet } from "@libsql/client";
 import { queryAll, queryBatch, resultRows } from "#db/client.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import type { Read, RowsStatement, SqlStatement } from "#db/sql.ts";
-import { identity, mapParallel } from "#fp";
+import { identity, mapNotNullish, mapParallel } from "#fp";
 import { stateCell } from "#shared/fp-cells.ts";
 import { requireValue } from "#shared/required-value.ts";
 
@@ -61,24 +61,45 @@ type PageValues<Parts extends Record<string, PagePart<unknown>>> = {
 const pageValue = async ([name, part]: [string, PagePart<unknown>]) =>
   [name, await part.rows()] as const;
 
+/** A group contributes its reads to the outer batch. Only the outer page
+ * starts a database call. */
+export const combinePageParts = <
+  Parts extends Record<string, PagePart<unknown>>,
+  Value,
+>(
+  parts: Parts,
+  project: (values: PageValues<Parts>) => Value | Promise<Value>,
+): PagePart<Value> => {
+  const entries = Object.entries(parts);
+  const pending = mapNotNullish(
+    ([, part]: [string, PagePart<unknown>]) => part.alongside,
+  )(entries);
+  return {
+    alongside: pending.length ? Promise.all(pending) : undefined,
+    reads: entries.flatMap(([, part]) => part.reads),
+    rows: async () => {
+      const values = await mapParallel(pageValue)(entries);
+      return project(Object.fromEntries(values) as PageValues<Parts>);
+    },
+  };
+};
+
 /** One stage per set of known inputs. Finish the batch before any part
  * consumes its rows. Each result keeps its input name and type. */
 export const readPage = async <Parts extends Record<string, PagePart<unknown>>>(
   parts: Parts,
   prime: readonly FillableRead[] = [],
 ): Promise<PageValues<Parts>> => {
-  const entries = Object.entries(parts);
-  const reads = entries.flatMap(([, part]) => part.reads);
-  const batch = prime.length ? [...prime, ...reads] : reads;
+  const page = combinePageParts(parts, identity<PageValues<Parts>>);
+  const batch = prime.length ? [...prime, ...page.reads] : page.reads;
   const fill = () => fillTogether(batch);
   await Promise.all([
     batch.some((read) => read.needsPrimary?.())
       ? runWithPrimaryReads(fill)
       : fill(),
-    ...entries.map(([, part]) => part.alongside),
+    page.alongside,
   ]);
-  const values = await mapParallel(pageValue)(entries);
-  return Object.fromEntries(values) as PageValues<Parts>;
+  return page.rows();
 };
 
 /** Answer every read in one round trip, then prime each one's cache. */

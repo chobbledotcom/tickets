@@ -5,6 +5,28 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { adminReadShop } from "./shop.ts";
 
 describeWithEnv("attendee browser reads", { db: true, triggers: true }, () => {
+  it("shares the customer note with the overview and reads past orders only for a repeat buyer", async () => {
+    const { api, app, check, day, night } = await adminReadShop();
+    const email = "pat@example.com";
+    const previous = await addBooking(api, day, { email, name: "Pat Day" });
+    const root = `/admin/attendees/${previous}`;
+    const saved = await app.submit(`/admin/attendee/${previous}/note`, {
+      note: "Meet by the lift",
+    });
+    expect(saved.status).toBe(302);
+    await check(root, 3, "Pat Day", "Meet by the lift", "Day ticket");
+    const next = await addBooking(api, night, { email, name: "Pat Night" });
+    const html = await check(
+      `/admin/attendees/${next}`,
+      4,
+      "Pat Night",
+      "Night ticket",
+      "Day ticket",
+      root,
+    );
+    expect(html).not.toContain("Meet by the lift");
+  });
+
   it("keeps all page rows in one batch per stage and limits the group result", async () => {
     const { api, check, group, night } = await adminReadShop();
     await check("/admin/attendees", 4, "Amy Visitor", "Day ticket");

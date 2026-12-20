@@ -5,7 +5,12 @@ import { emptyRange } from "#accounting/range.ts";
 import { rosterBookings } from "#booking/ticket-moves.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { categoryGroupLinks, getAdminCategories } from "#db/categories.ts";
-import { type PagePart, pageRows, readPage } from "#db/fill-together.ts";
+import {
+  combinePageParts,
+  type PagePart,
+  pageRows,
+  readPage,
+} from "#db/fill-together.ts";
 import { groupOverviewParts, groupRosterParts } from "#db/groups/candidates.ts";
 import { groupListingsPart, groupPackagePriceRows } from "#db/groups.ts";
 import { groupDayPricesPart } from "#db/listing-prices.ts";
@@ -67,15 +72,10 @@ const groupPricingPart = (
   if (hasPaidListing || !group.isPackage || listings.length === 0) {
     return { reads: [], rows: () => ({ hasPaidListing }) };
   }
-  const { dayPrices, rows } = groupPriceParts(group.id);
-  return {
-    reads: [...rows.reads, ...dayPrices.reads],
-    rows: () => {
-      const members = rows.rows();
-      const paid = members.some((row) => (row.packagePrice ?? 0) > 0);
-      return { hasPaidListing: paid || hasPaidDay(dayPrices.rows()), members };
-    },
-  };
+  return combinePageParts(groupPriceParts(group.id), ({ dayPrices, rows }) => {
+    const paid = rows.some((row) => (row.packagePrice ?? 0) > 0);
+    return { hasPaidListing: paid || hasPaidDay(dayPrices), members: rows };
+  });
 };
 
 /** One customer can hold tickets for several members. */

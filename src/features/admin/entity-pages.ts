@@ -133,13 +133,20 @@ export type Section<E> =
       load: SlotLoader<E>;
     };
 
-/** One tab: a URL segment, a strip label, and its ordered sections.
- * `visible` is evaluated server-side and IS authorization: a hidden tab is
- * absent from the strip and 404s when named directly. */
-export interface TabDef<E> extends AdminGatedItem<E> {
+export type TabPanel = { banner: JSX.Element | null; panel: JSX.Element };
+
+export interface SectionTab<E> extends AdminGatedItem<E> {
   sections: readonly Section<E>[];
   slug: string;
 }
+
+/** A hidden tab has no link and returns 404 before its loader runs. */
+export type TabDef<E> =
+  | SectionTab<E>
+  | (AdminGatedItem<E> & {
+      slug: string;
+      loadPanel: (entity: E, ctx: PageCtx) => Promise<TabPanel>;
+    });
 
 /** The Overview tab: the strip label and slug every entity page shares, over
  *  the page's own sections. */
@@ -167,7 +174,13 @@ export interface EntityPageDef<E, Id extends EntityId = number> {
   destination: AdminDestinationId;
   /** The guide link under the body. */
   guide?: AdminPageSpec["guide"];
-  load: (id: Id, session: AuthSession) => Promise<E | null>;
+  /** The requested slug can narrow record fields. Only the resolved tab
+   * can load a panel. */
+  load: (
+    id: Id,
+    session: AuthSession,
+    requestedTab: string,
+  ) => Promise<E | null>;
   /** The route that the nav marks. It defaults to the page's own route, which
    * puts a single-item page within its section: the top link lights, and the
    * "Add" sub-nav stays shut. A page under a route that the nav links, such
@@ -284,17 +297,27 @@ const resolveSlot = <E>(
 ): Promise<JSX.Element | null> =>
   loader ? loader(entity, ctx) : Promise.resolve(null);
 
-const loadPageSections = async <E>(
+/** A submitted panel replaces the tab but keeps the record banner. */
+const loadTab = async <E>(
   active: TabDef<E>,
   view: RecordView<E>,
-  panel: SlotLoader<E> | undefined,
-): Promise<LoadedSection[]> => {
-  if (panel) {
-    return [{ html: await panel(view.entity, view.ctx), kind: "custom" }];
+  banner: SlotLoader<E> | undefined,
+  replacement: SlotLoader<E> | undefined,
+) => {
+  const { entity, ctx } = view;
+  const content = replacement
+    ? { sections: [customSection(replacement)] }
+    : active;
+  if ("loadPanel" in content) {
+    const loaded = await content.loadPanel(entity, ctx);
+    const sections: LoadedSection[] = [{ html: loaded.panel, kind: "custom" }];
+    return { banner: loaded.banner, sections };
   }
-  return Promise.all(
-    active.sections.map((section) => loadSection(section, view)),
-  );
+  const [sections, heading] = await Promise.all([
+    Promise.all(content.sections.map((section) => loadSection(section, view))),
+    resolveSlot(banner, entity, ctx),
+  ]);
+  return { banner: heading, sections };
 };
 
 export const defineEntityPage = <E, Id extends EntityId = number>(
@@ -311,7 +334,7 @@ export const defineEntityPage = <E, Id extends EntityId = number>(
     requestedTab: string,
     opts: RenderPageOpts<E> = {},
   ): Promise<Response> => {
-    const entity = await def.load(id, session);
+    const entity = await def.load(id, session, requestedTab);
     if (!entity) return notFoundResponse();
     const base = basePath(id);
     const readOnly = isReadOnly();
@@ -332,9 +355,13 @@ export const defineEntityPage = <E, Id extends EntityId = number>(
       session,
       tabHref: (slug) => tabPath(base, slug),
     };
-    const [sections, banner, proseExtra, titleNav] = await Promise.all([
-      loadPageSections(tab.active, { ctx, entity, recordId: id }, opts.panel),
-      resolveSlot(def.banner, entity, ctx),
+    const [{ sections, banner }, proseExtra, titleNav] = await Promise.all([
+      loadTab(
+        tab.active,
+        { ctx, entity, recordId: id },
+        def.banner,
+        opts.panel,
+      ),
       resolveSlot(def.proseExtra, entity, ctx),
       def.titleNav?.(entity, ctx) ?? null,
     ]);

@@ -5,6 +5,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { requireValue } from "#shared/required-value.ts";
+import { checkAdminPage } from "#test/blackbox/admin-reads/shop.ts";
 import {
   attendeeIds,
   attendeePage,
@@ -41,7 +42,7 @@ const removeDiscoB = async (fields: Fields) => {
     { qty1: "0", ...fields },
     `/admin/attendees/${id}`,
   );
-  return { sent, shop };
+  return { id, sent, shop };
 };
 
 /** An API update that keeps only disco A's line, with extra body fields. */
@@ -83,12 +84,17 @@ describeWithEnv(
     });
 
     it("with the box ticked, removes the line but keeps the original answer in history", async () => {
-      const { sent, shop } = await removeDiscoB({
+      const { id, sent, shop } = await removeDiscoB({
         delete_removed_answers: "1",
       });
 
       expect(sent.status).toBe(302);
-      const page = await attendeePage(shop);
+      const html = await checkAdminPage(shop.owner)(
+        `/admin/attendees/${id}`,
+        3,
+        "Ben",
+      );
+      const page = textOf(html);
       expect(page).toContain(
         "Pupil name (Disco A, item 1) Ava Pupil name (Disco A, item 2) Amy",
       );

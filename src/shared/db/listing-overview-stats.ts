@@ -25,7 +25,11 @@ import {
   refundedForBooking,
   refundedRowOf,
 } from "#db/attendees/select.ts";
-import { type PagePart, pageRows } from "#db/fill-together.ts";
+import {
+  combinePageParts,
+  type PagePart,
+  pageRows,
+} from "#db/fill-together.ts";
 import type { WholeNumberRow } from "#db/query.ts";
 import {
   and,
@@ -179,19 +183,18 @@ export const listingOverviewStatsPart = (
   >,
 ): PagePart<ListingOverviewStats> => {
   const paid = isPaidListing(listing);
-  const counts = pageRows(overviewCounts(listing.id, paid));
-  const sales = pageRows(paid ? incompleteSales(listing.id) : null);
-  return {
-    reads: [...counts.reads, ...sales.reads],
-    rows: () => {
-      const row = requireValue(counts.rows()[0], "Missing overview counts");
+  return combinePageParts(
+    {
+      counts: pageRows(overviewCounts(listing.id, paid)),
+      sales: pageRows(paid ? incompleteSales(listing.id) : null),
+    },
+    ({ counts, sales }) => {
+      const row = requireValue(counts[0], "Missing overview counts");
       return {
         completeQuantitySum: Number(row.complete_quantity_sum),
         incompleteQuantity: Number(row.incomplete_quantity),
         incompleteSales: paid
-          ? Number(
-              requireValue(sales.rows()[0], "Missing sales").incomplete_sales,
-            )
+          ? Number(requireValue(sales[0], "Missing sales").incomplete_sales)
           : 0,
         rowsCheckedIn: Number(row.rows_checked_in),
         rowsTotal: Number(row.rows_total),
@@ -199,5 +202,5 @@ export const listingOverviewStatsPart = (
         ticketsTotal: Number(row.tickets_total),
       };
     },
-  };
+  );
 };

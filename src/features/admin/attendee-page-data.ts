@@ -16,8 +16,9 @@ import {
 import { getAttendeeOrderSummary } from "#db/attendees/balance.ts";
 import {
   type AttendeeCoreBundle,
-  loadAttendeeCoreBatch,
+  attendeeCorePart,
 } from "#db/attendees/page-read.ts";
+import { readPage } from "#db/fill-together.ts";
 import { packageMemberMaps } from "#db/groups/statements.ts";
 import {
   getGroupPackagePricesByGroupIds,
@@ -79,24 +80,25 @@ const refundIsOffered = (
   refundWorkRemains(attendee, paymentReferences.references) &&
   holdsRealLineOn(existing, attendee.listing_id);
 
-/** Load an attendee + all its lines, payment references, and invoices in one
- * batched round trip, or null (→ 404) when it does not exist. */
+export const withRefundOffer = (
+  bundle: AttendeeCoreBundle,
+): LoadedAttendee => ({
+  ...bundle,
+  canRefund: refundIsOffered(
+    bundle.attendee,
+    bundle.paymentReferences,
+    bundle.existing,
+  ),
+});
+
+/** A missing customer has no edit form. */
 export const loadAttendeeForEdit = async (
-  attendeeId: number,
+  id: number,
 ): Promise<LoadedAttendee | null> => {
-  const bundle = await loadAttendeeCoreBatch(
-    attendeeId,
-    await requireRequestPrivateKey(),
-  );
-  if (bundle === null) return null;
-  return {
-    ...bundle,
-    canRefund: refundIsOffered(
-      bundle.attendee,
-      bundle.paymentReferences,
-      bundle.existing,
-    ),
-  };
+  const { record } = await readPage({
+    record: attendeeCorePart(id, await requireRequestPrivateKey()),
+  });
+  return record === null ? null : withRefundOffer(record);
 };
 
 /** Listings to render rows for: every active listing, plus any inactive listing
