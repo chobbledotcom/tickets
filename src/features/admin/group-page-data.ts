@@ -66,28 +66,37 @@ const overviewFlags = async (
   return { hasPaidListing: pricing.hasPaidListing, shareable };
 };
 
+type GroupPanelContext = {
+  group: Group;
+  surface: PageCtx["surface"];
+  key: CryptoKey;
+};
+
+type GroupPanelData<Details> = { notes: SystemNote[]; details: Details };
+
 const groupPanel = <Details>({
   load,
   render,
 }: {
-  load: (
-    group: Group,
-    ctx: PageCtx,
-  ) => Promise<{ notes: SystemNote[]; details: Details }>;
+  load: (context: GroupPanelContext) => Promise<GroupPanelData<Details>>;
   render: (
     data: Details & { group: Group; allowedDomain: string },
   ) => JSX.Element;
 }) =>
-  panelWithBanner({
+  panelWithBanner<Group, GroupPanelData<Details>>({
     banner: (group, ctx, { notes }) =>
       groupNoteFeature.page.banner(group, ctx, notes),
-    load,
+    load: async (group, { surface }) =>
+      load({ group, key: await requireRequestPrivateKey(), surface }),
     render: (group, _ctx, { details }) =>
       render({ ...details, allowedDomain: getEffectiveDomain(), group }),
   });
 
-const groupOverviewData = async (group: Group, { surface }: PageCtx) => {
-  const key = await requireRequestPrivateKey();
+const groupOverviewData = async ({
+  group,
+  key,
+  surface,
+}: GroupPanelContext) => {
   const includeChoices = !surface.isReadOnly;
   const { attendees, listings, candidates, holidays, notes, questions } =
     await readPage({
@@ -126,8 +135,7 @@ export const loadGroupOverview = groupPanel({
   render: GroupOverviewPanel,
 });
 
-const groupRosterData = async (group: Group, { surface }: PageCtx) => {
-  const key = await requireRequestPrivateKey();
+const groupRosterData = async ({ group, key, surface }: GroupPanelContext) => {
   const { listings, notes, questions, raw } = await readPage({
     ...groupRosterParts(group.id),
     notes: groupNoteFeature.page.notesPartFor(group, key),
