@@ -29,6 +29,7 @@ import {
   LISTING_FIELDS,
   type ListingInput,
 } from "#shared/records/listing-fields.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordRule, RecordShapeOf } from "#shared/rest/record.ts";
 import { ruleFromValidator } from "#shared/rest/record-command.ts";
@@ -60,7 +61,11 @@ export const listingRecord = defineNamedRowRecord<
   afterCommit: syncListingPrices,
   afterWrite: async (tx, id, input, previous) => {
     if (previous === null) return;
-    await checkReservedListingDay(tx, id, input.date);
+    const date = requireValue(
+      input.date,
+      "A listing edit must include the date field.",
+    );
+    await checkReservedListingDay(tx, id, date);
     const days = nextFixedDailyDuration(previous, input);
     if (days !== null) await recomputeListingBookingRanges(id, days, tx);
   },

@@ -25,7 +25,6 @@ import {
   createTestNewsPost,
   createTestSitePage,
 } from "#test-utils/db-helpers/misc.ts";
-import { testListingInput } from "#test-utils/factories.ts";
 import { soldOutParentInGroup } from "#test-utils/parents.ts";
 import { mockRequest } from "#test-utils/request.ts";
 import { adminFormPost } from "#test-utils/session.ts";
@@ -237,7 +236,6 @@ describeWithEnv("server public > sitemap.xml", { db: true }, () => {
       // to the stored row: the malleable-data case the filter exists for.
       const rejected = await createTestListing({ name: "Ampersand Deal" });
       await updateListing(rejected.id, {
-        ...testListingInput({ name: "Ampersand Deal" }),
         slug: "plans&pricing",
         slugIndex: await hmacHash("plans&pricing"),
       });

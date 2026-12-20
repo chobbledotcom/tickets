@@ -2,12 +2,7 @@
 
 import { hmacHash } from "#crypto/hashing.ts";
 import type { BlindIndex } from "#crypto/sealed.ts";
-import {
-  executeBatch,
-  queryOnePrimary,
-  type TxScope,
-  withTransaction,
-} from "#db/client.ts";
+import { executeBatch, queryOnePrimary, type TxScope } from "#db/client.ts";
 import { normalizeUtcDatetime } from "#db/codecs/fields.ts";
 import { json } from "#db/codecs/kinds.ts";
 import { projectPageRows } from "#db/fill-together.ts";
@@ -19,7 +14,6 @@ import {
   getListingDayPrices,
 } from "#db/listing-prices.ts";
 import { LISTING_AGGREGATE_WRITE_COLUMNS } from "#db/migrations/schema/listing-aggregates.ts";
-import { queryOneOn } from "#db/on-tx.ts";
 import {
   existsOn,
   type NewRecord,
@@ -201,9 +195,8 @@ export const createListing = async (input: ListingInput): Promise<Listing> => {
 export const checkReservedListingDay = async (
   tx: TxScope,
   listingId: number,
-  date: string | undefined,
+  date: string,
 ): Promise<void> => {
-  if (date === undefined) return;
   const day = date
     ? fixedDay(normalizeUtcDatetime(date, "date"), settingsRead.timezone)
     : null;
@@ -219,21 +212,14 @@ export const checkReservedListingDay = async (
   }
 };
 
-/** Change the fields of a listing that `input` names, then sync its prices.
+/** Date changes must go through the listing record and its reservation check.
  * Null when there is no such listing. */
 export const updateListing = async (
   id: number,
-  input: Partial<ListingInput>,
+  input: Partial<ListingInput> & { date?: never },
 ): Promise<Listing | null> => {
   const values = rowValuesOf(tables.listings, input);
-  const row =
-    input.date === undefined
-      ? await records.listings.update(id, values)
-      : await withTransaction(async (tx) => {
-          await checkReservedListingDay(tx, id, input.date);
-          const statement = await records.listings.updateStatement(id, values);
-          return queryOneOn(statement, tx);
-        });
+  const row = await records.listings.update(id, values);
   if (!row) return null;
   await syncListingPrices(row.id);
   if (input.dayPrices !== undefined) {
