@@ -11,7 +11,7 @@ import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { allKitLinksQuery } from "#db/stock/accessories.ts";
-import { itemAtLocation } from "#db/stock/item-choices.ts";
+import { itemAtLocation, locatedItems } from "#db/stock/item-choices.ts";
 import { listedStockItems, queryFilteredStockItems } from "#db/stock/query.ts";
 import { byId, compact, fieldById, requiredMapValue, unique } from "#fp";
 import { getEffectiveDomain } from "#shared/config.ts";
@@ -88,7 +88,7 @@ const LOCATION_LABEL_FIELDS = [
 
 const loadItemRowsWithPath = (ids: readonly number[]) =>
   readRows(
-    from(tables.stock_items, { location: {} })
+    locatedItems
       .where((item) => among(item.id, [...ids]))
       .select((item) => ({
         ...itemAtLocation(item),

@@ -13,6 +13,7 @@ import {
   type StockItemStatus,
   type StockLocationStatus,
 } from "#shared/stock/machines.ts";
+import { UNIT_QUANTITY, UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
 import { REVISION_FIELD } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
@@ -171,6 +172,33 @@ export const StatusPanel = (props: StatusPanelProps): JSX.Element => {
     </Panel>
   );
 };
+
+export const StockQuantity = ({
+  label,
+  limit,
+  trackingMode,
+  value,
+}: {
+  label: string;
+  limit: number;
+  trackingMode: string;
+  value?: string | null;
+}) =>
+  trackingMode === UNIT_TRACKING_MODE ? (
+    <input name="quantity" type="hidden" value={UNIT_QUANTITY} />
+  ) : (
+    <label>
+      {label}
+      <input
+        max={limit}
+        min={UNIT_QUANTITY}
+        name="quantity"
+        required
+        type="number"
+        value={value ?? UNIT_QUANTITY}
+      />
+    </label>
+  );
 
 export const stockCountColumn = <Key extends string>(
   label: string,

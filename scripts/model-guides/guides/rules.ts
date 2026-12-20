@@ -64,6 +64,17 @@ export const modelRules: ModelGuide = {
     },
     {
       code: [],
+      rules: ["TwoBookingSample"],
+      title: "Each stock command must name a known booking",
+      values: [
+        { name: "bookings", value: "{1, 2}" },
+        { name: "command booking", value: "3" },
+        { name: "verdict", value: "FALSE" },
+      ],
+      what: "The stock models need at least one command. Each command must name one of the two bookings in the example.",
+    },
+    {
+      code: [],
       rules: ["ChecksStillPass"],
       title: "A later success cannot erase a failure",
       values: [

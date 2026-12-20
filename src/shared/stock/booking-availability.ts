@@ -8,7 +8,10 @@ import {
   effectiveStockStatus,
   freeStockQuantity,
 } from "#shared/stock/holds.ts";
-import { MAX_STOCK_SKU_LENGTH } from "#shared/stock/primitives.ts";
+import {
+  MAX_STOCK_QUANTITY,
+  MAX_STOCK_SKU_LENGTH,
+} from "#shared/stock/primitives.ts";
 import { utcToLocalInput } from "#shared/timezone.ts";
 import {
   type DateString,
@@ -48,6 +51,8 @@ export const ReservationForm = v.pipe(
     v.strictObject({
       ...bookingFields,
       action: v.literal(RESERVE_ACTION),
+      includeKit: v.optional(v.literal("1")),
+      quantity: v.pipe(PositiveIntSchema, v.maxValue(MAX_STOCK_QUANTITY)),
       reserveKey: v.pipe(v.string(), v.minLength(1), v.maxLength(256)),
       stockItemId: PositiveIntSchema,
     }),
@@ -126,13 +131,22 @@ export const stockCheck = (
 
 export const STOCK_PAGE_SIZE = 20;
 
-type StockRow = Pick<
+export type ReservationStock = Pick<
   StockMeasureItem,
-  "id" | "name" | "quantity" | "sku" | "status"
+  "id" | "name" | "quantity" | "sku" | "status" | "trackingMode"
 > & {
   readonly locationPath: string;
   readonly held: number | bigint;
-  readonly reserved: boolean;
+  readonly occupied: number | bigint;
+  readonly peak: number | bigint;
+  readonly revision: number;
+  readonly root: boolean;
+  readonly needed: boolean;
+};
+
+type StockRow = ReservationStock & {
+  readonly limit: number;
+  readonly kit: readonly { sku: string; quantity: number; free: number }[];
   readonly reserveKey: string | null;
 };
 
@@ -140,9 +154,9 @@ const availableItem = (item: StockRow) => {
   const held = Number(item.held);
   return {
     ...item,
-    free: item.reserved ? 0 : Math.max(0, freeStockQuantity(item, held)),
+    free: Math.max(0, freeStockQuantity(item, Number(item.occupied))),
     held,
-    status: effectiveStockStatus(item.status, item.reserved || held > 0),
+    status: effectiveStockStatus(item.status, Boolean(item.occupied)),
   };
 };
 

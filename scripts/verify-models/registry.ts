@@ -8,7 +8,10 @@ import {
   modelFrom,
   type VerificationModule,
 } from "#scripts/verify-models/spec.ts";
-import { stockAllocationVerification } from "#scripts/verify-models/stock-allocation-registration.ts";
+import {
+  stockAllocationVerification,
+  stockKitReservationVerification,
+} from "#scripts/verify-models/stock-allocation-registration.ts";
 import { stockCatalogueVerification } from "#scripts/verify-models/stock-catalogue-registration.ts";
 import { stockExtrasVerification } from "#scripts/verify-models/stock-extras-registration.ts";
 import { stockItemVerification } from "#scripts/verify-models/stock-item-registration.ts";
@@ -430,6 +433,7 @@ export const VERIFICATION_MODULES = [
   stockLocationVerification,
   stockExtrasVerification,
   stockAllocationVerification,
+  stockKitReservationVerification,
   stockSupplyVerification,
   ...SUBSCRIPTION_MODULES,
 ] as const satisfies readonly VerificationModule[];

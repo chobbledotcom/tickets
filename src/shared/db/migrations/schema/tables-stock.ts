@@ -314,7 +314,7 @@ export const stockTables = declaredTables([
     },
   ],
   [
-    // A reservation without dates holds the unit until cancellation.
+    // A reservation without dates holds the stock until cancellation.
     "stock_allocations",
     {
       columns: [
@@ -338,6 +338,12 @@ export const stockTables = declaredTables([
             (first_day IS NOT NULL AND last_day IS NOT NULL AND last_day >= first_day
              AND date(first_day, '+0 days') IS first_day
              AND date(last_day, '+0 days') IS last_day)`)(textStartingAtNull),
+        ],
+        [
+          "quantity",
+          checked(sql`typeof(quantity) = 'integer' AND quantity >= 1`)(
+            wholeNumberStartingAtOne,
+          ),
         ],
       ],
       indexes: [

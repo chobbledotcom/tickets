@@ -6,7 +6,8 @@ EXTENDS Apalache, Integers, ModelRules, StockAllocationsData
 \* scripts/verify-models/stock-allocations.ts runs changeReservation and
 \* transitionStockItem. It also asks the database to set the first booking's
 \* quantity to zero. It reads the item, booking and all reservation rows
-\* before and after each attempt. Owner zero means no active reservation.
+\* before and after each attempt. Active sums reserved units. Owner zero
+\* means no active reservation. This sample has one unit per reservation.
 \* A retry carries the first form's revision. A second request for the same
 \* unit has a current revision. It must fail on availability alone.
 \* These are serial observations for one undated unit. They do not prove
@@ -30,9 +31,9 @@ ClaimCount(who) == IF who = 0 THEN 0 ELSE 1
 
 \* Check every source row, including one that no legal step can select.
 Sources ==
-  /\ CommandFactsCount > 0
+  /\ TwoBookingSample(CommandFacts)
   /\ \A f \in CommandFacts :
-       /\ f.booking \in {1, 2} /\ f.beforeOwner \in {0, 1, 2}
+       /\ f.beforeOwner \in {0, 1, 2}
        /\ f.beforeActive = ClaimCount(f.beforeOwner)
        /\ f.beforeCancelled >= 0
        /\ f.beforeRevision = 1 + 2 * f.beforeCancelled + f.beforeActive
@@ -77,8 +78,7 @@ Init ==
 
 \* Choose any matching observation. Apply the actual result even on failure.
 Observe ==
-  \E i \in CommandFactsIndices :
-    LET f == CommandFactsAt(i) IN
+  \E f \in CommandFacts :
     /\ f.beforeOwner = owner /\ f.beforeRevision = version
     /\ owner' := f.afterOwner
     /\ version' := f.afterRevision

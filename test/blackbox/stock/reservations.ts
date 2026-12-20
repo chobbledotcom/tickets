@@ -62,6 +62,10 @@ export const results = async (app: App, path: string) => {
   return pageRegion(root, selector, "availability for the selected booking");
 };
 
+/** Separate the labels and buttons in the same cell. */
+export const offerRows = (panel: Element) =>
+  recordRows(panel).map(({ cells }) => cells.map(pageText));
+
 export interface ReservationForm {
   fields: Record<string, string>;
   path: string;

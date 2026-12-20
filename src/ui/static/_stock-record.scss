@@ -130,6 +130,11 @@
       margin: 0;
     }
 
+    td form.inline {
+      max-width: 16rem;
+      align-items: start;
+    }
+
     th.col-quantity, td.col-quantity {
       width: 1%;
       white-space: nowrap;
@@ -245,6 +250,10 @@
       grid-column: span 4;
       width: auto;
       white-space: normal;
+    }
+
+    td:has(form) {
+      grid-column: 1 / -1;
     }
   }
 }

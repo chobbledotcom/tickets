@@ -17,6 +17,10 @@ export type StockItemSummary = Pick<
 > &
   Pick<StockMemberSummary, "locationPath">;
 
+export const locatedItems = from(tables.stock_items, { location: {} }).sortedBy(
+  "id",
+);
+
 export const itemAtLocation = (
   item: Node<"stock_items", { location: object }>,
 ) => ({

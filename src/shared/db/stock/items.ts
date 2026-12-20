@@ -18,7 +18,7 @@ import {
 } from "#db/stock/accessories.ts";
 import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
 import { liveHoldsQuery } from "#db/stock/hold-reads.ts";
-import { firstReservedDay, stockUseRefusalOn } from "#db/stock/holds.ts";
+import { checkExistingClaims, stockUseRefusalOn } from "#db/stock/holds.ts";
 import { listingChoices, listingChoicesQuery } from "#db/stock/item-choices.ts";
 import {
   hasListingLinks,
@@ -34,7 +34,11 @@ import {
   findMovementByIdempotencyKey,
   recordMovement,
 } from "#db/stock/movement-writes.ts";
-import { itemReservations } from "#db/stock/reservations.ts";
+import {
+  itemReservations,
+  readPeak,
+  stockPeak,
+} from "#db/stock/reservations.ts";
 import {
   clearStockRecordLinks,
   deleteStoredRow,
@@ -121,6 +125,7 @@ const saveBySku = keyedSave(
 
 const savedColumns = [
   "locationId",
+  "poolId",
   "revision",
   "status",
   "quantity",
@@ -273,7 +278,7 @@ export type StockItemOverview = {
   readonly parents: readonly StockItemKitMember[];
   readonly pool: LinkOptionChoice | null;
   readonly reserved: boolean;
-  readonly reservedTodayFrom: DateString | null | undefined;
+  readonly occupiedToday: number;
   readonly today: DateString;
 };
 
@@ -297,7 +302,7 @@ export const stockItemOverviewData = async (
     kitHolds,
     holds,
     reserved,
-    [todayBooking],
+    peaks,
     linkedListings,
     movements,
     [pool],
@@ -307,7 +312,7 @@ export const stockItemOverviewData = async (
     ...itemKitReads(item.id, canAttach, today),
     liveHoldsQuery(today, settingsRead.features.warehouse ? [item.id] : []),
     itemReservations(item.id).probe(),
-    firstReservedDay(item.id, today, today),
+    stockPeak(item.id, today, today),
     itemListingsQuery(item.id),
     itemMovementsQuery(item.id),
     from(tables.stock_pools)
@@ -334,9 +339,9 @@ export const stockItemOverviewData = async (
     linkedListings,
     location: requiredMapValue(byId(locations), locationId),
     movements: movements.map(shownMovement),
+    occupiedToday: Number(readPeak(peaks).quantity),
     pool: pool ?? null,
     reserved: reserved.length > 0,
-    reservedTodayFrom: todayBooking?.firstDay,
     today,
   };
 };
@@ -364,12 +369,8 @@ export const stockItemWrites = revisionWrites({
   ): Promise<Result<StockItem, StockItemSaveFailure>> => {
     const values = stockItemValues(input);
     if (stored && id !== null) {
-      const remaining =
-        stored.trackingMode === values.trackingMode ? values.quantity : 0;
-      if (remaining < stored.quantity) {
-        const blocked = await stockUseRefusalOn(tx, id, remaining);
-        if (blocked) return errorResult(blocked);
-      }
+      const blocked = await checkExistingClaims(tx, id, stored, values);
+      if (blocked) return errorResult(blocked);
     }
     const refusal = stockItemRefusalOrNull(
       await savedFacts(tx, id, input.locationId, values, stored),

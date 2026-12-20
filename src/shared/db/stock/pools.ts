@@ -12,6 +12,7 @@ import {
   itemAtLocation,
   listingChoices,
   listingChoicesQuery,
+  locatedItems,
   type StockItemSummary,
 } from "#db/stock/item-choices.ts";
 import type { LinkOptionChoice } from "#db/stock/link-writes.ts";
@@ -96,16 +97,13 @@ export type StockPoolOverview = PoolSupplyCounts & {
 };
 
 const poolMembersQuery = (poolId: number) =>
-  from(tables.stock_items, { location: {} })
-    .where({ poolId })
-    .sortedBy("id")
-    .select((item) => ({
-      ...itemAtLocation(item),
-      held: stockHeld("stock_item", item.id),
-      quantity: item.quantity,
-      status: item.status,
-      trackingMode: item.trackingMode,
-    }));
+  locatedItems.where({ poolId }).select((item) => ({
+    ...itemAtLocation(item),
+    held: stockHeld("stock_item", item.id),
+    quantity: item.quantity,
+    status: item.status,
+    trackingMode: item.trackingMode,
+  }));
 
 /** A hold affects the status label but does not remove supply from a pool. */
 export const stockPoolOverviewData = async (

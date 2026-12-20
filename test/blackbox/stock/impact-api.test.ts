@@ -231,8 +231,8 @@ describeWithEnv("stock changes after a booking", { db: true }, () => {
     expect((await api.get(path)).body).toEqual({ listings: [] });
     expect((await send(fresh)).status).toBe(201);
     expect(tableRows(await stock(app, attendee)).toSorted()).toEqual([
-      [item.name, item.sku, "12"],
-      [item.name, item.sku, "8"],
+      [item.name, item.sku, "12", "0", "12"],
+      [item.name, item.sku, "8", "0", "8"],
     ]);
   });
 
@@ -275,7 +275,7 @@ describeWithEnv("stock changes after a booking", { db: true }, () => {
     const loser = byStatus(409);
     review(loser.answer, winner.count, loser.count, "stock.impact.changed");
     expect(tableRows(await stock(app, id))).toEqual([
-      [item.name, item.sku, String(winner.count)],
+      [item.name, item.sku, String(winner.count), "0", String(winner.count)],
     ]);
     const edits = (await activityLogEntries(app)).filter((line) =>
       line.includes("updated listing 'Tent'"),
@@ -315,10 +315,10 @@ describeWithEnv("stock changes after a booking", { db: true }, () => {
     expect((await api.put(path, { ...optional, ...remove })).status).toBe(200);
     expect((await api.put(path, { quantity_required: 7 })).status).toBe(200);
     expect(tableRows(await stock(app, id)).toSorted()).toEqual([
-      [bag.name, bag.sku, "2"],
-      [cable.name, cable.sku, "6"],
-      [kit.name, kit.sku, "1"],
-      [tie.name, tie.sku, "18"],
+      [bag.name, bag.sku, "2", "0", "2"],
+      [cable.name, cable.sku, "6", "0", "6"],
+      [kit.name, kit.sku, "1", "0", "1"],
+      [tie.name, tie.sku, "18", "0", "18"],
     ]);
   });
 
@@ -343,8 +343,8 @@ describeWithEnv("stock changes after a booking", { db: true }, () => {
     );
     expect(unchanged.status).toBe(200);
     expect(tableRows(await stock(app, id))).toEqual([
-      [kit.name, kit.sku, "1"],
-      [pool.name, "3"],
+      [kit.name, kit.sku, "1", "0", "1"],
+      [pool.name, "3", "0", "3"],
     ]);
   });
 });

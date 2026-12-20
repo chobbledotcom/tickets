@@ -26,7 +26,7 @@ export const stockAllocations: ModelGuide = {
   steps: [
     {
       code: [
-        { path: writes, symbol: "reviewedUnit" },
+        { path: writes, symbol: "reservationKey" },
         {
           path: "scripts/verify-models/stock-allocations.ts",
           symbol: "stockAllocationModel",
@@ -65,5 +65,70 @@ export const stockAllocations: ModelGuide = {
     },
   ],
   title: "Keep a tent for one booking",
+};
+
+export const stockKitReservations: ModelGuide = {
+  badOutcome:
+    "A customer gets two lamps but only two of the four leads in the kit. Or a refusal still reserves the lamps.",
+  cast: [
+    {
+      meaning: "One stock record for several units of the same item.",
+      term: "batch",
+    },
+    { meaning: "One lamp and two required leads.", term: "kit" },
+    {
+      meaning:
+        "Two bookings without dates. Both need stock until staff cancel their reservations.",
+      term: "A and B",
+    },
+  ],
+  claim:
+    "A kit request reserves all the lamps and leads that it needs or none of them.",
+  limits: [
+    "The example has two batches and one required part. It has no holds, nested kits or dates.",
+    "The model checks how many units each booking has. It does not check each row ID.",
+    "Commands run one at a time. The model does not prove database locks or recovery after a crash.",
+  ],
+  module: "StockKitReservations",
+  safety:
+    "The two bookings share the stock on hand. Each command changes only the quantities that it must change.",
+  steps: [
+    {
+      code: [
+        {
+          path: "scripts/verify-models/stock-allocations.ts",
+          symbol: "stockKitReservationModel",
+        },
+      ],
+      rules: ["Before", "After", "Sources", "Init"],
+      title: "Start with two batches",
+      values: [
+        { name: "lamps", value: "3" },
+        { name: "leads", value: "4" },
+      ],
+      what: "Booking B reserves one lead. Booking A asks for two kits. There are enough lamps, but only three leads are free.",
+    },
+    {
+      code: [{ path: writes, symbol: "reservationKey" }],
+      rules: ["Lamps", "Leads", "Requested", "WithinStock"],
+      title: "Check both parts of the request",
+      values: [
+        { name: "lamps requested", value: "2" },
+        { name: "leads required", value: "4" },
+      ],
+      what: "The request fails. Staff cancel the lead for B. Now A can reserve both kits. B can reserve the last lamp alone.",
+    },
+    {
+      code: [{ path: writes, symbol: "changeReservation" }],
+      rules: ["AllOrNone", "Observe", "Next", "Safety"],
+      title: "Cancel one reservation at a time",
+      values: [
+        { name: "lamps for B", value: "1" },
+        { name: "leads for A", value: "4" },
+      ],
+      what: "Staff cancel the two lamps for A. The leads for A and the lamp for B stay reserved. All units stay on hand.",
+    },
+  ],
+  title: "Reserve a whole kit or one item",
 };
 /* jscpd:ignore-end */
