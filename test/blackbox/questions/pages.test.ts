@@ -7,6 +7,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { sql } from "#db/sql.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import {
   ADMIN_QUESTIONS,
@@ -33,23 +34,41 @@ import {
   redirectOf,
   refusedPage,
 } from "#test/blackbox/settings.ts";
+import { activityMessages } from "#test-utils/activity-log.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.ts";
 import { withEnv } from "#test-utils/env.ts";
 
 const DISPLAY_TYPE_ERROR =
   "Display as must be radio buttons, a select box, or free text";
 
 describeWithEnv("blackbox > admin questions", { db: true }, () => {
-  it("keeps a stale question draft separate from the saved question", async () => {
+  const openQuestion = async () => {
     const { api, app } = await openShop();
     const { id } = await createQuestionApi(api, {
       display_type: "radio",
       text: "Size?",
     });
     const path = `${ADMIN_QUESTIONS}/${id}`;
-    const edit = `${path}/edit`;
     const original = await app.get(path);
+    return { app, edit: `${path}/edit`, id, original, path };
+  };
+
+  it("does not save or log an edit if the question disappears before the write", async () => {
+    const { app, edit, id, original, path } = await openQuestion();
+    const messages = await activityMessages();
+    using _delete = writeBeforeTransaction(
+      sql`DELETE FROM questions WHERE id = ${id}`,
+    );
+    const result = await app.submitPage(original, edit, { text: "Shoe size?" });
+    expect(result.status).toBe(404);
+    expect((await app.get(path)).status).toBe(404);
+    expect(await activityMessages()).toEqual(messages);
+  });
+
+  it("keeps a stale question draft separate from the saved question", async () => {
+    const { app, edit, original, path } = await openQuestion();
     const saved = await app.submitPage(original, edit, { text: "Shirt size?" });
     expect(saved.status).toBe(303);
 

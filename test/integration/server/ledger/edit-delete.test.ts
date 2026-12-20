@@ -17,6 +17,7 @@ import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin ledger edit and delete)", { db: true }, () => {
@@ -140,14 +141,44 @@ describeWithEnv("server (admin ledger edit and delete)", { db: true }, () => {
     expect(unchanged?.occurredAt).toBe(entry.occurredAt);
   });
 
-  it("a corrected draft cannot replace a newer amount or delete the entry", async () => {
+  const openPayment = async () => {
     const { attendeeId } = await seededAttendee();
     await postAttendeePayment(attendeeId);
     const [transfer] = await allTransfers();
     const id = transfer!.id;
     const path = `/admin/ledger/entries/${id}`;
-    const edit = `${path}/edit`;
     const original = await openEntry(id);
+    return { edit: `${path}/edit`, original, path, transfer: transfer! };
+  };
+
+  it("refuses a confirmed delete if another request changes only the date before the write", async () => {
+    const { edit, original, path, transfer } = await openPayment();
+    const remove = `${path}/delete`;
+    using _race = aroundDbRead(
+      (statement) => statement.startsWith("DELETE FROM transfers "),
+      async (write) => {
+        const winner = await adminFormPost(edit, {
+          ...original,
+          amount: "12.34",
+          occurredAt: "2026-06-23T09:30",
+        });
+        expect(winner.response.status).toBe(303);
+        return write();
+      },
+    );
+    const { response } = await adminFormPost(remove, {
+      ...original,
+      confirmIdentifier: formatCurrency(transfer.amount),
+    });
+    const html = await expectFormError(response, "changed", 409);
+    expect(entryExpectations(html, remove)).toEqual(original);
+    expect(await allTransfers()).toEqual([
+      { ...transfer, occurredAt: "2026-06-23T09:30:00.000Z" },
+    ]);
+  });
+
+  it("a corrected draft cannot replace a newer amount or delete the entry", async () => {
+    const { edit, original, path, transfer } = await openPayment();
     const draft = { ...original, occurredAt: "2026-06-22T09:30" };
     const winner = await adminFormPost(edit, {
       ...draft,

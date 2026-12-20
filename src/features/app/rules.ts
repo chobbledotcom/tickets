@@ -93,6 +93,18 @@ export const trackingRedirectLocation = (
   method: string,
 ): string | null => (method === "GET" ? getCleanUrl(url) : null);
 
+/** Public drafts stay on the same page. Admin drafts stay inside the admin area. */
+export const withDraftPage = async (
+  source: string,
+  page: string,
+  refusal: Response,
+  render: (admin: boolean) => Promise<Response>,
+): Promise<Response> => {
+  const admin = source.startsWith("/admin/");
+  const allowed = admin ? isPathUnder(page, "/admin") : source === page;
+  return allowed ? render(admin) : refusal;
+};
+
 /** Setup owns its root path and every path below it. */
 export const isSetupPath = (path: string): boolean =>
   path === "/setup" || path.startsWith("/setup/");

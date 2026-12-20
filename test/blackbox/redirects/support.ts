@@ -5,6 +5,7 @@
  */
 
 import { expect } from "@std/expect";
+import { requireValue } from "#shared/required-value.ts";
 import {
   type App,
   createApp,
@@ -35,9 +36,10 @@ export const refusedWith = async (
   status = 422,
 ): Promise<string> => {
   const sent = await app.submit(`${LIST}/new`, { fromPath, toUrl }, LIST);
-  const error = errorOn(refusedPage(sent, status));
-  if (error === undefined) throw new Error("The form shows no error.");
-  return error;
+  return requireValue(
+    errorOn(refusedPage(sent, status)),
+    "The form shows no error.",
+  );
 };
 
 /** The message of each refused add, one add after the other. */

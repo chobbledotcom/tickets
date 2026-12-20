@@ -11,6 +11,7 @@ import {
   runOrganicMaintenanceWhenDue,
   shouldPrefetchSettings,
   trackingRedirectLocation,
+  withDraftPage,
 } from "#routes/app/rules.ts";
 import { resetAllCaches } from "#shared/cache-registry.ts";
 
@@ -119,6 +120,21 @@ describe("request rules", () => {
     await runOrganicMaintenanceWhenDue("GET", "/", 200, run(299_999), 299_999);
     await runOrganicMaintenanceWhenDue("GET", "/", 200, run(300_000), 300_000);
     expect(calls).toEqual([240_000, 300_000]);
+  });
+
+  it("never sends a draft to another public page or across the admin boundary", async () => {
+    const refused = new Response("Invalid", { status: 422 });
+    const render = (): Promise<Response> => {
+      throw new Error("The wrong page received the draft");
+    };
+    for (const [source, page] of [
+      ["/admin/listing/3", "/administration"],
+      ["/admin/listing/3", "/contact"],
+      ["/contact", "/admin/login"],
+      ["/ticket/a", "/ticket/b"],
+    ] as const) {
+      expect(await withDraftPage(source, page, refused, render)).toBe(refused);
+    }
   });
 
   it("recognizes only the setup path family", () => {

@@ -13,6 +13,7 @@ import { it } from "@std/testing/bdd";
 import { ADMIN_API, SCANNER_JSON, withAuth } from "#routes/auth.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import {
   createTestApiKeyToken,
   getTestSession,
@@ -247,6 +248,25 @@ carriesItsTokenInAField("a multipart submission", multipartBody, (request) =>
     Promise.resolve(new Response(String(formData.get("hello")))),
   ),
 );
+
+describeWithEnv("a multipart read failure", { db: true }, () => {
+  it("propagates a lost connection instead of blaming the form", async () => {
+    const { cookie } = await getTestSession();
+    const failure = new Error("Upload interrupted");
+    const init = {
+      body: new ReadableStream<Uint8Array>({
+        pull() {
+          throw failure;
+        },
+      }),
+      duplex: "half",
+      headers: { "content-type": "multipart/form-data; boundary=file", cookie },
+      method: "POST",
+    };
+    const request = mockRequest("/admin/images", init);
+    await expect(run({ body: "multipart" }, request)).rejects.toBe(failure);
+  });
+});
 
 describeWithEnv("a form sent as a read", { db: true }, () => {
   it("is still refused without a token, because a form always writes", async () => {

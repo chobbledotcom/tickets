@@ -51,6 +51,13 @@ describe("isValidContentType", () => {
     expect(lowerContentType(requestWithType("POST"))).toBe("");
   });
 
+  it("keeps only the media type before the first parameter", () => {
+    const params = "; charset=utf-8; boundary=form";
+    expect(lowerContentType(requestWithType("POST", params))).toBe("");
+    const request = requestWithType("POST", `Application/JSON ${params}`);
+    expect(lowerContentType(request)).toBe("application/json");
+  });
+
   it("non-POST requests need no content type", () => {
     expect(isValidContentType(requestWithType("PATCH"), "/admin/login")).toBe(
       true,

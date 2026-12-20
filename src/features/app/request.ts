@@ -81,6 +81,7 @@ import {
   runOrganicMaintenanceWhenDue,
   shouldPrefetchSettings,
   trackingRedirectLocation,
+  withDraftPage,
 } from "./rules.ts";
 
 const loadSetupRoutes = once(async () =>
@@ -220,17 +221,24 @@ const isRecoveryPage = (page: Response): boolean =>
 
 /** A public form can only render its own page. An authenticated draft must
  * stay in the admin area. Never follow a redirect or return a download. */
-const renderRefusal = async (
+const renderRefusal = (
   request: Request,
   source: string,
   refusal: FormRefusal,
 ): Promise<Response> => {
+  const path = normalizePath(refusal.page.pathname);
+  return withDraftPage(source, path, refusal, (admin) =>
+    renderDraft(request, path, refusal, admin),
+  );
+};
+
+const renderDraft = async (
+  request: Request,
+  path: string,
+  refusal: FormRefusal,
+  admin: boolean,
+): Promise<Response> => {
   const { pathname, search, searchParams } = refusal.page;
-  const path = normalizePath(pathname);
-  const admin = source.startsWith("/admin/");
-  if (admin) {
-    if (!path.startsWith("/admin/") && path !== "/admin") return refusal;
-  } else if (source !== path) return refusal;
   const pageRequest = new Request(new URL(pathname + search, request.url), {
     headers: request.headers,
   });
@@ -254,7 +262,6 @@ const renderRefusal = async (
     page.status === 409
   ) {
     clearSavedFormData();
-    // recursion-ignore: the next request is a GET
     return renderRefusal(pageRequest, path, page);
   }
   if (!isRecoveryPage(page)) return refusal;

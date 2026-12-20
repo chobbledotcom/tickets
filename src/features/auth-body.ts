@@ -7,9 +7,8 @@ import type { JsonBodyReader } from "#routes/api/json-body.ts";
 import type { AuthPolicy, RequestAuth } from "#routes/auth.ts";
 import { type AuthChannel, authFailure } from "#routes/auth-failures.ts";
 import { lowerContentType } from "#routes/content-type-rules.ts";
-import { formDataToParams, parseFormData } from "#routes/csrf.ts";
+import { formDataToParams, parseFormData, readFormData } from "#routes/csrf.ts";
 import { readJsonBody } from "#routes/read-json-body.ts";
-import { plainResponse } from "#routes/response.ts";
 import { verifySignedCsrfToken } from "#shared/csrf.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";
@@ -80,8 +79,7 @@ const parseMultipart = async (
   sessionToken: string,
   policy: AuthPolicy,
 ): Promise<FormData | Response> => {
-  const fd = await request.formData().catch(() => null);
-  if (!fd) return plainResponse("Invalid form data", 400);
+  const fd = await readFormData(request);
   const err = await verifyCsrf(
     String(fd.get("csrfToken") ?? "").trim(),
     sessionToken,

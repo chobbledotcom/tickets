@@ -28,6 +28,7 @@ import type { AdminAreaId } from "#shared/admin-surface/ids.ts";
 import { ADMIN_SURFACE } from "#shared/admin-surface.ts";
 import { getSessionCookieName } from "#shared/cookies.ts";
 import { writeRequestField } from "#shared/request-context.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { isStaffRole } from "#types";
 
 type AdminSegment = {
@@ -107,8 +108,9 @@ export const routeAdmin: PathMethodRoute = async (request, path, method) => {
   const session = await getAuthenticatedSession(request);
   // A record's GET /:tab must not claim a scanner JSON command.
   const json = isJsonApiPath(path);
-  const handlers = json ? segmentRouters.scanner : segmentRouter;
-  if (!handlers) return null;
+  const handlers = json
+    ? requireValue(segmentRouters.scanner, "The scanner has no router")
+    : segmentRouter;
   if (!session && !json && segment !== "" && segment !== "login") {
     // Hand the login page the address the visitor asked for, so a successful
     // login returns here. An absent or unsafe target keeps the plain

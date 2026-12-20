@@ -2,6 +2,7 @@
 // A clock in another suite can extend the primary read window.
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { stub } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
 import { execute, getDb } from "#db/client.ts";
 import { runWithPublicPageReads } from "#db/public-page-reads.ts";
@@ -12,8 +13,9 @@ import {
   getCurrentSettingsVersion,
   settings,
 } from "#db/settings.ts";
-import { type SqlStatement, sql } from "#db/sql.ts";
+import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
 import { getAllCacheStats } from "#shared/cache-registry.ts";
+import { proxyMembers } from "#shared/proxy-members.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { stubResultSet } from "#test-utils/db-helpers/result-set.ts";
 import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
@@ -184,6 +186,20 @@ describeWithEnv("db > settings > cache", { db: true }, () => {
     version: settings.version,
   });
 
+  const savePolicy = (version: number | null, automatic: boolean) =>
+    settings.update.orphanPolicy(
+      { original: null, version },
+      automatic ? "365" : "730",
+      automatic,
+    );
+
+  const disabledPolicy = (version: number) => ({
+    automatic: false,
+    retention: "730",
+    stored: "false",
+    version,
+  });
+
   const disableOnPeer = (version: number) =>
     getDb().batch([
       sql`UPDATE settings SET value = ${"false"} WHERE key = ${CONFIG_KEYS.AUTO_PURGE_ORPHANS}`,
@@ -196,18 +212,9 @@ describeWithEnv("db > settings > cache", { db: true }, () => {
       await settings.loadKeys(policy);
       const original = currentPolicy();
       await withRequestContext(async () => {
-        await settings.update.orphanPolicy(
-          { original: null, version: original.version },
-          "730",
-          false,
-        );
+        await savePolicy(original.version, false);
         await settings.loadKeys(policy);
-        expect(currentPolicy()).toEqual({
-          automatic: false,
-          retention: "730",
-          stored: "false",
-          version: original.version + 1,
-        });
+        expect(currentPolicy()).toEqual(disabledPolicy(original.version + 1));
       });
       expect(currentPolicy()).toEqual(original);
     });
@@ -215,11 +222,7 @@ describeWithEnv("db > settings > cache", { db: true }, () => {
 
   it("keeps public reads separate from the request that runs maintenance", async () => {
     const version = await getCurrentSettingsVersion();
-    await settings.update.orphanPolicy(
-      { original: null, version },
-      "365",
-      true,
-    );
+    await savePolicy(version, true);
     await withRequestContext(async () => {
       await settings.loadKeys(policy);
       const original = currentPolicy();
@@ -233,13 +236,31 @@ describeWithEnv("db > settings > cache", { db: true }, () => {
     });
   });
 
+  it("keeps the newer policy when an earlier commit returns late", async () => {
+    const version = await getCurrentSettingsVersion();
+    const db = getDb();
+    const begin = db.transaction.bind(db);
+    using _delay = stub(db, "transaction", async (mode) => {
+      const tx = await begin(mode);
+      return proxyMembers(tx, {
+        commit: async () => {
+          await tx.commit();
+          await disableOnPeer(version + 2);
+          await withRequestContext(() => settings.loadKeys(policy));
+        },
+      });
+    });
+    await withRequestContext(async () => {
+      await settings.loadKeys(policy);
+      expect(await savePolicy(version, true)).toBe(true);
+      expect(currentPolicy()).toEqual(disabledPolicy(version + 2));
+    });
+    expect(currentPolicy()).toEqual(disabledPolicy(version + 2));
+  });
+
   it("does not let a delayed policy load re-enable automatic deletion", async () => {
     const version = await getCurrentSettingsVersion();
-    await settings.update.orphanPolicy(
-      { original: null, version },
-      "365",
-      true,
-    );
+    await savePolicy(version, true);
     settings.invalidateCache();
     const started = Promise.withResolvers<void>();
     const resume = Promise.withResolvers<void>();
@@ -258,20 +279,11 @@ describeWithEnv("db > settings > cache", { db: true }, () => {
     });
     try {
       await Promise.race([started.promise, delayed]);
-      await settings.update.orphanPolicy(
-        { original: null, version: version + 1 },
-        "730",
-        false,
-      );
+      await savePolicy(version + 1, false);
     } finally {
       resume.resolve();
     }
-    const saved = {
-      automatic: false,
-      retention: "730",
-      stored: "false",
-      version: version + 2,
-    };
+    const saved = disabledPolicy(version + 2);
     expect(await delayed).toEqual(saved);
     await withRequestContext(() => settings.loadKeys(policy));
     expect(currentPolicy()).toEqual(saved);
@@ -279,23 +291,52 @@ describeWithEnv("db > settings > cache", { db: true }, () => {
 
   it("reloads the whole requested group if a missing key has a newer revision", async () => {
     const version = await getCurrentSettingsVersion();
-    await settings.update.orphanPolicy(
-      { original: null, version },
-      "365",
-      true,
-    );
+    await savePolicy(version, true);
     settings.invalidateCache();
     await withRequestContext(async () => {
       await settings.loadKeys([CONFIG_KEYS.AUTO_PURGE_ORPHANS]);
       await disableOnPeer(version + 2);
       await settings.loadKeys(policy);
-      expect(currentPolicy()).toEqual({
-        automatic: false,
-        retention: "730",
-        stored: "false",
-        version: version + 2,
-      });
+      expect(currentPolicy()).toEqual(disabledPolicy(version + 2));
     });
+  });
+
+  it("uses a complete newer policy when a peer saves after the probe", async () => {
+    const version = await getCurrentSettingsVersion();
+    await savePolicy(version, true);
+    settings.invalidateCache();
+    await settings.loadKeys([CONFIG_KEYS.THEME]);
+    using _race = aroundDbRead(
+      (query) => query.startsWith("SELECT value FROM settings"),
+      async (read) => {
+        const previous = await read();
+        await disableOnPeer(version + 2);
+        return previous;
+      },
+    );
+    await withRequestContext(() => settings.loadKeys(policy));
+    expect(currentPolicy()).toEqual(disabledPolicy(version + 2));
+  });
+
+  it("rejects a complete replica policy older than the cached revision", async () => {
+    using clock = new FakeTime();
+    const version = await getCurrentSettingsVersion();
+    await savePolicy(version, true);
+    const keys = sqlList([CONFIG_KEYS.SETTINGS_VERSION, ...policy]);
+    const replica = await getDb().execute(
+      sql`SELECT key, value FROM settings WHERE key IN (${keys})`,
+    );
+    await disableOnPeer(version + 2);
+    settings.invalidateCache();
+    await settings.loadKeys([CONFIG_KEYS.THEME]);
+    clock.tick(60_000);
+    using _remote = withEnv({ DB_URL: "libsql://replica.test" });
+    using _lag = aroundDbRead(
+      (query) => query.startsWith("SELECT key, value FROM settings"),
+      () => Promise.resolve(replica),
+    );
+    await withRequestContext(() => settings.loadKeys(policy));
+    expect(currentPolicy()).toEqual(disabledPolicy(version + 2));
   });
 
   it("does not carry unrelated values across a missed revision", async () => {
@@ -306,11 +347,7 @@ describeWithEnv("db > settings > cache", { db: true }, () => {
     );
     await bumpSettingsVersion();
     const version = await getCurrentSettingsVersion();
-    await settings.update.orphanPolicy(
-      { original: null, version },
-      "730",
-      false,
-    );
+    await savePolicy(version, false);
     expect(settings.getCachedRaw(CONFIG_KEYS.THEME)).toBeNull();
     await settings.loadKeys([CONFIG_KEYS.THEME]);
     expect(settings.theme).toBe("light");
@@ -322,11 +359,7 @@ describeWithEnv("db > settings > cache", { db: true }, () => {
     const version = await getCurrentSettingsVersion();
     await withRequestContext(async () => {
       await settings.loadKeys(policy);
-      await settings.update.orphanPolicy(
-        { original: null, version },
-        "730",
-        false,
-      );
+      await savePolicy(version, false);
       expect(settings.version).toBe(version + 1);
     });
     using _remote = withEnv({ DB_URL: "libsql://replica.test" });
@@ -338,12 +371,7 @@ describeWithEnv("db > settings > cache", { db: true }, () => {
     expect(await getCurrentSettingsVersion()).toBe(version + 1);
     await withRequestContext(async () => {
       await settings.loadKeys(policy);
-      expect(currentPolicy()).toEqual({
-        automatic: false,
-        retention: "730",
-        stored: "false",
-        version: version + 1,
-      });
+      expect(currentPolicy()).toEqual(disabledPolicy(version + 1));
     });
   });
 
@@ -369,13 +397,19 @@ describeWithEnv("db > settings > cache", { db: true }, () => {
   });
 
   describe("settings version probe", () => {
-    it("treats a missing settings_version row as version 0", async () => {
+    it("requires an explicit revision even before the first settings write", async () => {
       await getDb().execute(
         sql`DELETE FROM settings WHERE key = ${CONFIG_KEYS.SETTINGS_VERSION}`,
       );
+      settings.invalidateCache();
       expect(await getCurrentSettingsVersion()).toBe(0);
-      await bumpSettingsVersion();
+      expect(await savePolicy(null, true)).toBe(false);
+      expect(await getCurrentSettingsVersion()).toBe(0);
+      expect(await savePolicy(0, false)).toBe(true);
       expect(await settingValue(CONFIG_KEYS.SETTINGS_VERSION)).toBe("1");
+      settings.invalidateCache();
+      await settings.loadKeys(policy);
+      expect(currentPolicy()).toEqual(disabledPolicy(1));
     });
 
     it("reads multi-digit versions in decimal", async () => {

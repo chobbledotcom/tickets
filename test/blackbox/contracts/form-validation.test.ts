@@ -16,6 +16,7 @@ import {
   TEST_ADMIN_PASSWORD,
   TEST_ADMIN_USERNAME,
 } from "#test-utils/internal.ts";
+import { jsonRequest, mockRequest } from "#test-utils/request.ts";
 import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
 
 describeWithEnv("declarative form route contracts", { db: true }, () => {
@@ -30,16 +31,36 @@ describeWithEnv("declarative form route contracts", { db: true }, () => {
     expect((await visitor.get("/admin/settings")).status).toBe(200);
   });
 
-  it("rejects a malformed multipart login before it checks the token", async () => {
-    const answer = await inProcess(
-      new Request("http://localhost/admin/login", {
+  it("rejects malformed multipart logins and uploads before the CSRF check", async () => {
+    const owner = await loggedIn();
+    for (const [path, cookie] of [
+      ["/admin/login", ""],
+      ["/admin/images", owner.cookieHeader()],
+    ] as const) {
+      const request = mockRequest(path, {
         body: "no boundary",
-        headers: { "content-type": "multipart/form-data" },
+        headers: {
+          "content-type": "multipart/form-data",
+          ...(cookie ? { cookie } : {}),
+        },
         method: "POST",
-      }),
-    );
-    expect(answer.status).toBe(400);
-    expect(await answer.text()).toBe("Invalid form data");
+      });
+      const answer = await inProcess(request);
+      expect(answer.status).toBe(400);
+      expect(answer.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(await answer.text()).toBe("Invalid form data");
+    }
+  });
+
+  it("rejects JSON check-ins before it looks up the ticket or asks for a login", async () => {
+    const request = jsonRequest("/checkin/unknown-ticket", {
+      body: { checkIn: true },
+      method: "POST",
+    });
+    const answer = await inProcess(request);
+    expect(answer.status).toBe(415);
+    expect(answer.headers.get("x-frame-options")).toBe("DENY");
+    expect(await answer.text()).toBe("Invalid Content-Type");
   });
 
   it("routes invalid authed form POSTs to their declared error targets", async () => {

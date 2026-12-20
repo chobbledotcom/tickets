@@ -21,16 +21,19 @@ export { FormParams } from "#shared/form-data.ts";
 
 export class InvalidFormDataError extends Error {}
 
+/** Only a parse error warrants a 400. Let transport errors propagate. */
+export const readFormData = (request: Request): Promise<FormData> =>
+  request.formData().catch((error: unknown) => {
+    if (!(error instanceof TypeError)) throw error;
+    throw new InvalidFormDataError("Invalid form data", { cause: error });
+  });
+
 /** A multipart form carries the same text fields as a URL-encoded form. */
 export const parseFormData = async (request: Request): Promise<FormParams> => {
   if (lowerContentType(request) !== "multipart/form-data") {
     return new FormParams(await request.text());
   }
-  const data = await request.formData().catch((error: unknown) => {
-    if (!(error instanceof TypeError)) throw error;
-    throw new InvalidFormDataError("Invalid form data", { cause: error });
-  });
-  return formDataToParams(data);
+  return formDataToParams(await readFormData(request));
 };
 
 /**

@@ -403,6 +403,27 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
     });
   });
 
+  it("keeps the chosen day without a move when the group requires standard listings", async () => {
+    const listing = await hallWithOneUndatedBooking();
+    const group = await createTestGroup({ name: "Venues" });
+    await createTestListing({ groupId: group.id, name: "Studio" });
+    const [day] = await bookableStartDates(listing.id);
+
+    const { response } = await adminMultipartPost(
+      `/admin/listing/${listing.id}/edit`,
+      dailySwitchForm(listing, {
+        assignUndatedTo: day!,
+        groupIds: String(group.id),
+      }),
+    );
+
+    expect(response.status).toBe(422);
+    const html = await response.text();
+    expect(html).toContain("already contains standard listings");
+    expect(optionChosen(html, "assignUndatedTo")).toBe(day);
+    expect(await rawRows(listing.id)).toEqual([{ start_at: null }]);
+  });
+
   it("a confirmed pick carries the move into the save", async () => {
     const listing = await hallWithOneUndatedBooking();
     const { day, step } = await firstDayAssignStep(listing, 1);

@@ -262,7 +262,7 @@ describe("log-error", () => {
 
       it("does not persist an error raised by error persistence", async () => {
         const settingsRead =
-          sql`SELECT key, value FROM settings WHERE key IN (${sqlList([CONFIG_KEYS.WRAPPED_PRIVATE_KEY])})`
+          sql`SELECT key, value FROM settings WHERE key IN (${sqlList([CONFIG_KEYS.SETTINGS_VERSION, CONFIG_KEYS.PUBLIC_KEY])})`
             .sql;
         setN1GuardNotifyOnly(true);
         try {
@@ -280,6 +280,7 @@ describe("log-error", () => {
           setN1GuardNotifyOnly(null);
         }
 
+        expect(spyRef.contains("N+1 query detected")).toBe(true);
         await settings.loadKeys([CONFIG_KEYS.WRAPPED_PRIVATE_KEY]);
         const messages = (await getAllActivityLog()).map(
           ({ message }) => message,

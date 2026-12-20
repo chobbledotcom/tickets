@@ -4,11 +4,12 @@
 
 /** The request Content-Type header in lower case. Header values are not case
  *  sensitive, so every caller compares the same form. */
-export const lowerContentType = (request: Request): string =>
-  (request.headers.get("content-type") ?? "")
-    .split(";", 1)[0]
-    ?.trim()
-    .toLowerCase() ?? "";
+export const lowerContentType = (request: Request): string => {
+  const header = request.headers.get("content-type") ?? "";
+  const end = header.indexOf(";");
+  const media = end < 0 ? header : header.slice(0, end);
+  return media.trim().toLowerCase();
+};
 
 /** Webhook paths that accept JSON. */
 const isWebhookPath = (path: string): boolean =>

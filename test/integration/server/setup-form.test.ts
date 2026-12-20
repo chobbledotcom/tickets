@@ -193,6 +193,11 @@ describeWithEnv("server (setup form)", { db: true }, () => {
       });
     }
 
+    it("returns an unknown setup page to the setup form before activation", async () => {
+      const response = await handleRequest(mockRequest("/setup/account"));
+      expectRedirect(response, /^\/setup$/);
+    });
+
     it("GET /setup/complete redirects to setup when not yet complete", async () => {
       const response = await handleRequest(mockRequest("/setup/complete"));
       expectRedirect(response, /^\/setup\/$/);

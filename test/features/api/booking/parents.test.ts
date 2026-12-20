@@ -53,6 +53,24 @@ describePublicApi(() => {
       });
     });
 
+    it("returns 409 when another buyer takes the last place on the only child", async () => {
+      const { parent, child } = await makeParent({
+        children: [{ maxAttendees: 1 }],
+        parent: { maxAttendees: 2, name: "Workshop" },
+      });
+      await bookForToken(parent.slug);
+
+      const { response, body } = await bookListing(parent.slug, {
+        children: [{ quantity: 1, slug: child.slug }],
+        email: "bob@test.com",
+        name: "Bob",
+      });
+      expect(response.status).toBe(409);
+      expect(body).toEqual({
+        error: "Workshop has no available options right now.",
+      });
+    });
+
     it("returns a checkout URL for a parent whose child is paid", async () => {
       await setupStripe();
       const parent = await parentWithPaidChild();
