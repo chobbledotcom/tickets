@@ -221,6 +221,23 @@ describeWithEnv(
           )(response);
         });
       });
+
+      it("redirects a delete-pending image straight to the library when storage is disabled", async () => {
+        const image = await makeImage("Pending disabled");
+        const { request } = await deleteRequest(image);
+        await withCdnRejecting(new Error("delete down"), async () => {
+          await handleRequest(request);
+        });
+
+        await withStorageDisabled(async () => {
+          const response = await adminGet(`/admin/images/${image.id}/edit`);
+          await expectFlashRedirect(
+            "/admin/images",
+            "File storage is not configured.",
+            false,
+          )(response);
+        });
+      });
     });
 
     describe("POST /admin/images/:id/edit", () => {
