@@ -151,13 +151,13 @@ it("declares every feature trigger source and dependency", () => {
       uses: { attendees: ["kind", "pii_blob"], ...SETTINGS_USE },
     },
     ...listingTriggers("subscriptions", "recurring_price", "> 0"),
-    ...SAVED_FEATURE_RECORDS.map(({ feature, table }) => ({
+    ...savedColumnTriggers("questions", "modifiers", "trigger", "= 'answer'"),
+    ...SAVED_FEATURE_RECORDS.toReversed().map(({ feature, table }) => ({
       condition: expect.stringContaining(`'$.${feature}'`),
       event: `AFTER INSERT ON ${table}`,
       name: `trg_admin_feature_${table}_insert`,
       table,
       uses: { [table]: [], ...SETTINGS_USE },
     })),
-    ...savedColumnTriggers("questions", "modifiers", "trigger", "= 'answer'"),
   ]);
 });
