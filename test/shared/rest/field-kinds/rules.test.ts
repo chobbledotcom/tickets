@@ -3,8 +3,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
-import { textClean } from "#shared/rest/field-kinds.ts";
 import type { FieldKind } from "#shared/rest/field-specs.ts";
+import { textClean } from "#shared/rest/kind-schemas.ts";
 import { MAX_DURATION_DAYS } from "#types";
 import { boxOf, ENTRIES, type Entry } from "./entries.ts";
 
@@ -128,8 +128,8 @@ describe("FIELD_KINDS rules", () => {
       rating: [5, "Invalid input: Received 6", true],
       recurringInterval: [
         "",
-        'Invalid type: Expected ("" | ("week" | "month" | "year")) but received "fortnight"',
-        false,
+        'Invalid type: Expected ("" | "week" | "month" | "year") but received "fortnight"',
+        true,
       ],
       sealedText: [
         "Secret",
@@ -163,7 +163,11 @@ describe("FIELD_KINDS rules", () => {
         "box_name has an invalid value",
       ],
       count: [undefined, 0, 0],
-      date: ["box_name is required", "2026-02-30", "2026-02-30"],
+      date: [
+        "box_name is required",
+        "box_name has an invalid value",
+        "box_name has an invalid value",
+      ],
       datetime: [
         undefined,
         "box_name must be a UTC instant of a real calendar day",
@@ -184,7 +188,11 @@ describe("FIELD_KINDS rules", () => {
         "box_name has an invalid value",
         "box_name has an invalid value",
       ],
-      name: ["box_name is required", "box_name is required", "  "],
+      name: [
+        "box_name is required",
+        "box_name is required",
+        "box_name cannot be empty",
+      ],
       optionalCount: [
         undefined,
         "box_name has an invalid value",
@@ -227,10 +235,14 @@ describe("FIELD_KINDS rules", () => {
       ],
       recurringInterval: [
         undefined,
-        'Invalid type: Expected ("" | ("week" | "month" | "year")) but received "fortnight"',
-        'Invalid type: Expected ("" | ("week" | "month" | "year")) but received "fortnight"',
+        "box_name has an invalid value",
+        "box_name has an invalid value",
       ],
-      sealedText: ["box_name is required", "box_name is required", ""],
+      sealedText: [
+        "box_name is required",
+        "box_name is required",
+        "box_name cannot be empty",
+      ],
       select: [
         undefined,
         "box_name has an invalid value",

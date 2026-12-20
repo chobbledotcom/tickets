@@ -38,7 +38,8 @@ import {
   stockPoolRecord,
 } from "#shared/records/stock-pools.ts";
 import { stockLinkVerdict } from "#shared/records/stock-refusals.ts";
-import { apiBodyRoute, parseApiBody } from "#shared/rest/crud-parsers.ts";
+import { parseApiBody } from "#shared/rest/api-body-fields.ts";
+import { apiBodyRoute } from "#shared/rest/crud-parsers.ts";
 import { recordJsonPolicy } from "#shared/rest/record-api.ts";
 import type { RefusalWords } from "#shared/rest/record-command.ts";
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";

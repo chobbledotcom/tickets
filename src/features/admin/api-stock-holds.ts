@@ -9,11 +9,8 @@ import {
   stockHoldFailureDetails,
   stockHoldRefusals,
 } from "#shared/records/stock-items.ts";
-import {
-  answerParsed,
-  apiBodyRoute,
-  parseApiBody,
-} from "#shared/rest/crud-parsers.ts";
+import { parseApiBody } from "#shared/rest/api-body-fields.ts";
+import { answerParsed, apiBodyRoute } from "#shared/rest/crud-parsers.ts";
 import { recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { customResourceRoutes } from "#shared/rest/resource-feature.ts";
 import type { StockHoldFailure } from "#shared/stock/holds.ts";

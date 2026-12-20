@@ -5,10 +5,7 @@ import {
   stockLocationWrites,
 } from "#db/stock/locations.ts";
 import type { RevisionChecked } from "#db/stock/revision-writes.ts";
-import {
-  refuseTheWriteOn,
-  TransactionValidationError,
-} from "#db/transaction-error.ts";
+import { refuseTheWriteOn } from "#db/transaction-error.ts";
 import {
   stockItemRecord,
   stockItemStatus,
@@ -18,11 +15,7 @@ import {
   stockLocationStatus,
 } from "#shared/records/stock-locations.ts";
 import { fieldsTooLongErrorOrNull } from "#shared/rest/field-caps.ts";
-import {
-  bodyMappers,
-  type OpenField,
-  readOpenBody,
-} from "#shared/rest/field-reads.ts";
+import { type OpenField, projectBodyFields } from "#shared/rest/field-reads.ts";
 import type { FieldsInput } from "#shared/rest/field-specs.ts";
 import { logNameActivity } from "#shared/rest/record.ts";
 import { type RefusalWords, writeLogged } from "#shared/rest/record-command.ts";
@@ -66,22 +59,26 @@ const stockEditsFor = <
   ) => Promise<Result<Row, Failure>>;
   words: RefusalWords<Failure>;
 }) => {
-  const { toCreateInput } = bodyMappers(spec.fields);
   const log = logNameActivity(spec.activityName);
   return {
-    toCreateInput: (body: StockBody) => {
-      const read = toCreateInput(body);
-      return read.ok
-        ? okResult(withRevisionAndAttributes(read.value, body, null))
-        : read;
-    },
+    toCreateInput: (body: StockBody) =>
+      okResult(
+        withRevisionAndAttributes(
+          projectBodyFields(spec.fields, body, null),
+          body,
+          null,
+        ),
+      ),
     updateFromBody: (id: number, body: StockBody) => {
       const revision = body.revision ?? null;
       const input = async (tx: TxScope) => {
-        const read = readOpenBody(spec.fields, body, await spec.load(tx, id));
-        if (!read.ok) throw new TransactionValidationError(read.error);
-        refuseTheWriteOn(fieldsTooLongErrorOrNull(spec.fields, read.value));
-        return withRevisionAndAttributes(read.value, body, revision);
+        const values = projectBodyFields(
+          spec.fields,
+          body,
+          await spec.load(tx, id),
+        );
+        refuseTheWriteOn(fieldsTooLongErrorOrNull(spec.fields, values));
+        return withRevisionAndAttributes(values, body, revision);
       };
       return writeLogged<Row, Failure>({
         log: (row, tx) => log(row.name, "updated", tx),

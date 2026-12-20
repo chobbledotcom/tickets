@@ -45,8 +45,8 @@ import {
 } from "#shared/records/stock-locations.ts";
 import { stockPoolRecord } from "#shared/records/stock-pools.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { parseApiBody } from "#shared/rest/api-body-fields.ts";
 import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
-import { parseApiBody } from "#shared/rest/crud-parsers.ts";
 import { bodyMappers } from "#shared/rest/field-reads.ts";
 import {
   jsonQueryRoute,

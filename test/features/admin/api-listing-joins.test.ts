@@ -133,7 +133,6 @@ const unrelatedUpdateInput = async (
   const result = await bodyToUpdateInput(
     { description: "Unrelated edit" },
     resolved,
-    { adminLevel: "owner" },
   );
   if (!result.ok) throw new Error(result.error);
   return { input: result.value, resolved };
@@ -231,7 +230,6 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
         max_price: 5_000,
       },
       resolved,
-      { adminLevel: "owner" },
     );
     if (!result.ok) throw new Error(result.error);
 
@@ -281,7 +279,6 @@ describeWithEnv("api-listing-joins", { db: true }, () => {
     const result = await bodyToUpdateInput(
       { description: "Unrelated edit" },
       resolved,
-      { adminLevel: "owner" },
     );
     if (!result.ok) throw new Error(result.error);
 

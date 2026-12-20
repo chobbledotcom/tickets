@@ -2,16 +2,36 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
+import * as listingBodyMapper from "#routes/admin/api-listing-body.ts";
 import {
-  bodyToCreateInput,
-  bodyToUpdateInput,
-} from "#routes/admin/api-listing-body.ts";
+  CreateListingBodySchema,
+  UpdateListingBodySchema,
+} from "#shared/records/listing-body.ts";
+import { parseApiBody } from "#shared/rest/api-body-fields.ts";
 import { requireSuccess } from "#shared/result.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
 import { featureSetting, withSetting } from "#test-utils/settings.ts";
+import type { ListingWithCount } from "#types";
+
+const bodyToCreateInput = (body: Record<string, unknown>) => {
+  const parsed = parseApiBody(CreateListingBodySchema, body);
+  return parsed.ok
+    ? listingBodyMapper.bodyToCreateInput(parsed.value)
+    : Promise.resolve(parsed);
+};
+
+const bodyToUpdateInput = (
+  body: Record<string, unknown>,
+  resolved: ListingWithCount,
+) => {
+  const parsed = parseApiBody(UpdateListingBodySchema, body);
+  return parsed.ok
+    ? listingBodyMapper.bodyToUpdateInput(parsed.value, resolved)
+    : Promise.resolve(parsed);
+};
 
 describeWithEnv("Admin API - Listings", { db: true }, () => {
   describe("bodyToCreateInput", () => {
@@ -147,7 +167,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
         ["bookable_alone", true],
         ["bookable_days", []],
         ["can_pay_more", false],
-        ["closes_at", null, ""],
+        ["closes_at", null],
         ["customisable_days", true],
         ["date", null, ""],
         ["day_prices", { 1: 0, 2: 2500 }],

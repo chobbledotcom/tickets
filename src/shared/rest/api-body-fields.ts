@@ -6,8 +6,18 @@
 
 import { mapValues } from "@std/collections/map-values";
 import * as v from "valibot";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { normalizedSlugSchema } from "#shared/slug.ts";
+import {
+  type DateString,
+  parseDateString,
+  parseDateStringOrThrow,
+} from "#shared/validation/date-string.ts";
 import { positiveIntegerSchema } from "#shared/validation/number.ts";
-import { requiredTextSchema } from "#shared/validation/string.ts";
+import {
+  cleanedTextSchema,
+  requiredTextSchema,
+} from "#shared/validation/string.ts";
 
 /** One field's two views: the complete value a create takes, and the value an
  *  update takes. An update view is optional, so an absent key keeps the stored
@@ -20,12 +30,15 @@ export type BodyField = {
   update: v.GenericSchema;
 };
 
+/** A valibot refusal message: plain text or a per-issue builder. */
+export type FieldMessage = v.ErrorMessage<v.BaseIssue<unknown>>;
+
 /** The wire body one schema accepts: the type a caller sends. */
-export type ApiBody<Schema extends v.GenericSchema> = v.InferOutput<Schema>;
+export type ApiBody<Schema extends v.GenericSchema> = v.InferInput<Schema>;
 
 /** One field's message: the required message when the key is absent, and the
  *  refused message otherwise. */
-const issueMessage =
+export const issueMessage =
   (requiredMessage: string, refusedMessage: string) =>
   (issue: v.BaseIssue<unknown>): string =>
     issue.received === "undefined" ? requiredMessage : refusedMessage;
@@ -49,7 +62,7 @@ const picklistMessage = (field: string, refusedMessage: string) =>
 /** One view for both a create and an update. */
 export const sameViews = <View>(view: View) => ({ create: view, update: view });
 
-type FieldPair<Create, Update = Create> = {
+export type FieldPair<Create, Update = Create> = {
   create: Create;
   update: Update;
 };
@@ -70,36 +83,30 @@ export const idListField = (
 /** Text without the white space around it. */
 export const trimText = (text: string): string => text.trim();
 
-const requiredStringField = (
-  createMessage: (issue: v.BaseIssue<unknown>) => string,
-  clean: (text: string) => string,
-  emptyMessage: string,
-  updateMessage: string,
-): FieldPair<v.GenericSchema<string>> => ({
-  create: v.pipe(
-    v.string(createMessage),
-    v.transform(clean),
-    v.nonEmpty(emptyMessage),
-  ),
-  update: v.string(updateMessage),
-});
-
-/** One required text field's two views. A create stores the text that its
- *  clean gives, then requires text. An empty result answers `emptyMessage`,
- *  which defaults to the required message. An update leaves the value to the
- *  mapper. The mapper answers the update's own message. */
+/** One required text field's two views. Both create and update run `clean` and
+ *  reject empty text. When `emptyMessage` is the default `"<field> is required"`,
+ *  updates answer `"<field> cannot be empty"` so partial-update errors match
+ *  the form and API contract. */
 export const textField = (
   field: string,
   requiredMessage = `${field} is required`,
   clean: (text: string) => string = trimText,
   emptyMessage = requiredMessage,
-): FieldPair<v.GenericSchema<string>> =>
-  requiredStringField(
+  updateEmptyMessage = emptyMessage === `${field} is required`
+    ? `${field} cannot be empty`
+    : emptyMessage,
+): FieldPair<v.GenericSchema<string>> => ({
+  create: cleanedTextSchema(
     fieldTypeMessage(field, "string", requiredMessage),
     clean,
     emptyMessage,
+  ),
+  update: cleanedTextSchema(
     `${field} must be a string`,
-  );
+    clean,
+    updateEmptyMessage,
+  ),
+});
 
 /** A required text field where any value that is not text answers the caller's
  *  message. The image file fields use it. */
@@ -108,28 +115,43 @@ export const nonEmptyTextField = (
   message: string,
 ): v.GenericSchema<string> => requiredTextSchema(message);
 
-/** An optional text field. */
-export const optionalTextField = (
-  field: string,
-): FieldPair<OptionalValueSchema<string>> =>
-  sameViews(v.optional(v.string(`${field} must be a string`)));
+const isRealDate = (value: string): boolean => parseDateString(value) !== null;
 
-/** An optional boolean switch. */
-export const switchField = (
-  field: string,
-): FieldPair<OptionalValueSchema<boolean>> =>
-  sameViews(v.optional(v.boolean(`${field} must be a boolean`)));
-
-/** A required date text. The create view is non-empty and trimmed. The update
- *  view leaves an empty value to the date reader. A value of the wrong type
- *  answers the field's invalid-value message on both views. */
-export const dateField = (field: string): FieldPair<v.GenericSchema<string>> =>
-  requiredStringField(
-    dateMessage(field),
-    trimText,
-    `${field} is required`,
-    `${field} has an invalid value`,
+const brandDate = (field: string) =>
+  v.transform(
+    (value: string): DateString => parseDateStringOrThrow(value, field),
   );
+
+/** A real calendar date (`YYYY-MM-DD`), trimmed, validated, and branded as
+ *  `DateString` on both create and update. */
+export const dateField = (
+  field: string,
+): FieldPair<v.GenericSchema<string, DateString>> => {
+  const invalid = `${field} has an invalid value`;
+  return {
+    create: v.pipe(
+      v.string(dateMessage(field)),
+      v.transform(trimText),
+      v.nonEmpty(`${field} is required`),
+      v.check(isRealDate, invalid),
+      brandDate(field),
+    ),
+    update: v.pipe(
+      v.string(invalid),
+      v.transform(trimText),
+      v.check(isRealDate, invalid),
+      brandDate(field),
+    ),
+  };
+};
+
+/** A required normalized URL slug for resources whose create body supplies one. */
+export const slugField = (): FieldPair<v.GenericSchema<string>> => ({
+  create: normalizedSlugSchema(
+    fieldTypeMessage("slug", "string", "Slug is required"),
+  ),
+  update: normalizedSlugSchema("slug must be a string"),
+});
 
 /** A required picklist. The create view answers "is required" for a missing
  *  value, and the rule's own message for any other refusal. The update view
@@ -228,6 +250,10 @@ type ObjectBodySchema<
   readonly entries: Readonly<Record<string, v.GenericSchema>>;
 };
 
+/** Wrap a field schema in `v.optional` once, avoiding double-optional nesting. */
+const asOptional = (schema: v.GenericSchema): v.GenericSchema =>
+  schema.type === "optional" ? schema : v.optional(schema);
+
 /** One resource's create and update bodies, from one field declaration. The
  *  update view makes every field optional, so an absent key keeps the stored
  *  value. A field only one verb carries goes in `createOnly` or `updateOnly`. */
@@ -263,9 +289,34 @@ export const apiBodyPair = <
     update: v.object(
       // Each update field is optional, so an absent key keeps the stored
       // value.
-      mapValues(updateEntries, (schema) => v.optional(schema)),
+      mapValues(updateEntries, asOptional),
     ) as ObjectBodySchema<ViewEntries<Fields, "update", UpdateOnly>, "partial">,
   };
+};
+
+/** Parse one write body with the schema the resource table declares, so the
+ *  server, the client, and the docs read one shape. Every declared key is
+ *  filled with `undefined` before spreading `body` so missing required fields
+ *  report their field-level message while extra keys stay visible to
+ *  `v.strictObject` schemas. */
+export const parseApiBody = <Schema extends v.GenericSchema>(
+  schema: Schema,
+  body: Record<string, unknown>,
+): Result<v.InferOutput<Schema>> => {
+  const entries = objectEntries(schema);
+  const supplied =
+    entries === null
+      ? body
+      : {
+          ...Object.fromEntries(
+            Object.keys(entries).map((key) => [key, undefined]),
+          ),
+          ...body,
+        };
+  const parsed = v.safeParse(schema, supplied);
+  return parsed.success
+    ? okResult(parsed.output)
+    : errorResult(parsed.issues[0].message);
 };
 
 /** Name both write schemas for the resource table. */
@@ -278,7 +329,7 @@ export const writeSchemas = <Create, Update>(
 
 /** The optional slug field accepted on an update when creates auto-generate one. */
 export const UPDATE_SLUG_FIELD = {
-  slug: v.string("slug must be a string"),
+  slug: normalizedSlugSchema("slug must be a string"),
 } as const;
 
 /** One admin API row: the fields the client reads plus the server-owned id.

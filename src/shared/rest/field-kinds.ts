@@ -2,9 +2,8 @@
 /**
  * The one record of each field kind. Each entry holds all the facts of its
  * kind that do not need crypto or the catalog. The layers that need those keep
- * their own table keyed by the kind. An entry names its body read and its form
- * read. The read layer holds one function for each name, so this table stays
- * pure.
+ * their own table keyed by the kind. An entry names its value rule, wire views,
+ * and form read, so this table stays pure.
  */
 
 import * as v from "valibot";
@@ -26,22 +25,33 @@ import { markdownSource } from "#shared/markdown-source.ts";
 import { firstOf } from "#shared/required-value.ts";
 import {
   dateField,
-  optionalTextField,
+  type FieldMessage,
+  issueMessage,
   picklistField,
   sameViews,
-  switchField,
   textField,
-  trimText,
 } from "#shared/rest/api-body-fields.ts";
 import {
   declaredDefault,
   type FieldKind,
   type FieldSpec,
 } from "#shared/rest/field-specs.ts";
-import { commaParts } from "#shared/split.ts";
+import {
+  contactFieldsSchema,
+  countBounds,
+  datetimeValue,
+  datetimeViews,
+  type FieldOf,
+  noneOr,
+  optionalCountRange,
+  RECURRING_INTERVAL_CHOICES,
+  textClean,
+  UTC_INSTANT_MESSAGE,
+  utcInstantRefusal,
+  wholeCount,
+} from "#shared/rest/kind-schemas.ts";
 import {
   type RecurringIntervalChoice,
-  RecurringIntervalChoiceSchema,
   RecurringIntervalSchema,
 } from "#shared/subscriptions/plan.ts";
 import {
@@ -55,53 +65,11 @@ import { isWebAddress } from "#shared/validation/web-address.ts";
 import {
   type DayPrices,
   dayPricesRecord,
-  isContactField,
   type ListingFields,
   type ListingType,
   ListingTypeSchema,
   MAX_DURATION_DAYS,
 } from "#types";
-
-/** The `fields` column: a comma-separated list of valid contact-field names,
- * so a typo ("fax") is a field error rather than a silently-dropped entry.
- * The parse matches the booking form's own read of the same string. */
-const contactFieldsSchema = (
-  message = "must be a known contact field",
-): v.GenericSchema<string> =>
-  v.pipe(
-    v.string(),
-    v.transform(commaParts),
-    v.array(
-      v.custom<string>(
-        (value) => typeof value === "string" && isContactField(value),
-        message,
-      ),
-    ),
-    v.transform((parts) => parts.join(",")),
-  );
-
-const fieldsSchema = contactFieldsSchema();
-
-/** The same rule for an update, where the caller can leave the column alone. */
-export const optionalFieldsSchema = v.optional(fieldsSchema);
-
-const UTC_INSTANT_MESSAGE = "must be a UTC instant of a real calendar day";
-
-/** No value, or a value of the base rule that passes the check. */
-const noneOr = <Value>(
-  base: v.GenericSchema<Value>,
-  check: (value: Value) => boolean,
-  message: string | undefined,
-): v.GenericSchema<Value | null> =>
-  v.nullable(v.pipe(base, v.check(check, message)));
-
-/** The clean one text field takes. Markdown keeps the indentation of its
- *  first line, because four spaces start a code block. */
-export const textClean = (field: FieldSpec): ((text: string) => string) =>
-  "markdown" in field && field.markdown === true ? markdownSource : trimText;
-
-/** The reads that take a value from a JSON body. */
-export type BodyReadName = "checked" | "date" | "requiredText";
 
 /** The reads that take a value from a checked form box. */
 export type FormReadName =
@@ -121,24 +89,21 @@ export type FormReadName =
  *  refusal, and without it each rule answers valibot's own message.
  *  `refusal` is the API refusal for the API key. `view` gives the create and
  *  update wire views. `createValue` is the value a create reads for a field
- *  it leaves out. `nullValue` is the value a JSON `null` writes, from the
- *  value the field keeps. `newRow` is the first value of a new row.
- *  `transferSkip` is true when a stored value carries nothing a transfer must
- *  keep. `capped` gives the field the input length cap. `docs` is the value
- *  form on the docs page. */
+ *  it leaves out. `newRow` is the first value of a new row. `transferSkip` is
+ *  true when a stored value carries nothing a transfer must keep. `capped`
+ *  gives the field the input length cap. `docs` is the value form on the docs
+ *  page. */
 type KindSpec = {
-  readonly bodyRead: BodyReadName;
   readonly capped: boolean;
   readonly createValue: (field: FieldSpec) => unknown;
   readonly docs: (field: FieldSpec) => ValueForm;
   readonly formRead: FormReadName;
   readonly newRow: (field: FieldSpec) => unknown;
-  readonly nullValue: (kept: unknown) => unknown;
   readonly refusal: (key: string) => string;
   readonly stored: unknown;
   readonly transferSkip: (value: unknown) => boolean;
   readonly value: (
-    message: string | undefined,
+    message: FieldMessage | undefined,
     field: FieldSpec,
   ) => v.GenericSchema;
   readonly view: (field: FieldSpec, kind: KindSpec) => unknown;
@@ -149,24 +114,19 @@ const stores = <Value>(): Value | undefined => undefined;
 
 const noValue = constant(undefined);
 
-type FieldOf<Kind extends FieldKind> = Extract<
-  FieldSpec,
-  { readonly kind: Kind }
->;
-
-const countBounds = (field: FieldSpec) => {
-  const { min = 0, max } = field as FieldOf<"count" | "optionalCount">;
-  return { max, min };
+/** Both views of a field that the API reads as an optional value, or required
+ *  on create when `field.required` is true. */
+const optionalViews = (field: FieldSpec, kind: KindSpec) => {
+  const key = columnName(field.key);
+  const refusal = kind.refusal(key);
+  const update = v.optional(kind.value(refusal, field));
+  return field.required === true
+    ? {
+        create: kind.value(issueMessage(`${key} is required`, refusal), field),
+        update,
+      }
+    : sameViews(update);
 };
-
-/** The value that the field keeps. */
-const keptAsIs = (kept: unknown): unknown => kept;
-
-/** Both views of a field that the API reads as an optional value. The field's
- *  own refusal names it, so a bad value answers the same message the server's
- *  field read answers. */
-const optionalViews = (field: FieldSpec, kind: KindSpec) =>
-  sameViews(v.optional(kind.value(kind.refusal(columnName(field.key)), field)));
 
 /** The views that `build` gives for the API key of the field. */
 const viewsAtApiKey = <View>(
@@ -191,56 +151,34 @@ const choiceValues = (field: FieldSpec): [string, ...string[]] =>
     `The select field ${field.key} declares no choices`,
   );
 
-/** The form, API and field guide use the same count limits. */
-export const optionalCountRange = (field: FieldSpec) => {
-  const { min, max } = countBounds(field);
-  return { max: max ?? Number.MAX_SAFE_INTEGER, min };
-};
-
-/** The refusal of a time that is not a UTC instant of a real day. */
-const utcInstantRefusal = (key: string) => `${key} ${UTC_INSTANT_MESSAGE}`;
-
 const TIME: ValueForm = { form: "time" };
 
 /** The facts most kinds share: an optional value that its rule checks, read
- *  from a form box that falls back to the declared default. A JSON `null`
- *  keeps the value, and a new row takes no first value. */
+ *  from a form box that falls back to the declared default. */
 const PLAIN_VALUE = {
-  bodyRead: "checked",
   capped: false,
   createValue: noValue,
   formRead: "orDefault",
   newRow: noValue,
-  nullValue: keptAsIs,
   refusal: (key: string) => `${key} has an invalid value`,
   transferSkip: constant(false),
   view: optionalViews,
 } as const satisfies Omit<KindSpec, "docs" | "stored" | "value">;
 
-/** A text that a JSON `null` empties. */
-const EMPTIED_BY_NULL = { ...PLAIN_VALUE, nullValue: constant("") } as const;
-
-/** A value that a JSON `null` empties, and that a new row takes from the
- *  declaration. */
+/** A value that a new row takes from the declaration. */
 const DECLARED_CHOICE = {
-  ...EMPTIED_BY_NULL,
+  ...PLAIN_VALUE,
   newRow: declaredDefault,
 } as const;
 
-/** A text that a new row starts empty and that a JSON `null` empties. */
-const EMPTY_TEXT = { ...EMPTIED_BY_NULL, newRow: constant("") } as const;
+/** A text that a new row starts empty. */
+const EMPTY_TEXT = { ...PLAIN_VALUE, newRow: constant("") } as const;
 
-/** A value that can be absent: a new row and a JSON `null` give no value. */
+/** A value that can be absent: a new row starts at null. */
 const ABSENT_OR_VALUE = {
   ...PLAIN_VALUE,
   newRow: constant(null),
-  nullValue: constant(null),
 } as const;
-
-const wholeCount = (min: number, max: number | undefined, message?: string) => {
-  const count = integerAtLeast(min, message);
-  return max === undefined ? count : v.pipe(count, v.maxValue(max, message));
-};
 
 /** A whole number that a field can leave out. `range` gives the smallest
  *  and the largest number that the docs name. */
@@ -257,11 +195,17 @@ const optionalWholeNumber = (
     stored: stores<number | null>(),
   }) as const;
 
-/** A text with no rule of its own, shown as text on the docs page. */
+/** A text with no rule of its own, cleaning Markdown indentation when declared. */
 const ANY_TEXT = {
   docs: () => TEXT,
   stored: stores<string>(),
-  value: (message: string | undefined) => v.string(message),
+  value: (
+    message: FieldMessage | undefined,
+    field: FieldSpec,
+  ): v.GenericSchema<string> =>
+    "markdown" in field && field.markdown === true
+      ? v.pipe(v.string(message), v.transform(markdownSource))
+      : v.string(message),
 } as const;
 
 /** A text that can be absent. */
@@ -279,7 +223,6 @@ const DECLARED_NUMBER = {
  *  It takes the input length cap. */
 const REQUIRED_TEXT = {
   ...PLAIN_VALUE,
-  bodyRead: "requiredText",
   capped: true,
   docs: () => TEXT,
   formRead: "asSent",
@@ -312,7 +255,6 @@ export const FIELD_KINDS = {
   },
   date: {
     ...PLAIN_VALUE,
-    bodyRead: "date",
     docs: () => ({ form: "date" }),
     formRead: "calendarDate",
     stored: stores<string>(),
@@ -326,19 +268,12 @@ export const FIELD_KINDS = {
     refusal: utcInstantRefusal,
     stored: stores<string>(),
     // An undated listing stores "".
-    value: (message) =>
-      v.pipe(
-        v.string(),
-        v.check(
-          (value) => value === "" || isUtcInstantOfRealDay(value),
-          message ?? UTC_INSTANT_MESSAGE,
-        ),
-      ),
+    value: datetimeValue,
+    view: datetimeViews,
   },
   dayPrices: {
     ...PLAIN_VALUE,
     docs: () => ({ form: "day_prices" }),
-    nullValue: constant({}),
     stored: stores<DayPrices>(),
     transferSkip: (value) => Object.keys(value as object).length === 0,
     value: (message) => dayPricesRecord("canonical", message),
@@ -376,13 +311,15 @@ export const FIELD_KINDS = {
     },
   },
   optionalDatetime: {
-    ...EMPTIED_BY_NULL,
+    ...ABSENT_OR_VALUE,
     ...TEXT_OR_NONE,
     docs: () => ({ form: "or_null", of: TIME }),
     formRead: "optionalLocalTime",
     refusal: utcInstantRefusal,
-    value: (message) =>
-      noneOr(v.string(), isUtcInstantOfRealDay, message ?? UTC_INSTANT_MESSAGE),
+    value: (message) => {
+      const refusal = message ?? UTC_INSTANT_MESSAGE;
+      return noneOr(v.string(refusal), isUtcInstantOfRealDay, refusal);
+    },
   },
   optionalUrl: {
     ...ABSENT_OR_VALUE,
@@ -427,7 +364,8 @@ export const FIELD_KINDS = {
       of: { form: "one_of", names: RecurringIntervalSchema.options },
     }),
     stored: stores<RecurringIntervalChoice>(),
-    value: () => RecurringIntervalChoiceSchema,
+    value: (message): v.GenericSchema<RecurringIntervalChoice> =>
+      v.picklist(RECURRING_INTERVAL_CHOICES, message),
   },
   sealedText: REQUIRED_TEXT,
   select: {
@@ -442,15 +380,15 @@ export const FIELD_KINDS = {
     docs: () => ({ form: "switch" }),
     formRead: "switch",
     newRow: (field) => declaredDefault(field) === true,
+    refusal: (key) => `${key} must be a boolean`,
     stored: stores<boolean>(),
     value: (message) => v.boolean(message),
-    view: atApiKey(switchField),
   },
   text: {
-    ...EMPTIED_BY_NULL,
+    ...PLAIN_VALUE,
     ...ANY_TEXT,
     createValue: constant(""),
-    view: atApiKey(optionalTextField),
+    refusal: (key) => `${key} must be a string`,
   },
   weekdays: {
     ...PLAIN_VALUE,

@@ -14,12 +14,12 @@ import {
 } from "#shared/forms/field.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { fieldCapOrNull } from "#shared/rest/field-caps.ts";
-import { optionalCountRange } from "#shared/rest/field-kinds.ts";
 import {
   declaredDefault,
   type FormField,
   type FormFieldKind,
 } from "#shared/rest/field-specs.ts";
+import { optionalCountRange } from "#shared/rest/kind-schemas.ts";
 import { RecurringIntervalSchema } from "#shared/subscriptions/plan.ts";
 import { parseSignedInt } from "#shared/validation/number.ts";
 import { formattingHint } from "#templates/components/formatting-hint.ts";

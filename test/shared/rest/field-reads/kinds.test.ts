@@ -5,11 +5,9 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { GROUP_FIELDS } from "#shared/records/group-fields.ts";
 import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
-import { formFieldsInput, readBody } from "#shared/rest/field-reads.ts";
+import { formFieldsInput } from "#shared/rest/field-reads.ts";
 import type { FieldSpec } from "#shared/rest/field-specs.ts";
-
-/** No field is closed to this writer. */
-const NONE = new Map();
+import { parseBody } from "#test/shared/rest/field-reads/helpers.ts";
 
 describe("form field reads", () => {
   it("a form reads each shown switch box and the count its page sent", () => {
@@ -162,13 +160,11 @@ describe("the reads of each field kind", () => {
     }
   });
 
-  it("a create reads a recurring interval it leaves out, or sends as null, as empty", () => {
+  it("a create reads an omitted or empty recurring interval as empty", () => {
     const interval: FieldSpec = { key: "every", kind: "recurringInterval" };
 
     expect(
-      [{}, { every: null }].map((body) =>
-        readBody([interval], body, null, NONE),
-      ),
+      [{}, { every: "" }].map((body) => parseBody([interval], body, null)),
     ).toEqual([
       { ok: true, value: { every: "" } },
       { ok: true, value: { every: "" } },
@@ -183,9 +179,9 @@ describe("the reads of each field kind", () => {
     const stored = { rating: 4, url: "https://x.co" };
 
     expect([
-      readBody(fields, { rating: null, url: null }, stored, NONE),
-      readBody(fields, {}, stored, NONE),
-      readBody(fields, { rating: 6, url: "ftp://x.co" }, stored, NONE),
+      parseBody(fields, { rating: null, url: null }, stored),
+      parseBody(fields, {}, stored),
+      parseBody(fields, { rating: 6, url: "ftp://x.co" }, stored),
     ]).toEqual([
       { ok: true, value: { rating: null, url: null } },
       { ok: true, value: stored },
@@ -198,10 +194,10 @@ describe("the reads of each field kind", () => {
 
     expect(
       [5, "\n\n    code  \n"].map((value) =>
-        readBody([notes], { notes: value }, null, NONE),
+        parseBody([notes], { notes: value }, null),
       ),
     ).toEqual([
-      { error: "notes has an invalid value", ok: false },
+      { error: "notes must be a string", ok: false },
       { ok: true, value: { notes: "    code" } },
     ]);
   });
@@ -212,7 +208,7 @@ describe("the reads of each field kind", () => {
       { key: "open", kind: "switch", required: true },
     ] as const;
 
-    expect(readBody(required, { open: false, seats: 0 }, null, NONE)).toEqual({
+    expect(parseBody(required, { open: false, seats: 0 }, null)).toEqual({
       ok: true,
       value: { open: false, seats: 0 },
     });

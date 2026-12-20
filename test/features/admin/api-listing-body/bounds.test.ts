@@ -5,8 +5,17 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { bodyToCreateInput } from "#routes/admin/api-listing-body.ts";
+import * as listingBodyMapper from "#routes/admin/api-listing-body.ts";
+import { CreateListingBodySchema } from "#shared/records/listing-body.ts";
+import { parseApiBody } from "#shared/rest/api-body-fields.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+
+const bodyToCreateInput = (body: Record<string, unknown>) => {
+  const parsed = parseApiBody(CreateListingBodySchema, body);
+  return parsed.ok
+    ? listingBodyMapper.bodyToCreateInput(parsed.value)
+    : Promise.resolve(parsed);
+};
 
 describeWithEnv("Admin API - listing declared bounds", { db: true }, () => {
   describe("bodyToCreateInput", () => {

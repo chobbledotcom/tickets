@@ -33,6 +33,7 @@ import {
 } from "#shared/records/write-access.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
+import { parseApiBody } from "#shared/rest/api-body-fields.ts";
 import type {
   ApiResult,
   AsyncApiResult,
@@ -41,11 +42,7 @@ import type {
   RecordSideEffectCall,
   WriteBody,
 } from "#shared/rest/crud-api-types.ts";
-import {
-  answerParsed,
-  parseApiBody,
-  withApiEntity,
-} from "#shared/rest/crud-parsers.ts";
+import { answerParsed, withApiEntity } from "#shared/rest/crud-parsers.ts";
 import {
   apiClosedFields,
   closedFieldErrorOrNull,
