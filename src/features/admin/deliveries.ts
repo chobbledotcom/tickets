@@ -13,18 +13,20 @@ import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
  */
 
 import { decryptAttendees } from "#db/attendees/pii.ts";
-import { getAttendeesByIds } from "#db/attendees/queries.ts";
-import { getAllListings } from "#db/listings/records.ts";
-import { logisticsAgents } from "#db/logistics-agents.ts";
+import { attendeesByIdsPart } from "#db/attendees/queries.ts";
+import { knownPart, readPage } from "#db/fill-together.ts";
 import {
   type AgentRunLeg,
-  getAgentRunSheet,
-  getAgentRunSheetDates,
+  agentRunSheetDatesPart,
+  agentRunSheetPart,
   setLegDone,
 } from "#db/logistics-run-sheet.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
+import { namesByIdsPart } from "#db/record-table.ts";
+import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
-import { byId, fieldById, requiredMapValue, unique, uniqueBy } from "#fp";
+import { byId, requiredMapValue, unique, uniqueBy } from "#fp";
 import { t } from "#i18n";
 import { getDateFilter, getMonthFilter } from "#routes/admin/actions.ts";
 import {
@@ -39,23 +41,14 @@ import { getFlash } from "#shared/flash-context.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
-import {
-  type DateString,
-  parseDateStringOrThrow,
-} from "#shared/validation/date-string.ts";
+import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import {
   type DeliveryBookingView,
   type DeliveryDayGroup,
   renderRunSheetDays,
 } from "#templates/admin/deliveries/run-sheet.tsx";
-import {
-  agentDeliveriesPage,
-  type DeliveriesDateNav,
-} from "#templates/admin/deliveries.tsx";
-import {
-  type DatePickerDate,
-  selectableDates,
-} from "#templates/date-picker.tsx";
+import { agentDeliveriesPage } from "#templates/admin/deliveries.tsx";
+import { selectableDates } from "#templates/date-picker.tsx";
 import { type Attendee, isStaffRole } from "#types";
 
 /** Lookups used to flesh out a bare run-sheet leg into a display row. */
@@ -126,16 +119,6 @@ const bookingsForDate = (
     );
 };
 
-const buildGroups = (
-  legs: AgentRunLeg[],
-  baseDate: DateString,
-  tomorrow: DateString,
-  lookups: LegLookups,
-): DeliveryDayGroup[] => [
-  { bookings: bookingsForDate(legs, baseDate, lookups), date: baseDate },
-  { bookings: bookingsForDate(legs, tomorrow, lookups), date: tomorrow },
-];
-
 /** Where the owner edits the run-sheet templates. Null for every viewer who
  * cannot open advanced settings, so no forbidden link renders. */
 const editTemplateHref = (session: AuthSession): string | null =>
@@ -148,34 +131,23 @@ const loadLegLookups = async (
   privateKey: CryptoKey,
 ): Promise<LegLookups> => {
   const attendeeIds = unique(legs.map((leg) => leg.attendeeId));
-  const [rawAttendees, listings, agents] = await Promise.all([
-    getAttendeesByIds(attendeeIds, "attendee-or-servicing"),
-    getAllListings(),
-    logisticsAgents.getAll(),
-  ]);
-  const decrypted = await decryptAttendees(rawAttendees, privateKey);
-  const attendeeById = byId(
-    uniqueBy((attendee: Attendee) => attendee.id)(decrypted),
-  );
-  return {
-    agentNameById: fieldById("name")(agents),
-    attendeeById,
-    listingNameById: fieldById("name")(listings),
+  const parts = {
+    agentNameById: namesByIdsPart(
+      tables.logistics_agents,
+      unique(legs.map((leg) => leg.agentId)),
+    ),
+    listingNameById: namesByIdsPart(
+      tables.listings,
+      unique(legs.map((leg) => leg.listingId)),
+    ),
+    rawAttendees: attendeesByIdsPart(attendeeIds, "attendee-or-servicing"),
   };
-};
-
-/** Build the staff date picker for the run sheet: every date the user's agents
- * have a delivery on is a selectable link. It uses the same calendar component
- * as the calendar page. Agents never see it, so this only runs for staff. */
-const buildDateNav = async (
-  agentIds: number[],
-  today: string,
-  selected: string | null,
-  viewMonth: string | null,
-): Promise<DeliveriesDateNav> => {
-  const deliveryDates = await getAgentRunSheetDates(agentIds);
-  const availableDates: DatePickerDate[] = selectableDates(deliveryDates);
-  return { availableDates, selected, today, viewMonth };
+  // A name can change just before the driver opens the run sheet.
+  const { rawAttendees, listingNameById, agentNameById } =
+    await runWithPrimaryReads(() => readPage(parts));
+  const people = uniqueBy((attendee: Attendee) => attendee.id)(rawAttendees);
+  const attendeeById = byId(await decryptAttendees(people, privateKey, false));
+  return { agentNameById, attendeeById, listingNameById };
 };
 
 /** Handle GET /admin/deliveries. The date scope is the module header's agent
@@ -208,20 +180,26 @@ const handleDeliveriesGet = deliveryPage(async (session, request) => {
   const baseDate = selected
     ? parseDateStringOrThrow(selected, "the deliveries date filter")
     : today;
-  const tomorrow = addDays(baseDate, 1);
-  const legs = await getAgentRunSheet(agentIds, [baseDate, tomorrow]);
+  const runDates = [baseDate, addDays(baseDate, 1)];
+  const { legs, dates } = await readPage({
+    dates: staff ? agentRunSheetDatesPart(agentIds) : knownPart(null),
+    legs: agentRunSheetPart(agentIds, runDates),
+  });
 
   const privateKey = await requireRequestPrivateKey();
-  const lookups = await loadLegLookups(legs, privateKey);
-  const groups = buildGroups(legs, baseDate, tomorrow, lookups);
+  const lookups = legs.length ? await loadLegLookups(legs, privateKey) : null;
+  const groups: DeliveryDayGroup[] = runDates.map((date) => ({
+    bookings: lookups ? bookingsForDate(legs, date, lookups) : [],
+    date,
+  }));
   const days = await renderRunSheetDays(groups, {
     bodyTemplate: settingsRead.logisticsRunSheetBody,
     headingTemplate: settingsRead.logisticsRunSheetHeading,
     phonePrefix: settingsRead.phonePrefix,
     today,
   });
-  const dateNav = staff
-    ? await buildDateNav(agentIds, today, selected, viewMonth)
+  const dateNav = dates
+    ? { availableDates: selectableDates(dates), selected, today, viewMonth }
     : null;
   return agentDeliveriesPage(
     days,

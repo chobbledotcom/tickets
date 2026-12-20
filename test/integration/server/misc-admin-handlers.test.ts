@@ -1,18 +1,22 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { attendeeQuestionDataPart } from "#db/questions/attendee-answers/reads.ts";
 import type { ActionHandlerConfig } from "#routes/admin/actions.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { seedQuestion } from "#test-utils/db-helpers/question-seeds.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import {
   mockFormRequest,
   mockMultipartRequest,
   mockRequest,
 } from "#test-utils/request.ts";
 import { testCookie, testCsrfToken } from "#test-utils/session.ts";
+import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
 
 describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
   describe("routes/admin/utils.ts (helper factories)", () => {
@@ -274,30 +278,18 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
       expect(body).toBe("name,email\nJohn,john@test.com");
     });
 
-    it("loadAttendeeQuestionData returns undefined for empty attendeeIds", async () => {
-      const { loadAttendeeQuestionData } = await import(
-        "#db/questions/attendee-answers/reads.ts"
-      );
+    const readQuestions = (listingIds: number[], attendeeIds: number[]) =>
+      readTestPart(attendeeQuestionDataPart(listingIds, attendeeIds));
 
-      expect(await loadAttendeeQuestionData([1, 2], [])).toBe(undefined);
+    it("needs no question lookup without both listings and attendees", async () => {
+      const calls = await countDatabaseCalls(0, async () => {
+        expect(await readQuestions([1, 2], [])).toBe(undefined);
+        expect(await readQuestions([], [1, 2])).toBe(undefined);
+      });
+      expect(calls).toBe(0);
     });
 
-    it("loadAttendeeQuestionData returns undefined for empty listingIds", async () => {
-      const { loadAttendeeQuestionData } = await import(
-        "#db/questions/attendee-answers/reads.ts"
-      );
-
-      expect(await loadAttendeeQuestionData([], [1, 2])).toBe(undefined);
-    });
-
-    it("loadAttendeeQuestionData returns undefined when no questions exist", async () => {
-      const { loadAttendeeQuestionData } = await import(
-        "#db/questions/attendee-answers/reads.ts"
-      );
-      const { createTestAttendeeDirect } = await import(
-        "#test-utils/db-helpers/attendees.ts"
-      );
-
+    it("omits questions when no questions exist", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       const { attendee } = await createTestAttendeeDirect(
         listing.id,
@@ -305,21 +297,11 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
         "test@test.com",
       );
 
-      const result = await loadAttendeeQuestionData(
-        [listing.id],
-        [attendee.id],
-      );
+      const result = await readQuestions([listing.id], [attendee.id]);
       expect(result).toBe(undefined);
     });
 
-    it("loadAttendeeQuestionData returns question data when questions exist", async () => {
-      const { loadAttendeeQuestionData } = await import(
-        "#db/questions/attendee-answers/reads.ts"
-      );
-      const { createTestAttendeeDirect } = await import(
-        "#test-utils/db-helpers/attendees.ts"
-      );
-
+    it("returns the questions assigned to the listing", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       const { question } = await seedQuestion({
         answers: ["Veg"],
@@ -332,10 +314,7 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
         "has-question@test.com",
       );
 
-      const result = await loadAttendeeQuestionData(
-        [listing.id],
-        [attendee.id],
-      );
+      const result = await readQuestions([listing.id], [attendee.id]);
       expect(result?.questions.map(({ id }) => id)).toEqual([question.id]);
       expect(result?.attendeeAnswerMap).toEqual(new Map());
     });

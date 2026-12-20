@@ -167,7 +167,7 @@ src/shared/listing-edge.ts::listingInputToEdge.listingType~1lqe3go ??→||  audi
 
 # db/listings/attendees.ts — fallbacks whose left side can never be a
 # falsy-but-present value that differs from the fallback itself.
-src/shared/db/listings/attendees.ts::listingAttendeeFilter.kindScope~0taxexu  ?? → || audited:1nsm91p # kindScope is one of two non-empty words or undefined, so it is never falsy-but-present
+src/shared/db/listings/attendees.ts::listingAttendeeFilter.kindScope~0taxexu  ?? → || audited:08yvh47 # Each kindScope is a non-empty word or undefined. Only undefined takes the default.
 
 # db/client.ts — fallbacks whose left side can never be a falsy-but-present
 # value, and a label no code ever reads.

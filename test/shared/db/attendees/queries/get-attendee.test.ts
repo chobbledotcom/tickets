@@ -3,9 +3,9 @@ import { it } from "@std/testing/bdd";
 import { getAttendeePiiBlobsForListings } from "#db/attendees/pii.ts";
 import {
   attendeeLinksPart,
+  attendeesByIdsPart,
   getAttendeeBookingRowsRaw,
   getAttendeeOrNull,
-  getAttendeesByIds,
   getFirstBooking,
   hasPaidLine,
 } from "#db/attendees/queries.ts";
@@ -45,15 +45,15 @@ describeWithEnv("db > attendees > getAttendeeOrNull", { db: true }, () => {
 });
 
 describeWithEnv("db > attendees > raw lookups", { db: true }, () => {
-  it("getAttendeesByIds returns nothing for no ids and rows for one", async () => {
+  it("returns no rows for no ids and the requested row for one id", async () => {
     const listing = await createTestListing();
     const attendeeId = await bookTestAttendeeId(
       [{ listingId: listing.id, quantity: 1 }],
       "By Ids",
     );
 
-    expect(await getAttendeesByIds([])).toEqual([]);
-    const rows = await getAttendeesByIds([attendeeId]);
+    expect(await readTestPart(attendeesByIdsPart([]))).toEqual([]);
+    const rows = await readTestPart(attendeesByIdsPart([attendeeId]));
     expect(rows.length).toBe(1);
     expect(rows[0]!.id).toBe(attendeeId);
   });

@@ -9,8 +9,8 @@ import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import {
   dailyAttendeeDatesPart,
+  dailyAttendeesPart,
   getAttendeesByListingIds,
-  getDailyListingAttendeesByDate,
   getListingWithAttendeeRaw,
   getListingWithAttendeesRaw,
   getRosterAttendeesByListingIds,
@@ -179,7 +179,7 @@ describeWithEnv(
         sql`UPDATE listing_attendees SET quantity = 0 WHERE attendee_id = ${emptied.id}`,
       );
 
-      const onTheDay = await getDailyListingAttendeesByDate("2026-07-04");
+      const onTheDay = await readTestPart(dailyAttendeesPart("2026-07-04"));
       expect(onTheDay.map((a) => a.id)).toEqual([booked.id]);
     });
 

@@ -11,6 +11,7 @@ import type { TicketPair } from "#booking/ticket-moves.ts";
 import { attendeeListingRows } from "#db/attendees/booking-rows.ts";
 import { bookingSlotKey } from "#db/attendees/booking-slot.ts";
 import { queryAll } from "#db/client.ts";
+import { knownPart, projectPageRows } from "#db/fill-together.ts";
 import { executeChangedRow } from "#db/guarded-writes.ts";
 import {
   type AssignmentRow,
@@ -21,11 +22,13 @@ import { columnFrom } from "#db/query.ts";
 import { among, equal, greaterThan, valued } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import {
+  type RowsStatement,
   type SqlStatement,
   sql,
   sqlCommas,
   sqlList,
   sqlName,
+  typedSql,
 } from "#db/sql.ts";
 import { update } from "#db/write.ts";
 import { compact, flatMap, uniqueBy } from "#fp";
@@ -134,29 +137,27 @@ const collapseDuplicateLegs = (legs: AgentRunLeg[]): AgentRunLeg[] =>
  * hire collected the next day, and so on. (Availability is unaffected: a hire
  * still occupies the listing for its whole `[start_at, end_at)` span.)
  */
-export const getAgentRunSheet = async (
-  agentIds: number[],
-  dates: string[],
-): Promise<AgentRunLeg[]> => {
-  if (agentIds.length === 0 || dates.length === 0) return [];
-  const rows = await queryAll<RunSheetRow>(
+export const agentRunSheetPart = (agentIds: number[], dates: string[]) => {
+  if (agentIds.length === 0 || dates.length === 0)
+    return knownPart<AgentRunLeg[]>([]);
+  const statement = typedSql<RowsStatement<RunSheetRow>>(
     sql`SELECT attendee_id, listing_id, start_agent_id, end_agent_id,
             start_time, end_time, start_done, end_done,
             DATE(start_at) AS start_date, DATE(end_at, '-1 day') AS end_date
      FROM listing_attendees AS ${sqlName(SOURCE)}
       WHERE ${runSheetLegWhere(agentIds, dates)}`,
   );
-  const agentSet = new Set(agentIds);
-  const dateSet = new Set(dates);
-  // Each booking row can yield a drop-off leg, a collection leg, or both.
-  return collapseDuplicateLegs(
-    flatMap((row: RunSheetRow) =>
+  return projectPageRows(statement, (rows) => {
+    const agentSet = new Set(agentIds);
+    const dateSet = new Set(dates);
+    const legs = flatMap((row: RunSheetRow) =>
       compact([
         buildLeg(row, "start", agentSet, dateSet),
         buildLeg(row, "end", agentSet, dateSet),
       ]),
-    )(rows),
-  );
+    )(rows);
+    return collapseDuplicateLegs(legs);
+  });
 };
 
 const bookingRefKey = (booking: TicketPair): string =>
@@ -253,16 +254,14 @@ export const getAgentRunSheetBookings = async (
 /**
  * The distinct calendar dates on which the given logistics agents have a
  * run-sheet leg: drop-off dates (`start_at`) and collection dates
- * (`end_at - 1 day`, see {@link getAgentRunSheet}). These
+ * (`end_at - 1 day`, see {@link agentRunSheetPart}). These
  * are the days a staff member can open on the run sheet's date picker. Empty
  * input yields no query.
  */
-export const getAgentRunSheetDates = async (
-  agentIds: number[],
-): Promise<string[]> => {
-  if (agentIds.length === 0) return [];
+export const agentRunSheetDatesPart = (agentIds: number[]) => {
+  if (agentIds.length === 0) return knownPart<string[]>([]);
   const agents = sqlList(agentIds);
-  const rows = await queryAll<{ date: string }>(
+  const statement = typedSql<RowsStatement<{ date: string }>>(
     // quantity > 0 mirrors the run-sheet query: a no-quantity sentinel line is
     // never an operational delivery, so it must not offer a date to open.
     sql`SELECT DATE(start_at) AS date FROM listing_attendees
@@ -273,7 +272,9 @@ export const getAgentRunSheetDates = async (
         WHERE end_agent_id IN (${agents})
           AND end_at IS NOT NULL AND quantity > 0`,
   );
-  return rows.map((row) => row.date).toSorted((a, b) => a.localeCompare(b));
+  return projectPageRows(statement, (rows) =>
+    rows.map((row) => row.date).toSorted((a, b) => a.localeCompare(b)),
+  );
 };
 
 /**

@@ -1,0 +1,105 @@
+import { expect } from "@std/expect";
+import { it } from "@std/testing/bdd";
+import { FakeTime } from "@std/testing/time";
+import {
+  addQuestion,
+  FAIR_DATES,
+  linesOnDates,
+} from "#test/blackbox/bookings/discos.ts";
+import { createApp, inProcess } from "#test/blackbox/driver.ts";
+import {
+  addBooking,
+  addedThrough,
+  addListing,
+  createdId,
+  openShop,
+} from "#test/blackbox/seed.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { assignOwnerAgents } from "#test-utils/deliveries.ts";
+import { createTestAgentSession } from "#test-utils/session.ts";
+import { checkAdminPage } from "./shop.ts";
+
+const [today, later] = FAIR_DATES;
+
+const deliveryShop = async () => {
+  const { api, app } = await openShop();
+  const name = "West van";
+  const van = await addedThrough(app, "/admin/logistics", () =>
+    app.submit("/admin/logistics", { name }),
+  );
+  const hire = await addListing(api, {
+    listing_type: "daily",
+    max_attendees: 6,
+    name: "Stage hire",
+    uses_logistics: true,
+  });
+  const note = await addQuestion(app, "Access?", "booking", hire);
+  const deliver = async (date: string, buyer: string) => {
+    const id = await createdId(api, "/api/admin/attendees", "attendee", {
+      answers: [{ freeText: `Gate for ${buyer}`, questionId: note }],
+      lines: linesOnDates(hire, [date]),
+      name: buyer,
+    });
+    const saved = await app.submit(`/admin/attendees/${id}/logistics`, {
+      logisticsEnd: String(van),
+      logisticsEndTime: "16:30",
+    });
+    expect(saved.status).toBe(302);
+  };
+  await deliver(today, "Sam Reed");
+  await deliver(later, "Pat Lane");
+  return { api, check: checkAdminPage(app), van };
+};
+
+describeWithEnv("daily operations reads", { db: true, triggers: true }, () => {
+  it("shows fixed and daily bookings together and limits answers to the selected day and agent", async () => {
+    using _clock = new FakeTime(`${today}T12:00:00Z`);
+    const { api, check, van } = await deliveryShop();
+    const show = await addListing(api, {
+      date: `${today}T18:00:00Z`,
+      max_attendees: 10,
+      name: "Evening show",
+    });
+    await addBooking(api, show, { name: "Kim Hill" });
+    const day = `/admin/calendar?date=${today}`;
+    const all = await check(
+      day,
+      5,
+      "Kim Hill",
+      "Gate for Sam Reed",
+      "West van",
+    );
+    expect(all).not.toContain("Pat Lane");
+    const filtered = await check(`${day}&agent=${van}`, 6, "Gate for Sam Reed");
+    expect(filtered).not.toContain("Kim Hill");
+  });
+
+  it("keeps drivers on their own dates and offers the date picker only to staff", async () => {
+    using _clock = new FakeTime(`${today}T12:00:00Z`);
+    const { check, van } = await deliveryShop();
+    await assignOwnerAgents([van]);
+    const future = `/admin/deliveries?date=${later}`;
+    const picker = "Select a delivery date";
+    const selected = await check(
+      future,
+      4,
+      picker,
+      "Pat Lane",
+      "Stage hire",
+      "West van",
+      "16:30",
+    );
+    expect(selected).not.toContain("Sam Reed");
+    await check(
+      "/admin/deliveries?date=2027-01-06",
+      3,
+      picker,
+      "No deliveries scheduled",
+    );
+    const { cookie } = await createTestAgentSession({ agentIds: [van] });
+    const driver = checkAdminPage(createApp(inProcess, cookie));
+    const pinned = await driver(future, 4, "Sam Reed", "Collection");
+    expect(pinned).not.toContain("Pat Lane");
+    expect(pinned).not.toContain(picker);
+  });
+});
