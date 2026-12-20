@@ -15,6 +15,7 @@ import {
   addListing,
   type Shop,
 } from "#test/blackbox/seed.ts";
+import { followed } from "#test/blackbox/settings.ts";
 import {
   addThroughForm,
   seedAnswer,
@@ -85,7 +86,7 @@ export const SUBJECTS: Record<string, (shop: Shop) => Promise<Pages>> = {
       { body: "Body", subject: "Hello" },
       "/admin/emails/templates",
     );
-    const page = await app.get(saved.location!);
+    const page = await followed(app, saved);
     const id = page.html.match(/templates\/(\d+)\/delete/)?.[1];
     return {
       delete: `/admin/emails/templates/${id}/delete`,

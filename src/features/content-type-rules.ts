@@ -5,7 +5,10 @@
 /** The request Content-Type header in lower case. Header values are not case
  *  sensitive, so every caller compares the same form. */
 export const lowerContentType = (request: Request): string =>
-  (request.headers.get("content-type") ?? "").toLowerCase();
+  (request.headers.get("content-type") ?? "")
+    .split(";", 1)[0]
+    ?.trim()
+    .toLowerCase() ?? "";
 
 /** Webhook paths that accept JSON. */
 const isWebhookPath = (path: string): boolean =>
@@ -43,12 +46,12 @@ export const isValidContentType = (request: Request, path: string): boolean => {
   const contentType = lowerContentType(request);
 
   if (isWebhookPath(path) || isJsonApiPath(path)) {
-    return contentType.startsWith("application/json");
+    return contentType === "application/json";
   }
 
   return (
-    contentType.startsWith("application/x-www-form-urlencoded") ||
-    contentType.startsWith("multipart/form-data")
+    contentType === "application/x-www-form-urlencoded" ||
+    contentType === "multipart/form-data"
   );
 };
 
@@ -63,7 +66,5 @@ const BUFFERED_POST_CONTENT_TYPES = [
 export const shouldBufferRequestBody = (request: Request): boolean => {
   if (request.method !== "POST") return false;
   const contentType = lowerContentType(request);
-  return BUFFERED_POST_CONTENT_TYPES.some((type) =>
-    contentType.startsWith(type),
-  );
+  return BUFFERED_POST_CONTENT_TYPES.some((type) => contentType === type);
 };

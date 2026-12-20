@@ -84,11 +84,11 @@ const BAD_CHANGES: readonly (readonly [
   number,
   string,
 ])[] = [
-  [{ revision: 1, sku: "  " }, 400, "sku cannot be empty"],
-  [{ listing_id: null, revision: 1 }, 400, LISTING_FIELD_ERROR],
-  [{ quantity: 1_000_001, revision: 1 }, 400, "quantity has an invalid value"],
-  [{ name: "Late", revision: 0 }, 400, NO_REVISION],
-  [{ name: "Late", revision: 1.5 }, 400, NO_REVISION],
+  [{ revision: 1, sku: "  " }, 422, "sku cannot be empty"],
+  [{ listing_id: null, revision: 1 }, 422, LISTING_FIELD_ERROR],
+  [{ quantity: 1_000_001, revision: 1 }, 422, "quantity has an invalid value"],
+  [{ name: "Late", revision: 0 }, 422, NO_REVISION],
+  [{ name: "Late", revision: 1.5 }, 422, NO_REVISION],
   [{ name: "Late" }, 409, STALE],
   [{ name: "Late", revision: 2 }, 409, STALE],
 ];
@@ -169,12 +169,12 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
       expect(await listedItems(room.api)).toEqual([tent]);
     });
 
-    it("answers 400 for a field that is missing or out of range", async () => {
+    it("answers 422 for a field that is missing or out of range", async () => {
       const room = await stockRoom();
       const answers = await answersOf(BAD_ADDS, ([body]) =>
         room.api.post(PATH, itemBody(room, body)),
       );
-      expect(answers).toEqual(BAD_ADDS.map(([, message]) => [400, message]));
+      expect(answers).toEqual(BAD_ADDS.map(([, message]) => [422, message]));
       expect(await listedItems(room.api)).toEqual([]);
     });
 
@@ -224,7 +224,7 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
       );
       expect(await room.api.statusOf("GET", `${PATH}/${tent.id}`)).toBe(404);
       const bad = await changeItem(room.api, tent.id, { revision: 0 });
-      expect(refusalOf(bad)).toEqual([400, NO_REVISION]);
+      expect(refusalOf(bad)).toEqual([422, NO_REVISION]);
       const saved = savedItem(
         await changeItem(room.api, tent.id, {
           name: "New tent name",
@@ -433,7 +433,7 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
       const right = await room.api.statusOf("DELETE", path, {
         confirm_identifier: "Tent one",
       });
-      expect([wrong, kept, right]).toEqual([400, 1, 200]);
+      expect([wrong, kept, right]).toEqual([422, 1, 200]);
       expect((await addItem(room.api, itemBody(room))).sku).toBe("TENT-01");
     });
 
@@ -471,7 +471,7 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
       const free = await room.api.del(listing, body);
       expect([refusalOf(held), free.status]).toEqual([
         [
-          400,
+          409,
           "This listing still needs stock. Detach all stock items and pools first.",
         ],
         200,

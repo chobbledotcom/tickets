@@ -8,7 +8,7 @@ import { deleteUser, getUserByUsername } from "#db/users.ts";
 import {
   expectHtml,
   expectIncludesAll,
-  expectRedirect,
+  expectSeeOther,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -47,7 +47,7 @@ describeWithEnv("server (agent user management)", { db: true }, () => {
     const van = await enableLogisticsWithVan();
 
     const { response } = await inviteAgent("driverbob", String(van.id));
-    expect(response.status).toBe(302);
+    expect(response.status).toBe(303);
 
     const user = await getUserByUsername("driverbob");
     expect(await userAgents.getIds(user!.id)).toEqual([van.id]);
@@ -57,7 +57,7 @@ describeWithEnv("server (agent user management)", { db: true }, () => {
     await enableLogisticsWithVan();
 
     const { response } = await inviteAgent("driverjoe", "99999");
-    expect(response.status).toBe(302);
+    expect(response.status).toBe(303);
 
     const user = await getUserByUsername("driverjoe");
     expect(await userAgents.getIds(user!.id)).toEqual([]);
@@ -118,7 +118,8 @@ describeWithEnv("server (agent user management)", { db: true }, () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
 
     const response = await adminGet(`/admin/users/${userId}/agents`);
-    expectRedirect(response, "/read-only");
+    expect(response.status).toBe(503);
+    expect(response.headers.get("location")).toBeNull();
   });
 
   it("the edit-agents page renders the agent's checkboxes", async () => {
@@ -140,7 +141,7 @@ describeWithEnv("server (agent user management)", { db: true }, () => {
     const { response } = await adminFormPost(`/admin/users/${userId}/agents`, {
       agentIds: String(van.id),
     });
-    expectRedirect(response, "/admin/users");
+    expectSeeOther(response, "/admin/users");
     expect(await userAgents.getIds(userId)).toEqual([van.id]);
   });
 
@@ -168,7 +169,7 @@ describeWithEnv("server (agent user management)", { db: true }, () => {
     const { response } = await adminFormPost("/admin/users/1/agents", {
       agentIds: "1",
     });
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
   });
 
   it("deleting an agent user removes their links but keeps the agents", async () => {

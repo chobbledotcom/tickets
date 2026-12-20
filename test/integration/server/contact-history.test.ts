@@ -3,6 +3,10 @@ import { describe, it } from "@std/testing/bdd";
 import { base64ToBase64Url } from "#crypto/utils.ts";
 import { getContactRecord, hashEmail } from "#db/contact-preferences.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
+import {
+  expectFormError,
+  expectRefusalHeaders,
+} from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectHtml, expectStatus } from "#test-utils/assertions.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
@@ -70,6 +74,40 @@ describeWithEnv("server (/admin/history/:hmac)", { db: true }, () => {
       expect(record.visits).toBe(13);
       expect(record.adminNotes).toBe("Updated **note**");
       expect(record.lastSubject).toBe("Subject");
+    });
+
+    it("rejects a missing CSRF token before it checks or shows the note", async () => {
+      const hash = await hashEmail("forbidden@example.com");
+      const { response } = await adminFormPost(
+        `/admin/history/${base64ToBase64Url(hash)}`,
+        {
+          adminNotes: `Private draft ${"x".repeat(MAX_TEXTAREA_LENGTH)}`,
+          csrfToken: "",
+        },
+      );
+      expectRefusalHeaders(response, 403);
+      const html = await response.text();
+      expect(html).not.toContain("Private draft");
+      expect(html).not.toContain("Notes must be");
+    });
+
+    it("keeps a long private note in the editor without a partial save", async () => {
+      const hash = await hashEmail("draft@example.com");
+      const path = `/admin/history/${base64ToBase64Url(hash)}`;
+      const pk = await getTestPrivateKey();
+      const before = await getContactRecord(hash, pk);
+      const adminNotes = "x".repeat(MAX_TEXTAREA_LENGTH + 1);
+      const { response } = await adminFormPost(path, {
+        adminNotes,
+        visits: "17",
+      });
+      const html = await expectFormError(
+        response,
+        `Notes must be ${MAX_TEXTAREA_LENGTH} characters or fewer`,
+      );
+      expect(html).toContain(adminNotes);
+      expect(html).toContain('value="17"');
+      expect(await getContactRecord(hash, pk)).toEqual(before);
     });
 
     it("coerces blank/negative counters to zero", async () => {

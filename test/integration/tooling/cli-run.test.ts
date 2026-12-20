@@ -45,6 +45,9 @@ describe("CLI run", () => {
       { expected: 4, kind: "not_allowed", status: 401 },
       { expected: 4, kind: "not_allowed", status: 403 },
       { expected: 5, kind: "not_found", status: 404 },
+      { expected: 3, kind: "validation", status: 409 },
+      { expected: 3, kind: "validation", status: 415 },
+      { expected: 3, kind: "validation", status: 422 },
       { expected: 6, kind: "server", status: 500 },
     ];
     for (const { expected, kind, status } of cases) {

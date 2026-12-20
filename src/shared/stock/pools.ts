@@ -16,15 +16,15 @@ export const StockPoolRowSchema = v.object({
 export type StockPoolRow = v.InferOutput<typeof StockPoolRowSchema>;
 
 export const STOCK_POOL_FAILURE_STATUS = {
-  name_mismatch: 400,
-  name_taken: 400,
+  name_mismatch: 422,
+  name_taken: 409,
   notFound: 404,
   pool_in_use: 409,
 } as const;
 
 export const STOCK_POOL_LISTING_FAILURE_STATUS = {
   listing_already_attached: 409,
-  listing_missing: 400,
+  listing_missing: 422,
   notFound: 404,
 } as const;
 export type StockPoolListingFailure =

@@ -125,7 +125,7 @@ describeWithEnv(
         { noqty0: "1", qty0: "0" },
         path,
       );
-      expect(saved.status).toBe(302);
+      expect(saved.status).toBe(303);
       await addGlowPack(shop, [shop.discoA]);
 
       const page = await filteredBrowserText(shop, shop.discoA);

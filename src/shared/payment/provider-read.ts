@@ -9,6 +9,11 @@
  * Every payment adapter uses this vocabulary at its provider boundary.
  */
 
+import { namedError } from "#shared/named-error.ts";
+
+/** The callback must wait until the provider can confirm the payment. */
+export class PaymentReadError extends namedError("PaymentReadError") {}
+
 /** Why the provider did not answer at all. Retrying can help. */
 export type ProviderUnavailableReason =
   | "network_error"

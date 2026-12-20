@@ -161,6 +161,13 @@ export const handlePublicContact: ResponseHandler<[request: Request]> = () =>
   requirePublicSite(renderContactPage);
 
 const CONTACT_PATH = "/contact";
+const CONTACT_ERROR_STATUS = { failed: 502, refused: 422, unavailable: 503 };
+
+const contactError = (
+  message: string,
+  reason: keyof typeof CONTACT_ERROR_STATUS,
+): Response =>
+  errorRedirect(CONTACT_PATH, message, undefined, CONTACT_ERROR_STATUS[reason]);
 
 /** Validate, run Botpoison verification, and deliver to the owner. */
 const contactSubmitRoute = createFormRoute({
@@ -168,18 +175,21 @@ const contactSubmitRoute = createFormRoute({
   form: getContactForm,
   onValid: async ({ form, values: { email, message } }) => {
     if (isBotpoisonEnabled()) {
-      const verified = await verifyBotpoisonSolution(
+      const verdict = await verifyBotpoisonSolution(
         form.getString(BOTPOISON_FIELD),
       );
-      if (!verified) {
-        return errorRedirect(CONTACT_PATH, t("public.verification_failed"));
+      if (verdict !== "verified") {
+        return contactError(t("public.verification_failed"), verdict);
       }
     }
 
-    const sent = await sendContactMessage(email, message);
-    if (!sent) return errorRedirect(CONTACT_PATH, MESSAGE_SEND_FAILED);
+    const delivery = await sendContactMessage(email, message);
+    if (delivery !== "sent") {
+      return contactError(MESSAGE_SEND_FAILED, delivery);
+    }
     return redirect(CONTACT_PATH, t("public.message_sent"), true);
   },
+  restoreDraft: true,
 });
 
 /** Handle POST /contact - contact form submission. 404 when the form is not

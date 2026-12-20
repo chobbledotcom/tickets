@@ -19,6 +19,7 @@ import {
   formToken,
   idFromRedirect,
   redirectOf,
+  refusedPage,
 } from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -36,7 +37,7 @@ describeWithEnv("blackbox > admin attribute options", { db: true }, () => {
     const detailUrl = `${ADMIN_ATTRIBUTES}/${attrId}`;
     const csrfToken = await formToken(app);
 
-    // Add options via HTML form; blank text flashes error on detail page; missing attribute 404s.
+    // Blank text shows an error on the detail page. An absent attribute gives 404.
     for (const text of ["Easy", "Hard", "Expert"]) {
       const addSent = await app.submit(
         detailUrl,
@@ -53,10 +54,7 @@ describeWithEnv("blackbox > admin attribute options", { db: true }, () => {
       { text: "" },
       `${detailUrl}/options`,
     );
-    expect(redirectOf(blankOpt)).toContain(`${detailUrl}?`);
-    expect((await followed(app, blankOpt)).html).toContain(
-      "Option text is required",
-    );
+    expect(refusedPage(blankOpt).html).toContain("Option text is required");
     expect(
       (
         await app.postRaw(`${ADMIN_ATTRIBUTES}/999999/options`, {
@@ -106,8 +104,7 @@ describeWithEnv("blackbox > admin attribute options", { db: true }, () => {
     ]);
 
     const blankEdit = await app.submit(easyEditUrl, { text: "" });
-    expect(redirectOf(blankEdit)).toContain(`${easyEditUrl}?`);
-    const afterBlankEdit = await followed(app, blankEdit);
+    const afterBlankEdit = refusedPage(blankEdit);
     expect(afterBlankEdit.html).toContain("Option text is required");
     expect(afterBlankEdit.html).toContain('value="Easy"');
     expect(

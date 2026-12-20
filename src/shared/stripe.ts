@@ -8,7 +8,7 @@ import {
   withExactRefundMoney,
 } from "#payment/provider-failures.ts";
 import { providerLineCopy } from "#payment/provider-line-copy.ts";
-import type { ProviderRead } from "#payment/provider-read.ts";
+import { PaymentReadError, type ProviderRead } from "#payment/provider-read.ts";
 import {
   judgedBy,
   providerResourceReader,
@@ -25,7 +25,6 @@ import type { AuthorizedRefundRequest } from "#payment/refund-provider-authoriza
 import { priceCheckout } from "#shared/checkout-pricing.ts";
 import { CHECKOUT_WINDOW_MINUTES } from "#shared/limits.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
-import { formattedError } from "#shared/named-error.ts";
 import { nowSeconds } from "#shared/now.ts";
 import type { CheckoutIntent, SetupWebhookEndpoint } from "#shared/payments.ts";
 import { buildProviderLineItems } from "#shared/provider-line-items.ts";
@@ -330,11 +329,6 @@ const refundCharge = (
     unconfigured: REFUND_NOT_SENT,
   });
 
-class StripeCheckoutReadError extends formattedError(
-  "StripeCheckoutReadError",
-  (reason: string) => `Stripe checkout could not be read (${reason})`,
-) {}
-
 /** A checkout Stripe says is gone is a genuine absence. Anything else stops
  *  the read loudly, after one logged line naming what Stripe answered. */
 const checkoutReadFailure = (error: unknown): StripeCheckoutSession | null => {
@@ -344,10 +338,11 @@ const checkoutReadFailure = (error: unknown): StripeCheckoutSession | null => {
     code: ErrorCode.STRIPE_SESSION,
     detail: sanitizeStripeError(error),
   });
-  throw new StripeCheckoutReadError(
-    failure === undefined
-      ? "unexpected_failure"
-      : `${failure.read.status}:${failure.read.reason}`,
+  if (failure === undefined) {
+    throw new Error("Stripe checkout could not be read (unexpected_failure)");
+  }
+  throw new PaymentReadError(
+    `Stripe checkout could not be read (${failure.read.status}:${failure.read.reason})`,
   );
 };
 

@@ -122,7 +122,7 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
         defaultMinimumDaysBefore: "3",
         defaultWebhookUrl: "https://example.com/hook",
       });
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       expect(response.headers.get("location")).toMatch(
         /^\/admin\/listing-defaults\?flash=/,
       );
@@ -149,7 +149,7 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
       await expectFormValueRefused(
         {
           fields: { defaultWebhookUrl: "not-a-url" },
-          flash: "https",
+          message: "https",
           path: "/admin/listing-defaults",
           stored: () => settings.listingDefaults,
         },
@@ -413,7 +413,7 @@ describeWithEnv("server (admin listing defaults)", { db: true }, () => {
       expect([
         saved.status,
         (await getStoredListingWithCount(listing.id))!.useDefaults,
-      ]).toEqual([302, true]);
+      ]).toEqual([303, true]);
     });
   });
 });

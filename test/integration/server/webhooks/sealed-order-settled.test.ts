@@ -274,7 +274,7 @@ const INTERRUPTED: [string, Interruption][] = [
     "a malformed charge whose money records failed keeps the whole order until a later callback finishes them",
     {
       first: (malformed) => withRefundLedgerFault(malformed),
-      status: 503,
+      status: 500,
     },
   ],
 ];

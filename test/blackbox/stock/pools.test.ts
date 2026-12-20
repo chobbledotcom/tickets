@@ -17,7 +17,12 @@ import {
   recordFacts,
   recordForms,
 } from "#test/blackbox/record-pages.ts";
-import { followed, READ_ONLY_ENV } from "#test/blackbox/settings.ts";
+import {
+  followed,
+  READ_ONLY_ENV,
+  redirectOf,
+  refusedPage,
+} from "#test/blackbox/settings.ts";
 import { placeHold } from "#test/blackbox/stock/holds.ts";
 import {
   addBulkItem,
@@ -101,13 +106,13 @@ describeWithEnv("stock pools", { db: true }, () => {
     );
     for (const confirmation of ["Bell Tents", ` ${name} `]) {
       const wrong = await remove(app, pool!.id, confirmation);
-      expect(errorOn(await followed(app, wrong))).toBe(
+      expect(errorOn(refusedPage(wrong))).toBe(
         t("stock.pool.error.name_mismatch"),
       );
     }
     expect(await listedPools(api)).toEqual([{ id: pool!.id, name }]);
     const deleted = await remove(app, pool!.id, name);
-    expect(deleted.location).toContain(`${POOLS_LIST}?flash=`);
+    expect(redirectOf(deleted)).toContain(`${POOLS_LIST}?flash=`);
     expect(await listedPools(api)).toEqual([]);
   });
 
@@ -117,25 +122,26 @@ describeWithEnv("stock pools", { db: true }, () => {
     const second = await addPool(api, "Speakers");
     const error = t("stock.pool.error.name_taken");
     const duplicate = { name: "  cAbLes  " };
-    expectApiError(await api.post(POOLS_PATH, duplicate), 400, error);
+    expectApiError(await api.post(POOLS_PATH, duplicate), 409, error);
     expectApiError(
       await api.put(`${POOLS_PATH}/${second.id}`, duplicate),
-      400,
+      409,
       error,
     );
     const bad = await add(app, duplicate);
-    expect(errorOn(await followed(app, bad))).toBe(error);
+    expect(errorOn(refusedPage(bad, 409))).toBe(error);
     await expectRefusedForm(
       app,
       `${POOLS_LIST}/${second.id}/edit`,
       { name: "CABLES" },
       error,
+      { status: 409 },
     );
     expect(await api.get(POOLS_PATH)).toEqual({
       body: { "stock-pools": [first, second] },
       status: 200,
     });
-    expect((await api.post(POOLS_PATH, { name: "   " })).status).toBe(400);
+    expect((await api.post(POOLS_PATH, { name: "   " })).status).toBe(422);
   });
 
   it("keeps identities and totals separate, without opening unrelated item data", async () => {
@@ -221,7 +227,7 @@ describeWithEnv("stock pools", { db: true }, () => {
     const sent = await app.submitPage(stale, path, {
       confirmIdentifier: pool.name,
     });
-    expect(errorOn(await followed(app, sent))).toBe(error);
+    expect(errorOn(refusedPage(sent, 409))).toBe(error);
     const answer = await api.del(`${POOLS_PATH}/${pool.id}`, {
       confirm_identifier: pool.name,
     });
@@ -239,7 +245,7 @@ describeWithEnv("stock pools", { db: true }, () => {
     for (const confirm_identifier of ["lighting", " Lighting "]) {
       expectApiError(
         await api.del(path, { confirm_identifier }),
-        400,
+        422,
         mismatch,
       );
     }
@@ -258,7 +264,7 @@ describeWithEnv("stock pools", { db: true }, () => {
     );
     expectApiError(
       await api.del(path, { confirm_identifier: pool.name }),
-      400,
+      422,
       mismatch,
     );
     expect(await api.get(path)).toEqual({
@@ -290,7 +296,7 @@ describeWithEnv("stock pools", { db: true }, () => {
     );
     expect(created).toEqual([
       [201, null],
-      [400, t("stock.pool.error.name_taken")],
+      [409, t("stock.pool.error.name_taken")],
     ]);
     const [pool] = await listedPools(api);
     const drop = () =>

@@ -68,7 +68,7 @@ const errorOf = (body: string): unknown => {
     : parsed;
 };
 
-/** The bodies and content types one write route must refuse with 400. A null
+/** The bodies and content types one write route must refuse. A null
  *  content type sends the body without one, as a broken caller does. */
 /* jscpd:ignore-start -- static data, not code */
 const BAD_BODY_CASES: readonly {
@@ -82,6 +82,7 @@ const BAD_BODY_CASES: readonly {
   { body: "1", contentType: "application/json", name: "a number" },
   { body: "{}", contentType: null, name: "no content type" },
   { body: "{}", contentType: "text/plain", name: "text/plain" },
+  { body: "{}", contentType: "application/jsonp", name: "lookalike type" },
 ];
 /* jscpd:ignore-end */
 
@@ -98,7 +99,7 @@ const collectFailures = async <Item>(
 };
 
 /** Why one write route failed to refuse each bad body, or nothing when every
- *  case was refused with 400. */
+ *  case returned the status for its media type and body. */
 const badBodyFailures = async (
   app: App,
   key: string,
@@ -116,7 +117,8 @@ const badBodyFailures = async (
         body,
         contentType,
       );
-      return answer.status === 400
+      const status = contentType === "application/json" ? 400 : 415;
+      return answer.status === status
         ? null
         : `${route.method} ${path} with ${name} answered ${answer.status}`;
     },

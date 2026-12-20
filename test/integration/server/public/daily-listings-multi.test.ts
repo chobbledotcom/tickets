@@ -1,5 +1,4 @@
 import { assert } from "@std/assert";
-import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { addDays } from "#shared/dates.ts";
 import { todayInTz } from "#shared/timezone.ts";
@@ -8,8 +7,11 @@ import {
   createDailyListing,
 } from "#test/integration/server/public/daily-listing.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
-import { expectReservedRedirectWithTokens } from "#test-utils/assertions.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
+import {
+  expectCheckoutRedirect,
+  expectReservedRedirectWithTokens,
+} from "#test-utils/assertions.ts";
 import {
   bookTwoListingsAsTestUser,
   submitMultiTicketForm,
@@ -47,12 +49,7 @@ describeWithEnv(
           listing2.id,
           "1",
         );
-        expect(response.status).toBe(302);
-        expectFlash(
-          response,
-          expect.stringContaining("Please select a valid date"),
-          false,
-        );
+        await expectFormError(response, "Please select a valid date");
       });
 
       it("POST succeeds for free ticket daily listings with valid date", async () => {
@@ -88,9 +85,7 @@ describeWithEnv(
             [`quantity${listing2.id}`]: "1",
           },
         );
-        expect(response.status).toBe(302);
-        const location = response.headers.get("location");
-        expect(location).not.toBeNull();
+        expectCheckoutRedirect(response);
       });
 
       it("shows date and location on ticket page when listings have them", async () => {

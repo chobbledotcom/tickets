@@ -20,6 +20,7 @@ import {
   followed,
   formToken,
   redirectOf,
+  refusedPage,
 } from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -55,9 +56,7 @@ describeWithEnv("blackbox > admin question answers", { db: true }, () => {
       { text: "" },
       `${detailUrl}/answers`,
     );
-    expect((await followed(app, blankAdd)).html).toContain(
-      "Answer text is required",
-    );
+    expect(refusedPage(blankAdd).html).toContain("Answer text is required");
 
     const blankMissing = await app.postRaw(
       `${ADMIN_QUESTIONS}/999999/answers`,
@@ -77,7 +76,7 @@ describeWithEnv("blackbox > admin question answers", { db: true }, () => {
       `${ADMIN_QUESTIONS}/${freeQuestion.id}/answers`,
       { csrfToken, text: "Ignored" },
     );
-    expect((await followed(app, freeAdd)).html).toContain(
+    expect(refusedPage(freeAdd).html).toContain(
       "Free-text questions don't have answer options.",
     );
     expect(
@@ -88,7 +87,7 @@ describeWithEnv("blackbox > admin question answers", { db: true }, () => {
       csrfToken,
       text: "a".repeat(MAX_INPUT_LENGTH + 1),
     });
-    expect((await followed(app, tooLongAdd)).html).toContain(
+    expect(refusedPage(tooLongAdd).html).toContain(
       `Answer text must be ${MAX_INPUT_LENGTH} characters or fewer`,
     );
 
@@ -200,7 +199,7 @@ describeWithEnv("blackbox > admin question answers", { db: true }, () => {
       ],
     ] as const) {
       const bad = await app.postRaw(editUrl, { ...fields, csrfToken });
-      expect((await followed(app, bad)).html).toContain(errorText);
+      expect(refusedPage(bad).html).toContain(errorText);
     }
     const afterRefusals = (await app.get(editUrl)).html;
     expect(boxText(afterRefusals, "text")).toBe("Large");
@@ -291,7 +290,7 @@ describeWithEnv("blackbox > admin question answers", { db: true }, () => {
     ]);
 
     const noSelection = await app.postRaw(recalcUrl, { csrfToken });
-    expect(noSelection.status).toBe(400);
+    expect(noSelection.status).toBe(422);
     expect(noSelection.html).toContain(
       "Choose at least one total to recalculate",
     );
@@ -328,9 +327,7 @@ describeWithEnv("blackbox > admin question answers", { db: true }, () => {
       `action="${delUrl}"`,
     ]);
     const missingConfirm = await app.postRaw(delUrl, { csrfToken });
-    expect((await followed(app, missingConfirm)).html).toContain(
-      "to confirm deletion",
-    );
+    expect(refusedPage(missingConfirm).html).toContain("to confirm deletion");
 
     const deleted = await app.submit(delUrl, { confirmIdentifier: "Medium" });
     expect((await followed(app, deleted)).html).toContain("Answer deleted");

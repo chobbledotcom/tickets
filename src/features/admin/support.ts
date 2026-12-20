@@ -61,8 +61,12 @@ const handleSupportPost = createAuthedFormRoute({
   form: getSupportForm,
   loadContext: () => Promise.resolve(isSupportFormActive() ? true : null),
   onValid: async ({ values: { message } }) => {
-    const sent = await sendSupportMessage(message);
-    if (!sent) return adminRedirect("support", {}, MESSAGE_SEND_FAILED, false);
+    const result = await sendSupportMessage(message);
+    if (result !== "sent") {
+      return adminRedirect("support", {}, MESSAGE_SEND_FAILED, false, {
+        status: result === "unavailable" ? 503 : 502,
+      });
+    }
     await recordSupportSubmission();
     return adminRedirect("support", {}, t("support.message_sent"), true);
   },

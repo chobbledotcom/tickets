@@ -27,6 +27,7 @@ import { getImageFilenamesForItem } from "#db/images.ts";
 import { getBookingFields } from "#db/modifier-resolve.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { requiredMapValue } from "#fp";
+import { ProviderCheckoutError } from "#payment/checkout-failure.ts";
 import {
   type CheckoutOutcome,
   startCheckoutWith,
@@ -35,7 +36,7 @@ import { checkoutResponse } from "#routes/payment-response.ts";
 import { getBaseUrl } from "#routes/url.ts";
 import { bookingDateFields } from "#shared/booking-date-fields.ts";
 import { dispatchKind, type KindAnswers } from "#shared/fp-bind.ts";
-import { logDebug } from "#shared/logger.ts";
+import { ErrorCode, logDebug, logError } from "#shared/logger.ts";
 import {
   type CheckoutIntent,
   getActivePaymentProvider,
@@ -81,7 +82,7 @@ const checkoutNotes = (
 });
 
 /** Ask a configured provider for a checkout session. */
-const askProvider = (
+const askProvider = async (
   provider: PaymentProvider,
   label: string,
   request: Request,
@@ -90,7 +91,13 @@ const askProvider = (
   logDebug("Payment", `Using provider=${provider.type} for ${label}`);
   const baseUrl = getBaseUrl(request);
   logDebug("Payment", `Creating checkout session baseUrl=${baseUrl}`);
-  return startCheckoutWith(provider, intent, baseUrl);
+  try {
+    return await startCheckoutWith(provider, intent, baseUrl);
+  } catch (error) {
+    if (!(error instanceof ProviderCheckoutError)) throw error;
+    logError({ code: ErrorCode.PAYMENT_CHECKOUT, detail: error.message });
+    return { kind: "checkout_failed" };
+  }
 };
 
 /** Start a checkout with the site's provider, and log each step. */
@@ -123,12 +130,12 @@ export const checkoutStartResponses = (
 ): KindAnswers<CheckoutStart, Response | Promise<Response>> => ({
   checkout: ({ checkoutUrl }) => checkoutResponse(checkoutUrl),
   checkout_failed: () =>
-    onError("Failed to create payment session. Please try again.", 500),
-  checkout_refused: ({ error }) => onError(error, 400),
+    onError("Failed to create payment session. Please try again.", 502),
+  checkout_refused: ({ error }) => onError(error, 422),
   no_provider: () =>
     onError(
       "Payments are not configured. Please contact the administrator.",
-      500,
+      503,
     ),
 });
 
@@ -262,7 +269,8 @@ export const foldSelectedChildren = async (
   // book refuses here, before the walk prices it. Capacity stays with the
   // walk and the checkout's SQL.
   const verdict = judgeSubmittedCart({ base, choices, ctx, holidays });
-  if (!verdict.ok) return { error: verdict.error, ok: false };
+  if (!verdict.ok)
+    return { error: verdict.error, ok: false, unavailable: true };
   return foldBookingTree(tree, resolved, choices, base, holidays);
 };
 

@@ -16,6 +16,7 @@ import {
   expectAccepted,
   rememberBrowser,
 } from "#test/specs/support/browser.ts";
+import { expectPostRedirect } from "#test/specs/support/flash.ts";
 import { fillInAndSend } from "#test/specs/support/form-controls.ts";
 import { sellPlacesAt } from "#test/specs/support/money.ts";
 import {
@@ -73,6 +74,7 @@ const startHostedCheckout = async (
   filled: FilledOrder,
 ): Promise<TestBrowser> => {
   const browser = expectNotBooked(await filled.press());
+  expectPostRedirect(browser, HOSTED_CHECKOUT_URL);
   expect(browser.redirectedTo).toBe(HOSTED_CHECKOUT_URL);
   return browser;
 };

@@ -9,6 +9,7 @@ import {
   loggedIn,
   pageAfter,
   redirectOf,
+  refusedPage,
   type SettingsForm,
   send,
 } from "#test/blackbox/settings.ts";
@@ -89,10 +90,8 @@ describeWithEnv("the setting /admin/settings/embed-hosts", { db: true }, () => {
       const app = await loggedIn();
       await save(app, "example.com");
       const sent = await send(app, EMBED_HOSTS, { embedHosts: hosts });
-      expect(redirectOf(sent).replace(/flash=[^&]*&/, "")).toBe(
-        "/admin/settings/embeds?form=settings-embed-hosts#settings-embed-hosts",
-      );
-      expect((await followed(app, sent)).html).toContain(reason);
+      expect(refusedPage(sent).html).toContain(reason);
+      expect(sent.html).toContain('id="settings-embed-hosts"');
       expect(await hostsNow(app)).toBe("example.com");
     });
   }

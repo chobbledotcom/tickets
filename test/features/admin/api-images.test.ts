@@ -142,7 +142,7 @@ describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
       await withStorageDisabled(() =>
         expectApiError(
           apiRequest(IMAGE_API_ROOT, { body, method: "POST" }),
-          400,
+          503,
           "File storage is not configured.",
         ),
       );
@@ -152,7 +152,7 @@ describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
       const body = await imageUploadBody("Not base64", { file: "not base64!" });
       await expectApiError(
         apiRequest(IMAGE_API_ROOT, { body, method: "POST" }),
-        400,
+        422,
         "file must be base64 text",
       );
     });
@@ -165,7 +165,7 @@ describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
       });
       await expectApiError(
         apiRequest(IMAGE_API_ROOT, { body, method: "POST" }),
-        400,
+        422,
         "Image must be a JPEG, PNG, or WebP file",
       );
     });
@@ -188,7 +188,7 @@ describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
       for (const { body, error } of bodies) {
         await expectApiError(
           apiRequest(IMAGE_API_ROOT, { body, method: "POST" }),
-          400,
+          422,
           error,
         );
       }
@@ -204,7 +204,7 @@ describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
       for (const { body, error } of cases) {
         await expectApiError(
           apiRequest(IMAGE_API_ROOT, { body, method: "POST" }),
-          400,
+          422,
           error,
         );
       }
@@ -214,7 +214,7 @@ describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
       const body = await imageUploadBody("x".repeat(MAX_INPUT_LENGTH + 1));
       await expectApiError(
         apiRequest(IMAGE_API_ROOT, { body, method: "POST" }),
-        400,
+        422,
         t("fields.validation.max_length", {
           label: t("images.field.name"),
           max: MAX_INPUT_LENGTH,

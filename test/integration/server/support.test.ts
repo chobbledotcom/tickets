@@ -14,11 +14,12 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { expectErrorFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { installRecordingFetch } from "#test-utils/mocks.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
+import { connectResendProvider } from "#test-utils/settings.ts";
 
 const ADMIN_ENV = { ADMIN_EMAIL_ADDRESS: "host@support.test" };
 
@@ -31,8 +32,7 @@ const installSupportFetch = () =>
 /** Configure the email provider so support messages can be delivered. */
 const configureEmail = async (): Promise<void> => {
   await settings.update.businessEmail("owner@example.com");
-  await settings.update.email.provider("resend");
-  await settings.update.email.apiKey("re_test_key");
+  await connectResendProvider();
 };
 
 describeWithEnv(
@@ -71,11 +71,19 @@ describeWithEnv(
           const { response } = await adminFormPost("/admin/support", {
             message: "x".repeat(MAX_TEXTAREA_LENGTH + 1),
           });
-          expectErrorFlash(response, "characters or fewer");
+          await expectFormError(response, "characters or fewer");
           expect(mock.calls).toEqual([]);
         } finally {
           mock.restore();
         }
+      });
+
+      it("reports that support cannot send without a provider", async () => {
+        await settings.update.businessEmail("owner@example.com");
+        const { response } = await adminFormPost("/admin/support", {
+          message: "Help",
+        });
+        await expectFormError(response, "your message could not be sent", 503);
       });
 
       it("404s when the form is not active (no business email)", async () => {

@@ -12,10 +12,7 @@ import {
   adminAttendeeAction,
   setupAdminTest,
 } from "#test-utils/admin-fixture.ts";
-import {
-  expectFlash,
-  followRedirectWithFlash,
-} from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { markNotificationSendsOwed } from "#test-utils/db-helpers/attendees.ts";
@@ -83,7 +80,7 @@ describeWithEnv(
           `/admin/attendees/${attendee.id}/resend-notification`,
           { confirmIdentifier: name, resendSides: "webhooks" },
         );
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
         expect(webhookFetch.calls.length).toBe(1);
         const [, options] = webhookFetch.calls[0]!.args as [
           string,
@@ -107,26 +104,8 @@ describeWithEnv(
         const { response } = await resendNotificationAction({
           confirmIdentifier: "Wrong Name",
         })();
-        expect(response.status).toBe(302);
-        expectFlash(response, expect.stringContaining("does not match"), false);
-      });
-
-      it("shows the mismatch error on the page after following the redirect", async () => {
-        const { attendee, cookie, csrfToken } = await setupAdminTest();
-        const postResponse = await handleRequest(
-          mockFormRequest(
-            `/admin/attendees/${attendee.id}/resend-notification`,
-            { confirmIdentifier: "Wrong Name", csrfToken },
-            cookie,
-          ),
-        );
-        const page = await followRedirectWithFlash(
-          postResponse,
-          handleRequest,
-          cookie,
-        );
-        const html = await page.text();
-        assertStringIncludes(html, "does not match");
+        const html = await expectFormError(response, "does not match");
+        assertStringIncludes(html, 'name="confirmIdentifier"');
       });
 
       /** Raise the fixture attendee's owed-send flags and press the resend,
@@ -154,7 +133,6 @@ describeWithEnv(
           webhookUrl: "https://example.com/webhook",
         });
         const response = await pressResend(ctx);
-        expect(response.status).toBe(302);
         await expectFlashRedirect(
           `/admin/attendees/${ctx.attendee.id}/actions`,
           "Notification re-sent",
@@ -170,7 +148,7 @@ describeWithEnv(
           webhookUrl: "https://example.com/webhook",
         });
         const response = await pressResend(ctx);
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
 
         // Verify activity was logged
         const { getListingActivityLog } = await import(
@@ -370,7 +348,7 @@ describeWithEnv(
           `/admin/attendees/${attendee.id}/resend-notification`,
           { confirmIdentifier: "Later Buyer" },
         );
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
 
         const sites = await builtSites.getAll();
         const assigned = sites.find((s) => s.assignedAttendeeId !== null)!;

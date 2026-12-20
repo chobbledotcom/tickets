@@ -6,15 +6,17 @@ import {
   revenueAccount,
 } from "#accounting/accounts.ts";
 import { transfersByAccount } from "#accounting/queries.ts";
+import { t } from "#i18n";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
 import { formatSignedCurrency } from "#shared/currency.ts";
+import { scenarioBrowser } from "#test/specs/support/browser.ts";
+import { expectInlineError } from "#test/specs/support/flash.ts";
 import { listingIdNamed } from "#test/specs/support/listings.ts";
 import {
   askForRefund,
   bookFreePlace,
   buyOnePlace,
   correctIncomeTo,
-  expectRefundMessage,
   minorUnits,
   sellPlacesAt,
   timesProviderWasAsked,
@@ -112,12 +114,9 @@ When(
 Then(
   "the organiser is told the refund failed and shown what needs attention",
   async function (this: TicketsWorld): Promise<void> {
-    expectRefundMessage(
-      this,
-      "/admin/privacy",
-      "Refund failed",
-      "Refunds needing attention",
-    );
+    const browser = scenarioBrowser(this);
+    expectInlineError(browser, t("error.refund_failed"), 502);
+    assertStringIncludes(browser.pageText, "Refunds needing attention");
     expect(timesProviderWasAsked(this)).toBe(1);
   },
 );

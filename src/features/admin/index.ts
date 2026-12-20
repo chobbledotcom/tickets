@@ -114,11 +114,11 @@ export const routeAdmin: PathMethodRoute = async (request, path, method) => {
     // Hand the login page the address the visitor asked for, so a successful
     // login returns here. An absent or unsafe target keeps the plain
     // dashboard landing.
-    const { redirectResponse } = await import("#routes/response.ts");
+    const { loginRedirect } = await import("#routes/response.ts");
     const { adminLoginPageHref, returnPathFromRequest } = await import(
       "#routes/admin/login-return.ts"
     );
-    return redirectResponse(adminLoginPageHref(returnPathFromRequest(request)));
+    return loginRedirect(adminLoginPageHref(returnPathFromRequest(request)));
   }
 
   return await withMessageGroups(segmentRouter.messageGroups, async () => {

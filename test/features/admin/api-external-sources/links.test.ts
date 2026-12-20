@@ -122,7 +122,7 @@ describeWithEnv("Admin API - External source links", { db: true }, () => {
       for (const [body, error] of cases) {
         await expectApiError(
           sendLink("POST", linksPath(sourceId), body),
-          400,
+          422,
           error,
         );
       }
@@ -222,7 +222,7 @@ describeWithEnv("Admin API - External source links", { db: true }, () => {
       for (const externalId of ["", "x".repeat(251)]) {
         await assertJson(
           sendLink("POST", linksPath(sourceId), listingLink(externalId, 7)),
-          400,
+          422,
           (body) => {
             expect(body.error).toContain("external_id");
           },
@@ -365,7 +365,7 @@ describeWithEnv("Admin API - External source links", { db: true }, () => {
           body: { confirm_identifier: "INV-2" },
           method: "DELETE",
         }),
-        400,
+        422,
         (body) => {
           expect(body.error).toContain("Link reference does not match");
         },

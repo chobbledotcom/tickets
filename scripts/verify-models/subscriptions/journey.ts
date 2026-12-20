@@ -204,7 +204,7 @@ export const observeJourney = async (): Promise<
     renewed.row,
     lastPass,
     1,
-    () => cancelOwnerSubscription(renewed.row),
+    async () => (await cancelOwnerSubscription(renewed.row)).outcome,
   );
   const cancelled = await capture(
     "cancelled",

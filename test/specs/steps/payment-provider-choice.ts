@@ -7,6 +7,7 @@ import {
   scenarioBrowser,
   submitRenderedAdminForm,
 } from "#test/specs/support/browser.ts";
+import { expectPostRedirect } from "#test/specs/support/flash.ts";
 import { fillInAndSend } from "#test/specs/support/form-controls.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -33,6 +34,7 @@ When(
       "Save Payment Provider",
       { paymentProvider: "stripe" },
     );
+    expectPostRedirect(browser, "/admin/settings/payment");
     expect(browser.currentUrl).toBe("/admin/settings/payment");
   },
 );
@@ -129,6 +131,7 @@ When(
       "Save existing payment provider",
       { existingPaymentProvider: "stripe" },
     );
+    expectPostRedirect(browser, "/admin/settings/payment");
     expect(browser.currentUrl).toBe("/admin/settings/payment");
   },
 );
@@ -175,6 +178,7 @@ When(
           { save: "1", subdomain },
           "Register subdomain",
         );
+        expectPostRedirect(browser, "/admin");
         expect(browser.currentUrl).toBe("/admin");
       },
     );

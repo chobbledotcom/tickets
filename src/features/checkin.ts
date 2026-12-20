@@ -18,13 +18,15 @@ import {
 import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
 import { filter, map, requiredMapValue } from "#fp";
+import { t } from "#i18n";
 import { type AuthSession, DOOR_FORM, withAuth } from "#routes/auth.ts";
 import { authFailure } from "#routes/auth-failures.ts";
 import { getAuthenticatedSession } from "#routes/auth-session.ts";
 import {
+  errorRedirect,
   htmlResponse,
   publicPageResponse,
-  redirectResponse,
+  redirect,
 } from "#routes/response.ts";
 import {
   createTokenRoute,
@@ -33,9 +35,9 @@ import {
   type TokenMethodHandler,
   withResolvedTokenEntries,
 } from "#routes/tickets/token-utils.ts";
-import { getSearchParam } from "#routes/url.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { addDays } from "#shared/dates.ts";
+import { getFlash } from "#shared/flash-context.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 import { checkinAdminPage, checkinPublicPage } from "#templates/checkin.tsx";
@@ -115,7 +117,6 @@ const doorSafeEntries = (entries: TokenEntry[]): TokenEntry[] =>
   }))(entries);
 
 const renderAdminCheckin = async (
-  request: Request,
   tokens: string[],
   entries: TokenEntry[],
   page: {
@@ -129,7 +130,7 @@ const renderAdminCheckin = async (
     getPairBookings(entries.map(entryBookingRef)),
   ]);
   const shown = page.doorOnly ? doorSafeEntries(decrypted) : decrypted;
-  const message = getSearchParam(request, "message");
+  const message = getFlash().success ?? "";
   return htmlResponse(
     checkinAdminPage(
       shown,
@@ -161,7 +162,7 @@ const handleCheckinGet: TokenMethodHandler = (request, tokens) =>
       entries.some((e) => !e.attendee.refunded && !e.listing.purchaseOnly);
     return visibleEntries.length === 0
       ? authFailure("html", "forbidden")
-      : renderAdminCheckin(request, tokens, visibleEntries, {
+      : renderAdminCheckin(tokens, visibleEntries, {
           canCheckIn,
           doorOnly: door && !isStaffRole(session.adminLevel),
           linkAdminPages: isStaffRole(session.adminLevel),
@@ -196,7 +197,15 @@ const commitDoorMoves = async (
 const handleCheckinPost: TokenMethodHandler = (request, tokens) =>
   withAuth(request, DOOR_FORM, (_session, form) =>
     withResolvedTokenEntries(tokens, async (entries) => {
-      const checkedIn = form.get("checkIn") === "true";
+      const choices = form.getAll("checkIn");
+      const [choice] = choices;
+      if (choices.length !== 1 || (choice !== "true" && choice !== "false")) {
+        return errorRedirect(
+          checkinPath(tokens),
+          t("admin.checkin.invalid_action"),
+        );
+      }
+      const checkedIn = choice === "true";
       // The write needs no contact details, so the rows stay sealed.
       // Refunded rows and purchase-only ("No Check-In") listing rows are
       // excluded. A package QR shared with a checkable member must not
@@ -206,10 +215,11 @@ const handleCheckinPost: TokenMethodHandler = (request, tokens) =>
       )(entries);
 
       if (eligibleEntries.length === 0) {
-        return redirectResponse(
-          `${checkinPath(tokens)}?message=${encodeURIComponent(
-            "No tickets on this token can be checked in",
-          )}`,
+        return errorRedirect(
+          checkinPath(tokens),
+          t("admin.checkin.none"),
+          undefined,
+          409,
         );
       }
 
@@ -223,9 +233,7 @@ const handleCheckinPost: TokenMethodHandler = (request, tokens) =>
       const message = checkedIn
         ? admitMessage(moved, ticketCount(moves))
         : "Checked out";
-      return redirectResponse(
-        `${checkinPath(tokens)}?message=${encodeURIComponent(message)}`,
-      );
+      return redirect(checkinPath(tokens), message, true);
     }),
   );
 

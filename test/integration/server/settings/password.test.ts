@@ -16,8 +16,11 @@ import { invalidateUsersCache } from "#db/users.ts";
 import { getSessionCookieName } from "#shared/cookies.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
-import { expectRedirect } from "#test-utils/assertions.ts";
+import {
+  expectFlash,
+  expectFormError,
+} from "#test-utils/assertions/redirect.ts";
+import { expectSeeOther } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { TEST_ADMIN_PASSWORD } from "#test-utils/internal.ts";
 import { adminFormPost, reloginAsAdmin } from "#test-utils/session.ts";
@@ -35,8 +38,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
           newPassword: "newpassword123",
           newPasswordConfirm: "newpassword123",
         });
-        expect(response.status).toBe(302);
-        expectFlash(response, "Current password is incorrect", false);
+        await expectFormError(response, "Current password is incorrect");
       });
     }
 
@@ -48,8 +50,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       });
 
       // The change signs every window out: the session cookie is cleared.
-      expect(response.status).toBe(302);
-      expectRedirect(response, "/admin");
+      expectSeeOther(response, "/admin");
       expectFlash(response, expect.stringContaining("Password changed"));
       const sessionCookie = response.headers
         .getSetCookie()
@@ -78,12 +79,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         newPassword: "newpassword123",
         newPasswordConfirm: "newpassword123",
       });
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("Failed to update password"),
-        false,
-      );
+      await expectFormError(response, "Failed to update password");
     });
   });
 });

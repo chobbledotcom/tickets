@@ -29,6 +29,7 @@ import {
   runWithStorageConfig,
   setStorageConfigForTest,
 } from "#shared/storage/config.ts";
+import { StorageDownloadError } from "#shared/storage/download-error.ts";
 import { collectStreamBytes } from "#shared/stream-chunks.ts";
 import { countExternalSubrequest } from "#shared/subrequest-budget.ts";
 import { getDeleteOverride } from "#shared/test-overrides.ts";
@@ -224,20 +225,23 @@ const isFileNotFound = (err: Error): boolean =>
 export const downloadRaw = (filename: string): Promise<Uint8Array | null> =>
   dispatchStorage(
     (dir) => readFileOrNull(`${dir}/${filename}`),
-    async (storage) => {
-      try {
-        const { stream } = await withBunnyFile(
-          storage,
-          "storage download",
-          filename,
-          (file, sz, path) => file.download(sz, path),
-        );
-        return collectStreamBytes(stream as ReadableStream<Uint8Array>);
-      } catch (err) {
-        if (isFileNotFound(err as Error)) return null;
-        throw err;
-      }
-    },
+    (storage) =>
+      withBunnyFile(
+        storage,
+        "storage download",
+        filename,
+        async (file, sz, path) => {
+          try {
+            const { stream } = await file.download(sz, path);
+            return await collectStreamBytes(
+              stream as ReadableStream<Uint8Array>,
+            );
+          } catch (err) {
+            if (err instanceof Error && isFileNotFound(err)) return null;
+            throw new StorageDownloadError(err);
+          }
+        },
+      ),
   );
 
 /**

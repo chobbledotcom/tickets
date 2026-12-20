@@ -172,12 +172,22 @@ const releaseHold = releaseAction(formGuardAt("stockItemHoldRelease"))(
     const target = adminPath("stockItem", { id: stockItemId });
     const parsed = v.safeParse(releaseForm, singleFields(form));
     if (!parsed.success)
-      return errorRedirect(target, stockHoldRefusals.message("stale"));
+      return errorRedirect(
+        target,
+        stockHoldRefusals.message("stale"),
+        undefined,
+        400,
+      );
     const { holdId, revision } = parsed.output;
     const result = await releaseStockHold({ holdId, revision, stockItemId });
     return result.ok
       ? redirect(target, t("stock.hold.released", { id: holdId }), true)
-      : errorRedirect(target, stockHoldRefusals.message(result.error));
+      : errorRedirect(
+          target,
+          stockHoldRefusals.message(result.error),
+          undefined,
+          stockHoldRefusals.status(result.error),
+        );
   },
 );
 

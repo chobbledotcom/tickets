@@ -8,7 +8,7 @@ import { moveTicketsAndLog, ticketsWord } from "#db/attendees/door-moves.ts";
 import { hasActiveBookingLine } from "#db/attendees/queries.ts";
 import { t } from "#i18n";
 import { pageGuardFor } from "#routes/auth.ts";
-import { htmlResponse, redirect } from "#routes/response.ts";
+import { errorRedirect, htmlResponse, redirect } from "#routes/response.ts";
 import { getSearchParam } from "#routes/url.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
@@ -18,19 +18,16 @@ import {
   attendeeBookingFormAction,
   withAttendeeBooking,
 } from "./attendees-route-helpers.ts";
-/** Redirect when the attendee has no active booking line, else null. */
-export const redirectIfNoActiveBookingLine = async (
+/** Refuse the action if the customer no longer holds a place. */
+export const refuseIfNoActiveBookingLine = async (
   attendeeId: number,
   listingId: number,
   url: string,
   message: string,
-  opts?: Parameters<typeof redirect>[3],
-): Promise<Response | null> => {
-  if (!(await hasActiveBookingLine(attendeeId, listingId))) {
-    return redirect(url, message, false, opts);
-  }
-  return null;
-};
+): Promise<Response | null> =>
+  (await hasActiveBookingLine(attendeeId, listingId))
+    ? null
+    : errorRedirect(url, message, undefined, 409);
 
 /** Handle GET /admin/listing/:listingId/attendee/:attendeeId/checkin — the
  * quantity page a multi-ticket line's roster link opens. The same gate and
@@ -60,11 +57,8 @@ export const handleAttendeeCheckinGet = (
     ),
   );
 
-/** Where a roster action lands the operator: the threaded return_url, or the
- * Attendees tab preserving the check-in filter. */
+/** Keep the roster filter on the Attendees tab. */
 const rosterLanding = (form: FormParams, listingId: number): string => {
-  const returnUrl = form.getString("returnUrl");
-  if (returnUrl !== "") return returnUrl;
   const filterValue = form.getString("returnFilter");
   const filterQs =
     filterValue === "in" || filterValue === "out"
@@ -82,13 +76,13 @@ export const handleAttendeeCheckin = attendeeBookingFormAction(
     // Refuse on a no-quantity ghost row (checked against the exact (attendee,
     // listing) pair). moveTickets no-ops anyway, but this keeps the message
     // honest.
-    const noLineRedirect = await redirectIfNoActiveBookingLine(
+    const refusal = await refuseIfNoActiveBookingLine(
       attendeeId,
       listingId,
-      form.getString("returnUrl") || `/admin/listing/${listingId}`,
+      `/admin/listing/${listingId}`,
       t("admin.checkin.no_quantity_line"),
     );
-    if (noLineRedirect) return noLineRedirect;
+    if (refusal) return refusal;
 
     const target = rosterLanding(form, listingId);
     // The direction is the form's one choice between opposite writes, so
@@ -96,17 +90,13 @@ export const handleAttendeeCheckin = attendeeBookingFormAction(
     // damaged form, not a silent admission.
     const direction = form.getString("checkIn");
     if (direction !== "true" && direction !== "false") {
-      return redirect(target, t("admin.checkin.invalid_direction"), false, {
-        form,
-      });
+      return errorRedirect(target, t("admin.checkin.invalid_direction"));
     }
     // Every form names its count. A roster line that shows only part of the
     // booking (one date, one filter) cannot move the rest.
     const count = parsePositiveInt(form.getString("quantity"));
     if (count === null) {
-      return redirect(target, t("admin.checkin.invalid_ticket_count"), false, {
-        form,
-      });
+      return errorRedirect(target, t("admin.checkin.invalid_ticket_count"));
     }
 
     const status = direction === "true" ? "in" : "out";
@@ -118,10 +108,14 @@ export const handleAttendeeCheckin = attendeeBookingFormAction(
           `Customer checked ${status} ${ticketsWord(move.count)} for '${data.listing.name}'`,
       ),
     );
-    // Another request moved every ticket first, so this one changed nothing:
-    // no activity row, and a flash that says so.
+    // Another request moved every ticket first.
     if (moved === 0) {
-      return redirect(target, t("admin.checkin.no_tickets_moved"), false);
+      return errorRedirect(
+        target,
+        t("admin.checkin.no_tickets_moved"),
+        undefined,
+        409,
+      );
     }
 
     const tickets = ticketsWord(moved);
@@ -136,6 +130,6 @@ export const handleAttendeeCheckin = attendeeBookingFormAction(
             name: data.attendee.name,
             status,
           });
-    return redirect(target, flash, true);
+    return redirect(form.getString("returnUrl") || target, flash, true);
   },
 );

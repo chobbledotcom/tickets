@@ -59,11 +59,11 @@ export type StockAccessoryFailure =
 /** The HTTP status of each reason that a kit link command writes nothing. */
 export const STOCK_ACCESSORY_FAILURE_STATUS = {
   accessory_already_attached: 409,
-  accessory_missing: 400,
-  accessory_quantity_unit: 400,
+  accessory_missing: 422,
+  accessory_quantity_unit: 422,
   accessory_retired: 409,
   already_packed: 409,
-  kit_cycle: 400,
+  kit_cycle: 422,
   notFound: 404,
   parent_retired: 409,
 } as const satisfies Record<StockAccessoryFailure, number>;

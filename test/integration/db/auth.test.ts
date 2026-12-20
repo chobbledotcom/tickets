@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { stub } from "@std/testing/mock";
 import { decryptWithKey } from "#crypto/encryption.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import { importPrivateKey } from "#crypto/hybrid.ts";
@@ -15,6 +16,12 @@ import { sql } from "#db/sql.ts";
 import { getUserByUsername, verifyUserPassword } from "#db/users.ts";
 import { insertInto } from "#db/write.ts";
 import { MAX_LOGIN_ATTEMPTS } from "#shared/limits.ts";
+import { activityMessages } from "#test-utils/activity-log.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
+import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import { expectAdminLoginSuccess } from "#test-utils/assertions/requests.ts";
+import { expectHtml } from "#test-utils/assertions.ts";
+import { extractCsrfToken } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   bookAttendee,
@@ -30,6 +37,11 @@ import {
   TEST_ADMIN_USERNAME,
 } from "#test-utils/internal.ts";
 import { createLiveSessions } from "#test-utils/live-sessions.ts";
+import {
+  adminFormPost,
+  adminGet,
+  reloginAsAdmin,
+} from "#test-utils/session.ts";
 import type { User } from "#types";
 
 describeWithEnv("db > auth", { db: true }, () => {
@@ -45,14 +57,12 @@ describeWithEnv("db > auth", { db: true }, () => {
     const oldHash = await verifyUserPassword(before!, TEST_ADMIN_PASSWORD);
     expect(oldHash).toMatch(/^pbkdf2:/);
 
-    const changed = await settings.updateUserPassword(before!.id, {
+    const changed = await settings.updateUserPassword(before!, {
       newPassword,
-      oldKekVersion: before!.kekVersion,
       oldPassword: TEST_ADMIN_PASSWORD,
       oldPasswordHash: oldHash!,
-      oldWrappedDataKey: before!.wrappedDataKey!,
     });
-    expect(changed).toBe(true);
+    expect(changed).toBe("changed");
 
     const after = await getUserByUsername(TEST_ADMIN_USERNAME);
     expect(after).not.toBeNull();
@@ -94,18 +104,13 @@ describeWithEnv("db > auth", { db: true }, () => {
       const user = await getUserByUsername(TEST_ADMIN_USERNAME);
       expect(user).not.toBeNull();
 
-      const { settings: s } = await import("#db/settings.ts");
-      // v2 derives the unwrap KEK from the raw old password, so a wrong one can't
-      // unwrap the DATA_KEY and the change is rejected.
-      const success = await s.updateUserPassword(user!.id, {
+      const result = await settings.updateUserPassword(user!, {
         newPassword: "newpassword",
-        oldKekVersion: user!.kekVersion,
         oldPassword: "wrong-current-password",
         // Hand-crafted bogus stored hash — test fixture cast.
         oldPasswordHash: "pbkdf2:bogus:hash" as PasswordHash,
-        oldWrappedDataKey: user!.wrappedDataKey!,
       });
-      expect(success).toBe(false);
+      expect(result).toBe("unwrap-failed");
 
       const unchanged = await getUserByUsername(TEST_ADMIN_USERNAME);
       expect(await verifyUserPassword(unchanged!, TEST_ADMIN_PASSWORD)).toMatch(
@@ -192,6 +197,66 @@ describeWithEnv("db > auth", { db: true }, () => {
   });
 
   describe("updateUserPassword invalidates sessions", () => {
+    it("refuses a stale password change without ending the new session", async () => {
+      const winner = "first-change-123";
+      const stale = "second-change-456";
+      const submit = (newPassword: string) =>
+        adminFormPost("/admin/settings", {
+          currentPassword: TEST_ADMIN_PASSWORD,
+          newPassword,
+          newPasswordConfirm: newPassword,
+        });
+
+      // Both requests verify the old password. Let one finish and sign in
+      // again before the other tries to write its change.
+      const { updateUserPassword } = settings;
+      using _gate = stub(settings, "updateUserPassword", async (user, opts) => {
+        if (opts.newPassword === stale) {
+          const { response } = await submit(winner);
+          expectRedirectWithFlash(
+            "/admin",
+            expect.stringContaining("Password changed"),
+          )(response);
+          await reloginAsAdmin(winner);
+        }
+        return updateUserPassword(user, opts);
+      });
+
+      const { cookie, response } = await submit(stale);
+      const login = await expectHtml(response, {
+        contains: [
+          "Your password changed in another request.",
+          "Log in with the new password.",
+          'action="/admin/login"',
+        ],
+        notContains: [TEST_ADMIN_PASSWORD, stale, winner],
+        status: 409,
+      });
+      expect(response.headers.getSetCookie()).toEqual([]);
+      await expectAdminLoginSuccess(
+        await awaitTestRequest("/admin/login", {
+          cookie,
+          data: {
+            csrfToken: extractCsrfToken(login)!,
+            password: winner,
+            username: TEST_ADMIN_USERNAME,
+          },
+        }),
+      );
+      const account = await adminGet("/admin/settings/account");
+      await expectHtml(account, {
+        contains: ['id="settings-password"'],
+        status: 200,
+      });
+      const messages = await activityMessages();
+      expect(messages.filter((m) => m === "Password changed")).toEqual([
+        "Password changed",
+      ]);
+      const user = await getUserByUsername(TEST_ADMIN_USERNAME);
+      expect(await verifyUserPassword(user!, winner)).toMatch(/^pbkdf2:/);
+      expect(await verifyUserPassword(user!, stale)).toBeNull();
+    });
+
     it("updates password and invalidates all sessions", async () => {
       await createLiveSessions(["session1", "session2"]);
 

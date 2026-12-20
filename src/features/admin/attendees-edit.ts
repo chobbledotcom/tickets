@@ -49,7 +49,6 @@ const loadRefreshContext = async (
 
 const loadRefreshState = async (
   attendeeId: number,
-  form: FormParams,
 ): Promise<
   | Response
   | {
@@ -71,7 +70,7 @@ const loadRefreshState = async (
       `/admin/attendees/${attendeeId}`,
       refundReferenceProblemMessage(referenceSet),
       false,
-      { form },
+      { status: 409 },
     );
   }
   const references = referenceSet.references;
@@ -80,7 +79,7 @@ const loadRefreshState = async (
       `/admin/attendees/${attendeeId}`,
       t("error.no_payment_to_refresh"),
       false,
-      { form },
+      { status: 409 },
     );
   }
   return { attendee, listingId, references };
@@ -94,10 +93,20 @@ const refreshPaymentResponse = (
 ): Response => {
   const attendeeUrl = `/admin/attendees/${attendeeId}`;
   if (result.kind === "blocked") {
-    return errorRedirect(attendeeUrl, t("error.refund_pending"));
+    return errorRedirect(
+      attendeeUrl,
+      t("error.refund_pending"),
+      undefined,
+      409,
+    );
   }
   if (result.kind === "not_ready" || result.kind === "needs_review") {
-    return errorRedirect(attendeeUrl, result.message);
+    return errorRedirect(
+      attendeeUrl,
+      result.message,
+      undefined,
+      result.kind === "not_ready" ? result.status : 409,
+    );
   }
   if (result.kind === "current") {
     return redirect(attendeeUrl, t("success.payment_status_current"), true, {
@@ -108,6 +117,8 @@ const refreshPaymentResponse = (
     return errorRedirect(
       attendeeUrl,
       reportRefundNotRecorded({ attendeeId, listingId }),
+      undefined,
+      409,
     );
   }
   return redirect(
@@ -128,7 +139,7 @@ export const handleRefreshPayment: TypedRouteHandler<
     formPolicyAt("/admin/attendees/:attendeeId/refresh-payment"),
     async (_session, _form) => {
       const form = _form as FormParams;
-      const state = await loadRefreshState(attendeeId, form);
+      const state = await loadRefreshState(attendeeId);
       if (state instanceof Response) return state;
       const { attendee, listingId, references } = state;
       const result = await refreshClaimedPayment(

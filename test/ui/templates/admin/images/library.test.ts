@@ -19,6 +19,7 @@ import {
   makeImage,
   postImageUpload,
 } from "#test-utils/admin-images.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -124,14 +125,14 @@ describeWithEnv(
         );
       });
 
-      it("redirects away from the upload form when storage is disabled", async () => {
+      it("shows the storage error instead of an upload form", async () => {
         await withStorageDisabled(async () => {
           const response = await adminGet("/admin/images/new");
-          await expectFlashRedirect(
-            "/admin/images",
+          await expectFormError(
+            response,
             "File storage is not configured.",
-            false,
-          )(response);
+            503,
+          );
         });
       });
     });
@@ -147,11 +148,11 @@ describeWithEnv(
               "Disabled upload",
             ),
           );
-          await expectFlashRedirect(
-            "/admin/images",
+          await expectFormError(
+            response,
             "File storage is not configured.",
-            false,
-          )(response);
+            503,
+          );
         });
         expect(await getAllImages()).toEqual([]);
       });
@@ -165,11 +166,7 @@ describeWithEnv(
           ),
         );
 
-        await expectFlashRedirect(
-          "/admin/images/new",
-          "Image name is required",
-          false,
-        )(response);
+        await expectFormError(response, "Image name is required");
         expect(await getAllImages()).toEqual([]);
       });
 
@@ -186,11 +183,7 @@ describeWithEnv(
           ),
         );
 
-        await expectFlashRedirect(
-          "/admin/images/new",
-          "Choose an image file to upload",
-          false,
-        )(response);
+        await expectFormError(response, "Choose an image file to upload");
         expect(await getAllImages()).toEqual([]);
       });
 
@@ -206,12 +199,11 @@ describeWithEnv(
               csrfToken,
               "Failed upload",
             );
-            await expectFlashRedirect(
-              "/admin/images/new",
+            await expectFormError(
+              response,
               "Image upload failed: Error: upload down",
-              false,
-              cookie,
-            )(response);
+              502,
+            );
           });
         });
         expect(await getAllImages()).toEqual([]);

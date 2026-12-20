@@ -58,12 +58,13 @@ describeWithEnv("server public > health", { db: true, triggers: true }, () => {
       expect(await response.text()).toBe("Up :)");
     });
 
-    it("returns 404 for non-GET requests to /health", async () => {
+    it("allows only GET on /health", async () => {
       const response = await awaitTestRequest("/health", {
         data: {},
         method: "POST",
       });
-      expect(response.status).toBe(404);
+      expect(response.status).toBe(405);
+      expect(response.headers.get("allow")).toBe("GET");
     });
   });
 });

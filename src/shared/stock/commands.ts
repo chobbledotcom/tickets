@@ -34,17 +34,17 @@ export type StockLocationFailure =
 
 /* jscpd:ignore-start -- static data, not code */
 /** The HTTP status of each reason that a command writes nothing. A wrong
- *  input is 400. A location in a state that refuses the command is 409. A
+ *  input is 422. A location in a state that refuses the command is 409. A
  *  new reason is a type error until it has a status here. */
 export const STOCK_LOCATION_FAILURE_STATUS = {
   ...SHARED_STOCK_FAILURE_STATUS,
-  child_rank: 400,
-  code_invalid: 400,
+  child_rank: 422,
+  code_invalid: 422,
   not_empty: 409,
   parent_closed: 409,
-  parent_inside: 400,
-  parent_missing: 400,
-  parent_rank: 400,
-  path_taken: 400,
+  parent_inside: 422,
+  parent_missing: 422,
+  parent_rank: 422,
+  path_taken: 409,
 } as const satisfies Record<StockLocationFailure, number>;
 /* jscpd:ignore-end */

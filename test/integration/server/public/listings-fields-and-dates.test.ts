@@ -301,12 +301,13 @@ describeWithEnv(
         );
       });
 
-      it("returns 404 for POST requests", async () => {
+      it("allows only GET on the listings page", async () => {
         await enablePublicSite();
         const response = await handleRequest(
           mockFormRequest("/listings", { name: "Test" }),
         );
-        expect(response.status).toBe(404);
+        expect(response.status).toBe(405);
+        expect(response.headers.get("allow")).toBe("GET");
       });
     });
   },

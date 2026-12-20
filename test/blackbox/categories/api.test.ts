@@ -124,7 +124,7 @@ describeWithEnv("categories admin and public JSON API", { db: true }, () => {
 
     // Wrong confirmation name refuses delete; matching name removes the category and keeps its listings.
     const wrongDelete = await removeCategory(api, child.id, "Wrong Name");
-    expect(wrongDelete.status).toBe(400);
+    expect(wrongDelete.status).toBe(422);
     const deleted = await removeCategory(api, child.id, "Drama");
     expect(deleted.status).toBe(200);
     expect(deleted.body).toEqual({ status: "ok" });
@@ -147,14 +147,14 @@ describeWithEnv("categories admin and public JSON API", { db: true }, () => {
     const badEmptyName = await api.put(`${ADMIN_CATEGORIES}/${root.id}`, {
       name: "   ",
     });
-    expect(badEmptyName.status).toBe(400);
+    expect(badEmptyName.status).toBe(422);
     expect(badEmptyName.body).toEqual({ error: "name cannot be empty" });
 
     const badParent = await api.post(ADMIN_CATEGORIES, {
       name: "Bad Parent",
       parent_category_id: "abc",
     });
-    expect(badParent.status).toBe(400);
+    expect(badParent.status).toBe(422);
     expect(badParent.body).toEqual({
       error: "parent_category_id must be a positive integer or null",
     });
@@ -163,37 +163,37 @@ describeWithEnv("categories admin and public JSON API", { db: true }, () => {
       name: "Orphan",
       parent_category_id: 999999,
     });
-    expect(missingParent.status).toBe(400);
+    expect(missingParent.status).toBe(422);
 
     const badListings = await api.post(ADMIN_CATEGORIES, {
       listing_ids: [999999],
       name: "Bad Links",
     });
-    expect(badListings.status).toBe(400);
+    expect(badListings.status).toBe(422);
 
     const selfCycle = await api.put(`${ADMIN_CATEGORIES}/${root.id}`, {
       parent_category_id: root.id,
     });
-    expect(selfCycle.status).toBe(400);
+    expect(selfCycle.status).toBe(422);
 
     const deepCycle = await api.put(`${ADMIN_CATEGORIES}/${root.id}`, {
       parent_category_id: leaf.id,
     });
-    expect(deepCycle.status).toBe(400);
+    expect(deepCycle.status).toBe(422);
 
     const badSlug = await api.put(`${ADMIN_CATEGORIES}/${root.id}`, {
       slug: "bad slug!!!",
     });
-    expect(badSlug.status).toBe(400);
+    expect(badSlug.status).toBe(422);
 
     const dupSlug = await api.put(`${ADMIN_CATEGORIES}/${mid.id}`, {
       slug: root.slug,
     });
-    expect(dupSlug.status).toBe(400);
+    expect(dupSlug.status).toBe(409);
 
     // Deleting a category that still has children is refused.
     const blockedDelete = await removeCategory(api, root.id, "Root");
-    expect(blockedDelete.status).toBe(400);
+    expect(blockedDelete.status).toBe(409);
   });
 
   it("links and hydrates category_ids on /api/admin/listings and gates everything when Categories is off", async () => {
@@ -229,7 +229,7 @@ describeWithEnv("categories admin and public JSON API", { db: true }, () => {
       `${ADMIN_LISTINGS}/${createdListing.id}`,
       { category_ids: [999999] },
     );
-    expect(badCategoryId.status).toBe(400);
+    expect(badCategoryId.status).toBe(422);
     expect(badCategoryId.body).toEqual({
       error: "category_ids must name existing categories",
     });
@@ -257,7 +257,7 @@ describeWithEnv("categories admin and public JSON API", { db: true }, () => {
       `${ADMIN_LISTINGS}/${createdListing.id}`,
       { category_ids: [] },
     );
-    expect(blockedWrite.status).toBe(400);
+    expect(blockedWrite.status).toBe(422);
     expect(blockedWrite.body).toEqual({
       error: "category_ids needs categories turned on",
     });
@@ -274,7 +274,7 @@ describeWithEnv("categories admin and public JSON API", { db: true }, () => {
       { showPublicApi: "true" },
       "/admin/settings/show-public-api",
     );
-    expect(enabled.status).toBe(302);
+    expect(enabled.status).toBe(303);
     const first = await addTicket(api, "Alpha Talk");
     const second = await addTicket(api, "Beta Talk");
     const deactivated = await addTicket(api, "Cancelled Talk");

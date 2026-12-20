@@ -7,9 +7,10 @@ import { BOOKING_STOCK_CONFLICT } from "#db/transaction-error.ts";
 import { t, withMessageGroups } from "#i18n";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import {
+  methodNotAllowed,
   notFoundResponse,
   plainResponse,
-  redirectResponse,
+  publicPageResponse,
 } from "#routes/response.ts";
 import { getPrefix } from "#routes/settings-bundles.ts";
 import type { PathMethodRoute } from "#routes/types.ts";
@@ -19,6 +20,7 @@ import {
   isReadOnly,
   isUpdateInProgress,
 } from "#shared/read-only-mode.ts";
+import { readOnlyPage } from "#templates/public/errors.tsx";
 import { missingPageRedirectOrNull } from "./missing-page-redirect.ts";
 import type { PrefixRoute } from "./prefix-fold.ts";
 import { prefixRoutes } from "./prefixes.ts";
@@ -53,7 +55,7 @@ const readOnlyResponses = {
     updating
       ? apiErrorResponse(t("public.update_in_progress.message"), 503)
       : apiErrorResponse(READ_ONLY_MESSAGE, 403),
-  page: (): Response => redirectResponse("/read-only"),
+  page: (): Promise<Response> => publicPageResponse(readOnlyPage, 503),
 } as const;
 
 /** The route a prefix serves, or undefined when no prefix owns it. */
@@ -70,6 +72,14 @@ export const servesBodyRequests = (path: string): boolean => {
   return route !== undefined && !route.getOnly;
 };
 
+export const unservedBodyResponse = (path: string): Response => {
+  const prefix = getPrefix(path);
+  const getOnly = routeFor(prefix)?.getOnly;
+  return getOnly && (getOnly !== "exact" || path === `/${prefix}`)
+    ? methodNotAllowed(["GET"])
+    : new Response(null, { status: 404 });
+};
+
 /** Route one request to its prefix handler, or answer 404. */
 const routeToPrefix = async ({
   request,
@@ -79,7 +89,7 @@ const routeToPrefix = async ({
   const route = routeFor(getPrefix(path));
   if (!route) return notFoundResponse();
   // A GET-only prefix answers no other method, before its gate or handler.
-  if (route.getOnly && method !== "GET") return notFoundResponse();
+  if (route.getOnly && method !== "GET") return unservedBodyResponse(path);
   const earlyResponse = route.beforeMessages(path, method);
   if (earlyResponse) return earlyResponse;
   return await withMessageGroups(

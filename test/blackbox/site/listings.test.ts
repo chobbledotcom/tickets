@@ -16,6 +16,7 @@ import {
   inputsNamed,
   isTicked,
   redirectOf,
+  refusedPage,
 } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -93,19 +94,19 @@ describeWithEnv("Site > Listings", { db: true }, () => {
     const tooLong = await app.submit(SITE_LISTINGS, {
       listingsIntroText: "x".repeat(MAX_TEXTAREA_LENGTH + 1),
     });
-    expect((await followed(app, tooLong)).html).toContain(
+    expect(refusedPage(tooLong).html).toContain(
       `Listings intro must be ${MAX_TEXTAREA_LENGTH} characters or fewer`,
     );
     const badMode = await app.submit(SITE_LISTINGS, {
       listingMode: "nonsense",
     });
-    expect((await followed(app, badMode)).html).toContain(
+    expect(refusedPage(badMode).html).toContain(
       "Invalid listing mode selection",
     );
     const badMenu = await app.submit(SITE_LISTINGS, {
       publicListingsMode: "nonsense",
     });
-    expect((await followed(app, badMenu)).html).toContain(
+    expect(refusedPage(badMenu).html).toContain(
       "Choose what the Listings link does.",
     );
 
@@ -209,25 +210,25 @@ describeWithEnv("Site > Listings", { db: true }, () => {
     // Validation & fixed-page refusals.
     expect(
       (await api.put(API_LISTINGS_PAGE, { listing_mode: "grid" })).status,
-    ).toBe(400);
+    ).toBe(422);
     expect(
       (await api.put(API_LISTINGS_PAGE, { public_listings_mode: "weird" }))
         .status,
-    ).toBe(400);
+    ).toBe(422);
     expect(
       (
         await api.put(API_LISTINGS_PAGE, {
           content: "x".repeat(MAX_TEXTAREA_LENGTH + 1),
         })
       ).status,
-    ).toBe(400);
+    ).toBe(422);
     expect((await api.put(API_LISTINGS_PAGE, { slug: "other" })).status).toBe(
-      400,
+      422,
     );
     expect((await api.post(API_LISTINGS_PAGE, { content: "x" })).status).toBe(
-      400,
+      422,
     );
-    expect((await api.del(API_LISTINGS_PAGE, {})).status).toBe(400);
+    expect((await api.del(API_LISTINGS_PAGE, {})).status).toBe(422);
 
     // Turning Categories off omits public_listings_mode from GET and refuses writes to it.
     await app.submit("/admin/features/categories", { enabled: null });
@@ -243,7 +244,7 @@ describeWithEnv("Site > Listings", { db: true }, () => {
     const blocked = await api.put(API_LISTINGS_PAGE, {
       public_listings_mode: "submenu",
     });
-    expect(blocked.status).toBe(400);
+    expect(blocked.status).toBe(422);
     expect(blocked.body).toEqual({
       error: "public_listings_mode needs categories turned on",
     });

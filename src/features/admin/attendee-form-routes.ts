@@ -158,16 +158,18 @@ const loadEditContext = async (
 const renderSubmittedForm = (
   session: AuthSession,
   data: AttendeeFormTemplateData,
-  status?: number,
+  status = 422,
 ): Promise<Response> =>
-  // A null attendee is exactly create mode — the standalone page.
   data.attendee === null
     ? Promise.resolve(
-        htmlResponse(attendeeFormPage(withCreateGuideVideo(data), session)),
+        htmlResponse(
+          attendeeFormPage(withCreateGuideVideo(data), session),
+          status,
+        ),
       )
     : attendeePage.renderPage(session, data.attendee.id, "edit", {
         panel: () => Promise.resolve(AttendeeFormPanel({ data })),
-        ...(status === undefined ? {} : { status }),
+        status,
       });
 
 type ShowSubmitErrors = (
@@ -211,7 +213,12 @@ const renderBookingConflict = async (
 };
 
 const replyToSave = (outcome: SaveOutcome, showErrors: ShowSubmitErrors) =>
-  outcome.ok ? outcome.response : showErrors({ saveError: outcome.saveError });
+  outcome.ok
+    ? outcome.response
+    : showErrors(
+        { saveError: outcome.saveError },
+        { status: outcome.reason === "no_lines" ? 422 : 409 },
+      );
 
 /** Validate the booking and scoped answers against the same rows the edit saves. */
 const submitEdit = async (
@@ -258,7 +265,10 @@ const submitEdit = async (
     form.getString("taxPreview"),
   );
   if (taxPlan === null) {
-    return showErrors({ saveError: t("attendee_form.tax_changed") });
+    return showErrors(
+      { saveError: t("attendee_form.tax_changed") },
+      { status: 409 },
+    );
   }
   const outcome = await applyEdit(
     attendee.id,
@@ -370,11 +380,14 @@ const handleSubmitInner = async (
     return renderBookingConflict(attendee, parsed, showErrors);
   }
   if (!result.valid) {
-    return showErrors({
-      attendeeError: result.attendeeError,
-      dateError: result.dateError,
-      formError: result.formError,
-    });
+    return showErrors(
+      {
+        attendeeError: result.attendeeError,
+        dateError: result.dateError,
+        formError: result.formError,
+      },
+      { status: result.formError ? 409 : 422 },
+    );
   }
 
   // The logistics plan is read from the submitted agent selects (only when the

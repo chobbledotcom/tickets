@@ -2,7 +2,10 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { queryOne } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFlash,
+  expectFormError,
+} from "#test-utils/assertions/redirect.ts";
 import {
   getMergeVersion,
   mergePair,
@@ -72,12 +75,10 @@ describeWithEnv(
       it("a claim arriving after preview is refused and says so", async () => {
         const { response } = await submitAfterRefundStarts("sess-merge-held");
 
-        expectFlash(
+        await expectFormError(
           response,
-          expect.stringContaining(
-            "refund for this person is still in progress",
-          ),
-          false,
+          "refund for this person is still in progress",
+          409,
         );
       });
 
@@ -110,7 +111,7 @@ describeWithEnv(
 
         // A merge only relocates the row, so the review is not destroyed by it
         // — unlike a delete, which is refused for exactly that reason.
-        expectFlash(response, expect.stringContaining("Merged"), true);
+        expectFlash(response, expect.stringContaining("Merged"));
       });
 
       it("the review rides across to the merged person", async () => {

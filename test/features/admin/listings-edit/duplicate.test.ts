@@ -12,7 +12,10 @@ import { it } from "@std/testing/bdd";
 import { listingChildren } from "#db/listing-parents.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { t } from "#i18n";
-import { parseFlashCookie } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFlash,
+  expectFormError,
+} from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createHiddenPackageGroup,
@@ -29,7 +32,7 @@ const duplicate = async (
   sourceId: number | null,
   name: string,
   groupId?: number,
-): Promise<{ copyId: number; message: string | undefined }> => {
+): Promise<{ copyId: number; response: Response }> => {
   const { csrfToken, cookie } = await getTestSession();
   const { handleRequest } = await import("#routes");
   const response = await handleRequest(
@@ -46,10 +49,7 @@ const duplicate = async (
     ),
   );
   const copy = (await getAllListings()).find((one) => one.name === name)!;
-  // A caveat comes back as the error half of the flash, because the create
-  // worked but not everything it was asked to carry over did.
-  const flash = parseFlashCookie(response);
-  return { copyId: copy.id, message: flash.success ?? flash.error };
+  return { copyId: copy.id, response };
 };
 
 const parentOf = async (childCount: number, name: string) => {
@@ -90,9 +90,9 @@ describeWithEnv(
     it("says nothing extra when the copy keeps the gate", async () => {
       const { parent } = await parentOf(1, "Quiet Copy");
 
-      const { message } = await duplicate(parent.id, "Quiet Copy Made");
+      const { response } = await duplicate(parent.id, "Quiet Copy Made");
 
-      expect(message).toBe(t("success.listing_created"));
+      expectFlash(response, t("success.listing_created"));
     });
   },
 );
@@ -101,10 +101,10 @@ describeWithEnv("a plain create is not a duplicate", { db: true }, () => {
   it("copies nothing when no source is named", async () => {
     await parentOf(1, "Not The Source");
 
-    const { copyId, message } = await duplicate(null, "Fresh Listing");
+    const { copyId, response } = await duplicate(null, "Fresh Listing");
 
     expect(await listingChildren.getIds(copyId)).toEqual([]);
-    expect(message).toBe(t("success.listing_created"));
+    expectFlash(response, t("success.listing_created"));
   });
 
   it("copies nothing when the source gates no listings", async () => {
@@ -127,10 +127,11 @@ describeWithEnv("when the gate cannot be carried over", { db: true }, () => {
     await listingChildren.setIds(parent.id, [middle.id]);
     await listingChildren.setIds(middle.id, [leaf.id]);
 
-    const { copyId, message } = await duplicate(parent.id, "Nested Copy");
+    const { copyId, response } = await duplicate(parent.id, "Nested Copy");
 
     expect(await listingChildren.getIds(copyId)).toEqual([]);
-    expect(message).toBe(
+    await expectFormError(
+      response,
       `${t("success.listing_created")} but: ${t(
         "listings_table.duplicate_children_dropped",
         {
@@ -139,6 +140,7 @@ describeWithEnv("when the gate cannot be carried over", { db: true }, () => {
           }),
         },
       )}`,
+      409,
     );
   });
 });
@@ -148,18 +150,20 @@ describeWithEnv("duplicating into a hidden package", { db: true }, () => {
     const { parent } = await parentOf(1, "Packaged");
     const hidden = await createHiddenPackageGroup("Hidden");
 
-    const { copyId, message } = await duplicate(
+    const { copyId, response } = await duplicate(
       parent.id,
       "Packaged Copy",
       hidden.id,
     );
 
     expect(await listingChildren.getIds(copyId)).toEqual([]);
-    expect(message).toBe(
+    await expectFormError(
+      response,
       `${t("success.listing_created")} but: ${t(
         "listings_table.duplicate_children_dropped",
         { reason: t("error.package_member_no_children") },
       )}`,
+      409,
     );
   });
 
@@ -167,13 +171,13 @@ describeWithEnv("duplicating into a hidden package", { db: true }, () => {
     const { children, parent } = await parentOf(1, "Visible Packaged");
     const visible = await createTestGroup({ isPackage: true, name: "Shown" });
 
-    const { copyId, message } = await duplicate(
+    const { copyId, response } = await duplicate(
       parent.id,
       "Visible Packaged Copy",
       visible.id,
     );
 
     expect(await listingChildren.getIds(copyId)).toEqual([children[0]!.id]);
-    expect(message).toBe(t("success.listing_created"));
+    expectFlash(response, t("success.listing_created"));
   });
 });

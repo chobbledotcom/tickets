@@ -23,6 +23,10 @@ import {
   requireGroup,
 } from "#test/specs/support/browser.ts";
 import {
+  expectInlineError,
+  expectPostRedirect,
+} from "#test/specs/support/flash.ts";
+import {
   checkboxValueOffered,
   optionsOffered,
 } from "#test/specs/support/form-controls/reading.ts";
@@ -153,7 +157,11 @@ export const visitorFillsInOrder: FillsInOrder<FilledOrder> = async (
   return {
     press: async () => {
       await browser.sendSelectedForm(selected, fields);
-      return { browser, wasBooked: browser.pageText.includes(THANK_YOU) };
+      const wasBooked = browser.pageText.includes(THANK_YOU);
+      if (wasBooked) {
+        expectPostRedirect(browser, /^\/ticket\/reserved\?tokens=.+$/);
+      }
+      return { browser, wasBooked };
     },
   };
 };
@@ -209,9 +217,6 @@ export const visitorBooks = async (
   return browser;
 };
 
-/** The visitor was turned away because the listing had no room — not because
- * of some other error. Any page without the thank-you text would otherwise
- * count as "refused", including a validation or server error. */
 /** The booking did not go through, and the window they are left looking at is
  * handed back for the caller's own check. */
 export const expectNotBooked = (attempt: BookingAttempt): TestBrowser => {
@@ -223,9 +228,10 @@ export const expectRefusedForWantOfRoom = (
   attempt: BookingAttempt,
   listingName: string,
 ): void => {
-  assertStringIncludes(
-    expectNotBooked(attempt).pageText,
+  expectInlineError(
+    expectNotBooked(attempt),
     bookingError.withName(listingName),
+    409,
   );
 };
 

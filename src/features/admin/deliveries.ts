@@ -26,7 +26,7 @@ import { namesByIdsPart } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
-import { byId, requiredMapValue, unique, uniqueBy } from "#fp";
+import { byId, isOneOf, requiredMapValue, unique, uniqueBy } from "#fp";
 import { t } from "#i18n";
 import { getDateFilter, getMonthFilter } from "#routes/admin/actions.ts";
 import {
@@ -41,7 +41,11 @@ import { getFlash } from "#shared/flash-context.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
-import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
+import {
+  isIsoDate,
+  parseDateStringOrThrow,
+} from "#shared/validation/date-string.ts";
+import { parsePositiveInt } from "#shared/validation/number.ts";
 import {
   type DeliveryBookingView,
   type DeliveryDayGroup,
@@ -224,29 +228,34 @@ const markDateAllowed = (session: AuthSession, date: string): boolean => {
   return date === today || date === addDays(today, 1);
 };
 
+const isDoneFlag = isOneOf(["0", "1"]);
+
 /** Handle POST /admin/deliveries/mark — toggle a leg done, scoped to the
  * agent's own logistics agents and to the run-sheet day it was shown on. */
 const handleDeliveriesMark = (request: Request): Promise<Response> =>
   withAuth(request, DELIVERY_FORM, async (session, form) => {
-    const attendeeId = form.getOptionalInt("attendeeId");
-    const listingId = form.getOptionalInt("listingId");
+    const attendeeId = parsePositiveInt(form.getString("attendeeId"));
+    const listingId = parsePositiveInt(form.getString("listingId"));
     const kind = form.getString("kind");
     const date = form.getString("date");
-    const done = form.getFlag("done");
-    if (
+    const flag = form.getString("done");
+    const invalidFields =
       attendeeId === null ||
       listingId === null ||
       (kind !== "start" && kind !== "end") ||
-      !markDateAllowed(session, date)
-    ) {
+      !isDoneFlag(flag) ||
+      !isIsoDate(date);
+    if (invalidFields || !markDateAllowed(session, date)) {
       return adminRedirect(
         "deliveries",
         {},
         t("deliveries.invalid_request"),
         false,
+        { status: invalidFields ? 422 : 403 },
       );
     }
 
+    const done = flag === "1";
     const agentIds = await userAgents.getIds(session.userId);
     const updated = await setLegDone(
       attendeeId,
@@ -257,7 +266,9 @@ const handleDeliveriesMark = (request: Request): Promise<Response> =>
       agentIds,
     );
     if (!updated) {
-      return adminRedirect("deliveries", {}, t("deliveries.not_yours"), false);
+      return adminRedirect("deliveries", {}, t("deliveries.not_yours"), false, {
+        status: 403,
+      });
     }
     return adminRedirect(
       "deliveries",

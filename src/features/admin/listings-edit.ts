@@ -30,7 +30,11 @@ import {
   withAuth,
 } from "#routes/auth.ts";
 import { entityPageById } from "#routes/entity.ts";
-import { htmlResponse, notFoundResponse } from "#routes/response.ts";
+import {
+  errorRedirect,
+  htmlResponse,
+  notFoundResponse,
+} from "#routes/response.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { adminLandingPath, entityReturnPath } from "#shared/admin-pages.ts";
 import { toMinorUnits } from "#shared/currency.ts";
@@ -44,13 +48,16 @@ import {
   dimensionsOf,
   inferTemplate,
   LISTING_TEMPLATES,
-  type ListingTemplate,
+  newListingCollectsImages,
   submissionRequiresDate,
 } from "#shared/listing-templates.ts";
+import { writeRefusal } from "#shared/rest/record-command.ts";
+import type { Refused } from "#shared/rest/record-contract.ts";
 import {
   adminDuplicateListingPage,
   adminListingNewPage,
   adminListingPickerPage,
+  REQUIREMENT_HINTS,
 } from "#templates/admin/listings/form-pages.tsx";
 import { listingFormView } from "#templates/fields/listing.ts";
 import {
@@ -91,26 +98,22 @@ export const handleNewListingGet: TypedRouteHandler<
     if (!templateParam) {
       return htmlResponse(adminListingPickerPage(session));
     }
-    const gate = chosenTemplateOrPicker(templateParam, session);
-    if ("picker" in gate) return gate.picker;
+    const { template, unmet } = templateChoice(templateParam);
+    if (unmet !== null) return htmlResponse(adminListingPickerPage(session));
     return renderNewListingPage(session, {
-      templateId: gate.template?.id ?? "custom",
+      templateId: template?.id ?? "custom",
     });
   });
 
-/** Look up the operator's chosen listing template. A template whose feature
- * is off is unavailable, so the picker page is given back instead. The create
- * GET gate and the create POST backstop (a form opened while the feature was
- * on, or a crafted POST) share this guard. */
-const chosenTemplateOrPicker = (
-  templateId: string | null,
-  session: AdminSession,
-): { template: ListingTemplate | null } | { picker: Response } => {
-  const template =
-    LISTING_TEMPLATES.find((candidate) => candidate.id === templateId) ?? null;
-  return template && unmetRequirementOrNull(template) !== null
-    ? { picker: htmlResponse(adminListingPickerPage(session)) }
-    : { template };
+/** A feature can turn off between the form request and the save. */
+const templateChoice = (templateId: string | null) => {
+  const template = LISTING_TEMPLATES.find(
+    (candidate) => candidate.id === templateId,
+  );
+  return {
+    template,
+    unmet: template ? unmetRequirementOrNull(template) : null,
+  };
 };
 
 /** Load every group and render the new-listing form. Shared by the empty-form
@@ -217,6 +220,7 @@ const renderCreateListingError = async (
   form: FormParams,
   error: string,
   templateId: string | null,
+  status = 422,
 ): Promise<Response> => {
   return renderNewListingPage(
     session,
@@ -231,8 +235,25 @@ const renderCreateListingError = async (
       templateId,
       values: form.toRenderValues(),
     },
-    400,
+    status,
   );
+};
+
+/** A picture can disappear after the operator opens the form. */
+const pictureRefusal = async (
+  templateId: string | null,
+  imageIds: number[],
+): Promise<Refused | null> => {
+  if (imageIds.length === 0) return null;
+  if (!listingImagesEnabled(templateId)) {
+    return newListingCollectsImages(templateId)
+      ? writeRefusal(t("images.storage_off"), 503)
+      : writeRefusal(t("fields.validation.unshown_field"));
+  }
+  const available = await getImagesByIds(imageIds);
+  return available.length === unique(imageIds).length
+    ? null
+    : writeRefusal(t("listings_table.image_unavailable"), 409);
 };
 
 export const handleCreateListing: TypedRouteHandler<"POST /admin/listing"> =
@@ -241,8 +262,15 @@ export const handleCreateListing: TypedRouteHandler<"POST /admin/listing"> =
 
     // Mirror the GET gate: reject a template whose feature is off.
     const chosenTemplateId = form.getString("templateId") || null;
-    const gate = chosenTemplateOrPicker(chosenTemplateId, session);
-    if ("picker" in gate) return gate.picker;
+    const { unmet } = templateChoice(chosenTemplateId);
+    if (unmet !== null) {
+      return errorRedirect(
+        "/admin/listing/new",
+        t(REQUIREMENT_HINTS[unmet]),
+        undefined,
+        409,
+      );
+    }
 
     // Template-specific date validation: reject a blank date when the operator
     // chose the one-off-event template and has not changed the non-date dims.
@@ -259,30 +287,15 @@ export const handleCreateListing: TypedRouteHandler<"POST /admin/listing"> =
       );
     }
 
-    // Only the physical product and custom forms show the picture field. A
-    // create that carries picture ids from any other form is refused. The
-    // listing page refuses any other field box it did not show in the same
-    // way.
-    const collectsImages = listingImagesEnabled(chosenTemplateId);
-    const submittedImageIds = form.getNumberArray("imageIds");
-    if (submittedImageIds.length > 0 && !collectsImages) {
+    const imageIds = form.getNumberArray("imageIds");
+    const refusal = await pictureRefusal(chosenTemplateId, imageIds);
+    if (refusal) {
       return renderCreateListingError(
         session,
         form,
-        t("fields.validation.unshown_field"),
+        refusal.message,
         chosenTemplateId,
-      );
-    }
-    const imageIds = collectsImages ? submittedImageIds : [];
-    if (
-      imageIds.length > 0 &&
-      (await getImagesByIds(imageIds)).length !== unique(imageIds).length
-    ) {
-      return renderCreateListingError(
-        session,
-        form,
-        t("listings_table.image_unavailable"),
-        chosenTemplateId,
+        refusal.status,
       );
     }
 
@@ -297,6 +310,7 @@ export const handleCreateListing: TypedRouteHandler<"POST /admin/listing"> =
         form,
         result.error,
         resolveErrorTemplateId(form),
+        result.status,
       );
     }
     const childWarning = await copyEdgesFromDuplicateSource(
@@ -414,9 +428,15 @@ const saveListingEdit = async (
         form,
         confirmed.page,
         verdict.message,
-        400,
+        verdict.status ?? 422,
       )
-    : renderListingEditError(id, session, form, verdict.message);
+    : renderListingEditError(
+        id,
+        session,
+        form,
+        verdict.message,
+        verdict.status,
+      );
 };
 
 /**

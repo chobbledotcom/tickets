@@ -199,6 +199,20 @@ describe("saved form data", () => {
     });
   });
 
+  it("keeps a cleared default and repeated answers but drops credentials", () =>
+    withRequestContext(() => {
+      setSavedFormData(
+        new FormParams(
+          "name=&answer=a&answer=b&csrfToken=private&apiKey=secret&smsGatewayPassphrase=pass",
+        ),
+      );
+      const html = renderFields([
+        field({ defaultValue: "Default", label: "Name", name: "name" }),
+      ]);
+      expect(html).not.toContain('value="Default"');
+      expect(getSavedFormData()?.toString()).toBe("name=&answer=a&answer=b");
+    }));
+
   it("getSavedFormData returns the captured form", async () => {
     await withRequestContext(async () => {
       const form = new FormParams("name=Alice");
@@ -241,10 +255,10 @@ describe("saved form data", () => {
     });
   });
 
-  it("savedFormValue answers the trimmed value, or empty with no form", async () => {
+  it("savedFormValue keeps spaces, or returns empty with no form", async () => {
     await withRequestContext(async () => {
       setSavedFormData(new FormParams("name=%20Ada%20"));
-      expect(savedFormValue("name")).toBe("Ada");
+      expect(savedFormValue("name")).toBe(" Ada ");
       clearSavedFormData();
       expect(savedFormValue("name")).toBe("");
     });

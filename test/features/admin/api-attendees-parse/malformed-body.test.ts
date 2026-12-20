@@ -19,7 +19,7 @@ const assertInvalidBookings = async (
   cases: readonly (readonly [Record<string, unknown>, string])[],
 ) => {
   for (const [body, error] of cases) {
-    await assertJson(send(body), 400, (parsed) =>
+    await assertJson(send(body), 422, (parsed) =>
       expect(parsed.error).toBe(error),
     );
   }
@@ -49,14 +49,14 @@ describeWithEnv(
       ]);
       await assertJson(
         createBooking(listing.id, { name: "x".repeat(251) }),
-        400,
+        422,
         (parsed) =>
           expect(parsed.error).toBe("Name must be 250 characters or fewer"),
       );
       // An empty name is the same refusal as a missing one: the row never
       // stores a nameless booking.
       for (const name of ["", "   ", 7]) {
-        await assertJson(createBooking(listing.id, { name }), 400, (body) =>
+        await assertJson(createBooking(listing.id, { name }), 422, (body) =>
           expect(body.error).toBe("name is required"),
         );
       }
@@ -68,13 +68,13 @@ describeWithEnv(
         createBooking(listing.id, {
           lines: [{ listingId: 99999, quantity: 1 }],
         }),
-        400,
+        422,
         (parsed) =>
           expect(parsed.error).toBe("lines[0] references an unknown listing"),
       );
       await assertJson(
         createBooking(listing.id, { lines: [{ listingId: listing.id }] }),
-        400,
+        422,
         (parsed) =>
           expect(parsed.error).toBe(
             "lines[0] needs a positive listingId and quantity, and a whole durationDays from 1 to 90",
@@ -82,7 +82,7 @@ describeWithEnv(
       );
       await assertJson(
         createBooking(listing.id, { lines: [{ listingId: 0, quantity: 1 }] }),
-        400,
+        422,
         (parsed) =>
           expect(parsed.error).toBe(
             "lines[0] needs a positive listingId and quantity, and a whole durationDays from 1 to 90",
@@ -92,7 +92,7 @@ describeWithEnv(
         createBooking(listing.id, {
           lines: [{ listingId: listing.id, quantity: 0 }],
         }),
-        400,
+        422,
         (parsed) =>
           expect(parsed.error).toBe(
             "lines[0] needs a positive listingId and quantity, and a whole durationDays from 1 to 90",
@@ -106,7 +106,7 @@ describeWithEnv(
         createBooking(tight.id, {
           lines: [{ listingId: tight.id, quantity: 2 }],
         }),
-        400,
+        422,
         (parsed) =>
           expect(parsed.error).toBe(
             "lines[0].quantity is more than the listing allows",
@@ -124,7 +124,7 @@ describeWithEnv(
         createBooking(daily.id, {
           lines: [{ date: "not-a-day", listingId: daily.id, quantity: 1 }],
         }),
-        400,
+        422,
         (parsed) =>
           expect(parsed.error).toBe(
             "lines[0].date must be a booking day as YYYY-MM-DD",
@@ -135,7 +135,7 @@ describeWithEnv(
         createBooking(standard.id, {
           lines: [{ date: "2026-08-14", listingId: standard.id, quantity: 1 }],
         }),
-        400,
+        422,
         (parsed) =>
           expect(parsed.error).toBe(
             "lines[0].date only applies to daily listings",
@@ -145,7 +145,7 @@ describeWithEnv(
         createBooking(standard.id, {
           lines: [{ durationDays: 2, listingId: standard.id, quantity: 1 }],
         }),
-        400,
+        422,
         (parsed) =>
           expect(parsed.error).toBe(
             "lines[0].durationDays only applies to daily listings",

@@ -22,7 +22,7 @@ async function doAuthenticatedRequest<T>(
       session.cookie,
     ),
   );
-  if (response.status !== 302) {
+  if (response.status !== 303) {
     throw new Error(`Failed to ${errorContext}: ${response.status}`);
   }
   return onSuccess();

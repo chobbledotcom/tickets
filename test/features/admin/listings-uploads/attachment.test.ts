@@ -3,7 +3,7 @@
  * record an upload writes, the file it clears away, and how a rejection reads.
  */
 
-import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
+import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { requireOne } from "#db/client.ts";
@@ -14,7 +14,10 @@ import { processUploadsAndRedirect } from "#routes/admin/listings-uploads.ts";
 import { MAX_ATTACHMENT_SIZE } from "#shared/limits.ts";
 import { ATTACHMENT_ERROR_MESSAGES } from "#shared/storage.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
-import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFormError,
+  expectRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import {
@@ -145,11 +148,11 @@ describeWithEnv("uploading a listing's attachment", { db: true }, () => {
         leaflet(MAX_ATTACHMENT_SIZE + 1),
       );
 
-      expectRedirectWithFlash(
-        RETURN_PATH,
+      await expectFormError(
+        response,
         `Listing updated but: ${ATTACHMENT_ERROR_MESSAGES.too_large}`,
-        false,
-      )(response);
+        413,
+      );
       expect(stored.url).toBe("");
     });
   });
@@ -178,15 +181,7 @@ describeWithEnv("uploading a listing's attachment", { db: true }, () => {
     await withCdnRejecting(new Error("storage is down"), async () => {
       const { response, stored } = await upload(leaflet());
 
-      const flash = expectRedirectWithFlash(
-        RETURN_PATH,
-        undefined,
-        false,
-      )(response);
-      assertStringIncludes(
-        flash.headers.get("set-cookie") ?? "",
-        "Attachment%20upload%20failed",
-      );
+      await expectFormError(response, "Attachment upload failed", 502);
       expect(stored.url).toBe("");
     });
   });
@@ -203,14 +198,10 @@ describeWithEnv("uploading a listing's attachment", { db: true }, () => {
         "its required child was left off",
       );
 
-      const flash = expectRedirectWithFlash(
-        RETURN_PATH,
-        undefined,
-        false,
-      )(response);
-      assertStringIncludes(
-        decodeURIComponent(flash.headers.get("set-cookie")!),
+      await expectFormError(
+        response,
         "its required child was left off; Attachment upload failed",
+        502,
       );
     });
   });

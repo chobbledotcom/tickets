@@ -81,7 +81,7 @@ describe("runRecalculatePost", () => {
         logCount += 1;
         return Promise.resolve();
       },
-      renderChoose: () => new Response("Choose a field", { status: 400 }),
+      renderChoose: () => new Response("Choose a field", { status: 422 }),
       reset: () => {
         resetCount += 1;
         return Promise.resolve();
@@ -90,7 +90,7 @@ describe("runRecalculatePost", () => {
       successPath: "/admin/listings/1/edit",
     });
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
     expect(await response.text()).toBe("Choose a field");
     expect(resetCount).toBe(0);
     expect(logCount).toBe(0);
@@ -106,7 +106,7 @@ describe("runRecalculatePost", () => {
           calls.push("log");
           return Promise.resolve();
         },
-        renderChoose: () => new Response("wrong branch", { status: 400 }),
+        renderChoose: () => new Response("wrong branch", { status: 422 }),
         reset: (selected) => {
           calls.push(`reset:${selected.join(",")}`);
           return Promise.resolve();
@@ -117,7 +117,7 @@ describe("runRecalculatePost", () => {
     );
 
     expect(calls).toEqual(["reset:tickets", "log"]);
-    expect(response.status).toBe(302);
+    expect(response.status).toBe(303);
     expect(response.headers.get("location")).toMatch(
       /^\/admin\/listings\/1\/edit\?flash=[a-f0-9]+$/,
     );
@@ -128,7 +128,6 @@ describe("runRecalculatePost", () => {
     if (cookieValue === undefined) throw new Error("Missing flash cookie");
     expect(parseFlashValue(cookieValue)).toEqual({
       error: undefined,
-      formToken: undefined,
       info: undefined,
       result: undefined,
       success: "Recalculated.",
@@ -149,14 +148,14 @@ describe("createRecalculatePageRenderer", () => {
     expect(await response.text()).toBe("3|snapshot-3|owner||Saved.");
   });
 
-  it("uses status 400 when rendering an error", async () => {
+  it("uses status 422 when rendering an error", async () => {
     const render = createRecalculatePageRenderer(
       () => Promise.resolve("snapshot"),
       (_entity: string, _snapshot, _session: string, error) => error ?? "",
     );
     const response = await render("entity", "owner", "Choose a field");
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
     expect(await response.text()).toBe("Choose a field");
   });
 });

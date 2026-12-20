@@ -10,7 +10,7 @@ describePackageBooking(() => {
   it("POST rejects an explicit quantity of 0 and malformed JSON", async () => {
     const { group } = await fixedPackage("Zero Kit", "zero-kit");
     const zero = await apiBookPackage(group.slug, { quantity: 0 });
-    expect(zero.response.status).toBe(400);
+    expect(zero.response.status).toBe(422);
     const bad = await apiBookPackage(group.slug, {}, "not json");
     expect(bad.response.status).toBe(400);
   });
@@ -22,7 +22,7 @@ describePackageBooking(() => {
       quantity: undefined,
     });
     // Package bundles state their count too: no default to one bundle.
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
     expect(body.error).toBe("Quantity is required");
   });
 
@@ -31,7 +31,7 @@ describePackageBooking(() => {
     const { response, body } = await apiBookPackage(group.slug, {
       quantity: "lots",
     });
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
     expect(body.error).toBe("Quantity must be a whole number of 1 or more");
   });
 });

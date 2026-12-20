@@ -21,7 +21,7 @@ import {
 
 const LISTING_NOT_FOUND = "Listing not found";
 
-/** A refusal message as a 400 the buyer can act on. A refusal with no words
+/** A refusal message as a 422 the buyer can act on. A refusal with no words
  * answers the generic 500. */
 const refusalResponse = (error: string): Response =>
   error ? apiError(error) : apiError(bookingError.paymentSessionFailed, 500);
@@ -32,7 +32,7 @@ const refusalResponse = (error: string): Response =>
 const BOOKING_RESPONSES: KindAnswers<BookingResult, Response> = {
   // The hosted checkout page where the buyer finishes paying.
   checkout: ({ checkoutUrl }) => apiResponse({ booking: { checkoutUrl } }),
-  checkout_failed: () => apiError(bookingError.paymentSessionFailed, 500),
+  checkout_failed: () => apiError(bookingError.paymentSessionFailed, 502),
   checkout_refused: ({ error }) => refusalResponse(error),
   refused: ({ error }) => refusalResponse(error),
   reserved: ({ attendee }) =>
@@ -54,7 +54,7 @@ export const bookingResultResponse = (result: BookingResult): Response =>
   dispatchKind(BOOKING_RESPONSES, result.kind, result);
 
 /** Read a JSON booking body through its kind's schema. A refused key answers
- * a 400 with the refusal's message. An explicit 0 quantity is refused: the
+ * a 422 with the refusal's message. An explicit 0 quantity is refused: the
  * admin-only no-quantity sentinel must never come through the public API. */
 export const readBookingBody = <
   Schema extends v.GenericSchema<unknown, Record<string, unknown>>,
@@ -85,7 +85,7 @@ export const validateApiContact = (
 
 /** Resolve a pay-more listing's submitted `customPrice` (from the JSON body).
  * Answers the validated price for a `can_pay_more` listing, `undefined` for a
- * fixed-price one, or a 400 response when the submitted price is out of range.
+ * fixed-price one, or a 422 response when the submitted price is out of range.
  * Shared by both booking paths so they never parse the pay-more price
  * differently. */
 export const resolveCustomPrice = (
@@ -110,10 +110,10 @@ const findActiveListing = async (
   return listing;
 };
 
-/** Parse a JSON request body, returning a 400 API response on failure */
+/** Malformed JSON gets 400. A valid JSON value of the wrong type gets 422. */
 const parseApiJsonBody: JsonBodyReader = async (request) => {
   const body = await readJsonBody(request);
-  if (!body.ok) return apiError("Invalid JSON body");
+  if (!body.ok) return apiError("Invalid JSON body", 400);
   const parsed = body.value;
   // JsonBodyReader promises a plain record. A body like `null` or `[...]`
   // parses fine but is not a record. Reject it here rather than letting it
@@ -124,7 +124,7 @@ const parseApiJsonBody: JsonBodyReader = async (request) => {
   return parsed;
 };
 
-/** Parse the request's JSON body and, unless it fails with a 400 response,
+/** Parse the request's JSON body and, unless the request fails,
  * hand the parsed record to `use`. Lets a book route skip the parse-then-guard
  * boilerplate that every JSON endpoint otherwise repeats. */
 export const withApiBody = async (

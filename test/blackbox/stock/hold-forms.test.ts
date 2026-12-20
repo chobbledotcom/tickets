@@ -21,6 +21,7 @@ import {
   boxText,
   followed,
   followTo,
+  formToken,
   READ_ONLY_ENV,
   toggleFeature,
 } from "#test/blackbox/settings.ts";
@@ -236,11 +237,11 @@ describeWithEnv("warehouse hold forms", { db: true }, () => {
         ...fields,
         ...bad,
       });
-      expect([refused.status, errorOn(refused)]).toEqual([400, invalid]);
+      expect([refused.status, errorOn(refused)]).toEqual([422, invalid]);
     }
     const review = await app.submitPage(correction, action, fields);
     const malformed = await app.submitPage(review, action, { quantity: null });
-    expect([malformed.status, errorOn(malformed)]).toEqual([400, invalid]);
+    expect([malformed.status, errorOn(malformed)]).toEqual([422, invalid]);
     await changeItem(api, item.id, { quantity: 15, revision: item.revision });
     const rejected = await app.submitPage(review, action);
     expect([rejected.status, errorOn(rejected)]).toEqual([409, stale]);
@@ -283,11 +284,12 @@ describeWithEnv("warehouse hold forms", { db: true }, () => {
       inProcess,
       (await createTestEditorSession()).cookie,
     );
+    const csrfToken = await formToken(editor, "/admin/logout");
     for (const denied of [
       await editor.get(path),
-      await editor.submitPage(page, action, fields),
-      await editor.submitPage(review, action),
-      await editor.submitPage(saved, release),
+      await editor.submitPage(page, action, { ...fields, csrfToken }),
+      await editor.submitPage(review, action, { csrfToken }),
+      await editor.submitPage(saved, release, { csrfToken }),
     ]) {
       expect(denied.status).toBe(403);
       expect(denied.html).not.toContain("Alex");
@@ -300,6 +302,15 @@ describeWithEnv("warehouse hold forms", { db: true }, () => {
       path,
       stale,
       "error",
+      400,
+    );
+    await followTo(
+      staff,
+      await staff.submitPage(saved, release, { holdId: "999999" }),
+      path,
+      "This hold no longer exists. Open the item again.",
+      "error",
+      404,
     );
     const released = await followTo(
       staff,
@@ -315,6 +326,7 @@ describeWithEnv("warehouse hold forms", { db: true }, () => {
       path,
       stale,
       "error",
+      409,
     );
     expect(await replay()).toContain(`Someone already released hold ${id}.`);
   });

@@ -169,7 +169,7 @@ describeWithEnv(
           `018f3c2e-1b7d-7f31-9d4a-2f5c8e6a9b2${suffix}`,
           quantity,
         );
-        expect(answer.response.status).toBe(400);
+        expect(answer.response.status).toBe(422);
         expect(answer.json.error).toBe("Invalid quantity");
       }
       expect(await storedCheckinRows(attendee.id)).toEqual([{ checked_in: 0 }]);

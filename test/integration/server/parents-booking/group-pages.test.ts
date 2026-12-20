@@ -1,6 +1,7 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -61,7 +62,7 @@ describeWithEnv(
         "#test-utils/db-helpers/attendees.ts"
       );
       expect((await getAttendeesRaw(child.id)).length).toBe(0);
-      expect(res.status).not.toBe(500);
+      await expectFormError(res, "Please select at least one ticket");
     });
 
     it("a group of ordinary listings is unaffected", async () => {

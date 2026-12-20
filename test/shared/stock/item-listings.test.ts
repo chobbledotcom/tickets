@@ -143,8 +143,8 @@ describe("stock item listing link rules", () => {
     expect(STOCK_ITEM_LISTING_FAILURE_STATUS).toEqual({
       item_retired: 409,
       listing_already_attached: 409,
-      listing_missing: 400,
-      listing_quantity_unit: 400,
+      listing_missing: 422,
+      listing_quantity_unit: 422,
       notFound: 404,
     });
   });

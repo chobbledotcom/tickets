@@ -10,7 +10,7 @@ import {
   activityMessages,
   getListingActivityLog,
 } from "#test-utils/activity-log.ts";
-import { expectIncludesAll, expectRedirect } from "#test-utils/assertions.ts";
+import { expectIncludesAll, expectSeeOther } from "#test-utils/assertions.ts";
 import { oneLineAttendeeForm } from "#test-utils/attendee-form/_shared-setup.ts";
 import { expectAttendeeLineCount } from "#test-utils/attendee-form/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -41,7 +41,7 @@ const owedAfterCreate = async (
     ...attendeeLineFields([{ eventId: event.id, quantity: 2 }]),
     ...fields,
   });
-  expectRedirect(response, "/admin/attendees/");
+  expectSeeOther(response, "/admin/attendees/");
   const attendees = await expectAttendeeLineCount(event.id, 1);
   const { getAttendeeBalanceState } = await import("#db/attendees/balance.ts");
   return (await getAttendeeBalanceState(attendees[0]!.id))!.remainingBalance;
@@ -62,7 +62,7 @@ describeWithEnv(
           name: "Jane Doe",
           ...attendeeLineFields([{ eventId: event.id, quantity: Number("2") }]),
         });
-        expectRedirect(response, "/admin/attendees/");
+        expectSeeOther(response, "/admin/attendees/");
         const attendees = await expectAttendeeLineCount(event.id, 1);
         expect(attendees[0]!.quantity).toBe(2);
       });
@@ -102,7 +102,7 @@ describeWithEnv(
           ]),
           remainingBalance: "20",
         });
-        expectRedirect(response, "/admin/attendees/");
+        expectSeeOther(response, "/admin/attendees/");
         const attendees = await expectAttendeeLineCount(event.id, 1);
         expect(attendees[0]!.quantity).toBe(0);
         // No real line ⇒ the unpayable balance is not stored.
@@ -133,7 +133,7 @@ describeWithEnv(
             { eventId: event2.id, quantity: 3 },
           ]),
         });
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
         await expectAttendeeLineCount(event1.id, 1);
         const att2 = await expectAttendeeLineCount(event2.id, 1);
         expect(att2[0]!.quantity).toBe(3);
@@ -152,7 +152,7 @@ describeWithEnv(
             name: "",
           }),
         );
-        expect(response.status).toBe(200);
+        expect(response.status).toBe(422);
         const html = await response.text();
         expectIncludesAll(html, ["Name is required", "preserve@example.com"]);
         // No attendee was created
@@ -179,7 +179,7 @@ describeWithEnv(
             name: "",
           }),
         );
-        expect(response.status).toBe(200);
+        expect(response.status).toBe(422);
         expectIncludesAll(await response.text(), [
           "Name is required",
           "data-guide-video",
@@ -207,7 +207,7 @@ describeWithEnv(
           ]),
         });
         // Admin manual add is allowed to overbook, so both bookings are created.
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
         await expectAttendeeLineCount(open.id, 1);
         await expectAttendeeLineCount(full.id, 2);
       });
@@ -245,7 +245,7 @@ describeWithEnv(
           `/admin/attendees/${attendee.id}`,
           form,
         );
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
         await expectAttendeeLineCount(event1.id, 1);
         await expectAttendeeLineCount(event2.id, 1);
       });
@@ -280,7 +280,7 @@ describeWithEnv(
           `/admin/attendees/${attendeeId}`,
           form,
         );
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
         await expectAttendeeLineCount(event1.id, 1);
         await expectAttendeeLineCount(event2.id, 0);
       });
@@ -309,7 +309,7 @@ describeWithEnv(
           `/admin/attendees/${attendee.id}`,
           form,
         );
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
         expect((await getAttendeesRaw(event.id))[0]!.quantity).toBe(4);
       });
     });
@@ -329,7 +329,7 @@ describeWithEnv(
           name: "Hooked Admin Add",
           ...attendeeLineFields([{ eventId: listing.id, quantity: 2 }]),
         });
-        expectRedirect(response, "/admin/attendees/");
+        expectSeeOther(response, "/admin/attendees/");
         expectManualAddWebhook(fetchSpy, {
           amountOwed: 5000,
           contact: { email: "hooked@example.com", name: "Hooked Admin Add" },
@@ -360,7 +360,7 @@ describeWithEnv(
             { eventId: two.id, quantity: 2 },
           ]),
         });
-        expectRedirect(response, "/admin/attendees/");
+        expectSeeOther(response, "/admin/attendees/");
         // 2500 x 1 + 1000 x 2: one consolidated payload carries the order's
         // combined outstanding balance, never one line's share of it.
         expect(fetchSpy.calls.length).toBe(1);
@@ -389,7 +389,7 @@ describeWithEnv(
             { eventId: listing.id, noQuantity: true, quantity: 1 },
           ]),
         });
-        expectRedirect(response, "/admin/attendees/");
+        expectSeeOther(response, "/admin/attendees/");
         await expectAttendeeLineCount(listing.id, 1);
         expect(fetchSpy.calls.length).toBe(0);
       });
@@ -414,7 +414,7 @@ describeWithEnv(
           `/admin/attendees/${attendeeId}`,
           form,
         );
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
         expect(fetchSpy.calls.length).toBe(0);
       });
 
@@ -429,7 +429,7 @@ describeWithEnv(
           name: "Failing Hook",
           ...attendeeLineFields([{ eventId: listing.id, quantity: 1 }]),
         });
-        expectRedirect(response, "/admin/attendees/");
+        expectSeeOther(response, "/admin/attendees/");
         const attendees = await expectAttendeeLineCount(listing.id, 1);
         expect(attendees[0]!.quantity).toBe(1);
         // The create line stays the only create line, and the failed send
@@ -455,7 +455,7 @@ describeWithEnv(
           name: "Thrown Hook",
           ...attendeeLineFields([{ eventId: listing.id, quantity: 1 }]),
         });
-        expectRedirect(response, "/admin/attendees/");
+        expectSeeOther(response, "/admin/attendees/");
         await expectAttendeeLineCount(listing.id, 1);
         assertArrayIncludes(await activityMessages(), [
           "Registration notification delivery failed.",

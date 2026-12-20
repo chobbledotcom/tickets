@@ -12,7 +12,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
-import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import {
@@ -21,7 +20,10 @@ import {
   withErrorSpy,
 } from "#test/shared/webhook/helpers.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
-import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFormError,
+  expectRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   bookTestAttendeeWithFlags,
@@ -29,6 +31,7 @@ import {
 } from "#test-utils/db-helpers/attendees.ts";
 import { configureTestEmail } from "#test-utils/email.ts";
 import { stubFetchEachTest } from "#test-utils/fetch-stub.ts";
+import { setStoredProvider } from "#test-utils/settings.ts";
 import {
   addWebhook,
   bookWebhookBuyer,
@@ -152,12 +155,12 @@ describeWithEnv("re-sending only what a recovery owes", { db: true }, () => {
   }
 
   /** One refused press and what it leaves behind: the buyer it books, the
-   *  side it asks for, and the flash that turns the form away. */
+   *  side it asks for, and the reason for refusal. */
   type RefusalCase = {
     readonly buyer: string;
     readonly email: number;
-    /** The flash the press answers with, as the message key names it. */
-    readonly flash: string;
+    readonly message: string;
+    readonly status: number;
     readonly flags: { readonly email: number; readonly webhooks: number };
     readonly name: string;
     readonly sides: string;
@@ -173,18 +176,20 @@ describeWithEnv("re-sending only what a recovery owes", { db: true }, () => {
       buyer: "No Hook",
       email: 1,
       flags: { email: 1, webhooks: 1 },
-      flash: "attendees.resend_refused_no_webhook",
+      message: "attendees.resend_refused_no_webhook",
       name: "refuses a webhook choice when no webhook exists",
       sides: "webhooks",
+      status: 409,
       webhooks: 1,
     },
     {
       buyer: "Odd Choice",
       email: 1,
       flags: { email: 1, webhooks: 0 },
-      flash: "attendees.resend_sides_invalid",
+      message: "attendees.resend_sides_invalid",
       name: "refuses a send choice the form does not offer",
       sides: "pigeon",
+      status: 422,
       webhooks: 0,
     },
   ];
@@ -200,11 +205,7 @@ describeWithEnv("re-sending only what a recovery owes", { db: true }, () => {
       );
       const { response } = await resend(attendee.id, c.buyer, c.sides);
 
-      expectRedirectWithFlash(
-        `/admin/attendees/${attendee.id}/actions`,
-        t(c.flash),
-        false,
-      )(response);
+      await expectFormError(response, t(c.message), c.status);
       expect(fetch.calls).toHaveLength(0);
       expect(await readPendingNotificationFlags(attendee.id)).toEqual(c.flags);
     });
@@ -398,7 +399,7 @@ describeWithEnv("re-sending only what a recovery owes", { db: true }, () => {
     // both sides.
     await configureTestEmail();
     const { attendee } = await bookWebhookBuyer("Provider Fault Buyer", 2, 1);
-    await settings.update.email.provider("unknown-provider");
+    await setStoredProvider("unknown-provider");
     const before = fetch.calls.length;
 
     const { response } = await resend(

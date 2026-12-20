@@ -21,10 +21,8 @@ export type PrefixSpec = {
   /** A gate that can answer before the message groups load, such as a GET
    * redirect to login while the public site is off. */
   gate?: PrefixGate;
-  /** Every route under the prefix answers GET only, proven by that prefix's
-   * own route table. A false entry answers real requests with a 404. Leave
-   * the flag out when unsure: a missing flag only loses the fast 404. */
-  getOnly?: boolean;
+  /** An exact page does not serve paths below it. */
+  getOnly?: true | "exact";
   /** The settings keys the prefix reads beyond `INFRA_SETTINGS`. An empty
    * list means infra is enough: binary and JSON routes, and pure redirects
    * whose only HTML is the themed error fallback. */
@@ -34,7 +32,7 @@ export type PrefixSpec = {
 /** What a prefix serves once the declaration is folded. */
 export type PrefixRoute = {
   beforeMessages: PrefixGate;
-  getOnly: boolean;
+  getOnly: boolean | "exact";
   handler: PathMethodRoute;
   messageGroups: readonly MessageGroup[];
 };

@@ -101,7 +101,7 @@ describeWithEnv("redirects", { db: true }, () => {
 
     it("a second redirect from the same page is refused, however it is written", async () => {
       const app = await shopWith(["/old", "/a"]);
-      expect(await refusedWith(app, "/OLD/", "/b")).toBe(
+      expect(await refusedWith(app, "/OLD/", "/b", 409)).toBe(
         t("redirects.error.from_taken"),
       );
       expect(await listedRedirects(app)).toEqual([["/old", "/a"]]);
@@ -117,7 +117,7 @@ describeWithEnv("redirects", { db: true }, () => {
         ["/B/", "/c", "from_is_target"],
       ];
       /* jscpd:ignore-end */
-      expect(await refusalsOf(app, sent)).toEqual(
+      expect(await refusalsOf(app, sent, 409)).toEqual(
         sent.map(([, , key]) => t(`redirects.error.${key}`)),
       );
       expect(await listedRedirects(app)).toEqual([["/a", "/b"]]);
@@ -251,9 +251,7 @@ describeWithEnv("redirects", { db: true }, () => {
 
     it("a wrong confirmation deletes nothing", async () => {
       const app = await shopWith(["/old", "/new"]);
-      expect((await deleteRedirect(app, "/old", "/other")).status).not.toBe(
-        404,
-      );
+      expect((await deleteRedirect(app, "/old", "/other")).status).toBe(422);
       expect(await listedRedirects(app)).toEqual([["/old", "/new"]]);
       expect((await sentFrom("/old"))[0]).toBe(301);
     });

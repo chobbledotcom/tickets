@@ -63,14 +63,14 @@ describeWithEnv(
             startDate: SAT,
           })
         ).status,
-      ).toBe(302);
+      ).toBe(303);
 
       // Tab 1 moves D1 to SUN; Tab 2 adds blank D2 from SAT -> 409 refreshes to SUN.
       const tab1 = await app.get(editUrl);
       const tab2 = await app.get(editUrl);
       expect(
         (await app.submitPage(tab1, path, { startDate: SUN })).status,
-      ).toBe(302);
+      ).toBe(303);
       const drifted = await submitEdits(app, tab2, path, [[d2.id, "2"]]);
       expect(drifted.status).toBe(409);
       expect(boxText(drifted.html, "startDate")).toBe(SUN);
@@ -84,13 +84,13 @@ describeWithEnv(
             [s2.id, "1"],
           ])
         ).status,
-      ).toBe(302);
+      ).toBe(303);
       const afterStd = await app.get(editUrl);
       expect(qtyOf(afterStd.html, s1.id)).toBe("2");
       expect(qtyOf(afterStd.html, s2.id)).toBe("1");
 
       // Confirming the refreshed D2 conflict puts D2 on SUN alongside D1.
-      expect((await app.submitPage(drifted, path, {})).status).toBe(302);
+      expect((await app.submitPage(drifted, path, {})).status).toBe(303);
       const bothSun = await app.get(editUrl);
       expect(qtyOf(bothSun.html, d2.id)).toBe("2");
       expect(boxText(bothSun.html, "startDate")).toBe(SUN);
@@ -99,7 +99,7 @@ describeWithEnv(
       const len1 = await app.get(editUrl);
       const len2 = await app.get(editUrl);
       expect((await app.submitPage(len1, path, { dayCount: "2" })).status).toBe(
-        302,
+        303,
       );
       const lenConflict = await submitEdits(app, len2, path, [[d3.id, "1"]]);
       expect(lenConflict.status).toBe(409);
@@ -110,7 +110,7 @@ describeWithEnv(
       const addA = await app.get(editUrl);
       const addB = await app.get(editUrl);
       expect((await submitEdits(app, addA, path, [[d3.id, "1"]])).status).toBe(
-        302,
+        303,
       );
       const addConflict = await submitEdits(app, addB, path, [[d3.id, "3"]]);
       expect(addConflict.status).toBe(409);
@@ -150,7 +150,7 @@ describeWithEnv(
       const before = await app.get(editUrl);
       expect(
         (await submitEdits(app, before, path, [[d3.id, "1"]])).status,
-      ).toBe(302);
+      ).toBe(303);
       expect(qtyOf((await app.get(editUrl)).html, d3.id)).toBe("1");
 
       // Tab 1 moves everything to MON; Tab 2 explicitly sets startDate=SUN (matching D1's old date) -> 409!
@@ -158,7 +158,7 @@ describeWithEnv(
       expect(
         (await app.submitPage(await app.get(editUrl), path, { startDate: MON }))
           .status,
-      ).toBe(302);
+      ).toBe(303);
       const unifyConflict = await app.submitPage(unifyTab, path, {
         startDate: SUN,
       });
@@ -194,7 +194,7 @@ describeWithEnv(
       const moveTab2 = await app.get(editUrl);
       expect(
         (await app.submitPage(moveTab1, path, { startDate: SUN })).status,
-      ).toBe(302);
+      ).toBe(303);
       const childIdx = indexOfKeyFragment(
         moveTab2.html,
         `${child.id}|${SAT}T00:00:00Z|${parent.id}|0`,
@@ -227,7 +227,7 @@ describeWithEnv(
       );
       expect(
         (await app.submitPage(delTab1, path, { [`qty${delIdx}`]: "0" })).status,
-      ).toBe(302);
+      ).toBe(303);
       const delConflict = await app.submitPage(delTab2, path, {
         [`qty${delIdx}`]: "4",
       });
@@ -269,7 +269,7 @@ describeWithEnv(
             [`qty${pkgBlankIdx}`]: "1",
           })
         ).status,
-      ).toBe(302);
+      ).toBe(303);
 
       const pkgTab1 = await app.get(editUrl);
       const pkgTab2 = await app.get(editUrl);
@@ -280,7 +280,7 @@ describeWithEnv(
       expect(
         (await app.submitPage(pkgTab1, path, { [`qty${pkgRowIdx}`]: "0" }))
           .status,
-      ).toBe(302);
+      ).toBe(303);
       await api.del(`/api/admin/groups/${group.id}`, {
         confirm_identifier: "Bundle Pack",
       });

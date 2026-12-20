@@ -288,15 +288,10 @@ const scopedAction =
         actionHandler(pageGuardAt(pattern))(async (data, session, request) => {
           const returnUrl = getSearchParam(request, "return_url");
           const page = await prepare(data);
-          if (page.reason !== null) {
-            return htmlResponse(
-              await page.render(data, session, returnUrl, page.reason),
-              400,
-            );
-          }
-          const flash = applyFlash(request);
+          const error = applyFlash(request).error ?? page.reason ?? undefined;
           return htmlResponse(
-            await page.render(data, session, returnUrl, flash.error),
+            await page.render(data, session, returnUrl, error),
+            page.reason === null ? 200 : 409,
           );
         }),
       url: (attendeeId) => attendeeActionUrl(attendeeId, action),

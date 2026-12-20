@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { records } from "#db/record-table.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -75,12 +75,8 @@ describeWithEnv("server (admin questions)", { db: true }, () => {
         `/admin/questions/${id}/delete`,
         {},
       );
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("to confirm deletion"),
-        false,
-      );
+      await expectFormError(response, "to confirm deletion");
+      expect(await records.questions.find(id)).not.toBeNull();
     });
   });
 });

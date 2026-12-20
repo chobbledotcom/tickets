@@ -28,7 +28,6 @@ import {
   withHeaders,
 } from "#routes/response.ts";
 import { FormParams } from "#shared/form-data.ts";
-import { takeForm } from "#shared/form-stash.ts";
 import {
   clearSavedFormData,
   setSavedFormData,
@@ -182,17 +181,14 @@ describeWithEnv("route responses", { db: true }, () => {
         )(response);
       }));
 
-    it("stores an error flash", () =>
-      withRequestContext(() => {
-        const response = redirect("/admin/settings", "Failed", false);
-        expectRedirectWithFlash("/admin/settings", "Failed", false)(response);
-      }));
-
-    it("errorRedirect stores an error flash on the target page", () =>
-      withRequestContext(() => {
-        const response = errorRedirect("/admin/settings", "No good");
-        expectRedirectWithFlash("/admin/settings", "No good", false)(response);
-      }));
+    it("answers a refusal without a redirect or a cookie", async () => {
+      const response = errorRedirect("/admin/settings", "No good <test>");
+      expect(response.status).toBe(422);
+      expect(response.headers.get("location")).toBeNull();
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+      expect(response.headers.getSetCookie()).toEqual([]);
+      expect(await response.text()).toContain("No good &lt;test&gt;");
+    });
 
     it("keeps a caller-provided cookie beside the flash cookie", () =>
       withRequestContext(() => {
@@ -206,7 +202,7 @@ describeWithEnv("route responses", { db: true }, () => {
       }));
   });
 
-  describe("redirect target and form stash", () => {
+  describe("redirect target and form data", () => {
     beforeEach(() => {
       clearSavedFormData();
     });
@@ -249,30 +245,14 @@ describeWithEnv("route responses", { db: true }, () => {
       );
     });
 
-    it("stashes the submitted form without secret fields after an error", () =>
-      withRequestContext(() => {
-        const form = new URLSearchParams("name=Bob&apiKey=abc");
-        const response = redirect("/admin/x", "Bad", false, { form });
-        const { error, formToken } = parseFlashCookie(response);
-        expect(error).toBe("Bad");
-        if (formToken === undefined) throw new Error("Expected a stash token");
-        expect(takeForm(formToken)).toBe("name=Bob");
-      }));
-
-    it("stashes nothing after an error when no form was submitted", () =>
-      withRequestContext(() => {
-        const response = redirect("/admin/x", "Bad", false);
-        expect(parseFlashCookie(response)).toEqual({ error: "Bad" });
-      }));
-
-    it("stashes nothing on success even with a submitted form", () =>
+    it("keeps submitted values out of the success cookie", () =>
       withRequestContext(() => {
         const form = new URLSearchParams("name=Bob");
         const response = redirect("/admin/x", "Saved", true, { form });
         expect(parseFlashCookie(response)).toEqual({ success: "Saved" });
       }));
 
-    it("stashes nothing for an info message even with a saved form", () =>
+    it("keeps submitted values out of an info cookie", () =>
       withRequestContext(() => {
         setSavedFormData(new FormParams({ name: "Bob" }));
         const response = infoRedirect("/admin/x", "No change needed");

@@ -4,6 +4,7 @@ import { it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
   configureAppleWallet,
@@ -50,22 +51,14 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
     const response = await submitWalletSettingsForm({
       appleWalletPassTypeId: "",
     });
-    await expectFlashRedirect(
-      "/admin/settings/advanced?form=settings-apple-wallet#settings-apple-wallet",
-      expect.stringContaining("Pass Type ID is required"),
-      false,
-    )(response);
+    await expectFormError(response, "Pass Type ID is required");
   });
 
   it("requires Team ID", async () => {
     const response = await submitWalletSettingsForm({
       appleWalletTeamId: "",
     });
-    await expectFlashRedirect(
-      "/admin/settings/advanced?form=settings-apple-wallet#settings-apple-wallet",
-      expect.stringContaining("Team ID is required"),
-      false,
-    )(response);
+    await expectFormError(response, "Team ID is required");
   });
 
   it("does not clear the config when only Pass Type ID is empty", async () => {
@@ -76,11 +69,7 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
       appleWalletSigningKey: "",
       appleWalletWwdrCert: "",
     });
-    await expectFlashRedirect(
-      "/admin/settings/advanced?form=settings-apple-wallet#settings-apple-wallet",
-      expect.stringContaining("Pass Type ID is required"),
-      false,
-    )(response);
+    await expectFormError(response, "Pass Type ID is required");
     expect(settings.appleWallet.hasConfig).toBe(true);
   });
 
@@ -102,72 +91,51 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
     const response = await submitWalletSettingsForm({
       appleWalletSigningCert: "",
     });
-    await expectFlashRedirect(
-      "/admin/settings/advanced?form=settings-apple-wallet#settings-apple-wallet",
-      expect.stringContaining("Signing certificate is required"),
-      false,
-    )(response);
+    await expectFormError(response, "Signing certificate is required");
   });
 
   it("requires signing key on initial setup", async () => {
     const response = await submitWalletSettingsForm({
       appleWalletSigningKey: "",
     });
-    await expectFlashRedirect(
-      "/admin/settings/advanced?form=settings-apple-wallet#settings-apple-wallet",
-      expect.stringContaining("Signing private key is required"),
-      false,
-    )(response);
+    await expectFormError(response, "Signing private key is required");
   });
 
   it("requires WWDR certificate on initial setup", async () => {
     const response = await submitWalletSettingsForm({
       appleWalletWwdrCert: "",
     });
-    await expectFlashRedirect(
-      "/admin/settings/advanced?form=settings-apple-wallet#settings-apple-wallet",
-      expect.stringContaining("WWDR certificate is required"),
-      false,
-    )(response);
+    await expectFormError(response, "WWDR certificate is required");
   });
 
   it("rejects invalid PEM signing certificate", async () => {
     const response = await submitWalletSettingsForm({
       appleWalletSigningCert: "not a valid cert",
     });
-    await expectFlashRedirect(
-      "/admin/settings/advanced?form=settings-apple-wallet#settings-apple-wallet",
-      expect.stringContaining(
-        "Signing certificate is not a valid PEM certificate",
-      ),
-      false,
-    )(response);
+    await expectFormError(
+      response,
+      "Signing certificate is not a valid PEM certificate",
+    );
   });
 
   it("rejects invalid PEM signing key", async () => {
     const response = await submitWalletSettingsForm({
       appleWalletSigningKey: "not a valid key",
     });
-    await expectFlashRedirect(
-      "/admin/settings/advanced?form=settings-apple-wallet#settings-apple-wallet",
-      expect.stringContaining(
-        "Signing private key is not a valid PEM private key",
-      ),
-      false,
-    )(response);
+    await expectFormError(
+      response,
+      "Signing private key is not a valid PEM private key",
+    );
   });
 
   it("rejects a structurally valid signing key with unusable RSA values", async () => {
     const response = await submitWalletSettingsForm({
       appleWalletSigningKey: unusableRsaKey,
     });
-    await expectFlashRedirect(
-      "/admin/settings/advanced?form=settings-apple-wallet#settings-apple-wallet",
-      expect.stringContaining(
-        "Signing private key is not a valid PEM private key",
-      ),
-      false,
-    )(response);
+    await expectFormError(
+      response,
+      "Signing private key is not a valid PEM private key",
+    );
   });
 
   it("rejects an unusable retained signing key", async () => {
@@ -178,13 +146,10 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
       appleWalletSigningKey: MASK_SENTINEL,
       appleWalletWwdrCert: MASK_SENTINEL,
     });
-    await expectFlashRedirect(
-      "/admin/settings/advanced?form=settings-apple-wallet#settings-apple-wallet",
-      expect.stringContaining(
-        "Signing private key is not a valid PEM private key",
-      ),
-      false,
-    )(response);
+    await expectFormError(
+      response,
+      "Signing private key is not a valid PEM private key",
+    );
     expect(settings.appleWallet.signingKey).toBe(unusableRsaKey);
   });
 
@@ -192,13 +157,10 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
     const response = await submitWalletSettingsForm({
       appleWalletWwdrCert: "not a valid cert",
     });
-    await expectFlashRedirect(
-      "/admin/settings/advanced?form=settings-apple-wallet#settings-apple-wallet",
-      expect.stringContaining(
-        "WWDR certificate is not a valid PEM certificate",
-      ),
-      false,
-    )(response);
+    await expectFormError(
+      response,
+      "WWDR certificate is not a valid PEM certificate",
+    );
   });
 
   it("accepts a non-RSA WWDR intermediate", async () => {
@@ -222,13 +184,10 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
       appleWalletWwdrCert: MASK_SENTINEL,
     });
 
-    await expectFlashRedirect(
-      "/admin/settings/advanced?form=settings-apple-wallet#settings-apple-wallet",
-      expect.stringContaining(
-        "Signing certificate and private key do not match",
-      ),
-      false,
-    )(response);
+    await expectFormError(
+      response,
+      "Signing certificate and private key do not match",
+    );
     expect(settings.appleWallet.passTypeId).toBe("pass.com.test.tickets");
     expect(settings.appleWallet.signingKey).toBe(testCerts.signingKey);
   });
@@ -246,13 +205,10 @@ describeWithEnv("POST /admin/settings/apple-wallet", { db: true }, () => {
       appleWalletWwdrCert: MASK_SENTINEL,
     });
 
-    await expectFlashRedirect(
-      "/admin/settings/advanced?form=settings-apple-wallet#settings-apple-wallet",
-      expect.stringContaining(
-        "Signing certificate and private key do not match",
-      ),
-      false,
-    )(response);
+    await expectFormError(
+      response,
+      "Signing certificate and private key do not match",
+    );
     expect(settings.appleWallet.signingCert).toBe("saved certificate");
     expect(settings.appleWallet.signingKey).toBe(getMismatchedAppleWalletKey());
   });

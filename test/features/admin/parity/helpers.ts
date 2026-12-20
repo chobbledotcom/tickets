@@ -4,32 +4,18 @@
 // request shape stays out of the comparisons.
 
 import { handleRequest } from "#routes";
-import { mockFormRequest } from "#test-utils/request.ts";
 import {
+  postFormAs,
   requestAsSession,
   testCookie,
-  testCsrfToken,
+  testSessionProof,
 } from "#test-utils/session.ts";
 
 /** POST the page form route with the owner's session. */
 export const ownerPagePost = async (
   path: string,
   data: Record<string, string>,
-): Promise<Response> => pagePostAs(path, data, await testCookie());
-
-/** POST the page form route with an explicit session cookie. */
-export const pagePostAs = async (
-  path: string,
-  data: Record<string, string>,
-  cookie: string,
-): Promise<Response> =>
-  handleRequest(
-    mockFormRequest(
-      path,
-      { ...data, csrfToken: await testCsrfToken() },
-      cookie,
-    ),
-  );
+): Promise<Response> => postFormAs(path, await testCookie(), data);
 
 const apiRequestAs = async (
   path: string,
@@ -40,10 +26,7 @@ const apiRequestAs = async (
   handleRequest(
     requestAsSession(
       path,
-      {
-        cookie,
-        csrfToken: await testCsrfToken(),
-      },
+      await testSessionProof(cookie),
       // A bodyless read carries no content type: the API treats a JSON
       // content type on a safe method as a body it must parse.
       body === undefined

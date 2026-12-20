@@ -15,7 +15,10 @@ import {
 } from "#routes/admin/confirmation.ts";
 import { setFlashContext } from "#shared/flash-context.ts";
 import { FormParams } from "#shared/form-data.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFlash,
+  expectFormError,
+} from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
@@ -39,7 +42,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
         onConfirm,
       });
 
-    it("redirects when the typed name differs", async () => {
+    it("shows an error when the typed name differs", async () => {
       const cookie = await testCookie();
       const csrfToken = await testCsrfToken();
       const route = buildRoute();
@@ -53,16 +56,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
         { slug: "a" },
       );
 
-      expect(response.status).toBe(302);
-      assertStringIncludes(
-        response.headers.get("location") ?? "",
-        "/admin/away/a",
-      );
-      expectFlash(
-        response,
-        expect.stringContaining("Name does not match"),
-        false,
-      );
+      await expectFormError(response, "Name does not match");
     });
 
     it("performs the confirmed action when the typed name matches", async () => {
@@ -175,14 +169,13 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
         1,
       );
 
-      expectFlash(
+      await expectFormError(
         response,
         "Name does not match. Please type the exact name to confirm.",
-        false,
       );
     });
 
-    it("blocks a guarded action on POST with a redirect back", async () => {
+    it("reports a conflict when the guard blocks the POST", async () => {
       const cookie = await testCookie();
       const csrfToken = await testCsrfToken();
 
@@ -197,11 +190,10 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
         1,
       );
 
-      expect(response.status).toBe(302);
-      expectFlash(response, "cannot delete", false);
+      await expectFormError(response, "cannot delete", 409);
     });
 
-    it("redirects back when the typed name differs", async () => {
+    it("shows the required name when the typed name differs", async () => {
       const cookie = await testCookie();
       const csrfToken = await testCsrfToken();
 
@@ -214,15 +206,9 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
         1,
       );
 
-      expect(response.status).toBe(302);
-      assertStringIncludes(
-        response.headers.get("location") ?? "",
-        "/admin/holidays/1/delete",
-      );
-      expectFlash(
+      await expectFormError(
         response,
         "Name does not match. Please type the exact name to confirm deletion.",
-        false,
       );
     });
 
@@ -239,7 +225,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
         1,
       );
 
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       assertStringIncludes(
         response.headers.get("location") ?? "",
         "/admin/test",
@@ -344,7 +330,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
 
     it("blocks a non-owner session unless the route declares the role", async () => {
       const managerCookie = await createTestManagerSession();
-      const csrf = await testCsrfToken();
+      const csrf = await testCsrfToken(managerCookie);
 
       const blocked = await build().get(
         mockRequest("/admin/test/1/delete", {

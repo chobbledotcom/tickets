@@ -47,7 +47,10 @@ const applyHeaderImageChange = async <T>(
     code: opts.errorCode,
     detail: `${opts.failLogPrefix}: ${String(result.reason)}`,
   });
-  return fail(APPEARANCE_PATH, opts.failMessage, { formId: opts.formId });
+  return fail(APPEARANCE_PATH, opts.failMessage, {
+    formId: opts.formId,
+    status: 502,
+  });
 };
 
 /** Handle POST /admin/settings/header-image - owner only (multipart) */
@@ -57,7 +60,8 @@ export const handleHeaderImagePost = (request: Request): Promise<Response> =>
       return errorRedirect(
         APPEARANCE_PATH,
         t("error.image_storage_not_configured"),
-        "settings-header-image",
+        undefined,
+        503,
       );
     }
 
@@ -77,6 +81,7 @@ export const handleHeaderImagePost = (request: Request): Promise<Response> =>
         APPEARANCE_PATH,
         IMAGE_ERROR_MESSAGES[validation.error],
         "settings-header-image",
+        validation.error === "too_large" ? 413 : 422,
       );
     }
 
@@ -114,6 +119,7 @@ export const handleHeaderImageDeletePost = settingsPageRoute("appearance")(
         APPEARANCE_PATH,
         t("error.no_header_image"),
         "settings-header-image",
+        404,
       );
     }
 

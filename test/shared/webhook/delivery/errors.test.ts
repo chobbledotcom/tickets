@@ -40,6 +40,7 @@ import { withEnv } from "#test-utils/env.ts";
 import { makeTestEntry } from "#test-utils/factories.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import { resetSentry } from "#test-utils/sentry.ts";
+import { setStoredProvider } from "#test-utils/settings.ts";
 
 const registrationLogs = (
   entries: ReturnType<typeof makeTestEntry>[],
@@ -189,7 +190,7 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
          SELECT RAISE(ABORT, 'restore rejected');
        END`,
     );
-    await settings.update.email.provider("unknown-provider");
+    await setStoredProvider("unknown-provider");
     try {
       const report = await requestErrorLogs(async () => {
         await logAndNotifyRegistration(
@@ -226,7 +227,7 @@ describeWithEnv("registration delivery errors", { db: true }, () => {
       expect(row).toEqual({ email_pending: 0, webhooks_pending: 0 });
     } finally {
       await execute(sql`DROP TRIGGER IF EXISTS reject_flag_restore`);
-      await settings.update.email.provider("resend");
+      await setStoredProvider("resend");
     }
   });
 

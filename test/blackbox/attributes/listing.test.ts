@@ -6,7 +6,6 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { createSessionApi } from "#test/blackbox/api.ts";
 import {
   ADMIN_ATTRIBUTES,
   ATTRIBUTES,
@@ -17,13 +16,14 @@ import {
   type SeededAttribute,
   selectionOf,
 } from "#test/blackbox/attributes/support.ts";
-import { inProcess } from "#test/blackbox/driver.ts";
+import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { expectRefusedApiWrites } from "#test/blackbox/record-pages.ts";
 import { addListing, createdId, openShop } from "#test/blackbox/seed.ts";
 import {
   activityLog,
   followed,
   formToken,
+  openSessionApi,
   redirectOf,
 } from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -127,7 +127,7 @@ describeWithEnv("listing attributes", { db: true }, () => {
       // single-assignment-ignore: one request after another
       statuses.push((await toStock()).status);
     }
-    expect(statuses).toEqual([400, 400, 200]);
+    expect(statuses).toEqual([409, 409, 200]);
     expect(await selectionOf(shop.api, shop.run)).toEqual([
       shop.level.optionId,
     ]);
@@ -220,7 +220,7 @@ describeWithEnv("listing attributes", { db: true }, () => {
       { name: "Climbing Copy", slug: "climbing-copy" },
       "/admin/listing",
     );
-    expect(dupSent.status).toBe(302);
+    expect(dupSent.status).toBe(303);
     const allListings = (await api.get("/api/admin/listings")).body as {
       listings: { attribute_option_ids: number[]; name: string }[];
     };
@@ -325,18 +325,10 @@ describeWithEnv("listing attributes", { db: true }, () => {
     }
 
     // Field-level role lock: manager and editor cookie+CSRF cannot send attribute_option_ids; owner can.
-    const csrfToken = await formToken(app);
-    const managerApi = createSessionApi(
-      inProcess,
-      await createTestManagerSession(),
-      csrfToken,
-    );
-    const editorApi = createSessionApi(
-      inProcess,
-      (await createTestEditorSession()).cookie,
-      csrfToken,
-    );
-    for (const restricted of [managerApi, editorApi]) {
+    const manager = await createTestManagerSession();
+    const editor = await createTestEditorSession();
+    for (const cookie of [manager, editor.cookie]) {
+      const restricted = await openSessionApi(createApp(inProcess, cookie));
       expect(
         await restricted.post("/api/admin/listings", {
           attribute_option_ids: [first.optionId],
@@ -345,7 +337,7 @@ describeWithEnv("listing attributes", { db: true }, () => {
         }),
       ).toEqual({
         body: { error: "attribute_option_ids is owner-only" },
-        status: 400,
+        status: 422,
       });
       expect(
         await restricted.put(`/api/admin/listings/${listing.id}`, {
@@ -353,7 +345,7 @@ describeWithEnv("listing attributes", { db: true }, () => {
         }),
       ).toEqual({
         body: { error: "attribute_option_ids is owner-only" },
-        status: 400,
+        status: 422,
       });
     }
     expect(await selectionOf(api, listing)).toEqual([]);
@@ -362,7 +354,7 @@ describeWithEnv("listing attributes", { db: true }, () => {
     };
     expect(afterDenied.listings.map((l) => l.name)).not.toContain("Denied");
 
-    const ownerApi = createSessionApi(inProcess, app.cookieHeader(), csrfToken);
+    const ownerApi = await openSessionApi(app);
     expect(
       (
         await ownerApi.post("/api/admin/listings", {

@@ -27,7 +27,7 @@ export const rejectedCreate = async (
     ...buildCreateListingForm(testListingInput({ ...shape, name: "" })),
     ...extra,
   });
-  expect(response.status).toBe(400);
+  expect(response.status).toBe(422);
   return await response.text();
 };
 

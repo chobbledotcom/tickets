@@ -18,6 +18,7 @@ import {
 import {
   createTestEditorSession,
   requestAsSession,
+  testSessionProof,
 } from "#test-utils/session.ts";
 
 const newCalls = (): WriteCalls => ({ create: [], remove: [], update: [] });
@@ -116,7 +117,7 @@ describeWithEnv("the record API writes", { db: true }, () => {
     const calls = newCalls();
 
     expect(await answerOf(await deleteWith({}, calls, "Wrong"))).toEqual([
-      400,
+      422,
       {
         error:
           "Widget name does not match. Please provide the exact widget name in confirm_identifier.",
@@ -125,12 +126,12 @@ describeWithEnv("the record API writes", { db: true }, () => {
     expect(calls.remove).toEqual([]);
   });
 
-  it("a refused delete answers 400 and a vanished one 404", async () => {
+  it("a refused delete answers 409 and a vanished one 404", async () => {
     expect(
       await answerOf(
         await deleteWith({ remove: { kind: "refused", message: "In use" } }),
       ),
-    ).toEqual([400, { error: "In use" }]);
+    ).toEqual([409, { error: "In use" }]);
     expect(
       await answerOf(await deleteWith({ remove: { kind: "not-found" } })),
     ).toEqual([404, { error: "Widget not found" }]);
@@ -138,16 +139,12 @@ describeWithEnv("the record API writes", { db: true }, () => {
 
   it("an editor reads the widgets but cannot delete one", async () => {
     const { cookie } = await createTestEditorSession();
+    const proof = await testSessionProof(cookie);
     const routes = widgetRoutes();
     const asEditor = (key: string, init: RequestInit) =>
-      routes[key]!(
-        requestAsSession(
-          "/api/admin/widgets/1",
-          { cookie, csrfToken: "editor-csrf" },
-          init,
-        ),
-        { widgetId: 1 },
-      );
+      routes[key]!(requestAsSession("/api/admin/widgets/1", proof, init), {
+        widgetId: 1,
+      });
 
     const read = await asEditor("GET /api/admin/widgets/:widgetId", {
       method: "GET",

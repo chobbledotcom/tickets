@@ -2,11 +2,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { hasNewsPosts } from "#db/news-posts.ts";
 import { sitePages } from "#db/site-pages.ts";
-import {
-  expectRedirectWithFlash,
-  followRedirectWithFlash,
-} from "#test-utils/assertions/redirect.ts";
-import { expectHtmlResponse } from "#test-utils/assertions.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
@@ -15,11 +11,8 @@ const expectInvalidCreate = async (
   fields: Record<string, string>,
   error: string,
 ): Promise<void> => {
-  const { cookie, response } = await adminFormPost(path, fields);
-  expectRedirectWithFlash(`${path}/new`, error, false)(response);
-  const { handleRequest } = await import("#routes");
-  const page = await followRedirectWithFlash(response, handleRequest, cookie);
-  const html = await expectHtmlResponse(page, 200);
+  const { response } = await adminFormPost(path, fields);
+  const html = await expectFormError(response, error);
   // Every create page shows a refused create's error above its form.
   const formAt = html.indexOf(`action="${path}"`);
   expect(formAt).toBeGreaterThan(0);

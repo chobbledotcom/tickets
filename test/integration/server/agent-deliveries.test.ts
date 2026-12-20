@@ -8,7 +8,16 @@ import { formatDateLabel } from "#shared/date-labels.ts";
 import { addDays } from "#shared/dates.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
-import { expectIncludesAll, expectRedirect } from "#test-utils/assertions.ts";
+import {
+  expectFormError,
+  expectRedirectWithFlash,
+  expectRefusalHeaders,
+} from "#test-utils/assertions/redirect.ts";
+import {
+  expectIncludesAll,
+  expectRedirect,
+  expectSeeOther,
+} from "#test-utils/assertions.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -22,7 +31,11 @@ import {
   markRequest,
 } from "#test-utils/deliveries.ts";
 import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
-import { createTestAgentSession, testCookie } from "#test-utils/session.ts";
+import {
+  createTestAgentSession,
+  testCookie,
+  testCsrfToken,
+} from "#test-utils/session.ts";
 import { enableFeature } from "#test-utils/settings.ts";
 
 describeWithEnv("server (agent deliveries)", { db: true }, () => {
@@ -105,7 +118,7 @@ describeWithEnv("server (agent deliveries)", { db: true }, () => {
       kind: "start",
       listingId: String(listingId),
     });
-    expectRedirect(markResponse, "/admin/deliveries");
+    expectRedirectWithFlash("/admin/deliveries", "Marked done")(markResponse);
 
     const after = await awaitTestRequest("/admin/deliveries", { cookie });
     assertStringIncludes(await after.text(), "Mark not done");
@@ -118,7 +131,7 @@ describeWithEnv("server (agent deliveries)", { db: true }, () => {
       kind: "start",
       listingId: String(listingId),
     });
-    expectRedirect(unmark, "/admin/deliveries");
+    expectRedirectWithFlash("/admin/deliveries", "Marked not done")(unmark);
     const reverted = await awaitTestRequest("/admin/deliveries", { cookie });
     assertStringIncludes(await reverted.text(), "Mark done");
   });
@@ -143,8 +156,11 @@ describeWithEnv("server (agent deliveries)", { db: true }, () => {
       kind: "start",
       listingId: String(listingId),
     });
-    const location = expectRedirect(response, "/admin/deliveries");
-    assertStringIncludes(location, "flash");
+    await expectFormError(
+      response,
+      "That delivery is not assigned to you",
+      403,
+    );
   });
 
   it("marking with a date outside today or tomorrow is rejected", async () => {
@@ -163,42 +179,52 @@ describeWithEnv("server (agent deliveries)", { db: true }, () => {
       kind: "start",
       listingId: String(listingId),
     });
-    expectRedirect(response, "/admin/deliveries");
+    await expectFormError(response, "Invalid request", 403);
 
     const after = await awaitTestRequest("/admin/deliveries", { cookie });
     assertStringIncludes(await after.text(), "Mark done");
   });
 
-  it("marking with missing ids is rejected", async () => {
+  it("refuses a malformed mark without clearing a completed leg", async () => {
     const van = await makeVan("Van 1");
     const { cookie } = await createTestAgentSession({
       agentIds: [van],
       token: "a6",
       username: "agent6",
     });
-    const response = await markRequest(cookie, {
-      done: "1",
-      kind: "start",
-      listingId: "1",
-    });
-    expectRedirect(response, "/admin/deliveries");
-  });
-
-  it("marking with an invalid kind is rejected", async () => {
-    const van = await makeVan("Van 1");
-    const { cookie } = await createTestAgentSession({
-      agentIds: [van],
-      token: "a7",
-      username: "agent7",
-    });
-    const response = await markRequest(cookie, {
-      attendeeId: "1",
+    const { attendeeId, listingId } = await makeTodayBooking(van, van);
+    const missingId = {
       date: todayInTz(settings.timezone),
       done: "1",
-      kind: "middle",
-      listingId: "1",
-    });
-    expectRedirect(response, "/admin/deliveries");
+      kind: "start",
+      listingId: String(listingId),
+    };
+    const fields = { ...missingId, attendeeId: String(attendeeId) };
+    expectSeeOther(await markRequest(cookie, fields), "/admin/deliveries");
+    for (const invalid of [
+      missingId,
+      { ...fields, listingId: "0" },
+      { ...fields, kind: "middle" },
+      { ...fields, date: "2026-02-30" },
+      { ...fields, done: "unknown" },
+    ]) {
+      const response = await markRequest(cookie, invalid);
+      await expectFormError(response, "Invalid request");
+    }
+    const after = await awaitTestRequest("/admin/deliveries", { cookie });
+    assertStringIncludes(await after.text(), "Mark not done");
+  });
+
+  it("checks CSRF before the mark fields and never echoes them", async () => {
+    const response = await handleRequest(
+      mockFormRequest(
+        "/admin/deliveries/mark",
+        { kind: "private-draft" },
+        await testCookie(),
+      ),
+    );
+    expectRefusalHeaders(response, 403);
+    expect(await response.text()).not.toContain("private-draft");
   });
 
   it("visiting /admin redirects agents to their run sheet", async () => {
@@ -231,11 +257,11 @@ describeWithEnv("server (agent deliveries)", { db: true }, () => {
     const response = await handleRequest(
       mockFormRequest(
         "/admin/logout",
-        { csrfToken: await signCsrfToken() },
+        { csrfToken: await testCsrfToken(cookie) },
         cookie,
       ),
     );
-    expect(response.status).toBe(302);
+    expectSeeOther(response, "/admin");
   });
 
   it("unauthenticated visitors are redirected away from the run sheet", async () => {
@@ -291,7 +317,7 @@ describeWithEnv("server (agent deliveries)", { db: true }, () => {
       kind: "start",
       listingId: String(listingId),
     });
-    expectRedirect(response, "/admin/deliveries");
+    expectSeeOther(response, "/admin/deliveries");
 
     const html = await fetchDeliveriesForDate(future);
     assertStringIncludes(html, "Mark not done");
@@ -351,6 +377,6 @@ describeWithEnv("server (agent deliveries)", { db: true }, () => {
         username: "loginagent",
       }),
     );
-    expectRedirect(response, "/admin/deliveries");
+    expectSeeOther(response, "/admin/deliveries");
   });
 });

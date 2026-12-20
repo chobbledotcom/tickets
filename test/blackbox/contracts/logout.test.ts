@@ -17,6 +17,21 @@ describeWithEnv("logging out", { db: true }, () => {
     );
   });
 
+  it("a logout form cannot close another session of the same account", async () => {
+    const first = createApp(inProcess);
+    const second = createApp(inProcess);
+    await first.logIn();
+    await second.logIn();
+    const page = await first.get("/admin/logout");
+
+    const refused = await second.submitPage(page, "/admin/logout");
+    expect(refused.status).toBe(403);
+    expect((await second.get("/admin/logout")).status).toBe(200);
+
+    expect((await first.submitPage(page, "/admin/logout")).status).toBe(303);
+    expect((await first.get("/admin/")).html).toContain(LOGIN_FORM);
+  });
+
   it("the session cookie from before the logout no longer opens the admin", async () => {
     const app = createApp(inProcess);
     await app.logIn();
@@ -24,7 +39,7 @@ describeWithEnv("logging out", { db: true }, () => {
     expect((await app.get("/admin/")).html).not.toContain(LOGIN_FORM);
 
     const out = await app.submit("/admin/logout");
-    expect(out.status).toBe(302);
+    expect(out.status).toBe(303);
     if (out.location === null) throw new Error("The logout named no address.");
     expect((await app.get(out.location)).html).toContain("Logged out");
 

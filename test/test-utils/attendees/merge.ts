@@ -5,7 +5,10 @@ import { getAttendeeAnswersByQuestion } from "#db/questions/attendee-answers/rea
 import { listingQuestions } from "#db/questions/queries.ts";
 import { records } from "#db/record-table.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFlash,
+  expectFormError,
+} from "#test-utils/assertions/redirect.ts";
 import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
 import { extractInputValue } from "#test-utils/csrf.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
@@ -215,7 +218,7 @@ export const expectAnswerConflictMerged = async (
     [`answer${q.id}`]: choice,
     piiName: nameChoice,
   });
-  expect(response.status).toBe(302);
+  expect(response.status).toBe(303);
   const expected =
     choice === "source" ? a2!.id : choice === "target" ? a1.id : undefined;
   await expectMergeAnswer(target.id, q.id, expected);
@@ -237,7 +240,7 @@ export const submitBookingDecision = async (
   return { listing1, response, target };
 };
 
-/** Submit a `take_source` booking merge decision and assert its redirect flash. */
+/** Submit a `take_source` booking merge decision and check the result. */
 export const submitTakeSourceMerge = async (
   targetId: number,
   sourceToken: string,
@@ -248,8 +251,8 @@ export const submitTakeSourceMerge = async (
   const { response } = await submitMerge(targetId, sourceToken, {
     [`booking${listingId}:null:0:0`]: "take_source",
   });
-  expect(response.status).toBe(302);
-  expectFlash(response, expect.stringContaining(expectedFlash), ok);
+  if (ok) expectFlash(response, expect.stringContaining(expectedFlash));
+  else await expectFormError(response, expectedFlash, 409);
 };
 
 /** Set up a merge pair with a one-answer question, assign the answer to only
@@ -267,6 +270,6 @@ export const expectNonConflictingAnswerMerged = async (
   );
   await assignMergeAnswers(target.id, sourceToken, { [side]: [a1.id] });
   const { response } = await submitMerge(target.id, sourceToken);
-  expect(response.status).toBe(302);
+  expect(response.status).toBe(303);
   await expectMergeAnswer(target.id, q.id, a1.id);
 };

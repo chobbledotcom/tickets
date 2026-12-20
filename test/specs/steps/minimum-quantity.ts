@@ -6,13 +6,13 @@ import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
 import {
   adminBrowser,
   browserSeenBy,
-  keepsWhatTheOrganiserSaw,
-  ORGANISER,
   openAdminPage,
   openAsNewcomer,
   rememberBrowser,
   savesServedForm,
+  scenarioBrowser,
 } from "#test/specs/support/browser.ts";
+import { expectInlineError } from "#test/specs/support/flash.ts";
 import {
   boxFor,
   optionsOffered,
@@ -23,11 +23,7 @@ import {
   listingNamed,
   putsPlainThingOnSale,
 } from "#test/specs/support/listings.ts";
-import {
-  keepWhatTheyWereTold,
-  type TicketsWorld,
-  whatTheyWereTold,
-} from "#test/specs/support/world.ts";
+import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
@@ -98,7 +94,6 @@ When(
       expectCanReallySend(served, { minQuantity: String(minimum) });
       return { minQuantity: String(minimum) };
     });
-    keepsWhatTheOrganiserSaw(this, browser);
   },
 );
 
@@ -137,8 +132,8 @@ Then(
   function (this: TicketsWorld): void {
     // The site's own words, so a refusal that stopped explaining itself — or
     // stopped happening at all — fails here rather than passing quietly.
-    assertStringIncludes(
-      whatTheyWereTold(this, ORGANISER),
+    expectInlineError(
+      scenarioBrowser(this),
       t("error.listing_min_quantity_above_max"),
     );
   },
@@ -213,7 +208,7 @@ When(
     // the page the buyer was served offered no such choice, which is why the
     // server-side rule exists.
     assert(!offered.includes(String(places)));
-    keepWhatTheyWereTold(this, BUYER, browser.pageText);
+    rememberBrowser(this, BUYER, browser);
   },
 );
 
@@ -222,8 +217,8 @@ Then(
   function (this: TicketsWorld, name: string, minimum: number): void {
     // The production message, not a copy of its wording, so the two can never
     // drift apart.
-    assertStringIncludes(
-      whatTheyWereTold(this, BUYER),
+    expectInlineError(
+      browserSeenBy(this, BUYER),
       bookingError.minimum(listingNamed(this, name).name, minimum),
     );
   },

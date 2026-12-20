@@ -121,6 +121,18 @@ describe("isValidContentType", () => {
     ).toBe(true);
   });
 
+  it("does not accept a media type by prefix or suffix", () => {
+    for (const [path, media] of [
+      ["/api/listings", "application/jsonp"],
+      ["/admin/login", "multipart/form-datax"],
+      ["/admin/login", "text/application/x-www-form-urlencoded"],
+    ] as const) {
+      const request = requestWithType("POST", media);
+      expect(isValidContentType(request, path)).toBe(false);
+      expect(shouldBufferRequestBody(request)).toBe(false);
+    }
+  });
+
   it("ordinary forms reject missing content", () => {
     expect(isValidContentType(requestWithType("POST"), "/admin/login")).toBe(
       false,

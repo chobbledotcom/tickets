@@ -10,8 +10,10 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { t } from "#i18n";
-import { parseFlashCookie } from "#test-utils/assertions/redirect.ts";
-import { expectRedirect } from "#test-utils/assertions.ts";
+import {
+  expectFlash,
+  expectFormError,
+} from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { adminFormPost } from "#test-utils/session.ts";
@@ -29,10 +31,7 @@ describeWithEnv("correcting a listing's income", { db: true }, () => {
       { income: "25.00" },
     );
 
-    expectRedirect(response);
-    expect(parseFlashCookie(response).success).toBe(
-      t("listings_table.adjust_income_success"),
-    );
+    expectFlash(response, t("listings_table.adjust_income_success"));
     expect(await incomeOf(listing.id)).toBe(2500);
   });
 
@@ -54,10 +53,12 @@ describeWithEnv("correcting a listing's income", { db: true }, () => {
 
     const { response } = await adminFormPost(
       `/admin/listing/${listing.id}/income`,
-      { income: "quite a lot" },
+      { income: "quite a lot", name: "Not a listing edit" },
     );
 
-    expect(parseFlashCookie(response).error).toBe("Enter a valid amount");
+    const html = await expectFormError(response, "Enter a valid amount");
+    expect(html).toContain('value="quite a lot"');
+    expect(html).not.toContain("Not a listing edit");
     expect(await incomeOf(listing.id)).toBe(0);
   });
 });

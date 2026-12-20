@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { modifierUsedQuantities } from "#db/modifier-usage.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { captureCheckoutIntent } from "#test-utils/checkout.ts";
 import { seedOrderActivity } from "#test-utils/contact-tokens.ts";
 import { submitTicketForm } from "#test-utils/csrf.ts";
@@ -93,7 +93,7 @@ describeWithEnv(
 
       const response = await submitBuyerOrder(listing);
 
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       expect(response.headers.get("location")).toBe("https://example.com");
       expect(await modifierUsedQuantities([modifier.id])).toEqual(
         new Map([[modifier.id, 1]]),
@@ -108,14 +108,10 @@ describeWithEnv(
         race.restore(),
       );
 
-      expect(response.status).toBe(302);
-      expect(response.headers.get("location") ?? "").toMatch(
-        new RegExp(`^/ticket/${listing.slug}\\?flash=`),
-      );
-      expectFlash(
+      await expectFormError(
         response,
         "An extra you selected sold out while you were checking out. Please try again.",
-        false,
+        409,
       );
       // The racing order's single consumption stands (it really got the stock);
       // our rejected order added none of its own — the batch's stock-guarded
@@ -142,10 +138,10 @@ describeWithEnv(
         phone: "07700900123",
       }).finally(() => race.restore());
 
-      expectFlash(
+      await expectFormError(
         response,
         "An extra you selected sold out while you were checking out. Please try again.",
-        false,
+        409,
       );
       expect(await attendeeCount()).toBe(0);
       // The phone identity must be compensated just like email: a sold-out free
@@ -163,10 +159,10 @@ describeWithEnv(
         race.restore(),
       );
 
-      expectFlash(
+      await expectFormError(
         response,
         "An extra you selected sold out while you were checking out. Please try again.",
-        false,
+        409,
       );
       expect(await attendeeCount()).toBe(0);
       // The rollback decrements by exactly one (clamped at zero), so the earlier

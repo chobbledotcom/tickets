@@ -13,7 +13,7 @@ const answer = (location: string | null) => ({
   headers: new Headers(),
   html: "",
   location,
-  status: 302,
+  status: 303,
 });
 
 it("a save redirect gives the address that it names", () => {

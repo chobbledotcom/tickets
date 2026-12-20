@@ -78,7 +78,7 @@ describeWithEnv("the attendee status page", { db: true }, () => {
     );
     const html = await response.text();
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
     expectIncludesAll(html, [
       "Half typed",
       "Name is already taken",

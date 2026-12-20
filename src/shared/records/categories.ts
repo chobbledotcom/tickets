@@ -19,6 +19,7 @@ import {
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
 import {
+  conflictOn,
   type RefusalWords,
   ruleFromValidator,
   sharedResultWrites,
@@ -41,6 +42,7 @@ const CATEGORY_ERROR_KEYS: Record<CategoryFailure, string> = {
 const categoryRefusals = {
   message: (error: CategoryFailure) => t(CATEGORY_ERROR_KEYS[error]),
   notFound: "notFound",
+  status: conflictOn<CategoryFailure>("slug_taken", "has_children"),
 } as const satisfies RefusalWords<CategoryFailure>;
 
 /** A category keeps its own slug on an edit, so the check excludes its id. */

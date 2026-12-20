@@ -47,7 +47,7 @@ describeWithEnv("category page reads", { db: true, triggers: true }, () => {
       listingIds: String(day.id),
       parentCategoryId: String(id),
     });
-    expect(refused.status).toBe(400);
+    expect(refused.status).toBe(422);
     expect(choices(refused)).toEqual({
       groups: [],
       listings: [String(day.id)],

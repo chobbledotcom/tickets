@@ -31,14 +31,14 @@ describeWithEnv("package answers on Overview", { db: true }, () => {
       [pupil(1)]: "Ava",
       [pupil(2)]: "Amy",
     });
-    expect(order.status).toBe(302);
+    expect(order.status).toBe(303);
     const booked = await withBooking(shop);
     const read = () => tabText(booked);
     const before = await measureWarmRequest(read, read);
     expect(before.result).not.toContain(hidden(1));
     expect(before.calls).toBeLessThanOrEqual(3);
 
-    expect((await setQuantity(booked, 1)).status).toBe(302);
+    expect((await setQuantity(booked, 1)).status).toBe(303);
     const after = await measureWarmRequest(read, read);
     expectIncludesAll(after.result, [
       "Pupil name (Disco A in Party Pack, item 1) Ava",

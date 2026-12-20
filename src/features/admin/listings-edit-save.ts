@@ -67,10 +67,7 @@ const durationChangeWarning = async (
   return t("listings_table.duration_capacity_warning", { overDay });
 };
 
-/** Re-render the Edit tab in place at 400 with the submitted error and the
- * operator's submitted group selection, not the saved set. A rejected edit
- * then never silently drops their group changes. Deterministic — no flash
- * stash. */
+/** Keep the submitted group selection when the edit fails. */
 export const renderListingEditError: EditErrorRenderer = editErrorRenderer(
   () => listingPage,
   "edit",

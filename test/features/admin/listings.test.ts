@@ -7,6 +7,7 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
@@ -33,11 +34,7 @@ describeWithEnv("the listings routes", { db: true }, () => {
       {},
     );
 
-    expect(response.status).toBe(302);
-    assertStringIncludes(
-      response.headers.get("location") ?? "",
-      `/admin/listing/${listing.id}/edit`,
-    );
+    await expectFormError(response, "File storage is not configured.", 503);
   });
 
   it("exports the listing's attendees as a CSV download", async () => {

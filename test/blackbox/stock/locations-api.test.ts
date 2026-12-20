@@ -122,10 +122,10 @@ const BAD_CHANGES: readonly (readonly [
   number,
   string,
 ])[] = [
-  [{ code: "  ", revision: 1 }, 400, "code cannot be empty"],
-  [{ name: "", revision: 1 }, 400, "name cannot be empty"],
-  [{ name: "Three", revision: 0 }, 400, NO_REVISION],
-  [{ name: "Three", revision: 1.5 }, 400, NO_REVISION],
+  [{ code: "  ", revision: 1 }, 422, "code cannot be empty"],
+  [{ name: "", revision: 1 }, 422, "name cannot be empty"],
+  [{ name: "Three", revision: 0 }, 422, NO_REVISION],
+  [{ name: "Three", revision: 1.5 }, 422, NO_REVISION],
   [{ name: "Three" }, 409, STALE],
   [{ name: "Three", revision: 2 }, 409, STALE],
 ];
@@ -232,12 +232,12 @@ describeWithEnv("stock locations over the admin API", { db: true }, () => {
       expect((await listed(api)).map((row) => row.path)).toEqual(TREE_PATHS);
     });
 
-    it("answers 400 for a field that is missing or out of range", async () => {
+    it("answers 422 for a field that is missing or out of range", async () => {
       const { api } = await openWarehouse();
       const answers = await answersOf(BAD_ADDS, ([body]) =>
         api.post(PATH, { code: "A", kind: "site", name: "A", ...body }),
       );
-      expect(answers).toEqual(BAD_ADDS.map(([, message]) => [400, message]));
+      expect(answers).toEqual(BAD_ADDS.map(([, message]) => [422, message]));
       expect(await listed(api)).toEqual([]);
     });
 
@@ -306,7 +306,7 @@ describeWithEnv("stock locations over the admin API", { db: true }, () => {
       );
       expect(await api.statusOf("GET", `${PATH}/${bin.id}`)).toBe(404);
       const bad = await changeLocation(api, bin.id, { revision: 0 });
-      expect(refusalOf(bad)).toEqual([400, NO_REVISION]);
+      expect(refusalOf(bad)).toEqual([422, NO_REVISION]);
     });
 
     it("refuses a blank field, a body with no revision, and an old or a later revision", async () => {
@@ -428,7 +428,7 @@ describeWithEnv("stock locations over the admin API", { db: true }, () => {
         (await listed(api)).length,
       ]);
       expect(statuses).toEqual([
-        [400, 1],
+        [422, 1],
         [200, 0],
         [404, 0],
       ]);

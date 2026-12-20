@@ -17,7 +17,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { ALL_SETTINGS_KEYS, CONFIG_KEYS, settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { mockFormRequest } from "#test-utils/request.ts";
 import { testCookie, testCsrfToken } from "#test-utils/session.ts";
@@ -94,19 +94,14 @@ describeWithEnv("admin email templates", { db: true }, () => {
         [box]: UNREADABLE,
       });
 
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining(`Invalid template syntax in ${box}`),
-        false,
-      );
+      await expectFormError(response, `Invalid template syntax in ${box}`);
       expect(await storedTemplate()).toEqual(NOTHING_KEPT);
     });
   }
 
   it("treats a send carrying no fields at all as clearing the wording", async () => {
     const response = await postTemplateForm({});
-    expect(response.status).toBe(302);
+    expect(response.status).toBe(303);
     expect(await storedTemplate()).toEqual(NOTHING_KEPT);
   });
 });

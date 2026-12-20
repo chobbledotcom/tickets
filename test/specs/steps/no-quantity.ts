@@ -11,7 +11,7 @@ import {
   type TicketsWorld,
 } from "#test/specs/support/world.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { expectIncludesAll, expectSeeOther } from "#test-utils/assertions.ts";
 import { Given, Then, When } from "#test-utils/cucumber.ts";
 import {
   type AttendeeLineInput,
@@ -79,11 +79,7 @@ const saveLines = async (
     lines,
     name: requiredWorldValue(world.attendeeName, "attendee name"),
   });
-  if (response.status !== 302) {
-    throw new Error(
-      `Attendee edit returned ${response.status}: ${await response.text()}`,
-    );
-  }
+  expectSeeOther(response, `/admin/attendees/${attendeeId}`);
 };
 
 const changeListingLines = async (

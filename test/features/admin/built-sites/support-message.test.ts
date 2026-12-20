@@ -2,13 +2,9 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { t } from "#i18n";
-import { handleRequest } from "#routes";
 import { supportMessageApi } from "#shared/site-support-message.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
-import {
-  expectFlash,
-  followRedirectWithFlash,
-} from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
@@ -88,25 +84,20 @@ describeWithEnv(
           name: "Draft Site",
         });
         const image = await makeImage("DraftPoster");
-        using _read = stub(supportMessageApi, "readSupportMessage", () =>
-          Promise.resolve({ ok: true as const, value: "# Stored" }),
-        );
-        // A refused save stashes its draft, and the panel renders that draft
-        // on the read-only branch, so the tab loader must fill the page's
-        // image table from the draft too. The write itself must run while the
-        // site is writable; only the follow-up GET reads as read-only.
-        const { response, cookie } = await adminFormPost(tabPath(site.id), {
+        // The deadline passes while the host reads the saved message.
+        using _env = withEnv({ READ_ONLY_FROM: undefined });
+        using _read = stub(supportMessageApi, "readSupportMessage", () => {
+          Deno.env.set("READ_ONLY_FROM", "2020-01-01T00:00:00.000Z");
+          return Promise.resolve({ ok: true as const, value: "# Stored" });
+        });
+        const { response } = await adminFormPost(tabPath(site.id), {
           supportMessage: `![DraftPoster](img#${image.id}) ${"x".repeat(2100)}`,
         });
-        expectFlash(response, t("built_sites.support_message_too_long"), false);
-
-        using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
-        const followed = await followRedirectWithFlash(
+        const html = await expectFormError(
           response,
-          handleRequest,
-          cookie,
+          t("built_sites.support_message_too_long"),
         );
-        const html = await expectHtmlResponse(followed, 200, "Support message");
+        assertStringIncludes(html, "Support message");
         assertStringIncludes(
           html,
           `<img src="/image/${image.filename}" alt="DraftPoster">`,

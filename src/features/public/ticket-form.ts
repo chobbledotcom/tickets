@@ -18,6 +18,7 @@ import type { FormParams } from "#shared/form-data.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
 import { ticketPage } from "#templates/public/reservations/ticket-page.tsx";
+import { ticketPageUrl } from "./ticket-page-url.ts";
 import type { ListingQty, TicketCtx } from "./types.ts";
 
 /** Parse a quantity value from a raw string, lifting a too-small count to
@@ -128,13 +129,16 @@ export const ticketResponse =
   (error?: string, status = 200) =>
     htmlResponse(renderTicketPage(ctx, error), status);
 
-/** Ticket form error redirect (PRG). `redirect()` stashes the submitted form
- * and refills it on the follow-up GET. Contact fields use renderFields and
- * booking controls use savedFormValue, so visitors keep their input. */
-export const ticketFormErrorResponse = (ctx: TicketCtx) => {
-  const url = ctx.actionUrl ?? `/ticket/${ctx.slugs.join("+")}`;
-  return (error: string) => errorRedirect(url, error);
-};
+export type TicketFormErrorResponse = (
+  message: string,
+  status?: number,
+) => Response;
+
+/** Renewals and group orders must keep their own form address. */
+export const ticketFormErrorResponse =
+  (ctx: TicketCtx): TicketFormErrorResponse =>
+  (error, status) =>
+    errorRedirect(ticketPageUrl(ctx), error, undefined, status);
 
 /** The positive quantities the form holds for these fields, keyed by the
  * record each field names. A blank or zero field is left out. */

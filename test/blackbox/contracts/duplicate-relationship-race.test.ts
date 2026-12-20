@@ -5,8 +5,8 @@ import { createApi } from "#test/blackbox/api.ts";
 import { inProcess } from "#test/blackbox/driver.ts";
 import { addGroup, addListing } from "#test/blackbox/seed.ts";
 import {
-  expectErrorFlash,
   expectFlash,
+  expectFormError,
 } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";
@@ -60,9 +60,10 @@ describeWithEnv("Group copy and concurrent listing edits", { db: true }, () => {
           }),
       );
       if (copies.length === 0) {
-        expectErrorFlash(
+        await expectFormError(
           response,
           "This listing was deleted. Please go back and try again.",
+          409,
         );
       } else {
         expectFlash(

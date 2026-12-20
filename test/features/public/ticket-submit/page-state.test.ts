@@ -44,7 +44,7 @@ describeWithEnv("ticket-submit parse", { db: true }, () => {
           ctx,
           pageBookingTree(ctx),
         ),
-      ).toBe(bookingError.maximum(listing.name, 3));
+      ).toEqual({ error: bookingError.maximum(listing.name, 3), status: 422 });
       expect(
         validateFormState(
           quantityForm({ [listing.id]: 3 }),
@@ -59,10 +59,27 @@ describeWithEnv("ticket-submit parse", { db: true }, () => {
 
       expect(
         validateFormState(quantityForm({}, { [group.id]: 6 }), ctx, tree),
-      ).toBe(bookingError.packageMaximum("Mystery Box", 5));
+      ).toEqual({
+        error: bookingError.packageMaximum("Mystery Box", 5),
+        status: 422,
+      });
       expect(
         validateFormState(quantityForm({}, { [group.id]: 5 }), ctx, tree),
       ).toBeNull();
+    });
+
+    it("reports a conflict if the package no longer fits its group", async () => {
+      const { ctx, group, member, tree } = await hiddenPackageWithMember();
+      const full = {
+        ...ctx,
+        packageGroupRemainingByGroupId: new Map([[group.id, 0]]),
+        packageMemberGroupIds: new Map([[member.id, [group.id]]]),
+      };
+      const form = quantityForm({}, { [group.id]: 1 });
+      expect(validateFormState(form, full, tree)).toEqual({
+        error: bookingError.packageMaximum(group.name, 0),
+        status: 409,
+      });
     });
 
     it("refuses an add-on count above its ceiling", async () => {
@@ -73,9 +90,10 @@ describeWithEnv("ticket-submit parse", { db: true }, () => {
       const form = quantityForm({ [listing.id]: 1 });
       form.set(`addon${addOn.id}`, "99");
 
-      expect(validateFormState(form, ctx, pageBookingTree(ctx))).toBe(
-        bookingError.addOnMaximum("Parking", 20),
-      );
+      expect(validateFormState(form, ctx, pageBookingTree(ctx))).toEqual({
+        error: bookingError.addOnMaximum("Parking", 20),
+        status: 422,
+      });
       form.set(`addon${addOn.id}`, "20");
       expect(validateFormState(form, ctx, pageBookingTree(ctx))).toBeNull();
     });
@@ -90,7 +108,10 @@ describeWithEnv("ticket-submit parse", { db: true }, () => {
           ctx,
           pageBookingTree(ctx),
         ),
-      ).toBe("You must agree to the terms and conditions");
+      ).toEqual({
+        error: "You must agree to the terms and conditions",
+        status: 422,
+      });
     });
 
     it("accepts the same form with the terms box ticked", async () => {
@@ -110,7 +131,10 @@ describeWithEnv("ticket-submit parse", { db: true }, () => {
 
       expect(
         validateFormState(quantityForm({}), closed, pageBookingTree(closed)),
-      ).toBe("Sorry, registration closed while you were submitting.");
+      ).toEqual({
+        error: "Sorry, registration closed while you were submitting.",
+        status: 409,
+      });
     });
 
     it("says sold out when the page has no spots left", async () => {
@@ -121,7 +145,7 @@ describeWithEnv("ticket-submit parse", { db: true }, () => {
 
       expect(
         validateFormState(quantityForm({}), soldOut, pageBookingTree(soldOut)),
-      ).toBe("Sorry, not enough spots available");
+      ).toEqual({ error: "Sorry, not enough spots available", status: 409 });
     });
 
     it("refuses a quantity chosen on a closed listing", async () => {
@@ -137,7 +161,10 @@ describeWithEnv("ticket-submit parse", { db: true }, () => {
           halfClosed,
           pageBookingTree(halfClosed),
         ),
-      ).toBe("Sorry, registration closed while you were submitting.");
+      ).toEqual({
+        error: "Sorry, registration closed while you were submitting.",
+        status: 409,
+      });
       expect(
         validateFormState(
           quantityForm({ [second.id]: 1 }),

@@ -15,6 +15,7 @@ import { readRefundAuthorityState } from "#payment/refund-authority-state.ts";
 import { refundRequestIdentityIndex } from "#payment/refund-request-identity.ts";
 import { sumupPaymentProvider } from "#shared/sumup-provider.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll, expectStatus } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -34,6 +35,7 @@ import {
 } from "#test-utils/session.ts";
 import {
   expectProviderCheck,
+  expectRefundChanged,
   refundCasePath,
   returnedProviderCheck,
   submitRefundCase,
@@ -85,11 +87,10 @@ describeWithEnv("server (provider refund recovery)", { db: true }, () => {
       { choice: "", revision: "1" },
       { choice: "unknown", revision: "1" },
     ]) {
-      await expectFlashRedirect(
-        MISSING_CASE_PATH,
+      await expectFormError(
+        await submitRefundCase(cookie, fields),
         "Choose exactly what the payment provider shows.",
-        false,
-      )(await submitRefundCase(cookie, fields));
+      );
     }
   });
 
@@ -145,6 +146,7 @@ describeWithEnv("server (provider refund recovery)", { db: true }, () => {
       id,
       provider,
       "The provider could not supply trustworthy payment evidence. No refund was sent, and this work remains protected.",
+      502,
       `Refund recovery ${id}: provider evidence was unreadable; no refund was sent`,
     );
   });
@@ -160,6 +162,7 @@ describeWithEnv("server (provider refund recovery)", { db: true }, () => {
       id,
       provider,
       "The provider could not settle what happened. No refund was sent; check the payment there and make the required choice.",
+      409,
       `Refund recovery ${id}: provider evidence opened a required owner choice; no refund was sent`,
     );
     expect(await refundStateOf(id, "unreadable ready case")).toMatchObject({
@@ -233,6 +236,7 @@ describeWithEnv("server (provider refund recovery)", { db: true }, () => {
       id,
       provider,
       "The provider could not settle what happened. No refund was sent; check the payment there and make the required choice.",
+      409,
     );
     expect(await refundStateOf(id, "rechecked conflict")).toMatchObject({
       decision: { kind: "returned" },
@@ -279,11 +283,9 @@ describeWithEnv("server (provider refund recovery)", { db: true }, () => {
     ]);
 
     const refuse = async (body: Record<string, string>): Promise<void> => {
-      await expectFlashRedirect(
-        refundCasePath(id),
-        "This refund changed while you were checking it. Read the current details and choose again.",
-        false,
-      )(await submitRefundCase(await testCookie(), body, id));
+      await expectRefundChanged(
+        await submitRefundCase(await testCookie(), body, id),
+      );
     };
     // "Check again" is not an exit for a settled fact, and neither is the
     // false not-sent choice.
@@ -323,11 +325,7 @@ describeWithEnv("server (provider refund recovery)", { db: true }, () => {
     );
 
     for (const id of [ownerChoice, completed]) {
-      await expectFlashRedirect(
-        refundCasePath(id),
-        "This refund changed while you were checking it. Read the current details and choose again.",
-        false,
-      )(
+      await expectRefundChanged(
         await submitRefundCase(
           await testCookie(),
           { choice: "check_again" },
@@ -340,11 +338,9 @@ describeWithEnv("server (provider refund recovery)", { db: true }, () => {
   it("refuses an owner decision made from a stale case revision", async () => {
     const id = await addProviderRefundTestCase("stale-owner-decision");
 
-    await expectFlashRedirect(
-      refundCasePath(id),
-      "This refund changed while you were checking it. Read the current details and choose again.",
-      false,
-    )(await submitRefundCase(await testCookie(), { revision: "99" }, id));
+    await expectRefundChanged(
+      await submitRefundCase(await testCookie(), { revision: "99" }, id),
+    );
     const row = await queryOne<{ refund_revision: number }>(
       sql`SELECT refund_revision FROM payment_charges WHERE id = ${id}`,
     );

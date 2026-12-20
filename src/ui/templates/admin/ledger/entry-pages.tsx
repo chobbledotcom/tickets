@@ -7,6 +7,7 @@ import {
 import { formatCurrency } from "#shared/currency.ts";
 import { formatDateLongLabel } from "#shared/date-labels.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
+import { savedFormValue } from "#shared/forms/saved-data.ts";
 import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
 import type { TaxedOrder } from "#shared/tax/charges.ts";
 import { taxRatePercent } from "#shared/tax/types.ts";
@@ -127,7 +128,7 @@ const TaxOrderField = ({
             value: record.bookingGroup,
           })),
         ]}
-        value=""
+        value={savedFormValue(TAX_ORDER_FIELD)}
       />
       <small>{t("admin.ledger.add.tax_order_hint")}</small>
     </label>

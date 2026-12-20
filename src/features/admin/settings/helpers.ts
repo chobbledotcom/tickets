@@ -44,7 +44,9 @@ import {
 
 // ── Types ───────────────────────────────────────────────────────────
 
-type ErrorPageFn = ResponseHandler<[error: string, formId?: string]>;
+type ErrorPageFn = ResponseHandler<
+  [error: string, formId?: string, status?: number]
+>;
 
 type SettingsFormHandler = ResponseHandler<
   [form: FormParams, errorPage: ErrorPageFn, session: AuthSession]
@@ -52,11 +54,11 @@ type SettingsFormHandler = ResponseHandler<
 
 type ValidateFn<T> = (value: T) => string | null | Promise<string | null>;
 
-/** Persist the value. A save that can find the stored setting moved since the
- *  form opened returns the message to show, or null when it saved. */
+type SaveRefusal = { error: string; status: number };
+
 type SaveFn<T> =
   | ((value: T) => Promise<void> | void)
-  | ((value: T) => Promise<string | null>);
+  | ((value: T) => Promise<SaveRefusal | null>);
 
 /** Redirect target: the page and form of a settings endpoint, a custom path
  * for a page outside settings, or else the main settings page. `auth`
@@ -90,8 +92,8 @@ const formIdOf = (
 const wrapRoute = (path: string, auth: AuthPolicy<"form"> = OWNER_FORM) => {
   const mkErrorPage =
     (_session: AuthSession) =>
-    (error: string, formId?: string): Response =>
-      errorRedirect(path, error, formId);
+    (error: string, formId?: string, status?: number): Response =>
+      errorRedirect(path, error, formId, status);
   return (handler: SettingsFormHandler) =>
     (request: Request): Promise<Response> =>
       withAuth(request, auth, (session, form) =>
@@ -202,18 +204,17 @@ const formTask = <T>(
     form.getOptionalInt("settingsVersion"),
   );
 
-/** Run the save, inside the named settings task when there is one. The result
- *  is the message of a refused save. */
+/** A stale version or a busy task blocks the save before it starts. */
 const runSave = async <T>(
   cfg: SettingsHandlerConfig<T>,
   value: T,
   form: FormParams,
-): Promise<unknown> => {
-  if (!cfg.taskName) return await cfg.save(value);
+) => {
+  if (!cfg.taskName) return cfg.save(value);
   const task = await formTask(cfg.taskName, form, () =>
     Promise.resolve(cfg.save(value)),
   );
-  return task.ok ? task.value : task.error;
+  return task.ok ? task.value : { error: task.error, status: 409 };
 };
 
 const settingsValueHandler =
@@ -228,7 +229,8 @@ const settingsValueHandler =
       flashFormId,
       async () => {
         const refusal = await runSave(cfg, value, form);
-        if (typeof refusal === "string") return errorPage(refusal, flashFormId);
+        if (refusal)
+          return errorPage(refusal.error, flashFormId, refusal.status);
         const msg = cfg.log ? cfg.log(value) : `${cfg.label} updated`;
         await logActivity(msg);
         return redirect(

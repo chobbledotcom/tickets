@@ -142,12 +142,12 @@ const ownerPagePath = (page: string): string =>
  * and sending its form are different doors, and a key that could not open the
  * first but could push through the second would be worse — that is where
  * settings are changed and more keys are made — so the story tries both. */
-type AsksForOwnerPage = (carrying: string, page: string) => Promise<number>;
+type AsksForOwnerPage = (carrying: string, page: string) => Promise<Response>;
 
 const asksForOwnerPage =
   (sending: RequestInit): AsksForOwnerPage =>
-  async (carrying, page) =>
-    (await askedAsKey(carrying, ownerPagePath(page), sending)).status;
+  (carrying, page) =>
+    askedAsKey(carrying, ownerPagePath(page), sending);
 
 export const askedForOwnerPage: AsksForOwnerPage = asksForOwnerPage({});
 export const askedToSendOwnerForm: AsksForOwnerPage = asksForOwnerPage({

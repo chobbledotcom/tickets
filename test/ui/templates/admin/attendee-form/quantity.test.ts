@@ -58,7 +58,7 @@ describeWithEnv(
       };
 
       /** Book a "ghost" attendee on a 50-place listing and mark its line
-       *  no-quantity: the submit must redirect (302). */
+       *  no-quantity: the submit must redirect. */
       const markGhostBooking = async (
         name: string,
         email: string,
@@ -69,7 +69,7 @@ describeWithEnv(
           booking.listing.id,
           name,
         );
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
         return booking;
       };
 
@@ -201,8 +201,7 @@ describeWithEnv(
 
         const response = await markNoQuantity(attendeeId, listing.id, "Paid");
 
-        // Re-renders the form in place (200) with the line untouched.
-        const html = await expectHtmlResponse(response, 200);
+        const html = await expectHtmlResponse(response, 409);
         // The block is surfaced as a top-of-page error, not buried in the table.
         // The alert is focusable (autofocus + tabindex) so the browser scrolls to
         // it after the failed submit.
@@ -242,7 +241,7 @@ describeWithEnv(
         const response = await markNoQuantity(attendee.id, listing.id, "Sited");
 
         // Re-renders in place with the block message; the line stays a real booking.
-        const html = await expectHtmlResponse(response, 200);
+        const html = await expectHtmlResponse(response, 409);
         assertStringIncludes(html, "Unassign the built site");
         const row = await getDb().execute(
           sql`SELECT quantity FROM listing_attendees WHERE attendee_id = ${attendee.id} AND listing_id = ${listing.id}`,
@@ -271,7 +270,7 @@ describeWithEnv(
           form,
         );
 
-        const html = await expectHtmlResponse(response, 200);
+        const html = await expectHtmlResponse(response, 409);
         assertStringIncludes(html, "Refund this order's payment");
         // The paid line is untouched (not dropped/replaced by a ghost).
         expect(await readLine(attendeeId, listing.id)).toMatchObject({

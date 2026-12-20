@@ -29,7 +29,7 @@ import type { StockTargetKind } from "#shared/stock/targets.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import type { Image } from "#types";
 import { stockRowBodyRoute } from "./api-stock-links.ts";
-import { imageUploadFromJson } from "./image-upload.ts";
+import { apiUploadFailure, imageUploadFromJson } from "./image-upload.ts";
 
 const imageAnswer = (
   image: Image,
@@ -84,7 +84,7 @@ export const stockAttachmentApi = (kind: StockTargetKind) => {
       (id, parsed) => {
         if (route.requiresStorage && !isStorageEnabled()) {
           return ifExists(id, () =>
-            apiErrorResponse(t("images.storage_off"), 400),
+            apiErrorResponse(t("images.storage_off"), 503),
           );
         }
         return run({ id, kind }, parsed, ok);
@@ -134,7 +134,7 @@ export const stockAttachmentApi = (kind: StockTargetKind) => {
       const note = markdownSource(body.note);
       if (note === "") {
         return ifExists(target.id, () =>
-          apiErrorResponse(t("notes.empty_error")),
+          apiErrorResponse(t("notes.empty_error"), 422),
         );
       }
       const id = await createOwnerNote(target, note);
@@ -145,9 +145,9 @@ export const stockAttachmentApi = (kind: StockTargetKind) => {
         answerParsed(imageUploadFromJson(body), async ({ file, metadata }) => {
           const result = await uploadAndCreateImage(metadata, file, target);
           if (result.ok) return ok({ image: imageAnswer(result.value) }, 201);
-          return result.error === "notFound"
-            ? missingTarget()
-            : apiErrorResponse(result.error);
+          if (result.error === "notFound") return missingTarget();
+          const { error, status } = apiUploadFailure(result);
+          return apiErrorResponse(error, status ?? 422);
         }),
       ),
     ),

@@ -15,7 +15,7 @@ import {
 } from "#test/blackbox/questions/support.ts";
 import {
   expectAbsentAll,
-  expectFlashRefusals,
+  expectFormRefusals,
   expectOrder,
   selectedValue,
 } from "#test/blackbox/record-pages.ts";
@@ -54,7 +54,7 @@ describeWithEnv("blackbox > admin questions", { db: true }, () => {
     expect(emptyList.html).not.toContain("<h1");
     expect(emptyList.html).not.toContain('<form action="/admin/questions"');
 
-    // Invalid creates refuse with flash errors and keep the Questions feature OFF.
+    // Invalid creates show errors and keep the Questions feature off.
     const listingForGate = await addListing(api, {
       max_attendees: 5,
       name: "Spring Gig",
@@ -66,9 +66,8 @@ describeWithEnv("blackbox > admin questions", { db: true }, () => {
       (await app.postRaw(listingTab, { csrfToken, questionIds: "1" })).status,
     ).toBe(404);
 
-    await expectFlashRefusals(
+    await expectFormRefusals(
       app,
-      `${ADMIN_QUESTIONS}/new`,
       `${ADMIN_QUESTIONS}/new`,
       [
         [{ displayType: "radio", text: "" }, "Question text is required"],
@@ -190,7 +189,7 @@ describeWithEnv("blackbox > admin questions", { db: true }, () => {
       { displayType: "select", text: "" },
       `${firstUrl}/edit`,
     );
-    expect(emptyTextEdit.status).toBe(400);
+    expect(emptyTextEdit.status).toBe(422);
     expectIncludesAll(emptyTextEdit.html, [
       "Question text is required",
       "Small",
@@ -205,7 +204,7 @@ describeWithEnv("blackbox > admin questions", { db: true }, () => {
       displayType: "",
       text: "Typed with blank type",
     });
-    expect(emptyTypeEdit.status).toBe(400);
+    expect(emptyTypeEdit.status).toBe(422);
     expect(emptyTypeEdit.html).toContain("Display as is required");
     expect(boxText(emptyTypeEdit.html, "text")).toBe("Typed with blank type");
     expect(selectedValue(emptyTypeEdit, "displayType")).toBeNull();
@@ -215,7 +214,7 @@ describeWithEnv("blackbox > admin questions", { db: true }, () => {
       displayType: "dropdown",
       text: "Typed but not saved",
     });
-    expect(badTypeEdit.status).toBe(400);
+    expect(badTypeEdit.status).toBe(422);
     expect(badTypeEdit.html).toContain(DISPLAY_TYPE_ERROR);
     expect(boxText(badTypeEdit.html, "text")).toBe("Typed but not saved");
     expect(badTypeEdit.html).not.toContain(">T-shirt size?</textarea>");

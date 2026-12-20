@@ -54,6 +54,14 @@ describe("verifySignedCsrfToken", () => {
     expect(await verifySignedCsrfToken(token)).toBe(true);
   });
 
+  it("signs the session without exposing it in the form", async () => {
+    const sessionToken = "session-secret-not-for-the-page";
+    const token = await signCsrfToken(sessionToken);
+    expect(token).not.toContain(sessionToken);
+    expect(await verifySignedCsrfToken(token, { sessionToken })).toBe(true);
+    expect(await verifySignedCsrfToken(token)).toBe(false);
+  });
+
   it("rejects a token with tampered HMAC", async () => {
     const token = await signCsrfToken();
     const tampered = `${token.slice(0, -4)}XXXX`;
@@ -74,20 +82,27 @@ describe("verifySignedCsrfToken", () => {
     expect(await verifySignedCsrfToken(parts.join("."))).toBe(false);
   });
 
+  it("rejects extra text after the signed timestamp", async () => {
+    const sessionToken = "current-session";
+    const token = await signCsrfToken(sessionToken);
+    const changed = token.replace(/^s1\.\d+/, "$&extra");
+    expect(await verifySignedCsrfToken(changed, { sessionToken })).toBe(false);
+  });
+
   it("rejects an expired token", async () => {
     const token = await signCsrfToken();
     // Verify with maxAge=-1 so the token is already expired
-    expect(await verifySignedCsrfToken(token, -1)).toBe(false);
+    expect(await verifySignedCsrfToken(token, { maxAge: -1 })).toBe(false);
   });
 
   it("rejects a token once real elapsed time exceeds maxAge", async () => {
     using time = new FakeTime(1_000_000_000_000);
     const token = await signCsrfToken();
     // Accepted while still inside the window...
-    expect(await verifySignedCsrfToken(token, 60)).toBe(true);
+    expect(await verifySignedCsrfToken(token, { maxAge: 60 })).toBe(true);
     // ...then advance real time past maxAge so age (120s) > maxAge (60s).
     time.tick(120_000);
-    expect(await verifySignedCsrfToken(token, 60)).toBe(false);
+    expect(await verifySignedCsrfToken(token, { maxAge: 60 })).toBe(false);
   });
 
   it("accepts a token for one hour by default, and not a second longer", async () => {

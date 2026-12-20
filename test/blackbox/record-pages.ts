@@ -7,7 +7,7 @@ import { expect } from "@std/expect";
 import { requireValue } from "#shared/required-value.ts";
 import { type Api, expectApiError } from "#test/blackbox/api.ts";
 import type { App, Fields, Page } from "#test/blackbox/driver.ts";
-import { boxText, followTo } from "#test/blackbox/settings.ts";
+import { boxText, followTo, refusedPage } from "#test/blackbox/settings.ts";
 import { optionValue } from "#test-utils/test-browser/forms.ts";
 import { type PageScope, pageRoot } from "#test-utils/test-browser/page.ts";
 import { cellText, pageText } from "#test-utils/test-browser/parsing.ts";
@@ -81,17 +81,19 @@ export const recordForms = (list: string) => ({
     app.submit(`${list}/${id}/edit`, fields),
 });
 
-/** Submit invalid form fields, assert 400 with `message` (and optional extra
+/** Submit invalid form fields, assert the status and `message` (and optional extra
  *  text), and confirm every non-empty submitted box stays populated. */
 export const expectRefusedForm = async (
   app: App,
   path: string,
   fields: Record<string, string>,
   message: string,
-  options: { action?: string; alsoContains?: string } = {},
+  options: { action?: string; alsoContains?: string; status?: number } = {},
 ): Promise<Page> => {
-  const bad = await app.submit(path, fields, options.action);
-  expect(bad.status).toBe(400);
+  const bad = refusedPage(
+    await app.submit(path, fields, options.action),
+    options.status,
+  );
   expect(bad.html).toContain(message);
   if (options.alsoContains !== undefined) {
     expect(bad.html).toContain(options.alsoContains);
@@ -102,25 +104,25 @@ export const expectRefusedForm = async (
   return bad;
 };
 
-/** Send invalid API write bodies, assert `[400, { error }]` for each, and
+/** Send invalid API write bodies, check each status and error, and
  *  optionally verify `GET unchangedPath` still matches the pre-refusal body. */
 export const expectRefusedApiWrites = async (
   api: Api,
   method: "POST" | "PUT",
   path: string,
-  cases: readonly (readonly [Record<string, unknown>, string])[],
+  cases: readonly (readonly [Record<string, unknown>, string, number?])[],
   unchangedPath?: string,
 ): Promise<void> => {
   const before =
     unchangedPath === undefined
       ? undefined
       : (await api.get(unchangedPath)).body;
-  for (const [body, error] of cases) {
+  for (const [body, error, status = 422] of cases) {
     const res =
       method === "POST"
         ? await api.post(path, body)
         : await api.put(path, body);
-    expect([res.status, res.body]).toEqual([400, { error }]);
+    expect([res.status, res.body]).toEqual([status, { error }]);
   }
   if (unchangedPath !== undefined) {
     expect((await api.get(unchangedPath)).body).toEqual(before);
@@ -136,22 +138,16 @@ export const expectOrder = (html: string, labels: readonly string[]): void => {
   }
 };
 
-/** Submit invalid PRG form cases, asserting each redirects to `redirectPath` with its flash message. */
-export const expectFlashRefusals = async (
+/** Check the error on each refused form. */
+export const expectFormRefusals = async (
   app: App,
   formPath: string,
-  redirectPath: string,
   cases: readonly (readonly [Fields, string])[],
   action?: string,
 ): Promise<void> => {
-  for (const [fields, flash] of cases) {
-    await followTo(
-      app,
-      await app.submit(formPath, fields, action),
-      redirectPath,
-      flash,
-      "error",
-    );
+  for (const [fields, message] of cases) {
+    const sent = await app.submit(formPath, fields, action);
+    await followTo(app, sent, formPath, message, "error");
   }
 };
 

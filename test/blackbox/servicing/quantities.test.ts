@@ -128,7 +128,7 @@ describeWithEnv("service event quantities", { db: true }, () => {
     const save = await submitFormByButton(app, current, button, {
       [`quantity${room.id}`]: "2",
     });
-    expect(save.status).toBe(302);
+    expect(save.status).toBe(303);
     const stale = await submitFormByButton(app, page, button, {
       name: "Repairs",
     });

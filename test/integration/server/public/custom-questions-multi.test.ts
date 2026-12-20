@@ -2,7 +2,7 @@ import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { listingQuestions } from "#db/questions/queries.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectAttendeeCounts } from "#test-utils/assertions/requests.ts";
 import { expectReservedRedirectWithTokens } from "#test-utils/assertions.ts";
 import { attendeeAnswerIds } from "#test-utils/attendees/helpers.ts";
@@ -161,8 +161,7 @@ describeWithEnv(
           [`quantity${listing2.id}`]: "0",
           // No question answer provided
         });
-        expect(response.status).toBe(302);
-        expectFlash(response, expect.stringContaining("Please answer"), false);
+        await expectFormError(response, "Please answer");
       });
     });
   },

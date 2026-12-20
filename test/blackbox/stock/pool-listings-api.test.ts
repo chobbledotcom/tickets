@@ -1,14 +1,10 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
-import {
-  createSessionApi,
-  expectApiDeleteOk,
-  expectApiError,
-} from "#test/blackbox/api.ts";
-import { inProcess } from "#test/blackbox/driver.ts";
+import { expectApiDeleteOk, expectApiError } from "#test/blackbox/api.ts";
+import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { addListing } from "#test/blackbox/seed.ts";
-import { formToken } from "#test/blackbox/settings.ts";
+import { openSessionApi } from "#test/blackbox/settings.ts";
 import { stockRoom } from "#test/blackbox/stock/items.ts";
 import {
   addPool,
@@ -25,10 +21,10 @@ import {
 const links = (id: number) => `${POOLS_PATH}/${id}/listings`;
 
 const fixture = async () => {
-  const { api, app, listing } = await stockRoom();
+  const { api, listing } = await stockRoom();
   const pool = await addPool(api, "Shelters");
   const path = links(pool.id);
-  return { api, app, listing, member: `${path}/${listing.id}`, path, pool };
+  return { api, listing, member: `${path}/${listing.id}`, path, pool };
 };
 
 describeWithEnv("stock pool listings API", { db: true }, () => {
@@ -84,13 +80,13 @@ describeWithEnv("stock pool listings API", { db: true }, () => {
     const invalid = [0, -1, 1.5, "2", null, 1_001];
     for (const quantity_required of invalid) {
       const body = { listing_id: listing.id, quantity_required };
-      expect((await api.post(path, body)).status).toBe(400);
+      expect((await api.post(path, body)).status).toBe(422);
     }
     expect((await linkPoolListing(api, pool.id, listing.id)).status).toBe(201);
     const maximum = await api.put(member, { quantity_required: 1_000 });
     expect(maximum.status).toBe(200);
     for (const quantity_required of [...invalid, undefined]) {
-      expect((await api.put(member, { quantity_required })).status).toBe(400);
+      expect((await api.put(member, { quantity_required })).status).toBe(422);
     }
     expect((await api.get(path)).body).toEqual({
       listings: [
@@ -104,12 +100,12 @@ describeWithEnv("stock pool listings API", { db: true }, () => {
     const error = "confirm_impact must be text";
     const create = { listing_id: listing.id };
     const invalid = await api.post(path, { ...create, confirm_impact: true });
-    expectApiError(invalid, 400, error);
+    expectApiError(invalid, 422, error);
     expect((await api.post(path, create)).status).toBe(201);
     const update = { confirm_impact: 1, quantity_required: 3 };
-    expectApiError(await api.put(member, update), 400, error);
+    expectApiError(await api.put(member, update), 422, error);
     const remove = { confirm_identifier: "Tent", confirm_impact: null };
-    expectApiError(await api.del(member, remove), 400, error);
+    expectApiError(await api.del(member, remove), 422, error);
     expect((await api.get(path)).body).toEqual({
       listings: [{ ...create, pool_id: pool.id, quantity_required: 1 }],
     });
@@ -132,10 +128,10 @@ describeWithEnv("stock pool listings API", { db: true }, () => {
     }
     expectApiError(
       await linkPoolListing(api, pool.id, 99_999),
-      400,
+      422,
       t("stock.pool.error.listing_missing"),
     );
-    expect((await api.post(path, {})).status).toBe(400);
+    expect((await api.post(path, {})).status).toBe(422);
     const edit = await api.put(member, { quantity_required: 2 });
     expectApiError(edit, 404, "Link not found");
     expectApiError(await api.del(member, confirmation), 404, "Link not found");
@@ -143,15 +139,12 @@ describeWithEnv("stock pool listings API", { db: true }, () => {
   });
 
   it("lets managers detach only with the current listing name and bars editors", async () => {
-    const { api, app, listing, member, path, pool } = await fixture();
-    const csrf = await formToken(app);
-    const manager = createSessionApi(
-      inProcess,
-      await createTestManagerSession(),
-      csrf,
+    const { api, listing, member, path, pool } = await fixture();
+    const manager = await openSessionApi(
+      createApp(inProcess, await createTestManagerSession()),
     );
     const { cookie } = await createTestEditorSession();
-    const editor = createSessionApi(inProcess, cookie, csrf);
+    const editor = await openSessionApi(createApp(inProcess, cookie));
     const attached = await linkPoolListing(manager, pool.id, listing.id, 2);
     expect(attached.status).toBe(201);
     expectApiError(await editor.get(path), 403, "Forbidden");
@@ -165,7 +158,7 @@ describeWithEnv("stock pool listings API", { db: true }, () => {
       const refused = await manager.del(member, { confirm_identifier });
       expectApiError(
         refused,
-        400,
+        422,
         "Listing name does not match. Please provide the exact listing name in confirm_identifier.",
       );
     }

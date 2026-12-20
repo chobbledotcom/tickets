@@ -16,7 +16,7 @@ import {
   seedTaggedBatchAttendees,
 } from "#test/features/admin/refunds-helpers.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
-import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createPaidTestAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
@@ -340,11 +340,11 @@ describeWithEnv(
                  WHERE attendee_id = ${attendee.id}`,
         async () => {
           await withRefundMock(refundIsRejected, async (mockRefund) => {
-            await expectFlashRedirect(
-              `/admin/listing/${listing.id}/refund-all`,
+            await expectFormError(
+              await postRefundAll(listing),
               "This customer has older payment history that cannot be refunded here. Refund it directly through the payment provider. No money was sent.",
-              false,
-            )(await postRefundAll(listing));
+              409,
+            );
             expect(mockRefund.calls).toEqual([]);
           });
         },
@@ -370,11 +370,11 @@ describeWithEnv(
       );
 
       await withRefundMock(refundIsRejected, async (mockRefund) => {
-        await expectFlashRedirect(
-          `/admin/listing/${listing.id}/refund-all`,
-          expect.stringContaining("older payment history"),
-          false,
-        )(await postRefundAll(listing));
+        await expectFormError(
+          await postRefundAll(listing),
+          "older payment history",
+          409,
+        );
         expect(mockRefund.calls).toEqual([]);
       });
     });

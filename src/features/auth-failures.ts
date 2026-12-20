@@ -5,7 +5,7 @@
 
 import { t } from "#i18n";
 import { apiErrorResponse } from "#routes/api/cors.ts";
-import { htmlResponse, redirectResponse } from "#routes/response.ts";
+import { htmlResponse, loginRedirect, withHeaders } from "#routes/response.ts";
 
 /** The HTML 403 body: a role refusal says the account cannot open the page.
  *  An owner-only refusal says only the owner account can. The audience fact
@@ -18,6 +18,10 @@ const forbiddenBody = (detail?: ForbiddenDetail): string =>
 /** Shared auth failure response factories */
 const htmlForbidden = () => htmlResponse(forbiddenBody(), 403);
 const jsonForbidden = () => apiErrorResponse("Forbidden", 403);
+const unauthorized = (message: string) =>
+  withHeaders(apiErrorResponse(message, 401), {
+    "www-authenticate": 'Bearer realm="admin"',
+  });
 
 /** Auth failure responses keyed by reason, with html and json variants side-by-side. */
 const AUTH_FAILURES = {
@@ -28,15 +32,19 @@ const AUTH_FAILURES = {
   },
   "invalid-api-key": {
     html: htmlForbidden,
-    json: () => apiErrorResponse("Invalid API key", 401),
+    json: () => unauthorized("Invalid API key"),
   },
   "invalid-csrf": {
     html: () => htmlResponse("Invalid CSRF token", 403),
     json: jsonForbidden,
   },
   "not-authenticated": {
-    html: () => redirectResponse("/admin"),
-    json: () => apiErrorResponse("Not authenticated", 401),
+    html: () => loginRedirect("/admin"),
+    json: () => unauthorized("Not authenticated"),
+  },
+  "rate-limited": {
+    html: () => htmlResponse(t("error.too_many_attempts"), 429),
+    json: () => apiErrorResponse("Too many attempts", 429),
   },
 } satisfies Record<
   string,

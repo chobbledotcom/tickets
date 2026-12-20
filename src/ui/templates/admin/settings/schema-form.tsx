@@ -3,6 +3,8 @@ import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import { renderField } from "#shared/forms/rendering.tsx";
+import { savedFieldValueOrNull } from "#shared/forms/saved-data.ts";
+import { settingsFormId } from "#shared/settings/endpoints.ts";
 import type {
   HostOverride,
   SettingsField,
@@ -74,7 +76,11 @@ const footer = (copy: SettingsFormConfig["copy"]): JSX.Element | undefined => {
 const fieldStateValue = (
   field: SettingsField,
   state: object,
+  formId: string,
 ): string | undefined => {
+  const draft = savedFieldValueOrNull(field, formId);
+  if (draft !== null)
+    return field.type === "textarea" ? textareaBody(draft) : draft;
   const stateField = field.stateField ?? field.name;
   if (field.type === "checkbox") {
     return booleanState(state, stateField) ? "true" : undefined;
@@ -103,10 +109,11 @@ const hostOverrideNote = (
 
 /** The form's fields, in a wrapper when the schema gives the list a class. */
 const fieldList = (definition: SettingsFormConfig, state: object): Child => {
+  const formId = settingsFormId(definition.name);
   const controls = definition
     .fields()
     .map((field) => (
-      <Raw html={renderField(field, fieldStateValue(field, state))} />
+      <Raw html={renderField(field, fieldStateValue(field, state, formId))} />
     ));
   return definition.fieldsClass === undefined ? (
     controls

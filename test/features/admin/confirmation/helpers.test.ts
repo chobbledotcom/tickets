@@ -16,7 +16,10 @@ import type { AuthSession } from "#routes/auth.ts";
 import type { AuthedHandlerArgs } from "#shared/app-forms.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { verifyIdentifier } from "#shared/validation/confirmation.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFlash,
+  expectFormError,
+} from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 
@@ -39,20 +42,17 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       expect(verifyOrRedirect(form, "Test Listing", "/admin/test")).toBeNull();
     });
 
-    it("redirects with the label and no action suffix on mismatch", () => {
+    it("shows the label and no action suffix on mismatch", async () => {
       const form = new FormParams({ confirmIdentifier: "Wrong" });
 
       const result = verifyOrRedirect(form, "Test Listing", "/admin/test")!;
-      expect(result.status).toBe(302);
-      assertStringIncludes(result.headers.get("location") ?? "", "/admin/test");
-      expectFlash(
+      await expectFormError(
         result,
         "Name does not match. Please type the exact name to confirm.",
-        false,
       );
     });
 
-    it("redirects with the label and action suffix on mismatch", () => {
+    it("shows the label and action suffix on mismatch", async () => {
       const form = new FormParams({ confirmIdentifier: "Wrong" });
 
       const result = verifyOrRedirect(
@@ -62,14 +62,13 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
         "Listing name",
         "deletion",
       )!;
-      expectFlash(
+      await expectFormError(
         result,
         "Listing name does not match. Please type the exact listing name to confirm deletion.",
-        false,
       );
     });
 
-    it("rebrands the confirm label through the catalog", () => {
+    it("rebrands the confirm label through the catalog", async () => {
       using _env = withEnv({ I18N_REPLACEMENTS: "customer|guest" });
       resetI18nForTest();
       try {
@@ -79,10 +78,9 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
           "/admin/test",
           t("attendees.name_label"),
         )!;
-        expectFlash(
+        await expectFormError(
           result,
           "Guest name does not match. Please type the exact guest name to confirm.",
-          false,
         );
       } finally {
         resetI18nForTest();
@@ -142,12 +140,12 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
       const response = await step(stepArgs("things"));
 
       expect(deleted).toEqual(["things"]);
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       assertStringIncludes(
         response.headers.get("location") ?? "",
         "/admin/things",
       );
-      expectFlash(response, "Thing deleted.", true);
+      expectFlash(response, "Thing deleted.");
     });
 
     it("takes a plain text flash message as well as a getter", async () => {
@@ -157,7 +155,7 @@ describeWithEnv("typed-name confirmation", { db: true }, () => {
         "Gone.",
       );
 
-      expectFlash(await step(stepArgs("things")), "Gone.", true);
+      expectFlash(await step(stepArgs("things")), "Gone.");
     });
   });
 });

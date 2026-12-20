@@ -18,7 +18,10 @@ import {
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import {
+  createTestListing,
+  racedByListingDelete,
+} from "#test-utils/db-helpers/listings.ts";
 import type { TestListingOverrides } from "#test-utils/factories.ts";
 import { apiRequest, createTestApiKeyToken } from "#test-utils/session.ts";
 
@@ -49,7 +52,7 @@ const expectChangeRefused = async (
   message: string,
 ): Promise<void> => {
   const listing = await createTestListing({ name });
-  await expectApiError(putJson(listingPath(listing.id), changes), 400, message);
+  await expectApiError(putJson(listingPath(listing.id), changes), 422, message);
 };
 
 /** Set a value on a new listing, clear it with null, and give back the
@@ -95,12 +98,24 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
+    it("returns 404 if a delete wins the race to deactivate a listing", async () => {
+      const listing = await createTestListing({ name: "Deleted first" });
+      await expectApiError(
+        racedByListingDelete(listing.id, () =>
+          postJson(`${listingPath(listing.id)}/deactivate`, {}),
+        ),
+        404,
+        "Listing not found",
+      );
+    });
+
     it("returns 404 when the listing vanishes during update", async () => {
       const listing = await createTestListing({ name: "Vanishing listing" });
+      const active = await createTestListing({ name: "Vanishing active" });
       await getDb().execute(
         sql`CREATE TRIGGER delete_listing_during_update
          AFTER UPDATE ON listings
-         WHEN NEW.id = ${sqlLiteral(listing.id)}
+         WHEN NEW.id IN (${sqlLiteral(listing.id)}, ${sqlLiteral(active.id)})
          BEGIN
            DELETE FROM listings WHERE id = NEW.id;
          END`,
@@ -109,16 +124,37 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       const response = await putJson(listingPath(listing.id), {
         name: "Gone",
       });
-
       expect(response.status).toBe(404);
+      await expectApiError(
+        postJson(`${listingPath(active.id)}/deactivate`, {}),
+        404,
+        "Listing not found",
+      );
     });
 
-    it("returns 400 when name is empty string", async () => {
+    it("refuses a name or slug that another listing uses", async () => {
+      const existing = await createTestListing({ name: "First fair" });
+      const other = await createTestListing({ name: "Second fair" });
+      const path = listingPath(other.id);
+      await expectApiError(
+        putJson(path, { name: existing.name }),
+        409,
+        t("error.name_in_use"),
+      );
+      await expectApiError(
+        putJson(path, { slug: existing.slug }),
+        409,
+        "Slug is already in use by another listing",
+      );
+      expect((await getListingWithCount(other.id))?.slug).toBe(other.slug);
+    });
+
+    it("returns 422 when name is empty string", async () => {
       const listing = await createTestListing({ name: "Will Empty" });
       await expectRejectsEmptyName(listingPath(listing.id));
     });
 
-    it("returns 400 when a bookable day is not text", async () => {
+    it("returns 422 when a bookable day is not text", async () => {
       await expectChangeRefused(
         "Named Days",
         { bookable_days: ["Monday", 2] },
@@ -126,7 +162,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    it("returns 400 when a linked id list is malformed", async () => {
+    it("returns 422 when a linked id list is malformed", async () => {
       const listing = await createTestListing({ name: "Bad Id Lists" });
       const cases = [
         {
@@ -145,13 +181,13 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       for (const { body, error } of cases) {
         await expectApiError(
           putJson(listingPath(listing.id), body),
-          400,
+          422,
           error,
         );
       }
     });
 
-    it("returns 400 without saving an unsafe day price", async () => {
+    it("returns 422 without saving an unsafe day price", async () => {
       const listing = await createTestListing({
         customisableDays: true,
         dayPrices: { 1: 500 },
@@ -162,23 +198,12 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
         putJson(listingPath(listing.id), {
           day_prices: { 1: Number.MAX_SAFE_INTEGER + 1 },
         }),
-        400,
+        422,
         "day_prices has an invalid value",
       );
       expect((await getListingWithCount(listing.id))?.dayPrices).toEqual({
         1: 500,
       });
-    });
-
-    it("rejects duplicate slug", async () => {
-      const listing1 = await createTestListing({ name: "Listing One" });
-
-      // Use listing1's slug for listing2
-      await expectChangeRefused(
-        "Listing Two",
-        { slug: listing1.slug },
-        "Slug is already in use by another listing",
-      );
     });
 
     it("allows keeping the same slug", async () => {
@@ -304,7 +329,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       expect(row.closes_at).toBeNull();
     });
 
-    it("returns 400 for max_attendees less than 1", async () => {
+    it("returns 422 for max_attendees less than 1", async () => {
       await expectChangeRefused(
         "Bad Max",
         { max_attendees: 0 },
@@ -312,7 +337,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    it("returns 400 for a fractional max_attendees", async () => {
+    it("returns 422 for a fractional max_attendees", async () => {
       // A stored 2.5 would flow into maxPurchasable as a fractional ceiling,
       // and the combined-capacity search answers in whole places.
       await expectChangeRefused(
@@ -331,7 +356,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
           max_price: 500,
           unit_price: 500,
         }),
-        400,
+        422,
         "Maximum price",
       );
     });
@@ -365,7 +390,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
           group_ids: [group.id],
           listing_type: "daily",
         }),
-        400,
+        422,
         "same type",
       );
     });

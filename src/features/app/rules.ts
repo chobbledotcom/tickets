@@ -110,6 +110,7 @@ export const ensureCustomCssResponse = (
   response: Response,
 ): Response =>
   path === CUSTOM_CSS_PATH &&
+  response.status !== 405 &&
   !isRedirectResponse(response) &&
   !isCssResponse(response)
     ? emptyCustomCssResponse()

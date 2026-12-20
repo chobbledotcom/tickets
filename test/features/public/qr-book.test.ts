@@ -267,20 +267,20 @@ describeWithEnv("QR booking", { db: true }, () => {
 
     it("renders the error page when the provider cannot create a session", async () => {
       const response = await scanWithCheckoutResult(await fixedListing(), null);
-      expect(response.status).toBe(500);
+      expect(response.status).toBe(502);
       assertStringIncludes(
         await response.text(),
         "Failed to create payment session. Please try again.",
       );
     });
 
-    it("returns a provider validation refusal with its HTTP 400 status", async () => {
+    it("returns 422 for a provider validation refusal", async () => {
       const refusal =
         "The payment processor rejected the phone number as invalid. Please correct it and try again.";
       const response = await scanWithCheckoutResult(await fixedListing(), {
         error: refusal,
       });
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
       assertStringIncludes(await response.text(), refusal);
     });
 

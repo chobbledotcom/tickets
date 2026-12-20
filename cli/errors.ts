@@ -70,7 +70,9 @@ export const toErrorResult = (
 
 /** Map one HTTP status to the CLI error kind the contract names. */
 const kindForStatus = (status: number | undefined): CliErrorKind => {
-  if (status === 400) return "validation";
+  if (status === 400 || status === 409 || status === 415 || status === 422) {
+    return "validation";
+  }
   if (status === 401 || status === 403) return "not_allowed";
   if (status === 404) return "not_found";
   return "server";

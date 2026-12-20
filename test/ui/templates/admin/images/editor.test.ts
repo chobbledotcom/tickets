@@ -1,7 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
-import { signCsrfToken } from "#shared/csrf.ts";
 import {
   formRequest,
   imageNamesForItem,
@@ -11,7 +10,7 @@ import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { createTestEditorSession } from "#test-utils/session.ts";
+import { createTestEditorSession, testCsrfToken } from "#test-utils/session.ts";
 
 describeWithEnv("editor listing images", { db: true, storage: "cdn" }, () => {
   it("opens the Images tab", async () => {
@@ -37,13 +36,13 @@ describeWithEnv("editor listing images", { db: true, storage: "cdn" }, () => {
       formRequest(
         `/admin/listing/${listing.id}/images`,
         [
-          ["csrfToken", await signCsrfToken()],
+          ["csrfToken", await testCsrfToken(cookie)],
           ["imageIds", String(image.id)],
         ],
         cookie,
       ),
     );
-    expect(response.status).toBe(302);
+    expect(response.status).toBe(303);
     expect(await imageNamesForItem("listing", listing.id)).toEqual([
       "Editor selected image",
     ]);

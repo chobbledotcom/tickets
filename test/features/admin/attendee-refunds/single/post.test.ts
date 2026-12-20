@@ -10,6 +10,7 @@ import {
   setupRefundTest,
 } from "#test/features/admin/refunds-helpers.ts";
 import { getAttendeeActivityLog } from "#test-utils/activity-log.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createPaidAttendeeWithoutLedger } from "#test-utils/db-helpers/attendee-payments.ts";
@@ -43,34 +44,28 @@ describeWithEnv("server (admin refunds)", { db: true }, () => {
           await testCookie(),
         ),
       );
-      await expectFlashRedirect(
-        `/admin/attendees/${attendee.id}/refund`,
-        expect.stringContaining("no payment to refund"),
-        false,
-      )(response);
+      await expectFormError(response, "no payment to refund", 409);
     });
 
     it("returns error when attendee has no active booking line", async () => {
       const ctx = await setupRefundTest("pi_no_quantity_post");
       await setBookingLineQuantity(ctx.attendee.id, ctx.listing.id, 0);
 
-      await expectFlashRedirect(
-        `/admin/attendees/${ctx.attendee.id}/refund`,
+      await expectFormError(
+        await submitRefund(ctx),
         "This customer has no payment to refund.",
-        false,
-      )(await submitRefund(ctx));
+        409,
+      );
     });
 
     it("explains when the payment's recorded provider is not configured", async () => {
       const ctx = await setupRefundTest("pi_test_noprov");
       const response = await submitRefund(ctx);
-      await expectFlashRedirect(
-        `/admin/attendees/${ctx.attendee.id}/refund`,
-        expect.stringContaining(
-          "Payment pi_test_noprov at stripe could not answer (not_configured)",
-        ),
-        false,
-      )(response);
+      await expectFormError(
+        response,
+        "Payment pi_test_noprov at stripe could not answer (not_configured)",
+        503,
+      );
     });
 
     it("successfully refunds attendee payment", async () => {
@@ -150,11 +145,8 @@ describeWithEnv("server (admin refunds)", { db: true }, () => {
 
       await withRefundMock(refundIsRejected, async () => {
         const response = await submitRefund(ctx, { returnUrl });
-        await expectFlashRedirect(
-          "/admin/privacy#refund-recovery",
-          expect.stringContaining("failed"),
-          false,
-        )(response);
+        const html = await expectFormError(response, "Refund failed", 502);
+        expect(html).toContain('id="refund-recovery"');
       });
     });
 
@@ -163,11 +155,7 @@ describeWithEnv("server (admin refunds)", { db: true }, () => {
 
       await withRefundMock(refundIsRejected, async () => {
         const response = await submitRefund(ctx);
-        await expectFlashRedirect(
-          "/admin/privacy#refund-recovery",
-          expect.stringContaining("Refund failed"),
-          false,
-        )(response);
+        await expectFormError(response, "Refund failed", 502);
       });
     });
 
@@ -176,11 +164,11 @@ describeWithEnv("server (admin refunds)", { db: true }, () => {
 
       await withRefundMock(refundStaysPending, async () => {
         const response = await submitRefund(ctx);
-        await expectFlashRedirect(
-          "/admin/privacy#refund-recovery",
+        await expectFormError(
+          response,
           "A refund for this payment is still settling. Do not send the refund again. Refresh payment status after it completes.",
-          false,
-        )(response);
+          409,
+        );
       });
     });
 
@@ -189,11 +177,12 @@ describeWithEnv("server (admin refunds)", { db: true }, () => {
       await claimCurrentAttendeeRows([ctx.attendee.id]);
 
       await withRefundMock(refundCompletes, async (mockRefund) => {
-        await expectFlashRedirect(
-          `/admin/attendees/${ctx.attendee.id}/actions`,
+        const html = await expectFormError(
+          await submitRefund(ctx, { returnUrl: "/admin/privacy" }),
           "A refund for this payment is still settling. Do not send the refund again. Refresh payment status after it completes.",
-          false,
-        )(await submitRefund(ctx));
+          409,
+        );
+        expect(html).toContain(`/admin/attendees/${ctx.attendee.id}/actions`);
         expect(mockRefund.calls).toEqual([]);
       });
     });
@@ -211,16 +200,16 @@ describeWithEnv("server (admin refunds)", { db: true }, () => {
             reason: "network_error",
           }),
         async (mockRefund) => {
-          await expectFlashRedirect(
-            "/admin/privacy#refund-recovery",
+          await expectFormError(
+            await submitRefund(ctx),
             "A refund for this payment is still settling. Do not send the refund again. Refresh payment status after it completes.",
-            false,
-          )(await submitRefund(ctx));
-          await expectFlashRedirect(
-            `/admin/attendees/${ctx.attendee.id}/actions`,
+            409,
+          );
+          await expectFormError(
+            await submitRefund(ctx),
             "A provider refund needs the owner's attention in Privacy → Refund recovery before another refund can continue.",
-            false,
-          )(await submitRefund(ctx));
+            409,
+          );
           expect(mockRefund.calls.length).toBe(1);
         },
       );
@@ -254,13 +243,13 @@ describeWithEnv("server (admin refunds)", { db: true }, () => {
         };
         await withRefundMock(refundCompletes, async (mockRefund) => {
           const response = await submitRefund(ctx);
-          await expectFlashRedirect(
-            "/admin/privacy#refund-recovery",
+          await expectFormError(
+            response,
             "The payment provider sent the refund. It could not be recorded in Money. Fix Money, then refresh payment status. Do not send the refund again.",
-            false,
-          )(response);
+            409,
+          );
           expect(mockRefund.calls.length).toBeGreaterThan(0);
-          // Money moved without a ledger record: the flash alone is not enough,
+          // Money moved without a ledger record: the banner alone is not enough,
           // the incident must reach the classified error fan-out too.
           expect(
             errors.contains(
@@ -281,11 +270,7 @@ describeWithEnv("server (admin refunds)", { db: true }, () => {
           ctx.cookie,
         ),
       );
-      await expectFlashRedirect(
-        `/admin/attendees/${ctx.attendee.id}/refund`,
-        expect.stringContaining("does not match"),
-        false,
-      )(response);
+      await expectFormError(response, "does not match");
     });
   });
 });

@@ -5,6 +5,7 @@ import { modifierGroups, modifierListings } from "#db/modifiers.ts";
 import { records } from "#db/record-table.ts";
 import { t } from "#i18n";
 import { handleRequest } from "#routes";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -88,11 +89,11 @@ describeWithEnv(
         `/admin/modifiers/${modifier.id}/links`,
         { listingIds: String(child.id) },
       );
-      await expectFlashRedirect(
-        `/admin/modifiers/${modifier.id}/edit`,
+      await expectFormError(
+        response,
         t("modifiers.err_child_only_addon", { name: "Child-only extra" }),
-        false,
-      )(response);
+        409,
+      );
       expect(await modifierListings.getIds(modifier.id)).toEqual([]);
     });
 
@@ -110,7 +111,7 @@ describeWithEnv(
       // flag would strip that page and dead-end the add-on, so the listing save
       // is rejected (the false-transition guard) and the flag stays true.
       const { child } = await linkSoloAddOnToBookableAloneChild();
-      // The edit endpoint 400s (non-302), so the helper throws; the flag is kept.
+      // The helper throws when the edit fails.
       await expect(
         updateTestListing(child.id, { bookableAlone: false }),
       ).rejects.toThrow();
@@ -136,7 +137,7 @@ describeWithEnv(
       );
       await expectHtmlResponse(
         response,
-        400,
+        422,
         t("modifiers.err_child_only_addon", { name: "Becomes add-on" }),
         'value="optional" selected',
         'value="Becomes add-on"',
@@ -222,11 +223,11 @@ describeWithEnv(
         `/admin/modifiers/${modifier.id}/links`,
         { groupIds: String(group.id) },
       );
-      await expectFlashRedirect(
-        `/admin/modifiers/${modifier.id}/edit`,
+      await expectFormError(
+        response,
         t("modifiers.err_child_only_addon", { name: "Group child extra" }),
-        false,
-      )(response);
+        409,
+      );
       expect(await modifierGroups.getIds(modifier.id)).toEqual([]);
     });
 
@@ -289,11 +290,11 @@ describeWithEnv(
         child.id,
         inactive.id,
       ]);
-      await expectFlashRedirect(
-        `/admin/modifiers/${modifier.id}/edit`,
+      await expectFormError(
+        response,
         t("modifiers.err_child_only_addon", { name: "Stranded extra" }),
-        false,
-      )(response);
+        409,
+      );
       expect(await modifierListings.getIds(modifier.id)).toEqual([]);
     });
 

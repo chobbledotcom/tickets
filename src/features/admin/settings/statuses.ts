@@ -54,7 +54,7 @@ const reassignChoice = async (
 const pages = recordPages(statusRecord, {
   deleteInput: (form) => form.getOptionalInt("reassignStatusId") ?? undefined,
   form: getStatusForm(),
-  renderCreateError: async (session, form, error) =>
+  renderCreateError: async (session, form, error, status) =>
     htmlResponse(
       statusPages.listPage(
         await statusRecord.getAll(),
@@ -63,7 +63,7 @@ const pages = recordPages(statusRecord, {
         error,
         form,
       ),
-      400,
+      status,
     ),
   renderDelete: async (status, session, error) => {
     const prospects = await statusDeleteProspects(status.id);

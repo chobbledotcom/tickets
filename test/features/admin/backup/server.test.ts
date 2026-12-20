@@ -5,6 +5,7 @@ import { logActivities } from "#db/activity-log.ts";
 import { lazyRef } from "#fp";
 import { initSentry } from "#shared/sentry.ts";
 import { runWithStorageConfig, uploadRaw } from "#shared/storage.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
   expectHtml,
@@ -193,6 +194,32 @@ describeWithEnv("server (admin backup)", { db: true, storage: "local" }, () => {
       )(response);
     });
 
+    it("refuses a backup when storage is off", async () => {
+      await withStorageDisabled(async () => {
+        const { response } = await adminFormPost("/admin/backup/create");
+        await expectFormError(response, "Storage is not configured", 503);
+      });
+    });
+
+    it("keeps the storage error out of the refused page", async () => {
+      using _env = withEnv({ TEST_EXPECT_ERROR: "1" });
+      await withBunnyStorageStub(
+        (url) => {
+          if (url.endsWith("/")) return Response.json([]);
+          throw new Error("Private upload path");
+        },
+        async () => {
+          const { response } = await adminFormPost("/admin/backup/create");
+          const html = await expectFormError(
+            response,
+            "Could not save the backup",
+            502,
+          );
+          assert(!html.includes("Private upload path"));
+        },
+      );
+    });
+
     it("lists only valid backup files", async () => {
       await uploadRaw(new Uint8Array(0), `${LOCAL_BACKUP_DIR}backup-stale.tmp`);
       await adminFormPost("/admin/backup/create");
@@ -244,11 +271,11 @@ describeWithEnv("server (admin backup)", { db: true, storage: "local" }, () => {
       using _env = withEnv({ BACKUP_PAGE_SIZE: "1" });
       await seedOversizedDatabase();
       const { response } = await adminFormPost("/admin/backup/create");
-      await expectFlashRedirect(
-        "/admin/backup",
+      await expectFormError(
+        response,
         "This database is too big to back up from this page. Run deno task backup from a checkout of this app instead.",
-        false,
-      )(response);
+        409,
+      );
     });
   });
 

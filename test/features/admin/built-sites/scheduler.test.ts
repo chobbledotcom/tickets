@@ -4,7 +4,10 @@ import { stub } from "@std/testing/mock";
 import { findBuiltSiteById } from "#db/built-sites.ts";
 import { bunnyHostingProvider } from "#shared/bunny-cdn.ts";
 import { isScheduledTaskKey } from "#shared/scheduled-keys.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFlash,
+  expectFormError,
+} from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { restoreStubsAfterEach } from "#test-utils/mocks.ts";
@@ -57,7 +60,7 @@ describeWithEnv(
       const { response: failed } = await adminFormPost(
         `/admin/built-sites/${site.id}/provision-scheduler`,
       );
-      expectFlash(failed, "provider failed", false);
+      await expectFormError(failed, "provider failed", 502);
       const retained = (await findBuiltSiteById(site.id))?.scheduledTaskKey;
 
       const { response: retried } = await adminFormPost(

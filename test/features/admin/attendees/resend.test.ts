@@ -14,7 +14,10 @@ import { takePooledSiteForBuyer } from "#db/built-sites/claims.ts";
 import { getAssignableBuiltSites, insertBuiltSite } from "#db/built-sites.ts";
 import { t } from "#i18n";
 import { activityMessages } from "#test-utils/activity-log.ts";
-import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFormError,
+  expectRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
   emptyBookingLine,
@@ -366,11 +369,11 @@ describeWithEnv("re-sending for a line with no places", { db: true }, () => {
 
     const { response } = await resend(attendee.id, "Gave It Up");
 
-    expectRedirectWithFlash(
-      `/admin/attendees/${attendee.id}/actions`,
+    await expectFormError(
+      response,
       "Cannot re-send a notification for a no-quantity line",
-      false,
-    )(response);
+      409,
+    );
     expect(await registeredEntries()).toBe(before);
   });
 });
@@ -399,11 +402,11 @@ describeWithEnv("re-sending a purchase that was refunded", { db: true }, () => {
 
     const { response } = await resend(attendee.id, "Refunded Solo Buyer");
 
-    expectRedirectWithFlash(
-      `/admin/attendees/${attendee.id}/actions`,
+    await expectFormError(
+      response,
       "Cannot re-send a notification for a refunded purchase",
-      false,
-    )(response);
+      409,
+    );
     expect(await registeredEntries()).toBe(before);
   });
 });

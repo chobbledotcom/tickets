@@ -57,7 +57,7 @@ import {
   toCalendarAttendees,
 } from "#routes/admin/calendar-csv.ts";
 import { type AuthSession, pageGuardFor } from "#routes/auth.ts";
-import { htmlResponse, redirect } from "#routes/response.ts";
+import { htmlResponse } from "#routes/response.ts";
 import { getSearchParam } from "#routes/url.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
@@ -69,6 +69,7 @@ import {
   assignmentMatchesAgentFilter,
   parseAgentFilter,
 } from "#shared/logistics-filter.ts";
+import { fail } from "#shared/response.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import type { AvailabilityRow } from "#templates/admin/availability-checker.tsx";
@@ -366,11 +367,9 @@ const handleAdminCalendarExport = (request: Request) =>
     request,
     async (_session, dateFilter) => {
       if (!dateFilter) {
-        return redirect(
-          "/admin/calendar",
-          t("admin.calendar.select_date_export"),
-          false,
-        );
+        return fail("/admin/calendar", t("admin.calendar.select_date_export"), {
+          status: 400,
+        });
       }
 
       const context = await loadCalendarContext();

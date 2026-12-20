@@ -75,13 +75,16 @@ export type WriteBody<Schema> = Schema extends v.GenericSchema
   ? v.InferOutput<Schema>
   : Record<string, unknown>;
 
+/** A write can refuse valid input because of the current record state. */
+export type WriteResult<T> = Result<T> & { readonly status?: number };
+
 /** One write mapper: the validated body and the stored row in, the table input
  *  out. `session` rides along so a field-level gate can refuse per actor. */
 export type WriteMapper<Input, Body, Existing> = (
   body: Body,
   existing: Existing,
   session?: AdminSession,
-) => Result<Input> | Promise<Result<Input>>;
+) => WriteResult<Input> | Promise<WriteResult<Input>>;
 
 /** The handlers a record supplies for one declared child surface. Every
  *  declared verb is required: a child without all three is a compile error. */

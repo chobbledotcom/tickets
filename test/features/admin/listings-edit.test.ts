@@ -15,8 +15,11 @@ import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { t } from "#i18n";
 import { adminLandingPath } from "#shared/admin-pages.ts";
-import { parseFlashCookie } from "#test-utils/assertions/redirect.ts";
-import { expectIncludesAll, expectRedirect } from "#test-utils/assertions.ts";
+import {
+  expectFlash,
+  expectFormError,
+} from "#test-utils/assertions/redirect.ts";
+import { expectIncludesAll, expectSeeOther } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import {
@@ -34,14 +37,13 @@ import {
 } from "#test-utils/db-helpers/listings.ts";
 import { baseListingForm, testListingInput } from "#test-utils/factories.ts";
 import { groupRescuedChildAddOn } from "#test-utils/listing-parents/helpers.ts";
-import { mockMultipartRequest } from "#test-utils/request.ts";
 import {
   adminFormPost,
   adminGet,
   adminMultipartPost,
   createTestEditorSession,
   editorGetStatus,
-  testCsrfToken,
+  postMultipartAs,
 } from "#test-utils/session.ts";
 import {
   featureSetting,
@@ -71,7 +73,7 @@ describeWithEnv("creating a listing", { db: true }, () => {
     );
 
     // The flash marker rides on the query string; the page is the assertion.
-    expect(expectRedirect(response).split("?")[0]).toBe(
+    expect(expectSeeOther(response).split("?")[0]).toBe(
       adminLandingPath("owner"),
     );
     assertArrayIncludes(
@@ -84,20 +86,13 @@ describeWithEnv("creating a listing", { db: true }, () => {
     // An editor cannot open the dashboard, so a successful create must not
     // land them on it.
     const { cookie } = await createTestEditorSession();
-    const { handleRequest } = await import("#routes");
-
-    const response = await handleRequest(
-      mockMultipartRequest(
-        "/admin/listing",
-        {
-          ...listingForm("Made By Editor", "editor"),
-          csrfToken: await testCsrfToken(),
-        },
-        cookie,
-      ),
+    const response = await postMultipartAs(
+      "/admin/listing",
+      cookie,
+      listingForm("Made By Editor", "editor"),
     );
 
-    const location = expectRedirect(response);
+    const location = expectSeeOther(response);
     expect(location).toMatch(/^\/admin\/listing\/\d+/);
   });
 });
@@ -112,7 +107,7 @@ describeWithEnv("editing a listing", { db: true }, () => {
     );
 
     assertStringIncludes(
-      expectRedirect(response),
+      expectSeeOther(response),
       `/admin/listing/${listing.id}`,
     );
     expect(
@@ -130,7 +125,7 @@ describeWithEnv("editing a listing", { db: true }, () => {
       { ...buildUpdateListingForm({}, listing), name: "" },
     );
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
   });
 });
 
@@ -240,9 +235,12 @@ describeWithEnv("a rejected create's template", { db: true }, () => {
 });
 
 /** Checks that the create failed with the message and wrote no listing. */
-const expectRefused = async (response: Response, message: string) => {
-  expect(response.status).toBe(400);
-  assertStringIncludes(await response.text(), message);
+const expectRefused = async (
+  response: Response,
+  message: string,
+  status = 422,
+) => {
+  await expectFormError(response, message, status);
   expect(await getAllListings()).toEqual([]);
 };
 
@@ -264,7 +262,7 @@ describeWithEnv("a one-off event create", { db: true }, () => {
   it("accepts the same form once the date is filled in", async () => {
     const { response } = await createOneOff("Dated", "2026-09-01T10:00");
 
-    expectRedirect(response);
+    expectSeeOther(response);
     expect((await getAllListings()).map((one) => one.name)).toEqual(["Dated"]);
   });
 });
@@ -299,7 +297,7 @@ describeWithEnv("a create's pictures", { db: true, storage: "cdn" }, () => {
       ["First", "Second"],
     );
 
-    expectRedirect(response);
+    expectSeeOther(response);
     const [listing] = await getAllListings();
     const attached = await getImagesForItem("listing", listing!.id);
     expect(attached.map((image) => image.id)).toEqual(ids);
@@ -311,6 +309,7 @@ describeWithEnv("a create's pictures", { db: true, storage: "cdn" }, () => {
     await expectRefused(
       response,
       "One of the chosen pictures is no longer available. Please choose again.",
+      409,
     );
   });
 
@@ -331,7 +330,7 @@ describeWithEnv("a create's pictures", { db: true, storage: "cdn" }, () => {
       "Second Preview",
     ]);
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
     const sent = [
       ...(await response.text()).matchAll(
         /name="imageIds" type="hidden" value="(\d+)"/g,
@@ -363,11 +362,7 @@ describeWithEnv("duplicating required children", { db: true }, () => {
       name,
     });
     const copy = (await getAllListings()).find((one) => one.name === name)!;
-    const flash = parseFlashCookie(response);
-    return {
-      childIds: await listingChildren.getIds(copy.id),
-      message: flash.success ?? flash.error,
-    };
+    return { childIds: await listingChildren.getIds(copy.id), response };
   };
 
   /** The notice for a copy whose gate was left behind. */
@@ -377,27 +372,29 @@ describeWithEnv("duplicating required children", { db: true }, () => {
   it("gives the copy the one child and says nothing extra", async () => {
     const { children, parent } = await parentGating("Gate", ["Gate child"]);
 
-    const { childIds, message } = await copyOf(parent.id, "Gate copy");
+    const { childIds, response } = await copyOf(parent.id, "Gate copy");
 
     expect(childIds).toEqual([children[0]!.id]);
-    expect(message).toBe("Listing created");
+    expectFlash(response, "Listing created");
   });
 
   it("drops the gate into a hidden package and names the reason", async () => {
     const { parent } = await parentGating("Packaged", ["Packaged child"]);
     const hidden = await createHiddenPackageGroup("Hidden");
 
-    const { childIds, message } = await copyOf(
+    const { childIds, response } = await copyOf(
       parent.id,
       "Packaged copy",
       hidden.id,
     );
 
     expect(childIds).toEqual([]);
-    expect(message).toBe(
+    await expectFormError(
+      response,
       dropped(
         "a package member cannot require children while its package hides listing names",
       ),
+      409,
     );
   });
 
@@ -406,13 +403,15 @@ describeWithEnv("duplicating required children", { db: true }, () => {
     const leaf = await createTestListing({ name: "Leaf" });
     await listingChildren.setIds(children[0]!.id, [leaf.id]);
 
-    const { childIds, message } = await copyOf(parent.id, "Nested copy");
+    const { childIds, response } = await copyOf(parent.id, "Nested copy");
 
     expect(childIds).toEqual([]);
-    expect(message).toBe(
+    await expectFormError(
+      response,
       dropped(
         t("listings_table.children_err_child_is_parent", { name: "Middle" }),
       ),
+      409,
     );
   });
 });
@@ -421,7 +420,7 @@ const postIncome = (id: number, income: string) =>
   adminFormPost(`/admin/listing/${id}/income`, { income });
 
 describeWithEnv("saving an edit that cannot complete", { db: true }, () => {
-  it("serves the assign page at 400 when a confirmed switch is refused", async () => {
+  it("serves the assign page at 422 when a confirmed switch is refused", async () => {
     const { rescuer } = await groupRescuedChildAddOn();
     await bookAttendee(rescuer, { quantity: 1 });
     const [day] = await bookableStartDates(rescuer.id);
@@ -438,7 +437,7 @@ describeWithEnv("saving an edit that cannot complete", { db: true }, () => {
       },
     );
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
     const html = await response.text();
     assertStringIncludes(
       html,
@@ -452,7 +451,7 @@ describeWithEnv("saving an edit that cannot complete", { db: true }, () => {
 
     const { response } = await postIncome(listing.id, "25.00");
 
-    expectRedirect(response);
+    expectSeeOther(response);
     expect((await getListingWithCount(listing.id))!.income).toBe(2500);
   });
 });

@@ -11,7 +11,7 @@ import { t } from "#i18n";
 import { REGISTRATION_CLOSED_SUBMIT_MESSAGE } from "#routes/public/types.ts";
 import { closesOn } from "#test/specs/support/booking-closes.ts";
 import { openAsNewcomer } from "#test/specs/support/browser.ts";
-import { expectFlashBanner } from "#test/specs/support/flash.ts";
+import { expectInlineError } from "#test/specs/support/flash.ts";
 import { whyValueCannotBeSent } from "#test/specs/support/form-controls/rules.ts";
 import {
   listingNamed,
@@ -191,11 +191,10 @@ Then(
 Then(
   "the customer is told registration closed while they were submitting",
   function (this: TicketsWorld): void {
-    expectFlashBanner(
+    expectInlineError(
       sentOrder(this).browser,
-      "/ticket/",
-      "error",
       REGISTRATION_CLOSED_SUBMIT_MESSAGE,
+      409,
     );
   },
 );

@@ -19,8 +19,8 @@ import { getDb } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
-import { expectFormErrorPage } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import {
@@ -77,7 +77,7 @@ describeWithEnv("server (admin attendee statuses)", { db: true }, () => {
         name: "Contradiction",
         reservationAmount: "10",
       });
-      await expectFormErrorPage(
+      await expectFormError(
         response,
         t("statuses.error_paid_default_reservation"),
       );
@@ -100,11 +100,11 @@ describeWithEnv("server (admin attendee statuses)", { db: true }, () => {
       const { response } = await adminFormPost(`${PATH}/${seed.id}/delete`, {
         confirmIdentifier: seed.name,
       });
-      await expectFlashRedirect(
-        `${PATH}/${seed.id}/delete`,
+      await expectFormError(
+        response,
         "Choose another public default before deleting this status",
-        false,
-      )(response);
+        409,
+      );
     });
 
     it("refuses to delete a status that is in use", async () => {
@@ -119,11 +119,11 @@ describeWithEnv("server (admin attendee statuses)", { db: true }, () => {
       const { response } = await adminFormPost(`${PATH}/${inUse.id}/delete`, {
         confirmIdentifier: "Active",
       });
-      await expectFlashRedirect(
-        `${PATH}/${inUse.id}/delete`,
+      await expectFormError(
+        response,
         t("statuses.delete_in_use_no_target"),
-        false,
-      )(response);
+        409,
+      );
     });
 
     it("deletes a spare, unused status", async () => {
@@ -153,11 +153,11 @@ describeWithEnv("server (admin attendee statuses)", { db: true }, () => {
       const { response } = await adminFormPost(`${PATH}/${settled.id}/delete`, {
         confirmIdentifier: "Settled",
       });
-      await expectFlashRedirect(
-        `${PATH}/${settled.id}/delete`,
+      await expectFormError(
+        response,
         "Choose another paid default before deleting this status",
-        false,
-      )(response);
+        409,
+      );
     });
   });
 
@@ -168,11 +168,11 @@ describeWithEnv("server (admin attendee statuses)", { db: true }, () => {
       const { response } = await adminFormPost(
         `${PATH}/${seed.id}/move-before`,
       );
-      await expectFlashRedirect(
-        PATH,
+      await expectFormError(
+        response,
         "That list changed since you opened it. Please try the move again.",
-        false,
-      )(response);
+        409,
+      );
       expect(await attendeeStatuses.getAll()).toEqual(before);
     });
 

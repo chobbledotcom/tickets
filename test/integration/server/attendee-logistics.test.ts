@@ -183,7 +183,7 @@ describeWithEnv("attendee form logistics (HTTP)", { db: true }, () => {
     const response = await handleRequest(
       mockFormRequest("/admin/attendees/new", { csrfToken, ...fields }, cookie),
     );
-    expect(response.status).toBe(302);
+    expect(response.status).toBe(303);
     const attendees = await getAttendeesRaw(listingId);
     const assignments = await readTestPart(
       logisticsAssignmentsPart(attendees[0]!.id),
@@ -275,7 +275,7 @@ describeWithEnv("attendee form logistics (HTTP)", { db: true }, () => {
         cookie,
       ),
     );
-    expect(editResponse.status).toBe(302);
+    expect(editResponse.status).toBe(303);
 
     const assignments = await readTestPart(
       logisticsAssignmentsPart(attendeeId),

@@ -1,3 +1,4 @@
+import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { hashEmail } from "#db/contact-preferences.ts";
 import { settings } from "#db/settings.ts";
@@ -49,6 +50,7 @@ describeWithEnv("routes (unsubscribe)", { db: true }, () => {
           action: "unsubscribe",
           email: hash,
         });
+        expect(response.status).toBe(303);
         const followed = await followRedirectWithFlash(response, handleRequest);
         await expectHtmlResponse(
           followed,

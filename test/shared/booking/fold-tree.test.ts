@@ -310,6 +310,7 @@ describe("foldBookingTree — walking the tree", () => {
     expect(fold).toEqual({
       error: expect.stringContaining("Mystery Box"),
       ok: false,
+      unavailable: true,
     });
   });
 
@@ -322,6 +323,7 @@ describe("foldBookingTree — walking the tree", () => {
     expect(fold).toEqual({
       error: formatAtomicError("capacity_exceeded", ""),
       ok: false,
+      unavailable: true,
     });
   });
 });
@@ -414,9 +416,9 @@ describe("foldChild — summing, capacity, duration, price", () => {
     expect(foldChild(state, cust, 1, 2, 1, undefined)).toBeNull();
     expect(foldChild(state, cust, 1, 2, 2, undefined)).toBeNull();
     expect(state.customisableDuration).toBe(2);
-    expect(foldChild(state, cust, 1, 1, 3, undefined)).toBe(
-      t("public.ticket.mixed_durations"),
-    );
+    expect(foldChild(state, cust, 1, 1, 3, undefined)).toEqual({
+      error: t("public.ticket.mixed_durations"),
+    });
   });
 
   it("keeps a repeated price but rejects a conflicting one for the same child", () => {
@@ -429,8 +431,8 @@ describe("foldChild — summing, capacity, duration, price", () => {
     expect(foldChild(state, child, 1, 1, 1, 2000)).toBeNull();
     expect(foldChild(state, child, 1, 1, 2, 2000)).toBeNull();
     expect(state.customPrices.get(9)).toBe(2000);
-    expect(foldChild(state, child, 1, 1, 3, 2500, "Mystery Box")).toBe(
-      t("public.ticket.child_price_mismatch", { name: "Mystery Box" }),
-    );
+    expect(foldChild(state, child, 1, 1, 3, 2500, "Mystery Box")).toEqual({
+      error: t("public.ticket.child_price_mismatch", { name: "Mystery Box" }),
+    });
   });
 });

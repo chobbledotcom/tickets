@@ -41,7 +41,7 @@ describeWithEnv("attendee browser reads", { db: true, triggers: true }, () => {
     const saved = await app.submit(`/admin/attendee/${previous}/note`, {
       note: "Meet by the lift",
     });
-    expect(saved.status).toBe(302);
+    expect(saved.status).toBe(303);
     await check(root, 3, "Pat Day", "Meet by the lift", "Day ticket");
     const next = await addBooking(api, night, { email, name: "Pat Night" });
     const html = await check(

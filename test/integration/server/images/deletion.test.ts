@@ -41,7 +41,7 @@ describeWithEnv(
     describe("listing deletion cleans up storage files", () => {
       /** Delete the listing and return the storage-delete fetch calls made
        *  during the request. Collapses the shared `withStorageMock` +
-       *  `submitListingDelete` + `expect(302)` + `fetchCalls.find` scaffold
+       *  `submitListingDelete` + `expect(303)` + `fetchCalls.find` scaffold
        *  every test in this block spells out. */
       const deleteListingAndCaptureCalls = async (
         listing: { id: number; name: string },
@@ -56,7 +56,7 @@ describeWithEnv(
             cookie,
             csrfToken,
           );
-          expect(response.status).toBe(302);
+          expect(response.status).toBe(303);
           calls.push(...fetchCalls);
         });
         return calls;
@@ -138,7 +138,7 @@ describeWithEnv(
             cookie,
             csrfToken,
           );
-          expect(response.status).toBe(302);
+          expect(response.status).toBe(303);
 
           const deleted = await getListingWithCount(listing.id);
           expect(deleted).toBeNull();
@@ -155,7 +155,7 @@ describeWithEnv(
             cookie,
             csrfToken,
           );
-          expect(response.status).toBe(302);
+          expect(response.status).toBe(303);
 
           const storageCalls = fetchCalls.filter((url) =>
             url.includes("storage.bunnycdn.com"),

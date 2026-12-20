@@ -1,8 +1,7 @@
-import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
-import { expectStatus } from "#test-utils/assertions.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createGroupWithListings } from "#test-utils/db-helpers/groups.ts";
 import { optInAddOnForListings } from "#test-utils/modifiers.ts";
@@ -10,8 +9,7 @@ import { makeParent } from "#test-utils/parents.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import { testStatus } from "#test-utils/status-tests.ts";
 
-/** POST the confirmation form for `group`, whose identifier names it, and
- *  return the response once the redirect status holds. */
+/** Confirm the action with the group name. */
 const postDeactivate = async (group: {
   id: number;
   name: string;
@@ -20,7 +18,6 @@ const postDeactivate = async (group: {
     `/admin/groups/${group.id}/deactivate`,
     { confirmIdentifier: group.name },
   );
-  expectStatus(302)(response);
   return response;
 };
 
@@ -54,10 +51,7 @@ describeWithEnv("Group actions — deactivate", { db: true }, () => {
 
       const response = await postDeactivate(group);
 
-      assertStringIncludes(
-        response.headers.get("location") ?? "",
-        `/admin/groups/${group.id}/deactivate`,
-      );
+      await expectFormError(response, "Child-scoped extra", 409);
       // No listing was deactivated — the batch was blocked entirely.
       for (const listing of listings) {
         expect((await getListingWithCount(listing.id))?.active).toBe(true);

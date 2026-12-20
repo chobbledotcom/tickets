@@ -10,13 +10,14 @@ import { buildSessionCookie } from "#shared/cookies.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import {
   expectFlash,
+  expectFormError,
   FLASH_TEST_ID,
   flashCookieHeader,
   parseFlashCookie,
 } from "#test-utils/assertions/redirect.ts";
 import {
   expectIncludesAll,
-  expectRedirect,
+  expectSeeOther,
   inputNamed,
 } from "#test-utils/assertions.ts";
 import { extractCsrfToken } from "#test-utils/csrf.ts";
@@ -165,7 +166,7 @@ describeWithEnv("API keys admin UI", { db: true }, () => {
         }),
       );
 
-      const location = expectRedirect(response);
+      const location = expectSeeOther(response);
       const locationUrl = new URL(location, "http://localhost");
       locationUrl.searchParams.delete("flash");
       expect(locationUrl.pathname).toBe("/admin/api-keys");
@@ -206,11 +207,12 @@ describeWithEnv("API keys admin UI", { db: true }, () => {
             name: "Unrecoverable key",
           })
         ).response;
-        expectFlash(
+        const html = await expectFormError(
           response,
-          "SQLITE_CONSTRAINT: feature enable failed",
-          false,
+          "Something went wrong.",
+          500,
         );
+        expect(html).not.toContain("SQLITE_CONSTRAINT");
         expect(await getApiKeysForUser(1)).toEqual([]);
         expect(await storedFeatureEnabled("apiKeys")).toBe(false);
       });
@@ -220,14 +222,13 @@ describeWithEnv("API keys admin UI", { db: true }, () => {
       const response = (await adminFormPost("/admin/api-keys", { name: "" }))
         .response;
 
-      expect(response.status).toBe(302);
-      expectFlash(response, "Name is required", false);
+      await expectFormError(response, "Name is required");
     });
 
-    it("POST /admin/api-keys redirects when session has no wrapped data key", async () => {
+    it("POST /admin/api-keys refuses a session with no wrapped data key", async () => {
       // Create a session without wrapped_data_key
       const token = generateSecureToken();
-      const csrfToken = await signCsrfToken();
+      const csrfToken = await signCsrfToken(token);
       const expires = Date.now() + 86400000;
       await createSession(token, csrfToken, expires, null, 1);
       const cookie = buildSessionCookie(token);
@@ -247,8 +248,7 @@ describeWithEnv("API keys admin UI", { db: true }, () => {
         }),
       );
 
-      expect(response.status).toBe(302);
-      expectFlash(response, "Session key unavailable", false);
+      await expectFormError(response, "Session key unavailable", 403);
     });
   });
 });

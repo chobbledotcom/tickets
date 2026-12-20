@@ -13,11 +13,10 @@ import {
   withSubdomainCheck,
 } from "#test/features/admin/settings-domains/support.ts";
 import {
-  expectErrorFlash,
+  expectFormError,
   expectRedirectWithFlash,
   followRedirectWithFlash,
 } from "#test-utils/assertions/redirect.ts";
-import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withMockBunnyCdnApi } from "#test-utils/mocks.ts";
@@ -94,11 +93,11 @@ describeWithEnv(
 
     it("rejects registration when DNS is not configured", async () => {
       const response = await postSubdomain("mylisting");
-      expectRedirectWithFlash(
-        REDIRECT,
+      await expectFormError(
+        response,
         "Subdomain names are not turned on for this site. Ask your host to turn them on.",
-        false,
-      )(response);
+        503,
+      );
     });
 
     it("rejects a change after a subdomain is set", async () => {
@@ -117,22 +116,21 @@ describeWithEnv(
           method: "POST",
         }),
       );
-      expectRedirectWithFlash(
-        REDIRECT,
+      await expectFormError(
+        response,
         "Your subdomain is already set. You cannot change it.",
-        false,
-      )(response);
+        409,
+      );
     });
 
     for (const subdomain of ["", "-invalid"]) {
       it(`rejects invalid subdomain ${JSON.stringify(subdomain)}`, async () => {
         enable();
         const response = await postSubdomain(subdomain);
-        expectRedirectWithFlash(
-          REDIRECT,
+        await expectFormError(
+          response,
           "Use only lowercase letters, numbers, and hyphens. Start and end with a letter or a number.",
-          false,
-        )(response);
+        );
       });
     }
 
@@ -163,7 +161,11 @@ describeWithEnv(
       await withSubdomainCheck(
         { error: "DNS zone error", ok: false as const },
         async () => {
-          expectErrorFlash(await postSubdomain("mylisting"), "DNS zone error");
+          await expectFormError(
+            await postSubdomain("mylisting"),
+            "DNS zone error",
+            502,
+          );
         },
       );
     });
@@ -171,11 +173,11 @@ describeWithEnv(
     it("reports a subdomain that is already taken", async () => {
       enable();
       await withSubdomainCheck(subdomainCheck(false), async () => {
-        expectRedirectWithFlash(
-          REDIRECT,
+        await expectFormError(
+          await postSubdomain("mylisting"),
           "mylisting is already taken. Try a different name.",
-          false,
-        )(await postSubdomain("mylisting"));
+          409,
+        );
       });
     });
 
@@ -186,11 +188,11 @@ describeWithEnv(
         save: "1",
         subdomain: "mylisting",
       });
-      expectRedirectWithFlash(
-        REDIRECT,
+      await expectFormError(
+        response,
         "Choose the provider for existing payments before changing your domain.",
-        false,
-      )(response);
+        409,
+      );
       expect(settings.bunnySubdomain).toBe("");
     });
 
@@ -235,7 +237,7 @@ describeWithEnv(
             save: "1",
             subdomain: "mylisting",
           });
-          expectRedirectWithFlash(REDIRECT, "DNS error", false)(response);
+          await expectFormError(response, "DNS error", 502);
         },
       );
     });
@@ -248,11 +250,11 @@ describeWithEnv(
           save: "1",
           subdomain: "mylisting",
         });
-        await expectFlashRedirect(
-          REDIRECT,
-          expect.stringContaining("Another task is already in progress"),
-          false,
-        )(response);
+        await expectFormError(
+          response,
+          "Another task is already in progress",
+          409,
+        );
       } finally {
         await settings.update.currentTask("");
       }

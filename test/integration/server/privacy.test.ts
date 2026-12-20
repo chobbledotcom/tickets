@@ -8,7 +8,7 @@ import { describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { deleteListing } from "#db/listings/delete.ts";
 import { tables } from "#db/select/tables.ts";
-import { settings } from "#db/settings.ts";
+import { getCurrentSettingsVersion, settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
 import { nowMs } from "#shared/now.ts";
@@ -289,6 +289,24 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
       expect(await attendeeExists(id)).toBe(true);
     });
 
+    it("commits the whole policy once and refuses a stale Delete now", async () => {
+      const id = await insertOrphan(oldIso());
+      const version = await getCurrentSettingsVersion();
+      const path = "/admin/privacy/orphans";
+      await adminFormPost(path, { action: "save", retention: "0" });
+      expect(await getCurrentSettingsVersion()).toBe(version + 1);
+      const { response } = await adminFormPost(path, {
+        action: "purge",
+        autoPurge: "true",
+        retention: "182",
+        settingsVersion: String(version),
+      });
+      expect(response.status).toBe(409);
+      expect(settings.orphanPurgeRetention).toBe("0");
+      expect(settings.autoPurgeOrphans).toBe(false);
+      expect(await attendeeExists(id)).toBe(true);
+    });
+
     it("accepts both pre-deploy '1' and 'true' for autoPurge, and keeps omission false", async () => {
       for (const [label, fields, expected] of [
         ["previous checked value '1'", { autoPurge: "1" }, true],
@@ -300,7 +318,7 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
           retention: "182",
           ...fields,
         });
-        expect(response.status, label).toBe(302);
+        expect(response.status, label).toBe(303);
         expect(settings.autoPurgeOrphans, label).toBe(expected);
       }
     });

@@ -5,13 +5,27 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { t } from "#i18n";
-import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import {
+  createTestListing,
+  racedByListingDelete,
+} from "#test-utils/db-helpers/listings.ts";
 import { rescuingPageSetup } from "#test-utils/listing-parents/helpers.ts";
 import { ownerPagePost } from "./parity/helpers.ts";
 
 describeWithEnv("listing page toggle refusals", { db: true }, () => {
+  it("returns 404 when a delete wins the race with deactivation", async () => {
+    const listing = await createTestListing({ name: "Vanishing listing" });
+    const response = await racedByListingDelete(listing.id, () =>
+      ownerPagePost(`/admin/listing/${listing.id}/deactivate`, {
+        confirmIdentifier: listing.name,
+      }),
+    );
+    expect(response.status).toBe(404);
+    expect(await getListingWithCount(listing.id)).toBeNull();
+  });
+
   it("deactivate refuses an already deactivated listing", async () => {
     const listing = await createTestListing({ name: "Already Off" });
     await ownerPagePost(`/admin/listing/${listing.id}/deactivate`, {
@@ -21,11 +35,7 @@ describeWithEnv("listing page toggle refusals", { db: true }, () => {
       `/admin/listing/${listing.id}/deactivate`,
       { confirmIdentifier: "Already Off" },
     );
-    await expectFlashRedirect(
-      `/admin/listing/${listing.id}/deactivate`,
-      t("error.listing_already_deactivated"),
-      false,
-    )(repeat);
+    await expectFormError(repeat, t("error.listing_already_deactivated"), 409);
     expect((await getListingWithCount(listing.id))?.active).toBe(false);
   });
 
@@ -35,11 +45,7 @@ describeWithEnv("listing page toggle refusals", { db: true }, () => {
       `/admin/listing/${listing.id}/reactivate`,
       { confirmIdentifier: "Already On" },
     );
-    await expectFlashRedirect(
-      `/admin/listing/${listing.id}/reactivate`,
-      t("error.listing_already_active"),
-      false,
-    )(repeat);
+    await expectFormError(repeat, t("error.listing_already_active"), 409);
     expect((await getListingWithCount(listing.id))?.active).toBe(true);
   });
 
@@ -49,11 +55,10 @@ describeWithEnv("listing page toggle refusals", { db: true }, () => {
       `/admin/listing/${thatPage.id}/deactivate`,
       { confirmIdentifier: "Wrong Name" },
     );
-    await expectFlashRedirect(
-      `/admin/listing/${thatPage.id}/deactivate`,
+    await expectFormError(
+      wrong,
       "Listing name does not match. Please type the exact listing name to confirm deactivateion.",
-      false,
-    )(wrong);
+    );
     expect((await getListingWithCount(thatPage.id))?.active).toBe(true);
   });
 });

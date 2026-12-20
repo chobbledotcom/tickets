@@ -3,14 +3,13 @@
  * ticket counts. Sits beside the listing-scanner route suite, which owns
  * the page and the auth branches. */
 
-import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
 import { getListingActivityLog } from "#test-utils/activity-log.ts";
-import { assertJson } from "#test-utils/assertions.ts";
+import { assertJson, expectApiError } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts";
 import { beforeNextTransaction } from "#test-utils/record-queries.ts";
@@ -59,7 +58,7 @@ describeWithEnv("scan quantity guards", { db: true }, () => {
       "quinn@test.com",
     );
 
-    const response = await handleRequest(
+    const response = handleRequest(
       requestAsSession(
         `/admin/listing/${listing.id}/scan`,
         { cookie: session.cookie, csrfToken: session.csrfToken },
@@ -70,9 +69,7 @@ describeWithEnv("scan quantity guards", { db: true }, () => {
         },
       ),
     );
-    await assertJson(Promise.resolve(response), 400, (result) => {
-      assertStringIncludes(result.error, "Invalid quantity");
-    });
+    await expectApiError(response, 422, "Invalid quantity");
     // Nothing landed: the line still answers not yet checked in.
     const after = await scanAndGetJson(
       listing.id,

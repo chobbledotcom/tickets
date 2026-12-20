@@ -70,6 +70,7 @@ export const statusRecord = defineNamedRowRecord<
         ),
       message: attendeeStatusDeleteMessage,
     }),
+    status: () => 409,
     transaction: "own",
     update: (id, input) => attendeeStatusWrites.save(id, input),
   }),

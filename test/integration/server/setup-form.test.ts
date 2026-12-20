@@ -4,11 +4,16 @@ import { handleRequest } from "#routes";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
-import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
-import { expectRedirect } from "#test-utils/assertions.ts";
-import { extractCsrfToken } from "#test-utils/csrf.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
+import { expectRedirect, expectSeeOther } from "#test-utils/assertions.ts";
+import {
+  extractCsrfToken,
+  extractInputValue,
+  hasSelectedOption,
+} from "#test-utils/csrf.ts";
 import { createTestDb, describeWithEnv, resetDb } from "#test-utils/db.ts";
 import { TEST_ADMIN_USERNAME } from "#test-utils/internal.ts";
+import { mockPublicFormRequest } from "#test-utils/mocks.ts";
 import {
   mockFormRequest,
   mockRequest,
@@ -55,7 +60,7 @@ describeWithEnv("server (setup form)", { db: true }, () => {
         csrfToken as string,
       ),
     );
-    expectRedirect(postResponse, /^\/setup\/complete$/);
+    expectSeeOther(postResponse, /^\/setup\/complete$/);
   };
 
   describe("when setup not complete", () => {
@@ -80,7 +85,7 @@ describeWithEnv("server (setup form)", { db: true }, () => {
 
     it("POST /setup/ with valid data completes setup", async () => {
       const response = await submitSetupFormWithDefaults({ country: "US" });
-      expectRedirect(response, /^\/setup\/complete$/);
+      expectSeeOther(response, /^\/setup\/complete$/);
     });
 
     const csrfCases: readonly (readonly [string, string | undefined])[] = [
@@ -96,16 +101,20 @@ describeWithEnv("server (setup form)", { db: true }, () => {
           mockFormRequest("/setup/", {
             adminPassword: "mypassword123",
             adminPasswordConfirm: "mypassword123",
-            adminUsername: TEST_ADMIN_USERNAME,
+            adminUsername: "forged-name",
             country: "US",
             ...(csrfToken ? { csrfToken } : {}),
           }),
         );
-        await expectFlashRedirect(
-          "/setup/",
-          expect.stringContaining("Invalid or expired form"),
-          false,
-        )(response);
+        const html = await expectFormError(response, "Invalid or expired", 403);
+        expect(html).not.toContain("forged-name");
+        expect(html).not.toContain("mypassword123");
+        expect(hasSelectedOption(html, "GB")).toBe(true);
+        expect(hasSelectedOption(html, "US")).toBe(false);
+        const retry = await handleRequest(
+          mockSetupFormRequest({}, extractCsrfToken(html)!),
+        );
+        await expectFormError(retry, "Admin username");
       });
     }
 
@@ -130,22 +139,45 @@ describeWithEnv("server (setup form)", { db: true }, () => {
     for (const [label, overrides, message] of validationCases) {
       it(label, async () => {
         const response = await submitSetupFormWithDefaults(overrides);
-        await expectFlashRedirect(
-          "/setup/",
-          expect.stringContaining(message),
-          false,
-        )(response);
+        await expectFormError(response, expect.stringContaining(message));
       });
     }
 
-    it("POST /setup/ normalizes lowercase country to uppercase", async () => {
-      const response = await submitSetupFormWithDefaults({ country: "us" });
-      expectRedirect(response, /^\/setup\/complete$/);
+    it("restores the username and country but never either password", async () => {
+      const response = await submitSetupFormWithDefaults({
+        adminPasswordConfirm: "not-the-password",
+        adminUsername: "Draft-Owner",
+        country: "fr",
+      });
+      const html = await expectFormError(response, "do not match");
+      expect(extractInputValue(html, "adminUsername")).toBe("Draft-Owner");
+      expect(hasSelectedOption(html, "FR")).toBe(true);
+      expect(hasSelectedOption(html, "GB")).toBe(false);
+      expect(html).not.toContain("mypassword123");
+      expect(html).not.toContain("not-the-password");
+      const retry = await handleRequest(
+        mockSetupFormRequest(
+          {
+            adminPassword: "newpassword123",
+            adminPasswordConfirm: "newpassword123",
+            adminUsername: "Draft-Owner",
+            country: "FR",
+          },
+          extractCsrfToken(html)!,
+        ),
+      );
+      expectSeeOther(retry, "/setup/complete");
     });
 
-    it("PUT /setup/ redirects to /setup/ (unsupported method)", async () => {
+    it("POST /setup/ normalizes lowercase country to uppercase", async () => {
+      const response = await submitSetupFormWithDefaults({ country: "us" });
+      expectSeeOther(response, /^\/setup\/complete$/);
+    });
+
+    it("PUT /setup/ lists the supported methods", async () => {
       const response = await awaitTestRequest("/setup/", { method: "PUT" });
-      expectRedirect(response, /^\/setup$/);
+      expect(response.status).toBe(405);
+      expect(response.headers.get("allow")).toBe("GET, POST");
     });
 
     const browserPaths: readonly (readonly [string, "/setup/" | "/setup"])[] = [
@@ -177,7 +209,7 @@ describeWithEnv("server (setup form)", { db: true }, () => {
 
     it("POST /setup/ with empty country defaults to GB", async () => {
       const response = await submitSetupFormWithDefaults({ country: "" });
-      expectRedirect(response, /^\/setup\/complete$/);
+      expectSeeOther(response, /^\/setup\/complete$/);
     });
   });
 
@@ -187,15 +219,19 @@ describeWithEnv("server (setup form)", { db: true }, () => {
       expectRedirect(response, /^\/$/);
     });
 
-    it("POST /setup/ redirects to home", async () => {
+    it("checks CSRF before it reports that setup is complete", async () => {
+      const refused = await handleRequest(mockFormRequest("/setup/"));
+      await expectFormError(refused, "Invalid or expired", 403);
       const response = await handleRequest(
-        mockFormRequest("/setup/", {
+        await mockPublicFormRequest("/setup/", {
           adminPassword: "newpassword123",
           adminPasswordConfirm: "newpassword123",
           country: "FR",
         }),
       );
-      expectRedirect(response, /^\/$/);
+      const html = await expectFormError(response, "already set up", 409);
+      expect(html).toContain('href="/admin/login"');
+      expect(html).not.toContain('name="adminPassword"');
     });
 
     it("GET /setup/complete shows success page when setup is done", async () => {

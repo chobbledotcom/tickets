@@ -80,7 +80,7 @@ describeWithEnv("review admin API", { db: true }, () => {
       text: "Lovely",
       url: "not a web address",
     });
-    expect(refused.status).toBe(400);
+    expect(refused.status).toBe(422);
     expect(await listedReviews(api)).toEqual([]);
   });
 
@@ -124,7 +124,7 @@ describeWithEnv("review admin API", { db: true }, () => {
       items: [{ item_id: listing.id + 1, item_type: "listing" }],
       name: "Must not be saved",
     });
-    expect(refused.status).toBe(400);
+    expect(refused.status).toBe(422);
 
     const kept = await api.get(reviewPath);
     expect(kept.status).toBe(200);
@@ -191,7 +191,7 @@ describeWithEnv("review admin API", { db: true }, () => {
     });
 
     const duplicate = await api.post(REVIEWS, { ...body, name: "Duplicate" });
-    expect(duplicate.status).toBe(400);
+    expect(duplicate.status).toBe(409);
     const otherSource = await api.post(REVIEWS, {
       ...body,
       external_source_id: facebook,
@@ -230,11 +230,11 @@ describeWithEnv("review admin API", { db: true }, () => {
 
   it("refuses an incomplete or unknown external identity without saving a review", async () => {
     const api = await openApi(await loggedInWithFeatures());
-    expect((await api.post(REVIEWS, importedReview)).status).toBe(400);
+    expect((await api.post(REVIEWS, importedReview)).status).toBe(422);
     expect(
       (await api.post(REVIEWS, { ...importedReview, external_source_id: 999 }))
         .status,
-    ).toBe(400);
+    ).toBe(422);
     expect(await listedReviews(api)).toEqual([]);
   });
 
@@ -244,7 +244,7 @@ describeWithEnv("review admin API", { db: true }, () => {
       ...importedReview,
       external_source_id: 1,
     });
-    expect(refused.status).toBe(400);
+    expect(refused.status).toBe(422);
     expect(refused.body).toMatchObject({
       error: expect.stringContaining("external sources feature is disabled"),
     });
@@ -255,7 +255,7 @@ describeWithEnv("review admin API", { db: true }, () => {
     const api = await openApi(await loggedInWithFeatures());
     const source = await addSource(api, "Google reviews");
     const { cookie } = await createTestEditorSession();
-    const csrfToken = await testCsrfToken();
+    const csrfToken = await testCsrfToken(cookie);
     const postAsEditor = (body: object) =>
       inProcess(
         requestAsSession(
@@ -272,7 +272,7 @@ describeWithEnv("review admin API", { db: true }, () => {
       ...importedReview,
       external_source_id: source,
     });
-    expect(refused.status).toBe(400);
+    expect(refused.status).toBe(422);
     expect(await refused.json()).toEqual({
       error: "Only the owner can link a review to an external source.",
     });

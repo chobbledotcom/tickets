@@ -116,7 +116,7 @@ describeWithEnv("API key authentication", { db: true }, () => {
         await apiKeyLimiter.record("direct");
       }
 
-      expectStatus(401)(
+      expectStatus(429)(
         await handleRequest(requestAsApiKey("/api/admin/listings", apiKey)),
       );
     });

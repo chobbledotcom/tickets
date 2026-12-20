@@ -76,7 +76,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
           body: { child_listing_ids: "1" },
           method: "PUT",
         }),
-        400,
+        422,
         (body) => {
           expect(body.error).toBe(
             "child_listing_ids must be an array of listing ids",
@@ -100,7 +100,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
           body: { child_listing_ids: [1.5] },
           method: "PUT",
         }),
-        400,
+        422,
         (body) => {
           expect(body.error).toBe(
             "child_listing_ids must contain only positive integer listing ids",

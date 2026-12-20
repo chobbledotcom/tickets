@@ -2,7 +2,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
-import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -157,11 +157,7 @@ describeWithEnv("server (admin groups) — list & create", { db: true }, () => {
           name,
           termsAndConditions: "",
         });
-        await expectFlashRedirect(
-          "/admin/groups/new",
-          NAME_IN_USE,
-          false,
-        )(response);
+        await expectFormError(response, NAME_IN_USE, 409);
       });
     }
 

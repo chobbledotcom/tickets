@@ -110,10 +110,12 @@ describeWithEnv("prepareOrder", { db: true }, () => {
       expect(await prepareOrder(ctx, invalidDaysForm(1, 0))).toEqual({
         error: "Standalone Unit does not offer a 2-day booking",
         ok: false,
+        status: 422,
       });
       expect(await prepareOrder(ctx, invalidDaysForm(0, 1))).toEqual({
         error: "Mystery Box does not offer a 2-day booking",
         ok: false,
+        status: 422,
       });
     });
   });

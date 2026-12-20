@@ -7,6 +7,7 @@ import {
   loggedIn,
   pageAfter,
   redirectOf,
+  refusedPage,
   type SettingsForm,
   send,
 } from "#test/blackbox/settings.ts";
@@ -85,7 +86,8 @@ describeWithEnv(
     for (const [fields, box] of REFUSED) {
       it(`refuses heading "${fields.heading}" with body "${fields.body}", names the ${box}, and keeps nothing`, async () => {
         const app = await withLogistics();
-        expect(await save(app, { ...fields })).toContain(
+        const sent = await send(app, RUN_SHEET, { ...fields });
+        expect(refusedPage(sent).html).toContain(
           `Invalid template syntax in the ${box}: `,
         );
         expect(await templatesNow(app)).toEqual(NOTHING_KEPT);

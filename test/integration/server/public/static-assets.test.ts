@@ -7,7 +7,7 @@ import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
-  expect404ForNonGetStatic,
+  expect405ForNonGetStatic,
   expectLongCacheHeaders,
   expectStaticFile,
 } from "#test-utils/public/static-route-checks.ts";
@@ -186,8 +186,8 @@ describeWithEnv(
         await disablePublicSite();
       });
 
-      it("returns 404 for non-GET requests to /robots.txt", async () => {
-        await expect404ForNonGetStatic("/robots.txt");
+      it("allows only GET on /robots.txt", async () => {
+        await expect405ForNonGetStatic("/robots.txt");
       });
 
       it("caches briefly, because the body follows a setting", async () => {
@@ -205,8 +205,8 @@ describeWithEnv(
         });
       });
 
-      it("returns 404 for non-GET requests to /favicon.ico", async () => {
-        await expect404ForNonGetStatic("/favicon.ico");
+      it("allows only GET on /favicon.ico", async () => {
+        await expect405ForNonGetStatic("/favicon.ico");
       });
 
       it("has long cache headers", async () => {
@@ -221,8 +221,8 @@ describeWithEnv(
         });
       });
 
-      it("returns 404 for non-GET requests to /icons.svg", async () => {
-        await expect404ForNonGetStatic("/icons.svg");
+      it("allows only GET on /icons.svg", async () => {
+        await expect405ForNonGetStatic("/icons.svg");
       });
 
       it("has long cache headers", async () => {
@@ -303,8 +303,8 @@ describeWithEnv(
         );
       });
 
-      it("returns 404 for non-GET requests to /style.css", async () => {
-        await expect404ForNonGetStatic("/style.css");
+      it("allows only GET on /style.css", async () => {
+        await expect405ForNonGetStatic("/style.css");
       });
 
       it("has long cache headers", async () => {
@@ -365,8 +365,8 @@ describeWithEnv(
         }
       });
 
-      it("returns 404 for non-GET requests to /admin.js", async () => {
-        await expect404ForNonGetStatic("/admin.js");
+      it("allows only GET on /admin.js", async () => {
+        await expect405ForNonGetStatic("/admin.js");
       });
 
       it("has long cache headers", async () => {

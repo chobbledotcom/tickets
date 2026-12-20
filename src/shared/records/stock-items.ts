@@ -46,7 +46,7 @@ export const stockItemRefusals = stockRefusals<StockItemFailure>(
 export const stockHoldRefusals = stockRefusals<StockHoldError>(
   "stock.hold.error",
   {
-    hold_invalid: 400,
+    hold_invalid: 422,
     hold_missing: 404,
     hold_unavailable: 409,
     idempotency_conflict: 409,

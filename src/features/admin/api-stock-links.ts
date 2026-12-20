@@ -120,7 +120,7 @@ export const stockRowBodyRoute = <Schema extends v.GenericSchema>(
       const parsed = parseApiBody(spec.schema, body);
       if (!parsed.ok) {
         return (await spec.exists(id))
-          ? apiErrorResponse(parsed.error)
+          ? apiErrorResponse(parsed.error, 422)
           : missing();
       }
       return await run(id, parsed.value, params, session);
@@ -195,6 +195,7 @@ const childHandlers = <
         issue?.path?.[0]?.key === "confirm_impact"
           ? issue.message
           : identifierMismatchMessage(spec.label),
+        422,
       );
     }),
     update: stockRowBodyRoute<Child["updateBodySchema"]>(

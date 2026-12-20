@@ -2,11 +2,10 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
-import { handleRequest } from "#routes";
 import { renderChildBlock } from "#templates/public/reservations/child-block.ts";
 import { ticketListing } from "#test/ui/templates/helpers.ts";
 import { expectExcludesAll } from "#test-utils/assertions/absent.ts";
-import { followRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { submitMultiTicketForm } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -94,11 +93,7 @@ describeWithEnv(
         ...childField(parent, childB, "1"),
         ...parentField(parent, "1"),
       });
-      expect(posted.status).toBe(302);
-      const refilled = await followRedirectWithFlash(posted, (req) =>
-        handleRequest(req),
-      );
-      const html = await refilled.text();
+      const html = await expectFormError(posted);
       const optionsB = selectOptionsFromHtml(
         html,
         `childQty${parent.id}_${childB.id}`,

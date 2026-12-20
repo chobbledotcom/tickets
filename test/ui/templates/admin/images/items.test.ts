@@ -9,6 +9,7 @@ import {
   makeImage,
   postImageUpload,
 } from "#test-utils/admin-images.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -76,12 +77,7 @@ describeWithEnv("admin item image routes", { db: true, storage: "cdn" }, () => {
             cookie,
           ),
         );
-        await expectFlashRedirect(
-          `/admin/groups/${group.id}/edit`,
-          "File storage is not configured.",
-          false,
-          cookie,
-        )(response);
+        await expectFormError(response, "File storage is not configured.", 503);
       });
       expect(await imageNamesForItem("group", group.id)).toEqual([]);
     });
@@ -100,12 +96,7 @@ describeWithEnv("admin item image routes", { db: true, storage: "cdn" }, () => {
           csrfToken,
           "Disabled group upload",
         );
-        await expectFlashRedirect(
-          `/admin/groups/${group.id}/edit`,
-          "File storage is not configured.",
-          false,
-          cookie,
-        )(response);
+        await expectFormError(response, "File storage is not configured.", 503);
       });
 
       expect(await getAllImages()).toEqual([]);

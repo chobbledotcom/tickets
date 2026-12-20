@@ -26,7 +26,7 @@ const owner = (made: Page, pages: Record<string, string>) => {
   const app: App = {
     cookieHeader: () => "",
     get: (path) => Promise.resolve(page(200, pages[path] ?? "")),
-    logIn: () => Promise.resolve(page(302)),
+    logIn: () => Promise.resolve(page(303)),
     postMultipart: () => Promise.resolve(made),
     postRaw: () => Promise.resolve(made),
     submit: () => Promise.resolve(made),
@@ -55,7 +55,7 @@ const answering = (answer: Answer) => {
 
 describe("openApi", () => {
   it("keeps the one key that the keys page shows, and sends it", async () => {
-    const { app, requests } = owner(page(302, "", "/admin/api-keys?flash=1"), {
+    const { app, requests } = owner(page(303, "", "/admin/api-keys?flash=1"), {
       "/admin/api-keys?flash=1": "<pre><code>abc_DEF-123</code></pre>",
     });
     const api = await openApi(app);
@@ -73,7 +73,7 @@ describe("openApi", () => {
   });
 
   it("fails when the keys page shows no key", async () => {
-    const { app } = owner(page(302, "", "/admin/api-keys"), {
+    const { app } = owner(page(303, "", "/admin/api-keys"), {
       "/admin/api-keys": "<p>no key</p>",
     });
     await expect(openApi(app, "reports")).rejects.toThrow(

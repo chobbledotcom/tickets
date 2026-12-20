@@ -70,8 +70,10 @@ describe("createTokenRoute", () => {
     expect(await route(request, "/other/abc", "GET")).toBeNull();
   });
 
-  it("returns null when no handler is registered for the method", async () => {
-    expect(await route(request, "/t/abc", "POST")).toBeNull();
+  it("lists the token page method when the path matches", async () => {
+    const refused = await route(request, "/t/abc", "POST");
+    expect(refused?.status).toBe(405);
+    expect(refused?.headers.get("allow")).toBe("GET");
   });
 });
 

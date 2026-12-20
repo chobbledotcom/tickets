@@ -72,7 +72,7 @@ describeWithEnv("server (attendee status entity page)", { db: true }, () => {
     });
     const html = await expectHtmlResponse(
       response,
-      400,
+      409,
       "Choose another public default before clearing this one",
     );
     assertStringIncludes(inputNamed(html, "isPaidDefault"), "checked");
@@ -105,7 +105,7 @@ describeWithEnv("server (attendee status entity page)", { db: true }, () => {
     });
     const html = await expectHtmlResponse(
       response,
-      400,
+      422,
       RESERVATION_AMOUNT_HINT,
       'value="Submitted name"',
       'value="lots"',
@@ -119,7 +119,7 @@ describeWithEnv("server (attendee status entity page)", { db: true }, () => {
     const { response } = await adminFormPost(`${PATH}/${seed.id}/edit`, {});
     const html = await response.text();
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
     assertStringIncludes(html, "Please enter a name");
     expect(inputNamed(html, "name")).not.toContain("value=");
   });
@@ -134,7 +134,7 @@ describeWithEnv("server (attendee status entity page)", { db: true }, () => {
     });
     const html = await expectHtmlResponse(
       response,
-      400,
+      422,
       "Name must be 250 characters or fewer",
     );
     assertStringIncludes(html, `maxlength="250"`);
@@ -149,7 +149,7 @@ describeWithEnv("server (attendee status entity page)", { db: true }, () => {
     });
     const html = await expectHtmlResponse(
       response,
-      400,
+      409,
       "Choose another paid default before clearing this one",
     );
     assertStringIncludes(inputNamed(html, "isPublicDefault"), "checked");

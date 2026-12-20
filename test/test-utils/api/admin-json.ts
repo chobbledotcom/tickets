@@ -8,7 +8,7 @@ import {
   createTestEditorSession,
   createTestManagerSession,
   requestAsSession,
-  testCsrfToken,
+  testSessionProof,
 } from "#test-utils/session.ts";
 
 /** A JSON request body. */
@@ -53,10 +53,8 @@ export const expectApiRecord =
 export type SessionProof = { cookie: string; csrfToken: string };
 
 /** A manager's signed-in session and its form proof. */
-export const managerSession = async (): Promise<SessionProof> => ({
-  cookie: await createTestManagerSession(),
-  csrfToken: await testCsrfToken(),
-});
+export const managerSession = async (): Promise<SessionProof> =>
+  testSessionProof(await createTestManagerSession());
 
 /** Send a request to an admin API path as a signed-in session. A body goes
  *  as JSON. */
@@ -84,7 +82,5 @@ export const requestAsManager = async (
 ): Promise<Response> => requestAs(await managerSession(), path, init);
 
 /** A signed-in editor's session and its form proof. */
-export const editorSession = async (): Promise<SessionProof> => {
-  const { cookie } = await createTestEditorSession();
-  return { cookie, csrfToken: await testCsrfToken() };
-};
+export const editorSession = async (): Promise<SessionProof> =>
+  testSessionProof((await createTestEditorSession()).cookie);

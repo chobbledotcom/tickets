@@ -4,10 +4,12 @@
 
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import type { JsonBodyReader } from "#routes/api/json-body.ts";
+import type { AuthPolicy, RequestAuth } from "#routes/auth.ts";
 import { type AuthChannel, authFailure } from "#routes/auth-failures.ts";
 import { lowerContentType } from "#routes/content-type-rules.ts";
-import { parseFormData } from "#routes/csrf.ts";
+import { formDataToParams, parseFormData } from "#routes/csrf.ts";
 import { readJsonBody } from "#routes/read-json-body.ts";
+import { plainResponse } from "#routes/response.ts";
 import { verifySignedCsrfToken } from "#shared/csrf.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";
@@ -37,9 +39,9 @@ const parseJsonBody: JsonBodyReader = async (request) => {
   const contentType = lowerContentType(request);
   const bodyRequired = !isSafeMethod(request);
 
-  if (!contentType.includes("application/json")) {
+  if (contentType !== "application/json") {
     if (bodyRequired) {
-      return apiErrorResponse("Invalid request body");
+      return apiErrorResponse("Invalid Content-Type", 415);
     }
     return {};
   }
@@ -61,14 +63,33 @@ const parseJsonBody: JsonBodyReader = async (request) => {
 /** Verify a CSRF token and return a failure response or null. */
 const verifyCsrf = async (
   token: string,
-  channel: AuthChannel,
-  maxAge?: number,
+  sessionToken: string,
+  policy: AuthPolicy,
 ): Promise<Response | null> => {
-  if (await verifySignedCsrfToken(token, maxAge)) return null;
+  const maxAge = policy.csrfMaxAge;
+  if (await verifySignedCsrfToken(token, { maxAge, sessionToken })) return null;
+  const channel = channelFor(policy.body);
   if (channel === "json") {
     logError({ code: ErrorCode.AUTH_CSRF_MISMATCH, detail: "JSON API" });
   }
   return authFailure(channel, "invalid-csrf");
+};
+
+const parseMultipart = async (
+  request: Request,
+  sessionToken: string,
+  policy: AuthPolicy,
+): Promise<FormData | Response> => {
+  const fd = await request.formData().catch(() => null);
+  if (!fd) return plainResponse("Invalid form data", 400);
+  const err = await verifyCsrf(
+    String(fd.get("csrfToken") ?? "").trim(),
+    sessionToken,
+    policy,
+  );
+  if (err) return err;
+  setSavedFormData(formDataToParams(fd));
+  return fd;
 };
 
 /**
@@ -78,34 +99,30 @@ const verifyCsrf = async (
  */
 export const parseCsrfBody = async (
   request: Request,
-  mode: BodyMode,
-  skipCsrf: boolean,
-  maxAge?: number,
+  policy: AuthPolicy,
+  { authKind, session }: RequestAuth,
 ): Promise<FormParams | FormData | Record<string, unknown> | Response> => {
-  const channel = channelFor(mode);
-  if (mode === "json") {
-    if (!skipCsrf && !isSafeMethod(request)) {
+  if (policy.body === "json") {
+    if (authKind === "cookie" && !isSafeMethod(request)) {
       const err = await verifyCsrf(
         request.headers.get("x-csrf-token") ?? "",
-        channel,
-        maxAge,
+        session.token,
+        policy,
       );
       if (err) return err;
     }
     return parseJsonBody(request);
   }
-  if (mode === "form") {
+  if (policy.body === "form") {
     const form = await parseFormData(request);
-    // Keep the submitted values so a validation redirect can refill the form.
+    const err = await verifyCsrf(
+      form.getString("csrfToken"),
+      session.token,
+      policy,
+    );
+    if (err) return err;
     setSavedFormData(form);
-    const err = await verifyCsrf(form.getString("csrfToken"), channel, maxAge);
-    return err ?? form;
+    return form;
   }
-  const fd = await request.formData();
-  const err = await verifyCsrf(
-    String(fd.get("csrfToken") ?? "").trim(),
-    channel,
-    maxAge,
-  );
-  return err ?? fd;
+  return parseMultipart(request, session.token, policy);
 };

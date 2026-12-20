@@ -55,7 +55,7 @@ describeWithEnv("concealed package API privacy", { db: true }, () => {
       const { body, response } = await apiBookPackage(group.slug, {
         children: [{ parent, quantity: 1, slug: child.slug }],
       });
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
       expect(body).toEqual({ error: REFUSED });
     });
   }
@@ -66,7 +66,7 @@ describeWithEnv("concealed package API privacy", { db: true }, () => {
       const { body, response } = await apiBookPackage(group.slug, {
         children: [{ parent: member.slug, quantity: 1, slug }],
       });
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
       expect(body).toEqual({ error: REFUSED });
     });
   }
@@ -81,11 +81,11 @@ describeWithEnv("concealed package API privacy", { db: true }, () => {
         name: "No Email",
       }),
     );
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
     expect(body).toEqual({ error: REFUSED });
   });
 
-  it("a sold-out refusal (409) is re-bodied as the generic 400 refusal", async () => {
+  it("a sold-out refusal (409) is re-bodied as the generic 422 refusal", async () => {
     await settings.update.showPublicApi(true);
     const soldOutDateKit = async (concealed: boolean) => {
       const group = concealed
@@ -127,7 +127,7 @@ describeWithEnv("concealed package API privacy", { db: true }, () => {
       quantity: 1,
     });
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
     expect(body).toEqual({ error: REFUSED });
   });
 });

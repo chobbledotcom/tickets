@@ -81,12 +81,12 @@ const readOnlySetting = <const Name extends string, const Key extends string>(
   });
 
 /** An on/off setting. The row holds "true" or "false". */
-const boolSetting = <const Key extends string>(key: Key, fallback: boolean) =>
-  definition({ default: fallback, key, kind: "bool" });
+const boolSetting = <const Key extends string>(key: Key) =>
+  definition({ default: false, key, kind: "bool" });
 
 /** A switch stored by a separate writer. */
-const readOnlySwitch = <const Key extends string>(key: Key) =>
-  definition({ access: "readOnly", default: false, key, kind: "bool" });
+const readOnlySwitch = <const Key extends string>(key: Key, fallback = false) =>
+  definition({ access: "readOnly", default: fallback, key, kind: "bool" });
 
 /** A setting that holds one value from a fixed list. The settings form shows
  *  the values in the list order. */
@@ -101,20 +101,20 @@ const choiceSetting = <
 
 /* jscpd:ignore-start -- static settings registry data, not code */
 export const SETTING_CATALOGUE = [
-  boolSetting("auto_purge_orphans", true),
-  boolSetting("calendar_feeds_enabled", false),
+  readOnlySwitch("auto_purge_orphans", true),
+  boolSetting("calendar_feeds_enabled"),
   readOnlySwitch("chobble_credit_in_emails"),
   readOnlySwitch("chobble_credit_on_site"),
-  boolSetting("contact_form_enabled", false),
+  boolSetting("contact_form_enabled"),
   // Derived when the stylesheet is saved, so the CSP builder reads a flag
   // instead of scanning the stylesheet on every response. The custom CSS
   // writer stores it.
   readOnlySwitch("custom_css_bunny_fonts"),
-  boolSetting("external_order_enabled", false),
-  boolSetting("order_enabled", false),
+  boolSetting("external_order_enabled"),
+  boolSetting("order_enabled"),
   // The reviews switch drives the public nav on every public page.
-  boolSetting("reviews_enabled", false),
-  boolSetting("show_public_api", false),
+  boolSetting("reviews_enabled"),
+  boolSetting("show_public_api"),
   // The Square settings read and write it beside the other Square settings.
   definition({
     access: "none",
@@ -122,10 +122,10 @@ export const SETTING_CATALOGUE = [
     key: "square_sandbox",
     kind: "bool",
   }),
-  boolSetting("underline_links", false),
-  boolSetting("warehouse_reserved_ready", false),
+  boolSetting("underline_links"),
+  boolSetting("warehouse_reserved_ready"),
   // A site that never stored the flag never shows the welcome message.
-  boolSetting("welcome_enabled", false),
+  boolSetting("welcome_enabled"),
   choiceSetting(
     "calendar_feeds_group_by",
     ["attendees", "listings"],

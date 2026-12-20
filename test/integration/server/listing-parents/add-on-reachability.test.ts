@@ -7,6 +7,7 @@ import { listingChildren } from "#db/listing-parents.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { getAllModifiers, modifierListings } from "#db/modifiers.ts";
 import { sql, sqlLiteral } from "#db/sql.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -43,7 +44,7 @@ describeWithEnv(
           body: { child_listing_ids: [child.id] },
           method: "PUT",
         }),
-        400,
+        422,
       );
       expect(await listingChildren.getIds(parent.id)).toEqual([]);
     });
@@ -72,7 +73,7 @@ describeWithEnv(
           body: { child_listing_ids: [child.id], name: "Race base changed" },
           method: "PUT",
         }),
-        400,
+        409,
         (json) => assertStringIncludes(json.error, "Race extra"),
       );
 
@@ -88,9 +89,7 @@ describeWithEnv(
       const child = await createTestListing({ name: "Add-on" });
       await optInAddOnForListings("Child-only extra", [child.id]);
       const response = await postChildren(parent.id, [child.id]);
-      expect(response.headers.get("location")?.split("?")[0]).toBe(
-        `/admin/listing/${parent.id}/edit`,
-      );
+      await expectFormError(response, "Child-only extra");
       expect(await listingChildren.getIds(parent.id)).toEqual([]);
     });
 
@@ -154,7 +153,7 @@ describeWithEnv(
       expect(await listingChildren.getIds(parent.id)).toEqual([child.id]);
 
       const res = await postListingEdit(parent.id, { groupId: 0 });
-      expect(res.status).toBe(400);
+      expect(res.status).toBe(422);
       assertStringIncludes(await res.text(), "Group extra");
       expect(await listingGroups.getIds(parent.id)).toEqual([group.id]);
     });
@@ -195,7 +194,7 @@ describeWithEnv(
       expect(await listingChildren.getIds(parent.id)).toEqual([child.id]);
 
       const res = await postListingEdit(child.id, { groupId: group.id });
-      expect(res.status).toBe(400);
+      expect(res.status).toBe(422);
       assertStringIncludes(await res.text(), "Group extra");
       expect(await listingGroups.getIds(child.id)).toEqual([]);
     });
@@ -257,7 +256,7 @@ describeWithEnv(
           body: { child_listing_ids: [child.id], group_ids: [otherGroup.id] },
           method: "PUT",
         }),
-        400,
+        422,
         (json) => {
           assertStringIncludes(json.error, "Group extra");
         },

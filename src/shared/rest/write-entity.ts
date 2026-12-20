@@ -10,7 +10,10 @@ import {
   writeRowInTransaction,
 } from "#db/row-write.ts";
 import type { SqlStatement } from "#db/sql.ts";
-import { refusingTheWriteOn } from "#db/transaction.ts";
+import {
+  refusingTheWriteOn,
+  TransactionConflictError,
+} from "#db/transaction-error.ts";
 import type { CheckTxHook } from "#shared/rest/crud-api-types.ts";
 
 /** One join-table write that must commit atomically with the row it belongs to,
@@ -28,7 +31,11 @@ export const refusingCheckTx = <Input>(
   checkTx: CheckTxHook<Input> | undefined,
   input: Input,
 ): ((tx: TxScope, id: number) => Promise<void>) | undefined =>
-  checkTx && refusingTheWriteOn((tx, id) => checkTx(tx, id, input));
+  checkTx &&
+  refusingTheWriteOn(
+    (tx, id) => checkTx(tx, id, input),
+    TransactionConflictError,
+  );
 
 /** How to write one row and read it back. `existingId` is null on create (the id
  *  comes from the INSERT) and the row id on update. */

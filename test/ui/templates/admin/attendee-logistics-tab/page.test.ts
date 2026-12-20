@@ -22,7 +22,8 @@ import {
   startAgentField,
   startTimeField,
 } from "#routes/admin/attendee-logistics.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
+import { expectIncludesAll, expectSeeOther } from "#test-utils/assertions.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -80,11 +81,7 @@ describeWithEnv("attendee Logistics tab (POST)", { db: true }, () => {
         lng: "-0.127640",
       },
     );
-    expect(response.status).toBe(302);
-    assertStringIncludes(
-      response.headers.get("location") ?? "",
-      `/admin/attendees/${created.id}/logistics`,
-    );
+    expectSeeOther(response, `/admin/attendees/${created.id}/logistics`);
 
     const saved = (await getAttendeeOrNull(
       created.id,
@@ -133,7 +130,7 @@ describeWithEnv("attendee Logistics tab (POST)", { db: true }, () => {
     expect(saved.lng).toBe("");
   });
 
-  it("an invalid pair re-renders at 400 with the error and saves nothing", async () => {
+  it("an invalid pair shows the error and saves nothing", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     const id = await makeAttendee("Bad Pin", [{ listingId: listing.id }]);
 
@@ -145,16 +142,14 @@ describeWithEnv("attendee Logistics tab (POST)", { db: true }, () => {
         lng: "0",
       },
     );
-    expect(response.status).toBe(400);
-    const html = await response.text();
-    // The submitted values survive the re-render; the stored blob does not change.
-    expectIncludesAll(html, ["New Address", 'value="91"', "leave both empty"]);
+    const html = await expectFormError(response, "leave both empty");
+    expectIncludesAll(html, ["New Address", 'value="91"']);
     const saved = (await getAttendeeOrNull(id, await getTestPrivateKey()))!;
     expect(saved.address).toBe("");
     expect(saved.lat).toBe("");
   });
 
-  it("an over-long address re-renders at 400 with the address error", async () => {
+  it("an over-long address shows the address limit", async () => {
     const listing = await createTestListing({ maxAttendees: 10 });
     const id = await makeAttendee("Long Address", [{ listingId: listing.id }]);
 
@@ -166,8 +161,7 @@ describeWithEnv("attendee Logistics tab (POST)", { db: true }, () => {
         lng: "",
       },
     );
-    expect(response.status).toBe(400);
-    assertStringIncludes(await response.text(), "250");
+    await expectFormError(response, "250");
   });
 
   it("saves the start/end selectors for a delivered listing", async () => {

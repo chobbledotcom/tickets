@@ -76,7 +76,7 @@ describeWithEnv("Admin API service events", { db: true }, () => {
         date: "2099-03-07",
         holds: [onePlace, onePlace],
       }),
-      400,
+      422,
       "Enter one quantity for each held listing. Enter 0 to release a hold.",
     );
     for (const bad of [
@@ -88,10 +88,10 @@ describeWithEnv("Admin API service events", { db: true }, () => {
       { ...body, holds: [{ ...hold, quantity: 0.5 }] },
       body,
     ]) {
-      expect((await api.post(EVENTS, bad)).status).toBe(400);
+      expect((await api.post(EVENTS, bad)).status).toBe(422);
     }
-    expect((await api.put(path, body)).status).toBe(400);
-    expect((await api.put(path, { ...edit, holds: [] })).status).toBe(400);
+    expect((await api.put(path, body)).status).toBe(422);
+    expect((await api.put(path, { ...edit, holds: [] })).status).toBe(422);
     const { event: changed } = expectJson(
       await session.put(path, edit),
       200,
@@ -133,7 +133,7 @@ describeWithEnv("Admin API service events", { db: true }, () => {
     const record = (values: unknown) => api.post(COSTS, values);
     expectApiError(
       await record({ ...body, event_id: other.id }),
-      400,
+      422,
       "This service event does not hold that listing.",
     );
     expectApiError(
@@ -150,7 +150,7 @@ describeWithEnv("Admin API service events", { db: true }, () => {
       { idempotency_key: "   " },
       { idempotency_key: undefined },
     ]) {
-      expect((await record({ ...body, ...bad })).status).toBe(400);
+      expect((await record({ ...body, ...bad })).status).toBe(422);
     }
     expect((await getEvent(api, held.id)).costs).toEqual([]);
     const recorded = await record(body);
@@ -188,7 +188,7 @@ describeWithEnv("Admin API service events", { db: true }, () => {
       "Cost not found",
     );
     const missing = await api.put(path, { ...correction, revision: undefined });
-    expect(missing.status).toBe(400);
+    expect(missing.status).toBe(422);
     const save = async (edit: typeof correction) => {
       const saved = expectJson(
         await api.put(path, edit),

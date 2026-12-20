@@ -7,6 +7,7 @@ import {
   linePlacesOnPage,
   openAttendeeEditor,
 } from "#test/specs/support/e2e-actions.ts";
+import { expectPostRedirect } from "#test/specs/support/flash.ts";
 import {
   listingIdNamed,
   rememberListingById,
@@ -134,6 +135,7 @@ When(
       },
       "Continue",
     );
+    expectPostRedirect(browser, /^\/ticket\/reserved\?tokens=.+$/);
     expect(browser.containsText("Thank you for your order")).toBe(true);
   },
 );

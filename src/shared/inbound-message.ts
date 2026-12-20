@@ -59,11 +59,9 @@ export const resolveMessageEmailConfig =
     return config;
   };
 
-/**
- * Send a built notification via the resolved provider. The envelope sender is
- * the provider's from address. Caller-supplied `to` and `replyTo` are already
- * valid addresses. Returns true when the provider accepts it (2xx).
- */
+export type MessageResult = "sent" | "failed" | "unavailable";
+
+/** A configured provider accepts a message only on a 2xx response. */
 export const deliverMessage = async (
   config: EmailConfig,
   opts: {
@@ -73,11 +71,13 @@ export const deliverMessage = async (
     intro: string;
     body: MessageBody;
   },
-): Promise<boolean> =>
-  sendEmailOk(config, {
+): Promise<"sent" | "failed"> => {
+  const sent = await sendEmailOk(config, {
     html: buildMessageHtml(opts.body, opts.intro),
     replyTo: opts.replyTo,
     subject: opts.subject,
     text: buildMessageText(opts.body, opts.intro),
     to: opts.to,
   });
+  return sent ? "sent" : "failed";
+};

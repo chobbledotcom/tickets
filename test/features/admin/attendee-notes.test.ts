@@ -6,7 +6,10 @@ import { attendeeNotes } from "#db/notes/target.ts";
 import { t } from "#i18n";
 import { setupAdminTest } from "#test-utils/admin-fixture.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
-import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFormError,
+  expectRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -32,7 +35,7 @@ describeWithEnv("admin > attendee notes routes", { db: true }, () => {
       { note: "Spoke to them on the phone", returnUrl },
     );
     // Redirects to the return target with a SUCCESS flash naming the action.
-    expectRedirectWithFlash(returnUrl, t("notes.added"), true)(response);
+    expectRedirectWithFlash(returnUrl, t("notes.added"))(response);
 
     const notes = await getNotesFor(
       attendeeNotes(attendee.id),
@@ -51,8 +54,7 @@ describeWithEnv("admin > attendee notes routes", { db: true }, () => {
       `/admin/attendee/${attendee.id}/note`,
       { note: "   " },
     );
-    expect(response.status).toBe(400);
-    assertStringIncludes(await response.text(), "Enter a note");
+    await expectFormError(response, "Enter a note");
     expect(await getNoteRows("attendee", [attendee.id])).toEqual([]);
   });
 
@@ -112,7 +114,7 @@ describeWithEnv("admin > attendee notes routes", { db: true }, () => {
       { returnUrl },
     );
     // Redirects to the return target with a SUCCESS flash confirming deletion.
-    expectRedirectWithFlash(returnUrl, t("notes.deleted"), true)(response);
+    expectRedirectWithFlash(returnUrl, t("notes.deleted"))(response);
     expect(await getNoteRows("attendee", [attendee.id])).toEqual([]);
   });
 

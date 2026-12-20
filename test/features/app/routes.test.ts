@@ -136,7 +136,7 @@ describeWithEnv("main app router", { db: true }, () => {
 
   it("routes contact form POST requests", async () => {
     await enableContactForm();
-    expect((await route("/contact", "POST")).status).toBe(302);
+    expect((await route("/contact", "POST")).status).toBe(403);
   });
 
   it("routes configured address lookup on its exact path", async () => {
@@ -146,12 +146,9 @@ describeWithEnv("main app router", { db: true }, () => {
     expect((await route("/address-lookup")).status).toBe(400);
   });
 
-  it("routes renewal GET requests", async () => {
-    expect((await routeRenewal("GET")).status).toBe(200);
-  });
-
-  it("routes renewal POST requests", async () => {
-    expect((await routeRenewal("POST")).status).toBe(200);
+  it("refuses renewal when no tier is available", async () => {
+    expect((await routeRenewal("GET")).status).toBe(503);
+    expect((await routeRenewal("POST")).status).toBe(503);
   });
 
   it("routes unsubscribe GET requests", async () => {
@@ -164,32 +161,32 @@ describeWithEnv("main app router", { db: true }, () => {
     });
 
     expect((await routeRequest(request, "/unsubscribe", "POST")).status).toBe(
-      302,
+      422,
     );
   });
 
   it("serves the read-only information page only for GET", async () => {
     expect((await route("/read-only")).status).toBe(200);
-    expect((await route("/read-only", "HEAD")).status).toBe(404);
+    expect((await route("/read-only", "HEAD")).status).toBe(405);
   });
 
   it("applies the read-only guard before loading a route group", async () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const response = await route("/ticket/missing", "POST");
-    expect(response.status).toBe(302);
-    expect(response.headers.get("location")).toBe("/read-only");
+    expect(response.status).toBe(503);
+    expect(response.headers.get("location")).toBeNull();
   });
 
   it("a GET-only prefix rejects a POST before its handler", async () => {
     for (const path of getOnlyPrefixPaths()) {
-      expect([path, (await route(path, "POST")).status]).toEqual([path, 404]);
+      expect([path, (await route(path, "POST")).status]).toEqual([path, 405]);
     }
   });
 
   it("a body-bearing prefix still accepts a POST", async () => {
     await enableContactForm();
 
-    expect((await route("/contact", "POST")).status).toBe(302);
+    expect((await route("/contact", "POST")).status).toBe(403);
   });
 
   it("returns the read-only API error for blocked API writes", async () => {

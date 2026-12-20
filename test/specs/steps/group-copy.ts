@@ -7,7 +7,7 @@ import {
   ORGANISER,
   openAdminPage,
 } from "#test/specs/support/browser.ts";
-import { expectFlashBanner } from "#test/specs/support/flash.ts";
+import { expectInlineError } from "#test/specs/support/flash.ts";
 import { fillInAndSend } from "#test/specs/support/form-controls.ts";
 import {
   findOrCreateGroup,
@@ -186,12 +186,13 @@ Then(
   function (this: TicketsWorld): void {
     const sourceId = countKept(this, "duplicate source id");
     const [memberName] = this.things.names("listing");
-    expectFlashBanner(
-      this.things.require("browser", ORGANISER),
-      DUPLICATE_PATH(sourceId),
-      "error",
-      `named "${memberName}" already exists`,
+    const browser = this.things.require("browser", ORGANISER);
+    expectInlineError(
+      browser,
+      t("fields.validation.clone_name_taken", { name: memberName }),
+      409,
     );
+    expect(browser.offersAWayToPost(DUPLICATE_PATH(sourceId))).toBe(true);
   },
 );
 

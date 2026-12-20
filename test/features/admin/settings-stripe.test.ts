@@ -6,13 +6,13 @@ import type { StripeConnectionTestResult } from "#shared/stripe/endpoints.ts";
 import { stripeApi } from "#shared/stripe.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import {
-  expectErrorFlash,
   expectFlash,
+  expectFormError,
 } from "#test-utils/assertions/redirect.ts";
 import {
   assertJson,
   expectHtml,
-  expectRedirect,
+  expectSeeOther,
   redirectFormId,
 } from "#test-utils/assertions.ts";
 import { withMocks } from "#test-utils/mocks.ts";
@@ -76,7 +76,7 @@ describeAdminSettings(() => {
         const { response } = await adminFormPost("/admin/settings/stripe", {
           stripeSecretKey: key,
         });
-        expectErrorFlash(response, "Invalid Stripe key format");
+        await expectFormError(response, "Invalid Stripe key format");
       });
     }
 
@@ -84,8 +84,7 @@ describeAdminSettings(() => {
       await stubWebhookAndPostStripe(
         "sk_test_new_key_123",
         async (response) => {
-          expect(response.status).toBe(302);
-          expectRedirect(response, "/admin/settings");
+          expectSeeOther(response, "/admin/settings");
           expect(redirectFormId(response)).toBe("settings-stripe");
           expectFlash(response, expect.stringContaining("Stripe key updated"));
           expectFlash(response, expect.stringContaining("webhook configured"));
@@ -227,12 +226,7 @@ describeAdminSettings(() => {
       const { response } = await adminFormPost("/admin/settings/stripe", {
         stripeSecretKey: "sk_test_webhook_fail",
       });
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("Failed to set up Stripe webhook"),
-        false,
-      );
+      await expectFormError(response, "Failed to set up Stripe webhook", 502);
     });
 
     it("surfaces cleanup failure after saving all new credentials", async () => {

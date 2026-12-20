@@ -13,10 +13,10 @@ import {
   assertPublicHtml,
 } from "#test-utils/assertions/html.ts";
 import {
-  expectRedirectWithFlash,
+  expectFormError,
   FLASH_TEST_ID,
   flashCookieHeader,
-  followRedirectWithFlash,
+  parseFlashCookie,
 } from "#test-utils/assertions/redirect.ts";
 import {
   expectAdminLoginSuccess,
@@ -32,16 +32,12 @@ import {
   TEST_ADMIN_PASSWORD,
   TEST_ADMIN_USERNAME,
 } from "#test-utils/internal.ts";
-import {
-  expectLoginRedirectWithReturn,
-  landedAt,
-} from "#test-utils/login-redirect.ts";
+import { landedAt } from "#test-utils/login-redirect.ts";
 import { mockAdminLoginRequest } from "#test-utils/mocks.ts";
 import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 import { loginAsAdmin } from "#test-utils/session.ts";
 
-/** POST a wrong-password login from the given client IP, then assert it is
- *  rejected with a 302 and the standard wrong-credentials flash. */
+/** A failed login counts against this IP address only. */
 const expectWrongPasswordLoginFrom = async (
   clientIp: string,
 ): Promise<void> => {
@@ -51,15 +47,11 @@ const expectWrongPasswordLoginFrom = async (
   });
   const response = await handleRequest(request, clientIp);
   assert(!response.headers.getSetCookie().includes(clearSessionCookie()));
-  expectRedirectWithFlash(
-    "/admin",
-    expect.stringContaining("Username or password was wrong"),
-    false,
-  )(response);
+  await expectFormError(response, "Username or password was wrong");
 };
 
 /** Overwrite the owner's wrapped data key, attempt an admin login with the real
- *  password, and assert a 302 redirect whose flash contains `message`. */
+ *  password, and check the refusal. */
 const expectLoginRejectedWithWrappedKey = async (
   wrappedDataKey: string | null,
   message: string,
@@ -74,11 +66,7 @@ const expectLoginRejectedWithWrappedKey = async (
       username: TEST_ADMIN_USERNAME,
     }),
   );
-  expectRedirectWithFlash(
-    "/admin",
-    expect.stringContaining(message),
-    false,
-  )(response);
+  await expectFormError(response, message, wrappedDataKey === null ? 403 : 422);
 };
 
 describeWithEnv("server (admin login)", { db: true }, () => {
@@ -109,7 +97,9 @@ describeWithEnv("server (admin login)", { db: true }, () => {
       const { cookie } = await loginAsAdmin();
 
       const response = await awaitTestRequest("/admin/login", { cookie });
-      await expectFlashRedirect("/admin", "Already logged in")(response);
+      expect(response.status).toBe(302);
+      expect(response.headers.get("location")).toMatch(/^\/admin\?flash=/);
+      expect(parseFlashCookie(response).success).toBe("Already logged in");
     });
   });
 
@@ -121,11 +111,7 @@ describeWithEnv("server (admin login)", { db: true }, () => {
           username: TEST_ADMIN_USERNAME,
         }),
       );
-      expectRedirectWithFlash(
-        "/admin",
-        expect.stringContaining("Password is required"),
-        false,
-      )(response);
+      await expectFormError(response, "Password is required");
     });
 
     it("rejects wrong password", async () => {
@@ -135,11 +121,7 @@ describeWithEnv("server (admin login)", { db: true }, () => {
           username: TEST_ADMIN_USERNAME,
         }),
       );
-      expectRedirectWithFlash(
-        "/admin",
-        expect.stringContaining("Username or password was wrong"),
-        false,
-      )(response);
+      await expectFormError(response, "Username or password was wrong");
     });
 
     it("accepts correct password and sets cookie", async () => {
@@ -166,11 +148,7 @@ describeWithEnv("server (admin login)", { db: true }, () => {
         }),
       );
 
-      expectRedirectWithFlash(
-        "/admin",
-        expect.stringContaining("Invalid or expired form"),
-        false,
-      )(response);
+      await expectHtmlResponse(response, 403, "Invalid CSRF token");
     });
 
     it("rejects login when CSRF token is invalid", async () => {
@@ -182,14 +160,10 @@ describeWithEnv("server (admin login)", { db: true }, () => {
         }),
       );
 
-      expectRedirectWithFlash(
-        "/admin",
-        expect.stringContaining("Invalid or expired form"),
-        false,
-      )(response);
+      await expectHtmlResponse(response, 403, "Invalid CSRF token");
     });
 
-    it("redirects with a too-many-attempts flash when rate limited", async () => {
+    it("answers 429 when rate limited", async () => {
       // Rate limiting uses direct connection IP (falls back to "direct" in tests)
       const makeRequest = () =>
         mockAdminLoginRequest({
@@ -204,11 +178,7 @@ describeWithEnv("server (admin login)", { db: true }, () => {
 
       // 6th attempt should be rate limited
       const response = await handleRequest(await makeRequest());
-      expectRedirectWithFlash(
-        "/admin",
-        expect.stringContaining("Too many login attempts"),
-        false,
-      )(response);
+      await expectFormError(response, "Too many login attempts", 429);
     });
 
     it("does not lock out another client IP", async () => {
@@ -219,7 +189,7 @@ describeWithEnv("server (admin login)", { db: true }, () => {
     });
   });
   describe("POST /admin/login (user without wrapped data key)", () => {
-    it("returns 302 with error when user has no wrapped data key (not activated)", async () => {
+    it("refuses an account that is not active", async () => {
       // A null wrapped_data_key means the user exists but is not activated.
       await expectLoginRejectedWithWrappedKey(null, "not been activated");
     });
@@ -281,17 +251,32 @@ describeWithEnv("server (admin login)", { db: true }, () => {
           username: TEST_ADMIN_USERNAME,
         }),
       );
-      expect(postResponse.status).toBe(302);
-
-      const getResponse = await followRedirectWithFlash(
+      const html = await expectFormError(
         postResponse,
-        handleRequest,
-      );
-      await expectHtmlResponse(
-        getResponse,
-        200,
-        "Login",
         "Username or password was wrong",
+      );
+      expect(extractInputValue(html, "username")).toBe(TEST_ADMIN_USERNAME);
+      expect(html).not.toContain('value="wrong"');
+      expect(extractInputValue(html, "csrfToken")).toMatch(/^s1\./);
+    });
+
+    it("a public login token cannot close a signed-in session", async () => {
+      const { cookie } = await loginAsAdmin();
+      const response = await awaitTestRequest("/admin/login", {
+        cookie,
+        data: {
+          csrfToken: await signCsrfToken(),
+          password: "wrong",
+          username: TEST_ADMIN_USERNAME,
+        },
+      });
+
+      expect(response.status).toBe(403);
+      expect(response.headers.getSetCookie()).not.toContain(
+        clearSessionCookie(),
+      );
+      expect((await awaitTestRequest("/admin/logout", { cookie })).status).toBe(
+        200,
       );
     });
 
@@ -299,9 +284,7 @@ describeWithEnv("server (admin login)", { db: true }, () => {
       // Simulate a user who is already logged in but tries to log in again
       // with wrong credentials. They should be redirected to the login page,
       // not left logged in on the dashboard.
-      const { cookie } = await loginAsAdmin();
-
-      const csrfToken = await signCsrfToken();
+      const { cookie, csrfToken } = await loginAsAdmin();
       const postResponse = await handleRequest(
         mockFormRequest(
           "/admin/login",
@@ -316,19 +299,7 @@ describeWithEnv("server (admin login)", { db: true }, () => {
       assertArrayIncludes(postResponse.headers.getSetCookie(), [
         clearSessionCookie(),
       ]);
-      expect(postResponse.status).toBe(302);
-
-      // Follow the redirect, carrying both the original session cookie and
-      // the flash cookie from the failed login response.
-      const getResponse = await followRedirectWithFlash(
-        postResponse,
-        handleRequest,
-        cookie,
-      );
-
-      // Should land on the login page with the error, NOT the dashboard.
-      const html = await getResponse.text();
-      expect(getResponse.status).toBe(200);
+      const html = await expectFormError(postResponse);
       expectIncludesAll(html, ["Login", "Username or password was wrong"]);
       assert(!html.includes("Listing name"));
     });
@@ -422,11 +393,11 @@ describeWithEnv("server (admin login)", { db: true }, () => {
           username: TEST_ADMIN_USERNAME,
         }),
       );
-      expectLoginRedirectWithReturn("/admin/listings/12")(response);
-      const page = await followRedirectWithFlash(response, handleRequest);
-      expect(extractInputValue(await page.text(), "returnUrl")).toBe(
-        "/admin/listings/12",
+      const html = await expectFormError(
+        response,
+        "Username or password was wrong",
       );
+      expect(extractInputValue(html, "returnUrl")).toBe("/admin/listings/12");
     });
 
     it("a login without a target lands on the dashboard", async () => {

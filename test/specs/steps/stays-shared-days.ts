@@ -1,10 +1,10 @@
-import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import {
   browserSeenBy,
   CUSTOMER,
   rememberBrowser,
 } from "#test/specs/support/browser.ts";
+import { expectInlineError } from "#test/specs/support/flash.ts";
 import { listingNamed } from "#test/specs/support/listings.ts";
 import {
   visitorBooks,
@@ -163,9 +163,10 @@ Then(
   async function (this: TicketsWorld): Promise<void> {
     expect(this.bookingWasTaken).toBe(false);
     // Refused for want of room, not for some unrelated reason.
-    assertStringIncludes(
-      browserSeenBy(this, CUSTOMER).pageText,
-      "enough spots available",
+    expectInlineError(
+      browserSeenBy(this, CUSTOMER),
+      /enough spots available$/,
+      409,
     );
     // Neither half of the order may be taken — a partly-booked order would
     // leave the customer paying for a stay they cannot use.

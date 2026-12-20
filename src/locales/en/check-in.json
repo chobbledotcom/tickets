@@ -1,6 +1,8 @@
 {
   "admin.checkin.title": "Check-in",
   "admin.checkin.heading": "Check-in",
+  "admin.checkin.none": "No tickets on this token can be checked in.",
+  "admin.checkin.invalid_action": "Choose whether to check in or check out.",
   "admin.checkin.check_out_all": "Check Out All",
   "admin.checkin.check_in_all": "Check In All",
   "admin.checkin.public_title": "Check-in",

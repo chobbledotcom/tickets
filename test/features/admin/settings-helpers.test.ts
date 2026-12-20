@@ -15,8 +15,11 @@ import {
   settingsHandler,
 } from "#routes/admin/settings/helpers.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
-import { expectRedirect, redirectFormId } from "#test-utils/assertions.ts";
+import {
+  expectFlash,
+  expectFormError,
+} from "#test-utils/assertions/redirect.ts";
+import { expectSeeOther } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { type MockOf, mockFn } from "#test-utils/mock-fn.ts";
 import { mockFormRequest } from "#test-utils/request.ts";
@@ -80,7 +83,7 @@ describeWithEnv("settings form helpers", { db: true }, () => {
         errorPage,
       );
 
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
       expect(errorPage).toHaveBeenCalledWith(LENGTH_ERROR, FORM_ID);
       expect(saveFn).not.toHaveBeenCalled();
     });
@@ -96,7 +99,7 @@ describeWithEnv("settings form helpers", { db: true }, () => {
     );
 
     expect(saveFn).toHaveBeenCalledWith(value);
-    expectRedirect(response, "/admin/settings", `form=${FORM_ID}`);
+    expectSeeOther(response, "/admin/settings", `form=${FORM_ID}`);
     expectFlash(response, "Email settings updated");
   });
 
@@ -127,7 +130,7 @@ describeWithEnv("settings form helpers", { db: true }, () => {
     );
 
     expect(saveFn).not.toHaveBeenCalled();
-    expectRedirect(response, "/admin/settings", `form=${FORM_ID}`);
+    expectSeeOther(response, "/admin/settings", `form=${FORM_ID}`);
     expectFlash(response, "API key unchanged");
   });
 
@@ -145,9 +148,7 @@ describeWithEnv("settings form helpers", { db: true }, () => {
       ),
     );
 
-    expect(response.status).toBe(302);
-    expect(redirectFormId(response)).toBe(FORM_ID);
-    expectFlash(response, LENGTH_ERROR, false);
+    await expectFormError(response, LENGTH_ERROR);
     expect(saveFn).not.toHaveBeenCalled();
   });
 });

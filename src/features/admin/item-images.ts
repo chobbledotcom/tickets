@@ -91,7 +91,9 @@ const storageDisabledResponse = <T>(
   config: ItemImageConfig<T>,
   itemId: number,
 ): Response =>
-  redirect(config.disabledPath(itemId), t("images.storage_off"), false);
+  redirect(config.disabledPath(itemId), t("images.storage_off"), false, {
+    status: 503,
+  });
 
 const withStorageBackedItem =
   <T>(config: ItemImageConfig<T>) =>
@@ -162,7 +164,9 @@ const createItemImageHandlers = <T>(
       if (!saved.ok) {
         return saved.error === "notFound"
           ? notFoundResponse()
-          : redirect(config.path(itemId), t("images.item.unavailable"), false);
+          : redirect(config.path(itemId), t("images.item.unavailable"), false, {
+              status: 409,
+            });
       }
       await logActivity(
         `Images updated for ${config.itemType} '${config.nameOf(item)}'`,

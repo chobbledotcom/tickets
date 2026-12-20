@@ -13,7 +13,7 @@ import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { settings } from "#db/settings.ts";
 import { getAllPageItems } from "#db/site-page-items.ts";
-import { TransactionValidationError } from "#db/transaction.ts";
+import { TransactionConflictError } from "#db/transaction-error.ts";
 import { mapById } from "#fp";
 import { t } from "#i18n";
 import { apiErrorResponse } from "#routes/api/cors.ts";
@@ -28,12 +28,13 @@ import {
 } from "#shared/admin-api-site-pages.ts";
 import { sitePageRecord } from "#shared/records/site-pages.ts";
 import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
-import { apiBodyRoute } from "#shared/rest/crud-parsers.ts";
+import { answerParsed, apiBodyRoute } from "#shared/rest/crud-parsers.ts";
 import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { okResult } from "#shared/result.ts";
 import { pageParentMapFromEdges } from "#shared/site-pages/core.ts";
 import type { SitePage } from "#types";
 import {
+  type ListingsPageState,
   planParentChange,
   toFixedPageContent,
   toListingsPageUpdate,
@@ -98,11 +99,22 @@ const fixedPageRoute = apiBodyRoute(SITE_API);
 const handleFixedGet = (page: FixedPage): RouteHandlerFn =>
   fixedPageRoute(async () => fixedPageResponse(page, fixedPageText(page)));
 
-/** PUT /api/admin/site-pages/:name — update one fixed page. `listings` saves
- *  intro content, listing mode, and (when Categories is on) category menu links
- *  in one write. The other fixed pages save their content only. */
+const saveListingsPage = async (update: ListingsPageState): Promise<void> => {
+  await settings.update.listingsIntroText(update.content);
+  await settings.update.listingMode(update.listingMode);
+  if (settings.features.categories) {
+    await settings.update.publicListingsMode(update.publicListingsMode);
+  }
+};
+
+const fixedPageUpdated = async (page: FixedPage, content: string) => {
+  await logActivity(`${ENTRY.label} '${page.name}' updated`);
+  return fixedPageResponse(page, content);
+};
+
+/** PUT /api/admin/site-pages/:name — only the listings page has display modes. */
 const handleFixedUpdate = (page: FixedPage): RouteHandlerFn =>
-  fixedPageRoute(async (body) => {
+  fixedPageRoute((body) => {
     if (page.name === "listings") {
       const parsed = toListingsPageUpdate(
         body,
@@ -113,29 +125,25 @@ const handleFixedUpdate = (page: FixedPage): RouteHandlerFn =>
         },
         settings.features.categories,
       );
-      if (!parsed.ok) return apiErrorResponse(parsed.error);
-      await settings.update.listingsIntroText(parsed.value.content);
-      await settings.update.listingMode(parsed.value.listingMode);
-      if (settings.features.categories) {
-        await settings.update.publicListingsMode(
-          parsed.value.publicListingsMode,
-        );
-      }
-      await logActivity(`${ENTRY.label} '${page.name}' updated`);
-      return fixedPageResponse(page, parsed.value.content);
+      return answerParsed(parsed, async (update) => {
+        await saveListingsPage(update);
+        return fixedPageUpdated(page, update.content);
+      });
     }
-    const content = toFixedPageContent(body, fixedPageText(page));
-    if (!content.ok) return apiErrorResponse(content.error);
-    await settings.update[page.setting](content.value);
-    await logActivity(`${ENTRY.label} '${page.name}' updated`);
-    return fixedPageResponse(page, content.value);
+    const parsed = toFixedPageContent(body, fixedPageText(page));
+    return answerParsed(parsed, async (content) => {
+      await settings.update[page.setting](content);
+      return fixedPageUpdated(page, content);
+    });
   });
 
 /** POST and DELETE on a fixed page answer a refusal. */
 const handleFixedRefusal = (
   method: keyof typeof FIXED_PAGE_REFUSALS,
 ): RouteHandlerFn =>
-  fixedPageRoute(async () => apiErrorResponse(FIXED_PAGE_REFUSALS[method]));
+  fixedPageRoute(async () =>
+    apiErrorResponse(FIXED_PAGE_REFUSALS[method], 422),
+  );
 
 /** The handler that each verb gives one fixed page. */
 const FIXED_PAGE_HANDLERS: Record<
@@ -162,9 +170,7 @@ export const sitePageApiRoutes = recordApi(
     sideEffect: {
       persist: async (tx, _id, parentChange: ParentChange | null) => {
         if (parentChange !== null && !(await parentChange(tx))) {
-          throw new TransactionValidationError(
-            t("site.pages.error.ineligible"),
-          );
+          throw new TransactionConflictError(t("site.pages.error.ineligible"));
         }
       },
       validate: ({ body, existing }) =>

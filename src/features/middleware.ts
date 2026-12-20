@@ -145,14 +145,15 @@ export const PUBLIC_SITE_PATH = new RegExp(
  * Create Content-Type rejection response
  */
 export const contentTypeRejectionResponse = (): Response =>
-  new Response(encodeBody("Bad Request: Invalid Content-Type"), {
+  new Response(encodeBody("Invalid Content-Type"), {
     headers: {
+      "cache-control": PRIVATE_NO_STORE,
       "content-type": "text/plain",
       // The rejection names no page, so its robots tag never depends on the
       // public site feature.
       ...getSecurityHeaders("/bad-content-type"),
     },
-    status: 400,
+    status: 415,
   });
 
 /** Tracking parameters added by social media and ad platforms */

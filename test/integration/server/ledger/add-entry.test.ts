@@ -1,4 +1,4 @@
-import { assert, assertStringIncludes } from "@std/assert";
+import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import {
@@ -14,12 +14,15 @@ import { allTransfers } from "#accounting/queries.ts";
 import { account } from "#shared/ledger/account.ts";
 import {
   postAttendeePayment,
-  redirectTargetWithoutFlash,
   seededAttendee,
   seededSale,
 } from "#test/integration/server/ledger/helpers.ts";
+import {
+  expectFormError,
+  expectRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { expectIncludesAll, expectSeeOther } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { insertModifier } from "#test-utils/modifiers.ts";
@@ -115,9 +118,7 @@ describeWithEnv("server (admin ledger add entry)", { db: true }, () => {
         returnUrl: `/admin/listing/${listing.id}`,
       },
     );
-    expect(redirectTargetWithoutFlash(response)).toBe(
-      `/admin/listing/${listing.id}`,
-    );
+    expectRedirectWithFlash(`/admin/listing/${listing.id}`)(response);
     const [entry] = await allTransfers();
     expect(entry?.amount).toBe(4500);
     expect(entry?.kind).toBe(MANUAL_LISTING_COST);
@@ -170,7 +171,7 @@ describeWithEnv("server (admin ledger add entry)", { db: true }, () => {
         occurredAt: "2026-06-22T12:00",
         returnUrl: "/admin/ledger",
       });
-      expect(response.status).toBe(302);
+      expectSeeOther(response, "/admin/ledger");
     }
 
     const rowsByKind = Object.fromEntries(
@@ -199,9 +200,7 @@ describeWithEnv("server (admin ledger add entry)", { db: true }, () => {
         returnUrl: `/admin/modifiers/${modifier.id}/edit`,
       },
     );
-    expect(redirectTargetWithoutFlash(response)).toBe(
-      `/admin/modifiers/${modifier.id}/edit`,
-    );
+    expectRedirectWithFlash(`/admin/modifiers/${modifier.id}/edit`)(response);
     const [entry] = await allTransfers();
     expect(entry?.amount).toBe(800);
     expect(entry?.kind).toBe(MANUAL_MODIFIER_INCOME);
@@ -220,11 +219,13 @@ describeWithEnv("server (admin ledger add entry)", { db: true }, () => {
         returnUrl: `/admin/attendees/${attendeeId}`,
       },
     );
-    expect(response.status).toBe(302);
-    assertStringIncludes(
-      response.headers.get("location") ?? "",
-      `/admin/ledger/attendee/${attendeeId}/add`,
-    );
+    const html = await expectFormError(response, "Choose what happened.");
+    expectIncludesAll(html, [
+      `action="/admin/ledger/attendee/${attendeeId}/add"`,
+      `value="/admin/attendees/${attendeeId}"`,
+      'value="12.34"',
+      'value="2026-06-22T09:30"',
+    ]);
     expect(await allTransfers()).toEqual([]);
   });
 
@@ -243,11 +244,11 @@ describeWithEnv("server (admin ledger add entry)", { db: true }, () => {
         ...valid,
         amount: "12.34",
       });
-      expect(decimal.response.status).toBe(302);
-      assertStringIncludes(
-        decimal.response.headers.get("location") ?? "",
-        path,
+      const html = await expectFormError(
+        decimal.response,
+        "Enter a valid amount.",
       );
+      expectIncludesAll(html, [`action="${path}"`, 'value="12.34"']);
       expect(await allTransfers()).toEqual([]);
 
       const whole = await adminFormPost(path, valid);

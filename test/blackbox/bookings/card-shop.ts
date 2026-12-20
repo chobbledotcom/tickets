@@ -101,6 +101,7 @@ export const checkOut = async (shop: CardShop): Promise<FakeCheckout> => {
     name: "Sealed Buyer",
     [`quantity${shop.listing.id}`]: "2",
   });
+  expect(sent.status).toBe(303);
   expect(sent.location).toMatch(/^https:\/\/checkout\.stripe\.test\//);
   return lastCheckout(shop);
 };
@@ -125,6 +126,7 @@ export const checkOutBalance = async (
     "The ledger tab shows no pay link",
   );
   const sent = await createApp(inProcess).submit(link);
+  expect(sent.status).toBe(303);
   expect(sent.location).toMatch(/^https:\/\/checkout\.stripe\.test\//);
   return lastCheckout(shop);
 };

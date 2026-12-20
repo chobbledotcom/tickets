@@ -4,7 +4,11 @@ import { describe, it } from "@std/testing/bdd";
 import { attendeeQuestionDataPart } from "#db/questions/attendee-answers/reads.ts";
 import type { ActionHandlerConfig } from "#routes/admin/actions.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFormError,
+  expectRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
+import { expectSeeOther } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -76,7 +80,7 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
       expect(await response.text()).toBe("mapped:kaboom");
     });
 
-    it("createActionHandler maps non-Error throws to redirect flashes", async () => {
+    it("createActionHandler keeps unexpected failure details private", async () => {
       const response = await runActionHandler(
         {
           execute: () => Promise.reject("plain string failure"),
@@ -87,8 +91,8 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
         "/admin/attendees/1",
       );
 
-      expect(response.status).toBe(302);
-      expectFlash(response, "plain string failure", false);
+      const html = await expectFormError(response, "Something went wrong", 500);
+      expect(html).not.toContain("plain string failure");
     });
 
     it("createActionHandler with owner auth and form body redirects on success", async () => {
@@ -107,11 +111,7 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
         mockFormRequest("/admin/test-owner", { csrfToken }, cookie),
       );
 
-      expect(response.status).toBe(302);
-      assertStringIncludes(
-        response.headers.get("location") ?? "",
-        "/admin/test-owner",
-      );
+      expectSeeOther(response, "/admin/test-owner");
     });
 
     it("createActionHandler with multipart body redirects on success", async () => {
@@ -133,11 +133,7 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
         mockMultipartRequest("/admin/test-multipart", { csrfToken }, cookie),
       );
 
-      expect(response.status).toBe(302);
-      assertStringIncludes(
-        response.headers.get("location") ?? "",
-        "/admin/test-multipart",
-      );
+      expectSeeOther(response, "/admin/test-multipart");
     });
 
     it("createActionHandler redacts string secret from activity log", async () => {
@@ -152,8 +148,10 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
         "/admin/keys",
       );
 
-      expect(response.status).toBe(302);
-      expectFlash(response, "API key sk_test_123 created", true);
+      expectRedirectWithFlash(
+        "/admin/keys",
+        "API key sk_test_123 created",
+      )(response);
       const entries = await getAllActivityLog();
       expect(entries[0]?.message).toBe("API key *** created");
     });
@@ -173,8 +171,10 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
         { api_key: "secret_key_456" },
       );
 
-      expect(response.status).toBe(302);
-      expectFlash(response, "API key secret_key_456 created", true);
+      expectRedirectWithFlash(
+        "/admin/keys",
+        "API key secret_key_456 created",
+      )(response);
       const entries = await getAllActivityLog();
       expect(entries[0]?.message).toBe("API key *** created");
     });
@@ -191,7 +191,7 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
         "/admin/fixed-listing",
       );
 
-      expect(response.status).toBe(302);
+      expectSeeOther(response, "/admin/fixed-listing");
       const entries = await getAllActivityLog();
       expect(entries[0]?.message).toBe("Fixed listing action");
       expect(entries[0]?.listingId).toBe(42);
@@ -211,7 +211,7 @@ describeWithEnv("server (misc: admin handlers)", { db: true }, () => {
         { listing_id: "77" },
       );
 
-      expect(response.status).toBe(302);
+      expectSeeOther(response, "/admin/computed-listing");
       const entries = await getAllActivityLog();
       expect(entries[0]?.message).toBe("Computed listing action");
       expect(entries[0]?.listingId).toBe(77);

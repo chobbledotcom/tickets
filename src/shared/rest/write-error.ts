@@ -1,5 +1,8 @@
 // effects: pure
-import { TransactionValidationError } from "#db/transaction-error.ts";
+import {
+  TransactionConflictError,
+  TransactionValidationError,
+} from "#db/transaction-error.ts";
 import type { Refused } from "#shared/rest/record-contract.ts";
 
 export const transactionValidationMessageOrRethrow = (
@@ -21,6 +24,7 @@ export const catchValidationRefusal = async <Answer>(
     return {
       kind: "refused",
       message: transactionValidationMessageOrRethrow(error),
+      ...(error instanceof TransactionConflictError ? { status: 409 } : {}),
     };
   }
 };

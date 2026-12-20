@@ -95,7 +95,7 @@ describeWithEnv("drag to reorder", { db: true }, () => {
       const { action, fields } = page.sent[0]!;
       const stored = await app.submit(LIST, fields, action);
 
-      expect(stored.status).toBe(302);
+      expect(stored.status).toBe(303);
       expect(shownIds((await app.get(LIST)).html)).toEqual(
         order.map((index) => before[index]),
       );

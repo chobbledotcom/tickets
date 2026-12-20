@@ -8,8 +8,10 @@ import { attendeeNotes } from "#db/notes/target.ts";
 import { settings } from "#db/settings.ts";
 import { paymentsApi } from "#shared/payments.ts";
 import { createRefundableAttendee } from "#test/features/admin/refunds-helpers.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
-import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import {
+  expectFlash,
+  expectFormError,
+} from "#test-utils/assertions/redirect.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
@@ -157,17 +159,12 @@ describeWithEnv(
     });
 
     describe("POST /admin/attendees/:attendeeId/refresh-payment", () => {
-      it("redirects to edit page when attendee has no payment", async () => {
+      it("reports a conflict when the attendee has no payment", async () => {
         const { attendee } = await setupListingAndAttendee();
         const { response } = await adminFormPost(
           `/admin/attendees/${attendee.id}/refresh-payment`,
         );
-        expect(response.status).toBe(302);
-        await expectFlashRedirect(
-          `/admin/attendees/${attendee.id}`,
-          "No payment to refresh",
-          false,
-        )(response);
+        await expectFormError(response, "No payment to refresh", 409);
       });
 
       it("keeps refresh reachable when attendee has no bookings", async () => {
@@ -176,11 +173,7 @@ describeWithEnv(
         const { response } = await adminFormPost(
           `/admin/attendees/${attendee.id}/refresh-payment`,
         );
-        await expectFlashRedirect(
-          `/admin/attendees/${attendee.id}`,
-          "No payment to refresh",
-          false,
-        )(response);
+        await expectFormError(response, "No payment to refresh", 409);
       });
 
       it("returns error when no payment provider configured", async () => {
@@ -197,11 +190,10 @@ describeWithEnv(
             const { response } = await adminFormPost(
               `/admin/attendees/${attendee.id}/refresh-payment`,
             );
-            expect(response.status).toBe(302);
-            expectFlash(
+            await expectFormError(
               response,
               "Payment pi_no_provider at stripe could not answer (not_configured).",
-              false,
+              503,
             );
           },
         );
@@ -219,7 +211,7 @@ describeWithEnv(
           attendee.id,
           true,
         );
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
         assertStringIncludes(
           response.headers.get("location") ?? "",
           `/admin/attendees/${attendee.id}`,
@@ -252,11 +244,10 @@ describeWithEnv(
           { ledger: "missing" },
         );
         const { response } = await refreshPaymentAsStripe(attendee.id, true);
-        expect(response.status).toBe(302);
-        expectFlash(
+        await expectFormError(
           response,
           "The payment provider sent the refund. It could not be recorded in Money. Fix Money, then refresh payment status. Do not send the refund again.",
-          false,
+          409,
         );
         // The error must not silently flip the payment to refunded: with no
         // ledger reversal posted, the attendee page still shows "Not refunded".
@@ -273,7 +264,7 @@ describeWithEnv(
           "pi_refresh_ok",
         );
         const { response } = await refreshPaymentAsStripe(attendee.id, false);
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
         assertStringIncludes(
           response.headers.get("location") ?? "",
           `/admin/attendees/${attendee.id}`,

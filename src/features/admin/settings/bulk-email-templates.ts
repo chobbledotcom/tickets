@@ -29,8 +29,7 @@ const templateSavedResponse = (
 ): Response =>
   ok(`${COMPOSE_PATH}${targetQuery(target)}&template=${templateId}`, message);
 
-/** Answer one template save: its flash redirect, or the flash for a template
- *  that was removed between the compose page load and this save. */
+/** A template can disappear after the operator opens the compose page. */
 const answerTemplateSave = (
   verdict: Written<{ id: number }> | Missing,
   target: BulkEmailTarget,
@@ -42,6 +41,8 @@ const answerTemplateSave = (
   return errorRedirect(
     `${COMPOSE_PATH}${targetQuery(target)}`,
     t("bulk_email.template_missing"),
+    undefined,
+    404,
   );
 };
 
@@ -72,6 +73,8 @@ export const handleTemplateSavePost = validatedEmailPost(
       return errorRedirect(
         `${COMPOSE_PATH}${targetQuery(target)}`,
         t("bulk_email.template_limit_reached", { max: MAX_EMAIL_TEMPLATES }),
+        undefined,
+        409,
       );
     }
     const verdict = await emailTemplateRecord.create({ body, subject });

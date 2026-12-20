@@ -9,7 +9,7 @@
  * package id the public free checkout must stamp.
  */
 
-import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
+import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
@@ -278,7 +278,7 @@ describeWithEnv("ticket view package grouping", { db: true }, () => {
       );
 
       const submit = await buyOnePackage(group, "freepkg");
-      assertArrayIncludes([302, 303], [submit.status]);
+      expect(submit.status).toBe(303);
 
       const row = (
         await getDb().execute(
@@ -298,7 +298,7 @@ describeWithEnv("ticket view package grouping", { db: true }, () => {
       });
 
       const submit = await buyOnePackage(group, "secret");
-      assertArrayIncludes([302, 303], [submit.status]);
+      expect(submit.status).toBe(303);
       const location = submit.headers.get("location") ?? "";
       assert(!location.includes("concealed-member"));
       assertStringIncludes(location, "/ticket/reserved");

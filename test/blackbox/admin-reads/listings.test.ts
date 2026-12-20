@@ -18,7 +18,7 @@ describeWithEnv("listing tab reads", { db: true, triggers: true }, () => {
     const { app, check, day } = await adminReadShop();
     const root = `/admin/listing/${day.id}`;
     const note = "Use the north gate";
-    expect((await app.submit(`${root}/note`, { note })).status).toBe(302);
+    expect((await app.submit(`${root}/note`, { note })).status).toBe(303);
     await check(root, 4, "Day ticket", "Exhibition", note);
     await check(
       `${root}/edit`,
@@ -59,7 +59,7 @@ describeWithEnv("listing tab reads", { db: true, triggers: true }, () => {
     });
     for (const note of ["Meet at the gate", "Bring a map"]) {
       const saved = await app.submit(`/admin/attendee/${buyer}/note`, { note });
-      expect(saved.status).toBe(302);
+      expect(saved.status).toBe(303);
     }
     const overview = await check(
       `/admin/listing/${day.id}`,

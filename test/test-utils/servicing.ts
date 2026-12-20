@@ -19,7 +19,7 @@
  * `src/shared/accounting/*`; see each test file's header for the contract.
  */
 
-import { assert, assertExists, assertStringIncludes } from "@std/assert";
+import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { costAccount } from "#accounting/accounts.ts";
 import type { ListingBooking } from "#db/attendee-types.ts";
@@ -31,6 +31,7 @@ import { handleRequest } from "#routes";
 import { nowMs } from "#shared/now.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
+import { expectSeeOther } from "#test-utils/assertions.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { dropAttendeeBookings } from "#test-utils/db-helpers/booking-shapes.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -295,24 +296,12 @@ export const expectServicingLink = (body: string, id: number): void => {
   assert(!body.includes(`/admin/attendees/${id}`));
 };
 
-/** Assert a POST response is a 302 redirect to a location containing `path`. */
-export const assertRedirectTo = (response: Response, path: string): void => {
-  expect(response.status).toBe(302);
-  const location = response.headers.get("location");
-  assertExists(location);
-  assertStringIncludes(location, path);
-};
-
-/** Assert a 302 response's redirect pathname (ignoring flash query params)
- *  equals `expected`. Throws contextually if the Location header is missing. */
+/** Compare the path without the flash query or the cost row anchor. */
 export const assertRedirectPathname = (
   response: Response,
   expected: string,
 ): void => {
-  expect(response.status).toBe(302);
-  const location = response.headers.get("location");
-  expect(location).not.toBeNull();
-  expect(new URL(location!, "http://x").pathname).toBe(expected);
+  expect(new URL(expectSeeOther(response), "http://x").pathname).toBe(expected);
 };
 
 // ─── Compound assertion helpers (curried where the shape is shared) ─────────

@@ -10,6 +10,7 @@ import {
   seedTaggedBatchAttendees,
 } from "#test/features/admin/refunds-helpers.ts";
 import { getListingActivityLog } from "#test-utils/activity-log.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -44,11 +45,7 @@ describeWithEnv("server (admin refund-all results)", { db: true }, () => {
       await withRefundMock(refundCompletes, async (mockRefund) => {
         const response = await postRefundAll(listing);
         expect(mockRefund.calls.length).toBe(1);
-        await expectFlashRedirect(
-          `/admin/listing/${listing.id}/refund-all`,
-          SINGLE_ERROR_RESULT,
-          false,
-        )(response);
+        await expectFormError(response, SINGLE_ERROR_RESULT, 409);
         // Money moved at the provider for this attendee with no ledger
         // record — the aggregate error count alone must not swallow WHO
         // needs the manual correction.
@@ -93,11 +90,11 @@ describeWithEnv("server (admin refund-all results)", { db: true }, () => {
     resetI18nForTest();
     try {
       await withRefundMock(refundIsRejected, async () => {
-        await expectFlashRedirect(
-          `/admin/listing/${listing.id}/refund-all`,
+        await expectFormError(
+          await postRefundAll(listing),
           "0 refunds succeeded. There was 1 problem. 1 refund remains. Submit again to continue.",
-          false,
-        )(await postRefundAll(listing));
+          502,
+        );
       });
     } finally {
       resetI18nForTest();

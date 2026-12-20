@@ -45,7 +45,7 @@ describePublicApi(() => {
       { maxAttendees: 10, maxQuantity: 5, minQuantity: 3, unitPrice: 0 },
       { quantity: 2 },
     );
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
     expect(body.error).toBe("Quantity must be at least 3.");
     expect((await getAttendeesRaw(listing.id)).length).toBe(0);
 
@@ -53,7 +53,7 @@ describePublicApi(() => {
       { maxAttendees: 10, maxQuantity: 5, minQuantity: 3, unitPrice: 0 },
       { quantity: 6 },
     );
-    expect(above.response.status).toBe(400);
+    expect(above.response.status).toBe(422);
     expect(above.body.error).toBe("Quantity must be at most 5.");
     expect((await getAttendeesRaw(above.listing.id)).length).toBe(0);
 
@@ -95,7 +95,7 @@ describePublicApi(() => {
     // Below the minimum: two bundles put 2 units on a member that sells at
     // least 3 per purchase, so the fold refuses before any booking lands.
     const below = await apiBookPackage(group.slug, { quantity: 2 });
-    expect(below.response.status).toBe(400);
+    expect(below.response.status).toBe(422);
     assertStringIncludes(below.body.error ?? "", "sells at least 3");
     expect((await getAttendeesRaw(member.id)).length).toBe(0);
 
@@ -111,7 +111,7 @@ describePublicApi(() => {
     // capacity in, so a count the same buyer could have booked before now
     // reads a refusal naming the smaller cap.
     const above = await apiBookPackage(group.slug, { quantity: 6 });
-    expect(above.response.status).toBe(400);
+    expect(above.response.status).toBe(422);
     expect(above.body.error).toBe("Quantity must be at most 5.");
     expect((await getAttendeesRaw(member.id)).length).toBe(1);
   });

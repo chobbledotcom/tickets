@@ -18,11 +18,8 @@ import { childAddOnSaveError } from "./modifier-add-on-reachability.ts";
 const selectedIds = (form: FormParams, field: string): number[] =>
   form.getNumberArray(field);
 
-/** Run a modifier-link save (scope or answer) for the loaded modifier, then
- * redirect back to its edit page with a flash. Shared by the scope and answer
- * link forms so the auth/load/redirect boilerplate lives once. An optional
- * `guard` runs before the write. A returned message blocks the save with that
- * error instead, for example the child-only add-on reachability check. */
+/** Both link forms return to the edit page. A guard can block the write
+ *  when the proposed links leave a child-only add-on. */
 const saveModifierLinks = (
   pattern: string,
   request: Request,
@@ -36,7 +33,10 @@ const saveModifierLinks = (
     auth: formPolicyFor(route),
     handle: async ({ context: modifier, form }) => {
       const error = guard ? await guard(modifier, form) : null;
-      if (error) return adminRedirect("modifierEdit", { id }, error, false);
+      if (error)
+        return adminRedirect("modifierEdit", { id }, error, false, {
+          status: 409,
+        });
       await save(modifier, form);
       return adminRedirect("modifierEdit", { id: modifier.id }, message, true);
     },

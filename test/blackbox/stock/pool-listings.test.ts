@@ -79,6 +79,7 @@ describeWithEnv("pool and listing pages", { db: true }, () => {
       path.pool,
       t("stock.pool.error.listing_already_attached"),
       "error",
+      409,
     );
     expect(after.html).toContain(`href="${path.listing}"`);
     expect(panel.querySelectorAll("option").length).toBe(2);

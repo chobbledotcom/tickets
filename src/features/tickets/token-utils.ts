@@ -17,7 +17,11 @@ import {
   recordTokenFailure,
 } from "#db/token-attempts.ts";
 import { compact, unique } from "#fp";
-import { notFoundResponse, publicPageResponse } from "#routes/response.ts";
+import {
+  methodNotAllowed,
+  notFoundResponse,
+  publicPageResponse,
+} from "#routes/response.ts";
 import type { PathMethodRoute } from "#routes/types.ts";
 import type { WalletPassData } from "#shared/apple-wallet.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
@@ -331,8 +335,11 @@ export const createTokenRoute =
     const tokensStr = extractTokenSegment(prefix, path);
     if (!tokensStr) return Promise.resolve(null);
 
-    const handler = methods[method];
-    if (!handler) return Promise.resolve(null);
+    const handler = Object.hasOwn(methods, method)
+      ? methods[method]
+      : undefined;
+    if (!handler)
+      return Promise.resolve(methodNotAllowed(Object.keys(methods)));
 
     const tokens = parseTokens(tokensStr);
     return withTokenRateLimit(tokens, () => handler(request, tokens));

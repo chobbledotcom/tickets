@@ -33,7 +33,7 @@ const JSON_READ_IDS = new Set([
   "listingScanSearch",
 ]);
 
-/** The scanner's JSON routes refuse a form body with 400 before they look at
+/** The scanner's JSON routes refuse a form body with 415 before they look at
  * the session. */
 const JSON_WRITE_IDS = new Set([...JSON_READ_IDS, "groupScan", "listingScan"]);
 
@@ -87,11 +87,18 @@ describeWithEnv("the admin guards", { db: true }, () => {
     ).toEqual([]);
   });
 
+  it("refuses form data on scanner JSON routes before the login check", async () => {
+    const routes = declared.filter((one) => JSON_WRITE_IDS.has(one.id));
+    expect(
+      await failing(routes, "POST", (answer) => answer.status === 415),
+    ).toEqual([]);
+  });
+
   it("every admin form sends a visitor who is not logged in to the login page", async () => {
     expect(await failing(formWrites, "POST", sendsToLogin)).toEqual([]);
   });
 
-  it("a form sent without its origin is refused before the login check", async () => {
+  it("a POST without a media type is refused before the login check", async () => {
     const wrong: string[] = [];
     for (const destination of formWrites) {
       const path = oneServedPath(destination.pattern);
@@ -99,7 +106,7 @@ describeWithEnv("the admin guards", { db: true }, () => {
         new Request(`http://localhost${path}`, { method: "POST" }),
       );
       await response.body?.cancel();
-      if (response.status !== 400) {
+      if (response.status !== 415) {
         wrong.push(`POST ${destination.pattern} answered ${response.status}`);
       }
     }
@@ -147,6 +154,11 @@ describeWithEnv("the admin guards", { db: true }, () => {
 
   it("refuses group and multipart listing creation before any write", async () => {
     const app = await loggedIn();
+    const tokens = [
+      badToken.csrfToken,
+      await formToken(createApp(inProcess), "/admin/login"),
+      await formToken(await loggedIn(), "/admin/logout"),
+    ];
     for (const { action, page, list, fields } of [
       {
         action: "/admin/groups",
@@ -161,16 +173,20 @@ describeWithEnv("the admin guards", { db: true }, () => {
         page: "/admin/listing/new?template=custom",
       },
     ]) {
-      const refused = await app.submit(
-        page,
-        { ...fields, ...badToken },
-        action,
-      );
-      expect(refused.status, action).toBe(403);
+      const form = await app.get(page);
+      for (const csrfToken of tokens) {
+        const refused = await app.submitPage(form, action, {
+          ...fields,
+          csrfToken,
+        });
+        expect(refused.status, action).toBe(403);
+        expect(refused.html).not.toContain(fields.name);
+        expect(refused.location).toBeNull();
+      }
       const before = await app.get(list);
       expect(before.status, list).toBe(200);
       expect(before.html, list).not.toContain(fields.name);
-      redirectOf(await app.submit(page, fields, action));
+      redirectOf(await app.submitPage(form, action, fields));
       expect((await app.get(list)).html, list).toContain(fields.name);
     }
   });

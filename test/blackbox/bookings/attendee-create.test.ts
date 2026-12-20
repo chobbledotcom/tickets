@@ -130,7 +130,7 @@ describeWithEnv(
         lines: [{ listingId: listing.id, quantity: 1 }],
         name: "Unknown Source",
       });
-      expect(unknownSource.status).toBe(400);
+      expect(unknownSource.status).toBe(422);
       expect(v.parse(ErrorResponse, unknownSource.body).error).toBe(
         "Unknown external source",
       );
@@ -151,7 +151,7 @@ describeWithEnv(
       const empty = await owner.submit("/admin/attendees/new", {
         name: "No Lines",
       });
-      expect(empty.status).toBe(200);
+      expect(empty.status).toBe(422);
       expect(empty.html).toContain("Add at least one listing");
 
       const noQty = await owner.submit("/admin/attendees/new", {
@@ -159,7 +159,7 @@ describeWithEnv(
         name: "Ghost Buyer",
         [`noqty${index}`]: "1",
       });
-      expect(noQty.status).toBe(302);
+      expect(noQty.status).toBe(303);
       expect(webhookCallsTo(fetched.calls, HOOK_URL)).toBe(0);
 
       const booked = await owner.submit("/admin/attendees/new", {
@@ -167,7 +167,7 @@ describeWithEnv(
         name: "Real Buyer",
         [`qty${index}`]: "1",
       });
-      expect(booked.status).toBe(302);
+      expect(booked.status).toBe(303);
       expect(webhookCallsTo(fetched.calls, HOOK_URL)).toBe(1);
 
       const roster = v.parse(
@@ -199,7 +199,7 @@ describeWithEnv(
             lines: [{ listingId: listing.id, quantity: 1 }],
             name: "Refused API",
           });
-          expect(apiRes.status).toBe(400);
+          expect(apiRes.status).toBe(409);
           expect(v.parse(ErrorResponse, apiRes.body).error).toBe(
             "The order could not be created",
           );
@@ -208,7 +208,7 @@ describeWithEnv(
             name: "Refused Form",
             [`qty${index}`]: "1",
           });
-          expect(formRes.status).toBe(200);
+          expect(formRes.status).toBe(409);
           expect(formRes.html).toContain("Not enough spots available");
         },
       );

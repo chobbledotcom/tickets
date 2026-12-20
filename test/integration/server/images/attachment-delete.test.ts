@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { getListingWithCount, updateListing } from "#db/listings/records.ts";
 import { handleRequest } from "#routes";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -99,11 +100,7 @@ describeWithEnv(
               cookie,
               csrfToken,
             );
-            await expectFlashRedirect(
-              `/admin/listing/${listing.id}`,
-              "Attachment removal failed",
-              false,
-            )(response);
+            await expectFormError(response, "Attachment removal failed", 502);
           });
         });
 

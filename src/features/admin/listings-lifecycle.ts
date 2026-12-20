@@ -14,7 +14,7 @@ import {
   type RouteTable,
 } from "#routes/admin/route-tables.ts";
 import { idRouteFor } from "#routes/entity.ts";
-import { errorRedirect, redirect } from "#routes/response.ts";
+import { errorRedirect, notFoundResponse, redirect } from "#routes/response.ts";
 import { formGuardAt } from "#routes/route-gates.ts";
 import type { RouteHandlerFn, TypedRouteHandler } from "#routes/router.ts";
 import { getSearchParam } from "#routes/url.ts";
@@ -64,19 +64,22 @@ const listingToggleRoutes = (opts: {
       // orphan a child-scoped add-on. A repeat toggle answers with the same
       // plain-words refusal the JSON API gives.
       const result = await toggleListingActive(id, listing, opts.active);
-      if ("noChange" in result) {
-        return errorRedirect(
-          `/admin/listing/${id}/${opts.action}`,
-          t(
-            opts.active
-              ? "error.listing_already_active"
-              : "error.listing_already_deactivated",
-          ),
-        );
-      }
-      return "error" in result
-        ? errorRedirect(`/admin/listing/${id}/${opts.action}`, result.error)
-        : undefined;
+      if ("missing" in result) return notFoundResponse();
+      if ("updated" in result) return;
+      const message =
+        "noChange" in result
+          ? t(
+              opts.active
+                ? "error.listing_already_active"
+                : "error.listing_already_deactivated",
+            )
+          : result.error;
+      return errorRedirect(
+        `/admin/listing/${id}/${opts.action}`,
+        message,
+        undefined,
+        409,
+      );
     },
     path: `/admin/listing/:id/${opts.action}`,
     render: opts.renderPage,
@@ -110,7 +113,7 @@ const unverifiedListingDelete: TypedRouteHandler<
     const verdict = await listingRecord.remove(id);
     return verdict.kind === "deleted"
       ? redirect("/admin", t("success.listing_deleted"), true)
-      : pageFailureResponse(verdict, `/admin/listing/${id}`);
+      : pageFailureResponse(verdict, `/admin/listing/${id}`, 409);
   });
 
 const handleAdminListingDelete: TypedRouteHandler<

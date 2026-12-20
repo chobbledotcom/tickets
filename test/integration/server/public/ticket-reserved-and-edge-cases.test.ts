@@ -6,7 +6,7 @@ import { handleRequest } from "#routes";
 import { expectBothReservedAtTwoAndOne } from "#test/integration/server/public/_shared-multi.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import {
   expectCheckoutRedirect,
   expectIncludesAll,
@@ -136,7 +136,7 @@ describeWithEnv(
             csrfToken: csrfToken!,
           }),
         );
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
         const location = response.headers.get("location") || "";
         expectIncludesAll(location, ["/ticket/reserved", "iframe=true"]);
       });
@@ -196,12 +196,7 @@ describeWithEnv(
           "0",
         );
 
-        expect(response.status).toBe(302);
-        expectFlash(
-          response,
-          expect.stringContaining("Please select at least one ticket"),
-          false,
-        );
+        await expectFormError(response, "Please select at least one ticket");
       });
     });
 
@@ -237,6 +232,7 @@ describeWithEnv(
           listing1.id,
           listing2.id,
           "no longer has enough spots",
+          409,
         );
       });
 
@@ -268,7 +264,7 @@ describeWithEnv(
     });
 
     describe("POST /ticket/:slug1+:slug2 (unsupported method)", () => {
-      it("returns 404 for PUT on ticket route", async () => {
+      it("lists the allowed methods for a multi-listing page", async () => {
         const listing1 = await createTestListing({
           maxAttendees: 50,
           name: "Multi Put 1",
@@ -281,7 +277,8 @@ describeWithEnv(
           `/ticket/${listing1.slug}+${listing2.slug}`,
           { method: "PUT" },
         );
-        expect(response.status).toBe(404);
+        expect(response.status).toBe(405);
+        expect(response.headers.get("allow")).toBe("GET, POST");
       });
     });
   },

@@ -9,7 +9,7 @@ import {
   wouldBeStaySpanDays,
 } from "#db/listings/daily-switch.ts";
 import { sql } from "#db/sql.ts";
-import { TransactionValidationError } from "#db/transaction.ts";
+import { TransactionConflictError } from "#db/transaction-error.ts";
 import { t } from "#i18n";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
 import { expectListingActivityLogContains } from "#test-utils/assertions/requests.ts";
@@ -64,7 +64,7 @@ const expectMoveRefused = async (
       await moveUndatedBookingsToDayTx(tx, listing.id, listing.name, date, 1);
       return null;
     } catch (error) {
-      if (error instanceof TransactionValidationError) return error.message;
+      if (error instanceof TransactionConflictError) return error.message;
       throw error;
     }
   });

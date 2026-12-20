@@ -54,6 +54,19 @@ Feature: Somebody sets a new site up
       And the site is still not set up
       And the site can still be set up afterwards
 
+  @rule:access.setup-needs-a-recent-form
+  Rule: An old setup form cannot make an owner
+    If the form expires before somebody sends it, the site asks them to try
+    again. Nobody owns the site until a new form succeeds.
+
+    @case:setup.expired-form
+    Scenario: Somebody leaves the setup page open for two hours
+      Given nobody has set the site up
+      When somebody sends the setup form two hours after they open it
+      Then the site asks them to try setup again
+      And the site is still not set up
+      And the site can still be set up afterwards
+
   @rule:access.a-site-is-only-set-up-once
   Rule: A site is only set up once
     Once it has an owner there is nothing left to set up, so the setup page

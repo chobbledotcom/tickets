@@ -134,8 +134,8 @@ describeWithEnv(
             name: "Child Buyer",
           });
 
-        expect((await createWithParent(0)).status).toBe(400);
-        expect((await createWithParent(discoB.id)).status).toBe(400);
+        expect((await createWithParent(0)).status).toBe(422);
+        expect((await createWithParent(discoB.id)).status).toBe(422);
         const inferred = createdId(
           await api.post(CREATE, {
             answers: [answer],
@@ -174,7 +174,7 @@ describeWithEnv(
             [publicField]: "Packaged note",
           })
         ).status,
-      ).toBe(302);
+      ).toBe(303);
       const [id = 0] = await attendeeIds(api, child);
       expect(id).toBeGreaterThan(0);
 
@@ -197,7 +197,7 @@ describeWithEnv(
         {},
         `${attendee}/merge`,
       );
-      expect(merged.status).toBe(302);
+      expect(merged.status).toBe(303);
 
       const saved = v.parse(
         QUESTION_BOOKINGS,
@@ -221,7 +221,7 @@ describeWithEnv(
       });
       const update = (answers: Record<string, unknown>[]) =>
         api.put(`${CREATE}/${id}`, { answers });
-      expect((await update([standalone])).status).toBe(400);
+      expect((await update([standalone])).status).toBe(422);
       const patched = await update([
         {
           freeText: "Package API note",
@@ -249,7 +249,7 @@ describeWithEnv(
         { [packagedField]: "Package Edit note" },
         attendee,
       );
-      expect(edited.status).toBe(302);
+      expect(edited.status).toBe(303);
 
       const exported = await owner.get(`/admin/listing/${child.id}/export`);
       expect(exported.status).toBe(200);
@@ -269,7 +269,7 @@ describeWithEnv(
       expect(
         (await owner.submit(resend, { confirmIdentifier: contact.name }))
           .status,
-      ).toBe(302);
+      ).toBe(303);
       const mailed = fetched.calls
         .map(
           ({ args }) =>
@@ -303,7 +303,7 @@ describeWithEnv(
             answers: [freeTextAnswer(line, listing.id, "Ambiguous")],
           })
         ).status,
-      ).toBe(400);
+      ).toBe(422);
       const stored = v.parse(
         QUESTION_BOOKINGS,
         (await api.get(`/api/admin/questions/${line}/bookings`)).body,
@@ -328,7 +328,7 @@ describeWithEnv(
         { [fieldOn(second)]: "Edited day 2" },
         `/admin/attendees/${id}`,
       );
-      expect(saved.status).toBe(302);
+      expect(saved.status).toBe(303);
       expect(await textareaValue(owner, id, fieldOn(first))).toBe("Day 1");
       expect(await textareaValue(owner, id, fieldOn(second))).toBe(
         "Edited day 2",
@@ -338,7 +338,7 @@ describeWithEnv(
         { [fieldOn(first)]: "" },
         `/admin/attendees/${id}`,
       );
-      expect(cleared.status).toBe(302);
+      expect(cleared.status).toBe(303);
       expect(await textareaValue(owner, id, fieldOn(first))).toBe("");
       const history = textOf((await owner.get(`/admin/attendees/${id}`)).html);
       expect(history).toContain(
@@ -372,7 +372,7 @@ describeWithEnv(
         expect(
           (await api.put(`${CREATE}/${id}`, { answers, name: "Not saved" }))
             .status,
-        ).toBe(400);
+        ).toBe(422);
       }
       expect(
         (
@@ -382,7 +382,7 @@ describeWithEnv(
             name: "Not saved",
           })
         ).status,
-      ).toBe(400);
+      ).toBe(422);
       expect(
         await textareaValue(owner, id, `${fieldFor(line, discoA)}_at`),
       ).toBe("Kept text");
@@ -407,7 +407,7 @@ describeWithEnv(
       const assignment = `/admin/questions/${question}`;
       const assign = (listingIds: string | null) =>
         owner.submit(assignment, { listingIds }, `${assignment}/listings`);
-      expect((await assign(null)).status).toBe(302);
+      expect((await assign(null)).status).toBe(303);
       const field = `${fieldFor(question, discoA)}_at`;
       expect((await owner.get(edit(id))).html).not.toContain(`name="${field}"`);
       expect((await api.put(`${CREATE}/${id}`, { answers: [] })).status).toBe(
@@ -421,8 +421,8 @@ describeWithEnv(
             `/admin/attendees/${id}`,
           )
         ).status,
-      ).toBe(302);
-      expect((await assign(String(discoA.id))).status).toBe(302);
+      ).toBe(303);
+      expect((await assign(String(discoA.id))).status).toBe(303);
       expect(await textareaValue(owner, id, field)).toBe("Keep this answer");
     });
 
@@ -443,7 +443,7 @@ describeWithEnv(
         }),
       );
       const booking = `${CREATE}/${id}`;
-      expect((await api.put(booking, { answers: [ticket] })).status).toBe(400);
+      expect((await api.put(booking, { answers: [ticket] })).status).toBe(422);
       const raised = [{ listingId: discoA.id, quantity: 2 }];
       expect(
         (await api.put(booking, { answers: [ticket], lines: raised })).status,
@@ -463,11 +463,11 @@ describeWithEnv(
       expect(await textareaValue(owner, id, secondField)).toBe("Second ticket");
       expect(
         (await save({ [firstField]: "First ticket", qty0: "1" })).status,
-      ).toBe(302);
+      ).toBe(303);
       expect((await owner.get(edit(id))).html).not.toContain(
         `name="${secondField}"`,
       );
-      expect((await save({ qty0: "2" })).status).toBe(302);
+      expect((await save({ qty0: "2" })).status).toBe(303);
       expect(await textareaValue(owner, id, firstField)).toBe("First ticket");
       expect(await textareaValue(owner, id, secondField)).toBe("Second ticket");
     });

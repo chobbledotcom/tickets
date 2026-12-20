@@ -6,11 +6,16 @@ import {
   setBookingPlaces,
   setListingBookingPlaces,
 } from "#test/specs/support/booking-warnings.ts";
+import { scenarioBrowser } from "#test/specs/support/browser.ts";
 import {
   answersOnTheBookingPage,
   askedQuestion,
   ownerLastTold,
 } from "#test/specs/support/buyer-questions.ts";
+import {
+  expectInlineError,
+  expectPostRedirect,
+} from "#test/specs/support/flash.ts";
 import { step, type TicketsWorld } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { Then, When } from "#test-utils/cucumber.ts";
@@ -105,23 +110,26 @@ Then(
   ),
 );
 
-for (const [phrase, expected] of [
-  [
-    "the organiser is told the attendee name does not match",
-    "Customer name does not match.",
-  ],
-  [
-    "the organiser is told the hidden answers were deleted",
-    "Deleted the answers for items that are no longer in the order.",
-  ],
-] as const) {
-  Then(
-    phrase,
-    step((world) => {
-      assertStringIncludes(ownerLastTold(world), expected);
-    }),
-  );
-}
+Then(
+  "the organiser is told the attendee name does not match",
+  step((world) => {
+    expectInlineError(
+      scenarioBrowser(world),
+      "Customer name does not match. Please type the exact customer name to confirm.",
+    );
+  }),
+);
+
+Then(
+  "the organiser is told the hidden answers were deleted",
+  step((world) => {
+    expectPostRedirect(scenarioBrowser(world), /^\/admin\/attendees\/\d+/);
+    assertStringIncludes(
+      ownerLastTold(world),
+      "Deleted the answers for items that are no longer in the order.",
+    );
+  }),
+);
 
 Then(
   "the attendees list shows a warning summary naming {string}",

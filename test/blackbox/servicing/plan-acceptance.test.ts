@@ -13,7 +13,11 @@ import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import type { Page } from "#test/blackbox/driver.ts";
 import { listRows } from "#test/blackbox/record-pages.ts";
 import { addBooking, addListing, openShop } from "#test/blackbox/seed.ts";
-import { followed, idFromRedirect } from "#test/blackbox/settings.ts";
+import {
+  followed,
+  idFromRedirect,
+  refusedPage,
+} from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withSetting } from "#test-utils/settings.ts";
@@ -439,11 +443,11 @@ describeWithEnv("servicing plan acceptance", { db: true }, () => {
       expect(repeatReverse.html).toContain("Service event cost reversed.");
 
       // Editing a reversed cost is refused rather than reviving it.
-      const editReversed = await followed(
-        app,
+      const editReversed = refusedPage(
         await app.submitPage(wrongCharge, `${path}/cost/${stageCostId}`, {
           amount: "30.00",
         }),
+        409,
       );
       expect(editReversed.html).toContain(
         "This cost was reversed. Record a new cost instead.",

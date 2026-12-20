@@ -2,7 +2,7 @@ import { handleRequest } from "#routes";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { awaitTestRequest, testPageHtml } from "#test-utils/app-request.ts";
-import { expectErrorFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { mockFormRequest, mockTicketFormRequest } from "#test-utils/request.ts";
 
 const inputTags = (html: string): string[] =>
@@ -118,10 +118,9 @@ export const submitTicketForm = async (
 export const expectMissingCsrfRejected = async (
   path: string,
   data: Record<string, string>,
-): Promise<Response> => {
+): Promise<string> => {
   const response = await awaitTestRequest(path, { data });
-  expectErrorFlash(response, "Invalid or expired form");
-  return response;
+  return expectFormError(response, "Invalid or expired form", 403);
 };
 
 export const submitMultiTicketForm = async (
@@ -214,18 +213,16 @@ export const bookTwoListingsAsTestUser = (
     name: "Test User",
   });
 
-/** Books one of each of two listings and asserts the booking was turned away
- *  with a 302 redirect and a flash error containing `flashSubstring` — the
- *  shared "attempted booking, got rejected" assertion behind many capacity /
- *  payment-provider / CSRF edge-case tests. */
+/** Check the refusal for a cart with one ticket for each listing. */
 export const expectBookOneEachRejected = async (
   slug: string,
   listing1Id: number,
   listing2Id: number,
-  flashSubstring: string,
+  message: string,
+  status = 422,
 ): Promise<void> => {
   const response = await bookOneEachViaTicketForm(slug, listing1Id, listing2Id);
-  expectErrorFlash(response, flashSubstring);
+  await expectFormError(response, message, status);
 };
 
 const extractQuantityListingId = (html: string): string | null => {

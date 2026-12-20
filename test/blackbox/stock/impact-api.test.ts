@@ -154,14 +154,14 @@ describeWithEnv("stock changes after a booking", { db: true }, () => {
       const first = { ...create, quantity_required: 2 };
       const bad = { confirm_impact: 1 };
       const invalid = await api.post(collection, { ...first, ...bad });
-      expect(invalid.status).toBe(400);
+      expect(invalid.status).toBe(422);
       const add = await review(0, 2, () => api.post(collection, first));
       expect(await api.post(collection, { ...first, ...add })).toEqual({
         body: { [noun]: saved(2) },
         status: 201,
       });
       const quantity = { quantity_required: 4 };
-      expect((await api.put(member, { ...quantity, ...bad })).status).toBe(400);
+      expect((await api.put(member, { ...quantity, ...bad })).status).toBe(422);
       const edit = await review(
         2,
         4,
@@ -175,13 +175,13 @@ describeWithEnv("stock changes after a booking", { db: true }, () => {
       const name = { confirm_identifier: spec.identifier };
       expectApiError(
         await api.del(member, { ...name, ...bad }),
-        400,
+        422,
         "confirm_impact must be text",
       );
       const remove = await review(4, 0, () => api.del(member, name));
       for (const confirm_identifier of [undefined, "Another name"]) {
         const denied = await api.del(member, { ...remove, confirm_identifier });
-        expect(denied.status).toBe(400);
+        expect(denied.status).toBe(422);
       }
       expect(await read()).toMatchObject({ [rows]: [saved(4)] });
       expect(await api.del(member, { ...name, ...remove })).toEqual({

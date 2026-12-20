@@ -156,7 +156,7 @@ describeWithEnv(
         );
         await expectHtmlResponse(
           response,
-          400,
+          422,
           "Choose at least one total to recalculate",
         );
       });

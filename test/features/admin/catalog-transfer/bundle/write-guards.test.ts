@@ -4,6 +4,7 @@ import { countRows, execute, withTransaction } from "#db/client.ts";
 import { sql, sqlLiteral, sqlName } from "#db/sql.ts";
 import { requireRowsTx } from "#routes/admin/catalog-transfer/bundle.ts";
 import { expectActivityLogged } from "#test-utils/activity-log.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { assertJson } from "#test-utils/assertions.ts";
 import { importUpload } from "#test-utils/catalog-import.ts";
@@ -88,11 +89,11 @@ describeWithEnv("bundle write guards", { db: true }, () => {
         ...relation(name),
         version: 1,
       });
-      await expectFlashRedirect(
-        "/admin/catalog/import",
+      await expectFormError(
+        response,
         `A ${kind} used by this import no longer exists. Please import again.`,
-        false,
-      )(response);
+        409,
+      );
       expect(await rowCounts()).toEqual(before);
       const exported = await assertJson(
         adminGet(`/admin/${path}/${row.id}/export.json`),
@@ -170,11 +171,11 @@ describeWithEnv("bundle write guards", { db: true }, () => {
       ],
       version: 1,
     });
-    await expectFlashRedirect(
-      "/admin/catalog/import",
+    await expectFormError(
+      response,
       'No records were created. Please fix these problems and upload the file again: "Bundle Clash": A listing or group named "Bundle Clash" already exists — rename or remove it before importing.; "Orphan": No listing named "Missing parent" exists — it must already exist to import this reference.',
-      false,
-    )(response);
+      409,
+    );
     const { listings } = await assertJson<{ listings: ImportedRow[] }>(
       adminGet("/api/admin/listings"),
       200,

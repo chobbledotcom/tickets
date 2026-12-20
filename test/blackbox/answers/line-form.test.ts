@@ -273,7 +273,7 @@ describeWithEnv(
         );
 
         expect([quote.status, textOf(quote.html).trim()]).toEqual([
-          200,
+          422,
           `Please answer: ${named}`,
         ]);
       });

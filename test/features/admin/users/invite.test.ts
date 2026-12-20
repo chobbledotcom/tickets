@@ -16,7 +16,10 @@ import { sql } from "#db/sql.ts";
 import { getUserByUsername } from "#db/users.ts";
 import { t } from "#i18n";
 import { activityMessages } from "#test-utils/activity-log.ts";
-import { parseFlashCookie } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFormError,
+  parseFlashCookie,
+} from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -47,11 +50,7 @@ describeWithEnv("inviting a user", { db: true }, () => {
   it("leaves the username free for a valid invite after an invalid role", async () => {
     const username = "newmanager";
     const refused = await invite(username, "superadmin");
-    await expectFlashRedirect(
-      NEW_PATH,
-      t("error.invalid_role"),
-      false,
-    )(refused.response);
+    await expectFormError(refused.response, t("error.invalid_role"));
 
     const { response } = await invite(username);
 
@@ -64,7 +63,7 @@ describeWithEnv("inviting a user", { db: true }, () => {
   it("says the invite went and writes it to the log", async () => {
     const { response } = await invite("loggedinvite", "manager");
 
-    expect(response.status).toBe(302);
+    expect(response.status).toBe(303);
     assertArrayIncludes(await activityMessages(), [
       "User 'loggedinvite' invited as manager",
     ]);
@@ -108,11 +107,7 @@ describeWithEnv("an invite that cannot be made", { db: true }, () => {
 
     const { response } = await invite("taken");
 
-    await expectFlashRedirect(
-      NEW_PATH,
-      t("error.username_taken"),
-      false,
-    )(response);
+    await expectFormError(response, t("error.username_taken"), 409);
   });
 });
 
@@ -149,11 +144,10 @@ describeWithEnv("removing a user", { db: true }, () => {
       confirmIdentifier: "not exactly",
     });
 
-    await expectFlashRedirect(
-      `${LIST_PATH}/${id}/delete`,
+    await expectFormError(
+      response,
       "Username does not match. Please type the exact username to confirm deletion.",
-      false,
-    )(response);
+    );
     expect(await getUserByUsername("exactly")).not.toBe(null);
   });
 
@@ -165,8 +159,7 @@ describeWithEnv("removing a user", { db: true }, () => {
       { confirmIdentifier: TEST_ADMIN_USERNAME },
     );
 
-    expect(response.status).toBe(400);
-    assertStringIncludes(await response.text(), t("error.cannot_delete_self"));
+    await expectFormError(response, t("error.cannot_delete_self"), 409);
   });
 
   it("answers 404 for a user that is not there", async () => {
@@ -203,11 +196,7 @@ describeWithEnv(
         ),
       );
 
-      await expectFlashRedirect(
-        NEW_PATH,
-        t("error.session_lacks_key"),
-        false,
-      )(response);
+      await expectFormError(response, t("error.session_lacks_key"), 403);
       expect(await getUserByUsername("keyless")).toBe(null);
     });
   },
@@ -297,9 +286,7 @@ describeWithEnv("a users page shown with an error", { db: true }, () => {
 
     const { response } = await adminFormPost(`${LIST_PATH}/${id}/agents`, {});
 
-    expect(response.status).toBe(400);
-    const html = await response.text();
-    assertStringIncludes(html, t("error.not_agent_user"));
+    const html = await expectFormError(response, t("error.not_agent_user"));
     assert(!html.includes("/join/"));
     assert(!html.includes("<code>"));
   });

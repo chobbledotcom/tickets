@@ -127,39 +127,28 @@ export const ALL_SETTINGS_KEYS: readonly string[] = [
   CONFIG_KEYS.SETUP_COMPLETE,
 ];
 
-/**
- * Resolve one config key from `values` into the snapshot. Encrypted keys are
- * decrypted (hence async). Plaintext and special keys are synchronous. Keys
- * with no snapshot field (for example SETUP_COMPLETE) are no-ops — they live
- * in the raw cache only.
- */
-export const applyKey = async (
-  key: string,
-  values: Map<string, string>,
-): Promise<void> => {
-  const applier = SNAPSHOT_APPLIERS[key];
-  if (applier) return applier(values.get(key));
-  if (ENCRYPTED_KEY_SET.has(key)) {
-    const v = values.get(key);
-    // Raw settings row for a key the registry declares encrypted — the
-    // read-boundary assertion, mirroring col.encrypted's read transform.
-    setSnapshotField(
-      key as StringSettingKey,
-      v ? await decrypt(v as EnvKeyEncrypted) : "",
-    );
-    return;
-  }
-  if (PLAINTEXT_KEY_SET.has(key)) {
-    setSnapshotField(key as StringSettingKey, values.get(key) ?? "");
-  }
-};
+const readSetting = async (key: string, raw: string | undefined) =>
+  ENCRYPTED_KEY_SET.has(key) && raw
+    ? await decrypt(raw as EnvKeyEncrypted)
+    : raw;
 
-/** Resolve a batch of keys into the snapshot, decrypting in parallel. */
+/** Publish the entire group after decryption so a send cannot see a new
+ * provider with a previous key. */
 export const applyKeys = async (
   keys: readonly string[],
   values: Map<string, string>,
 ): Promise<void> => {
-  await Promise.all(keys.map((key) => applyKey(key, values)));
+  const resolved = await Promise.all(
+    keys.map((key) => readSetting(key, values.get(key))),
+  );
+  for (const [index, key] of keys.entries()) {
+    const value = resolved[index];
+    const applier = SNAPSHOT_APPLIERS[key];
+    if (applier) applier(value);
+    else if (ENCRYPTED_KEY_SET.has(key) || PLAINTEXT_KEY_SET.has(key)) {
+      setSnapshotField(key as StringSettingKey, value ?? "");
+    }
+  }
 };
 
 export type { SettingsData };

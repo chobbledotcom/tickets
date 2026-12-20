@@ -88,51 +88,24 @@ describe("sms gateway send", () => {
       seenRedirect = init?.redirect;
     });
 
-    const { providerId } = await sendEncryptedMessage(
+    const sent = await sendEncryptedMessage(
       config,
       await buildMessagePayload("+1", "hi", PASS),
       fetchImpl,
     );
 
-    expect(providerId).toBe("msg-1");
+    expect(sent).toEqual({ ok: true, value: { id: "msg-1" } });
     expect(seenUrl).toBe(`${DEFAULT_SMS_BASE_URL}/3rdparty/v1/messages`);
     expect(seenAuth).toBe(`Basic ${btoa("user:pw")}`);
     expect(seenRedirect).toBe("manual");
   });
 
-  it("follows a same-origin redirect with each hop validated manually", async () => {
-    const { calls, fetchImpl } = recordingFetch((c) =>
-      c.length === 1
-        ? result({
-            headers: new Headers({ location: "/3rdparty/v1/final" }),
-            ok: false,
-            status: 307,
-            text: "",
-          })
-        : result(),
-    );
-
-    const { providerId } = await sendEncryptedMessage(
-      config,
-      await buildMessagePayload("+1", "hi", PASS),
-      fetchImpl,
-    );
-
-    expect(providerId).toBe("msg-1");
-    expect(calls.map(([url]) => url)).toEqual([
-      `${DEFAULT_SMS_BASE_URL}/3rdparty/v1/messages`,
-      `${DEFAULT_SMS_BASE_URL}/3rdparty/v1/final`,
-    ]);
-    expect(calls.every(([, init]) => init?.redirect === "manual")).toBe(true);
-    expect(calls[1]?.[1]).toEqual(calls[0]?.[1]);
-  });
-
-  const refusedRedirects = {
-    "an unsafe target": "https://127.0.0.1/final",
-    "another host": "https://sms.example.com/final",
-  };
-  for (const [label, location] of Object.entries(refusedRedirects)) {
-    it(`sends nothing when a redirect points to ${label}`, async () => {
+  for (const location of [
+    "/3rdparty/v1/final",
+    "https://127.0.0.1/final",
+    "https://sms.example.com/final",
+  ]) {
+    it(`does not replay a send on redirect to ${location}`, async () => {
       const { calls, fetchImpl } = recordingFetch(() =>
         result({
           headers: new Headers({ location }),
@@ -141,14 +114,13 @@ describe("sms gateway send", () => {
           text: "",
         }),
       );
-
-      await expect(
-        sendEncryptedMessage(
-          config,
-          await buildMessagePayload("+1", "hi", PASS),
-          fetchImpl,
-        ),
-      ).rejects.toThrow("Unsafe redirect URL");
+      const sent = await sendEncryptedMessage(
+        config,
+        await buildMessagePayload("+1", "hi", PASS),
+        fetchImpl,
+      );
+      expect(sent).toEqual({ error: "unknown", ok: false });
+      expect(calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
       expect(calls.map(([url]) => url)).toEqual([
         `${DEFAULT_SMS_BASE_URL}/3rdparty/v1/messages`,
       ]);
@@ -173,40 +145,27 @@ describe("sms gateway send", () => {
     expect(JSON.parse(body!).isEncrypted).toBe(true);
   });
 
-  it("throws on a non-2xx response", async () => {
-    const fetchImpl = fakeFetch(
-      result({ ok: false, status: 401, text: "unauthorized" }),
-    );
-    await expect(
-      sendEncryptedMessage(
+  for (const [status, text, error] of [
+    [401, "gateway-secret", "refused"],
+    [400, "gateway-secret", "refused"],
+    [408, "gateway-secret", "timeout"],
+    [504, "gateway-secret", "timeout"],
+    [500, "gateway-secret", "unknown"],
+    [200, "<html>gateway-secret", "unknown"],
+    [200, "{}", "unknown"],
+    [200, '{"id":" "}', "unknown"],
+    [200, '{"id":" msg-1 "}', "unknown"],
+    [200, '{"id":123}', "unknown"],
+  ] as const) {
+    it(`classifies ${status} ${text} without the response body`, async () => {
+      const sent = await sendEncryptedMessage(
         config,
         await buildMessagePayload("+1", "x", PASS),
-        fetchImpl,
-      ),
-    ).rejects.toThrow("returned 401");
-  });
-
-  it("throws on a non-JSON response", async () => {
-    const fetchImpl = fakeFetch(result({ text: "<html>" }));
-    await expect(
-      sendEncryptedMessage(
-        config,
-        await buildMessagePayload("+1", "x", PASS),
-        fetchImpl,
-      ),
-    ).rejects.toThrow("non-JSON");
-  });
-
-  it("throws when the response has no message id", async () => {
-    const fetchImpl = fakeFetch(result({ text: "{}" }));
-    await expect(
-      sendEncryptedMessage(
-        config,
-        await buildMessagePayload("+1", "x", PASS),
-        fetchImpl,
-      ),
-    ).rejects.toThrow("missing message id");
-  });
+        fakeFetch(result({ ok: status === 200, status, text })),
+      );
+      expect(sent).toEqual({ error, ok: false });
+    });
+  }
 
   it("refuses an unsafe stored base URL before fetching", async () => {
     let called = false;

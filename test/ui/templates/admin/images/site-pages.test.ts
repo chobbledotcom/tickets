@@ -4,13 +4,13 @@ import { describe, it } from "@std/testing/bdd";
 import { appendImageToItem, getImageUsesForImage } from "#db/images.ts";
 import { records } from "#db/record-table.ts";
 import { handleRequest } from "#routes";
-import { signCsrfToken } from "#shared/csrf.ts";
 import {
   formRequest,
   imageNamesForItem,
   makeImage,
   postImageUpload,
 } from "#test-utils/admin-images.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -147,7 +147,7 @@ describeWithEnv(
           formRequest(
             `/admin/images/${image.id}/edit`,
             [
-              ["csrfToken", await signCsrfToken()],
+              ["csrfToken", await testCsrfToken()],
               ["name", "Site image"],
               ["altText", ""],
               ["imageItems", `page:${page.id}`],
@@ -189,19 +189,14 @@ describeWithEnv(
           formRequest(
             `/admin/images/${image.id}/edit`,
             [
-              ["csrfToken", await signCsrfToken()],
+              ["csrfToken", await testCsrfToken(managerCookie)],
               ["name", "Renamed by manager"],
               ["imageItems", "page:9999"],
             ],
             managerCookie,
           ),
         );
-        await expectFlashRedirect(
-          `/admin/images/${image.id}/edit`,
-          GATED,
-          false,
-          managerCookie,
-        )(saveResponse);
+        await expectFormError(saveResponse, GATED, 403);
         // Metadata unchanged and the page use survives.
         expect((await records.images.find(image.id))?.name).toBe(
           "Guarded image",

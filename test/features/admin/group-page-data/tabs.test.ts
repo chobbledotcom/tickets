@@ -6,9 +6,9 @@ import { listingGroups } from "#db/groups/table.ts";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import { handleRequest } from "#routes";
-import { signCsrfToken } from "#shared/csrf.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll, expectStatus } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -116,7 +116,7 @@ describeWithEnv(
           slug: "add-allow",
         });
         const cookie = await createTestManagerSession("mgr-add-listings");
-        const csrfToken = await signCsrfToken();
+        const csrfToken = await testCsrfToken(cookie);
         const response = await handleRequest(
           mockFormRequest(
             `/admin/groups/${group.id}/add-listings`,
@@ -126,7 +126,7 @@ describeWithEnv(
             cookie,
           ),
         );
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
       });
 
       it("assigns ungrouped listings to group", async () => {
@@ -152,7 +152,7 @@ describeWithEnv(
             cookie,
           ),
         );
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
         await expectFlashRedirect(
           `/admin/groups/${group.id}`,
           "Listings added to group",
@@ -189,15 +189,15 @@ describeWithEnv(
           }),
         );
 
-        await expectFlashRedirect(
-          `/admin/groups/${group.id}`,
+        await expectFormError(
+          response,
           t("error.selected_listing_deleted"),
-          false,
-        )(response);
+          409,
+        );
         expect(await listingGroups.getIds(listing.id)).toEqual([]);
       });
 
-      it("redirects to the group list when the group vanishes before the write", async () => {
+      it("shows the group list when the group vanishes before the write", async () => {
         const group = await createTestGroup({
           name: "Vanishing group",
           slug: "vanishing-group",
@@ -217,11 +217,7 @@ describeWithEnv(
           restore();
         }
 
-        await expectFlashRedirect(
-          "/admin/groups",
-          t("error.selected_group_deleted"),
-          false,
-        )(response);
+        await expectFormError(response, t("error.selected_group_deleted"), 404);
         expect(await listingGroups.getIds(listing.id)).toEqual([]);
       });
 
@@ -241,7 +237,7 @@ describeWithEnv(
             cookie,
           ),
         );
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
         await expectFlashRedirect(
           `/admin/groups/${group.id}`,
           "Listings added to group",
@@ -275,11 +271,11 @@ describeWithEnv(
             cookie,
           ),
         );
-        await expectFlashRedirect(
-          `/admin/groups/${group.id}`,
+        await expectFormError(
+          response,
           t("error.group_listing_type_mismatch", { type: "standard" }),
-          false,
-        )(response);
+          409,
+        );
 
         // Verify listing was NOT assigned
         expect(await listingGroups.getIds(dailyListing.id)).toEqual([]);

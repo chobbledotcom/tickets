@@ -30,11 +30,7 @@ import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { withAuth } from "#routes/auth.ts";
 import { applyFlash } from "#routes/csrf.ts";
 import { createIdEntityHandler, orNotFound } from "#routes/entity.ts";
-import {
-  adminRedirect,
-  errorRedirect,
-  htmlResponse,
-} from "#routes/response.ts";
+import { adminRedirect, htmlResponse } from "#routes/response.ts";
 import {
   authPageAt,
   formGuardAt,
@@ -43,7 +39,6 @@ import {
 } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
-import { adminPath } from "#shared/admin-surface.ts";
 import { getActiveEmailConfig } from "#shared/email.ts";
 import { sendEmailOk } from "#shared/email-ok.ts";
 import type { FormParams } from "#shared/form-data.ts";
@@ -135,42 +130,39 @@ type InvoiceDraft = {
   summary: OrderSummary;
 };
 
-/** Read the create form and load what an invoice needs, or the redirect that
- *  explains why the site refused it. */
+const refuseDraft = (message: string, status: number): Response =>
+  adminRedirect("invoiceNew", {}, message, false, { status });
+
+/** Load the draft only when the order can take a new invoice. */
 const loadInvoiceDraft = async (
   form: FormParams,
 ): Promise<Response | InvoiceDraft> => {
-  const newInvoicePath = adminPath("invoiceNew", {});
   const checked = getInvoiceForm().validate(form);
-  if (!checked.valid) return errorRedirect(newInvoicePath, checked.error);
+  if (!checked.valid) return refuseDraft(checked.error, 422);
   const { attendeeId, number } = checked.values;
   const raw = await getAttendeeRaw(attendeeId);
   if (!raw || raw.kind !== ATTENDEE_KIND) {
-    return errorRedirect(newInvoicePath, t("invoices.error.attendee_missing"));
+    return refuseDraft(t("invoices.error.attendee_missing"), 404);
   }
-  const attendee = await decryptAttendeeFields(
-    raw,
-    await requireRequestPrivateKey(),
-  );
   const state = requireValue(
     await getAttendeeBalanceState(attendeeId),
     "An invoice attendee has no balance state",
   );
   if (state.remainingBalance <= 0) {
-    return errorRedirect(newInvoicePath, t("invoices.error.nothing_due"));
+    return refuseDraft(t("invoices.error.nothing_due"), 409);
   }
   if ((await getOpenInvoice(attendeeId)) !== null) {
-    return errorRedirect(
-      newInvoicePath,
-      t("invoices.error.open_invoice_exists"),
-    );
+    return refuseDraft(t("invoices.error.open_invoice_exists"), 409);
   }
   if ((await records.invoices.find(number)) !== null) {
-    return errorRedirect(newInvoicePath, t("invoices.error.number_taken"));
+    return refuseDraft(t("invoices.error.number_taken"), 409);
   }
   return {
     amountDue: state.remainingBalance,
-    attendee,
+    attendee: await decryptAttendeeFields(
+      raw,
+      await requireRequestPrivateKey(),
+    ),
     attendeeId,
     number,
     summary: await getAttendeeOrderSummary(attendeeId),
@@ -191,10 +183,8 @@ const draftBodyData = async (draft: InvoiceDraft): Promise<InvoiceBodyData> =>
     },
   });
 
-/** Run one step of the create flow with the booking's draft and the invoice
- *  text the form carries. Answer with the redirect that refused either. A form
- *  with no text field uses `missingText`. A blank field asks for the built-in
- *  text, because a create of blank text stores that text. */
+/** A form with no text field uses `missingText`. A blank field asks for
+ * the built-in text. */
 const withInvoiceForm = async (
   form: FormParams,
   missingText: string,
@@ -204,10 +194,7 @@ const withInvoiceForm = async (
   // The invoice text renders as Markdown, so its indentation stays.
   const submitted = markdownSource(form.get("body") ?? "");
   if (submitted.length > MAX_TEXTAREA_LENGTH) {
-    return errorRedirect(
-      adminPath("invoiceNew", {}),
-      t("invoices.error.body_too_long"),
-    );
+    return refuseDraft(t("invoices.error.body_too_long"), 413);
   }
   const template = hasText
     ? submitted === ""
@@ -327,9 +314,12 @@ const invoiceCommand = (pattern: AdminDestinationId) =>
 const handleInvoiceCancelPost: TypedRouteHandler<"POST /admin/invoices/:id/cancel"> =
   invoiceCommand("invoiceCancel")(async (invoice) => {
     if (!(await cancelInvoice(invoice.id))) {
-      return errorRedirect(
-        adminPath("invoice", { id: invoice.id }),
+      return adminRedirect(
+        "invoice",
+        { id: invoice.id },
         t("invoices.error.not_open"),
+        false,
+        { status: 409 },
       );
     }
     return adminRedirect(

@@ -9,7 +9,7 @@ import { listingChildren } from "#db/listing-parents.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { t } from "#i18n";
 import { sitePlanMemberError } from "#shared/package-membership.ts";
-import { expectErrorFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -31,7 +31,7 @@ const expectEditRefusesPlan = async (
     initialSiteMonths: 1,
     ...fields,
   });
-  await expectHtmlResponse(response, 400, message);
+  await expectHtmlResponse(response, 422, message);
 };
 
 describeWithEnv(
@@ -52,7 +52,7 @@ describeWithEnv(
 
       await expectHtmlResponse(
         response,
-        400,
+        422,
         sitePlanMemberError("Create Form Plan"),
       );
       // The refused create left no listing row behind.
@@ -89,7 +89,7 @@ describeWithEnv(
 
       const response = await postListingEdit(plan.id, { groupIds: [] });
 
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       expect(await listingGroups.getIds(plan.id)).toEqual([]);
     });
 
@@ -117,7 +117,7 @@ describeWithEnv(
 
       const response = await postChildren(plan.id, [child.id]);
 
-      expectErrorFlash(
+      await expectFormError(
         response,
         t("listings_table.children_err_parent_site_plan", {
           name: "Childless Plan",

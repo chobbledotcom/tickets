@@ -1,4 +1,4 @@
-import { assert, assertExists, assertStringIncludes } from "@std/assert";
+import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { KIND } from "#accounting/kinds.ts";
 import { MANUAL_ATTENDEE_PAYMENT } from "#accounting/manual-entries.ts";
@@ -102,14 +102,6 @@ export const seededAttendee = async (): Promise<{
     "ada@example.com",
   );
   return { attendeeId: attendee.id, listingId: listing.id };
-};
-
-export const redirectTargetWithoutFlash = (response: Response): string => {
-  const location = response.headers.get("location");
-  assertExists(location);
-  const url = new URL(location, "http://localhost");
-  url.searchParams.delete("flash");
-  return `${url.pathname}${url.search}${url.hash}`;
 };
 
 export const postAttendeePayment = async (

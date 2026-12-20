@@ -46,7 +46,7 @@ describeWithEnv("listing answers in the attendee table", { db: true }, () => {
       `/admin/attendees/${id}`,
     );
 
-    expect(edited.status).toBe(302);
+    expect(edited.status).toBe(303);
     expect(await listingPage()).toContain("Ava Lee (changed)");
   });
 

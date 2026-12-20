@@ -23,7 +23,7 @@ const uploadImage = async (): Promise<void> => {
     await testCsrfToken(),
     "Hero",
   );
-  expect(response.status).toBe(302);
+  expect(response.status).toBe(303);
 };
 
 const openImage = async (page: Page): Promise<Locator> => {

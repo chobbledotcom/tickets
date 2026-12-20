@@ -19,7 +19,7 @@ describeWithEnv(
       await enablePublicApi();
       const { child } = await makeParent();
       const res = await apiBook(child.slug);
-      expect(res.status).toBe(400);
+      expect(res.status).toBe(422);
     });
 
     it("the JSON API books a free parent with its sole child auto-filled", async () => {
@@ -70,7 +70,7 @@ describeWithEnv(
 
     // Table-driven: the JSON-API rejection cluster. Each row enables the public
     // API, builds a parent, POSTs a body to `apiBook(parent.slug, …)`, and
-    // expects a 400. `body` may reference the created child; the two extra
+    // expects a 422. `body` may reference the created child; the two extra
     // assertions some rows carry are optional per-row fields.
     const API_REJECTION_CASES: {
       name: string;
@@ -130,7 +130,7 @@ describeWithEnv(
         await enablePublicApi();
         const { parent, child } = await makeParent(c.makeParentArgs);
         const res = await apiBook(parent.slug, await c.body(child));
-        expect(res.status).toBe(400);
+        expect(res.status).toBe(422);
         if (c.expectErrorContains !== undefined) {
           const body = (await res.json()) as { error: string };
           assertStringIncludes(body.error, c.expectErrorContains);
@@ -172,7 +172,7 @@ describeWithEnv(
         parent: { daily: true },
       });
       const res = await bookParentChild(parent, child);
-      expect(res.status).toBe(400);
+      expect(res.status).toBe(422);
     });
 
     it("the JSON API validates merged parent+child contact fields", async () => {
@@ -184,7 +184,7 @@ describeWithEnv(
         parent: { fields: "" },
       });
       const res = await bookParentChild(parent, child);
-      expect(res.status).toBe(400);
+      expect(res.status).toBe(422);
     });
 
     it("the JSON API returns 409 when a child sells out before creation", async () => {

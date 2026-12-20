@@ -5,6 +5,7 @@ import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import { configurableTableLayouts } from "#shared/tables/configurable.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost } from "#test-utils/session.ts";
@@ -40,11 +41,7 @@ describeWithEnv("server (admin settings: column order)", { db: true }, () => {
         "/admin/settings/listing-column-order",
         { columnOrder: "{{invalid}}" },
       );
-      await expectFlashRedirect(
-        formUrl,
-        invalidMessage("listing"),
-        false,
-      )(response);
+      await expectFormError(response, invalidMessage("listing"));
     });
 
     it("clears to default when empty", async () => {
@@ -102,11 +99,7 @@ describeWithEnv("server (admin settings: column order)", { db: true }, () => {
         "/admin/settings/attendee-column-order",
         { columnOrder: "{{bogus}}" },
       );
-      await expectFlashRedirect(
-        formUrl,
-        invalidMessage("attendee"),
-        false,
-      )(response);
+      await expectFormError(response, invalidMessage("attendee"));
     });
 
     it("clears to default when empty", async () => {

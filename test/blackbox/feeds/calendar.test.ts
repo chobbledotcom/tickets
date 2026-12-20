@@ -160,7 +160,7 @@ describeWithEnv("blackbox > calendar attendee feed", { db: true }, () => {
     const saved = await app.submit(`/admin/attendees/${assignedId}/logistics`, {
       logisticsStart: String(vanId),
     });
-    expect(saved.status).toBe(302);
+    expect(saved.status).toBe(303);
 
     const agentApp = createApp(
       inProcess,

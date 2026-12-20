@@ -93,7 +93,7 @@ describeWithEnv("Admin API - External sources activity", { db: true }, () => {
     it("an update refuses an empty name, not keeping the stored one", async () => {
       await expectApiError(
         putNewSource({ name: "" }),
-        400,
+        422,
         "name cannot be empty",
       );
     });
@@ -101,7 +101,7 @@ describeWithEnv("Admin API - External sources activity", { db: true }, () => {
     it("an update refuses an empty URL pattern, not keeping the stored one", async () => {
       await expectApiError(
         putNewSource({ url_pattern: "" }),
-        400,
+        422,
         "url_pattern cannot be empty",
       );
     });

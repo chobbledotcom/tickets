@@ -13,7 +13,7 @@ import { expect } from "@std/expect";
 import { handleRequest } from "#routes";
 import { awaitTestRequest, testPageHtml } from "#test-utils/app-request.ts";
 import type { Listing } from "#types";
-import { expectFlash } from "./assertions/redirect.ts";
+import { expectFormError } from "./assertions/redirect.ts";
 import { expectAttendeeCounts } from "./assertions/requests.ts";
 import { enablePublicSite } from "./settings.ts";
 
@@ -237,23 +237,20 @@ export const apiBook = async (
 
 /** Assert a response is the public reservation success redirect. */
 export const expectReserved = (response: Response): void => {
-  expect(response.status).toBe(302);
+  expect(response.status).toBe(303);
   expect(response.headers.get("location")!).toMatch(
     /^\/ticket\/reserved\?tokens=.+$/,
   );
 };
 
-/** Assert a booking was rejected at the parents gate: a 302 redirect, an error
- *  flash (checked when `flash` is given), and zero attendee rows for
- *  `listingId`. The shared tail of every parent-gate rejection test; callers
- *  add extra child-row assertions after it. */
+/** Check that the booking page shows the refusal and stores no attendee. */
 export const expectRejectedBooking = async (
   response: Response,
   listingId: number,
-  flash?: string,
+  message?: string,
+  status = 422,
 ): Promise<void> => {
-  expect(response.status).toBe(302);
-  expectFlash(response, flash, false);
+  await expectFormError(response, message, status);
   await expectNoBooking({ id: listingId });
 };
 

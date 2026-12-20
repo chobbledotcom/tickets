@@ -91,7 +91,7 @@ describeWithEnv("request pipeline", { db: true }, () => {
     expect(request.headers.get("content-type")).toBeNull();
 
     const response = await handleRequest(request);
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(415);
     assertStringIncludes(await response.text(), "Invalid Content-Type");
   });
 
@@ -152,18 +152,19 @@ describeWithEnv("request pipeline", { db: true }, () => {
 
   it("answers a POST to a path nothing serves with a bare 404 and no error", async () => {
     await expectBareSilent404("/signin");
+    await expectBareSilent404("/listings/extra");
   });
 
-  it("fast-404s a body-bearing POST to a GET-only static asset", async () => {
-    await expectBareSilent404("/favicon.ico");
+  it("refuses a POST to a GET-only page or asset before the body read", async () => {
+    for (const path of ["/", "/listings", "/favicon.ico"]) {
+      const response = await handleRequest(brokenBodyPost(path));
+      expect(response.status).toBe(405);
+      expect(response.headers.get("allow")).toBe("GET");
+    }
+    expect(errors.calls.length).toBe(0);
   });
 
-  it("fast-404s a body-bearing POST to a GET-only page", async () => {
-    await expectBareSilent404("/");
-    await expectBareSilent404("/listings");
-  });
-
-  it("fast-404s a valid form POST to a GET-only page before any database work", async () => {
+  it("refuses a valid form POST to a GET-only page before any database work", async () => {
     const queries: string[] = [];
     const restore = recordQueries(queries);
     let response: Response;
@@ -172,7 +173,7 @@ describeWithEnv("request pipeline", { db: true }, () => {
     } finally {
       restore();
     }
-    expect(response.status).toBe(404);
+    expect(response.status).toBe(405);
     expect(await response.text()).toBe("");
     expect(queries).toEqual([]);
   });
@@ -182,10 +183,11 @@ describeWithEnv("request pipeline", { db: true }, () => {
     const response = await handleRequest(brokenBodyPost("/payment/webhook"));
 
     expect(errors.contains("E_CDN_REQUEST")).toBe(true);
-    await expectTemporaryError(false)(response);
+    expect(response.status).toBe(500);
+    expect(await response.text()).not.toContain("connection dropped");
   });
 
-  it("keeps the styled 404 page for GET and HEAD probes", async () => {
+  it("answers HEAD with the GET error headers but no body", async () => {
     const get = await handleRequest(mockRequest("/signin"));
     expect(get.status).toBe(404);
     assertStringIncludes(await get.text(), "Not Found");
@@ -194,11 +196,14 @@ describeWithEnv("request pipeline", { db: true }, () => {
       mockRequest("/signin", { method: "HEAD" }),
     );
     expect(head.status).toBe(404);
-    assertStringIncludes(await head.text(), "Not Found");
+    expect(head.headers.get("content-type")).toBe(
+      get.headers.get("content-type"),
+    );
+    expect(head.body).toBeNull();
   });
 
   for (const method of ["GET", "HEAD"]) {
-    it(`refreshes a generic ${method} failure`, async () => {
+    it(`does not retry an unexpected ${method} failure`, async () => {
       using _env = withEnv({ TEST_EXPECT_ERROR: "1" });
       using _fault = stub(getDb(), "execute", () => {
         throw new Error("Database read failed");
@@ -207,7 +212,9 @@ describeWithEnv("request pipeline", { db: true }, () => {
       const response = await handleRequest(
         mockRequest("/ticket/nonexistent", { method }),
       );
-      await expectTemporaryError(true)(response);
+      expect(response.status).toBe(500);
+      expect(response.headers.get("retry-after")).toBeNull();
+      expect(await response.text()).not.toContain('http-equiv="refresh"');
     });
   }
 
@@ -328,11 +335,14 @@ describeWithEnv("request pipeline", { db: true }, () => {
       });
       const response = await handleRequest(mockRequest(path, { method }));
       expect(response.status).toBe(503);
-      const html = await response.text();
-      expectIncludesAll(html, [
-        "The database is too busy.",
-        'http-equiv="refresh"',
-      ]);
+      if (method === "HEAD") {
+        expect(response.body).toBeNull();
+      } else {
+        expectIncludesAll(await response.text(), [
+          "The database is too busy.",
+          'http-equiv="refresh"',
+        ]);
+      }
       expect(errors.contains("E_DB_BUSY")).toBe(true);
     });
   }
@@ -348,7 +358,7 @@ describeWithEnv("request pipeline", { db: true }, () => {
     expectIncludesAll(cookie, ["session=", "Max-Age=0"]);
   });
 
-  it("redirects an unsupported setup request while setup is incomplete", async () => {
+  it("refuses an unsupported setup method while setup is incomplete", async () => {
     await deleteSetting(CONFIG_KEYS.SETUP_COMPLETE);
     settings.setup.clearCache();
 
@@ -356,8 +366,8 @@ describeWithEnv("request pipeline", { db: true }, () => {
       mockRequest("/setup/", { method: "PUT" }),
     );
 
-    expect(response.status).toBe(302);
-    expect(response.headers.get("location")).toBe("/setup");
+    expect(response.status).toBe(405);
+    expect(response.headers.get("allow")).toBe("GET, POST");
   });
 
   it("reads and clears a keyed flash cookie", async () => {

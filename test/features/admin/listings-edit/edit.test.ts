@@ -21,7 +21,7 @@ import {
   expectFlashRedirect,
   expectListingActivityLogLacks,
 } from "#test-utils/assertions/requests.ts";
-import { expectIncludesAll, expectRedirect } from "#test-utils/assertions.ts";
+import { expectIncludesAll, expectSeeOther } from "#test-utils/assertions.ts";
 import { describeWithEnv, rawListingRange } from "#test-utils/db.ts";
 import { withBookingRangeWriteFault } from "#test-utils/db-fault.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
@@ -39,32 +39,23 @@ import {
 } from "#test-utils/db-helpers/listings.ts";
 import type { TestFormValues } from "#test-utils/form-values.ts";
 import { groupRescuedChildAddOn } from "#test-utils/listing-parents/helpers.ts";
-import { mockMultipartRequest } from "#test-utils/request.ts";
 import {
   adminFormPost,
   adminMultipartPost,
   createTestEditorSession,
-  testCsrfToken,
+  postMultipartAs,
 } from "#test-utils/session.ts";
 
 /** The message the operator sees after the save, without its flash wrapper. */
 const flashOf = (response: Response): string | undefined =>
   parseFlashCookie(response).success;
 
-const editAs = async (
+const editAs = (
   cookie: string,
   id: number,
   values: TestFormValues,
-): Promise<Response> => {
-  const { handleRequest } = await import("#routes");
-  return await handleRequest(
-    mockMultipartRequest(
-      `/admin/listing/${id}/edit`,
-      { ...values, csrfToken: await testCsrfToken() },
-      cookie,
-    ),
-  );
-};
+): Promise<Response> =>
+  postMultipartAs(`/admin/listing/${id}/edit`, cookie, values);
 
 describeWithEnv("what an editor may not change", { db: true }, () => {
   it("is refused when the form sends a webhook URL, and the stored one stays", async () => {
@@ -86,7 +77,7 @@ describeWithEnv("what an editor may not change", { db: true }, () => {
     expect([
       response.status,
       (await getStoredListingWithCount(listing.id))!.webhookUrl,
-    ]).toEqual([400, "https://owner.example.com/hook"]);
+    ]).toEqual([422, "https://owner.example.com/hook"]);
   });
 
   it("is refused when the form sends the defaults flag, and the stored one stays", async () => {
@@ -106,7 +97,7 @@ describeWithEnv("what an editor may not change", { db: true }, () => {
     expect([
       response.status,
       (await getStoredListingWithCount(listing.id))!.useDefaults,
-    ]).toEqual([400, true]);
+    ]).toEqual([422, true]);
   });
 
   it("cannot correct the ticket count a staff member can", async () => {
@@ -166,7 +157,7 @@ describeWithEnv("what a saved edit says afterwards", { db: true }, () => {
       buildUpdateListingForm({ name: "Quiet Saved" }, listing),
     );
 
-    expectRedirect(response);
+    expectSeeOther(response);
     expect(flashOf(response)).toBe("Listing updated");
   });
 
@@ -178,7 +169,7 @@ describeWithEnv("what a saved edit says afterwards", { db: true }, () => {
       { ...buildUpdateListingForm({}, listing), name: "" },
     );
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
     const html = await response.text();
     expectIncludesAll(html, [
       `<a aria-current="page" class="active" href="/admin/listing/${listing.id}/edit">Edit</a>`,
@@ -200,7 +191,7 @@ describeWithEnv("what a saved edit says afterwards", { db: true }, () => {
       },
     );
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
     assertStringIncludes(
       await response.text(),
       t("modifiers.err_child_only_addon", { name: "Group extra" }),
@@ -430,7 +421,7 @@ describeWithEnv("changing how long a daily stay runs", { db: true }, () => {
       dailySwitchForm(listing, { name: "" }),
     );
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
     assertStringIncludes(await response.text(), "Listing name is required");
   });
 });

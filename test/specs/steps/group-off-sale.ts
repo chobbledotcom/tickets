@@ -7,7 +7,10 @@ import {
   ORGANISER,
   openAdminPage,
 } from "#test/specs/support/browser.ts";
-import { expectFlashBanner } from "#test/specs/support/flash.ts";
+import {
+  expectFlashBanner,
+  expectInlineError,
+} from "#test/specs/support/flash.ts";
 import { fillInAndSend } from "#test/specs/support/form-controls.ts";
 import {
   findOrCreateGroup,
@@ -278,15 +281,13 @@ Then(
  * name again. */
 const stillOnItsForm = (theSwitch: SaleSwitch) =>
   async function (this: TicketsWorld, groupName: string): Promise<void> {
-    await assertOnGroupPath(this, groupName, theSwitch.path);
     const group = await groupNamed(groupName);
     const browser = this.things.require("browser", ORGANISER);
-    expectFlashBanner(
+    expectInlineError(
       browser,
-      theSwitch.path(group.id),
-      "error",
-      "Group name does not match",
+      /^Group name does not match\. Please type the exact group name to confirm .+\.$/,
     );
+    expect(browser.offersAWayToPost(theSwitch.path(group.id))).toBe(true);
   };
 
 Then(

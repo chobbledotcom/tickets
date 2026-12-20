@@ -70,7 +70,7 @@ describeWithEnv(
         const { response } = await postEditWithGroupId(listing, 999);
         await expectHtmlResponse(
           response,
-          400,
+          422,
           t("error.selected_group_deleted"),
         );
       });
@@ -92,7 +92,7 @@ describeWithEnv(
 
         const html = await expectHtmlResponse(
           response,
-          400,
+          422,
           "Direct rejection",
         );
         assertStringIncludes(
@@ -125,7 +125,7 @@ describeWithEnv(
         const { response } = await postEditWithGroupId(listing, group.id);
         const html = await expectHtmlResponse(
           response,
-          400,
+          422,
           "already contains daily listings",
         );
         // The rejected edit re-renders the group the operator ticked as checked,
@@ -174,12 +174,13 @@ describeWithEnv(
         listing: { id: number; name: string },
         slug: string,
         message: string,
+        status = 422,
       ): Promise<void> => {
         const { response } = await submitListingEdit(listing.id, {
           name: listing.name,
           slug,
         });
-        await expectHtmlResponse(response, 400, message);
+        await expectHtmlResponse(response, status, message);
       };
 
       it("rejects invalid slug characters", async () => {
@@ -207,6 +208,7 @@ describeWithEnv(
             listing,
             slug,
             "Slug is already in use by another listing",
+            409,
           );
         }
       });

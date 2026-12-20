@@ -9,12 +9,15 @@ import { getDb } from "#db/client.ts";
 import { sql, sqlCommas } from "#db/sql.ts";
 import { MAX_EMAIL_TEMPLATES } from "#shared/limits.ts";
 import { seedTemplate } from "#test/integration/server/bulk-email/helpers.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFlash,
+  expectFormError,
+} from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
-  expectRedirect,
+  expectSeeOther,
   expectStatus,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -50,16 +53,19 @@ const refusedSaves: {
   name: string;
   fields: TestFormValues;
   message: string;
+  status: number;
 }[] = [
   {
     fields: { body: "Template body", subject: "" },
     message: "Subject is required",
     name: "rejects an empty subject",
+    status: 422,
   },
   {
     fields: { templateId: "9999", updateExisting: "1" },
     message: "That template no longer exists.",
     name: "update returns 404 for missing template",
+    status: 404,
   },
 ];
 
@@ -84,19 +90,22 @@ const unknownTemplateRequests: {
 
 describeWithEnv("bulk email templates", { db: true }, () => {
   it("POST /admin/emails/templates refuses to save when the template limit is reached", async () => {
-    // Fill the table to the cap in one statement. The limit check only counts
-    // rows, so the (opaque) content here need not be real encrypted blobs.
-    const rows = Array.from(
-      { length: MAX_EMAIL_TEMPLATES },
-      () => sql`('x', 'y')`,
+    // The refusal page opens the saved templates, so copy a sealed row.
+    const id = await seedTemplate("Saved subject", "Saved body");
+    const copies = Array.from(
+      { length: MAX_EMAIL_TEMPLATES - 1 },
+      () => sql`(1)`,
     );
     await getDb().execute(
-      sql`INSERT INTO email_templates (subject, body) VALUES ${sqlCommas(rows)}`,
+      sql`WITH copies AS (VALUES ${sqlCommas(copies)})
+          INSERT INTO email_templates (subject, body)
+          SELECT template.subject, template.body FROM email_templates AS template
+          CROSS JOIN copies WHERE template.id = ${id}`,
     );
-    expectFlash(
+    await expectFormError(
       await postTemplate({}),
       `You've reached the limit of ${MAX_EMAIL_TEMPLATES} saved templates.`,
-      false,
+      409,
     );
   });
 
@@ -105,13 +114,13 @@ describeWithEnv("bulk email templates", { db: true }, () => {
       body: "Template body",
       subject: "Template subject",
     });
-    assertStringIncludes(expectRedirect(response), "template=");
+    assertStringIncludes(expectSeeOther(response), "template=");
     expectFlash(response, "Template saved.");
   });
 
-  for (const { name, fields, message } of refusedSaves) {
+  for (const { name, fields, message, status } of refusedSaves) {
     it(`POST /admin/emails/templates ${name}`, async () => {
-      expectFlash(await postTemplate(fields), message, false);
+      await expectFormError(await postTemplate(fields), message, status);
     });
   }
 
@@ -123,7 +132,7 @@ describeWithEnv("bulk email templates", { db: true }, () => {
       templateId: String(id),
       updateExisting: "1",
     });
-    assertStringIncludes(expectRedirect(response), `template=${id}`);
+    assertStringIncludes(expectSeeOther(response), `template=${id}`);
     expectFlash(response, "Template updated.");
   });
 
@@ -156,15 +165,10 @@ describeWithEnv("bulk email templates", { db: true }, () => {
 
   it("POST /admin/emails/templates/:id/delete rejects a mismatched subject", async () => {
     const { id, response } = await postDeleteConfirm("Wrong subject");
-    expectFlash(
+    const html = await expectFormError(
       response,
       "Template subject does not match. Please type the exact template subject to confirm deletion.",
-      false,
     );
-    // The owner lands back on the confirmation page to try again.
-    assertStringIncludes(
-      response.headers.get("location") ?? "",
-      `/admin/emails/templates/${id}/delete?`,
-    );
+    assertStringIncludes(html, `action="${TEMPLATES_PATH}/${id}/delete"`);
   });
 });

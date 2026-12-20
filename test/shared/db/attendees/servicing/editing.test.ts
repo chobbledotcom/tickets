@@ -11,7 +11,7 @@ import {
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { makeCounter } from "#shared/counter.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { expectIncludesAll, expectSeeOther } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";
 import {
@@ -193,7 +193,7 @@ describeWithEnv(
         servicingRevision: servicingStateRevision(before!),
         startDate: "2099-07-01",
       });
-      expect(response.status).toBe(302);
+      expectSeeOther(response, `/admin/servicing/${holdId}`);
       const after = await getServicingEvent(holdId);
       expect(
         after?.bookings.find((b) => b.listingId === listing.id)?.quantity,

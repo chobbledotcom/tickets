@@ -5,11 +5,7 @@
  * that every setting is a plain sync property, so a read needs no await.
  */
 
-import {
-  generatedUpdaters,
-  rawUpdate,
-  timestampUpdate,
-} from "#db/settings/accessors.ts";
+import { generatedUpdaters, timestampUpdate } from "#db/settings/accessors.ts";
 import { ALL_SETTINGS_KEYS, SNAPSHOT_KEYS } from "#db/settings/apply.ts";
 import {
   bumpSettingsVersion,
@@ -17,6 +13,7 @@ import {
   prefetchVersion,
 } from "#db/settings/cache.ts";
 import { withCurrentTask } from "#db/settings/current-task.ts";
+import { saveEmailConnection, saveOrphanPolicy } from "#db/settings/groups.ts";
 import { invalidateCache, loadKeys } from "#db/settings/load.ts";
 import { withProperties } from "#db/settings/namespace.ts";
 import { updateUserPassword } from "#db/settings/password.ts";
@@ -130,9 +127,7 @@ const settingsIo = {
 
     // --- Email writes ---
     email: {
-      apiKey: encryptedUpdate(CONFIG_KEYS.EMAIL_API_KEY),
-      fromAddress: encryptedUpdate(CONFIG_KEYS.EMAIL_FROM_ADDRESS),
-      provider: plaintextUpdate(CONFIG_KEYS.EMAIL_PROVIDER),
+      connection: saveEmailConnection,
       template: async (
         type: EmailTemplateType,
         format: EmailTemplateFormat,
@@ -150,7 +145,7 @@ const settingsIo = {
       await writeEncrypted(CONFIG_KEYS.LISTING_DEFAULTS, json);
       setSnapshotField(CONFIG_KEYS.LISTING_DEFAULTS, json);
     },
-    orphanPurgeRetention: rawUpdate(CONFIG_KEYS.ORPHAN_PURGE_RETENTION),
+    orphanPolicy: saveOrphanPolicy,
     promoteChobbleTickets: async ({
       chobbleCreditInEmails,
       chobbleCreditOnSite,

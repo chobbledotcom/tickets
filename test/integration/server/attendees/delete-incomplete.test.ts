@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { reserveSession } from "#db/processed-payments.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { submitDeleteIncomplete } from "#test-utils/attendees/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -65,11 +66,11 @@ describeWithEnv(
         response: Response,
         listingId: number,
       ): Promise<void> => {
-        await expectFlashRedirect(
-          `/admin/listing/${listingId}/attendees`,
-          undefined,
-          false,
-        )(response);
+        await expectFormError(
+          response,
+          "Customer does not have an incomplete payment",
+          409,
+        );
         const rows = await getAttendeesRaw(listingId);
         expect(rows.length).toBe(1);
       };

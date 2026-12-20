@@ -9,10 +9,13 @@ import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { createSessionApi } from "#test/blackbox/api.ts";
-import { inProcess } from "#test/blackbox/driver.ts";
+import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { addListing, openApi } from "#test/blackbox/seed.ts";
-import { activityLog, loggedIn } from "#test/blackbox/settings.ts";
+import {
+  activityLog,
+  loggedIn,
+  openSessionApi,
+} from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -92,7 +95,7 @@ describeWithEnv("blackbox > appearance settings API", { db: true }, () => {
 
     // Valid manager and editor sessions with a real signed CSRF token hit the role gate (403 Forbidden).
     for (const cookie of [managerCookie, editorCookie]) {
-      const roleApi = createSessionApi(inProcess, cookie, ownerCsrf);
+      const roleApi = await openSessionApi(createApp(inProcess, cookie));
       expect(await roleApi.get(APPEARANCE_PATH)).toEqual({
         body: { error: "Forbidden" },
         status: 403,
@@ -246,7 +249,7 @@ describeWithEnv("blackbox > appearance settings API", { db: true }, () => {
 
     for (const [badBody, expectedError] of invalidCases) {
       const response = await api.put(APPEARANCE_PATH, badBody);
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
       expect(response.body).toEqual({ error: expectedError });
     }
 

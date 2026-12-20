@@ -106,7 +106,12 @@ const handleImportPost: TypedRouteHandler<"POST /admin/catalog/import"> =
     // persist arbitrary names, descriptions, locations, or an external
     // webhook into a public demo.
     if (isDemoMode()) {
-      return errorRedirect(IMPORT_PATH, t("catalog_transfer.demo_disabled"));
+      return errorRedirect(
+        IMPORT_PATH,
+        t("catalog_transfer.demo_disabled"),
+        undefined,
+        403,
+      );
     }
     const file = requireUploadedFile(formData, "catalogFile", () =>
       errorRedirect(IMPORT_PATH, t("catalog_transfer.no_file")),
@@ -119,7 +124,8 @@ const handleImportPost: TypedRouteHandler<"POST /admin/catalog/import"> =
     }
 
     const result = await importCatalog(parsed.value, session.adminLevel);
-    if (!result.ok) return errorRedirect(IMPORT_PATH, result.error);
+    if (!result.ok)
+      return errorRedirect(IMPORT_PATH, result.error, undefined, result.status);
     const imported = result.value;
 
     if (imported.kind === "bundle") {

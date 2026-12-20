@@ -11,13 +11,13 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { ADMIN_API, SCANNER_JSON, withAuth } from "#routes/auth.ts";
-import { signCsrfToken } from "#shared/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 import {
   createTestApiKeyToken,
   getTestSession,
   requestAsApiKey,
+  testCsrfToken,
 } from "#test-utils/session.ts";
 
 const FORBIDDEN = 403;
@@ -58,7 +58,7 @@ describeWithEnv("a JSON call that changes something", { db: true }, () => {
   it("is admitted with the token in the x-csrf-token header", async () => {
     const request = await jsonRequest("POST", {
       contentType: "application/json",
-      token: await signCsrfToken(),
+      token: await testCsrfToken(),
     });
 
     expect((await run(ADMIN_API, request)).status).toBe(OK);
@@ -122,14 +122,14 @@ describeWithEnv("what a JSON body must look like", { db: true }, () => {
   ): Promise<Response> =>
     await run(
       ADMIN_API,
-      await jsonRequest("POST", { ...opts, token: await signCsrfToken() }),
+      await jsonRequest("POST", { ...opts, token: await testCsrfToken() }),
     );
 
   it("refuses a write that is not sent as JSON", async () => {
     const response = await post({ body: "hello", contentType: "text/plain" });
 
-    expect(response.status).toBe(400);
-    assertStringIncludes(await response.text(), "Invalid request body");
+    expect(response.status).toBe(415);
+    assertStringIncludes(await response.text(), "Invalid Content-Type");
   });
 
   it("refuses JSON that does not parse", async () => {
@@ -187,7 +187,7 @@ const carriesItsTokenInAField = (
   describeWithEnv(what, { db: true }, () => {
     it("is admitted with the token in its csrfToken field", async () => {
       const response = await run(
-        await build({ csrfToken: await signCsrfToken(), hello: "there" }),
+        await build({ csrfToken: await testCsrfToken(), hello: "there" }),
       );
 
       expect(response.status).toBe(OK);

@@ -8,7 +8,7 @@ import { handleRequest } from "#routes";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
 import { addMonthsIso } from "#shared/dates.ts";
 import { postExpectingNoCheckout } from "#test/integration/routes/_shared-checkout.ts";
-import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
@@ -197,7 +197,7 @@ describeWithEnv("routes > renewal", { db: true }, () => {
       );
       const html = await expectHtmlResponse(
         response,
-        200,
+        503,
         "Renewal Unavailable",
         "no longer valid",
       );
@@ -260,7 +260,7 @@ describeWithEnv("routes > renewal", { db: true }, () => {
           [`quantity${tier.id}`]: "3",
         }),
       );
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
 
       const intent = getCaptured()!;
       expect(intent.siteToken).toBe(token);
@@ -349,7 +349,7 @@ describeWithEnv("routes > renewal", { db: true }, () => {
           [`quantity${tier.id}`]: "2",
         }),
       );
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
 
       const updated = (await builtSites.getAll()).find(
         (s) => s.id === site.id,
@@ -363,7 +363,7 @@ describeWithEnv("routes > renewal", { db: true }, () => {
       expect(readOnlyCalls).toHaveLength(1);
     });
 
-    it("redirects (no checkout) when CSRF token is missing", async () => {
+    it("answers 403 without checkout when the CSRF token is missing", async () => {
       await setupStripe();
       const tier = await createTestListing({
         hidden: true,
@@ -382,11 +382,11 @@ describeWithEnv("routes > renewal", { db: true }, () => {
           [`quantity${tier.id}`]: "1",
         }),
       );
-      expectRedirectWithFlash(
-        path,
+      await expectFormError(
+        response,
         "Invalid or expired form. Please try again.",
-        false,
-      )(response);
+        403,
+      );
       expect(checkoutCalls).toBe(0);
     });
   });

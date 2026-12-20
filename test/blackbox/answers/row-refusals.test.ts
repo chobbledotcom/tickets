@@ -66,7 +66,7 @@ describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
         answers: [{ freeText, line: { listing_id: discoA.id }, questionId }],
         name: "Do not save this",
       });
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
       expect(response.body).toMatchObject({ error });
     }
     expect((await owner.get(`/admin/attendees/${id}/edit`)).html).toContain(
@@ -85,7 +85,7 @@ describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
         },
       ],
     });
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
     expect(response.body).toMatchObject({
       error: "answers[0].line does not name a booked row",
     });
@@ -159,7 +159,7 @@ describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
       { [field]: "Added with the listing", qty1: "1" },
       `/admin/attendees/${id}`,
     );
-    expect(reply.status).toBe(302);
+    expect(reply.status).toBe(303);
     expect(await textareaText(owner, id, field)).toBe("Added with the listing");
   });
 
@@ -175,7 +175,7 @@ describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
       `/admin/attendees/${id}`,
     );
 
-    expect(saved.status).toBe(302);
+    expect(saved.status).toBe(303);
     expect((await owner.get(path)).html).toContain(offer);
   });
 
@@ -187,7 +187,7 @@ describeWithEnv("refusals of scoped answer edits", { db: true }, () => {
     });
 
     expect([refused.status, refused.body]).toEqual([
-      400,
+      422,
       {
         error:
           "answers[0].line needs a listing_id and valid booking row fields",

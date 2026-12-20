@@ -17,9 +17,6 @@ import {
   assertCheckoutWindowSafe,
   CHECKOUT_BUNDLE_RETENTION_MS,
   CHECKOUT_WINDOW_MINUTES,
-  FORM_STASH_MAX_BYTES,
-  FORM_STASH_MAX_ENTRIES,
-  FORM_STASH_TTL_MS,
   LIMIT_ENTRIES,
   LOGIN_LOCKOUT_MS,
   MAINTENANCE_PRUNE_BATCH,
@@ -63,9 +60,6 @@ const TUNABLE_LIMIT_KEYS = [
   "APIKEY_LOCKOUT_MS",
   "ATTACHMENT_URL_MAX_AGE_S",
   "BOOKING_LOCKOUT_MS",
-  "FORM_STASH_MAX_BYTES",
-  "FORM_STASH_MAX_ENTRIES",
-  "FORM_STASH_TTL_MS",
   "LOGIN_LOCKOUT_MS",
   "MAINTENANCE_PRUNE_BATCH",
   "MAX_ADDRESS_LOOKUPS",
@@ -314,13 +308,6 @@ describe("limits", () => {
       expect(currentByKey.get("MAX_ADDRESS_LOOKUPS")).toBe(MAX_ADDRESS_LOOKUPS);
       expect(currentByKey.get("ADDRESS_LOOKUP_LOCKOUT_MS")).toBe(
         ADDRESS_LOOKUP_LOCKOUT_MS,
-      );
-      expect(currentByKey.get("FORM_STASH_TTL_MS")).toBe(FORM_STASH_TTL_MS);
-      expect(currentByKey.get("FORM_STASH_MAX_BYTES")).toBe(
-        FORM_STASH_MAX_BYTES,
-      );
-      expect(currentByKey.get("FORM_STASH_MAX_ENTRIES")).toBe(
-        FORM_STASH_MAX_ENTRIES,
       );
       expect(currentByKey.get("MAX_EMAIL_TEMPLATES")).toBe(MAX_EMAIL_TEMPLATES);
     });

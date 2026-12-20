@@ -215,10 +215,7 @@ describeWithEnv(
     });
 
     it("sends each part's content type to a provider that carries it", async () => {
-      await configureTestEmail();
-      await settings.update.email.provider("postmark");
-      settings.invalidateCache();
-      await settings.loadKeys(ALL_SETTINGS_KEYS);
+      await configureTestEmail({ provider: "postmark" });
 
       await sendRegistrationEmails([makeTestEntry()], "GBP");
 

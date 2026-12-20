@@ -71,7 +71,7 @@ const handleAdminRefundAllGet = (
               },
               session,
             ),
-            400,
+            409,
           )
         : htmlResponse(
             adminRefundAllAttendeesPage(
@@ -115,6 +115,7 @@ const buildBlockedRefundResponse = async (
         count: totalRefundable,
       }),
     ].join(" "),
+    { status: 409 },
   );
 };
 
@@ -175,7 +176,7 @@ const buildRefundProblemResponse = async (
     )} for '${listing.name}'`,
     listing.id,
   );
-  return fail(refundAllUrl, msg);
+  return fail(refundAllUrl, msg, { status: failedCount > 0 ? 502 : 409 });
 };
 
 /** Build the final response for a bulk refund. */
@@ -255,7 +256,7 @@ const processRefundAll = async (
 
   const batch = await loadRefundAllBatch(listing.id);
   const blocker = refundAllBlockerMessage(batch.blockedBy);
-  if (blocker !== null) return fail(refundAllUrl, blocker);
+  if (blocker !== null) return fail(refundAllUrl, blocker, { status: 409 });
   const privateKey = await requireRequestPrivateKey();
   const loaded = await getRefundCandidates(
     await Promise.all(
@@ -274,12 +275,16 @@ const processRefundAll = async (
     privateKey,
   );
   if (loaded.kind !== "complete") {
-    return fail(refundAllUrl, refundReferenceProblemMessage(loaded));
+    return fail(refundAllUrl, refundReferenceProblemMessage(loaded), {
+      status: 409,
+    });
   }
   const refundable = loaded.candidates;
 
   if (batch.total === 0) {
-    return fail(refundAllUrl, t("error.no_attendees_to_refund"));
+    return fail(refundAllUrl, t("error.no_attendees_to_refund"), {
+      status: 409,
+    });
   }
   if (refundable.length !== batch.attendees.length) {
     throw new Error("Refund All candidate set changed while it was loading");
@@ -294,7 +299,7 @@ const processRefundAll = async (
     return buildBlockedRefundResponse(listing, refundAllUrl, batch.total);
   }
   if (result.kind === "not_ready") {
-    return fail(refundAllUrl, result.message);
+    return fail(refundAllUrl, result.message, { status: result.status });
   }
   return buildRefundAllResponse({
     counts: result.counts,

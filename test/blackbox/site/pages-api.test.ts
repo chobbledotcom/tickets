@@ -12,7 +12,6 @@ import * as v from "valibot";
 import { UpdateSitePageBodySchema } from "#shared/admin-api-site-pages.ts";
 import {
   type Api,
-  createSessionApi,
   expectApiDeleteOk,
   expectApiError,
   expectJson,
@@ -23,9 +22,9 @@ import { addListing, openShop } from "#test/blackbox/seed.ts";
 import {
   activityLog,
   followed,
-  formToken,
   openSessionApi,
   redirectOf,
+  refusedPage,
 } from "#test/blackbox/settings.ts";
 import {
   ADMIN_SITE_PAGES,
@@ -204,10 +203,12 @@ describeWithEnv("blackbox > site pages api", { db: true }, () => {
         [
           { name: "Dup", slug: "bare" },
           "That slug is already in use by a listing, group, or page.",
+          409,
         ],
         [
           { name: "Clash", slug: listing.slug },
           "That slug is already in use by a listing, group, or page.",
+          409,
         ],
         [
           { name: "N".repeat(251), slug: "ok-slug" },
@@ -237,10 +238,12 @@ describeWithEnv("blackbox > site pages api", { db: true }, () => {
         [
           { slug: "bare" },
           "That slug is already in use by a listing, group, or page.",
+          409,
         ],
         [
           { slug: listing.slug },
           "That slug is already in use by a listing, group, or page.",
+          409,
         ],
         [
           { content: "c".repeat(10_241) },
@@ -336,12 +339,12 @@ describeWithEnv("blackbox > site pages api", { db: true }, () => {
     // Fixed pages cannot be created, deleted, or given barred/invalid fields (even alongside valid content).
     expectApiError(
       await api.post(`${API_SITE_PAGES}/home`, { content: "x" }),
-      400,
+      422,
       "fixed pages cannot be created",
     );
     expectApiError(
       await api.del(`${API_SITE_PAGES}/home`, { confirm_identifier: "home" }),
-      400,
+      422,
       "fixed pages cannot be deleted",
     );
     const barredFields = Object.keys(UpdateSitePageBodySchema.entries)
@@ -388,8 +391,7 @@ describeWithEnv("blackbox > site pages api", { db: true }, () => {
         .page.content,
     ).toBe("Form Home");
 
-    const overCapHome = await followed(
-      app,
+    const overCapHome = refusedPage(
       await app.submit("/admin/site", { homepageText: "x".repeat(10_241) }),
     );
     expect(overCapHome.html).toContain(
@@ -433,11 +435,7 @@ describeWithEnv("blackbox > site pages api", { db: true }, () => {
     // Editor happy-path writes across both API and HTML surfaces.
     const { cookie: editorCookie } = await createTestEditorSession();
     const editorApp = createApp(inProcess, editorCookie);
-    const editorApi = createSessionApi(
-      inProcess,
-      editorCookie,
-      await formToken(app),
-    );
+    const editorApi = await openSessionApi(editorApp);
     expect(
       (
         await editorApi.post(API_SITE_PAGES, {
@@ -454,7 +452,7 @@ describeWithEnv("blackbox > site pages api", { db: true }, () => {
           ADMIN_SITE_PAGES,
         )
       ).status,
-    ).toBe(302);
+    ).toBe(303);
     expect((await editorApi.get(`${API_SITE_PAGES}/home`)).status).toBe(200);
     const editorHome = await editorApi.put(`${API_SITE_PAGES}/home`, {
       content: "Editor Home",

@@ -1,8 +1,12 @@
-import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
+import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { t } from "#i18n";
 import { RESERVATION_AMOUNT_HINT } from "#shared/reservation-amount.ts";
-import { ORGANISER } from "#test/specs/support/browser.ts";
+import { scenarioBrowser } from "#test/specs/support/browser.ts";
+import {
+  expectDeleteMismatch,
+  expectInlineError,
+} from "#test/specs/support/flash.ts";
 import {
   listMarksStateAs,
   listShowsDeposit,
@@ -14,10 +18,7 @@ import {
   stateIsOfferedAMoveUp,
   statesOffered,
 } from "#test/specs/support/statuses.ts";
-import {
-  type TicketsWorld,
-  whatTheyWereTold,
-} from "#test/specs/support/world.ts";
+import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { Given, Then, When } from "#test-utils/cucumber.ts";
 
 Given(
@@ -99,18 +100,15 @@ Then(
 Then(
   "the organiser is told what a deposit can look like",
   function (this: TicketsWorld): void {
-    assertStringIncludes(
-      whatTheyWereTold(this, ORGANISER),
-      RESERVATION_AMOUNT_HINT,
-    );
+    expectInlineError(scenarioBrowser(this), RESERVATION_AMOUNT_HINT);
   },
 );
 
 Then(
   "the organiser is told a paid state cannot also ask for a deposit",
   function (this: TicketsWorld): void {
-    assertStringIncludes(
-      whatTheyWereTold(this, ORGANISER),
+    expectInlineError(
+      scenarioBrowser(this),
       t("statuses.error_paid_default_reservation"),
     );
   },
@@ -155,19 +153,17 @@ When(
 Then(
   "the organiser is told the name does not match",
   function (this: TicketsWorld): void {
-    assertStringIncludes(
-      whatTheyWereTold(this, ORGANISER),
-      "Name does not match. Please type the exact name to confirm deletion.",
-    );
+    expectDeleteMismatch(this, "Name");
   },
 );
 
 Then(
   "the organiser is told at least one state must be kept",
   function (this: TicketsWorld): void {
-    assertStringIncludes(
-      whatTheyWereTold(this, ORGANISER),
+    expectInlineError(
+      scenarioBrowser(this),
       "You must keep at least one status",
+      409,
     );
   },
 );
@@ -175,9 +171,10 @@ Then(
 Then(
   "the organiser is told to choose another starting state first",
   function (this: TicketsWorld): void {
-    assertStringIncludes(
-      whatTheyWereTold(this, ORGANISER),
+    expectInlineError(
+      scenarioBrowser(this),
       "Choose another public default before deleting this status",
+      409,
     );
   },
 );

@@ -26,7 +26,7 @@ import {
 } from "#test/specs/support/bulk-email.ts";
 import { asksNotToHearAboutPromotions } from "#test/specs/support/email-choices.ts";
 import { emailFor } from "#test/specs/support/emails.ts";
-import { expectFlashBanner } from "#test/specs/support/flash.ts";
+import { expectInlineError } from "#test/specs/support/flash.ts";
 import { ensureOutgoingWatch } from "#test/specs/support/outgoing.ts";
 import {
   type TicketsWorld,
@@ -300,11 +300,10 @@ Then(
 Then(
   "the owner is told everyone has asked not to hear",
   function (this: TicketsWorld): void {
-    expectFlashBanner(
+    expectInlineError(
       scenarioBrowser(this),
-      "/admin/emails/preview",
-      "error",
       t("bulk_email.all_unsubscribed"),
+      409,
     );
   },
 );

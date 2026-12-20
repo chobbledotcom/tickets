@@ -89,7 +89,7 @@ describeWithEnv(
         ticketNames(shop, ["Ava", "  "], ["", ""]),
       );
 
-      expect(sent.status).toBe(302);
+      expect(sent.status).toBe(303);
       expect(await attendeePage(shop)).toContain(
         `${HEADING} Pupil name (Disco A, item 1) Ava`,
       );
@@ -107,7 +107,7 @@ describeWithEnv(
       );
       const [header, row] = csv.html.trim().split("\n");
 
-      expect(lowered.status).toBe(302);
+      expect(lowered.status).toBe(303);
       expect([table.includes("Ava"), table.includes("Amy")]).toEqual([
         true,
         false,
@@ -121,7 +121,7 @@ describeWithEnv(
     it("the attendee CSV adds a blank ticket column after the booked quantity increases", async () => {
       const { setQuantity, shop } = await bookedTwo();
       const raised = await setQuantity("3");
-      expect(raised.status).toBe(302);
+      expect(raised.status).toBe(303);
 
       const csv = await shop.owner.get(
         `/admin/listing/${shop.discoA.id}/export`,

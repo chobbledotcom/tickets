@@ -187,17 +187,17 @@ describe("sendSupportMessage", () => {
 
   afterEach(sandbox.teardown);
 
-  it("returns false and sends nothing when ADMIN_EMAIL_ADDRESS is unset", async () => {
+  it("sends nothing when ADMIN_EMAIL_ADDRESS is unset", async () => {
     sandbox.setEnv({ ADMIN_EMAIL_ADDRESS: undefined });
     await expectSendNoop(sandbox, () => sendSupportMessage("Help"));
   });
 
-  it("returns false and sends nothing when no business email is set", async () => {
+  it("sends nothing when no business email is set", async () => {
     settings.setForTest({ business_email: "" });
     await expectSendNoop(sandbox, () => sendSupportMessage("Help"));
   });
 
-  it("returns false when no email provider is configured", async () => {
+  it("reports when no email provider is configured", async () => {
     hostEmail.setOverride(null);
     await expectSendNoop(sandbox, () => sendSupportMessage("Help"));
   });
@@ -207,7 +207,7 @@ describe("sendSupportMessage", () => {
 
     const result = await sendSupportMessage("Please help");
 
-    expect(result).toBe(true);
+    expect(result).toBe("sent");
     expect(captured.url).toBe("https://api.resend.com/emails");
     // Recipient is the host; envelope from is the host's address; the site's
     // business email is the Reply-To and the displayed "From:".
@@ -222,10 +222,10 @@ describe("sendSupportMessage", () => {
     assertStringIncludes(String(captured.body.html), "owner@example.com");
   });
 
-  it("returns false when the email provider responds with an error", async () => {
+  it("reports a failed delivery when the email provider responds with an error", async () => {
     sandbox.stubFetch(() =>
       Promise.resolve(new Response("nope", { status: 500 })),
     );
-    expect(await sendSupportMessage("Help")).toBe(false);
+    expect(await sendSupportMessage("Help")).toBe("failed");
   });
 });

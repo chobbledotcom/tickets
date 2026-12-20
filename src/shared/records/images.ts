@@ -48,6 +48,7 @@ import {
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { sortByName } from "#shared/name-order.ts";
 import { IMAGE_FIELDS } from "#shared/records/image-fields.ts";
+import type { WriteResult } from "#shared/rest/crud-api-types.ts";
 import { fieldsTooLongErrorOrNull } from "#shared/rest/field-caps.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import {
@@ -108,14 +109,17 @@ export const imageMetadata = (
 export const uploadImageFiles = async (
   file: ImageFile,
 ): Promise<
-  Result<{ filename: NonEmptyString; filenameThumb: NonEmptyString }>
+  WriteResult<{ filename: NonEmptyString; filenameThumb: NonEmptyString }>
 > => {
   if (!isStorageEnabled()) {
-    return errorResult(t("images.storage_off"));
+    return { ...errorResult(t("images.storage_off")), status: 503 };
   }
   const validation = validateImage(file.bytes, file.contentType);
   if (!validation.valid) {
-    return errorResult(IMAGE_ERROR_MESSAGES[validation.error]);
+    const failure = errorResult(IMAGE_ERROR_MESSAGES[validation.error]);
+    return validation.error === "too_large"
+      ? { ...failure, status: 413 }
+      : failure;
   }
   try {
     const [filename, filenameThumb] = await uploadImageTargets(
@@ -133,7 +137,7 @@ export const uploadImageFiles = async (
   } catch (err) {
     const detail = `Image upload failed: ${String(err)}`;
     logError({ code: ErrorCode.STORAGE_UPLOAD, detail });
-    return errorResult(detail);
+    return { ...errorResult(detail), status: 502 };
   }
 };
 
@@ -171,7 +175,7 @@ export const uploadAndCreateImage = async (
   metadata: ImageMetadata,
   file: ImageFile,
   target?: ItemLinkTarget,
-): Promise<Result<Image>> => {
+): Promise<WriteResult<Image>> => {
   const filenames = await uploadImageFiles(file);
   if (!filenames.ok) return filenames;
   const stored = await insertUploadedImage(
@@ -210,10 +214,10 @@ const IMAGE_ACCESS_KEYS: Record<ImageAccessBlock, ImageRefusal> = {
 
 const IMAGE_REFUSALS = {
   "images.delete.pending": 409,
-  "images.delete.storage_failed": 500,
+  "images.delete.storage_failed": 502,
   "images.news_gated": 403,
   "images.news_target_gated": 403,
-  "images.storage_off": 400,
+  "images.storage_off": 503,
   "images.warehouse_gated": 403,
   "images.warehouse_target_gated": 403,
 } as const;

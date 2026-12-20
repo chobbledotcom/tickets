@@ -4,7 +4,10 @@ import { afterEach, describe, it } from "@std/testing/bdd";
 import { getCurrentSettingsVersion, settings } from "#db/settings.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFlash,
+  expectFormError,
+} from "#test-utils/assertions/redirect.ts";
 import { redirectFormId } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost } from "#test-utils/session.ts";
@@ -21,7 +24,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         { paymentProvider: "square" },
       );
 
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       expectFlash(response, "Payment provider set to square");
     });
   });
@@ -32,7 +35,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         "/admin/settings/payment-provider",
         { paymentProvider: "stripe" },
       );
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       expectFlash(response, "Payment provider set to stripe");
       expect(settings.paymentProvider).toBe("stripe");
       expect(redirectFormId(response)).toBe("settings-payment-provider");
@@ -46,7 +49,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         "/admin/settings/payment-provider",
         { paymentProvider: "none" },
       );
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       expectFlash(response, "Payment provider disabled");
       expect(settings.paymentProvider).toBeNull();
       expect(settings.paymentProviderSetting).toBe("none");
@@ -60,11 +63,9 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
           "/admin/settings/payment-provider",
           { paymentProvider: "sumup" },
         );
-        expect(response.status).toBe(302);
-        expectFlash(
+        await expectFormError(
           response,
           "SumUp cannot take payments in JPY. Choose a different payment provider.",
-          false,
         );
         expect(settings.paymentProvider).not.toBe("sumup");
       } finally {
@@ -82,10 +83,10 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         { paymentProvider: "stripe" },
       );
 
-      expectFlash(
+      await expectFormError(
         response,
         "Choose the provider for existing payments before enabling new sales.",
-        false,
+        409,
       );
       expect(settings.paymentProvider).toBeNull();
     });
@@ -98,7 +99,11 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
           { paymentProvider: "stripe" },
         );
 
-        expectFlash(response, "Another task is already in progress", false);
+        await expectFormError(
+          response,
+          "Another task is already in progress",
+          409,
+        );
         expect(settings.paymentProvider).toBeNull();
       } finally {
         await settings.update.currentTask("");
@@ -117,10 +122,10 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         },
       );
 
-      expectFlash(
+      await expectFormError(
         response,
         "Settings changed. Reload the page and try again.",
-        false,
+        409,
       );
       expect(settings.paymentProvider).toBeNull();
     });
@@ -131,10 +136,10 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         { paymentProvider: "stripe", settingsVersion: "not-a-number" },
       );
 
-      expectFlash(
+      await expectFormError(
         response,
         "Settings changed. Reload the page and try again.",
-        false,
+        409,
       );
       expect(settings.paymentProvider).toBeNull();
     });
@@ -149,7 +154,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         { existingPaymentProvider: "stripe" },
       );
 
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       assertStringIncludes(
         response.headers.get("location") ?? "",
         "/admin/settings",
@@ -184,7 +189,6 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
           { existingPaymentProvider: "stripe" },
         );
 
-        expect(response.status).toBe(302);
         expectFlash(response, "Existing payment provider set to Stripe.");
         expect(claimed).toEqual(["payment-provider"]);
       } finally {
@@ -203,7 +207,11 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
           { existingPaymentProvider: "stripe" },
         );
 
-        expectFlash(response, "Another task is already in progress", false);
+        await expectFormError(
+          response,
+          "Another task is already in progress",
+          409,
+        );
         expect(settings.lastActivePaymentProvider).toBeNull();
       } finally {
         await settings.update.currentTask("");
@@ -219,7 +227,10 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         { existingPaymentProvider: "square" },
       );
 
-      expectFlash(response, "Choose a provider with saved credentials.", false);
+      await expectFormError(
+        response,
+        "Choose a provider with saved credentials.",
+      );
       expect(settings.paymentProvider).toBeNull();
       expect(settings.lastActivePaymentProvider).toBeNull();
     });
@@ -234,10 +245,10 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         { existingPaymentProvider: "square" },
       );
 
-      expectFlash(
+      await expectFormError(
         response,
         "Provider recovery is unavailable while new sales are on.",
-        false,
+        409,
       );
       expect(settings.paymentProvider).toBe("stripe");
       expect(settings.lastActivePaymentProvider).toBe("stripe");

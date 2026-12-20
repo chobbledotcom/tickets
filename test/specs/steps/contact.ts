@@ -1,10 +1,10 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
+import { t } from "#i18n";
 import { MESSAGE_SEND_FAILED } from "#shared/inbound-message.ts";
 import {
   ADDRESS_ON_OWNERS_HOST,
   anEmailWasSent,
-  COULD_NOT_CHECK,
   contactPageAnswers,
   messageSent,
   messagesAreWorking,
@@ -18,7 +18,10 @@ import {
   visitorIsOfferedAForm,
   visitorWrites,
 } from "#test/specs/support/contact.ts";
-import { expectFlashBanner } from "#test/specs/support/flash.ts";
+import {
+  expectFlashBanner,
+  expectInlineError,
+} from "#test/specs/support/flash.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { CONTACT_OWNER_EMAIL } from "#test-utils/settings.ts";
@@ -107,20 +110,24 @@ Then("the visitor is told it was sent", function (this: TicketsWorld): void {
 /** Being turned away, whichever way the site words it. Both wordings are read
  * from production, and both must also fail to say the message went — being
  * told "sent" alongside an apology would still leave the visitor waiting. */
-const expectTurnedAway = function (this: TicketsWorld, wording: string): void {
-  const browser = visitorBrowser(this);
-  expectFlashBanner(browser, "/contact", "error", wording);
+const expectTurnedAway = (
+  world: TicketsWorld,
+  wording: string,
+  status: number,
+): void => {
+  const browser = visitorBrowser(world);
+  expectInlineError(browser, wording, status);
   assert(!browser.pageText.includes(SENT));
 };
 
 Then("the visitor is told it could not be sent", function (this: TicketsWorld) {
-  expectTurnedAway.call(this, MESSAGE_SEND_FAILED);
+  expectTurnedAway(this, MESSAGE_SEND_FAILED, 502);
 });
 
 Then(
   "the visitor is told it could not be checked",
   function (this: TicketsWorld) {
-    expectTurnedAway.call(this, COULD_NOT_CHECK);
+    expectTurnedAway(this, t("public.verification_failed"), 422);
   },
 );
 

@@ -25,7 +25,7 @@ import { recordApi } from "#shared/rest/record-api.ts";
 import { okResult } from "#shared/result.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import type { Image, ImageUse } from "#types";
-import { imageUploadFromJson } from "./image-upload.ts";
+import { apiUploadFailure, imageUploadFromJson } from "./image-upload.ts";
 
 type ImageEntry = typeof ADMIN_API_RESOURCES.images;
 
@@ -56,7 +56,7 @@ const toCreateInput: WriteMapper<
   const upload = imageUploadFromJson(body);
   if (!upload.ok) return upload;
   const filenames = await uploadImageFiles(upload.value.file);
-  if (!filenames.ok) return filenames;
+  if (!filenames.ok) return apiUploadFailure(filenames);
   return okResult({ ...upload.value.metadata, ...filenames.value });
 };
 

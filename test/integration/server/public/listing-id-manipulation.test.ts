@@ -31,8 +31,7 @@ describeWithEnv(
           items: singleItem(other.id, 1, 0),
           name: "Mallory",
         });
-        // Booking succeeds (302 redirect to thank-you URL)
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
 
         // Verify booking went to the URL's listing, not the injected one
         await expectAttendeeCounts([

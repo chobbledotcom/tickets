@@ -4,7 +4,7 @@ import { getListingWithCount, updateListing } from "#db/listings/records.ts";
 import { handleRequest } from "#routes";
 import { toMajorUnits } from "#shared/currency.ts";
 import { runWithStorageConfig } from "#shared/storage.ts";
-import { expectImageErrorRedirect } from "#test/integration/server/images/helpers.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { PDF_BYTES } from "#test-utils/factories.ts";
@@ -122,7 +122,7 @@ describeWithEnv(
         "when storage is not configured",
         { env: { STORAGE_ZONE_KEY: undefined, STORAGE_ZONE_NAME: undefined } },
         () => {
-          it("ignores attachment", async () => {
+          it("distinguishes the saved listing from the unavailable upload", async () => {
             await withStorageDisabled(async () => {
               const { listing, cookie, csrfToken } =
                 await setupListingAndLogin();
@@ -132,7 +132,11 @@ describeWithEnv(
                 cookie,
                 csrfToken,
               );
-              expect(response.status).toBe(302);
+              await expectFormError(
+                response,
+                "Listing updated but: File storage is not configured.",
+                503,
+              );
               const updated = await getListingWithCount(listing.id);
               expect(updated?.attachmentUrl).toBe("");
             });
@@ -175,7 +179,7 @@ describeWithEnv(
               name: "huge.zip",
             },
           );
-          expectImageErrorRedirect(response, "25MB");
+          await expectFormError(response, "25MB", 413);
           const updated = await getListingWithCount(listing.id);
           expect(updated?.attachmentUrl).toBe("");
         });
@@ -199,7 +203,7 @@ describeWithEnv(
               name: "new.pdf",
             },
           );
-          expect(response.status).toBe(302);
+          expect(response.status).toBe(303);
 
           const deleteCall = fetchCalls.find((url) =>
             url.includes("old-file.pdf"),
@@ -222,7 +226,7 @@ describeWithEnv(
               cookie,
               csrfToken,
             );
-            expectImageErrorRedirect(response, "upload failed");
+            await expectFormError(response, "upload failed", 502);
           }),
         );
       });

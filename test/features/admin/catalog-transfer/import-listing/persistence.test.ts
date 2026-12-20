@@ -249,6 +249,7 @@ describeWithEnv("catalog import persistence", { db: true }, () => {
     expect(result).toEqual({
       error: t("catalog_transfer.member_missing"),
       ok: false,
+      status: 409,
     });
     expect(
       await Promise.all([

@@ -63,7 +63,7 @@ describeWithEnv(
         sourceToken,
         opts.keep === "source" ? { piiAddress: "source" } : {},
       );
-      expectFlash(response, expect.stringContaining("Merged"), true);
+      expectFlash(response, expect.stringContaining("Merged"));
       return piiOfToken(target.ticket_token);
     };
 
@@ -149,7 +149,7 @@ describeWithEnv(
       const before = await blob();
 
       const { response } = await submitMerge(target.id, sourceToken);
-      expectFlash(response, expect.stringContaining("Merged"), true);
+      expectFlash(response, expect.stringContaining("Merged"));
 
       expect(await blob()).toBe(before);
     });
@@ -162,7 +162,7 @@ describeWithEnv(
       expect(await forgetContact(hash)).toBe(1);
 
       const { response } = await submitMerge(target.id, sourceToken);
-      expectFlash(response, expect.stringContaining("Merged"), true);
+      expectFlash(response, expect.stringContaining("Merged"));
 
       expect(await contactRows(hash)).toBe(0);
     });

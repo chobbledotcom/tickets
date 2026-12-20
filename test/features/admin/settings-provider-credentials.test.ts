@@ -6,6 +6,7 @@ import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import {
   expectFlash,
+  expectFormError,
   expectRedirectWithFlash,
 } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -142,7 +143,11 @@ describeWithEnv("provider credential route", { db: true }, () => {
         [SECRET_FIELD]: "new-secret",
       });
 
-      expectFlash(response, "Another task is already in progress", false);
+      await expectFormError(
+        response,
+        "Another task is already in progress",
+        409,
+      );
       expect(saveSecret).not.toHaveBeenCalled();
       expect(saveFields).not.toHaveBeenCalled();
     } finally {
@@ -180,7 +185,7 @@ describeWithEnv("provider credential route", { db: true }, () => {
       [SECRET_FIELD]: "",
     });
 
-    expectFlash(response, "Secret is required", false);
+    await expectFormError(response, "Secret is required");
     expect(saveFields).not.toHaveBeenCalled();
   });
 });

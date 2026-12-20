@@ -27,7 +27,7 @@ const expectRefusedCreate = async (
   boxes: TestFormValues,
   message: string,
 ): Promise<string> => {
-  const { listing, text } = await createAnswer(400, boxes);
+  const { listing, text } = await createAnswer(422, boxes);
   assertStringIncludes(text, message);
   expect(listing).toBeNull();
   return text;
@@ -36,7 +36,7 @@ const expectRefusedCreate = async (
 describeWithEnv("server listings > create validation", { db: true }, () => {
   describe("POST /admin/listing with unit_price", () => {
     it("creates listing with unit_price when authenticated", async () => {
-      const { listing } = await createAnswer(302, {
+      const { listing } = await createAnswer(303, {
         name: "Paid Listing",
         unitPrice: "10.00",
       });
@@ -93,7 +93,7 @@ describeWithEnv("server listings > create validation", { db: true }, () => {
     });
 
     it("accepts a create with a valid day price and stores it", async () => {
-      const { listing } = await createAnswer(302, {
+      const { listing } = await createAnswer(303, {
         dayPrice1: "10.00",
         name: "Good Day Price",
       });
@@ -102,7 +102,7 @@ describeWithEnv("server listings > create validation", { db: true }, () => {
   });
   describe("POST /admin/listing with can_pay_more", () => {
     it("creates listing with can_pay_more enabled", async () => {
-      const { listing } = await createAnswer(302, {
+      const { listing } = await createAnswer(303, {
         canPayMore: "1",
         name: "Pay More Listing",
         unitPrice: "10.00",
@@ -111,7 +111,7 @@ describeWithEnv("server listings > create validation", { db: true }, () => {
     });
 
     it("creates listing with can_pay_more disabled by default", async () => {
-      const { listing } = await createAnswer(302, {
+      const { listing } = await createAnswer(303, {
         name: "Normal Listing",
         unitPrice: "5.00",
       });
@@ -129,7 +129,7 @@ describeWithEnv("server listings > create validation", { db: true }, () => {
         slug: listing.slug,
         unitPrice: "10.00",
       });
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
 
       const updated = await getListingWithCount(listing.id);
       expect(updated?.canPayMore).toBe(true);

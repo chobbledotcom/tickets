@@ -65,7 +65,9 @@ describeWithEnv("subscription cancellation identity", { db: true }, () => {
       await subscribe("Ada", { ...MONTHLY, status: "active" });
       const [row] = await getSubscribedRows();
       await withCancellation(invoices, async () => {
-        expect(await cancelOwnerSubscription(row!)).toBe("cancelled");
+        expect(await cancelOwnerSubscription(row!)).toEqual({
+          outcome: "cancelled",
+        });
       });
       expect(await getSubscribedRows()).toEqual([
         { ...row, subscriptionStatus: "canceled" },
@@ -135,7 +137,10 @@ describeWithEnv("subscription cancellation identity", { db: true }, () => {
       () =>
         withRequestContext(async () => {
           enableQueryLog();
-          expect(await cancelOwnerSubscription(row!)).toBe("not_cancelled");
+          expect(await cancelOwnerSubscription(row!)).toEqual({
+            outcome: "not_cancelled",
+            reason: "refused",
+          });
           expect(getQueryLog()).toEqual([]);
         }),
       undefined,

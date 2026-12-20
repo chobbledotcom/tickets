@@ -27,7 +27,7 @@ export const saveRedirect = async (
   form: string,
 ): Promise<Page> => {
   const page = await app.submit(path, values, form);
-  expect(page.status).toBe(302);
+  expect(page.status).toBe(303);
   return page;
 };
 

@@ -2,7 +2,6 @@ import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
-import { signCsrfToken } from "#shared/csrf.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import {
   expectAltTextPreview,
@@ -10,7 +9,7 @@ import {
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { mockFormRequest } from "#test-utils/request.ts";
-import { createTestEditorSession } from "#test-utils/session.ts";
+import { createTestEditorSession, testCsrfToken } from "#test-utils/session.ts";
 
 describeWithEnv("the admin markdown preview", { db: true }, () => {
   it("resolves an img#id reference to the image's uid URL", async () => {
@@ -21,7 +20,7 @@ describeWithEnv("the admin markdown preview", { db: true }, () => {
         "/admin/markdown-preview",
         {
           content: `![Hero](img#${image.id})`,
-          csrfToken: await signCsrfToken(),
+          csrfToken: await testCsrfToken(editor.cookie),
         },
         editor.cookie,
       ),
@@ -41,7 +40,7 @@ describeWithEnv("the admin markdown preview", { db: true }, () => {
         "/admin/markdown-preview",
         {
           content: "![Ghost](img#424242)",
-          csrfToken: await signCsrfToken(),
+          csrfToken: await testCsrfToken(editor.cookie),
         },
         editor.cookie,
       ),

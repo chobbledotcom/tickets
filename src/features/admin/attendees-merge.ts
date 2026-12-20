@@ -249,6 +249,8 @@ const validateMergePostInput = async (
       response: errorRedirect(
         `${actionsTab}?token=${encodeURIComponent(sourceToken)}`,
         t("attendees.merge_source_token_not_found"),
+        undefined,
+        404,
       ),
     };
   }
@@ -256,7 +258,12 @@ const validateMergePostInput = async (
   if (source.id === attendeeId) {
     return {
       ok: false,
-      response: errorRedirect(actionsTab, t("attendees.merge_self_refusal")),
+      response: errorRedirect(
+        actionsTab,
+        t("attendees.merge_self_refusal"),
+        undefined,
+        409,
+      ),
     };
   }
 
@@ -444,19 +451,22 @@ export const handleMergePost: ParamsRoute<AttendeeRouteParams> = mergeHandler(
     const { source, sourceToken } = input;
     const diff = await buildMergeDiffFor(target, source, target.id);
     const decision = parseMergeDecisionForm(form, diff);
-    // Anything that stops the merge sends the operator back to the Actions
-    // tab's merge panel. There the decision radios reset, as always, but the
-    // message flashes and the search re-runs.
+    // Show the current preview with the reason that the merge stopped.
     const mergePanel = `/admin/attendees/${target.id}/actions?token=${encodeURIComponent(
       sourceToken,
     )}`;
     const validation = validateAttendeeMergeDecision(diff, decision);
     if (!validation.valid) {
-      return errorRedirect(mergePanel, validation.errors.join("; "));
+      return errorRedirect(
+        mergePanel,
+        validation.errors.join("; "),
+        undefined,
+        validation.conflict ? 409 : 422,
+      );
     }
     return orRefusal(
       () => applyMergeDecisions(target.id, target, source, diff, decision),
-      (message) => errorRedirect(mergePanel, message),
+      (message) => errorRedirect(mergePanel, message, undefined, 409),
     );
   },
 );

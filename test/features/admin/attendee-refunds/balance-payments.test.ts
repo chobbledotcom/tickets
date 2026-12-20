@@ -10,6 +10,7 @@ import { reserveSession } from "#db/processed-payments.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
 import type { RefundCtx } from "#test/features/admin/refunds-helpers.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
   expectHtmlResponse,
@@ -144,11 +145,7 @@ const expectIncompleteReservationHistoryRefused = async (
 
   await withRefundMock(refundCompletes, async (mockRefund) => {
     const response = await submitRefund(ctx);
-    await expectFlashRedirect(
-      `/admin/attendees/${ctx.attendee.id}/actions`,
-      expect.stringContaining("older payment history"),
-      false,
-    )(response);
+    await expectFormError(response, "older payment history", 409);
     expect(mockRefund.calls).toEqual([]);
   });
 };

@@ -288,6 +288,7 @@ describeWithEnv("listings form", { db: true }, () => {
       expect(await tryCreateListing()).toEqual({
         error: "Listing not found",
         ok: false,
+        status: 404,
       });
     });
   });
@@ -325,6 +326,7 @@ describeWithEnv("listings form", { db: true }, () => {
       expect(await saveListingEdit(second.id, { name: first.name })).toEqual({
         kind: "refused",
         message: t("error.name_in_use"),
+        status: 409,
       });
     });
 

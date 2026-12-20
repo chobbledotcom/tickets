@@ -12,11 +12,11 @@ import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { INVOICE_BODY_TEMPLATE } from "#templates/invoice/defaults.ts";
 import {
   createOwing,
+  expectDraftRefusal,
   pageText,
   previewedBody,
   previewInvoice,
 } from "#test/features/admin/invoice-helpers.ts";
-import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
@@ -119,20 +119,16 @@ describeWithEnv("server (admin invoice preview)", { db: true }, () => {
       1,
       "x".repeat(MAX_TEXTAREA_LENGTH + 1),
     );
-    await expectFlashRedirect(
-      "/admin/invoices/new",
+    await expectDraftRefusal(
+      response,
       "The invoice text is too long. Shorten it and try again.",
-      false,
-    )(response);
+      413,
+    );
   });
 
   it("refuses an attendee that does not exist", async () => {
     const response = await previewInvoice(999_999, 1);
-    await expectFlashRedirect(
-      "/admin/invoices/new",
-      "That customer does not exist.",
-      false,
-    )(response);
+    await expectDraftRefusal(response, "That customer does not exist.", 404);
   });
 
   it("refuses a servicing attendee", async () => {
@@ -140,11 +136,7 @@ describeWithEnv("server (admin invoice preview)", { db: true }, () => {
       sql`INSERT INTO attendees (created, pii_blob, status_id, kind) VALUES (${new Date().toISOString()}, '', NULL, 'servicing')`,
     );
     const response = await previewInvoice(Number(inserted.lastInsertRowid), 1);
-    await expectFlashRedirect(
-      "/admin/invoices/new",
-      "That customer does not exist.",
-      false,
-    )(response);
+    await expectDraftRefusal(response, "That customer does not exist.", 404);
   });
 
   it("refuses an attendee with nothing owing", async () => {
@@ -154,19 +146,15 @@ describeWithEnv("server (admin invoice preview)", { db: true }, () => {
       occurredAt: "2026-11-03T00:00:00.000Z",
     });
     const response = await previewInvoice(attendeeId, 1);
-    await expectFlashRedirect(
-      "/admin/invoices/new",
+    await expectDraftRefusal(
+      response,
       "This order has no outstanding balance to invoice.",
-      false,
-    )(response);
+      409,
+    );
   });
 
   it("refuses a blank form", async () => {
-    const response = await adminFormPost("/admin/invoices/preview", {});
-    await expectFlashRedirect(
-      "/admin/invoices/new",
-      "Enter the customer number.",
-      false,
-    )(response.response);
+    const { response } = await adminFormPost("/admin/invoices/preview", {});
+    await expectDraftRefusal(response, "Enter the customer number.", 422);
   });
 });

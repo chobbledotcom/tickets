@@ -29,6 +29,7 @@
   "api_keys.no_keys": "No API keys",
   "api_keys.create_legend": "Create API key",
   "api_keys.create_submit": "Create key",
+  "api_keys.session_key_unavailable": "Session key unavailable. Please log in again.",
   "api_keys.delete.warning": "Warning: This will permanently delete this API key. Any integrations using it will stop working immediately.",
   "api_keys.delete.prompt": "To delete this API key, type its name \"{name}\" into the box below:",
   "api_keys.delete.confirm_label": "API key name",

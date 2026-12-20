@@ -32,7 +32,7 @@ const DAY_PASS_URL = "/admin/listing/new?template=day-pass";
 
 const saveDefaults = async (app: App, fields: Fields): Promise<void> => {
   const saved = await app.submit("/admin/listing-defaults", fields);
-  expect(saved.status).toBe(302);
+  expect(saved.status).toBe(303);
 };
 
 const listingNamed = async (api: Api, name: string) => {
@@ -72,7 +72,7 @@ describeWithEnv("blackbox > listings > listing defaults", { db: true }, () => {
       name: "Defaults template listing",
       unitPrice: "10.00",
     });
-    expect(created.status).toBe(302);
+    expect(created.status).toBe(303);
 
     const inherited = await listingNamed(api, "Defaults template listing");
     expect({
@@ -124,7 +124,7 @@ describeWithEnv("blackbox > listings > listing defaults", { db: true }, () => {
       },
       "/admin/listing",
     );
-    expect(created.status).toBe(302);
+    expect(created.status).toBe(303);
 
     const saved = await listingNamed(api, "Unticked template listing");
     expect({
@@ -147,7 +147,7 @@ describeWithEnv("blackbox > listings > listing defaults", { db: true }, () => {
       { name: "" },
       "/admin/listing",
     );
-    expect(tickedError.status).toBe(400);
+    expect(tickedError.status).toBe(422);
     assertStringIncludes(
       inputNamed(tickedError.html, "useDefaults"),
       "checked",
@@ -158,7 +158,7 @@ describeWithEnv("blackbox > listings > listing defaults", { db: true }, () => {
       { name: "", useDefaults: null },
       "/admin/listing",
     );
-    expect(untickedError.status).toBe(400);
+    expect(untickedError.status).toBe(422);
     assert(!inputNamed(untickedError.html, "useDefaults").includes("checked"));
   });
 

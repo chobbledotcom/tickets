@@ -9,7 +9,7 @@ import { PENDING_NOTIFICATION } from "#shared/attendees/notification-flags.ts";
 import { account } from "#shared/ledger/account.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
 import { expectListingActivityLogContains } from "#test-utils/assertions/requests.ts";
-import { assertJson } from "#test-utils/assertions.ts";
+import { assertJson, expectApiError } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   attendeeExists,
@@ -310,36 +310,25 @@ describeWithEnv("Admin API - POST /api/admin/attendees", { db: true }, () => {
             Promise.reject(new Error("create exploded")),
           ),
         async () => {
-          // A retry token whose booking was never stored is no answer: the
-          // failure stays a failure.
-          const withToken = await apiRequest("/api/admin/attendees", {
-            body: {
-              email: "boom@example.com",
-              lines: [{ listingId: listing.id, quantity: 1 }],
-              name: "Boom",
-              ticketToken: "boom-token-1",
-            },
-            method: "POST",
-          });
-          expect(withToken.status).toBe(503);
-          // The same failure without a retry token fails the same way.
-          const withoutToken = await apiRequest("/api/admin/attendees", {
-            body: {
-              email: "boom@example.com",
-              lines: [{ listingId: listing.id, quantity: 1 }],
-              name: "Boom",
-            },
-            method: "POST",
-          });
-          expect(withoutToken.status).toBe(503);
+          for (const retry of [{ ticketToken: "boom-token-1" }, {}]) {
+            await expectApiError(
+              createBooking(listing.id, {
+                email: "boom@example.com",
+                name: "Boom",
+                ...retry,
+              }),
+              500,
+              "Request failed",
+            );
+          }
         },
       );
     });
   });
 
-  it("a body with no lines fails with a 400", async () => {
+  it("a body with no lines fails with a 422", async () => {
     const listing = await createTestListing({ name: "Empty Fair" });
-    await assertJson(createBooking(listing.id, { lines: [] }), 400, (body) =>
+    await assertJson(createBooking(listing.id, { lines: [] }), 422, (body) =>
       expect(body.error).toBe("Add at least one booking line"),
     );
   });
@@ -354,13 +343,13 @@ describeWithEnv("Admin API - POST /api/admin/attendees", { db: true }, () => {
     expect(created.attendee.status_id).toBe(vip.id);
     await assertJson(
       createBooking(listing.id, { name: "Lost", status: "No such status" }),
-      400,
+      422,
       (body) => expect(body.error).toBe("Unknown status 'No such status'"),
     );
   });
 
   it("refuses an unknown listing, an undated daily booking, and a missing name", async () => {
-    await assertJson(createBooking(99999, { name: "Lost" }), 400, (body) =>
+    await assertJson(createBooking(99999, { name: "Lost" }), 422, (body) =>
       expect(body.error).toBe("lines[0] references an unknown listing"),
     );
 
@@ -371,7 +360,7 @@ describeWithEnv("Admin API - POST /api/admin/attendees", { db: true }, () => {
     });
     await assertJson(
       createBooking(daily.id, { name: "Undated" }),
-      400,
+      422,
       (body) =>
         expect(body.error).toBe(
           "lines[0].date must be a booking day as YYYY-MM-DD",
@@ -385,7 +374,7 @@ describeWithEnv("Admin API - POST /api/admin/attendees", { db: true }, () => {
         },
         method: "POST",
       }),
-      400,
+      422,
       (body) => expect(body.error).toBe("name is required"),
     );
   });
@@ -453,17 +442,17 @@ describeWithEnv("Admin API - POST /api/admin/attendees", { db: true }, () => {
           { listingId: listing.id, quantity: 1 },
         ],
       }),
-      400,
+      422,
       (body) => expect(body.error).toBe("Two lines book the same slot"),
     );
   });
 
-  it("answers 400 when the atomic create refuses", async () => {
+  it("answers 409 when the atomic create refuses", async () => {
     const listing = await createTestListing({ name: "Refused Fair" });
     await withMocks(stubRefusedAtomicCreate, async () => {
       await assertJson(
         createBooking(listing.id, { name: "Refused" }),
-        400,
+        409,
         (parsed) => expect(parsed.error).toBe("The order could not be created"),
       );
     });

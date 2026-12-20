@@ -5,7 +5,10 @@ import { getAttendeeRaw } from "#db/attendees/queries.ts";
 import { queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { getListingActivityLog } from "#test-utils/activity-log.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFlash,
+  expectFormError,
+} from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { setupListingAndDirectAttendee } from "#test-utils/attendees/helpers.ts";
@@ -60,7 +63,7 @@ const expectMoneyDecisionMerge = async (
       [`money${bookingKey}`]: money,
     },
   );
-  expectFlash(response, expectedFlash, true);
+  expectFlash(response, expectedFlash);
   const log = (await getListingActivityLog(listing.id)).find((l) =>
     l.message.includes("merged into"),
   );
@@ -77,8 +80,7 @@ describeWithEnv("server (admin attendees) > merge post", { db: true }, () => {
         `/admin/attendees/${attendee.id}/merge`,
         {},
       );
-      expect(response.status).toBe(302);
-      expectFlash(response, "Source token is required", false);
+      await expectFormError(response, "Source token is required");
     });
 
     it("rejects invalid source token", async () => {
@@ -89,8 +91,7 @@ describeWithEnv("server (admin attendees) > merge post", { db: true }, () => {
         `/admin/attendees/${attendee.id}/merge`,
         { sourceToken: "nonexistent-token" },
       );
-      expect(response.status).toBe(302);
-      expectFlash(response, "Order token not found", false);
+      await expectFormError(response, "Order token not found", 404);
     });
 
     it("rejects self-merge", async () => {
@@ -101,8 +102,11 @@ describeWithEnv("server (admin attendees) > merge post", { db: true }, () => {
         `/admin/attendees/${attendee.id}/merge`,
         { sourceToken: token },
       );
-      expect(response.status).toBe(302);
-      expectFlash(response, "Cannot merge a customer with themselves", false);
+      await expectFormError(
+        response,
+        "Cannot merge a customer with themselves",
+        409,
+      );
     });
 
     it("a merge that adopts the source's email re-homes Previous bookings", async () => {
@@ -211,8 +215,8 @@ describeWithEnv("server (admin attendees) > merge post", { db: true }, () => {
 
       // Submit without choosing source for any field (all default to target)
       const { response } = await submitMerge(target.id, sourceToken);
-      expect(response.status).toBe(302);
-      expectFlash(response, expect.stringContaining("Merged"), true);
+      expect(response.status).toBe(303);
+      expectFlash(response, expect.stringContaining("Merged"));
 
       // Verify target PII is preserved
       const getPage = await adminGet(`/admin/attendees/${target.id}`);
@@ -242,7 +246,7 @@ describeWithEnv("server (admin attendees) > merge post", { db: true }, () => {
           sourceToken,
         },
       );
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
 
       // Verify target now has source's PII
       const getPage = await adminGet(`/admin/attendees/${target.id}`);
@@ -266,8 +270,8 @@ describeWithEnv("server (admin attendees) > merge post", { db: true }, () => {
       const { response } = await submitMerge(target.id, sourceToken, {
         [`booking${listing1.id}:null:0:0`]: "keep_target",
       });
-      expect(response.status).toBe(302);
-      expectFlash(response, expect.stringContaining("Merged"), true);
+      expect(response.status).toBe(303);
+      expectFlash(response, expect.stringContaining("Merged"));
 
       // Source deleted
       expect(await getAttendeeRaw(source.id)).toBeNull();
@@ -339,14 +343,12 @@ describeWithEnv("server (admin attendees) > merge post", { db: true }, () => {
         `/admin/attendees/${target.id}/merge`,
         { mergeVersion, sourceToken: source.ticket_token },
       );
-      expect(response.status).toBe(302);
-      expectFlash(
+      await expectFormError(
         response,
         [
           `Missing money decision for booking: Listing #${listing1.id}`,
           `Missing money decision for booking: Listing #${listing2.id}`,
         ].join("; "),
-        false,
       );
     });
   });

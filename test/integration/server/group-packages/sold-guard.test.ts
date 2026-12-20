@@ -16,6 +16,7 @@ import { execute, getDb } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -58,7 +59,7 @@ describeWithEnv(
           ...editFields("Lock Kit", "lock-kit"),
         },
       );
-      expect(response.status).toBe(302);
+      await expectFormError(response, t("error.sold_hidden_package"), 409);
       const kept = (await records.groups.find(group.id))!;
       expect(kept.isPackage).toBe(true);
       expect(kept.hidePackageListings).toBe(true);
@@ -67,6 +68,7 @@ describeWithEnv(
     it("form and API updates catch a hide of a sold package after request validation", async () => {
       const saves = [
         {
+          json: false,
           label: "Race Form",
           save: async (id: number): Promise<Response> =>
             (
@@ -74,20 +76,19 @@ describeWithEnv(
                 ...editFields("Race Form", "race-form"),
               })
             ).response,
-          status: 302,
         },
         {
+          json: true,
           label: "Race API",
           save: (id: number): Promise<Response> =>
             apiRequest(`/api/admin/groups/${id}`, {
               body: { is_package: false },
               method: "PUT",
             }),
-          status: 400,
         },
       ];
 
-      for (const { label, save, status } of saves) {
+      for (const { label, save, json } of saves) {
         const slug = label.toLowerCase().replace(" ", "-");
         const group = await createTestGroup({
           isPackage: true,
@@ -106,11 +107,13 @@ describeWithEnv(
         }
         expect(hides.calls.length).toBe(1);
 
-        expect(response.status).toBe(status);
-        if (status === 400) {
+        if (json) {
+          expect(response.status).toBe(409);
           expect(await response.json()).toEqual({
             error: t("error.sold_hidden_package"),
           });
+        } else {
+          await expectFormError(response, t("error.sold_hidden_package"), 409);
         }
         const kept = await records.groups.find(group.id);
         expect(kept?.isPackage).toBe(true);
@@ -127,7 +130,7 @@ describeWithEnv(
         `/admin/groups/${group.id}/delete`,
         { confirmIdentifier: "Empty Kit" },
       );
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       expect(await records.groups.find(group.id)).toBeNull();
     });
 
@@ -141,7 +144,7 @@ describeWithEnv(
           body: { confirm_identifier: "Api Kit" },
           method: "DELETE",
         }),
-        400,
+        409,
         (body) => {
           assertStringIncludes(
             String(body.error),

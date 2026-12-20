@@ -6,7 +6,7 @@ import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
-  expectRedirect,
+  expectSeeOther,
 } from "#test-utils/assertions.ts";
 import { expectEditPageRegistrations } from "#test-utils/attendees/edit-page.ts";
 import {
@@ -58,7 +58,7 @@ describeWithEnv(
         newName?: string,
       ): Promise<void> => {
         const response = await submitAttendeeEdit(attendeeId, edit);
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
         if (newName === undefined) return;
         await expectFlashRedirect(
           `/admin/attendees/${attendeeId}/edit?form=attendee-form#attendee-form`,
@@ -66,7 +66,7 @@ describeWithEnv(
         )(response);
       };
 
-      // Every rejected name re-renders the same form (200) with the error
+      // Every rejected name re-renders the same form with the error
       // inline, so the cases differ only in the name sent and in whether the
       // caller's return_url must come back.
       const rejectedNames: {
@@ -95,8 +95,7 @@ describeWithEnv(
         it(name, async () => {
           const { attendee } = await setupListingAndAttendee();
           const response = await submitAttendeeEdit(attendee.id, edit);
-          // Validation failure re-renders the form (200) with the error inline.
-          await expectHtmlResponse(response, 200, ...expected);
+          await expectHtmlResponse(response, 422, ...expected);
         });
       }
 
@@ -154,7 +153,7 @@ describeWithEnv(
         const response = await submitAttendeeEdit(attendee.id, {
           name: "Dual Edit Renamed",
         });
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
 
         expect(await dualPackageRows(attendee.id)).toEqual([
           [0, 1],
@@ -173,7 +172,7 @@ describeWithEnv(
         });
         // Save returns to the same form (anchored), carrying return_url through
         // so a later save still round-trips the caller's origin.
-        expectRedirect(
+        expectSeeOther(
           response,
           `/admin/attendees/${attendee.id}`,
           `return_url=${encodeURIComponent(returnUrl)}`,
@@ -208,7 +207,7 @@ describeWithEnv(
           email: "jane@example.com",
           name: "Jane Doe",
         });
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
 
         const { getAttendeeRaw } = await import("#db/attendees/queries.ts");
         const updated = await getAttendeeRaw(attendee.id);

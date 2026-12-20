@@ -6,7 +6,7 @@ import { sql } from "#db/sql.ts";
 import { getListingActivityLog } from "#test-utils/activity-log.ts";
 import {
   expectFlash,
-  expectRedirectWithFlash,
+  expectFormError,
 } from "#test-utils/assertions/redirect.ts";
 import {
   expectHtmlResponse,
@@ -204,11 +204,7 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
           checkIn: "true",
           quantity,
         });
-        expectRedirectWithFlash(
-          `/admin/listing/${listing.id}/attendees`,
-          "Invalid ticket count",
-          false,
-        )(response);
+        await expectFormError(response, "Invalid ticket count");
         await expectHtmlResponse(
           await adminGet(path),
           200,

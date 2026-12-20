@@ -6,7 +6,7 @@ import { sql } from "#db/sql.ts";
 import { addDays } from "#shared/dates.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import { createDailyListing } from "#test/integration/server/public/daily-listing.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectReservedRedirectWithTokens } from "#test-utils/assertions.ts";
 import { attendeeAnswerIds } from "#test-utils/attendees/helpers.ts";
 import { submitTicketForm } from "#test-utils/csrf.ts";
@@ -90,12 +90,7 @@ describeWithEnv(
           name: "VIP User",
           [`question${questionId}`]: String(answerId),
         });
-        expect(response.status).toBe(302);
-        expectFlash(
-          response,
-          expect.stringContaining("no longer available"),
-          false,
-        );
+        await expectFormError(response, "no longer available", 409);
       });
 
       it("a provider-less booking consumes answer-tier stock, blocking the next over it", async () => {
@@ -138,12 +133,7 @@ describeWithEnv(
           name: "Second",
           [`question${questionId}`]: String(answerId),
         });
-        expect(second.status).toBe(302);
-        expectFlash(
-          second,
-          expect.stringContaining("no longer available"),
-          false,
-        );
+        await expectFormError(second, "no longer available", 409);
       });
 
       it("returns error when required question is unanswered", async () => {
@@ -155,8 +145,7 @@ describeWithEnv(
           name: "Question User",
           // No question answer provided
         });
-        expect(response.status).toBe(302);
-        expectFlash(response, expect.stringContaining("Please answer"), false);
+        await expectFormError(response, "Please answer");
       });
 
       it("returns error when answer ID is invalid", async () => {
@@ -168,12 +157,7 @@ describeWithEnv(
           name: "Question User",
           [`question${question.id}`]: "99999",
         });
-        expect(response.status).toBe(302);
-        expectFlash(
-          response,
-          expect.stringContaining("Invalid answer for"),
-          false,
-        );
+        await expectFormError(response, "Invalid answer for");
       });
 
       it("daily listing parses date after question validation", async () => {

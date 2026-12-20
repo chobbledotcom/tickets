@@ -314,7 +314,7 @@ const handleSentryTestPost: TypedRouteHandler<"POST /admin/debug/sentry"> =
           formId: SENTRY_TEST_FORM_ID,
         })
       : fail("/admin/debug", t("debug.sentry_test_failed"), {
-          formId: SENTRY_TEST_FORM_ID,
+          status: getEnv("SENTRY_URL") ? 502 : 503,
         });
   });
 

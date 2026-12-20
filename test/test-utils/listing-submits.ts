@@ -1,7 +1,7 @@
 /** Owner posts of the listing create and edit forms: the smallest boxes the
  *  forms accept, plus the boxes a test names. */
 
-import { expectHtmlResponse } from "#test-utils/assertions.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { baseListingForm } from "#test-utils/factories.ts";
 import type { TestFormValues } from "#test-utils/form-values.ts";
 import {
@@ -36,5 +36,5 @@ export const expectOwnEditRefused = async (
 ): Promise<void> => {
   const { listing } = await setupListingAndLogin();
   const { response } = await submitOwnListingEdit(listing, boxes);
-  await expectHtmlResponse(response, 400, message);
+  await expectFormError(response, message);
 };

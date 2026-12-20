@@ -76,7 +76,7 @@ describeWithEnv("Admin API - Groups - package fields", { db: true }, () => {
     for (const [member, errorSubstring] of cases) {
       await assertJson(
         putGroup(group.id, { is_package: true, package_members: [member] }),
-        400,
+        422,
         (body) => {
           assertStringIncludes(body.error, errorSubstring);
         },
@@ -96,7 +96,7 @@ describeWithEnv("Admin API - Groups - package fields", { db: true }, () => {
         },
         method: "POST",
       }),
-      400,
+      422,
       (body) => {
         assertStringIncludes(body.error, "cannot be set on create");
       },
@@ -113,7 +113,7 @@ describeWithEnv("Admin API - Groups - package fields", { db: true }, () => {
         },
         method: "POST",
       }),
-      400,
+      422,
       (body) => {
         expect(body.error).toBe("package_members must be an array");
       },
@@ -169,7 +169,7 @@ describeWithEnv("Admin API - Groups - package fields", { db: true }, () => {
         is_package: true,
         package_members: [{ listing_id: listing.id, price: 100, quantity: 2 }],
       }),
-      400,
+      422,
       (body) => {
         expect(body.error).toBe(
           t("error.package_member_cap", {
@@ -237,7 +237,7 @@ describeWithEnv("Admin API - Groups - package fields", { db: true }, () => {
     await assertJson(save({ "01": 1500, "90": 0 }), 200, (body) => {
       expect(body.group.is_package).toBe(true);
     });
-    await assertJson(save({ "91": 500 }), 400, (body) => {
+    await assertJson(save({ "91": 500 }), 422, (body) => {
       expect(body.error).toBe(
         "package_members day_prices keys must be positive day counts",
       );
@@ -282,7 +282,7 @@ describeWithEnv("Admin API - Groups - package fields", { db: true }, () => {
             { day_prices, listing_id: listing.id, price: null },
           ],
         }),
-        400,
+        422,
         (body) => {
           expect(body.error).toBe(error);
         },
@@ -334,7 +334,7 @@ describeWithEnv("Admin API - Groups - package fields", { db: true }, () => {
         },
         method: "PUT",
       }),
-      400,
+      422,
       (body) => {
         assertStringIncludes(body.error, "package_members");
       },
@@ -353,7 +353,7 @@ describeWithEnv("Admin API - Groups - package fields", { db: true }, () => {
         body: { is_package: true },
         method: "PUT",
       }),
-      400,
+      409,
       (body) => {
         assertStringIncludes(body.error, "Packages cannot contain");
       },
@@ -368,7 +368,7 @@ describeWithEnv("Admin API - Groups - package fields", { db: true }, () => {
         body: { is_package: false },
         method: "PUT",
       }),
-      400,
+      409,
       (body) => {
         expect(body.error).toBe(t("error.sold_hidden_package"));
       },

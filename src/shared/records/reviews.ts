@@ -13,7 +13,10 @@ import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { REVIEW_FIELDS } from "#shared/records/review-fields.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordShapeOf } from "#shared/rest/record.ts";
-import { indexedResultWrites } from "#shared/rest/record-command.ts";
+import {
+  conflictOn,
+  indexedResultWrites,
+} from "#shared/rest/record-command.ts";
 import { errorResult } from "#shared/result.ts";
 import {
   type ReviewInput,
@@ -64,6 +67,10 @@ export const reviewRecord = defineNamedRowRecord<
   write: indexedResultWrites(reviewWrites, {
     destroy: (review) => deleteReview(review.id),
     message: writeError,
+    status: conflictOn<ReviewWriteError | "notFound">(
+      "externalIdTaken",
+      "urlTaken",
+    ),
     takenKey: "reviews.error.url_taken",
     transaction: "own",
   }),

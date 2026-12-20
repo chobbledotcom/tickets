@@ -52,9 +52,6 @@ const ALLOWED_FILES_STATE = [
   "shared/db/settings.ts",
   // Test override flags (lazyRef state for test isolation)
   "shared/test-overrides.ts",
-  // Short-TTL warm-isolate stash for re-filling forms after a redirect;
-  // one-shot, size/count-capped, with a cookie-flash fallback when cold.
-  "shared/form-stash.ts",
   // Loaded-catalog registry, in-flight loader promises, and compiled ICU
   // formats. These are warm-isolate caches; route visibility is request-scoped.
   "shared/i18n.ts",

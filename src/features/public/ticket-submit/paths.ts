@@ -13,16 +13,15 @@ import type { ChildAllocation } from "#db/attendee-types.ts";
 import {
   type AnswerInfo,
   listingAnswerMaps,
-  ticketFormErrorResponse,
+  type TicketFormErrorResponse,
 } from "#routes/public/ticket-form.ts";
-import { ticketPageUrl } from "#routes/public/ticket-page-url.ts";
 import {
   type CheckoutStart,
   checkoutStartResponses,
   startProviderCheckout,
 } from "#routes/public/ticket-payment.ts";
 import type { TicketCtx } from "#routes/public/types.ts";
-import { errorRedirect, redirectResponse } from "#routes/response.ts";
+import { redirectResponse } from "#routes/response.ts";
 import { owedOrderForLedger } from "#shared/checkout-ledger.ts";
 import {
   type PricedOrder,
@@ -196,36 +195,28 @@ export const reserveTicketOrder = async (
   return { kind: "reserved", token: result.token };
 };
 
-/** The pages a web order outcome can send the buyer back to. */
 type PlacementPages = {
-  /** The page the buyer submitted. */
-  page: TicketCtx;
-  /** The page listings plus the folded children. */
-  folded: TicketCtx;
-  /** Pre-fold single-parent thank-you URL, kept across the fold so a parent +
-   * its folded children still redirects to the parent's configured URL. */
+  errorResponse: TicketFormErrorResponse;
+  /** A parent keeps its own thank-you URL when the order includes children. */
   thankYouUrl: string | null;
 };
 
 /** The page response for each web order outcome. */
 const ticketPlacementResponses = ({
-  folded,
-  page,
+  errorResponse,
   thankYouUrl,
 }: PlacementPages): KindAnswers<
   TicketPlacement,
   Response | Promise<Response>
 > => ({
-  ...checkoutStartResponses((message) =>
-    errorRedirect(ticketPageUrl(folded), message),
-  ),
-  not_reserved: ({ error }) => ticketFormErrorResponse(folded)(error),
-  refused: ({ error }) => ticketFormErrorResponse(page)(error),
+  ...checkoutStartResponses(errorResponse),
+  not_reserved: ({ error }) => errorResponse(error, 409),
+  refused: ({ error }) => errorResponse(error),
   reserved: ({ token }) =>
     redirectResponse(
       thankYouUrl || `/ticket/reserved?tokens=${encodeURIComponent(token)}`,
     ),
-  sold_out: () => ticketFormErrorResponse(folded)(TICKETS_UNAVAILABLE_MESSAGE),
+  sold_out: () => errorResponse(TICKETS_UNAVAILABLE_MESSAGE, 409),
 });
 
 /** Answer a web order outcome. */

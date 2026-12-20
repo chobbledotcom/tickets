@@ -7,25 +7,27 @@
  * the refusals a real send can reach.
  *
  * These tests cover malformed targets, oversized messages, and the gateway id
- * that links an inbound reply to its recipient. They also cover a failure to
- * record contact history after the gateway accepts the text.
+ * that links an inbound reply to its recipient. They distinguish a refusal
+ * from a lost answer and from a local failure after acceptance.
  */
 
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { countRows, getDb } from "#db/client.ts";
-import { hashPhone } from "#db/contact-preferences.ts";
+import { countRows } from "#db/client.ts";
+import { getContactRecord, hashPhone } from "#db/contact-preferences.ts";
 import { settings } from "#db/settings.ts";
 import { getSmsMessageByProviderId } from "#db/sms-messages.ts";
-import { sql } from "#db/sql.ts";
+import { sql, sqlName } from "#db/sql.ts";
 import { inProcess } from "#test/blackbox/driver.ts";
 import { getAttendeeActivityLog } from "#test-utils/activity-log.ts";
 import {
-  expectErrorFlash,
+  expectFormError,
   followRedirectWithFlash,
 } from "#test-utils/assertions/redirect.ts";
+import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withDbFault } from "#test-utils/db-fault.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
@@ -82,6 +84,71 @@ const expectDraft = async (
   );
 };
 
+const expectRecipientDraft = (
+  root: ReturnType<typeof pageRoot>,
+  message: string,
+  attendee: string,
+): void => {
+  expect(root.querySelector('textarea[name="message"]')?.textContent).toBe(
+    message,
+  );
+  expect(
+    root.querySelector('input[name="attendee"]')?.getAttribute("value"),
+  ).toBe(attendee);
+};
+
+const gatewaySecret = "gateway-secret";
+const refused = "The SMS gateway refused the text.";
+const unconfirmed = "We cannot tell if the SMS gateway accepted the text.";
+const accepted = "The SMS gateway accepted the text.";
+const doNotResend = "Do not send it again.";
+
+const expectSendError = async (
+  response: Response,
+  status: number,
+  explanation: string,
+) => {
+  expect(response.status).toBe(status);
+  expect(response.headers.get("cache-control")).toContain("no-store");
+  expect(response.headers.get("location")).toBeNull();
+  const html = await response.text();
+  expect(html).not.toContain(gatewaySecret);
+  const root = pageRoot(html);
+  const alert = root.querySelector('.error[role="alert"]')?.textContent;
+  expect(alert).toContain(explanation);
+  if (explanation !== refused) {
+    expect(alert).toContain(doNotResend);
+    expect(alert).not.toContain(refused);
+    expect(root.querySelector('form[action="/admin/sms"]')).toBeNull();
+    expect(html).not.toContain("Hello Jane");
+  }
+  return root;
+};
+
+const failSmsWrite = <T>(table: string, send: () => Promise<T>) =>
+  withDbFault(
+    sql`CREATE TRIGGER fail_sms_write BEFORE INSERT ON ${sqlName(table)}
+      BEGIN SELECT RAISE(ABORT, 'SMS write unavailable'); END`,
+    "fail_sms_write",
+    send,
+  );
+
+const smsHistory = async (attendeeId: number) =>
+  (await getAttendeeActivityLog(attendeeId))
+    .filter((entry) => entry.message.startsWith("SMS"))
+    .map((entry) => entry.message);
+
+const expectGatewayWarning = async (
+  attendeeId: number,
+  explanation: string,
+) => {
+  const history = await smsHistory(attendeeId);
+  expect(history).toHaveLength(1);
+  expect(history[0]).toContain(explanation);
+  expect(history[0]).not.toContain(gatewaySecret);
+  expect(await countRows("sms_messages")).toBe(0);
+};
+
 describeWithEnv("admin sms", { db: true }, () => {
   it("GET returns 404 for an unknown attendee", async () => {
     const response = await adminGet("/admin/sms?listing=1&attendee=999");
@@ -116,44 +183,81 @@ describeWithEnv("admin sms", { db: true }, () => {
     expect(row?.attendee_id).toBe(attendee.id);
   });
 
-  it("restores the draft when the gateway refuses the message", async () => {
+  it("shows only the escaped draft and a safe reason for a refusal", async () => {
     await configureGateway();
     const { attendee, form } = await setup();
-    using gateway = stubFetch(new Response("Denied", { status: 403 }));
-    const message = "Jane & Joe\nMeet at <Gate A>";
-    const post = await adminFormPost("/admin/sms", { ...form, message });
-    expectErrorFlash(post.response, "Message could not be queued");
-    await expectDraft(post, message);
-    expect(gateway.calls).toHaveLength(1);
-    await expectNothingSent(attendee.id);
-  });
-
-  it("POST still succeeds when the contact-history write throws", async () => {
-    await configureGateway();
-    const { attendee, form } = await setup();
-    // Seed an undecryptable stats_blob for this phone contact so recordContacts
-    // throws when it tries to update the per-phone history — the exact failure
-    // that must not be allowed to flip an already-sent text into an error.
-    await getDb().execute(sql`INSERT INTO contact_preferences (contact_hash, stats_blob) VALUES (${await hashPhone(PHONE)}, 'corrupt-blob')
-            ON CONFLICT(contact_hash) DO UPDATE SET stats_blob = 'corrupt-blob'`);
-    using _fetch = stubFetch(new Response('{"id":"msg-9"}'));
+    using gateway = stubFetch(new Response(gatewaySecret, { status: 403 }));
+    const message = "\n  Jane & Zoë\n</textarea><script>send()</script>  ";
     const { response } = await adminFormPost("/admin/sms", {
       ...form,
-      message: "Hello Jane",
+      message,
+      password: gatewaySecret,
     });
-    expect(response.status).toBe(302);
+    const root = await expectSendError(response, 502, refused);
+    expectRecipientDraft(root, message, form.attendee);
+    expect(gateway.calls).toHaveLength(1);
+    await expectGatewayWarning(attendee.id, refused);
+  });
 
-    // The gateway accepted the text, so the id→attendee map is recorded and the
-    // send is logged as queued; the stats failure must not surface as a "could
-    // not be queued" error that would prompt the operator to resend.
-    expect(await getSmsMessageByProviderId("msg-9")).not.toBeNull();
-    const log = await getAttendeeActivityLog(attendee.id);
-    expect(log.some((e) => e.message.includes("queued for Jane Doe"))).toBe(
-      true,
+  for (const [reason, reply, status] of [
+    ["a lost connection", new TypeError(gatewaySecret), 502],
+    ["a server failure", new Response(gatewaySecret, { status: 500 }), 502],
+    ["a torn answer", new Response(gatewaySecret), 502],
+    ["a blank id", Response.json({ id: "  " }), 502],
+    ["a timeout", new DOMException(gatewaySecret, "TimeoutError"), 504],
+  ] as const) {
+    it(`warns against a second send after ${reason}`, async () => {
+      await configureGateway();
+      const { attendee, form } = await setup();
+      using gateway = stubFetch(reply);
+      const { response } = await adminFormPost("/admin/sms", {
+        ...form,
+        message: "Hello Jane",
+      });
+      await expectSendError(response, status, unconfirmed);
+      expect(gateway.calls).toHaveLength(1);
+      await expectGatewayWarning(attendee.id, unconfirmed);
+    });
+  }
+
+  for (const table of ["sms_messages", "activity_log", "contact_preferences"]) {
+    it(`reports acceptance when the ${table} write fails`, async () => {
+      await configureGateway();
+      const { attendee, form } = await setup();
+      using gateway = stubFetch(Response.json({ id: "msg-9" }));
+      const { response } = await failSmsWrite(table, () =>
+        adminFormPost("/admin/sms", { ...form, message: "Hello Jane" }),
+      );
+      const root = await expectSendError(response, 500, accepted);
+      expect(root.textContent).toContain("We could not save all the details.");
+      expect(gateway.calls).toHaveLength(1);
+
+      const row = await getSmsMessageByProviderId("msg-9");
+      expect(row?.attendee_id).toBe(
+        table === "sms_messages" ? undefined : attendee.id,
+      );
+      expect(await smsHistory(attendee.id)).toEqual(
+        table === "activity_log" ? [] : ["SMS queued for Jane Doe: Hello Jane"],
+      );
+      const contact = await getContactRecord(
+        await hashPhone(PHONE),
+        await getTestPrivateKey(),
+      );
+      expect(contact.contactCount).toBe(
+        table === "contact_preferences" ? 0 : 1,
+      );
+    });
+  }
+
+  it("keeps the gateway outcome when its activity entry fails", async () => {
+    await configureGateway();
+    const { form } = await setup();
+    using gateway = stubFetch(new DOMException(gatewaySecret, "AbortError"));
+    const { response } = await failSmsWrite("activity_log", () =>
+      adminFormPost("/admin/sms", { ...form, message: "Hello Jane" }),
     );
-    expect(log.some((e) => e.message.includes("could not be queued"))).toBe(
-      false,
-    );
+    await expectSendError(response, 504, unconfirmed);
+    expect(gateway.calls).toHaveLength(1);
   });
 
   it("POST refuses to send when the gateway is unconfigured", async () => {
@@ -164,7 +268,7 @@ describeWithEnv("admin sms", { db: true }, () => {
       ...form,
       message: "Hi",
     });
-    expectErrorFlash(response, "SMS gateway is not configured");
+    await expectFormError(response, "SMS gateway is not configured", 503);
     await expectNothingSent(attendee.id);
   });
 
@@ -177,7 +281,7 @@ describeWithEnv("admin sms", { db: true }, () => {
       listing: `${form.listing}x`,
       message: "Hi",
     });
-    expectErrorFlash(response, "Invalid SMS target");
+    await expectFormError(response, "Invalid SMS target");
     expect(gateway.calls).toHaveLength(0);
     await expectNothingSent(attendee.id);
   });
@@ -195,11 +299,8 @@ describeWithEnv("admin sms", { db: true }, () => {
       const { attendee, form } = await setup();
       using gateway = stubFetch(new Response('{"id":"msg-9"}'));
       const post = await adminFormPost("/admin/sms", { ...form, message });
-      expect(post.response.headers.get("location")).toContain(
-        `/admin/sms?listing=${form.listing}&attendee=${form.attendee}`,
-      );
-      expectErrorFlash(post.response, error);
-      await expectDraft(post, message.trim());
+      const html = await expectFormError(post.response, error);
+      expectRecipientDraft(pageRoot(html), message, form.attendee);
       expect(gateway.calls).toHaveLength(0);
       await expectNothingSent(attendee.id);
     });
@@ -213,7 +314,11 @@ describeWithEnv("admin sms", { db: true }, () => {
         ...form,
         message,
       });
-      expectErrorFlash(response, "Customer has no phone number on file");
+      await expectFormError(
+        response,
+        "Customer has no phone number on file",
+        409,
+      );
       await expectNothingSent(attendee.id);
     }
   });
@@ -233,7 +338,7 @@ describeWithEnv("admin sms", { db: true }, () => {
       ...form,
       message: "   ",
     });
-    expectErrorFlash(response, "SMS gateway is not configured");
+    await expectFormError(response, "SMS gateway is not configured", 503);
     await expectNothingSent(attendee.id);
   });
 });

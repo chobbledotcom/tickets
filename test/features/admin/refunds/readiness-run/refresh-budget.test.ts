@@ -20,6 +20,7 @@ const REFUSED = {
   kind: "not_ready",
   message:
     "This customer has too many payments to refresh safely in one request. No provider was contacted, and automatic refresh is unavailable for this payment set.",
+  status: 503,
 } as const;
 
 const references = (count: number, label: string) =>

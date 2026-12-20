@@ -43,7 +43,7 @@ const submitRefreshPayment = async (
       const { response } = await adminFormPost(
         `/admin/attendees/${attendee.id}/refresh-payment`,
       );
-      expectFlash(response, expectedFlash, true);
+      expectFlash(response, expectedFlash);
     },
   );
 };

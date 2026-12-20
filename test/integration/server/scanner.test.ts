@@ -12,15 +12,16 @@ import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
-import { signCsrfToken, verifySignedCsrfToken } from "#shared/csrf.ts";
+import { verifySignedCsrfToken } from "#shared/csrf.ts";
 import { SCANNER_CSRF_MAX_AGE_S } from "#shared/limits.ts";
-import { assertJson } from "#test-utils/assertions.ts";
+import { assertJson, expectApiError } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { orphanAttendeeBooking } from "#test-utils/db-fault.ts";
 import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 import {
+  getTestAuthSession,
   requestAsSession,
   setupListingAndLogin,
   testCookie,
@@ -178,22 +179,19 @@ describeWithEnv("QR Scanner", { db: true }, () => {
   describe("Content-Type validation for scan endpoint", () => {
     it("accepts JSON content type for scan endpoint", async () => {
       const { response } = await setupLoginAndScan({ token: "nonexistent" });
-      // Should not be 400 (Content-Type rejection) - it should process the request
-      expect(response.status).not.toBe(400);
+      expect(response.status).toBe(404);
+      expect((await response.json()).status).toBe("not_found");
     });
 
     it("rejects non-JSON content type for scan endpoint", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
 
-      const response = await handleRequest(
-        unauthScanPost(
-          listing.id,
-          "application/x-www-form-urlencoded",
-          "token=test",
-        ),
+      const request = unauthScanPost(
+        listing.id,
+        "application/x-www-form-urlencoded",
+        "token=test",
       );
-
-      expect(response.status).toBe(400);
+      await expectApiError(handleRequest(request), 415, "Invalid Content-Type");
     });
   });
 
@@ -326,13 +324,16 @@ describeWithEnv("QR Scanner", { db: true }, () => {
         "aged@test.com",
       );
       using time = new FakeTime();
-      const agedToken = await signCsrfToken();
+      const sessionToken = (await getTestAuthSession()).token;
+      const agedToken = await testCsrfToken(session.cookie);
       // Jump halfway into the scanner window — comfortably past the 1-hour
       // default that every other endpoint enforces.
       time.tick(Math.floor(SCANNER_CSRF_MAX_AGE_S / 2) * 1000);
 
       // The standard CSRF window would already reject this token...
-      expect(await verifySignedCsrfToken(agedToken)).toBe(false);
+      expect(await verifySignedCsrfToken(agedToken, { sessionToken })).toBe(
+        false,
+      );
 
       // ...but the scanner endpoint still accepts it.
       const result = await scanAndGetJson(
@@ -345,10 +346,9 @@ describeWithEnv("QR Scanner", { db: true }, () => {
       expect(result.name).toBe("Aged");
     });
 
-    it("returns 400 for missing token in body", async () => {
+    it("returns 422 for a missing token in the body", async () => {
       const { response } = await setupLoginAndScan({});
-
-      expect(response.status).toBe(400);
+      await expectApiError(Promise.resolve(response), 422, "Missing token");
     });
 
     it("returns 403 when x-csrf-token header is absent", async () => {

@@ -5,7 +5,7 @@
 
 import type { TicketListing } from "#booking/model.ts";
 import { applyFlash } from "#routes/csrf.ts";
-import { notFoundResponse } from "#routes/response.ts";
+import { FormRefusal, notFoundResponse } from "#routes/response.ts";
 import { getBaseUrl } from "#routes/url.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { parseIsoDateParam } from "#shared/dates.ts";
@@ -74,7 +74,11 @@ export const handleTicket = async (args: BookingRequest): Promise<Response> => {
       : mode === "calculate"
         ? await calculateTicket(request, ctx)
         : await submitTicket(request, ctx);
-  return applyHiddenNoindex(response, ctx.pageHidden);
+  const page =
+    response instanceof FormRefusal
+      ? ticketResponse(await renderCtx(ctx))(response.message, response.status)
+      : response;
+  return applyHiddenNoindex(page, ctx.pageHidden);
 };
 
 /**

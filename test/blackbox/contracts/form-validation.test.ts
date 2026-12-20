@@ -1,18 +1,18 @@
-/** Form refusals that redirect with a flash or show the error directly. */
+/** Form refusals show the error on the page that owns the form. */
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { SITE_PAGE_FORMS } from "#templates/fields/site.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import {
-  followTo,
+  boxText,
   formToken,
   idFromRedirect,
   loggedIn,
-  redirectOf,
+  refusedPage,
 } from "#test/blackbox/settings.ts";
-import { parseFlashCookie } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
 
 describeWithEnv("declarative form route contracts", { db: true }, () => {
   it("routes invalid authed form POSTs to their declared error targets", async () => {
@@ -97,18 +97,19 @@ describeWithEnv("declarative form route contracts", { db: true }, () => {
         csrfToken,
         ...entry.body,
       });
-      const url = new URL(redirectOf(sent), "http://localhost");
-      expect(url.searchParams.get("form"), entry.action).toBe(
-        entry.formId ?? null,
+      const page = refusedPage(sent);
+      const target = await app.get(entry.expectedPath);
+      expect(pageText(pageRegion(page, "title", entry.action))).toBe(
+        pageText(pageRegion(target, "title", entry.expectedPath)),
       );
-      expect(url.hash, entry.action).toBe(
-        entry.formId ? `#${entry.formId}` : "",
+      const selector = entry.formId ? `#${entry.formId} .error` : "div.error";
+      expect(pageText(pageRegion(page, selector, entry.action))).toContain(
+        entry.flash,
       );
-      await followTo(app, sent, entry.expectedPath, entry.flash, "error");
     }
   });
 
-  it("routes invalid public form POSTs and CSRF refusals via createFormRoute", async () => {
+  it("keeps only verified drafts and never echoes a refused recipient link", async () => {
     const owner = await loggedIn();
     const adminCsrf = await formToken(owner);
     await owner.postRaw("/admin/features/site", {
@@ -130,40 +131,36 @@ describeWithEnv("declarative form route contracts", { db: true }, () => {
       { email: "bad", message: "Hello" },
       "/contact",
     );
-    await followTo(
-      visitor,
-      contactInvalid,
-      "/contact",
+    const draft = refusedPage(contactInvalid);
+    expect(pageText(pageRegion(draft, "div.error", "contact error"))).toContain(
       "valid email address",
-      "error",
     );
+    expect(boxText(draft.html, "email")).toBe("bad");
+    expect(boxText(draft.html, "message")).toBe("Hello");
 
     const contactBadCsrf = await visitor.postRaw("/contact", {
       csrfToken: "bad-token",
       email: "a@b.test",
       message: "Hello",
     });
-    expect(contactBadCsrf.status).toBe(302);
-    await followTo(visitor, contactBadCsrf, "/contact", "Invalid", "error");
+    const refused = refusedPage(contactBadCsrf, 403);
+    expect(refused.html).toContain("Invalid or expired form");
+    expect(boxText(refused.html, "email")).toBe("");
+    expect(boxText(refused.html, "message")).toBe("");
+    const retry = await visitor.submitPage(refused, "/contact", {
+      email: "bad",
+      message: "Retry",
+    });
+    expect(refusedPage(retry).html).toContain("valid email address");
 
     const unsubToken = await formToken(visitor, "/unsubscribe?email=hash1");
     const unsubMissing = await visitor.postRaw("/unsubscribe", {
       action: "unsubscribe",
       csrfToken: unsubToken,
     });
-    expect(parseFlashCookie(unsubMissing)).toEqual({
-      error: "That link is invalid.",
-      formToken: undefined,
-      info: undefined,
-      result: undefined,
-      success: undefined,
-    });
-    await followTo(
-      visitor,
-      unsubMissing,
-      "/unsubscribe",
+    const invalid = refusedPage(unsubMissing);
+    expect(pageText(pageRegion(invalid, "div.error", "link error"))).toBe(
       "That link is invalid.",
-      "error",
     );
 
     const unsubBadCsrf = await createApp(inProcess).postRaw("/unsubscribe", {
@@ -171,14 +168,10 @@ describeWithEnv("declarative form route contracts", { db: true }, () => {
       csrfToken: "bad-token",
       email: "hash1",
     });
-    expect(unsubBadCsrf.status).toBe(403);
-    expect(unsubBadCsrf.html).toContain(
+    expect(refusedPage(unsubBadCsrf, 403).html).toContain(
       "Invalid or expired form. Please try again.",
     );
     expect(unsubBadCsrf.html).not.toContain("hash1");
-    expect(unsubBadCsrf.headers.getSetCookie().join("")).not.toContain(
-      "flash_",
-    );
     // Reopening the recipient link proves the invalid CSRF left them subscribed.
     const stillSubscribed = await visitor.get("/unsubscribe?email=hash1");
     expect(stillSubscribed.html).toContain('value="unsubscribe"');
@@ -190,7 +183,7 @@ describeWithEnv(
   "declarative form route contracts (support enabled)",
   { db: true, env: { ADMIN_EMAIL_ADDRESS: "host@support.test" } },
   () => {
-    it("routes invalid /admin/support POSTs to /admin/support and rejects bad CSRF", async () => {
+    it("shows support errors in place and rejects bad CSRF", async () => {
       const app = await loggedIn();
       const csrfToken = await formToken(app);
       await app.postRaw("/admin/settings/business-email", {
@@ -201,19 +194,16 @@ describeWithEnv(
         csrfToken,
         message: "   ",
       });
-      await followTo(
-        app,
-        sent,
-        "/admin/support",
+      const support = refusedPage(sent);
+      expect(support.html).toContain('action="/admin/support"');
+      expect(pageText(pageRegion(support, "div.error", "message"))).toBe(
         "Please enter a message.",
-        "error",
       );
       const badCsrf = await app.postRaw("/admin/support", {
         csrfToken: "bad-token",
         message: "Help",
       });
-      expect(badCsrf.status).toBe(403);
-      expect(badCsrf.html).toContain("Invalid CSRF token");
+      expect(refusedPage(badCsrf, 403).html).toContain("Invalid CSRF token");
 
       await app.submit("/admin/features/questions", { enabled: "true" });
       const missingParent = await app.postRaw(
@@ -223,7 +213,7 @@ describeWithEnv(
           text: "",
         },
       );
-      expect(missingParent.status).toBe(404);
+      refusedPage(missingParent, 404);
     });
   },
 );

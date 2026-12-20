@@ -7,10 +7,11 @@ import { createInvoice, nextInvoiceNumber } from "#db/invoices.ts";
 import { settings } from "#db/settings.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { assertAdminHtmlWithCookie } from "#test-utils/assertions/html.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
   expectIncludesAll,
-  expectRedirect,
+  expectSeeOther,
   inputNamed,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -24,6 +25,7 @@ import {
 import { settingsAsStored } from "#test-utils/settings.ts";
 import {
   createOwing,
+  expectDraftRefusal,
   pageText,
   previewedBody,
   previewInvoice,
@@ -61,12 +63,8 @@ const createInvoiceAndLand = async (
     number,
     previewedBody(await preview.text()),
   );
-  const location = expectRedirect(
-    response,
-    new RegExp(`^/admin/invoices/${number}(\\?|$)`),
-  );
-  const path = new URL(location, "http://localhost").pathname;
-  await expectFlashRedirect(path, note, true)(response);
+  const path = `/admin/invoices/${number}`;
+  await expectFlashRedirect(path, note)(response);
   return path;
 };
 
@@ -114,7 +112,7 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
 
   it("stores the invoice text the operator edited", async () => {
     const attendeeId = await createOwing(1500);
-    expectRedirect(
+    expectSeeOther(
       await createInvoicePost(attendeeId, 1, "# Thanks for booking\n\nPay us."),
       /^\/admin\/invoices\/1(\?|$)/,
     );
@@ -126,7 +124,7 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
   it("an empty text creates the invoice from the built-in text", async () => {
     await settings.update.invoiceBodyTemplate("# Kept\n\n{{ customer.name }}");
     const attendeeId = await createOwing(1500);
-    expectRedirect(
+    expectSeeOther(
       await createInvoicePost(attendeeId, 1, "   "),
       /^\/admin\/invoices\/1(\?|$)/,
     );
@@ -141,7 +139,7 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
     const template =
       "# Thanks\n\n{{ customer.name }} owes {{ totals.due | currency }}.";
     const attendeeId = await createOwing(1500);
-    expectRedirect(
+    expectSeeOther(
       await createInvoicePost(attendeeId, 1, template),
       /^\/admin\/invoices\/1(\?|$)/,
     );
@@ -160,7 +158,7 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
   it("does not keep the built-in text", async () => {
     const attendeeId = await createOwing(1500);
     const preview = await previewInvoice(attendeeId, 1);
-    expectRedirect(
+    expectSeeOther(
       await createInvoicePost(
         attendeeId,
         1,
@@ -175,27 +173,26 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
 
   it("refuses a second new invoice until the first is cancelled", async () => {
     const attendeeId = await createOwing(1500);
-    expectRedirect(
+    expectSeeOther(
       await createInvoicePost(attendeeId, 1, "Invoice one."),
       /^\/admin\/invoices\/1(\?|$)/,
     );
 
     const refused = await previewInvoice(attendeeId, 2);
-    await expectFlashRedirect(
-      "/admin/invoices/new",
+    await expectDraftRefusal(
+      refused,
       "This customer has a new invoice. Cancel that invoice before you create another one.",
-      false,
-    )(refused);
+      409,
+    );
 
     const cancelled = await adminFormPost("/admin/invoices/1/cancel", {});
     await expectFlashRedirect(
       "/admin/invoices/1",
       "Invoice 1 cancelled.",
-      true,
     )(cancelled.response);
 
     const created = await createInvoicePost(attendeeId, 2, "Invoice two.");
-    expectRedirect(created, /^\/admin\/invoices\/2(\?|$)/);
+    expectSeeOther(created, /^\/admin\/invoices\/2(\?|$)/);
   });
 
   it("previews a booking that owes the smallest amount", async () => {
@@ -213,22 +210,22 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
   it("refuses an invoice number that is taken", async () => {
     const first = await createOwing(1500);
     const second = await createOwing(1500);
-    expectRedirect(
+    expectSeeOther(
       await createInvoicePost(first, 1, "Invoice one."),
       /^\/admin\/invoices\/1(\?|$)/,
     );
 
     const response = await previewInvoice(second, 1);
-    await expectFlashRedirect(
-      "/admin/invoices/new",
+    await expectDraftRefusal(
+      response,
       "That invoice number is already used. Choose another one.",
-      false,
-    )(response);
+      409,
+    );
   });
 
   it("cancelling shows the cancelled status and refuses a second cancel", async () => {
     const attendeeId = await createOwing(1500);
-    expectRedirect(
+    expectSeeOther(
       await createInvoicePost(attendeeId, 1, "Invoice one."),
       /^\/admin\/invoices\/1(\?|$)/,
     );
@@ -239,16 +236,17 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
     expect(html).not.toContain("Cancel invoice");
 
     const again = await adminFormPost("/admin/invoices/1/cancel", {});
-    await expectFlashRedirect(
-      "/admin/invoices/1",
+    const refused = await expectFormError(
+      again.response,
       "Only a new invoice can be cancelled.",
-      false,
-    )(again.response);
+      409,
+    );
+    assertStringIncludes(refused, 'action="/admin/invoices/1/delete"');
   });
 
   it("deleting an invoice returns to an empty list", async () => {
     const attendeeId = await createOwing(1500);
-    expectRedirect(
+    expectSeeOther(
       await createInvoicePost(attendeeId, 1, "Invoice one."),
       /^\/admin\/invoices\/1(\?|$)/,
     );
@@ -257,7 +255,6 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
     await expectFlashRedirect(
       "/admin/invoices",
       "Invoice 1 deleted.",
-      true,
     )(response.response);
     assertStringIncludes(
       await pageText(await adminGet("/admin/invoices")),
@@ -280,7 +277,7 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
       body: "Invoice one.",
       number: "1",
     });
-    expectRedirect(response, /^\/admin\/invoices\/1(\?|$)/);
+    expectSeeOther(response, /^\/admin\/invoices\/1(\?|$)/);
 
     await assertAdminHtmlWithCookie("/admin/invoices/1", cookie, "Invoice 1");
   });

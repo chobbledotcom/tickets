@@ -13,17 +13,13 @@ import { t } from "#i18n";
 import { requireValue } from "#shared/required-value.ts";
 import {
   findsTheWayInFrom,
-  keepsWhatTheOrganiserSaw,
   opensAdminPageAt,
   opensListAtRow,
   type TakesOneThingDown,
   takesDownFromList,
 } from "#test/specs/support/browser.ts";
-import {
-  checkboxValueOffered,
-  rowsOnList,
-} from "#test/specs/support/form-controls/reading.ts";
-import { fillSelectedAndSend } from "#test/specs/support/form-controls.ts";
+import { rowsOnList } from "#test/specs/support/form-controls/reading.ts";
+import { fillInAndSend } from "#test/specs/support/form-controls.ts";
 import { upArrowOn } from "#test/specs/support/reordering.ts";
 import type {
   ActOnOneThing,
@@ -91,8 +87,7 @@ const boxesToTick = (state: NewState): string[] => [
   ...(state.meansTheBalanceIsPaid ? ["isPaidDefault"] : []),
 ];
 
-/** The organiser adds a state in the create form beside their own list. What
- *  they are told is kept, because some of these are meant to be refused. */
+/** The organiser adds a state beside their own list. */
 export const organiserAddsState = async (
   world: TicketsWorld,
   state: NewState,
@@ -104,16 +99,12 @@ export const organiserAddsState = async (
       ? {}
       : { reservationAmount: state.deposit }),
   };
-  const boxes = boxesToTick(state);
-  const selected = browser.selectForm(t("statuses.add.submit"), [
-    ...Object.keys(values),
-    ...boxes,
-  ]);
-  const ticked = Object.fromEntries(
-    boxes.map((box) => [box, [checkboxValueOffered(selected.form, box)]]),
+  await fillInAndSend(
+    browser,
+    values,
+    t("statuses.add.submit"),
+    boxesToTick(state),
   );
-  await fillSelectedAndSend(browser, selected, values, ticked);
-  keepsWhatTheOrganiserSaw(world, browser);
 };
 
 /** Every marker on one state's own row. Read off that state's row alone, so a
@@ -167,14 +158,12 @@ const takesStateAway: TakesOneThingDown = takesDownFromList(linkIntoState, {
   submitKey: "statuses.delete.submit",
 });
 
-/** What they were told is kept, because most of these are meant to be
- * refused. */
 export const organiserTakesStateAway = async (
   world: TicketsWorld,
   name: string,
   typed: string,
 ): Promise<void> => {
-  keepsWhatTheOrganiserSaw(world, await takesStateAway(world, name, typed));
+  await takesStateAway(world, name, typed);
 };
 
 /** The up arrow on each state of the organiser's list. */

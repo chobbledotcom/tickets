@@ -154,7 +154,9 @@ export const orderedListRoutes = <RowPath extends string, Row, Key>(
         const back = { form };
         const listPath = spec.listPathFor(params);
         if (outcome === "stale") {
-          return redirect(listPath, t("common.reorder_stale"), false, back);
+          return redirect(listPath, t("common.reorder_stale"), false, {
+            status: 409,
+          });
         }
         return redirect(listPath, t(spec.moved), true, back);
       },

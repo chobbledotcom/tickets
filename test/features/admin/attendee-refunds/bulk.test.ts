@@ -11,6 +11,7 @@ import {
 } from "#test/features/admin/refunds-helpers.ts";
 import { getListingActivityLog } from "#test-utils/activity-log.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { setupListingAndAttendee } from "#test-utils/attendees/helpers.ts";
@@ -43,7 +44,7 @@ describeWithEnv("server (admin refund-all)", { db: true }, () => {
       });
       await expectHtmlResponse(
         response,
-        400,
+        409,
         "No customers have payments to refund",
         "0 customer(s) with payments",
       );
@@ -100,11 +101,10 @@ describeWithEnv("server (admin refund-all)", { db: true }, () => {
       const response = await submitRefundAll(ctx, {
         confirmIdentifier: "Wrong Listing Name",
       });
-      await expectFlashRedirect(
-        `/admin/listing/${ctx.listing.id}/refund-all`,
+      await expectFormError(
+        response,
         "Listing name does not match. Please type the exact listing name to confirm.",
-        false,
-      )(response);
+      );
     });
 
     it("rejects when confirmIdentifier is missing", async () => {
@@ -116,11 +116,7 @@ describeWithEnv("server (admin refund-all)", { db: true }, () => {
           ctx.cookie,
         ),
       );
-      await expectFlashRedirect(
-        `/admin/listing/${ctx.listing.id}/refund-all`,
-        expect.stringContaining("does not match"),
-        false,
-      )(response);
+      await expectFormError(response, "does not match");
     });
 
     it("returns error when no attendees have payments", async () => {
@@ -135,21 +131,21 @@ describeWithEnv("server (admin refund-all)", { db: true }, () => {
           await testCookie(),
         ),
       );
-      await expectFlashRedirect(
-        `/admin/listing/${listing.id}/refund-all`,
-        expect.stringContaining("No customers have payments to refund"),
-        false,
-      )(response);
+      await expectFormError(
+        response,
+        "No customers have payments to refund",
+        409,
+      );
     });
 
     it("explains when no configured provider recognizes the payment", async () => {
       const ctx = await setupRefundTest("pi_noprov_all");
       const response = await submitRefundAll(ctx);
-      await expectFlashRedirect(
-        `/admin/listing/${ctx.listing.id}/refund-all`,
+      await expectFormError(
+        response,
         "Payment pi_noprov_all at stripe could not answer (not_configured).",
-        false,
-      )(response);
+        503,
+      );
     });
 
     it("successfully refunds all attendees", async () => {

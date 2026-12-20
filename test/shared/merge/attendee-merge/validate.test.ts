@@ -79,8 +79,10 @@ const MISSING_MONEY_ERROR = "Missing money decision for booking: Listing #5";
 const expectInvalid = (
   result: ReturnType<typeof validateAttendeeMergeDecision>,
   error: string | string[],
+  conflict = false,
 ) => {
   expect(result).toEqual({
+    conflict,
     errors: typeof error === "string" ? [error] : error,
     valid: false,
   });
@@ -96,6 +98,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       expectInvalid(
         result,
         "The merge preview is out of date. Please reload and try again.",
+        true,
       );
     });
 
@@ -170,7 +173,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
         ),
         decision(),
       );
-      expectInvalid(result, STRANDED_PAYMENT_ERROR);
+      expectInvalid(result, STRANDED_PAYMENT_ERROR, true);
     });
 
     it("rejects replacing an active paid target line with a no-quantity source", () => {
@@ -187,7 +190,11 @@ describeWithEnv("attendee merge service", { db: true }, () => {
         ),
         decision({ bookings: { "5:null:0:0": "take_source" } }),
       );
-      expectInvalid(result, [MISSING_MONEY_ERROR, STRANDED_PAYMENT_ERROR]);
+      expectInvalid(
+        result,
+        [MISSING_MONEY_ERROR, STRANDED_PAYMENT_ERROR],
+        true,
+      );
     });
 
     it("allows moving a no-quantity source line that carries no payment", () => {
@@ -236,6 +243,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       expectInvalid(
         result,
         "Listing #5: This order has a subscription that still charges. Cancel the subscription first.",
+        true,
       );
     });
 
@@ -349,7 +357,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
         ),
         decision(),
       );
-      expectInvalid(result, STRANDED_PAYMENT_ERROR);
+      expectInvalid(result, STRANDED_PAYMENT_ERROR, true);
     });
 
     it("rejects replacing a single-pence paid target with a no-quantity source", () => {
@@ -369,7 +377,11 @@ describeWithEnv("attendee merge service", { db: true }, () => {
         ),
         decision({ bookings: { "5:null:0:0": "take_source" } }),
       );
-      expectInvalid(result, [MISSING_MONEY_ERROR, STRANDED_PAYMENT_ERROR]);
+      expectInvalid(
+        result,
+        [MISSING_MONEY_ERROR, STRANDED_PAYMENT_ERROR],
+        true,
+      );
     });
   });
 });

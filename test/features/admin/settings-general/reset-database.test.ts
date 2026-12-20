@@ -8,15 +8,13 @@ import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
 import {
   expectDatabaseResetRedirect,
-  expectFlash,
-  followRedirectWithFlash,
+  expectFormError,
 } from "#test-utils/assertions/redirect.ts";
 import { assertFormRedirect } from "#test-utils/assertions/requests.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
   inputNamed,
-  redirectFormId,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -72,27 +70,18 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
     });
 
     it("leaves the confirmation box empty after a wrong phrase", async () => {
-      const { response, cookie } = await adminFormPost(
+      const { response } = await adminFormPost(
         "/admin/settings/reset-database",
         { confirmPhrase: "wrong phrase" },
       );
-      expect(response.status).toBe(302);
-      expectFlash(
+      const html = await expectFormError(
         response,
-        expect.stringContaining("Confirmation phrase does not match"),
-        false,
+        "Confirmation phrase does not match",
       );
-      expect(redirectFormId(response)).toBe("settings-reset-database");
-      const page = await followRedirectWithFlash(
-        response,
-        handleRequest,
-        cookie,
-      );
-      const html = await expectHtmlResponse(
-        page,
-        200,
+      expectIncludesAll(html, [
+        'id="settings-reset-database"',
         '<label for="confirm_phrase">Confirmation phrase</label>',
-      );
+      ]);
       const input = inputNamed(html, "confirmPhrase");
       expectIncludesAll(input, [
         'autocomplete="off"',

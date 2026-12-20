@@ -97,16 +97,14 @@ export const expectFlashPage = async (
   url: string,
   cookie: string,
   message: string,
-  success = true,
 ): Promise<void> => {
   const response = await awaitTestRequest(`${url}?flash=${FLASH_TEST_ID}`, {
-    cookie: `${cookie}; ${flashCookieHeader(message, success)}`,
+    cookie: `${cookie}; ${flashCookieHeader(message)}`,
   });
   await expectHtmlResponse(response, 200, message);
 };
 
-/** POST the listing-scoped delete-incomplete action and return the redirect
- *  response. The four delete-incomplete tests share this exact submission. */
+/** POST the listing-scoped delete-incomplete action. */
 export const submitDeleteIncomplete = async (
   listingId: number,
   attendeeId: number,
@@ -200,7 +198,7 @@ export const saveAttendeeAnswer = async (
 };
 
 /** Submit an answer choice via the attendee edit form (with the standard
- *  email/name fields), assert 302, and return the attendee's resulting answer
+ *  email/name fields), assert 303, and return the attendee's resulting answer
  *  ids. Shared by the "saves selected answer" and "updates answer" tests. */
 export const submitQuestionAnswer = async (
   attendeeId: number,
@@ -212,7 +210,7 @@ export const submitQuestionAnswer = async (
     extra: { [`question${questionId}`]: String(answerId) },
     name: "John Doe",
   });
-  expect(response.status).toBe(302);
+  expect(response.status).toBe(303);
   return attendeeAnswerIds(attendeeId);
 };
 
@@ -286,7 +284,7 @@ export const expectAttendeeAdded = async (
   response: Response,
   listingId: number,
 ): Promise<Awaited<ReturnType<typeof getAttendeesRaw>>[number]> => {
-  expect(response.status).toBe(302);
+  expect(response.status).toBe(303);
   expectFlash(response, expect.stringContaining("Added"));
   return expectOnlyAttendee(listingId);
 };

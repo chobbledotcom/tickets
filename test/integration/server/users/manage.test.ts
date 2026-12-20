@@ -13,6 +13,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { getAllUsers } from "#db/users.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -41,7 +42,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       // The UI hides the delete tab for the viewer's own account, so only a
       // crafted address reaches this guard.
       const response = await adminGet("/admin/users/1/delete");
-      await expectHtmlResponse(response, 400, "Cannot delete your own account");
+      await expectHtmlResponse(response, 409, "Cannot delete your own account");
     });
   });
 
@@ -76,18 +77,14 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       });
 
       const { response } = await adminFormPost("/admin/users/2/delete");
-      await expectFlashRedirect(
-        "/admin/users/2/delete",
-        expect.stringContaining("Username does not match"),
-        false,
-      )(response);
+      await expectFormError(response, "Username does not match");
     });
 
     it("prevents deleting self", async () => {
       const { response } = await adminFormPost("/admin/users/1/delete", {
         confirmIdentifier: TEST_ADMIN_USERNAME,
       });
-      await expectHtmlResponse(response, 400, "Cannot delete your own account");
+      await expectHtmlResponse(response, 409, "Cannot delete your own account");
     });
   });
 

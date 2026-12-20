@@ -6,6 +6,7 @@ import { listingGroups } from "#db/groups/table.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { sql } from "#db/sql.ts";
 import { expectActivityLogged } from "#test-utils/activity-log.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll, expectStatus } from "#test-utils/assertions.ts";
 import { importFile, importUpload } from "#test-utils/catalog-import.ts";
@@ -104,11 +105,11 @@ describeWithEnv("server (catalog transfer)", { db: true }, () => {
           members: [],
           version: 1,
         });
-        await expectFlashRedirect(
-          "/admin/catalog/import",
+        await expectFormError(
+          response,
           "Catalog import is disabled in demo mode.",
-          false,
-        )(response);
+          403,
+        );
         // Nothing was imported.
         expect(
           (await getAllListings()).some((l) => l.name === "Demo Group"),
@@ -159,31 +160,22 @@ describeWithEnv("server (catalog transfer)", { db: true }, () => {
         data: "{ not json",
         name: "bad.json",
       });
-      await expectFlashRedirect(
-        "/admin/catalog/import",
-        "The file is not valid JSON.",
-        false,
-      )(response);
+      await expectFormError(response, "The file is not valid JSON.");
     });
 
     it("rejects a missing file", async () => {
       const response = await importFile();
-      await expectFlashRedirect(
-        "/admin/catalog/import",
-        "Please select a JSON file to import.",
-        false,
-      )(response);
+      await expectFormError(response, "Please select a JSON file to import.");
     });
 
-    it("surfaces a validation error (duplicate name) as a flash", async () => {
+    it("shows a duplicate name as a conflict", async () => {
       await createTestListing({ name: "Clash" });
       const response = await importUpload({
         kind: "listing",
         listing: { maxAttendees: 1, name: "Clash" },
         version: 1,
       });
-      const location = response.headers.get("location") ?? "";
-      expectIncludesAll(location, ["/admin/catalog/import", "flash="]);
+      await expectFormError(response, 'named "Clash" already exists', 409);
     });
   });
 });

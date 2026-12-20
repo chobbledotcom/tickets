@@ -27,10 +27,11 @@ const expectListingApiError = (
   method: string,
   body: Record<string, unknown>,
   error: string,
+  status = 422,
 ): Promise<{ error: string }> =>
   assertJson<{ error: string }>(
     apiRequest(path, { body, method }),
-    400,
+    status,
     (response) => {
       expect(response.error).toBe(error);
     },
@@ -99,7 +100,7 @@ describeWithEnv("Admin API listing regressions", { db: true }, () => {
         max_attendees: 10,
         name: "Standard Parent",
       }),
-      400,
+      422,
       "'Daily Child' is a daily listing, so it can only be a child of another daily listing — a daily add-on takes its date and length from the parent it is ordered under, and only a daily listing supplies them.",
     );
   });
@@ -177,6 +178,7 @@ describeWithEnv("Admin API listing regressions", { db: true }, () => {
       "DELETE",
       { confirm_identifier: thatPage.name },
       t("modifiers.err_child_only_addon", { name: "Child-scoped extra" }),
+      409,
     );
     expect(await getListingWithCount(thatPage.id)).not.toBeNull();
   });
@@ -185,12 +187,13 @@ describeWithEnv("Admin API listing regressions", { db: true }, () => {
     const { group, rescuer } = await groupRescuedChildAddOn();
 
     // The guard runs in the row write's transaction (checkTx), so the refusal
-    // rolls the save back and answers 400 with the same message the form shows.
+    // rolls the save back and answers 409 with the same message the form shows.
     await expectListingApiError(
       `/api/admin/listings/${rescuer.id}`,
       "PUT",
       { group_ids: [] },
       t("modifiers.err_child_only_addon", { name: "Group extra" }),
+      409,
     );
     expect(await listingGroups.getIds(rescuer.id)).toEqual([group.id]);
   });
@@ -225,6 +228,7 @@ describeWithEnv("Admin API listing regressions", { db: true }, () => {
       "POST",
       {},
       "Listing is already deactivated",
+      409,
     );
   });
 
@@ -236,6 +240,7 @@ describeWithEnv("Admin API listing regressions", { db: true }, () => {
       "POST",
       {},
       "Listing is already active",
+      409,
     );
   });
 

@@ -103,7 +103,9 @@ const sendOutcome = (
   // leaves messages unconfirmed gives no answer about delivery. Telling the
   // operator otherwise is how the same mailshot goes out twice.
   if (refused === attempted) {
-    return fail(COMPOSE_PATH, t("bulk_email.sent_none_flash", values));
+    return fail(COMPOSE_PATH, t("bulk_email.sent_none_flash", values), {
+      status: 502,
+    });
   }
   if (sent < attempted) {
     return ok(
@@ -294,16 +296,31 @@ const previewGetRoute = authResponsePageRoute(PREVIEW_PATH)(async (session) => {
 const handleSendPost = gatedPostAt("emailSend")(async (_session, _form) => {
   const draft = await parseSavedDraft(await requireRequestPrivateKey());
   if (!draft) {
-    return errorRedirect(COMPOSE_PATH, t("bulk_email.no_draft"));
+    return errorRedirect(
+      COMPOSE_PATH,
+      t("bulk_email.no_draft"),
+      undefined,
+      404,
+    );
   }
   const { privateKey, recipients, config } = await loadSendContext(
     draft.target,
   );
   if (!config) {
-    return errorRedirect(PREVIEW_PATH, t("bulk_email.no_provider"));
+    return errorRedirect(
+      PREVIEW_PATH,
+      t("bulk_email.no_provider"),
+      undefined,
+      503,
+    );
   }
   if (recipients.length === 0) {
-    return errorRedirect(PREVIEW_PATH, t("bulk_email.no_recipients"));
+    return errorRedirect(
+      PREVIEW_PATH,
+      t("bulk_email.no_recipients"),
+      undefined,
+      409,
+    );
   }
   const unsubscribed = draft.marketing
     ? await getUnsubscribedHashSet()
@@ -327,7 +344,12 @@ const handleSendPost = gatedPostAt("emailSend")(async (_session, _form) => {
     unsubscribed,
   });
   if (payload.recipients.length === 0) {
-    return errorRedirect(PREVIEW_PATH, t("bulk_email.all_unsubscribed"));
+    return errorRedirect(
+      PREVIEW_PATH,
+      t("bulk_email.all_unsubscribed"),
+      undefined,
+      409,
+    );
   }
   const result = await sendBulkEmails(config, payload);
   // The send is done, so the draft must go now. If a step below fails, the

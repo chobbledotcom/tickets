@@ -1,27 +1,11 @@
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { handleRequest } from "#routes";
-import { signCsrfToken } from "#shared/csrf.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
-import type { TestFormValues } from "#test-utils/form-values.ts";
-import { mockMultipartRequest } from "#test-utils/request.ts";
 import { getTestSession } from "#test-utils/session.ts";
 
 /** GET `path` with the given session cookie. */
 export const getAs = (path: string, cookie: string): Promise<Response> =>
   awaitTestRequest(path, { cookie });
-
-/** POST a multipart form to `path` with a signed CSRF token and cookie. */
-export const postMultipartAs = async (
-  path: string,
-  cookie: string,
-  data: TestFormValues,
-): Promise<Response> => {
-  const csrfToken = await signCsrfToken();
-  return handleRequest(
-    mockMultipartRequest(path, { ...data, csrfToken }, cookie),
-  );
-};
 
 /** Read a listing's stored booked_quantity directly. */
 export const bookedQuantity = async (id: number): Promise<number> => {

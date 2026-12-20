@@ -7,7 +7,6 @@ import { stub } from "@std/testing/mock";
 import { getDb } from "#db/client.ts";
 import { groups } from "#db/groups.ts";
 import type { SqlStatement } from "#db/sql.ts";
-import { signCsrfToken } from "#shared/csrf.ts";
 import {
   expectApiRecord,
   type JsonBody,
@@ -20,6 +19,7 @@ import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
 import {
   createTestAgentSession,
   createTestEditorSession,
+  testSessionProof,
 } from "#test-utils/session.ts";
 
 const GROUPS = "/api/admin/groups";
@@ -35,7 +35,7 @@ const createGroup = (
 
 /** Send a new group named `name` to the admin API as a cookie session. */
 const postGroupAs = async (cookie: string, name: string): Promise<Response> =>
-  requestAs({ cookie, csrfToken: await signCsrfToken() }, GROUPS, {
+  requestAs(await testSessionProof(cookie), GROUPS, {
     body: { name },
     method: "POST",
   });
@@ -74,12 +74,12 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
       expect(all.map((g) => g.name)).not.toContain("Agent Made Group");
     });
 
-    it("returns 400 when the name is longer than 250 characters", async () => {
+    it("returns 422 when the name is longer than 250 characters", async () => {
       // A concealed package order carries the group's name on Square's line
       // items, so a name past the catalog length must be refused, not stored.
       await expectApiError(
         postGroup({ name: "G".repeat(251) }),
-        400,
+        422,
         "Name must be 250 characters or fewer",
       );
       await createGroup({ name: "G".repeat(250) });
@@ -163,14 +163,14 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
           error: "hidden must be a boolean",
         },
       ]) {
-        await expectApiError(postGroup(body), 400, error);
+        await expectApiError(postGroup(body), 422, error);
       }
     });
 
     it("returns error when name is missing", async () => {
       await expectApiError(
         postGroup({ max_attendees: 10 }),
-        400,
+        422,
         "name is required",
       );
     });
@@ -179,7 +179,7 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
       await createGroup({ name: "Unique API Group" });
       await expectApiError(
         postGroup({ name: "Unique API Group" }),
-        400,
+        409,
         "Name is already in use by another listing or group",
       );
     });

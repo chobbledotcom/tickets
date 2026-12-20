@@ -87,7 +87,7 @@ describeWithEnv("server (/calculate running total)", { db: true }, () => {
     const response = await postRunningTotal(listing.slug, listing.slug, {
       [`quantity${listing.id}`]: "0",
     });
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(422);
     const html = await response.text();
     expectIncludesAll(html, [
       "order-summary-message",
@@ -117,10 +117,13 @@ describeWithEnv("server (/calculate running total)", { db: true }, () => {
       [`question${questionId}`]: String(answerId),
       [`quantity${listing.id}`]: "1",
     };
-    assertStringIncludes(
-      await quoteTicketHtml(listing.slug, selection),
-      "no longer available",
+    const response = await postRunningTotal(
+      listing.slug,
+      listing.slug,
+      selection,
     );
+    expect(response.status).toBe(409);
+    assertStringIncludes(await response.text(), "no longer available");
 
     await records.modifiers.update(modifierId, { minVisits: 1 });
     assert(
@@ -143,11 +146,11 @@ describeWithEnv("server (/calculate running total)", { db: true }, () => {
     using _mockBatch = stub(attendeesApi, "checkBatchAvailability", () =>
       Promise.resolve(false),
     );
-    const html = await (
-      await postRunningTotal(listing.slug, listing.slug, {
-        [`quantity${listing.id}`]: "1",
-      })
-    ).text();
+    const response = await postRunningTotal(listing.slug, listing.slug, {
+      [`quantity${listing.id}`]: "1",
+    });
+    expect(response.status).toBe(409);
+    const html = await response.text();
     assertStringIncludes(html, "no longer available");
     assert(!html.includes("order-summary-total"));
   });

@@ -11,7 +11,10 @@ import { readOneRow } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { processUploadsAndRedirect } from "#routes/admin/listings-uploads.ts";
-import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFormError,
+  expectRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { adminFormPost } from "#test-utils/session.ts";
@@ -30,7 +33,7 @@ describe("the redirect after a save that handled uploads", () => {
 
   it("carries a caveat rather than an unqualified success", async () => {
     // A partial outcome must never read as a plain success, so the caveat
-    // rides along with the message, and the flash stops being a success.
+    // appears with the result of the copy.
     const response = await processUploadsAndRedirect(
       new FormData(),
       1,
@@ -40,11 +43,11 @@ describe("the redirect after a save that handled uploads", () => {
       "its required child was left off",
     );
 
-    expectRedirectWithFlash(
-      "/admin/listing/1",
+    await expectFormError(
+      response,
       "Listing duplicated but: its required child was left off",
-      false,
-    )(response);
+      409,
+    );
   });
 });
 
@@ -64,11 +67,7 @@ describeWithEnv("removing a listing's attachment", { db: true }, () => {
       {},
     );
 
-    expectRedirectWithFlash(
-      `/admin/listing/${listing.id}`,
-      "Attachment removal failed",
-      false,
-    )(response);
+    await expectFormError(response, "File storage is not configured.", 503);
     expect(
       await readOneRow(
         from(tables.listings).where({ id: listing.id }).pick("attachmentUrl"),

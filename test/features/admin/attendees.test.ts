@@ -12,7 +12,10 @@ import { getDb, queryOne } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import { activityMessages } from "#test-utils/activity-log.ts";
-import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFormError,
+  expectRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import {
   adminCheckinPost,
   setupListingAndAttendee,
@@ -119,7 +122,7 @@ describeWithEnv("adding an attendee by hand", { db: true }, () => {
       { email: "owed@example.com", name: "Owed Email", quantity: "1" },
     );
 
-    expect(response.status).toBe(302);
+    expect(response.status).toBe(303);
     const row = await queryOne<{
       email_pending: number;
       webhooks_pending: number;
@@ -131,14 +134,14 @@ describeWithEnv("adding an attendee by hand", { db: true }, () => {
   });
 
   it("owes no email when the listing collects none", async () => {
-    const { listing } = await setupListingAndAttendee({ name: "Existing" });
+    const listing = await createTestListing({ fields: "phone" });
 
     const { response } = await adminFormPost(
       `/admin/listing/${listing.id}/attendee`,
-      { name: "No Email Owed", quantity: "1" },
+      { name: "No Email Owed", phone: "07700900123", quantity: "1" },
     );
 
-    expect(response.status).toBe(302);
+    expect(response.status).toBe(303);
     const row = await queryOne<{ email_pending: number }>(
       sql`SELECT email_pending FROM attendees
        WHERE id = (SELECT MAX(attendee_id) FROM listing_attendees WHERE listing_id = ${listing.id})`,
@@ -157,11 +160,7 @@ describeWithEnv("adding an attendee by hand", { db: true }, () => {
       { email: "late@example.com", name: "Too Late", quantity: "1" },
     );
 
-    expectRedirectWithFlash(
-      `/admin/listing/${listing.id}/attendees`,
-      t("error.not_enough_spots"),
-      false,
-    )(response);
+    await expectFormError(response, t("error.not_enough_spots"), 409);
   });
 
   it("turns a form with no name away with the reason", async () => {
@@ -172,11 +171,7 @@ describeWithEnv("adding an attendee by hand", { db: true }, () => {
       { email: "nameless@example.com", quantity: "1" },
     );
 
-    expectRedirectWithFlash(
-      `/admin/listing/${listing.id}/attendees`,
-      expect.stringContaining("required"),
-      false,
-    )(response);
+    await expectFormError(response, "required");
   });
 
   it("writes the addition in the listing's history", async () => {

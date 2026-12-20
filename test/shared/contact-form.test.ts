@@ -80,14 +80,14 @@ describe("sendContactMessage", () => {
     });
   };
 
-  it("returns false and sends nothing when no email provider is set", async () => {
+  it("reports unavailable and sends nothing without an email provider", async () => {
     settings.setForTest({ business_email: "owner@example.com" });
     await expectSendNoop(sandbox, () =>
       sendContactMessage(validEmail("visitor@example.com"), "Hi"),
     );
   });
 
-  it("returns false when no business email is set", async () => {
+  it("reports unavailable without a business email", async () => {
     settings.setForTest({
       business_email: "",
       email_api_key: "re_test_key",
@@ -108,7 +108,7 @@ describe("sendContactMessage", () => {
       "Hello there",
     );
 
-    expect(result).toBe(true);
+    expect(result).toBe("sent");
     expect(captured.url).toBe("https://api.resend.com/emails");
     expect(captured.body.to).toEqual(["owner@example.com"]);
     expect(captured.body.reply_to).toBe("visitor@external.test");
@@ -132,7 +132,7 @@ describe("sendContactMessage", () => {
       "Hi me",
     );
 
-    expect(result).toBe(true);
+    expect(result).toBe("sent");
     expect(captured.body.reply_to).toBe("sender@sending.test");
     assertStringIncludes(String(captured.body.html), "spoof you");
     assertStringIncludes(String(captured.body.text), "spoof you");
@@ -152,20 +152,20 @@ describe("sendContactMessage", () => {
       "Hi",
     );
 
-    expect(result).toBe(true);
+    expect(result).toBe("sent");
     expect(captured.body.reply_to).toBe("sender@sending.test");
     assertStringIncludes(String(captured.body.html), "spoof the host");
     assertStringIncludes(String(captured.body.text), "spoof the host");
   });
 
-  it("returns false when the email provider responds with an error", async () => {
+  it("reports a failed delivery when the email provider rejects it", async () => {
     configureEmail();
     sandbox.stubFetch(() =>
       Promise.resolve(new Response("nope", { status: 422 })),
     );
     expect(
       await sendContactMessage(validEmail("visitor@example.com"), "Hi"),
-    ).toBe(false);
+    ).toBe("failed");
   });
 
   it("escapes HTML in the message body", async () => {

@@ -9,6 +9,7 @@ import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import { handleRequest } from "#routes";
 import { assertAdminHtml } from "#test-utils/assertions/html.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -93,30 +94,25 @@ describeWithEnv("server (admin migrate rebuild)", { db: true }, () => {
 
   it("a submit without a provider for a listed record is refused", async () => {
     await bookLegacyPaidAttendee("sess_route_noprov", "pi_route_noprov");
-    await expectFlashRedirect(
-      REBUILD_PATH,
-      t("migrate.rebuild.error_provider"),
-      false,
-    )(
-      await postRebuild({
-        ...(await runFields()),
-        providersess_route_noprov: "",
-      }),
-    );
+    const response = await postRebuild({
+      ...(await runFields()),
+      providersess_route_noprov: "",
+    });
+    await expectFormError(response, t("migrate.rebuild.error_provider"));
+    expect(await countLegacyPaymentReferences()).toBe(1);
   });
 
   it("a confirmation that does not count the records is refused", async () => {
     await bookLegacyPaidAttendee("sess_route_mismatch", "pi_route_mismatch");
-    await expectFlashRedirect(
-      REBUILD_PATH,
+    const response = await postRebuild({
+      confirmIdentifier: "7",
+      providersess_route_mismatch: "stripe",
+    });
+    await expectFormError(
+      response,
       "Record count does not match. Please type the exact record count to confirm.",
-      false,
-    )(
-      await postRebuild({
-        confirmIdentifier: "7",
-        providersess_route_mismatch: "stripe",
-      }),
     );
+    expect(await countLegacyPaymentReferences()).toBe(1);
   });
 
   it("a rebuild within one page reports the finished run", async () => {

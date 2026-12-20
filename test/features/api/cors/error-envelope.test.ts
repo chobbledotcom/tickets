@@ -10,12 +10,6 @@ describe("apiError", () => {
     expectCorsHeaders(response);
     expect(await response.json()).toEqual({ error: "Listing not found" });
   });
-
-  it("defaults the status to 400", async () => {
-    const response = apiError("bad input");
-    expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ error: "bad input" });
-  });
 });
 
 describe("apiErrorResponse", () => {

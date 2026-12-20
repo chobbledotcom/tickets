@@ -9,7 +9,7 @@ import {
   linkedProduct,
   withReviews,
 } from "#test/blackbox/reviews/support.ts";
-import { followed } from "#test/blackbox/settings.ts";
+import { followed, refusedPage } from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -273,8 +273,7 @@ describeWithEnv("linked reviews", { db: true }, () => {
 
   it("refuses a link to a record that is gone", () =>
     withReviews(async (app) => {
-      const refused = await followed(
-        app,
+      const refused = refusedPage(
         await app.submit(
           "/admin/site/reviews/new",
           {

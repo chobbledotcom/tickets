@@ -185,7 +185,11 @@ const validateRouteForm = <TValues, TContext>(
     | ((context: TContext) => FormValidator<TValues>),
   form: FormParams,
   context: TContext,
-): ValidationResult<TValues> => resolveForm(formSpec, context).validate(form);
+): ValidationResult<TValues> => {
+  const schema = resolveForm(formSpec, context);
+  if (schema.fields) stripSensitiveSavedFields(schema.fields);
+  return schema.validate(form);
+};
 
 /** Require auth, optionally load context, validate a typed form, then dispatch. */
 export const createAuthedFormRoute = <
@@ -223,18 +227,12 @@ export const createAuthedFormRoute = <
 type PublicFormRouteConfig<TValues> = {
   errorRedirect: string;
   form: FormSchema<TValues> | (() => FormSchema<TValues>);
-  onInvalidCsrf?: ResponseHandler<[message: string, status: number]>;
   onValid: ResponseHandler<[args: { form: FormParams; values: TValues }]>;
-  /** Skip stashing submitted fields on refusal (for capability links). */
-  skipStash?: boolean;
+  /** Only a draft form can restore values. Never restore a confirmation or link. */
+  restoreDraft?: boolean;
 };
 
-/** Render a public page that carries a form: sign a CSRF token for it, pick
- * up any flashed message, and return the page HTML. The join page renders the
- * site footer, so its images resolve like every other public page's. The
- * demo-reset page renders no footer and gains nothing from the lookup. The
- * GET-side partner of {@link createFormRoute} (the join and demo-reset pages
- * use both). */
+/** Sign a fresh token and show the message on the public form. */
 export const publicFormPage = async (
   request: Request,
   render: (flash: Flash) => string,
@@ -249,17 +247,10 @@ export const createFormRoute =
   (request: Request): Promise<Response> =>
     withCsrfForm(
       request,
-      (message, status) => {
-        // A CSRF refusal never reaches the schema's validation step.
-        if (config.skipStash) clearSavedFormData();
-        else
-          stripSensitiveSavedFields(resolveForm(config.form, undefined).fields);
-        return config.onInvalidCsrf
-          ? config.onInvalidCsrf(message, status)
-          : errorRedirect(config.errorRedirect, message);
-      },
+      (message, status) =>
+        errorRedirect(config.errorRedirect, message, undefined, status),
       (form) => {
-        if (config.skipStash) clearSavedFormData();
+        if (!config.restoreDraft) clearSavedFormData();
         const result = validateRouteForm(config.form, form, undefined);
         return result.valid
           ? config.onValid({ form, values: result.values })

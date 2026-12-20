@@ -174,7 +174,7 @@ export const requireExternalSourceLink = async (
   );
 
 /** Why a link write is refused, and the status the API answers with. */
-export type LinkRefusal = { message: string; status: 400 | 409 };
+export type LinkRefusal = { message: string; status: 409 | 422 };
 
 /** The refusal for an external id that the source already links to a record. */
 export const externalIdHeldRefusal = (
@@ -255,7 +255,7 @@ const prepareLinkWrite = async (
   if (stored.target_missing === 1) {
     return errorResult({
       message: `No ${write.linkType} has id ${write.linkId}`,
-      status: 400,
+      status: 422,
     });
   }
   if (stored.conflict_id !== null) {

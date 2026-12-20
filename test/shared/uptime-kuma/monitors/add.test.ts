@@ -42,6 +42,7 @@ describe("adding Uptime Kuma built-site monitors", () => {
     expect(await uptimeKumaMonitorService.add(configuredSite())).toEqual({
       error: t("built_sites.kuma_add_unconfigured"),
       ok: false,
+      status: 503,
     });
   });
 
@@ -172,6 +173,7 @@ describe("adding Uptime Kuma built-site monitors", () => {
         url: "https://child.example.test/scheduled",
       }),
       ok: false,
+      status: 409,
     });
   });
 
@@ -239,6 +241,7 @@ describe("adding Uptime Kuma built-site monitors", () => {
     expect(outcome.result).toEqual({
       error: t("built_sites.kuma_needs_key"),
       ok: false,
+      status: 409,
     });
     expect(outcome.connections).toBe(0);
   });

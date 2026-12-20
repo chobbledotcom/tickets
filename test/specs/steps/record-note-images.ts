@@ -3,7 +3,7 @@
  * the organiser is told when the site refuses to keep the note.
  */
 
-import { assert, assertStringIncludes } from "@std/assert";
+import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { regionShowsPicture } from "#test/specs/support/attendee-images.ts";
 import {
@@ -12,6 +12,7 @@ import {
   rememberBrowser,
   scenarioBrowser,
 } from "#test/specs/support/browser.ts";
+import { expectInlineError } from "#test/specs/support/flash.ts";
 import {
   noteTooLongMessage,
   recordKeptAbout,
@@ -88,10 +89,8 @@ Then(
   "the organiser is told the note is too long",
   function (this: TicketsWorld): void {
     const browser = browserSeenBy(this, CUSTOMER);
-    expect(browser.answered).toBe(200);
-    expect(browser.redirectedTo).toBe("");
+    expectInlineError(browser, noteTooLongMessage());
     assert(!browser.currentHtml.includes('class="entity-tabs"'));
-    assertStringIncludes(browser.pageText, noteTooLongMessage());
   },
 );
 

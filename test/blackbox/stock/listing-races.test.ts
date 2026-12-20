@@ -54,7 +54,7 @@ describeWithEnv("competing stock listing writes", { db: true }, () => {
     ]);
     const linked = link.status === 201;
     expect([link.status, remove.status]).toEqual(
-      linked ? [201, 400] : [400, 200],
+      linked ? [201, 409] : [422, 200],
     );
     expect((await api.get(url)).status).toBe(linked ? 200 : 404);
     expect(await readLinks()).toEqual({
@@ -86,17 +86,17 @@ describeWithEnv("competing stock listing writes", { db: true }, () => {
       const { api, listing } = await stockRoom();
       const pool = await addPool(api, "Bell tents");
       const path = `${POOLS_PATH}/${pool.id}`;
-      const [url, name, refused, missing] =
+      const [url, name, missing] =
         target === "pool"
-          ? ([path, pool.name, 409, 404] as const)
-          : ([`/api/admin/listings/${listing.id}`, "Tent", 400, 400] as const);
+          ? ([path, pool.name, 404] as const)
+          : ([`/api/admin/listings/${listing.id}`, "Tent", 422] as const);
       const [link, deletion] = await Promise.all([
         linkPoolListing(api, pool.id, listing.id),
         api.del(url, { confirm_identifier: name }),
       ]);
       const attached = link.status === 201;
       expect([link.status, deletion.status]).toEqual(
-        attached ? [201, refused] : [missing, 200],
+        attached ? [201, 409] : [missing, 200],
       );
       expect((await api.get(url)).status).toBe(attached ? 200 : 404);
       if (attached) {
@@ -123,7 +123,7 @@ describeWithEnv("competing stock listing writes", { db: true }, () => {
     ]);
     const bulk = increase.status === 200;
     expect([increase.status, single.status]).toEqual(
-      bulk ? [200, 400] : [400, 200],
+      bulk ? [200, 422] : [422, 200],
     );
     expect(savedItem(await api.get(url)).tracking_mode).toBe(
       bulk ? "bulk" : "unit",

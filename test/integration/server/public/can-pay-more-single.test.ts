@@ -4,7 +4,7 @@ import { describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { payMoreListing } from "#test/integration/server/public/can-pay-more-listing.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import {
   expectCheckoutRedirect,
   expectIncludesAll,
@@ -39,7 +39,7 @@ describeWithEnv(
         listing: Awaited<ReturnType<typeof createTestListing>>,
         response: Response,
       ): Promise<void> => {
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
         const location = response.headers.get("location") || "";
         assert(!location.includes("checkout"));
         const { getAttendeesRaw } = await import(
@@ -134,8 +134,7 @@ describeWithEnv(
           name: "Test User",
           quantity: "1",
         });
-        expect(response.status).toBe(302);
-        expectFlash(response, expect.stringContaining("minimum"), false);
+        await expectFormError(response, "minimum");
       });
 
       it("POST accepts price at minimum and redirects to checkout", async () => {
@@ -170,8 +169,7 @@ describeWithEnv(
           name: "Test User",
           quantity: "1",
         });
-        expect(response.status).toBe(302);
-        expectFlash(response, expect.stringContaining("maximum"), false);
+        await expectFormError(response, "maximum");
       });
 
       it("POST preserves form values when price exceeds maximum", async () => {
@@ -182,8 +180,8 @@ describeWithEnv(
           name: "Preserved Name",
           quantity: "1",
         });
-        expect(response.status).toBe(302);
-        expectFlash(response, expect.stringContaining("maximum"), false);
+        const html = await expectFormError(response, "maximum");
+        expectIncludesAll(html, ["Preserved Name", "preserved@example.com"]);
       });
 
       it("POST accepts price at maximum", async () => {
@@ -218,8 +216,7 @@ describeWithEnv(
           name: "Test User",
           quantity: "1",
         });
-        expect(response.status).toBe(302);
-        expectFlash(response, expect.stringContaining("enter a price"), false);
+        await expectFormError(response, "enter a price");
       });
 
       it("POST rejects invalid custom_price", async () => {
@@ -230,8 +227,7 @@ describeWithEnv(
           name: "Test User",
           quantity: "1",
         });
-        expect(response.status).toBe(302);
-        expectFlash(response, expect.stringContaining("valid price"), false);
+        await expectFormError(response, "valid price");
       });
 
       it("POST rejects negative custom_price", async () => {
@@ -242,8 +238,7 @@ describeWithEnv(
           name: "Test User",
           quantity: "1",
         });
-        expect(response.status).toBe(302);
-        expectFlash(response, expect.stringContaining("valid price"), false);
+        await expectFormError(response, "valid price");
       });
 
       it("admin edit page shows can_pay_more checked for enabled listing", async () => {
@@ -282,8 +277,7 @@ describeWithEnv(
           name: "Test User",
           quantity: "1",
         });
-        expect(response.status).toBe(302);
-        expectFlash(response, expect.stringContaining("maximum"), false);
+        await expectFormError(response, "maximum");
       });
 
       it("POST accepts price within custom max_price", async () => {

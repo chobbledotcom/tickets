@@ -12,8 +12,11 @@ import { bunnyDbProvider } from "#shared/bunny-db.ts";
 import { DATABASE_KEY_PAUSE_SECONDS } from "#shared/database-key-rotation.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
-import { expectErrorFlash } from "#test-utils/assertions/redirect.ts";
-import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import {
+  expectFormError,
+  expectRefusalHeaders,
+} from "#test-utils/assertions/redirect.ts";
+import { expectGetFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestBuiltSite } from "#test-utils/db-helpers/built-sites.ts";
@@ -38,15 +41,16 @@ const NO_ROTATION_WAITS =
 const LOCAL_DB_MESSAGE =
   "This site's database is a local file, so its key cannot be changed.";
 
-/** The Secrets tab's body for one site, with no secrets set yet. */
-const secretsTabHtml = async (siteId: number): Promise<string> => {
-  using _secrets = stub(bunnyCdnApi, "listEdgeScriptSecrets", () =>
+const emptySecrets = () =>
+  stub(bunnyCdnApi, "listEdgeScriptSecrets", () =>
     Promise.resolve({ ok: true as const, secrets: [] }),
   );
+
+const secretsTabHtml = async (siteId: number): Promise<string> => {
+  using _secrets = emptySecrets();
   return await (await adminGet(`/admin/built-sites/${siteId}/secrets`)).text();
 };
 
-/** The key the site record holds now. */
 const storedKey = async (siteId: number): Promise<string> =>
   (await findBuiltSiteByIdPrimary(siteId))!.dbToken;
 
@@ -66,7 +70,6 @@ const finishUrlOf = (html: string): string => {
   return url.replaceAll("&amp;", "&");
 };
 
-/** One site whose database key the host manages. */
 const keySite = (
   name = "Key Route",
   dbUrl = BUNNY_DB_URL,
@@ -78,23 +81,19 @@ const keySite = (
     name,
   });
 
-/** The timer page one site's path serves. */
 const timerPagePath = (siteId: number): string =>
   `/admin/built-sites/${siteId}/rotate-database-key`;
 
-/** Step one of a rotation for one site: its answer. */
 const postRotation = async (siteId: number): Promise<Response> =>
   (await adminFormPost(timerPagePath(siteId))).response;
 
-/** The timer page a started rotation redirects to. */
 const timerPageOf = async (siteId: number): Promise<Response> => {
   const post = await postRotation(siteId);
-  expect(post.status).toBe(302);
+  expect(post.status).toBe(303);
   expect(post.headers.get("location")).toBe(timerPagePath(siteId));
   return await adminGet(timerPagePath(siteId));
 };
 
-/** The signed step-two link the timer page carries. */
 const timerPageLink = async (siteId: number): Promise<string> =>
   finishUrlOf(await (await timerPageOf(siteId)).text());
 
@@ -108,11 +107,9 @@ const openLink = async (url: string): Promise<Response> => {
   return response;
 };
 
-/** Step two for one site: the timer page's link, opened. */
 const finishRotation = async (siteId: number): Promise<Response> =>
   openLink(await timerPageLink(siteId));
 
-/** The calls a rotation test can read after its faked answers ran. */
 interface RotationCalls {
   invalidate: { calls: readonly { args: readonly unknown[] }[] };
   issue: { calls: readonly unknown[] };
@@ -127,7 +124,6 @@ interface KeyAnswers {
   push?: Result<void>;
 }
 
-/** Run one rotation test with the provider steps and the push faked. */
 const withKeyAnswers = (
   answers: KeyAnswers,
   run: (calls: RotationCalls) => Promise<void>,
@@ -145,6 +141,7 @@ const withKeyAnswers = (
         pushes.push(sent);
         return Promise.resolve(answers.push ?? okResult(undefined));
       }),
+      secrets: emptySecrets(),
     }),
     async ({ invalidate, issue }) => {
       await run({ invalidate, issue, pushes });
@@ -152,8 +149,6 @@ const withKeyAnswers = (
   );
 };
 
-/** Run one route test for a site whose key the host manages, with its provider
- * calls and secret push faked. */
 const withKeySite = (
   answers: KeyAnswers,
   run: (site: { id: number }, calls: RotationCalls) => Promise<void>,
@@ -162,23 +157,19 @@ const withKeySite = (
     await run(await caseSite("bunny"), calls);
   });
 
-/** Check a refused rotation link made no new key: the site keeps the one it
- * had. */
 const expectLinkRefused = async (
   response: Response,
   calls: RotationCalls,
   siteId: number,
 ): Promise<void> => {
-  expectErrorFlash(response, LINK_EXPIRED);
+  await expectFormError(response, LINK_EXPIRED, 409);
   expect(calls.issue.calls.length).toBe(0);
   expect(await storedKey(siteId)).toBe("old-key");
 };
 
-/** The one site a route case changes, with its key before the rotation. */
 const caseSite = (database: "bunny" | "local"): Promise<{ id: number }> =>
   keySite("Key Route", database === "local" ? LOCAL_DB_URL : BUNNY_DB_URL);
 
-/** The faked answers one route case hands the provider steps and the push. */
 const answersOf = (
   invalidateError: string,
   issueError: string,
@@ -189,27 +180,26 @@ const answersOf = (
   ...(pushError ? { push: errorResult(pushError) } : {}),
 });
 
-/** Check the flash the case's answer carries: its error, or the success line. */
-const expectCaseFlash = async (
+const expectCaseResponse = async (
   step: "start" | "finish",
-  flash: string,
+  failure: string,
   siteId: number,
+  database: "bunny" | "local",
 ): Promise<void> => {
   const response =
     step === "start"
       ? await postRotation(siteId)
       : await finishRotation(siteId);
-  if (flash) {
-    expectErrorFlash(response, flash);
+  if (failure) {
+    await expectFormError(response, failure, database === "local" ? 409 : 502);
     return;
   }
-  await expectFlashRedirect(
+  await expectGetFlashRedirect(
     `/admin/built-sites/${siteId}/secrets`,
     ROTATED,
   )(response);
 };
 
-/** Check the calls one route case made on the provider and the hosting API. */
 const expectCaseCalls = (
   database: "bunny" | "local",
   step: "start" | "finish",
@@ -271,7 +261,7 @@ const ROUTE_CASES: [
   invalidateError: string,
   issueError: string,
   pushError: string,
-  flash: string,
+  failure: string,
 ][] = [
   [
     "makes, stores and sends the new key when the timer link opens",
@@ -335,7 +325,7 @@ describeWithEnv(
       invalidateError,
       issueError,
       pushError,
-      flash,
+      failure,
     ] of ROUTE_CASES) {
       it(name, async () => {
         const site = await caseSite(database);
@@ -344,7 +334,7 @@ describeWithEnv(
         await withKeyAnswers(
           answersOf(invalidateError, issueError, pushError),
           async (calls) => {
-            await expectCaseFlash(step, flash, site.id);
+            await expectCaseResponse(step, failure, site.id, database);
             expectCaseCalls(database, step, newKeyIssued, calls);
           },
         );
@@ -352,7 +342,7 @@ describeWithEnv(
           newKeyIssued ? "new-key" : "old-key",
         );
         expect(await rotationLogs()).toBe(
-          newKeyIssued && !pushError && !flash ? 1 : 0,
+          newKeyIssued && !pushError && !failure ? 1 : 0,
         );
       });
     }
@@ -361,7 +351,7 @@ describeWithEnv(
       await withKeySite({}, async (site, { invalidate, issue }) => {
         const response = await postRotation(site.id);
 
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
         expect(response.headers.get("location")).toBe(timerPagePath(site.id));
         expect(invalidate.calls.map((call) => call.args[0])).toEqual([
           BUNNY_DB_URL,
@@ -414,11 +404,11 @@ describeWithEnv(
 
         // The newer start's own pause ends, and its link makes one key.
         time.tick(30_000);
-        await expectFlashRedirect(
+        await expectGetFlashRedirect(
           `/admin/built-sites/${site.id}/secrets`,
           ROTATED,
         )(await adminGet(second));
-        expectErrorFlash(await adminGet(second), LINK_EXPIRED);
+        await expectFormError(await adminGet(second), LINK_EXPIRED, 409);
         expect(calls.issue.calls.length).toBe(1);
       });
     });
@@ -435,7 +425,12 @@ describeWithEnv(
         await updateBuiltSite(site.id, () => ({
           databaseKeyRotationStarted: state,
         }));
-        expectErrorFlash(await adminGet(timerPagePath(site.id)), error);
+        using _secrets = emptySecrets();
+        await expectFormError(
+          await adminGet(timerPagePath(site.id)),
+          error,
+          409,
+        );
       });
     }
 
@@ -449,10 +444,13 @@ describeWithEnv(
           });
           const response = await openLink(link);
           expect(calls.issue.calls.length).toBe(updating ? 0 : 1);
-          if (updating)
-            expect(response.headers.get("location")).toBe("/read-only");
-          else
-            await expectFlashRedirect(
+          if (updating) {
+            expectRefusalHeaders(response, 503);
+            expect(await response.text()).toContain(
+              "The site is being updated.",
+            );
+          } else
+            await expectGetFlashRedirect(
               `/admin/built-sites/${site.id}/secrets`,
               ROTATED,
             )(response);
@@ -461,6 +459,7 @@ describeWithEnv(
     }
 
     it("keeps the old key when the link has no signature", async () => {
+      using _secrets = emptySecrets();
       const { id } = await keySite();
 
       using _issue = stub(bunnyDbProvider, "issueDatabaseToken", () =>
@@ -470,7 +469,7 @@ describeWithEnv(
         `/admin/built-sites/${id}/rotate-database-key/complete`,
       );
 
-      expectErrorFlash(response, LINK_EXPIRED);
+      await expectFormError(response, LINK_EXPIRED, 409);
       expect(await storedKey(id)).toBe("old-key");
     });
 

@@ -32,6 +32,9 @@
   "sms.error.gateway_not_configured": "SMS gateway is not configured",
   "sms.error.message_empty": "Message cannot be empty",
   "sms.error.no_phone_number": "Customer has no phone number on file",
-  "sms.error.queue_failed": "Message could not be queued",
+  "sms.error.refused": "The SMS gateway refused the text. Check the gateway settings before you send it again.",
+  "sms.error.unknown": "We cannot tell if the SMS gateway accepted the text. Do not send it again. Check the phone app.",
+  "sms.error.timeout": "The SMS gateway took too long to reply. We cannot tell if the SMS gateway accepted the text. Do not send it again. Check the phone app.",
+  "sms.error.record_failed": "The SMS gateway accepted the text. We could not save all the details. Do not send it again. Check the phone app.",
   "sms.success.queued": "Text message queued"
 }

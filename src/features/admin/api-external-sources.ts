@@ -51,7 +51,7 @@ import {
 import { EXTERNAL_SOURCE_FIELDS } from "#shared/records/external-source-fields.ts";
 import { externalSourceRecord } from "#shared/records/external-sources.ts";
 import { recordChild } from "#shared/rest/child-surface.ts";
-import { answerParsed, withApiEntity } from "#shared/rest/crud-parsers.ts";
+import { answerParsedQuery, withApiEntity } from "#shared/rest/crud-parsers.ts";
 import { bodyMappers } from "#shared/rest/field-reads.ts";
 import { recordApi, recordJsonPolicy } from "#shared/rest/record-api.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -175,7 +175,7 @@ const handleLinkList: RouteHandlerFn = (request, { sourceId }) =>
     sourceId as number,
     externalSourceRecord.api.label,
     (source) =>
-      answerParsed(
+      answerParsedQuery(
         parseLinkFilter(new URL(request.url).searchParams),
         async (filter) => {
           const links = await listExternalSourceLinks(source.id, filter);
@@ -191,7 +191,7 @@ const handleLinkList: RouteHandlerFn = (request, { sourceId }) =>
  *  each. This is the read an admin record page needs: one request answers
  *  "where else does this appear?", whatever the number of sources. */
 const handleLinkSearch = ownerRead((params) =>
-  answerParsed(parseRecordSearch(params), async (target) => {
+  answerParsedQuery(parseRecordSearch(params), async (target) => {
     const [links, sources] = await Promise.all([
       listExternalLinksForTarget(target),
       getAllExternalSources(),

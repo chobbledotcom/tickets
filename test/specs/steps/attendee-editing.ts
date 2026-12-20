@@ -10,6 +10,7 @@ import {
   linePlacesOnPage,
   openAttendeeEditor,
 } from "#test/specs/support/e2e-actions.ts";
+import { expectInlineError } from "#test/specs/support/flash.ts";
 import {
   listingIdNamed,
   rememberListing,
@@ -171,7 +172,7 @@ Given(
     await browser.sendSelectedForm(first, { [field]: "2" });
     expect(linePlacesOnPage(browser, listing)).toBe("2");
     await browser.sendSelectedForm(second, { name: "   " });
-    expect(browser.containsText(t("error.name_required"))).toBe(true);
+    expectInlineError(browser, t("error.name_required"));
     expect(linePlacesOnPage(browser, listing)).toBe("1");
   },
 );

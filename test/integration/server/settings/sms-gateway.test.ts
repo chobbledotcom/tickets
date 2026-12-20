@@ -4,8 +4,8 @@ import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { settings } from "#db/settings.ts";
 import { getSmsGatewayConfig } from "#shared/sms/gateway.ts";
 import {
-  expectErrorFlash,
   expectFlash,
+  expectFormError,
 } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost } from "#test-utils/session.ts";
@@ -45,7 +45,7 @@ const expectRefusal = async (
     smsGatewayWebhookSecret: "whsec_2",
     ...changes,
   });
-  expectErrorFlash(response, error);
+  await expectFormError(response, error);
   expectStoredCredentials();
 };
 
@@ -54,7 +54,6 @@ describeWithEnv("server (admin settings: sms gateway)", { db: true }, () => {
     it("saves all credentials with a 12-character passphrase", async () => {
       const { response } = await post(credentials);
 
-      expect(response.status).toBe(302);
       expectFlash(
         response,
         expect.stringContaining("SMS gateway settings updated"),

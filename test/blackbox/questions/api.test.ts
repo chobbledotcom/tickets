@@ -218,7 +218,7 @@ describeWithEnv("blackbox > questions api", { db: true }, () => {
     );
     expectApiError(
       await api.post(`${API_QUESTIONS}/${free.id}/answers`, { text: "Nope" }),
-      400,
+      409,
       "Free-text questions don't have answer options.",
     );
     expect(

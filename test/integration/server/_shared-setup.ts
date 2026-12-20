@@ -43,7 +43,7 @@ export const bookFreeOrder = async (
   fields: Record<string, string> = {},
 ): Promise<BookedAttendee> => {
   const response = await submitBuyerOrder(listing, fields);
-  expect(response.status).toBe(302);
+  expect(response.status).toBe(303);
   expect(response.headers.get("location")).toBe("https://example.com");
   return latestAttendee();
 };

@@ -11,6 +11,8 @@ import {
   loggedIn,
   pageAfter,
   redirectOf,
+  refusedPage,
+  send,
 } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { regionOutOf } from "#test-utils/test-browser/parsing.ts";
@@ -20,16 +22,22 @@ const LINK = `<small><a href="https://tickets.chobble.com" rel="noreferrer">${LA
 const SITE = "/admin/features/site";
 const BOOKING = "/ticket/reserved";
 
-const save = (
+const save = (owner: App, site: boolean, emails: boolean) =>
+  pageAfter(owner, CHOBBLE_CREDIT_FORM, chobbleCreditFields({ emails, site }));
+
+const refusedOptIn = async (
   owner: App,
   site: boolean,
-  emails: boolean,
-  version?: string | null,
-) =>
-  pageAfter(owner, CHOBBLE_CREDIT_FORM, {
-    ...chobbleCreditFields({ emails, site }),
-    ...(version === undefined ? {} : { settingsVersion: version }),
+  version: string | null,
+) => {
+  const response = await send(owner, CHOBBLE_CREDIT_FORM, {
+    ...chobbleCreditFields({ emails: true, site }),
+    settingsVersion: version,
   });
+  const page = refusedPage(response, 409);
+  expect(page.html).toContain(t("error.settings_changed"));
+  return choices((await owner.get(CHOBBLE_CREDIT_FORM.page)).html);
+};
 
 const choices = (html: string) => ({
   emails: boxTicked(html, "chobbleCreditInEmails"),
@@ -60,7 +68,7 @@ describeWithEnv("Promote Chobble Tickets", { db: true }, () => {
   it("starts off and adds a direct footer link until the owner unticks it", async () => {
     const owner = await loggedIn();
     const visitor = createApp(inProcess);
-    expect((await owner.submit(SITE, { enabled: "true" })).status).toBe(302);
+    expect((await owner.submit(SITE, { enabled: "true" })).status).toBe(303);
     const settings = (await owner.get(CHOBBLE_CREDIT_FORM.page)).html;
     expect(settings).toContain("Bottom of site");
     expect(settings).toContain("Bottom of emails");
@@ -127,16 +135,19 @@ describeWithEnv("Promote Chobble Tickets", { db: true }, () => {
     if (version === undefined)
       throw new Error("The settings version is missing.");
     await save(owner, true, false);
-    const stale = await save(owner, false, true, version);
-    expect(stale).toContain(t("error.settings_changed"));
-    expect(choices(stale)).toEqual({ emails: false, site: true });
+    expect(await refusedOptIn(owner, false, version)).toEqual({
+      emails: false,
+      site: true,
+    });
   });
 
   for (const version of [null, "not-a-version"]) {
     it(`refuses an opt-in with settings revision ${version}`, async () => {
-      const page = await save(await loggedIn(), true, true, version);
-      expect(page).toContain(t("error.settings_changed"));
-      expect(choices(page)).toEqual({ emails: false, site: false });
+      const owner = await loggedIn();
+      expect(await refusedOptIn(owner, true, version)).toEqual({
+        emails: false,
+        site: false,
+      });
     });
   }
 });

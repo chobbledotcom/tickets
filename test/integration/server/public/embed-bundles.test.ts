@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
-  expect404ForNonGetStatic,
+  expect405ForNonGetStatic,
   expectLongCacheHeaders,
   expectStaticFile,
 } from "#test-utils/public/static-route-checks.ts";
@@ -20,8 +20,8 @@ describeWithEnv(
         );
       });
 
-      it("returns 404 for non-GET requests to /embed.js", async () => {
-        await expect404ForNonGetStatic("/embed.js");
+      it("allows only GET on /embed.js", async () => {
+        await expect405ForNonGetStatic("/embed.js");
       });
 
       it("has long cache headers", async () => {

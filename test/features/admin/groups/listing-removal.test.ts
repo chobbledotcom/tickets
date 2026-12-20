@@ -1,6 +1,5 @@
 /** Removing listings from a group through the typed-name confirmation. */
 
-import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
@@ -9,7 +8,7 @@ import { listingChildren } from "#db/listing-parents.ts";
 import { handleRequest } from "#routes";
 import {
   expectFlash,
-  expectFlashError,
+  expectFormError,
 } from "#test-utils/assertions/redirect.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -104,21 +103,14 @@ describeWithEnv("admin group listing removal", { db: true }, () => {
       listing.id,
     ]);
 
-    assertStringIncludes(
-      response.headers.get("location") ?? "",
-      `/admin/groups/${group.id}`,
-    );
-    expectFlash(
+    await expectFormError(
       response,
       "Group name does not match. Please type the exact group name to confirm removal.",
-      false,
     );
     expect(await listingGroupIdsOf(listing.id)).toEqual([group.id]);
   });
 
   it("a refused removal lands the operator back with the reason", async () => {
-    // The reachability guard's refusal covers the confirmed write's error
-    // branch: the flash carries its message, and nothing is removed.
     const setup = await groupScopedAddOn();
     await listingChildren.setIds(setup.parent.id, [setup.child.id]);
 
@@ -126,7 +118,7 @@ describeWithEnv("admin group listing removal", { db: true }, () => {
       setup.parent.id,
     ]);
 
-    expectFlashError(response);
+    await expectFormError(response, "Group extra", 409);
     expect(await listingGroupIdsOf(setup.parent.id)).toEqual([setup.group.id]);
   });
 
@@ -136,7 +128,7 @@ describeWithEnv("admin group listing removal", { db: true }, () => {
 
     const response = await saveMembership(setup.group.id, [setup.child.id]);
 
-    expectFlashError(response);
+    await expectFormError(response, "Group extra", 409);
     expect(await listingGroupIdsOf(setup.parent.id)).toEqual([setup.group.id]);
   });
 
@@ -152,7 +144,7 @@ describeWithEnv("admin group listing removal", { db: true }, () => {
       listings.map((listing) => listing.id),
     );
 
-    expectFlash(response, "Listings removed from group", true);
+    expectFlash(response, "Listings removed from group");
     expect(await getListingsByGroupId(group.id)).toEqual([]);
   });
 
@@ -165,7 +157,7 @@ describeWithEnv("admin group listing removal", { db: true }, () => {
 
     const response = await confirmRemoval(night.id, night.name, [listing.id]);
 
-    expectFlash(response, "Listings removed from group", true);
+    expectFlash(response, "Listings removed from group");
     expect(await listingGroupIdsOf(listing.id)).toEqual([day.id]);
   });
 
@@ -179,7 +171,7 @@ describeWithEnv("admin group listing removal", { db: true }, () => {
 
     const response = await confirmRemoval(group.id, group.name, [listing.id]);
 
-    expectFlash(response, "Listings removed from group", true);
+    expectFlash(response, "Listings removed from group");
     expect(await listingGroupIdsOf(listing.id)).toEqual([]);
     expect(await groupOverrideRows(listing.id, group.id)).toEqual([]);
   });

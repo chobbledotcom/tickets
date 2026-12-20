@@ -42,6 +42,7 @@ const rollbackSuperuser = async (
   return errorPage(
     "Failed to send superuser credentials email. The user has not been created.",
     "settings-superuser",
+    502,
   );
 };
 
@@ -52,7 +53,7 @@ export const handleSuperuserPost = settingsPageRoute("account")(
   async (form, errorPage, session) => {
     const superuser = await getSuperuserState();
     if (!superuser.available) {
-      return errorPage("Superuser is not available", "settings-superuser");
+      return errorPage("Superuser is not available", "settings-superuser", 503);
     }
 
     const choice = form.getString("superuserChoice");
@@ -65,7 +66,7 @@ export const handleSuperuserPost = settingsPageRoute("account")(
       const existingUserMessage = superuser.activated
         ? `Superuser ${superuser.username} is already activated. You can delete them from your users page.`
         : `Username ${superuser.username} already exists. You can delete them from your users page before enabling a superuser.`;
-      return errorPage(existingUserMessage, "settings-superuser");
+      return errorPage(existingUserMessage, "settings-superuser", 409);
     }
 
     if (choice === "self-managed") {
@@ -84,6 +85,7 @@ export const handleSuperuserPost = settingsPageRoute("account")(
       return errorPage(
         "Email must be configured before enabling a superuser",
         "settings-superuser",
+        503,
       );
     }
 
@@ -91,6 +93,7 @@ export const handleSuperuserPost = settingsPageRoute("account")(
       return errorPage(
         "Cannot enable superuser: session lacks data key",
         "settings-superuser",
+        403,
       );
     }
 

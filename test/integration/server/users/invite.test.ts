@@ -15,10 +15,10 @@ import { getAllUsers } from "#db/users.ts";
 import { t } from "#i18n";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import {
+  expectFormError,
   FLASH_TEST_ID,
   flashCookieHeader,
 } from "#test-utils/assertions/redirect.ts";
-import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { TEST_ADMIN_USERNAME } from "#test-utils/internal.ts";
@@ -79,11 +79,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
         adminLevel: "manager",
         username: TEST_ADMIN_USERNAME,
       });
-      await expectFlashRedirect(
-        "/admin/users/new",
-        expect.stringContaining(t("error.username_taken")),
-        false,
-      )(response);
+      await expectFormError(response, t("error.username_taken"), 409);
       expect((await getAllUsers()).length).toBe(before);
     });
   });

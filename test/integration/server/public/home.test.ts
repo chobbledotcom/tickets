@@ -69,9 +69,10 @@ describeWithEnv("server public > home", { db: true, triggers: true }, () => {
       );
     });
 
-    it("returns 404 for non-GET requests to /", async () => {
+    it("allows only GET on the home page", async () => {
       const response = await handleRequest(mockRequest("/", { method: "PUT" }));
-      expect(response.status).toBe(404);
+      expect(response.status).toBe(405);
+      expect(response.headers.get("allow")).toBe("GET");
     });
 
     it("redirects legacy /events to listings when public site is enabled", async () => {

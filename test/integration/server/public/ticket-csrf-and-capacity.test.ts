@@ -96,6 +96,7 @@ describeWithEnv(
             listing1.id,
             listing2.id,
             "no longer has enough spots",
+            409,
           );
         } finally {
           attendeesApi.createAttendeeAtomic = originalFn;
@@ -165,6 +166,7 @@ describeWithEnv(
           listing1.id,
           listing2.id,
           "Payments are not configured",
+          503,
         );
       });
     });

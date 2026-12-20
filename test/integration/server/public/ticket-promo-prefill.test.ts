@@ -5,10 +5,7 @@ import { handleRequest } from "#routes";
 import { formatCurrency } from "#shared/currency.ts";
 import { matchKey } from "#shared/keys.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
-import {
-  expectFlash,
-  followRedirectWithFlash,
-} from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
   capturedModifierQuantity,
@@ -100,15 +97,7 @@ describeWithEnv(
         name: "",
         promoCode: "typed99",
       });
-      expectFlash(
-        failed,
-        expect.stringContaining("Your Name is required"),
-        false,
-      );
-
-      const html = await (
-        await followRedirectWithFlash(failed, handleRequest)
-      ).text();
+      const html = await expectFormError(failed, "Your Name is required");
       expect(hasInputWithValue(html, "promoCode", "typed99")).toBe(true);
       expect(hasInputWithValue(html, "promoCode", "summer25")).toBe(false);
     });
@@ -153,7 +142,7 @@ describeWithEnv(
         name: "John Doe",
         promoCode: sent ?? "",
       });
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       expect(capturedModifierQuantity(getCaptured(), promo.id)).toBe(1);
     });
   },

@@ -18,6 +18,7 @@ import type {
   AfterCommitConfig,
   CheckTxHook,
   PersistStep,
+  WriteResult,
 } from "#shared/rest/crud-api-types.ts";
 import type { FieldSpecs } from "#shared/rest/field-specs.ts";
 import type {
@@ -61,7 +62,7 @@ export type Written<Row> = { kind: "written"; row: Row };
 export type Deleted = { kind: "deleted" };
 
 /** A command a domain rule refused. A page and the JSON API answer it with the
- * same text. `status` overrides the JSON API's default 400 when set. */
+ * same text. `status` can override the default for the API operation. */
 export type Refused = { kind: "refused"; message: string; status?: number };
 
 /** A command whose row is not there. */
@@ -271,7 +272,7 @@ export type InputValidator<Input> = (
 export type RecordRule<Input, Row> = (
   input: Input,
   stored: Row | null,
-) => AsyncResult<Input>;
+) => WriteResult<Input> | Promise<WriteResult<Input>>;
 
 /** One ordered collection's create-time append. */
 export type RecordOrder = Pick<OrderedCollection<"id", undefined>, "append">;

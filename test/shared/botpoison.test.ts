@@ -14,17 +14,17 @@ describe("verifyBotpoisonSolution", () => {
     env.dispose();
   });
 
-  it("returns false for an empty solution without calling the API", async () => {
+  it("refuses an empty solution without a call to the API", async () => {
     using fetchStub = stubFetch(new Error("should not be called"));
-    expect(await verifyBotpoisonSolution("")).toBe(false);
+    expect(await verifyBotpoisonSolution("")).toBe("refused");
     expect(fetchStub.calls.length).toBe(0);
   });
 
-  it("returns false when no secret key is configured", async () => {
+  it("reports verification as unavailable without a secret key", async () => {
     env.dispose();
     env = withEnv({ BOTPOISON_SECRET_KEY: undefined });
     using fetchStub = stubFetch(new Error("should not be called"));
-    expect(await verifyBotpoisonSolution("solution-123")).toBe(false);
+    expect(await verifyBotpoisonSolution("solution-123")).toBe("unavailable");
     expect(fetchStub.calls.length).toBe(0);
   });
 
@@ -37,35 +37,29 @@ describe("verifyBotpoisonSolution", () => {
 
     const result = await verifyBotpoisonSolution("solution-123");
 
-    expect(result).toBe(true);
+    expect(result).toBe("verified");
     expect(captured).toEqual({
       body: { secretKey: "sk_test_secret", solution: "solution-123" },
       url: "https://api.botpoison.com/verify",
     });
   });
 
-  it("returns false when the API reports the solution is not ok", async () => {
+  it("refuses the solution when the API rejects it", async () => {
     using _fetch = stubFetch(new Response(JSON.stringify({ ok: false })));
-    expect(await verifyBotpoisonSolution("bad-solution")).toBe(false);
+    expect(await verifyBotpoisonSolution("bad-solution")).toBe("refused");
   });
 
-  it("returns false on a non-OK HTTP status", async () => {
-    using _fetch = stubFetch(new Response("error", { status: 500 }));
-    expect(await verifyBotpoisonSolution("solution-123")).toBe(false);
-  });
-
-  it("returns false when the network request throws", async () => {
-    using _fetch = stubFetch(new Error("network down"));
-    expect(await verifyBotpoisonSolution("solution-123")).toBe(false);
-  });
-
-  it("returns false when the request rejects with a non-Error value", async () => {
-    using _fetch = stubFetch(() => Promise.reject("boom"));
-    expect(await verifyBotpoisonSolution("solution-123")).toBe(false);
-  });
-
-  it("returns false when the response body is not valid JSON", async () => {
-    using _fetch = stubFetch(new Response("not json"));
-    expect(await verifyBotpoisonSolution("solution-123")).toBe(false);
-  });
+  for (const [reason, reply] of [
+    ["HTTP error", () => new Response("error", { status: 500 })],
+    ["network error", () => new Error("network down")],
+    ["non-Error rejection", () => () => Promise.reject("boom")],
+    ["invalid JSON", () => new Response("not json")],
+    ["missing verdict", () => new Response("{}")],
+    ["invalid verdict", () => new Response('{"ok":"true"}')],
+  ] as const) {
+    it(`reports an upstream failure for ${reason}`, async () => {
+      using _fetch = stubFetch(reply());
+      expect(await verifyBotpoisonSolution("solution-123")).toBe("failed");
+    });
+  }
 });

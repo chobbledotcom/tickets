@@ -13,7 +13,7 @@ import {
   boxText,
   boxTicked,
   followed,
-  redirectOf,
+  refusedPage,
 } from "#test/blackbox/settings.ts";
 import {
   ADMIN_SITE_PAGES,
@@ -55,15 +55,12 @@ describeWithEnv("blackbox > admin site pages", { db: true }, () => {
     expect(newPage.html).not.toContain("Public link");
     expect(newPage.html).not.toContain('href="/page/');
 
-    // Create refusals (missing, omitted, reserved, over-cap name/slug) redirect to /new and write nothing.
+    // A refused create shows the form and writes nothing.
     const noSlugSent = await app.postRaw(ADMIN_SITE_PAGES, {
       csrfToken: boxText(newPage.html, "csrfToken"),
       name: "No Slug",
     });
-    expect(redirectOf(noSlugSent)).toContain(`${ADMIN_SITE_PAGES}/new?`);
-    expect((await followed(app, noSlugSent)).html).toContain(
-      "Slug is required",
-    );
+    expect(refusedPage(noSlugSent).html).toContain("Slug is required");
     for (const [fields, error] of [
       [
         { name: "Contact", slug: "contact" },
@@ -83,8 +80,7 @@ describeWithEnv("blackbox > admin site pages", { db: true }, () => {
         fields,
         ADMIN_SITE_PAGES,
       );
-      expect(redirectOf(sent)).toContain(`${ADMIN_SITE_PAGES}/new?`);
-      expect((await followed(app, sent)).html).toContain(error);
+      expect(refusedPage(sent).html).toContain(error);
     }
     expect((await app.get(ADMIN_SITE_PAGES)).html).toContain(
       '<div class="prose"><p><em>No pages yet.</em></p></div>',
@@ -134,8 +130,7 @@ describeWithEnv("blackbox > admin site pages", { db: true }, () => {
         { name: "Clash Page", slug: clashSlug },
         ADMIN_SITE_PAGES,
       );
-      expect(redirectOf(dupSent)).toContain(`${ADMIN_SITE_PAGES}/new?`);
-      expect((await followed(app, dupSent)).html).toContain(
+      expect(refusedPage(dupSent, 409).html).toContain(
         "That slug is already in use by a listing, group, or page.",
       );
     }
@@ -208,6 +203,7 @@ describeWithEnv("blackbox > admin site pages", { db: true }, () => {
       `${ADMIN_SITE_PAGES}/${id}/edit`,
       { ...draft, slug: taken.slug },
       "already in use by a listing, group, or page",
+      { status: 409 },
     );
     await expectRefusedForm(
       app,

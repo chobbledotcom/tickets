@@ -7,7 +7,7 @@ import { mockRequest } from "#test-utils/request.ts";
  * Every small static-file route (favicon.ico, style.css, admin.js, the embed
  * bundles, ...) shares the same three-part contract: a GET returns 200 with a
  * fixed content-type (and the caller can poke at the body), a non-GET request
- * 404s, and the response carries a one-year immutable cache-control header.
+ * returns 405, and a successful response carries a one-year immutable cache header.
  * These three curried checks are the shared shape behind
  * `static-assets.test.ts` and `embed-bundles.test.ts` — the varying bits
  * (path, content-type, body check) are the sole arguments. robots.txt serves
@@ -32,7 +32,8 @@ export const expectLongCacheHeaders = async (path: string): Promise<void> => {
   );
 };
 
-export const expect404ForNonGetStatic = async (path: string): Promise<void> => {
+export const expect405ForNonGetStatic = async (path: string): Promise<void> => {
   const response = await awaitTestRequest(path, { data: {}, method: "POST" });
-  expect(response.status).toBe(404);
+  expect(response.status).toBe(405);
+  expect(response.headers.get("allow")).toBe("GET");
 };

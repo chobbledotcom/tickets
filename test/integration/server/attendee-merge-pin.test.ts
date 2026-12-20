@@ -83,7 +83,7 @@ const mergeWithPins = async (setup: {
       ...setup.decision,
     },
   );
-  expect(response.status).toBe(302);
+  expect(response.status).toBe(303);
   // A successful merge keeps the target and redirects to its attendee page.
   return (await getAttendeeOrNull(target.id, await getTestPrivateKey()))!;
 };

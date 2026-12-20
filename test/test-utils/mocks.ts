@@ -16,13 +16,19 @@ export const restoreStubsAfterEach = (stubs: { restore(): void }[]): void => {
   });
 };
 
-export const mockAdminLoginRequest = async (
-  data: Record<string, string>,
+export const mockPublicFormRequest = async (
+  path: string,
+  data: Record<string, string> = {},
   csrfToken?: string,
 ): Promise<Request> => {
   const token = csrfToken ?? (await signCsrfToken());
-  return mockFormRequest("/admin/login", { ...data, csrfToken: token });
+  return mockFormRequest(path, { ...data, csrfToken: token });
 };
+
+export const mockAdminLoginRequest = (
+  data: Record<string, string>,
+  csrfToken?: string,
+): Promise<Request> => mockPublicFormRequest("/admin/login", data, csrfToken);
 
 export const withExpectedError = bracket(
   // Overlay-scoped so the flag stays inside this worker: written to the real

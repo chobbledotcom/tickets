@@ -7,6 +7,7 @@
 
 import { t } from "#i18n";
 import { formatCurrency } from "#shared/currency.ts";
+import { Flash } from "#shared/forms/flash.tsx";
 import type { LineItem } from "#shared/line-item.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { SaveForm } from "#templates/components/save-form.tsx";
@@ -40,23 +41,33 @@ export const PayBalanceForm = ({
   amount,
   token,
 }: {
-  amount: number;
+  amount?: number;
   token: string;
 }): JSX.Element => (
   <SaveForm
     action={`/pay/${token}`}
     class="inline"
-    submitLabel={t("public_balance.pay_amount_now", {
-      amount: formatCurrency(amount),
-    })}
+    submitLabel={
+      amount === undefined
+        ? t("public_balance.pay_your_balance")
+        : t("public_balance.pay_amount_now", { amount: formatCurrency(amount) })
+    }
   />
 );
+
+/** A CSRF refusal must not look up the order. */
+export const balanceRetryPage = (token: string, error: string): string =>
+  prosePage(
+    t("public_balance.pay_your_balance"),
+    t("public_balance.pay_your_balance"),
+  )(<Flash error={error} />, <PayBalanceForm token={token} />);
 
 /** Recap + pay form for an outstanding balance. */
 export const balancePaymentPage = (
   token: string,
   amount: number,
   recap: BalanceRecap,
+  error?: string,
 ): string =>
   prosePage(
     t("public_balance.pay_your_balance"),
@@ -64,6 +75,7 @@ export const balancePaymentPage = (
   )(
     <p>{t("public_balance.booking_summary")}</p>,
     <>
+      <Flash error={error} />
       {renderTable(orderSummaryTable, recap.lines)}
       <AmountLine
         amount={recap.fullPrice}

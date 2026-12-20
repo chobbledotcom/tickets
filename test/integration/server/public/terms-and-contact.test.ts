@@ -74,7 +74,7 @@ describeWithEnv(
         );
       });
 
-      it("returns 404 for non-GET requests to /contact", async () => {
+      it("returns 404 if the contact form is off", async () => {
         const response = await handleRequest(
           mockFormRequest("/contact", { name: "Test" }),
         );
@@ -83,18 +83,20 @@ describeWithEnv(
     });
 
     describe("non-GET/POST requests to public pages", () => {
-      it("returns 404 for POST to /terms", async () => {
+      it("rejects POST to /terms with the allowed method", async () => {
         const response = await handleRequest(
           mockFormRequest("/terms", { name: "Test" }),
         );
-        expect(response.status).toBe(404);
+        expect(response.status).toBe(405);
+        expect(response.headers.get("allow")).toBe("GET");
       });
 
-      it("returns 404 for PUT to /listings", async () => {
+      it("rejects PUT to /listings with the allowed method", async () => {
         const response = await handleRequest(
           mockRequest("/listings", { method: "PUT" }),
         );
-        expect(response.status).toBe(404);
+        expect(response.status).toBe(405);
+        expect(response.headers.get("allow")).toBe("GET");
       });
     });
   },

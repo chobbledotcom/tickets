@@ -41,7 +41,8 @@ describeWithEnv(
           }),
         );
 
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(503);
+        expect(response.headers.get("location")).toBeNull();
         expect(checkoutCalls).toBe(0);
       });
     });

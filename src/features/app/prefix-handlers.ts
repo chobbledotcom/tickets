@@ -126,7 +126,7 @@ const exactPathHandler =
 /** The route facts a GET-only prefix behind the public site switch declares. */
 type PublicSiteGetRoute = {
   gate: PrefixGate;
-  getOnly: true;
+  getOnly: true | "exact";
   handler: PathMethodRoute;
 };
 
@@ -137,7 +137,7 @@ export const publicPageRoute = (
   pick: PublicPagePick,
 ): PublicSiteGetRoute => ({
   gate: requirePublicSiteGet(path),
-  getOnly: true,
+  getOnly: "exact",
   handler: exactPathHandler(path, async (request) =>
     pick(await loadPublicPages())(request),
   ),

@@ -8,8 +8,8 @@ import { type AuthPolicy, type AuthSession, withAuth } from "#routes/auth.ts";
 import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { objectEntries, trimText } from "#shared/rest/api-body-fields.ts";
+import type { WriteResult } from "#shared/rest/crud-api-types.ts";
 import {
-  type AsyncResult,
   errorResult,
   okResult,
   parseEach,
@@ -41,13 +41,31 @@ export const apiBodyRoute =
   (request, params) =>
     withAuth(request, policy, (_session, body) => run(body, params));
 
-/** Answer one parsed JSON body: run the handler, or its error response. */
-export const answerParsed = async <T>(
-  parsed: AsyncResult<T>,
-  run: ResponseHandler<[value: T]>,
-): Promise<Response> => {
-  const result = await parsed;
-  return result.ok ? run(result.value) : apiErrorResponse(result.error);
+const parsedResponse =
+  (defaultStatus: number) =>
+  async <T>(
+    parsed: WriteResult<T> | Promise<WriteResult<T>>,
+    run: ResponseHandler<[value: T]>,
+  ): Promise<Response> => {
+    const result = await parsed;
+    return result.ok
+      ? run(result.value)
+      : apiErrorResponse(result.error, result.status ?? defaultStatus);
+  };
+
+export const answerParsed = parsedResponse(422);
+export const answerParsedQuery = parsedResponse(400);
+
+/** Keep the validated body with the input that the record will save. */
+export const mapWriteBody = async <Body, Input>(
+  parsed: Result<Body>,
+  toInput: (body: Body) => WriteResult<Input> | Promise<WriteResult<Input>>,
+): Promise<WriteResult<{ body: Body; input: Input }>> => {
+  if (!parsed.ok) return parsed;
+  const input = await toInput(parsed.value);
+  return input.ok
+    ? okResult({ body: parsed.value, input: input.value })
+    : input;
 };
 
 /**

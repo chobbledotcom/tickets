@@ -132,9 +132,8 @@ export interface TicketsWorld extends World, EvidencePages {
   apiAnswer?: ApiAnswer;
   apiFirstDay?: string;
   apiKeyAnswer?: { answered: number; said: string };
-  apiKeyPageAnswer?: number;
+  apiKeyPageAnswer?: Response;
   apiKeyShownOnce?: string;
-  apiKeyTakeBack?: string;
   apiKeyWrite?: number;
   apiListing?: string;
   apiRoomAnswer?: boolean;
@@ -178,8 +177,8 @@ export interface TicketsWorld extends World, EvidencePages {
   /** How many made-up ticket codes this story has already tried, so a later
    * step can carry on with codes nobody has tried yet. */
   madeUpCodesTried?: number;
-  mergeOutcome?: { applied: boolean; message: string };
   mergePreviewHtml?: string;
+  mergeRefusal?: Response;
   messagesOut?: {
     calls: RecordedFetchCall[];
     emailCall: () => RecordedFetchCall | undefined;

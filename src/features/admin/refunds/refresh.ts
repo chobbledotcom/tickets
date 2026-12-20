@@ -55,7 +55,7 @@ export type RefreshPaymentResult =
   | { kind: "blocked" }
   | { kind: "current" }
   | { kind: "needs_review"; message: string }
-  | { kind: "not_ready"; message: string }
+  | { kind: "not_ready"; message: string; status: 409 | 502 | 503 }
   | { kind: "returned"; posted: false }
   | { confirmation: RefundConfirmation; kind: "returned"; posted: true };
 
@@ -312,7 +312,7 @@ export const refreshClaimedPayment = async (
       "The attendee or payment set changed while this refresh was starting. Try again.",
     claim,
     listingId,
-    notReady: (message) => ({ kind: "not_ready", message }),
+    notReady: (message, status) => ({ kind: "not_ready", message, status }),
     prepare,
     ready: (candidates, { claim: heldClaim, findings, reviews }) => {
       const readyCandidate = oneReadyCandidate(candidates);

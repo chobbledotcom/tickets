@@ -48,7 +48,7 @@ describeWithEnv(
             cookie,
           ),
         );
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
         const location = response.headers.get("location") ?? "";
         expect(location).toMatch(/\/admin\/groups\/\d+(\?|$)/);
         expectFlash(response, "Group created");
@@ -74,7 +74,7 @@ describeWithEnv(
             cookie,
           ),
         );
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
         await expectFlashRedirect(
           `/admin/groups/${group.id}`,
           "Group updated",

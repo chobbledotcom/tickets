@@ -4,11 +4,12 @@ import { settingsRead } from "#db/settings/read.ts";
 import { map } from "#fp";
 import { t } from "#i18n";
 import type { AuthSession } from "#routes/auth.ts";
-import { formatCurrency, toMajorUnits } from "#shared/currency.ts";
+import { formatCurrency } from "#shared/currency.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { serviceCostLedgerHref } from "#shared/ledger-links.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { utcToLocalInput } from "#shared/timezone.ts";
+import { correctionAmount } from "#templates/admin/money-adjust-section.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { PriceInput } from "#templates/components/price-input.tsx";
@@ -88,7 +89,11 @@ const costActions = ({ amount, cost, name }: CostRow, eventId: number) => {
             label: costAmountAriaLabel(name, cost.memo),
           })}
           name={SERVICING_FIELDS.amount}
-          value={toMajorUnits(cost.amount)}
+          value={correctionAmount(
+            servicingCostRowId(cost.id),
+            SERVICING_FIELDS.amount,
+            cost.amount,
+          )}
         />
         <SubmitButton icon="save">
           {t("servicing.action.save_amount")}

@@ -26,7 +26,7 @@ describeWithEnv("server listings > assign_built_site", { db: true }, () => {
       const { response } = await submitListingCreate({
         assignBuiltSite: "1",
       });
-      expect([response.status, await getAllListings()]).toEqual([400, []]);
+      expect([response.status, await getAllListings()]).toEqual([422, []]);
     });
 
     it("updates listing to enable assign_built_site", async () => {

@@ -11,6 +11,7 @@ import {
   savesServedForm,
   scenarioBrowser,
 } from "#test/specs/support/browser.ts";
+import { expectInlineError } from "#test/specs/support/flash.ts";
 import { optionsOffered } from "#test/specs/support/form-controls/reading.ts";
 import { expectCanReallySend } from "#test/specs/support/form-controls/rules.ts";
 import {
@@ -131,13 +132,14 @@ Then(
 Then(
   "the organiser is told the {word} has no room for the bookings that day",
   function (this: TicketsWorld, name: string): void {
-    expect(scenarioBrowser(this).answered).toBe(400);
-    expect(whatWasTold(this, "the organiser")).toContain(
+    expectInlineError(
+      scenarioBrowser(this),
       t("listings_table.switch_daily_undated_refused", {
         count: 1,
         date: dayFromToday(this, 10),
         name,
       }),
+      409,
     );
   },
 );

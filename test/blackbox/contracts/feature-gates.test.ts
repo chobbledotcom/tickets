@@ -100,7 +100,7 @@ const FEATURES: Record<AdminFeatureKey, FeatureSpec> = {
         "/admin/invoices/preview",
       );
       const created = await app.submitPage(preview, "/admin/invoices/new", {});
-      expect(created.status).toBe(302);
+      expect(created.status).toBe(303);
     },
   },
   logistics: {
@@ -145,7 +145,7 @@ const FEATURES: Record<AdminFeatureKey, FeatureSpec> = {
         [`quantity${daily.id}`]: "1",
         startDate: "2030-07-01",
       });
-      expect(created.status).toBe(302);
+      expect(created.status).toBe(303);
     },
   },
   site: {
@@ -258,6 +258,7 @@ describeWithEnv("blackbox > feature gates", { db: true }, () => {
           path,
           IN_USE_HELP,
           "error",
+          409,
         );
         expect(
           (await app.get(spec.navPage)).html,

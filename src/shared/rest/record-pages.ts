@@ -1,11 +1,5 @@
-/**
- * The HTML page routes for one admin record: the standard routes over the
- * record's single write path, keyed by the paths its surface declares.
- *
- * A record module supplies its form, its renderers, and its confirmation
- * words. The audience and the save landing come from the admin surface, so the
- * roles are written once, in `admin-surface/areas.ts`.
- */
+/** The record supplies its forms and renderers. Its admin surface sets the
+ *  routes, roles and destination after a save. */
 
 import { t } from "#i18n";
 import {
@@ -33,7 +27,6 @@ import { checkedValues } from "#shared/forms/validation.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import type {
   AdminRecord,
-  DeleteVerdict,
   FullRowOf,
   InputOf,
   ListRowOf,
@@ -119,6 +112,7 @@ export type RecordPagesConfig<
       session: AdminSession,
       form: FormParams,
       message: string,
+      status: number,
     ) => Response | Promise<Response>;
     /** The noun the flash messages use ("Holiday created"), when it is not the
      * record's activity name. */
@@ -222,19 +216,6 @@ const parseFormInput = async <CreateValues, EditValues, Input>(
     ? okResult(await config.toInput(parsed.value, form))
     : parsed;
 };
-
-/** The refusal answer for a rejected write, or null for a written row. */
-const refusalOf = <Row extends { id: number }>(
-  verdict: WriteVerdict<Row>,
-): string | null => (verdict.kind === "refused" ? verdict.message : null);
-
-const deleteFailure = async (
-  verdict: DeleteVerdict,
-  deletePath: string,
-): Promise<Response | null> =>
-  verdict.kind === "deleted"
-    ? null
-    : await pageFailureResponse(verdict, deletePath);
 
 /** The paths one record's page bundle serves, resolved from the surface. */
 type ResolvedPaths = PagePaths & {
@@ -341,11 +322,9 @@ const deleteHandlersFor = <Shape extends RecordShape, DeleteInput>(
         config.deleteInput ? config.deleteInput(form) : undefined,
         { session },
       );
-      const failure = await deleteFailure(
-        verdict,
-        paths.deletePath.replace(/:[^/]+/, String(id)),
-      );
-      return failure ?? undefined;
+      if (verdict.kind === "deleted") return;
+      const path = paths.deletePath.replace(/:[^/]+/, String(id));
+      return pageFailureResponse(verdict, path, 409);
     },
     ...(config.deleteOnNotFound ? { onNotFound: config.deleteOnNotFound } : {}),
     path: paths.deletePath,
@@ -412,14 +391,14 @@ export const recordPages = <
 
   const createSubmit = (request: Request): Promise<Response> =>
     auth.create(request, (session, form) => {
-      const rejectCreate = (message: string): Response | Promise<Response> =>
+      const rejectCreate = (message: string, status = 422) =>
         config.renderCreateError === undefined
-          ? errorRedirect(createErrorPath, message)
-          : config.renderCreateError(session, form, message);
+          ? errorRedirect(createErrorPath, message, undefined, status)
+          : config.renderCreateError(session, form, message, status);
       return runParsedForm(form, false, rejectCreate, async (input) => {
         const verdict = await record.create(input, undefined, { session });
-        const refusal = refusalOf(verdict);
-        if (refusal !== null) return rejectCreate(refusal);
+        if (verdict.kind === "refused")
+          return rejectCreate(verdict.message, verdict.status);
         return verdict.kind === "written"
           ? redirect(savePath(verdict.row.id), `${singular} created`, true)
           : notFoundResponse();
@@ -432,10 +411,16 @@ export const recordPages = <
     session: AuthSession,
     form: FormParams,
     message: string,
+    status = 422,
   ): Response | Promise<Response> =>
     config.renderEditError
-      ? config.renderEditError(id, session, form, message)
-      : errorRedirect(editPath.replace(/:[^/]+/, String(id)), message);
+      ? config.renderEditError(id, session, form, message, status)
+      : errorRedirect(
+          editPath.replace(/:[^/]+/, String(id)),
+          message,
+          undefined,
+          status,
+        );
 
   const editVerdict = (
     editPath: string,
@@ -445,7 +430,14 @@ export const recordPages = <
     form: FormParams,
   ): Response | Promise<Response> => {
     if (verdict.kind === "refused") {
-      return rejectEdit(editPath, id, session, form, verdict.message);
+      return rejectEdit(
+        editPath,
+        id,
+        session,
+        form,
+        verdict.message,
+        verdict.status,
+      );
     }
     if (verdict.kind === "not-found") return notFoundResponse();
     return redirect(

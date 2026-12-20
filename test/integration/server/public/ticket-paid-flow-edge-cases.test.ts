@@ -38,7 +38,7 @@ describeWithEnv(
           listing2.id,
         );
         // Should redirect to Stripe checkout
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
         const location = response.headers.get("location");
         assertStringIncludes(location ?? "", "checkout.stripe.com");
       });
@@ -66,6 +66,7 @@ describeWithEnv(
           listing1.id,
           listing2.id,
           "Failed to create payment session",
+          502,
         );
       });
 
@@ -149,6 +150,7 @@ describeWithEnv(
           listing1.id,
           listing2.id,
           "some tickets are no longer available",
+          409,
         );
       });
     });
@@ -181,7 +183,7 @@ describeWithEnv(
         );
       });
 
-      it("returns 302 redirect for single-ticket paid listing without iframe", async () => {
+      it("returns 303 for single-ticket paid listing without iframe", async () => {
         await setupStripe();
         const listing = await createTestListing({
           maxAttendees: 50,

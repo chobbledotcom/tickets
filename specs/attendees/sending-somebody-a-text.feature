@@ -8,8 +8,8 @@ Feature: The organiser sends somebody a text message
   sent until that gateway is set up and the person has given a number. What
   the organiser writes goes into a queue and joins that person's message
   history, which is where the organiser looks to see what has already been
-  said to them. A text that does not get away is said so plainly, because a
-  message nobody knows failed is one nobody sends again.
+  said to them. The organiser needs to know if the gateway refused the text
+  or if it can still reach the person.
 
   @rule:sms.the-organiser-sees-what-is-waiting-to-go
   Rule: The organiser sees how many texts are waiting to go
@@ -39,6 +39,16 @@ Feature: The organiser sends somebody a text message
       Then the page says the gateway is not set up
       And there is no way to write a text
 
+    @case:sms.gateway-switched-off-before-send
+    Scenario: The gateway stops after the organiser opens the page
+      Given the gateway is set up
+      And Nina has booked the Pottery, giving a phone number
+      When the organiser opens Nina's text messages
+      And the gateway is switched off
+      And the organiser sends "Doors open at seven" from the open page
+      Then the organiser is told the gateway is not set up
+      And nothing was queued for Nina
+
   @rule:sms.somebody-with-no-number-cannot-be-texted
   Rule: Somebody with no number on file cannot be texted
     A booking that gave no phone number leaves nothing to send to, so the page
@@ -51,6 +61,15 @@ Feature: The organiser sends somebody a text message
       When the organiser opens Nina's text messages
       Then the page says there is no number on file
       And there is no way to write a text
+
+    @case:sms.phone-removed-before-send
+    Scenario: The number goes away after the organiser opens the page
+      Given the gateway is set up
+      And Nina has booked the Pottery, giving a phone number
+      When the organiser opens Nina's text messages
+      And the organiser removes Nina's number in another tab before sending "Doors open at seven"
+      Then the organiser is told there is no phone number
+      And nothing was queued for Nina
 
   @rule:sms.a-text-joins-the-queue-and-the-history
   Rule: A text the organiser writes joins the queue and the history
@@ -89,10 +108,9 @@ Feature: The organiser sends somebody a text message
       And the site counts 0 messages against Owen's phone
 
   @rule:sms.a-text-that-does-not-get-away-is-said-so
-  Rule: A text that does not get away is said so
-    The organiser is told the message was not queued, and the history says so
-    too. A failure the site kept to itself would leave the organiser believing
-    somebody had been told something they never heard.
+  Rule: The organiser can tell a refusal from a lost answer
+    If the gateway refuses the text, the organiser can edit the draft.
+    If the site cannot confirm the result, a second send risks a duplicate.
 
     @case:sms.a-text-the-gateway-refuses
     Scenario: The gateway will not take the text
@@ -100,9 +118,18 @@ Feature: The organiser sends somebody a text message
       And Nina has booked the Pottery, giving a phone number
       And the gateway is refusing everything
       When the organiser texts Nina "Doors open at seven"
-      Then the organiser is told the text could not be queued
-      And Nina's history says the text could not be queued
+      Then the organiser is told the gateway refused the text
+      And Nina's history says the gateway refused the text
       And nothing was queued for Nina
+
+    @case:sms.the-gateway-gives-no-clear-answer
+    Scenario: The organiser cannot tell if the gateway accepted the text
+      Given the gateway is set up
+      And Nina has booked the Pottery, giving a phone number
+      And the gateway gives no clear answer
+      When the organiser texts Nina "Doors open at seven"
+      Then the organiser sees a warning not to send the text again
+      And there is no way to write a text
 
   @rule:sms.a-message-of-nothing-is-refused
   Rule: A message of nothing but spaces is refused

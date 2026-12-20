@@ -46,7 +46,7 @@ describeWithEnv("server (listing logistics field)", { db: true }, () => {
       ...buildCreateListingForm(testListingInput({ name: "No logistics" })),
       usesLogistics: "1",
     });
-    expect(refused.status).toBe(400);
+    expect(refused.status).toBe(422);
 
     const listing = await createTestListing();
     const response = await adminGet(`/admin/listing/${listing.id}/edit`);

@@ -10,6 +10,7 @@ import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
 import { scenarioBrowser } from "#test/specs/support/browser.ts";
 import { correctOnPage } from "#test/specs/support/corrections.ts";
 import { emailFor } from "#test/specs/support/emails.ts";
+import { expectPostRedirect } from "#test/specs/support/flash.ts";
 import { sellSomethingAt } from "#test/specs/support/listings.ts";
 import {
   completePaidOrder,
@@ -137,9 +138,7 @@ export const askForRefund = async (
   );
 };
 
-/** Set a listing's income through the correction form on its own edit page, and
- * check the organiser is told it worked — a failed save redirects too, so a bare
- * redirect would not show the difference. */
+/** Correct the income on the listing's edit page. */
 export const correctIncomeTo = async (
   world: TicketsWorld,
   listingId: number,
@@ -192,6 +191,7 @@ export const expectRefundMessage = (
   // Read the page the refund left behind — asking for an admin browser here
   // would navigate away from it first.
   const browser = scenarioBrowser(world);
+  expectPostRedirect(browser, path);
   expect(browser.currentUrl).toBe(path);
   for (const message of messages) {
     expect(browser.containsText(message)).toBe(true);

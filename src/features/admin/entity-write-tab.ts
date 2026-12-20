@@ -59,23 +59,24 @@ export type EditErrorRenderer<Id = number> = (
   session: AuthSession,
   form: FormParams,
   error: string,
+  status?: number,
 ) => Promise<Response>;
 
 export interface EditEntityPage<Entity> extends EntityPage<Entity> {
   renderEditError: EditErrorRenderer;
 }
 
-/** Bind one page tab's submitted-error panel to its HTTP 400 renderer. */
+/** Keep the submitted form and the cause of the refusal on the same tab. */
 export const editErrorRenderer =
   <Entity>(
     getEntityPage: () => EntityPage<Entity>,
     editSlug: string,
     edit: RejectedEditPanelLoader<Entity>,
   ): EditErrorRenderer =>
-  (id, session, form, error) =>
+  (id, session, form, error, status = 422) =>
     getEntityPage().renderPage(session, id, editSlug, {
       panel: (entity, ctx) => edit(entity, ctx, { error, form }),
-      status: 400,
+      status,
     });
 
 export type PanelTab = <Entity>(

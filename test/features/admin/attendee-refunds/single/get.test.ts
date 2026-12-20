@@ -37,7 +37,7 @@ describeWithEnv("server (admin refunds)", { db: true }, () => {
       const response = await awaitTestRequest(refundUrl(attendee.id), {
         cookie: await testCookie(),
       });
-      await expectHtmlResponse(response, 400, "no payment to refund");
+      await expectHtmlResponse(response, 409, "no payment to refund");
     });
 
     it("shows refund confirmation page for paid attendee", async () => {
@@ -63,7 +63,7 @@ describeWithEnv("server (admin refunds)", { db: true }, () => {
         cookie: ctx.cookie,
       });
 
-      await expectHtmlResponse(response, 400, "no payment to refund");
+      await expectHtmlResponse(response, 409, "no payment to refund");
     });
 
     it("includes returnUrl as hidden field when provided", async () => {

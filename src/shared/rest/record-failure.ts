@@ -9,9 +9,10 @@ import type { Missing, Refused } from "#shared/rest/record-contract.ts";
 export const apiFailureResponse = (
   singular: string,
   verdict: Refused | Missing,
+  defaultStatus = 422,
 ): Response =>
   verdict.kind === "refused"
-    ? apiErrorResponse(verdict.message, verdict.status)
+    ? apiErrorResponse(verdict.message, verdict.status ?? defaultStatus)
     : apiErrorResponse(`${singular} not found`, 404);
 
 /** The answer of a page: the refusal as a notice on `path`, or the
@@ -19,7 +20,13 @@ export const apiFailureResponse = (
 export const pageFailureResponse = (
   verdict: Refused | Missing,
   path: string,
+  defaultStatus = 422,
 ): Response | Promise<Response> =>
   verdict.kind === "refused"
-    ? errorRedirect(path, verdict.message)
+    ? errorRedirect(
+        path,
+        verdict.message,
+        undefined,
+        verdict.status ?? defaultStatus,
+      )
     : notFoundResponse();

@@ -129,7 +129,7 @@ describeWithEnv("db > edit save path", { db: true }, () => {
       },
     );
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
     expectIncludesAll(await response.text(), [
       `<a aria-current="page" class="active" href="/admin/listing/${listing.id}/edit">Edit</a>`,
       "Listing name is required",

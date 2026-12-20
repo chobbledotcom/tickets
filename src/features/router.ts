@@ -5,6 +5,7 @@
 
 import { groupToMap } from "#fp";
 import type { PathMethodRoute } from "#routes/types.ts";
+import { methodNotAllowed } from "#shared/method-not-allowed.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import {
@@ -178,7 +179,14 @@ export const createRouter = (
 
   return (request, path, method) => {
     const match = matchRequest(compiled, method, path);
-    if (!match) return Promise.resolve(null);
+    if (!match) {
+      const allowed = Array.from(compiled.keys()).filter((candidate) =>
+        compiled.get(candidate)?.some((route) => route.regex.test(path)),
+      );
+      return Promise.resolve(
+        allowed.length ? methodNotAllowed(allowed.toSorted()) : null,
+      );
+    }
     return Promise.resolve(match.handler(request, match.params));
   };
 };

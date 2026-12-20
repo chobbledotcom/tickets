@@ -1,6 +1,7 @@
 {
   "error.field_invalid": "{label} is invalid.",
   "error.csrf_invalid": "Invalid or expired form. Please try again.",
+  "error.settings_changed": "Settings changed. Reload the page and try again.",
   "error.name_required": "Name is required",
   "fields.validation.price_min": "Price must be 0 or greater",
   "fields.validation.unit_price_required": "Enter a price for the {unit}. Type 0 for free.",

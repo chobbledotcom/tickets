@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { allTransfers } from "#accounting/queries.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import {
@@ -17,6 +18,7 @@ import {
   SERVICE_DATE,
 } from "#test-utils/servicing-ledger.ts";
 import { adminFormPost } from "#test-utils/session.ts";
+import { pageRoot } from "#test-utils/test-browser/page.ts";
 
 describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
   it("refuses a cost without an amount and a correction on the event form", async () => {
@@ -27,10 +29,12 @@ describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
         servicingFormKind,
         targetListingId: "business_cost",
       });
-      expect(response.status).toBe(422);
-      const body = await response.text();
-      expect(body).toContain("Enter a valid positive cost amount.");
+      const body = await expectFormError(
+        response,
+        "Enter a valid positive cost amount.",
+      );
       if (servicingFormKind === "cost") expect(body).toContain("Air filters");
+      else expect(body).not.toContain("Air filters");
     }
   });
 
@@ -43,7 +47,7 @@ describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
         memo: "Bad",
         targetListingId: String(listing.id),
       });
-      await expectCostFormError(response, id, before, "create");
+      await expectCostFormError(response, id, before);
     }
     expect(await listingCostOf(listing.id)).toBe(0);
   });
@@ -57,7 +61,7 @@ describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
         memo: "Bad",
         targetListingId: target,
       });
-      await expectCostFormError(response, id, before, "create");
+      await expectCostFormError(response, id, before);
     }
     const other = await createTestListing({ maxAttendees: 10, name: "Other" });
     const { response } = await adminFormPost(`/admin/servicing/${id}`, {
@@ -65,7 +69,7 @@ describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
       memo: "Bad",
       targetListingId: String(other.id),
     });
-    await expectCostFormError(response, id, before, "create");
+    await expectCostFormError(response, id, before);
     expect(await listingCostOf(listing.id)).toBe(0);
   });
 
@@ -78,8 +82,27 @@ describeWithEnv("servicing §22 - cost validation", { db: true }, () => {
         `/admin/servicing/${id}/cost/${costId}`,
         { amount, costRevision: String(costId) },
       );
-      await expectCostFormError(response, id, before, "edit");
+      await expectCostFormError(response, id, before, costId);
     }
+    expect(await listingCostOf(listing.id)).toBe(9000);
+  });
+
+  it("keeps a refused amount on its own row, not on a new cost", async () => {
+    const { id, listing } = await createServicingHold();
+    const costId = await recordBoilerCost(id, listing.id);
+    const action = `/admin/servicing/${id}/cost/${costId}`;
+    const { response } = await adminFormPost(action, {
+      amount: "-3.50",
+      costRevision: String(costId),
+      memo: "Not a new cost",
+    });
+    const html = await expectFormError(response, "Enter a valid positive cost");
+    const page = pageRoot(html);
+    const amount = (form: string) =>
+      page.querySelector(`${form} input[name="amount"]`)?.getAttribute("value");
+    expect(amount(`form[action="${action}"]`)).toBe("-3.50");
+    expect(amount("#servicing-cost-form")).toBeNull();
+    expect(html).not.toContain("Not a new cost");
     expect(await listingCostOf(listing.id)).toBe(9000);
   });
 

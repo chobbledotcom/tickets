@@ -6,7 +6,6 @@
  * persists.
  */
 
-import type { buildBookingTree } from "#booking/build-tree.ts";
 import { bookingError, parseCustomPrice } from "#booking/form.ts";
 import {
   packageBundleMembers,
@@ -23,6 +22,7 @@ import {
 } from "#booking/package-cap.ts";
 import type { PagePackage } from "#booking/page-packages.ts";
 import {
+  type BookingTree,
   customPriceFieldName,
   packageQuantityFieldName,
   quantityFieldName,
@@ -43,28 +43,39 @@ import type { FormParams } from "#shared/form-data.ts";
 import { getTicketFieldsSetting } from "#shared/listing-fields.ts";
 import { verifyQrBookToken } from "#shared/qr-token.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { parseNonNegativeInt } from "#shared/validation/number.ts";
 import {
   formContactReader,
   tryValidateTicketContact,
 } from "#templates/fields/ticket.ts";
 import type { ContactInfo, ListingWithCount } from "#types";
 
+type PageRefusal = { error: string; status: 409 | 422 };
+
+type PageSubmitArgs = [form: FormParams, ctx: TicketCtx, tree: BookingTree];
+
+type FormStateCheck = (...args: PageSubmitArgs) => PageRefusal | null;
+
+const invalidField = (error: string): PageRefusal => ({ error, status: 422 });
+
 /** The page-wide refusal when no listing can take a submission. */
-const pageWideRefusal = (ctx: TicketCtx): string | null => {
+const pageWideRefusal = (ctx: TicketCtx): PageRefusal | null => {
   if (!ctx.listings.every((e) => e.isSoldOut || e.isClosed)) return null;
-  return ctx.listings.every((e) => e.isClosed)
+  const error = ctx.listings.every((e) => e.isClosed)
     ? REGISTRATION_CLOSED_SUBMIT_MESSAGE
-    : "Sorry, not enough spots available";
+    : bookingError.generic;
+  return { error, status: 409 };
 };
 
+/** An absent or invalid count selects no units. */
+const selectedCount = (form: FormParams, field: string): number =>
+  form.getOptionalInt(field) ?? 0;
+
 /** The per-listing refusal for one row's posted quantity, or null. */
-const quantityRefusal = (form: FormParams, ctx: TicketCtx): string | null => {
-  for (const { listing, isClosed, maxPurchasable } of ctx.listings) {
-    const selectedQty =
-      parseNonNegativeInt(form.get(quantityFieldName(listing.id)) ?? "0") ?? 0;
+const quantityRefusal: FormStateCheck = (form, { listings }) => {
+  for (const { listing, isClosed, maxPurchasable } of listings) {
+    const selectedQty = selectedCount(form, quantityFieldName(listing.id));
     if (isClosed && selectedQty > 0) {
-      return REGISTRATION_CLOSED_SUBMIT_MESSAGE;
+      return { error: REGISTRATION_CLOSED_SUBMIT_MESSAGE, status: 409 };
     }
     // A row the page offers never accepts a count in 1..minimum-1. The select
     // cannot send one, so only a crafted or stale POST carries it. Sold-out
@@ -73,28 +84,19 @@ const quantityRefusal = (form: FormParams, ctx: TicketCtx): string | null => {
       maxPurchasable > 0 &&
       quantityBelowMin(selectedQty, listing.minQuantity)
     ) {
-      return bookingError.minimum(listing.name, listing.minQuantity);
+      return invalidField(
+        bookingError.minimum(listing.name, listing.minQuantity),
+      );
     }
     // A count above the live limit refuses instead of silently booking fewer
     // places than the buyer asked for. The select cannot send one, so only a
     // crafted or stale POST carries it.
     if (maxPurchasable > 0 && selectedQty > maxPurchasable) {
-      return bookingError.maximum(listing.name, maxPurchasable);
+      return invalidField(bookingError.maximum(listing.name, maxPurchasable));
     }
   }
   return null;
 };
-
-/** The inputs every page-submit step reads: the posted form, the page
- *  context, and the page's booking tree the bundle-limit refusal reads. */
-type PageSubmitArgs = [
-  form: FormParams,
-  ctx: TicketCtx,
-  tree: ReturnType<typeof buildBookingTree>,
-];
-
-/** One form-state gate over the page submit's inputs. */
-type FormStateCheck = (...args: PageSubmitArgs) => string | null;
 
 /** The package refusal for one posted bundle count, or null. An owner can
  *  raise a member's minimum after the package was saved, so the fold
@@ -103,10 +105,14 @@ type FormStateCheck = (...args: PageSubmitArgs) => string | null;
 const packageQuantityRefusal: FormStateCheck = (form, ctx, tree) => {
   const listingById = byId(ctx.listings.map((info) => info.listing));
   for (const pkg of ctx.packages) {
-    const bundleCount = parsePackageCount(form, pkg.groupId);
+    const bundleCount = selectedCount(
+      form,
+      packageQuantityFieldName(pkg.groupId),
+    );
     const limit = ctxPackageLimit(ctx, tree, pkg);
     if (bundleCount > limit) {
-      return bookingError.packageMaximum(pkg.name, limit);
+      const error = bookingError.packageMaximum(pkg.name, limit);
+      return { error, status: limit === 0 ? 409 : 422 };
     }
     const fixedByListingId = new Map(
       pkg.memberListingIds.map((id) => [id, pkg.quantities.get(id) ?? 1]),
@@ -125,7 +131,7 @@ const packageQuantityRefusal: FormStateCheck = (form, ctx, tree) => {
       packageBundleMembers(fixedByListingId, namesById),
       bundleCount,
     );
-    if (error) return error;
+    if (error) return invalidField(error);
   }
   return null;
 };
@@ -134,32 +140,25 @@ const packageQuantityRefusal: FormStateCheck = (form, ctx, tree) => {
  * number input only hints the ceiling, so a crafted or typoed POST can carry
  * more. Refuse instead of silently ordering fewer units than the buyer asked
  * for. */
-const addOnQuantityRefusal = (
-  form: FormParams,
-  ctx: TicketCtx,
-): string | null => {
-  for (const addOn of ctx.addOns) {
-    const selected =
-      parseNonNegativeInt(form.get(`addon${addOn.id}`) ?? "") ?? 0;
-    if (selected > addOn.maxQuantity) {
-      return bookingError.addOnMaximum(addOn.name, addOn.maxQuantity);
-    }
-  }
-  return null;
+const addOnQuantityRefusal: FormStateCheck = (form, { addOns }) => {
+  const excess = addOns.find(
+    (addOn) => selectedCount(form, `addon${addOn.id}`) > addOn.maxQuantity,
+  );
+  return excess
+    ? invalidField(bookingError.addOnMaximum(excess.name, excess.maxQuantity))
+    : null;
 };
 
-/** Validate page-level form state before deeper parsing. Returns an error
- * message, or null when the form state is acceptable. The package bundle-limit
- * refusal reads the page's booking tree. */
+/** Check the page and its live limits before the order price calculation. */
 export const validateFormState: FormStateCheck = (form, ctx, tree) => {
   if (ctx.terms && form.get("agreeTerms") !== "1") {
-    return "You must agree to the terms and conditions";
+    return invalidField("You must agree to the terms and conditions");
   }
   return (
     pageWideRefusal(ctx) ??
-    quantityRefusal(form, ctx) ??
+    quantityRefusal(form, ctx, tree) ??
     packageQuantityRefusal(form, ctx, tree) ??
-    addOnQuantityRefusal(form, ctx)
+    addOnQuantityRefusal(form, ctx, tree)
   );
 };
 
@@ -270,14 +269,10 @@ export const computeListingAnswerMap = (
     ? listingAnswerMaps(info, ctx.questionListingMap).answerIds
     : undefined;
 
-/** The buyer-chosen count for one package (0 when absent/invalid). */
-const parsePackageCount = (form: FormParams, groupId: number): number =>
-  parseNonNegativeInt(form.getString(packageQuantityFieldName(groupId))) ?? 0;
-
 /** One page package's bundle cap, from the ctx's shared capacity maps. */
 const ctxPackageLimit = (
   ctx: TicketCtx,
-  tree: ReturnType<typeof buildBookingTree>,
+  tree: BookingTree,
   pkg: PagePackage,
 ): number =>
   pagePackageBundleLimit(
@@ -314,7 +309,7 @@ export const resolvePageQuantities = (
   const packageCounts = new Map(
     ctx.packages.map((pkg) => [
       pkg.groupId,
-      parsePackageCount(form, pkg.groupId),
+      selectedCount(form, packageQuantityFieldName(pkg.groupId)),
     ]),
   );
   const nodeQuantities = nodeQuantitiesFor(

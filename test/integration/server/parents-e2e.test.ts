@@ -2,7 +2,6 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
@@ -293,13 +292,11 @@ describeWithEnv(
         ...baseFields,
         ...childField(parent, childB, "1"),
       });
-      expect(res.status).toBe(302);
-      expectFlash(
+      await expectRejectedBooking(
         res,
+        parent.id,
         "Too many add-ons chosen for Daily base unit — remove 1 add-on.",
-        false,
       );
-      expect((await getAttendeesRaw(parent.id)).length).toBe(0);
     });
 
     it("the quote prices the parent plus the two distinct-priced children", async () => {

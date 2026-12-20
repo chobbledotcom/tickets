@@ -44,23 +44,23 @@ describe("bookingResultResponse", () => {
     });
   });
 
-  it("answers a provider refusal with 400 and the provider's own message", async () => {
+  it("answers a provider refusal with 422 and the provider's own message", async () => {
     const response = bookingResultResponse({
       error: "Card country not supported",
       kind: "checkout_refused",
     });
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
     expect(await response.json()).toEqual({
       error: "Card country not supported",
     });
   });
 
-  it("answers an order refusal with 400 and the refusal message", async () => {
+  it("answers an order refusal with 422 and the refusal message", async () => {
     const response = bookingResultResponse({
       error: "Plans need card payment.",
       kind: "refused",
     });
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
     expect(await response.json()).toEqual({
       error: "Plans need card payment.",
     });
@@ -74,9 +74,9 @@ describe("bookingResultResponse", () => {
     });
   });
 
-  it("answers a missing session with 500 and the generic message", async () => {
+  it("answers a missing session with 502 and the generic message", async () => {
     const response = bookingResultResponse({ kind: "checkout_failed" });
-    expect(response.status).toBe(500);
+    expect(response.status).toBe(502);
     expect(await response.json()).toEqual({
       error: "Failed to create payment session",
     });

@@ -5,7 +5,6 @@ import { execute, queryOne } from "#db/client.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
-import { signCsrfToken } from "#shared/csrf.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 import { WELCOME_STEPS } from "#templates/admin/welcome-banner.tsx";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
@@ -133,7 +132,7 @@ describeWithEnv("admin dashboard welcome", { db: true }, () => {
       await testCookie(),
       await testCsrfToken(),
     );
-    expect(response.status).toBe(302);
+    expect(response.status).toBe(303);
     expect(response.headers.get("location")).toMatch(/^\/admin(\?|$)/);
     expect(await storedWelcome()).toBe("false");
 
@@ -155,7 +154,7 @@ describeWithEnv("admin dashboard welcome", { db: true }, () => {
   it("refuses the dismissal to a role the route does not declare", async () => {
     const storedBefore = await storedWelcome();
     const cookie = await createTestManagerSession();
-    const response = await postDismiss(cookie, await signCsrfToken());
+    const response = await postDismiss(cookie, await testCsrfToken(cookie));
     expect(response.status).toBe(403);
     expect(await storedWelcome()).toBe(storedBefore);
   });

@@ -105,7 +105,7 @@ describeWithEnv(
           const listing = await hookedListing();
           await assertJson(
             createBooking(listing.id, { notifications: value }),
-            400,
+            422,
             (body) =>
               expect(body.error).toBe("notifications must be true or false"),
           );

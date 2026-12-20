@@ -3,7 +3,10 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { settings } from "#db/settings.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFlash,
+  expectFormError,
+} from "#test-utils/assertions/redirect.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
@@ -22,7 +25,6 @@ describeWithEnv("server (admin settings: address lookup)", { db: true }, () => {
     it("saves the provider and its API key", async () => {
       const { response } = await saveEasypostcodes();
 
-      expect(response.status).toBe(302);
       expectFlash(
         response,
         expect.stringContaining("Address lookup settings updated"),
@@ -37,12 +39,7 @@ describeWithEnv("server (admin settings: address lookup)", { db: true }, () => {
         addressLookupProvider: "easypostcodes",
       });
 
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("An API key is required"),
-        false,
-      );
+      await expectFormError(response, "An API key is required");
       expect(settings.addressLookup.provider).toBe("none");
       expect(settings.addressLookup.hasKey).toBe(false);
     });
@@ -55,7 +52,7 @@ describeWithEnv("server (admin settings: address lookup)", { db: true }, () => {
         addressLookupProvider: "easypostcodes",
       });
 
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       expect(settings.addressLookup.apiKey).toBe("epc-key-1");
     });
 
@@ -65,11 +62,7 @@ describeWithEnv("server (admin settings: address lookup)", { db: true }, () => {
         addressLookupProvider: "easypostcodes",
       });
 
-      expectFlash(
-        response,
-        expect.stringContaining("An API key is required"),
-        false,
-      );
+      await expectFormError(response, "An API key is required");
       expect(settings.addressLookup.provider).toBe("none");
     });
 

@@ -48,14 +48,16 @@ const captureCheckout = async (
   };
 };
 
-const captureProviderCheckout = async (result: CheckoutSessionResult) => {
+const captureProviderCheckout = async (
+  result: CheckoutSessionResult | Error,
+) => {
   using _configured = stub(
     paymentsApi,
     "getConfiguredProvider",
     () => "stripe" as const,
   );
   using _checkout = stub(stripePaymentProvider, "createCheckoutSession", () =>
-    Promise.resolve(result),
+    result instanceof Error ? Promise.reject(result) : Promise.resolve(result),
   );
   return await captureCheckout((onError) =>
     runCheckoutFlow("test", request, intent, onError),
@@ -74,7 +76,7 @@ describe("runCheckoutFlow", () => {
     expect(configured.calls).toHaveLength(1);
     expect(result.failure).toEqual({
       message: "Payments are not configured. Please contact the administrator.",
-      status: 500,
+      status: 503,
     });
     expect(result.messages).toEqual([
       "[Payment] Starting test checkout",
@@ -104,7 +106,7 @@ describe("runCheckoutFlow", () => {
   it("reports and logs a provider validation error", async () => {
     const result = await captureProviderCheckout({ error: "Invalid order" });
 
-    expect(result.failure).toEqual({ message: "Invalid order", status: 400 });
+    expect(result.failure).toEqual({ message: "Invalid order", status: 422 });
     expect(result.messages).toEqual([
       "[Payment] Starting test checkout",
       "[Payment] Resolving payment provider: stripe",
@@ -114,12 +116,17 @@ describe("runCheckoutFlow", () => {
     ]);
   });
 
+  it("does not treat an application error as a provider failure", async () => {
+    const bug = new Error("Application failure");
+    await expect(captureProviderCheckout(bug)).rejects.toThrow(bug.message);
+  });
+
   it("reports and logs an empty provider result", async () => {
     const result = await captureProviderCheckout(null);
 
     expect(result.failure).toEqual({
       message: "Failed to create payment session. Please try again.",
-      status: 500,
+      status: 502,
     });
     expect(result.messages).toEqual([
       "[Payment] Starting test checkout",

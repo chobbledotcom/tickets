@@ -29,7 +29,7 @@ describePackageBooking(() => {
     // crafted POST can send one. It reads a refusal naming the live cap
     // (5 minus the 2 bundles just booked), not fewer bundles.
     const refused = await apiBookPackage(group.slug, { quantity: 99 });
-    expect(refused.response.status).toBe(400);
+    expect(refused.response.status).toBe(422);
     expect(refused.body.error).toBe("Quantity must be at most 3.");
     expect((await bookingRows(a.id)).length).toBe(1);
   });

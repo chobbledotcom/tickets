@@ -10,6 +10,7 @@ import {
   seededSale,
 } from "#test/integration/server/ledger/helpers.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -120,11 +121,12 @@ describeWithEnv("server (admin ledger edit and delete)", { db: true }, () => {
 
   it("rejects invalid edit-entry forms without changing the transfer", async () => {
     const { entry, response } = await seedAndPostEdit("0", "/admin/ledger");
-    expect(response.status).toBe(302);
-    assertStringIncludes(
-      response.headers.get("location") ?? "",
-      `/admin/ledger/entries/${entry.id}/edit`,
-    );
+    const html = await expectFormError(response, "Enter a valid amount.");
+    expectIncludesAll(html, [
+      `action="/admin/ledger/entries/${entry.id}/edit"`,
+      'value="0"',
+      'value="2026-06-23T10:15"',
+    ]);
     const [unchanged] = await allTransfers();
     expect(unchanged?.amount).toBe(entry.amount);
     expect(unchanged?.occurredAt).toBe(entry.occurredAt);
@@ -160,10 +162,16 @@ describeWithEnv("server (admin ledger edit and delete)", { db: true }, () => {
       confirmIdentifier: "£0.01",
       returnUrl: `/admin/attendees/${attendeeId}`,
     });
-    assertStringIncludes(
-      wrong.response.headers.get("location") ?? "",
-      `/admin/ledger/entries/${entry!.id}/edit`,
+    const html = await expectFormError(
+      wrong.response,
+      "Amount does not match.",
     );
+    expectIncludesAll(html, [
+      `action="/admin/ledger/entries/${entry!.id}/edit"`,
+      `action="${deletePath}"`,
+      'value="12.34"',
+    ]);
+    expect(html).not.toContain("£0.01");
     expect(await allTransfers()).toHaveLength(1);
 
     const correct = await adminFormPost(deletePath, {

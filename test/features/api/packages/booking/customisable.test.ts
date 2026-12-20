@@ -16,7 +16,7 @@ describePackageBooking(() => {
       dayCount: 2,
       quantity: 1,
     });
-    expect(noDate.response.status).toBe(400);
+    expect(noDate.response.status).toBe(422);
     assertStringIncludes(noDate.body.error ?? "", "valid date");
 
     const { package: pkg } = await (
@@ -27,7 +27,7 @@ describePackageBooking(() => {
       date,
       quantity: 1,
     });
-    expect(noDays.response.status).toBe(400);
+    expect(noDays.response.status).toBe(422);
     assertStringIncludes(noDays.body.error ?? "", "days");
   });
 

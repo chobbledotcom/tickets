@@ -21,7 +21,6 @@ import {
   theBooking,
   theListing,
 } from "#test/specs/support/world.ts";
-import { parseFlashCookie } from "#test-utils/assertions/redirect.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import {
@@ -150,12 +149,6 @@ const twoPaidDuplicates = async (
 const moneyFieldFor = (bookingField: string): string =>
   bookingField.replace("booking", "money");
 
-/** What the merge page offered, and what the organiser was told afterwards. */
-export interface MergeOutcome {
-  applied: boolean;
-  message: string;
-}
-
 /** Two bookings for the same person on one listing — paid for twice, or free. */
 export const duplicatePair = async (
   world: TicketsWorld,
@@ -199,7 +192,7 @@ export const mergeChoices = (world: TicketsWorld): Promise<MergePreview> =>
 export const mergeDuplicates = async (
   world: TicketsWorld,
   money?: "credit" | "writeoff",
-): Promise<MergeOutcome> => {
+): Promise<Response> => {
   const [bookingField] = (await mergeChoices(world)).bookingFields;
   return mergeDeciding(world, [
     {
@@ -225,7 +218,7 @@ export type MergeBookingDecision = {
 export const mergeDeciding = async (
   world: TicketsWorld,
   decisions: MergeBookingDecision[],
-): Promise<MergeOutcome> => {
+): Promise<Response> => {
   const { bookingChoices, selected } = await mergeChoices(world);
   const defaults = new URLSearchParams(selectedEntries(selected));
   const fields: Record<string, string> = Object.fromEntries(
@@ -253,22 +246,7 @@ export const mergeDeciding = async (
       fields[moneyField] = decision.money;
     }
   }
-  return mergeOutcomeOf(await mergePost(selected, fields));
-};
-
-/** What the site told the organiser the merge did. */
-const mergeOutcomeOf = async (response: Response): Promise<MergeOutcome> => {
-  // Either way the organiser is sent to a page and told what happened, so a
-  // reply that did neither is a broken merge, not an outcome to report.
-  expect(response.status).toBe(302);
-  const flash = parseFlashCookie(response);
-  const message = requireValue(
-    flash.error ?? flash.success,
-    "The merge told the organiser nothing at all",
-  );
-  // A refused merge gives the reason as an error; an applied one reports its
-  // success instead.
-  return { applied: !flash.error, message };
+  return mergePost(selected, fields);
 };
 
 const soleBookingField =

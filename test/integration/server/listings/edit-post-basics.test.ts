@@ -42,7 +42,7 @@ describeWithEnv("server listings > edit post basics", { db: true }, () => {
 
     it("validates required fields", async () => {
       const { response } = await saveFirstListing({ name: "" });
-      await expectHtmlResponse(response, 400, "Listing name is required");
+      await expectHtmlResponse(response, 422, "Listing name is required");
     });
 
     it("updates listing when authenticated", async () => {
@@ -68,7 +68,7 @@ describeWithEnv("server listings > edit post basics", { db: true }, () => {
         bookedQuantity: "12",
         ticketsCount: "4",
       });
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       // income is no longer a column override — it's projected from the ledger,
       // so the form only edits the count aggregates now.
       expect([updated?.attendeeCount, updated?.ticketsCount]).toEqual([12, 4]);
@@ -81,7 +81,7 @@ describeWithEnv("server listings > edit post basics", { db: true }, () => {
       });
       await expectHtmlResponse(
         response,
-        400,
+        422,
         "Total quantity ever must be 0 or greater",
       );
     });
@@ -92,7 +92,7 @@ describeWithEnv("server listings > edit post basics", { db: true }, () => {
         maxAttendees: "200",
         webhookUrl: "https://example.com/new-webhook",
       });
-      expect([response.status, updated?.maxAttendees]).toEqual([400, 100]);
+      expect([response.status, updated?.maxAttendees]).toEqual([422, 100]);
     });
   });
 });

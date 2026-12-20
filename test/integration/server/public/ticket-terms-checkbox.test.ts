@@ -15,8 +15,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
-import { expectRedirect } from "#test-utils/assertions.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
+import { expectSeeOther } from "#test-utils/assertions.ts";
 import {
   expectBookOneEachRejected,
   submitTicketForm,
@@ -38,11 +38,9 @@ describeWithEnv(
           email: "john@example.com",
           name: "John Doe",
         });
-        expect(response.status).toBe(302);
-        expectFlash(
+        await expectFormError(
           response,
-          expect.stringContaining("You must agree to the terms and conditions"),
-          false,
+          "You must agree to the terms and conditions",
         );
         expect((await getAttendeesRaw(listing.id)).length).toBe(0);
       });
@@ -59,7 +57,7 @@ describeWithEnv(
           email: "john@example.com",
           name: "John Doe",
         });
-        expectRedirect(response, "https://example.com/thanks");
+        expectSeeOther(response, "https://example.com/thanks");
       });
     });
 

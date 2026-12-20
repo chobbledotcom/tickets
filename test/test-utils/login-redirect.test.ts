@@ -5,13 +5,12 @@ import {
   landedAt,
 } from "#test-utils/login-redirect.ts";
 
-/** A 302 response with one Location header. */
-const redirect = (location: string): Response =>
-  new Response(null, { headers: { location }, status: 302 });
+const redirect = (location: string, status = 302): Response =>
+  new Response(null, { headers: { location }, status });
 
 describe("the login redirect assertions", () => {
   it("landedAt parses a same-origin redirect target", () => {
-    expect(landedAt(redirect("/admin?return_url=%2Fadmin")).pathname).toBe(
+    expect(landedAt(redirect("/admin?return_url=%2Fadmin", 303)).pathname).toBe(
       "/admin",
     );
   });
@@ -19,7 +18,7 @@ describe("the login redirect assertions", () => {
   it("landedAt refuses an off-site redirect target", () => {
     expect(() =>
       landedAt(
-        redirect("https://evil.com/admin?return_url=%2Fadmin%2Fsettings"),
+        redirect("https://evil.com/admin?return_url=%2Fadmin%2Fsettings", 303),
       ),
     ).toThrow();
   });

@@ -105,9 +105,10 @@ Then(
       await firstDayOffered(this, name),
       guest(2).who,
     );
-    // 409 is the site's own "no room left" answer; any other code would mean
-    // it was turned away for some unrelated reason.
-    expect(answer.status).toBe(409);
+    expect(answer).toEqual({
+      body: { error: "Sorry, not enough spots available" },
+      status: 409,
+    });
   },
 );
 

@@ -4,7 +4,6 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { requireValue } from "#shared/required-value.ts";
 import {
   type AnswerLevel,
   addPartyPack,
@@ -17,6 +16,7 @@ import {
 } from "#test/blackbox/bookings/discos.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { addListing, type SeededListing } from "#test/blackbox/seed.ts";
+import { refusedPage } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 /** The name of the hidden member. No page or message can show it. */
@@ -90,16 +90,7 @@ describeWithEnv(
         const buyer = createApp(inProcess);
 
         const sent = await buyer.submit(path, order);
-        const shown = textOf(
-          (
-            await buyer.get(
-              requireValue(
-                sent.location,
-                "The booking form sent the parent nowhere",
-              ),
-            )
-          ).html,
-        );
+        const shown = textOf(refusedPage(sent).html);
         const quote = await buyer.submit(
           path,
           order,

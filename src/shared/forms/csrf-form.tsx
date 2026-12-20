@@ -11,6 +11,7 @@ import {
   appendIframeParam,
   getCurrentCsrfToken,
 } from "#shared/request-context.ts";
+import { needsSettingsVersion } from "#shared/settings/endpoints.ts";
 
 export const CsrfForm = ({
   action,
@@ -30,9 +31,7 @@ export const CsrfForm = ({
     {...rest}
   >
     <input name="csrfToken" type="hidden" value={getCurrentCsrfToken()} />
-    {(action.startsWith("/admin/settings") ||
-      action.startsWith("/admin/features/") ||
-      action === "/admin/listing-defaults") && (
+    {needsSettingsVersion(action) && (
       <input
         name="settingsVersion"
         type="hidden"

@@ -28,7 +28,6 @@ import { requiredMapValue } from "#fp";
 import { ADMIN_AREA_LOADERS } from "#routes/admin/area-loaders.ts";
 import type { AdminDestinationDef } from "#shared/admin-surface/definitions.ts";
 import { ADMIN_SURFACE, oneServedPath } from "#shared/admin-surface.ts";
-import { signCsrfToken } from "#shared/csrf.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -38,7 +37,9 @@ import {
   createTestEditorSession,
   createTestManagerSession,
   getTestSession,
+  testCsrfToken,
 } from "#test-utils/session.ts";
+import { enableFeature } from "#test-utils/settings.ts";
 import { type AdminLevel, ALL_ADMIN_LEVELS } from "#types";
 
 const FORBIDDEN = 403;
@@ -118,10 +119,8 @@ describeWithEnv("admin role matrix", { db: true }, () => {
     method = "GET",
   ): Promise<number> => {
     const { handleRequest } = await import("#routes");
-    const headers: Record<string, string> = {
-      cookie: requiredMapValue(cookies, adminLevel),
-      host: "localhost",
-    };
+    const cookie = requiredMapValue(cookies, adminLevel);
+    const headers: Record<string, string> = { cookie, host: "localhost" };
     if (method === "GET") {
       const read = new Request(`http://localhost${path}`, { headers });
       return (await handleRequest(read)).status;
@@ -129,7 +128,7 @@ describeWithEnv("admin role matrix", { db: true }, () => {
     headers["content-type"] = "application/x-www-form-urlencoded";
     const write = new Request(`http://localhost${path}`, {
       body: new URLSearchParams({
-        csrfToken: await signCsrfToken(),
+        csrfToken: await testCsrfToken(cookie),
       }).toString(),
       headers,
       method,
@@ -175,7 +174,7 @@ describeWithEnv("admin role matrix", { db: true }, () => {
   const writableRoutes = (): AdminDestinationDef[] =>
     declared.filter((one) => methodsOf(one).some((method) => method !== "GET"));
 
-  /** The JSON scanner APIs, whose Content-Type middleware answers 400 before
+  /** The JSON scanner APIs, whose Content-Type middleware answers 415 before
    * the role gate runs — this suite's form body can neither be admitted nor
    * refused by the role, so the gates are proved by the scanner feature
    * suite instead of here. */
@@ -271,7 +270,7 @@ describeWithEnv("admin role matrix", { db: true }, () => {
     });
     const owner = createApp(inProcess, requiredMapValue(cookies, "owner"));
     for (const route of writableRoutes()) {
-      if (route.id === "login" || JSON_API_WRITE_IDS.has(route.id)) continue;
+      if (JSON_API_WRITE_IDS.has(route.id)) continue;
       if (!methodsOf(route).includes("POST")) continue;
       const answer = await owner.postRaw(oneServedPath(route.pattern), {
         csrfToken: "invalid-csrf-token",
@@ -303,6 +302,7 @@ describeWithEnv("admin role matrix", { db: true }, () => {
   });
 
   it("never refuses a write from a role the route does declare", async () => {
+    await enableFeature("warehouse");
     // The mirror of the walk above. Without it a handler could answer 403 to
     // every role, and the refusal walk would still pass while the route was
     // reachable by nobody. What the write then does is each feature's own

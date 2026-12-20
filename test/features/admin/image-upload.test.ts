@@ -8,8 +8,7 @@ import {
 } from "#routes/admin/image-upload.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
-import { expectRedirect } from "#test-utils/assertions.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { withStorageDisabled } from "#test-utils/mocks.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
@@ -37,6 +36,7 @@ const expectStorageNotConfigured = (form: FormData): Promise<void> =>
     expect(await createImageFromUpload(form)).toEqual({
       error: "File storage is not configured.",
       ok: false,
+      status: 503,
     });
   });
 
@@ -70,7 +70,7 @@ describe("admin image upload helper", () => {
     }
   });
 
-  it("sends a failed upload back to its form with an error flash", async () => {
+  it("shows a failed upload on its form", async () => {
     const form = new FormData();
     form.set("name", "Missing upload");
 
@@ -80,8 +80,7 @@ describe("admin image upload helper", () => {
       ),
     );
 
-    expectRedirect(response, "/admin/images/new");
-    expectFlash(response, "Choose an image file to upload", false);
+    await expectFormError(response, "Choose an image file to upload");
   });
 
   describe("imageMetadataFromForm", () => {

@@ -2,7 +2,11 @@
 
 import { expect } from "@std/expect";
 import { t } from "#i18n";
-import { openAsNewcomer } from "#test/specs/support/browser.ts";
+import {
+  browserSeenBy,
+  openAsNewcomer,
+  rememberBrowser,
+} from "#test/specs/support/browser.ts";
 import {
   boxFor,
   checkboxValueOffered,
@@ -12,11 +16,7 @@ import {
   fillInAndSend,
   fillSelectedAndSend,
 } from "#test/specs/support/form-controls.ts";
-import {
-  keepWhatTheyWereTold,
-  type TicketsWorld,
-  whatTheyWereTold,
-} from "#test/specs/support/world.ts";
+import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { createTestDb, resetDb } from "#test-utils/db.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 
@@ -88,7 +88,7 @@ export const somebodySetsUp: SetsUpTheSite = async (
 ) => {
   const browser = await openSetup();
   await sendSetup(browser, { ...CHOSEN, password }, confirmation);
-  keepWhatTheyWereTold(world, SETTER, browser.pageText);
+  rememberBrowser(world, SETTER, browser);
   return browser.pageText;
 };
 
@@ -119,8 +119,8 @@ export const latecomerSendsSetup = async (
 /** The password the story uses when it is not testing the password. */
 export const GOOD_PASSWORD = CHOSEN.password;
 
-export const whatSetterWasTold = (world: TicketsWorld): string =>
-  whatTheyWereTold(world, SETTER);
+export const setupBrowser = (world: TicketsWorld): TestBrowser =>
+  browserSeenBy(world, SETTER);
 
 /** Whether a username and password together let somebody in. */
 type SignInCheck = (username: string, password: string) => Promise<boolean>;

@@ -4,7 +4,7 @@
  * GET/POST) and role-gated record-page banner / add-note link:
  * - Staff (owner & manager) see the "Add a note" link and decrypted notes.
  * - Content-only editors see neither the notes banner nor the add-note link.
- * - Add GET/POST preserves optional `return_url`, rejects blank notes with 400,
+ * - Add GET/POST preserves optional `return_url`, rejects blank notes with 422,
  *   and 404s missing records.
  * - Delete GET/POST preserves optional `return_url`, removes the note, and 404s
  *   missing notes.
@@ -41,7 +41,7 @@ const noteDeleteHref = (html: string, noteBase: string): string => {
 };
 
 describeWithEnv("blackbox > record notes", { db: true }, () => {
-  it("runs the full add/delete lifecycle, return_url handling, 400/404 guards, and staff vs editor visibility across all 5 record kinds", async () => {
+  it("runs the full add/delete lifecycle, return_url handling, 422/404 guards, and staff vs editor visibility across all 5 record kinds", async () => {
     const shop = await openShop();
     const { app } = shop;
     const csrfToken = await formToken(app);
@@ -116,9 +116,9 @@ describeWithEnv("blackbox > record notes", { db: true }, () => {
         'name="returnUrl" type="hidden" value="/admin/somewhere"',
       );
 
-      // Blank note re-renders with 400 and writes no note onto the record.
+      // Blank note re-renders with 422 and writes no note onto the record.
       const blank = await app.postRaw(noteBase, { csrfToken, note: "   " });
-      expect(blank.status, `${kind}: blank 400`).toBe(400);
+      expect(blank.status, `${kind}: blank 422`).toBe(422);
       expect(blank.html).toContain("Enter a note before saving.");
       expect(
         (await app.get(recordPath)).html,

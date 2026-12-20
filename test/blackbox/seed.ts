@@ -33,7 +33,7 @@ const KEY_SHOWN_ONCE = /<pre><code>([A-Za-z0-9_-]+)<\/code><\/pre>/;
  * page shows. The owner must be logged in on `app`. */
 export const openApiKey = async (app: App, name = "seed"): Promise<string> => {
   const made = await app.submit("/admin/api-keys", { name });
-  if (made.status !== 302 || made.location === null) {
+  if (made.status !== 303 || made.location === null) {
     throw new Error(
       `Making the API key answered ${made.status}, not a redirect.`,
     );

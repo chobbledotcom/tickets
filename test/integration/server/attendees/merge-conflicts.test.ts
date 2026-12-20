@@ -2,8 +2,11 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
-import { expectHtmlResponse, expectRedirect } from "#test-utils/assertions.ts";
+import {
+  expectFlash,
+  expectFormError,
+} from "#test-utils/assertions/redirect.ts";
+import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import {
   createDualPackageAttendee,
   dualPackageRows,
@@ -59,34 +62,26 @@ describeWithEnv(
           ["Small", "Large"],
           "source",
         );
-        expectFlash(response, expect.stringContaining("Merged"), true);
+        expectFlash(response, expect.stringContaining("Merged"));
       });
 
       it("POST merge reports skipped bookings in flash", async () => {
         const { response } = await submitBookingDecision("skip_source");
-        expect(response.status).toBe(302);
-        expectFlash(
-          response,
-          expect.stringContaining("1 order(s) skipped"),
-          true,
-        );
+        expect(response.status).toBe(303);
+        expectFlash(response, expect.stringContaining("1 order(s) skipped"));
       });
 
       it("stale preview version rejected", async () => {
         const { target, sourceToken } = await mergePair();
 
-        // Submit with wrong version — bounced back to the Actions tab's merge
-        // panel with the validation error flashed and the search re-armed.
+        // A stale decision must show a fresh preview for the same source.
         const { response } = await adminFormPost(
           `/admin/attendees/${target.id}/merge`,
           { mergeVersion: "stale-version", sourceToken: sourceToken },
         );
-        expectRedirect(
-          response,
-          `/admin/attendees/${target.id}/actions`,
-          `token=${encodeURIComponent(sourceToken)}`,
-        );
-        expectFlash(response, expect.stringContaining("out of date"), false);
+        const html = await expectFormError(response, "out of date", 409);
+        expect(html).toContain("Merge Preview");
+        expect(html).toContain(`value="${sourceToken}"`);
       });
 
       it("POST merge with clear answer choice clears the answer", async () => {
@@ -130,7 +125,7 @@ describeWithEnv(
         const { response } = await submitMerge(target.id, sourceToken, {
           [`booking${listing.id}:null:0:0`]: "take_source",
         });
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
 
         expect(await dualPackageRows(target.id)).toEqual([
           [0, 3],

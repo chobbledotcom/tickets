@@ -24,7 +24,7 @@ import { bookingGuardIndex } from "#db/attendees/create-batch.ts";
 import { queryAllPrimary, resultRows, type TxScope } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
-import { TransactionValidationError } from "#db/transaction.ts";
+import { TransactionConflictError } from "#db/transaction-error.ts";
 import { t } from "#i18n";
 import { bindFirst } from "#shared/fp-bind.ts";
 import { dayPriceFieldsFromInput } from "#shared/listing-edge.ts";
@@ -195,7 +195,7 @@ export const moveUndatedBookingsToDayTx = async (
     await tx.batch(statements);
   } catch (error) {
     if (!bookingGuardKind(statements[bookingGuardIndex(error)])) throw error;
-    throw new TransactionValidationError(
+    throw new TransactionConflictError(
       t("listings_table.switch_daily_undated_refused", {
         count: rows.reduce((total, row) => total + row.quantity, 0),
         date,

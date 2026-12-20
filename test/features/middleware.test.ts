@@ -198,12 +198,12 @@ describe("EMBEDDABLE_PATH", () => {
   });
 });
 
-it("contentTypeRejectionResponse is an exact secured plain-text 400", async () => {
+it("contentTypeRejectionResponse is an exact secured plain-text 415", async () => {
   const response = contentTypeRejectionResponse();
-  expect(response.status).toBe(400);
+  expect(response.status).toBe(415);
   expect(response.headers.get("content-type")).toBe("text/plain");
   expect(response.headers.get("x-frame-options")).toBe("DENY");
-  expect(await response.text()).toBe("Bad Request: Invalid Content-Type");
+  expect(await response.text()).toBe("Invalid Content-Type");
 });
 
 describe("getCleanUrl", () => {

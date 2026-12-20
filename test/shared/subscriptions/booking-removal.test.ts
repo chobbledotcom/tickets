@@ -9,7 +9,7 @@ import { loadPaymentMoveSnapshot } from "#db/payment-admit-move.ts";
 import { sql } from "#db/sql.ts";
 import { getSubscribedRowOrNull } from "#db/subscriptions.ts";
 import { listingDeleteError } from "#shared/listings-actions.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import {
   mergePair,
   submitTakeSourceMerge,
@@ -104,8 +104,7 @@ describeWithEnv("removing a subscribed booking", { db: true }, () => {
       `/admin/listing/${ada.listingId}/delete`,
       { confirmIdentifier: "Ada Club" },
     );
-    expect(response.status).toBe(302);
-    expectFlash(response, LIVE_REFUSAL, false);
+    await expectFormError(response, LIVE_REFUSAL, 409);
     expect(await attendeeStillThere(ada.attendeeId)).toBe(true);
     expect((await adminGet(`/admin/listing/${ada.listingId}`)).status).toBe(
       200,
@@ -119,7 +118,7 @@ describeWithEnv("removing a subscribed booking", { db: true }, () => {
       method: "DELETE",
     });
     expect([response.status, await response.json()]).toEqual([
-      400,
+      409,
       { error: LIVE_REFUSAL },
     ]);
     expect(await attendeeStillThere(ada.attendeeId)).toBe(true);

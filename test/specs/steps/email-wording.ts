@@ -17,7 +17,10 @@ import {
   wordingKeptFor,
   wordingTheBoxesWouldSend,
 } from "#test/specs/support/email-wording.ts";
-import { expectFormFlashBanner } from "#test/specs/support/flash.ts";
+import {
+  expectFormFlashBanner,
+  expectInlineError,
+} from "#test/specs/support/flash.ts";
 import {
   requiredWorldValue,
   type TicketsWorld,
@@ -164,7 +167,6 @@ Then(
       scenarioBrowser(this),
       `settings-email-tpl-${email}`,
       templatePagePath(email),
-      "success",
       TEMPLATE_SAVED_COPY[email],
     );
     expect(told).toBe(TEMPLATE_SAVED_COPY[email]);
@@ -202,12 +204,11 @@ Then(
 Then(
   "the owner is told the template syntax is wrong",
   function (this: TicketsWorld): void {
-    expectFormFlashBanner(
+    expectInlineError(
       scenarioBrowser(this),
+      /^Invalid template syntax in subject: .+/,
+      422,
       "settings-email-tpl-confirmation",
-      templatePagePath("confirmation"),
-      "error",
-      "Invalid template syntax in subject",
     );
   },
 );

@@ -16,6 +16,7 @@
  */
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { expectSeeOther } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import {
@@ -91,10 +92,7 @@ describeWithEnv(
         `/admin/servicing/${id}/duplicate`,
         {},
       );
-      expect(response.status).toBe(302);
-      const location = response.headers.get("location");
-      expect(location).not.toBeNull();
-      const match = location!.match(/\/admin\/servicing\/(\d+)/);
+      const match = expectSeeOther(response).match(/\/admin\/servicing\/(\d+)/);
       expect(match).not.toBeNull();
       const copyId = Number(match![1]);
       expect(copyId).toBeGreaterThan(id);

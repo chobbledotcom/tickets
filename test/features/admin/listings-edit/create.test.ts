@@ -13,16 +13,14 @@ import { it } from "@std/testing/bdd";
 import { getAllListings } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
-import { expectRedirect } from "#test-utils/assertions.ts";
+import { expectSeeOther } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { buildCreateListingForm } from "#test-utils/db-helpers/listing-forms.ts";
 import { testListingInput } from "#test-utils/factories.ts";
-import type { TestFormValues } from "#test-utils/form-values.ts";
-import { mockMultipartRequest } from "#test-utils/request.ts";
 import {
   adminMultipartPost,
   createTestEditorSession,
-  testCsrfToken,
+  postMultipartAs,
 } from "#test-utils/session.ts";
 
 const DATE_REQUIRED = "A date is required for one-off listings";
@@ -44,7 +42,7 @@ describeWithEnv("creating a one-off event", { db: true }, () => {
       oneOffForm("No Date", ""),
     );
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
     assertStringIncludes(await response.text(), DATE_REQUIRED);
     expect((await getAllListings()).map((one) => one.name)).toEqual([]);
   });
@@ -55,7 +53,7 @@ describeWithEnv("creating a one-off event", { db: true }, () => {
       oneOffForm("With Date", "2026-09-01T10:00"),
     );
 
-    expectRedirect(response);
+    expectSeeOther(response);
     expect((await storedListing("With Date"))?.listingType).toBe("standard");
   });
 
@@ -69,20 +67,20 @@ describeWithEnv("creating a one-off event", { db: true }, () => {
       templateId: "one-off-event",
     });
 
-    expectRedirect(response);
+    expectSeeOther(response);
     expect((await storedListing("Every Week"))?.listingType).toBe("daily");
   });
 });
 
 describeWithEnv("a rejected create", { db: true }, () => {
-  it("comes back at 400 with the Customise box as it was left", async () => {
+  it("comes back at 422 with the Customise box as it was left", async () => {
     const { response } = await adminMultipartPost("/admin/listing", {
       ...buildCreateListingForm(testListingInput({ name: "" })),
       customise: "1",
       templateId: "weekly-event",
     });
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
     assertStringIncludes(
       await response.text(),
       '<input checked id="customise-listing" name="customise"',
@@ -116,21 +114,6 @@ describeWithEnv("what a create writes down", { db: true }, () => {
 });
 
 describeWithEnv("an editor creating a listing", { db: true }, () => {
-  /** Post a create as an editor, whatever they put in the form. */
-  const editorCreate = async (
-    cookie: string,
-    values: TestFormValues,
-  ): Promise<Response> => {
-    const { handleRequest } = await import("#routes");
-    return await handleRequest(
-      mockMultipartRequest(
-        "/admin/listing",
-        { ...values, csrfToken: await testCsrfToken() },
-        cookie,
-      ),
-    );
-  };
-
   // A set default makes the defaults switch a real box on the owner's page.
   for (const [sends, name, boxes] of [
     [
@@ -148,13 +131,13 @@ describeWithEnv("an editor creating a listing", { db: true }, () => {
       await settings.update.listingDefaults({ hidden: true });
       const { cookie } = await createTestEditorSession();
 
-      const response = await editorCreate(cookie, {
+      const response = await postMultipartAs("/admin/listing", cookie, {
         ...buildCreateListingForm(testListingInput({ name }), "editor"),
         ...boxes,
       });
 
       expect([response.status, await storedListing(name)]).toEqual([
-        400,
+        422,
         undefined,
       ]);
     });

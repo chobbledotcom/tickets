@@ -42,7 +42,7 @@ const newListingFormFields = (
 
 /** Submit a create-listing form with a file attached under the given field,
  * then look up the created listing by name. Collapses the shared
- * "submit → 302 → find the new listing" scaffold every create-form test
+ * "submit → 303 → find the new listing" scaffold every create-form test
  * here spells out. */
 const createListingWithFile = async (
   cookie: string,
@@ -59,7 +59,7 @@ const createListingWithFile = async (
       { fieldName, ...file },
     ),
   );
-  expect(response.status).toBe(302);
+  expect(response.status).toBe(303);
   const listings = await getAllListings();
   const created = listings.find((e) => e.name === listingName);
   return { created, response };

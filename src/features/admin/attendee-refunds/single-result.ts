@@ -1,7 +1,10 @@
 /** Where one failed refund attempt can safely send the owner. */
 
 import { t } from "#i18n";
-import { attendeeActionUrlWithReturn } from "#routes/admin/attendees-route-helpers.ts";
+import {
+  attendeeActionUrl,
+  attendeeActionUrlWithReturn,
+} from "#routes/admin/attendees-route-helpers.ts";
 import type { RefundBatchResult } from "#routes/admin/refunds/provider.ts";
 import { errorRedirect } from "#routes/response.ts";
 
@@ -10,8 +13,7 @@ type RefundErrorPage = "actions" | "recovery" | "refund";
 const REFUND_RECOVERY_URL = "/admin/privacy#refund-recovery";
 
 const refundErrorUrls = {
-  actions: (attendeeId: number, returnUrl: string): string =>
-    returnUrl || `/admin/attendees/${attendeeId}/actions`,
+  actions: (attendeeId: number) => attendeeActionUrl(attendeeId, "actions"),
   recovery: (): string => REFUND_RECOVERY_URL,
   refund: (attendeeId: number, returnUrl: string): string =>
     attendeeActionUrlWithReturn(attendeeId, "refund", returnUrl),
@@ -25,7 +27,14 @@ export const refundError = (
   msg: string,
   returnUrl: string,
   page: RefundErrorPage = "refund",
-): Response => errorRedirect(refundErrorUrls[page](attendeeId, returnUrl), msg);
+  status = 409,
+): Response =>
+  errorRedirect(
+    refundErrorUrls[page](attendeeId, returnUrl),
+    msg,
+    undefined,
+    status,
+  );
 
 /** Turn one provider run into either its safe error page or a success. */
 export const singleRefundResultError = async (
@@ -42,7 +51,13 @@ export const singleRefundResultError = async (
         "actions",
       );
     case "not_ready":
-      return refundError(attendeeId, result.message, returnUrl);
+      return refundError(
+        attendeeId,
+        result.message,
+        returnUrl,
+        "refund",
+        result.status,
+      );
     case "finished": {
       const { counts } = result;
       if (counts.refundedCount === 1) return null;
@@ -57,6 +72,7 @@ export const singleRefundResultError = async (
             : t("error.refund_failed"),
         returnUrl,
         "recovery",
+        counts.failedCount === 1 ? 502 : 409,
       );
     }
   }

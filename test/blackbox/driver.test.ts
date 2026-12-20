@@ -179,12 +179,12 @@ describe("driver forms", () => {
       () =>
         new Response("done", {
           headers: { "set-cookie": "flash=saved; Path=/" },
-          status: 302,
+          status: 303,
         }),
     );
     const app = createApp(target, "session=abc");
     const empty = await app.postRaw("/empty");
-    expect([empty.status, await requests[0]!.text()]).toEqual([302, ""]);
+    expect([empty.status, await requests[0]!.text()]).toEqual([303, ""]);
     expect(app.cookieHeader()).toBe("session=abc; flash=saved");
 
     await app.postRaw("/save", {
@@ -310,7 +310,7 @@ describeWithEnv("driver against the app", { db: true }, () => {
   it("logs the owner in through the login form", async () => {
     const app = createApp(inProcess);
     const login = await app.logIn();
-    expect(login.status).toBe(302);
+    expect(login.status).toBe(303);
     expect(app.cookieHeader()).not.toBe("");
     const after = await app.get("/admin/");
     expect(after.status).toBe(200);
@@ -319,7 +319,9 @@ describeWithEnv("driver against the app", { db: true }, () => {
 
   it("keeps a visitor out when the password is wrong", async () => {
     const app = createApp(inProcess);
-    await app.logIn("jo", "not-the-password");
+    const refused = await app.logIn("jo", "not-the-password");
+    expect(refused.status).toBe(422);
+    expect(refused.location).toBeNull();
     const after = await app.get("/admin/");
     expect(after.html).toContain('action="/admin/login"');
   });

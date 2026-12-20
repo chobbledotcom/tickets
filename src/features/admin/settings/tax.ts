@@ -59,14 +59,10 @@ export const parseTaxSettings = (values: TaxValues): TaxFormResult => {
   };
 };
 
-/** Saves the tax form. The result is the refusal message, or null when the
- *  policy saved. The save refuses a stored policy that moved since the form
- *  opened. */
-export const saveTaxSettings = async (
-  values: TaxValues,
-): Promise<string | null> => {
+/** Distinguish invalid entries from a change to the stored policy. */
+export const saveTaxSettings = async (values: TaxValues) => {
   const parsed = parseTaxSettings(values);
-  if (!parsed.ok) return parsed.error;
+  if (!parsed.ok) return { error: parsed.error, status: 422 };
   const saved = await settings.update.tax(parsed.policy, parsed.expected);
-  return saved ? null : t("settings.tax_stale");
+  return saved ? null : { error: t("settings.tax_stale"), status: 409 };
 };

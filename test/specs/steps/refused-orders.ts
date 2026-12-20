@@ -21,6 +21,7 @@ import {
   openAsNewcomer,
   rememberBrowser,
 } from "#test/specs/support/browser.ts";
+import { expectInlineError } from "#test/specs/support/flash.ts";
 import {
   answerTicked,
   boxOffered,
@@ -37,6 +38,7 @@ import {
 import { minorUnits } from "#test/specs/support/money.ts";
 import {
   daysOfferedOn,
+  expectNotBooked,
   expectRefusedForWantOfRoom,
   visitorTriesToBook,
   visitorTriesToOrder,
@@ -325,9 +327,11 @@ Then(
 Then(
   "the customer is told the tickets are no longer available",
   function (this: TicketsWorld): void {
-    const attempt = sentOrder(this);
-    expect(attempt.wasBooked).toBe(false);
-    assertStringIncludes(attempt.browser.pageText, TICKETS_UNAVAILABLE_MESSAGE);
+    expectInlineError(
+      expectNotBooked(sentOrder(this)),
+      TICKETS_UNAVAILABLE_MESSAGE,
+      409,
+    );
   },
 );
 
@@ -401,11 +405,8 @@ Then("the terms box is still ticked", function (this: TicketsWorld): void {
 Then(
   "the customer is told to pick at least one thing",
   function (this: TicketsWorld): void {
-    const attempt = sentOrder(this);
-    expect(attempt.wasBooked).toBe(false);
-    // The site's exact words, from src/features/public/ticket-submit/prepare.ts.
-    assertStringIncludes(
-      attempt.browser.pageText,
+    expectInlineError(
+      expectNotBooked(sentOrder(this)),
       "Please select at least one ticket",
     );
   },

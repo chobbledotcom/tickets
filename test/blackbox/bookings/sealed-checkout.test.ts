@@ -109,6 +109,7 @@ describeWithEnv("a sealed card checkout", { db: true }, () => {
       "The app opened no checkout",
     );
 
+    expect(sent.status).toBe(303);
     expect(sent.location).toBe(`https://checkout.stripe.test/${checkout.id}`);
     expect(Object.keys(checkout.metadata).toSorted()).toEqual(SENT_KEYS);
     expect((await deliverPayment(opened, checkout)).status).toBe(200);

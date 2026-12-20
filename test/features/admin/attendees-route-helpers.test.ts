@@ -17,7 +17,7 @@ import { PENDING_NOTIFICATION } from "#shared/attendees/notification-flags.ts";
 import { storedListingFields } from "#shared/listing-fields.ts";
 import { setupRefundTest } from "#test/features/admin/refunds-helpers.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
-import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { attendeeFormLine } from "#test-utils/attendee-form-factories.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { claimCurrentAttendeeRows } from "#test-utils/payment-claim.ts";
@@ -77,7 +77,7 @@ describeWithEnv("admin attendee action loaders", { db: true }, () => {
     expect(removed).toBe(true);
   });
 
-  it("renders a guarded attendee action as a bad request", async () => {
+  it("renders a guarded attendee action as a conflict", async () => {
     const ctx = await setupRefundTest("pi_moving_get");
     await claimCurrentAttendeeRows([ctx.attendee.id]);
 
@@ -86,7 +86,7 @@ describeWithEnv("admin attendee action loaders", { db: true }, () => {
     });
     const html = await response.text();
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(409);
     assertStringIncludes(html, "Refresh payment status");
     assert(!html.includes("Refund Customer</button>"));
     assert(!html.includes('name="confirmIdentifier"'));
@@ -107,11 +107,11 @@ describeWithEnv("admin attendee action loaders", { db: true }, () => {
       ),
     );
 
-    await expectFlashRedirect(
-      attendeeActionUrlWithReturn(ctx.attendee.id, "refund", returnUrl),
+    const html = await expectFormError(
+      response,
       "Customer name does not match. Please type the exact customer name to confirm refund.",
-      false,
-    )(response);
+    );
+    assertStringIncludes(html, `value="${returnUrl}"`);
   });
 
   it("loadAttendeeForListing reads the attendee's booking line for the listing", async () => {

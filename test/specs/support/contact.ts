@@ -193,9 +193,4 @@ export const ADDRESS_ON_OWNERS_HOST = "not-really-the-owner@example.com";
  * here rather than quietly leaving the owner unwarned. */
 export const SPOOF_WARNING = "attempting to spoof";
 
-/** The site's own words, read from production rather than written out in the
- * stories: what it says when a message went, and when the spam check turned it
- * down. What it says about an undelivered message is MESSAGE_SEND_FAILED,
- * which the steps read straight from production. */
 export const SENT = "Message sent";
-export const COULD_NOT_CHECK = "Could not verify your submission.";

@@ -6,6 +6,7 @@ import { updateBuiltSiteRenewalState } from "#db/built-sites.ts";
 import { addMonthsIso } from "#shared/dates.ts";
 import { renewalPanelFor } from "#templates/admin/built-sites/renewal-panels.tsx";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -47,11 +48,7 @@ describeWithEnv(
       const { response } = await siteAction(site, "override-deadline", {
         date,
       });
-      await expectFlashRedirect(
-        `/admin/built-sites/${site.id}/renewal`,
-        "Choose a valid deadline date",
-        false,
-      )(response);
+      await expectFormError(response, "Choose a valid deadline date");
       const updated = await findSite(site.id);
       expect(updated.readOnlyFrom).toBe("2027-01-01T00:00:00Z");
       expect(suite.secretStub.calls.length).toBe(0);
@@ -69,11 +66,11 @@ describeWithEnv(
         const { response } = await adminFormPost(
           `/admin/built-sites/${site.id}/rotate-renewal-token`,
         );
-        await expectFlashRedirect(
-          `/admin/built-sites/${site.id}/renewal`,
+        await expectFormError(
+          response,
           "Renewal is not provisioned for this site",
-          false,
-        )(response);
+          409,
+        );
 
         const updated = await findSite(site.id);
         expect(updated.readOnlyFrom).toBe("");
@@ -110,7 +107,7 @@ describeWithEnv(
         ).toBe(true);
       });
 
-      it("redirects on unprovisioned site (no-op)", async () => {
+      it("refuses an unprovisioned site", async () => {
         const site = await createTestBuiltSite({
           name: "Unprovisioned Rotate",
         });
@@ -118,11 +115,11 @@ describeWithEnv(
         const { response } = await adminFormPost(
           `/admin/built-sites/${site.id}/rotate-renewal-token`,
         );
-        await expectFlashRedirect(
-          `/admin/built-sites/${site.id}/renewal`,
+        await expectFormError(
+          response,
           "Renewal is not provisioned for this site",
-          false,
-        )(response);
+          409,
+        );
 
         expect(suite.secretStub.calls.length).toBe(0);
       });
@@ -137,11 +134,11 @@ describeWithEnv(
         using errorSpy = spy(console, "error");
         await suite.withFailingSecretStub(async () => {
           const { response } = await siteAction(site, "rotate-renewal-token");
-          await expectFlashRedirect(
-            `/admin/built-sites/${site.id}/renewal`,
+          await expectFormError(
+            response,
             "Renewal token could not be pushed to the site",
-            false,
-          )(response);
+            502,
+          );
         });
         const logged = errorSpy.calls
           .map((call) => String(call.args[0]))
@@ -187,13 +184,13 @@ describeWithEnv(
           `/admin/built-sites/${site.id}/override-deadline`,
           { date: "2027-12-01" },
         );
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
 
         const secretNames = secretNamesOf(suite.secretStub);
         assert(!secretNames.includes("RENEWAL_URL"));
       });
 
-      it("redirects when date is missing", async () => {
+      it("refuses a missing date", async () => {
         const site = await createTestBuiltSite({
           hostingId: "6022",
           name: "Override Empty",
@@ -205,11 +202,7 @@ describeWithEnv(
         const { response } = await adminFormPost(
           `/admin/built-sites/${site.id}/override-deadline`,
         );
-        await expectFlashRedirect(
-          `/admin/built-sites/${site.id}/renewal`,
-          "Choose a deadline date",
-          false,
-        )(response);
+        await expectFormError(response, "Choose a deadline date");
 
         const updated = await findSite(site.id);
         expect(updated.readOnlyFrom).toBe("2027-01-01T00:00:00Z");
@@ -239,7 +232,11 @@ describeWithEnv(
           const { response } = await siteAction(site, "provision-renewal", {
             months: "3",
           });
-          expect(response.status).toBe(302);
+          await expectFormError(
+            response,
+            "Renewal could not be pushed to the site",
+            502,
+          );
         });
         const reserved = await findSite(site.id);
         expect(reserved.renewalTokenIndex).not.toBeNull();
@@ -263,11 +260,11 @@ describeWithEnv(
           "bump-deadline",
           { months: "6" },
         );
-        await expectFlashRedirect(
-          `/admin/built-sites/${site.id}/renewal`,
+        await expectFormError(
+          bumpResponse,
           "Renewal is not provisioned for this site",
-          false,
-        )(bumpResponse);
+          409,
+        );
         expect((await findSite(site.id)).readOnlyFrom).toBe("");
         expect(suite.secretStub.calls.length).toBe(0);
 

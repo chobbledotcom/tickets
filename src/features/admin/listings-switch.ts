@@ -205,26 +205,18 @@ export const planListingTypeSwitch = async (
     submittedValues: form.toRenderValues(),
   };
 
-  const pickError = form.has(ASSIGN_UNDATED_FIELD)
-    ? t("listings_table.switch_daily_undated_pick_error")
-    : undefined;
-  if (chosen === "") {
-    return {
-      kind: "page",
-      page,
-      status: 200,
-      ...(pickError === undefined ? {} : { error: pickError }),
-    };
-  }
-  if (!dates.includes(chosen)) {
+  if (!form.has(ASSIGN_UNDATED_FIELD))
+    return { kind: "page", page, status: 200 };
+  const dateIndex = dates.indexOf(chosen);
+  if (dateIndex < 0) {
     return {
       error: t("listings_table.switch_daily_undated_pick_error"),
       kind: "page",
       page,
-      status: 400,
+      status: 422,
     };
   }
-  if (!fits[dates.indexOf(chosen)]) {
+  if (!fits[dateIndex]) {
     return {
       error: t("listings_table.switch_daily_undated_refused", {
         count: places,
@@ -233,7 +225,7 @@ export const planListingTypeSwitch = async (
       }),
       kind: "page",
       page,
-      status: 400,
+      status: 409,
     };
   }
   return { kind: "assign", page, plan: { count: bookings, date: chosen } };

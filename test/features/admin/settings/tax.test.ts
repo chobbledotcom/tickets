@@ -7,7 +7,10 @@ import { parseTaxSettings } from "#routes/admin/settings/tax.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";
 import { TaxSaveFields } from "#templates/admin/attendee-form/tax.tsx";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFlash,
+  expectFormError,
+} from "#test-utils/assertions/redirect.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
   extractInputValue,
@@ -192,7 +195,7 @@ const postTaxForm = async (stored: TaxPolicy, rate: string) => {
 describeWithEnv("server (settings form) — tax save", { db: true }, () => {
   it("saves a tax choice through the settings form", async () => {
     const { response, cookie } = await postTaxForm({ mode: "none" }, "20");
-    expect(response.status).toBe(302);
+    expect(response.status).toBe(303);
     expect(settings.tax).toEqual({
       mode: "add_to_total",
       rateBasisPoints: 2000,
@@ -220,7 +223,7 @@ describeWithEnv("server (settings form) — tax save", { db: true }, () => {
       { mode: "none" },
       "99999999999999999999",
     );
-    expect(response.status).toBe(302);
+    await expectFormError(response, "Enter a non-negative tax rate");
     expect(settings.tax).toEqual({ mode: "none" });
   });
 
@@ -229,7 +232,7 @@ describeWithEnv("server (settings form) — tax save", { db: true }, () => {
       { mode: "add_to_total", rateBasisPoints: 2000 },
       "20",
     );
-    expect(response.status).toBe(302);
+    await expectFormError(response, "Tax settings changed", 409);
     expect(settings.tax).toEqual({
       mode: "add_to_total",
       rateBasisPoints: 2000,

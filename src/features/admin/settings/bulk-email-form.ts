@@ -27,14 +27,18 @@ export type ValidatedEmailForm = {
   marketing: boolean;
 };
 
-/** Validate the target and message fields from a compose form, returning a
- * redirect Response on failure or the extracted fields on success. */
+/** Check the target and message before the site stores a draft or template. */
 const validateFormBody = async (
   form: FormParams,
 ): Promise<Response | ValidatedEmailForm> => {
   const target = await targetFromForm(form);
   if (!target) {
-    return errorRedirect(COMPOSE_PATH, t("bulk_email.listing_gone"));
+    return errorRedirect(
+      COMPOSE_PATH,
+      t("bulk_email.listing_gone"),
+      undefined,
+      404,
+    );
   }
   const validation = validateDraftInput({
     body: readSubmittedMarkdown(form, "body"),
@@ -57,8 +61,7 @@ const validateFormBody = async (
   };
 };
 
-/** An owner POST that starts from a validated compose form: bounce back on a
- * validation redirect, else hand the extracted fields (and raw form) on. */
+/** Pass the checked fields and the raw form to the owner action. */
 export const validatedEmailPost = (
   pattern: string,
   next: (fields: ValidatedEmailForm, form: FormParams) => Promise<Response>,

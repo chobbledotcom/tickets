@@ -13,6 +13,7 @@ describeWithEnv("site hosting access", {}, () => {
     ).toEqual({
       error: "This site has no hosting ID, so its secrets can't be read.",
       ok: false,
+      status: 409,
     });
   });
 
@@ -26,6 +27,7 @@ describeWithEnv("site hosting access", {}, () => {
       error:
         "BUNNY_API_KEY is not configured on this host, so its secrets can't be read.",
       ok: false,
+      status: 503,
     });
   });
 });

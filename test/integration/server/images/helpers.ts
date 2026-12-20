@@ -1,5 +1,3 @@
-import { assertStringIncludes } from "@std/assert";
-import { expect } from "@std/expect";
 import { insertImageRecord, setImagesForItem } from "#db/images.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
 
@@ -25,19 +23,4 @@ export const linkStoredImage = async (
     itemType: "listing",
   });
   return image;
-};
-
-/** Assert a 302 redirect with a flash error cookie containing the given substring */
-export const expectImageErrorRedirect = (
-  response: Response,
-  errorSubstring: string,
-): void => {
-  expect(response.status).toBe(302);
-  const cookies = response.headers.getSetCookie();
-  const flash = cookies.find((c) => c.startsWith("flash_"));
-  expect(flash).toBeDefined();
-  const cookiePart = flash!.split(";")[0]!;
-  // Cookie is "flash_{id}={value}", extract value after first "="
-  const decoded = decodeURIComponent(cookiePart.split("=").slice(1).join("="));
-  assertStringIncludes(decoded, errorSubstring);
 };

@@ -9,7 +9,15 @@ import { bunnyHostingProvider } from "#shared/bunny-cdn.ts";
 import { denoHostingProvider } from "#shared/deno-deploy-api.ts";
 import { getEnv } from "#shared/env.ts";
 import type { HostingProviderApi } from "#shared/provider-types.ts";
-import { errorResult, type Failure } from "#shared/result.ts";
+import type { Failure } from "#shared/result.ts";
+
+/** A host rule can stop a write before the provider has a chance to fail. */
+export type SiteFailure = Failure & { status?: 409 | 503 };
+
+export const siteRefusal = (
+  error: string,
+  status: 409 | 503 = 409,
+): SiteFailure => ({ error, ok: false, status });
 
 const HOSTING_PROVIDERS: Record<HostingProvider, HostingProviderApi> = {
   bunny: bunnyHostingProvider,
@@ -28,14 +36,15 @@ export const resolveHostingProvider = (
 export const siteHostingAccess = (
   site: { hostingId: string; hostingProvider: HostingProvider },
   blocked: string,
-): { ok: true; hostingId: string } | Failure => {
+): { ok: true; hostingId: string } | SiteFailure => {
   if (!site.hostingId) {
-    return errorResult(`This site has no hosting ID, so ${blocked}.`);
+    return siteRefusal(`This site has no hosting ID, so ${blocked}.`);
   }
   const { configEnvVar } = resolveHostingProvider(site.hostingProvider);
   if (!getEnv(configEnvVar)) {
-    return errorResult(
+    return siteRefusal(
       `${configEnvVar} is not configured on this host, so ${blocked}.`,
+      503,
     );
   }
   return { hostingId: site.hostingId, ok: true };

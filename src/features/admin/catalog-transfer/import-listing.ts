@@ -7,6 +7,7 @@ import type {
 } from "#shared/catalog-transfer/schema.ts";
 import type { GroupInput } from "#shared/records/group-fields.ts";
 import type { ListingInput } from "#shared/records/listing-fields.ts";
+import type { WriteResult } from "#shared/rest/crud-api-types.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import {
   availableDayCounts,
@@ -22,13 +23,17 @@ export type ImportedEntity = {
   name: string;
 };
 
-export const fail = (error: string): Result<ImportedEntity> =>
-  errorResult(error);
+export const fail = (
+  error: string,
+  status?: number,
+): WriteResult<ImportedEntity> =>
+  status === undefined ? errorResult(error) : { ...errorResult(error), status };
 
 export const importTransactionFailure = (
   error: unknown,
-): Result<ImportedEntity> => {
-  if (error instanceof TransactionValidationError) return fail(error.message);
+): WriteResult<ImportedEntity> => {
+  if (error instanceof TransactionValidationError)
+    return fail(error.message, 409);
   throw error;
 };
 

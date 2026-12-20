@@ -7,7 +7,10 @@ import { settings } from "#db/settings.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { sumupApi } from "#shared/sumup.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFlash,
+  expectFormError,
+} from "#test-utils/assertions/redirect.ts";
 import {
   assertJson,
   expectIncludesAll,
@@ -29,8 +32,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         sumupApiKey: "sk_test_1",
         sumupMerchantCode: "",
       });
-      expect(response.status).toBe(302);
-      expectFlash(response, expect.stringContaining("Merchant code"), false);
+      await expectFormError(response, "Merchant code");
     });
 
     it("rejects a missing API key when none is stored", async () => {
@@ -38,8 +40,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         sumupApiKey: "",
         sumupMerchantCode: "MC1",
       });
-      expect(response.status).toBe(302);
-      expectFlash(response, expect.stringContaining("required"), false);
+      await expectFormError(response, "required");
     });
 
     it("rejects configuration when the site currency is unsupported", async () => {
@@ -49,11 +50,9 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
           sumupApiKey: "sk_test_1",
           sumupMerchantCode: "MC1",
         });
-        expect(response.status).toBe(302);
-        expectFlash(
+        await expectFormError(
           response,
           "SumUp cannot take payments in AUD. Choose a different payment provider.",
-          false,
         );
       } finally {
         settings.clearTestOverride("currency");
@@ -66,8 +65,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         sumupApiKey: "sk_test_1",
         sumupMerchantCode: "MC1",
       });
-      expect(response.status).toBe(302);
-      expectFlash(response, expect.stringContaining("demo mode"), false);
+      await expectFormError(response, "demo mode", 403);
     });
 
     it("stores new credentials and selects SumUp as the provider", async () => {
@@ -75,7 +73,6 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         sumupApiKey: "sk_live_new",
         sumupMerchantCode: "MC_new",
       });
-      expect(response.status).toBe(302);
       expectFlash(response, expect.stringContaining("SumUp credentials"));
       // Flash anchors back to the SumUp form — the exact form id.
       expect(redirectFormId(response)).toBe("settings-sumup");
@@ -89,7 +86,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         sumupApiKey: MASK_SENTINEL,
         sumupMerchantCode: "MC_keep",
       });
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       expect(settings.sumup.apiKey).toBe("sk_test_keep");
       expect(settings.sumup.merchantCode).toBe("MC_keep");
     });

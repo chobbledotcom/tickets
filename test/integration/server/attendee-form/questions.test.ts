@@ -71,7 +71,7 @@ describeWithEnv(
         new Set(await attendeeAnswerIds(attendeeId));
 
       /** Answer qA with its real option and qB with `qbAnswer`, submit the edit
-       *  under `name`, confirm it saved (302), and return the stored answer ids
+       *  under `name`, confirm it saved (303), and return the stored answer ids
        *  so each test can assert which answers survived. */
       const saveAnswerEdit = async (
         ids: Awaited<ReturnType<typeof setupMultiEventQuestions>>,
@@ -89,7 +89,7 @@ describeWithEnv(
           `/admin/attendees/${ids.attendeeId}`,
           form,
         );
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
         return savedAnswerIds(ids.attendeeId);
       };
 
@@ -167,7 +167,7 @@ describeWithEnv(
           `/admin/attendees/${alice}`,
           form,
         );
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
 
         expect(await attendeeAnswerIds(bob)).toEqual([a2.id]);
       });
@@ -201,7 +201,7 @@ describeWithEnv(
         form,
       );
 
-      expect(response.status).toBe(200);
+      expect(response.status).toBe(422);
       assertStringIncludes(
         await response.text(),
         "Answer is too long: Access needs?",

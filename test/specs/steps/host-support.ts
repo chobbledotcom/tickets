@@ -18,7 +18,10 @@ import {
   rememberBrowser,
   scenarioBrowser,
 } from "#test/specs/support/browser.ts";
-import { expectFlashBanner } from "#test/specs/support/flash.ts";
+import {
+  expectFlashBanner,
+  expectInlineError,
+} from "#test/specs/support/flash.ts";
 import {
   HOST_ADDRESS,
   hostCannotTakeMessages,
@@ -255,7 +258,7 @@ Then(
   "the owner is told it could not be sent",
   function (this: TicketsWorld): void {
     const browser = scenarioBrowser(this);
-    expectFlashBanner(browser, SUPPORT_PAGE, "error", MESSAGE_SEND_FAILED);
+    expectInlineError(browser, MESSAGE_SEND_FAILED, 502);
     assert(!browser.pageText.includes(SENT));
   },
 );
@@ -263,12 +266,7 @@ Then(
 Then(
   "the owner is told to enter a message",
   function (this: TicketsWorld): void {
-    expectFlashBanner(
-      scenarioBrowser(this),
-      SUPPORT_PAGE,
-      "error",
-      ENTER_A_MESSAGE,
-    );
+    expectInlineError(scenarioBrowser(this), ENTER_A_MESSAGE);
   },
 );
 

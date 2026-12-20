@@ -9,6 +9,7 @@ import {
   setupRefundTest,
 } from "#test/features/admin/refunds-helpers.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -42,7 +43,7 @@ describeWithEnv("server (admin refund state)", { db: true }, () => {
       const response = await awaitTestRequest(refundUrl(ctx.attendee.id), {
         cookie: ctx.cookie,
       });
-      await expectHtmlResponse(response, 400, "already been refunded");
+      await expectHtmlResponse(response, 409, "already been refunded");
     });
 
     it("POST refund returns error for already-refunded attendee", async () => {
@@ -50,11 +51,7 @@ describeWithEnv("server (admin refund state)", { db: true }, () => {
       await markAsRefunded(ctx.attendee.id);
 
       const response = await submitRefund(ctx);
-      await expectFlashRedirect(
-        `/admin/attendees/${ctx.attendee.id}/refund`,
-        expect.stringContaining("already been refunded"),
-        false,
-      )(response);
+      await expectFormError(response, "already been refunded", 409);
     });
 
     it("refund-all excludes already-refunded attendees", async () => {
@@ -152,7 +149,7 @@ describeWithEnv("server (admin refund state)", { db: true }, () => {
         cookie: await testCookie(),
       });
 
-      const html = await expectHtmlResponse(response, 400, "still settling");
+      const html = await expectHtmlResponse(response, 409, "still settling");
       assert(!html.includes("Refund Customer</button>"));
     });
 
@@ -167,11 +164,7 @@ describeWithEnv("server (admin refund state)", { db: true }, () => {
         )(response);
 
         const retryResponse = await submitRefund(ctx);
-        await expectFlashRedirect(
-          `/admin/attendees/${ctx.attendee.id}/refund`,
-          expect.stringContaining("already been refunded"),
-          false,
-        )(retryResponse);
+        await expectFormError(retryResponse, "already been refunded", 409);
         expect(mockRefund.calls.length).toBe(1);
       });
     });

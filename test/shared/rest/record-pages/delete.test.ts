@@ -7,7 +7,10 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import type { RouteTable } from "#routes/admin/route-tables.ts";
-import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFormError,
+  expectRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   deleteAs,
@@ -31,54 +34,37 @@ const inUse = {
 const wrongName = (pages: RouteTable) => deleteAs(pages, "Wrong");
 
 describeWithEnv("the record delete pages", { db: true }, () => {
-  testLandings(
-    { act: deleteAs, succeeded: true },
-    {
-      "a delete lands where the page says, with the flash it names": [
-        { deleteSuccessMessage: "Gone", deleteSuccessPath: "/admin" },
-        "/admin",
-        "Gone",
-      ],
-      "an empty delete flash and landing are kept, not defaulted": [
-        { deleteSuccessMessage: "", deleteSuccessPath: "" },
-        "/",
-        "",
-      ],
-    },
-  );
+  testLandings(deleteAs, {
+    "a delete lands where the page says, with the flash it names": [
+      { deleteSuccessMessage: "Gone", deleteSuccessPath: "/admin" },
+      "/admin",
+      "Gone",
+    ],
+    "an empty delete flash and landing are kept, not defaulted": [
+      { deleteSuccessMessage: "", deleteSuccessPath: "" },
+      "/",
+      "",
+    ],
+  });
 
-  testLandings(
-    { act: (pages) => deleteAs(pages, "Widget!"), succeeded: true },
-    {
-      "the confirmation matches the identifier the page declares": [
-        { identifier: (row) => `${row.name}!` },
-        "/admin/holidays",
-        "Widget deleted",
-      ],
-    },
-  );
+  testLandings((pages) => deleteAs(pages, "Widget!"), {
+    "the confirmation matches the identifier the page declares": [
+      { identifier: (row) => `${row.name}!` },
+      "/admin/holidays",
+      "Widget deleted",
+    ],
+  });
 
-  testLandings(
-    { act: deleteAs, succeeded: false, write: inUse },
-    {
-      "a refused delete returns to its confirmation page": [
-        {},
-        "/admin/holidays/7/delete",
-        "In use",
-      ],
-    },
-  );
+  it("a refused delete shows the conflict", async () => {
+    await expectFormError(await deleteAs(pagesFor({}, inUse)), "In use", 409);
+  });
 
-  testLandings(
-    { act: wrongName, succeeded: false },
-    {
-      "a mismatched name with no label asks for an unnamed value": [
-        {},
-        "/admin/holidays/7/delete",
-        mismatch(""),
-      ],
-    },
-  );
+  it("a mismatched name with no label asks for an unnamed value", async () => {
+    await expectFormError(
+      await wrongName(pagesFor()),
+      mismatch("").trimStart(),
+    );
+  });
 
   it("a confirmed delete lands on the list with a success flash", async () => {
     const removed: [number, unknown][] = [];
@@ -128,11 +114,10 @@ describeWithEnv("the record delete pages", { db: true }, () => {
   it("a mismatched name uses the label the record declares", async () => {
     const pages = pagesForRecord({ nameLabel: "news.name_label" });
 
-    expectRedirectWithFlash(
-      "/admin/holidays/7/delete",
+    await expectFormError(
+      await wrongName(pages),
       mismatch(t("news.name_label")),
-      false,
-    )(await wrongName(pages));
+    );
   });
 
   it("a delete guard refuses the delete before it runs", async () => {
@@ -144,11 +129,7 @@ describeWithEnv("the record delete pages", { db: true }, () => {
       },
     });
 
-    expectRedirectWithFlash(
-      "/admin/holidays/7/delete",
-      "Still booked",
-      false,
-    )(await deleteAs(pages));
+    await expectFormError(await deleteAs(pages), "Still booked", 409);
     expect(guarded).toEqual([7]);
   });
 });

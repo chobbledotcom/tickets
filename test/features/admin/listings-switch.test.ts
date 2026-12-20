@@ -272,7 +272,7 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
   it("an unconfirmed plan serves the page and names the missing pick", async () => {
     const listing = await hallWithOneUndatedBooking();
     const step = await planSwitch(listing);
-    expect(step).toMatchObject({ kind: "page", status: 200 });
+    expect(step).toMatchObject({ kind: "page", status: 422 });
     if (step.kind !== "page") return;
     expect(step.error).toContain("Pick a date to move the bookings to.");
     expect(step.page.card.count).toBe(1);
@@ -291,7 +291,7 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
   it("a pick outside the offered dates is refused with the pick error", async () => {
     const listing = await hallWithOneUndatedBooking();
     const step = await planSwitch(listing, { assignUndatedTo: "2020-01-01" });
-    expect(step).toMatchObject({ kind: "page", status: 400 });
+    expect(step).toMatchObject({ kind: "page", status: 422 });
   });
 
   it("a listing with no bookable dates offers none and asks for none", async () => {
@@ -299,7 +299,7 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
     // The submission checks no bookable day, so the would-be calendar is
     // empty and there is no date to pick.
     const step = await planSwitch(listing, { bookableDays: [] });
-    expect(step).toMatchObject({ kind: "page", status: 200 });
+    expect(step).toMatchObject({ kind: "page", status: 422 });
     if (step.kind !== "page") return;
     expect(step.page.card.noDates).toBe(true);
     expect(step.page.card.noneFits).toBe(false);
@@ -329,7 +329,7 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
     expect(full).toMatchObject({
       kind: "page",
       page: { card: { dates: [day], noneFits: true } },
-      status: 200,
+      status: 422,
     });
   });
 
@@ -354,7 +354,7 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
       }),
       kind: "page",
       page: { card: { noneFits: false } },
-      status: 400,
+      status: 409,
     });
   });
 

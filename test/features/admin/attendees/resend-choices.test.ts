@@ -8,7 +8,7 @@ import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { activityMessages } from "#test-utils/activity-log.ts";
-import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
   emptyBookingLine,
@@ -36,20 +36,17 @@ describeWithEnv("re-sending a notification", { db: true }, () => {
   const fetch = stubFetchEachTest(() => new Response("{}"));
   const hookUrl = "https://hook.example.com/registration";
 
-  /** The press, refused: the flash it answers with and no request sent. */
+  /** The refusal explains the problem and sends no request. */
   const expectRefusedPress = async (
     attendeeId: number,
     name: string,
     sides: string | undefined,
     message: string,
+    status = 409,
   ): Promise<void> => {
     const before = fetch.calls.length;
     const { response } = await resend(attendeeId, name, sides);
-    expectRedirectWithFlash(
-      `/admin/attendees/${attendeeId}/actions`,
-      message,
-      false,
-    )(response);
+    await expectFormError(response, message, status);
     expect(fetch.calls).toHaveLength(before);
   };
 
@@ -155,6 +152,7 @@ describeWithEnv("re-sending a notification", { db: true }, () => {
         "Odd Press",
         sides,
         "That choice is not valid. Reload the page and try again",
+        422,
       );
     });
   }

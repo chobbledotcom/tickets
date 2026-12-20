@@ -21,9 +21,9 @@ import { records } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
+  listingInputFailure,
   performListingDelete,
   refuseUndatedListingSwitch,
-  validateListingInput,
 } from "#shared/listings-actions.ts";
 import {
   LISTING_FIELDS,
@@ -32,7 +32,7 @@ import {
 import { requireValue } from "#shared/required-value.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { RecordRule, RecordShapeOf } from "#shared/rest/record.ts";
-import { ruleFromValidator } from "#shared/rest/record-command.ts";
+import { okResult } from "#shared/result.ts";
 import type { Listing, ListingWithCount } from "#types";
 
 /** The recurring plan that the saved row will hold. A save with
@@ -50,10 +50,16 @@ const savedListingInput = (
       };
 
 /** Judge the row as the save leaves it, and write the input as it came. */
-const listingRule: RecordRule<ListingInput, Listing> = (input, stored) =>
-  ruleFromValidator<ListingInput, Listing>((_, id) =>
-    validateListingInput(savedListingInput(input, stored), id),
-  )(input, stored);
+const listingRule: RecordRule<ListingInput, Listing> = async (
+  input,
+  stored,
+) => {
+  const failure = await listingInputFailure(
+    savedListingInput(input, stored),
+    stored?.id,
+  );
+  return failure ?? okResult(input);
+};
 
 export const listingRecord = defineNamedRowRecord<
   RecordShapeOf<Listing, ListingInput, ListingWithCount, ListingRangeState>

@@ -198,9 +198,9 @@ describeWithEnv("reservations on the Stock tab", { db: true }, () => {
     );
     const replies = await Promise.all(forms.map((form) => send(app, form)));
     const statuses = replies.map(({ status }) => status);
-    expect(statuses.toSorted()).toEqual([302, 409]);
+    expect(statuses.toSorted()).toEqual([303, 409]);
     const winner = requireValue(
-      contenders[statuses.indexOf(302)],
+      contenders[statuses.indexOf(303)],
       "No reservation",
     );
     const loser = requireValue(
@@ -216,7 +216,7 @@ describeWithEnv("reservations on the Stock tab", { db: true }, () => {
     ]);
     const cancel = await cancelForm(app, winner, unit.sku);
     const pair = await Promise.all([send(app, cancel), send(app, cancel)]);
-    expect(pair.map(({ status }) => status).toSorted()).toEqual([302, 409]);
+    expect(pair.map(({ status }) => status).toSorted()).toEqual([303, 409]);
     await reserve(app, loser, unit.sku);
   });
 
@@ -231,13 +231,16 @@ describeWithEnv("reservations on the Stock tab", { db: true }, () => {
     ];
     const denied = async (command: typeof form) => {
       for (const { cookie } of visitors) {
-        const reply = await send(createApp(inProcess, cookie), command);
+        const visitor = createApp(inProcess, cookie);
+        const csrfToken = await formToken(visitor, "/admin/logout");
+        const reply = await send(visitor, command, { csrfToken });
         expect(reply.status).toBe(403);
         expectAbsentAll(reply.html, [unit.sku, "Ali Khan"]);
       }
       using _readOnly = withEnv(READ_ONLY_ENV);
       const reply = await send(app, command);
-      expect(reply.location).toBe("/read-only");
+      expect(reply.status).toBe(503);
+      expect(reply.location).toBeNull();
       const html = (await app.get(path)).html;
       expectAbsentAll(html, ['name="reserveKey"', "Cancel reservation"]);
       return html;

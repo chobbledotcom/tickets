@@ -87,7 +87,9 @@ const wrapInviteDataKey = async (
   inviteCode: string,
 ): Promise<WrappedKey | Response> => {
   if (!session.wrappedDataKey) {
-    return adminRedirect("userNew", {}, t("error.session_lacks_key"), false);
+    return adminRedirect("userNew", {}, t("error.session_lacks_key"), false, {
+      status: 403,
+    });
   }
   const dataKey = await unwrapKeyWithToken(
     session.wrappedDataKey,
@@ -249,7 +251,9 @@ const handleUsersPost = createAuthedFormRoute<InviteUserFormValues>({
     const { username, adminLevel } = values;
 
     if (await isUsernameTaken(username)) {
-      return adminRedirect("userNew", {}, t("error.username_taken"), false);
+      return adminRedirect("userNew", {}, t("error.username_taken"), false, {
+        status: 409,
+      });
     }
 
     const inviteCode = generateSecureToken();
@@ -300,7 +304,7 @@ const handleUserAgentsPost: TypedRouteHandler<"POST /admin/users/:id/agents"> =
       return usersErrorResponse(session, t("error.user_not_found"), 404);
     }
     if (user.adminLevel !== "agent") {
-      return usersErrorResponse(session, t("error.not_agent_user"), 400);
+      return usersErrorResponse(session, t("error.not_agent_user"), 422);
     }
     await saveAgentSelection(user.id, form);
     await logActivity(`Agents updated for user '${user.username}'`);
@@ -328,7 +332,7 @@ const pages = recordPages(userRecord, {
     usersErrorResponse(session, t("error.user_not_found"), 404),
   deletePreValidate: (id, session) =>
     id === session.userId
-      ? usersErrorResponse(session, t("error.cannot_delete_self"), 400)
+      ? usersErrorResponse(session, t("error.cannot_delete_self"), 409)
       : null,
   deleteSuccessMessage: t("success.user_deleted"),
   renderDelete: adminUserDeletePage,

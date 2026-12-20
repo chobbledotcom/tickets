@@ -1,4 +1,3 @@
-import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { encrypt } from "#crypto/encryption.ts";
@@ -120,7 +119,7 @@ describeWithEnv("KEK v2 (password-bound DATA_KEY)", { db: true }, () => {
         null,
         owner.id,
       );
-      const csrfToken = await signCsrfToken();
+      const csrfToken = await signCsrfToken("no-key-token");
 
       const response = await handleRequest(
         mockFormRequest(
@@ -133,11 +132,8 @@ describeWithEnv("KEK v2 (password-bound DATA_KEY)", { db: true }, () => {
           `${getSessionCookieName()}=no-key-token`,
         ),
       );
-      expect(response.status).toBe(302);
-      assertStringIncludes(
-        response.headers.get("location") ?? "",
-        "/admin/users/new",
-      );
+      expect(response.status).toBe(403);
+      expect(response.headers.get("location")).toBeNull();
       expect(await getUserByUsername("guarded")).toBeNull();
     });
   });
@@ -223,12 +219,10 @@ describeWithEnv("KEK v2 (password-bound DATA_KEY)", { db: true }, () => {
 
       // The racing password change commits first: row goes to v2, bound to the
       // new password.
-      await settings.updateUserPassword(user.id, {
+      await settings.updateUserPassword(user, {
         newPassword: "newpass67890",
-        oldKekVersion: user.kekVersion,
         oldPassword: "oldpass12345",
         oldPasswordHash: oldHash,
-        oldWrappedDataKey: user.wrappedDataKey!,
       });
       const winningWrap = (await getUserByUsername("v1-raced"))!.wrappedDataKey;
 
@@ -255,14 +249,12 @@ describeWithEnv("KEK v2 (password-bound DATA_KEY)", { db: true }, () => {
       const user = await seedV1User("v1-pwchange", "v1pass12345");
       const oldHash = await verifyUserPassword(user, "v1pass12345");
 
-      const ok = await settings.updateUserPassword(user.id, {
+      const result = await settings.updateUserPassword(user, {
         newPassword: "brandnew12345",
-        oldKekVersion: user.kekVersion,
         oldPassword: "v1pass12345",
         oldPasswordHash: oldHash!,
-        oldWrappedDataKey: user.wrappedDataKey!,
       });
-      expect(ok).toBe(true);
+      expect(result).toBe("changed");
 
       const updated = (await getUserByUsername("v1-pwchange"))!;
       expect(updated.kekVersion).toBe(2);

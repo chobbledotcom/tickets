@@ -17,6 +17,7 @@ import { formatTimeAgo } from "#shared/dates.ts";
 import { getEnv } from "#shared/env.ts";
 import {
   deliverMessage,
+  type MessageResult,
   resolveMessageEmailConfig,
 } from "#shared/inbound-message.ts";
 import { SUPPORT_FORM_NAG_DAYS } from "#shared/limits.ts";
@@ -60,15 +61,16 @@ export const supportSubject = (domain: string): string =>
 /**
  * Deliver a support message to ADMIN_EMAIL_ADDRESS. The site operator is the
  * sender, so the site's business email serves as Reply-To and displayed
- * "From:". The envelope sender stays the host's configured address. Returns
- * false when the feature is not fully configured or delivery fails.
+ * "From:". The envelope sender stays the host's configured address.
  */
-export const sendSupportMessage = async (message: string): Promise<boolean> => {
+export const sendSupportMessage = async (
+  message: string,
+): Promise<MessageResult> => {
   const to = getAdminEmailAddress();
   const businessEmail = parseEmail(settings.businessEmail);
-  if (!to || !businessEmail) return false;
+  if (!to || !businessEmail) return "unavailable";
   const config = await resolveMessageEmailConfig();
-  if (!config) return false;
+  if (!config) return "unavailable";
   const domain = getEffectiveDomain();
   return deliverMessage(config, {
     body: { fromLabel: businessEmail, message },

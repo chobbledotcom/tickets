@@ -10,26 +10,25 @@ import {
   isInviteValid,
 } from "#db/users.ts";
 import { t } from "#i18n";
-import {
-  errorRedirect,
-  publicPageResponse,
-  redirect,
-} from "#routes/response.ts";
+import { withCsrfForm } from "#routes/csrf.ts";
+import { publicPageResponse, redirect } from "#routes/response.ts";
 import { createRouter, defineRoutes } from "#routes/router.ts";
-import { createFormRoute, publicFormPage } from "#shared/app-forms.ts";
+import { publicFormPage } from "#shared/app-forms.ts";
+import { signCsrfToken } from "#shared/csrf.ts";
+import { clearSavedFormData } from "#shared/forms/saved-data.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { getJoinForm } from "#templates/fields/admin.ts";
 import { joinCompletePage, joinErrorPage, joinPage } from "#templates/join.tsx";
 import type { User } from "#types";
 
 /** The page an invite that names nobody usable answers with. */
-const invalidInviteResponse = (): Promise<Response> =>
-  publicPageResponse(() => joinErrorPage(t("error.invite_invalid")), 404);
+const invalidInviteResponse = (status = 404): Promise<Response> =>
+  publicPageResponse(() => joinErrorPage(t("error.invite_invalid")), status);
 
-/** Validate invite code and return user, or an error response */
-const validateInvite = async (
+const withValidInvite = async (
   code: string,
-): Promise<{ user: User; username: string } | Response> => {
+  handler: ResponseHandler<[user: User]>,
+): Promise<Response> => {
   const user = await getUserByInviteCode(code);
   if (!user) {
     return invalidInviteResponse();
@@ -53,81 +52,54 @@ const validateInvite = async (
     return invalidInviteResponse();
   }
 
-  return { user, username: await decryptUsername(user) };
-};
-
-type InviteHandler = ResponseHandler<
-  [code: string, user: User, username: string]
->;
-
-type RequestInviteHandler = ResponseHandler<
-  [request: Request, ...invite: Parameters<InviteHandler>]
->;
-
-/** Run handler with validated invite, returning error response if invalid */
-const withValidInvite = async (
-  code: string,
-  handler: InviteHandler,
-): Promise<Response> => {
-  const result = await validateInvite(code);
-  return result instanceof Response
-    ? result
-    : handler(code, result.user, result.username);
+  return handler(user);
 };
 
 /** Route params for invite code routes */
 type InviteCodeParams = { code: string };
 
-/** Build a join handler that checks the invite code before its callback. */
-const joinRoute =
-  (handler: RequestInviteHandler) =>
-  (request: Request, { code }: InviteCodeParams): Promise<Response> =>
-    withValidInvite(code, (code, user, username) =>
-      handler(request, code, user, username),
+const handleJoinGet = (request: Request, { code }: InviteCodeParams) =>
+  withValidInvite(code, async (user) => {
+    const username = await decryptUsername(user);
+    return publicFormPage(request, (flash) =>
+      joinPage(code, username, flash.error),
     );
-
-/**
- * Handle GET /join/:code
- */
-const handleJoinGet = joinRoute((request, code, _user, username) =>
-  publicFormPage(request, (flash) => joinPage(code, username, flash.error)),
-);
-
-const setPasswordRoute = (code: string, user: User) =>
-  createFormRoute({
-    errorRedirect: `/join/${code}`,
-    form: getJoinForm,
-    onValid: async ({ values }) => {
-      // Editors activate keyless with no DATA_KEY to unwrap. Every other role
-      // unwraps the handoff with this invite code and re-wraps it under the new
-      // password's KEK. validateInvite already guarantees a handoff for
-      // non-editors.
-      const accepted = user.inviteWrappedDataKey
-        ? await acceptInvite(
-            user.id,
-            user.inviteWrappedDataKey,
-            code,
-            values.password,
-          )
-        : await activateKeylessUser(user.id, values.password);
-      // The accept is a guarded single-use UPDATE. If a concurrent or replayed
-      // submit already consumed this invite, no row changes. Do not tell the
-      // user their password was set, because the account is bound to the first
-      // submit's password, not this one.
-      if (!accepted) {
-        return errorRedirect(`/join/${code}`, t("error.invite_invalid"));
-      }
-      return redirect("/join/complete", t("success.password_set"), true);
-    },
-    skipStash: true,
   });
 
-/**
- * Handle POST /join/:code
- */
-const handleJoinPost = joinRoute((request, code, user) =>
-  setPasswordRoute(code, user)(request),
-);
+const setPassword = async (
+  code: string,
+  user: User,
+  password: string,
+): Promise<Response> => {
+  const accepted = user.inviteWrappedDataKey
+    ? await acceptInvite(user.id, user.inviteWrappedDataKey, code, password)
+    : await activateKeylessUser(user.id, password);
+
+  // Another request can consume the invite between the read and the update.
+  if (!accepted) return invalidInviteResponse(409);
+  return redirect("/join/complete", t("success.password_set"), true);
+};
+
+const handleJoinPost = (request: Request, { code }: InviteCodeParams) =>
+  withCsrfForm(
+    request,
+    (error, status) =>
+      publicPageResponse(() => joinPage(code, null, error), status),
+    (form) => {
+      clearSavedFormData();
+      return withValidInvite(code, async (user) => {
+        const result = getJoinForm().validate(form);
+        if (result.valid)
+          return setPassword(code, user, result.values.password);
+        const username = await decryptUsername(user);
+        await signCsrfToken();
+        return publicPageResponse(
+          () => joinPage(code, username, result.error),
+          422,
+        );
+      });
+    },
+  );
 
 /**
  * Handle GET /join/complete - password set confirmation page

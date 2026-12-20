@@ -19,6 +19,7 @@ import {
   openApi,
   type SeededListing,
 } from "#test/blackbox/seed.ts";
+import { refusedPage } from "#test/blackbox/settings.ts";
 
 export type Discos = {
   api: Api;
@@ -153,20 +154,12 @@ export const book = (
     ...answers,
   });
 
-/** A parent books with these answers, and reads the page that the form sends
- * them to. */
+/** The refusal that a parent sees after an invalid order. */
 export const bookAndRead = async (
   shop: Discos,
   counts: [number, number],
   answers: Fields,
-): Promise<string> => {
-  const buyer = createApp(inProcess);
-  const sent = await book(shop, counts, answers, buyer);
-  const page = await buyer.get(
-    requireValue(sent.location, "The booking form sent the parent nowhere"),
-  );
-  return page.html;
-};
+): Promise<string> => refusedPage(await book(shop, counts, answers)).html;
 
 const Bookings = v.object({
   attendees: v.array(v.looseObject({ id: v.number() })),

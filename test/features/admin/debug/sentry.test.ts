@@ -1,8 +1,11 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
-import { expectIncludesAll, expectRedirect } from "#test-utils/assertions.ts";
+import {
+  expectFlash,
+  expectFormError,
+} from "#test-utils/assertions/redirect.ts";
+import { expectIncludesAll, expectSeeOther } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
@@ -12,7 +15,7 @@ import { adminFormPost, adminGet } from "#test-utils/session.ts";
 const SENTRY_DSN = "https://abc123@bugs.example.test/2";
 
 const expectDebugRedirect = (response: Response): void => {
-  expectRedirect(response, "/admin/debug");
+  expectSeeOther(response, "/admin/debug");
   expect(response.headers.get("location")).toMatch(
     /^\/admin\/debug\?flash=[^&]+&form=debug-sentry-test#debug-sentry-test$/,
   );
@@ -98,11 +101,10 @@ describeWithEnv("server (admin Sentry test)", { db: true }, () => {
     using _env = withEnv({ SENTRY_URL: undefined });
     try {
       const { response } = await adminFormPost("/admin/debug/sentry");
-      expectDebugRedirect(response);
-      expectFlash(
+      await expectFormError(
         response,
         "Sentry could not send the test. Check SENTRY_URL and try again.",
-        false,
+        503,
       );
     } finally {
       resetSentry();
@@ -114,11 +116,10 @@ describeWithEnv("server (admin Sentry test)", { db: true }, () => {
     using fetchStub = stubFetch(new Response(null, { status: 403 }));
     try {
       const { response } = await adminFormPost("/admin/debug/sentry");
-      expectDebugRedirect(response);
-      expectFlash(
+      await expectFormError(
         response,
         "Sentry could not send the test. Check SENTRY_URL and try again.",
-        false,
+        502,
       );
       expect(fetchStub.calls.length).toBe(1);
     } finally {

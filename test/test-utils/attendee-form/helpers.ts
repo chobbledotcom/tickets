@@ -19,7 +19,7 @@ export const expectAttendeeLineCount = async (
 };
 
 /**
- * Assert a 302 and the one-standard-line (undated) + one-daily-line (on `date`)
+ * Assert a 303 and the one-standard-line (undated) + one-daily-line (on `date`)
  * shape shared by the mixed single/multi-day integration tests; returns the
  * daily rows for any further per-test checks.
  */
@@ -29,7 +29,7 @@ export const expectMixedStandardAndDailyLines = async (
   dailyId: number,
   date: string,
 ): Promise<AttendeeRow[]> => {
-  expect(response.status).toBe(302);
+  expect(response.status).toBe(303);
   const stdAttendees = await expectAttendeeLineCount(standardId, 1);
   expect(stdAttendees[0]!.date).toBeNull();
   const dailyAttendees = await expectAttendeeLineCount(dailyId, 1);

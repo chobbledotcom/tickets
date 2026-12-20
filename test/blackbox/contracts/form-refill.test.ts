@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
-import { followed, loggedIn } from "#test/blackbox/settings.ts";
+import { loggedIn, refusedPage } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 const TYPED = "Remember this description";
@@ -16,22 +16,22 @@ const sendWithoutName = (app: App) =>
   );
 
 describeWithEnv("a form that the site refuses", { db: true }, () => {
-  it("the next page shows the reason and the text that the owner typed", async () => {
+  it("the refusal shows the reason and the text that the owner typed", async () => {
     const app = await loggedIn();
-    const page = await followed(app, await sendWithoutName(app));
-    expect(page.status).toBe(200);
+    const page = refusedPage(await sendWithoutName(app));
     expect(page.html).toContain(REFUSAL);
     expect(page.html).toContain(TYPED);
   });
 
-  it("the typed text shows once: a second visit with the same cookies keeps the reason only", async () => {
+  it("a second visit with the same cookies shows neither the error nor the typed text", async () => {
     const app = await loggedIn();
     const sent = await sendWithoutName(app);
     const again = createApp(inProcess, app.cookieHeader());
-    expect((await followed(app, sent)).html).toContain(TYPED);
+    expect(refusedPage(sent).html).toContain(TYPED);
 
-    const second = await followed(again, sent);
-    expect(second.html).toContain(REFUSAL);
+    const second = await again.get("/admin/groups/new");
+    expect(second.status).toBe(200);
+    expect(second.html).not.toContain(REFUSAL);
     expect(second.html).not.toContain(TYPED);
   });
 });

@@ -9,10 +9,12 @@ import {
   hostEmail,
   sendEmail,
 } from "#shared/email.ts";
+import type { MessageResult } from "#shared/inbound-message.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { parseEmail, type ValidEmail } from "#shared/validation/email.ts";
 import { type EnvScope, withEnv } from "./env.ts";
 import { type FetchReply, stubFetch } from "./fetch-stub.ts";
+import { connectEmailProvider } from "./settings.ts";
 
 /**
  * Brand a known-valid address as ValidEmail for tests. Throws when the literal
@@ -47,11 +49,13 @@ export const sendWithProvider = (
   sendEmail({ ...testEmailConfig, provider }, msg);
 
 export const configureTestEmail = async (
-  opts: { businessEmail?: string } = {},
+  opts: { businessEmail?: string; provider?: EmailConfig["provider"] } = {},
 ): Promise<void> => {
-  await settings.update.email.provider("resend");
-  await settings.update.email.apiKey("test-key");
-  await settings.update.email.fromAddress("from@test.com");
+  await connectEmailProvider(
+    opts.provider ?? "resend",
+    "test-key",
+    "from@test.com",
+  );
   if (opts.businessEmail)
     await settings.update.businessEmail(opts.businessEmail);
   settings.invalidateCache();
@@ -145,14 +149,12 @@ export const emailTestSandbox = () => {
   };
 };
 
-/** Stub fetch to reject, call `sendFn`, and assert it returned `false` with
- *  zero fetch calls. Used by contact-form and support-message tests that
- *  verify a noop path (no provider configured, no business email, etc.). */
+/** An unconfigured form must not contact a provider. */
 export const expectSendNoop = async (
   sandbox: ReturnType<typeof emailTestSandbox>,
-  sendFn: () => Promise<boolean>,
+  sendFn: () => Promise<MessageResult>,
 ): Promise<void> => {
   sandbox.stubFetch(new Error("should not be called"));
-  expect(await sendFn()).toBe(false);
+  expect(await sendFn()).toBe("unavailable");
   expect(sandbox.fetchStub?.calls.length).toBe(0);
 };

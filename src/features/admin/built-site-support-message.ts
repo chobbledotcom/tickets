@@ -21,6 +21,7 @@ export const handleSaveSiteSupportMessage = builtSiteFormPost(
         "support-message",
         site.id,
         t("built_sites.support_message_too_long"),
+        422,
       );
     }
     return answerTab(

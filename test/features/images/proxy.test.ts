@@ -92,16 +92,15 @@ describeWithEnv(
         expect(errors.calls.length).toBe(0);
       });
 
-      it("propagates non-404 storage errors as 503", async () => {
+      it("reports a storage refusal as 502 without a client challenge", async () => {
         await withCdnProxy(
           () => new Response("Unauthorized", { status: 401 }),
           async () => {
             await withExpectedError(async () => {
-              await expectHtmlResponse(
-                await proxyRequest(),
-                503,
-                "Temporary error",
-              );
+              const response = await proxyRequest();
+              expect(response.headers.get("www-authenticate")).toBeNull();
+              expect(response.headers.get("retry-after")).toBeNull();
+              await expectHtmlResponse(response, 502, "Temporary error");
             });
           },
         );
@@ -133,16 +132,16 @@ describeWithEnv(
         },
       );
 
-      // The router answers 404 for a HEAD request because the prefix is
-      // GET-only, before the image handler runs.
-      it("returns 404 for a HEAD request (the prefix is GET-only)", async () => {
+      it("lists GET for a HEAD request without a response body", async () => {
         const response = await handleRequest(
           mockRequest(`${PROXY_PATH}.jpg`, { method: "HEAD" }),
         );
-        expect(response.status).toBe(404);
+        expect(response.status).toBe(405);
+        expect(response.headers.get("allow")).toBe("GET");
+        expect(response.body).toBeNull();
       });
 
-      it("answers a POST with a silent bare 404 before the body read", async () => {
+      it("refuses a POST before the body read", async () => {
         const response = await handleRequest(
           new Request(`http://localhost${PROXY_PATH}.jpg`, {
             body: "test",
@@ -153,7 +152,8 @@ describeWithEnv(
             method: "POST",
           }),
         );
-        expect(response.status).toBe(404);
+        expect(response.status).toBe(405);
+        expect(response.headers.get("allow")).toBe("GET");
         expect(await response.text()).toBe("");
         expect(errors.calls.length).toBe(0);
       });

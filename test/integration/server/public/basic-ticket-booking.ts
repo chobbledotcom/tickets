@@ -1,4 +1,4 @@
-import { expectRedirect } from "#test-utils/assertions.ts";
+import { expectSeeOther } from "#test-utils/assertions.ts";
 import { submitTicketForm } from "#test-utils/csrf.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 
@@ -19,5 +19,5 @@ export const expectBasicTicketBookingRedirectsToThanks =
       email: "john@example.com",
       name: "John Doe",
     });
-    expectRedirect(response, "https://example.com/thanks");
+    expectSeeOther(response, "https://example.com/thanks");
   };

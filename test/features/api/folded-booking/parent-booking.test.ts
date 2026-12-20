@@ -226,7 +226,7 @@ describeWithEnv("processParentApiBooking", { db: true, triggers: true }, () => {
     expect(body.booking?.checkoutUrl).toBe(STUB_CHECKOUT_URL);
   });
 
-  it("rejects a malformed children array with a 400", async () => {
+  it("rejects a malformed children array with a 422", async () => {
     const { parent } = await makeProviderlessParent(0);
     const response = await bookParent(parent, {
       children: "not-an-array",
@@ -234,11 +234,11 @@ describeWithEnv("processParentApiBooking", { db: true, triggers: true }, () => {
       name: "Ada",
       quantity: 1,
     });
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
     expect((await response.json()).error).toMatch(/children.*array/i);
   });
 
-  it("rejects a customisable parent with a 400 pointing to the website", async () => {
+  it("rejects a customisable parent with a 422 pointing to the website", async () => {
     const { parent } = await makeParent({
       children: [{ maxAttendees: 10, unitPrice: 0 }],
       parent: {
@@ -250,7 +250,7 @@ describeWithEnv("processParentApiBooking", { db: true, triggers: true }, () => {
       },
     });
     const response = await bookParent(parent, parentBody({ slug: "ignored" }));
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
     expect((await response.json()).error).toMatch(
       /booked through the website/i,
     );

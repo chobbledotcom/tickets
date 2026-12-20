@@ -13,16 +13,16 @@
 
 import * as v from "valibot";
 import { settingsRead } from "#db/settings/read.ts";
-import { type BodyFault, defineApiClient } from "#shared/api-client.ts";
-import { type FetchResult, fetchText } from "#shared/fetch.ts";
-import { type Result, requireSuccess } from "#shared/result.ts";
-import { fetchTextFollowingSafeRedirects } from "#shared/safe-fetch.ts";
+import { ResourceIdSchema } from "#payment/resource-id.ts";
+import { defineApiClient } from "#shared/api-client.ts";
+import { fetchText } from "#shared/fetch.ts";
+import { isAbortOrTimeoutError } from "#shared/named-error.ts";
+import { errorResult, type Result, tryResultAsync } from "#shared/result.ts";
 import { DEFAULT_PBKDF2_ITERATIONS, encryptField } from "#shared/sms/e2e.ts";
 import {
   isSafeServerFetchUrl,
   validateSafeServerFetchUrl,
 } from "#shared/url-safety.ts";
-import { NonEmptyTextSchema } from "#shared/validation/string.ts";
 
 /** Default base URL of the free public cloud relay. */
 export const DEFAULT_SMS_BASE_URL = "https://api.sms-gate.app";
@@ -98,32 +98,23 @@ export const buildMessagePayload = async (
 const basicAuthHeader = (username: string, password: string): string =>
   `Basic ${btoa(`${username}:${password}`)}`;
 
-/** The gateway's answer to a send: the cloud message id. */
-const SentMessageSchema = v.object({ id: NonEmptyTextSchema });
+const SentMessageSchema = v.object({ id: ResourceIdSchema });
+const SMS_TIMEOUT_MS = 20_000;
 
-/** The error each unreadable answer throws. */
-const UNREADABLE_ANSWER: Record<BodyFault, string> = {
-  schema: "SMS gateway response missing message id",
-  torn: "SMS gateway returned a non-JSON response",
+export type SmsGatewayFailure = "refused" | "timeout" | "unknown";
+
+/** A server can fail after it accepts the text. Only a refusal permits a new attempt. */
+const gatewayFailure = (status: number): SmsGatewayFailure => {
+  if (status === 408 || status === 504) return "timeout";
+  return status >= 400 && status < 500 ? "refused" : "unknown";
 };
 
-/** The error a refused send throws: the status and the start of the body. */
-const refusedSendError = (response: FetchResult): string =>
-  `SMS gateway returned ${response.status}: ${response.text.slice(0, 200)}`;
-
-/** Answer the cloud message id, or throw the gateway's failure. */
-const parseMessageId = (sent: Result<{ id: string }>): string =>
-  requireSuccess(sent).id;
-
-/**
- * POST an already-encrypted payload to the gateway. Returns the cloud message
- * id (stored on the outbox row for later status reconciliation).
- */
+/** Never replay the POST, even if the gateway redirects to its own host. */
 export const sendEncryptedMessage = async (
   config: SmsGatewayConfig,
   payload: EncryptedMessagePayload,
   fetchImpl: typeof fetchText = fetchText,
-): Promise<{ providerId: string }> => {
+): Promise<Result<{ id: string }, SmsGatewayFailure>> => {
   const baseUrl = normalizeBaseUrl(config.baseUrl);
   const baseUrlError = validateSafeServerFetchUrl(
     baseUrl,
@@ -132,22 +123,31 @@ export const sendEncryptedMessage = async (
   if (baseUrlError) {
     throw new Error(baseUrlError);
   }
-  const client = defineApiClient({
+  const client = defineApiClient<SmsGatewayFailure>({
     baseUrl,
-    fetchImpl: (url, buildInit) =>
-      fetchTextFollowingSafeRedirects(url, buildInit(), fetchImpl),
+    fetchImpl: (url, buildInit) => fetchImpl(url, buildInit()),
     headers: () => ({
       authorization: basicAuthHeader(config.username, config.password),
       "content-type": "application/json",
     }),
-    parseError: refusedSendError,
-    unreadableError: (_label, fault) => UNREADABLE_ANSWER[fault],
+    parseError: ({ status }) => gatewayFailure(status),
+    unreadableError: () => "unknown",
   });
-  const sent = await client.request(
-    MESSAGES_PATH,
-    { body: JSON.stringify(payload), method: "POST" },
-    SentMessageSchema,
-    "Send SMS",
+  const attempt = await tryResultAsync(() =>
+    client.request(
+      MESSAGES_PATH,
+      {
+        body: JSON.stringify(payload),
+        method: "POST",
+        redirect: "manual",
+        signal: AbortSignal.timeout(SMS_TIMEOUT_MS),
+      },
+      SentMessageSchema,
+      "Send SMS",
+    ),
   );
-  return { providerId: parseMessageId(sent) };
+  if (attempt.ok) return attempt.value;
+  return errorResult(
+    isAbortOrTimeoutError(attempt.error) ? "timeout" : "unknown",
+  );
 };

@@ -23,7 +23,7 @@ describeWithEnv(
       });
 
       const res = await bookParent(parent.slug, parentField(parent, "1"));
-      expect(res.status).toBe(302);
+      expect(res.status).toBe(303);
       expect(res.headers.get("location")).toBe(
         "https://example.com/thanks-parent",
       );
@@ -48,7 +48,7 @@ describeWithEnv(
       });
 
       const res = await bookParent(parent.slug, parentField(parent, "1"));
-      expect(res.status).toBe(302);
+      expect(res.status).toBe(303);
       // The order folded the child (two distinct listings) yet still carries
       // the parent's configured thank-you URL.
       const listingIds = new Set(getCaptured()?.items.map((i) => i.listingId));
@@ -70,6 +70,7 @@ describeWithEnv(
         res,
         parent.id,
         "Base unit has no available options right now.",
+        409,
       );
     });
 

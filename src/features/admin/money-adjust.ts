@@ -14,7 +14,10 @@ import { t } from "#i18n";
 import { createIdEntityHandler } from "#routes/entity.ts";
 import { errorRedirect, redirect } from "#routes/response.ts";
 import { formGuardAt } from "#routes/route-gates.ts";
+import { FormParams } from "#shared/form-data.ts";
+import { setSavedFormData } from "#shared/forms/saved-data.ts";
 import { parseSignedMinorUnits } from "#shared/validation/money.ts";
+import { MONEY_ADJUST_FORM_ID } from "#templates/admin/money-adjust-section.tsx";
 
 /** Configuration for one entity's money-correction handler. */
 type MoneyAdjustConfig<Entity> = {
@@ -42,9 +45,15 @@ export const makeMoneyAdjustHandler = <Entity>(
   const route = createIdEntityHandler<Entity>(config.load)(
     formGuardAt(config.pattern),
   )(async (entity, _session, form, _request, { id }) => {
-    const target = parseSignedMinorUnits(form.getString(config.field));
+    const amount = form.getString(config.field);
+    const target = parseSignedMinorUnits(amount);
     if (target === null) {
-      return errorRedirect(config.editPath(id), t("fields.validation.amount"));
+      setSavedFormData(new FormParams({ [config.field]: amount }));
+      return errorRedirect(
+        config.editPath(id),
+        t("fields.validation.amount"),
+        MONEY_ADJUST_FORM_ID,
+      );
     }
     await config.adjust(entity, target);
     await logActivity(config.logMessage(entity));

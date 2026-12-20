@@ -289,13 +289,14 @@ export const handleAdminListingChildren: TypedRouteHandler<"POST /admin/listing/
     const { childIds } = result;
     const saved = await commitListingChildren(id, childIds);
     if (!saved.ok) {
-      return redirect("/admin/listings", saved.message, false);
+      return redirect("/admin/listings", saved.message, false, { status: 409 });
     }
     if (saved.conflict) {
       return redirect(
         `/admin/listing/${id}/edit`,
         packageChildEdgeError(saved.conflict),
         false,
+        { status: 409 },
       );
     }
     await logActivity(

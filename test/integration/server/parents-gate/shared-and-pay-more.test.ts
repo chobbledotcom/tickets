@@ -88,7 +88,12 @@ describeWithEnv(
         ...parentField(parentA, "2"),
         ...parentField(parentB, "2"),
       });
-      await expectRejectedBooking(res, parentA.id);
+      await expectRejectedBooking(
+        res,
+        parentA.id,
+        "no longer has enough spots",
+        409,
+      );
     });
 
     it("a pay-more child's submitted price is folded into the order", async () => {

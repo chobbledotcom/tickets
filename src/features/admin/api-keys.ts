@@ -1,4 +1,5 @@
 import { settingsRead } from "#db/settings/read.ts";
+import { t } from "#i18n";
 import { createActionHandler } from "#routes/admin/actions.ts";
 import {
   defineEntityPage,
@@ -12,7 +13,7 @@ import {
   entityTabRoutes,
 } from "#routes/admin/route-tables.ts";
 import { type AuthSession, pageGuardFor } from "#routes/auth.ts";
-import { htmlResponse } from "#routes/response.ts";
+import { errorRedirect, htmlResponse } from "#routes/response.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { apiDocs } from "#shared/admin-api-example.ts";
 import { adminDestinationAt, adminPattern } from "#shared/admin-surface.ts";
@@ -33,12 +34,21 @@ import {
 const handleApiKeysPost: TypedRouteHandler<"POST /admin/api-keys"> =
   createActionHandler<AuthSession, string>({
     execute: async (session, form) => {
+      if (!session.wrappedDataKey) {
+        return errorRedirect(
+          "/admin/api-keys",
+          t("api_keys.session_key_unavailable"),
+          undefined,
+          403,
+        );
+      }
       const verdict = await apiKeyRecord.create(
         { name: form.getString("name") },
         undefined,
         { session },
       );
-      if (verdict.kind === "refused") throw new Error(verdict.message);
+      if (verdict.kind === "refused")
+        return errorRedirect("/admin/api-keys", verdict.message);
       return verdict.row.secret;
     },
     message: (_session, _form, apiKey) => `API key created\n${apiKey}`,

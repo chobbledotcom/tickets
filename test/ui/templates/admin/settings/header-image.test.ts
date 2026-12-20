@@ -9,8 +9,7 @@ import {
   assertAdminHtml,
   expectBrokenImageResponse,
 } from "#test-utils/assertions/html.ts";
-import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
-import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
@@ -34,10 +33,6 @@ import { makeTestPng } from "#test-utils/test-image.ts";
 
 const HEADER_IMAGE_POST = "/admin/settings/header-image";
 const HEADER_IMAGE_DELETE = "/admin/settings/header-image/delete";
-const HEADER_IMAGE_FORM_REDIRECT =
-  "/admin/settings/appearance?form=settings-header-image#settings-header-image";
-const HEADER_IMAGE_DELETE_FORM_REDIRECT =
-  "/admin/settings/appearance?form=settings-header-image-delete#settings-header-image-delete";
 const PROXY_URL = "/image/abc123-def4-5678-9abc-def012345678.jpg";
 
 /** Submit a file to the header-image upload endpoint */
@@ -86,7 +81,7 @@ const submitHeaderImageDelete = async (): Promise<Response> =>
 
 /** Assert a response redirects back to /admin/settings (success case) */
 const expectSettingsRedirect = (response: Response): void => {
-  expect(response.status).toBe(302);
+  expect(response.status).toBe(303);
   assertStringIncludes(
     response.headers.get("location") ?? "",
     "/admin/settings",
@@ -177,11 +172,7 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
           data: PDF_BYTES,
           name: "doc.pdf",
         });
-        await expectFlashRedirect(
-          HEADER_IMAGE_FORM_REDIRECT,
-          expect.stringContaining("JPEG, PNG, or WebP"),
-          false,
-        )(response);
+        await expectFormError(response, "JPEG, PNG, or WebP");
       });
     });
 
@@ -195,11 +186,7 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
           data: oversized,
           name: "big.jpg",
         });
-        await expectFlashRedirect(
-          HEADER_IMAGE_FORM_REDIRECT,
-          expect.stringContaining("32MB"),
-          false,
-        )(response);
+        await expectFormError(response, "32MB", 413);
       });
     });
 
@@ -211,24 +198,14 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
           await testCookie(),
         );
         const response = await handleRequest(request);
-        await expectFlashRedirect(
-          HEADER_IMAGE_FORM_REDIRECT,
-          expect.stringContaining("No image file provided"),
-          false,
-        )(response);
+        await expectFormError(response, "No image file provided");
       });
     });
 
     it("reports error when storage is not configured", async () => {
       await withStorageDisabled(async () => {
         const response = await submitHeaderJpeg("logo.jpg");
-        // Cookie-only: with storage disabled the upload form is hidden, so the
-        // settings page the error redirects to has no field to render it under.
-        expectRedirectWithFlash(
-          HEADER_IMAGE_FORM_REDIRECT,
-          expect.stringContaining("Image storage is not configured"),
-          false,
-        )(response);
+        await expectFormError(response, "Image storage is not configured", 503);
       });
     });
 
@@ -250,11 +227,7 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
     it("reports error when CDN upload fails", async () => {
       await withCdnRejecting(new Error("CDN unreachable"), async () => {
         const response = await submitHeaderJpeg("logo.jpg");
-        await expectFlashRedirect(
-          HEADER_IMAGE_FORM_REDIRECT,
-          "Header image upload failed",
-          false,
-        )(response);
+        await expectFormError(response, "Header image upload failed", 502);
       });
     });
 
@@ -265,11 +238,7 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
           data: new Uint8Array([0x00, 0x00, 0x00, 0x00]),
           name: "fake.jpg",
         });
-        await expectFlashRedirect(
-          HEADER_IMAGE_FORM_REDIRECT,
-          expect.stringContaining("valid image"),
-          false,
-        )(response);
+        await expectFormError(response, "valid image");
       });
     });
   });
@@ -288,11 +257,7 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
     it("reports error when there is no header image to remove", async () => {
       await withStorageEnabled(async () => {
         const response = await submitHeaderImageDelete();
-        await expectFlashRedirect(
-          HEADER_IMAGE_FORM_REDIRECT,
-          expect.stringContaining("No header image to remove"),
-          false,
-        )(response);
+        await expectFormError(response, "No header image to remove", 404);
       });
     });
 
@@ -301,11 +266,7 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
 
       await withCdnRejecting(new Error("CDN unreachable"), async () => {
         const response = await submitHeaderImageDelete();
-        await expectFlashRedirect(
-          HEADER_IMAGE_DELETE_FORM_REDIRECT,
-          "Header image removal failed",
-          false,
-        )(response);
+        await expectFormError(response, "Header image removal failed", 502);
         expect(settings.headerImageUrl).toBe("failing.jpg");
       });
     });

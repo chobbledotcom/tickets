@@ -76,6 +76,7 @@ describeWithEnv(
         error:
           "The child already has a scheduled task key that this site cannot read.",
         ok: false,
+        status: 409,
       });
       expect((await findBuiltSiteById(child.id))?.scheduledTaskKey).toBeNull();
     });
@@ -118,6 +119,7 @@ describeWithEnv(
         error:
           "This site has no hosting ID, so its scheduled task key cannot be set.",
         ok: false,
+        status: 409,
       });
     });
 

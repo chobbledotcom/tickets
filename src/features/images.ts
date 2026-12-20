@@ -36,9 +36,7 @@ const handleImageRequest = async (filename: string): Promise<Response> => {
   const mimeType = getMimeTypeFromFilename(filename);
   if (!mimeType) return notFoundResponse();
 
-  // Only a definitively missing or unreadable file falls back to the red
-  // pixel. A transient storage failure (bad credentials, an outage) still
-  // throws and surfaces as the generic 503, so it keeps looking transient.
+  // An upstream failure does not prove that the image is broken.
   const encrypted = await downloadRaw(filename);
   if (!encrypted) {
     reportBrokenImage(`image file ${filename} is missing from storage`);

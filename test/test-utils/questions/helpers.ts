@@ -8,7 +8,7 @@ export const createQuestion = async (text: string): Promise<number> => {
     displayType: "radio" as const,
     text,
   });
-  expect(response.status).toBe(302);
+  expect(response.status).toBe(303);
   expectFlash(response, "Question created");
   // Get the ID from the DB
   const { getAllQuestionsWithAnswers } = await import(
@@ -29,7 +29,7 @@ export const addAnswer = async (
     `/admin/questions/${questionId}/answers`,
     { text },
   );
-  expect(response.status).toBe(302);
+  expect(response.status).toBe(303);
   expectFlash(response, "Answer added");
   // Get the answer ID from the DB
   const { getQuestionWithAnswers } = await import("#db/questions/queries.ts");

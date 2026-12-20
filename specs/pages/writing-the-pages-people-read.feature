@@ -34,7 +34,7 @@ Feature: An owner writes the pages people read
     Scenario: The owner reuses an address
       Given the owner has written a page called Directions at "how-to-find-us"
       When the owner writes a page called Parking at "how-to-find-us"
-      Then the owner is told that will not do
+      Then the owner is told the address is already in use
       And the site has no page called Parking
       And a visitor reading "how-to-find-us" is shown Directions
 
@@ -42,7 +42,7 @@ Feature: An owner writes the pages people read
     Scenario: The owner takes an address the site keeps for itself
       Given the owner is writing the site's pages
       When the owner writes a page called Sneaky at "admin"
-      Then the owner is told that will not do
+      Then the owner is told the site reserves that address
       And the site has no page called Sneaky
 
   @rule:pages.the-owner-decides-what-order-the-pages-come-in

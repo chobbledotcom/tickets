@@ -18,6 +18,7 @@ import {
   type Page,
 } from "#test/blackbox/driver.ts";
 import { openApi, type Shop } from "#test/blackbox/seed.ts";
+import { expectRefusalHeaders } from "#test-utils/assertions/redirect.ts";
 import {
   decodeEntities,
   pageRegion,
@@ -68,7 +69,7 @@ export const send = (
 
 /** The address that a save redirects to. */
 export const redirectOf = (sent: Page): string => {
-  expect(sent.status).toBe(302);
+  expect(sent.status).toBe(303);
   if (sent.location === null) throw new Error("The save named no address.");
   return sent.location;
 };
@@ -77,7 +78,7 @@ export const redirectOf = (sent: Page): string => {
 export const followed = (app: App, sent: Page): Promise<Page> =>
   app.get(redirectOf(sent));
 
-/** Extract the numeric record id from a 302 redirect under `basePath/<id>`. */
+/** Extract the numeric record id from a 303 redirect under `basePath/<id>`. */
 export const idFromRedirect = (sent: Page, basePath: string): number => {
   const { pathname } = new URL(redirectOf(sent), "http://localhost");
   const escaped = basePath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -89,27 +90,40 @@ export const idFromRedirect = (sent: Page, basePath: string): number => {
   );
 };
 
-/** Assert a 302 redirect lands on exact `expectedPath`, follow it, and assert
- * `flash` appears inside the expected flash container (`div.success` or `div.error`). */
+/** A failed form must show its error without a redirect or a flash cookie. */
+export const refusedPage = (sent: Page, status = 422): Page => {
+  expectRefusalHeaders(sent, status);
+  return sent;
+};
+
+/** Read the error on the POST itself, or the success on the next page. */
 export const followTo = async (
   app: App,
   sent: Page,
   expectedPath: string,
-  flash: string,
+  message: string,
   kind: "error" | "success" = "success",
+  status = 422,
 ): Promise<Page> => {
-  const location = redirectOf(sent);
-  expect(new URL(location, "http://localhost").pathname).toBe(expectedPath);
-  const page = await app.get(location);
-  const text = pageText(pageRegion(page, `div.${kind}`, `${kind} flash`));
-  expect(text.length).toBeGreaterThan(0);
-  expect(text).toContain(flash);
+  const location = kind === "success" ? redirectOf(sent) : null;
+  if (location !== null) {
+    expect(new URL(location, "http://localhost").pathname).toBe(expectedPath);
+  }
+  const page =
+    location === null ? refusedPage(sent, status) : await app.get(location);
+  const text = pageText(pageRegion(page, `div.${kind}`, expectedPath));
+  expect(text).not.toBe("");
+  expect(text).toContain(message);
   return page;
 };
 
 /** Open a cookie+CSRF session API client from a logged-in browser `app`. */
 export const openSessionApi = async (app: App): Promise<Api> =>
-  createSessionApi(app.target, app.cookieHeader(), await formToken(app));
+  createSessionApi(
+    app.target,
+    app.cookieHeader(),
+    await formToken(app, "/admin/logout"),
+  );
 
 /** Toggle an admin feature through `/admin/features/:slug`. */
 export const toggleFeature = (

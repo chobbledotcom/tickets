@@ -3,6 +3,7 @@ import { beforeEach, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectHtml, expectIncludesAll } from "#test-utils/assertions.ts";
 import { generateGoogleTestCreds } from "#test-utils/crypto.ts";
@@ -73,11 +74,7 @@ describeWithEnv("POST /admin/settings/google-wallet", { db: true }, () => {
         ),
       );
 
-      await expectFlashRedirect(
-        "/admin/settings/advanced?form=settings-google-wallet#settings-google-wallet",
-        expect.stringContaining(message),
-        false,
-      )(response);
+      await expectFormError(response, message);
     });
   }
 

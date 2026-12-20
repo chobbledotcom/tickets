@@ -225,8 +225,6 @@ export const recordNoteFeature = <Record extends { id: number }>(
     withForm(request, async (session, form) => {
       const note = readSubmittedMarkdown(form, "note");
       const returnUrl = form.getString("returnUrl");
-      // Re-render in place on a blank note (preserving the return target)
-      // rather than redirect — nothing to preserve, no PRG round-trip needed.
       if (!note) {
         return withLoadedRecord(id, session, (record) =>
           renderAddNote(
@@ -234,7 +232,7 @@ export const recordNoteFeature = <Record extends { id: number }>(
             session,
             returnUrl,
             t("notes.empty_error"),
-            400,
+            422,
           ),
         );
       }

@@ -73,6 +73,7 @@ describeWithEnv("listing order", { db: true }, () => {
       returnUrl: `${LIST}?type=standard`,
     });
 
+    expect(moved.status).toBe(303);
     expect(moved.location).toMatch(/^\/admin\/listings\?type=standard&flash=/);
   });
 

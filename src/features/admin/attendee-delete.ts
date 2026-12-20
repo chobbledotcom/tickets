@@ -41,7 +41,7 @@ export const deleteAttendeeAndRedirect = (
       await logActivity(activityMessage, listingId, attendeeId);
       return redirect(redirectTo, flashMessage, true, opts);
     },
-    (message) => redirect(redirectTo, message, false, opts),
+    (message) => redirect(redirectTo, message, false, { status: 409 }),
   );
 
 /** Delete the attendee after confirmation. The writer rechecks payment work. */

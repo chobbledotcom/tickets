@@ -9,6 +9,7 @@ import {
   openDiscos,
   withPupilName,
 } from "#test/blackbox/bookings/discos.ts";
+import { refusedPage } from "#test/blackbox/settings.ts";
 import { describeWithQuestions } from "#test-utils/feature-suites.ts";
 
 const ASKS_EACH_LISTING = "This question asks: One per listing.";
@@ -40,9 +41,10 @@ describeWithQuestions("the answer level of a question", { db: true }, () => {
     const refused = await owner.submit(path, { answerLevel: "booking" }, edit);
     const saved = await owner.submit(path, {}, edit);
 
-    expect(refused.status).toBe(400);
-    expect(refused.html).toContain(t("questions.answer_level.locked"));
-    expect(saved.status).toBe(302);
+    expect(refusedPage(refused).html).toContain(
+      t("questions.answer_level.locked"),
+    );
+    expect(saved.status).toBe(303);
     expect((await owner.get(path)).html).toContain(ASKS_EACH_LISTING);
   });
 
@@ -66,12 +68,7 @@ describeWithQuestions("the answer level of a question", { db: true }, () => {
       LIST,
     );
 
-    expect(refused.status).toBe(302);
-    const location = refused.location;
-    if (location === null) throw new Error("The form did not redirect.");
-    expect(new URL(location, "https://localhost").pathname).toBe(NEW);
-    const page = await owner.get(location);
-    expect(page.html).toContain(
+    expect(refusedPage(refused).html).toContain(
       "Ask must be one per order, one per listing, or one per item.",
     );
   });
@@ -85,10 +82,7 @@ describeWithQuestions("the answer level of a question", { db: true }, () => {
         LIST,
       );
 
-      const location = refused.location;
-      if (location === null) throw new Error("The form did not redirect.");
-      const page = await owner.get(location);
-      expect(page.html).toContain(
+      expect(refusedPage(refused).html).toContain(
         "Only a free-text question can ask once for each listing or item. Choose free text, or ask one per order.",
       );
       expect((await owner.get(LIST)).html).not.toContain("Shirt size");
@@ -102,7 +96,7 @@ describeWithQuestions("the answer level of a question", { db: true }, () => {
         text: "Shirt size",
       });
 
-      expect(refused.status).toBe(400);
+      expect(refused.status).toBe(422);
       expect(refused.body).toMatchObject({
         error:
           "Only a free-text question can ask once for each listing or item. Choose free text, or ask one per order.",

@@ -18,12 +18,6 @@ export type Flash = {
   error?: string | undefined;
   info?: string | undefined;
   result?: string | undefined;
-  /**
-   * Redemption token for the in-memory form re-fill stash. Carried in the
-   * flash cookie and consumed at the read seam. Never stored in the flash
-   * context itself.
-   */
-  formToken?: string | undefined;
 };
 
 /**

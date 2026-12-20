@@ -1,4 +1,4 @@
-import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
+import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { queryAll } from "#db/client.ts";
@@ -9,6 +9,7 @@ import { handleRequest } from "#routes";
 import { addDays } from "#shared/dates.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -130,8 +131,7 @@ describeWithEnv("daily packages (/ticket/<group-slug>)", { db: true }, () => {
       name: "No Date",
       [`packageQuantity${group.id}`]: "1",
     });
-    // The submit bounces back with the date error; nothing is booked.
-    assertArrayIncludes([302, 303], [submit.status]);
+    await expectFormError(submit, "Please select a valid date");
     expect(await bookingRows(tent.id)).toHaveLength(0);
     expect(await bookingRows(firepit.id)).toHaveLength(0);
   });
@@ -164,7 +164,7 @@ describeWithEnv("daily packages (/ticket/<group-slug>)", { db: true }, () => {
       name: "Late",
       [`packageQuantity${group.id}`]: "1",
     });
-    assertArrayIncludes([302, 303], [sameDate.status]);
+    await expectFormError(sameDate, "no longer has enough spots", 409);
     expect(await bookingRows(tent.id)).toHaveLength(1);
 
     // …while the next day books normally.
@@ -379,13 +379,10 @@ describeWithEnv("daily packages (/ticket/<group-slug>)", { db: true }, () => {
 
   it("a hidden package's day-count error names the package, not the member", async () => {
     const { createFlexPackage } = await import("#test-utils/packages.ts");
-    const { parseFlashCookie } = await import(
-      "#test-utils/assertions/redirect.ts"
-    );
     const { group } = await createFlexPackage("Hush Kit", "hush-kit");
     await records.groups.update(group.id, { hidePackageListings: true });
 
-    // Neither member offers a 5-day span, so the submit bounces with the
+    // Neither member offers a 5-day span, so the response shows the
     // day-count error — which must name the PACKAGE, never a hidden member.
     const submit = await submitPackageBooking(group.slug, {
       date: bookingDate(),
@@ -394,10 +391,7 @@ describeWithEnv("daily packages (/ticket/<group-slug>)", { db: true }, () => {
       name: "Hush",
       [`packageQuantity${group.id}`]: "1",
     });
-    assertArrayIncludes([302, 303], [submit.status]);
-    expect(parseFlashCookie(submit).error).toBe(
-      "Hush Kit does not offer a 5-day booking",
-    );
+    await expectFormError(submit, "Hush Kit does not offer a 5-day booking");
   });
 
   it("a flat package override still wins over a per-day override", async () => {

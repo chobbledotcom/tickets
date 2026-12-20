@@ -26,6 +26,7 @@ import {
   inProcess,
 } from "#test/blackbox/driver.ts";
 import { openApi, openShop } from "#test/blackbox/seed.ts";
+import { refusedPage } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 /** Create a category that the form refuses, and read the message it shows. */
@@ -35,7 +36,7 @@ const createRefused = async (
   message: string,
 ): Promise<void> => {
   const made = await app.submit(NEW_CATEGORY, fields, CATEGORIES);
-  expect((await app.get(made.location ?? "")).html).toContain(message);
+  expect(refusedPage(made).html).toContain(message);
 };
 
 describeWithEnv("admin categories", { db: true }, () => {
@@ -75,20 +76,20 @@ describeWithEnv("admin categories", { db: true }, () => {
       slug: root.slug,
     };
     const saved = await app.submit(`${CATEGORIES}/${root.id}/edit`, fields);
-    expect(saved.status).toBe(302);
+    expect(saved.status).toBe(303);
 
     const selfCycle = await app.submit(`${CATEGORIES}/${root.id}/edit`, {
       ...fields,
       parentCategoryId: String(root.id),
     });
-    expect(selfCycle.status).toBe(400);
+    expect(selfCycle.status).toBe(422);
     expect(selfCycle.html).toContain("A category cannot sit under itself.");
 
     const deepCycle = await app.submit(`${CATEGORIES}/${root.id}/edit`, {
       ...fields,
       parentCategoryId: String(grandchild.id),
     });
-    expect(deepCycle.status).toBe(400);
+    expect(deepCycle.status).toBe(422);
     expect(deepCycle.html).toContain("A category cannot sit under itself.");
 
     const page = await app.get(`${CATEGORIES}/${root.id}`);
@@ -107,8 +108,7 @@ describeWithEnv("admin categories", { db: true }, () => {
       parentCategoryId: String(second.id),
       slug: second.slug,
     });
-    expect(refused.status).toBe(400);
-    expect(refused.html).toContain(
+    expect(refusedPage(refused, 409).html).toContain(
       "That slug is already in use by a category.",
     );
     expect(refused.html).toContain("Draft description");
@@ -137,7 +137,7 @@ describeWithEnv("admin categories", { db: true }, () => {
       },
       "/admin/listing",
     );
-    expect(made.status).toBe(302);
+    expect(made.status).toBe(303);
     const listingsPage = await app.get("/admin/listings");
     const listingId = Number(
       listingsPage.html.match(/\/admin\/listing\/(\d+)/)?.[1] ?? Number.NaN,
@@ -154,7 +154,7 @@ describeWithEnv("admin categories", { db: true }, () => {
       { name: "Cat Ticket Copy" },
       "/admin/listing",
     );
-    expect(duplicated.status).toBe(302);
+    expect(duplicated.status).toBe(303);
 
     const publicPage = await app.get(`/category/${category.slug}`);
     expect(publicPage.html).toContain("Cat Ticket");
@@ -179,21 +179,21 @@ describeWithEnv("admin categories", { db: true }, () => {
       { listingIds: String(second.id) },
       action,
     );
-    expect(firstLinked.status).toBe(302);
+    expect(firstLinked.status).toBe(303);
 
     const linked = await app.submit(
       pagePath,
       { listingIds: [String(second.id), String(first.id)] },
       action,
     );
-    expect(linked.status).toBe(302);
+    expect(linked.status).toBe(303);
 
     // Editing a linked listing keeps its per-category order intact.
     const edited = await app.submit(`/admin/listing/${first.id}/edit`, {
       categoryIds: String(category.id),
       description: "Updated text",
     });
-    expect(edited.status).toBe(302);
+    expect(edited.status).toBe(303);
 
     const publicPage = await app.get(`/category/${category.slug}`);
     expect(publicPage.html.indexOf("Red Ticket")).toBeLessThan(
@@ -201,13 +201,13 @@ describeWithEnv("admin categories", { db: true }, () => {
     );
 
     const kept = await app.submit(pagePath, {}, action);
-    expect(kept.status).toBe(302);
+    expect(kept.status).toBe(303);
     expect((await app.get(`/category/${category.slug}`)).html).toContain(
       "Blue Ticket",
     );
 
     const unlinked = await app.submit(pagePath, { listingIds: null }, action);
-    expect(unlinked.status).toBe(302);
+    expect(unlinked.status).toBe(303);
     expect((await app.get(`/category/${category.slug}`)).html).not.toContain(
       "Blue Ticket",
     );
@@ -216,7 +216,7 @@ describeWithEnv("admin categories", { db: true }, () => {
   it("clears category links and updates counts when a linked listing is deleted", async () => {
     const { app, category, listing } = await shopWithListing("Blue Ticket");
     expect((await assignListing(app, listing.id, category.id)).status).toBe(
-      302,
+      303,
     );
     expect((await app.get(CATEGORIES)).html).toMatch(
       /Shows<\/a><\/td><td>1<\/td>/,
@@ -225,7 +225,7 @@ describeWithEnv("admin categories", { db: true }, () => {
     const deleted = await app.submit(`/admin/listing/${listing.id}/delete`, {
       confirmIdentifier: "Blue Ticket",
     });
-    expect(deleted.status).toBe(302);
+    expect(deleted.status).toBe(303);
 
     expect((await app.get(CATEGORIES)).html).toMatch(
       /Shows<\/a><\/td><td>0<\/td>/,
@@ -257,7 +257,7 @@ describeWithEnv("admin categories", { db: true }, () => {
     expect(refused).toHaveLength(2);
     for (const listingIds of refused) {
       const refusedSave = await app.submit(pagePath, { listingIds }, action);
-      expect(refusedSave.status).toBe(400);
+      expect(refusedSave.status).toBe(422);
       expect(refusedSave.html).toContain("A chosen listing is not available.");
     }
   });
@@ -273,10 +273,7 @@ describeWithEnv("admin categories", { db: true }, () => {
     );
 
     const refused = await deleteCategory(app, parent.id, "Shows");
-    expect(refused.status).toBe(302);
-    const page = await app.get(
-      refused.location ?? `${CATEGORIES}/${parent.id}/delete`,
-    );
+    const page = refusedPage(refused, 409);
     expect(page.html).toContain("Move or delete the child categories first.");
   });
 
@@ -285,12 +282,12 @@ describeWithEnv("admin categories", { db: true }, () => {
     await assignListing(app, listing.id, category.id);
 
     const deleted = await deleteCategory(app, category.id, "Shows");
-    expect(deleted.status).toBe(302);
+    expect(deleted.status).toBe(303);
 
     const list = await app.get(CATEGORIES);
     expect(list.html).not.toContain("Shows");
     const cleared = await app.submit(`/admin/listing/${listing.id}/edit`, {});
-    expect(cleared.status).toBe(302);
+    expect(cleared.status).toBe(303);
     const edit = await app.get(`/admin/listing/${listing.id}/edit`);
     expect(edit.html).toContain("Blue Ticket");
     expect(edit.html).not.toContain('name="categoryIds"');
@@ -315,7 +312,7 @@ describeWithEnv("admin categories", { db: true }, () => {
     const removed = await app.submit(`/admin/listing/${second.id}/edit`, {
       categoryIds: String(other.id),
     });
-    expect(removed.status).toBe(302);
+    expect(removed.status).toBe(303);
     expect((await app.get(`/category/${category.slug}`)).html).not.toContain(
       "Second Ticket",
     );
@@ -348,9 +345,9 @@ describeWithEnv("admin categories", { db: true }, () => {
     const { app, listing } = await shopWithListing("Blue Ticket");
     const edit = `/admin/listing/${listing.id}/edit`;
 
-    expect((await app.submit(edit, { categoryIds: "abc" })).status).toBe(400);
+    expect((await app.submit(edit, { categoryIds: "abc" })).status).toBe(422);
     expect((await app.submit(edit, { categoryIds: "999999" })).status).toBe(
-      400,
+      422,
     );
     expect((await makeCategory(app, { name: "Extra" })).id).toBeGreaterThan(0);
   });
@@ -369,6 +366,6 @@ describeWithEnv("admin categories", { db: true }, () => {
           categoryIds: "1",
         })
       ).status,
-    ).toBe(400);
+    ).toBe(422);
   });
 });

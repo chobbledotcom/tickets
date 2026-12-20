@@ -10,7 +10,7 @@ import { t } from "#i18n";
 import { createSessionApi } from "#test/blackbox/api.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { uploadImage } from "#test/blackbox/seed.ts";
-import { formToken } from "#test/blackbox/settings.ts";
+import { followed, formToken, refusedPage } from "#test/blackbox/settings.ts";
 import { addItem, itemBody, stockRoom } from "#test/blackbox/stock/items.ts";
 import { moveLocation } from "#test/blackbox/stock/locations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -90,7 +90,7 @@ describeWithEnv(
           const posted = await manager.submit(`${basePath}/note`, {
             note: `Staff note on ${basePath}`,
           });
-          expect(posted.status).toBe(302);
+          expect(posted.status).toBe(303);
 
           const withNote = await room.app.get(basePath);
           expect(withNote.html).toContain(`Staff note on ${basePath}`);
@@ -107,7 +107,7 @@ describeWithEnv(
 
           // Owner deletes the note.
           const deleted = await room.app.submit(deletePath!, {});
-          expect(deleted.status).toBe(302);
+          expect(deleted.status).toBe(303);
           expect((await room.app.get(basePath)).html).not.toContain(
             `Staff note on ${basePath}`,
           );
@@ -116,7 +116,7 @@ describeWithEnv(
           const extraNote = await room.app.submit(`${basePath}/note`, {
             note: "Pruned on delete",
           });
-          expect(extraNote.status).toBe(302);
+          expect(extraNote.status).toBe(303);
           expect((await room.app.get(basePath)).html).toContain(
             "Pruned on delete",
           );
@@ -200,7 +200,7 @@ describeWithEnv(
           const saved = await room.app.submit(`${basePath}/images`, {
             imageIds: [String(imageId)],
           });
-          expect(saved.status).toBe(302);
+          expect(saved.status).toBe(303);
         }
 
         const afterAttach = await room.api.get(`/api/admin/images/${imageId}`);
@@ -220,8 +220,7 @@ describeWithEnv(
           `/admin/images/${imageId}/edit`,
           { name: "Editor hijack" },
         );
-        expect(editorSave.status).toBe(302);
-        expect((await editor.get(editorSave.location!)).html).toContain(
+        expect(refusedPage(editorSave, 403).html).toContain(
           t("images.warehouse_gated"),
         );
         expect(
@@ -235,8 +234,7 @@ describeWithEnv(
           `/admin/images/${imageId}/delete`,
           { confirmIdentifier: "Speaker photo" },
         );
-        expect(editorDelete.status).toBe(302);
-        expect((await editor.get(editorDelete.location!)).html).toContain(
+        expect(refusedPage(editorDelete, 403).html).toContain(
           t("images.warehouse_gated"),
         );
 
@@ -313,7 +311,7 @@ describeWithEnv(
           `/admin/images/${imageId}/edit`,
           { altText: "Speaker photo", name: "Speaker photo updated" },
         );
-        expect(editWhileOff.status).toBe(302);
+        expect(editWhileOff.status).toBe(303);
         const preserved = (await room.api.get(`/api/admin/images/${imageId}`))
           .body as { image: { items: unknown[]; name: string } };
         expect(preserved.image.name).toBe("Speaker photo updated");
@@ -336,7 +334,7 @@ describeWithEnv(
           rating: 5,
           text: "Nice shelf",
         });
-        expect(badReviewApi.status).toBe(400);
+        expect(badReviewApi.status).toBe(422);
 
         // Retiring and deleting item prunes its image_uses row while keeping bin's image_uses row.
         await room.api.post(`/api/admin/stock-items/${tent.id}/transition`, {
@@ -375,8 +373,7 @@ describeWithEnv(
         const disabled = await room.app.submit("/admin/features/warehouse", {
           enabled: "false",
         });
-        expect(disabled.status).toBe(302);
-        const featuresPage = await room.app.get(disabled.location!);
+        const featuresPage = await followed(room.app, disabled);
         expect(featuresPage.html).not.toContain('href="/admin/stock"');
         expect(featuresPage.html).toContain(
           t("features.disabled_success", {

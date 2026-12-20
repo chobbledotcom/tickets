@@ -45,7 +45,7 @@ const deliveryShop = async () => {
       logisticsEnd: String(van),
       logisticsEndTime: "16:30",
     });
-    expect(saved.status).toBe(302);
+    expect(saved.status).toBe(303);
     return id;
   };
   const sam = await deliver(today, "Sam Reed");

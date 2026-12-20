@@ -15,6 +15,8 @@ import { formGuardAt } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { entityReturnPath } from "#shared/admin-pages.ts";
 import { ErrorCode, logDebug, logError } from "#shared/logger.ts";
+import { writeRefusal } from "#shared/rest/record-command.ts";
+import type { Refused } from "#shared/rest/record-contract.ts";
 import {
   ATTACHMENT_ERROR_MESSAGES,
   deleteFile,
@@ -31,8 +33,7 @@ const processFormAttachment = async (
   formData: FormData,
   listingId: number,
   existingAttachmentUrl?: string,
-): Promise<string | null> => {
-  if (!isStorageEnabled()) return null;
+): Promise<Refused | null> => {
   const entry = formData.get("attachment");
   if (!(entry instanceof File) || entry.size === 0) {
     if (entry !== null && !(entry instanceof File)) {
@@ -44,9 +45,12 @@ const processFormAttachment = async (
     return null;
   }
 
+  if (!isStorageEnabled()) return writeRefusal(t("images.storage_off"), 503);
   const data = new Uint8Array(await entry.arrayBuffer());
   const checked = validateAttachment(data);
-  if (!checked.valid) return ATTACHMENT_ERROR_MESSAGES[checked.error];
+  if (!checked.valid) {
+    return writeRefusal(ATTACHMENT_ERROR_MESSAGES[checked.error], 413);
+  }
 
   if (existingAttachmentUrl) {
     await tryDeleteFile(
@@ -74,16 +78,11 @@ const processFormAttachment = async (
     detail,
     listingId,
   });
-  return detail;
+  return writeRefusal(detail, 502);
 };
 
-/** Process attachment upload and redirect, reporting any upload errors.
- *
- * `warning`, when set, is a non-fatal caveat to surface even when the create
- * succeeded, for example a duplicate unable to carry its required-child gate.
- * The redirect becomes a warning flash, not a plain success, carrying the
- * caveat. The operator is never told an unqualified "success" for a partial
- * outcome. Upload errors still take precedence and are appended too. */
+/** The save already succeeded. Show any upload or child link error on the
+ *  saved listing, not on a form that can create a second copy. */
 export const processUploadsAndRedirect = async (
   formData: FormData,
   listingId: number,
@@ -97,7 +96,7 @@ export const processUploadsAndRedirect = async (
     listingId,
     existingAttachmentUrl,
   );
-  const caveats = compact([warning, attachmentError]);
+  const caveats = compact([warning, attachmentError?.message]);
   if (caveats.length > 0) {
     return redirect(
       redirectUrl,
@@ -106,6 +105,7 @@ export const processUploadsAndRedirect = async (
         success: successMessage,
       }),
       false,
+      { status: attachmentError?.status ?? 409 },
     );
   }
   return redirect(redirectUrl, successMessage, true);
@@ -118,6 +118,11 @@ export const handleAttachmentDelete: TypedRouteHandler<"POST /admin/listing/:id/
       const returnPath = entityReturnPath("/admin/listings", id);
       const url = listing.attachmentUrl;
       if (url) {
+        if (!isStorageEnabled()) {
+          return redirect(returnPath, t("images.storage_off"), false, {
+            status: 503,
+          });
+        }
         const [deleteResult] = await Promise.allSettled([deleteFile(url)]);
         if (deleteResult.status !== "fulfilled") {
           const detail = `Attachment removal failed: ${String(deleteResult.reason)}`;
@@ -130,6 +135,7 @@ export const handleAttachmentDelete: TypedRouteHandler<"POST /admin/listing/:id/
             returnPath,
             t("listings_table.file_removal_failed", { label: "Attachment" }),
             false,
+            { status: 502 },
           );
         }
         await updateListing(id, { attachmentName: "", attachmentUrl: "" });

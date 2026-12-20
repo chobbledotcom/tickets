@@ -3,6 +3,7 @@ import { t } from "#i18n";
 import { bearerAuthorization } from "#shared/bearer.ts";
 import { logDebug } from "#shared/logger.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { siteRefusal } from "#shared/site-hosting.ts";
 import {
   type UptimeKumaClient,
   type UptimeKumaListItem,
@@ -163,7 +164,7 @@ const addFromMonitors = async (
     return okResult({ created: false, monitorId: existing.monitor.id });
   }
   if (existing.kind === "ambiguous") {
-    return errorResult(t("built_sites.kuma_duplicate_monitor", { url }));
+    return siteRefusal(t("built_sites.kuma_duplicate_monitor", { url }));
   }
   const group = await groupForAdd(client, groups);
   return okResult(
@@ -212,14 +213,14 @@ const load = (site: BuiltSite): Promise<UptimeKumaMonitorState> =>
   );
 
 const add = (site: BuiltSite): Promise<AddResult> =>
-  withConfiguredKuma(
+  withConfiguredKuma<AddResult>(
     "add",
-    () => errorResult(t("built_sites.kuma_add_unconfigured")),
+    () => siteRefusal(t("built_sites.kuma_add_unconfigured"), 503),
     (error) => errorResult(kumaErrorMessage(error)),
     (config) => {
       const scheduledTaskKey = site.scheduledTaskKey;
       if (scheduledTaskKey === null) {
-        return Promise.resolve(errorResult(t("built_sites.kuma_needs_key")));
+        return Promise.resolve(siteRefusal(t("built_sites.kuma_needs_key")));
       }
       return withMonitors(config, (client, monitors, groups) =>
         addFromMonitors(

@@ -6,7 +6,10 @@ import { listingChildren } from "#db/listing-parents.ts";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import { getListingActivityLog } from "#test-utils/activity-log.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFlash,
+  expectFormError,
+} from "#test-utils/assertions/redirect.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -38,7 +41,7 @@ const expectChildrenRefused = async (
   message: string,
 ): Promise<void> => {
   const response = await postChildren(parent.id, ids);
-  expectFlash(response, message, false);
+  await expectFormError(response, message);
   expect(await listingChildren.getIds(parent.id)).toEqual([]);
 };
 
@@ -77,11 +80,7 @@ describeWithEnv("server > listing parents > children", { db: true }, () => {
       restore();
     }
 
-    assertStringIncludes(
-      response.headers.get("location") ?? "",
-      "/admin/listings",
-    );
-    expectFlash(response, t("error.child_listing_deleted"), false);
+    await expectFormError(response, t("error.child_listing_deleted"), 409);
     expect(await listingChildren.getIds(parent.id)).toEqual([]);
   });
 

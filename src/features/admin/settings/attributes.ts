@@ -56,14 +56,14 @@ const pages = recordPages(attributeRecord, {
   form: getAttributeForm(),
   identifier: flatField("name"),
   renderDelete: adminAttributeDeletePage,
-  renderEditError: (id, session, form, error) =>
+  renderEditError: (id, session, form, error, status = 422) =>
     orNotFound(getAttributeWithOptions(id), async (attribute) =>
       htmlResponse(
         await renderAttributePage(attribute, session, {
           error,
           values: form.toRenderValues(),
         }),
-        400,
+        status,
       ),
     ),
   renderList: (rows, session) =>

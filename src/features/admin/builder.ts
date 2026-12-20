@@ -90,6 +90,7 @@ const builderPost = createAuthedFormRoute({
           {},
           t("builder.db_connection_failed", { error: dbTest.error }),
           false,
+          { status: 502 },
         );
       }
     }
@@ -102,6 +103,7 @@ const builderPost = createAuthedFormRoute({
         {},
         t("builder.deno_deploy_not_configured"),
         false,
+        { status: 503 },
       );
     }
 
@@ -109,7 +111,10 @@ const builderPost = createAuthedFormRoute({
     const dbProvider = providerOrBunny(dbProviderVal, "turso");
 
     const dbError = dbProviderConfigError(dbProviderVal, values.dbUrl);
-    if (dbError) return adminRedirect("builder", {}, dbError, false);
+    if (dbError)
+      return adminRedirect("builder", {}, dbError, false, {
+        status: dbProviderVal === "manual" ? 422 : 503,
+      });
 
     const [getRetainedSiteId, setRetainedSiteId] = lazyRef<number | null>(
       () => null,
@@ -132,11 +137,14 @@ const builderPost = createAuthedFormRoute({
       ),
     );
 
-    if (!result.ok) return adminRedirect("builder", {}, result.error, false);
+    if (!result.ok)
+      return adminRedirect("builder", {}, result.error, false, { status: 409 });
 
     const buildResult = result.value;
     if (!buildResult.ok)
-      return adminRedirect("builder", {}, buildResult.error, false);
+      return adminRedirect("builder", {}, buildResult.error, false, {
+        status: 502,
+      });
 
     const retainedSiteId = getRetainedSiteId();
     if (retainedSiteId === null) {

@@ -22,6 +22,7 @@ import {
   idFromRedirect,
   loggedIn,
   redirectOf,
+  refusedPage,
 } from "#test/blackbox/settings.ts";
 import { expectIncludesAll, inputNamed } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -60,8 +61,7 @@ describeWithEnv("blackbox > admin attributes", { db: true }, () => {
       { name: "" },
       ADMIN_ATTRIBUTES,
     );
-    expect(redirectOf(blankCreate)).toContain(`${ADMIN_ATTRIBUTES}/new?`);
-    expect((await followed(app, blankCreate)).html).toContain(
+    expect(refusedPage(blankCreate).html).toContain(
       "Attribute name is required",
     );
     expect((await app.get(listingTab)).status).toBe(404);
@@ -150,12 +150,12 @@ describeWithEnv("blackbox > admin attributes", { db: true }, () => {
       { name: "" },
       `${firstUrl}/edit`,
     );
-    expect(emptyName.status).toBe(400);
+    expect(emptyName.status).toBe(422);
     expect(emptyName.html).toContain("Attribute name is required");
     expect(inputNamed(emptyName.html, "name")).not.toContain('value="Level"');
     expect(boxText((await app.get(firstUrl)).html, "name")).toBe("Level");
 
-    // Narrowing scope while a listing uses it renders 400 and preserves the typed name.
+    // A scope conflict keeps the typed name.
     const addedOpt = await api.post(`${ATTRIBUTES}/${firstId}/options`, {
       text: "Easy",
     });
@@ -174,7 +174,7 @@ describeWithEnv("blackbox > admin attributes", { db: true }, () => {
       { name: "Typed but not saved", scope: "stock" },
       `${firstUrl}/edit`,
     );
-    expect(scopeRefused.status).toBe(400);
+    expect(scopeRefused.status).toBe(409);
     expect(scopeRefused.html).toContain(
       "Something your new choice leaves out still uses this attribute. Remove the attribute from it first.",
     );

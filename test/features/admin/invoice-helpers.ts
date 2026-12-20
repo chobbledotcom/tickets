@@ -1,8 +1,9 @@
 /** Shared helpers for the invoice page tests: a booking to invoice, and the
  *  preview form the site serves. */
 
-import { assert } from "@std/assert";
+import { assert, assertStringIncludes } from "@std/assert";
 import { textareaBody } from "#templates/components/textarea.tsx";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { createReservedAttendee } from "#test-utils/balance.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 import {
@@ -28,6 +29,16 @@ export const previewInvoice = async (
       number: String(number),
     })
   ).response;
+
+/** A refused draft returns the form where the operator can correct it. */
+export const expectDraftRefusal = async (
+  response: Response,
+  message: string,
+  status: number,
+): Promise<void> => {
+  const html = await expectFormError(response, message, status);
+  assertStringIncludes(html, 'action="/admin/invoices/preview"');
+};
 
 /** The words of one served page. */
 export const pageText = async (response: Response): Promise<string> =>

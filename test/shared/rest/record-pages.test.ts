@@ -5,16 +5,17 @@
  * mirror the branches a single record's fake supplies.
  */
 
+import { assertExists } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { recordPages } from "#shared/rest/record-pages.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   callRoute,
   createAs,
   editAs,
-  editUrl,
   expectRedirect,
   form,
   formRequest,
@@ -122,9 +123,10 @@ describeWithEnv("the record page routes", { db: true }, () => {
     const calls: [number, string][] = [];
     const pages = pagesFor(
       {
-        renderEditError: (id, _session, _form, error) => {
+        renderEditError: (id, _session, _form, error, status) => {
           calls.push([id, error]);
-          return Promise.resolve(new Response("panel", { status: 400 }));
+          assertExists(status);
+          return Promise.resolve(new Response("panel", { status }));
         },
       },
       { update: refusedWrite },
@@ -133,17 +135,17 @@ describeWithEnv("the record page routes", { db: true }, () => {
     const response = await editAs(pages);
 
     expect(calls).toEqual([[7, "Nope"]]);
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
     expect(await response.text()).toBe("panel");
   });
 
-  it("a refused edit without a renderer redirects to its edit page", async () => {
+  it("a refused edit without a renderer shows its error", async () => {
     const pages = pagesFor({}, { update: refusedWrite });
 
-    expectRedirect(await editAs(pages), editUrl);
+    await expectFormError(await editAs(pages), "Nope");
   });
 
-  it("a refused delete returns to the delete page its surface names", async () => {
+  it("a refused delete shows the conflict on a custom surface", async () => {
     const record = recordWith(
       { remove: refusedWrite },
       { surface: { deleteDestination: "apiKeyDelete", list: "apiKeys" } },
@@ -160,7 +162,7 @@ describeWithEnv("the record page routes", { db: true }, () => {
       { apiKeyId: 7 },
     );
 
-    expectRedirect(response, "/admin/api-keys/7/delete");
+    await expectFormError(response, "Nope", 409);
   });
 
   it("a delete confirmation without a renderer shows an empty page", async () => {

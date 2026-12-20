@@ -68,7 +68,12 @@ const PRIVACY_PATH = adminPattern("privacy");
 const REFUND_CASE_PATTERN = adminPattern("privacyRefund");
 const refundCasePath = (id: number): string => `${PRIVACY_PATH}/refunds/${id}`;
 const refundCaseChanged = (id: number): Response =>
-  errorRedirect(refundCasePath(id), t("privacy.refunds.changed"));
+  errorRedirect(
+    refundCasePath(id),
+    t("privacy.refunds.changed"),
+    undefined,
+    409,
+  );
 
 /** GET /admin/privacy — explainer plus the orphan-purge and erasure forms. */
 const paymentWorkCursor = (request: Request) => {
@@ -142,10 +147,12 @@ const CHECK_STOP_COPY = {
   needs_owner_choice: {
     log: "privacy.refunds.log_choice_opened",
     message: "privacy.refunds.choice_opened",
+    status: 409,
   },
   needs_provider_check: {
     log: "privacy.refunds.log_recheck_needed",
     message: "privacy.refunds.recheck_needed",
+    status: 502,
   },
   pending: null,
   ready: null,
@@ -153,16 +160,16 @@ const CHECK_STOP_COPY = {
   withheld: {
     log: "privacy.refunds.log_unreadable",
     message: "privacy.refunds.unreadable",
+    status: 502,
   },
 } as const satisfies Record<
   ExistingProviderRefundResult["kind"],
-  { readonly log: string; readonly message: string } | null
+  {
+    readonly log: string;
+    readonly message: string;
+    readonly status: number;
+  } | null
 >;
-
-const stoppedProviderCheck = (
-  result: ExistingProviderRefundResult,
-): { readonly log: string; readonly message: string } | null =>
-  CHECK_STOP_COPY[result.kind];
 
 const checkProviderAgain = async (
   id: number,
@@ -200,10 +207,15 @@ const checkProviderAgain = async (
     result.kind !== "unchanged",
     "Existing refund recovery lost its durable authority",
   );
-  const stopped = stoppedProviderCheck(result);
+  const stopped = CHECK_STOP_COPY[result.kind];
   if (stopped !== null) {
     await logActivity(t(stopped.log, { id }));
-    return errorRedirect(refundCasePath(id), t(stopped.message));
+    return errorRedirect(
+      refundCasePath(id),
+      t(stopped.message),
+      undefined,
+      stopped.status,
+    );
   }
   await logActivity(
     t(
@@ -260,9 +272,14 @@ const handleOrphansPost = createAuthedFormRoute({
   auth: formPolicyAt("/admin/privacy/orphans"),
   errorRedirect: PRIVACY_PATH,
   form: getPrivacyOrphansForm,
-  onValid: async ({ values: { action, autoPurge, retention } }) => {
-    await settings.update.orphanPurgeRetention(retention);
-    await settings.update.autoPurgeOrphans(autoPurge);
+  formId: "privacy-orphans",
+  onValid: async ({ form, values: { action, autoPurge, retention } }) => {
+    const saved = await settings.update.orphanPolicy(
+      form.getOptionalInt("settingsVersion"),
+      retention,
+      autoPurge,
+    );
+    if (!saved) return htmlResponse(t("error.settings_changed"), 409);
 
     if (action === PURGE_ACTION) {
       const deleted = await purgeOrphanedAttendees(
@@ -286,6 +303,7 @@ const handleErasePost = createAuthedFormRoute({
   auth: formPolicyAt("/admin/privacy/erase"),
   errorRedirect: PRIVACY_PATH,
   form: getPrivacyEraseForm,
+  formId: "privacy-erase",
   onValid: async ({ values: { contactType, identifier } }) => {
     const deleted = await forgetContact(
       await contactHash(contactType, identifier),

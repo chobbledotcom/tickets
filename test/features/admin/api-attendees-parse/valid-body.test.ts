@@ -61,7 +61,7 @@ describeWithEnv("Admin API - create body parsing", { db: true }, () => {
 
     await assertJson(
       createBooking(standard.id, { status: "No such status" }),
-      400,
+      422,
       (body) => expect(body.error).toBe("Unknown status 'No such status'"),
     );
 
@@ -104,7 +104,7 @@ describeWithEnv("Admin API - create body parsing", { db: true }, () => {
           { listingId: standard.id, quantity: 1 },
         ],
       }),
-      400,
+      422,
       (body) => expect(body.error).toBe("Two lines book the same slot"),
     );
   });

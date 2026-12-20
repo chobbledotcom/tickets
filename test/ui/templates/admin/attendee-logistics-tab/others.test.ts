@@ -23,7 +23,8 @@ import {
 } from "#routes/admin/attendee-logistics-tab.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { DEMO_ADDRESSES } from "#shared/demo/samples.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
+import { expectIncludesAll, expectSeeOther } from "#test-utils/assertions.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { buildAttendeeEditForm } from "#test-utils/db-helpers/attendees.ts";
@@ -80,7 +81,7 @@ describeWithEnv("the Edit tab and the Logistics pin", { db: true }, () => {
       name: "Pin Person",
     });
     const { response } = await adminFormPost(`/admin/attendees/${id}`, form);
-    expect(response.status).toBe(302);
+    expectSeeOther(response);
     const saved = (await getAttendeeOrNull(id, await getTestPrivateKey()))!;
     return { lat: saved.lat, lng: saved.lng };
   };
@@ -100,7 +101,7 @@ describeWithEnv(
   "attendee Logistics tab — failed save keeps the selectors",
   { db: true },
   () => {
-    it("a 400 re-render shows the submitted times, not the saved ones", async () => {
+    it("a refused save shows the submitted times, not the saved ones", async () => {
       const { id, listing, van } = await deliveredListingSetup(
         "Keep Van",
         "Keep Input",
@@ -123,8 +124,7 @@ describeWithEnv(
           [startTimeField()]: "10:30",
         },
       );
-      expect(response.status).toBe(400);
-      const html = await response.text();
+      const html = await expectFormError(response, "leave both empty");
       // The form re-renders with the operator's submitted choices…
       expectIncludesAll(html, ['value="10:30"', 'value="18:30"']);
       assert(!html.includes('value="08:00"'));

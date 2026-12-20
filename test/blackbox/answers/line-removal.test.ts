@@ -56,15 +56,17 @@ const updateWithoutDiscoB = async (extra: Record<string, unknown>) => {
 };
 
 /** API updates that the API refuses: the extra body fields, and the reason. */
-const API_REFUSALS: [string, Record<string, unknown>, string][] = [
+const API_REFUSALS: [string, Record<string, unknown>, number, string][] = [
   [
     "does not say to delete the answers",
     {},
+    409,
     "A line that the update removes holds answers. Send deleteRemovedAnswers: true to remove it and delete its answers.",
   ],
   [
     "says so with a value that is not true or false",
     { deleteRemovedAnswers: "yes" },
+    422,
     "deleteRemovedAnswers must be true or false",
   ],
 ];
@@ -76,7 +78,7 @@ describeWithEnv(
     it("is refused, says why, and keeps the line and its answers", async () => {
       const { sent, shop } = await removeDiscoB({});
 
-      expect(sent.status).toBe(200);
+      expect(sent.status).toBe(409);
       expect(textOf(sent.html)).toContain(REFUSED);
       expect(await attendeePage(shop)).toContain(
         "Pupil name (Disco B, item 1) Ben",
@@ -88,7 +90,7 @@ describeWithEnv(
         delete_removed_answers: "1",
       });
 
-      expect(sent.status).toBe(302);
+      expect(sent.status).toBe(303);
       const html = await checkAdminPage(shop.owner)(
         `/admin/attendees/${id}`,
         3,
@@ -114,11 +116,14 @@ describeWithEnv(
       );
     });
 
-    for (const [name, extra, reason] of API_REFUSALS) {
+    for (const [name, extra, status, reason] of API_REFUSALS) {
       it(`an API update that removes it and ${name} is refused`, async () => {
         const { answer, shop } = await updateWithoutDiscoB(extra);
 
-        expect([answer.status, answer.body]).toEqual([400, { error: reason }]);
+        expect([answer.status, answer.body]).toEqual([
+          status,
+          { error: reason },
+        ]);
         expect(await attendeePage(shop)).toContain(
           "Pupil name (Disco B, item 1) Ben",
         );

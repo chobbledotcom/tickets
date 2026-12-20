@@ -33,18 +33,17 @@ Feature: The owner connects the site to an email provider
       And the activity log says the email settings were updated
 
   @rule:email.changing-the-provider-keeps-the-key-already-given
-  Rule: Leaving the key box empty keeps the key already given
-    A saved key is never shown back to the owner. The site cannot ask for it
-    again, because the owner cannot see what to type. An empty key box means
-    "leave it as it is", not "forget it".
+  Rule: A key stays with its provider
+    A blank or masked key keeps the key for the same provider.
+    The owner must give a new key to change the provider.
 
     @case:email.switching-provider-without-retyping-the-key
     Scenario: The owner changes provider and leaves the key box empty
       Given the site sends through "resend" from "from@example.com"
       Then the from-address box still shows "from@example.com"
       When the owner changes the provider to "postmark", filling nothing else in
-      Then the owner is told the email settings were updated
-      And the site is set to send through "postmark" from "from@example.com"
+      Then the owner is asked for a key for the new provider
+      And the site is set to send through "resend" from "from@example.com"
       And the key the owner gave earlier is still the one on file
 
   @rule:email.choosing-no-provider-disconnects-and-forgets

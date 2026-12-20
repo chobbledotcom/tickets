@@ -217,7 +217,7 @@ describeWithEnv(
             csrfToken: signedToken,
           }),
         );
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
       });
     });
   },

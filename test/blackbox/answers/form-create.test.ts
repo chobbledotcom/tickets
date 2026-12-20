@@ -25,7 +25,7 @@ describeWithEnv("answers of a form-created attendee", { db: true }, () => {
       name: "Form Buyer",
       [`qty${index}`]: "1",
     });
-    expect(created.status).toBe(302);
+    expect(created.status).toBe(303);
     const [id = 0] = await attendeeIds(api, discoA);
     const attendee = `/admin/attendees/${id}`;
 
@@ -35,7 +35,7 @@ describeWithEnv("answers of a form-created attendee", { db: true }, () => {
       attendee,
     );
 
-    expect(edited.status).toBe(302);
+    expect(edited.status).toBe(303);
     expect(textOf((await owner.get(attendee)).html)).toContain(
       "Listing note (Disco A) Ava Changed. At order: no answer.",
     );

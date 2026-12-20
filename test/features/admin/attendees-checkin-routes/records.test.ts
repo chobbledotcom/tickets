@@ -7,7 +7,10 @@ import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { activityMessages } from "#test-utils/activity-log.ts";
-import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFormError,
+  expectRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import {
   adminCheckinPost,
   emptyBookingLine,
@@ -65,11 +68,7 @@ describeWithEnv("what a check-in writes down", { db: true }, () => {
       checkIn: "sideways",
     });
 
-    expectRedirectWithFlash(
-      `/admin/listing/${listing.id}/attendees`,
-      "Invalid check-in direction",
-      false,
-    )(response);
+    await expectFormError(response, "Invalid check-in direction");
     const refused = await activityMessages();
     expect(refused.filter((message) => message.includes("checked"))).toEqual(
       [],
@@ -87,11 +86,7 @@ describeWithEnv("what a check-in writes down", { db: true }, () => {
       checkIn: "true",
     });
 
-    expectRedirectWithFlash(
-      `/admin/listing/${listing.id}/attendees`,
-      "No tickets moved",
-      false,
-    )(response);
+    await expectFormError(response, "No tickets moved", 409);
     const history = await activityMessages();
     expect(history.filter((message) => message.includes("checked"))).toEqual([
       "Customer checked in 1 ticket for 'Quiet Door'",
@@ -139,28 +134,25 @@ describeWithEnv("a roster row with no places on it", { db: true }, () => {
 
     const { response } = await adminCheckinPost(listing.id, attendee.id);
 
-    expectRedirectWithFlash(
-      `/admin/listing/${listing.id}`,
-      "Cannot check in a no-quantity line",
-      false,
-    )(response);
+    await expectFormError(response, "Cannot check in a no-quantity line", 409);
   });
 
-  it("refuses back to the page the form came from", async () => {
+  it("renders the listing, not the submitted return address", async () => {
     const { attendee, listing } = await setupListingAndAttendee({
       name: "Gave It Up Too",
     });
     await emptyBookingLine(listing.id, attendee.id);
 
     const { response } = await adminCheckinPost(listing.id, attendee.id, {
-      returnUrl: `/admin/listing/${listing.id}/scanner`,
+      returnUrl: "/admin/privacy",
     });
 
-    expectRedirectWithFlash(
-      `/admin/listing/${listing.id}/scanner`,
+    const html = await expectFormError(
+      response,
       "Cannot check in a no-quantity line",
-      false,
-    )(response);
+      409,
+    );
+    assertStringIncludes(html, `/admin/listing/${listing.id}/attendees`);
   });
 
   it("is left alone by the refusal", async () => {

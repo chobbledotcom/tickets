@@ -24,7 +24,7 @@ describePackageBooking(() => {
         children: [{ parent: a.slug, quantity: 1, slug: child.slug }],
         quantity: 1,
       });
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
       // A concealed package's refusals are one generic message, so a probe
       // cannot distinguish a real member from a guess; named packages keep
       // their specific diagnostics.
@@ -59,14 +59,14 @@ describePackageBooking(() => {
       children: [{ parent: "not-a-member", quantity: 1, slug: child.slug }],
       quantity: 1,
     });
-    expect(unknown.response.status).toBe(400);
+    expect(unknown.response.status).toBe(422);
     assertStringIncludes(unknown.body.error ?? "", "not a member");
 
     const malformed = await apiBookPackage(group.slug, {
       children: [{ quantity: 1, slug: child.slug }],
       quantity: 1,
     });
-    expect(malformed.response.status).toBe(400);
+    expect(malformed.response.status).toBe(422);
     assertStringIncludes(malformed.body.error ?? "", "parent");
 
     // A garbage customPrice is a schema parse failure — never NaN stored as a
@@ -77,7 +77,7 @@ describePackageBooking(() => {
       ],
       quantity: 1,
     });
-    expect(badPrice.response.status).toBe(400);
+    expect(badPrice.response.status).toBe(422);
 
     // A member that gates no children accepts no child selections either.
     const { b } = await fixedPackage("Childless Kit", "childless-kit");
@@ -85,7 +85,7 @@ describePackageBooking(() => {
       children: [{ parent: b.slug, quantity: 1, slug: child.slug }],
       quantity: 1,
     });
-    expect(childless.response.status).toBe(400);
+    expect(childless.response.status).toBe(422);
     assertStringIncludes(childless.body.error ?? "", "not a child");
   });
 });

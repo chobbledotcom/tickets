@@ -10,7 +10,7 @@ import { deleteListing } from "#db/listings/delete.ts";
 import { sql, sqlLiteral } from "#db/sql.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { expectIncludesAll, expectSeeOther } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createServicingHold,
@@ -36,10 +36,7 @@ describeWithEnv("servicing §22 - cost history and pages", { db: true }, () => {
       memo: "Boiler part",
       targetListingId: String(listing.id),
     });
-    assertStringIncludes(
-      response.headers.get("location") ?? "",
-      `/admin/servicing/${id}`,
-    );
+    expectSeeOther(response, `/admin/servicing/${id}`);
     expect(await listingCostOf(listing.id)).toBe(9000);
   });
 

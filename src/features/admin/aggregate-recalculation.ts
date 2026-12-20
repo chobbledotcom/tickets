@@ -88,7 +88,7 @@ export const createRecalculatePageRenderer =
   ): Promise<Response> =>
     htmlResponse(
       page(entity, await snapshot(entity), session, error, success),
-      error ? 400 : 200,
+      error ? 422 : 200,
     );
 
 /** The GET + POST handlers one aggregate-recalculation route record exposes. */

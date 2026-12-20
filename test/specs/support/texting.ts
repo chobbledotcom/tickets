@@ -8,13 +8,17 @@ import { assert } from "@std/assert";
 import { countRows } from "#db/client.ts";
 import { getContactRecord, hashPhone } from "#db/contact-preferences.ts";
 import { settings } from "#db/settings.ts";
+import { editAttendeeForm } from "#test/specs/support/attendee-pages.ts";
 import { somebodyBooksThroughTheSite } from "#test/specs/support/booking-setup.ts";
 import {
   adminPageHtmlAt,
   organiserReads,
+  scenarioBrowser,
   writesOneMessage,
 } from "#test/specs/support/browser.ts";
 import { copyFrom } from "#test/specs/support/copy.ts";
+import { expectPostRedirect } from "#test/specs/support/flash.ts";
+import { fillSelectedAndSend } from "#test/specs/support/form-controls.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
@@ -121,6 +125,25 @@ export const throughTheGateway = async <T>(
   const answer = world.gatewayReply ?? (() => new Response('{"id":"msg-9"}'));
   using _gateway = stubFetch(answer());
   return await send();
+};
+
+export const sendOpenDraft = async (
+  world: TicketsWorld,
+  message: string,
+  removePhoneFor?: string,
+): Promise<void> => {
+  const browser = scenarioBrowser(world);
+  const draft = browser.selectForm(await textingCopy("sms.contact.send"));
+  if (removePhoneFor !== undefined) {
+    const { attendeeId } = bookingOf(world, removePhoneFor);
+    await editAttendeeForm(world, attendeeId, () => ({
+      values: { phone: "" },
+    }));
+    expectPostRedirect(browser, `/admin/attendees/${attendeeId}`);
+  }
+  await throughTheGateway(world, () =>
+    fillSelectedAndSend(browser, draft, { message }),
+  );
 };
 
 const writesAText = writesOneMessage(textsPathFor, () =>

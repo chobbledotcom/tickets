@@ -10,7 +10,10 @@ import {
 } from "#shared/csrf.ts";
 import { type Flash, getFlash, setFlashFormId } from "#shared/flash-context.ts";
 import { FormParams } from "#shared/form-data.ts";
-import { setSavedFormData } from "#shared/forms/saved-data.ts";
+import {
+  clearSavedFormData,
+  setSavedFormData,
+} from "#shared/forms/saved-data.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 
 export { FormParams } from "#shared/form-data.ts";
@@ -72,15 +75,12 @@ export const requireCsrfForm = async (
 ): Promise<CsrfFormResult> => {
   const { form, formCsrf } = await parseFormWithCsrf(request);
 
-  // Always save form data so validation errors can restore user input.
-  // This clears any stale data from a prior request and makes the current
-  // submission available to renderFields/getSavedValue during re-rendering.
-  setSavedFormData(form);
-
   if (formCsrf && (await verifySignedCsrfToken(formCsrf))) {
+    setSavedFormData(form);
     return { form, ok: true };
   }
 
+  clearSavedFormData();
   await signCsrfToken();
   return { ok: false, response: await onInvalid() };
 };

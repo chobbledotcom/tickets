@@ -25,17 +25,22 @@ import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { getSmsMessageForm, getSmsTargetForm } from "#shared/forms/sms.ts";
-import { bestEffort } from "#shared/logger.ts";
+import { ErrorCode, tryOrLogError } from "#shared/logger.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {
   buildMessagePayload,
   getSmsGatewayConfig,
+  type SmsGatewayFailure,
   sendEncryptedMessage,
 } from "#shared/sms/gateway.ts";
 import { computePhoneIndex } from "#shared/sms/phone-index.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import { type SmsHistoryItem, smsPage } from "#templates/admin/sms.tsx";
-import { withAttendee } from "./attendees-route-helpers.ts";
+import type { AdminSession } from "#types";
+import {
+  type AttendeeWithListing,
+  withAttendee,
+} from "./attendees-route-helpers.ts";
 
 /** SMS-related activity-log entries all start with this. */
 const SMS_LOG_PREFIX = "SMS";
@@ -80,8 +85,88 @@ const handleSmsGet = (request: Request): Promise<Response> =>
     );
   });
 
+const gatewayErrors = {
+  refused: { message: () => t("sms.error.refused"), status: 502 },
+  timeout: { message: () => t("sms.error.timeout"), status: 504 },
+  unknown: { message: () => t("sms.error.unknown"), status: 502 },
+} satisfies Record<
+  SmsGatewayFailure,
+  { message: () => string; status: number }
+>;
+
+const recordSmsActivity = (
+  listingId: number,
+  attendeeId: number,
+  detail: string,
+) =>
+  tryOrLogError(
+    ErrorCode.DB_QUERY,
+    () => "SMS activity log write failed",
+    () => logActivity(detail, listingId, attendeeId),
+  );
+
+/** Each record can still help the operator if another write fails. */
+const recordAcceptance = async (
+  { attendee, listing }: AttendeeWithListing,
+  message: string,
+  providerId: string,
+): Promise<boolean> => {
+  const mapping = await tryOrLogError(
+    ErrorCode.DB_QUERY,
+    () => "SMS gateway ID write failed",
+    () =>
+      recordSmsMessage({
+        attendeeId: attendee.id,
+        listingId: listing.id,
+        providerId,
+      }),
+  );
+  const activity = await recordSmsActivity(
+    listing.id,
+    attendee.id,
+    `${SMS_LOG_PREFIX} queued for ${attendee.name}: ${message}`,
+  );
+  const contact = await tryOrLogError(
+    ErrorCode.DB_QUERY,
+    () => "SMS contact history write failed",
+    async () =>
+      recordContacts(
+        [await hashPhone(attendee.phone)],
+        message,
+        await requireRequestPrivateKey(),
+      ),
+  );
+  return mapping !== null && activity !== null && contact !== null;
+};
+
+const gatewayRefusal = async (
+  session: AdminSession,
+  target: AttendeeWithListing,
+  reason: SmsGatewayFailure,
+  form: FormParams,
+): Promise<Response> => {
+  const failure = gatewayErrors[reason];
+  const error = failure.message();
+  await recordSmsActivity(
+    target.listing.id,
+    target.attendee.id,
+    `${SMS_LOG_PREFIX}: ${error}`,
+  );
+  return htmlResponse(
+    smsPage(session, {
+      error,
+      target,
+      ...(reason === "refused"
+        ? { draft: { message: form.getRaw("message") } }
+        : {}),
+    }),
+    failure.status,
+  );
+};
+
 /** POST /admin/sms — send the composed text to the targeted attendee. */
 const sendSms = (
+  session: AdminSession,
   listingId: number,
   attendeeId: number,
   form: FormParams,
@@ -94,12 +179,22 @@ const sendSms = (
   )(async (data) => {
     const config = getSmsGatewayConfig();
     if (!config) {
-      return redirect(backUrl, t("sms.error.gateway_not_configured"), false);
+      return errorRedirect(
+        backUrl,
+        t("sms.error.gateway_not_configured"),
+        undefined,
+        503,
+      );
     }
 
     const phone = data.attendee.phone.trim();
     if (!phone) {
-      return redirect(backUrl, t("sms.error.no_phone_number"), false);
+      return errorRedirect(
+        backUrl,
+        t("sms.error.no_phone_number"),
+        undefined,
+        409,
+      );
     }
 
     const parsed = getSmsMessageForm().validate(form);
@@ -119,37 +214,15 @@ const sendSms = (
       config.passphrase,
     );
 
-    try {
-      const { providerId } = await sendEncryptedMessage(config, payload);
-      await recordSmsMessage({ attendeeId, listingId, providerId });
-      // Count the text against this phone contact so the contact record
-      // reflects SMS outreach, not just bulk email. Best-effort:
-      // the message is already sent, so a contact-history write failure must
-      // not report the send as failed. A failure prompt sends the operator to
-      // retry, and the retry delivers a duplicate text.
-      await bestEffort("SMS contact-history update", async () =>
-        recordContacts(
-          [await hashPhone(phone)],
-          message,
-          await requireRequestPrivateKey(),
-        ),
-      );
-      await logActivity(
-        `${SMS_LOG_PREFIX} queued for ${data.attendee.name}: ${message}`,
-        listingId,
-        attendeeId,
-      );
-      return redirect(backUrl, t("sms.success.queued"), true);
-    } catch (e) {
-      await logActivity(
-        `${SMS_LOG_PREFIX} to ${data.attendee.name} could not be queued: ${String(
-          e,
-        )}`,
-        listingId,
-        attendeeId,
-      );
-      return redirect(backUrl, t("sms.error.queue_failed"), false);
-    }
+    const sent = await sendEncryptedMessage(config, payload);
+    if (!sent.ok) return gatewayRefusal(session, data, sent.error, form);
+
+    const recorded = await recordAcceptance(data, message, sent.value.id);
+    if (recorded) return redirect(backUrl, t("sms.success.queued"), true);
+    return htmlResponse(
+      smsPage(session, { error: t("sms.error.record_failed"), target: data }),
+      500,
+    );
   });
 };
 
@@ -158,8 +231,8 @@ const handleSmsPost = createAuthedFormRoute({
   auth: formPolicyAt("/admin/sms"),
   errorRedirect: "/admin/sms",
   form: getSmsTargetForm,
-  onValid: ({ form, values: { attendee, listing } }) =>
-    sendSms(listing, attendee, form),
+  onValid: ({ form, session, values: { attendee, listing } }) =>
+    sendSms(session, listing, attendee, form),
 });
 
 export const adminHandlers = defineAdminRoutes({

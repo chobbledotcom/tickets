@@ -7,6 +7,7 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { t } from "#i18n";
 import { ORGANISER } from "#test/specs/support/browser.ts";
+import { expectDeleteMismatch } from "#test/specs/support/flash.ts";
 import {
   ownerTakesDown,
   rowAddressFor,
@@ -20,12 +21,6 @@ import {
   whatTheyWereTold,
 } from "#test/specs/support/world.ts";
 import { Then, When } from "#test-utils/cucumber.ts";
-
-/** The refusal when the typed username is not the person's. The full wording is
- * built where every confirmed removal builds it,
- * src/features/admin/confirmation.ts; the words before the explanation are
- * what this step reads. */
-const DOES_NOT_MATCH = "Username does not match";
 
 When(
   "the owner tries to remove {word}, typing {word} to confirm",
@@ -53,7 +48,7 @@ Then(
   "the owner is told the username does not match",
   function (this: TicketsWorld): void {
     const told = whatTheyWereTold(this, ORGANISER);
-    assertStringIncludes(told, DOES_NOT_MATCH);
+    expectDeleteMismatch(this, "Username");
     assert(!told.includes(t("success.user_deleted")));
   },
 );

@@ -13,6 +13,7 @@ import {
   loggedInWithFeatures,
   openApi,
 } from "#test/blackbox/seed.ts";
+import { refusedPage } from "#test/blackbox/settings.ts";
 import { imageUploadBody } from "#test-utils/admin-images.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -49,7 +50,7 @@ describeWithEnv(
             await api.statusOf("DELETE", `/api/admin/images/${id}`, {
               confirm_identifier: "Banner",
             }),
-          ).toBe(500);
+          ).toBe(502);
         }),
       );
 
@@ -86,10 +87,10 @@ describeWithEnv(
         );
       }
 
-      // Edit page redirects to the delete retry page while delete_pending is set.
-      const editRedirect = await app.get(`/admin/images/${id}/edit`);
-      expect(editRedirect.status).toBe(302);
-      expect(editRedirect.location).toContain(`/admin/images/${id}/delete`);
+      const edit = await app.get(`/admin/images/${id}/edit`);
+      const retry = refusedPage(edit, 409);
+      expect(retry.html).toContain(t("images.delete.pending"));
+      expect(retry.html).toContain(`action="/admin/images/${id}/delete"`);
 
       // Concurrent delete finishing after the DB row already left answers 404.
       await withBunnyStorageStub(

@@ -12,7 +12,7 @@ import { settings } from "#db/settings.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { quoteTicketHtml, submitTicketForm } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -77,7 +77,7 @@ const expectReturningBuyerRejectedForEmail = async (
     phone: "07700 900000",
   });
 
-  expectFlash(response, expect.stringContaining("Email is required"), false);
+  await expectFormError(response, "Email is required");
 };
 
 describeWithEnv("ticket submit paths", { db: true, triggers: true }, () => {
@@ -94,11 +94,7 @@ describeWithEnv("ticket submit paths", { db: true, triggers: true }, () => {
         name: "John Doe",
       });
 
-      expectFlash(
-        response,
-        expect.stringContaining("Email is required"),
-        false,
-      );
+      await expectFormError(response, "Email is required");
     });
 
     it("requires email for a one-penny paid booking", async () => {
@@ -113,11 +109,7 @@ describeWithEnv("ticket submit paths", { db: true, triggers: true }, () => {
         name: "John Doe",
       });
 
-      expectFlash(
-        response,
-        expect.stringContaining("Email is required"),
-        false,
-      );
+      await expectFormError(response, "Email is required");
     });
 
     it("keeps requiring email for a one-penny order a discount would make free", async () => {
@@ -143,7 +135,7 @@ describeWithEnv("ticket submit paths", { db: true, triggers: true }, () => {
         name: "John Doe",
       });
 
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       expect(response.headers.get("location")).toBe(
         "https://example.com/thanks",
       );
@@ -166,11 +158,7 @@ describeWithEnv("ticket submit paths", { db: true, triggers: true }, () => {
         name: "John Doe",
       });
 
-      expectFlash(
-        response,
-        expect.stringContaining("registration closed"),
-        false,
-      );
+      await expectFormError(response, "registration closed", 409);
       expect((await getAttendeesRaw(listing.id)).length).toBe(0);
     });
 
@@ -208,7 +196,7 @@ describeWithEnv("ticket submit paths", { db: true, triggers: true }, () => {
       // the 50% deposit status cannot take a deposit with no provider
       // configured. The ticket attachment prices the booking by what the
       // buyer was charged, so it carries no paid price either.
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       const [attendee] = await getAttendeesRaw(listing.id);
       expect(
         (await getAttendeeBalanceState(attendee!.id))?.remainingBalance,
@@ -238,7 +226,7 @@ describeWithEnv("ticket submit paths", { db: true, triggers: true }, () => {
         [`question${freeText}`]: "Arriving late",
       });
 
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       const body = fetch.getFetchJsonBody();
       expectIncludesAll(body.text, [
         "Choose one: Chosen",
@@ -262,7 +250,7 @@ describeWithEnv("ticket submit paths", { db: true, triggers: true }, () => {
         name: "Web Booker",
       });
 
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       const body = fetch.getFetchJsonBody() as { source: string };
       expect(body.source).toBe("public");
     });
