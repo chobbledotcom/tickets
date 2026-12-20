@@ -1,11 +1,16 @@
 import { parseArgs } from "@std/cli/parse-args";
+import * as v from "valibot";
 import {
   etsyCollection,
   facebookCollection,
   googleCollection,
 } from "#scripts/importers/reviews/urls.ts";
+import { NonNegativeIntSchema } from "#shared/validation/number.ts";
+import { parseOrThrow } from "#shared/validation/parse.ts";
 
-export type Provider = "etsy" | "facebook" | "google";
+const ProviderSchema = v.picklist(["etsy", "facebook", "google"]);
+
+export type Provider = v.InferOutput<typeof ProviderSchema>;
 
 /** The name of the external source each provider owns. */
 export const reviewSourceNames: Readonly<Record<Provider, string>> = {
@@ -82,27 +87,26 @@ const providers: Readonly<Record<Provider, ProviderSpec>> = {
   ),
 };
 
-const reviewCount = (raw: string, limits: ReviewLimits): number => {
-  const count = Number(raw);
-  if (
-    !/^\d+$/.test(raw) ||
-    !Number.isSafeInteger(count) ||
-    count < limits.min ||
-    count > limits.max
-  ) {
-    throw new ReviewUsageError(
-      `--max-reviews needs a whole number from ${limits.min} to ${limits.max}.`,
-    );
-  }
-  return count;
-};
+const reviewCount = (raw: string, limits: ReviewLimits): number =>
+  parseOrThrow(
+    v.pipe(
+      NonNegativeIntSchema,
+      v.minValue(limits.min),
+      v.maxValue(limits.max),
+    ),
+    raw,
+    () =>
+      new ReviewUsageError(
+        `--max-reviews needs a whole number from ${limits.min} to ${limits.max}.`,
+      ),
+  );
 
-const providerOf = (value: string | undefined): Provider => {
-  if (value !== "etsy" && value !== "facebook" && value !== "google") {
-    throw new ReviewUsageError("Choose etsy, facebook, or google.");
-  }
-  return value;
-};
+const providerOf = (value: string | undefined): Provider =>
+  parseOrThrow(
+    ProviderSchema,
+    value,
+    () => new ReviewUsageError("Choose etsy, facebook, or google."),
+  );
 
 export const parseReviewOptions = (args: readonly string[]): ReviewOptions => {
   const [rawProvider, ...rest] = args;
