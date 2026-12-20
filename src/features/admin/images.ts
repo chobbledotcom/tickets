@@ -112,27 +112,27 @@ const editContent = async (
 };
 
 const handleImageEditGet: TypedRouteHandler<"GET /admin/images/:id/edit"> =
-  imageHandlers.get(async (image, session, request) => {
-    if (image.deletePending)
-      return adminRedirect(
-        "imageDelete",
-        { id: image.id },
-        t("images.delete.pending"),
-        false,
-      );
-    // The modal shows the form alone. Its save answers the library page, so
-    // the modal takes no flash of its own.
-    const modal = getSearchParam(request, MODAL_VIEW) !== "";
-    if (!modal) applyFlash(request);
-    return withStorageEnabled(async () => {
+  imageHandlers.get((image, session, request) =>
+    withStorageEnabled(async () => {
+      if (image.deletePending)
+        return adminRedirect(
+          "imageDelete",
+          { id: image.id },
+          t("images.delete.pending"),
+          false,
+        );
+      // The modal shows the form alone. Its save answers the library page, so
+      // the modal takes no flash of its own.
+      const modal = getSearchParam(request, MODAL_VIEW) !== "";
+      if (!modal) applyFlash(request);
       const content = await editContent(image, session.adminLevel);
       return htmlResponse(
         modal
           ? String(imageEditBody(content))
           : adminImageEditPage({ ...content, session }),
       );
-    });
-  });
+    }),
+  );
 
 const handleImageEditPost: TypedRouteHandler<"POST /admin/images/:id/edit"> =
   imageHandlers.post(async (image, form, session) => {
@@ -168,12 +168,12 @@ const imageRefusalRedirect = (
 ): Response => adminRedirect(destination, { id }, message, false);
 
 const handleImageDeleteGet: TypedRouteHandler<"GET /admin/images/:id/delete"> =
-  imageHandlers.get((image, session, request) => {
-    applyFlash(request);
-    return withStorageEnabled(() =>
-      htmlResponse(adminImageDeletePage(image, session)),
-    );
-  });
+  imageHandlers.get((image, session, request) =>
+    withStorageEnabled(() => {
+      applyFlash(request);
+      return htmlResponse(adminImageDeletePage(image, session));
+    }),
+  );
 
 const confirmDelete = (form: FormParams, image: Image): string | null =>
   form.getString("confirmIdentifier") === image.name
