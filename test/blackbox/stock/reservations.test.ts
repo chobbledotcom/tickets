@@ -1,0 +1,314 @@
+import { expect } from "@std/expect";
+import { it } from "@std/testing/bdd";
+import { FakeTime } from "@std/testing/time";
+import { requireValue } from "#shared/required-value.ts";
+import { addDailyRig } from "#test/blackbox/bookings/edit-lines.ts";
+import {
+  type App,
+  createApp,
+  type Fields,
+  inProcess,
+} from "#test/blackbox/driver.ts";
+import { expectAbsentAll, tableRows } from "#test/blackbox/record-pages.ts";
+import { addBooking, addListing } from "#test/blackbox/seed.ts";
+import {
+  followTo,
+  formToken,
+  loggedIn,
+  READ_ONLY_ENV,
+  toggleFeature,
+} from "#test/blackbox/settings.ts";
+import {
+  addBulkItem,
+  addItem,
+  attach,
+  bookTwoDates,
+  changeItem,
+  itemBody,
+  link,
+  listedItems,
+  stockRoom,
+} from "#test/blackbox/stock/items.ts";
+import { addPool, linkPoolListing } from "#test/blackbox/stock/pools.ts";
+import {
+  cancelForm,
+  cancelReservation,
+  checkLink,
+  type ReservationForm,
+  reserve,
+  reserveForm,
+  results,
+  stockBooking,
+  unitBooking,
+} from "#test/blackbox/stock/reservations.ts";
+import { describeWithEnv } from "#test-utils/db.ts";
+import { withEnv } from "#test-utils/env.ts";
+import { createTestScannerSession } from "#test-utils/role-sessions.ts";
+import {
+  createTestAgentSession,
+  createTestEditorSession,
+  createTestManagerSession,
+} from "#test-utils/session.ts";
+import { pageText } from "#test-utils/test-browser/parsing.ts";
+
+const reserved = ["Tent one", "TENT-01", "B1", "Reserved", "1", "0", "0"];
+const free = ["Tent one", "TENT-01", "B1", "Available", "1", "0", "1"];
+const assigned = ["Tent one", "TENT-01", "Cancel reservation"];
+const needed = ["Tent one", "TENT-01", "1"];
+
+const send = (
+  app: App,
+  { path, fields }: ReservationForm,
+  changes: Fields = {},
+) => app.postRaw(path, { ...fields, ...changes });
+
+describeWithEnv("reservations on the Stock tab", { db: true }, () => {
+  it("shows only the directly linked single item without required parts as a choice", async () => {
+    const room = await stockRoom();
+    const { api, app, listing } = room;
+    const pool = await addPool(api, "Shelters");
+    const add = (sku: string, more = {}) =>
+      addItem(api, itemBody(room, { name: sku, sku, ...more }));
+    const tent = await add("TENT");
+    const kit = await add("KIT");
+    const part = await add("PART", { item_kind: "accessory" });
+    const batch = await addBulkItem(room, { quantity: 1 });
+    await add("OTHER");
+    await add("POOL", { pool_id: pool.id });
+    await linkPoolListing(api, pool.id, listing.id);
+    await attach(api, tent, part, 1, false);
+    await attach(api, kit, part, 1);
+    for (const item of [tent, kit, batch]) await link(api, listing.id, item, 1);
+    const id = await addBooking(api, listing, { name: "Kit" });
+    const { path } = await checkLink(app, id);
+    const all = await results(app, `${path}&all=1`);
+    expect(
+      tableRows(all).map(([, sku, , , , , , action]) => [sku, action]),
+    ).toEqual([
+      ["TENT", "Reserve"],
+      ["KIT", ""],
+      ["PART", ""],
+      ["CBL-XLR", ""],
+      ["OTHER", ""],
+      ["POOL", ""],
+    ]);
+    const form = await reserveForm(app, id, tent.sku);
+    const swap = await send(app, form, { stockItemId: String(kit.id) });
+    expect(swap.status).toBe(409);
+    expect(tableRows(await results(app, `${path}&sku=KIT`))).toEqual([
+      ["KIT", "KIT", "B1", "Available", "1", "0", "1"],
+    ]);
+  });
+
+  it("rejects malformed or swapped choices and a new SKU before it reserves the reviewed unit", async () => {
+    const { api, app, id, listing, unit } = await unitBooking();
+    const other = await addBooking(api, listing, { name: "Sam" });
+    const form = await reserveForm(app, id, unit.sku);
+    const next = await checkLink(app, other);
+    const refused: Fields[] = [
+      { action: "release" },
+      { action: ["reserve", "reserve"] },
+      { bookingId: "0" },
+      { stockItemId: "1.5" },
+      { reserveKey: "" },
+      { reserveKey: "a".repeat(257) },
+      { reserveKey: null },
+      { revision: "1" },
+      { status: "reserved" },
+    ];
+    for (const fields of refused) {
+      expect((await send(app, form, fields)).status).toBe(400);
+    }
+    expect((await send(app, form, { csrfToken: null })).status).toBe(403);
+    for (const reserveKey of ["a", "a".repeat(256)]) {
+      expect((await send(app, form, { reserveKey })).status).toBe(409);
+    }
+    expect((await send(app, { ...form, path: next.base })).status).toBe(409);
+    expect(
+      (
+        await send(
+          app,
+          { ...form, path: next.base },
+          { bookingId: next.booking },
+        )
+      ).status,
+    ).toBe(409);
+    expect(await listedItems(api)).toEqual([unit]);
+    const changed = await changeItem(api, unit.id, {
+      revision: unit.revision,
+      sku: "REPLACED",
+    });
+    expect(changed.status).toBe(200);
+    const stale = await send(app, form);
+    expect(stale.status).toBe(409);
+    expect(pageText(stale)).toContain("Check availability again.");
+    expect(tableRows(stale)).toContainEqual(["Tent one", "REPLACED", "1"]);
+    await reserve(app, id, "REPLACED");
+  });
+
+  it("lets a manager reserve, lets the owner cancel and refuses both old forms even after a new reservation", async () => {
+    const { api, app, id, listing, unit } = await unitBooking();
+    const manager = createApp(inProcess, await createTestManagerSession());
+    const other = await addBooking(api, listing, { name: "Sam" });
+    const { base, booking, path } = await checkLink(app, other);
+    const first = await reserveForm(manager, id, unit.sku);
+    const saved = await followTo(
+      manager,
+      await send(manager, first),
+      first.path,
+      "Stock reserved.",
+    );
+    expect(tableRows(saved)).toContainEqual(assigned);
+    const unavailable = await results(app, path);
+    expect(tableRows(unavailable)).toEqual([reserved]);
+    expectAbsentAll(unavailable.outerHTML, ["Ali Khan", "reserveKey"]);
+    const cancel = await cancelForm(app, id, unit.sku);
+    for (const change of [
+      { reservationId: "0" },
+      { revision: "-1" },
+      { stockItemId: "1" },
+    ]) {
+      expect((await send(app, cancel, change)).status).toBe(400);
+    }
+    expect((await send(app, { ...cancel, path: base })).status).toBe(409);
+    expect((await send(app, cancel, { bookingId: booking })).status).toBe(409);
+    expect((await send(app, cancel, { revision: "999" })).status).toBe(409);
+    const released = await followTo(
+      app,
+      await send(app, cancel),
+      cancel.path,
+      "Reservation cancelled.",
+    );
+    expect(tableRows(released)).toContainEqual(needed);
+    expect(pageText(released)).not.toContain("Cancel reservation");
+    expect((await send(manager, first)).status).toBe(409);
+    expect(tableRows(await results(app, path))).toEqual([[...free, "Reserve"]]);
+    await reserve(app, id, unit.sku);
+    expect((await send(app, cancel)).status).toBe(409);
+    expect(tableRows(await results(app, path))).toEqual([reserved]);
+    await cancelReservation(manager, id, unit.sku);
+  });
+
+  it("gives the last unit to just one booking and accepts only one cancellation", async () => {
+    const { api, app, id, listing, unit } = await unitBooking();
+    const second = await addBooking(api, listing, { name: "Ben" });
+    const contenders = [id, second];
+    const forms = await Promise.all(
+      contenders.map((who) => reserveForm(app, who, unit.sku)),
+    );
+    const replies = await Promise.all(forms.map((form) => send(app, form)));
+    const statuses = replies.map(({ status }) => status);
+    expect(statuses.toSorted()).toEqual([302, 409]);
+    const winner = requireValue(
+      contenders[statuses.indexOf(302)],
+      "No reservation",
+    );
+    const loser = requireValue(
+      contenders[statuses.indexOf(409)],
+      "No conflict",
+    );
+    expect(tableRows((await stockBooking(app, winner)).section)).toEqual([
+      needed,
+      assigned,
+    ]);
+    expect(tableRows((await stockBooking(app, loser)).section)).toEqual([
+      needed,
+    ]);
+    const cancel = await cancelForm(app, winner, unit.sku);
+    const pair = await Promise.all([send(app, cancel), send(app, cancel)]);
+    expect(pair.map(({ status }) => status).toSorted()).toEqual([302, 409]);
+    await reserve(app, loser, unit.sku);
+  });
+
+  it("keeps both commands private and blocks a saved form while Warehouse is off or the site is read-only", async () => {
+    const { api, app, id, unit } = await unitBooking();
+    const form = await reserveForm(app, id, unit.sku);
+    const { path } = await checkLink(app, id);
+    const visitors = [
+      await createTestAgentSession(),
+      await createTestEditorSession(),
+      await createTestScannerSession(),
+    ];
+    const denied = async (command: typeof form) => {
+      for (const { cookie } of visitors) {
+        const reply = await send(createApp(inProcess, cookie), command);
+        expect(reply.status).toBe(403);
+        expectAbsentAll(reply.html, [unit.sku, "Ali Khan"]);
+      }
+      using _readOnly = withEnv(READ_ONLY_ENV);
+      const reply = await send(app, command);
+      expect(reply.location).toBe("/read-only");
+      const html = (await app.get(path)).html;
+      expectAbsentAll(html, ['name="reserveKey"', "Cancel reservation"]);
+      return html;
+    };
+    await denied(form);
+    expect(await listedItems(api)).toEqual([unit]);
+    await reserve(app, id, unit.sku);
+    const cancel = await cancelForm(app, id, unit.sku);
+    expect(await denied(cancel)).toContain("Reserved for this booking");
+    await cancelReservation(app, id, unit.sku);
+    const fresh = await reserveForm(app, id, unit.sku);
+    await toggleFeature(app, await formToken(app), "warehouse", false);
+    expect((await send(app, fresh)).status).toBe(404);
+  });
+
+  it("keeps a past reservation on its own booking but releases its dates", async () => {
+    using clock = new FakeTime("2027-01-01T23:59:59.999Z");
+    const room = await stockRoom();
+    const { api, app, listing } = room;
+    const daily = await addDailyRig(api, "Lights");
+    const unit = await addItem(api, itemBody(room));
+    for (const event of [daily, listing]) await link(api, event.id, unit, 1);
+    const id = await bookTwoDates(api, daily.id);
+    const today = "2 Jan 27";
+    const tomorrow = "4 Jan 27";
+    const open = await addBooking(api, listing, { name: "Open" });
+    const { path } = await checkLink(app, open);
+    clock.tick(48 * 3_600_000);
+    const staff = await loggedIn();
+    await reserve(staff, id, unit.sku, today);
+    expect(tableRows(await results(staff, path))).toEqual([reserved]);
+    const next = await checkLink(staff, id, tomorrow);
+    expect(tableRows(await results(staff, next.path))).toEqual([
+      [...free, "Reserve"],
+    ]);
+    clock.tick(1);
+    const owner = await loggedIn();
+    const past = await stockBooking(owner, id, today);
+    expect(pageText(past.section)).not.toContain("Check availability");
+    expect(tableRows(past.section)).toContainEqual(assigned);
+    expect(tableRows(await results(owner, path))).toEqual([
+      [...free, "Reserve"],
+    ]);
+    await reserve(owner, id, unit.sku, tomorrow);
+    await cancelReservation(owner, id, unit.sku, today);
+    expect(tableRows(await results(owner, path))).toEqual([reserved]);
+  });
+
+  it("distinguishes free today from free for all dates on a booking with no date", async () => {
+    using _clock = new FakeTime("2027-01-01T12:00:00Z");
+    const room = await stockRoom();
+    const { app, api, listing } = room;
+    const show = await addListing(api, {
+      date: "2027-01-05T14:00:00Z",
+      max_attendees: 5,
+      name: "Future show",
+    });
+    const unit = await addItem(api, itemBody(room));
+    for (const event of [show, listing]) await link(api, event.id, unit, 1);
+    const open = await addBooking(api, listing, { name: "No date" });
+    const dated = await addBooking(api, show, { name: "Show" });
+    const form = await reserveForm(app, open, unit.sku);
+    await reserve(app, dated, unit.sku);
+    const { path } = await checkLink(app, open);
+    const today = await results(app, path);
+    expect(tableRows(today)).toEqual([free]);
+    expect(pageText(today)).toContain("The item must be free for all dates.");
+    expect((await send(app, form)).status).toBe(409);
+    await cancelReservation(app, dated, unit.sku);
+    await reserve(app, open, unit.sku);
+    const future = await checkLink(app, dated);
+    expect(tableRows(await results(app, future.path))).toEqual([reserved]);
+  });
+});

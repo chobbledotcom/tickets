@@ -39,6 +39,11 @@ import {
 } from "#test/blackbox/stock/items.ts";
 import { addLocation, inTurn } from "#test/blackbox/stock/locations.ts";
 import { addPool, linkPoolListing } from "#test/blackbox/stock/pools.ts";
+import {
+  checkLink,
+  RESULTS,
+  results,
+} from "#test/blackbox/stock/reservations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";
@@ -49,42 +54,11 @@ import {
 } from "#test-utils/session.ts";
 import { testWithSetting } from "#test-utils/settings.ts";
 import { pageRoot } from "#test-utils/test-browser/page.ts";
-import {
-  findLinkByText,
-  pageRegion,
-  pageText,
-} from "#test-utils/test-browser/parsing.ts";
+import { findLinkByText, pageText } from "#test-utils/test-browser/parsing.ts";
 import {
   selectedEntries,
   selectForm,
 } from "#test-utils/test-browser/pressing.ts";
-
-const RESULTS = "[data-stock-availability]";
-
-const checkLink = async (app: App, attendee: number, label = "") => {
-  const base = `/admin/attendees/${attendee}/stock`;
-  const root = pageRoot(await app.get(base));
-  expect(root.querySelector(RESULTS)).toBeNull();
-  const sections = root.querySelectorAll("section[data-booking-id]");
-  const section = requireValue(
-    [...sections].find((part) => pageText(part).includes(label)),
-    `No booking for ${label}`,
-  );
-  const booking = requireValue(section.getAttribute("data-booking-id"), label);
-  const path = `${base}?booking=${booking}`;
-  expect(findLinkByText(section, "Check availability")?.href).toBe(path);
-  return { base, booking, path };
-};
-
-const results = async (app: App, path: string) => {
-  const page = await app.get(path);
-  expect(page.status).toBe(200);
-  const root = pageRoot(page);
-  expect(root.querySelectorAll(RESULTS)).toHaveLength(1);
-  const booking = new URL(path, "http://localhost").searchParams.get("booking");
-  const selector = `section[data-booking-id="${booking}"] ${RESULTS}`;
-  return pageRegion(root, selector, "availability for the selected booking");
-};
 
 const invalid = async (app: App, path: string) => {
   const page = await app.get(path);
@@ -279,7 +253,7 @@ describeWithEnv("stock availability for a booking", { db: true }, () => {
     ]);
     await moveItem(api, tent.id, "check_in", out.revision);
     expect(tableRows(await results(app, path))).toEqual([
-      ["Tent one", "TENT-01", "B1", "Available", "1", "0", "1"],
+      ["Tent one", "TENT-01", "B1", "Available", "1", "0", "1", "Reserve"],
     ]);
   });
 

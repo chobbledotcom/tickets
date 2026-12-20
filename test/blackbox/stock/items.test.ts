@@ -129,6 +129,8 @@ describeWithEnv("stock items", { db: true }, () => {
         t("guide.q.warehouse_booking_availability"),
         "Select <strong>Check availability</strong>",
         "The check does not set stock aside.",
+        t("guide.q.warehouse_reservations"),
+        "Select <strong>Cancel reservation</strong>",
       ]);
     });
   });

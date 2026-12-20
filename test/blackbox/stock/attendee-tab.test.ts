@@ -98,6 +98,9 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
     expect(overview.html).not.toContain(`${path}/stock`);
     expect((await app.get(`${path}/stock`)).status).toBe(404);
 
+    expect((await app.postRaw(`${path}/stock`, { csrfToken })).status).toBe(
+      404,
+    );
     await toggleFeature(app, csrfToken, "warehouse", true);
     expect((await app.get(path)).html).toContain(`href="${path}/stock`);
     const { bookings } = await stockTab(app, id);
@@ -108,7 +111,7 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
       "No stock needed.",
     ]);
     expect((await app.postRaw(`${path}/stock`, { csrfToken })).status).toBe(
-      404,
+      400,
     );
   });
 

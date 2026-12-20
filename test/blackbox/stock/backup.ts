@@ -2,10 +2,11 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { hmacHashSync } from "#crypto/hashing.ts";
-import { sql } from "#db/sql.ts";
+import { sql, sqlName } from "#db/sql.ts";
 import { StockHoldRowSchema } from "#shared/stock/hold-wire.ts";
 import { unzipSync } from "#shared/zip.ts";
 import { expectJson } from "#test/blackbox/api.ts";
+import { addBooking, addListing } from "#test/blackbox/seed.ts";
 import {
   holdBody,
   placeHold,
@@ -13,6 +14,7 @@ import {
 } from "#test/blackbox/stock/holds.ts";
 import {
   addBulkItem,
+  link,
   listedItems,
   PATH,
   stockRoom,
@@ -22,6 +24,12 @@ import {
   linkPoolListing,
   POOLS_PATH,
 } from "#test/blackbox/stock/pools.ts";
+import {
+  cancelReservation,
+  reserve,
+  stockBooking,
+  unitBooking,
+} from "#test/blackbox/stock/reservations.ts";
 import { expectEncryptedAtRest } from "#test-utils/assertions.ts";
 import {
   appliedMigrationIds,
@@ -35,12 +43,128 @@ const PREVIOUS = "Add named stock holds.";
 const POOL_MIGRATION = "2026-12-21_stock_pools";
 const BEFORE_LINKS = "Add stock pools and optional membership.";
 const LINK_MIGRATION = "2026-12-22_stock_pool_listings";
+const BEFORE_RESERVATIONS =
+  "Link stock pools to listings with a quantity per booking.";
+const RESERVATIONS = "2026-12-24_booking_stock";
+
+const reservationHistory = async () => {
+  const result = await rawDbClient().execute(sql`
+    SELECT id, stock_item_id, listing_attendee_id, item_revision, revision,
+           status, first_day, last_day, created, updated_at
+    FROM stock_allocations ORDER BY id`);
+  return result.rows;
+};
 
 /** The backup suite supplies the ZIP operations. The operator uses the admin API. */
 export const stockBackupCases = (
   backup: () => Promise<Uint8Array>,
   restore: (zip: Uint8Array) => Promise<void>,
 ) => {
+  it("upgrades a booking with no reservations both in place and from a backup", async () => {
+    const { app, id, unit } = await unitBooking();
+    const triggers = await rawDbClient().execute(sql`
+      SELECT name FROM sqlite_master WHERE type = 'trigger'
+        AND sql LIKE '%stock_allocations%'`);
+    await runWriteBatch([
+      ...triggers.rows.map(
+        ({ name }) => sql`DROP TRIGGER ${sqlName(String(name))}`,
+      ),
+      sql`DROP TABLE stock_allocations`,
+    ]);
+    await simulateUpgradeFromRelease(BEFORE_RESERVATIONS, RESERVATIONS);
+    const zip = await backup();
+    const check = async () => {
+      await reserve(app, id, unit.sku);
+      expect(await appliedMigrationIds()).toContain(RESERVATIONS);
+      expect(await indexExists("idx_stock_allocations_item")).toBe(true);
+      expect(await indexExists("idx_stock_allocations_booking")).toBe(true);
+      expect(await indexExists("idx_stock_allocations_revision")).toBe(true);
+      const rows = await reservationHistory();
+      expect(rows.map((row) => row.status)).toEqual(["reserved"]);
+      await expect(
+        runWrite(sql`DELETE FROM listing_attendees WHERE attendee_id = ${id}`),
+      ).rejects.toThrow("The booking has reserved stock");
+      expect(await reservationHistory()).toEqual(rows);
+    };
+    await check();
+    await restore(zip);
+    await check();
+  });
+
+  it("keeps cancelled and reserved units with their retry keys through restore and the next upgrade", async () => {
+    const { api, app, id, unit } = await unitBooking();
+    const { booking } = await stockBooking(app, id);
+    await reserve(app, id, unit.sku);
+    await cancelReservation(app, id, unit.sku);
+    const event = await addListing(api, {
+      date: "2099-03-02T12:00:00Z",
+      max_attendees: 5,
+      name: "Picnic",
+    });
+    await link(api, event.id, unit, 1);
+    const guest = await addBooking(api, event, { name: "Private guest" });
+    const dated = await stockBooking(app, guest);
+    await reserve(app, guest, unit.sku);
+    const rows = await reservationHistory();
+    expect(rows).toMatchObject([
+      {
+        first_day: null,
+        last_day: null,
+        listing_attendee_id: Number(booking),
+        revision: 2,
+        status: "cancelled",
+        stock_item_id: unit.id,
+      },
+      {
+        first_day: "2099-03-02",
+        last_day: "2099-03-02",
+        listing_attendee_id: Number(dated.booking),
+        revision: 1,
+        status: "reserved",
+        stock_item_id: unit.id,
+      },
+    ]);
+    const zip = await backup();
+    const dump = new TextDecoder().decode(
+      unzipSync(zip)["stock_allocations.sql"],
+    );
+    expect(dump).not.toContain("Private guest");
+    expect(dump).not.toContain(unit.sku);
+    await runWrite(sql`DELETE FROM stock_allocations`);
+    await restore(zip);
+    await runUpgradeFromRelease(BEFORE_RESERVATIONS, RESERVATIONS);
+    expect(await reservationHistory()).toEqual(rows);
+    await expect(
+      runWrite(sql`UPDATE stock_allocations SET item_revision =
+        (SELECT item_revision FROM stock_allocations WHERE status = 'cancelled')
+        WHERE status = 'reserved'`),
+    ).rejects.toThrow(
+      "UNIQUE constraint failed: stock_allocations.stock_item_id, stock_allocations.item_revision",
+    );
+    await cancelReservation(app, guest, unit.sku);
+    const after = await reservationHistory();
+    expect(after.map((row) => row.status)).toEqual(["cancelled", "cancelled"]);
+  });
+
+  it("refuses partial, reversed and invalid dates and unknown reservation states", async () => {
+    const { app, id, unit } = await unitBooking();
+    await reserve(app, id, unit.sku);
+    for (const statement of [
+      sql`UPDATE stock_allocations SET first_day = '2099-01-01'`,
+      sql`UPDATE stock_allocations SET last_day = '2099-01-01'`,
+      sql`UPDATE stock_allocations SET first_day = '2099-01-02', last_day = '2099-01-01'`,
+      sql`UPDATE stock_allocations SET first_day = '2099-02-29', last_day = '2099-03-01'`,
+      sql`UPDATE stock_allocations SET first_day = '2099-02-01', last_day = '2099-02-29'`,
+      sql`UPDATE stock_allocations SET status = 'released'`,
+      sql`UPDATE stock_allocations SET item_revision = 0`,
+      sql`UPDATE stock_allocations SET revision = 0`,
+    ]) {
+      await expect(runWrite(statement)).rejects.toThrow(
+        "CHECK constraint failed",
+      );
+    }
+  });
+
   it("leaves existing items outside a pool on upgrade and on restore", async () => {
     const room = await stockRoom();
     const item = await addBulkItem(room);

@@ -290,9 +290,15 @@ export const StockItemOverviewPanel = (
     <StockHoldsPanel
       holds={overview.holds}
       item={item}
+      reservedTodayFrom={overview.reservedTodayFrom}
       today={overview.today}
     />
-    <StatusPanel held={overview.holds.length > 0} kind="item" row={item} />
+    {overview.reserved && catalogParagraph("stock.item.reservation")}
+    <StatusPanel
+      held={overview.reserved || overview.holds.length > 0}
+      kind="item"
+      row={item}
+    />
     <StockItemKitPanel {...overview} itemId={item.id} />
     <StockListingsPanel
       attachAction={adminPath("stockItemListingAttach", { id: item.id })}

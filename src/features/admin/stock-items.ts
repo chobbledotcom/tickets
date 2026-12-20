@@ -35,7 +35,6 @@ import {
 } from "#routes/response.ts";
 import { formGuardAt, pageGuardAt } from "#routes/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
-import type { FormParams } from "#shared/form-data.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import {
@@ -65,7 +64,7 @@ import {
 } from "#templates/admin/stock/items.tsx";
 import { submittedValueProps } from "./entity-write-tab.ts";
 import { recordEditPage } from "./record-edit-page.ts";
-import { revisionForm } from "./stock-form-input.ts";
+import { revisionForm, singleFields } from "./stock-form-input.ts";
 import { itemListingForms, stockLinkHandlers } from "./stock-link-actions.ts";
 import { stockRecordExtras } from "./stock-record-extras.ts";
 import { stockRecordRoutes } from "./stock-status.ts";
@@ -106,11 +105,6 @@ const releaseForm = v.strictObject({
   ...holdFields,
   holdId: PositiveIntSchema,
 });
-
-const singleFields = (form: FormParams) => {
-  const fields = Object.fromEntries(form);
-  return form.size === Object.keys(fields).length ? fields : null;
-};
 
 // Review and confirmation each read the item with its current holds.
 const holdAction = createIdEntityHandler((id) =>

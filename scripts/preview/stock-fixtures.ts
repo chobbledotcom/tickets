@@ -257,6 +257,7 @@ export const PREVIEW_STOCK_LISTINGS = [
   { itemSku: "MIC-01", listingName: "Big Show", quantityRequired: 1 },
   { itemSku: "CBL-XLR", listingName: "Big Show", quantityRequired: 2 },
   { itemSku: "CBL-XLR", listingName: "Acoustic Night", quantityRequired: 4 },
+  { itemSku: "MIC-02", listingName: "Big Show", quantityRequired: 1 },
 ] as const satisfies readonly PreviewStockListing[];
 
 export const PREVIEW_POOL_LISTING = {

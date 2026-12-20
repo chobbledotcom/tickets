@@ -2,7 +2,13 @@
 
 import { hmacHash } from "#crypto/hashing.ts";
 import type { BlindIndex } from "#crypto/sealed.ts";
-import { executeBatch, queryOnePrimary } from "#db/client.ts";
+import {
+  executeBatch,
+  queryOnePrimary,
+  type TxScope,
+  withTransaction,
+} from "#db/client.ts";
+import { normalizeUtcDatetime } from "#db/codecs/fields.ts";
 import { json } from "#db/codecs/kinds.ts";
 import { projectPageRows } from "#db/fill-together.ts";
 import { getImageFilenamesForItem, openItemImages } from "#db/images.ts";
@@ -13,20 +19,26 @@ import {
   getListingDayPrices,
 } from "#db/listing-prices.ts";
 import { LISTING_AGGREGATE_WRITE_COLUMNS } from "#db/migrations/schema/listing-aggregates.ts";
-
+import { queryOneOn } from "#db/on-tx.ts";
 import {
+  existsOn,
   type NewRecord,
   namesByIds,
   newRecordOf,
   records,
   rowValuesOf,
 } from "#db/record-table.ts";
+import { inQuery, valued } from "#db/select/expression.ts";
+import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { slugTakenIn } from "#db/slug-registry.ts";
-import { type RowsStatement, typedSql } from "#db/sql.ts";
+import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
+import { reservedUnits } from "#db/stock/reservations.ts";
 import { byHashedKey, tableCache } from "#db/table-cache.ts";
+import { TransactionValidationError } from "#db/transaction-error.ts";
 import { byId, mapParallel } from "#fp";
+import { t } from "#i18n";
 import {
   resolveListingDate,
   resolveListingDefaults,
@@ -36,6 +48,7 @@ import {
   type ListingInput,
 } from "#shared/records/listing-fields.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
+import { fixedDay } from "#shared/stock/booking-availability.ts";
 import {
   type DayPrices,
   DayPricesSchema,
@@ -183,16 +196,44 @@ export const createListing = async (input: ListingInput): Promise<Listing> => {
   return withDayPrices(row, input.dayPrices, EMPTY_LISTING_IMAGE);
 };
 
+/** Only a line without a daily start takes its day from the sealed listing
+ * date. Compare the site day, not the time or the ciphertext. */
+export const checkReservedListingDay = async (
+  tx: TxScope,
+  listingId: number,
+  date: string | undefined,
+): Promise<void> => {
+  if (date === undefined) return;
+  const day = date
+    ? fixedDay(normalizeUtcDatetime(date, "date"), settingsRead.timezone)
+    : null;
+  const lines = from(tables.listing_attendees)
+    .where({ listingId, startAt: null })
+    .values((line) => line.id);
+  const moved = reservedUnits().where((row) => [
+    inQuery(row.listingAttendeeId, lines),
+    valued<boolean>(sql`${row.firstDay} IS NOT ${day}`),
+  ]);
+  if (await existsOn(tx, moved)) {
+    throw new TransactionValidationError(t("error.stock_reserved"));
+  }
+};
+
 /** Change the fields of a listing that `input` names, then sync its prices.
  * Null when there is no such listing. */
 export const updateListing = async (
   id: number,
   input: Partial<ListingInput>,
 ): Promise<Listing | null> => {
-  const row = await records.listings.update(
-    id,
-    rowValuesOf(tables.listings, input),
-  );
+  const values = rowValuesOf(tables.listings, input);
+  const row =
+    input.date === undefined
+      ? await records.listings.update(id, values)
+      : await withTransaction(async (tx) => {
+          await checkReservedListingDay(tx, id, input.date);
+          const statement = await records.listings.updateStatement(id, values);
+          return queryOneOn(statement, tx);
+        });
   if (!row) return null;
   await syncListingPrices(row.id);
   if (input.dayPrices !== undefined) {

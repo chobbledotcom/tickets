@@ -1,23 +1,17 @@
 import { uniqueListingIds } from "#booking/listing-ids.ts";
-import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
-import { refundedForBooking, refundedRowOf } from "#db/attendees/select.ts";
 import type { TxScope } from "#db/client.ts";
 import { queryAllOn } from "#db/on-tx.ts";
 import { readBatchOn } from "#db/read.ts";
-import {
-  equal,
-  greaterThan,
-  inQuery,
-  inStatement,
-  literal,
-  not,
-} from "#db/select/expression.ts";
+import { existsOn } from "#db/record-table.ts";
+import { equal, inQuery, inStatement } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { bookingItemReads, kitIds } from "#db/stock/kit-reads.ts";
+import { activeStockOrders, itemReservations } from "#db/stock/reservations.ts";
 import {
   affectedBookings,
   type CatalogueEdit,
+  type ImpactBlock,
   type ImpactRefusal,
   itemChangesFor,
   reviewImpact,
@@ -29,15 +23,12 @@ const listingsThatUse = (parentId: number) =>
     .values((link) => link.listingId);
 
 const ordersFor = (edit: CatalogueEdit) =>
-  from(tables.listing_attendees, { attendee: {}, listing: {} })
-    .where((line) => [
+  activeStockOrders()
+    .where((line) =>
       edit.table === "stock_item_accessories"
         ? inQuery(line.listingId, listingsThatUse(edit.parentId))
         : equal(line.listingId, edit.childId),
-      equal(line.attendee.kind, literal(ATTENDEE_KIND)),
-      greaterThan(line.quantity, 0),
-      not(refundedForBooking(refundedRowOf(line))),
-    ])
+    )
     .sortedBy("id")
     .select((line) => ({
       attendeeId: line.attendeeId,
@@ -50,6 +41,23 @@ const ordersFor = (edit: CatalogueEdit) =>
       startAt: line.startAt,
     }));
 
+/** A reserved unit needs its direct link and cannot require a kit. */
+const blocksReservation = (tx: TxScope, edit: CatalogueEdit) => {
+  const { table, parentId, childId, quantityRequired } = edit;
+  if (table === "stock_item_accessories" && quantityRequired > 0)
+    return existsOn(tx, itemReservations(parentId));
+  if (table !== "stock_item_listings" || quantityRequired !== 0) return false;
+  const claims = itemReservations(parentId).join(
+    "line",
+    tables.listing_attendees,
+    (row) => equal(row.line.id, row.listingAttendeeId),
+  );
+  return existsOn(
+    tx,
+    claims.where((row) => equal(row.line.listingId, childId)),
+  );
+};
+
 /** The write lock keeps the preview current until the transaction ends. */
 export const checkImpactOn = async (
   tx: TxScope,
@@ -57,8 +65,9 @@ export const checkImpactOn = async (
   previous: number,
   itemName: string,
   confirmation?: string,
-): Promise<ImpactRefusal | "count_overflow" | null> => {
+): Promise<ImpactRefusal | ImpactBlock | null> => {
   if (previous === edit.quantityRequired) return null;
+  if (await blocksReservation(tx, edit)) return "has_reservation";
   const bookings = await queryAllOn(ordersFor(edit), tx);
   if (!bookings.length) return null;
   const listingIds = uniqueListingIds(bookings);

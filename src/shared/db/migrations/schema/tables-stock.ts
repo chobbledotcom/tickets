@@ -4,8 +4,10 @@
 import { sql, sqlLiteral, sqlName } from "#db/sql.ts";
 import { StockHoldOutcomeSchema } from "#shared/stock/holds.ts";
 import {
+  STOCK_ALLOCATION_MACHINE,
   STOCK_ITEM_MACHINE,
   STOCK_LOCATION_MACHINE,
+  StockAllocationStatusSchema,
   StockItemStatusSchema,
   StockLocationStatusSchema,
 } from "#shared/stock/machines.ts";
@@ -308,6 +310,54 @@ export const stockTables = declaredTables([
           where: sql`outcome = 'open'`,
         },
         uniqueIndex("idx_stock_holds_idempotency", "idempotency_key"),
+      ],
+    },
+  ],
+  [
+    // A reservation without dates holds the unit until cancellation.
+    "stock_allocations",
+    {
+      columns: [
+        ...datedRowColumns,
+        ["updated_at", text],
+        ["stock_item_id", wholeNumber],
+        ["listing_attendee_id", wholeNumber],
+        ["item_revision", checked(sql`item_revision >= 1`)(wholeNumber)],
+        ["revision", checked(sql`revision >= 1`)(wholeNumberStartingAtOne)],
+        [
+          "status",
+          oneOf(
+            "status",
+            StockAllocationStatusSchema.options,
+          )(defaulted(text, STOCK_ALLOCATION_MACHINE.start)),
+        ],
+        ["first_day", textStartingAtNull],
+        [
+          "last_day",
+          checked(sql`(first_day IS NULL AND last_day IS NULL) OR
+            (first_day IS NOT NULL AND last_day IS NOT NULL AND last_day >= first_day
+             AND date(first_day, '+0 days') IS first_day
+             AND date(last_day, '+0 days') IS last_day)`)(textStartingAtNull),
+        ],
+      ],
+      indexes: [
+        plainIndex(
+          "idx_stock_allocations_item",
+          "stock_item_id",
+          "status",
+          "last_day",
+          "first_day",
+        ),
+        plainIndex(
+          "idx_stock_allocations_booking",
+          "listing_attendee_id",
+          "status",
+        ),
+        uniqueIndex(
+          "idx_stock_allocations_revision",
+          "stock_item_id",
+          "item_revision",
+        ),
       ],
     },
   ],

@@ -116,7 +116,7 @@ export const commitLinkWrite = <Row, Failure extends string>(spec: {
       planned.itemName,
       confirmImpact,
     );
-    if (impact === "count_overflow") return errorResult(impact);
+    if (typeof impact === "string") return errorResult(impact);
     if (impact) {
       const { itemName, targetName, quantityRequired } = planned;
       return errorResult({

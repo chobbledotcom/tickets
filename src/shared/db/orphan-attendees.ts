@@ -13,6 +13,7 @@
 import { attendeesRemoval } from "#db/attendees/delete.ts";
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import { executeBatchWithResults, queryAll, requireOne } from "#db/client.ts";
+import { hasRefundWork } from "#db/payment-admit-move.ts";
 import { type SqlStatement, sql, sqlLiteral } from "#db/sql.ts";
 import { refundAuthorityWorkSql } from "#payment/refund-authority-lifecycle.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -23,18 +24,6 @@ import { requireValue } from "#shared/required-value.ts";
 const HAS_NO_BOOKINGS = sql`NOT EXISTS (
         SELECT 1 FROM listing_attendees AS booking
          WHERE booking.attendee_id = attendee.id
-      )`;
-
-/** A payment row whose plaintext mirrors say work still blocks deletion. */
-const HAS_PAYMENT_WORK = sql`EXISTS (
-        SELECT 1 FROM processed_payments AS payment
-        LEFT JOIN payment_charges AS charge
-          ON charge.reference_index = payment.payment_reference_index
-         WHERE payment.attendee_id = attendee.id
-           AND (
-             payment.protected_state != ''
-             OR ${refundAuthorityWorkSql("charge.")}
-           )
       )`;
 
 /**
@@ -52,7 +41,7 @@ const orphanIds = (cutoffIso: string): SqlStatement => sql`SELECT attendee.id
     WHERE attendee.kind = ${sqlLiteral(ATTENDEE_KIND)}
       AND attendee.created < ${cutoffIso}
       AND ${HAS_NO_BOOKINGS}
-      AND NOT ${HAS_PAYMENT_WORK}`;
+      AND NOT ${hasRefundWork(sql`attendee.id`)}`;
 
 export const ORPHAN_PAYMENT_WORK_PAGE_SIZE = 20;
 

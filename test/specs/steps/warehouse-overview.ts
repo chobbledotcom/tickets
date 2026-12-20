@@ -164,6 +164,33 @@ When(
   },
 );
 
+When(
+  "the owner selects {string} for the speaker",
+  async function (this: TicketsWorld, action: string) {
+    await scenarioBrowser(this).submitForm({}, action);
+  },
+);
+
+Then(
+  "the {string} booking has {string} with SKU {string} reserved",
+  function (this: TicketsWorld, listing: string, item: string, sku: string) {
+    expect(bookingRows(this, listing)).toEqual([
+      [item, sku, "1"],
+      [item, sku, "Cancel reservation"],
+    ]);
+  },
+);
+
+Then(
+  "the {string} booking offers {string} with SKU {string} again",
+  function (this: TicketsWorld, listing: string, item: string, sku: string) {
+    expect(bookingRows(this, listing)).toEqual([
+      [item, sku, "1"],
+      [item, sku, "B1", "Available", "1", "0", "1", "Reserve"],
+    ]);
+  },
+);
+
 Then(
   "the {string} booking shows {int} held and {int} free today for {string}",
   function (

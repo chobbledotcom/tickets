@@ -44,7 +44,8 @@ export type LinkReview = ImpactRefusal & {
   readonly targetName: string;
   readonly quantityRequired: number;
 };
-export type LinkFailure<Failure> = Failure | "count_overflow" | LinkReview;
+export type ImpactBlock = "count_overflow" | "has_reservation";
+export type LinkFailure<Failure> = Failure | ImpactBlock | LinkReview;
 export type LinkResult<Row, Failure> = Result<Row, LinkFailure<Failure>>;
 
 /** No preview is necessary if the edit has no effect or staff saw this exact effect. */

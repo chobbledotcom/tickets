@@ -7,10 +7,10 @@ import {
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { heldUnits, liveHoldRows } from "#db/stock/hold-reads.ts";
 import { itemAtLocation } from "#db/stock/item-choices.ts";
 import { listingKit } from "#db/stock/kit-reads.ts";
 import { linkedPoolIds } from "#db/stock/pool-listings.ts";
+import { reservationFacts } from "#db/stock/reservations.ts";
 import {
   STOCK_PAGE_SIZE,
   type StockCheck,
@@ -36,14 +36,13 @@ const choices = async ({ listingId, selection }: StockCheck) => {
 /** The hold total and stock status come from one read. Do not load hold names. */
 export const availabilityQuery = async (check: StockCheck) => {
   const page = await choices(check);
-  const holds = liveHoldRows(check.day);
+  const facts = reservationFacts(check.listingId, check.window);
   return page
     .sortedBy("id")
     .limit(STOCK_PAGE_SIZE + 1)
     .select((item) => ({
       ...itemAtLocation(item),
-      held: holds.where({ stockItemId: item.id }).aggregate(heldUnits),
+      ...facts(item),
       quantity: item.quantity,
-      status: item.status,
     }));
 };

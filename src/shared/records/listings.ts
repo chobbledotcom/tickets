@@ -11,6 +11,7 @@ import {
 import { recomputeListingBookingRanges } from "#db/attendees/update.ts";
 import { syncListingPrices } from "#db/listing-price-sync.ts";
 import {
+  checkReservedListingDay,
   getAllListings,
   getListingWithCount,
   getListingWithCountPrimary,
@@ -59,6 +60,7 @@ export const listingRecord = defineNamedRowRecord<
   afterCommit: syncListingPrices,
   afterWrite: async (tx, id, input, previous) => {
     if (previous === null) return;
+    await checkReservedListingDay(tx, id, input.date);
     const days = nextFixedDailyDuration(previous, input);
     if (days !== null) await recomputeListingBookingRanges(id, days, tx);
   },

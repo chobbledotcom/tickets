@@ -3,9 +3,14 @@
  * for a body-bearing request. The prefixes are declared in `prefixes.ts`.
  */
 
+import { BOOKING_STOCK_CONFLICT } from "#db/transaction-error.ts";
 import { t, withMessageGroups } from "#i18n";
 import { apiErrorResponse } from "#routes/api/cors.ts";
-import { notFoundResponse, redirectResponse } from "#routes/response.ts";
+import {
+  notFoundResponse,
+  plainResponse,
+  redirectResponse,
+} from "#routes/response.ts";
 import { getPrefix } from "#routes/settings-bundles.ts";
 import type { PathMethodRoute } from "#routes/types.ts";
 import { withLazyLogger } from "#shared/lazy-logger.ts";
@@ -108,7 +113,21 @@ export const routeMainApp = async (
     }
   }
 
-  const response = await routeToPrefix(route);
+  const response = await routeToPrefix(route).catch((error: unknown) => {
+    if (
+      !(
+        error instanceof Error && error.message.includes(BOOKING_STOCK_CONFLICT)
+      )
+    ) {
+      throw error;
+    }
+    return withMessageGroups(["common"], async () => {
+      const answer = path.startsWith("/api/")
+        ? apiErrorResponse
+        : plainResponse;
+      return answer(t("error.stock_reserved"), 409);
+    });
+  });
   return response.status === 404
     ? ((await missingPageRedirectOrNull(path, method)) ?? response)
     : response;

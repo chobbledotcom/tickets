@@ -17,8 +17,8 @@ import {
   type StockItemKitMember,
 } from "#db/stock/accessories.ts";
 import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
-import { activeHoldsQuery, liveHoldsQuery } from "#db/stock/hold-reads.ts";
-import { hasLiveHold } from "#db/stock/holds.ts";
+import { liveHoldsQuery } from "#db/stock/hold-reads.ts";
+import { firstReservedDay, stockUseRefusalOn } from "#db/stock/holds.ts";
 import { listingChoices, listingChoicesQuery } from "#db/stock/item-choices.ts";
 import {
   hasListingLinks,
@@ -34,6 +34,7 @@ import {
   findMovementByIdempotencyKey,
   recordMovement,
 } from "#db/stock/movement-writes.ts";
+import { itemReservations } from "#db/stock/reservations.ts";
 import {
   clearStockRecordLinks,
   deleteStoredRow,
@@ -274,6 +275,8 @@ export type StockItemOverview = {
   readonly movements: readonly StockMovement[];
   readonly parents: readonly StockItemKitMember[];
   readonly pool: LinkOptionChoice | null;
+  readonly reserved: boolean;
+  readonly reservedTodayFrom: DateString | null | undefined;
   readonly today: DateString;
 };
 
@@ -296,6 +299,8 @@ export const stockItemOverviewData = async (
     locations,
     kitHolds,
     holds,
+    reserved,
+    [todayBooking],
     linkedListings,
     movements,
     [pool],
@@ -304,6 +309,8 @@ export const stockItemOverviewData = async (
   ] = await readBatchPrimary([
     ...itemKitReads(item.id, canAttach, today),
     liveHoldsQuery(today, settingsRead.features.warehouse ? [item.id] : []),
+    itemReservations(item.id).probe(),
+    firstReservedDay(item.id, today, today),
     itemListingsQuery(item.id),
     itemMovementsQuery(item.id),
     from(tables.stock_pools)
@@ -331,21 +338,10 @@ export const stockItemOverviewData = async (
     location: requiredMapValue(byId(locations), locationId),
     movements: movements.map(shownMovement),
     pool: pool ?? null,
+    reserved: reserved.length > 0,
+    reservedTodayFrom: todayBooking?.firstDay,
     today,
   };
-};
-
-const conflictsWithHolds = async (
-  tx: TxScope,
-  id: number,
-  stored: StoredItem,
-  values: SavedValues,
-) => {
-  const modeChanged = stored.trackingMode !== values.trackingMode;
-  if (!modeChanged && values.quantity >= stored.quantity) return false;
-  const day = todayDateInTz(settingsRead.timezone);
-  const live = await firstRowOn(tx, activeHoldsQuery(day, [id]));
-  return live !== undefined && (modeChanged || values.quantity < live.quantity);
 };
 
 /** The create and the update of an item. Each one checks the rules and then
@@ -370,12 +366,14 @@ export const stockItemWrites = revisionWrites({
     revision,
   ): Promise<Result<StockItem, StockItemSaveFailure>> => {
     const values = stockItemValues(input);
-    if (
-      stored &&
-      id !== null &&
-      (await conflictsWithHolds(tx, id, stored, values))
-    )
-      return errorResult("has_hold");
+    if (stored && id !== null) {
+      const remaining =
+        stored.trackingMode === values.trackingMode ? values.quantity : 0;
+      if (remaining < stored.quantity) {
+        const blocked = await stockUseRefusalOn(tx, id, remaining);
+        if (blocked) return errorResult(blocked);
+      }
+    }
     const refusal = stockItemRefusalOrNull(
       await savedFacts(tx, id, input.locationId, values, stored),
     );
@@ -454,8 +452,10 @@ export const transitionStockItem: (
 > = statusCommand({
   activityName: STOCK_ITEM_ACTIVITY_NAME,
   check: async (tx, id, next, command) => {
-    if (itemEventBlockedByHold(command.event) && (await hasLiveHold(tx, id)))
-      return "has_hold";
+    if (itemEventBlockedByHold(command.event)) {
+      const blocked = await stockUseRefusalOn(tx, id);
+      if (blocked) return blocked;
+    }
     if (!STOCK_ITEM_MACHINE.deletable(next)) return null;
     if (await hasKitLinks(tx, id)) return "has_kit_links";
     return (await hasListingLinks(tx, id)) ? "has_listing_links" : null;
@@ -470,11 +470,18 @@ export const transitionStockItem: (
 
 /** Delete one item, its history, and its attributes, notes, and image uses. */
 export const deleteStockItem = deleteStoredRow({
-  before: (id) => [
-    deleteFrom(tables.stock_movements).where({ stockItemId: id }),
-    deleteFrom(tables.stock_holds).where({ stockItemId: id }),
-    ...clearStockRecordLinks("stock_item", id),
-  ],
+  before: (stockItemId) => {
+    const item = { stockItemId };
+    return [
+      deleteFrom(tables.stock_movements).where(item),
+      deleteFrom(tables.stock_holds).where(item),
+      deleteFrom(tables.stock_allocations).where({
+        ...item,
+        status: "cancelled",
+      }),
+      ...clearStockRecordLinks("stock_item", stockItemId),
+    ];
+  },
   machine: STOCK_ITEM_MACHINE,
   remove: deleteFrom(table),
   rows: recordsOf(table),

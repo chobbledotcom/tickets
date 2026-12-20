@@ -163,8 +163,8 @@ src/features/admin/listing-qr.ts::createQrFormValidator.validate.error~1qpwuym  
 # app routes: the disabled-public-site gate is a short-circuit that saves a
 # lazy module load, not a behavior check — every handler behind it answers the
 # identical redirect itself through requirePublicSite.
-src/features/app/routes.ts::routeToPrefix~1y8hd7c  ??→|| audited:0o1mfi7 # route.handler answers a Response or null; a Response is always truthy, so a falsy-but-defined answer cannot exist
-src/features/app/routes.ts::routeMainApp~13u1mql  ??→|| audited:0o1mfi7 # the missing-page redirect answers a Response or null; a Response is always truthy, so ?? and || pick the same value
+src/features/app/routes.ts::routeToPrefix~1y8hd7c  ??→|| audited:19sdc1u # route.handler answers a Response or null. Every Response is truthy.
+src/features/app/routes.ts::routeMainApp~13u1mql  ??→|| audited:19sdc1u # The missing-page redirect returns a Response or null. Both operators keep every Response.
 
 # Restriction-refusals branch (restriction-refusals): mutants whose observable
 # behavior no reachable caller or input can separate from the original.
@@ -219,8 +219,8 @@ src/features/admin/listings-edit.ts::saveListingEdit.view~05pdzdo  ?? → || aud
 src/features/admin/listings-edit.ts::saveListingEdit.view~05pdzdo  custom → "" audited:0eba4ku # listingCopyContext maps "custom" to the item vocabulary, and the empty word is no key, so it falls back to the same item vocabulary
 src/features/admin/item-images.ts::createItemImageHandlers.set~0y9fwa8  ?? → || audited:11ruv19 # config.auth?.form is a form guard object or undefined, and an object is never falsy, so both operators keep the same guard
 src/features/admin/item-images.ts::createItemImageHandlers.upload~0usvnng  ?? → || audited:11ruv19 # config.auth?.multipart is a guard object or undefined, and an object is never falsy, so both operators keep the same guard
-src/features/admin/attendees.ts::resendNotification.source~108rkxt  ?? → || audited:1xmp44j # storedBookingSource answers "admin", "public" or null, and neither word is falsy, so both operators give the same source
-src/features/admin/attendees.ts::buildCreateAttendeeInput.durationDays~06v02xo  Day count missing → "" audited:1xmp44j # a customisable daily listing always offers priced day counts, so the required day count field is always on the form and requireValue never throws
+src/features/admin/attendees.ts::resendNotification.source~108rkxt  ?? → || audited:1cfacww # storedBookingSource returns "admin", "public" or null. Only null selects the fallback.
+src/features/admin/attendees.ts::buildCreateAttendeeInput.durationDays~06v02xo  Day count missing → "" audited:1cfacww # A customisable daily listing always offers priced day counts. The required day count field supplies a positive number, so requireValue never throws.
 src/features/admin/invoices.ts::loadInvoiceDraft.state~1xnqqlx  An invoice attendee has no balance state → "" audited:0r0mp6t # the raw read already proved the row is an attendee kind, and getAttendeeBalanceState reads the same attendee kind by id, so it always finds the row
 src/features/admin/invoices.ts::withInvoiceForm.submitted~0wbopww   → "mutated" audited:0r0mp6t # the fallback applies only when the form has no body field, and then submitted feeds only the length check that a short word never trips; the template comes from missingText
 src/features/admin/settings/attributes.ts::renderAttributePage~1hfgugd  ?? → || audited:143b7rb # submitted.error is a refused edit's message or undefined, and a refusal message is never the empty string, so both operators pick the same text

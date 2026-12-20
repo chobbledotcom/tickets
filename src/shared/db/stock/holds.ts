@@ -1,6 +1,6 @@
 import { type TxScope, withTransaction } from "#db/client.ts";
 import { readBatchOn, readBatchPrimary } from "#db/read.ts";
-import { existsOn, recordsOf } from "#db/record-table.ts";
+import { recordsOf } from "#db/record-table.ts";
 import { and, equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
@@ -9,9 +9,12 @@ import type { SqlStatement } from "#db/sql.ts";
 import {
   activeHoldsQuery,
   HOLD_COLUMNS,
-  liveHoldRows,
   liveHoldsQuery,
 } from "#db/stock/hold-reads.ts";
+import {
+  itemReservations,
+  reservationConflicts,
+} from "#db/stock/reservations.ts";
 import { writtenRowOn } from "#db/stock/revision-writes.ts";
 import { parseEnabledFeatures } from "#shared/admin-features.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -28,7 +31,10 @@ import {
 } from "#shared/stock/holds.ts";
 import { STOCK_ITEM_ACTIVITY_NAME } from "#shared/stock/primitives.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
-import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
+import {
+  type DateString,
+  parseDateStringOrThrow,
+} from "#shared/validation/date-string.ts";
 
 const table = tables.stock_holds;
 const holds = recordsOf(table);
@@ -39,7 +45,9 @@ const features = from(tables.settings)
   .pick("value");
 
 /** Check the switch and the command's rows in one round trip under the write lock. */
-const warehouseReads = async <const Reads extends readonly SqlStatement[]>(
+export const warehouseReads = async <
+  const Reads extends readonly SqlStatement[],
+>(
   tx: TxScope,
   reads: Reads,
 ) => {
@@ -50,8 +58,19 @@ const warehouseReads = async <const Reads extends readonly SqlStatement[]>(
     : errorResult("warehouse_disabled" as const);
 };
 
-export const hasLiveHold = (tx: TxScope, itemId: number) =>
-  existsOn(tx, liveHoldRows(today(), [itemId]));
+/** A change of mode or custody leaves no units for existing claims. */
+export const stockUseRefusalOn = async (
+  tx: TxScope,
+  stockItemId: number,
+  remaining = 0,
+): Promise<"has_hold" | "has_reservation" | null> => {
+  const [reserved, [live]] = await readBatchOn(tx, [
+    itemReservations(stockItemId).probe(),
+    activeHoldsQuery(today(), [stockItemId]),
+  ]);
+  if (reserved.length) return "has_reservation";
+  return live && remaining < live.quantity ? "has_hold" : null;
+};
 
 const itemRecords = recordsOf(tables.stock_items);
 
@@ -66,17 +85,34 @@ export const getStockItemHolds = async (itemId: number) => {
 
 type Claim = HoldRequest & { readonly idempotencyKey: string };
 
+export const firstReservedDay = (
+  stockItemId: number,
+  day: DateString,
+  lastDay: DateString,
+) =>
+  reservationConflicts(stockItemId, day, lastDay)
+    .sortedBy("firstDay")
+    .limit(1)
+    .pick("firstDay");
+
+const holdReads = (stockItemId: number, day: DateString, lastDay: DateString) =>
+  [
+    activeHoldsQuery(day, [stockItemId]),
+    firstReservedDay(stockItemId, day, lastDay),
+  ] as const;
+
 /** A review makes no claim. Confirmation reads both facts again under the lock. */
 export const reviewStockHold = async (request: HoldRequest) => {
   const day = today();
-  const [[item], active] = await readBatchPrimary([
+  const lastDay = parseDateStringOrThrow(request.lastDay, "last_day");
+  const [[item], active, [booking]] = await readBatchPrimary([
     itemRecords
       .byId(request.stockItemId)
       .pick("revision", "quantity", "status"),
-    activeHoldsQuery(day, [request.stockItemId]),
+    ...holdReads(request.stockItemId, day, lastDay),
   ]);
   return item
-    ? checkStockHold(request, item, active, day)
+    ? checkStockHold(request, item, active, day, booking?.firstDay)
     : errorResult("item_missing" as const);
 };
 
@@ -101,6 +137,7 @@ type ClaimResult = Result<
 const placeOn = async (tx: TxScope, claim: Claim): Promise<ClaimResult> => {
   const firstDay = today();
   const { stockItemId, idempotencyKey, heldFor, revision } = claim;
+  const lastDay = parseDateStringOrThrow(claim.lastDay, "last_day");
   const result = await warehouseReads(tx, [
     from(table)
       .where({ idempotencyKey })
@@ -108,20 +145,26 @@ const placeOn = async (tx: TxScope, claim: Claim): Promise<ClaimResult> => {
     itemRecords
       .byId(stockItemId)
       .pick("name", "revision", "quantity", "status"),
-    activeHoldsQuery(firstDay, [stockItemId]),
+    ...holdReads(stockItemId, firstDay, lastDay),
   ]);
   if (!result.ok) return result;
-  const [[prior], [item], active] = result.value;
+  const [[prior], [item], active, [booking]] = result.value;
   if (prior) return replay(prior, claim);
   if (!item) return errorResult("item_missing");
-  const check = checkStockHold(claim, item, active, firstDay);
+  const check = checkStockHold(
+    claim,
+    item,
+    active,
+    firstDay,
+    booking?.firstDay,
+  );
   if (!check.ok) return check;
   const insert = await holds.insertStatement({
     firstDay,
     heldFor,
     idempotencyKey,
     itemRevision: revision,
-    lastDay: parseDateStringOrThrow(claim.lastDay, "last_day"),
+    lastDay,
     outcome: "open",
     quantity: claim.quantity,
     stockItemId,

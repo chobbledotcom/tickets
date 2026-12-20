@@ -4,6 +4,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { SCHEMA_ATLAS_MACHINES } from "#shared/schema-atlas/index.ts";
+import { stockAllocationAtlas } from "#shared/schema-atlas/stock-allocation.ts";
 import { stockItemAtlas } from "#shared/schema-atlas/stock-item.ts";
 import { stockLocationAtlas } from "#shared/schema-atlas/stock-location.ts";
 import type { AtlasMachine } from "#shared/schema-atlas/types.ts";
@@ -45,6 +46,15 @@ const MACHINES: readonly (readonly [
   readonly (readonly (string | number)[])[],
   readonly string[],
 ])[] = [
+  [
+    stockAllocationAtlas,
+    "stock_allocations",
+    [
+      ["reserved", 140, 100, "no", 1],
+      ["cancelled", 420, 100, "yes", 0],
+    ],
+    ["deletable"],
+  ],
   [
     stockLocationAtlas,
     "stock_locations",

@@ -1,7 +1,12 @@
 // effects: pure
 import type { BookingStock } from "#db/stock/booking-stock.ts";
 import { t } from "#i18n";
-import type { BookingAvailability } from "#shared/stock/booking-availability.ts";
+import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
+import { isReadOnly } from "#shared/read-only-mode.ts";
+import type {
+  BookingAvailability,
+  ReservationCommand,
+} from "#shared/stock/booking-availability.ts";
 import type {
   BookingNeeds,
   NeededItem,
@@ -18,7 +23,10 @@ import {
   wordColumn,
 } from "#templates/admin/stock/shared.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
-import { AdminGetForm } from "#templates/components/admin-form.tsx";
+import {
+  AdminGetForm,
+  AdminPostForm,
+} from "#templates/components/admin-form.tsx";
 import { Panel } from "#templates/components/dashboard.tsx";
 import { ErrorAlert, ErrorNote } from "#templates/components/error.tsx";
 import {
@@ -47,11 +55,14 @@ const poolTable = defineTable<NeededPool>([
   quantityNeeded,
 ]);
 
-const itemColumns: readonly TableColumn<StockItemChoice>[] = [
+type Reservation = BookingStock["reservations"][number];
+type Choice = AvailabilityResults["items"][number];
+
+const itemColumns: readonly TableColumn<StockItemChoice | Reservation>[] = [
   recordLinkColumn(
     "stock.listing_stock.item",
     "stockItem",
-    (item) => item.id,
+    (item) => ("stockItemId" in item ? item.stockItemId : item.id),
     (item) => item.name,
   ),
   translatedTableColumn("stock.item.sku", (item) => item.sku),
@@ -59,14 +70,78 @@ const itemColumns: readonly TableColumn<StockItemChoice>[] = [
 
 const stockTable = defineTable<NeededItem>([...itemColumns, quantityNeeded]);
 
-const availabilityTable = defineTable<AvailabilityResults["items"][number]>([
+const availabilityColumns: readonly TableColumn<Choice>[] = [
   ...itemColumns,
   translatedTableColumn("stock.item.location", (item) => item.locationPath),
   wordColumn("stock.item.status", "stock.item_status", "status"),
   stockCountColumn("stock.item.quantity", "quantity"),
   stockCountColumn("stock.hold.held", "held"),
   stockCountColumn("stock.hold.free", "free"),
-]);
+];
+
+const reservationForm = (path: string, command: ReservationCommand) => (
+  <AdminPostForm action={path} layout="inline">
+    {hiddenInputs(
+      Object.entries(command).map(([key, value]) => [key, String(value)]),
+    )}
+    {command.action === "reserve" ? (
+      <SubmitButton icon="plus">{t("stock.booking.reserve")}</SubmitButton>
+    ) : (
+      <SubmitButton class="secondary" icon="x">
+        {t("stock.booking.cancel")}
+      </SubmitButton>
+    )}
+  </AdminPostForm>
+);
+
+const reservationRows = <Row extends Reservation | Choice>(
+  columns: readonly TableColumn<Row>[],
+  rows: readonly Row[],
+  stockPath: string,
+  bookingId: number,
+) => {
+  const action = (row: Row) => {
+    if ("stockItemId" in row) {
+      return reservationForm(stockPath, {
+        action: "cancel",
+        bookingId,
+        reservationId: row.id,
+        revision: row.revision,
+      });
+    }
+    return row.reserveKey === null
+      ? null
+      : reservationForm(stockPath, {
+          action: "reserve",
+          bookingId,
+          reserveKey: row.reserveKey,
+          stockItemId: row.id,
+        });
+  };
+  const writable =
+    !isReadOnly() &&
+    rows.some((row) => !("reserveKey" in row) || row.reserveKey !== null);
+  const table = writable
+    ? [...columns, translatedTableColumn("common.actions", action)]
+    : columns;
+  return renderStackedTable(defineTable<Row>(table), rows);
+};
+
+const reservations = (
+  stockPath: string,
+  { bookingId, reservations }: BookingStock,
+) =>
+  reservations.length > 0 && (
+    <>
+      <h5>{t("stock.booking.assignments")}</h5>
+      {reservationRows<Reservation>(
+        itemColumns,
+        reservations,
+        stockPath,
+        bookingId,
+      )}
+    </>
+  );
 
 const stockTableOrNote = (needs?: BookingNeeds): JSX.Element => {
   if (needs?.kind === "broken") {
@@ -127,6 +202,9 @@ const availabilityResults = (
       <p class="small">
         {t("stock.booking.counts", { id: String(bookingId) })}
       </p>
+      {heading === "stock.booking.available_today" && (
+        <p class="small">{t("stock.booking.all_dates")}</p>
+      )}
       <AdminGetForm action={stockPath} layout="inline">
         <input name="booking" type="hidden" value={bookingId} />
         <label>
@@ -156,7 +234,7 @@ const availabilityResults = (
       {items.length === 0 ? (
         <p>{t(emptyKey)}</p>
       ) : (
-        renderStackedTable(availabilityTable, items)
+        reservationRows(availabilityColumns, items, stockPath, bookingId)
       )}
       {next !== undefined && (
         <a href={`${firstPage}&after=${next}`}>{t("stock.labels.next")}</a>
@@ -184,14 +262,17 @@ const bookingAvailability = (
 export const AttendeeStockPanel = ({
   availability,
   bookings,
+  error,
   stockPath,
 }: {
   availability: BookingAvailability;
   bookings: readonly BookingStock[];
+  error: string | undefined;
   stockPath: string;
 }): JSX.Element => (
   <div class="record-sheet-document stock-work">
     <Panel title={t("stock.booking.heading")}>
+      {error && <ErrorAlert>{error}</ErrorAlert>}
       {availability.kind === "invalid" && (
         <ErrorAlert>{t("stock.booking.invalid")}</ErrorAlert>
       )}
@@ -203,6 +284,7 @@ export const AttendeeStockPanel = ({
               bookingId={booking.bookingId}
             >
               {stockTableOrNote(booking.needs)}
+              {reservations(stockPath, booking)}
               {bookingAvailability(stockPath, booking, availability)}
             </StockBookingSection>
           ))}

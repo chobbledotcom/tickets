@@ -1,6 +1,13 @@
+import { sql } from "#db/sql.ts";
 import { stockHoldApi } from "#shared/admin-api-stock.ts";
 import { type Api, expectJson } from "#test/blackbox/api.ts";
 import type { Row } from "#test/blackbox/stock/items.ts";
+import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.ts";
+
+export const disableBeforeWrite = () =>
+  writeBeforeTransaction(
+    sql`UPDATE settings SET value = json_set(value, '$.warehouse', json('false')) WHERE key = 'enabled_features'`,
+  );
 
 export const HOLD_API = "/api/admin/stock-holds";
 

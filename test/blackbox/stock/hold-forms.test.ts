@@ -125,7 +125,7 @@ describeWithEnv("warehouse hold forms", { db: true }, () => {
     const changed = await app.submitPage(review, action);
     expect([changed.status, errorOn(changed)]).toEqual([
       409,
-      "Free on Saturday 19 December 2026: 1. Check the quantity and the current holds.",
+      "Free on Saturday 19 December 2026: 1. Check the quantity, holds and booking reservations.",
     ]);
     expectBoxes(changed.html, fields);
     expect(pageText(recordPanel(changed, "Holds"))).toContain("Held 4 Free 1");

@@ -1,6 +1,6 @@
 /** The stock machines (the mirror and the graph tests): each event lands
  *  where the table of moves says, each absent cell refuses, and the graph of
- *  the moves holds. One suite runs for a location and for an item. */
+ *  the moves holds. */
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
@@ -11,6 +11,7 @@ import {
   movesIn,
 } from "#shared/schema-atlas/machine-spec.ts";
 import {
+  STOCK_ALLOCATION_MACHINE,
   STOCK_ITEM_MACHINE,
   STOCK_LOCATION_EMPTY_STATUSES,
   STOCK_LOCATION_MACHINE,
@@ -176,8 +177,8 @@ type Suite<Status extends string, Event extends string, Facts> = {
   readonly nodes: readonly StatusNode<Status, Facts>[];
   /** A move that the table permits: the source, the event, and the target. */
   readonly permitted: readonly [Status, Event, Status];
-  /** An event that a retired row refuses. */
-  readonly refusedWhenRetired: Event;
+  /** An event that a terminal row refuses. */
+  readonly refusedAtEnd: Event;
   readonly unknownEvent: string;
 };
 
@@ -185,7 +186,7 @@ const statusMachineSuite = <Status extends string, Event extends string, Facts>(
   suite: Suite<Status, Event, Facts>,
 ): void => {
   const statuses = suite.nodes.map((node) => node.id);
-  const retired = statuses.at(-1)!;
+  const terminal = statuses.at(-1)!;
   const spec = {
     events: suite.events,
     moves: suite.moves,
@@ -213,7 +214,7 @@ const statusMachineSuite = <Status extends string, Event extends string, Facts>(
         suite.machine.StatusSchema.options,
         suite.machine.start,
         suite.machine.deletableStatuses,
-      ]).toEqual([statuses, statuses[0], [retired]]);
+      ]).toEqual([statuses, statuses[0], [terminal]]);
     });
 
     it("offers the events of each status in button order", () => {
@@ -235,8 +236,8 @@ const statusMachineSuite = <Status extends string, Event extends string, Facts>(
     });
 
     it("refuses an old revision before it checks whether a move is allowed", () => {
-      const stored = { revision: 2, status: retired };
-      const event = suite.refusedWhenRetired;
+      const stored = { revision: 2, status: terminal };
+      const event = suite.refusedAtEnd;
       expect(
         [1, 2, 3].map((revision) =>
           suite.machine.plan(stored, { event, revision }),
@@ -269,10 +270,10 @@ const statusMachineSuite = <Status extends string, Event extends string, Facts>(
           .message,
       ).toBe(`event must be one of: ${names}`);
       const refused = suite.events.find(
-        (event) => event.id === suite.refusedWhenRetired,
+        (event) => event.id === suite.refusedAtEnd,
       )!;
-      expect(() => refused.run({ status: retired })).toThrow(
-        `A ${retired} ${suite.label} refuses ${suite.refusedWhenRetired}`,
+      expect(() => refused.run({ status: terminal })).toThrow(
+        `A ${terminal} ${suite.label} refuses ${suite.refusedAtEnd}`,
       );
     });
 
@@ -292,8 +293,8 @@ const statusMachineSuite = <Status extends string, Event extends string, Facts>(
       );
     });
 
-    it("each open status can reach every physical status but cannot set Reserved", () => {
-      const open = statuses.filter((status) => status !== retired);
+    it("each open status can reach all other statuses except Reserved", () => {
+      const open = statuses.filter((status) => status !== terminal);
       expect(open.map((status) => graph.reachableFrom(status))).toEqual(
         open.map(
           (from) =>
@@ -302,9 +303,9 @@ const statusMachineSuite = <Status extends string, Event extends string, Facts>(
       );
     });
 
-    it("a retired row has no way back", () => {
-      expect([terminalNodeIds(spec), graph.successors(retired)]).toEqual([
-        [retired],
+    it("a terminal row has no way back", () => {
+      expect([terminalNodeIds(spec), graph.successors(terminal)]).toEqual([
+        [terminal],
         [],
       ]);
     });
@@ -328,7 +329,7 @@ statusMachineSuite({
   moves: STOCK_LOCATION_MACHINE.moves,
   nodes: STOCK_LOCATION_MACHINE.nodes,
   permitted: ["full", "reopen", "active"],
-  refusedWhenRetired: "reopen",
+  refusedAtEnd: "reopen",
   unknownEvent: "close",
 });
 
@@ -348,6 +349,22 @@ statusMachineSuite({
   moves: STOCK_ITEM_MACHINE.moves,
   nodes: STOCK_ITEM_MACHINE.nodes,
   permitted: ["missing", "check_in", "available"],
-  refusedWhenRetired: "check_in",
+  refusedAtEnd: "check_in",
   unknownEvent: "lose",
+});
+
+statusMachineSuite({
+  buttons: { cancelled: [], reserved: ["cancel"] },
+  declared: STOCK_SYSTEM.machines.allocation,
+  events: STOCK_ALLOCATION_MACHINE.events,
+  expectedMoves: { cancelled: {}, reserved: { cancel: "cancelled" } },
+  facts: { cancelled: [true], reserved: [false] },
+  factsOf: (state) => [STOCK_ALLOCATION_MACHINE.deletable(state)],
+  label: "stock allocation",
+  machine: STOCK_ALLOCATION_MACHINE,
+  moves: STOCK_ALLOCATION_MACHINE.moves,
+  nodes: STOCK_ALLOCATION_MACHINE.nodes,
+  permitted: ["reserved", "cancel", "cancelled"],
+  refusedAtEnd: "cancel",
+  unknownEvent: "check_out",
 });

@@ -63,15 +63,27 @@ export type HeldStock = Pick<StockHold, "stockItemId"> & {
 export const holdQuantity = (hold: HeldStock) => Number(hold.quantity);
 const heldUnits = sumOf(holdQuantity);
 
-/** Every hold starts on the site day of its claim. From today the live
- * total can only fall, so today is the first day with the least free stock. */
-export const holdAvailability = (
-  item: Supply,
+type HoldCalendar = [
   live: readonly HeldStock[],
   today: DateString,
+  reservedFrom: DateString | null | undefined,
+];
+
+/** Holds start today. Their total can only fall. A booking can take the
+ * full unit on a later day. Null means all dates, undefined means no booking. */
+export const holdAvailability = (
+  item: Supply,
+  ...[live, today, reservedFrom]: HoldCalendar
 ) => {
   const held = heldUnits(live);
-  return { available: freeStockQuantity(item, held), conflictDay: today, held };
+  const free = freeStockQuantity(item, held);
+  const conflictDay =
+    free && reservedFrom && reservedFrom > today ? reservedFrom : today;
+  return {
+    available: reservedFrom === undefined ? free : 0,
+    conflictDay,
+    held,
+  };
 };
 
 export type HoldRequest = {
@@ -85,12 +97,12 @@ export type HoldRequest = {
 export const checkStockHold = (
   request: HoldRequest,
   item: Supply & { readonly revision: number },
-  live: readonly HeldStock[],
-  today: DateString,
+  ...calendar: HoldCalendar
 ): Result<ReturnType<typeof holdAvailability>, StockHoldFailure> => {
   if (item.revision !== request.revision) return errorResult("stale");
+  const [, today] = calendar;
   if (request.lastDay < today) return errorResult("hold_invalid");
-  const supply = holdAvailability(item, live, today);
+  const supply = holdAvailability(item, ...calendar);
   if (request.quantity > supply.available) {
     const { available, conflictDay } = supply;
     return errorResult({

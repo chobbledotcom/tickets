@@ -77,6 +77,7 @@ describe("contract dump", () => {
       "review",
       "row",
       "square_link_ends",
+      "stock_allocations",
       "stock_items",
       "stock_locations",
       "sumup_recovery",
@@ -178,6 +179,10 @@ describe("contract dump", () => {
     expect(declared("square_link_ends")?.pending).toEqual({
       claim_due: "ending",
       payment_completed: "gone",
+    });
+    expect(declared("stock_allocations")).toEqual({
+      cancelled: {},
+      reserved: { cancel: "cancelled" },
     });
     expect(declared("stock_items")?.missing).toEqual({
       check_in: "available",
