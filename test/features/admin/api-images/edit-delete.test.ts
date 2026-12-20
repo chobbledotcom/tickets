@@ -34,6 +34,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";
 import { emptyResultSet } from "#test-utils/db-helpers/result-set.ts";
+import { withEnv } from "#test-utils/env.ts";
 import {
   withCdnRejecting,
   withStorageDisabled,
@@ -113,6 +114,7 @@ describeWithEnv(
       it("answers with the links the primary holds, not a lagging replica", async () => {
         const { image, listingId } = await imageOnListing("Replica lag");
 
+        using _env = withEnv({ DB_URL: "libsql://replica.test" });
         const db = getDb();
         const realExecute = db.execute.bind(db);
         // A replica that has not caught up with the links the write replaced.

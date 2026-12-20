@@ -7,6 +7,7 @@
  * routes. A record module never names a JSON policy.
  */
 
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { verifyIdentifierOrJsonError } from "#routes/admin/confirmation.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { type AuthPolicy, type AuthSession, withAuth } from "#routes/auth.ts";
@@ -92,7 +93,6 @@ export type RecordApiConfig<
     RecordSideEffectCall<Entry, Shape>
   >;
   hydrate?: (rows: FullRowOf<Shape>[]) => Promise<HydratedRows>;
-  hydrateAfterWrite?: (rows: FullRowOf<Shape>[]) => Promise<HydratedRows>;
   listExtras?: (session: AdminSession) => Record<string, unknown>;
   stripKeys?: readonly (keyof SnakeCased<FullRowOf<Shape>>)[];
   projectResponse?: (
@@ -227,9 +227,8 @@ export const recordApi = <
   const toResponse = async (
     row: FullRowOf<Shape>,
     session: AdminSession,
-    hydrate = config.hydrate,
   ): Promise<Record<string, unknown>> => {
-    const extraById = await hydrate?.([row]);
+    const extraById = await config.hydrate?.([row]);
     return responseRow(row, session, extraById);
   };
 
@@ -251,17 +250,15 @@ export const recordApi = <
       });
     });
 
+  // A replica can lack links that the write just saved.
   const respondWithRow = async (
     row: FullRowOf<Shape>,
     status: number,
     session: AdminSession,
-  ): Promise<Response> =>
-    jsonResponse(
-      {
-        [responseKey]: await toResponse(row, session, config.hydrateAfterWrite),
-      },
-      status,
-    );
+  ): Promise<Response> => {
+    const item = await runWithPrimaryReads(() => toResponse(row, session));
+    return jsonResponse({ [responseKey]: item }, status);
+  };
 
   /** The per-call plan a record write runs: the side effect's validation
    * before the row statement and its write inside the transaction. */
