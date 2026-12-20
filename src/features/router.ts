@@ -4,6 +4,7 @@
  */
 
 import { groupToMap } from "#fp";
+import { isValidContentType } from "#routes/content-type-rules.ts";
 import type { PathMethodRoute } from "#routes/types.ts";
 import { methodNotAllowed } from "#shared/method-not-allowed.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -169,11 +170,22 @@ const matchRequest = (
   return null;
 };
 
+/** Check the media type only after the path and method match. The app
+ * supplies the error body for the route's channel. */
+export const mediaRefusalOrNull = (
+  request: Request,
+  path: string,
+): Response | null =>
+  isValidContentType(request, path)
+    ? null
+    : new Response(null, { status: 415 });
+
 /**
  * Create a router function from route definitions
  */
 export const createRouter = (
   routes: Record<string, RouteHandlerFn>,
+  rejectMethod = methodNotAllowed,
 ): PathMethodRoute => {
   const compiled = compileRoutes(routes);
 
@@ -184,10 +196,12 @@ export const createRouter = (
         compiled.get(candidate)?.some((route) => route.regex.test(path)),
       );
       return Promise.resolve(
-        allowed.length ? methodNotAllowed(allowed.toSorted()) : null,
+        allowed.length ? rejectMethod(allowed.toSorted()) : null,
       );
     }
-    return Promise.resolve(match.handler(request, match.params));
+    return Promise.resolve(
+      mediaRefusalOrNull(request, path) ?? match.handler(request, match.params),
+    );
   };
 };
 

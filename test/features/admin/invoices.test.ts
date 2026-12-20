@@ -215,12 +215,20 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
       /^\/admin\/invoices\/1(\?|$)/,
     );
 
-    const response = await previewInvoice(second, 1);
-    await expectDraftRefusal(
-      response,
-      "That invoice number is already used. Choose another one.",
-      409,
-    );
+    const message = "That invoice number is already used. Choose another one.";
+    await expectDraftRefusal(await previewInvoice(second, 1), message, 409);
+
+    const body =
+      "\n    Pay on arrival & keep this </textarea><script>note</script>";
+    const refused = await createInvoicePost(second, 1, body);
+    const html = await expectFormError(refused, message, 409);
+    expect(html).toContain('action="/admin/invoices/preview"');
+    expect(inputNamed(html, "number")).toContain('value="1"');
+    expect(inputNamed(html, "attendeeId")).toContain(`value="${second}"`);
+    expect(previewedBody(html)).toBe(body);
+    expect(html).not.toContain("<script>note</script>");
+    await settingsAsStored();
+    expect(settings.invoiceBodyTemplate).toBe("Invoice one.");
   });
 
   it("cancelling shows the cancelled status and refuses a second cancel", async () => {

@@ -43,7 +43,6 @@ import { showUseDefaultsToggle } from "#shared/listing-defaults.ts";
 import {
   generateUniqueListingSlug,
   keepDailyListingDate,
-  refuseUndatedListingSwitch,
 } from "#shared/listings-actions.ts";
 import {
   LISTING_FIELDS,
@@ -397,18 +396,13 @@ export const updateListingFromForm = async (
   if (!parsed.ok) return { kind: "refused", message: parsed.error };
   const dated = parsed.value;
   return listingRecord.update(stored.id, dated, {
-    // The add-on reachability half of the save refuses inside the row
-    // write's transaction, so two concurrent page-removing saves cannot
-    // both commit. Without a confirmed move, a type switch that leaves
-    // undated bookings behind is refused here too.
-    checkTx:
-      assign === undefined
-        ? (tx, rowId) => refuseUndatedListingSwitch(tx, rowId, dated)
-        : (tx, rowId) => listingSaveOrphanedAddOnTx(tx, rowId, dated),
-    persist: (tx, rowId) =>
-      assign === undefined
-        ? writeListingJoins(tx, rowId, dated)
-        : moveAssignedListing(tx, rowId, dated, stored, assign),
+    reviewedItem: submitted.get("reviewedItem"),
+    // The confirmed move resolves undated bookings, not add-on conflicts.
+    ...(assign ? { checkTx: listingSaveOrphanedAddOnTx } : {}),
+    persist: (tx, id) =>
+      assign
+        ? moveAssignedListing(tx, id, dated, stored, assign)
+        : writeListingJoins(tx, id, dated),
   });
 };
 

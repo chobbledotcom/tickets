@@ -82,6 +82,9 @@ describeWithEnv("public page reads", { db: true }, () => {
       "INSERT OR REPLACE INTO settings (key, value) VALUES ('custom_css', 'body{color:red}')",
     ]);
     expect(await (await css("?v=41")).text()).toBe("body{color:red}");
+    // Warm the ordinary view before the replica falls behind.
+    const ordinary = "/listings?probe=1";
+    expect((await visitor.get(ordinary)).html).toContain("/custom.css?v=41");
     clock.tick(60_000);
     await peer.batch([
       "UPDATE settings SET value = '42' WHERE key = 'settings_version'",
@@ -94,9 +97,7 @@ describeWithEnv("public page reads", { db: true }, () => {
         (sql.includes("AS version") && sql.includes("AS css")),
       () => Promise.resolve(stubResultSet([replica])),
     );
-    expect((await visitor.get("/listings?probe=1")).html).toContain(
-      "/custom.css?v=41",
-    );
+    expect((await visitor.get(ordinary)).html).toContain("/custom.css?v=41");
     expect((await visitor.get("/listings")).html).toContain("/custom.css?v=42");
     const current = await css("?v=42");
     expect(current.status).toBe(200);

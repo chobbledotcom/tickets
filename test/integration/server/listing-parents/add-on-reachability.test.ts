@@ -153,7 +153,7 @@ describeWithEnv(
       expect(await listingChildren.getIds(parent.id)).toEqual([child.id]);
 
       const res = await postListingEdit(parent.id, { groupId: 0 });
-      expect(res.status).toBe(422);
+      expect(res.status).toBe(409);
       assertStringIncludes(await res.text(), "Group extra");
       expect(await listingGroups.getIds(parent.id)).toEqual([group.id]);
     });
@@ -194,7 +194,7 @@ describeWithEnv(
       expect(await listingChildren.getIds(parent.id)).toEqual([child.id]);
 
       const res = await postListingEdit(child.id, { groupId: group.id });
-      expect(res.status).toBe(422);
+      expect(res.status).toBe(409);
       assertStringIncludes(await res.text(), "Group extra");
       expect(await listingGroups.getIds(child.id)).toEqual([]);
     });

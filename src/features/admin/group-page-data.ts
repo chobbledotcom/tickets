@@ -28,6 +28,7 @@ import {
   groupBookable,
 } from "#routes/public/group-liveness.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
+import { getSavedFormData } from "#shared/forms/saved-data.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { sortListings } from "#shared/sort-listings.ts";
@@ -187,7 +188,7 @@ export const loadGroupEditPanel = async (
     group,
     listings,
     members,
-    selectedCategoryIds: categories?.selected,
+    selectedCategoryIds: getSavedFormData() ? undefined : categories?.selected,
   });
 };
 

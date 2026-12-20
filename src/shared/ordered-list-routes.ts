@@ -14,12 +14,14 @@ import { formPolicyFor } from "#routes/auth.ts";
 import { notFoundResponse, redirect } from "#routes/response.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { authedHandlerWithStep } from "#shared/app-forms.ts";
+import { attributeIdFromKey } from "#shared/attribute-filter.ts";
 import type {
   IdRow,
   OrderedListSpec,
   ParentOf,
   RowParams,
 } from "#shared/ordered-list.ts";
+import { hrefWithParams } from "#shared/path.ts";
 import {
   type ChangeOrder,
   type MoveOutcome,
@@ -27,6 +29,7 @@ import {
   moveKey,
 } from "#shared/reorder.ts";
 import type { ParamsRoute } from "#shared/response-steps.ts";
+import { parsePositiveInt } from "#shared/validation/number.ts";
 
 /** The order of a list whose rows go by their id. A list under a parent
  *  record stores its rows under that parent. */
@@ -132,6 +135,21 @@ const changeOrder =
     return "moved";
   };
 
+/** The form can keep list filters, but cannot choose the page to show. */
+const listReturnUrl = (path: string, submitted: string): string => {
+  if (!submitted.startsWith(`${path}?`)) return path;
+  const { searchParams } = new URL(submitted, "http://localhost");
+  const filters = searchParams.entries().filter(([name, value]) => {
+    if (name === "iframe") return value === "true";
+    return (
+      (name === "group" || attributeIdFromKey(name) !== null) &&
+      parsePositiveInt(value) !== null
+    );
+  });
+  const params = new URLSearchParams(Array.from(filters));
+  return hrefWithParams(path, params);
+};
+
 export const orderedListRoutes = <RowPath extends string, Row, Key>(
   spec: MovedList<RowPath, Row, Key>,
   store: MoveStore<RowPath, Row, Key>,
@@ -151,14 +169,16 @@ export const orderedListRoutes = <RowPath extends string, Row, Key>(
           parent,
         );
         if (outcome === "missing") return notFoundResponse();
-        const back = { form };
-        const listPath = spec.listPathFor(params);
+        const listPath = listReturnUrl(
+          spec.listPathFor(params),
+          form.getString("returnUrl"),
+        );
         if (outcome === "stale") {
           return redirect(listPath, t("common.reorder_stale"), false, {
             status: 409,
           });
         }
-        return redirect(listPath, t(spec.moved), true, back);
+        return redirect(listPath, t(spec.moved), true);
       },
     );
   return {

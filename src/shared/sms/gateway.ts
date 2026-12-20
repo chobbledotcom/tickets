@@ -15,8 +15,10 @@ import * as v from "valibot";
 import { settingsRead } from "#db/settings/read.ts";
 import { ResourceIdSchema } from "#payment/resource-id.ts";
 import { defineApiClient } from "#shared/api-client.ts";
-import { fetchText } from "#shared/fetch.ts";
+import { type FetchResult, fetchText } from "#shared/fetch.ts";
 import { isAbortOrTimeoutError } from "#shared/named-error.ts";
+import { normalizePath } from "#shared/path.ts";
+import { parseJsonOrNull } from "#shared/read-json.ts";
 import { errorResult, type Result, tryResultAsync } from "#shared/result.ts";
 import { DEFAULT_PBKDF2_ITERATIONS, encryptField } from "#shared/sms/e2e.ts";
 import {
@@ -29,12 +31,6 @@ export const DEFAULT_SMS_BASE_URL = "https://api.sms-gate.app";
 
 /** Path of the send-message endpoint (relative to the base URL). */
 const MESSAGES_PATH = "/3rdparty/v1/messages";
-
-/** Remove trailing slashes so path concatenation stays stable. */
-/* jscpd:ignore-start -- one-line regex replace coincidence */
-const normalizeBaseUrl = (baseUrl: string): string =>
-  baseUrl.replace(/\/+$/, "");
-/* jscpd:ignore-end */
 
 export type SmsGatewayConfig = {
   baseUrl: string;
@@ -61,7 +57,7 @@ export const getSmsGatewayConfig = (): SmsGatewayConfig | null => {
   const username = settingsRead.smsGatewayUsername;
   const password = settingsRead.smsGatewayPassword;
   if (!passphrase || !username || !password) return null;
-  const baseUrl = normalizeBaseUrl(
+  const baseUrl = normalizePath(
     settingsRead.smsGatewayBaseUrl || DEFAULT_SMS_BASE_URL,
   );
   if (!isSafeServerFetchUrl(baseUrl)) return null;
@@ -99,13 +95,21 @@ const basicAuthHeader = (username: string, password: string): string =>
   `Basic ${btoa(`${username}:${password}`)}`;
 
 const SentMessageSchema = v.object({ id: ResourceIdSchema });
+const QueueLimitSchema = v.object({ error: v.literal("QueueLimitExceeded") });
 const SMS_TIMEOUT_MS = 20_000;
 
-export type SmsGatewayFailure = "refused" | "timeout" | "unknown";
+export type SmsGatewayFailure =
+  | "queue-limit"
+  | "refused"
+  | "timeout"
+  | "unknown";
 
-/** A server can fail after it accepts the text. Only a refusal permits a new attempt. */
-const gatewayFailure = (status: number): SmsGatewayFailure => {
+/** Only the queue limit proves that a 503 came before acceptance. */
+const gatewayFailure = ({ status, text }: FetchResult): SmsGatewayFailure => {
   if (status === 408 || status === 504) return "timeout";
+  if (status === 503 && v.is(QueueLimitSchema, parseJsonOrNull(text))) {
+    return "queue-limit";
+  }
   return status >= 400 && status < 500 ? "refused" : "unknown";
 };
 
@@ -115,7 +119,7 @@ export const sendEncryptedMessage = async (
   payload: EncryptedMessagePayload,
   fetchImpl: typeof fetchText = fetchText,
 ): Promise<Result<{ id: string }, SmsGatewayFailure>> => {
-  const baseUrl = normalizeBaseUrl(config.baseUrl);
+  const baseUrl = normalizePath(config.baseUrl);
   const baseUrlError = validateSafeServerFetchUrl(
     baseUrl,
     "SMS gateway base URL must be a public https:// domain",
@@ -130,7 +134,7 @@ export const sendEncryptedMessage = async (
       authorization: basicAuthHeader(config.username, config.password),
       "content-type": "application/json",
     }),
-    parseError: ({ status }) => gatewayFailure(status),
+    parseError: gatewayFailure,
     unreadableError: () => "unknown",
   });
   const attempt = await tryResultAsync(() =>

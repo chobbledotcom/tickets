@@ -30,6 +30,7 @@ import { tables } from "#db/select/tables.ts";
 import { refuseTheWriteOn } from "#db/transaction.ts";
 import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { ImageDecodeError } from "#shared/images/formats.ts";
 import {
   byNameThenUpload,
   type ImageAccessBlock,
@@ -62,7 +63,12 @@ import {
   resultWrites,
 } from "#shared/rest/record-command.ts";
 import { transactionValidationMessageOrRethrow } from "#shared/rest/write-error.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import {
+  errorResult,
+  okResult,
+  type Result,
+  tryResultAsync,
+} from "#shared/result.ts";
 import {
   IMAGE_ERROR_MESSAGES,
   isStorageEnabled,
@@ -121,24 +127,34 @@ export const uploadImageFiles = async (
       ? { ...failure, status: 413 }
       : failure;
   }
-  try {
-    const [filename, filenameThumb] = await uploadImageTargets(
-      file.bytes,
-      validation.detectedType,
-      [FULL_IMAGE_TARGET, THUMB_IMAGE_TARGET],
-    );
-    return okResult({
-      filename: nonEmptyString(filename as string, "image filename"),
-      filenameThumb: nonEmptyString(
-        filenameThumb as string,
-        "image thumbnail filename",
-      ),
+  const uploaded = await tryResultAsync(() =>
+    uploadImageTargets(file.bytes, validation.detectedType, [
+      FULL_IMAGE_TARGET,
+      THUMB_IMAGE_TARGET,
+    ]),
+  );
+  if (!uploaded.ok) {
+    if (uploaded.error instanceof ImageDecodeError) {
+      return {
+        ...errorResult(IMAGE_ERROR_MESSAGES.invalid_content),
+        status: 422,
+      };
+    }
+    logError({
+      code: ErrorCode.STORAGE_UPLOAD,
+      detail: "Image upload failed",
+      error: uploaded.error,
     });
-  } catch (err) {
-    const detail = `Image upload failed: ${String(err)}`;
-    logError({ code: ErrorCode.STORAGE_UPLOAD, detail });
-    return { ...errorResult(detail), status: 502 };
+    return { ...errorResult(t("images.error.upload_failed")), status: 502 };
   }
+  const [filename, filenameThumb] = uploaded.value;
+  return okResult({
+    filename: nonEmptyString(filename as string, "image filename"),
+    filenameThumb: nonEmptyString(
+      filenameThumb as string,
+      "image thumbnail filename",
+    ),
+  });
 };
 
 const cleanUnrecordedUpload = async (input: ImageInput): Promise<void> => {

@@ -284,7 +284,7 @@ describeWithEnv("db > settings", { db: true }, () => {
 
     it("keeps both parts of the orphan policy across a round-trip", async () => {
       await settings.update.orphanPolicy(
-        await getCurrentSettingsVersion(),
+        { original: null, version: await getCurrentSettingsVersion() },
         "730",
         false,
       );

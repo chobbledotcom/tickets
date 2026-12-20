@@ -30,8 +30,12 @@ const routeRequest = async (
   return response;
 };
 
-const route = (path: string, method = "GET"): Promise<Response> =>
-  routeRequest(mockRequest(path, { method }), path, method);
+const route = (path: string, method = "GET", url = path): Promise<Response> =>
+  routeRequest(
+    method === "POST" ? mockFormRequest(url) : mockRequest(url, { method }),
+    path,
+    method,
+  );
 
 const routeRenewal = async (method: string): Promise<Response> => {
   await insertBuiltSite("Route Renewal Site", "route-renewal.b-cdn.net");
@@ -40,11 +44,7 @@ const routeRenewal = async (method: string): Promise<Response> => {
   );
   if (!site) throw new Error("Route renewal site not found");
   const { token } = await provisionTestBuiltSite(site.id);
-  return routeRequest(
-    mockRequest(`/renew?t=${encodeURIComponent(token)}`, { method }),
-    "/renew",
-    method,
-  );
+  return route("/renew", method, `/renew?t=${encodeURIComponent(token)}`);
 };
 
 describeWithEnv("main app router", { db: true }, () => {
@@ -177,8 +177,24 @@ describeWithEnv("main app router", { db: true }, () => {
     expect(response.headers.get("location")).toBeNull();
   });
 
-  it("a GET-only prefix rejects a POST before its handler", async () => {
-    for (const path of getOnlyPrefixPaths()) {
+  it("a GET-only route rejects a POST before its handler", async () => {
+    const paths = [
+      ...getOnlyPrefixPaths("exact"),
+      "/attachment/1",
+      "/caldav/events.ics",
+      "/category/sample",
+      "/feeds/listings.ics",
+      "/gwallet/token",
+      "/image/abc.jpg",
+      "/invoice/token",
+      "/news",
+      "/order",
+      "/page/sample",
+      "/reviews",
+      "/t/token",
+      "/wallet/token.pkpass",
+    ];
+    for (const path of paths) {
       expect([path, (await route(path, "POST")).status]).toEqual([path, 405]);
     }
   });
@@ -214,9 +230,9 @@ describeWithEnv("main app router", { db: true }, () => {
   });
 });
 
-const getOnlyPrefixPaths = (): string[] => {
-  const getOnly = Object.entries(prefixRoutes).filter(
-    ([, route]) => route.getOnly,
+const getOnlyPrefixPaths = (kind?: "exact"): string[] => {
+  const getOnly = Object.entries(prefixRoutes).filter(([, route]) =>
+    kind ? route.getOnly === kind : route.getOnly,
   );
   expect(getOnly.length).toBeGreaterThan(0);
   return getOnly.map(([prefix]) => (prefix === "" ? "/" : `/${prefix}`));

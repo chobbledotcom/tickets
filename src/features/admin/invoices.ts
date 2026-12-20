@@ -42,6 +42,7 @@ import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { getActiveEmailConfig } from "#shared/email.ts";
 import { sendEmailOk } from "#shared/email-ok.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import { getSavedFormData } from "#shared/forms/saved-data.ts";
 import {
   buildInvoiceBodyData,
   type InvoiceBodyData,
@@ -115,7 +116,7 @@ const handleInvoiceNewGet: TypedRouteHandler<"GET /admin/invoices/new"> =
     return adminInvoiceNewPage({
       attendeeId: attendee === null ? null : parsePositiveInt(attendee),
       flash,
-      nextNumber: await nextInvoiceNumber(),
+      nextNumber: getSavedFormData() ? null : await nextInvoiceNumber(),
       session,
     });
   });

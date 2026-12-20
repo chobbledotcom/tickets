@@ -23,14 +23,7 @@ const NOT_A_RECORD_IDS = new Set(["backupDownload", "contactHistory"]);
 
 /** The scanner's JSON routes refuse a form body with 415 before they look up
  * the record. */
-const JSON_IDS = new Set([
-  "groupScan",
-  "groupScanCache",
-  "groupScanSearch",
-  "listingScan",
-  "listingScanCache",
-  "listingScanSearch",
-]);
+const JSON_IDS = new Set(["groupScan", "listingScan"]);
 
 /** Forms that check their fields before they look up the record, so an empty
  * form goes back to the page with the field errors. */
@@ -48,12 +41,14 @@ const METHODS: Partial<Record<string, Methods>> = {
   attributeOptionAdd: "POST",
   builtSiteCompleteDatabaseKeyRotation: "GET",
   feature: "both",
+  groupScan: "POST",
   invoiceCancel: "POST",
   invoiceDelete: "POST",
   ledgerEntryDelete: "POST",
   listingAttachmentDelete: "POST",
   listingAttendeeDeleteIncomplete: "POST",
   listingDuplicate: "GET",
+  listingScan: "POST",
   newsActions: "GET",
   privacyRefund: "both",
   servicingCost: "POST",

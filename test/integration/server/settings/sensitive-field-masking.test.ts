@@ -3,6 +3,7 @@ import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { getCurrentSettingsVersion, settings } from "#db/settings.ts";
+import { t } from "#i18n";
 import { handleRequest } from "#routes";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import {
@@ -14,6 +15,7 @@ import { mockFormRequest } from "#test-utils/request.ts";
 import { adminGet, testCookie, testCsrfToken } from "#test-utils/session.ts";
 import {
   connectEmailProvider,
+  settingsFormDraft,
   withSuccessfulStripeWebhook,
 } from "#test-utils/settings.ts";
 
@@ -120,6 +122,57 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         expect(response.status).toBe(303);
         expect(settings.email.apiKey).toBe("re_original_key");
       }
+      expect(settings.email.fromAddress).toBe("from@test.com");
+      const cleared = await postSettings("/admin/settings/email", {
+        emailFromAddress: "",
+        emailProvider: "resend",
+      });
+      expect(cleared.status).toBe(303);
+      expect(settings.email.fromAddress).toBe("");
+      expect(settings.email.apiKey).toBe("re_original_key");
+    });
+
+    it("keeps the first sender when a stale tab corrects an invalid address", async () => {
+      const page = "/admin/settings/emails";
+      const path = "/admin/settings/email";
+      await connectEmailProvider("resend", "stored-key", "old@example.com");
+      const opened = await adminGet(page);
+      const original = settingsFormDraft(await opened.text(), path);
+      expect(original.settingsOriginal).toMatch(/\S/);
+      const first = await postSettings(path, {
+        ...original,
+        emailFromAddress: "saved@example.com",
+      });
+      expect(first.status).toBe(303);
+      const invalid = await postSettings(path, {
+        ...original,
+        emailApiKey: "private-replacement",
+        emailFromAddress: "broken",
+      });
+      const html = await expectFormError(invalid, t("fields.validation.email"));
+      expect(html).not.toContain("private-replacement");
+      const draft = settingsFormDraft(html, path);
+      expect(draft).toMatchObject({
+        emailFromAddress: "broken",
+        settingsOriginal: original.settingsOriginal,
+        settingsVersion: original.settingsVersion,
+      });
+      const corrected = await postSettings(path, {
+        ...draft,
+        emailFromAddress: "corrected@example.com",
+      });
+      const refused = await expectFormError(
+        corrected,
+        t("error.settings_changed"),
+        409,
+      );
+      expect(settingsFormDraft(refused, path, page)).toMatchObject({
+        emailFromAddress: "corrected@example.com",
+        settingsOriginal: original.settingsOriginal,
+        settingsVersion: original.settingsVersion,
+      });
+      expect(settings.email.fromAddress).toBe("saved@example.com");
+      expect(settings.email.apiKey).toBe("stored-key");
     });
 
     it("keeps the provider and sender with their key until a replacement arrives", async () => {
@@ -146,7 +199,19 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         ...initial,
         settingsVersion: String(revision),
       });
-      expect(stale.status).toBe(409);
+      const html = await expectFormError(
+        stale,
+        t("error.settings_changed"),
+        409,
+      );
+      expect(settingsFormDraft(html, path)).toMatchObject({
+        emailApiKey: "",
+        emailFromAddress: initial.emailFromAddress,
+        emailProvider: initial.emailProvider,
+        settingsVersion: String(revision),
+      });
+      expect(html).not.toContain(initial.emailApiKey);
+      expect(html).not.toContain("postmark-key");
       expect(settings.email.provider).toBe("postmark");
       expect(settings.email.apiKey).toBe("postmark-key");
       expect(settings.email.fromAddress).toBe("new@example.com");

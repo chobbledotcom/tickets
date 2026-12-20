@@ -17,7 +17,12 @@ import { hashPhone, recordContacts } from "#db/contact-preferences.ts";
 import { recordSmsMessage } from "#db/sms-messages.ts";
 import { t } from "#i18n";
 import { pageGuardFor } from "#routes/auth.ts";
-import { errorRedirect, htmlResponse, redirect } from "#routes/response.ts";
+import {
+  errorRedirect,
+  htmlResponse,
+  redirect,
+  warningRedirect,
+} from "#routes/response.ts";
 import { formPolicyAt } from "#routes/route-gates.ts";
 import { getSearchParam } from "#routes/url.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
@@ -86,12 +91,16 @@ const handleSmsGet = (request: Request): Promise<Response> =>
   });
 
 const gatewayErrors = {
-  refused: { message: () => t("sms.error.refused"), status: 502 },
-  timeout: { message: () => t("sms.error.timeout"), status: 504 },
-  unknown: { message: () => t("sms.error.unknown"), status: 502 },
+  "queue-limit": {
+    message: () => t("sms.error.queue_limit"),
+    refusalStatus: 503,
+  },
+  refused: { message: () => t("sms.error.refused"), refusalStatus: 502 },
+  timeout: { message: () => t("sms.error.timeout") },
+  unknown: { message: () => t("sms.error.unknown") },
 } satisfies Record<
   SmsGatewayFailure,
-  { message: () => string; status: number }
+  { message: () => string; refusalStatus?: number }
 >;
 
 const recordSmsActivity = (
@@ -139,7 +148,7 @@ const recordAcceptance = async (
   return mapping !== null && activity !== null && contact !== null;
 };
 
-const gatewayRefusal = async (
+const gatewayFailureResponse = async (
   session: AdminSession,
   target: AttendeeWithListing,
   reason: SmsGatewayFailure,
@@ -152,15 +161,16 @@ const gatewayRefusal = async (
     target.attendee.id,
     `${SMS_LOG_PREFIX}: ${error}`,
   );
+  // A refresh must not repeat a POST that the gateway can still deliver.
+  if (!("refusalStatus" in failure))
+    return warningRedirect("/admin/sms", error);
   return htmlResponse(
     smsPage(session, {
+      draft: { message: form.getRaw("message") },
       error,
       target,
-      ...(reason === "refused"
-        ? { draft: { message: form.getRaw("message") } }
-        : {}),
     }),
-    failure.status,
+    failure.refusalStatus,
   );
 };
 
@@ -215,14 +225,14 @@ const sendSms = (
     );
 
     const sent = await sendEncryptedMessage(config, payload);
-    if (!sent.ok) return gatewayRefusal(session, data, sent.error, form);
+    if (!sent.ok) {
+      return gatewayFailureResponse(session, data, sent.error, form);
+    }
 
     const recorded = await recordAcceptance(data, message, sent.value.id);
-    if (recorded) return redirect(backUrl, t("sms.success.queued"), true);
-    return htmlResponse(
-      smsPage(session, { error: t("sms.error.record_failed"), target: data }),
-      500,
-    );
+    return recorded
+      ? redirect(backUrl, t("sms.success.queued"), true)
+      : warningRedirect("/admin/sms", t("sms.error.record_failed"));
   });
 };
 

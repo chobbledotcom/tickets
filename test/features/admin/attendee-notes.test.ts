@@ -48,6 +48,28 @@ describeWithEnv("admin > attendee notes routes", { db: true }, () => {
     });
   });
 
+  it("keeps note links and completed changes on this site", async () => {
+    const { attendee } = await setupAdminTest();
+    const path = `/admin/attendee/${attendee.id}/note`;
+    const fallback = `/admin/attendees/${attendee.id}`;
+    const returnUrl = "https://example.org/outside";
+    const page = await adminGet(`${path}?return_url=${returnUrl}`);
+    const html = await page.text();
+    expectIncludesAll(html, [
+      `href="${fallback}"`,
+      `name="returnUrl" type="hidden" value="${fallback}"`,
+    ]);
+    expect(html).not.toContain(`href="${returnUrl}"`);
+    const added = await adminFormPost(path, { note: "Keep here", returnUrl });
+    expectRedirectWithFlash(fallback, t("notes.added"))(added.response);
+    const [row] = await getNoteRows("attendee", [attendee.id]);
+    const removed = await adminFormPost(`${path}/${row!.id}/delete`, {
+      returnUrl: "//example.org/outside",
+    });
+    expectRedirectWithFlash(fallback, t("notes.deleted"))(removed.response);
+    expect(await getNoteRows("attendee", [attendee.id])).toEqual([]);
+  });
+
   it("POST with a blank note re-renders the form with an error and saves nothing", async () => {
     const { attendee } = await setupAdminTest();
     const { response } = await adminFormPost(

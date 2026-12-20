@@ -265,12 +265,13 @@ export const deleteFile = async (filename: string): Promise<void> => {
   await dispatchStorage(
     (dir) => Deno.remove(`${dir}/${filename}`),
     async (storage) => {
-      await withBunnyFile(
+      const removed = await withBunnyFile(
         storage,
         "storage delete",
         filename,
         (file, sz, path) => file.remove(sz, path),
       );
+      if (!removed) throw new Error("Storage did not delete the file");
     },
   );
 };
@@ -288,10 +289,8 @@ export type AttachmentValidationResult =
 /**
  * Validate an attachment file: check size only (any file type allowed).
  */
-export const validateAttachment = (
-  data: Uint8Array,
-): AttachmentValidationResult =>
-  data.byteLength > MAX_ATTACHMENT_SIZE
+export const validateAttachment = (size: number): AttachmentValidationResult =>
+  size > MAX_ATTACHMENT_SIZE
     ? { error: "too_large", valid: false }
     : { valid: true };
 

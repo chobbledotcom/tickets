@@ -123,6 +123,9 @@ const PUBLIC_CATEGORY_ENDPOINTS: EndpointDoc[] = [
   },
 ];
 
+const bookingDescription = (details: string, conflict: string): string =>
+  `${details} The name is always required. The contact settings decide which of email, phone, address and special_instructions you must send. Send customPrice in major units, including for add-ons. The API returns 400 for malformed JSON, 404 for an unknown slug and 405 for the wrong method. ${conflict} It returns 415 for a content type other than application/json and 422 for invalid fields. It returns 429 for too many attempts and 502 if checkout fails.`;
+
 /* jscpd:ignore-start -- static public API documentation examples */
 const CORE_PUBLIC_API_ENDPOINTS: EndpointDoc[] = [
   {
@@ -146,8 +149,10 @@ const CORE_PUBLIC_API_ENDPOINTS: EndpointDoc[] = [
   },
   /* jscpd:ignore-end */
   {
-    description:
-      "Create a booking. The name is always required. The listing's contact fields setting decides which of email, phone, address and special_instructions are required too. A listing booked per date also needs date.",
+    description: bookingDescription(
+      "Create a booking. A listing booked per date also needs date.",
+      "The API returns 409 for too few places or if registration is closed.",
+    ),
     fields: bookingFields(LISTING_BOOKING_FIELDS),
     method: "POST",
     path: "/api/listings/:slug/book",
@@ -185,8 +190,10 @@ const CORE_PUBLIC_API_ENDPOINTS: EndpointDoc[] = [
     }),
   },
   {
-    description:
-      "Book whole package bundles (optional: date for dated bundles, dayCount for customisable ones, children choosing each parent member's add-ons). The name is always required. The package's contact fields setting decides which of email, phone, address and special_instructions are required too.",
+    description: bookingDescription(
+      "Book whole package bundles. Send date for dated bundles and dayCount for customisable ones. Use children to choose each member's add-ons.",
+      "The API returns 409 for too few places. Packages with hidden members return a generic 422 for conflicts too.",
+    ),
     fields: bookingFields(PACKAGE_BOOKING_FIELDS),
     method: "POST",
     path: "/api/packages/:slug/book",

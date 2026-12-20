@@ -342,7 +342,6 @@ export const adminDuplicateListingPage = (
         {form.formSections({
           advancedOpen: advancedSectionHasValues(listing, builderEnabled),
           customiseOpen: false,
-          dayPricesListing: listing,
           durationWarning: "",
           useDefaultsChecked: listing.useDefaults,
           values,

@@ -9,7 +9,6 @@
  * boot — a thrown boot check is not memoized, which is exactly what the first
  * test proves — and every later test reuses the one successful boot.
  */
-import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
@@ -26,6 +25,7 @@ import {
   denoServeHandler,
   devServerPort,
 } from "#src/serve-app.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectDeferredError } from "#test-utils/captured-console.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts";
@@ -269,9 +269,6 @@ describeWithEnv("serve-app", { db: true }, () => {
     const wrongLogin = async (): Promise<Request> =>
       await mockAdminLoginRequest({ password: "wrong", username: "nobody" });
 
-    const flashOf = (response: Response): string =>
-      decodeURIComponent(response.headers.get("set-cookie") ?? "");
-
     const entries: Record<
       string,
       (request: Request, ip: string) => Promise<Response>
@@ -293,8 +290,8 @@ describeWithEnv("serve-app", { db: true }, () => {
         const other = await serveFrom(await wrongLogin(), "192.0.2.2");
         const locked = await serveFrom(await wrongLogin(), "192.0.2.1");
 
-        assertStringIncludes(flashOf(other), "Username or password was wrong");
-        assertStringIncludes(flashOf(locked), "Too many login attempts");
+        await expectFormError(other, "Username or password was wrong");
+        await expectFormError(locked, "Too many login attempts", 429);
         const rows = await queryAll<{ attempts: number; ip: string }>(
           sql`SELECT ip, attempts FROM login_attempts ORDER BY attempts`,
         );

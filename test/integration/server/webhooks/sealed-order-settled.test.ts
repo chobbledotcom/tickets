@@ -274,7 +274,7 @@ const INTERRUPTED: [string, Interruption][] = [
     "a malformed charge whose money records failed keeps the whole order until a later callback finishes them",
     {
       first: (malformed) => withRefundLedgerFault(malformed),
-      status: 500,
+      status: 503,
     },
   ],
 ];
@@ -384,6 +384,9 @@ describeWithEnv("a settled sealed checkout order", { db: true }, () => {
       expect((await malformed()).status).toBe(200);
 
       expect(first.status).toBe(interruption.status);
+      expect(first.headers.get("retry-after")).toBe(
+        interruption.status === 503 ? "2" : null,
+      );
       expect(afterFirst).toEqual(holding(orderOf(opened)));
       expect(await stored(checkout)).toEqual(holding(receiptOf(opened)));
       expect(await rosterOf(opened)).toEqual([["Sealed Buyer", 0]]);

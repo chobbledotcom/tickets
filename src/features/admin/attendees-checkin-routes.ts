@@ -12,6 +12,7 @@ import { errorRedirect, htmlResponse, redirect } from "#routes/response.ts";
 import { getSearchParam } from "#routes/url.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import { localDestinationOr } from "#shared/url-safety.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import { attendeeCheckinQuantityPage } from "#templates/admin/attendees/checkin-quantity.tsx";
 import {
@@ -50,7 +51,10 @@ export const handleAttendeeCheckinGet = (
           attendee,
           filter: getSearchParam(request, "return_filter"),
           listingName: listing.name,
-          returnUrl: getSearchParam(request, "return_url"),
+          returnUrl: localDestinationOr(
+            getSearchParam(request, "return_url"),
+            "",
+          ),
           session,
         }),
       ),
@@ -99,6 +103,7 @@ export const handleAttendeeCheckin = attendeeBookingFormAction(
       return errorRedirect(target, t("admin.checkin.invalid_ticket_count"));
     }
 
+    const returnUrl = localDestinationOr(form.get("returnUrl"), target);
     const status = direction === "true" ? "in" : "out";
     const moved = ticketCount(
       await moveTicketsAndLog(
@@ -130,6 +135,6 @@ export const handleAttendeeCheckin = attendeeBookingFormAction(
             name: data.attendee.name,
             status,
           });
-    return redirect(form.getString("returnUrl") || target, flash, true);
+    return redirect(returnUrl, flash, true);
   },
 );

@@ -1,7 +1,9 @@
 {
   "error.field_invalid": "{label} is invalid.",
   "error.csrf_invalid": "Invalid or expired form. Please try again.",
-  "error.settings_changed": "Settings changed. Reload the page and try again.",
+  "error.item_changed": "Someone else changed this item. We did not save your changes. Open the latest version and try again.",
+  "error.settings_changed": "These settings changed. We did not save your changes. Open the latest version and try again.",
+  "error.settings_busy": "Another task is already in progress. Wait for it to finish and try again.",
   "error.name_required": "Name is required",
   "fields.validation.price_min": "Price must be 0 or greater",
   "fields.validation.unit_price_required": "Enter a price for the {unit}. Type 0 for free.",

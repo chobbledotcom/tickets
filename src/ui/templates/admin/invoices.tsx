@@ -8,6 +8,7 @@ import type { AuthSession } from "#routes/auth.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { datetimeDayLabel } from "#shared/date-labels.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
+import { savedFormValueOrNull } from "#shared/forms/saved-data.ts";
 import {
   INVOICE_STATUS_LABEL_KEYS,
   type InvoiceStatus,
@@ -117,7 +118,20 @@ export const adminInvoicesPage = ({
     title: t("invoices.title"),
   });
 
-/** The create form, with the next free invoice number prefilled. */
+const invoiceText = (body: string | null): JSX.Element | null =>
+  body === null ? null : (
+    <>
+      <label>
+        {t("invoices.preview.body_label")}
+        <textarea maxlength={MAX_TEXTAREA_LENGTH} name="body">
+          {textareaBody(body)}
+        </textarea>
+      </label>
+      <p class="small">{t("invoices.preview.body_hint")}</p>
+    </>
+  );
+
+/** Only the first visit suggests a number. A refusal keeps the draft. */
 export const adminInvoiceNewPage = ({
   attendeeId,
   flash,
@@ -126,7 +140,7 @@ export const adminInvoiceNewPage = ({
 }: {
   attendeeId: number | null;
   flash: FlashFields;
-  nextNumber: number;
+  nextNumber: number | null;
   session: AuthSession;
 }): string =>
   invoiceFormPage(
@@ -139,6 +153,7 @@ export const adminInvoiceNewPage = ({
           number: nextNumber,
         })}
       />
+      {invoiceText(savedFormValueOrNull("body"))}
       <SubmitButton icon="save">{t("invoices.action.preview")}</SubmitButton>
     </>,
     session,
@@ -184,13 +199,7 @@ export const adminInvoicePreviewPage = ({
       </div>
       <input name="attendeeId" type="hidden" value={attendeeId} />
       <input name="number" type="hidden" value={number} />
-      <label>
-        {t("invoices.preview.body_label")}
-        <textarea maxlength={MAX_TEXTAREA_LENGTH} name="body">
-          {textareaBody(template)}
-        </textarea>
-      </label>
-      <p class="small">{t("invoices.preview.body_hint")}</p>
+      {invoiceText(template)}
       <p class="form-actions">
         <button
           class="secondary"

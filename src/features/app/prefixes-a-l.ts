@@ -207,6 +207,7 @@ export const PREFIXES_A_L = {
   // The non-expiring invoice share link. It renders the frozen body and the
   // shared pay button, and reads the site currency for the amount it charges.
   invoice: {
+    getOnly: true,
     handler: routeFromModule(
       () => import("#routes/public/invoice.ts"),
       "routeInvoice",

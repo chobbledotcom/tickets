@@ -140,7 +140,7 @@ describeWithEnv("server (demo reset)", { db: true }, () => {
       const listing = await createTestListing({ maxAttendees: 10 });
 
       const response = await handleRequest(
-        mockFormRequest("/demo/reset", {
+        mockFormRequest("/demo/reset/", {
           confirmPhrase: RESET_DATABASE_PHRASE,
           csrfToken: "invalid-csrf-token",
         }),

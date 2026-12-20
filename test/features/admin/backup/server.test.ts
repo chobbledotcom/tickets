@@ -5,7 +5,10 @@ import { logActivities } from "#db/activity-log.ts";
 import { lazyRef } from "#fp";
 import { initSentry } from "#shared/sentry.ts";
 import { runWithStorageConfig, uploadRaw } from "#shared/storage.ts";
-import { expectFormError } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFormError,
+  expectRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
   expectHtml,
@@ -23,6 +26,7 @@ import {
   TEST_STORAGE_ZONE,
 } from "#test-utils/internal.ts";
 import {
+  cdnOkResponse,
   withBunnyStorageStub,
   withStorageDisabled,
 } from "#test-utils/mocks.ts";
@@ -216,6 +220,27 @@ describeWithEnv("server (admin backup)", { db: true, storage: "local" }, () => {
             502,
           );
           assert(!html.includes("Private upload path"));
+        },
+      );
+    });
+
+    it("warns after one upload when it cannot check old backups", async () => {
+      using _env = withEnv({ TEST_EXPECT_ERROR: "1" });
+      const [uploads, setUploads] = lazyRef(() => 0);
+      await withBunnyStorageStub(
+        (url) => {
+          if (url.endsWith("/")) throw new Error("Private backup folder");
+          setUploads(uploads() + 1);
+          return cdnOkResponse();
+        },
+        async () => {
+          const { response } = await adminFormPost("/admin/backup/create");
+          expectRedirectWithFlash(
+            "/admin/backup",
+            "Backup saved. We could not check which old backups to remove.",
+            false,
+          )(response);
+          expect(uploads()).toBe(1);
         },
       );
     });

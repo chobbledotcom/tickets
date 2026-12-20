@@ -27,7 +27,6 @@ import { getImageFilenamesForItem } from "#db/images.ts";
 import { getBookingFields } from "#db/modifier-resolve.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { requiredMapValue } from "#fp";
-import { ProviderCheckoutError } from "#payment/checkout-failure.ts";
 import {
   type CheckoutOutcome,
   startCheckoutWith,
@@ -36,7 +35,7 @@ import { checkoutResponse } from "#routes/payment-response.ts";
 import { getBaseUrl } from "#routes/url.ts";
 import { bookingDateFields } from "#shared/booking-date-fields.ts";
 import { dispatchKind, type KindAnswers } from "#shared/fp-bind.ts";
-import { ErrorCode, logDebug, logError } from "#shared/logger.ts";
+import { logDebug } from "#shared/logger.ts";
 import {
   type CheckoutIntent,
   getActivePaymentProvider,
@@ -82,7 +81,7 @@ const checkoutNotes = (
 });
 
 /** Ask a configured provider for a checkout session. */
-const askProvider = async (
+const askProvider = (
   provider: PaymentProvider,
   label: string,
   request: Request,
@@ -91,13 +90,7 @@ const askProvider = async (
   logDebug("Payment", `Using provider=${provider.type} for ${label}`);
   const baseUrl = getBaseUrl(request);
   logDebug("Payment", `Creating checkout session baseUrl=${baseUrl}`);
-  try {
-    return await startCheckoutWith(provider, intent, baseUrl);
-  } catch (error) {
-    if (!(error instanceof ProviderCheckoutError)) throw error;
-    logError({ code: ErrorCode.PAYMENT_CHECKOUT, detail: error.message });
-    return { kind: "checkout_failed" };
-  }
+  return startCheckoutWith(provider, intent, baseUrl);
 };
 
 /** Start a checkout with the site's provider, and log each step. */

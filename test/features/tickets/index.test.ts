@@ -15,12 +15,13 @@ import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts
 import { mockRequest } from "#test-utils/request.ts";
 
 describe("routeTicketView", () => {
-  it("claims no route for a method other than GET", async () => {
-    const request = new Request("http://localhost/t/some-token", {
-      method: "POST",
-    });
-    const result = await routeTicketView(request, "/t/some-token", "POST");
-    expect(result).toBeNull();
+  it("advertises GET only on ticket and QR code paths", async () => {
+    for (const path of ["/t/some-token", "/t/some-token/svg"]) {
+      const request = mockRequest(path, { method: "POST" });
+      const result = await routeTicketView(request, path, "POST");
+      expect(result?.status).toBe(405);
+      expect(result?.headers.get("allow")).toBe("GET");
+    }
   });
 
   it("claims no route when the path carries no token", async () => {

@@ -4,7 +4,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { execute, getDb } from "#db/client.ts";
-import { setCacheState } from "#db/settings/cache.ts";
+import { runWithPublicPageReads } from "#db/public-page-reads.ts";
 import { writeRawBatch } from "#db/settings/raw-writes.ts";
 import {
   bumpSettingsVersion,
@@ -19,17 +19,21 @@ import { stubResultSet } from "#test-utils/db-helpers/result-set.ts";
 import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
-import { enableFeature, settingValue } from "#test-utils/settings.ts";
+import {
+  connectEmailProvider,
+  enableFeature,
+  settingValue,
+} from "#test-utils/settings.ts";
 
 describeWithEnv("db > settings > cache", { db: true }, () => {
   describe("the cached state itself", () => {
     it("the version stamp reads -1 before any load", () => {
-      setCacheState(null);
+      settings.invalidateCache();
       expect(settings.version).toBe(-1);
     });
 
     it("drops only the deleted value from the settings cache", async () => {
-      setCacheState(null);
+      settings.invalidateCache();
       await settings.setRaw("keep", "saved");
       await settings.update.bookingFee("100");
       await settings.update.bookingFee("");
@@ -166,6 +170,202 @@ describeWithEnv("db > settings > cache", { db: true }, () => {
         expect(settings.getCachedRaw("memo_version")).toBe("two");
       });
     });
+  });
+
+  const policy = [
+    CONFIG_KEYS.AUTO_PURGE_ORPHANS,
+    CONFIG_KEYS.ORPHAN_PURGE_RETENTION,
+  ];
+
+  const currentPolicy = () => ({
+    automatic: settings.autoPurgeOrphans,
+    retention: settings.orphanPurgeRetention,
+    stored: settings.getCachedRaw(CONFIG_KEYS.AUTO_PURGE_ORPHANS),
+    version: settings.version,
+  });
+
+  const disableOnPeer = (version: number) =>
+    getDb().batch([
+      sql`UPDATE settings SET value = ${"false"} WHERE key = ${CONFIG_KEYS.AUTO_PURGE_ORPHANS}`,
+      sql`UPDATE settings SET value = ${"730"} WHERE key = ${CONFIG_KEYS.ORPHAN_PURGE_RETENTION}`,
+      sql`UPDATE settings SET value = ${String(version)} WHERE key = ${CONFIG_KEYS.SETTINGS_VERSION}`,
+    ]);
+
+  it("keeps each request's policy and revision together across awaits", async () => {
+    await withRequestContext(async () => {
+      await settings.loadKeys(policy);
+      const original = currentPolicy();
+      await withRequestContext(async () => {
+        await settings.update.orphanPolicy(
+          { original: null, version: original.version },
+          "730",
+          false,
+        );
+        await settings.loadKeys(policy);
+        expect(currentPolicy()).toEqual({
+          automatic: false,
+          retention: "730",
+          stored: "false",
+          version: original.version + 1,
+        });
+      });
+      expect(currentPolicy()).toEqual(original);
+    });
+  });
+
+  it("keeps public reads separate from the request that runs maintenance", async () => {
+    const version = await getCurrentSettingsVersion();
+    await settings.update.orphanPolicy(
+      { original: null, version },
+      "365",
+      true,
+    );
+    await withRequestContext(async () => {
+      await settings.loadKeys(policy);
+      const original = currentPolicy();
+      await disableOnPeer(version + 2);
+      await runWithPublicPageReads(async () => {
+        await settings.loadKeys(policy);
+        expect(settings.autoPurgeOrphans).toBe(false);
+        expect(settings.version).toBe(version + 2);
+      });
+      expect(currentPolicy()).toEqual(original);
+    });
+  });
+
+  it("does not let a delayed policy load re-enable automatic deletion", async () => {
+    const version = await getCurrentSettingsVersion();
+    await settings.update.orphanPolicy(
+      { original: null, version },
+      "365",
+      true,
+    );
+    settings.invalidateCache();
+    const started = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    const delayed = withRequestContext(async () => {
+      using _pause = aroundDbRead(
+        (query) => query.startsWith("SELECT key, value FROM settings"),
+        async (read) => {
+          const rows = await read();
+          started.resolve();
+          await resume.promise;
+          return rows;
+        },
+      );
+      await settings.loadKeys(policy);
+      return currentPolicy();
+    });
+    try {
+      await Promise.race([started.promise, delayed]);
+      await settings.update.orphanPolicy(
+        { original: null, version: version + 1 },
+        "730",
+        false,
+      );
+    } finally {
+      resume.resolve();
+    }
+    const saved = {
+      automatic: false,
+      retention: "730",
+      stored: "false",
+      version: version + 2,
+    };
+    expect(await delayed).toEqual(saved);
+    await withRequestContext(() => settings.loadKeys(policy));
+    expect(currentPolicy()).toEqual(saved);
+  });
+
+  it("reloads the whole requested group if a missing key has a newer revision", async () => {
+    const version = await getCurrentSettingsVersion();
+    await settings.update.orphanPolicy(
+      { original: null, version },
+      "365",
+      true,
+    );
+    settings.invalidateCache();
+    await withRequestContext(async () => {
+      await settings.loadKeys([CONFIG_KEYS.AUTO_PURGE_ORPHANS]);
+      await disableOnPeer(version + 2);
+      await settings.loadKeys(policy);
+      expect(currentPolicy()).toEqual({
+        automatic: false,
+        retention: "730",
+        stored: "false",
+        version: version + 2,
+      });
+    });
+  });
+
+  it("does not carry unrelated values across a missed revision", async () => {
+    await settings.update.theme("dark");
+    await settings.loadKeys([CONFIG_KEYS.THEME]);
+    await getDb().execute(
+      sql`UPDATE settings SET value = ${"light"} WHERE key = ${CONFIG_KEYS.THEME}`,
+    );
+    await bumpSettingsVersion();
+    const version = await getCurrentSettingsVersion();
+    await settings.update.orphanPolicy(
+      { original: null, version },
+      "730",
+      false,
+    );
+    expect(settings.getCachedRaw(CONFIG_KEYS.THEME)).toBeNull();
+    await settings.loadKeys([CONFIG_KEYS.THEME]);
+    expect(settings.theme).toBe("light");
+  });
+
+  it("loads the saved policy and revision on redirect while the replica lags", async () => {
+    using clock = new FakeTime();
+    clock.tick(60_000);
+    const version = await getCurrentSettingsVersion();
+    await withRequestContext(async () => {
+      await settings.loadKeys(policy);
+      await settings.update.orphanPolicy(
+        { original: null, version },
+        "730",
+        false,
+      );
+      expect(settings.version).toBe(version + 1);
+    });
+    using _remote = withEnv({ DB_URL: "libsql://replica.test" });
+    using _lag = aroundDbRead(
+      (query) => query.includes("FROM settings"),
+      () => Promise.resolve(stubResultSet([{ value: String(version) }])),
+    );
+    settings.invalidateCache();
+    expect(await getCurrentSettingsVersion()).toBe(version + 1);
+    await withRequestContext(async () => {
+      await settings.loadKeys(policy);
+      expect(currentPolicy()).toEqual({
+        automatic: false,
+        retention: "730",
+        stored: "false",
+        version: version + 1,
+      });
+    });
+  });
+
+  it("retains an omitted sender but clears an explicitly blank address", async () => {
+    await connectEmailProvider("resend", "saved-key", "old@example.com");
+    const save = async (fromAddress: string | undefined) => {
+      const version = await getCurrentSettingsVersion();
+      const result = await settings.update.email.connection(
+        { original: null, version },
+        { apiKey: "", fromAddress, provider: "resend" },
+      );
+      expect(result).toBe("saved");
+      settings.invalidateCache();
+      await settings.loadKeys([
+        CONFIG_KEYS.EMAIL_FROM_ADDRESS,
+        CONFIG_KEYS.EMAIL_API_KEY,
+      ]);
+      expect(settings.email.apiKey).toBe("saved-key");
+      return settings.email.fromAddress;
+    };
+    expect(await save(undefined)).toBe("old@example.com");
+    expect(await save("")).toBe("");
   });
 
   describe("settings version probe", () => {

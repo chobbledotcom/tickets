@@ -29,6 +29,7 @@ import {
 } from "#test-utils/db-helpers/attributes.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { testFormParams } from "#test-utils/form-values.ts";
 import { createQuestion } from "#test-utils/questions/helpers.ts";
 import { withTestSession } from "#test-utils/session.ts";
 
@@ -85,8 +86,12 @@ const editHtml = async (
       await loadListingEditPanel(
         await loaded(listingId),
         CTX,
-        error,
-        selectedGroupIds,
+        error
+          ? {
+              error,
+              form: testFormParams({ groupIds: selectedGroupIds?.map(String) }),
+            }
+          : undefined,
       ),
     ),
   );

@@ -15,7 +15,14 @@ import { it } from "@std/testing/bdd";
 import type { Locator, Page } from "#scripts/playwright.ts";
 import { listingWithImages, makeImage } from "#test-utils/admin-images.ts";
 import { describeWithBrowser } from "#test-utils/browser-contract.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import {
+  groupWithListing,
+  memberListing,
+} from "#test-utils/db-helpers/group-capacity.ts";
+import {
+  createTestListing,
+  deleteTestListing,
+} from "#test-utils/db-helpers/listings.ts";
 import { DIALOG, OPTION } from "#test-utils/markdown-image-contract.ts";
 
 const HANDLE = "[data-sortable-handle]";
@@ -39,6 +46,20 @@ const dragOnto = async (
   await page.mouse.move(x, y, { steps: 8 });
   await page.mouse.up();
 };
+
+const listingRows =
+  (page: Page) =>
+  (id: number): Locator =>
+    page.locator(
+      `tbody[data-sortable] > tr:has([data-sortable-path="/admin/listing/${id}"])`,
+    );
+
+const listingOrder = (page: Page) =>
+  page
+    .locator("tbody[data-sortable] > tr [data-sortable-anchor]")
+    .evaluateAll((handles) =>
+      handles.map((handle) => handle.getAttribute("data-sortable-anchor")),
+    );
 
 /** The errors a page throws, gathered while `run` works with it. */
 const pageErrorsDuring = async (
@@ -64,10 +85,7 @@ describeWithBrowser(
 
       await withPage(async (page) => {
         await page.goto("/admin/listings");
-        const row = (id: number) =>
-          page.locator(
-            `tbody[data-sortable] > tr:has([data-sortable-path="/admin/listing/${id}"])`,
-          );
+        const row = listingRows(page);
         await row(alpha.id).waitFor();
         const handle = row(alpha.id).locator(HANDLE);
         await handle.hover();
@@ -100,15 +118,49 @@ describeWithBrowser(
         });
 
         expect(errors).toEqual([]);
-        expect(
-          await page
-            .locator("tbody[data-sortable] > tr [data-sortable-anchor]")
-            .evaluateAll((handles) =>
-              handles.map((handle) =>
-                handle.getAttribute("data-sortable-anchor"),
-              ),
-            ),
-        ).toEqual([String(charlie.id), String(alpha.id), expect.any(String)]);
+        expect(await listingOrder(page)).toEqual([
+          String(charlie.id),
+          String(alpha.id),
+          expect.any(String),
+        ]);
+      });
+    });
+
+    it("returns to the same group after a drag onto a deleted row and a retry", async () => {
+      const { group, listing } = await groupWithListing(
+        { name: "Shows" },
+        "Alpha",
+      );
+      const second = await memberListing(group, "Bravo");
+      const last = await memberListing(group, "Charlie");
+      await createTestListing({ name: "Other" });
+
+      await withPage(async (page) => {
+        const row = listingRows(page);
+        const moveBefore = async (id: number) => {
+          const [response] = await Promise.all([
+            page.waitForNavigation(),
+            dragOnto(page, row(last.id).locator(HANDLE), row(id), "top"),
+          ]);
+          return response?.status();
+        };
+        await page.goto(`/admin/listings?group=${group.id}`);
+        await row(listing.id).waitFor();
+        await deleteTestListing(listing);
+
+        expect(await moveBefore(listing.id)).toBe(409);
+        expect(await listingOrder(page)).toEqual([
+          String(second.id),
+          String(last.id),
+        ]);
+        expect(await moveBefore(second.id)).toBe(200);
+        const url = new URL(page.url());
+        expect(url.pathname).toBe("/admin/listings");
+        expect(url.searchParams.get("group")).toBe(String(group.id));
+        expect(await listingOrder(page)).toEqual([
+          String(last.id),
+          String(second.id),
+        ]);
       });
     });
 

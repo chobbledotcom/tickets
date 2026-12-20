@@ -18,6 +18,7 @@ import { inProcess } from "#test/blackbox/driver.ts";
 import { openShop } from "#test/blackbox/seed.ts";
 import { refusedPage } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { paramsFromEntries } from "#test-utils/test-browser/helpers.ts";
 
 const createGroupWithListing = async (
   api: Awaited<ReturnType<typeof openShop>>["api"],
@@ -50,6 +51,40 @@ describeWithEnv(
   "category groups and group image cards",
   { db: true, storage: "local" },
   () => {
+    it("keeps the group edits when the owner must choose another slug", async () => {
+      const { api, app, category } = await shopWithCategory("Walks");
+      const { group: other } = await createGroupWithListing(api, {
+        listingName: "Morning",
+        name: "Early walks",
+      });
+      const { group } = await createGroupWithListing(api, {
+        listingName: "Evening",
+        name: "Late walks",
+      });
+      const path = `/admin/groups/${group.id}/edit`;
+      const draft = {
+        categoryIds: String(category.id),
+        description: "    New details & directions",
+        maxAttendees: "18",
+        name: "Sunset walks",
+        showHiddenListings: null,
+        slug: other.slug,
+      };
+      const refused = refusedPage(await app.submit(path, draft), 409);
+      expect(refused.html).toContain("Slug is already in use");
+      const fields = paramsFromEntries(refused.html);
+      for (const [name, value] of Object.entries(draft)) {
+        expect(fields.get(name), name).toBe(value);
+      }
+      const retry = await app.submitPage(refused, path, {
+        slug: "sunset-walks",
+      });
+      expect(retry.status).toBe(303);
+      const saved = paramsFromEntries((await app.get(path)).html);
+      expect(saved.get("description")).toBe(draft.description);
+      expect(saved.get("categoryIds")).toBe(draft.categoryIds);
+    });
+
     it("links groups from category edit and group forms, shows them on overview and public category page, and cleans up on delete", async () => {
       const { api, app, category } = await shopWithCategory("Festivals");
       const { group: visibleGroup } = await createGroupWithListing(api, {
@@ -133,10 +168,17 @@ describeWithEnv(
 
       const badGroupCat = await app.submit(
         "/admin/groups/new",
-        { categoryIds: "not-an-id", name: "Broken Cat Group" },
+        {
+          categoryIds: [String(other.id), "not-an-id"],
+          name: "Broken Cat Group",
+          showHiddenListings: null,
+        },
         "/admin/groups",
       );
       expect(refusedPage(badGroupCat).html).toContain('action="/admin/groups"');
+      const draft = paramsFromEntries(badGroupCat.html);
+      expect(draft.getAll("categoryIds")).toEqual([String(other.id)]);
+      expect(draft.has("showHiddenListings")).toBe(false);
 
       // Edit the created group to clear its category links.
       const clearedGroup = await app.submit(`/admin/groups/${createdId}/edit`, {

@@ -29,7 +29,7 @@ import type { StockTargetKind } from "#shared/stock/targets.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import type { Image } from "#types";
 import { stockRowBodyRoute } from "./api-stock-links.ts";
-import { apiUploadFailure, imageUploadFromJson } from "./image-upload.ts";
+import { imageUploadFromJson } from "./image-upload.ts";
 
 const imageAnswer = (
   image: Image,
@@ -146,8 +146,7 @@ export const stockAttachmentApi = (kind: StockTargetKind) => {
           const result = await uploadAndCreateImage(metadata, file, target);
           if (result.ok) return ok({ image: imageAnswer(result.value) }, 201);
           if (result.error === "notFound") return missingTarget();
-          const { error, status } = apiUploadFailure(result);
-          return apiErrorResponse(error, status ?? 422);
+          return apiErrorResponse(result.error, result.status ?? 422);
         }),
       ),
     ),

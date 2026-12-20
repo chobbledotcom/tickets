@@ -6,9 +6,8 @@ import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
-  installUrlHandler,
+  withBunnyStorageStub,
   withExpectedError,
-  withFetchMock,
   withStorageMock,
 } from "#test-utils/mocks.ts";
 import { mockFormRequest } from "#test-utils/request.ts";
@@ -81,32 +80,72 @@ describeWithEnv(
         )(response);
       });
 
-      it("keeps attachment linked when storage deletion fails", async () => {
+      for (const failure of ["network", "HTTP"] as const) {
+        it(`keeps the attachment linked when deletion has a ${failure} error`, async () => {
+          const { listing, cookie, csrfToken } = await setupListingAndLogin();
+          await updateListing(listing.id, {
+            attachmentName: "guide.pdf",
+            attachmentUrl: "delete-fails.pdf",
+          });
+
+          await withExpectedError(() =>
+            withBunnyStorageStub(
+              () => {
+                if (failure === "network")
+                  throw new Error("Private provider detail");
+                return new Response("Private provider detail", { status: 403 });
+              },
+              async () => {
+                const response = await submitAttachmentDelete(
+                  listing.id,
+                  cookie,
+                  csrfToken,
+                );
+                const html = await expectFormError(
+                  response,
+                  "Attachment removal failed",
+                  502,
+                );
+                expect(html).not.toContain("Private provider detail");
+              },
+            ),
+          );
+
+          const updated = await getListingWithCount(listing.id);
+          expect(updated?.attachmentUrl).toBe("delete-fails.pdf");
+          expect(updated?.attachmentName).toBe("guide.pdf");
+        });
+      }
+
+      it("does not unlink a replacement that arrived during removal", async () => {
         const { listing, cookie, csrfToken } = await setupListingAndLogin();
         await updateListing(listing.id, {
-          attachmentName: "guide.pdf",
-          attachmentUrl: "delete-fails.pdf",
+          attachmentName: "first.pdf",
+          attachmentUrl: "first-file.pdf",
         });
+        const replacement = {
+          attachmentName: "next.pdf",
+          attachmentUrl: "next-file.pdf",
+        };
 
-        await withExpectedError(async () => {
-          await withFetchMock(async (originalFetch) => {
-            installUrlHandler(originalFetch, (url) =>
-              url.includes("delete-fails.pdf")
-                ? Promise.reject(new Error("CDN delete failed"))
-                : null,
-            );
+        await withBunnyStorageStub(
+          async () => {
+            await updateListing(listing.id, replacement);
+            return new Response(null);
+          },
+          async () => {
             const response = await submitAttachmentDelete(
               listing.id,
               cookie,
               csrfToken,
             );
-            await expectFormError(response, "Attachment removal failed", 502);
-          });
-        });
+            await expectFormError(response, "The attachment changed.", 409);
+          },
+        );
 
-        const updated = await getListingWithCount(listing.id);
-        expect(updated?.attachmentUrl).toBe("delete-fails.pdf");
-        expect(updated?.attachmentName).toBe("guide.pdf");
+        expect(await getListingWithCount(listing.id)).toMatchObject(
+          replacement,
+        );
       });
 
       it("returns 404 for non-existent listing", async () => {

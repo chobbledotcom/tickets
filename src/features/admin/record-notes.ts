@@ -39,6 +39,7 @@ import {
   getSessionPrivateKey,
   requireRequestPrivateKey,
 } from "#shared/session-private-key.ts";
+import { localDestinationOr } from "#shared/url-safety.ts";
 import {
   addNoteLinkProse,
   adminNoteDeletePage,
@@ -128,13 +129,11 @@ export const bindNoteRoutes = (
   };
 };
 
-/** The page a note action returns to: the caller's `return_url`, or the
- * record's own page when none was supplied. Always non-empty, so the cancel
- * links and post-action redirects always lead somewhere sensible. */
+/** If the return link is absent or unsafe, use the record page. */
 const returnTo =
   (recordPagePath: (id: number) => string) =>
-  (recordId: number, returnUrl: string): string =>
-    returnUrl || recordPagePath(recordId);
+  (recordId: number, returnUrl: string | null): string =>
+    localDestinationOr(returnUrl, recordPagePath(recordId));
 
 /** One record kind's notes feature: the four note routes its route table
  * binds, and the page wiring its record page composes from the same config. */
@@ -202,7 +201,7 @@ export const recordNoteFeature = <Record extends { id: number }>(
         error,
         noteAction: noteBasePath(record.id),
         recordName: nameOf(record),
-        returnUrl: recordReturn(record.id, returnUrl),
+        returnUrl,
         route,
         session,
       }),
@@ -215,7 +214,7 @@ export const recordNoteFeature = <Record extends { id: number }>(
         renderAddNote(
           record,
           session,
-          getSearchParam(request, "return_url"),
+          recordReturn(id, getSearchParam(request, "return_url")),
           applyFlash(request).error,
         ),
       ),
@@ -224,7 +223,7 @@ export const recordNoteFeature = <Record extends { id: number }>(
   const addPost: RecordNoteHandlers["addPost"] = (request, id) =>
     withForm(request, async (session, form) => {
       const note = readSubmittedMarkdown(form, "note");
-      const returnUrl = form.getString("returnUrl");
+      const returnUrl = recordReturn(id, form.get("returnUrl"));
       if (!note) {
         return withLoadedRecord(id, session, (record) =>
           renderAddNote(
@@ -239,7 +238,7 @@ export const recordNoteFeature = <Record extends { id: number }>(
       if (!(await createOwnerNote(targetOf(id), note))) {
         return notFoundResponse();
       }
-      return redirect(recordReturn(id, returnUrl), t("notes.added"), true);
+      return redirect(returnUrl, t("notes.added"), true);
     });
 
   type NoteRouteParams = { id: number; noteId: number };
@@ -274,14 +273,11 @@ export const recordNoteFeature = <Record extends { id: number }>(
 
   const deletePost: RecordNoteHandlers["deletePost"] = (request, id, noteId) =>
     deleteAuth.withForm(request, async (_session, form) => {
+      const returnUrl = recordReturn(id, form.get("returnUrl"));
       if (!(await deleteNotes(targetOf(id), [noteId]))) {
         return notFoundResponse();
       }
-      return redirect(
-        recordReturn(id, form.getString("returnUrl")),
-        t("notes.deleted"),
-        true,
-      );
+      return redirect(returnUrl, t("notes.deleted"), true);
     });
 
   /** One note's are-you-sure delete URL, returning to the record page. */

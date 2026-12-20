@@ -82,7 +82,10 @@ import {
   planListingTypeSwitch,
   renderListingSwitchAssignPage,
 } from "./listings-switch.ts";
-import { processUploadsAndRedirect } from "./listings-uploads.ts";
+import {
+  processUploadsAndRedirect,
+  readListingAttachment,
+} from "./listings-uploads.ts";
 import { makeMoneyAdjustHandler } from "./money-adjust.ts";
 
 /**
@@ -256,9 +259,14 @@ const pictureRefusal = async (
     : writeRefusal(t("listings_table.image_unavailable"), 409);
 };
 
+const listingSubmission = (data: FormData) => ({
+  attachment: readListingAttachment(data),
+  form: parseListingForm(data),
+});
+
 export const handleCreateListing: TypedRouteHandler<"POST /admin/listing"> =
   contentMultipartRoute(async (session, formData) => {
-    const form = parseListingForm(formData);
+    const { attachment, form } = listingSubmission(formData);
 
     // Mirror the GET gate: reject a template whose feature is off.
     const chosenTemplateId = form.getString("templateId") || null;
@@ -287,6 +295,15 @@ export const handleCreateListing: TypedRouteHandler<"POST /admin/listing"> =
       );
     }
 
+    if (!attachment.ok) {
+      return renderCreateListingError(
+        session,
+        form,
+        attachment.error,
+        chosenTemplateId,
+        413,
+      );
+    }
     const imageIds = form.getNumberArray("imageIds");
     const refusal = await pictureRefusal(chosenTemplateId, imageIds);
     if (refusal) {
@@ -317,15 +334,13 @@ export const handleCreateListing: TypedRouteHandler<"POST /admin/listing"> =
       form,
       result.row.id,
     );
-    // Staff land on the dashboard, which renders flashes. An editor cannot
-    // open the dashboard, so they go to the new listing's own page, which
-    // renders Flash too. The success message and any upload caveats show.
+    // Editors cannot open the dashboard.
     const createdRedirect =
       session.adminLevel === "editor"
         ? entityReturnPath("/admin/listings", result.row.id)
         : adminLandingPath(session.adminLevel);
     return processUploadsAndRedirect(
-      formData,
+      attachment.value,
       result.row.id,
       createdRedirect,
       t("success.listing_created"),
@@ -358,14 +373,22 @@ export const handleAdminListingEditPost: TypedRouteHandler<
     withEntityFromParam(id, getStoredListingWithCount, async (existing) => {
       // `existing` holds the listing's *stored* values (defaults not
       // overlaid), so a save preserves the listing's own columns.
-      const form = parseListingForm(formData);
-      // The group checkboxes the operator submitted, so a rejected edit
-      // re-renders their selection rather than the saved membership.
+      const { attachment, form } = listingSubmission(formData);
       const aggregates = parseAggregatesForRole(session, form);
       if (!aggregates.ok) {
         return renderListingEditError(id, session, form, aggregates.error);
       }
-      return saveListingEdit(existing, id, session, form, aggregates, formData);
+      if (!attachment.ok) {
+        return renderListingEditError(id, session, form, attachment.error, 413);
+      }
+      return saveListingEdit(
+        existing,
+        id,
+        session,
+        form,
+        aggregates,
+        attachment.value,
+      );
     }),
   );
 
@@ -377,7 +400,7 @@ const saveListingEdit = async (
   session: AuthSession,
   form: ReturnType<typeof parseListingForm>,
   aggregates: { input: ListingAggregateValues | null; ok: true },
-  formData: FormData,
+  attachment: File | null,
 ): Promise<Response> => {
   // A switch to booked-by-the-day that leaves bookings without a day
   // cannot save. The POST serves the assign page (nothing written), or
@@ -413,7 +436,7 @@ const saveListingEdit = async (
       verdict.row,
       existing,
       aggregates.input,
-      formData,
+      attachment,
       id,
       confirmed?.plan,
     );

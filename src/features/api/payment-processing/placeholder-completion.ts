@@ -19,6 +19,7 @@ import {
   type PlaceholderRefund,
   placeholderRefundNote,
 } from "#payment/placeholder-refund.ts";
+import { PaymentReconciliationError } from "#payment/reconciliation-error.ts";
 import type { PaymentBooksChange } from "#payment/row-transitions.ts";
 import {
   type RefundAuthorityReceipt,
@@ -102,7 +103,7 @@ export const completePlaceholderMoney = async (
   );
   if (!recording.posted) {
     if (completion.onLedgerMiss === "throw") {
-      throw new Error(
+      throw new PaymentReconciliationError(
         `Money for session ${completion.sessionId} could not be recorded`,
       );
     }

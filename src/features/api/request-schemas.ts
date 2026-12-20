@@ -113,11 +113,11 @@ const childrenField = <Entries extends v.ObjectEntries>(entries: Entries) => ({
 });
 
 /** The body keys of POST /api/listings/:slug/book. A pay-more listing takes
- *  `customPrice`, a price in minor units. */
+ *  `customPrice`, a price in major units. */
 export const LISTING_BOOKING_FIELDS = {
   ...PUBLIC_BOOKING_FIELDS,
   children: childrenField(childSelectionEntries),
-  customPrice: { read: AS_SENT, value: { form: "price" } },
+  customPrice: { read: AS_SENT, value: { form: "major_price" } },
 } as const satisfies Record<string, BookingField>;
 
 /** The body keys of POST /api/packages/:slug/book. A bundle with customisable

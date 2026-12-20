@@ -12,7 +12,6 @@ import type { TxScope } from "#db/client.ts";
 import { newRecordOf, recordsOf, rowValuesOf } from "#db/record-table.ts";
 import type { TableHandle, TableWithId } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
-import { refusingTheWriteOn } from "#db/transaction.ts";
 import { compact } from "#fp";
 import type { AdminApiResource } from "#shared/admin-api-resources.ts";
 import type { RecordAreaId } from "#shared/admin-surface/ids.ts";
@@ -43,6 +42,7 @@ import {
   type WritePlan,
   type WriteVerdict,
 } from "#shared/rest/record-contract.ts";
+import { checkReviewedEdit } from "#shared/rest/review-edit.ts";
 import {
   type JoinWrite,
   refusingCheckTx,
@@ -319,9 +319,11 @@ export const buildRecord = <
             afterCommit: spec.afterCommit,
             buildStatement: () =>
               Promise.resolve(steps.statementFor(ruled.value)),
-            checkTx: steps.plan?.checkTx
-              ? refusingTheWriteOn(steps.plan.checkTx)
-              : refusingCheckTx(spec.checkTx, ruled.value),
+            checkTx: checkReviewedEdit(
+              requireTable(),
+              steps.plan?.reviewedItem,
+              refusingCheckTx(steps.plan?.checkTx ?? spec.checkTx, ruled.value),
+            ),
             existingId: existing === null ? null : existing.id,
             joinWrites: joinWritesFor(
               ruled.value,

@@ -12,6 +12,8 @@ import {
   topLevel,
 } from "#test/blackbox/categories/support.ts";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
+import { addGroup, addListing, openShop } from "#test/blackbox/seed.ts";
+import { redirectOf, refusedPage } from "#test/blackbox/settings.ts";
 import { fieldsOf, openSortablePage } from "#test/blackbox/sortable-page.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -23,7 +25,7 @@ import {
 
 const LIST = "/admin/settings/statuses";
 
-/** The status ids in the order the list shows them, read off the handles. */
+/** The row ids in the order the list shows them, read off the handles. */
 const shownIds = (html: string): string[] =>
   [...html.matchAll(/data-sortable-anchor="(\d+)"/g)].map((match) => match[1]!);
 
@@ -36,7 +38,7 @@ const openStatuses = async (): Promise<App> => {
   return app;
 };
 
-/** The statuses page in the browser, with the drag script running. */
+/** The list in the browser, with the drag script running. */
 const inBrowser = (
   dom: ReturnType<typeof createDomInstaller>,
   html: string,
@@ -167,6 +169,67 @@ describeWithEnv("drag to reorder", { db: true }, () => {
       posted: ["FORM", true],
     });
   });
+
+  it("retries a stale drag from the POST address and returns to the filtered list", async () => {
+    const { api, app } = await openShop();
+    const group = await addGroup(api, "Shows");
+    const member = { group_ids: [group], max_attendees: 10 };
+    const first = await addListing(api, { ...member, name: "Alpha" });
+    const last = await addListing(api, { ...member, name: "Bravo" });
+    await addListing(api, { max_attendees: 10, name: "Other" });
+    const list = `/admin/listings?group=${group}&attribute_42=7`;
+    const action = `/admin/listing/${last.id}/move-before`;
+    const conflict = refusedPage(
+      await app.submit(
+        list,
+        {
+          anchor: "999999",
+          returnUrl: `${list}&form=other&token=private-value`,
+        },
+        action,
+      ),
+      409,
+    );
+    expect(conflict.html).not.toContain("private-value");
+    const page = inBrowser(dom, conflict.html);
+    window.history.replaceState(null, "", action);
+    expect(page.ids()).toEqual([String(first.id), String(last.id)]);
+
+    page.drag({ item: 1, steps: [["pointermove", 5], ["pointerup"]] });
+
+    const urls = requireElements<HTMLInputElement>(
+      page.document,
+      'body > form:last-child input[name="returnUrl"]',
+    );
+    expect(urls.map((field) => field.value)).toEqual([list]);
+    const [drop] = page.sent;
+    const saved = await app.postRaw(drop!.action, drop!.fields);
+    const location = redirectOf(saved);
+    expect(location).toContain(`${list}&flash=`);
+    const result = await app.get(location);
+    expect(result.status).toBe(200);
+    expect(shownIds(result.html)).toEqual([String(last.id), String(first.id)]);
+  });
+
+  for (const [title, address, expected] of [
+    ["a POST address", `${LIST}/1/move-after`, LIST],
+    ["private data", `${LIST}?token=secret&group=invalid&iframe=no`, LIST],
+    ["a frame", `${LIST}?iframe=true`, `${LIST}?iframe=true`],
+  ] as const) {
+    it(`returns to the list when the move form names ${title}`, async () => {
+      const app = await openStatuses();
+      const page = await app.get(LIST);
+      const [first, second, third] = shownIds(page.html);
+      const saved = await app.submitPage(page, `${LIST}/${third}/move-before`, {
+        returnUrl: address,
+      });
+      const location = redirectOf(saved);
+      expect(location.replace(/[?&]flash=[^&]+$/, "")).toBe(expected);
+      const result = await app.get(location);
+      expect(result.status).toBe(200);
+      expect(shownIds(result.html)).toEqual([first, third, second]);
+    });
+  }
 
   it("a drop ends the drag, so a later release or cancel changes nothing", async () => {
     const page = inBrowser(dom, (await (await openStatuses()).get(LIST)).html);

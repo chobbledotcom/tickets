@@ -3,7 +3,6 @@
  * and the error form.
  *
  * `handleAdminListingEditPost` in `listings-edit.ts` wires these to the route.
- * A rejected edit keeps the operator's group selection.
  */
 
 import {
@@ -67,26 +66,17 @@ const durationChangeWarning = async (
   return t("listings_table.duration_capacity_warning", { overDay });
 };
 
-/** Keep the submitted group selection when the edit fails. */
 export const renderListingEditError: EditErrorRenderer = editErrorRenderer(
   () => listingPage,
   "edit",
-  (entity, ctx, rejected) =>
-    loadListingEditPanel(
-      entity,
-      ctx,
-      rejected.error,
-      rejected.form.getNumberArray("groupIds"),
-      undefined,
-      rejected.form.getNumberArray("categoryIds"),
-    ),
+  loadListingEditPanel,
 );
 
 export const handleListingEditSuccess = async (
   row: Listing,
   existing: ListingWithCount,
   aggregateValues: ListingAggregateValues | null,
-  formData: FormData,
+  attachment: File | null,
   id: number,
   assign?: AssignPlan,
 ): Promise<Response> => {
@@ -102,7 +92,7 @@ export const handleListingEditSuccess = async (
           date: assign.date,
         });
   return processUploadsAndRedirect(
-    formData,
+    attachment,
     id,
     entityReturnPath("/admin/listings", row.id),
     t("listings_table.listing_updated", {

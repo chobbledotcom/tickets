@@ -29,6 +29,7 @@ import { computeAttendeeRefund } from "#shared/refund-ledger/plan.ts";
 import { recordAttendeeRefund } from "#shared/refund-ledger/record.ts";
 import { assessTax } from "#shared/tax/assessment.ts";
 import { NO_TAX, type TaxPolicy } from "#shared/tax/types.ts";
+import { openEntry } from "#test/integration/server/ledger/helpers.ts";
 import {
   ATTENDEE,
   BOOKING_AT,
@@ -336,6 +337,7 @@ describeWithEnv("refund ledger > tax assessment chains", { db: true }, () => {
     const { response } = await adminFormPost(
       `/admin/ledger/entries/${charge.id}/edit`,
       {
+        ...(await openEntry(charge.id)),
         amount: "9.00",
         occurredAt: "2026-06-23T10:15",
         returnUrl: "/admin/ledger",

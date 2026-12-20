@@ -2,11 +2,15 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { getAllListings } from "#db/listings/records.ts";
 import { handleRequest } from "#routes";
+import {
+  expectFormError,
+  expectRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { PDF_BYTES } from "#test-utils/factories.ts";
 import type { TestFormValues } from "#test-utils/form-values.ts";
-import { withStorageMock } from "#test-utils/mocks.ts";
+import { withCdnRejecting, withStorageMock } from "#test-utils/mocks.ts";
 import { mockMultipartRequest } from "#test-utils/request.ts";
 import { testCookie, testCsrfToken } from "#test-utils/session.ts";
 import { makeTestPng } from "#test-utils/test-image.ts";
@@ -40,10 +44,7 @@ const newListingFormFields = (
   webhookUrl: "",
 });
 
-/** Submit a create-listing form with a file attached under the given field,
- * then look up the created listing by name. Collapses the shared
- * "submit → 303 → find the new listing" scaffold every create-form test
- * here spells out. */
+/** Look up the listing after the request, even when the file fails. */
 const createListingWithFile = async (
   cookie: string,
   csrfToken: string,
@@ -59,7 +60,6 @@ const createListingWithFile = async (
       { fieldName, ...file },
     ),
   );
-  expect(response.status).toBe(303);
   const listings = await getAllListings();
   const created = listings.find((e) => e.name === listingName);
   return { created, response };
@@ -81,7 +81,7 @@ describeWithEnv(
         const csrfToken = await testCsrfToken();
 
         await withStorageMock(async () => {
-          const { created } = await createListingWithFile(
+          const { created, response } = await createListingWithFile(
             cookie,
             csrfToken,
             "Image Test Listing",
@@ -92,7 +92,7 @@ describeWithEnv(
               name: "photo.png",
             },
           );
-          expect(created).not.toBe(undefined);
+          expect(response.status).toBe(303);
           expect(created?.imageUrl).toBe("");
           expect(created?.imageThumbUrl).toBe("");
         });
@@ -103,7 +103,7 @@ describeWithEnv(
         const csrfToken = await testCsrfToken();
 
         await withStorageMock(async () => {
-          const { created } = await createListingWithFile(
+          const { created, response } = await createListingWithFile(
             cookie,
             csrfToken,
             "Bad Image Listing",
@@ -114,13 +114,59 @@ describeWithEnv(
               name: "test.pdf",
             },
           );
-          expect(created).not.toBe(undefined);
+          expect(response.status).toBe(303);
           expect(created?.imageUrl).toBe("");
         });
       });
     });
 
     describe("POST /admin/listing (attachment upload via create form)", () => {
+      it("does not create a listing for an oversized file", async () => {
+        await withStorageMock(async (calls) => {
+          const before = await getAllListings();
+          const { response } = await createListingWithFile(
+            await testCookie(),
+            await testCsrfToken(),
+            "Oversized leaflet",
+            "attachment",
+            {
+              contentType: "application/pdf",
+              data: new Uint8Array(25 * 1024 * 1024 + 1),
+              name: "leaflet.pdf",
+            },
+          );
+          await expectFormError(
+            response,
+            "Attachment exceeds the 25MB size limit",
+            413,
+          );
+          expect(await getAllListings()).toEqual(before);
+          expect(calls).toEqual([]);
+        });
+      });
+
+      it("opens the saved listing when the upload fails", async () => {
+        await withCdnRejecting(new Error("Private storage path"), async () => {
+          const { created, response } = await createListingWithFile(
+            await testCookie(),
+            await testCsrfToken(),
+            "Saved without leaflet",
+            "attachment",
+            {
+              contentType: "application/pdf",
+              data: PDF_BYTES,
+              name: "info.pdf",
+            },
+          );
+          expect(created?.attachmentUrl).toBe("");
+          expectRedirectWithFlash(
+            `/admin/listing/${created?.id}`,
+            "Listing created. Attachment upload failed. Upload the file from this listing.",
+            false,
+          )(response);
+        });
+      });
+
       it("uploads attachment when creating a new listing", async () => {
         const cookie = await testCookie();
         const csrfToken = await testCsrfToken();

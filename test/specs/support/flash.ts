@@ -69,7 +69,7 @@ const readFlashBanner = (
 export const expectFlashBanner = (
   browser: TestBrowser,
   destination: string,
-  kind: "info" | "success",
+  kind: "error" | "info" | "success",
   message: string,
 ): void => {
   readFlashBanner(browser, destination, `.${kind}`, message);

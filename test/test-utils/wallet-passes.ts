@@ -51,14 +51,19 @@ export const expectWalletCacheControl = (response: Response): void => {
   assertStringIncludes(cacheControl, "s-maxage=3600");
 };
 
-/** Insist a pass route answers GET only, leaving every other method to the
- *  next handler. */
-export const expectPassRouteIgnoresNonGet = async (
-  route: (request: Request, path: string, method: string) => Promise<unknown>,
+/** A pass has no POST handler. */
+export const expectPassRouteRejectsPost = async (
+  route: (
+    request: Request,
+    path: string,
+    method: string,
+  ) => Promise<Response | null>,
   passPath: string,
 ): Promise<void> => {
   const request = new Request(`http://localhost${passPath}`, {
     method: "POST",
   });
-  expect(await route(request, passPath, "POST")).toBeNull();
+  const response = await route(request, passPath, "POST");
+  expect(response?.status).toBe(405);
+  expect(response?.headers.get("allow")).toBe("GET");
 };

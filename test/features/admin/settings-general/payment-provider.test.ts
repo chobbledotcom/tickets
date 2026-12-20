@@ -2,6 +2,7 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
 import { getCurrentSettingsVersion, settings } from "#db/settings.ts";
+import { t } from "#i18n";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import {
@@ -122,11 +123,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         },
       );
 
-      await expectFormError(
-        response,
-        "Settings changed. Reload the page and try again.",
-        409,
-      );
+      await expectFormError(response, t("error.settings_changed"), 409);
       expect(settings.paymentProvider).toBeNull();
     });
 
@@ -136,11 +133,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         { paymentProvider: "stripe", settingsVersion: "not-a-number" },
       );
 
-      await expectFormError(
-        response,
-        "Settings changed. Reload the page and try again.",
-        409,
-      );
+      await expectFormError(response, t("error.settings_changed"), 409);
       expect(settings.paymentProvider).toBeNull();
     });
 

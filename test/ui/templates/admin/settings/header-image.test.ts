@@ -29,7 +29,7 @@ import {
   mockRequest,
 } from "#test-utils/request.ts";
 import { adminGet, testCookie, testCsrfToken } from "#test-utils/session.ts";
-import { makeTestPng } from "#test-utils/test-image.ts";
+import { makeTestPng, PNG_SIGNATURE } from "#test-utils/test-image.ts";
 
 const HEADER_IMAGE_POST = "/admin/settings/header-image";
 const HEADER_IMAGE_DELETE = "/admin/settings/header-image/delete";
@@ -221,6 +221,20 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
         );
         expect(deleteCall).not.toBe(undefined);
         expect(settings.headerImageUrl).not.toBe("old-header.jpg");
+      });
+    });
+
+    it("keeps the old header when the PNG has no pixels", async () => {
+      await settings.update.headerImageUrl("old-header.jpg");
+      await withStorageMock(async (calls) => {
+        const response = await submitHeaderImage({
+          contentType: "image/png",
+          data: PNG_SIGNATURE,
+          name: "truncated.png",
+        });
+        await expectFormError(response, "valid image", 422);
+        expect(calls).toEqual([]);
+        expect(settings.headerImageUrl).toBe("old-header.jpg");
       });
     });
 

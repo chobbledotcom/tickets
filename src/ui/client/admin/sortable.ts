@@ -91,13 +91,12 @@ const postMove = (item: HTMLElement): void => {
   const form = cloneContent(requiredChild<HTMLFormElement>(item, "form"));
   setDomProps(form, { action: `${path}/move-${move.place}` });
   form.querySelector('input[name="anchor"]')?.remove();
-  form.append(
-    createHiddenInput("anchor", move.anchor),
-    createHiddenInput(
-      "returnUrl",
-      window.location.pathname + window.location.search,
-    ),
-  );
+  form.append(createHiddenInput("anchor", move.anchor));
+  // A conflict page has the POST address. Its arrows carry the list address.
+  if (!form.querySelector('input[name="returnUrl"]')) {
+    const { pathname, search } = window.location;
+    form.append(createHiddenInput("returnUrl", pathname + search));
+  }
   form.hidden = true;
   document.body.append(form);
   form.submit();

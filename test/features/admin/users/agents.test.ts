@@ -5,6 +5,7 @@ import { logisticsAgents } from "#db/logistics-agents.ts";
 import { records } from "#db/record-table.ts";
 import { userAgents } from "#db/user-agents.ts";
 import { deleteUser, getUserByUsername } from "#db/users.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import {
   expectHtml,
   expectIncludesAll,
@@ -19,6 +20,7 @@ import {
 } from "#test-utils/session.ts";
 import { enableFeature } from "#test-utils/settings.ts";
 import { testStatus } from "#test-utils/status-tests.ts";
+import { paramsFromEntries } from "#test-utils/test-browser/helpers.ts";
 
 const inviteAgent = (username: string, agentId?: string) =>
   adminFormPost("/admin/users", {
@@ -51,6 +53,27 @@ describeWithEnv("server (agent user management)", { db: true }, () => {
 
     const user = await getUserByUsername("driverbob");
     expect(await userAgents.getIds(user!.id)).toEqual([van.id]);
+  });
+
+  it("keeps the chosen vans when the username is taken", async () => {
+    const username = "driverlee";
+    const { userId, van } = await vanWithAssignedAgent("ulee", username);
+    const second = await records.logistics_agents.insert({ name: "Van 2" });
+    const third = await records.logistics_agents.insert({ name: "Van 3" });
+    const agentIds = [String(second.id), String(third.id)];
+    const { response } = await adminFormPost("/admin/users", {
+      adminLevel: "agent",
+      agentIds,
+      password: "private-password",
+      username,
+    });
+    const html = await expectFormError(response, undefined, 409);
+    const fields = paramsFromEntries(html);
+    expect(fields.get("username")).toBe(username);
+    expect(fields.get("adminLevel")).toBe("agent");
+    expect(fields.getAll("agentIds")).toEqual(agentIds);
+    expect(html).not.toContain("private-password");
+    expect(await userAgents.getIds(userId)).toEqual([van.id]);
   });
 
   it("inviting an agent drops unknown agent ids", async () => {

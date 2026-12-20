@@ -13,7 +13,7 @@ import {
 } from "#test-utils/google-wallet.ts";
 import {
   expectMultiTokenPass404,
-  expectPassRouteIgnoresNonGet,
+  expectPassRouteRejectsPost,
   expectWalletCacheControl,
   expectWalletPass404,
   walletAliceToken,
@@ -67,12 +67,9 @@ describeWithEnv("google wallet route (/gwallet/:token)", { db: true }, () => {
     expectWalletCacheControl(response);
   });
 
-  it("returns null for non-GET methods", async () => {
+  it("advertises GET when a visitor posts to the pass address", async () => {
     const { routeGoogleWallet } = await import("#routes/wallet/google.ts");
-    await expectPassRouteIgnoresNonGet(
-      routeGoogleWallet,
-      "/gwallet/some-token",
-    );
+    await expectPassRouteRejectsPost(routeGoogleWallet, "/gwallet/some-token");
   });
 });
 

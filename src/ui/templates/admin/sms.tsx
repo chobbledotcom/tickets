@@ -34,11 +34,11 @@ type SmsConversation = {
   history: SmsHistoryItem[];
 };
 
-/** A write failure must not require another database read to show the result. */
-type SmsSendError = {
+/** Only a confirmed refusal can offer the draft again. */
+type SmsRefusal = {
   error: string;
   target: AttendeeWithListing;
-  draft?: { message: string };
+  draft: { message: string };
 };
 
 const historyColumns: readonly TableColumn<SmsHistoryItem>[] = [
@@ -55,10 +55,10 @@ const historyTable = (history: SmsHistoryItem[]): string =>
 
 const contactPanel = (
   { attendee, listing }: AttendeeWithListing,
-  page: SmsConversation | SmsSendError,
+  page: SmsConversation | SmsRefusal,
 ): string => {
   const conversation = "queueCount" in page;
-  const canCompose = conversation ? page.configured : page.draft !== undefined;
+  const canCompose = !conversation || page.configured;
   return String(
     <>
       <div class="prose">
@@ -106,7 +106,7 @@ const contactPanel = (
 
 export const smsPage = (
   session: AdminSession,
-  opts: SmsConversation | SmsSendError,
+  opts: SmsConversation | SmsRefusal,
 ): string =>
   renderAdminPageSpec({
     body: (

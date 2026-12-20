@@ -10,7 +10,7 @@ import { listingChildren, listingParents } from "#db/listing-parents.ts";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import { handleRequest } from "#routes";
-import { expectFormError } from "#test-utils/assertions/redirect.ts";
+import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createHiddenPackageGroup,
@@ -105,28 +105,36 @@ const duplicateGroup = async (
   return getListingsByGroupId(newGroup.id);
 };
 
-const expectListingDropWarning = (response: Response, reason: string) => {
+const expectListingDropWarning = (
+  response: Response,
+  id: number,
+  reason: string,
+) => {
   const warning = t("listings_table.duplicate_children_dropped", { reason });
-  return expectFormError(
-    response,
-    `${t("success.listing_created")} but: ${warning}`,
-    409,
-  );
+  expectRedirectWithFlash(
+    `/admin/listing/${id}`,
+    `${t("success.listing_created")}. ${warning}`,
+    false,
+  )(response);
 };
 
 const expectGroupDropWarning = (
   response: Response,
+  copy: { id: number; name: string },
   sourceName: string,
-  copyName: string,
   addon: string,
   name: string,
 ) => {
   const reason = t("listings_table.children_err_child_addon", { addon, name });
   const expected = t("listings_table.group_duplicate_children_dropped", {
     reason,
-    success: `Duplicated '${sourceName}' to '${copyName}' (x1 listings)`,
+    success: `Duplicated '${sourceName}' to '${copy.name}' (x1 listings)`,
   });
-  return expectFormError(response, expected, 409);
+  expectRedirectWithFlash(
+    `/admin/groups/${copy.id}`,
+    expected,
+    false,
+  )(response);
 };
 
 describeWithEnv(
@@ -163,8 +171,9 @@ describeWithEnv(
         "Nested base copy",
       );
 
-      await expectListingDropWarning(
+      expectListingDropWarning(
         response,
+        copy.id,
         t("listings_table.children_err_child_is_parent", { name: child.name }),
       );
       expect(await listingChildren.getIds(copy.id)).toEqual([]);
@@ -194,7 +203,7 @@ describeWithEnv(
         addon: "Reachable extra",
         name: "Add-on",
       });
-      await expectListingDropWarning(response, reason);
+      expectListingDropWarning(response, copy.id, reason);
     });
 
     it("duplicating a non-parent listing adds no edges", async () => {
@@ -268,10 +277,7 @@ describeWithEnv(
     });
 
     it("group duplicate remaps an incoming edge from a parent outside the group", async () => {
-      // When a cloned member is a CHILD whose parent lives OUTSIDE the
-      // group, the incoming `outsideParent -> clonedChild` edge must be
-      // recreated, so the clone stays a child (never standalone-bookable) — the
-      // one-cloned-endpoint rule keeps the original opposite endpoint.
+      // The copy must not become bookable without its parent.
       const group = await createTestGroup({ name: "Child only" });
       const outsideParent = await createTestListing({ name: "Outside parent" });
       const child = await createTestListing({
@@ -325,10 +331,10 @@ describeWithEnv(
       const copies = await getListingsByGroupId(newGroup.id);
       const parentCopy = copies.find((l) => l.name === "Cloned parent")!;
       expect(await listingChildren.getIds(parentCopy.id)).toEqual([]);
-      await expectGroupDropWarning(
+      expectGroupDropWarning(
         response,
+        newGroup,
         "Stranded bundle",
-        "Stranded bundle copy",
         "Reachable extra",
         "External add-on",
       );
@@ -358,10 +364,10 @@ describeWithEnv(
       expect(
         (await listingChildren.getIds(outsideParent.id)).includes(childCopy.id),
       ).toBe(false);
-      await expectGroupDropWarning(
+      expectGroupDropWarning(
         response,
+        newGroup,
         "Incoming bundle",
-        "Incoming bundle copy",
         "Child-only extra",
         "Bundled add-on",
       );

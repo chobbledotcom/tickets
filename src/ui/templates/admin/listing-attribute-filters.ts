@@ -8,6 +8,7 @@ import {
   toggleAttributeFilter,
 } from "#shared/attribute-filter.ts";
 import type { ListingFilter } from "#shared/listing-filter.ts";
+import { hrefWithParams } from "#shared/path.ts";
 
 export type ListingAttributeFilterView = {
   activeAttributeFilters: SelectedAttributeFilters;
@@ -43,11 +44,6 @@ const filterParams = ({
       ...attributeFilterParams(activeAttributes),
     ]),
   );
-
-const hrefWithParams = (path: string, params: URLSearchParams): string => {
-  const query = params.toString();
-  return query ? `${path}?${query}` : path;
-};
 
 export const typeFilterHref =
   (path: string, fixed: Omit<ListingLinkFilters, "type">) =>

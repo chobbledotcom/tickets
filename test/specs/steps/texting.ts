@@ -36,6 +36,15 @@ Given(
   },
 );
 
+Given(
+  "the gateway queue has reached its limit",
+  function (this: TicketsWorld): void {
+    gatewayWillAnswer(this, () =>
+      Response.json({ error: "QueueLimitExceeded" }, { status: 503 }),
+    );
+  },
+);
+
 Given("the gateway gives no clear answer", function (this: TicketsWorld): void {
   gatewayWillAnswer(this, () => new Response('{"id":'));
 });
@@ -196,12 +205,23 @@ Then(
 );
 
 Then(
+  "the organiser sees the queue limit and can edit {string}",
+  async function (this: TicketsWorld, message: string): Promise<void> {
+    const browser = scenarioBrowser(this);
+    expectInlineError(browser, await textingCopy("sms.error.queue_limit"), 503);
+    const draft = browser.selectForm(await textingCopy("sms.contact.send"));
+    expect(draft.form.querySelector("textarea")?.textContent).toBe(message);
+  },
+);
+
+Then(
   "the organiser sees a warning not to send the text again",
   async function (this: TicketsWorld): Promise<void> {
-    expectInlineError(
+    expectFlashBanner(
       scenarioBrowser(this),
+      "/admin/sms",
+      "error",
       await textingCopy("sms.error.unknown"),
-      502,
     );
   },
 );

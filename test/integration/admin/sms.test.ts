@@ -24,7 +24,9 @@ import { getAttendeeActivityLog } from "#test-utils/activity-log.ts";
 import {
   expectFormError,
   followRedirectWithFlash,
+  parseFlashCookie,
 } from "#test-utils/assertions/redirect.ts";
+import { expectSeeOther } from "#test-utils/assertions.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";
@@ -99,30 +101,34 @@ const expectRecipientDraft = (
 
 const gatewaySecret = "gateway-secret";
 const refused = "The SMS gateway refused the text.";
-const unconfirmed = "We cannot tell if the SMS gateway accepted the text.";
-const accepted = "The SMS gateway accepted the text.";
-const doNotResend = "Do not send it again.";
+const doNotResend = "Do not send it again. Check the phone app.";
+const unconfirmed = `We cannot tell if the SMS gateway accepted the text. ${doNotResend}`;
+const timeout = `The SMS gateway took too long to reply. ${unconfirmed}`;
+const accepted = `The SMS gateway accepted the text. We could not save all the details. ${doNotResend}`;
 
-const expectSendError = async (
-  response: Response,
-  status: number,
+const expectSafeWarning = async (
+  { cookie, response }: { cookie: string; response: Response },
   explanation: string,
 ) => {
-  expect(response.status).toBe(status);
-  expect(response.headers.get("cache-control")).toContain("no-store");
-  expect(response.headers.get("location")).toBeNull();
-  const html = await response.text();
-  expect(html).not.toContain(gatewaySecret);
+  const location = expectSeeOther(response, /^\/admin\/sms\?flash=[^&#]+$/);
+  const flash = parseFlashCookie(response);
+  expect(flash).toEqual({ error: explanation });
+  const page = await followRedirectWithFlash(response, inProcess, cookie);
+  expect(page.status).toBe(200);
+  expect(page.headers.get("cache-control")).toContain("no-store");
+  const html = await page.text();
   const root = pageRoot(html);
-  const alert = root.querySelector('.error[role="alert"]')?.textContent;
-  expect(alert).toContain(explanation);
-  if (explanation !== refused) {
-    expect(alert).toContain(doNotResend);
-    expect(alert).not.toContain(refused);
-    expect(root.querySelector('form[action="/admin/sms"]')).toBeNull();
-    expect(html).not.toContain("Hello Jane");
-  }
-  return root;
+  expect(root.querySelector('.error[role="alert"]')?.textContent.trim()).toBe(
+    explanation,
+  );
+  expect(root.querySelector('form[action="/admin/sms"]')).toBeNull();
+  expect(html).not.toContain("Hello Jane");
+  expect(html).not.toContain(gatewaySecret);
+  expect(html).not.toContain(PHONE);
+
+  const refreshed = await adminGet(location);
+  expect(refreshed.status).toBe(200);
+  expect(await refreshed.text()).not.toContain(doNotResend);
 };
 
 const failSmsWrite = <T>(table: string, send: () => Promise<T>) =>
@@ -183,40 +189,64 @@ describeWithEnv("admin sms", { db: true }, () => {
     expect(row?.attendee_id).toBe(attendee.id);
   });
 
-  it("shows only the escaped draft and a safe reason for a refusal", async () => {
-    await configureGateway();
-    const { attendee, form } = await setup();
-    using gateway = stubFetch(new Response(gatewaySecret, { status: 403 }));
-    const message = "\n  Jane & Zoë\n</textarea><script>send()</script>  ";
-    const { response } = await adminFormPost("/admin/sms", {
-      ...form,
-      message,
-      password: gatewaySecret,
+  for (const [reply, status, explanation] of [
+    [new Response(gatewaySecret, { status: 403 }), 502, refused],
+    [
+      Response.json(
+        { error: "QueueLimitExceeded", message: gatewaySecret },
+        { status: 503 },
+      ),
+      503,
+      `${refused} The queue reached its limit.`,
+    ],
+  ] as const) {
+    it(`keeps only the escaped draft on a ${status} refusal`, async () => {
+      await configureGateway();
+      const { attendee, form } = await setup();
+      using gateway = stubFetch(reply);
+      const message = "\n  Jane & Zoë\n</textarea><script>send()</script>  ";
+      const { response } = await adminFormPost("/admin/sms", {
+        ...form,
+        message,
+        password: gatewaySecret,
+      });
+      const html = await expectFormError(response, explanation, status);
+      expect(response.headers.get("cache-control")).toContain("no-store");
+      expect(html).not.toContain(gatewaySecret);
+      expectRecipientDraft(pageRoot(html), message, form.attendee);
+      expect(gateway.calls).toHaveLength(1);
+      await expectGatewayWarning(attendee.id, explanation);
     });
-    const root = await expectSendError(response, 502, refused);
-    expectRecipientDraft(root, message, form.attendee);
-    expect(gateway.calls).toHaveLength(1);
-    await expectGatewayWarning(attendee.id, refused);
-  });
+  }
 
-  for (const [reason, reply, status] of [
-    ["a lost connection", new TypeError(gatewaySecret), 502],
-    ["a server failure", new Response(gatewaySecret, { status: 500 }), 502],
-    ["a torn answer", new Response(gatewaySecret), 502],
-    ["a blank id", Response.json({ id: "  " }), 502],
-    ["a timeout", new DOMException(gatewaySecret, "TimeoutError"), 504],
+  for (const [reason, reply, warning] of [
+    ["a lost connection", new TypeError(gatewaySecret), unconfirmed],
+    [
+      "a server failure",
+      new Response(gatewaySecret, { status: 500 }),
+      unconfirmed,
+    ],
+    [
+      "an unknown 503",
+      new Response(gatewaySecret, { status: 503 }),
+      unconfirmed,
+    ],
+    ["a torn answer", new Response(gatewaySecret), unconfirmed],
+    ["a blank id", Response.json({ id: "  " }), unconfirmed],
+    ["a timeout", new DOMException(gatewaySecret, "TimeoutError"), timeout],
   ] as const) {
     it(`warns against a second send after ${reason}`, async () => {
       await configureGateway();
       const { attendee, form } = await setup();
       using gateway = stubFetch(reply);
-      const { response } = await adminFormPost("/admin/sms", {
+      const post = await adminFormPost("/admin/sms", {
         ...form,
         message: "Hello Jane",
+        returnUrl: "/admin/sms?message=private",
       });
-      await expectSendError(response, status, unconfirmed);
+      await expectSafeWarning(post, warning);
       expect(gateway.calls).toHaveLength(1);
-      await expectGatewayWarning(attendee.id, unconfirmed);
+      await expectGatewayWarning(attendee.id, warning);
     });
   }
 
@@ -225,11 +255,10 @@ describeWithEnv("admin sms", { db: true }, () => {
       await configureGateway();
       const { attendee, form } = await setup();
       using gateway = stubFetch(Response.json({ id: "msg-9" }));
-      const { response } = await failSmsWrite(table, () =>
+      const post = await failSmsWrite(table, () =>
         adminFormPost("/admin/sms", { ...form, message: "Hello Jane" }),
       );
-      const root = await expectSendError(response, 500, accepted);
-      expect(root.textContent).toContain("We could not save all the details.");
+      await expectSafeWarning(post, accepted);
       expect(gateway.calls).toHaveLength(1);
 
       const row = await getSmsMessageByProviderId("msg-9");
@@ -253,10 +282,10 @@ describeWithEnv("admin sms", { db: true }, () => {
     await configureGateway();
     const { form } = await setup();
     using gateway = stubFetch(new DOMException(gatewaySecret, "AbortError"));
-    const { response } = await failSmsWrite("activity_log", () =>
+    const post = await failSmsWrite("activity_log", () =>
       adminFormPost("/admin/sms", { ...form, message: "Hello Jane" }),
     );
-    await expectSendError(response, 504, unconfirmed);
+    await expectSafeWarning(post, timeout);
     expect(gateway.calls).toHaveLength(1);
   });
 

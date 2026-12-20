@@ -85,6 +85,14 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
       ]);
     });
 
+    it("does not put an external return link on the check-in form", async () => {
+      const { attendee, listing } = await threePlaceAttendee();
+      const path = `/admin/listing/${listing.id}/attendee/${attendee.id}/checkin`;
+      const page = await adminGet(`${path}?return_url=%2F%2Fexample.org`);
+      const html = await expectHtmlResponse(page, 200, "Check in tickets");
+      expect(html).not.toContain('name="returnUrl"');
+    });
+
     it("offers both directions once part of the line is in", async () => {
       const { attendee, listing } = await threePlaceAttendee();
       await adminFormPost(

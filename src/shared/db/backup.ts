@@ -236,6 +236,8 @@ export const backupBudget = async (): Promise<BackupBudget> => {
   return { available, fits: needed <= available, needed };
 };
 
+export class PostUploadPruneError extends namedError("PostUploadPruneError") {}
+
 /** Create a backup zip and upload it to storage. Returns the filename.
  *  Purges the oldest backups beyond MAX_BACKUPS after a successful upload. */
 export const createAndUploadBackup = async (): Promise<string> => {
@@ -243,7 +245,13 @@ export const createAndUploadBackup = async (): Promise<string> => {
   const zipData = await createBackupZip();
   const filename = backupKey(timestamp);
   await uploadRaw(zipData, filename);
-  await pruneOldBackups();
+  try {
+    await pruneOldBackups();
+  } catch (error) {
+    throw new PostUploadPruneError(
+      `Backup saved to ${filename}. Could not check old backups: ${String(error)}`,
+    );
+  }
   return filename;
 };
 

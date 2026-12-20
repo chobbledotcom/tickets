@@ -22,6 +22,7 @@ export type ValueForm =
   | { form: "date" }
   | { form: "day_prices" }
   | { form: "list_of"; of: ValueForm }
+  | { form: "major_price" }
   | { form: "number" }
   | { form: "object"; names: readonly string[] }
   | { form: "one_of"; names: readonly string[] }

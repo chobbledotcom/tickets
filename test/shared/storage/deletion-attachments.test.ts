@@ -19,16 +19,17 @@ import { STORAGE_TEST_ENV } from "./fixtures.ts";
 describeWithEnv("attachment storage", STORAGE_TEST_ENV, () => {
   describe("validation and filenames", () => {
     it("accepts files through the attachment size limit", () => {
-      expect(validateAttachment(new Uint8Array(1024))).toEqual({ valid: true });
-      expect(validateAttachment(new Uint8Array(MAX_ATTACHMENT_SIZE))).toEqual({
+      expect(validateAttachment(1024)).toEqual({ valid: true });
+      expect(validateAttachment(MAX_ATTACHMENT_SIZE)).toEqual({
         valid: true,
       });
     });
 
     it("rejects files over the attachment size limit", () => {
-      expect(
-        validateAttachment(new Uint8Array(MAX_ATTACHMENT_SIZE + 1)),
-      ).toEqual({ error: "too_large", valid: false });
+      expect(validateAttachment(MAX_ATTACHMENT_SIZE + 1)).toEqual({
+        error: "too_large",
+        valid: false,
+      });
     });
 
     it("provides the exact size error", () => {

@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { settings } from "#db/settings.ts";
+import { t } from "#i18n";
 import type { StripeConnectionTestResult } from "#shared/stripe/endpoints.ts";
 import { stripeApi } from "#shared/stripe.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
@@ -20,6 +21,7 @@ import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import {
   activateStripe,
   describeAdminSettings,
+  settingsFormDraft,
   withSuccessfulStripeWebhook,
 } from "#test-utils/settings.ts";
 
@@ -92,6 +94,32 @@ describeAdminSettings(() => {
           expect(settings.stripe.webhookEndpointId).toBe("we_test_123");
         },
       );
+    });
+
+    it("keeps the first Stripe key when an older tab submits another", async () => {
+      const path = "/admin/settings/stripe";
+      const page = "/admin/settings/payment";
+      await settings.update.paymentProvider("stripe");
+      const opened = await adminGet(page);
+      const original = settingsFormDraft(await opened.text(), path);
+      await withSuccessfulStripeWebhook(async () => {
+        const submit = (stripeSecretKey: string) =>
+          adminFormPost(path, { ...original, stripeSecretKey });
+        const first = await submit("sk_test_first");
+        expect(first.response.status).toBe(303);
+        const stale = await submit("sk_test_second");
+        const html = await expectFormError(
+          stale.response,
+          t("error.settings_changed"),
+          409,
+        );
+        expect(settingsFormDraft(html, path, page).settingsVersion).toBe(
+          original.settingsVersion,
+        );
+        expect(html).not.toContain("sk_test_first");
+        expect(html).not.toContain("sk_test_second");
+        expect(settings.stripe.secretKey).toBe("sk_test_first");
+      });
     });
 
     it("settings page shows Stripe is not configured initially", async () => {
@@ -213,20 +241,30 @@ describeAdminSettings(() => {
   });
 
   describe("POST /admin/settings/stripe (webhook setup failure)", () => {
-    it("shows error when webhook setup fails", async () => {
-      using _mockSetupWebhook = stub(stripeApi, "setupWebhookEndpoint", () =>
-        Promise.resolve({
-          error: "Connection refused",
-          success: false,
-        }),
-      );
-
+    it("can retry the same revision after Stripe refuses the webhook", async () => {
+      const path = "/admin/settings/stripe";
       await settings.update.paymentProvider("stripe");
-
-      const { response } = await adminFormPost("/admin/settings/stripe", {
-        stripeSecretKey: "sk_test_webhook_fail",
+      await settings.loadKeys([]);
+      const settingsVersion = String(settings.version);
+      const stripeSecretKey = "sk_test_webhook_fail";
+      const fields = { settingsVersion, stripeSecretKey };
+      {
+        using _setup = stub(stripeApi, "setupWebhookEndpoint", () =>
+          Promise.resolve({ success: false }),
+        );
+        const { response } = await adminFormPost(path, fields);
+        const html = await expectFormError(response, "Stripe webhook", 502);
+        expect(html).not.toContain(stripeSecretKey);
+        expect(settingsFormDraft(html, path)).toMatchObject({
+          settingsVersion,
+          stripeSecretKey: "",
+        });
+      }
+      await withSuccessfulStripeWebhook(async () => {
+        const { response } = await adminFormPost(path, fields);
+        expect(response.status).toBe(303);
+        expect(settings.stripe.secretKey).toBe(stripeSecretKey);
       });
-      await expectFormError(response, "Failed to set up Stripe webhook", 502);
     });
 
     it("surfaces cleanup failure after saving all new credentials", async () => {

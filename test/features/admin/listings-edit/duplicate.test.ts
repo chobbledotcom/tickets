@@ -14,7 +14,7 @@ import { getAllListings } from "#db/listings/records.ts";
 import { t } from "#i18n";
 import {
   expectFlash,
-  expectFormError,
+  expectRedirectWithFlash,
 } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -130,9 +130,9 @@ describeWithEnv("when the gate cannot be carried over", { db: true }, () => {
     const { copyId, response } = await duplicate(parent.id, "Nested Copy");
 
     expect(await listingChildren.getIds(copyId)).toEqual([]);
-    await expectFormError(
-      response,
-      `${t("success.listing_created")} but: ${t(
+    expectRedirectWithFlash(
+      `/admin/listing/${copyId}`,
+      `${t("success.listing_created")}. ${t(
         "listings_table.duplicate_children_dropped",
         {
           reason: t("listings_table.children_err_child_is_parent", {
@@ -140,8 +140,8 @@ describeWithEnv("when the gate cannot be carried over", { db: true }, () => {
           }),
         },
       )}`,
-      409,
-    );
+      false,
+    )(response);
   });
 });
 
@@ -157,14 +157,14 @@ describeWithEnv("duplicating into a hidden package", { db: true }, () => {
     );
 
     expect(await listingChildren.getIds(copyId)).toEqual([]);
-    await expectFormError(
-      response,
-      `${t("success.listing_created")} but: ${t(
+    expectRedirectWithFlash(
+      `/admin/listing/${copyId}`,
+      `${t("success.listing_created")}. ${t(
         "listings_table.duplicate_children_dropped",
         { reason: t("error.package_member_no_children") },
       )}`,
-      409,
-    );
+      false,
+    )(response);
   });
 
   it("keeps the gate when the package shows its members", async () => {

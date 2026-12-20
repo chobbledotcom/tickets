@@ -149,6 +149,20 @@ const featureOffFailures = async (
 };
 
 describeWithEnv("Admin API guards", { db: true }, () => {
+  it("requires authentication before it names methods and keeps them private", async () => {
+    const app = await loggedInWithFeatures();
+    const path = "/api/admin/item-links";
+    const outside = await app.target(mockRequest(path, { method: "POST" }));
+    expect(outside.status).toBe(401);
+    expect(outside.headers.get("allow")).toBeNull();
+
+    const inside = await app.postRaw(path);
+    expect(inside.status).toBe(405);
+    expect(inside.headers.get("allow")).toBe("GET");
+    expect(inside.headers.get("access-control-allow-origin")).toBeNull();
+    expect(inside.headers.get("access-control-expose-headers")).toBeNull();
+  });
+
   it("every route refuses a caller who carries no key", async () => {
     const failures = await collectFailures(declaredRoutes, async (route) => {
       const path = servedPath(route);

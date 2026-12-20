@@ -7,7 +7,7 @@
  */
 
 import { decryptBytes } from "#crypto/encryption.ts";
-import { notFoundResponse } from "#routes/response.ts";
+import { methodNotAllowed, notFoundResponse } from "#routes/response.ts";
 import type { createRouter } from "#routes/router.ts";
 import { PUBLIC_IMMUTABLE } from "#shared/cache-headers.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
@@ -59,17 +59,14 @@ const handleImageRequest = async (filename: string): Promise<Response> => {
 
 /** Route image requests: GET /image/:filename — the filename is the image's
  * random uid, so nothing here is enumerable. The prefix answers only GET. */
-export const routeImage: RouterFn = async (_, path) => {
-  // The broken-image marker has no stored file behind it — serve its red
-  // pixel directly, even when storage is not configured.
-  if (path === getImageProxyUrl(BROKEN_IMAGE_FILENAME)) {
-    return brokenImageResponse();
-  }
-
-  const match = path.match(/^\/image\/([a-f0-9-]+\.\w+)$/);
-  if (!match?.[1]) return null;
-
+export const routeImage: RouterFn = async (_, path, method) => {
+  const filename =
+    path === getImageProxyUrl(BROKEN_IMAGE_FILENAME)
+      ? BROKEN_IMAGE_FILENAME
+      : path.match(/^\/image\/([a-f0-9-]+\.\w+)$/)?.[1];
+  if (!filename) return null;
+  if (method !== "GET") return methodNotAllowed(["GET"]);
+  if (filename === BROKEN_IMAGE_FILENAME) return brokenImageResponse();
   if (!isStorageEnabled()) return notFoundResponse();
-
-  return await handleImageRequest(match[1]);
+  return await handleImageRequest(filename);
 };

@@ -131,11 +131,12 @@ describeWithEnv("server (admin refund-all)", { db: true }, () => {
           await testCookie(),
         ),
       );
-      await expectFormError(
+      const html = await expectFormError(
         response,
         "No customers have payments to refund",
         409,
       );
+      expect(html).toContain("0 customer(s) with payments");
     });
 
     it("explains when no configured provider recognizes the payment", async () => {

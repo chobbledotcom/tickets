@@ -19,12 +19,7 @@ import {
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import type { ApiBody } from "#shared/rest/api-body-fields.ts";
 import type { WriteResult } from "#shared/rest/crud-api-types.ts";
-import {
-  errorResult,
-  type Failure,
-  okResult,
-  type Result,
-} from "#shared/result.ts";
+import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { Image } from "#types";
 
 export const imageMetadataFromForm = (
@@ -39,12 +34,6 @@ const base64Bytes = (text: string): Result<Uint8Array> => {
     return errorResult("file must be base64 text");
   }
 };
-
-/** Storage errors can contain private details. Keep them out of JSON. */
-export const apiUploadFailure = (failure: Failure & { status?: number }) =>
-  failure.status === 502
-    ? { ...errorResult("Image upload failed"), status: 502 }
-    : failure;
 
 export const imageUploadFromJson = (
   body: ApiBody<typeof CreateImageBodySchema>,

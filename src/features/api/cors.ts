@@ -1,4 +1,8 @@
-import { jsonResponse, withHeaders } from "#routes/response.ts";
+import {
+  jsonResponse,
+  methodNotAllowed,
+  withHeaders,
+} from "#routes/response.ts";
 
 const CORS_HEADERS: Record<string, string> = {
   "access-control-allow-headers": "content-type",
@@ -6,6 +10,13 @@ const CORS_HEADERS: Record<string, string> = {
   "access-control-allow-origin": "*",
   "access-control-max-age": "86400",
 };
+
+/** A public API client can read the methods for this address. */
+export const apiMethodNotAllowed = (methods: readonly string[]): Response =>
+  withHeaders(methodNotAllowed(methods), {
+    ...CORS_HEADERS,
+    "access-control-expose-headers": "Allow",
+  });
 
 /** JSON response with CORS headers */
 export const apiResponse = (data: unknown, status = 200): Response =>

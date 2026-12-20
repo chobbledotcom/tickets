@@ -45,6 +45,10 @@ import {
   createTestEditorSession,
   postMultipartAs,
 } from "#test-utils/session.ts";
+import {
+  selectedEntries,
+  theWayToPost,
+} from "#test-utils/test-browser/pressing.ts";
 
 /** The message the operator sees after the save, without its flash wrapper. */
 const flashOf = (response: Response): string | undefined =>
@@ -191,7 +195,7 @@ describeWithEnv("what a saved edit says afterwards", { db: true }, () => {
       },
     );
 
-    expect(response.status).toBe(422);
+    expect(response.status).toBe(409);
     assertStringIncludes(
       await response.text(),
       t("modifiers.err_child_only_addon", { name: "Group extra" }),
@@ -209,6 +213,60 @@ describeWithEnv("changing how long a daily stay runs", { db: true }, () => {
       name: "Retreat",
       ...overrides,
     });
+
+  it("keeps the draft prices, dates and cleared boxes after a day price fails", async () => {
+    const listing = await dailyListing({
+      customisableDays: true,
+      dayPrices: { 1: 1000, 2: 1800 },
+      hidden: true,
+    });
+    const path = `/admin/listing/${listing.id}/edit`;
+    const { response } = await adminMultipartPost(path, {
+      ...buildUpdateListingForm(
+        {
+          bookableDays: ["Monday", "Tuesday"],
+          durationDays: 3,
+          hidden: false,
+          name: "Long retreat",
+        },
+        listing,
+      ),
+      bookedQuantity: "4",
+      closesAtDate: "2030-02-10",
+      closesAtTime: "14:35",
+      dayPrice1: "",
+      dayPrice2: "19.005",
+      dayPrice3: "25",
+      ticketsCount: "2",
+    });
+
+    expect(response.status).toBe(422);
+    const edit = theWayToPost(await response.text(), path);
+    const fields = new URLSearchParams(selectedEntries(edit));
+    expect(fields.getAll("bookableDays")).toEqual(["Monday", "Tuesday"]);
+    expect(fields.has("hidden")).toBe(false);
+    expect(Object.fromEntries(fields)).toMatchObject({
+      bookedQuantity: "4",
+      closesAtDate: "2030-02-10",
+      closesAtTime: "14:35",
+      customisableDays: "1",
+      dayPrice1: "",
+      dayPrice2: "19.005",
+      dayPrice3: "25",
+      durationDays: "3",
+      name: "Long retreat",
+      ticketsCount: "2",
+    });
+    expect(
+      edit.form
+        .querySelector("[data-duration-original]")
+        ?.getAttribute("data-duration-original"),
+    ).toBe("2");
+    expect((await getListingWithCount(listing.id))?.dayPrices).toEqual({
+      1: 1000,
+      2: 1800,
+    });
+  });
 
   it("recomputes the bookings already taken and logs it", async () => {
     const listing = await dailyListing();

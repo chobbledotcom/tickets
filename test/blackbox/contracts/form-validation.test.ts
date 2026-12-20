@@ -12,9 +12,36 @@ import {
   refusedPage,
 } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import {
+  TEST_ADMIN_PASSWORD,
+  TEST_ADMIN_USERNAME,
+} from "#test-utils/internal.ts";
 import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
 
 describeWithEnv("declarative form route contracts", { db: true }, () => {
+  it("accepts a signed login form sent as multipart data", async () => {
+    const visitor = createApp(inProcess);
+    const body = new FormData();
+    body.append("csrfToken", await formToken(visitor, "/admin"));
+    body.append("username", TEST_ADMIN_USERNAME);
+    body.append("password", TEST_ADMIN_PASSWORD);
+    const login = await visitor.postMultipart("/admin/login", body);
+    expect(login.status).toBe(303);
+    expect((await visitor.get("/admin/settings")).status).toBe(200);
+  });
+
+  it("rejects a malformed multipart login before it checks the token", async () => {
+    const answer = await inProcess(
+      new Request("http://localhost/admin/login", {
+        body: "no boundary",
+        headers: { "content-type": "multipart/form-data" },
+        method: "POST",
+      }),
+    );
+    expect(answer.status).toBe(400);
+    expect(await answer.text()).toBe("Invalid form data");
+  });
+
   it("routes invalid authed form POSTs to their declared error targets", async () => {
     const app = await loggedIn();
     const csrfToken = await formToken(app);
@@ -109,6 +136,35 @@ describeWithEnv("declarative form route contracts", { db: true }, () => {
     }
   });
 
+  it("keeps the first group save and refuses a stale draft until the operator opens the latest version", async () => {
+    const owner = await loggedIn();
+    const created = await owner.postRaw("/admin/groups", {
+      csrfToken: await formToken(owner),
+      maxAttendees: "0",
+      name: "Original group",
+    });
+    const edit = `/admin/groups/${idFromRedirect(created, "/admin/groups")}/edit`;
+    const initial = await owner.get(edit);
+    const first = await owner.submitPage(initial, edit, { name: "First save" });
+    expect(first.status).toBe(303);
+    const invalid = refusedPage(
+      await owner.submitPage(initial, edit, { name: "" }),
+    );
+    const stale = refusedPage(
+      await owner.submitPage(invalid, edit, { name: "Other draft" }),
+      409,
+    );
+    expect(stale.html).toContain("Someone else changed this item.");
+    expect(stale.html).toContain(`href="${edit}"`);
+    expect(boxText(stale.html, "name")).toBe("Other draft");
+    expect((await owner.submitPage(stale, edit)).status).toBe(409);
+    const fresh = await owner.get(edit);
+    expect(boxText(fresh.html, "name")).toBe("First save");
+    expect(
+      (await owner.submitPage(fresh, edit, { name: "Reviewed" })).status,
+    ).toBe(303);
+  });
+
   it("keeps only verified drafts and never echoes a refused recipient link", async () => {
     const owner = await loggedIn();
     const adminCsrf = await formToken(owner);
@@ -138,7 +194,16 @@ describeWithEnv("declarative form route contracts", { db: true }, () => {
     expect(boxText(draft.html, "email")).toBe("bad");
     expect(boxText(draft.html, "message")).toBe("Hello");
 
-    const contactBadCsrf = await visitor.postRaw("/contact", {
+    const trailingSlash = await visitor.postRaw("/contact/", {
+      csrfToken: await formToken(visitor, "/contact"),
+      email: "not-an-address",
+      message: "Keep my draft",
+    });
+    expect(boxText(refusedPage(trailingSlash).html, "message")).toBe(
+      "Keep my draft",
+    );
+
+    const contactBadCsrf = await visitor.postRaw("/contact/", {
       csrfToken: "bad-token",
       email: "a@b.test",
       message: "Hello",

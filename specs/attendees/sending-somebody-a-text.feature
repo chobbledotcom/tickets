@@ -122,6 +122,15 @@ Feature: The organiser sends somebody a text message
       And Nina's history says the gateway refused the text
       And nothing was queued for Nina
 
+    @case:sms.the-gateway-queue-limit
+    Scenario: The gateway refuses a text because the queue reached its limit
+      Given the gateway is set up
+      And Nina has booked the Pottery, giving a phone number
+      And the gateway queue has reached its limit
+      When the organiser texts Nina "Doors open at seven"
+      Then the organiser sees the queue limit and can edit "Doors open at seven"
+      And nothing was queued for Nina
+
     @case:sms.the-gateway-gives-no-clear-answer
     Scenario: The organiser cannot tell if the gateway accepted the text
       Given the gateway is set up

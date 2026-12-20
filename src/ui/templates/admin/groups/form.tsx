@@ -2,6 +2,10 @@
 import { t } from "#i18n";
 import { toMajorUnits } from "#shared/currency.ts";
 import type { Field } from "#shared/forms/field.ts";
+import {
+  getSavedFormData,
+  savedFormValueOrNull,
+} from "#shared/forms/saved-data.ts";
 import { entityToFieldValues } from "#shared/forms/values.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { defineTable } from "#shared/tables/definition.ts";
@@ -45,13 +49,15 @@ const groupSections = (group?: Group): JSX.Element => {
       field.type === "checkbox-group"
         ? "listings_table.options_visibility"
         : "terms.group",
-    groupToFieldValues(fields, group),
+    getSavedFormData() ? undefined : groupToFieldValues(fields, group),
   );
 };
 
 const groupCategories = (
   categories?: readonly Category[],
-  selectedIds: readonly number[] = [],
+  selectedIds: readonly number[] = getSavedFormData()?.getNumberArray(
+    "categoryIds",
+  ) ?? [],
 ): JSX.Element | null =>
   categories === undefined ? null : (
     <ListingCategorySelect
@@ -81,6 +87,23 @@ export type PackageMemberValues = ReadonlyMap<
   }
 >;
 
+const packagePriceInput = (
+  name: string,
+  price: number,
+  override: number | null = null,
+): JSX.Element => (
+  <input
+    inputmode="decimal"
+    name={name}
+    placeholder={toMajorUnits(price)}
+    type="text"
+    value={
+      savedFormValueOrNull(name) ??
+      (override === null ? "" : toMajorUnits(override))
+    }
+  />
+);
+
 const MemberDayPriceInputs = ({
   listing,
   dayPrices,
@@ -89,27 +112,19 @@ const MemberDayPriceInputs = ({
   dayPrices: ReadonlyMap<number, number> | undefined;
 }): JSX.Element => (
   <div class="package-day-prices">
-    {availableDayCounts(listing).map((days) => {
-      const override = dayPrices?.get(days);
-      return (
-        <label>
-          {t("fields.group.package_day_price", { count: days })}
-          <input
-            inputmode="decimal"
-            name={`packageDayPrice${listing.id}Days${days}`}
-            // Every count from availableDayCounts has a configured day price.
-            placeholder={toMajorUnits(
-              requireValue(
-                dayPriceFor(listing, days),
-                `Missing day price for ${days} days`,
-              ),
-            )}
-            type="text"
-            value={override === undefined ? "" : toMajorUnits(override)}
-          />
-        </label>
-      );
-    })}
+    {availableDayCounts(listing).map((days) => (
+      <label>
+        {t("fields.group.package_day_price", { count: days })}
+        {packagePriceInput(
+          `packageDayPrice${listing.id}Days${days}`,
+          requireValue(
+            dayPriceFor(listing, days),
+            `Missing day price for ${days} days`,
+          ),
+          dayPrices?.get(days),
+        )}
+      </label>
+    ))}
   </div>
 );
 
@@ -125,17 +140,13 @@ const packageMembersTable = defineTable<ListingWithCount, PackageMemberValues>([
   {
     cell: (listing, members) => {
       const member = members.get(listing.id);
-      // null/absent means no override. 0 means free.
-      const override = member?.price ?? null;
       return (
         <>
-          <input
-            inputmode="decimal"
-            name={`packagePrice${listing.id}`}
-            placeholder={toMajorUnits(listing.unitPrice)}
-            type="text"
-            value={override === null ? "" : toMajorUnits(override)}
-          />
+          {packagePriceInput(
+            `packagePrice${listing.id}`,
+            listing.unitPrice,
+            member?.price,
+          )}
           {listing.customisableDays && (
             <MemberDayPriceInputs
               dayPrices={member?.dayPrices}
@@ -148,15 +159,21 @@ const packageMembersTable = defineTable<ListingWithCount, PackageMemberValues>([
     header: () => t("fields.group.package_price"),
   },
   {
-    cell: (listing, members) => (
-      <input
-        inputmode="numeric"
-        min="1"
-        name={`packageQty${listing.id}`}
-        type="number"
-        value={String(members.get(listing.id)?.quantity ?? 1)}
-      />
-    ),
+    cell: (listing, members) => {
+      const name = `packageQty${listing.id}`;
+      return (
+        <input
+          inputmode="numeric"
+          min="1"
+          name={name}
+          type="number"
+          value={
+            savedFormValueOrNull(name) ??
+            String(members.get(listing.id)?.quantity ?? 1)
+          }
+        />
+      );
+    },
     header: () => t("fields.group.package_quantity"),
   },
 ]);

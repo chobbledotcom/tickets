@@ -88,13 +88,16 @@ describeRecord(statusRecord, "Customer status", "Name", () => {
     const [confirmed] = await attendeeStatuses.getAll();
     if (confirmed === undefined) throw new Error("no default status");
 
-    await expectRefused(
-      statusRecord.update(
-        confirmed.id,
-        statusInput("Confirmed", { isPublicDefault: true }),
-      ),
-      "Choose another paid default before clearing this one",
+    const verdict = await statusRecord.update(
+      confirmed.id,
+      statusInput("Confirmed", { isPublicDefault: true }),
     );
+    expect(verdict).toEqual({
+      kind: "refused",
+      message: "Choose another paid default before clearing this one",
+      status: 409,
+    });
+    expect(await statusRecord.load(confirmed.id)).toEqual(confirmed);
   });
 
   testMissingUpdate(statusRecord, statusInput("Gone"));

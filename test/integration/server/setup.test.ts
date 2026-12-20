@@ -1,6 +1,8 @@
+import { LibsqlError } from "@libsql/client";
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeEach, describe, it } from "@std/testing/bdd";
+import { stub } from "@std/testing/mock";
 import { getDb } from "#db/client.ts";
 import { invalidateInitDbCache, resetDatabase } from "#db/migrations.ts";
 import { settings } from "#db/settings.ts";
@@ -16,10 +18,17 @@ import {
   settingsTableExists,
   tableExists,
 } from "#test-utils/migrations.ts";
-import { withExpectedError, withMocks } from "#test-utils/mocks.ts";
+import { withExpectedError } from "#test-utils/mocks.ts";
 import { recordQueries, wrapDbClient } from "#test-utils/record-queries.ts";
 import { mockRequest, mockSetupFormRequest } from "#test-utils/request.ts";
+import { expectTemporaryError } from "#test-utils/temporary-error.ts";
 import { invalidateTestDbCache } from "#test-utils/test-state.ts";
+
+const databaseUnavailable = () =>
+  new LibsqlError("Cannot open the database", "SQLITE_CANTOPEN");
+
+const blockDatabaseReads = () =>
+  stub(getDb(), "execute", () => Promise.reject(databaseUnavailable()));
 
 describeWithEnv("server (setup)", { db: true }, () => {
   async function resetToBrandNewDatabase(): Promise<void> {
@@ -205,10 +214,7 @@ describeWithEnv("server (setup)", { db: true }, () => {
       });
 
       it("health and static assets work when settings DB cannot be read", async () => {
-        const { stub } = await import("@std/testing/mock");
-        using _executeStub = stub(getDb(), "execute", () =>
-          Promise.reject(new Error("db unavailable")),
-        );
+        using _executeStub = blockDatabaseReads();
 
         const health = await handleRequest(mockRequest("/health"));
         expect(health.status).toBe(200);
@@ -223,22 +229,13 @@ describeWithEnv("server (setup)", { db: true }, () => {
       });
 
       it("returns the temporary status page when settings DB cannot be read", async () => {
-        const { stub } = await import("@std/testing/mock");
-        // Drop the per-isolate "ready" cache so initDb really runs and the
-        // generic DB failure propagates through initializeDatabaseForPath.
         invalidateInitDbCache();
-        using _executeStub = stub(getDb(), "execute", () =>
-          Promise.reject(new Error("db unavailable")),
-        );
+        using _executeStub = blockDatabaseReads();
 
         await withExpectedError(async () => {
           const response = await handleRequest(mockRequest("/"));
-          await expectHtmlResponse(
-            response,
-            503,
-            "Temporary error",
-            "status.bunny.net",
-          );
+          const html = await expectTemporaryError(true)(response);
+          assertStringIncludes(html, "status.bunny.net");
         });
       });
 
@@ -266,38 +263,46 @@ describeWithEnv("server (setup)", { db: true }, () => {
         ]);
       });
 
-      it("POST /setup/ returns 503 when completeSetup fails", async () => {
-        const { stub } = await import("@std/testing/mock");
-        const { settings } = await import("#db/settings.ts");
-
-        const getResponse = await handleRequest(mockRequest("/setup/"));
-        const csrfToken = extractCsrfToken(await getResponse.text());
-
-        await withExpectedError(async () => {
-          await withMocks(
-            () => ({
-              mockCompleteSetup: stub(settings.setup, "complete", () =>
-                Promise.reject(new Error("Database error")),
-              ),
-              mockConsoleError: stub(console, "error", () => {}),
-            }),
-            async () => {
-              const response = await handleRequest(
-                mockSetupFormRequest(
-                  {
-                    adminPassword: "mypassword123",
-                    adminPasswordConfirm: "mypassword123",
-                    adminUsername: TEST_ADMIN_USERNAME,
-                    country: "GB",
-                  },
-                  csrfToken as string,
-                ),
-              );
-              await expectHtmlResponse(response, 503, "Temporary error");
+      for (const [status, failure] of [
+        [503, databaseUnavailable()],
+        [500, new Error("Database error")],
+      ] as const) {
+        it(`POST /setup/ returns ${status} for ${failure.name}`, async () => {
+          const getResponse = await handleRequest(mockRequest("/setup/"));
+          const csrfToken = extractCsrfToken(await getResponse.text());
+          assert(csrfToken !== null);
+          const request = mockSetupFormRequest(
+            {
+              adminPassword: "mypassword123",
+              adminPasswordConfirm: "mypassword123",
+              adminUsername: TEST_ADMIN_USERNAME,
+              country: "GB",
             },
+            csrfToken,
           );
+          using complete = stub(settings.setup, "complete", () =>
+            Promise.reject(failure),
+          );
+          using _errors = stub(console, "error", () => {});
+
+          await withExpectedError(async () => {
+            const response = await handleRequest(request);
+            expect(complete.calls).toHaveLength(1);
+            expect(response.headers.get("retry-after")).toBe(
+              status === 503 ? "2" : null,
+            );
+            const html = await expectHtmlResponse(
+              response,
+              status,
+              "Temporary error",
+            );
+            expect(html).not.toContain('http-equiv="refresh"');
+            expect(html).not.toContain(failure.message);
+            expect(html).not.toContain("mypassword123");
+          });
+          expect(await settings.setup.isComplete()).toBe(false);
         });
-      });
+      }
     });
   });
 });

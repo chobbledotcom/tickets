@@ -26,6 +26,7 @@ import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import { refundEvidenceActionAllowed } from "#payment/refund-authority-lifecycle.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
+import { settingsChanged } from "#routes/admin/settings/helpers.ts";
 import { applyFlash } from "#routes/csrf.ts";
 import {
   adminRedirect,
@@ -60,6 +61,7 @@ import {
   requestProviderRefund,
 } from "#shared/provider-refunds.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { reviewedSettings } from "#shared/settings/review.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
 import { adminPrivacyPage } from "#templates/admin/settings/privacy.tsx";
 import { adminProviderRefundCasePage } from "#templates/admin/settings/provider-refund-cases.tsx";
@@ -275,11 +277,11 @@ const handleOrphansPost = createAuthedFormRoute({
   formId: "privacy-orphans",
   onValid: async ({ form, values: { action, autoPurge, retention } }) => {
     const saved = await settings.update.orphanPolicy(
-      form.getOptionalInt("settingsVersion"),
+      reviewedSettings(form),
       retention,
       autoPurge,
     );
-    if (!saved) return htmlResponse(t("error.settings_changed"), 409);
+    if (!saved) return settingsChanged(PRIVACY_PATH, "privacy-orphans");
 
     if (action === PURGE_ACTION) {
       const deleted = await purgeOrphanedAttendees(

@@ -1,7 +1,10 @@
 // effects: pure
 import { settingsRead } from "#db/settings/read.ts";
+import { range } from "#fp";
 import { t } from "#i18n";
 import { toMajorUnits } from "#shared/currency.ts";
+import type { FormParams } from "#shared/form-data.ts";
+import { datetimePartNames } from "#shared/forms/datetime-parts.ts";
 import {
   booleanToCheckbox,
   entityToFieldValues,
@@ -16,17 +19,32 @@ import {
 } from "#shared/listing-defaults.ts";
 import type { ListingTemplate } from "#shared/listing-templates.ts";
 import { utcToLocalInput } from "#shared/timezone.ts";
+import { parsePositiveInt } from "#shared/validation/number.ts";
 import { moneyPattern } from "#templates/components/price-input.tsx";
 import { getListingForm } from "#templates/fields/listing.ts";
-import { clampDurationDays, type ListingWithCount } from "#types";
+import {
+  clampDurationDays,
+  type ListingWithCount,
+  MAX_DURATION_DAYS,
+} from "#types";
 import { formatBookableDays } from "./helpers.ts";
 
 const formatDatetimeLocal = (iso: string | null): string | null =>
   iso ? utcToLocalInput(iso, settingsRead.timezone) : null;
 
-export const renderDayPricesFieldset = (listing?: ListingWithCount): string => {
-  const max = listing ? clampDurationDays(listing.durationDays) : 1;
-  const prices = listing?.dayPrices ?? {};
+const dayPriceRowCount = (values: FieldValues): number => {
+  const duration = parsePositiveInt(String(values.durationDays ?? ""));
+  if (duration !== null) return clampDurationDays(duration);
+
+  // A blank or invalid duration must not erase the prices that came with it.
+  return Object.keys(values).reduce((max, key) => {
+    const day = Number(/^dayPrice(\d+)$/.exec(key)?.[1]);
+    return day > max && day <= MAX_DURATION_DAYS ? day : max;
+  }, 1);
+};
+
+export const renderDayPricesFieldset = (values: FieldValues): string => {
+  const max = dayPriceRowCount(values);
   const pattern = moneyPattern();
   const placeholder = t("listings_table.day_price_placeholder");
   const title = t("listings_table.day_price_input_title");
@@ -36,20 +54,19 @@ export const renderDayPricesFieldset = (listing?: ListingWithCount): string => {
       <p>
         <small>{t("listings_table.day_prices_help")}</small>
       </p>
-      {Array.from({ length: max }, (_, i) => i + 1).map((n) => {
-        const stored = prices[n];
-        const value = stored !== undefined ? toMajorUnits(stored) : "";
+      {range(1, max + 1).map((n) => {
+        const name = `dayPrice${n}`;
         return (
           <label>
             {t("listings_table.day_price_row_label", { n })}
             <input
               inputmode="decimal"
-              name={`dayPrice${n}`}
+              name={name}
               pattern={pattern}
               placeholder={placeholder}
               title={title}
               type="text"
-              value={value}
+              value={values[name] ?? ""}
             />
           </label>
         );
@@ -73,15 +90,38 @@ const listingFieldFormatters: Partial<
   unitPrice: (e) => toMajorUnits(e.unitPrice),
 };
 
-export const listingToFieldValues = (listing: ListingWithCount): FieldValues =>
-  entityToFieldValues(
+// Keep each half of a draft, even when the other half is blank.
+const draftDatetime = (form: FormParams, name: string): string => {
+  const parts = datetimePartNames(name);
+  return `${form.getString(parts.date)}T${form.getString(parts.time)}`;
+};
+
+export const listingToFieldValues = (
+  listing: ListingWithCount,
+  submitted?: FormParams,
+): FieldValues => {
+  if (submitted) {
+    return {
+      ...submitted.toRenderValues(),
+      closesAt: draftDatetime(submitted, "closesAt"),
+      date: draftDatetime(submitted, "date"),
+    };
+  }
+  return entityToFieldValues(
     listing,
     getListingForm().fields,
     listingFieldFormatters,
     {
+      ...Object.fromEntries(
+        Object.entries(listing.dayPrices).map(([day, price]) => [
+          `dayPrice${day}`,
+          toMajorUnits(price),
+        ]),
+      ),
       slug: listing.slug,
     },
   );
+};
 
 const KIND_FORMATTERS: Record<
   ListingDefaultKind,

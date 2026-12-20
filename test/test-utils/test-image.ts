@@ -141,6 +141,8 @@ const pngChunk = (type: string, data: Uint8Array): Uint8Array => {
   return new Uint8Array([...len, ...body, ...crc]);
 };
 
+export const PNG_SIGNATURE = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+
 /** RGBA tuple `[r, g, b, a]`, each 0–255. */
 export type Rgba = [number, number, number, number];
 
@@ -176,9 +178,8 @@ export const makeTestPng = async (
   dv.setUint32(4, height);
   ihdr[8] = 8; // bit depth
   ihdr[9] = 6; // colour type: RGBA
-  const signature = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
   const parts = [
-    signature,
+    PNG_SIGNATURE,
     pngChunk("IHDR", ihdr),
     pngChunk("IDAT", await deflate(raw)),
     pngChunk("IEND", new Uint8Array()),

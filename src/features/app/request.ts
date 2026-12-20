@@ -1,7 +1,4 @@
-import { DatabaseBusyError } from "#db/busy-error.ts";
 import {
-  classifyDatabaseError,
-  databaseErrorFingerprint,
   isDatabaseError,
 } from "#db/errors.ts";
 import {
@@ -18,26 +15,21 @@ import { assertSettingsReadsDeclared } from "#db/settings-audit.ts";
 import { once } from "#fp";
 import { withMessageGroups } from "#i18n";
 import { SETUP_MESSAGE_GROUPS } from "#locales/groups.ts";
-import { PaymentReadError } from "#payment/provider-read.ts";
 import { apiError, apiErrorResponse } from "#routes/api/cors.ts";
-import {
-  isJsonApiPath,
-  isValidContentType,
-} from "#routes/content-type-rules.ts";
+import { isJsonApiPath } from "#routes/content-type-rules.ts";
 import {
   applySecurityHeaders,
   contentTypeRejectionResponse,
+  getSecurityHeaders,
 } from "#routes/middleware.ts";
 import { requestScopedHandler } from "#routes/request-scopes.ts";
 import {
-  databaseBusyResponse,
   FormRefusal,
-  loginRedirect,
   migrationInProgressResponse,
   redirectResponse,
   siteNotActivatedResponse,
-  temporaryErrorResponse,
   withCookie,
+  withHeaders,
 } from "#routes/response.ts";
 import {
   getPrefix,
@@ -52,34 +44,29 @@ import {
 } from "#shared/config.ts";
 import {
   clearFlashCookie,
-  clearSessionCookie,
   parseFlashValue,
 } from "#shared/cookies.ts";
 import {
   hasFlash,
+  setConflictPage,
   setFlashContext,
   setFlashFormId,
 } from "#shared/flash-context.ts";
 import { clearSavedFormData } from "#shared/forms/saved-data.ts";
 import {
   createRequestTimer,
-  ErrorCode,
-  formatRequestError,
-  logError,
   logRequest,
 } from "#shared/logger.ts";
 import { reportMaintenanceFailure } from "#shared/maintenance/report.ts";
+import { normalizePath } from "#shared/path.ts";
 import { publicPageVariantOrNull } from "#shared/public-page-etag.ts";
-import { redactPath } from "#shared/redact-path.ts";
 import { detectIframeMode } from "#shared/request-context.ts";
-import { SessionKeyError } from "#shared/session-private-key.ts";
-import { StorageDownloadError } from "#shared/storage/download-error.ts";
-import { getRethrowErrors } from "#shared/test-overrides.ts";
 import {
   finishResponse,
   type PipelineResult,
   servePublicPage,
 } from "./public-cache.ts";
+import { handleRoutingError } from "./routing-error.ts";
 import {
   defineAppRoute,
   routeMainApp,
@@ -225,6 +212,12 @@ type RequestStep<T> = (
   method: string,
 ) => Promise<T>;
 
+const isRecoveryPage = (page: Response): boolean =>
+  (page.ok || page.status === 409) &&
+  !(page instanceof FormRefusal) &&
+  page.headers.get("content-type")?.startsWith("text/html") === true &&
+  !page.headers.has("content-disposition");
+
 /** A public form can only render its own page. An authenticated draft must
  * stay in the admin area. Never follow a redirect or return a download. */
 const renderRefusal = async (
@@ -233,27 +226,38 @@ const renderRefusal = async (
   refusal: FormRefusal,
 ): Promise<Response> => {
   const { pathname, search, searchParams } = refusal.page;
-  if (source.startsWith("/admin/")) {
-    if (!pathname.startsWith("/admin/") && pathname !== "/admin")
-      return refusal;
-  } else if (source !== pathname) return refusal;
+  const path = normalizePath(pathname);
+  const admin = source.startsWith("/admin/");
+  if (admin) {
+    if (!path.startsWith("/admin/") && path !== "/admin") return refusal;
+  } else if (source !== path) return refusal;
   const pageRequest = new Request(new URL(pathname + search, request.url), {
     headers: request.headers,
   });
+  if (admin && refusal.status === 409) {
+    setConflictPage(pathname + search + refusal.page.hash);
+  }
   setFlashContext({ error: refusal.message });
   setFlashFormId(searchParams.get("form"));
-  const { path } = parseRequest(pageRequest);
   const page = await routeMainApp({
     method: "GET",
     path,
     request: pageRequest,
   });
+  // A stale edit can now require a delete retry. Only an explicit conflict
+  // can name that page. Never pass the edit draft to the next form.
   if (
-    !page.ok ||
-    !page.headers.get("content-type")?.startsWith("text/html") ||
-    page.headers.has("content-disposition")
-  )
-    return refusal;
+    admin &&
+    request.method === "POST" &&
+    refusal.status === 409 &&
+    page instanceof FormRefusal &&
+    page.status === 409
+  ) {
+    clearSavedFormData();
+    // recursion-ignore: the next request is a GET
+    return renderRefusal(pageRequest, path, page);
+  }
+  if (!isRecoveryPage(page)) return refusal;
   return new Response(page.body, {
     headers: refusal.headers,
     status: refusal.status,
@@ -269,69 +273,17 @@ const routeAndFinalize: RequestStep<Response> = async (
   const reading = method === "GET" || method === "HEAD";
   const consumedFlashId = reading ? applyFlashFromCookie(request, url) : null;
   const answer = await handleRequestInternal(request, path, method);
+  if (answer.status === 415 && !answer.body) return unsupportedMedia(path);
   const response =
     answer instanceof FormRefusal &&
-    (!reading || answer.page.pathname !== url.pathname)
-      ? await renderRefusal(request, url.pathname, answer)
+    (!reading || normalizePath(answer.page.pathname) !== path)
+      ? await renderRefusal(request, path, answer)
       : answer;
 
   if (consumedFlashId && hasFlash()) {
     withCookie(response, clearFlashCookie(consumedFlashId));
   }
   return applySecurityHeaders(response, path);
-};
-
-const handleRoutingError = async (
-  error: unknown,
-  method: string,
-  path: string,
-): Promise<Response> => {
-  if (error instanceof DatabaseBusyError) {
-    logError({
-      code: ErrorCode.DB_BUSY,
-      detail: formatRequestError(method, path, error),
-      error,
-    });
-    return await databaseBusyResponse(method);
-  }
-
-  const kind = classifyDatabaseError(error);
-  const code = isDatabaseError(error)
-    ? ErrorCode.DB_CONNECTION
-    : ErrorCode.CDN_REQUEST;
-  logError({
-    code,
-    detail: formatRequestError(method, path, error),
-    error,
-    // A transport failure's message names the connection's IP, port, and
-    // database host, so the report must group by kind and route instead.
-    fingerprint: databaseErrorFingerprint(kind, code, method, redactPath(path)),
-  });
-  if (
-    getRethrowErrors() &&
-    !(error instanceof SessionKeyError) &&
-    !Deno.env.get("TEST_EXPECT_ERROR")
-  ) {
-    throw error;
-  }
-  if (error instanceof SessionKeyError) {
-    return loginRedirect("/admin", clearSessionCookie());
-  }
-  const status =
-    error instanceof StorageDownloadError
-      ? 502
-      : error instanceof PaymentReadError || isDatabaseError(error)
-        ? 503
-        : 500;
-  if (isJsonApiPath(path)) {
-    return apiErrorResponse("Request failed", status);
-  }
-  const response = await temporaryErrorResponse(
-    status === 503 ? method : "POST",
-  );
-  if (status === 503) return response;
-  response.headers.delete("retry-after");
-  return new Response(response.body, { headers: response.headers, status });
 };
 
 const unsupportedMedia = async (path: string): Promise<Response> => {
@@ -353,11 +305,12 @@ const runRequestPipeline: RequestStep<PipelineResult> = async (
   // before the body read: the read waits out the connection and reports a
   // CDN error for a scanner.
   if (method !== "GET" && method !== "HEAD" && !servesBodyRequests(path)) {
+    const response =
+      (await (await loadStaticRoutes())(request, path, method)) ??
+      (await unservedBodyResponse(request, path, method));
     return {
       maintain: false,
-      response:
-        (await (await loadStaticRoutes())(request, path, method)) ??
-        unservedBodyResponse(path),
+      response: withHeaders(response, getSecurityHeaders("/unserved")),
     };
   }
 
@@ -401,13 +354,6 @@ const runRequestPipeline: RequestStep<PipelineResult> = async (
   const loadKeys = adminLoader ?? settings.loadKeys;
   await loadKeys(keys, boot);
   loadEffectiveDomain(url);
-
-  if (!isValidContentType(bufferedRequest, path)) {
-    return {
-      maintain: false,
-      response: await unsupportedMedia(path),
-    };
-  }
 
   const response = await routeAndFinalize(bufferedRequest, url, path, method);
   assertSettingsReadsDeclared(`${method} ${path}`);

@@ -18,6 +18,7 @@ import { adminLandingPath } from "#shared/admin-pages.ts";
 import {
   expectFlash,
   expectFormError,
+  expectRedirectWithFlash,
 } from "#test-utils/assertions/redirect.ts";
 import { expectIncludesAll, expectSeeOther } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -362,12 +363,12 @@ describeWithEnv("duplicating required children", { db: true }, () => {
       name,
     });
     const copy = (await getAllListings()).find((one) => one.name === name)!;
-    return { childIds: await listingChildren.getIds(copy.id), response };
+    return { childIds: await listingChildren.getIds(copy.id), copy, response };
   };
 
   /** The notice for a copy whose gate was left behind. */
   const dropped = (reason: string) =>
-    `Listing created but: ${t("listings_table.duplicate_children_dropped", { reason })}`;
+    `Listing created. ${t("listings_table.duplicate_children_dropped", { reason })}`;
 
   it("gives the copy the one child and says nothing extra", async () => {
     const { children, parent } = await parentGating("Gate", ["Gate child"]);
@@ -382,20 +383,20 @@ describeWithEnv("duplicating required children", { db: true }, () => {
     const { parent } = await parentGating("Packaged", ["Packaged child"]);
     const hidden = await createHiddenPackageGroup("Hidden");
 
-    const { childIds, response } = await copyOf(
+    const { childIds, copy, response } = await copyOf(
       parent.id,
       "Packaged copy",
       hidden.id,
     );
 
     expect(childIds).toEqual([]);
-    await expectFormError(
-      response,
+    expectRedirectWithFlash(
+      `/admin/listing/${copy.id}`,
       dropped(
         "a package member cannot require children while its package hides listing names",
       ),
-      409,
-    );
+      false,
+    )(response);
   });
 
   it("names the reason when the copied gate fails its checks", async () => {
@@ -403,16 +404,16 @@ describeWithEnv("duplicating required children", { db: true }, () => {
     const leaf = await createTestListing({ name: "Leaf" });
     await listingChildren.setIds(children[0]!.id, [leaf.id]);
 
-    const { childIds, response } = await copyOf(parent.id, "Nested copy");
+    const { childIds, copy, response } = await copyOf(parent.id, "Nested copy");
 
     expect(childIds).toEqual([]);
-    await expectFormError(
-      response,
+    expectRedirectWithFlash(
+      `/admin/listing/${copy.id}`,
       dropped(
         t("listings_table.children_err_child_is_parent", { name: "Middle" }),
       ),
-      409,
-    );
+      false,
+    )(response);
   });
 });
 
@@ -420,7 +421,7 @@ const postIncome = (id: number, income: string) =>
   adminFormPost(`/admin/listing/${id}/income`, { income });
 
 describeWithEnv("saving an edit that cannot complete", { db: true }, () => {
-  it("serves the assign page at 422 when a confirmed switch is refused", async () => {
+  it("shows a conflict on the assign page when a switch would hide an add-on", async () => {
     const { rescuer } = await groupRescuedChildAddOn();
     await bookAttendee(rescuer, { quantity: 1 });
     const [day] = await bookableStartDates(rescuer.id);
@@ -437,13 +438,14 @@ describeWithEnv("saving an edit that cannot complete", { db: true }, () => {
       },
     );
 
-    expect(response.status).toBe(422);
-    const html = await response.text();
-    assertStringIncludes(
-      html,
+    expect(response.status).toBe(409);
+    expectIncludesAll(await response.text(), [
       t("modifiers.err_child_only_addon", { name: "Group extra" }),
+      "assignUndatedTo",
+    ]);
+    expect((await getListingWithCount(rescuer.id))?.listingType).toBe(
+      "standard",
     );
-    assertStringIncludes(html, "assignUndatedTo");
   });
 
   it("reads the corrected income from the income box", async () => {

@@ -153,13 +153,28 @@ describeWithEnv("request pipeline", { db: true }, () => {
   it("answers a POST to a path nothing serves with a bare 404 and no error", async () => {
     await expectBareSilent404("/signin");
     await expectBareSilent404("/listings/extra");
+    await expectBareSilent404("/order/extra");
+    await expectBareSilent404("/wallet/token/extra");
+    await expectBareSilent404("/invoice/token/extra");
+    await expectBareSilent404("/image/extra");
   });
 
   it("refuses a POST to a GET-only page or asset before the body read", async () => {
-    for (const path of ["/", "/listings", "/favicon.ico"]) {
+    for (const path of [
+      "/",
+      "/listings",
+      "/favicon.ico",
+      "/order/availability",
+      "/image/abc.jpg",
+      "/invoice/token",
+    ]) {
       const response = await handleRequest(brokenBodyPost(path));
       expect(response.status).toBe(405);
       expect(response.headers.get("allow")).toBe("GET");
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+      expect(response.headers.get("content-security-policy")).toContain(
+        "frame-ancestors 'none'",
+      );
     }
     expect(errors.calls.length).toBe(0);
   });

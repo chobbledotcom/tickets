@@ -11,6 +11,7 @@ import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import type { TestFormValues } from "#test-utils/form-values.ts";
 import { adminFormPost } from "#test-utils/session.ts";
+import { paramsFromEntries } from "#test-utils/test-browser/helpers.ts";
 import type { GroupListing, ListingWithCount } from "#types";
 
 describeWithEnv("admin package member overrides", { db: true }, () => {
@@ -178,13 +179,14 @@ describeWithEnv("admin package member overrides", { db: true }, () => {
     group: { id: number; name: string; slug: string },
     memberInputs: TestFormValues,
     message: string,
-  ): Promise<void> => {
+  ): Promise<string> => {
     const response = await postPackage(group, memberInputs);
-    await expectFormError(response, message);
+    const html = await expectFormError(response, message);
     // The refused save wrote no override: the membership keeps its defaults.
     const [row] = await getGroupPackagePrices(group.id);
     expect(row?.packagePrice).toBeNull();
     expect(row?.quantity).toBe(1);
+    return html;
   };
 
   /** A one-listing package group whose member can be refused. */
@@ -273,14 +275,17 @@ describeWithEnv("admin package member overrides", { db: true }, () => {
 
   it("refuses a junk day price with a plain-words message", async () => {
     const { group, member } = await dayPricedPackage("Junk day price");
-    await expectMemberInputRefused(
+    const inputs = {
+      [`packagePrice${member.id}`]: "9.00",
+      [`packageDayPrice${member.id}Days1`]: "abc",
+      [`packageQty${member.id}`]: "2",
+    };
+    const html = await expectMemberInputRefused(
       group,
-      {
-        [`packagePrice${member.id}`]: "9.00",
-        [`packageDayPrice${member.id}Days1`]: "abc",
-      },
+      inputs,
       t("error.package_member_day_price"),
     );
+    expect(Object.fromEntries(paramsFromEntries(html))).toMatchObject(inputs);
     // The member keeps its own per-day prices.
     expect(await getGroupDayPrices(group.id)).toEqual(new Map());
   });

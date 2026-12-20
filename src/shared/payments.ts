@@ -285,7 +285,7 @@ export type WebhookEvent = {
 /** Result of webhook endpoint setup */
 export type WebhookSetupResult =
   | { success: true; endpointId: string; secret: string }
-  | { success: false; error: string };
+  | { success: false };
 
 /** Set up the Stripe webhook endpoint. Recreating an existing endpoint returns
  * a fresh signing secret. */

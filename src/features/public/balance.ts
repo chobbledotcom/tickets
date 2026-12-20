@@ -14,8 +14,8 @@ import {
 import { t } from "#i18n";
 import { withCsrfForm } from "#routes/csrf.ts";
 import { runCheckoutFlow } from "#routes/public/ticket-payment.ts";
-import { methodNotAllowed, publicPageResponse } from "#routes/response.ts";
-import type { PathMethodRoute } from "#routes/types.ts";
+import { publicPageResponse } from "#routes/response.ts";
+import { createRouter, defineRoutes } from "#routes/router.ts";
 import { verifyBalanceToken } from "#shared/balance-link.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { orderLineItems } from "#shared/order-line-items.ts";
@@ -136,12 +136,11 @@ const handleBalancePost = (
   );
 
 /** Dispatch /pay/:token (GET recap, POST checkout). */
-export const routeBalance: PathMethodRoute = (request, path, method) => {
-  if (!/^\/pay\/[^/]+$/.test(path)) return Promise.resolve(null);
-  const token = path.slice("/pay/".length);
-  if (method === "GET") {
-    return withOutstanding(token, method, (out) => renderBalance(token, out));
-  }
-  if (method === "POST") return handleBalancePost(request, token);
-  return Promise.resolve(methodNotAllowed(["GET", "POST"]));
-};
+export const routeBalance = createRouter(
+  defineRoutes({
+    "GET /pay/:token": (_request, { token }) =>
+      withOutstanding(token, "GET", (out) => renderBalance(token, out)),
+    "POST /pay/:token": (request, { token }) =>
+      handleBalancePost(request, token),
+  }),
+);

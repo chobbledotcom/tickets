@@ -24,7 +24,7 @@ export declare const file: {
     sz: StorageZone,
     path: string,
   ): Promise<{ stream: ReadableStream<Uint8Array> }>;
-  remove(sz: StorageZone, path: string): Promise<void>;
+  remove(sz: StorageZone, path: string): Promise<boolean>;
   upload(
     sz: StorageZone,
     path: string,

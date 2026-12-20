@@ -72,32 +72,37 @@ export const servesBodyRequests = (path: string): boolean => {
   return route !== undefined && !route.getOnly;
 };
 
-export const unservedBodyResponse = (path: string): Response => {
-  const prefix = getPrefix(path);
-  const getOnly = routeFor(prefix)?.getOnly;
-  return getOnly && (getOnly !== "exact" || path === `/${prefix}`)
-    ? methodNotAllowed(["GET"])
-    : new Response(null, { status: 404 });
-};
-
-/** Route one request to its prefix handler, or answer 404. */
+/** Only the route table knows which paths below a prefix exist. An exact
+ * page has no table and never serves a child path. */
 const routeToPrefix = async ({
   request,
   path,
   method,
-}: AppRouteRequest): Promise<Response> => {
-  const route = routeFor(getPrefix(path));
-  if (!route) return notFoundResponse();
-  // A GET-only prefix answers no other method, before its gate or handler.
-  if (route.getOnly && method !== "GET") return unservedBodyResponse(path);
+}: AppRouteRequest): Promise<Response | null> => {
+  const prefix = getPrefix(path);
+  const route = routeFor(prefix);
+  if (!route) return null;
+  if (route.getOnly === "exact" && method !== "GET") {
+    return path === `/${prefix}` ? methodNotAllowed(["GET"]) : null;
+  }
   const earlyResponse = route.beforeMessages(path, method);
   if (earlyResponse) return earlyResponse;
-  return await withMessageGroups(
-    route.messageGroups,
-    async () =>
-      (await route.handler(request, path, method)) ?? notFoundResponse(),
+  return withMessageGroups(route.messageGroups, () =>
+    route.handler(request, path, method),
   );
 };
+
+/** A probe outside the write routes needs neither a body nor a themed 404. */
+export const unservedBodyResponse = defineAppRoute(
+  async (route) =>
+    (await routeToPrefix(route)) ?? new Response(null, { status: 404 }),
+);
+
+/** A HEAD request can use a saved redirect without a call to the GET handler. */
+const canUseSavedRedirect = (response: Response | null, method: string) =>
+  !response ||
+  response.status === 404 ||
+  (method === "HEAD" && response.status === 405);
 
 /** Route main application requests after setup is complete. A page that is
  * missing, whichever handler found it so, redirects when a redirect leaves
@@ -138,7 +143,9 @@ export const routeMainApp = async (
       return answer(t("error.stock_reserved"), 409);
     });
   });
-  return response.status === 404
-    ? ((await missingPageRedirectOrNull(path, method)) ?? response)
-    : response;
+  if (canUseSavedRedirect(response, method)) {
+    const redirect = await missingPageRedirectOrNull(path, method);
+    if (redirect) return redirect;
+  }
+  return response ?? notFoundResponse();
 };

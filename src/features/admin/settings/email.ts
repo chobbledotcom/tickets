@@ -6,14 +6,18 @@
 import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
-import { settingsPageRoute } from "#routes/admin/settings/helpers.ts";
+import {
+  settingsChanged,
+  settingsPageRoute,
+} from "#routes/admin/settings/helpers.ts";
 import { OWNER_FORM } from "#routes/auth.ts";
-import { errorRedirect, htmlResponse } from "#routes/response.ts";
+import { errorRedirect } from "#routes/response.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { getEmailConfig, sendTestEmail } from "#shared/email.ts";
 import { ok } from "#shared/response.ts";
 import { getEmailSettingsForm } from "#shared/settings/fields.ts";
 import { settingsPagePath } from "#shared/settings/pages.ts";
+import { reviewedSettings } from "#shared/settings/review.ts";
 import { parseEmail } from "#shared/validation/email.ts";
 
 const EMAILS_PATH = settingsPagePath("emails");
@@ -34,17 +38,19 @@ const saveEmail = createAuthedFormRoute({
       );
     }
     const result = await settings.update.email.connection(
-      form.getOptionalInt("settingsVersion"),
+      reviewedSettings(form),
       emailProvider === null
         ? null
         : {
             apiKey: emailApiKey.action === "provided" ? emailApiKey.value : "",
-            fromAddress: emailFromAddress,
+            fromAddress: form.has("emailFromAddress")
+              ? emailFromAddress
+              : undefined,
             provider: emailProvider,
           },
     );
     if (result === "changed")
-      return htmlResponse(t("error.settings_changed"), 409);
+      return settingsChanged(EMAILS_PATH, "settings-email");
     if (result === "key-required") {
       return errorRedirect(
         EMAILS_PATH,

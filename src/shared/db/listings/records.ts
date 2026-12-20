@@ -2,10 +2,18 @@
 
 import { hmacHash } from "#crypto/hashing.ts";
 import type { BlindIndex } from "#crypto/sealed.ts";
-import { executeBatch, queryOnePrimary, type TxScope } from "#db/client.ts";
+import {
+  executeBatch,
+  queryOnePrimary,
+  resultRows,
+  type TxScope,
+  withTransaction,
+} from "#db/client.ts";
+import { encoded } from "#db/codecs/decode.ts";
 import { normalizeUtcDatetime } from "#db/codecs/fields.ts";
 import { json } from "#db/codecs/kinds.ts";
 import { projectPageRows } from "#db/fill-together.ts";
+import { executeChangedRow, executeChangedRowIn } from "#db/guarded-writes.ts";
 import { getImageFilenamesForItem, openItemImages } from "#db/images.ts";
 import { createKeyedCache } from "#db/keyed-cache.ts";
 import { syncListingPrices } from "#db/listing-price-sync.ts";
@@ -31,6 +39,7 @@ import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
 import { reservedUnits } from "#db/stock/reservations.ts";
 import { byHashedKey, tableCache } from "#db/table-cache.ts";
 import { TransactionValidationError } from "#db/transaction-error.ts";
+import { update } from "#db/write.ts";
 import { byId, mapParallel } from "#fp";
 import { t } from "#i18n";
 import {
@@ -226,6 +235,29 @@ export const updateListing = async (
     await executeBatch(dayCountPriceStatements(row.id, input.dayPrices));
   }
   return withDayPrices(row, input.dayPrices);
+};
+
+/** Only a blank URL stays plain in storage. Compare a sealed URL after the
+ * transaction opens it, so a later upload cannot replace a newer file. */
+export const switchListingAttachment = async (
+  id: number,
+  expectedUrl: string,
+  replacement: Pick<Listing, "attachmentName" | "attachmentUrl">,
+): Promise<boolean> => {
+  const change = update(
+    tables.listings,
+    await encoded(tables.listings, replacement),
+  );
+  if (expectedUrl === "") {
+    return executeChangedRow(change.where({ attachmentUrl: "", id }));
+  }
+
+  const current = records.listings.byId(id).pick("attachmentUrl");
+  return withTransaction(async (tx) => {
+    const [row] = resultRows(await tx.execute(current));
+    if (row?.attachmentUrl !== expectedUrl) return false;
+    return executeChangedRowIn(tx, change.where({ id }));
+  });
 };
 
 /** Check whether a slug is already used, optionally excluding one listing. */

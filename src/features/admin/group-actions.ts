@@ -47,7 +47,12 @@ import { loadGroupContext } from "#routes/admin/group-form-post.ts";
 import { groupConfirmBase } from "#routes/admin/group-listing-forms.ts";
 import { withGroup } from "#routes/admin/groups.ts";
 import { formPolicyFor, pageGuardFor } from "#routes/auth.ts";
-import { errorRedirect, htmlResponse, redirect } from "#routes/response.ts";
+import {
+  errorRedirect,
+  htmlResponse,
+  redirect,
+  warningRedirect,
+} from "#routes/response.ts";
 import { deactivationOrphanedAddOnError } from "#shared/add-on-reachability.ts";
 import { adminDestination, adminPath } from "#shared/admin-surface.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
@@ -391,18 +396,17 @@ const handleDuplicateGroupPost = createAuthedFormRoute({
     );
 
     const success = `Duplicated '${group.name}' to '${newName}' (${xCount(listings.length)} listings)`;
+    const copyUrl = `/admin/groups/${newGroupId}`;
     if (edgeErrors.length > 0) {
-      return redirect(
-        `/admin/groups/${newGroupId}`,
+      return warningRedirect(
+        copyUrl,
         t("listings_table.group_duplicate_children_dropped", {
           reason: edgeErrors.join("; "),
           success,
         }),
-        false,
-        { status: 409 },
       );
     }
-    return redirect(`/admin/groups/${newGroupId}`, success, true);
+    return redirect(copyUrl, success, true);
   },
 });
 

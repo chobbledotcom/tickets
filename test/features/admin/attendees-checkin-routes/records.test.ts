@@ -110,6 +110,26 @@ describeWithEnv("where a check-in lands", { db: true }, () => {
     );
   });
 
+  it("returns to the filtered roster after a check-in with an unsafe link", async () => {
+    const { attendee, listing } = await setupListingAndAttendee({
+      name: "Local Guest",
+    });
+    const { response } = await adminCheckinPost(listing.id, attendee.id, {
+      checkIn: "true",
+      returnFilter: "out",
+      returnUrl: "https://example.org/outside",
+    });
+    expectRedirectWithFlash(
+      `/admin/listing/${listing.id}/attendees?filter=out`,
+      "Checked Local Guest in",
+    )(response);
+    const { response: repeat } = await adminCheckinPost(
+      listing.id,
+      attendee.id,
+    );
+    await expectFormError(repeat, "No tickets moved", 409);
+  });
+
   it("drops a filter it does not offer", async () => {
     const { attendee, listing } = await setupListingAndAttendee({
       name: "Unfiltered",

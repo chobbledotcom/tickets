@@ -204,8 +204,15 @@ describeWithEnv("redirects", { db: true }, () => {
     });
 
     it("is redirected on a HEAD request and not on a POST", async () => {
-      await shopWith(["/old", "/new"]);
-      expect((await sentFrom("/old", "HEAD"))[0]).toBe(301);
+      await shopWith(
+        ["/old", "/new"],
+        ["/ticket/old-slug", "/ticket/new-slug"],
+      );
+      expect(await sentFrom("/old", "HEAD")).toEqual([301, "/new"]);
+      expect(await sentFrom("/ticket/old-slug", "HEAD")).toEqual([
+        301,
+        "/ticket/new-slug",
+      ]);
       expect((await sentFrom("/old", "POST"))[0]).not.toBe(301);
     });
 

@@ -236,6 +236,28 @@ describeWithEnv("server (cancel a subscription)", { db: true }, () => {
     });
   }
 
+  for (const status of ["active", "canceled"] as const) {
+    it(`keeps a cancellation rate limit unless Stripe confirms an end: ${status}`, async () => {
+      const ada = await subscribe("Ada", MONTHLY);
+      await withStripe(
+        {
+          cancel: async () => ({
+            reason: "rate_limited",
+            status: "unavailable",
+          }),
+          read: found(status),
+        },
+        async () => {
+          const response = await ownerCancel(ada);
+          if (status === "active") await expectNotCancelled(response, 429);
+          else expectCancelled(response);
+        },
+      );
+      expect(await statusOf(ada)).toBe(status);
+      expect(await renewalLegCount()).toBe(3);
+    });
+  }
+
   it("says that the page is behind when Stripe cancels and the invoice read fails", async () => {
     const ada = await subscribe("Ada", MONTHLY);
     using _error = stub(console, "error", () => {});

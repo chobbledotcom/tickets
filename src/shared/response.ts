@@ -3,22 +3,11 @@
  * Wraps redirect with a consistent API.
  */
 
-import { redirect } from "#routes/response.ts";
-
-/** Options for ok/fail response helpers */
-export type ActionOutcomeOpts = {
-  status?: number;
-  /** Form ID for flash message targeting */
-  formId?: string;
-  /** Additional cookie to set on the response */
-  cookie?: string;
-  /** Optional result payload stored in flash cookie */
-  result?: string;
-};
+import { type RedirectOpts, redirect } from "#routes/response.ts";
 
 const makeOutcome =
   (succeeded: boolean) =>
-  (path: string, message: string, opts?: ActionOutcomeOpts): Response =>
+  (path: string, message: string, opts?: RedirectOpts): Response =>
     redirect(path, message, succeeded, opts);
 
 /** Redirect with a success message */

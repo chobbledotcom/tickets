@@ -43,7 +43,7 @@ const emailKeyConfig = (saveFn: SaveSpy): SettingsHandlerConfig<string> => ({
   endpoint: "email",
   extract: (form) => form.getString(FIELD),
   label: "Email settings",
-  save: saveFn,
+  save: (value) => saveFn(value),
 });
 
 /** The handlers that save the email API key, one wrapper per tier. */

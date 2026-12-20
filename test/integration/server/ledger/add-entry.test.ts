@@ -103,6 +103,28 @@ describeWithEnv("server (admin ledger add entry)", { db: true }, () => {
     expect(entry?.destination).toEqual(account("attendee", attendeeId));
   });
 
+  it("uses the statement when a supplied return link leaves the site", async () => {
+    const { attendeeId } = await seededAttendee();
+    const statement = `/admin/ledger/attendee/${attendeeId}`;
+    const path = `${statement}/add`;
+    const returnUrl = "https://example.org//elsewhere.example";
+    const page = await adminGet(`${path}?return_url=${returnUrl}`);
+    const html = await page.text();
+    expectIncludesAll(html, [
+      `href="${statement}"`,
+      `name="returnUrl" type="hidden" value="${statement}"`,
+    ]);
+    expect(html).not.toContain('href="//elsewhere.example"');
+    const { response } = await adminFormPost(path, {
+      amount: "3.21",
+      entryType: MANUAL_ATTENDEE_PAYMENT,
+      occurredAt: "2026-06-22T09:30",
+      returnUrl,
+    });
+    expectRedirectWithFlash(statement, "Money change added.")(response);
+    expect((await allTransfers()).map((entry) => entry.amount)).toEqual([321]);
+  });
+
   it("posts a listing cost against the listing revenue account", async () => {
     const listing = await createTestListing({
       maxAttendees: 10,

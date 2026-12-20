@@ -12,7 +12,9 @@ import { WORLD, WRITEOFF } from "#accounting/accounts.ts";
 import { eventGroup, legReference } from "#accounting/refs.ts";
 import { selectById } from "#accounting/rows.ts";
 import { postTransfers } from "#accounting/store.ts";
-import { execute, queryBatch } from "#db/client.ts";
+import { queryBatchPrimary } from "#db/client.ts";
+import { executeChangedRow } from "#db/guarded-writes.ts";
+import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { deleteFrom, update } from "#db/write.ts";
@@ -233,7 +235,7 @@ export const postManualLedgerEntry = async (
 };
 
 export const getTransferById = (id: number): Promise<Transfer | null> =>
-  selectById(queryBatch, id);
+  selectById(queryBatchPrimary, id);
 
 /**
  * The ledger is append-only except for owner-entered rows, and this module IS
@@ -249,6 +251,16 @@ const assertManualLedgerTransfer = (transfer: Transfer): void => {
   throw new Error(detail);
 };
 
+const reviewedEntry = (transfer: Transfer) => ({
+  amount: transfer.amount,
+  id: transfer.id,
+  occurredAt: instantToEpochMs(transfer.occurredAt),
+});
+
+/** A date change alone does not advance the tax revision. */
+export const manualEntryUnchanged = (transfer: Transfer): SqlStatement =>
+  from(tables.transfers).where(reviewedEntry(transfer)).exists();
+
 /** The statement that moves an owner-entered entry to a new amount and
  *  business time. Throws on any other kind of transfer — checkout/refund
  *  history is never edited. */
@@ -263,7 +275,7 @@ export const manualLedgerEntryUpdate = (
   return update(tables.transfers, {
     amount,
     occurredAt: instantToEpochMs(occurredAt),
-  }).where({ id: transfer.id });
+  }).where(reviewedEntry(transfer));
 };
 
 /** Update an owner-entered entry's amount and business time. */
@@ -271,15 +283,16 @@ export const updateManualLedgerEntry = async (
   transfer: Transfer,
   amount: number,
   occurredAt: string,
-): Promise<void> => {
-  await execute(manualLedgerEntryUpdate(transfer, amount, occurredAt));
-};
+): Promise<boolean> =>
+  executeChangedRow(manualLedgerEntryUpdate(transfer, amount, occurredAt));
 
 /** Delete an owner-entered entry. Throws on any other kind of transfer —
  *  checkout/refund history is never deleted. */
 export const deleteManualLedgerEntry = async (
   transfer: Transfer,
-): Promise<void> => {
+): Promise<boolean> => {
   assertManualLedgerTransfer(transfer);
-  await execute(deleteFrom(tables.transfers).where({ id: transfer.id }));
+  return executeChangedRow(
+    deleteFrom(tables.transfers).where(reviewedEntry(transfer)),
+  );
 };

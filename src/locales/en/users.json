@@ -53,6 +53,7 @@
   "api_keys.fields.value.date": "Date, as YYYY-MM-DD",
   "api_keys.fields.value.day_prices": "Object of day counts, each with its price in minor units",
   "api_keys.fields.value.list_of": "List of: {of}",
+  "api_keys.fields.value.major_price": "Price in major units, such as 2.50 for £2.50",
   "api_keys.fields.value.number": "Number",
   "api_keys.fields.value.object": "Object with {names}",
   "api_keys.fields.value.one_of": "One of: {names}",

@@ -27,6 +27,7 @@ import {
   type RefundCode,
 } from "#payment/placeholder-refund.ts";
 import type { TaggedPaymentReference } from "#payment/provider-reference.ts";
+import { PaymentReconciliationError } from "#payment/reconciliation-error.ts";
 import { paidPaymentReferenceOf } from "#payment/validated-session.ts";
 import {
   type AttendeeBaseFields,
@@ -227,7 +228,7 @@ export const storeClaimedPlaceholder = async (config: {
         "Placeholder terminal write returned no result",
       );
       if (terminalized.rowsAffected !== 1) {
-        throw new Error(
+        throw new PaymentReconciliationError(
           `Payment session lost its reservation before placeholder creation: ${config.sessionId}`,
         );
       }
@@ -237,7 +238,7 @@ export const storeClaimedPlaceholder = async (config: {
   // The overbook-tolerant store must not refuse. A refusal here means the
   // atomic callback never ran, so waiting on it will hang forever.
   if (!stored.success) {
-    throw new Error(
+    throw new PaymentReconciliationError(
       `Placeholder store was refused (${stored.reason}) for session ${config.sessionId}`,
     );
   }

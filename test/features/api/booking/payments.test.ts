@@ -1,12 +1,14 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
+import { checkoutFailure } from "#payment/checkout-failure.ts";
 import {
   bookForToken,
   bookListing,
   createAndBook,
   createPayMoreListing,
   describePublicApi,
+  expectCorsHeaders,
   fetchListingBySlug,
   withCheckoutStub,
 } from "#test-utils/api/helpers.ts";
@@ -16,6 +18,7 @@ import {
   createDailyTestListing,
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
+import { withExpectedError } from "#test-utils/mocks.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 
 describePublicApi(() => {
@@ -244,18 +247,28 @@ describePublicApi(() => {
       expect(body.booking?.ticketToken).toMatch(/^[A-Za-z0-9_-]{8,}$/);
     });
 
-    it("returns 502 when checkout session returns null", async () => {
-      await setupStripe();
-      const listing = await createTestListing({
-        maxAttendees: 10,
-        unitPrice: 1000,
+    for (const [failure, result, status] of [
+      ["returns no session", null, 502],
+      ["times out", checkoutFailure.connection("stripe", "timeout"), 502],
+      ["has an application fault", new Error("Internal checkout fault"), 500],
+    ] as const) {
+      it(`returns ${status} when checkout ${failure}`, async () => {
+        await setupStripe();
+        await withCheckoutStub(result, async () => {
+          const { response, body } = await withExpectedError(() =>
+            createAndBook({ maxAttendees: 10, unitPrice: 1000 }),
+          );
+          expect(response.status).toBe(status);
+          expect(response.headers.get("retry-after")).toBeNull();
+          if (status === 502) {
+            expectCorsHeaders(response);
+            expect(body).toEqual({ error: "Failed to create payment session" });
+          } else {
+            expect(body.error).not.toContain("Internal checkout fault");
+          }
+        });
       });
-      await withCheckoutStub(null, async () => {
-        const { response, body } = await bookListing(listing.slug);
-        expect(response.status).toBe(502);
-        expect(body.error).toMatch(/payment session/i);
-      });
-    });
+    }
 
     it("returns 422 when checkout session returns error", async () => {
       await setupStripe();

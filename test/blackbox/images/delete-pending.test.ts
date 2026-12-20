@@ -13,7 +13,7 @@ import {
   loggedInWithFeatures,
   openApi,
 } from "#test/blackbox/seed.ts";
-import { refusedPage } from "#test/blackbox/settings.ts";
+import { formToken, refusedPage } from "#test/blackbox/settings.ts";
 import { imageUploadBody } from "#test-utils/admin-images.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -91,6 +91,19 @@ describeWithEnv(
       const retry = refusedPage(edit, 409);
       expect(retry.html).toContain(t("images.delete.pending"));
       expect(retry.html).toContain(`action="/admin/images/${id}/delete"`);
+
+      const stale = await app.postRaw(`/admin/images/${id}/edit`, {
+        altText: "Private draft",
+        confirmIdentifier: "Do not confirm",
+        csrfToken: await formToken(app),
+        name: "New banner",
+        returnUrl: "/admin/settings",
+      });
+      const blocked = refusedPage(stale, 409);
+      expect(blocked.html).toContain(t("images.delete.pending"));
+      expect(blocked.html).toContain(`action="/admin/images/${id}/delete"`);
+      expect(blocked.html).not.toContain("Private draft");
+      expect(blocked.html).not.toContain("Do not confirm");
 
       // Concurrent delete finishing after the DB row already left answers 404.
       await withBunnyStorageStub(

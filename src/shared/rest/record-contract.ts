@@ -61,8 +61,7 @@ export type Written<Row> = { kind: "written"; row: Row };
 /** A delete that removed its row. */
 export type Deleted = { kind: "deleted" };
 
-/** A command a domain rule refused. A page and the JSON API answer it with the
- * same text. `status` can override the default for the API operation. */
+/** A page and the JSON API use the same refusal message and status. */
 export type Refused = { kind: "refused"; message: string; status?: number };
 
 /** A command whose row is not there. */
@@ -254,7 +253,8 @@ export type WritePlan<
 > = {
   /** A guard for this call, run inside the transaction before the row
    * statement. Overrides the record's `checkTx` when present. */
-  checkTx?: (tx: TxScope, id: number) => Promise<string | null>;
+  checkTx?: CheckTxHook<Input>;
+  reviewedItem?: string | null;
   prepare?: (input: Input, existing: FullRow | null) => AsyncResult<Prepared>;
   persist?: PersistStep<Prepared, State>;
 };

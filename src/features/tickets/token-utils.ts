@@ -22,6 +22,7 @@ import {
   notFoundResponse,
   publicPageResponse,
 } from "#routes/response.ts";
+import { mediaRefusalOrNull } from "#routes/router.ts";
 import type { PathMethodRoute } from "#routes/types.ts";
 import type { WalletPassData } from "#shared/apple-wallet.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
@@ -127,7 +128,7 @@ export const extractTokenSegment = (
   prefix: string,
   path: string,
 ): string | null => {
-  const pattern = new RegExp(`^/${prefix}/(.+)$`);
+  const pattern = new RegExp(`^/${prefix}/([^/]+)$`);
   const match = path.match(pattern);
   return match?.[1] ?? null;
 };
@@ -341,6 +342,8 @@ export const createTokenRoute =
     if (!handler)
       return Promise.resolve(methodNotAllowed(Object.keys(methods)));
 
+    const refusal = mediaRefusalOrNull(request, path);
+    if (refusal) return Promise.resolve(refusal);
     const tokens = parseTokens(tokensStr);
     return withTokenRateLimit(tokens, () => handler(request, tokens));
   };

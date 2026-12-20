@@ -2,6 +2,7 @@
  * Form parsing and CSRF utilities
  */
 
+import { lowerContentType } from "#routes/content-type-rules.ts";
 import { getSearchParam } from "#routes/url.ts";
 import {
   csrfInvalidFormMessage,
@@ -18,12 +19,18 @@ import type { ResponseHandler } from "#shared/response-steps.ts";
 
 export { FormParams } from "#shared/form-data.ts";
 
-/**
- * Parse form data from request
- */
+export class InvalidFormDataError extends Error {}
+
+/** A multipart form carries the same text fields as a URL-encoded form. */
 export const parseFormData = async (request: Request): Promise<FormParams> => {
-  const text = await request.text();
-  return new FormParams(text);
+  if (lowerContentType(request) !== "multipart/form-data") {
+    return new FormParams(await request.text());
+  }
+  const data = await request.formData().catch((error: unknown) => {
+    if (!(error instanceof TypeError)) throw error;
+    throw new InvalidFormDataError("Invalid form data", { cause: error });
+  });
+  return formDataToParams(data);
 };
 
 /**

@@ -17,6 +17,10 @@ import {
   getRequestTrace,
 } from "#shared/request-context.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
+import {
+  localDestinationPath,
+  localDestinationUrlOrNull,
+} from "#shared/url-safety.ts";
 import { ErrorAlert } from "#templates/components/error.tsx";
 import {
   databaseBusyPage,
@@ -174,7 +178,7 @@ export const permanentRedirectResponse = (target: string): Response =>
   htmlRedirect(301, appendIframeParam(target));
 
 /** Options for redirect */
-type RedirectOpts = {
+export type RedirectOpts = {
   status?: number;
   formId?: string;
   cookie?: string;
@@ -224,24 +228,18 @@ const applyRedirectForm = (url: URL, formId: string): URL => {
   return next;
 };
 
-const localTarget = (target: string): URL => {
-  const base = "http://localhost";
-  if (!URL.canParse(target, base)) throw new TypeError("Invalid redirect URL");
-  const u = new URL(target, base);
-  if (
-    u.origin !== base ||
-    u.pathname.startsWith("//") ||
-    target.includes("\\")
-  ) {
-    throw new TypeError("Invalid redirect URL");
-  }
-  return u;
+const localTarget = (target: string, submitted?: string | null): URL => {
+  const destination = localDestinationUrlOrNull(submitted);
+  if (destination?.pathname.startsWith("/admin/")) return destination;
+  const fallback = localDestinationUrlOrNull(target);
+  if (!fallback) throw new TypeError("Invalid redirect URL");
+  return fallback;
 };
 
 /** A submitted return address cannot choose which page receives the draft. */
 export const redirect: UrlRedirect = (url, message, succeeded, opts) => {
   const returnUrl = succeeded ? opts?.form?.get("returnUrl") : null;
-  const u = localTarget(returnUrl?.startsWith("/admin/") ? returnUrl : url);
+  const u = localTarget(url, returnUrl);
   if (!succeeded) {
     const page = opts?.formId ? applyRedirectForm(u, opts.formId) : u;
     const refusal = new FormRefusal(page, message, opts?.status);
@@ -259,9 +257,7 @@ export const redirect: UrlRedirect = (url, message, succeeded, opts) => {
   );
   const response = htmlRedirect(
     opts?.status === 302 ? 302 : 303,
-    appendIframeParam(
-      destination.pathname + destination.search + destination.hash,
-    ),
+    appendIframeParam(localDestinationPath(destination)),
     flash,
   );
   if (opts?.cookie) withCookie(response, opts.cookie);
@@ -286,8 +282,15 @@ export const errorRedirect = (
 ): Response =>
   redirect(url, message, false, { ...(formId ? { formId } : {}), status });
 
-export const infoRedirect = (url: string, message: string): Response =>
-  redirect(url, message, true, { level: "info" });
+const committedRedirect =
+  (level: "error" | "info") =>
+  (url: string, message: string): Response =>
+    redirect(url, message, true, { level });
+
+export const infoRedirect = committedRedirect("info");
+
+/** A write took effect, but another step failed. Reload must not repeat it. */
+export const warningRedirect = committedRedirect("error");
 
 const jsonBody = encodedResponse("application/json");
 

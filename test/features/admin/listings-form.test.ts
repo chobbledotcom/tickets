@@ -463,6 +463,7 @@ describeWithEnv("listings form", { db: true }, () => {
         expect(result).toEqual({
           kind: "refused",
           message: t("listings_table.switch_daily_undated_guard", { count: 1 }),
+          status: 409,
         });
       });
 

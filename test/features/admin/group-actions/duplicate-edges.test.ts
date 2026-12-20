@@ -5,7 +5,7 @@ import { getListingsByGroupId, groups } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { t } from "#i18n";
 import { escapeRegExp } from "#shared/regexp.ts";
-import { expectFormError } from "#test-utils/assertions/redirect.ts";
+import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   assignTestAttributeOptions,
@@ -65,14 +65,15 @@ describeWithEnv("Group actions — duplicate edge remaps", { db: true }, () => {
       "Cloned",
     );
 
-    await expectFormError(
-      response,
+    const copy = (await groups.getAll()).find((g) => g.name === "Gated Copy")!;
+    expectRedirectWithFlash(
+      `/admin/groups/${copy.id}`,
       t("listings_table.group_duplicate_children_dropped", {
         reason,
         success: "Duplicated 'Gated' to 'Gated Copy' (x1 listings)",
       }),
-      409,
-    );
+      false,
+    )(response);
   });
 
   it("joins several dropped child edges into one warning reason", async () => {
@@ -116,13 +117,16 @@ describeWithEnv("Group actions — duplicate edge remaps", { db: true }, () => {
       dropWarning(`${first}; ${second}`),
       dropWarning(`${second}; ${first}`),
     ];
-    await expectFormError(
-      response,
+    const copy = (await groups.getAll()).find(
+      (g) => g.name === "Dual gate Copy",
+    )!;
+    expectRedirectWithFlash(
+      `/admin/groups/${copy.id}`,
       expect.stringMatching(
         new RegExp(`^(?:${messages.map(escapeRegExp).join("|")})$`),
       ),
-      409,
-    );
+      false,
+    )(response);
   });
 
   it("copies the source listing's attribute selections onto its clone", async () => {

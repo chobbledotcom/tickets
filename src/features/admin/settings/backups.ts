@@ -1,7 +1,11 @@
 /** Admin backup routes. Restores run out of band through `deno task restore`. */
 
 import { getEncryptionKeyString } from "#crypto/encryption.ts";
-import { backupBudget, createAndUploadBackup } from "#db/backup.ts";
+import {
+  backupBudget,
+  createAndUploadBackup,
+  PostUploadPruneError,
+} from "#db/backup.ts";
 import {
   backupDir,
   backupTimestamp,
@@ -18,6 +22,7 @@ import {
   downloadResponse,
   errorRedirect,
   htmlResponse,
+  warningRedirect,
 } from "#routes/response.ts";
 import { authPageAt } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
@@ -131,6 +136,17 @@ const handleBackupCreate: TypedRouteHandler<"POST /admin/backup/create"> =
     },
     message: "Database backup created",
     onError: (error) => {
+      if (error instanceof PostUploadPruneError) {
+        logError({
+          code: ErrorCode.STORAGE_LIST,
+          detail: "backup prune",
+          error,
+        });
+        return warningRedirect(
+          adminPattern("backup"),
+          t("backup.prune_warning"),
+        );
+      }
       logError({ code: ErrorCode.STORAGE_UPLOAD, detail: "backup", error });
       return errorRedirect(
         adminPattern("backup"),

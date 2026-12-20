@@ -22,7 +22,7 @@ import { adminFormPost } from "#test-utils/session.ts";
 describe("the redirect after a save that handled uploads", () => {
   it("says plainly that the save worked when nothing else happened", async () => {
     const response = await processUploadsAndRedirect(
-      new FormData(),
+      null,
       1,
       "/admin/listing/1",
       "Listing updated",
@@ -35,19 +35,19 @@ describe("the redirect after a save that handled uploads", () => {
     // A partial outcome must never read as a plain success, so the caveat
     // appears with the result of the copy.
     const response = await processUploadsAndRedirect(
-      new FormData(),
+      null,
       1,
       "/admin/listing/1",
       "Listing duplicated",
       undefined,
-      "its required child was left off",
+      "Required child not copied.",
     );
 
-    await expectFormError(
-      response,
-      "Listing duplicated but: its required child was left off",
-      409,
-    );
+    expectRedirectWithFlash(
+      "/admin/listing/1",
+      "Listing duplicated. Required child not copied.",
+      false,
+    )(response);
   });
 });
 

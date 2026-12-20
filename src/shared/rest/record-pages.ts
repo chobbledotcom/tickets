@@ -463,7 +463,10 @@ export const recordPages = <
                   await record.update(
                     id,
                     input,
-                    await config.editPlan?.(form),
+                    {
+                      ...(await config.editPlan?.(form)),
+                      reviewedItem: form.get("reviewedItem"),
+                    },
                     { session },
                   ),
                   id,

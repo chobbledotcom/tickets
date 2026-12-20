@@ -3,14 +3,12 @@
 import { getAttendeeBalanceState } from "#db/attendees/balance.ts";
 import { getInvoiceByShareToken } from "#db/invoices.ts";
 import { notFoundResponse, publicPageResponse } from "#routes/response.ts";
-import type { PathMethodRoute } from "#routes/types.ts";
+import { createRouter, defineRoutes } from "#routes/router.ts";
 import { signBalanceToken } from "#shared/balance-link.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { openInvoiceBody } from "#shared/invoices/seal.ts";
 import { invoiceSharePage } from "#templates/public/invoice.tsx";
 import { applyNoindex } from "./types.ts";
-
-const SHARE_PREFIX = "/invoice/";
 
 const handleInvoiceGet = async (token: string): Promise<Response> => {
   const invoice = await getInvoiceByShareToken(token);
@@ -38,10 +36,8 @@ const handleInvoiceGet = async (token: string): Promise<Response> => {
   );
 };
 
-/** Serve the share link. Any other method keeps its normal routing. */
-export const routeInvoice: PathMethodRoute = (_request, path, method) => {
-  if (method !== "GET" || !path.startsWith(SHARE_PREFIX)) {
-    return Promise.resolve(null);
-  }
-  return handleInvoiceGet(path.slice(SHARE_PREFIX.length));
-};
+export const routeInvoice = createRouter(
+  defineRoutes({
+    "GET /invoice/:token": (_request, { token }) => handleInvoiceGet(token),
+  }),
+);

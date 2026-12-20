@@ -17,7 +17,7 @@ import {
   ENCRYPTED_KEY_SET,
   PLAINTEXT_KEY_SET,
 } from "#db/settings/accessors.ts";
-import { type SettingsData, setSnapshotField } from "#db/settings/snapshot.ts";
+import type { SettingsData } from "#db/settings/snapshot.ts";
 import { DEFAULT_COUNTRY, getCountry } from "#shared/countries.ts";
 import {
   DEFAULT_ORPHAN_RETENTION,
@@ -25,11 +25,7 @@ import {
 } from "#shared/orphan-retention.ts";
 import type { CatalogueEntry } from "#shared/settings/catalogue.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
-import {
-  ENCRYPTED_KEYS,
-  PLAINTEXT_KEYS,
-  type StringSettingKey,
-} from "#shared/settings/registry.ts";
+import { ENCRYPTED_KEYS, PLAINTEXT_KEYS } from "#shared/settings/registry.ts";
 import {
   choiceOrDefault,
   type ValueSettingDefinition,
@@ -39,14 +35,7 @@ import { isPaymentProvider, isPaymentProviderSetting } from "#types";
 
 export { TEMPLATE_KEYS } from "#db/settings/read.ts";
 
-type CountryInfo = ReturnType<typeof getCountry>;
-const applyCountryDerived = (info: CountryInfo): void => {
-  setSnapshotField("currency", info.currency);
-  setSnapshotField("timezone", info.timezone);
-  setSnapshotField("phone_prefix", info.phonePrefix);
-};
-
-type Applier = (raw: string | undefined) => void;
+type Applier = (raw: string | undefined) => Partial<SettingsData>;
 
 /** A switch reads as its default unless the row holds the other word exactly.
  *  An absent or garbled row never flips it. */
@@ -57,11 +46,12 @@ const storedSwitch = (fallback: boolean, raw: string | undefined): boolean => {
 
 const valueApplier = (definition: ValueSettingDefinition): Applier => {
   if (definition.kind === "bool") {
-    return (raw) =>
-      setSnapshotField(definition.key, storedSwitch(definition.default, raw));
+    return (raw) => ({
+      [definition.key]: storedSwitch(definition.default, raw),
+    });
   }
   const resolve = choiceOrDefault(definition.key);
-  return (raw) => setSnapshotField(definition.key, resolve(raw));
+  return (raw) => ({ [definition.key]: resolve(raw) });
 };
 
 /** One applier for each switch and choice, from its registry entry. */
@@ -76,30 +66,18 @@ const VALUE_APPLIERS: Record<string, Applier> = valueSettingTable(valueApplier);
 const CUSTOM_APPLIERS = {
   [CONFIG_KEYS.COUNTRY]: (raw) => {
     const country = raw || DEFAULT_COUNTRY;
-    setSnapshotField("country", country);
-    applyCountryDerived(getCountry(country));
+    const { currency, phonePrefix, timezone } = getCountry(country);
+    return { country, currency, phone_prefix: phonePrefix, timezone };
   },
-  // Coerce an absent/garbled value back to the default age, so a bad row can
-  // never widen the purge window.
-  [CONFIG_KEYS.ORPHAN_PURGE_RETENTION]: (raw) => {
-    setSnapshotField(
-      "orphan_purge_retention",
+  [CONFIG_KEYS.ORPHAN_PURGE_RETENTION]: (raw) => ({
+    orphan_purge_retention:
       raw && isOrphanRetentionValue(raw) ? raw : DEFAULT_ORPHAN_RETENTION,
-    );
-  },
-  [CONFIG_KEYS.PAYMENT_PROVIDER]: (raw) => {
-    setSnapshotField(
-      "payment_provider",
-      raw && isPaymentProvider(raw) ? raw : null,
-    );
-    setSnapshotField(
-      "payment_provider_setting",
-      raw && isPaymentProviderSetting(raw) ? raw : null,
-    );
-  },
-  [CONFIG_KEYS.BOOKING_FEE]: (raw) => {
-    setSnapshotField("booking_fee", raw ?? "0");
-  },
+  }),
+  [CONFIG_KEYS.PAYMENT_PROVIDER]: (raw) => ({
+    payment_provider: raw && isPaymentProvider(raw) ? raw : null,
+    payment_provider_setting: raw && isPaymentProviderSetting(raw) ? raw : null,
+  }),
+  [CONFIG_KEYS.BOOKING_FEE]: (raw) => ({ booking_fee: raw ?? "0" }),
 } satisfies Record<
   Extract<CatalogueEntry, { kind: "snapshot" }>["key"],
   Applier
@@ -132,23 +110,24 @@ const readSetting = async (key: string, raw: string | undefined) =>
     ? await decrypt(raw as EnvKeyEncrypted)
     : raw;
 
-/** Publish the entire group after decryption so a send cannot see a new
- * provider with a previous key. */
-export const applyKeys = async (
+/** Resolve the entire group before the caller checks its generation. */
+export const resolveKeys = async (
+  values: ReadonlyMap<string, string>,
   keys: readonly string[],
-  values: Map<string, string>,
-): Promise<void> => {
+): Promise<Partial<SettingsData>> => {
   const resolved = await Promise.all(
     keys.map((key) => readSetting(key, values.get(key))),
   );
+  const fields: Partial<SettingsData> = {};
   for (const [index, key] of keys.entries()) {
     const value = resolved[index];
     const applier = SNAPSHOT_APPLIERS[key];
-    if (applier) applier(value);
+    if (applier) Object.assign(fields, applier(value));
     else if (ENCRYPTED_KEY_SET.has(key) || PLAINTEXT_KEY_SET.has(key)) {
-      setSnapshotField(key as StringSettingKey, value ?? "");
+      Object.assign(fields, { [key]: value ?? "" });
     }
   }
+  return fields;
 };
 
 export type { SettingsData };

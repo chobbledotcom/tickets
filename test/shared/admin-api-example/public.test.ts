@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { documented, PUBLIC_API_ENDPOINTS } from "./helpers.ts";
 
 /** The routes the public API documents, as they read on the page — a change
@@ -31,8 +32,7 @@ describe("documented public endpoints", () => {
         path: "/api/listings/:slug/availability",
       },
       {
-        description:
-          "Create a booking. The name is always required. The listing's contact fields setting decides which of email, phone, address and special_instructions are required too. A listing booked per date also needs date.",
+        description: expect.stringContaining("Create a booking."),
         method: "POST",
         path: "/api/listings/:slug/book",
       },
@@ -43,8 +43,7 @@ describe("documented public endpoints", () => {
         path: "/api/packages/:slug",
       },
       {
-        description:
-          "Book whole package bundles (optional: date for dated bundles, dayCount for customisable ones, children choosing each parent member's add-ons). The name is always required. The package's contact fields setting decides which of email, phone, address and special_instructions are required too.",
+        description: expect.stringContaining("Book whole package bundles"),
         method: "POST",
         path: "/api/packages/:slug/book",
       },
@@ -61,6 +60,31 @@ describe("documented public endpoints", () => {
         path: "/api/categories/:slug",
       },
     ]);
+  });
+
+  it("distinguishes invalid input from a booking conflict", () => {
+    for (const kind of ["listings", "packages"]) {
+      const { description } = documented(
+        PUBLIC_API_ENDPOINTS,
+        "POST",
+        `/api/${kind}/:slug/book`,
+      );
+      expectIncludesAll(description, [
+        "The name is always required.",
+        "email, phone, address and special_instructions",
+        "customPrice in major units",
+        "400 for malformed JSON",
+        "404 for an unknown slug",
+        "409 for",
+        "415 for a content type other than application/json",
+        "422 for invalid fields",
+        "429 for too many attempts",
+        "502 if checkout fails",
+        ...(kind === "listings"
+          ? ["registration is closed", "needs date"]
+          : ["dayCount", "children", "hidden members"]),
+      ]);
+    }
   });
 
   it("document their booking request bodies exactly", () => {

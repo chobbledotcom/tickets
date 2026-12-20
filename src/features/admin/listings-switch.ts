@@ -47,25 +47,16 @@ export interface AssignCard {
   noneFits: boolean;
 }
 
-/** The switch page's pending state. It holds the card and the organiser's
- * submitted form values. The re-rendered form then still carries the switch —
- * and every other change — it was saved from. Without them the confirm save
- * writes the stored values back and quietly drops the switch. */
-export interface AssignPageContext {
-  card: AssignCard;
-  submittedValues: Record<string, string>;
-}
-
 /** What the edit POST does with a switch the listing cannot make yet. */
 export type SwitchStep =
   | {
       kind: "assign";
-      page: AssignPageContext;
+      page: AssignCard;
       plan: AssignPlan;
     }
   | { kind: "invalid"; error: string }
   | { kind: "none" }
-  | { kind: "page"; error?: string; page: AssignPageContext; status: number };
+  | { kind: "page"; error?: string; page: AssignCard; status: number };
 
 /** The bookable start dates the switched listing can offer. They read the
  * stored row's calendar under the new fields. The submitted values stand in
@@ -190,19 +181,12 @@ export const planListingTypeSwitch = async (
         )
       : [];
 
-  const page: AssignPageContext = {
-    card: {
-      chosen,
-      count: bookings,
-      dates,
-      noDates: dates.length === 0,
-      // Said plainly the moment the page opens: no offered date can hold the
-      // bookings, so picking one cannot succeed.
-      noneFits: fits.length > 0 && fits.every((fit) => !fit),
-    },
-    // The organiser's submitted values, so the confirm save still carries the
-    // switch (and every other change) it was saved from.
-    submittedValues: form.toRenderValues(),
+  const page: AssignCard = {
+    chosen,
+    count: bookings,
+    dates,
+    noDates: dates.length === 0,
+    noneFits: fits.length > 0 && fits.every((fit) => !fit),
   };
 
   if (!form.has(ASSIGN_UNDATED_FIELD))
@@ -238,19 +222,12 @@ export const renderListingSwitchAssignPage = async (
   stored: ListingWithCount,
   session: AuthSession,
   form: FormParams,
-  page: AssignPageContext,
+  card: AssignCard,
   error: string | undefined,
   status: number,
 ): Promise<Response> =>
   listingPage.renderPage(session, stored.id, "edit", {
     panel: (entity, ctx) =>
-      loadListingEditPanel(
-        entity,
-        ctx,
-        error,
-        form.getNumberArray("groupIds"),
-        page,
-        form.getNumberArray("categoryIds"),
-      ),
+      loadListingEditPanel(entity, ctx, { card, error, form }),
     status,
   });

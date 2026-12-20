@@ -19,7 +19,7 @@ import * as webpDecode from "@jsquash/webp/decode.js";
 import * as webpEncode from "@jsquash/webp/encode.js";
 import { onceSuccessful } from "#shared/once-successful.ts";
 import { applyExifOrientation, readJpegOrientation } from "./exif.ts";
-import type { DecodableMime } from "./formats.ts";
+import { type DecodableMime, ImageDecodeError } from "./formats.ts";
 import type { RawImage } from "./types.ts";
 import { jpegDec, pngDec, webpDec, webpEncSimd } from "./wasm-bytes.ts";
 
@@ -102,7 +102,11 @@ export const decodeImage = async (
   const codecs = await ensureCodecs();
   const start = data.byteOffset;
   const encoded = data.buffer.slice(start, start + data.byteLength);
-  const image = await codecs.decode[mime](encoded as ArrayBuffer);
+  const image = await codecs.decode[mime](encoded as ArrayBuffer).catch(
+    (error: unknown) => {
+      throw new ImageDecodeError(String(error));
+    },
+  );
   return mime === "image/jpeg"
     ? applyExifOrientation(image, readJpegOrientation(data))
     : image;

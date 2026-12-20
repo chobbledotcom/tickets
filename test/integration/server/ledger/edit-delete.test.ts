@@ -5,6 +5,9 @@ import { MANUAL_ATTENDEE_CHARGE } from "#accounting/manual-entries.ts";
 import { allTransfers } from "#accounting/queries.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import {
+  entryExpectations,
+  expectStaleEntryDraft,
+  openEntry,
   postAttendeePayment,
   seededAttendee,
   seededSale,
@@ -96,7 +99,12 @@ describeWithEnv("server (admin ledger edit and delete)", { db: true }, () => {
     const [entry] = await allTransfers();
     const { response } = await adminFormPost(
       `/admin/ledger/entries/${entry!.id}/edit`,
-      { amount, occurredAt: "2026-06-23T10:15", returnUrl },
+      {
+        ...(await openEntry(entry!.id)),
+        amount,
+        occurredAt: "2026-06-23T10:15",
+        returnUrl,
+      },
     );
     return { entry: entry!, response };
   };
@@ -132,6 +140,34 @@ describeWithEnv("server (admin ledger edit and delete)", { db: true }, () => {
     expect(unchanged?.occurredAt).toBe(entry.occurredAt);
   });
 
+  it("a corrected draft cannot replace a newer amount or delete the entry", async () => {
+    const { attendeeId } = await seededAttendee();
+    await postAttendeePayment(attendeeId);
+    const [transfer] = await allTransfers();
+    const id = transfer!.id;
+    const path = `/admin/ledger/entries/${id}`;
+    const edit = `${path}/edit`;
+    const original = await openEntry(id);
+    const draft = { ...original, occurredAt: "2026-06-22T09:30" };
+    const winner = await adminFormPost(edit, {
+      ...draft,
+      amount: "15.00",
+      returnUrl: "/admin/..//example.org",
+    });
+    await expectFlashRedirect(
+      "/admin/ledger",
+      "Money change updated.",
+    )(winner.response);
+
+    await expectStaleEntryDraft(edit, original);
+    const deleted = await adminFormPost(`${path}/delete`, {
+      ...original,
+      confirmIdentifier: formatCurrency(1500),
+    });
+    await expectFormError(deleted.response, "changed", 409);
+    expect(await allTransfers()).toEqual([{ ...transfer, amount: 1500 }]);
+  });
+
   it("404s edit and delete routes for a missing transfer", async () => {
     const edit = await adminGet("/admin/ledger/entries/999999/edit");
     expect(edit.status).toBe(404);
@@ -158,7 +194,9 @@ describeWithEnv("server (admin ledger edit and delete)", { db: true }, () => {
     await postAttendeePayment(attendeeId);
     const [entry] = await allTransfers();
     const deletePath = `/admin/ledger/entries/${entry!.id}/delete`;
+    const expected = await openEntry(entry!.id, "delete");
     const wrong = await adminFormPost(deletePath, {
+      ...expected,
       confirmIdentifier: "£0.01",
       returnUrl: `/admin/attendees/${attendeeId}`,
     });
@@ -172,9 +210,11 @@ describeWithEnv("server (admin ledger edit and delete)", { db: true }, () => {
       'value="12.34"',
     ]);
     expect(html).not.toContain("£0.01");
+    expect(entryExpectations(html, deletePath)).toEqual(expected);
     expect(await allTransfers()).toHaveLength(1);
 
     const correct = await adminFormPost(deletePath, {
+      ...expected,
       confirmIdentifier: formatCurrency(entry!.amount),
       returnUrl: `/admin/attendees/${attendeeId}`,
     });

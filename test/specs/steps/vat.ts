@@ -8,6 +8,7 @@ import { assessTax } from "#shared/tax/assessment.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";
 import {
   adminBrowser,
+  adminPageHtmlAt,
   scenarioBrowser,
   submitRenderedAdminForm,
 } from "#test/specs/support/browser.ts";
@@ -30,7 +31,7 @@ import {
 } from "#test/specs/support/money-reads.ts";
 import { type TicketsWorld, theBooking } from "#test/specs/support/world.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
-import { hasCheckedInput, inputTagWithValue } from "#test-utils/csrf.ts";
+import { extractInputValue, hasCheckedInput } from "#test-utils/csrf.ts";
 import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 
@@ -141,6 +142,8 @@ When(
   },
 );
 
+const UNSTORABLE_RATE = "99999999999999999999";
+
 When(
   "the organiser sets a tax rate the site cannot store",
   function (this: TicketsWorld): Promise<unknown> {
@@ -152,43 +155,40 @@ When(
         taxMode: "add_to_total",
         // The rate box accepts any whole-number digits; the site itself refuses
         // a rate too large to store as a whole number of basis points.
-        taxRate: "99999999999999999999",
+        taxRate: UNSTORABLE_RATE,
       },
     );
   },
 );
 
+const expectTaxFields = (
+  html: string,
+  mode: TaxPolicy["mode"],
+  rate: string | null,
+): void => {
+  expect(hasCheckedInput(html, "taxMode", mode)).toBe(true);
+  expect(extractInputValue(html, "taxRate")).toBe(rate);
+};
+
 Then(
   "the tax settings show tax added to listed prices at {word} percent",
   function (this: TicketsWorld, rate: string): void {
-    const browser = scenarioBrowser(this);
-    expect(
-      hasCheckedInput(browser.currentHtml, "taxMode", "add_to_total"),
-    ).toBe(true);
-    expect(
-      inputTagWithValue(
-        browser.currentHtml,
-        Number(rate).toFixed(2),
-        "taxRate",
-      ),
-    ).not.toBe("");
+    expectTaxFields(
+      scenarioBrowser(this).currentHtml,
+      "add_to_total",
+      Number(rate).toFixed(2),
+    );
   },
 );
 
 Then(
   "the tax settings show listed prices include tax at {word} percent",
   function (this: TicketsWorld, rate: string): void {
-    const browser = scenarioBrowser(this);
-    expect(
-      hasCheckedInput(browser.currentHtml, "taxMode", "calculate_from_total"),
-    ).toBe(true);
-    expect(
-      inputTagWithValue(
-        browser.currentHtml,
-        Number(rate).toFixed(2),
-        "taxRate",
-      ),
-    ).not.toBe("");
+    expectTaxFields(
+      scenarioBrowser(this).currentHtml,
+      "calculate_from_total",
+      Number(rate).toFixed(2),
+    );
   },
 );
 
@@ -196,18 +196,23 @@ Then(
   "the organiser is told the tax rate is not accepted",
   function (this: TicketsWorld): void {
     const browser = scenarioBrowser(this);
+    expect(browser.answered).toBe(422);
     assertStringIncludes(
       browser.pageText,
       "Enter a non-negative tax rate with at most two decimal places.",
     );
+    expectTaxFields(browser.currentHtml, "add_to_total", UNSTORABLE_RATE);
   },
 );
 
-Then("the site still collects no tax", function (this: TicketsWorld): void {
-  expect(settings.tax).toEqual({ mode: "none" });
-  const browser = scenarioBrowser(this);
-  expect(hasCheckedInput(browser.currentHtml, "taxMode", "none")).toBe(true);
-});
+Then(
+  "the site still collects no tax",
+  async function (this: TicketsWorld): Promise<void> {
+    expect(settings.tax).toEqual({ mode: "none" });
+    const saved = await adminPageHtmlAt(this, "/admin/settings/payment");
+    expectTaxFields(saved, "none", null);
+  },
+);
 
 // -- Buying and refunding under a tax setting ------------------------------ //
 

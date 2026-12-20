@@ -36,6 +36,11 @@ const refusedOptIn = async (
   });
   const page = refusedPage(response, 409);
   expect(page.html).toContain(t("error.settings_changed"));
+  expect(page.html).toContain("Open the latest version");
+  if (version !== null) {
+    const [revision] = inputsNamed(page.html, "settingsVersion");
+    expect(revision).toContain(`value="${version}"`);
+  }
   return choices((await owner.get(CHOBBLE_CREDIT_FORM.page)).html);
 };
 

@@ -70,12 +70,22 @@ export const toErrorResult = (
 
 /** Map one HTTP status to the CLI error kind the contract names. */
 const kindForStatus = (status: number | undefined): CliErrorKind => {
-  if (status === 400 || status === 409 || status === 415 || status === 422) {
-    return "validation";
+  switch (status) {
+    case 400:
+    case 405:
+    case 409:
+    case 413:
+    case 415:
+    case 422:
+      return "validation";
+    case 401:
+    case 403:
+      return "not_allowed";
+    case 404:
+      return "not_found";
+    default:
+      return "server";
   }
-  if (status === 401 || status === 403) return "not_allowed";
-  if (status === 404) return "not_found";
-  return "server";
 };
 
 /** The server's own error text when its body names one. */

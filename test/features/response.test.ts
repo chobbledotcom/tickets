@@ -222,6 +222,7 @@ describeWithEnv("route responses", { db: true }, () => {
         for (const bad of [
           "https://evil.com/admin",
           "//evil.com/admin",
+          "/admin/..//other",
           "/\\evil.com/admin",
           "http://[::1",
         ]) {

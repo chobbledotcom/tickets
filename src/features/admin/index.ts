@@ -105,12 +105,11 @@ export const routeAdmin: PathMethodRoute = async (request, path, method) => {
 
   const { getAuthenticatedSession } = await import("#routes/auth-session.ts");
   const session = await getAuthenticatedSession(request);
-  if (
-    !session &&
-    !isJsonApiPath(path) &&
-    segment !== "" &&
-    segment !== "login"
-  ) {
+  // A record's GET /:tab must not claim a scanner JSON command.
+  const json = isJsonApiPath(path);
+  const handlers = json ? segmentRouters.scanner : segmentRouter;
+  if (!handlers) return null;
+  if (!session && !json && segment !== "" && segment !== "login") {
     // Hand the login page the address the visitor asked for, so a successful
     // login returns here. An absent or unsafe target keeps the plain
     // dashboard landing.
@@ -129,7 +128,7 @@ export const routeAdmin: PathMethodRoute = async (request, path, method) => {
     }
 
     // Some area modules translate form schemas while their module evaluates.
-    const router = await segmentRouter.load();
+    const router = await handlers.load();
     return router(request, path, method);
   });
 };

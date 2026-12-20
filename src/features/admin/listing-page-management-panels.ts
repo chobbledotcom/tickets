@@ -6,12 +6,15 @@ import {
   listingQuestionIdsPart,
   questionOptionsPart,
 } from "#db/questions/queries.ts";
+import { tables } from "#db/select/tables.ts";
 import { listingStockData } from "#db/stock/item-listings.ts";
 import type { PageCtx } from "#routes/admin/entity-pages.ts";
-import type { AssignPageContext } from "#routes/admin/listings-switch.ts";
+import type { AssignCard } from "#routes/admin/listings-switch.ts";
+import type { FormParams } from "#shared/form-data.ts";
 import { imageChoicesOf } from "#shared/images/picker.ts";
 import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { reviewEdit } from "#shared/rest/review-edit.ts";
 import { ListingQrPanel } from "#templates/admin/listing-qr.tsx";
 import { ListingEditPanel } from "#templates/admin/listings/edit-panel.tsx";
 import { ListingImagesPanel } from "#templates/admin/listings/listing-images.tsx";
@@ -25,19 +28,12 @@ import {
 import { EMPTY_QR_VALUES, loadQrFormContext } from "./listing-qr.ts";
 import { loadListingParentsSection } from "./listings-parents.ts";
 
-/**
- * Build the Edit tab: the multipart edit form and its side panels. Reloads via
- * getListingAndGroups so the form reads the listing's *stored* values (not the
- * defaults-resolved view the page frame loaded). `error` is set only on a
- * rejected-save in-place re-render.
- */
+/** The first view uses stored values without site defaults. A refusal and
+ * the date assignment step both keep the complete draft. */
 export const loadListingEditPanel = async (
   { listing }: LoadedListing,
   ctx: PageCtx,
-  error?: string,
-  selectedGroupIds?: number[],
-  assignUndatedDay?: AssignPageContext,
-  selectedCategoryIds?: readonly number[],
+  draft?: { form: FormParams; error?: string | undefined; card?: AssignCard },
 ): Promise<JSX.Element> => {
   // The framework resolved (and 404'd) the listing before this tab loads, so
   // the stored re-fetch the edit form needs always finds the row.
@@ -46,19 +42,19 @@ export const loadListingEditPanel = async (
     `Missing listing ${listing.id}`,
   );
   const parents = await loadListingParentsSection(ctxData.listing);
+  const submitted = draft?.form;
+  reviewEdit(ctx.returnUrl, tables.listings, ctxData.listing);
   return ListingEditPanel({
-    aggregateRecalculation: ctxData.aggregateRecalculation,
-    assignUndatedDay,
-    categories: ctxData.categories,
-    error,
-    groups: ctxData.groups,
-    listing: ctxData.listing,
+    ...ctxData,
+    assignUndatedDay: draft?.card,
+    error: draft?.error,
     parents,
-    // On a rejected save re-render the checkboxes the operator submitted, not
-    // the stored set, so their group changes are not silently dropped.
-    selectedCategoryIds: selectedCategoryIds ?? ctxData.selectedCategoryIds,
-    selectedGroupIds: selectedGroupIds ?? ctxData.selectedGroupIds,
+    selectedCategoryIds:
+      submitted?.getNumberArray("categoryIds") ?? ctxData.selectedCategoryIds,
+    selectedGroupIds:
+      submitted?.getNumberArray("groupIds") ?? ctxData.selectedGroupIds,
     session: ctx.session,
+    submitted,
   });
 };
 

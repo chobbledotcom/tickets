@@ -250,7 +250,7 @@ describeWithEnv(
   () => {
     const errors = setupErrorSpy();
 
-    it("answers a failed upload with its cause and logs it", async () => {
+    it("keeps provider details out of the upload error and the activity log", async () => {
       const bytes = await makeTestPng(4, 4);
 
       await withExpectedError(() =>
@@ -258,15 +258,14 @@ describeWithEnv(
           expect(
             await uploadImageFiles({ bytes, contentType: "image/png" }),
           ).toEqual({
-            error: "Image upload failed: Error: upload down",
+            error: "Image upload failed",
             ok: false,
             status: 502,
           });
         }),
       );
-      expect(
-        errors.contains('detail="Image upload failed: Error: upload down"'),
-      ).toBe(true);
+      expect(errors.contains('detail="Image upload failed"')).toBe(true);
+      expect(errors.contains("upload down")).toBe(false);
     });
 
     it("logs each file it cannot remove after a failed insert", async () => {

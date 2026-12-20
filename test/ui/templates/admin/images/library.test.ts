@@ -32,6 +32,7 @@ import {
 } from "#test-utils/mocks.ts";
 import { mockMultipartRequest } from "#test-utils/request.ts";
 import { testCookie, testCsrfToken } from "#test-utils/session.ts";
+import { PNG_SIGNATURE } from "#test-utils/test-image.ts";
 
 describeWithEnv(
   "admin image library routes",
@@ -187,6 +188,24 @@ describeWithEnv(
         expect(await getAllImages()).toEqual([]);
       });
 
+      it("refuses a truncated PNG on the upload form", async () => {
+        const response = await handleRequest(
+          mockMultipartRequest(
+            "/admin/images",
+            { csrfToken: await testCsrfToken(), name: "Truncated" },
+            await testCookie(),
+            {
+              contentType: "image/png",
+              data: PNG_SIGNATURE,
+              fieldName: "image",
+              name: "truncated.png",
+            },
+          ),
+        );
+        await expectFormError(response, "valid image", 422);
+        expect(await getAllImages()).toEqual([]);
+      });
+
       it("rejects uploads when storage fails", async () => {
         const cookie = await testCookie();
         const csrfToken = await testCsrfToken();
@@ -199,11 +218,12 @@ describeWithEnv(
               csrfToken,
               "Failed upload",
             );
-            await expectFormError(
+            const html = await expectFormError(
               response,
-              "Image upload failed: Error: upload down",
+              "Image upload failed",
               502,
             );
+            expect(html).not.toContain("upload down");
           });
         });
         expect(await getAllImages()).toEqual([]);
