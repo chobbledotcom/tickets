@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { requireValue } from "#shared/required-value.ts";
+import { expectApiError } from "#test/blackbox/api.ts";
 import {
   deliverPayment,
   useCardShop,
@@ -11,7 +12,11 @@ import {
   editLineIndexFor,
 } from "#test/blackbox/bookings/edit-lines.ts";
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
-import { expectAbsentAll, tableRows } from "#test/blackbox/record-pages.ts";
+import {
+  activityLogEntries,
+  expectAbsentAll,
+  tableRows,
+} from "#test/blackbox/record-pages.ts";
 import { addBooking, addListing, createdId } from "#test/blackbox/seed.ts";
 import { createServiceEvent } from "#test/blackbox/servicing/cost-forms.ts";
 import {
@@ -260,10 +265,14 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
     const poles = await addBulkItem(room, { name: "Poles", sku: "POLE" });
     const clips = await addBulkItem(room, { name: "Clips", sku: "CLIP" });
     const pins = await addBulkItem(room, { name: "Pins", sku: "PIN" });
-    await link(api, listing.id, packs, 10_000);
-    await attach(api, packs, poles, 10_000);
-    await attach(api, poles, clips, 10_000);
-    await attach(api, clips, pins, 10_000);
+    const boxes = await addBulkItem(room, { name: "Boxes", sku: "BOX" });
+    const bags = await addBulkItem(room, { name: "Bags", sku: "BAG" });
+    await link(api, listing.id, boxes, 1_000);
+    await attach(api, boxes, bags, 1_000);
+    await attach(api, bags, packs, 1_000);
+    await attach(api, packs, poles, 1_000);
+    await attach(api, poles, clips, 1_000);
+    await attach(api, clips, pins, 10);
     await link(api, secondListing.id, pins, 2);
     const pool = await addPool(api, "Spare parts");
     await linkPoolListing(api, pool.id, listing.id);
@@ -285,6 +294,32 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
     const other = bookingFor(bookings, "Lights");
     expect(tableRows(other)).toEqual([["Pins", "PIN", "2"]]);
     expect(pageText(other)).not.toContain("Check the kit links");
+
+    const log = await activityLogEntries(app);
+    const path = `${PATH}/${boxes.id}/listings`;
+    const refusal = await api.put(`${path}/${listing.id}`, {
+      quantity_required: 1,
+    });
+    const problem =
+      "The stock total is too large. Check the kit links and quantities.";
+    expectApiError(refusal, 400, problem);
+    const address = `${LIST}/${boxes.id}`;
+    const detach = `${address}/listings/${listing.id}/detach`;
+    const result = await app.submit(address, {}, detach);
+    expect(result.status).toBe(302);
+    expect(
+      (await app.get(requireValue(result.location, "Missing redirect"))).html,
+    ).toContain(problem);
+    expect((await api.get(path)).body).toEqual({
+      listings: [
+        {
+          listing_id: listing.id,
+          quantity_required: 1_000,
+          stock_item_id: boxes.id,
+        },
+      ],
+    });
+    expect(await activityLogEntries(app)).toEqual(log);
   });
 
   it("drops a line when the owner keeps it with no quantity", async () => {

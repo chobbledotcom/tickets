@@ -401,7 +401,7 @@ describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
 
     const badQty = await submitAndFollow(paPage, attachAction, {
       accessoryItemId: String(cable.id),
-      quantityRequired: "10001",
+      quantityRequired: "1001",
     });
     expect(badQty.page.html).toContain(t("stock.kit.quantity_invalid"));
 
@@ -409,14 +409,14 @@ describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
     const attached = await submitAndFollow(paPage, attachAction, {
       accessoryItemId: String(cable.id),
       packedInsideParent: "true",
-      quantityRequired: "10000",
+      quantityRequired: "1000",
       requiredInKit: "true",
     });
     expect(attached.page.html).toContain(
       t("stock.item.success.accessory_attached"),
     );
     expect(attached.page.html).toContain("XLR Cables");
-    expect(attached.page.html).toContain("<td>10000</td>");
+    expect(attached.page.html).toContain("<td>1000</td>");
 
     // Duplicate HTML attach surfaces the refusal message (use a third item so
     // the attach form is still rendered on paPage).

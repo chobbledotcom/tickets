@@ -12,11 +12,12 @@ Every command answers with one JSON document and one exit code:
 - **stderr** on failure: one JSON object, shaped
   `{"error":{"kind","status","message","fields"}}`. `status` is the HTTP
   status, or `null` when no server answered. `fields` names per-field body
-  problems, or `null` when no field failed.
+  problems, or `null` when no field failed. A stock review also includes
+  `error.impact` with the affected bookings and the confirmation code.
 - **Exit codes**: `0` success. `2` bad command or arguments. `3` the body
   failed validation (the client-side check, or a server `400`). `4` not
-  allowed (`401`/`403`). `5` not found (`404`). `6` server or network
-  failure (a `5xx`, a curl failure, or a malformed reply).
+  allowed (`401`/`403`). `5` not found (`404`). `6` stock review (`409`),
+  server error, network failure, local I/O error or malformed reply.
 
 There are no prompts. A missing site or key is an exit `2` usage error.
 
@@ -106,7 +107,8 @@ Deletes are confirmed: every delete takes `{"confirm_identifier":"<the
 resource's current name>"}`, and the answer is `{"status":"ok"}`.
 
 If a stock link changes what a booking needs, the server returns `409`.
-The command exits with code `6`.
+The command exits with code `6` and `error.kind` is `server`.
+Check for `error.impact.code` equal to `impact_confirmation_required` before you retry.
 Review the quantities in `error.impact.affected_orders`.
 To confirm, repeat the command with `error.impact.confirm_impact` in the `confirm_impact` field of the body.
 If the quantities or affected bookings change, review the new reply before you confirm.

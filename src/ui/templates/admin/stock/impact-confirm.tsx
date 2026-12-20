@@ -10,6 +10,7 @@ import type {
 } from "#shared/stock/catalogue-impact.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
+import { StockBookingSection } from "#templates/admin/attendee-detail.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import {
@@ -30,25 +31,14 @@ const changesTable = defineTable<ImpactOrder["changes"][number]>([
   quantityColumn("stock.impact.after", (row) => row.afterRequired),
 ]);
 
-const bookingChanges = ({
-  attendeeId,
-  changes,
-  listingAttendeeId,
-  listingName,
-  quantity,
-}: ImpactOrder) => (
-  <section class="panel-subsection" data-booking-id={listingAttendeeId}>
-    <h2>
-      {t("stock.booking.title", {
-        id: String(listingAttendeeId),
-        listing: listingName,
-      })}
-    </h2>
-    <p>
-      {t("stock.impact.attendee", { count: quantity, id: String(attendeeId) })}
-    </p>
-    {renderTable(changesTable, changes)}
-  </section>
+const bookingChanges = (order: ImpactOrder) => (
+  <StockBookingSection
+    attendeeId={order.attendeeId}
+    booking={order}
+    bookingId={order.listingAttendeeId}
+  >
+    {renderTable(changesTable, order.changes)}
+  </StockBookingSection>
 );
 
 const LINK_INPUTS = [
@@ -79,11 +69,7 @@ type ImpactPage = {
 
 const reviewFields = ({ form, impact, returnPath }: ImpactPage) => (
   <>
-    <p>
-      {form.has("confirmImpact")
-        ? t("stock.impact.changed")
-        : t("stock.impact.required")}
-    </p>
+    <p>{t(impact.messageKey)}</p>
     {impact.affectedOrders.map(bookingChanges)}
     {hiddenInputs([
       ...linkFields(form),

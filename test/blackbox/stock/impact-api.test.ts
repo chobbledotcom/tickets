@@ -75,13 +75,17 @@ const confirmation = v.object({
   confirm_impact: v.pipe(v.string(), v.regex(/^[a-f0-9]{64}$/)),
 });
 
-const preview = (answer: Answer, affectedOrders: readonly unknown[]) => {
+const preview = (
+  answer: Answer,
+  affectedOrders: readonly unknown[],
+  message = "stock.impact.required",
+) => {
   const { confirm_impact } = expectJson(answer, 409, confirmation);
   expect(answer.body).toEqual({
     affected_orders: affectedOrders,
     code: "impact_confirmation_required",
     confirm_impact,
-    error: t("stock.impact.required"),
+    error: t(message),
   });
   return { confirm_impact };
 };
@@ -135,10 +139,11 @@ describeWithEnv("stock changes after a booking", { db: true }, () => {
         before: number,
         after: number,
         send: () => Promise<Answer>,
+        message?: string,
       ) => {
         const log = await activityLogEntries(app);
         const changes = [change(resource, before, after)];
-        const token = preview(await send(), [{ ...booking, changes }]);
+        const token = preview(await send(), [{ ...booking, changes }], message);
         expect(await read()).toMatchObject({
           [rows]: before ? [saved(before)] : [],
         });
@@ -157,8 +162,11 @@ describeWithEnv("stock changes after a booking", { db: true }, () => {
       });
       const quantity = { quantity_required: 4 };
       expect((await api.put(member, { ...quantity, ...bad })).status).toBe(400);
-      const edit = await review(2, 4, () =>
-        api.put(member, { ...quantity, ...add }),
+      const edit = await review(
+        2,
+        4,
+        () => api.put(member, { ...quantity, ...add }),
+        "stock.impact.changed",
       );
       expect(await api.put(member, { ...quantity, ...edit })).toEqual({
         body: { [noun]: saved(4) },
@@ -214,10 +222,11 @@ describeWithEnv("stock changes after a booking", { db: true }, () => {
       name: "Robin",
     });
     const next = await order(app, newcomer, listingId, "Stage");
-    const fresh = preview(await send(original), [
-      ...affected,
-      { ...next, changes: [change(item, 0, 4)] },
-    ]);
+    const fresh = preview(
+      await send(original),
+      [...affected, { ...next, changes: [change(item, 0, 4)] }],
+      "stock.impact.changed",
+    );
     expect(fresh).not.toEqual(original);
     expect((await api.get(path)).body).toEqual({ listings: [] });
     expect((await send(fresh)).status).toBe(201);
@@ -235,8 +244,17 @@ describeWithEnv("stock changes after a booking", { db: true }, () => {
     const id = await addBooking(api, listing, { name: "Lee" });
     const booking = await order(app, id, listing.id);
     const path = `${PATH}/${item.id}/listings/${listing.id}`;
-    const review = (answer: Answer, from: number, to: number) =>
-      preview(answer, [{ ...booking, changes: [change(item, from, to)] }]);
+    const review = (
+      answer: Answer,
+      from: number,
+      to: number,
+      message?: string,
+    ) =>
+      preview(
+        answer,
+        [{ ...booking, changes: [change(item, from, to)] }],
+        message,
+      );
     const prepare = async (count: number) => {
       const fields = { quantity_required: count };
       const token = review(await api.put(path, fields), 2, count);
@@ -255,7 +273,7 @@ describeWithEnv("stock changes after a booking", { db: true }, () => {
       );
     const winner = byStatus(200);
     const loser = byStatus(409);
-    review(loser.answer, winner.count, loser.count);
+    review(loser.answer, winner.count, loser.count, "stock.impact.changed");
     expect(tableRows(await stock(app, id))).toEqual([
       [item.name, item.sku, String(winner.count)],
     ]);

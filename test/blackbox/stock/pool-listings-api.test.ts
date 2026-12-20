@@ -40,8 +40,8 @@ describeWithEnv("stock pool listings API", { db: true }, () => {
       pool_id: pool.id,
       quantity_required,
     });
-    const camp = row(second.id, 10_000);
-    expect(await linkPoolListing(api, pool.id, second.id, 10_000)).toEqual({
+    const camp = row(second.id, 1_000);
+    expect(await linkPoolListing(api, pool.id, second.id, 1_000)).toEqual({
       body: { listing: camp },
       status: 201,
     });
@@ -79,22 +79,22 @@ describeWithEnv("stock pool listings API", { db: true }, () => {
     ]);
   });
 
-  it("accepts only whole quantities from 1 to 10000 on both writes", async () => {
+  it("accepts only whole quantities from 1 to 1,000 on both writes", async () => {
     const { api, listing, member, path, pool } = await fixture();
-    const invalid = [0, -1, 1.5, "2", null, 10_001];
+    const invalid = [0, -1, 1.5, "2", null, 1_001];
     for (const quantity_required of invalid) {
       const body = { listing_id: listing.id, quantity_required };
       expect((await api.post(path, body)).status).toBe(400);
     }
     expect((await linkPoolListing(api, pool.id, listing.id)).status).toBe(201);
-    const maximum = await api.put(member, { quantity_required: 10_000 });
+    const maximum = await api.put(member, { quantity_required: 1_000 });
     expect(maximum.status).toBe(200);
     for (const quantity_required of [...invalid, undefined]) {
       expect((await api.put(member, { quantity_required })).status).toBe(400);
     }
     expect((await api.get(path)).body).toEqual({
       listings: [
-        { listing_id: listing.id, pool_id: pool.id, quantity_required: 10_000 },
+        { listing_id: listing.id, pool_id: pool.id, quantity_required: 1_000 },
       ],
     });
   });

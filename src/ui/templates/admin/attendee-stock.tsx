@@ -6,7 +6,7 @@ import type {
   NeededPool,
 } from "#shared/stock/kit-counts.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import { bookingDateLabelOrNull } from "#templates/admin/attendee-detail.tsx";
+import { StockBookingSection } from "#templates/admin/attendee-detail.tsx";
 import { TitledSection } from "#templates/admin/entity-pages.tsx";
 import { recordLinkColumn } from "#templates/admin/resource-pages.tsx";
 import { ErrorNote } from "#templates/components/error.tsx";
@@ -58,21 +58,9 @@ const stockTableOrNote = (needs?: BookingNeeds): JSX.Element => {
 };
 
 const bookingSection = (booking: BookingStock): JSX.Element => (
-  <section class="panel-subsection" data-booking-id={booking.bookingId}>
-    <h4>
-      {t("stock.booking.title", {
-        id: String(booking.bookingId),
-        listing: booking.listingName,
-      })}
-    </h4>
-    <p>
-      {t("stock.booking.details", {
-        count: booking.quantity,
-        date: bookingDateLabelOrNull(booking) ?? t("stock.booking.no_date"),
-      })}
-    </p>
+  <StockBookingSection booking={booking} bookingId={booking.bookingId}>
     {stockTableOrNote(booking.needs)}
-  </section>
+  </StockBookingSection>
 );
 
 export const AttendeeStockPanel = ({

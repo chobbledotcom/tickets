@@ -1,14 +1,20 @@
 // effects: pure
 /** A link changes demand, not the items that can meet it. */
-import * as v from "valibot";
+import type * as v from "valibot";
 import { byId, mapNotNullish, requiredMapValue } from "#fp";
+import type { BookingPeriod } from "#shared/booking-timing.ts";
 import type { CamelCasedDeep } from "#shared/column-names.ts";
-import type { Result } from "#shared/result.ts";
+import { collectItemsWith } from "#shared/fp-cells.ts";
+import {
+  errorResult,
+  okResult,
+  parseEach,
+  type Result,
+} from "#shared/result.ts";
 import { sha256Hex } from "#shared/sha256.ts";
 import type { ImpactConflictSchema } from "#shared/stock/impact-wire.ts";
 import { bookingNeedsFor } from "#shared/stock/kit-counts.ts";
 import { stockOptionLabel } from "#shared/stock/targets.ts";
-import { integerAtLeast } from "#shared/validation/number.ts";
 
 export type CatalogueEdit = {
   readonly table:
@@ -21,16 +27,19 @@ export type CatalogueEdit = {
   readonly quantityRequired: number;
 };
 
-export type ImpactRefusal = CamelCasedDeep<
-  Pick<
-    v.InferOutput<typeof ImpactConflictSchema>,
-    "affected_orders" | "confirm_impact"
-  >
->;
-export type ImpactOrder = ImpactRefusal["affectedOrders"][number];
+export type ImpactOrder = BookingPeriod &
+  CamelCasedDeep<
+    v.InferOutput<typeof ImpactConflictSchema>["affected_orders"][number]
+  >;
+export type ImpactRefusal = {
+  readonly affectedOrders: readonly ImpactOrder[];
+  readonly confirmImpact: string;
+  readonly messageKey: "stock.impact.required" | "stock.impact.changed";
+};
 type ImpactBooking = Omit<ImpactOrder, "changes">;
 type Change = ImpactOrder["changes"][number];
-export type LinkResult<Row, Failure> = Result<Row, Failure | ImpactRefusal>;
+export type LinkFailure<Failure> = Failure | "count_overflow" | ImpactRefusal;
+export type LinkResult<Row, Failure> = Result<Row, LinkFailure<Failure>>;
 
 /** No preview is necessary if the edit has no effect or staff saw this exact effect. */
 export const reviewImpact = async (
@@ -42,40 +51,48 @@ export const reviewImpact = async (
   const confirmImpact = await sha256Hex(JSON.stringify([edit, affectedOrders]));
   return confirmation === confirmImpact
     ? null
-    : { affectedOrders, confirmImpact };
+    : {
+        affectedOrders,
+        confirmImpact,
+        messageKey:
+          confirmation === undefined
+            ? "stock.impact.required"
+            : "stock.impact.changed",
+      };
 };
 
-const Units = integerAtLeast(0);
+const scaleChanges = (quantity: number) =>
+  parseEach((change: Change) => {
+    const afterRequired = change.afterRequired * quantity;
+    const beforeRequired = change.beforeRequired * quantity;
+    return Number.isSafeInteger(afterRequired) &&
+      Number.isSafeInteger(beforeRequired)
+      ? okResult({ ...change, afterRequired, beforeRequired })
+      : errorResult("count_overflow" as const);
+  });
 
 /** Compare once per listing. Only the changed counts need the size of each booking. */
 export const affectedBookings = (
   bookings: readonly ImpactBooking[],
   listingIds: readonly number[],
-  changesFor: (listingId: number) => readonly Change[],
-): ImpactOrder[] => {
+  changesFor: (listingId: number) => readonly Change[] | "count_overflow",
+): ImpactOrder[] | "count_overflow" => {
   const perListing = new Map(listingIds.map((id) => [id, changesFor(id)]));
-  return mapNotNullish((line: ImpactBooking) => {
-    const changes = requiredMapValue(perListing, line.listingId);
-    if (!changes.length) return null;
-    return {
-      ...line,
-      changes: changes.map((change) => ({
-        ...change,
-        afterRequired: v.parse(Units, change.afterRequired * line.quantity),
-        beforeRequired: v.parse(Units, change.beforeRequired * line.quantity),
-      })),
-    };
-  })(bookings);
-};
-
-const itemNeeds = (
-  needs: ReturnType<typeof bookingNeedsFor>,
-  listingId: number,
-) => {
-  const result = needs(listingId, 1);
-  if (result.kind === "broken")
-    throw new RangeError(`Cannot count the stock for listing ${listingId}`);
-  return byId(result.items);
+  const { items, result } = collectItemsWith<
+    ImpactOrder,
+    "count_overflow" | null
+  >((emit) => {
+    for (const line of bookings) {
+      const changes = requiredMapValue(perListing, line.listingId);
+      if (changes === "count_overflow") return changes;
+      if (!changes.length) continue;
+      const scaled = scaleChanges(line.quantity)(changes);
+      if (!scaled.ok) return scaled.error;
+      emit({ ...line, changes: scaled.value });
+    }
+    return null;
+  });
+  return result ?? items;
 };
 
 const replaceLink = <Row extends { quantityRequired: number }>(
@@ -127,9 +144,13 @@ export const itemChangesFor = (
           ),
           [],
         );
-  return (listingId: number): Change[] => {
-    const old = itemNeeds(before, listingId);
-    const next = itemNeeds(after, listingId);
+  return (listingId: number): Change[] | "count_overflow" => {
+    const previousNeeds = before(listingId, 1);
+    const proposedNeeds = after(listingId, 1);
+    if (previousNeeds.kind === "broken" || proposedNeeds.kind === "broken")
+      return "count_overflow";
+    const old = byId(previousNeeds.items);
+    const next = byId(proposedNeeds.items);
     const ids = new Set([...old.keys(), ...next.keys()]);
     return mapNotNullish((id: number) => {
       const previous = old.get(id);

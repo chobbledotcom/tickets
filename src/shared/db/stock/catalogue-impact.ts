@@ -18,6 +18,7 @@ import { unique } from "#fp";
 import {
   affectedBookings,
   type CatalogueEdit,
+  type ImpactRefusal,
   itemChangesFor,
   reviewImpact,
 } from "#shared/stock/catalogue-impact.ts";
@@ -40,20 +41,23 @@ const ordersFor = (edit: CatalogueEdit) =>
     .sortedBy("id")
     .select((line) => ({
       attendeeId: line.attendeeId,
+      date: line.listing.date,
+      endAt: line.endAt,
       listingAttendeeId: line.id,
       listingId: line.listingId,
       listingName: line.listing.name,
       quantity: line.quantity,
+      startAt: line.startAt,
     }));
 
-/** The transaction already holds the current link. No other writer can change the preview before the save. */
+/** The write lock keeps the preview current until the transaction ends. */
 export const checkImpactOn = async (
   tx: TxScope,
   edit: CatalogueEdit,
   previous: number,
   itemName: string,
   confirmation?: string,
-) => {
+): Promise<ImpactRefusal | "count_overflow" | null> => {
   if (previous === edit.quantityRequired) return null;
   const bookings = await queryAllOn(ordersFor(edit), tx);
   if (!bookings.length) return null;
@@ -81,9 +85,8 @@ export const checkImpactOn = async (
             ),
           ),
         );
-  return reviewImpact(
-    edit,
-    affectedBookings(bookings, listingIds, changes),
-    confirmation,
-  );
+  const orders = affectedBookings(bookings, listingIds, changes);
+  return orders === "count_overflow"
+    ? orders
+    : reviewImpact(edit, orders, confirmation);
 };

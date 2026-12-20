@@ -116,25 +116,25 @@ describe("stock kit rollup", () => {
     });
   });
 
-  it("raises an error when four valid links produce an unsafe kit count", () => {
+  it("raises an error when six valid links produce an unsafe kit count", () => {
     const items = byId(
-      [1, 2, 3, 4, 5].map((id) =>
+      [1, 2, 3, 4, 5, 6, 7].map((id) =>
         stockMeasureItem(id, { trackingMode: "bulk" }),
       ),
     );
-    const links = [1, 2, 3, 4].map((id) =>
-      stockKitLink(id, id + 1, { quantityRequired: 10_000 }),
+    const links = [1, 2, 3, 4, 5, 6].map((id) =>
+      stockKitLink(id, id + 1, { quantityRequired: 1_000 }),
     );
     expect(
       kitRollupFor(2, items, links, false).readiness.blocking,
     ).toContainEqual(
       expect.objectContaining({
-        itemId: 5,
-        requiredQuantity: 1_000_000_000_000,
+        itemId: 7,
+        requiredQuantity: 1_000_000_000_000_000,
       }),
     );
     const message =
-      "The kit quantity for stock item 5 exceeds the safe integer limit";
+      "The kit quantity for stock item 7 exceeds the safe integer limit";
     expect(() => kitRollupFor(1, items, links, false)).toThrow(message);
     expect(() => kitReadinessFor(items, links, false)([{ id: 1 }])).toThrow(
       message,

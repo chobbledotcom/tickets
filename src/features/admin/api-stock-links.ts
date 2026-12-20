@@ -37,15 +37,13 @@ import {
   stockPoolListingRefusals,
   stockPoolRecord,
 } from "#shared/records/stock-pools.ts";
+import { stockLinkVerdict } from "#shared/records/stock-refusals.ts";
 import { apiBodyRoute, parseApiBody } from "#shared/rest/crud-parsers.ts";
 import { recordJsonPolicy } from "#shared/rest/record-api.ts";
-import {
-  type RefusalWords,
-  refusalVerdict,
-} from "#shared/rest/record-command.ts";
+import type { RefusalWords } from "#shared/rest/record-command.ts";
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import type {
-  ImpactRefusal,
+  LinkFailure,
   LinkResult,
 } from "#shared/stock/catalogue-impact.ts";
 import { IMPACT_CODE, wireImpactConflict } from "#shared/stock/impact-wire.ts";
@@ -70,18 +68,19 @@ type LinkRow = StockItemAccessory | StockItemListing | StockPoolListing;
 const childFailure = async <Failure extends string>(
   parent: StockParent,
   refusals: RefusalWords<Failure>,
-  error: Failure | ImpactRefusal,
+  error: LinkFailure<Failure>,
   linkParentId?: number,
 ): Promise<Response> => {
   if (typeof error !== "string") {
     const conflict = wireImpactConflict({
-      ...error,
+      affectedOrders: error.affectedOrders,
       code: IMPACT_CODE,
-      error: t("stock.impact.required"),
+      confirmImpact: error.confirmImpact,
+      error: t(error.messageKey),
     });
     return jsonResponse(conflict, 409);
   }
-  const verdict = refusalVerdict(refusals, error);
+  const verdict = stockLinkVerdict(refusals, error);
   const label =
     verdict.kind === "not-found" &&
     linkParentId !== undefined &&

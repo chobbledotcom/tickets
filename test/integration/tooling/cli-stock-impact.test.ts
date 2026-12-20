@@ -30,7 +30,12 @@ describeWithEnv("CLI stock review", { db: true }, () => {
     const preview = await detach();
     expect(preview.code).toBe(6);
     const { error } = JSON.parse(preview.err ?? "");
-    expect(error.status).toBe(409);
+    expect(error).toMatchObject({
+      fields: null,
+      impact: { code: "impact_confirmation_required" },
+      kind: "server",
+      status: 409,
+    });
     expect(error.impact.affected_orders).toMatchObject([
       {
         attendee_id: attendeeId,

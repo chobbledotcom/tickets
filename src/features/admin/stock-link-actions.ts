@@ -8,11 +8,10 @@ import { poolListingLinks } from "#db/stock/pool-listings.ts";
 import { t } from "#i18n";
 import {
   createEntityHandler,
-  createIdEntityHandler,
   type EntityLoader,
   type IdParam,
 } from "#routes/entity.ts";
-import { htmlResponse, notFoundResponse, redirect } from "#routes/response.ts";
+import { htmlResponse, redirect } from "#routes/response.ts";
 import { formGuardAt } from "#routes/route-gates.ts";
 import { parseRequest } from "#routes/url.ts";
 import { type AdminDestinationId, adminPath } from "#shared/admin-surface.ts";
@@ -25,10 +24,8 @@ import {
   stockPoolListingRefusals,
   stockPoolRecord,
 } from "#shared/records/stock-pools.ts";
-import {
-  type RefusalWords,
-  refusalVerdict,
-} from "#shared/rest/record-command.ts";
+import { stockLinkVerdict } from "#shared/records/stock-refusals.ts";
+import type { RefusalWords } from "#shared/rest/record-command.ts";
 import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import type { Result } from "#shared/result.ts";
 import type { LinkResult } from "#shared/stock/catalogue-impact.ts";
@@ -71,7 +68,7 @@ const runLinkAction = async <Failure extends string>(
   const result = await write(form.get("confirmImpact") ?? undefined);
   if (result.ok) return redirect(returnPath, t(spec.successKey), true);
   if (typeof result.error === "string") {
-    const verdict = refusalVerdict(refusals, result.error);
+    const verdict = stockLinkVerdict(refusals, result.error);
     return pageFailureResponse(verdict, returnPath);
   }
   const page = stockImpactPage({
@@ -101,6 +98,16 @@ const runLinkAttachForm = async <Input, Failure extends string>(
   );
 };
 
+const stockLinkForm = <Params extends IdParam = IdParam>(
+  load: EntityLoader<IdParam>,
+  destination: AdminDestinationId,
+) =>
+  createEntityHandler<Params, IdParam>(({ id }) =>
+    settingsRead.features[STOCK_SYSTEM.feature]
+      ? load(id)
+      : Promise.resolve(null),
+  )(formGuardAt(destination));
+
 export const stockLinkHandlers = <
   Param extends string,
   Input,
@@ -120,45 +127,42 @@ export const stockLinkHandlers = <
     successKey: string;
   },
 ) => ({
-  attach: createIdEntityHandler(spec.load)(formGuardAt(spec.attachDestination))(
-    ({ id }, session, form, request) =>
-      runLinkAttachForm({
-        attach: spec.attach,
+  attach: stockLinkForm(
+    spec.load,
+    spec.attachDestination,
+  )(({ id }, session, form, request) =>
+    runLinkAttachForm({
+      attach: spec.attach,
+      form,
+      id,
+      read: spec.read,
+      refusals: spec.refusals,
+      request,
+      returnPath: adminPath(parent, { id }),
+      route: spec.attachDestination,
+      session,
+      successKey: spec.successKey,
+    }),
+  ),
+  detach: stockLinkForm<IdParam & Record<Param, number>>(
+    spec.load,
+    spec.detachDestination,
+  )(({ id }, session, form, request, params) => {
+    const childId = params[param];
+    const [path, message] = spec.detached(id, form.getString("from"), childId);
+    return runLinkAction(
+      {
         form,
-        id,
-        read: spec.read,
         refusals: spec.refusals,
         request,
-        returnPath: adminPath(parent, { id }),
-        route: spec.attachDestination,
+        returnPath: path,
+        route: spec.detachDestination,
         session,
-        successKey: spec.successKey,
-      }),
-  ),
-  detach: createEntityHandler<IdParam & Record<Param, number>, IdParam>(
-    ({ id }) => spec.load(id),
-  )(formGuardAt(spec.detachDestination))(
-    ({ id }, session, form, request, params) => {
-      const childId = params[param];
-      const [path, message] = spec.detached(
-        id,
-        form.getString("from"),
-        childId,
-      );
-      return runLinkAction(
-        {
-          form,
-          refusals: spec.refusals,
-          request,
-          returnPath: path,
-          route: spec.detachDestination,
-          session,
-          successKey: message,
-        },
-        (token) => spec.detach(id, childId, token),
-      );
-    },
-  ),
+        successKey: message,
+      },
+      (token) => spec.detach(id, childId, token),
+    );
+  }),
 });
 
 const listingForms = <Failure extends string>(
@@ -172,11 +176,9 @@ const listingForms = <Failure extends string>(
 ) => {
   const spec = LISTING_FORMS[parent];
   const read = readLinkTargetForm(spec.field, spec.missing);
-  const fromListing = createIdEntityHandler(records.listings.find)(
-    formGuardAt(spec.destination),
-  )(async (listing, session, form, request) => {
-    if (!settingsRead.features[STOCK_SYSTEM.feature]) return notFoundResponse();
-    return await runLinkAttachForm({
+  const listingForm = stockLinkForm(records.listings.find, spec.destination);
+  const fromListing = listingForm((listing, session, form, request) =>
+    runLinkAttachForm({
       attach: (listingId, { id, quantityRequired }, token) =>
         links.attach(id, listingId, quantityRequired, token),
       form,
@@ -194,8 +196,8 @@ const listingForms = <Failure extends string>(
       route: spec.destination,
       session,
       successKey: spec.attached,
-    });
-  });
+    }),
+  );
   return {
     fromListing,
     ...stockLinkHandlers(parent, "listingId", {
@@ -211,10 +213,7 @@ const listingForms = <Failure extends string>(
         from === "listing"
           ? [adminPath("listingStock", { id: listingId }), spec.detached]
           : [adminPath(parent, { id }), "stock.item.success.listing_detached"],
-      load: (id) =>
-        settingsRead.features[STOCK_SYSTEM.feature]
-          ? record.load(id)
-          : Promise.resolve(null),
+      load: record.load,
       read: readLinkTargetForm("listingId", "listing_missing"),
       refusals,
       successKey: "stock.item.success.listing_attached",

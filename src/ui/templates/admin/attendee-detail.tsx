@@ -92,6 +92,38 @@ export const bookingDateLabelOrNull = (
   return booking.date ? formatRecordDate(booking.date) : null;
 };
 
+export const StockBookingSection = ({
+  booking,
+  bookingId,
+  attendeeId,
+  children,
+}: {
+  booking: BookingPeriod & { listingName: string; quantity: number };
+  bookingId: number;
+  attendeeId?: number;
+  children: JSX.Element;
+}) => {
+  const title = t("stock.booking.title", {
+    id: String(bookingId),
+    listing: booking.listingName,
+  });
+  const details = t("stock.booking.details", {
+    count: booking.quantity,
+    date: bookingDateLabelOrNull(booking) ?? t("stock.booking.no_date"),
+  });
+  return (
+    <section class="panel-subsection" data-booking-id={bookingId}>
+      {attendeeId === undefined ? <h4>{title}</h4> : <h2>{title}</h2>}
+      <p>
+        {attendeeId === undefined
+          ? details
+          : t("stock.impact.attendee", { details, id: String(attendeeId) })}
+      </p>
+      {children}
+    </section>
+  );
+};
+
 type BookingTableContext = {
   childNamesByParentId: Map<number, string[]>;
   nameByListingId: Map<number, string>;

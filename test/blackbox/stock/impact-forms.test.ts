@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
+import { addDailyRig } from "#test/blackbox/bookings/edit-lines.ts";
 import type { App, Fields, Page } from "#test/blackbox/driver.ts";
 import {
   activityLogEntries,
@@ -12,6 +13,7 @@ import { boxText } from "#test/blackbox/settings.ts";
 import {
   addBulkItem,
   addItem,
+  bookTwoDates,
   itemBody,
   LIST,
   link,
@@ -31,7 +33,7 @@ const review = (page: Page, row: string[], attendees: number[]) => {
   expect(Array.from(sections, tableRows)).toEqual(attendees.map(() => [row]));
   const details = pageRoot(page).querySelectorAll("section[data-booking-id] p");
   expect(Array.from(details, pageText)).toEqual(
-    attendees.map((id) => `Attendee #${id} · Booked: 1`),
+    attendees.map((id) => `Attendee #${id} · No date · Booked: 1`),
   );
   const token = boxText(page.html, "confirmImpact");
   expect(token).toMatch(/^[a-f0-9]{64}$/);
@@ -121,6 +123,28 @@ describeWithEnv("the warehouse stock review", { db: true }, () => {
       }
     });
   }
+
+  it("shows the date range of each booking beside its quantity", async () => {
+    const room = await stockRoom();
+    const { app, api } = room;
+    const listing = await addDailyRig(api, "Stage");
+    const id = await bookTwoDates(api, listing.id);
+    const item = await addBulkItem(room);
+    const from = `${LIST}/${item.id}`;
+    const page = await app.submit(
+      from,
+      { listingId: String(listing.id) },
+      `${from}/listings`,
+    );
+    expect(page.status).toBe(409);
+    const details = pageRoot(page).querySelectorAll(
+      "section[data-booking-id] p",
+    );
+    expect(Array.from(details, pageText).toSorted()).toEqual([
+      `Attendee #${id} · 2 Jan 27 – 3 Jan 27 · Booked: 2`,
+      `Attendee #${id} · 4 Jan 27 · Booked: 3`,
+    ]);
+  });
 
   it("shows the new booking before it accepts the kit and returns to the accessory after removal", async () => {
     const room = await stockRoom();

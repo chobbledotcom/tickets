@@ -64,6 +64,8 @@ describeWithEnv("pool and listing pages", { db: true }, () => {
     );
     const panel = recordPanel(after, t("stock.listings.heading"));
     expect(tableRows(panel)).toEqual([["Weekend", "6", "Detach"]]);
+    const quantity = panel.querySelector('input[name="quantityRequired"]');
+    expect(quantity?.getAttribute("max")).toBe("1000");
     const stock = await manager.get(path.stock);
     const pools = recordPanel(stock, t("stock.listing_stock.pools_heading"));
     expect(tableRows(pools)).toEqual([[pool.name, "6", "0", "0", "Detach"]]);
@@ -164,6 +166,7 @@ describeWithEnv("pool and listing pages", { db: true }, () => {
     };
     await refuse("", "1", "stock.item.error.pool_missing");
     await refuse(String(pool.id), "0", "stock.kit.quantity_invalid");
+    await refuse(String(pool.id), "1001", "stock.kit.quantity_invalid");
     const removed = await api.del(`${POOLS_PATH}/${pool.id}`, {
       confirm_identifier: pool.name,
     });

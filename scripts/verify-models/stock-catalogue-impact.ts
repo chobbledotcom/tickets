@@ -49,10 +49,13 @@ const order = (
       resourceName: "Lamp",
     },
   ],
+  date: "",
+  endAt: null,
   listingAttendeeId: id + 10,
   listingId: 5,
   listingName: "Camp",
   quantity,
+  startAt: null,
 });
 
 const first = order(7, 1);
