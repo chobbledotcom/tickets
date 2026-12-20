@@ -1,5 +1,6 @@
 import {
   executeBatch,
+  executeScript,
   getDb,
   queryBatchPrimary,
   withTransaction,
@@ -263,6 +264,24 @@ export const applySchemaChanges = async (
   }
 };
 
+const applySchemaDiff = async (
+  existing: ReadonlySet<string>,
+  declared: readonly { name: string }[],
+  creates: SqlStatement[],
+  plan: {
+    prefix: string;
+    drop: (name: string) => SqlStatement;
+    run: (statements: SqlStatement[]) => Promise<void>;
+  },
+) => {
+  const declaredNames = new Set(declared.map(({ name }) => name));
+  const drops = [...existing]
+    .filter((name) => name.startsWith(plan.prefix) && !declaredNames.has(name))
+    .map(plan.drop);
+  const statements = [...creates, ...drops];
+  if (statements.length > 0) await plan.run(statements);
+};
+
 /** Create missing indexes and drop legacy project-owned indexes. */
 export const syncIndexes: () => Promise<void> = fromLiveSchema(async (live) => {
   const declared = SCHEMA.flatMap(([tableName, table]) =>
@@ -273,7 +292,6 @@ export const syncIndexes: () => Promise<void> = fromLiveSchema(async (live) => {
       tableName,
     })),
   );
-  const declaredNames = new Set(declared.map((d) => d.name));
 
   const creates = declared
     .filter((d) => {
@@ -286,31 +304,26 @@ export const syncIndexes: () => Promise<void> = fromLiveSchema(async (live) => {
     })
     .map((d) => d.sql);
 
-  const drops = [...live.indexes]
-    .filter((name) => name.startsWith("idx_") && !declaredNames.has(name))
-    .map((name) => sql`DROP INDEX IF EXISTS ${sqlName(name)}`);
-
-  const statements = [...creates, ...drops];
-  if (statements.length > 0) await executeBatch(statements);
+  await applySchemaDiff(live.indexes, declared, creates, {
+    drop: (name) => sql`DROP INDEX IF EXISTS ${sqlName(name)}`,
+    prefix: "idx_",
+    run: executeBatch,
+  });
 });
 
-/**
- * Create missing declared triggers and drop legacy project-owned triggers.
- * Runs sequentially because compound trigger bodies contain internal semicolons.
- */
+/** Keep compound trigger bodies intact in one round trip, as on restore. */
 export const syncTriggers: () => Promise<void> = fromLiveSchema(
   async (live) => {
-    const declaredNames = new Set(TRIGGERS.map((t) => t.name));
-    for (const trg of TRIGGERS) {
-      if (!live.triggers.has(trg.name) && canCreateTrigger(trg, live.tables)) {
-        await runMigration(trg.sql);
-      }
-    }
-    for (const name of live.triggers) {
-      if (name.startsWith("trg_") && !declaredNames.has(name)) {
-        await runMigration(sql`DROP TRIGGER IF EXISTS ${sqlName(name)}`);
-      }
-    }
+    const creates = TRIGGERS.filter(
+      (trigger) =>
+        !live.triggers.has(trigger.name) &&
+        canCreateTrigger(trigger, live.tables),
+    ).map((trigger) => trigger.sql);
+    await applySchemaDiff(live.triggers, TRIGGERS, creates, {
+      drop: (name) => sql`DROP TRIGGER IF EXISTS ${sqlName(name)}`,
+      prefix: "trg_",
+      run: executeScript,
+    });
   },
 );
 
