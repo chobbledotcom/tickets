@@ -32,8 +32,10 @@ export const reviewEdit = (
   table: TableHandle<TableWithId>,
   row: object,
 ): void => {
-  const original =
-    getSavedFormData()?.get("reviewedItem") ?? rowMark(table, row);
+  const draft = getSavedFormData();
+  const original = draft
+    ? (draft.get("reviewedItem") ?? "")
+    : rowMark(table, row);
   writeRequestField("reviewedEdit", { action, original });
 };
 
@@ -44,7 +46,7 @@ export const checkReviewedEdit = (
   original: string | null | undefined,
   check: EditCheck | undefined,
 ): EditCheck | undefined => {
-  if (original === null || original === undefined) return check;
+  if (original === undefined) return check;
   return async (tx, id) => {
     const row = await queryOneOn(recordsOf(table).byId(id).everyColumn(), tx);
     if (!row) throw new UpdatedRowMissingError(`No row ${id} to update`);

@@ -28,6 +28,7 @@ import {
   adminFormPost,
   adminGet,
   createTestManagerSession,
+  postFormAs,
   testCookie,
   testCsrfToken,
 } from "#test-utils/session.ts";
@@ -82,19 +83,15 @@ describeWithEnv("server (admin groups) — edit & delete", { db: true }, () => {
         slug: "edit-allow",
       });
       const cookie = await createTestManagerSession("mgr-edit-post");
-      const csrfToken = await testCsrfToken(cookie);
-      const response = await handleRequest(
-        mockFormRequest(
-          `/admin/groups/${group.id}/edit`,
-          {
-            csrfToken,
-            maxAttendees: "0",
-            name: "Changed",
-            slug: "changed",
-            termsAndConditions: "",
-          },
-          cookie,
-        ),
+      const response = await postFormAs(
+        `/admin/groups/${group.id}/edit`,
+        cookie,
+        {
+          maxAttendees: "0",
+          name: "Changed",
+          slug: "changed",
+          termsAndConditions: "",
+        },
       );
       expect(response.status).toBe(303);
       // Follow as the manager who made the POST, so the render check verifies

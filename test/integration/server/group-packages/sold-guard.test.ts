@@ -113,7 +113,7 @@ describeWithEnv(
             error: t("error.sold_hidden_package"),
           });
         } else {
-          await expectFormError(response, t("error.sold_hidden_package"), 409);
+          await expectFormError(response, t("error.item_changed"), 409);
         }
         const kept = await records.groups.find(group.id);
         expect(kept?.isPackage).toBe(true);

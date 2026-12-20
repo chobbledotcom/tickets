@@ -38,7 +38,11 @@ import {
 } from "#test-utils/db-helpers/listings.ts";
 import { testFormParams } from "#test-utils/form-values.ts";
 import { testEachRefusal } from "#test-utils/refusal-table.ts";
-import { adminFormPost, apiRequest } from "#test-utils/session.ts";
+import {
+  adminFormPost,
+  apiRequest,
+  listingRevision,
+} from "#test-utils/session.ts";
 
 import {
   createListing,
@@ -448,7 +452,12 @@ describeWithEnv("listings form", { db: true }, () => {
         );
         const [date] = await bookableStartDates(stored.id);
         const assign = confirmed ? { count: 1, date: date! } : undefined;
-        const form = testFormParams(dailySwitchForm(stored, { groupIds }));
+        const form = testFormParams(
+          dailySwitchForm(stored, {
+            groupIds,
+            reviewedItem: await listingRevision(stored.id),
+          }),
+        );
         const view = listingFormView("owner");
         return {
           date: date!,

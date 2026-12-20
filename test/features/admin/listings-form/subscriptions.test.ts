@@ -71,7 +71,9 @@ describeWithEnv("listings form subscriptions", { db: true }, () => {
     await whileOffered(async () => {
       id = (await createListing(MONTHLY)).id;
     });
-    const saved = await updateListing(id, { unitPrice: "12.00" });
+    const saved = await withSetting(featureSetting(), () =>
+      updateListing(id, { unitPrice: "12.00" }),
+    );
     expect(saved.unitPrice).toBe(1200);
     expect([saved.recurringPrice, saved.recurringInterval]).toEqual([
       500,

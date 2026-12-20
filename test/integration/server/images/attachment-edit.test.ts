@@ -19,7 +19,7 @@ import {
   withStorageMock,
 } from "#test-utils/mocks.ts";
 import { mockMultipartRequest } from "#test-utils/request.ts";
-import { setupListingAndLogin } from "#test-utils/session.ts";
+import { listingRevision, setupListingAndLogin } from "#test-utils/session.ts";
 
 /** Build form data for listing edit with all required fields */
 const editFormData = async (
@@ -47,6 +47,7 @@ const editFormData = async (
     minimumDaysBefore: String(listing.minimumDaysBefore),
     minQuantity: String(listing.minQuantity),
     name: listing.name,
+    reviewedItem: await listingRevision(listingId),
     slug: listing.slug,
     thankYouUrl: listing.thankYouUrl ?? "",
     unitPrice: toMajorUnits(listing.unitPrice),

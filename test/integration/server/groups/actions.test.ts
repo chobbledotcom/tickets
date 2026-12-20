@@ -15,6 +15,7 @@ import {
 } from "#test-utils/db-helpers/groups.ts";
 import { mockFormRequest } from "#test-utils/request.ts";
 import {
+  adminFormPost,
   createTestManagerSession,
   testCookie,
   testCsrfToken,
@@ -59,20 +60,14 @@ describeWithEnv(
           name: "Edit Redir",
           slug: "edit-redir",
         });
-        const cookie = await testCookie();
-        const csrfToken = await testCsrfToken();
-        const response = await handleRequest(
-          mockFormRequest(
-            `/admin/groups/${group.id}/edit`,
-            {
-              csrfToken,
-              maxAttendees: "0",
-              name: "Edited Redir",
-              slug: "edited-redir",
-              termsAndConditions: "",
-            },
-            cookie,
-          ),
+        const { response } = await adminFormPost(
+          `/admin/groups/${group.id}/edit`,
+          {
+            maxAttendees: "0",
+            name: "Edited Redir",
+            slug: "edited-redir",
+            termsAndConditions: "",
+          },
         );
         expect(response.status).toBe(303);
         await expectFlashRedirect(

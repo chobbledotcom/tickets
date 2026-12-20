@@ -67,6 +67,26 @@ describeWithEnv("blackbox > admin questions", { db: true }, () => {
     expect(await activityMessages()).toEqual(messages);
   });
 
+  it("never gives an unreviewed draft a fresh revision on refusal", async () => {
+    const { app, edit, original, path } = await openQuestion();
+    const messages = await activityMessages();
+    const invalid = refusedPage(
+      await app.submitPage(original, edit, { reviewedItem: null, text: "" }),
+    );
+    const draft = { text: "Shoe size?" };
+    const conflict = refusedPage(
+      await app.submitPage(invalid, edit, draft),
+      409,
+    );
+    expect(boxText(conflict.html, "text")).toBe(draft.text);
+    expect(conflict.html).toContain(
+      `href="${path}">Open the latest version</a>`,
+    );
+    expect((await app.submitPage(conflict, edit)).status).toBe(409);
+    expect(boxText((await app.get(path)).html, "text")).toBe("Size?");
+    expect(await activityMessages()).toEqual(messages);
+  });
+
   it("keeps a stale question draft separate from the saved question", async () => {
     const { app, edit, original, path } = await openQuestion();
     const saved = await app.submitPage(original, edit, { text: "Shirt size?" });
@@ -289,11 +309,11 @@ describeWithEnv("blackbox > admin questions", { db: true }, () => {
       "Notes?",
     ]);
 
-    const choiceLockSent = await app.postRaw(`${firstUrl}/edit`, {
-      csrfToken,
-      displayType: "free_text",
-      text: "Shirt size locked?",
-    });
+    const choiceLockSent = await app.submit(
+      firstUrl,
+      { displayType: "free_text", text: "Shirt size locked?" },
+      `${firstUrl}/edit`,
+    );
     expect((await followed(app, choiceLockSent)).html).toContain(
       "Question updated",
     );
@@ -301,11 +321,11 @@ describeWithEnv("blackbox > admin questions", { db: true }, () => {
       question: { display_type: "select", text: "Shirt size locked?" },
     });
 
-    const freeLockSent = await app.postRaw(`${freeUrl}/edit`, {
-      csrfToken,
-      displayType: "radio",
-      text: "Notes updated",
-    });
+    const freeLockSent = await app.submit(
+      freeUrl,
+      { displayType: "radio", text: "Notes updated" },
+      `${freeUrl}/edit`,
+    );
     expect((await followed(app, freeLockSent)).html).toContain(
       "Question updated",
     );

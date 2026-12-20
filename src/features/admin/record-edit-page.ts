@@ -49,7 +49,7 @@ export const recordEditPage = <Shape extends NamedShape>(
     ...recordPageIds(record),
     edit: (row, ctx, rejected) => {
       if (record.table && !record.write) {
-        reviewEdit(ctx.returnUrl, record.table, row);
+        reviewEdit(ctx.tabHref("edit"), record.table, row);
       }
       return config.edit(row, ctx, rejected);
     },

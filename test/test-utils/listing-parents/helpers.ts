@@ -1,6 +1,5 @@
 import { listingChildren } from "#db/listing-parents.ts";
 import { sql } from "#db/sql.ts";
-import { handleRequest } from "#routes";
 import { assertJson } from "#test-utils/assertions.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -12,8 +11,7 @@ import {
   patchModifier,
 } from "#test-utils/modifiers.ts";
 import { postChildren } from "#test-utils/parents.ts";
-import { mockMultipartRequest } from "#test-utils/request.ts";
-import { apiRequest, getTestSession } from "#test-utils/session.ts";
+import { adminMultipartPost, apiRequest } from "#test-utils/session.ts";
 
 type TestListing = Awaited<ReturnType<typeof createTestListing>>;
 type ListingOverrides = Parameters<typeof createTestListing>[0];
@@ -191,14 +189,11 @@ export const postListingEdit = async (
       : []);
   const formWithGroups =
     groupIds.length > 0 ? { ...form, groupIds: String(groupIds[0]) } : form;
-  const session = await getTestSession();
-  return handleRequest(
-    mockMultipartRequest(
-      `/admin/listing/${listingId}/edit`,
-      { ...formWithGroups, csrfToken: session.csrfToken },
-      session.cookie,
-    ),
+  const { response } = await adminMultipartPost(
+    `/admin/listing/${listingId}/edit`,
+    formWithGroups,
   );
+  return response;
 };
 
 /** Turn a listing into a renewal tier (months_per_unit > 0). `execute`

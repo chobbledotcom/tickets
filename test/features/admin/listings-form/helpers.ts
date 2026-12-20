@@ -12,6 +12,7 @@ import {
   type TestFormValues,
   testFormParams,
 } from "#test-utils/form-values.ts";
+import { listingRevision } from "#test-utils/session.ts";
 import type { Listing, ListingWithCount } from "#types";
 
 /** The smallest form the create page accepts, plus the given boxes. Every
@@ -50,7 +51,11 @@ export const saveListingEdit = async (
   id: number,
   extra: TestFormValues = {},
 ): Promise<WriteVerdict<ListingWithCount>> => {
-  const form = listingForm({ slug: "kept-slug", ...extra });
+  const form = listingForm({
+    reviewedItem: await listingRevision(id),
+    slug: "kept-slug",
+    ...extra,
+  });
   const stored = (await getStoredListingWithCount(id))!;
   return updateListingFromForm(stored, listingFormView("owner"), form);
 };

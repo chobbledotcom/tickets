@@ -12,7 +12,7 @@ import { setCachedSession } from "#shared/session-context.ts";
 import { needsSettingsVersion } from "#shared/settings/endpoints.ts";
 import { awaitTestRequest, testPageHtml } from "#test-utils/app-request.ts";
 import { sessionCookieOf } from "#test-utils/assertions/redirect.ts";
-import { extractCsrfToken } from "#test-utils/csrf.ts";
+import { extractCsrfToken, extractInputValue } from "#test-utils/csrf.ts";
 import type { TestListingOverrides } from "#test-utils/factories.ts";
 import type { TestFormValues } from "#test-utils/form-values.ts";
 import {
@@ -284,6 +284,31 @@ export const setupListingAndLogin = async (
   return { cookie, csrfToken, listing };
 };
 
+/** Read the revision from the same form that the operator opens. */
+const editRevision = async (path: string, cookie: string) => {
+  const page = await awaitTestRequest(path, { cookie });
+  return extractInputValue(await page.text(), "reviewedItem");
+};
+
+export const listingRevision = async (id: number) =>
+  editRevision(`/admin/listing/${id}/edit`, await testCookie());
+
+const reviewField = async (
+  path: string,
+  cookie: string,
+  data: TestFormValues,
+) => {
+  if ("reviewedItem" in data) return;
+  const page = path.replace(
+    /^(\/admin\/(?:attributes|logistics|questions)\/\d+)\/edit$/,
+    "$1",
+  );
+  return page !== path ||
+    /^\/admin\/(?:listing|groups|holidays|modifiers)\/\d+\/edit$/.test(path)
+    ? { reviewedItem: await editRevision(page, cookie) }
+    : undefined;
+};
+
 /** POST a urlencoded form to `path` from the session holding this cookie, with
  * the signed CSRF token every form carries. */
 export const postFormAs = async (
@@ -294,7 +319,7 @@ export const postFormAs = async (
   const csrfToken = await testCsrfToken(cookie);
   return awaitTestRequest(path, {
     cookie,
-    data: { ...data, csrfToken },
+    data: { ...(await reviewField(path, cookie, data)), ...data, csrfToken },
   });
 };
 
@@ -314,6 +339,7 @@ export const adminFormPost = async (
     data: {
       csrfToken,
       ...(version !== undefined ? { settingsVersion: version } : {}),
+      ...(await reviewField(path, cookie, data)),
       ...data,
     },
   });
@@ -328,23 +354,28 @@ export const postMultipartAs = async (
 ): Promise<Response> => {
   const csrfToken = await testCsrfToken(cookie);
   return handleRequest(
-    mockMultipartRequest(path, { ...data, csrfToken }, cookie, file),
+    mockMultipartRequest(
+      path,
+      { ...(await reviewField(path, cookie, data)), ...data, csrfToken },
+      cookie,
+      file,
+    ),
   );
 };
 
 export const adminMultipartPost = async (
   path: string,
   data: TestFormValues = {},
-  file?: {
-    name: string;
-    fieldName: string;
-    data: Uint8Array;
-    contentType: string;
-  },
+  file?: Parameters<typeof mockMultipartRequest>[3],
 ): Promise<{ response: Response; cookie: string; csrfToken: string }> => {
   const { cookie, csrfToken } = await getTestSession();
   const response = await handleRequest(
-    mockMultipartRequest(path, { csrfToken, ...data }, cookie, file),
+    mockMultipartRequest(
+      path,
+      { csrfToken, ...(await reviewField(path, cookie, data)), ...data },
+      cookie,
+      file,
+    ),
   );
   return { cookie, csrfToken, response };
 };

@@ -254,6 +254,7 @@ export type WritePlan<
   /** A guard for this call, run inside the transaction before the row
    * statement. Overrides the record's `checkTx` when present. */
   checkTx?: CheckTxHook<Input>;
+  /** Only HTML edits supply this field. A missing form revision is null. */
   reviewedItem?: string | null;
   prepare?: (input: Input, existing: FullRow | null) => AsyncResult<Prepared>;
   persist?: PersistStep<Prepared, State>;

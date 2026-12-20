@@ -116,6 +116,22 @@ describeWithEnv("blackbox > admin attributes", { db: true }, () => {
     expectOrder(listPage.html, ["Difficulty", "Format"]);
 
     // Edit: rename preserves sort order; empty scope keeps stored scope; empty name / scope refusal / missing 404s.
+    const conflict = refusedPage(
+      await app.submitPage(detail, `${firstUrl}/edit`, {
+        name: "Unreviewed",
+        reviewedItem: null,
+      }),
+      409,
+    );
+    expect(boxText(conflict.html, "name")).toBe("Unreviewed");
+    expect(conflict.html).toContain(
+      `href="${firstUrl}">Open the latest version</a>`,
+    );
+    expect((await app.submitPage(conflict, `${firstUrl}/edit`)).status).toBe(
+      409,
+    );
+    expect(boxText((await app.get(firstUrl)).html, "name")).toBe("Difficulty");
+
     const renamedSent = await app.submit(
       firstUrl,
       { name: "Level" },
@@ -128,9 +144,11 @@ describeWithEnv("blackbox > admin attributes", { db: true }, () => {
     expectOrder((await app.get(ADMIN_ATTRIBUTES)).html, ["Level", "Format"]);
 
     const stockAttr = await addAttribute(api, "Power", "Mains", "stock");
-    const emptyScopeEdit = await app.postRaw(
-      `${ADMIN_ATTRIBUTES}/${stockAttr.id}/edit`,
-      { csrfToken, name: "Volts", scope: "" },
+    const stockPage = `${ADMIN_ATTRIBUTES}/${stockAttr.id}`;
+    const emptyScopeEdit = await app.submit(
+      stockPage,
+      { name: "Volts", scope: "" },
+      `${stockPage}/edit`,
     );
     expect(redirectOf(emptyScopeEdit)).toContain(
       `${ADMIN_ATTRIBUTES}/${stockAttr.id}?`,

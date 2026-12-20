@@ -45,6 +45,21 @@ describeWithEnv("server listings > edit post basics", { db: true }, () => {
       await expectHtmlResponse(response, 422, "Listing name is required");
     });
 
+    it("refuses an edit without its revision before it changes the listing or its totals", async () => {
+      const { response, updated } = await saveFirstListing({
+        bookedQuantity: "12",
+        maxAttendees: "200",
+        reviewedItem: null,
+        ticketsCount: "4",
+      });
+      await expectHtmlResponse(response, 409, "Open the latest version");
+      expect(updated).toMatchObject({
+        attendeeCount: 0,
+        maxAttendees: 100,
+        ticketsCount: 0,
+      });
+    });
+
     it("updates listing when authenticated", async () => {
       const { response, updated } = await saveFirstListing({
         maxAttendees: "200",

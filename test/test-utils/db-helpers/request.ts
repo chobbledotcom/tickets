@@ -2,34 +2,9 @@
  *  the request redirects (a non-redirect response means the submission was
  *  rejected, so it throws with the caller's error context). Shared by every
  *  admin create/update/delete test helper below. */
-import { handleRequest } from "#routes";
 import type { TestFormValues } from "#test-utils/form-values.ts";
-import { mockFormRequest, mockMultipartRequest } from "#test-utils/request.ts";
-import { getTestSession } from "#test-utils/session.ts";
+import { adminFormPost, adminMultipartPost } from "#test-utils/session.ts";
 
-async function doAuthenticatedRequest<T>(
-  path: string,
-  formData: TestFormValues,
-  buildRequest: (path: string, data: TestFormValues, cookie: string) => Request,
-  onSuccess: () => Promise<T>,
-  errorContext: string,
-): Promise<T> {
-  const session = await getTestSession();
-  const response = await handleRequest(
-    buildRequest(
-      path,
-      { ...formData, csrfToken: session.csrfToken },
-      session.cookie,
-    ),
-  );
-  if (response.status !== 303) {
-    throw new Error(`Failed to ${errorContext}: ${response.status}`);
-  }
-  return onSuccess();
-}
-
-/** The two helpers below, spelled out once: sign in, post the caller's form
- * data, and return whatever the caller's success read produced. */
 type AuthenticatedFormRequest = <T>(
   path: string,
   formData: TestFormValues,
@@ -37,30 +12,21 @@ type AuthenticatedFormRequest = <T>(
   errorContext: string,
 ) => Promise<T>;
 
-/** The shared post-and-read shape behind both senders below: sign in, post
- * the form the given builder packs, and read the DB state it left. */
 const doAuthenticatedRequestWith =
-  (
-    buildRequest: (
-      path: string,
-      data: TestFormValues,
-      cookie: string,
-    ) => Request,
-  ): AuthenticatedFormRequest =>
-  (path, formData, onSuccess, errorContext) =>
-    doAuthenticatedRequest(
-      path,
-      formData,
-      buildRequest,
-      onSuccess,
-      errorContext,
-    );
+  (post: typeof adminFormPost): AuthenticatedFormRequest =>
+  async (path, formData, onSuccess, errorContext) => {
+    const { response } = await post(path, formData);
+    if (response.status !== 303) {
+      throw new Error(`Failed to ${errorContext}: ${response.status}`);
+    }
+    return onSuccess();
+  };
 
 export const doAuthenticatedFormRequest: AuthenticatedFormRequest =
-  doAuthenticatedRequestWith(mockFormRequest);
+  doAuthenticatedRequestWith(adminFormPost);
 
 export const doAuthenticatedMultipartFormRequest: AuthenticatedFormRequest =
-  doAuthenticatedRequestWith(mockMultipartRequest);
+  doAuthenticatedRequestWith(adminMultipartPost);
 
 /** Build checkbox form fields ("1") for each truthy boolean flag. */
 export const checkboxFlags = (

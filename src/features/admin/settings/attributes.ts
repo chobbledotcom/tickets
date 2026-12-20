@@ -22,7 +22,8 @@ import {
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { entityPageById, orNotFound } from "#routes/entity.ts";
 import { htmlResponse } from "#routes/response.ts";
-import { getFlash } from "#shared/flash-context.ts";
+import { adminPath } from "#shared/admin-surface.ts";
+import { getFlash, setConflictPage } from "#shared/flash-context.ts";
 import { flatField, flatText } from "#shared/flat-text.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";
 import { idRows, orderedListRoutes } from "#shared/ordered-list-routes.ts";
@@ -31,6 +32,7 @@ import { ATTRIBUTE_FIELDS } from "#shared/records/attribute-fields.ts";
 import { attributeRecord } from "#shared/records/attributes.ts";
 import { formFieldsInput } from "#shared/rest/field-reads.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
+import { reviewEdit } from "#shared/rest/review-edit.ts";
 import {
   defineRecordPages,
   formFields,
@@ -57,15 +59,16 @@ const pages = recordPages(attributeRecord, {
   identifier: flatField("name"),
   renderDelete: adminAttributeDeletePage,
   renderEditError: (id, session, form, error, status = 422) =>
-    orNotFound(getAttributeWithOptions(id), async (attribute) =>
-      htmlResponse(
+    orNotFound(getAttributeWithOptions(id), async (attribute) => {
+      if (status === 409) setConflictPage(adminPath("attribute", { id }));
+      return htmlResponse(
         await renderAttributePage(attribute, session, {
           error,
           values: form.toRenderValues(),
         }),
         status,
-      ),
-    ),
+      );
+    }),
   renderList: (rows, session) =>
     adminAttributesPage(rows, session, getFlash().error),
   renderNew: defineRecordPages(attributeRecord, {
@@ -100,6 +103,11 @@ const renderAttributePage = async (
   submitted: SubmittedValueProps = {},
 ): Promise<string> => {
   const { counts, groupsFor } = await loadAttributeUse(attribute);
+  reviewEdit(
+    `/admin/attributes/${attribute.id}/edit`,
+    tables.attributes,
+    attribute,
+  );
   return adminAttributePage(
     attribute,
     session,

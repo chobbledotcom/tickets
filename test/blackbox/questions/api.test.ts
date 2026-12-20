@@ -32,7 +32,6 @@ import { openShop } from "#test/blackbox/seed.ts";
 import {
   activityLog,
   followed,
-  formToken,
   openSessionApi,
 } from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -375,12 +374,17 @@ describeWithEnv("blackbox > questions api", { db: true }, () => {
     );
 
     // HTML-to-API parity: HTML edit omitting answerLevel & assignAll preserves stored assign_all, display_type, and answer_level.
-    const csrfToken = await formToken(app);
-    const silentEdit = await app.postRaw(`${ADMIN_QUESTIONS}/${solo.id}/edit`, {
-      csrfToken,
-      displayType: "select",
-      text: "Menu choice, changed?",
-    });
+    const questionPage = `${ADMIN_QUESTIONS}/${solo.id}`;
+    const silentEdit = await app.submit(
+      questionPage,
+      {
+        answerLevel: null,
+        assignAll: null,
+        displayType: "select",
+        text: "Menu choice, changed?",
+      },
+      `${questionPage}/edit`,
+    );
     expect((await followed(app, silentEdit)).html).toContain(
       "Question updated",
     );

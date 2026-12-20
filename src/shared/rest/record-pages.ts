@@ -449,8 +449,9 @@ export const recordPages = <
 
   const editPlan = async (form: FormParams) => {
     const plan = await config.editPlan?.(form);
-    const reviewedItem = form.get("reviewedItem");
-    return reviewedItem === null ? plan : { ...plan, reviewedItem };
+    return record.write
+      ? plan
+      : { ...plan, reviewedItem: form.get("reviewedItem") };
   };
 
   const editAuth = auth.edit;
