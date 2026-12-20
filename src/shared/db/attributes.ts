@@ -18,12 +18,7 @@ import {
   removalWithChildren,
   targetRowsRemoval,
 } from "#db/child-rows.ts";
-import {
-  executeBatch,
-  queryAll,
-  queryIdColumn,
-  type TxScope,
-} from "#db/client.ts";
+import { executeBatch, queryIdColumn, type TxScope } from "#db/client.ts";
 import { projectPageRows } from "#db/fill-together.ts";
 import { linkTableSide } from "#db/link-table.ts";
 import { listWithChildOrders } from "#db/ordered-collection.ts";
@@ -113,10 +108,6 @@ type JoinedAttributeRow = {
   option_text: string | null;
 };
 
-type SelectedAttributeRow = JoinedAttributeRow & {
-  listing_id: number;
-};
-
 const rowOption = (row: JoinedAttributeRow): AttributeOption | null =>
   row.option_id === null
     ? null
@@ -153,7 +144,7 @@ const groupAttributeRows = (
     }),
   );
 
-const attributeJoinedSql = (id?: number): SqlStatement =>
+const attributeJoinedSql = (id?: number) =>
   from(tables.attributes, {
     option: via(tables.attribute_options, "attribute").optional(),
   })
@@ -168,8 +159,7 @@ const attributeJoinedSql = (id?: number): SqlStatement =>
 
 export const getAllAttributesWithOptions = async (): Promise<
   AttributeWithOptions[]
-> =>
-  groupAttributeRows(await queryAll<JoinedAttributeRow>(attributeJoinedSql()));
+> => groupAttributeRows(await readRows(attributeJoinedSql()));
 
 const attributeFromRows = (
   rows: JoinedAttributeRow[],
@@ -289,7 +279,7 @@ const selectedOptionRows = (kind: AttributeTargetKind, entityIds: number[]) =>
     }));
 
 const attributesByTarget = (
-  rows: SelectedAttributeRow[],
+  rows: (JoinedAttributeRow & { listing_id: number })[],
 ): ListingAttributesById =>
   mapMapValues(
     Map.groupBy(rows, (row) => row.listing_id),
