@@ -22,7 +22,7 @@ export const REVIEW_FIELDS = [
     kind: "sealedText",
     label: "reviews.field.text",
     markdown: true,
-    max: MAX_TEXTAREA_LENGTH,
+    maxLength: MAX_TEXTAREA_LENGTH,
   },
   {
     hint: "reviews.field.url_hint",
