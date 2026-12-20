@@ -9,6 +9,7 @@ import { requireValue } from "#shared/required-value.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import {
   compileRoutePathPattern,
+  ROUTE_PARAM_PATTERN,
   type RouteParamNames,
 } from "#shared/route-pattern.ts";
 
@@ -75,8 +76,8 @@ const parseRoutePattern = (
 };
 
 const routeSpecificity = (path: string): [number, number] => {
-  const paramCount = (path.match(/:\w+/g) ?? []).length;
-  const literalLength = path.replace(/:\w+/g, "").length;
+  const paramCount = (path.match(ROUTE_PARAM_PATTERN) ?? []).length;
+  const literalLength = path.replaceAll(ROUTE_PARAM_PATTERN, "").length;
   return [paramCount, -literalLength];
 };
 

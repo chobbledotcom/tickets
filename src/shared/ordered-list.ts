@@ -13,7 +13,7 @@
 import type { RouteParamsFor } from "#routes/router.ts";
 import type { MovePlace } from "#shared/reorder.ts";
 import { firstOf } from "#shared/required-value.ts";
-import { fillRoutePattern } from "#shared/route-pattern.ts";
+import { fillRoutePattern, routeParamNames } from "#shared/route-pattern.ts";
 import type { ReorderColumnOptions } from "#shared/tables/column.ts";
 
 /** The route params of one row of a list. */
@@ -93,12 +93,6 @@ const writesOf = <Name extends string, RowPath extends string>(
     [`${name}MoveBefore`]: `${rowPath}/move-before`,
   }) as MoveWrites<Name, RowPath>;
 
-const paramNamesOf = (rowPath: string): [string, ...string[]] =>
-  firstOf(
-    [...rowPath.matchAll(/:(\w+)/g)].map((match) => match[0].slice(1)),
-    "Ordered list rowPath requires a route param",
-  );
-
 /** The key and params of a row that goes by its own id. The row's id fills
  *  the last param, and the parent fills the first when there are two. */
 const byOwnId = <RowPath extends string, Row, Key>([first, ...rest]: readonly [
@@ -126,7 +120,10 @@ export const orderedListSpec = <
   declaration: Declaration<Name, RowPath, Row, Key>,
 ): OrderedListSpec<Name, RowPath, Row, Key> => {
   const { listPath, moved, name, rowPath } = declaration;
-  const paramNames = paramNamesOf(rowPath);
+  const paramNames = firstOf(
+    routeParamNames(rowPath),
+    "Ordered list rowPath requires a route param",
+  );
   const [first, ...rest] = paramNames;
   const fallback = byOwnId<RowPath, Row, Key>(paramNames);
   const keyOf = declaration.keyOf ?? fallback.keyOf;
