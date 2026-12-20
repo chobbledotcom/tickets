@@ -3,9 +3,9 @@ import { hmacHash } from "#crypto/hashing.ts";
 import { logActivity } from "#db/activity-log.ts";
 import { choicePart } from "#db/choice-part.ts";
 import {
-  combinePageParts,
   knownPart,
   type PagePart,
+  projectPart,
   readPage,
 } from "#db/fill-together.ts";
 import { groupChoicesPart } from "#db/groups.ts";
@@ -134,10 +134,7 @@ const scopeLinksFor = ({
           options: groupChoicesPart(),
           selected: modifierGroups.idsPart(id),
         });
-  return combinePageParts({ choices }, ({ choices }) => ({
-    kind: scope,
-    ...choices,
-  }));
+  return projectPart(choices, (links) => ({ kind: scope, ...links }));
 };
 
 const loadModifierLedgerForSession = (

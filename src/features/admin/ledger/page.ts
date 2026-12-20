@@ -10,11 +10,7 @@ import {
   visibleTransfersPart,
 } from "#accounting/queries.ts";
 import type { LedgerRange } from "#accounting/range.ts";
-import {
-  combinePageParts,
-  type PagePart,
-  readPage,
-} from "#db/fill-together.ts";
+import { type PagePart, projectPart, readPage } from "#db/fill-together.ts";
 import { groupListings } from "#db/groups/table.ts";
 import {
   listingOptionsPart,
@@ -22,6 +18,7 @@ import {
 } from "#db/listings/catalog.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
+import { withGroupMembers } from "#routes/admin/group-filter.ts";
 import { loadLedgerNames } from "#routes/admin/ledger/names.ts";
 import { pickerDatesFromBounds } from "#routes/admin/ledger/picker-dates.ts";
 import { pageGuardFor } from "#routes/auth.ts";
@@ -33,7 +30,6 @@ import { addDays } from "#shared/dates.ts";
 import {
   groupScopeOptions,
   type LedgerScope,
-  ledgerFilterId,
   resolveLedgerScope,
   transferScopeForLedgerScope,
 } from "#shared/ledger-scope.ts";
@@ -88,13 +84,6 @@ const filterRange = (
   };
 };
 
-const scopeOptions = (params: URLSearchParams) => {
-  const groupId = ledgerFilterId(params, "group");
-  return groupListings.withLinks(groupId === null ? [] : [groupId], (links) =>
-    readListingAndGroupChoices(listingOptionsPart(), links),
-  );
-};
-
 const moneyRow = (key: string, amount: number, signed = false): DetailRow => ({
   key: t(key),
   value: formatSignedCurrency(amount, signed),
@@ -121,7 +110,7 @@ const statsWith = <Totals>(
   heading: string | null,
   rows: (totals: Totals) => DetailRow[],
 ) =>
-  combinePageParts({ totals: part }, ({ totals }) => ({
+  projectPart(part, (totals) => ({
     heading,
     rows: rows(totals),
   }));
@@ -187,7 +176,9 @@ export const handleLedgerGet: TypedRouteHandler<"GET /admin/ledger"> = (
       const today = todayDateInTz(tz);
       const range = filterRange(from, to, tz);
 
-      const { listings, groups } = await scopeOptions(params);
+      const { listings, groups } = await withGroupMembers(params, (links) =>
+        readListingAndGroupChoices(listingOptionsPart(), links),
+      );
       const listingOptions = sortByName(listings);
       const groupOptions = groupScopeOptions(groups);
       const scope = resolveLedgerScope(params, listingOptions, groupOptions);

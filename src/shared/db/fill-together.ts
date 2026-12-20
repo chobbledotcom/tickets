@@ -83,6 +83,15 @@ type PageValues<Parts extends Record<string, PagePart<unknown>>> = {
 const pageValue = async ([name, part]: [string, PagePart<unknown>]) =>
   [name, await part.rows()] as const;
 
+/** Change the result of one part without a new batch or a record wrapper. */
+export const projectPart = <Input, Value>(
+  part: PagePart<Input>,
+  project: (input: Input) => Value | Promise<Value>,
+): PagePart<Value> => ({
+  ...part,
+  rows: async () => project(await part.rows()),
+});
+
 /** A group contributes its reads to the outer batch. Only the outer page
  * starts a database call. */
 export const combinePageParts = <
