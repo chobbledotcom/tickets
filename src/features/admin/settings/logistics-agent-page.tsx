@@ -5,7 +5,7 @@
  */
 
 import { choicePart } from "#db/choice-part.ts";
-import { combinePageParts, readPart } from "#db/fill-together.ts";
+import { projectPart, readPart } from "#db/fill-together.ts";
 import { agentUsers } from "#db/user-agents.ts";
 import {
   decryptAdminLevel,
@@ -23,11 +23,9 @@ import {
 import { isDeliveryRole, type LogisticsAgent } from "#types";
 
 /** Users that can drive a logistics agent, decrypted as assignable options. */
-const driverOptions = async ({
-  users,
-}: {
-  users: UserDisplayFields[];
-}): Promise<AgentUserOption[]> => {
+const driverOptions = async (
+  users: UserDisplayFields[],
+): Promise<AgentUserOption[]> => {
   const options = await Promise.all(
     users.map(async (user) => ({
       adminLevel: await decryptAdminLevel(user),
@@ -39,7 +37,7 @@ const driverOptions = async ({
 };
 
 const driverOptionsPart = () =>
-  combinePageParts({ users: userDisplayFieldsPart() }, driverOptions);
+  projectPart(userDisplayFieldsPart(), driverOptions);
 
 export const loadAgentUserOptions = () => readPart(driverOptionsPart());
 

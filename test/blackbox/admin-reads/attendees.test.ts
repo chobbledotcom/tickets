@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { addBooking } from "#test/blackbox/seed.ts";
+import { addBooking, addGroup } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminReadShop } from "./shop.ts";
 
@@ -41,11 +41,36 @@ describeWithEnv("attendee browser reads", { db: true, triggers: true }, () => {
       "Evening Buyer",
       "Night ticket",
     );
+    await check(
+      "/admin/attendees?group=9999",
+      4,
+      "Amy Visitor",
+      "Evening Buyer",
+    );
     const groupPage = await check(
       `/admin/attendees?group=${group}`,
-      5,
+      4,
       "Amy Visitor",
     );
     expect(groupPage).not.toContain("Evening Buyer");
+    const csv = await check(
+      `/admin/attendees/csv?group=${group}`,
+      4,
+      "Amy Visitor",
+      "Day ticket",
+    );
+    expect(csv).not.toContain("Evening Buyer");
+    await check(
+      `/admin/attendees?group=${group}&listing=${night.id}`,
+      2,
+      "No customers yet",
+    );
+    const empty = await addGroup(api, "No members");
+    const customers = await check(
+      `/admin/attendees?group=${empty}`,
+      2,
+      "No customers yet",
+    );
+    expect(customers).not.toContain("Amy Visitor");
   });
 });

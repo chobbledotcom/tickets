@@ -22,6 +22,7 @@ import {
   generateCalendarCsv,
   toCalendarAttendees,
 } from "#routes/admin/calendar-csv.ts";
+import { withGroupMembers } from "#routes/admin/group-filter.ts";
 import { withPageData } from "#routes/admin/page-route.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import { htmlResponse } from "#routes/response.ts";
@@ -96,24 +97,23 @@ type BrowserList = {
   listingIds: number[] | null;
 };
 
-/** The start the attendees page and its CSV export share. A chosen group
- * resolves to its member listings through the one shared membership read. */
+/** The start that the Customers page and its CSV export share. */
 const withBrowserList = (
   pattern: string,
   request: Request,
   handler: (session: AuthSession, list: BrowserList) => Promise<Response>,
 ): Promise<Response> =>
   withPageData(pattern, async (_session, request) => {
-    // Only the HTML table sorts each buyer's bookings by date.
-    const { listings, groups } = await readListingAndGroupChoices(
-      attendeeBrowserListingsPart(),
-      pattern === "/admin/attendees" ? [holidayRowsRead] : [],
+    const params = new URL(request.url).searchParams;
+    const { listings, groups } = await withGroupMembers(params, (links) =>
+      readListingAndGroupChoices(
+        attendeeBrowserListingsPart(),
+        // Only the HTML table sorts each buyer's bookings by date.
+        pattern === "/admin/attendees" ? [holidayRowsRead, ...links] : links,
+      ),
     );
     const setup = browserListSetup(listings, groupScopeOptions(groups));
-    const state = readAttendeeListState(
-      setup,
-      new URL(request.url).searchParams,
-    );
+    const state = readAttendeeListState(setup, params);
     const memberIds =
       state.groupId === null ? null : await groupMemberIds(state.groupId);
     return {

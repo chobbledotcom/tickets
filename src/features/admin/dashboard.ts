@@ -32,6 +32,7 @@ import {
   csvResponse,
   listingsAndPrivateKey,
 } from "#routes/admin/actions.ts";
+import { withGroupMembers } from "#routes/admin/group-filter.ts";
 import { generateListingsCsv } from "#routes/admin/listings-csv.ts";
 import { returnPathFromQuery } from "#routes/admin/login-return.ts";
 import {
@@ -167,12 +168,16 @@ const handleAdminGet = (request: Request): Promise<Response> =>
 const listingIndex = async (request: Request, forPage: boolean) => {
   const all = await getAllListings();
   const ids = all.map((listing) => listing.id);
-  const { attributes, holidays, names, unbookableIds } = await readPage({
+  const parts = {
     attributes: listingAttributes(ids),
     holidays: activeHolidaysPart(),
     names: groupNamesPart(),
     unbookableIds: nonStandaloneChildIdsPart(forPage ? ids : []),
-  });
+  };
+  const { attributes, holidays, names, unbookableIds } = await withGroupMembers(
+    new URL(request.url).searchParams,
+    (links) => readPage(parts, links),
+  );
   const groups = groupScopeOptions(names);
   const groupId = groupIdFromRequest(request, groups);
   const listings = sortListings(all, holidays);
