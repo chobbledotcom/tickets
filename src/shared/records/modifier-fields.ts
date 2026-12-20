@@ -69,6 +69,7 @@ export const MODIFIER_FIELDS = [
     choices: picklistOptions(
       ModifierTriggerSchema,
       keyedLabel("modifiers.trigger"),
+      (value) => (value === "answer" ? "questions" : undefined),
     ),
     default: "automatic",
     hint: "modifiers.form.trigger_hint",
