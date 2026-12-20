@@ -24,7 +24,7 @@ import {
   decryptAttendees,
   hasListingRecipientEmail,
 } from "#db/attendees/pii.ts";
-import { categoryListingLinks, getAdminCategories } from "#db/categories.ts";
+import { categoryListingLinks } from "#db/categories.ts";
 import { readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { groups } from "#db/groups.ts";
@@ -43,6 +43,7 @@ import { rosterCustomerParts } from "#db/listings/attendees.ts";
 import { storedListingPart } from "#db/listings/records.ts";
 import { listingNotesPart } from "#db/notes/queries.ts";
 import type { SystemNote } from "#db/notes/types.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { deleteAllStaleReservations } from "#db/processed-payments.ts";
 import { listingChoiceAnswersPart } from "#db/questions/attendee-answers/reads.ts";
 import { listingQuestionsPart } from "#db/questions/queries.ts";
@@ -98,37 +99,27 @@ export const getListingAndGroups = async (
   selectedCategoryIds: number[];
   selectedGroupIds: number[];
 } | null> => {
-  const details = listingGroups.withLinks([listingId], (links) =>
-    readPage(
-      {
-        stored: storedListingPart(listingId),
-        totals: listingAggregatePart(listingId),
-      },
-      links,
-    ),
-  );
-  const [
-    { stored, totals },
-    allGroups,
-    selectedGroupIds,
-    allCategories,
-    selectedCategoryIds,
-  ] = await Promise.all([
-    details,
-    groups.getAll(),
-    listingGroups.getIds(listingId),
-    getAdminCategories(),
-    categoryListingLinks.categoryIdsForItem(listingId),
-  ]);
+  const [{ categories, selectedGroupIds, stored, totals }, allGroups] =
+    await Promise.all([
+      runWithPrimaryReads(() =>
+        readPage({
+          categories: categoryListingLinks.choicesPart(listingId),
+          selectedGroupIds: listingGroups.idsPart(listingId),
+          stored: storedListingPart(listingId),
+          totals: listingAggregatePart(listingId),
+        }),
+      ),
+      groups.getAll(),
+    ]);
   // Do not pre-fill the stale date that a daily listing can still store.
   const listing = stored === null ? null : resolveListingDate(stored);
   return listing
     ? {
         aggregateRecalculation: compareListingAggregates(listing, totals),
-        categories: allCategories,
+        categories: categories.options,
         groups: allGroups,
         listing,
-        selectedCategoryIds,
+        selectedCategoryIds: categories.selected,
         selectedGroupIds,
       }
     : null;

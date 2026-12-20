@@ -8,7 +8,6 @@ import { inOwnTx, ledgerTx } from "#accounting/ledger-tx.ts";
 import { accountBalanceSubquery } from "#accounting/projection-sql.ts";
 import {
   executeBatch,
-  queryIdColumn,
   queryOne,
   requireOne,
   type TxScope,
@@ -18,7 +17,7 @@ import {
   type AggregateValues,
   aggregateRepairs,
 } from "#db/common-schema.ts";
-import { projectPageRows } from "#db/fill-together.ts";
+import { pageIds, projectPageRows } from "#db/fill-together.ts";
 import { linkTableSide } from "#db/link-table.ts";
 import { queryAllOn } from "#db/on-tx.ts";
 import { pickedColumns } from "#db/picked-columns.ts";
@@ -254,10 +253,29 @@ export const getModifierGroupListingIdsByModifierId =
        WHERE modifierGroup.modifier_id IN (${modifierIds})`,
   );
 
-/** Answer ids an "answer"-triggered modifier is linked to (for the admin
- * editor) — i.e. the answers whose modifier_id points at this modifier. */
-export const getModifierAnswerIds = (modifierId: number): Promise<number[]> =>
-  queryIdColumn(from(tables.answers).where({ modifierId }).pick("id"));
+/** Keep the question order, then the answer order within each question. */
+export const modifierAnswerOptionsPart = () =>
+  projectPageRows(
+    from(tables.answers, { question: {} })
+      .orderBy((answer) => [
+        answer.question.sortOrder,
+        answer.question.id,
+        answer.sortOrder,
+      ])
+      .select((answer) => ({
+        id: answer.id,
+        question: answer.question.text,
+        text: answer.text,
+      })),
+    (rows) =>
+      rows.map(({ id, question, text }) => ({
+        id,
+        name: `${question} — ${text}`,
+      })),
+  );
+
+export const modifierAnswerIdsPart = (modifierId: number) =>
+  pageIds(from(tables.answers).where({ modifierId }).pick("id"));
 
 /** Point the given answers at an "answer"-triggered modifier and clear any
  * answers previously pointing at it. Saving the editor is then idempotent,

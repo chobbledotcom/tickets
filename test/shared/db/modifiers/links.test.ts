@@ -1,11 +1,10 @@
-import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { withTransaction } from "#db/client.ts";
 import { setListingGroups } from "#db/groups.ts";
 import {
-  getModifierAnswerIds,
   getModifierGroupListingIdsByModifierId,
+  modifierAnswerIdsPart,
   modifierGroups,
   modifierIdsByAnswerId,
   modifierListings,
@@ -17,6 +16,7 @@ import {
 } from "#test/shared/db/questions/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 describeWithEnv("db modifier links", { db: true }, () => {
   describe("setModifierListings / getModifierListingIds", () => {
@@ -93,7 +93,9 @@ describeWithEnv("db modifier links", { db: true }, () => {
     });
   });
 
-  describe("setModifierAnswers / getModifierAnswerIds", () => {
+  describe("modifier answer links", () => {
+    const linkedAnswers = (id: number) =>
+      readTestPart(modifierAnswerIdsPart(id));
     /** A question with three answer options, returning their ids ascending
      * (answers autoincrement, so insertion order is id order). */
     const threeAnswers = async (): Promise<number[]> => {
@@ -107,37 +109,37 @@ describeWithEnv("db modifier links", { db: true }, () => {
 
     it("returns [] when no answers point at the modifier", async () => {
       await threeAnswers();
-      expect(await getModifierAnswerIds(1)).toEqual([]);
+      expect(await linkedAnswers(1)).toEqual([]);
     });
 
     it("points the given answers at the modifier", async () => {
       const [a, b, c] = await threeAnswers();
       await setModifierAnswers(1, [a!, c!]);
-      expect(await getModifierAnswerIds(1)).toEqual([a, c]);
+      expect(await linkedAnswers(1)).toEqual([a, c]);
       // The unselected answer is untouched.
-      assert(!(await getModifierAnswerIds(2)).includes(b!));
+      expect(await linkedAnswers(2)).not.toContain(b);
     });
 
     it("clears answers previously pointing at the modifier", async () => {
       const [a, b] = await threeAnswers();
       await setModifierAnswers(1, [a!]);
       await setModifierAnswers(1, [b!]);
-      expect(await getModifierAnswerIds(1)).toEqual([b]);
+      expect(await linkedAnswers(1)).toEqual([b]);
     });
 
     it("an empty selection clears every answer link", async () => {
       const [a, b] = await threeAnswers();
       await setModifierAnswers(1, [a!, b!]);
       await setModifierAnswers(1, []);
-      expect(await getModifierAnswerIds(1)).toEqual([]);
+      expect(await linkedAnswers(1)).toEqual([]);
     });
 
     it("does not steal answers pointing at another modifier", async () => {
       const [a, b] = await threeAnswers();
       await setModifierAnswers(1, [a!]);
       await setModifierAnswers(2, [b!]);
-      expect(await getModifierAnswerIds(1)).toEqual([a]);
-      expect(await getModifierAnswerIds(2)).toEqual([b]);
+      expect(await linkedAnswers(1)).toEqual([a]);
+      expect(await linkedAnswers(2)).toEqual([b]);
     });
 
     it("modifierIdsByAnswerId maps linked answers only, omitting unlinked ones", async () => {

@@ -67,6 +67,12 @@ export type WriteInfo = {
 /** Why cached data was cleared. Only a committed write needs primary refills. */
 export type CacheInvalidation = "manual" | "write";
 
+/** A batch that fills a cache must respect its post-write window. */
+export interface CacheReadPolicy {
+  invalidate: (cause?: CacheInvalidation) => void;
+  needsPrimary: () => boolean;
+}
+
 type Invalidator = (cause: CacheInvalidation) => void;
 type Registration = {
   invalidate: Invalidator;

@@ -204,6 +204,9 @@ export const updateListing = async (
 /** Check whether a slug is already used, optionally excluding one listing. */
 export const isSlugTaken = slugTakenIn("listings");
 
+/** Narrow reads must see the same writes as the full listing cache. */
+export const listingReadsNeedPrimary = () => listingsCache.needsPrimary();
+
 /** Clear the listing entity cache. */
 export const invalidateListingsCache = (): void => listingsCache.invalidate();
 

@@ -12,7 +12,10 @@
 import { createPrimaryCacheRefill } from "#db/primary-reads.ts";
 import { publicPageCache } from "#db/public-page-reads.ts";
 import { type CollectionCache, requiredMapValue, unique } from "#fp";
-import type { CacheInvalidation } from "#shared/cache-registry.ts";
+import type {
+  CacheInvalidation,
+  CacheReadPolicy,
+} from "#shared/cache-registry.ts";
 import { currentRequestStore } from "#shared/request-context.ts";
 
 /** The per-request store: maps each cache's unique key to its cached data. */
@@ -21,15 +24,13 @@ type CacheMap = Map<symbol, unknown>;
 const cacheMap = (): CacheMap | undefined =>
   publicPageCache() ?? currentRequestStore()?.cache;
 
-interface RequestCollectionCache<T> extends CollectionCache<T> {
-  invalidate: (cause?: CacheInvalidation) => void;
-  /** A batch that fills this cache must respect its post-write window. */
-  needsPrimary: () => boolean;
-  /** Hand this request's cache an answer already read by a batched query, so
-   * `getAll` serves it instead of querying. Outside a request there is nowhere
-   * to keep it, so the next `getAll` reads for itself. */
-  prime: (items: T[]) => void;
-}
+type RequestCollectionCache<T> = CollectionCache<T> &
+  CacheReadPolicy & {
+    /** Hand this request's cache an answer already read by a batched query, so
+     * `getAll` serves it instead of querying. Outside a request there is nowhere
+     * to keep it, so the next `getAll` reads for itself. */
+    prime: (items: T[]) => void;
+  };
 
 /** The slot one cache keeps its data in for the current request, plus the
  * refill and invalidate every cache shares. Outside a request (or in a leaked
@@ -123,7 +124,7 @@ export const requestCache = <T>(
 export type BatchLookup<T> = (ids: number[]) => Promise<Map<number, T>>;
 
 /** A per-request memo for lookups that arrive in batches. */
-interface RequestBatchCache<T> {
+interface RequestBatchCache<T> extends CacheReadPolicy {
   /** Read a second result in the same trip as a known set of entries. */
   fillWith: <Result>(
     ids: readonly number[],
@@ -134,7 +135,6 @@ interface RequestBatchCache<T> {
   /** The value for every id asked for. Only the ids this request has not
    * looked up yet reach `fetchMany`. */
   getMany: (ids: readonly number[]) => Promise<Map<number, T>>;
-  invalidate: (cause?: CacheInvalidation) => void;
 }
 
 /**
@@ -221,5 +221,6 @@ export const requestBatchCache = <T>(
     },
 
     invalidate: slot.invalidate,
+    needsPrimary: slot.primaryRefill.needsPrimary,
   };
 };

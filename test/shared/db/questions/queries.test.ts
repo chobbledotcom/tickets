@@ -1,8 +1,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
-  getListingQuestionIds,
   getQuestionsForListing,
+  listingQuestionIdsPart,
   listingQuestions,
   questionListings,
 } from "#db/questions/queries.ts";
@@ -16,6 +16,7 @@ import {
 } from "#test/shared/db/questions/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 /** Two answered questions ("Q1", "Q2") and a fresh listing — the shared
  *  arrange behind the assign/replace mapping tests. */
@@ -68,7 +69,9 @@ describeWithEnv("custom questions", { db: true }, () => {
 
       await listingQuestions.setIds(listing.id, [q.id, q.id]);
 
-      expect(await getListingQuestionIds(listing.id)).toEqual([q.id]);
+      expect(await readTestPart(listingQuestionIdsPart(listing.id))).toEqual([
+        q.id,
+      ]);
     });
 
     it("includes assign-all questions for every listing", async () => {
@@ -83,7 +86,9 @@ describeWithEnv("custom questions", { db: true }, () => {
       expect(questions.map((question) => question.text)).toEqual([
         "Universal Q",
       ]);
-      expect(await getListingQuestionIds(listing.id)).toEqual([q.id]);
+      expect(await readTestPart(listingQuestionIdsPart(listing.id))).toEqual([
+        q.id,
+      ]);
     });
 
     it("returns empty array for listing with no questions", async () => {
@@ -100,7 +105,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       expect(questions[0]!.text).toBe("Has answers");
     });
   });
-  describe("getListingQuestionIds", () => {
+  describe("listing question selections", () => {
     it("returns assigned question IDs", async () => {
       const q1 = await createQuestion("Q1");
       const q2 = await createQuestion("Q2");
@@ -109,13 +114,15 @@ describeWithEnv("custom questions", { db: true }, () => {
       await listingQuestions.setIds(listing.id, [q2.id, q1.id]);
 
       // Returned in the global question order, not the assignment order.
-      const ids = await getListingQuestionIds(listing.id);
+      const ids = await readTestPart(listingQuestionIdsPart(listing.id));
       expect(ids).toEqual([q1.id, q2.id]);
     });
 
     it("returns empty array for listing with no questions", async () => {
       const listing = await createTestListing();
-      expect(await getListingQuestionIds(listing.id)).toEqual([]);
+      expect(await readTestPart(listingQuestionIdsPart(listing.id))).toEqual(
+        [],
+      );
     });
   });
   describe("questionListings.getIds", () => {
@@ -179,7 +186,7 @@ describeWithEnv("custom questions", { db: true }, () => {
 
       await questionListings.setIds(added.id, [listing.id]);
 
-      const ids = await getListingQuestionIds(listing.id);
+      const ids = await readTestPart(listingQuestionIdsPart(listing.id));
       expect(ids).toEqual([existing.id, added.id]);
     });
 
