@@ -121,8 +121,8 @@ src/features/auth-body.ts::parseCsrfBody.err~0lmzdfk   → "mutated" audited:0sz
 src/features/auth-body.ts::parseCsrfBody~091hnp4  ?? → || audited:0szx1ok # err is a Response object or null, and objects are always truthy
 src/features/auth-body.ts::parseCsrfBody.err~0z5gl2h →"mutated"  audited:0szx1ok   # the fallback is only reached when the field is absent, and every value that is not a signed token fails verification the same way
 src/features/auth-body.ts::parseCsrfBody~1gwik7o  ?? → || audited:0szx1ok # err is a Response object or null, and objects are always truthy
-src/features/admin/users.ts::toDisplayUser.inviteExpired~1fwmcbe  false → true audited:0pbb6y8 # the flag has one reader, userStatus, which answers "Active" from the activated flag before it looks at this one, so the value it takes for an activated user is never read
-src/features/admin/users.ts::userRecord.activityName~0yj4u4w  User → "" audited:0pbb6y8 # activityName is read only by recordPages' createPost, editPost and deletePost and the record's create, update and remove commands they call; users.ts overrides createPost and deletePost, never binds editPost, and its own delete logs through confirmDeleteWithLog with a literal "User"
+src/features/admin/users.ts::toDisplayUser.inviteExpired~1fwmcbe  false → true audited:1yhvvy6 # For an active user, userStatus returns Active before it reads the expiry flag.
+src/features/admin/users.ts::userRecord.activityName~0yj4u4w  User → "" audited:1yhvvy6 # Only the standard write handlers read activityName. Users has custom create and delete handlers and no standard edit handler.
 src/features/admin/route-tables.ts::idParamOf.name~0rg3o3r   → "mutated" audited:1wg5gnj # the stand-in name for a path with no "/:" is only ever fed to the guard below, which throws for every name that is not "id" and does not end with "Id", and the message it throws names the pattern rather than the name
 
 # Route ordering (router.ts) — two array fallbacks, and a replacement string
@@ -172,7 +172,7 @@ src/features/admin/confirmation.ts::createConfirmedHandlers.post~0ilb5xo  ?? →
 src/features/admin/settings/statuses.ts::pages.deleteInput~1wh7t1g ??→||  audited:0m9bbbq   # getOptionalInt answers a non-negative integer or null; the only falsy-but-non-null value is 0, and a posted target of 0 misses the two-row target read exactly like an absent one, so both spellings refuse with status_in_use
 src/shared/db/groups/membership.ts::oneMembershipErrorTx.ownQuantity~00fsoji  ?? → || audited:1lqbo05 # groupStatesTx coalesces stored member quantities to one, so the default only runs for a fresh join; a stored quantity is never 0, so the || side cannot fire on a present value
 src/shared/package-membership.ts::packageMemberQuantityBroken.quantity~1p9t5cr  ?? → || audited:1agvoyd # the judge runs before any message builds, so the pick count is either undefined (both operators give one) or at least one (both give the count)
-src/shared/db/attendee-statuses.ts::reassignHeldAttendees~17u7hro  0 → 1 audited:1wpd1t9 # deleteStatus reads the moved count only through a null comparison; the empty status returns 0 or 1, both reading as not-null, and a held delete always returns a count of at least one, so no input separates the two returns
+src/shared/db/attendee-statuses.ts::reassignHeldAttendees~17u7hro  0 → 1 audited:1vaxsum # deleteStatus only compares the count with null. Both 0 and 1 pass this test.
 src/shared/db/groups/membership.ts::requireMembershipValidation~1ukeje0 catalog_transfer.member_missing→"" audited:1lqbo05 # the listingMissing arm can never fire: every caller revalidates a listing it just created or resolved in the same transaction (the duplicate afterWrite, both catalog import paths), so no input reaches the refusal message
 
 # The regex captures [^/+]+ (one or more characters), so the captured group
