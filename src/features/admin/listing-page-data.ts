@@ -277,13 +277,8 @@ export const loadListingRosterPanel = async (
       questions,
     }),
   ]);
-  const {
-    attendeeIds,
-    paymentReferenceAttendeeIds,
-    questionData,
-    systemNotes,
-    warnings,
-  } = details;
+  const { paymentReferenceAttendeeIds, questionData, systemNotes, warnings } =
+    details;
   await addNoteImageUrls(systemNotes);
   return ListingRosterPanel({
     allowedDomain: getEffectiveDomain(),
@@ -295,7 +290,7 @@ export const loadListingRosterPanel = async (
     isOwner: isOwnerRole(ctx.session.adminLevel),
     list: { setup, state },
     listing,
-    pairBookings: rosterBookings(listing.id, attendeeIds, attendees),
+    pairBookings: rosterBookings(attendees),
     paymentReferenceAttendeeIds,
     phonePrefix: settingsRead.phonePrefix,
     questionData,

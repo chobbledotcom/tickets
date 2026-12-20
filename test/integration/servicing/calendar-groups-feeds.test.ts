@@ -12,8 +12,7 @@
  *     admin surface that intentionally shows them) and tags each with a
  *     `servicing` flag the template renders as a distinct marker + the
  *     kind-aware admin link from §0.
- *   - `getAttendeesByListingIds` (groups page + CalDAV feed) excludes
- *     `kind='servicing'`.
+ *   - The group roster and CalDAV feed exclude servicing holds.
  */
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
@@ -76,7 +75,7 @@ describeWithEnv("servicing §8 — calendar, groups & feeds", { db: true }, () =
     );
   });
 
-  it("groups page attendee list excludes servicing (getAttendeesByListingIds)", async () => {
+  it("the group roster and listing lookup exclude servicing", async () => {
     const group = await createTestGroup({
       maxAttendees: 10,
       name: "G",
@@ -97,6 +96,9 @@ describeWithEnv("servicing §8 — calendar, groups & feeds", { db: true }, () =
     // directly; a `rows.every(kind !== SERVICING)` would be vacuously true on
     // the empty array and prove nothing.
     expect(rows).toEqual([]);
+    const roster = await renderAdminPage(`/admin/groups/${group.id}/attendees`);
+    expect(roster).toContain("No customers yet");
+    expect(roster).not.toContain("Group Service");
   });
 
   it("kind lookups return an empty map for an empty attendee id list", async () => {

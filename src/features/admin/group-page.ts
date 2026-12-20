@@ -33,18 +33,19 @@ import {
 } from "#types";
 import { groupNoteFeature } from "./catalog-notes.ts";
 import {
-  loadGroupAttendeesPanel,
   loadGroupEditPanel,
   loadGroupImagesPanel,
   loadGroupOverview,
+  loadGroupRoster,
 } from "./group-page-data.ts";
 
 type LoadedGroup = Group & {
   readonly loadOverview: () => ReturnType<typeof loadGroupOverview>;
+  readonly loadRoster: () => ReturnType<typeof loadGroupRoster>;
   readonly saleState?: GroupSaleState;
 };
 
-/** Only the Overview tab shares its read with the notes banner. */
+/** The banner and panel share one read after the staff tab passes its gate. */
 const loadGroupForPage = async (id: number, session: AuthSession) => {
   const group = await getGroupById(id);
   if (!group) return null;
@@ -52,6 +53,7 @@ const loadGroupForPage = async (id: number, session: AuthSession) => {
   return {
     ...group,
     loadOverview: once(() => loadGroupOverview(group, canViewLedger)),
+    loadRoster: once(() => loadGroupRoster(group)),
   };
 };
 
@@ -148,11 +150,13 @@ export const groupPage: EntityPage<LoadedGroup> = defineEntityPage<LoadedGroup>(
   {
     audience: CONTENT_ADMIN_LEVELS,
     banner: async (group, ctx) => {
-      const notes =
+      const tab =
         ctx.activeTabSlug === ""
-          ? (await group.loadOverview()).notes
-          : undefined;
-      return groupNoteFeature.page.banner(group, ctx, notes);
+          ? await group.loadOverview()
+          : ctx.activeTabSlug === "attendees"
+            ? await group.loadRoster()
+            : undefined;
+      return groupNoteFeature.page.banner(group, ctx, tab?.notes);
     },
     destination: "group",
     load: loadGroupForPage,
@@ -167,7 +171,7 @@ export const groupPage: EntityPage<LoadedGroup> = defineEntityPage<LoadedGroup>(
       panelTab<LoadedGroup>(
         "attendees",
         "entity.tab.attendees",
-        (group) => loadGroupAttendeesPanel(group),
+        async (group) => (await group.loadRoster()).panel,
         staffOnly,
       ),
       {

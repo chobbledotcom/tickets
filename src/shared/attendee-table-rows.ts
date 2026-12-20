@@ -39,9 +39,7 @@ export const attendeeLineRow = (
   listings: [{ id: listing.id, name: listing.name }],
 });
 
-/** Attach each line's whole booking on its listing, read by `getPairBookings`.
- * A page can show only some of a pair's lines — one date, one filter. The
- * check-in controls must still see the whole booking a check-in moves. */
+/** Even when a filter hides some lines, the controls need the whole booking. */
 export const withPairBookings =
   (bookings: PairBookings) =>
   (rows: readonly AttendeeTableRow[]): AttendeeTableRow[] =>
