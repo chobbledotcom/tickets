@@ -1,5 +1,4 @@
 import type { TxScope } from "#db/client.ts";
-import { settingsRead } from "#db/settings/read.ts";
 import { readStockItemOn, stockItemWrites } from "#db/stock/items.ts";
 import {
   readStockLocationOn,
@@ -27,11 +26,9 @@ import {
 import type { FieldsInput } from "#shared/rest/field-specs.ts";
 import { logNameActivity } from "#shared/rest/record.ts";
 import { type RefusalWords, writeLogged } from "#shared/rest/record-command.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { okResult, type Result } from "#shared/result.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 
-const ATTRIBUTES_FEATURE_REFUSAL =
-  "attribute_option_ids needs attributes turned on";
 const API_ATTRIBUTE_OPTION_REFUSAL =
   "attribute_option_ids must name options that this stock record can select";
 
@@ -40,11 +37,6 @@ type StockBody = Record<string, unknown> & {
   attributeRefusalMessage?: string | undefined;
   revision?: number | null | undefined;
 };
-
-const attributesClosedError = (body: StockBody): string | null =>
-  body.attribute_option_ids !== undefined && !settingsRead.features.attributes
-    ? ATTRIBUTES_FEATURE_REFUSAL
-    : null;
 
 const withRevisionAndAttributes = <Values extends object>(
   values: Values,
@@ -78,8 +70,6 @@ const stockEditsFor = <
   const log = logNameActivity(spec.activityName);
   return {
     toCreateInput: (body: StockBody) => {
-      const closed = attributesClosedError(body);
-      if (closed !== null) return errorResult(closed);
       const read = toCreateInput(body);
       return read.ok
         ? okResult(withRevisionAndAttributes(read.value, body, null))
@@ -90,7 +80,6 @@ const stockEditsFor = <
       const input = async (tx: TxScope) => {
         const read = readOpenBody(spec.fields, body, await spec.load(tx, id));
         if (!read.ok) throw new TransactionValidationError(read.error);
-        refuseTheWriteOn(attributesClosedError(body));
         refuseTheWriteOn(fieldsTooLongErrorOrNull(spec.fields, read.value));
         return withRevisionAndAttributes(read.value, body, revision);
       };

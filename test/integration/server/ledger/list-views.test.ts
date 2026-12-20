@@ -14,8 +14,10 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { postModifierLeg } from "#test-utils/ledger.ts";
 import { insertModifier } from "#test-utils/modifiers.ts";
 import { adminGet } from "#test-utils/session.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 describeWithEnv("server (admin ledger list views)", { db: true }, () => {
+  useFeatures("money");
   it("renders recent transfers with the listing name resolved as a link", async () => {
     await seededSale("Summer Concert", 2500);
     const html = await ledgerPageHtml("/admin/ledger?view=dual");
@@ -65,7 +67,7 @@ describeWithEnv("server (admin ledger list views)", { db: true }, () => {
 
   it("resolves a real modifier's name and links its leg to the modifier", async () => {
     // A real modifier row exists, so the historical list resolves its name and
-    // links the modifier leg to /admin/modifiers/<id>.
+    // links the modifier leg to /admin/modifiers/<id>/edit.
     const modifier = await insertModifier({
       calcValue: 500,
       name: "Booking surcharge",
@@ -76,7 +78,7 @@ describeWithEnv("server (admin ledger list views)", { db: true }, () => {
     const html = await response.text();
     expectIncludesAll(html, [
       "Booking surcharge",
-      `<a href="/admin/modifiers/${modifier.id}">`,
+      `<a href="/admin/modifiers/${modifier.id}/edit">`,
     ]);
     assert(!html.includes("/admin/ledger/modifier/"));
   });

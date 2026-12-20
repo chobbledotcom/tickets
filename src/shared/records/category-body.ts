@@ -12,6 +12,7 @@ import {
   idRow,
   sameViews,
   UPDATE_SLUG_FIELD,
+  writeSchemas,
 } from "#shared/rest/api-body-fields.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
 import { positiveIntegerSchema } from "#shared/validation/number.ts";
@@ -43,12 +44,9 @@ export const CategoryRowSchema = idRow({
   parent_category_id: v.nullable(v.number()),
 });
 
-/** The write bodies, fields, and feature of the categories resource. */
 export const categoryApi = {
-  createBodySchema: categoryBodies.create,
-  feature: "categories",
+  ...writeSchemas(categoryBodies),
   fields: CATEGORY_FIELDS,
-  updateBodySchema: categoryBodies.update,
 } as const;
 
 export type CreateCategoryBody = ApiBody<typeof categoryBodies.create>;

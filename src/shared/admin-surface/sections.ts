@@ -3,17 +3,13 @@
  * The admin navigation: which sections the sidebar shows, and which routes sit
  * under each one, in the order a reader sees them.
  *
- * A section names its routes by id. The route itself — its pattern and the
- * role that reaches it — is declared once in `areas.ts`. A link here can
- * never point somewhere its target refuses.
+ * A section names its routes by id. The route itself — its pattern, its role,
+ * and any required site feature — is declared once in `areas.ts`. A link here
+ * can never point somewhere its target refuses.
  */
 
 import { map } from "#fp";
-import type { AdminFeatureKey } from "#shared/admin-features.ts";
-import {
-  type AdminSurfaceContext,
-  featureVisible,
-} from "#shared/admin-surface/definitions.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import type {
   AdminDestinationId,
   AdminRecordDestinationId,
@@ -54,30 +50,12 @@ const navLinks = map(([id, labelKey]: readonly [AdminDestinationId, string]) =>
 const addLink = (id: AdminDestinationId): AdminNavEntry =>
   navLink(id, "nav.sub.add");
 
-const featureLink = (
-  id: AdminDestinationId,
-  labelKey: string,
-  feature: AdminFeatureKey,
-): AdminNavEntry => navLink(id, labelKey, { visible: featureVisible(feature) });
-
 const settingsLink = (
   id: AdminDestinationId,
   labelKey: string,
   summaryKey: string,
   options: Partial<Pick<AdminNavEntry, "children" | "visible">> = {},
 ): AdminNavEntry => navLink(id, labelKey, { ...options, summaryKey });
-
-const settingsFeatureLink = (
-  id: AdminDestinationId,
-  labelKey: string,
-  summaryKey: string,
-  feature: AdminFeatureKey,
-  add?: AdminDestinationId,
-): AdminNavEntry =>
-  settingsLink(id, labelKey, summaryKey, {
-    ...(add === undefined ? {} : { children: [addLink(add)] }),
-    visible: featureVisible(feature),
-  });
 
 const section = (
   id: AdminDestinationId,
@@ -87,15 +65,6 @@ const section = (
     Pick<AdminSectionDef, "detail" | "landingFor" | "visible">
   > = {},
 ): AdminSectionDef => ({ children, id, labelKey, ...options });
-
-/** A section shown while one feature is on. */
-const featureSection = (
-  id: AdminDestinationId,
-  labelKey: string,
-  feature: AdminFeatureKey,
-  more: readonly AdminNavEntry[] = [],
-): AdminSectionDef =>
-  section(id, labelKey, more, { visible: featureVisible(feature) });
 
 /** Diagnostic pages linked at the foot of `/admin/settings`, outside the nav. */
 export const SETTINGS_FOOTER_LINKS: readonly AdminNavEntry[] = [
@@ -116,41 +85,39 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
     [addLink("listingNew"), navLink("catalogImport", "nav.sub.import")],
     { detail: "listing" },
   ),
-  featureSection("categories", "terms.categories", "categories", [
-    addLink("categoryNew"),
-  ]),
+  section("categories", "terms.categories", [addLink("categoryNew")]),
   section(
     "calendar",
     "nav.calendar",
-    [featureLink("deliveries", "nav.deliveries", "logistics")],
+    [navLink("deliveries", "nav.deliveries")],
     {
       // The run sheet is an agent's only page, so agents sign in to it instead
       // of the dashboard.
       landingFor: { agent: "deliveries" },
     },
   ),
-  featureSection("servicing", "nav.servicing", "servicing", [
-    addLink("servicingNew"),
-  ]),
+  section("servicing", "nav.servicing", [addLink("servicingNew")]),
   section("attendees", "terms.attendees", [addLink("attendeeNew")]),
-  featureSection("invoices", "nav.invoices", "invoices"),
-  featureSection("subscriptions", "nav.subscriptions", "subscriptions"),
+  section("invoices", "nav.invoices"),
+  section("subscriptions", "nav.subscriptions"),
   section("users", "terms.users", [
     navLink("userNew", "nav.sub.invite"),
-    ...navLinks([["sessions", "nav.sub.sessions"]]),
-    featureLink("apiKeys", "nav.sub.api_keys", "apiKeys"),
+    ...navLinks([
+      ["sessions", "nav.sub.sessions"],
+      ["apiKeys", "nav.sub.api_keys"],
+    ]),
   ]),
   section("groups", "terms.groups", [addLink("groupNew")], {
     detail: "group",
   }),
   section("images", "terms.images", [addLink("imageNew")], {
-    visible: (ctx) => ctx.storage,
+    // `/admin/images` renders a disabled notice instead of 404 when storage is
+    // off, so its nav link hides separately from route gating.
+    visible: (ctx) => ctx.features.storage,
   }),
-  featureSection("modifiers", "terms.modifiers", "modifiers", [
-    addLink("modifierNew"),
-  ]),
-  featureSection("ledger", "nav.ledger", "money"),
-  featureSection("stockItems", "nav.warehouse", "warehouse", [
+  section("modifiers", "terms.modifiers", [addLink("modifierNew")]),
+  section("ledger", "nav.ledger"),
+  section("stockItems", "nav.warehouse", [
     navLink("stockItemNew", "stock.item.add.heading"),
     navLink("stockPools", "nav.warehouse.pools", {
       children: [navLink("stockPoolNew", "stock.pool.add.heading")],
@@ -160,10 +127,9 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
     }),
     navLink("stockScanner", "stock.scanner.open_action"),
   ]),
-  featureSection(
+  section(
     "site",
     "nav.site",
-    "site",
     navLinks([
       ["site", "site.sub_nav.homepage"],
       ["siteListings", "site.sub_nav.listings"],
@@ -174,10 +140,7 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
       ["siteReviews", "nav.site.reviews"],
     ]),
   ),
-  section("builtSites", "nav.built_sites", [], {
-    detail: "builtSite",
-    visible: (ctx) => ctx.builder,
-  }),
+  section("builtSites", "nav.built_sites", [], { detail: "builtSite" }),
   // Flat alphabetical list of settings pages, with Advanced pinned at the end.
   /* jscpd:ignore-start -- declarative settings navigation list */
   section("settings", "nav.settings", [
@@ -191,27 +154,24 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
       "nav.sub.appearance",
       "settings.summary.appearance",
     ),
-    settingsFeatureLink(
+    settingsLink(
       "attributes",
       "nav.sub.attributes",
       "settings.summary.attributes",
-      "attributes",
-      "attributeNew",
+      { children: [addLink("attributeNew")] },
     ),
     settingsLink("backup", "nav.sub.backups", "settings.summary.backups"),
     settingsLink(
       "settingsDomains",
       "nav.sub.domains",
       "settings.summary.domains",
-      { visible: (ctx) => ctx.domains },
     ),
     settingsLink("settingsEmails", "nav.sub.emails", "settings.summary.emails"),
     settingsLink("settingsEmbeds", "nav.sub.embeds", "settings.summary.embeds"),
-    settingsFeatureLink(
+    settingsLink(
       "externalSources",
       "nav.sub.external_sources",
       "settings.summary.external_sources",
-      "externalSources",
     ),
     settingsLink(
       "settingsFeatures",
@@ -224,12 +184,7 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
       "nav.sub.listing_defaults",
       "settings.summary.listing_defaults",
     ),
-    settingsFeatureLink(
-      "logistics",
-      "terms.logistics",
-      "settings.summary.logistics",
-      "logistics",
-    ),
+    settingsLink("logistics", "terms.logistics", "settings.summary.logistics"),
     settingsLink(
       "settingsPayment",
       "nav.sub.payment",
@@ -241,28 +196,24 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
       "nav.sub.promote",
       "settings.summary.promote",
     ),
-    settingsFeatureLink(
+    settingsLink(
       "questions",
       "nav.sub.questions",
       "settings.summary.questions",
-      "questions",
-      "questionNew",
+      { children: [addLink("questionNew")] },
     ),
     settingsLink(
       "redirects",
       "nav.sub.redirects",
       "settings.summary.redirects",
-      {
-        children: [addLink("redirectNew")],
-      },
+      { children: [addLink("redirectNew")] },
     ),
     settingsLink("statuses", "nav.sub.statuses", "settings.summary.statuses"),
     settingsLink("settingsTerms", "nav.sub.terms", "settings.summary.terms"),
-    settingsFeatureLink(
+    settingsLink(
       "settingsWarehouse",
       "nav.warehouse",
       "settings.summary.warehouse",
-      "warehouse",
     ),
     settingsLink(
       "settingsAdvanced",
@@ -271,9 +222,7 @@ export const ADMIN_SECTIONS: readonly AdminSectionDef[] = [
     ),
   ]),
   /* jscpd:ignore-end */
-  section("guide", "nav.guide", [
-    navLink("support", "nav.support", { visible: (ctx) => ctx.support }),
-  ]),
+  section("guide", "nav.guide", [navLink("support", "nav.support")]),
 ];
 
 /** The route and its ancestors, from the top link down. Unlinked routes have

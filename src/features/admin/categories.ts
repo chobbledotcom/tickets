@@ -257,9 +257,7 @@ const loadOverviewRows = async (category: Category): Promise<SummaryRow[]> => {
     { labelKey: "common.name", value: category.name },
     { labelKey: "common.slug", value: category.slug },
     {
-      ...(settingsRead.features.site && settingsRead.features.categories
-        ? { href: publicPath }
-        : {}),
+      ...(settingsRead.features.site ? { href: publicPath } : {}),
       labelKey: "categories.overview.public_url",
       value: publicPath,
     },

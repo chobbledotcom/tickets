@@ -10,8 +10,10 @@ import {
   createDailyListingPair,
   getServicingEvent,
 } from "#test-utils/servicing.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 describeWithBrowser("ticket quantities", { db: true }, (contract) => {
+  useFeatures("servicing");
   it("creates and renames an unlinked service event and removes its last hold", async () => {
     const listing = await createTestListing({ name: "Studio" });
     await contract.withPage(async (page) => {

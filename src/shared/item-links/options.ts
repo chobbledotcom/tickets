@@ -10,6 +10,7 @@ import { getStockItemLinkOptions } from "#db/stock/items.ts";
 import { getStockLocationLinkOptions } from "#db/stock/locations.ts";
 import { mapParallel } from "#fp";
 import { itemLinkKindRefusal } from "#shared/images/library.ts";
+import { siteFeatures } from "#shared/site-features.ts";
 import { sortListings } from "#shared/sort-listings.ts";
 import {
   STOCK_ITEM_MACHINE,
@@ -97,8 +98,9 @@ export const itemLinkOptions = async (
   adminLevel: AdminLevel,
   options: { readonly kinds?: readonly ItemLinkType[] } = {},
 ): Promise<ItemLinkOption[]> => {
+  const features = siteFeatures();
   const allowed = (options.kinds ?? ItemLinkTypeSchema.options).filter(
-    (kind) => itemLinkKindRefusal(adminLevel, kind) === null,
+    (kind) => itemLinkKindRefusal(adminLevel, features, kind) === null,
   );
   const loaded = await mapParallel((type: ItemLinkType) => loadOptions[type]())(
     allowed,

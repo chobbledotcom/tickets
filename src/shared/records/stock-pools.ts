@@ -9,7 +9,7 @@ import {
   type StockPoolListRow,
   stockPoolWrites,
 } from "#db/stock/pools.ts";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { apiRecord } from "#shared/records/api-surfaces.ts";
 import { stockRefusals } from "#shared/records/stock-refusals.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { DeleteVerdict, RecordShapeOf } from "#shared/rest/record.ts";
@@ -38,13 +38,12 @@ export const stockPoolRecord = defineNamedRowRecord<
     StockPoolListRow
   >
 >()({
+  ...apiRecord("stock-pools"),
   activityName: STOCK_POOL_ACTIVITY_NAME,
-  api: ADMIN_API_RESOURCES["stock-pools"],
   fields: STOCK_SYSTEM.fields.pool,
   getAll: getStockPoolListRows,
   load: getStockPool,
   nameLabel: "stock.pool.delete.confirm_label",
-  surface: "stockPools",
   write: resultWrites<
     StockPool,
     StockPoolFieldsInput,

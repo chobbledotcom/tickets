@@ -14,6 +14,7 @@ import {
   selectOptionLabels,
 } from "#test-utils/assertions.ts";
 import { shownLineBookings } from "#test-utils/attendees/pair-bookings.ts";
+import { featureSetting, useSetting } from "#test-utils/settings.ts";
 import {
   calendarAttendee,
   calendarDate,
@@ -308,6 +309,7 @@ describe("admin nav Calendar link", () => {
 
 describe("adminCalendarPage availability checker", () => {
   beforeAll(setupAdminPageTest);
+  useSetting(featureSetting("servicing"));
 
   const availabilityRow = (
     overrides: Partial<AvailabilityRow> = {},

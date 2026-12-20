@@ -23,9 +23,10 @@ import {
 } from "#test-utils/deliveries.ts";
 import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 import { createTestAgentSession, testCookie } from "#test-utils/session.ts";
-import { enableFeature } from "#test-utils/settings.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 describeWithEnv("server (agent deliveries)", { db: true }, () => {
+  useFeatures("logistics");
   it("agent sees their run sheet for today", async () => {
     const van = await makeVan("Van 1");
     const { cookie } = await createTestAgentSession({
@@ -244,7 +245,6 @@ describeWithEnv("server (agent deliveries)", { db: true }, () => {
   });
 
   it("staff can view the run sheet and see the staff nav and Calendar submenu", async () => {
-    await enableFeature("logistics");
     const html = await fetchDeliveriesHtml();
     // Staff (unlike agents) get the full navigation and the Calendar submenu
     // link to the deliveries page.

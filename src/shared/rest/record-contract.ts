@@ -44,7 +44,7 @@ export type {
   TableFitsRecord,
 } from "#shared/rest/record-shape.ts";
 export {
-  jsonAudienceFor,
+  jsonAccessFor,
   type RecordSurface,
   recordPageIds,
   recordSurfaceOf,

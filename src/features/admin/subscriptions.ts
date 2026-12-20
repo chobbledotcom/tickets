@@ -4,7 +4,7 @@
 import { paymentSummariesPart } from "#accounting/attendee-payments.ts";
 import { logActivity } from "#db/activity-log.ts";
 import { attendeeNamesPart } from "#db/attendees/queries.ts";
-import { readPage } from "#db/fill-together.ts";
+import { knownPart, readPage } from "#db/fill-together.ts";
 import { namesByIdsPart } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import {
@@ -20,6 +20,7 @@ import { adminRedirect, errorRedirect } from "#routes/response.ts";
 import { authPageAt, formGuardAt } from "#routes/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { adminSurfaceContext } from "#shared/site-features.ts";
 import {
   cancelOwnerSubscription,
   type OwnerCancel,
@@ -28,34 +29,33 @@ import {
   adminSubscriptionsPage,
   type SubscriberRow,
 } from "#templates/admin/subscriptions.tsx";
+import { isOwnerRole } from "#types";
 
 const idsOf = (
   rows: SubscribedRow[],
   pick: (row: SubscribedRow) => number,
 ): number[] => unique(map(pick)(rows));
 
-/** Pair each row with its subscriber and ticket names, and what the
- * subscriber paid. A failed checkout can retain a zero-quantity row after the
- * ticket was removed. */
-const subscriberRows = async (
-  rows: SubscribedRow[],
-): Promise<SubscriberRow[]> => {
-  if (rows.length === 0) return [];
+/** Pair each row with its subscriber and ticket names. A failed checkout can
+ * retain a zero-quantity row after the ticket was removed. */
+const subscriberRows = async (rows: SubscribedRow[], loadPayments: boolean) => {
+  if (rows.length === 0) return { payments: null, subscribers: [] };
   const attendeeIds = idsOf(rows, (row) => row.attendeeId);
   const { names, tickets, payments } = await readPage({
     names: attendeeNamesPart(attendeeIds, await requireRequestPrivateKey()),
-    payments: paymentSummariesPart(attendeeIds),
+    payments: loadPayments
+      ? paymentSummariesPart(attendeeIds)
+      : knownPart(null),
     tickets: namesByIdsPart(
       tables.listings,
       idsOf(rows, (row) => row.listingId),
     ),
   });
-  return rows.map((row) => ({
+  const subscribers: SubscriberRow[] = rows.map((row) => ({
     attendeeId: row.attendeeId,
     bookingId: row.id,
     interval: row.recurringInterval,
     name: requiredMapValue(names, row.attendeeId),
-    payments: requiredMapValue(payments, row.attendeeId),
     price: row.recurringPrice,
     status: row.subscriptionStatus,
     stripeId: row.subscriptionId,
@@ -65,15 +65,24 @@ const subscriberRows = async (
         ? t("subscriptions.ticket_removed")
         : requiredMapValue(tickets, row.listingId),
   }));
+  return { payments, subscribers };
 };
 
 const handleSubscriptionsGet = authPageAt("subscriptions")(
-  async (session, _request, flash) =>
-    adminSubscriptionsPage({
+  async (session, _request, flash) => {
+    const surface = adminSurfaceContext(session.adminLevel);
+    const { payments, subscribers } = await subscriberRows(
+      await getSubscribedRows(),
+      isOwnerRole(session.adminLevel),
+    );
+    return adminSubscriptionsPage({
       flash,
+      payments,
       session,
-      subscribers: await subscriberRows(await getSubscribedRows()),
-    }),
+      subscribers,
+      surface,
+    });
+  },
 );
 
 /** What the owner reads after each cancel result, and whether this request

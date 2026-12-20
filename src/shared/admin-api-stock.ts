@@ -6,7 +6,7 @@
 
 import * as v from "valibot";
 import { DeleteBodySchema } from "#shared/admin-api-delete.ts";
-import { CreateImageBodySchema } from "#shared/admin-api-images.ts";
+import { stockAttachmentRoutes } from "#shared/admin-api-stock-attachments.ts";
 import {
   readWriteCustomRoutes,
   resourceTableRow,
@@ -16,6 +16,7 @@ import {
   fieldViews,
   idListField,
   idRow,
+  writeSchemas,
 } from "#shared/rest/api-body-fields.ts";
 import type { FieldSpecs } from "#shared/rest/field-specs.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
@@ -66,134 +67,18 @@ import {
 } from "#shared/stock/wire.ts";
 import { IsoDateSchema } from "#shared/validation/date-string.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
-import { stringFields } from "#shared/validation/string.ts";
-
-/** One stock attachment image as the admin API answers with it. */
-export const StockImageRowSchema = v.object({
-  ...stringFields("alt_text", "name", "thumb_url", "url"),
-  id: PositiveWholeNumber,
-});
-
-/** One newly created stock note as the admin API answers with it. */
-export const StockNoteCreatedRowSchema = v.object({
-  id: PositiveWholeNumber,
-  note: v.string(),
-});
-
-/** One stored stock note as the admin API lists it. */
-export const StockNoteRowSchema = v.object({
-  ...StockNoteCreatedRowSchema.entries,
-  created: v.string(),
-});
-
-const stockAttachmentRoute = <
-  const Method extends "DELETE" | "GET" | "POST" | "PUT",
-  const Suffix extends string,
-  const Section extends "Note" | "NoteDelete" | "Images" | "ImagesUpload",
-  const RequiresStorage extends boolean,
-  BodySchema extends v.GenericSchema,
-  ResponseSchema extends v.GenericSchema,
->(
-  method: Method,
-  subpath: Suffix,
-  section: Section,
-  requiresStorage: RequiresStorage,
-  bodySchema: BodySchema,
-  responseSchema: ResponseSchema,
-) => ({
-  bodySchema,
-  method,
-  requiresStorage,
-  responseSchema,
-  section,
-  subpath,
-});
-
-/** Paths, authorisation, and wire schemas for both stock records. */
-const stockAttachmentRoutes = <const Param extends string>(id: Param) => {
-  const images = `:${id}/images` as const;
-  const notes = `:${id}/notes` as const;
-  const noFields = v.object({});
-  const imageIdsSchema = v.object({
-    image_ids: v.array(
-      integerAtLeast(1, "image_ids must contain positive image IDs"),
-      "image_ids must be an array",
-    ),
-  });
-  const listRoute = <
-    const Key extends "images" | "notes",
-    const Section extends "Images" | "Note",
-    const RequiresStorage extends boolean,
-    RowSchema extends v.GenericSchema,
-  >(
-    key: Key,
-    section: Section,
-    requiresStorage: RequiresStorage,
-    rowSchema: RowSchema,
-  ) =>
-    stockAttachmentRoute(
-      "GET",
-      `:${id}/${key}` as const,
-      section,
-      requiresStorage,
-      noFields,
-      v.object({ [key]: v.array(rowSchema) } as Record<
-        Key,
-        v.ArraySchema<RowSchema, undefined>
-      >),
-    );
-  return {
-    deleteNote: stockAttachmentRoute(
-      "DELETE",
-      notes,
-      "NoteDelete",
-      false,
-      v.object({
-        note_id: integerAtLeast(1, "note_id must be a positive note ID"),
-      }),
-      v.object({ status: v.literal("ok") }),
-    ),
-    images: listRoute("images", "Images", true, StockImageRowSchema),
-    notes: listRoute("notes", "Note", false, StockNoteRowSchema),
-    saveImages: stockAttachmentRoute(
-      "PUT",
-      images,
-      "Images",
-      true,
-      imageIdsSchema,
-      imageIdsSchema,
-    ),
-    saveNote: stockAttachmentRoute(
-      "POST",
-      notes,
-      "Note",
-      false,
-      v.object({
-        note: v.string("note must be text"),
-      }),
-      v.object({ note: StockNoteCreatedRowSchema }),
-    ),
-    uploadImage: stockAttachmentRoute(
-      "POST",
-      images,
-      "ImagesUpload",
-      true,
-      CreateImageBodySchema,
-      v.object({ image: StockImageRowSchema }),
-    ),
-  };
-};
 
 const UPDATE_READS_REVISION = {
   updateOnly: { [REVISION_FIELD]: RevisionSchema },
 };
 
-/** The wire row, write bodies, feature, and status route of one stock
+/** The wire row, write bodies, and status route of one stock
  *  resource. `target` names the target whose id param the status route uses. */
 const stockResource = <
   Specs extends FieldSpecs,
   Status extends v.GenericSchema,
   const Target extends keyof typeof STOCK_SYSTEM.targets,
+  TransitionBody extends v.GenericSchema,
   Extra extends v.ObjectEntries,
   ExtraBody extends Parameters<typeof apiBodyPair>[0] = Record<never, never>,
 >(spec: {
@@ -202,8 +87,9 @@ const stockResource = <
   fields: Specs;
   status: Status;
   target: Target;
+  transitionBodySchema: TransitionBody;
 }) => {
-  const param = STOCK_SYSTEM.targets[spec.target].idParam;
+  const { idParam: param, singular } = STOCK_SYSTEM.targets[spec.target];
   const views = apiFieldsOf(spec.fields);
   const bodies = apiBodyPair(
     {
@@ -219,23 +105,22 @@ const stockResource = <
         ...spec.fields,
         { feature: "attributes" as const, key: "attributeOptionIds" },
       ],
-      createBodySchema: bodies.create,
+      ...writeSchemas(bodies),
       custom: {
-        ...stockAttachmentRoutes(param),
+        ...stockAttachmentRoutes(param, singular),
         transition: {
+          bodySchema: spec.transitionBodySchema,
           method: "POST",
           subpath: `:${param}/transition`,
         },
       },
-      feature: STOCK_SYSTEM.feature,
       fields: spec.fields,
-      updateBodySchema: bodies.update,
       updateRequiredKeys: [REVISION_FIELD],
     } as const,
     row: idRow({
       ...fieldViews(views, "create"),
       ...spec.extraRow,
-      attribute_option_ids: v.array(PositiveWholeNumber),
+      attribute_option_ids: v.optional(v.array(PositiveWholeNumber)),
       revision: RevisionSchema,
       scan_token: StockScanTokenSchema,
       status: spec.status,
@@ -248,6 +133,7 @@ const locationResource = stockResource({
   fields: STOCK_SYSTEM.fields.location,
   status: StockLocationStatusSchema,
   target: "stock_location",
+  transitionBodySchema: STOCK_SYSTEM.machines.location.TransitionSchema,
 });
 
 /** One location as the admin API answers with it. `path` is the code of each
@@ -292,7 +178,6 @@ export const stockPoolApi = {
   children: { listings: poolLinks.child },
   createBodySchema: poolBodies.create,
   custom: { listings: poolLinks.list },
-  feature: STOCK_SYSTEM.feature,
   fields: STOCK_SYSTEM.fields.pool,
   updateBodySchema: poolBodies.update,
 } as const;
@@ -312,6 +197,7 @@ const itemResource = stockResource({
   fields: STOCK_SYSTEM.fields.item,
   status: StockItemStatusSchema,
   target: "stock_item",
+  transitionBodySchema: StockItemTransitionBodySchema,
 });
 
 /** One stock item as the admin API answers with it. An update sends the
@@ -363,7 +249,6 @@ export const stockHoldApi = {
       subpath: ":holdId/release",
     },
   },
-  feature: STOCK_SYSTEM.feature,
   label: "Hold",
   path: "stock-holds",
   serves: { create: true },
@@ -403,12 +288,14 @@ export const stockItemApi = {
     move: {
       bodySchema: StockItemMoveBodySchema,
       conflictSchema: StockLocationOverloadConflictSchema,
+      destination: "stockScanner",
       method: "POST",
       responseSchema: StockItemMoveResponseSchema,
       subpath: `:${STOCK_SYSTEM.targets.stock_item.idParam}/move`,
     },
     transition: {
       bodySchema: StockItemTransitionBodySchema,
+      destination: "stockScanner",
       method: "POST",
       responseSchema: StockItemTransitionResponseSchema,
       subpath: `:${STOCK_SYSTEM.targets.stock_item.idParam}/transition`,
@@ -424,8 +311,9 @@ const warehouseSettingsRoutes = readWriteCustomRoutes(
 
 const warehouseGetRoute = <Schema extends v.GenericSchema>(
   subpath: string,
+  destination: "stockScanner" | "stockLabels",
   responseSchema: Schema,
-) => ({ method: "GET" as const, responseSchema, subpath });
+) => ({ destination, method: "GET" as const, responseSchema, subpath });
 
 /** The stock resources share their machine, path, and request declarations. */
 export const stockApiResources = {
@@ -453,16 +341,26 @@ export const stockApiResources = {
   "stock-pools": stockPoolApi,
   warehouse: {
     custom: {
-      inspect: warehouseGetRoute("inspect", WarehouseInspectResponseSchema),
-      labels: warehouseGetRoute("labels", WarehouseLabelsResponseSchema),
+      inspect: warehouseGetRoute(
+        "inspect",
+        "stockScanner",
+        WarehouseInspectResponseSchema,
+      ),
+      labels: warehouseGetRoute(
+        "labels",
+        "stockLabels",
+        WarehouseLabelsResponseSchema,
+      ),
       scan: {
-        ...warehouseGetRoute("scan", WarehouseScanResultSchema),
+        ...warehouseGetRoute("scan", "stockScanner", WarehouseScanResultSchema),
         conflictSchema: WarehouseScanConflictSchema,
       },
       settings: warehouseSettingsRoutes.get,
-      updateSettings: warehouseSettingsRoutes.put,
+      updateSettings: {
+        ...warehouseSettingsRoutes.put,
+        destination: "settingsWarehouse",
+      },
     },
-    feature: STOCK_SYSTEM.feature,
     label: "Warehouse",
     listSchema: WarehouseSettingsResponseSchema,
     path: "warehouse",

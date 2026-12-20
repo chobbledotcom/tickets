@@ -157,7 +157,6 @@ const attributeOrder = orderedListRoutes(ORDERED_LISTS.attribute, {
 });
 
 const handleListingAttributesPost = createListingChoicePost({
-  feature: "attributes",
   fieldName: "optionIds",
   label: "Attributes",
   noun: "option",

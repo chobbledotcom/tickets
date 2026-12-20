@@ -275,13 +275,30 @@ describeWithEnv("server (header image settings)", { db: true }, () => {
   });
 
   describe("POST /admin/settings/header-image/delete", () => {
-    it("clears the stored header image URL", async () => {
+    it("clears the stored header image URL and flashes the upload form", async () => {
       await settings.update.headerImageUrl("to-delete.jpg");
 
       await withStorageMock(async () => {
         const response = await submitHeaderImageDelete();
-        expectSettingsRedirect(response);
+        await expectFlashRedirect(
+          HEADER_IMAGE_FORM_REDIRECT,
+          "Header image removed",
+        )(response);
         expect(settings.headerImageUrl).toBe("");
+      });
+    });
+
+    it("refuses deletion when storage is disabled", async () => {
+      await settings.update.headerImageUrl("stored.jpg");
+
+      await withStorageDisabled(async () => {
+        const response = await submitHeaderImageDelete();
+        await expectFlashRedirect(
+          HEADER_IMAGE_FORM_REDIRECT,
+          "Image storage is not configured",
+          false,
+        )(response);
+        expect(settings.headerImageUrl).toBe("stored.jpg");
       });
     });
 

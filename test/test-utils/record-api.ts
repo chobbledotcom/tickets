@@ -10,6 +10,7 @@ import {
   ADMIN_API_RESOURCES,
   type AdminApiResource,
 } from "#shared/admin-api-resources.ts";
+import type { RecordApiConfig } from "#shared/rest/crud-api-types.ts";
 import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type {
   DeleteVerdict,
@@ -17,7 +18,7 @@ import type {
   WritePlan,
   WriteVerdict,
 } from "#shared/rest/record.ts";
-import { type RecordApiConfig, recordApi } from "#shared/rest/record-api.ts";
+import { recordApi } from "#shared/rest/record-api.ts";
 import { okResult } from "#shared/result.ts";
 import { createTestApiKeyToken, requestAsApiKey } from "#test-utils/session.ts";
 

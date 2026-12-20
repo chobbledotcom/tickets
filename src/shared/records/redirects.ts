@@ -14,7 +14,7 @@ import {
 } from "#db/redirects.ts";
 import { tables } from "#db/select/tables.ts";
 import { t } from "#i18n";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { apiRecord } from "#shared/records/api-surfaces.ts";
 import {
   checkRedirectFrom,
   checkRedirectTo,
@@ -46,14 +46,13 @@ const fromPathOf = ({ fromPath }: { fromPath: string }): string => fromPath;
 export const redirectRecord = defineRecord<
   RecordShapeOf<Redirect, RedirectInput>
 >()({
-  api: ADMIN_API_RESOURCES.redirects,
+  ...apiRecord("redirects"),
   getAll: redirects.getAll,
   logName: fromPathOf,
   nameField: "fromPath",
   nameLabel: "redirects.name_label",
   nameOf: fromPathOf,
   rule: redirectRule,
-  surface: { deleteDestination: "redirectDelete", list: "redirects" },
   table: tables.redirects,
   write: resultWrites<Redirect, RedirectInput, RedirectConflict>({
     create: createRedirect,

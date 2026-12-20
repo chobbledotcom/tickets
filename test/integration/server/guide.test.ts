@@ -285,7 +285,7 @@ const guideChecks: readonly GuideCheck[] = [
   [
     "contains the translated table column guide",
     t("guide.sections.column_order"),
-    t("guide.a.customise_table_columns"),
+    '<a href="/admin/settings/advanced#settings-listing-column-order">Settings &rarr; Advanced</a>',
     t("guide.table_columns.default_order"),
     t("guide.table_columns.attendee_hidden"),
     t("guide.a.column_format_filters"),

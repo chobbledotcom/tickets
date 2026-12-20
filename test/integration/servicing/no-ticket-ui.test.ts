@@ -19,6 +19,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { createServicingHold, renderAdminPage } from "#test-utils/servicing.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 const SERVICING_EDIT_PANEL_MARKERS = [
   /href="https?:[^"]*\/t\/[^"]+"/,
@@ -40,6 +41,7 @@ describeWithEnv(
   "servicing §6 — no ticket / QR / wallet interface",
   { db: true },
   () => {
+    useFeatures("servicing");
     it("the servicing edit page renders no QR image, ticket link, or wallet buttons", async () => {
       const { id } = await createServicingHold({
         listing: { name: "Room A" },

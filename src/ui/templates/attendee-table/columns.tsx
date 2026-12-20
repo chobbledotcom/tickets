@@ -1,7 +1,7 @@
 // effects: pure
 import { isServicing } from "#db/attendees/kind.ts";
 import { t } from "#i18n";
-import { attendeeAdminPath } from "#shared/attendee-links.ts";
+import { attendeeAdminHref } from "#shared/attendee-links.ts";
 import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { formatDatetimeShort } from "#shared/dates.ts";
@@ -31,17 +31,16 @@ const attendeeColumnText = tableColumnText("admin.attendee_table.column");
 const name: AttendeeRenderer = {
   ...attendeeColumnText("name"),
   cell: (row, options) => {
+    const href = options.adminLinks
+      ? attendeeAdminHref(row.attendee, options.surface)
+      : null;
     // The badges sit beside the name, outside the link. A flag is a label on
     // the row, not part of where the link goes. Only staff read an owed
     // send. The link to the admin page enforces the same condition, so a
     // scanner or agent session reads the plain name alone.
     return (
       <span>
-        {options.adminLinks ? (
-          <a href={attendeeAdminPath(row.attendee)}>{row.attendee.name}</a>
-        ) : (
-          row.attendee.name
-        )}
+        {href ? <a href={href}>{row.attendee.name}</a> : row.attendee.name}
         {options.adminLinks ? pendingNotificationBadges(row.attendee) : null}
       </span>
     );

@@ -144,7 +144,7 @@ describe("fields contracts", () => {
       ["square token", squareAccessTokenFields()],
       ["square webhook", getSquareWebhookFields()],
       ["sumup", sumupFields()],
-      ["invite user", getInviteUserForm().fields],
+      ["invite user", getInviteUserForm(true).fields],
     ];
     for (const [label, fields] of cases) {
       it(`every ${label} field is required`, () => {
@@ -190,7 +190,7 @@ describe("fields contracts", () => {
     });
 
     it("the invite-user role is a required select", () => {
-      const role = byName(getInviteUserForm().fields, "adminLevel");
+      const role = byName(getInviteUserForm(true).fields, "adminLevel");
       expect(role.type).toBe("select");
       expect(role.required).toBe(true);
     });
@@ -200,7 +200,7 @@ describe("fields contracts", () => {
       // first. Without a blank leading option, an unchanged required select
       // would silently submit owner — a privilege escalation. The blank must
       // lead, owner must still be selectable, and every schema role is offered.
-      const role = byName(getInviteUserForm().fields, "adminLevel");
+      const role = byName(getInviteUserForm(true).fields, "adminLevel");
       const values = (role.options ?? []).map((o) => o.value);
       expect(values[0]).toBe("");
       expect(values).toEqual(["", ...AdminLevelSchema.options]);
@@ -209,7 +209,7 @@ describe("fields contracts", () => {
     it("rejects an invite that leaves the role blank", () => {
       // The blank default plus required means an unchanged form fails closed
       // instead of granting the first schema role (owner).
-      expectInvalid("Role is required")(getInviteUserForm().fields, {
+      expectInvalid("Role is required")(getInviteUserForm(true).fields, {
         admin_level: "",
         username: "neweditor",
       });

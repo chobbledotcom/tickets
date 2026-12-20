@@ -15,7 +15,6 @@ import { enableFeature } from "#test-utils/settings.ts";
 const makeHandler = (selectIds?: (ids: number[]) => Promise<number[]>) => {
   const saved: { listingId: number; ids: number[] }[] = [];
   const handler = createListingChoicePost({
-    feature: "questions",
     fieldName: "choice_ids",
     label: "Widgets",
     noun: "widget",

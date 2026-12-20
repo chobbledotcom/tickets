@@ -28,6 +28,11 @@ import {
   createTestManagerSession,
   withTestSession,
 } from "#test-utils/session.ts";
+import {
+  disableFeature,
+  enableFeature,
+  useFeatures,
+} from "#test-utils/settings.ts";
 
 const SESSION: AuthSession = {
   adminLevel: "owner",
@@ -150,19 +155,29 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
       assertStringIncludes(html, "Winter Show");
     });
 
-    it("links this listing's own ledger for someone who may see the money", async () => {
+    it("links the listing's ledger for the owner with Money on", async () => {
+      await enableFeature("money");
       const listing = await createTestListing({});
       const html = await overviewHtml(listing.id);
       assertStringIncludes(html, `/admin/ledger?listing=${listing.id}`);
     });
 
     it("keeps the ledger away from a manager", async () => {
+      await enableFeature("money");
       const listing = await createTestListing({ name: "Winter Show" });
       const cookie = await createTestManagerSession();
       const response = await awaitTestRequest(`/admin/listing/${listing.id}`, {
         cookie,
       });
       const html = await response.text();
+      assertStringIncludes(html, listing.name);
+      assert(!html.includes("/admin/ledger"));
+    });
+
+    it("keeps the ledger link off the owner's page with Money off", async () => {
+      await disableFeature("money");
+      const listing = await createTestListing({ name: "Winter Show" });
+      const html = await overviewHtml(listing.id);
       assertStringIncludes(html, listing.name);
       assert(!html.includes("/admin/ledger"));
     });
@@ -300,6 +315,7 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
   });
 
   describe("the answers summary", () => {
+    useFeatures("questions");
     /** A question every listing asks, with one answer to count. */
     const askEveryone = async (text: string): Promise<void> => {
       const { addAnswer, createQuestion } = await import(

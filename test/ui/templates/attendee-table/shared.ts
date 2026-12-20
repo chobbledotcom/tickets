@@ -3,6 +3,7 @@ import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
 import { AttendeeTable } from "#templates/attendee-table/component.tsx";
 import type { AttendeeTableOptions } from "#templates/attendee-table/types.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
+import { surfaceCtx } from "#test-utils/admin-surface.ts";
 import { testAttendee } from "#test-utils/factories.ts";
 import type { Attendee } from "#types";
 
@@ -36,6 +37,7 @@ export const makeOpts = (
   rows: [makeRow()],
   showDate: false,
   showListing: false,
+  surface: surfaceCtx("owner", false, "servicing"),
   ...overrides,
 });
 

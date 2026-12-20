@@ -14,8 +14,10 @@ import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 describeWithEnv("server (admin ledger edit and delete)", { db: true }, () => {
+  useFeatures("money");
   it("renders the edit page with the editable amount, timestamp, and delete confirmation", async () => {
     const { attendeeId } = await seededAttendee();
     await postAttendeePayment(attendeeId);

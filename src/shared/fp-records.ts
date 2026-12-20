@@ -13,6 +13,12 @@ export const refusalOf = (message: string) => (): never => {
   throw new Error(message);
 };
 
+/** Restrict an external name to the own keys of a fixed table. */
+export const ownNameOf =
+  <Key extends string>(table: Readonly<Record<Key, unknown>>) =>
+  (name: string): name is Key =>
+    Object.hasOwn(table, name);
+
 /** A copy of a record with one key left out. */
 export const withoutKey =
   <Key extends string>(key: Key) =>

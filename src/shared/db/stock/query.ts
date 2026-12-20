@@ -71,6 +71,9 @@ import { wireLocationCapacity } from "#shared/stock/wire.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
+export const stockItemsWithLocation = (id: number | readonly number[]) =>
+  from(tables.stock_items, { location: {} }).where({ id });
+
 /** Parse stock item filter query params using the site's current Attributes flag. */
 export const parseStockRequestFilters = (request: Request) =>
   parseStockItemFilters(new URL(request.url).searchParams, {

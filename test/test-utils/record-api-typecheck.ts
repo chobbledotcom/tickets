@@ -42,6 +42,23 @@ routesFor(record, {
     const { description: _description } = body;
     return input({ name: body.name });
   },
+  toUpdateInput: () => input({ name: "Widget" }),
+});
+
+const base = {
+  childHandlers: { options },
+  customHandlers: { archive: handler },
+  toCreateInput: () => input({ name: "Widget" }),
+};
+
+// @ts-expect-error A declared PUT requires an update strategy.
+routesFor(record, base);
+// @ts-expect-error A PUT cannot run both a row mapper and a command.
+routesFor(record, {
+  ...base,
+  existsForUpdate: () => Promise.resolve(true),
+  toUpdateInput: base.toCreateInput,
+  updateFromBody: () => Promise.resolve({ kind: "not-found" } as const),
 });
 
 /** Pin that no resource's custom routes shadow a standard single-row verb. */

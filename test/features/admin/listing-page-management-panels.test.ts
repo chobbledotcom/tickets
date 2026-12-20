@@ -21,6 +21,7 @@ import {
   loadListingQuestionsPanel,
 } from "#routes/admin/listing-page-management-panels.ts";
 import type { AuthSession } from "#routes/auth.ts";
+import { surfaceCtx } from "#test-utils/admin-surface.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -31,6 +32,7 @@ import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { createQuestion } from "#test-utils/questions/helpers.ts";
 import { withTestSession } from "#test-utils/session.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 const SESSION: AuthSession = {
   adminLevel: "owner",
@@ -45,6 +47,7 @@ const CTX: PageCtx = {
   query: new URLSearchParams(),
   returnUrl: "/admin/listings/1",
   session: SESSION,
+  surface: surfaceCtx(SESSION.adminLevel, false),
   tabHref: (slug: string) => `/admin/listings/1/${slug}`,
 };
 
@@ -161,6 +164,7 @@ describeWithEnv(
     });
 
     describe("the questions tab", () => {
+      useFeatures("questions");
       /** One assigned question and one unassigned, as the tab renders them. */
       const questionsHtml = async (): Promise<{
         assigned: number;

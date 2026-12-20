@@ -21,14 +21,14 @@ import {
   questionDataPart,
 } from "#db/questions/attendee-answers/reads.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { unique } from "#fp";
+import { map, pipe, unique } from "#fp";
 import { type PageCtx, panelWithBanner } from "#routes/admin/entity-pages.ts";
 import {
   buyerSeesMember,
   groupBookable,
 } from "#routes/public/group-liveness.ts";
+import { adminDestinationAllowed } from "#shared/admin-surface.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { sortListings } from "#shared/sort-listings.ts";
 import { GroupAttendeesPanel } from "#templates/admin/groups/attendees.tsx";
@@ -37,13 +37,14 @@ import {
   type PackageMemberValues,
 } from "#templates/admin/groups/form.tsx";
 import { GroupOverviewPanel } from "#templates/admin/groups/overview.tsx";
-import { type Group, isOwnerRole, type ListingWithCount } from "#types";
+import type { Group, ListingWithCount } from "#types";
 import { groupNoteFeature } from "./catalog-notes.ts";
 import { loadItemImagesPanel } from "./item-images.ts";
 
+const idsOf = map(({ id }: { id: number }) => id);
+
 /** One customer can hold tickets for several members. */
-const customerIds = (lines: readonly { id: number }[]) =>
-  unique(lines.map(({ id }) => id));
+const customerIds = pipe(idsOf, unique<number>);
 
 /** A regular group still has a public page when its members sell out. */
 const overviewFlags = async (
@@ -65,35 +66,44 @@ const overviewFlags = async (
   return { hasPaidListing: pricing.hasPaidListing, shareable };
 };
 
+type GroupPanelContext = {
+  group: Group;
+  surface: PageCtx["surface"];
+  key: CryptoKey;
+};
+
+type GroupPanelData<Details> = { notes: SystemNote[]; details: Details };
+
 const groupPanel = <Details>({
   load,
   render,
 }: {
-  load: (
-    group: Group,
-    ctx: PageCtx,
-  ) => Promise<{ notes: SystemNote[]; details: Details }>;
+  load: (context: GroupPanelContext) => Promise<GroupPanelData<Details>>;
   render: (
     data: Details & { group: Group; allowedDomain: string },
   ) => JSX.Element;
 }) =>
-  panelWithBanner({
+  panelWithBanner<Group, GroupPanelData<Details>>({
     banner: (group, ctx, { notes }) =>
       groupNoteFeature.page.banner(group, ctx, notes),
-    load,
+    load: async (group, { surface }) =>
+      load({ group, key: await requireRequestPrivateKey(), surface }),
     render: (group, _ctx, { details }) =>
       render({ ...details, allowedDomain: getEffectiveDomain(), group }),
   });
 
-const groupOverviewData = async (group: Group, ctx: PageCtx) => {
-  const key = await requireRequestPrivateKey();
-  const includeChoices = !isReadOnly();
+const groupOverviewData = async ({
+  group,
+  key,
+  surface,
+}: GroupPanelContext) => {
+  const includeChoices = !surface.isReadOnly;
   const { attendees, listings, candidates, holidays, notes, questions } =
     await readPage({
       ...groupOverviewParts(group.id, includeChoices),
       notes: groupNoteFeature.page.notesPartFor(group, key),
     });
-  const listingIds = listings.map((listing) => listing.id);
+  const listingIds = idsOf(listings);
   const hasChoices = questions.some((question) => question.answers.length > 0);
   const { attendeeAnswerMap, money, pricing } = await readPage({
     attendeeAnswerMap: choiceAnswersPart(
@@ -105,10 +115,10 @@ const groupOverviewData = async (group: Group, ctx: PageCtx) => {
   return {
     details: {
       ...(await overviewFlags(group, listings, pricing)),
-      ...(isOwnerRole(ctx.session.adminLevel)
-        ? { ledgerHref: `/admin/ledger?group=${group.id}` }
-        : {}),
       attendees,
+      ledgerHref: adminDestinationAllowed("ledger", surface)
+        ? `/admin/ledger?group=${group.id}`
+        : undefined,
       listings: includeChoices ? sortListings(listings, holidays) : listings,
       money,
       questionData: { attendeeAnswerMap, questions },
@@ -125,8 +135,7 @@ export const loadGroupOverview = groupPanel({
   render: GroupOverviewPanel,
 });
 
-const groupRosterData = async (group: Group) => {
-  const key = await requireRequestPrivateKey();
+const groupRosterData = async ({ group, key, surface }: GroupPanelContext) => {
   const { listings, notes, questions, raw } = await readPage({
     ...groupRosterParts(group.id),
     notes: groupNoteFeature.page.notesPartFor(group, key),
@@ -135,7 +144,7 @@ const groupRosterData = async (group: Group) => {
     pricing: groupPricingPart(group, raw.length ? listings : []),
     questionData: questionDataPart(
       { questions },
-      listings.map((listing) => listing.id),
+      idsOf(listings),
       questions.length ? customerIds(raw) : [],
       key,
     ),
@@ -148,6 +157,7 @@ const groupRosterData = async (group: Group) => {
       pairBookings: rosterBookings(raw),
       phonePrefix: settingsRead.phonePrefix,
       ...(questionData !== undefined ? { questionData } : {}),
+      surface,
     },
     notes,
   };

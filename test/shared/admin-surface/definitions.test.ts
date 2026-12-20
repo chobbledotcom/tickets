@@ -119,6 +119,73 @@ describe("a route's read-only switches", () => {
   });
 });
 
+describe("a route's feature gate", () => {
+  const { destinations } = foldAdminAreas({
+    listings: {
+      audience: ["owner"],
+      write: {
+        listingEdit: "/admin/listing/:id/edit",
+        listingStock: {
+          feature: "warehouse",
+          pattern: "/admin/listing/:id/stock",
+        },
+      },
+    },
+    stock: {
+      audience: ["owner", "manager"],
+      feature: "warehouse",
+      view: {
+        stockItems: "/admin/stock/items",
+      },
+      write: {
+        stockItemAttributes: {
+          feature: "attributes",
+          pattern: "/admin/stock/items/:id/attributes",
+        },
+        stockItemNew: "/admin/stock/items/new",
+      },
+    },
+  });
+
+  it("gives every route the feature of the area that declares it", () => {
+    expect(destinations.stockItems!.features).toEqual(["warehouse"]);
+    expect(destinations.stockItemNew!.features).toEqual(["warehouse"]);
+  });
+
+  it("combines a route feature with its area feature without duplicates", () => {
+    expect(destinations.listingStock!.features).toEqual(["warehouse"]);
+    expect(destinations.stockItemAttributes!.features).toEqual([
+      "warehouse",
+      "attributes",
+    ]);
+    const sameFeature = foldAdminAreas({
+      stock: {
+        audience: ["owner"],
+        feature: "warehouse",
+        view: {
+          stockItems: {
+            feature: "warehouse",
+            pattern: "/admin/stock/items",
+          },
+        },
+      },
+    });
+    expect(sameFeature.destinations.stockItems!.features).toEqual([
+      "warehouse",
+    ]);
+  });
+
+  it("leaves feature out when neither route nor area declares one", () => {
+    expect(destinations.listingEdit).toStrictEqual({
+      area: "listings",
+      audience: ["owner"],
+      id: "listingEdit",
+      intent: "write-form",
+      pattern: "/admin/listing/:id/edit",
+    });
+  });
+});
+
 describe("adminPathSegment", () => {
   it("picks the part after /admin", () => {
     expect(

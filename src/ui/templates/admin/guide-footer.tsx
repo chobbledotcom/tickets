@@ -5,10 +5,8 @@
  */
 
 import { t } from "#i18n";
-import {
-  adminDestinationAllowed,
-  adminPattern,
-} from "#shared/admin-surface.ts";
+import { adminPattern } from "#shared/admin-surface.ts";
+import { isDestinationAllowed } from "#shared/site-features.ts";
 import {
   type GuideSectionId,
   sectionHeading,
@@ -26,7 +24,7 @@ export const guideFooter = (
   id: GuideSectionId,
   adminLevel: AdminLevel,
 ): JSX.Element | null => {
-  if (!adminDestinationAllowed("guide", adminLevel, false)) return null;
+  if (!isDestinationAllowed("guide", adminLevel)) return null;
   const section = t(`guide.sections.${sectionHeading(id).titleKey}`);
   return (
     <p class="guide-footer">

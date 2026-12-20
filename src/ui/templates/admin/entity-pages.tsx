@@ -14,6 +14,7 @@ import type { ActivityLogEntry } from "#db/activity-log.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import type { FlankingNav, TabLink } from "#shared/entity-pages/core.ts";
 import { getFlashFormId } from "#shared/flash-context.ts";
@@ -60,6 +61,7 @@ export type LoadedSection =
   | {
       kind: "activity";
       entries: ActivityLogEntry[];
+      surface: AdminSurfaceContext;
       viewAllHref: string | null;
     }
   | {
@@ -92,7 +94,7 @@ const SummarySection = ({ section }: SectionOf<"summary">): JSX.Element => (
  * Activity tab). */
 const ActivitySection = ({ section }: SectionOf<"activity">): JSX.Element => (
   <>
-    <ActivityLogTable entries={section.entries} />
+    <ActivityLogTable entries={section.entries} surface={section.surface} />
     {section.viewAllHref && (
       <p>
         <a href={section.viewAllHref}>{t("entity.view_all_activity")}</a>

@@ -12,6 +12,7 @@ import {
 import {
   AttendeeNotesSummary,
   NotesSection,
+  type NotesViewProps,
 } from "#templates/admin/attendee-notes.tsx";
 import {
   buildCheckedInRows,
@@ -63,17 +64,15 @@ export const ListingDeactivatedBanner = ({
 export const ListingBanner = ({
   active,
   deleteHref,
-  isOwner,
   notes,
-}: {
+  surface,
+}: NotesViewProps & {
   active: boolean;
   deleteHref: (note: SystemNote) => string;
-  isOwner: boolean;
-  notes: SystemNote[];
 }): JSX.Element => (
   <>
     {ListingDeactivatedBanner({ active })}
-    {NotesSection({ deleteHref, isOwner, notes })}
+    {NotesSection({ deleteHref, notes, surface })}
   </>
 );
 
@@ -204,7 +203,7 @@ export const ListingOverviewPanel = (
     ledgerHref,
     publicPage,
     systemNotes = [],
-    isOwner,
+    surface,
   } = opts;
   const isDaily = listing.listingType === "daily";
   const dailySuffix = attendeeCountLabelSuffix(isDaily, null);
@@ -232,9 +231,9 @@ export const ListingOverviewPanel = (
       document={
         <>
           <AttendeeNotesSummary
-            isOwner={isOwner}
             names={noteNames}
             notes={systemNotes}
+            surface={surface}
           />
           {mismatchRow && (
             <Panel flush title={t("aggregates.running_total_check")}>
@@ -258,7 +257,7 @@ export const ListingOverviewPanel = (
             <RecordActivityPanel
               allHref={`/admin/listing/${listing.id}/activity`}
               entries={activity}
-              title={t("attendee_detail.recent_activity")}
+              surface={surface}
             />
           )}
         </>

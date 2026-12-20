@@ -56,10 +56,10 @@ import {
   generateCalendarCsv,
   toCalendarAttendees,
 } from "#routes/admin/calendar-csv.ts";
-import { type AuthSession, pageGuardFor } from "#routes/auth.ts";
+import type { AuthSession } from "#routes/auth.ts";
 import { htmlResponse, redirect } from "#routes/response.ts";
+import { pageGuardRun } from "#routes/route-gates.ts";
 import { getSearchParam } from "#routes/url.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { getAvailableDates, listingDateToCalendarDate } from "#shared/dates.ts";
@@ -215,7 +215,7 @@ const withCalendarSession = (
   request: Request,
   handler: ResponseHandler<[session: AuthSession, dateFilter: string | null]>,
 ) =>
-  pageGuardFor(adminDestinationAt(pattern))(request, (session) =>
+  pageGuardRun(pattern, request, (session) =>
     handler(session, getDateFilter(request)),
   );
 

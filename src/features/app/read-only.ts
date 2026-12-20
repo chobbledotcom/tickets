@@ -17,7 +17,10 @@ const UPDATE_WRITE_PATTERNS = readOnlyWriteRoutePatterns(true).map(
   routePathPatternToRegex,
 );
 
-const READ_ONLY_GET_PATTERNS = readOnlyGetRoutePatterns().map(
+const READ_ONLY_GET_PATTERNS = readOnlyGetRoutePatterns(false).map(
+  routePathPatternToRegex,
+);
+const UPDATE_GET_PATTERNS = readOnlyGetRoutePatterns(true).map(
   routePathPatternToRegex,
 );
 
@@ -66,6 +69,10 @@ const sentTo = (
   return (request) => request.method === method && listed(request.path);
 };
 
+const isReadOnlyGet = sentTo("GET", READ_ONLY_GET_PATTERNS);
+
+const isUpdateGet = sentTo("GET", UPDATE_GET_PATTERNS);
+
 const isReadOnlyWrite = sentTo("POST", READ_ONLY_WRITE_PATTERNS);
 
 const isUpdateWrite = sentTo("POST", UPDATE_WRITE_PATTERNS);
@@ -82,7 +89,8 @@ const READ_ONLY_RULES: readonly ReadOnlyRule[] = [
   },
   {
     decide: constant("page"),
-    matches: sentTo("GET", READ_ONLY_GET_PATTERNS),
+    matches: (request) =>
+      (request.updating ? isUpdateGet : isReadOnlyGet)(request),
   },
   {
     // Read-only mode keeps the admin writes their routes declare. Update

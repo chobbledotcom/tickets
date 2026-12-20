@@ -7,7 +7,7 @@ import { etsyReviewId } from "#scripts/importers/reviews/urls.ts";
 import {
   type ItemLinkOption,
   type ItemLinkTarget,
-  isSiteContentItemLinkType,
+  itemLinkFeature,
   itemLinkTargets,
 } from "#shared/item-links/target.ts";
 
@@ -31,7 +31,7 @@ const namedContent = (
   return options
     .filter(
       (option) =>
-        isSiteContentItemLinkType(option.type) &&
+        itemLinkFeature[option.type] === "site" &&
         option.label.trim().length >= 4 &&
         haystack.includes(words(option.label)),
     )

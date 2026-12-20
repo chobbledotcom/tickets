@@ -6,8 +6,10 @@ import {
   adminApiDelete,
   adminApiGet,
   adminApiList,
+  adminApiListWithSchema,
   adminApiWrite,
 } from "#shared/admin-api-client.ts";
+import { SiteListingsSchema } from "#shared/admin-api-listings-read.ts";
 import { parseOrThrow } from "#shared/validation/parse.ts";
 import {
   bodySchemaFor,
@@ -84,7 +86,9 @@ const execute = async (
 ): Promise<unknown> => {
   const { transport } = deps;
   if (command.kind === "list") {
-    return adminApiList(transport, command.entry);
+    return command.entry.path === "listings"
+      ? adminApiListWithSchema(transport, command.entry, SiteListingsSchema)
+      : adminApiList(transport, command.entry);
   }
   if (command.kind === "read") {
     return adminApiGet(transport, command.entry, command.id);

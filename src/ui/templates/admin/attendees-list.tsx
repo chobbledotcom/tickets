@@ -15,12 +15,13 @@ import type {
   AttendeeSort,
 } from "#shared/attendee-list-controls.ts";
 import type { AttendeeTableRow } from "#shared/attendee-table-rows.ts";
+import { adminSurfaceContext } from "#shared/site-features.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { AttendeeNotesSummary } from "#templates/admin/attendee-notes.tsx";
 import { AttendeeWarningsSummary } from "#templates/admin/attendee-warnings.tsx";
 import { FilteredAttendeeTable } from "#templates/attendee-table/controls.tsx";
 import { PageBlock } from "#templates/components/page-structure.tsx";
-import { type AdminSession, isOwnerRole } from "#types";
+import type { AdminSession } from "#types";
 
 export type AttendeesListPageProps = {
   session: AdminSession;
@@ -41,8 +42,11 @@ export type AttendeesListPageProps = {
 };
 
 /** Admin attendees browser page */
-export const adminAttendeesListPage = (props: AttendeesListPageProps): string =>
-  renderAdminPageSpec({
+export const adminAttendeesListPage = (
+  props: AttendeesListPageProps,
+): string => {
+  const surface = adminSurfaceContext(props.session.adminLevel);
+  return renderAdminPageSpec({
     body: (
       <PageBlock>
         <AttendeeWarningsSummary
@@ -51,10 +55,10 @@ export const adminAttendeesListPage = (props: AttendeesListPageProps): string =>
           warnings={props.warnings}
         />
         <AttendeeNotesSummary
-          isOwner={isOwnerRole(props.session.adminLevel)}
           names={props.names}
           notes={props.systemNotes}
           summary={(count) => t("notes.summary_page", { count })}
+          surface={surface}
         />
 
         <FilteredAttendeeTable
@@ -68,6 +72,7 @@ export const adminAttendeesListPage = (props: AttendeesListPageProps): string =>
             showCheckin: false,
             showDate: false,
             showListing: true,
+            surface,
           }}
           view={{ setup: props.setup, state: props.state }}
         />
@@ -78,3 +83,4 @@ export const adminAttendeesListPage = (props: AttendeesListPageProps): string =>
     session: props.session,
     title: t("terms.attendees"),
   });
+};

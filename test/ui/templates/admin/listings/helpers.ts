@@ -3,6 +3,7 @@ import type { PairBookings } from "#booking/ticket-moves.ts";
 import { fieldById } from "#fp";
 import type { WarningsByAttendee } from "#routes/admin/attendee-warnings.ts";
 import { rosterListSetup } from "#routes/admin/listings-view.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import type {
   AttendeeFilter,
   AttendeeSort,
@@ -16,11 +17,15 @@ import {
   overviewStatsFromAttendees,
 } from "#templates/admin/listings/overview.tsx";
 import { ListingRosterPanel } from "#templates/admin/listings/roster.tsx";
-import type { RosterListView } from "#templates/admin/listings/types.ts";
+import type {
+  ListingOverviewPanelOptions,
+  RosterListView,
+} from "#templates/admin/listings/types.ts";
 import {
   OWNER_SESSION,
   setupAdminPageTest,
 } from "#test-utils/admin-page-test.ts";
+import { surfaceCtx } from "#test-utils/admin-surface.ts";
 import { shownLineBookings } from "#test-utils/attendees/pair-bookings.ts";
 import { withEnv } from "#test-utils/env.ts";
 
@@ -40,17 +45,21 @@ export const withoutBuilder = withBuilderEnv(undefined);
  *  the shared list view (setup + state) from them. */
 type DetailOptions = Omit<
   Parameters<typeof ListingRosterPanel>[0],
-  "list" | "isOwner" | "pairBookings" | "warnings"
-> & {
-  pairBookings?: PairBookings;
-  warnings?: WarningsByAttendee;
-  activeFilter?: AttendeeFilter;
-  dateFilter?: string | null;
-  sort?: AttendeeSort | null;
-  availableDates?: DateOption[];
-  isOwner?: boolean;
-  publicPage?: "available" | "child" | "inactive" | undefined;
-};
+  "list" | "surface" | "pairBookings" | "warnings"
+> &
+  Pick<
+    ListingOverviewPanelOptions,
+    "aggregateRecalculation" | "moneyTotals"
+  > & {
+    pairBookings?: PairBookings;
+    warnings?: WarningsByAttendee;
+    activeFilter?: AttendeeFilter;
+    dateFilter?: string | null;
+    sort?: AttendeeSort | null;
+    availableDates?: DateOption[];
+    surface?: AdminSurfaceContext;
+    publicPage?: "available" | "child" | "inactive" | undefined;
+  };
 
 const rosterListViewOf = (opts: DetailOptions): RosterListView => ({
   setup: rosterListSetup(opts.listing, opts.availableDates ?? []),
@@ -78,7 +87,6 @@ export const renderListingDetail = (opts: DetailOptions): string =>
       aggregateRecalculation: opts.aggregateRecalculation,
       allowedDomain: opts.allowedDomain,
       groupContext: opts.groupContext,
-      isOwner: opts.isOwner ?? false,
       ledgerHref: opts.moneyTotals
         ? listingLedgerHref(opts.listing.id)
         : undefined,
@@ -96,6 +104,7 @@ export const renderListingDetail = (opts: DetailOptions): string =>
         opts.attendees,
         opts.paymentReferenceAttendeeIds,
       ),
+      surface: opts.surface ?? surfaceCtx("manager", false),
       systemNotes: opts.systemNotes,
     }),
   ) + renderRosterPanel(opts);
@@ -106,7 +115,6 @@ export const renderRosterPanel = (opts: DetailOptions): string =>
   String(
     ListingRosterPanel({
       ...opts,
-      isOwner: opts.isOwner ?? false,
       list: rosterListViewOf(opts),
       pairBookings:
         opts.pairBookings ??
@@ -116,6 +124,7 @@ export const renderRosterPanel = (opts: DetailOptions): string =>
             listingId: opts.listing.id,
           })),
         ),
+      surface: opts.surface ?? surfaceCtx("manager", false),
       warnings: opts.warnings ?? new Map(),
     }),
   );

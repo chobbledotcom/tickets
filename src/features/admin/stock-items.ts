@@ -26,7 +26,7 @@ import {
   destinationRoutes,
 } from "#routes/admin/route-tables.ts";
 import { applyFlash } from "#routes/csrf.ts";
-import { createIdEntityHandler } from "#routes/entity.ts";
+import { createIdEntityHandler, entityFormById } from "#routes/entity.ts";
 import {
   errorRedirect,
   htmlResponse,
@@ -113,11 +113,8 @@ const singleFields = (form: FormParams) => {
 };
 
 // Review and confirmation each read the item with its current holds.
-const holdAction = createIdEntityHandler((id) =>
-  Promise.resolve(settingsRead.features.warehouse ? id : null),
-);
-
-const placeHold = holdAction(formGuardAt("stockItemHold"))(
+const placeHold = entityFormById(
+  "stockItemHold",
   async (stockItemId, session, form) => {
     const reject = (failure: StockHoldFailure, message?: string) => {
       const { code, error } = stockHoldFailureDetails(failure);
@@ -171,7 +168,7 @@ const placeHold = holdAction(formGuardAt("stockItemHold"))(
 
 const itemExists = stockRowExistsPrimary(tables.stock_items);
 const releaseAction = createIdEntityHandler(async (id) =>
-  settingsRead.features.warehouse && (await itemExists(id)) ? id : null,
+  (await itemExists(id)) ? id : null,
 );
 const releaseHold = releaseAction(formGuardAt("stockItemHoldRelease"))(
   async (stockItemId, _session, form) => {

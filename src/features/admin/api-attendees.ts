@@ -16,18 +16,18 @@ import { linkNewAttendee } from "#db/external-sources/new-record-link.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { byId } from "#fp";
 import { apiErrorResponse } from "#routes/api/cors.ts";
-import { ADMIN_API, withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
-import type { RouteHandlerFn } from "#routes/router.ts";
+import { externalLinkReference } from "#shared/admin-api-external-sources.ts";
 import {
   type CreateAdjustment,
   taxableChargeAmounts,
 } from "#shared/checkout-complete.ts";
 import { listPriceOrder, type PricedOrder } from "#shared/checkout-pricing.ts";
+import { API_DESTINATIONS } from "#shared/records/api-surfaces.ts";
 import { ATTENDEE_FEATURE_KEYS } from "#shared/records/attendee-answer-keys.ts";
-import { withoutHiddenKeys } from "#shared/records/write-access.ts";
+import { fieldProjection } from "#shared/records/write-access.ts";
 import { answerParsed } from "#shared/rest/crud-parsers.ts";
-import { featureOffResponse } from "#shared/rest/resource-feature.ts";
+import { jsonRoute } from "#shared/rest/record-api.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { Attendee } from "#types";
 import {
@@ -39,26 +39,23 @@ import {
   type ParsedApiCreate,
   parseCreateBody,
 } from "./api-attendees-parse.ts";
-import { logLinkActivity } from "./api-external-sources.ts";
+import {
+  authorizeExternalLink,
+  logLinkActivity,
+} from "./api-external-sources.ts";
 import { saveAttendeeCreate } from "./attendee-create-save.ts";
 
-/** One attendee booking row as the admin API answers with it: the decrypted
- * roster row minus the sealed PII blob and its blind index. Storage details go
- * the same way slug_index goes from listing responses. */
-export type AdminApiAttendee = Omit<
-  Attendee,
-  "parent_listing_id" | "pii_blob" | "ticket_token_index"
->;
+const PRIVATE_KEYS = [
+  "parent_listing_id",
+  "pii_blob",
+  "ticket_token_index",
+] as const satisfies readonly (keyof Attendee)[];
 
-/** One attendee as the API answers with it. The answer leaves out the
- *  sealed fields, and each key whose feature is off. */
-export const toApiAttendee = ({
-  parent_listing_id: ___,
-  pii_blob: _,
-  ticket_token_index: __,
-  ...attendee
-}: Attendee): Record<string, unknown> =>
-  withoutHiddenKeys(ATTENDEE_FEATURE_KEYS, attendee);
+export type AdminApiAttendee = Omit<Attendee, (typeof PRIVATE_KEYS)[number]>;
+
+/** The roster never exposes the sealed fields or their index. */
+export const attendeeProjection = (): ((row: Attendee) => object) =>
+  fieldProjection(ATTENDEE_FEATURE_KEYS, PRIVATE_KEYS).project;
 
 /** The gross ledger order for an API-created booking. Every line is at the
  *  listing's list price unless the caller agreed a per-unit price for it. It
@@ -83,7 +80,7 @@ const existingAttendeeResponse = async (
   existing: Attendee,
 ): Promise<Response> =>
   jsonResponse({
-    attendee: toApiAttendee(
+    attendee: attendeeProjection()(
       await decryptAttendeeFields(existing, await requireRequestPrivateKey()),
     ),
   });
@@ -174,24 +171,29 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
       externalLink.source,
     );
   }
-  return jsonResponse({ attendee: toApiAttendee(outcome.attendee) }, 201);
+  return jsonResponse(
+    { attendee: attendeeProjection()(outcome.attendee) },
+    201,
+  );
 };
+
+const authorizeCustomerLink = authorizeExternalLink("customer");
 
 /** Handle POST /api/admin/attendees. Staff-only, matching the dashboard's
  *  attendee create surface (areas-a-l.ts "attendees"). */
-export const handleCreateAttendee: RouteHandlerFn = (request) =>
-  withAuth(request, ADMIN_API, async (_session, body) =>
-    answerParsed(parseCreateBody(body), async (parsedValue) => {
-      if (
-        parsedValue.externalLink !== undefined &&
-        !settingsRead.features.externalSources
-      ) {
-        return featureOffResponse("externalSources");
-      }
-      // A caller token or external id makes a retry a no-op. The booking
-      // exists under it, so nothing is written. The existing attendee is
-      // returned.
-      const retried = await retriedAttendeeResponse(parsedValue);
-      return retried !== null ? retried : createFromParsed(parsedValue);
-    }),
-  );
+export const handleCreateAttendee = jsonRoute(
+  API_DESTINATIONS.attendees,
+  (session, body) => {
+    const access = authorizeCustomerLink(body, session);
+    if (!access.ok) return apiErrorResponse(access.error, access.status);
+    return answerParsed(externalLinkReference(body), (externalLink) =>
+      answerParsed(parseCreateBody(body, externalLink), async (parsedValue) => {
+        // A caller token or external id makes a retry a no-op. The booking
+        // exists under it, so nothing is written. The existing attendee is
+        // returned.
+        const retried = await retriedAttendeeResponse(parsedValue);
+        return retried !== null ? retried : createFromParsed(parsedValue);
+      }),
+    );
+  },
+);

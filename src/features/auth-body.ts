@@ -71,6 +71,15 @@ const verifyCsrf = async (
   return authFailure(channel, "invalid-csrf");
 };
 
+const verifyJsonCsrf = (
+  request: Request,
+  skipCsrf: boolean,
+  maxAge?: number,
+): Promise<Response | null> =>
+  skipCsrf || isSafeMethod(request)
+    ? Promise.resolve(null)
+    : verifyCsrf(request.headers.get("x-csrf-token") ?? "", "json", maxAge);
+
 /**
  * Validate CSRF and parse the body for the given mode.
  * Safe-method JSON requests and API-key JSON requests skip CSRF checks.
@@ -80,26 +89,20 @@ export const parseCsrfBody = async (
   request: Request,
   mode: BodyMode,
   skipCsrf: boolean,
-  maxAge?: number,
+  maxAge: number | undefined,
+  afterCsrf: () => Response | Promise<Response> | null,
 ): Promise<FormParams | FormData | Record<string, unknown> | Response> => {
-  const channel = channelFor(mode);
   if (mode === "json") {
-    if (!skipCsrf && !isSafeMethod(request)) {
-      const err = await verifyCsrf(
-        request.headers.get("x-csrf-token") ?? "",
-        channel,
-        maxAge,
-      );
-      if (err) return err;
-    }
-    return parseJsonBody(request);
+    const err = await verifyJsonCsrf(request, skipCsrf, maxAge);
+    return err ?? (await afterCsrf()) ?? parseJsonBody(request);
   }
+  const channel = channelFor(mode);
   if (mode === "form") {
     const form = await parseFormData(request);
     // Keep the submitted values so a validation redirect can refill the form.
     setSavedFormData(form);
     const err = await verifyCsrf(form.getString("csrfToken"), channel, maxAge);
-    return err ?? form;
+    return err ?? (await afterCsrf()) ?? form;
   }
   const fd = await request.formData();
   const err = await verifyCsrf(
@@ -107,5 +110,5 @@ export const parseCsrfBody = async (
     channel,
     maxAge,
   );
-  return err ?? fd;
+  return err ?? (await afterCsrf()) ?? fd;
 };

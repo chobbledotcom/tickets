@@ -12,6 +12,7 @@ import {
   makeRow,
   render,
 } from "#test/ui/templates/attendee-table/shared.ts";
+import { surfaceCtx } from "#test-utils/admin-surface.ts";
 import { testAttendee } from "#test-utils/factories.ts";
 
 const headersOf = (html: string): (string | undefined)[] =>
@@ -27,6 +28,7 @@ const rawValue = (key: AttendeeColumnKey, row: AttendeeTableRow): unknown => {
     answerTextMap: new Map(),
     phonePrefix: "44",
     renderStatus: () => "",
+    surface: surfaceCtx("owner", false, "servicing"),
   };
   return read(row, opts);
 };

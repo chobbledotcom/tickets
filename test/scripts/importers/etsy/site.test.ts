@@ -135,6 +135,21 @@ describe("Etsy site lookups", () => {
     });
   });
 
+  it("accepts older sites whose features metadata omits newer keys", async () => {
+    const { transport } = scriptedTransport({
+      "GET /api/admin/listings": () => ({
+        admin_level: "owner",
+        currency: "GBP",
+        features: { attributes: true, builder: false, logistics: false },
+        listings: [{ id: 7, name: "Winter box", slug: "winter" }],
+      }),
+    });
+    expect(await siteListings(transport)).toEqual({
+      currency: "GBP",
+      listings: [{ groupIds: [], id: 7, name: "Winter box" }],
+    });
+  });
+
   it("refuses a listing answer with a broken currency", async () => {
     const { transport } = scriptedTransport({
       "GET /api/admin/listings": () => ({ currency: 7, listings: [] }),

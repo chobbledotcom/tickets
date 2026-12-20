@@ -22,6 +22,7 @@ import {
   HOLD_LISTING_ATTR,
   HOLD_RANGE_ATTR,
 } from "#shared/servicing-hold-preview.ts";
+import { adminSurfaceContext } from "#shared/site-features.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import {
   AdminPage,
@@ -198,7 +199,7 @@ const ServicingEditExtras = ({
       costs={costs}
       eventId={event.id}
       listingNames={costListingNames}
-      session={session}
+      surface={adminSurfaceContext(session.adminLevel)}
     />
     <section>
       <p class="muted">{t("servicing.delete_hint")}</p>

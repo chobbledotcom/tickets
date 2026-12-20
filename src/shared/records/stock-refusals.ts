@@ -2,7 +2,7 @@
 
 import type { TxScope } from "#db/client.ts";
 import { t } from "#i18n";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import { apiRecord } from "#shared/records/api-surfaces.ts";
 import {
   type RefusalWords,
   refusalVerdict,
@@ -45,12 +45,10 @@ const STOCK_RECORD_META = {
   item: {
     activityName: STOCK_ITEM_ACTIVITY_NAME,
     nameLabel: "stock.item.delete.confirm_label",
-    surface: "stockItems",
   },
   location: {
     activityName: STOCK_LOCATION_ACTIVITY_NAME,
     nameLabel: "common.name",
-    surface: "stockLocations",
   },
 } as const;
 /* jscpd:ignore-end */
@@ -86,21 +84,18 @@ export const stockRecordSpec = <
   destroy: (id: number) => Promise<Result<unknown, Failure>>,
 ) => {
   const meta = STOCK_RECORD_META[kind];
-  const surface: (typeof STOCK_RECORD_META)[Kind]["surface"] = meta.surface;
   const deletableStatuses: readonly string[] =
     STOCK_SYSTEM.machines[kind].deletableStatuses;
   return {
     activityName: meta.activityName,
-    api: ADMIN_API_RESOURCES[`stock-${kind}s`],
+    ...apiRecord(`stock-${kind}s` as const),
     deleteBlock: (row: Row): string | null =>
       deletableStatuses.includes(row.status)
         ? null
         : words.message("not_retired"),
-    fields: STOCK_SYSTEM.fields[kind],
     getAll,
     load,
     nameLabel: meta.nameLabel,
-    surface,
     write: sharedResultWrites<Failure>(words)(writes, destroy),
   };
 };

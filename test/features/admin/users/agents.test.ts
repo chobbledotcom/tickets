@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
-import { it } from "@std/testing/bdd";
+import { describe, it } from "@std/testing/bdd";
 import { logisticsAgents } from "#db/logistics-agents.ts";
 import { records } from "#db/record-table.ts";
 import { userAgents } from "#db/user-agents.ts";
@@ -17,7 +17,7 @@ import {
   adminGet,
   createTestAgentSession,
 } from "#test-utils/session.ts";
-import { enableFeature } from "#test-utils/settings.ts";
+import { enableFeature, useFeatures } from "#test-utils/settings.ts";
 import { testStatus } from "#test-utils/status-tests.ts";
 
 const inviteAgent = (username: string, agentId?: string) =>
@@ -144,15 +144,17 @@ describeWithEnv("server (agent user management)", { db: true }, () => {
     expect(await userAgents.getIds(userId)).toEqual([van.id]);
   });
 
-  // User 1 is the owner created during setup — not a delivery agent.
-  testStatus(404, {
-    "editing agents for a missing user is a 404": () =>
-      adminGet("/admin/users/99999/agents"),
-    "editing agents for a non-agent user is rejected": () =>
-      adminGet("/admin/users/1/agents"),
-    "posting agents for a missing user is a 404": async () =>
-      (await adminFormPost("/admin/users/99999/agents", { agentIds: "1" }))
-        .response,
+  describe("assignment errors", () => {
+    useFeatures("logistics");
+    testStatus(404, {
+      "editing agents for a missing user is a 404": () =>
+        adminGet("/admin/users/99999/agents"),
+      "editing agents for a non-agent user is rejected": () =>
+        adminGet("/admin/users/1/agents"),
+      "posting agents for a missing user is a 404": async () =>
+        (await adminFormPost("/admin/users/99999/agents", { agentIds: "1" }))
+          .response,
+    });
   });
 
   it("the users list shows an agent's assigned agent names", async () => {
@@ -165,6 +167,7 @@ describeWithEnv("server (agent user management)", { db: true }, () => {
   });
 
   it("posting agents for a non-agent user is rejected", async () => {
+    await enableFeature("logistics");
     const { response } = await adminFormPost("/admin/users/1/agents", {
       agentIds: "1",
     });

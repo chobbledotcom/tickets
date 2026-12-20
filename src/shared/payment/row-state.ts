@@ -13,6 +13,7 @@
 import * as v from "valibot";
 import { RefundCodeSchema } from "#payment/placeholder-refund.ts";
 import { PaymentReviewCaseSchema } from "#payment/review.ts";
+import { definedProperties } from "#shared/forms/field.ts";
 import { integerAtLeast } from "#shared/validation/number.ts";
 import { defineStoredJson } from "#shared/validation/stored-json.ts";
 
@@ -78,8 +79,10 @@ export const sessionAnswerOf = (
   failure: StoredPaymentFailure,
 ): Omit<StoredPaymentFailure, "completion"> => ({
   error: failure.error,
-  ...(failure.refunded === undefined ? {} : { refunded: failure.refunded }),
-  ...(failure.status === undefined ? {} : { status: failure.status }),
+  ...definedProperties({
+    refunded: failure.refunded,
+    status: failure.status,
+  }),
 });
 
 /**

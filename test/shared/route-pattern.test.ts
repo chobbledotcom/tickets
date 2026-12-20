@@ -2,9 +2,16 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
   compileRoutePathPattern,
+  normalizeRoutePattern,
   routePathPatternToRegex,
   SLUG_PARAM_SERVES,
 } from "#shared/route-pattern.ts";
+
+it("treats renamed parameters alike without erasing their path segments", () => {
+  const pattern = normalizeRoutePattern("/groups/:id/:tab");
+  expect(pattern).toBe(normalizeRoutePattern("/groups/:groupId/:panel"));
+  expect(pattern).not.toBe(normalizeRoutePattern("/groups//"));
+});
 
 describe("compileRoutePathPattern", () => {
   it("keeps parameter names, captures, and numeric conversions aligned", () => {

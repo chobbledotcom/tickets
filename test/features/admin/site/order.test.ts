@@ -16,8 +16,10 @@ import {
 import { hasCheckedInput } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 describeWithEnv("server (admin site order)", { db: true }, () => {
+  useFeatures("site");
   describe("GET /admin/site/order", () => {
     it("shows order editor when authenticated", async () => {
       const response = await adminGet("/admin/site/order");

@@ -27,7 +27,7 @@ export const ADMIN_FEATURES = [
   },
   {
     descriptionKey: "features.questions.description",
-    inUseSql: sql`EXISTS (SELECT 1 FROM questions AS question)`,
+    inUseSql: sql`EXISTS (SELECT 1 FROM questions AS question) OR EXISTS (SELECT 1 FROM modifiers AS modifier WHERE modifier.trigger = 'answer')`,
     key: "questions",
     labelKey: "features.questions.name",
     slug: "questions",
@@ -108,6 +108,27 @@ export const ADMIN_FEATURES = [
 export type AdminFeatureDefinition = (typeof ADMIN_FEATURES)[number];
 export type AdminFeatureKey = AdminFeatureDefinition["key"];
 export type EnabledFeatures = { [Key in AdminFeatureKey]: boolean };
+
+/** Host-level capabilities enabled by deployment config rather than site settings. */
+type HostCapability = "builder" | "domains" | "storage" | "support";
+
+/** Every switch a route, nav entry, tab, or field can require. */
+export type SiteFeature = AdminFeatureKey | HostCapability;
+
+/** Live on/off state of every admin feature and host capability. */
+export type SiteFeatures = Readonly<Record<SiteFeature, boolean>>;
+
+export const hasRequiredFeatures = (
+  required: readonly SiteFeature[] | undefined,
+  active: SiteFeatures,
+): boolean =>
+  required === undefined || required.every((feature) => active[feature]);
+
+/** The first required feature that is off, or null when every one is on. */
+export const firstDisabledFeature = (
+  required: readonly SiteFeature[] | undefined,
+  active: SiteFeatures,
+): SiteFeature | null => required?.find((feature) => !active[feature]) ?? null;
 
 type AdminFeaturesByKey = {
   [Feature in AdminFeatureDefinition as Feature["key"]]: Feature;

@@ -3,33 +3,30 @@
  *  and the writer's role. Every write and every page form reads this one
  *  answer. */
 
-import { settingsRead } from "#db/settings/read.ts";
-import { isBuilderEnabled } from "#shared/config.ts";
+import { pick } from "@std/collections/pick";
+import { identity } from "#fp";
 import { isDemoMode } from "#shared/demo/mode.ts";
 import { withoutKeys } from "#shared/fp-records.ts";
 import {
   type ClosedFields,
   closedFields,
+  FIELD_FEATURES,
   featureClosedKeys,
   type KeyAccess,
   type WriteAccess,
 } from "#shared/rest/field-specs.ts";
+import { siteFeatures } from "#shared/site-features.ts";
 import type { AdminLevel } from "#types";
 
 /** The features of this site that a field can need. */
-export const siteFeatures = (): WriteAccess["features"] => ({
-  attributes: settingsRead.features.attributes,
-  builder: isBuilderEnabled(),
-  categories: settingsRead.features.categories,
-  logistics: settingsRead.features.logistics,
-  subscriptions: settingsRead.features.subscriptions,
-});
+const fieldFeatures = (): WriteAccess["features"] =>
+  pick(siteFeatures(), FIELD_FEATURES);
 
 /** What a writer of this level can set on this site now. */
 export const writeAccessFor = (
   adminLevel: AdminLevel | undefined,
 ): WriteAccess => ({
-  features: siteFeatures(),
+  features: fieldFeatures(),
   locks: {
     demo: isDemoMode(),
     editor: adminLevel === "editor",
@@ -43,9 +40,13 @@ export const closedFieldsFor = (
   adminLevel: AdminLevel | undefined,
 ): ClosedFields => closedFields(fields, writeAccessFor(adminLevel));
 
-/** One API answer without the keys whose feature is off on this site now. */
-export const withoutHiddenKeys = (
+/** The list header and every row must use the same feature snapshot. */
+export const fieldProjection = (
   fields: readonly KeyAccess[],
-  row: object,
-): Record<string, unknown> =>
-  withoutKeys(new Set(featureClosedKeys(fields, siteFeatures())))(row);
+  privateKeys: readonly string[] = [],
+) => {
+  const features = fieldFeatures();
+  const hidden = [...featureClosedKeys(fields, features), ...privateKeys];
+  const project = hidden.length === 0 ? identity : withoutKeys(new Set(hidden));
+  return { features, project };
+};

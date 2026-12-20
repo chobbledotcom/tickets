@@ -301,7 +301,7 @@ describe("admin field schemas", () => {
   });
 
   it("the invite-user form serves exactly its declared fields", () => {
-    expect(getInviteUserForm().fields.map(fieldShape)).toEqual([
+    expect(getInviteUserForm(true).fields.map(fieldShape)).toEqual([
       {
         hint: "Letters, numbers, hyphens, underscores (1-250 characters)",
         label: "Username",

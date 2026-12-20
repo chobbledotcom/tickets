@@ -34,6 +34,7 @@ import type { EditEntityPage } from "#routes/admin/entity-write-tab.ts";
 import { loadAccountLedger } from "#routes/admin/ledger/statements.ts";
 import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import { toMinorUnits } from "#shared/currency.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { matchKey } from "#shared/keys.ts";
@@ -47,6 +48,7 @@ import {
 import { modifierRecord } from "#shared/records/modifiers.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { siteFeatures } from "#shared/site-features.ts";
 import { exceedsCurrencyPrecision } from "#shared/validation/money.ts";
 import { aggregateRecalculatePage } from "#templates/admin/aggregate-owners.tsx";
 import type { ScopeLinks } from "#templates/admin/modifiers/links.tsx";
@@ -60,7 +62,7 @@ import {
   getModifierForm,
   type ModifierFormValues,
 } from "#templates/fields/modifier.ts";
-import type { Modifier } from "#types";
+import { isOwnerRole, type Modifier } from "#types";
 import { withEntityLoader } from "./entity-handlers.ts";
 import { handleAnswerLinks, handleScopeLinks } from "./modifier-links.ts";
 import { makeMoneyAdjustHandler } from "./money-adjust.ts";
@@ -106,6 +108,12 @@ const extractModifierInput = async (
 };
 
 const modifierValuesError = (values: ModifierFormValues): string | null => {
+  if (!siteFeatures().questions) {
+    if (values.trigger === "answer") return t("modifiers.form.invalid_trigger");
+    if (countOrNull(values.maxPerOrder) !== null) {
+      return t("fields.validation.unshown_field");
+    }
+  }
   const calcKind = choice<CalcKind>(values.calcKind);
   const valueError = validateCalcValue(
     calcKind,
@@ -140,17 +148,9 @@ const scopeLinksFor = ({
   }));
 };
 
-const loadModifierLedgerForSession = (
-  session: { adminLevel: string },
-  modifier: Modifier,
-) => {
-  if (session.adminLevel !== "owner") return Promise.resolve(undefined);
-  return loadAccountLedger(modifierAccount(modifier.id));
-};
-
 const loadModifierEditPanel = async (
   modifier: Modifier,
-  session: { adminLevel: string },
+  surface: AdminSurfaceContext,
   error?: string,
   values?: Record<string, string | number | null>,
 ): Promise<JSX.Element> => {
@@ -165,12 +165,15 @@ const loadModifierEditPanel = async (
           : knownPart(null),
       links: scopeLinksFor(modifier),
     }),
-    loadModifierLedgerForSession(session, modifier),
+    isOwnerRole(surface.adminLevel)
+      ? loadAccountLedger(modifierAccount(modifier.id))
+      : undefined,
   ]);
   return ModifierEditPanel({
     answerLinks,
     links,
     modifier,
+    surface,
     ...(error ? { error } : {}),
     ...(ledger ? { ledger } : {}),
     ...(values ? { values } : {}),
@@ -181,7 +184,7 @@ const modifierPage: EditEntityPage<Modifier> = recordEditPage(modifierRecord, {
   edit: (modifier, ctx, rejected) =>
     loadModifierEditPanel(
       modifier,
-      ctx.session,
+      ctx.surface,
       rejected?.error,
       rejected?.form.toRenderValues(),
     ),

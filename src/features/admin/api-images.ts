@@ -82,7 +82,9 @@ const toUpdateInput: WriteMapper<
 
 export const imageApiRoutes = recordApi(imageRecord, {
   hydrate: hydrateImages,
-  listExtras: () => ({ storage_enabled: isStorageEnabled() }),
+  response: () => ({
+    listExtras: () => ({ storage_enabled: isStorageEnabled() }),
+  }),
   stripKeys: ["filename", "filename_thumb"],
   toCreateInput,
   toUpdateInput,

@@ -16,7 +16,7 @@ import {
   getTestSession,
   setupListingAndLogin,
 } from "#test-utils/session.ts";
-import { withSetting } from "#test-utils/settings.ts";
+import { enableFeature, withSetting } from "#test-utils/settings.ts";
 
 describeWithEnv("admin listings route", { db: true }, () => {
   it("narrows the listings page to the chosen group's members", async () => {
@@ -68,6 +68,7 @@ describeWithEnv("admin listings route", { db: true }, () => {
   });
 
   it("dashboard redirects non-dashboard roles to their own landing pages", async () => {
+    await enableFeature("logistics");
     const { cookie: agentCookie } = await createTestAgentSession();
     const { cookie: editorCookie } = await createTestEditorSession();
     const { cookie: scannerCookie } = await createTestScannerSession();

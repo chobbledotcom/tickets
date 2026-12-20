@@ -8,7 +8,6 @@
  * `resolveListingDefaults`).
  */
 
-import { invalidateListingsCache } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import { settingsHandler } from "#routes/admin/settings/helpers.ts";
@@ -190,20 +189,23 @@ export const handleListingDefaultsGet: TypedRouteHandler<"GET /admin/listing-def
   );
 
 /** POST /admin/listing-defaults — owner only. */
-export const handleListingDefaultsPost = settingsHandler<ParseResult>({
-  extract: (form) =>
-    parseListingDefaultsForm(form, settings.features.logistics),
+export const handleListingDefaultsPost = settingsHandler<
+  ParseResult & { version: number | null }
+>({
+  extract: (form) => ({
+    ...parseListingDefaultsForm(form, settings.features.logistics),
+    version: form.getOptionalInt("settingsVersion"),
+  }),
   log: () => t("listing_defaults.saved"),
   redirectTo: "/admin/listing-defaults",
-  // validate() rejects a non-null error before save() runs, so save always has
-  // a clean value to persist.
-  save: async (result) => {
-    await settings.update.listingDefaults(result.value);
-    // Listings inherit defaults at the cache layer (`decryptListingWithCount`).
-    // That cache has its own TTL and is not invalidated by settings writes.
-    // Drop it here, or warm isolates serve stale inherited values until the
-    // TTL lapses or an unrelated listing write clears it.
-    invalidateListingsCache();
+  save: async ({ value, version }) => {
+    if (
+      version === null ||
+      !(await settings.update.listingDefaults(value, version))
+    ) {
+      return t("error.settings_changed");
+    }
+    return null;
   },
   validate: (result) => result.error,
 });

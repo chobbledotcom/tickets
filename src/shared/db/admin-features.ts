@@ -18,12 +18,8 @@ import {
   booleanJsonField,
   parseStoredValue,
 } from "#db/settings/json-field.ts";
-import {
-  publishStoredSetting,
-  syncStoredSetting,
-} from "#db/settings/raw-writes.ts";
+import { publishStoredSetting } from "#db/settings/raw-writes.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { setSnapshotField } from "#db/settings/snapshot.ts";
 import { type SqlStatement, sql, sqlCommas, sqlLiteral } from "#db/sql.ts";
 import { liveHoldRows } from "#db/stock/hold-reads.ts";
 import { update } from "#db/write.ts";
@@ -189,8 +185,11 @@ const syncLogisticsDisable = (
   storedFeatures: string,
 ): void => {
   if (prepared.nextEncrypted !== null && prepared.nextPlain !== null) {
-    syncStoredSetting(CONFIG_KEYS.LISTING_DEFAULTS, prepared.nextEncrypted);
-    setSnapshotField(CONFIG_KEYS.LISTING_DEFAULTS, prepared.nextPlain);
+    publishStoredSetting(
+      CONFIG_KEYS.LISTING_DEFAULTS,
+      prepared.nextEncrypted,
+      prepared.nextPlain,
+    );
     invalidateListingsCache();
   }
   syncFeatureSetting(storedFeatures);

@@ -47,6 +47,23 @@ describeWithEnv("stock hold storage", { db: true }, () => {
     ).rejects.toThrow("UNIQUE constraint failed: stock_holds.idempotency_key");
   });
 
+  it("keeps Warehouse off and stock intact across the saved feature upgrade", async () => {
+    const room = await stockRoom();
+    const item = await addBulkItem(room);
+    const feature = "/admin/features/warehouse";
+    await room.app.submit(feature, { enabled: "false" });
+    expect((await room.api.get(PATH)).status).toBe(403);
+
+    await runUpgradeFromRelease(
+      "Link stock pools to listings with a quantity per booking.",
+      "2026-12-23_saved_feature_records",
+    );
+
+    expect((await room.api.get(PATH)).status).toBe(403);
+    await room.app.submit(feature, { enabled: "true" });
+    expect(await listedItems(room.api)).toEqual([item]);
+  });
+
   it("upgrades stock in one request and keeps a named hold on a repeated upgrade", async () => {
     const room = await stockRoom();
     const item = await addBulkItem(room);

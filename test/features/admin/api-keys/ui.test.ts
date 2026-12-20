@@ -2,7 +2,6 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { generateSecureToken } from "#crypto/utils.ts";
-import { setAdminFeatureEnabled } from "#db/admin-features.ts";
 import { getApiKeysForUser, touchApiKeyLastUsed } from "#db/api-keys.ts";
 import { createSession } from "#db/sessions.ts";
 import { handleRequest } from "#routes";
@@ -29,11 +28,15 @@ import {
   testCookie,
 } from "#test-utils/session.ts";
 import {
+  disableFeature,
+  enableFeature,
   storedFeatureEnabled,
+  useFeatures,
   withFeatureWriteFailure,
 } from "#test-utils/settings.ts";
 
 describeWithEnv("API keys admin UI", { db: true }, () => {
+  useFeatures("apiKeys");
   /** GET the API keys page as the owner — optionally with a flash cookie —
    *  and return its HTML. */
   const getApiKeysHtml = async (flashCookie?: string): Promise<string> => {
@@ -140,7 +143,15 @@ describeWithEnv("API keys admin UI", { db: true }, () => {
   describe("creating keys", () => {
     /** POST a key create and assert its error flash, its redirect, and that
      *  no key was stored. */
-    it("POST /admin/api-keys creates a key and redirects with it", async () => {
+    it("POST /admin/api-keys returns 404 while the feature is off and creates a key once enabled", async () => {
+      await disableFeature("apiKeys");
+      const blocked = (
+        await adminFormPost("/admin/api-keys", { name: "Blocked Key" })
+      ).response;
+      expect(blocked.status).toBe(404);
+      expect(await getApiKeysForUser(1)).toEqual([]);
+
+      await enableFeature("apiKeys");
       const cookie = await testCookie();
 
       // GET the page to get CSRF token
@@ -199,7 +210,6 @@ describeWithEnv("API keys admin UI", { db: true }, () => {
     });
 
     it("does not create a key when enabling the feature fails", async () => {
-      await setAdminFeatureEnabled("apiKeys", false);
       await withFeatureWriteFailure(async () => {
         const response = (
           await adminFormPost("/admin/api-keys", {
@@ -212,7 +222,6 @@ describeWithEnv("API keys admin UI", { db: true }, () => {
           false,
         );
         expect(await getApiKeysForUser(1)).toEqual([]);
-        expect(await storedFeatureEnabled("apiKeys")).toBe(false);
       });
     });
 

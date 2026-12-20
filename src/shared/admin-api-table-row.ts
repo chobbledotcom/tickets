@@ -1,6 +1,15 @@
 // effects: pure
 import * as v from "valibot";
 
+/** Verb, method and whether the path names one row, in registration order. */
+export const STANDARD_ROUTES = [
+  ["list", "GET", false],
+  ["get", "GET", true],
+  ["create", "POST", false],
+  ["update", "PUT", true],
+  ["delete", "DELETE", true],
+] as const;
+
 /** One entry's shared table fields: its label, its path, and the two envelopes
  *  the server answers with. The list envelope is keyed by the path and the
  *  single envelope by the lowercased label, which is also how the id param is

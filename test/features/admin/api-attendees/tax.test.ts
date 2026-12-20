@@ -18,8 +18,10 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createBooking } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 describeWithEnv("Admin API booking tax", { db: true }, () => {
+  useFeatures("money");
   it("returns and stores the full balance with added tax", async () => {
     await settings.update.tax({ mode: "add_to_total", rateBasisPoints: 2000 });
     const listing = await createTestListing({

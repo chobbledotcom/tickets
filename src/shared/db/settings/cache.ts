@@ -108,6 +108,11 @@ export const primeSettingsVersion = (values: ReadonlyMap<string, string>) =>
 export const currentVersion = async (): Promise<number> =>
   firstOf(await versionProbe.getAll(), "settings version probe is empty")[0];
 
+/** Pin subsequent settings probes and refills to the primary while replicas catch up. */
+export const markSettingsWritten = (): void => {
+  settingsReadRefill.afterInvalidation(true);
+};
+
 /** Clear the request memo so a settings write reloads version and values from primary. */
 export const invalidateVersionProbe = (
   cause: CacheInvalidation = "manual",
@@ -174,6 +179,7 @@ export const settingsVersionIncrement = (): SqlStatement =>
 
 export const bumpSettingsVersion = async (): Promise<void> => {
   await executeWithoutCacheInvalidation(settingsVersionIncrement());
+  markSettingsWritten();
 };
 
 /**

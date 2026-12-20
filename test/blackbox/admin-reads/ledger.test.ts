@@ -42,7 +42,7 @@ describeWithEnv("Ledger reads", { db: true, triggers: true }, () => {
       4,
       customer,
       `<a href="/admin/listing/${listing.id}">Clay workshop</a>`,
-      `<a href="/admin/modifiers/${modifier}">Glaze charge</a>`,
+      `<a href="/admin/modifiers/${modifier}/edit">Glaze charge</a>`,
       "Customer balances due",
     );
     const selected = await check(

@@ -303,7 +303,7 @@ export const stockItemOverviewData = async (
     choices,
   ] = await readBatchPrimary([
     ...itemKitReads(item.id, canAttach, today),
-    liveHoldsQuery(today, settingsRead.features.warehouse ? [item.id] : []),
+    liveHoldsQuery(today, [item.id]),
     itemListingsQuery(item.id),
     itemMovementsQuery(item.id),
     from(tables.stock_pools)

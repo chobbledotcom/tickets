@@ -25,7 +25,7 @@ export const LIST = "/admin/stock/locations";
 const Limit = v.nullable(v.number());
 
 export const Row = v.strictObject({
-  attribute_option_ids: v.array(v.number()),
+  attribute_option_ids: v.optional(v.array(v.number())),
   capacity: LocationCapacitySchema,
   code: v.string(),
   id: v.number(),

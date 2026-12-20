@@ -12,7 +12,7 @@ import {
 } from "#routes/auth.ts";
 import { ALL_ADMIN_LEVELS } from "#types";
 
-export const ADMIN_API_MOUNT: AuthPolicy<"json"> = {
+const ADMIN_API_MOUNT: AuthPolicy<"json"> = {
   allowApiKey: true,
   body: "json",
   roles: ALL_ADMIN_LEVELS,

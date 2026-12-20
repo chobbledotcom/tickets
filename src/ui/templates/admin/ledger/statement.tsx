@@ -1,9 +1,15 @@
 import { t } from "#i18n";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
+import { adminDestinationAllowed } from "#shared/admin-surface.ts";
 import { formatCurrency, formatSignedCurrency } from "#shared/currency.ts";
 import { sameAccount } from "#shared/ledger/account.ts";
 import type { StatementLine } from "#shared/ledger/project.ts";
 import type { AccountRef } from "#shared/ledger/types.ts";
-import { ledgerEntryAddHref } from "#shared/ledger-links.ts";
+import {
+  accountStatementPath,
+  ledgerEntryAddHref,
+} from "#shared/ledger-links.ts";
+import { adminSurfaceContext } from "#shared/site-features.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import {
   type AccountCell,
@@ -20,6 +26,7 @@ import {
   canAddLedgerEntry,
   LedgerColumnsTable,
   type LedgerNames,
+  ledgerEditReturnUrl,
   timeColumn,
 } from "#templates/admin/ledger.tsx";
 import { ActionButton } from "#templates/components/actions.tsx";
@@ -54,11 +61,10 @@ export type AccountLedgerData = {
 const AccountStatementTable = ({
   ledger: { account, lines, names },
   returnUrl,
-}: {
-  ledger: AccountLedgerData;
-  returnUrl?: string;
-}): JSX.Element => {
-  const accountCell = accountCellFor(names);
+  surface,
+}: StatementProps): JSX.Element => {
+  const accountCell = accountCellFor(names, surface);
+  const editReturn = ledgerEditReturnUrl(surface, returnUrl);
   return LedgerColumnsTable({
     columns: [
       timeColumn((line: StatementLine) => line.transfer.occurredAt),
@@ -74,7 +80,7 @@ const AccountStatementTable = ({
         amountCell(
           line.transfer,
           formatSignedCurrency(shownFigure(line.signed, account)),
-          returnUrl,
+          editReturn,
         ),
       ),
       amountColumn<StatementLine>("admin.ledger.col.balance", (line) =>
@@ -101,19 +107,23 @@ const AccountStatementHeading = ({
   );
 };
 
-const AccountStatementActions = ({
-  account,
-  names,
-  fullLedgerHref,
-  returnUrl,
-}: {
-  account: AccountRef;
-  names: LedgerNames;
-  fullLedgerHref?: string | undefined;
+type StatementProps = {
+  embedded?: boolean;
+  ledger: AccountLedgerData;
   returnUrl: string;
-}): JSX.Element | null => {
-  const showAdd = canAddLedgerEntry(account, names);
-  if (!showAdd && !fullLedgerHref) return null;
+  surface: AdminSurfaceContext;
+};
+
+const AccountStatementActions = ({
+  embedded,
+  ledger: { account, names },
+  returnUrl,
+  surface,
+}: StatementProps): JSX.Element | null => {
+  const showAdd = canAddLedgerEntry(account, names, surface);
+  const showFull =
+    embedded && adminDestinationAllowed("ledgerAccount", surface);
+  if (!showAdd && !showFull) return null;
   return (
     <p class="table-action-btns">
       {showAdd && (
@@ -121,8 +131,8 @@ const AccountStatementActions = ({
           {t("admin.ledger.add.link")}
         </ActionButton>
       )}
-      {fullLedgerHref && (
-        <ActionButton href={fullLedgerHref}>
+      {showFull && (
+        <ActionButton href={accountStatementPath(account)}>
           {t("attendee_detail.view_full_ledger")}
         </ActionButton>
       )}
@@ -130,42 +140,20 @@ const AccountStatementActions = ({
   );
 };
 
-/** Where a statement links back to: the page it returns to, and an optional
- * "see the full ledger" link. */
-type StatementLinks = {
-  returnUrl: string;
-  fullLedgerHref?: string | undefined;
-};
-
-export const AccountStatementSection = ({
-  ledger,
-  returnUrl,
-  fullLedgerHref,
-}: {
-  ledger: AccountLedgerData;
-} & StatementLinks): JSX.Element => (
+export const AccountStatementSection = (props: StatementProps): JSX.Element => (
   <PageBlock>
-    <AccountStatementHeading ledger={ledger} />
-    <AccountStatementActions
-      account={ledger.account}
-      fullLedgerHref={fullLedgerHref}
-      names={ledger.names}
-      returnUrl={returnUrl}
-    />
-    <AccountStatementTable ledger={ledger} returnUrl={returnUrl} />
+    <AccountStatementHeading ledger={props.ledger} />
+    <AccountStatementActions {...props} />
+    <AccountStatementTable {...props} />
   </PageBlock>
 );
 
-export const EmbeddedAccountStatementSection = ({
-  id,
-  ...statement
-}: {
-  id?: string;
-  ledger: AccountLedgerData;
-} & StatementLinks): JSX.Element => (
-  <PageBlock id={id}>
+export const EmbeddedAccountStatementSection = (
+  props: StatementProps,
+): JSX.Element => (
+  <PageBlock>
     <h2>{t("admin.ledger.statement_heading")}</h2>
-    <AccountStatementSection {...statement} />
+    <AccountStatementSection {...props} embedded />
   </PageBlock>
 );
 
@@ -179,7 +167,8 @@ export const adminAccountStatementPage = (
     body: (
       <AccountStatementSection
         ledger={{ account, lines, names }}
-        returnUrl={`/admin/ledger/${account.type}/${account.id}`}
+        returnUrl={accountStatementPath(account)}
+        surface={adminSurfaceContext(session.adminLevel)}
       />
     ),
     route: "ledger",

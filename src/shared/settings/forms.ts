@@ -10,6 +10,7 @@ import {
   type Field,
   requireChoiceOptions,
 } from "#shared/forms/field.ts";
+import { ownNameOf } from "#shared/fp-records.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { CHOBBLE_TICKETS_COPY } from "#shared/promotion.ts";
 import { CREDENTIAL_FORM_DEFINITIONS } from "#shared/settings/credential-forms.ts";
@@ -428,10 +429,7 @@ export const SETTINGS_FORMS = Object.fromEntries(
   SETTINGS_FORM_DEFINITIONS.map((definition) => [definition.name, definition]),
 ) as SettingsFormsByName;
 
-/** Is this endpoint one of the forms that the table above declares? */
-const isSettingsFormName = (
-  name: SettingsEndpointName,
-): name is SettingsFormName => Object.hasOwn(SETTINGS_FORMS, name);
+const isSettingsFormName = ownNameOf(SETTINGS_FORMS);
 
 /** The fields that an endpoint's POST checks and its form renders. The
  *  contract also covers forms with custom page layouts. An endpoint that

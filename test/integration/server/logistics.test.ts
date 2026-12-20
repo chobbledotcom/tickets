@@ -26,7 +26,7 @@ import {
   createTestAgentSession,
   createTestEditorSession,
 } from "#test-utils/session.ts";
-import { enableFeature, storedFeatureEnabled } from "#test-utils/settings.ts";
+import { enableFeature, useFeatures } from "#test-utils/settings.ts";
 
 /** Create a listing + attendee pair and assign logistics agents to the
  *  booking line. Delegates to the shared `createListingWithAttendeeAndLogistics`
@@ -68,10 +68,16 @@ describeWithEnv("server (admin logistics)", { db: true }, () => {
     it("returns 404 when the logistics feature is off", async () => {
       expectStatus(404)(await adminGet("/admin/logistics"));
       expectStatus(404)(await adminGet("/admin/logistics/run-sheet"));
+      expectStatus(404)(
+        (await adminFormPost("/admin/logistics", { name: "Van 1" })).response,
+      );
+      expect(await logisticsAgents.getAll()).toEqual([]);
     });
   });
 
   describe("logistics agent CRUD", () => {
+    useFeatures("logistics");
+
     it("creates an agent and lists it", async () => {
       const { response } = await adminFormPost("/admin/logistics", {
         name: "Van 1",
@@ -82,7 +88,6 @@ describeWithEnv("server (admin logistics)", { db: true }, () => {
       )(response);
       const list = await adminGet("/admin/logistics");
       await expectHtmlResponse(list, 200, "Van 1", "/admin/logistics/");
-      expect(await storedFeatureEnabled("logistics")).toBe(true);
     });
 
     it("does not assign users through a crafted create form", async () => {

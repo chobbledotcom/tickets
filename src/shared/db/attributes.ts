@@ -271,11 +271,15 @@ export const deleteAttribute = (attributeId: number): Promise<void> =>
     deleteFrom(tables.attributes).where({ id: attributeId }),
   ]);
 
-const selectedOptionRows = (kind: AttributeTargetKind, entityIds: number[]) =>
+/** The selected options of each record in attribute and option display order. */
+export const selectedAttributeOptions = (
+  kind: AttributeTargetKind,
+  entityIds: number[],
+) =>
   from(tables.attribute_option_links, { option: { attribute: {} } })
     .where((link) => [
       equal(link.entityType, kind),
-      among(link.entityId, unique(entityIds)),
+      among(link.entityId, entityIds),
     ])
     .orderBy((link) => [
       link.entityId,
@@ -283,11 +287,13 @@ const selectedOptionRows = (kind: AttributeTargetKind, entityIds: number[]) =>
       link.option.attribute.id,
       link.option.sortOrder,
       link.option.id,
-    ])
-    .select((link) => ({
-      listing_id: link.entityId,
-      ...joinedAttributeColumns(link.option.attribute, link.option),
-    }));
+    ]);
+
+const selectedOptionRows = (kind: AttributeTargetKind, entityIds: number[]) =>
+  selectedAttributeOptions(kind, unique(entityIds)).select((link) => ({
+    listing_id: link.entityId,
+    ...joinedAttributeColumns(link.option.attribute, link.option),
+  }));
 
 const attributesByTarget = (
   rows: (JoinedAttributeRow & { listing_id: number })[],

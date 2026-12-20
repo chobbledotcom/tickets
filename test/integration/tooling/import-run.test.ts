@@ -5,6 +5,7 @@ import {
   type ApiCall,
   CATEGORY_FRONTMATTER,
   callPaths,
+  listingSnapshot,
   PRODUCT_FRONTMATTER,
   type Routes,
   scriptedApi,
@@ -64,10 +65,7 @@ const snapshotRoutes = (
 ): Routes => ({
   "GET /api/admin/attributes": () => ({ attributes }),
   "GET /api/admin/groups": () => ({ groups }),
-  "GET /api/admin/listings": () => ({
-    features: { attributes: true },
-    listings,
-  }),
+  "GET /api/admin/listings": () => listingSnapshot(listings, true),
 });
 
 /** The two writes one new attribute needs: the attribute, then its option,

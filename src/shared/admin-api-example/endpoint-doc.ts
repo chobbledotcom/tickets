@@ -4,6 +4,7 @@
  */
 
 import * as v from "valibot";
+import { requiredMapValue } from "#fp";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiChild,
@@ -15,6 +16,7 @@ import {
 } from "#shared/admin-api-resources.ts";
 import type { EnabledFeatures } from "#shared/admin-features.ts";
 import { withoutKeys } from "#shared/fp-records.ts";
+import { apiRoutesByKey } from "#shared/records/api-routes.ts";
 import type { DeleteBody } from "#shared/rest/crud-parsers.ts";
 import {
   apiClosedFields,
@@ -406,14 +408,14 @@ export type DocsView = {
   features: EnabledFeatures;
 };
 
-/** Keeps the docs of a resource while its feature is on. A resource of no
- *  feature always keeps its docs. */
-export const shownFor =
-  (view: DocsView) =>
-  (entry: AdminApiResource, docs: EndpointDoc[]): EndpointDoc[] => {
-    const feature = entry.feature;
-    return feature === undefined || view.features[feature] ? docs : [];
+/** Use the destination of each operation, including custom routes. */
+export const shownFor = ({ features }: DocsView) => {
+  const routes = apiRoutesByKey();
+  return ({ method, path }: EndpointDoc): boolean => {
+    const route = requiredMapValue(routes, `${method} ${path}`);
+    return route.features.every((key) => features[key]);
   };
+};
 
 /** Build one documented custom route from its resource-table declaration. */
 export const customRouteDoc =

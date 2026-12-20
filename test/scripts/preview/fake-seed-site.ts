@@ -9,6 +9,7 @@ import {
   type AnyRow,
   EMPTY_KIT_SUMMARY,
   EMPTY_STOCK_SUMMARY,
+  fakeListingsList,
   type JsonBody,
   planStockTransition,
   previewHoldAnswer,
@@ -134,9 +135,10 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     "/api/admin/categories": listRoute("category", "categories"),
     "/api/admin/groups": listRoute("group", "groups"),
     "/api/admin/images": listRoute("image", "images"),
-    "/api/admin/listings": listRoute("listing", "listings", {
-      currency: "GBP",
-    }),
+    "/api/admin/listings": {
+      kind: "listing",
+      list: () => fakeListingsList(features, rows.listing),
+    },
     "/api/admin/reviews": listRoute("review", "reviews"),
     "/api/admin/service-events": listRoute("event", "service-events"),
     "/api/admin/site-pages": listRoute("page", "site-pages"),

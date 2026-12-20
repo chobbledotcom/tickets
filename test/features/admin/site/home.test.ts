@@ -17,8 +17,10 @@ import {
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost, adminGet, testCookie } from "#test-utils/session.ts";
+import { disableFeature, useFeatures } from "#test-utils/settings.ts";
 
 describeWithEnv("server (admin site home)", { db: true }, () => {
+  useFeatures("site");
   describe("the site forms", () => {
     // The expected labels, hints, and names are written out here so a changed
     // form definition fails this test instead of moving the expectation along.
@@ -117,13 +119,16 @@ describeWithEnv("server (admin site home)", { db: true }, () => {
       );
     });
 
-    it("saving Site content does not publish Site", async () => {
+    it("returns 404 while Site is off and does not publish Site", async () => {
+      await disableFeature("site");
       const { response } = await adminFormPost("/admin/site", {
         homepageText: "Draft",
         websiteTitle: "Draft site",
       });
+      expect(response.status).toBe(404);
       response.body?.cancel();
       expect(settings.features.site).toBe(false);
+      expect(settings.websiteTitle).toBe("");
     });
 
     it("clears values when empty", async () => {

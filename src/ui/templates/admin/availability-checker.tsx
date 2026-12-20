@@ -13,6 +13,8 @@
  */
 
 import { t } from "#i18n";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
+import { adminDestinationAllowed, adminPath } from "#shared/admin-surface.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { sortByName } from "#shared/name-order.ts";
 import { SELECT_PREFIX, START_DATE_FIELD } from "#shared/order-select.ts";
@@ -41,6 +43,23 @@ const priceLabel = (row: AvailabilityRow): string =>
     ? t("availability.free")
     : `${row.canPayMore ? t("availability.from_prefix") : ""}${formatCurrency(row.unitPrice)}`;
 
+const baseAvailabilityColumns: readonly TableColumn<AvailabilityRow>[] = [
+  translatedTableColumn("availability.listing", adminListingLink),
+  translatedTableColumn(
+    "availability.remaining",
+    (row) => `${row.remaining}/${row.total}`,
+    {
+      cellAttrs: (row) => ({
+        class: row.remaining <= 0 ? "danger" : undefined,
+      }),
+      class: "quantity",
+    },
+  ),
+  translatedTableColumn("availability.price", priceLabel, {
+    class: "amount",
+  }),
+];
+
 const availabilityColumns: readonly TableColumn<AvailabilityRow>[] = [
   {
     cell: (row) => {
@@ -63,76 +82,83 @@ const availabilityColumns: readonly TableColumn<AvailabilityRow>[] = [
       <span class="visually-hidden">{t("availability.select")}</span>
     ),
   },
-  translatedTableColumn("availability.listing", adminListingLink),
-  translatedTableColumn(
-    "availability.remaining",
-    (row) => `${row.remaining}/${row.total}`,
-    {
-      cellAttrs: (row) => ({
-        class: row.remaining <= 0 ? "danger" : undefined,
-      }),
-      class: "quantity",
-    },
-  ),
-  translatedTableColumn("availability.price", priceLabel, {
-    class: "amount",
-  }),
+  ...baseAvailabilityColumns,
 ];
 
 const availabilityTable = defineTable(availabilityColumns);
+const readOnlyAvailabilityTable = defineTable(baseAvailabilityColumns);
 
 /**
  * The availability checker disclosure. Rendered closed. The create-attendee
  * button is hidden by CSS until at least one listing is selected. `date` (the
  * calendar's selected day) rides along as a hidden field so the create form can
- * pre-fill it and show accurate availability.
+ * pre-fill it and show accurate availability. When creating customers is not
+ * allowed (for example in read-only mode), the checker renders as a plain table.
  */
 export const AvailabilityChecker = ({
+  surface,
   rows,
   date,
 }: {
+  surface: AdminSurfaceContext;
   rows: AvailabilityRow[];
   date: string | null;
-}): JSX.Element => (
-  <details class="availability-checker" data-availability-checker>
-    <summary>{t("availability.check")}</summary>
-    <div class="availability-checker-body">
-      {/* jscpd:ignore-start -- empty-state/form branch coincidence */}
-      {rows.length === 0 ? (
-        <p>
-          <em>{t("availability.no_bookable_listings")}</em>
-        </p>
-      ) : (
-        <AdminGetForm
-          action="/admin/attendees/new"
-          class="selectable-form"
-          layout="inline"
-        >
-          {/* jscpd:ignore-end */}
-          {date && <input name={START_DATE_FIELD} type="hidden" value={date} />}
-          {renderTable(availabilityTable, sortByName(rows), {
+}): JSX.Element => {
+  const canCreateAttendee = adminDestinationAllowed("attendeeNew", surface);
+  const canCreateServiceEvent = adminDestinationAllowed(
+    "servicingNew",
+    surface,
+  );
+  const sortedRows = sortByName(rows);
+  return (
+    <details class="availability-checker" data-availability-checker>
+      <summary>{t("availability.check")}</summary>
+      <div class="availability-checker-body">
+        {/* jscpd:ignore-start -- empty-state/form branch coincidence */}
+        {rows.length === 0 ? (
+          <p>
+            <em>{t("availability.no_bookable_listings")}</em>
+          </p>
+        ) : !canCreateAttendee ? (
+          renderTable(readOnlyAvailabilityTable, sortedRows, {
             tableClass: "availability-table",
-          })}
-          <div class="order-actions">
-            <button class="order-cart" type="submit">
-              <OrderCartButtonBody
-                icon="user-plus"
-                label={t("availability.create_attendee")}
-              />
-            </button>
-            <button
-              class="order-cart"
-              formaction="/admin/servicing/new"
-              type="submit"
-            >
-              <OrderCartButtonBody
-                icon="hammer"
-                label={t("availability.create_service_event")}
-              />
-            </button>
-          </div>
-        </AdminGetForm>
-      )}
-    </div>
-  </details>
-);
+          })
+        ) : (
+          <AdminGetForm
+            action={adminPath("attendeeNew", {})}
+            class="selectable-form"
+            layout="inline"
+          >
+            {/* jscpd:ignore-end */}
+            {date && (
+              <input name={START_DATE_FIELD} type="hidden" value={date} />
+            )}
+            {renderTable(availabilityTable, sortedRows, {
+              tableClass: "availability-table",
+            })}
+            <div class="order-actions">
+              <button class="order-cart" type="submit">
+                <OrderCartButtonBody
+                  icon="user-plus"
+                  label={t("availability.create_attendee")}
+                />
+              </button>
+              {canCreateServiceEvent && (
+                <button
+                  class="order-cart"
+                  formaction={adminPath("servicingNew", {})}
+                  type="submit"
+                >
+                  <OrderCartButtonBody
+                    icon="hammer"
+                    label={t("availability.create_service_event")}
+                  />
+                </button>
+              )}
+            </div>
+          </AdminGetForm>
+        )}
+      </div>
+    </details>
+  );
+};

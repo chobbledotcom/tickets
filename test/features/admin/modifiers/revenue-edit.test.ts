@@ -15,13 +15,11 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { postModifierLeg } from "#test-utils/ledger.ts";
 import { insertModifier, insertModifierUsage } from "#test-utils/modifiers.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
-import {
-  enableFeature,
-  withFeatureWriteFailure,
-} from "#test-utils/settings.ts";
+import { useFeatures, withFeatureWriteFailure } from "#test-utils/settings.ts";
 import { createData, lastModifier } from "./helpers.ts";
 
 describeWithEnv("server (admin modifiers)", { db: true }, () => {
+  useFeatures("modifiers");
   describe("POST /admin/modifiers/:id/revenue", () => {
     /** Create a modifier and return its id. */
     const seedModifier = async (name = "Adjustable"): Promise<number> => {
@@ -123,7 +121,6 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
 
     it("does not update a modifier when enabling the feature fails", async () => {
       const { id } = await insertModifier({ calcValue: 10, name: "Before" });
-      await enableFeature("modifiers");
 
       await expect(
         withFeatureWriteFailure(async () => {

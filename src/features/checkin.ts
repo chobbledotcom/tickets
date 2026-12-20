@@ -34,9 +34,11 @@ import {
   withResolvedTokenEntries,
 } from "#routes/tickets/token-utils.ts";
 import { getSearchParam } from "#routes/url.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { addDays } from "#shared/dates.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { adminSurfaceContext } from "#shared/site-features.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 import { checkinAdminPage, checkinPublicPage } from "#templates/checkin.tsx";
 import { type Attendee, isDoorRole, isStaffRole } from "#types";
@@ -122,6 +124,7 @@ const renderAdminCheckin = async (
     canCheckIn: boolean;
     doorOnly: boolean;
     linkAdminPages: boolean;
+    surface: AdminSurfaceContext;
   },
 ): Promise<Response> => {
   const [decrypted, pairBookings] = await Promise.all([
@@ -155,8 +158,10 @@ const handleCheckinGet: TokenMethodHandler = (request, tokens) =>
     // login (a scanner) reads door facts only. An agent's own delivery rows
     // still show contact details, which the run sheet needs. The toggle form
     // renders only when POST can change a row.
+    const surface = adminSurfaceContext(session.adminLevel);
     const door = isDoorRole(session.adminLevel);
     const canCheckIn =
+      !surface.isUpdating &&
       door &&
       entries.some((e) => !e.attendee.refunded && !e.listing.purchaseOnly);
     return visibleEntries.length === 0
@@ -165,6 +170,7 @@ const handleCheckinGet: TokenMethodHandler = (request, tokens) =>
           canCheckIn,
           doorOnly: door && !isStaffRole(session.adminLevel),
           linkAdminPages: isStaffRole(session.adminLevel),
+          surface,
         });
   });
 

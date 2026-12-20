@@ -136,6 +136,7 @@ describeWithEnv("db > news-posts", { db: true }, () => {
   });
 
   it("rolls back the post when activity logging fails", async () => {
+    await enablePublicSite();
     await getDb().execute(sql`
       CREATE TRIGGER fail_news_activity_log
       BEFORE INSERT ON activity_log

@@ -481,13 +481,14 @@ describeWithEnv("stock items", { db: true }, () => {
       ]);
       expect(deletePage.status).toBe(403);
       const actions = `${page}/actions`;
-      const [ownerView, managerView] = await Promise.all([
+      const [ownerView, managerView, managerDetail] = await Promise.all([
         room.app.get(actions),
         manager.get(actions),
+        manager.get(page),
       ]);
-      expect([ownerView.status, managerView.status]).toEqual([200, 200]);
+      expect([ownerView.status, managerView.status]).toEqual([200, 404]);
       expect(ownerView.html).toContain(`href="${page}/delete"`);
-      expect(managerView.html).not.toContain(`href="${page}/delete"`);
+      expect(managerDetail.html).not.toContain(`href="${actions}"`);
     });
   });
 });

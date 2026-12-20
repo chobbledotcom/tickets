@@ -31,6 +31,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { getServicingEvent } from "#test-utils/servicing.ts";
 import { adminFormPost } from "#test-utils/session.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 describe("servicing §0 — demo override replaces a servicing name with a servicing reason", () => {
   // Random choice inside applyDemoOverrides is non-deterministic, so the
@@ -102,6 +103,7 @@ describeWithEnv(
   "servicing §13 — demo overrides are applied by the create/edit routes",
   { db: true },
   () => {
+    useFeatures("servicing");
     /** The servicing form fields for a single-quantity hold on `listingId`. */
     const servicingForm = (listingId: number, name: string) => ({
       dayCount: "1",

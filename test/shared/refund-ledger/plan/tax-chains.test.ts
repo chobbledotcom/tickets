@@ -44,6 +44,7 @@ import { setupErrorSpy } from "#test-utils/error-spy.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
 import { refundLedgerResult } from "#test-utils/refund-ledger.ts";
 import { adminFormPost } from "#test-utils/session.ts";
+import { enableFeature } from "#test-utils/settings.ts";
 
 const basis = { lines: [{ gross: 1000, listingId: 1 }], modifiers: [] };
 
@@ -314,6 +315,7 @@ describeWithEnv("refund ledger > tax assessment chains", { db: true }, () => {
   });
 
   it("a refunded booking keeps its taxed charge as it is", async () => {
+    await enableFeature("money");
     await updateTaxPolicy({ mode: "add_to_total", rateBasisPoints: 2000 });
     const listing = await createTestListing({
       maxAttendees: 10,

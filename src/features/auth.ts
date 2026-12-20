@@ -16,7 +16,16 @@ import {
   getBearerToken,
 } from "#routes/auth-session.ts";
 import { applyFlash } from "#routes/csrf.ts";
-import { htmlResponse } from "#routes/response.ts";
+import {
+  htmlResponse,
+  notFoundResponse,
+  redirectResponse,
+} from "#routes/response.ts";
+import {
+  type AdminFeatureKey,
+  firstDisabledFeature,
+  type SiteFeature,
+} from "#shared/admin-features.ts";
 import {
   type AdminDestinationDef,
   ownerOnlyAudience,
@@ -26,16 +35,14 @@ import type { Flash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { SCANNER_CSRF_MAX_AGE_S } from "#shared/limits.ts";
 import type { RequestRoute, ResponseHandler } from "#shared/response-steps.ts";
+import { featureOffResponse } from "#shared/rest/resource-feature.ts";
+import { siteFeatures } from "#shared/site-features.ts";
 import {
   type AdminLevel,
   type AdminSession,
-  ALL_ADMIN_LEVELS,
   CONTENT_ADMIN_LEVELS,
-  DELIVERY_ADMIN_LEVELS,
   DOOR_ADMIN_LEVELS,
   isStaffRole,
-  SITE_ADMIN_LEVELS,
-  STAFF_ADMIN_LEVELS,
 } from "#types";
 
 /** Session with wrapped data key for private key derivation, and user role. */
@@ -48,9 +55,18 @@ export type AuthSession = AdminSession & {
 /** How the request was authenticated. */
 export type AuthKind = "cookie" | "apiKey";
 
-/** Policy controlling authentication, CSRF, role, and body parsing. */
+type PolicyFeatureByMode = {
+  form: SiteFeature;
+  json: AdminFeatureKey;
+  multipart: SiteFeature;
+};
+
+/** Policy controlling authentication, CSRF, role, feature, and body parsing. */
 export type AuthPolicy<T extends BodyMode = BodyMode> = {
   body: T;
+  /** Features that must all be on for this route to serve. JSON routes only
+   *  gate on admin features. HTML routes can also gate on host capabilities. */
+  features?: readonly PolicyFeatureByMode[T][];
   /** Require exactly this role. */
   role?: AdminLevel;
   /** Allow any of these roles (use instead of `role` for multi-role gates). */
@@ -79,7 +95,6 @@ const sessionRoleAllowed = (
 
 /** Auth policy presets — use with withAuth to avoid repeating policy objects. */
 /* jscpd:ignore-start -- declarative auth policy presets */
-export const OWNER_FORM: AuthPolicy<"form"> = { body: "form", role: "owner" };
 /** Content-editing form gate: staff plus the content-only `editor`. */
 export const CONTENT_FORM: AuthPolicy<"form"> = {
   body: "form",
@@ -90,50 +105,12 @@ export const CONTENT_MULTIPART: AuthPolicy<"multipart"> = {
   body: "multipart",
   roles: CONTENT_ADMIN_LEVELS,
 };
-/** Public-site content form gate: owner + editor only. */
-export const SITE_FORM: AuthPolicy<"form"> = {
-  body: "form",
-  roles: SITE_ADMIN_LEVELS,
-};
-/** Public-site content multipart gate (news-post image uploads). */
-export const SITE_MULTIPART: AuthPolicy<"multipart"> = {
-  body: "multipart",
-  roles: SITE_ADMIN_LEVELS,
-};
-/** Staff-only form gate (owner + manager, not editor). */
-export const STAFF_FORM: AuthPolicy<"form"> = {
-  body: "form",
-  roles: STAFF_ADMIN_LEVELS,
-};
-/** Staff-only multipart gate (warehouse image uploads). */
-export const STAFF_MULTIPART: AuthPolicy<"multipart"> = {
-  body: "multipart",
-  roles: STAFF_ADMIN_LEVELS,
-};
-/** Delivery run-sheet form gate: staff + agent, not editor. */
-export const DELIVERY_FORM: AuthPolicy<"form"> = {
-  body: "form",
-  roles: DELIVERY_ADMIN_LEVELS,
-};
 /** Door check-in form gate: staff + the door-only `scanner`. */
 export const DOOR_FORM: AuthPolicy<"form"> = {
   body: "form",
   roles: DOOR_ADMIN_LEVELS,
 };
-/** Form gate that admits any authenticated user, such as logout. */
-export const ANY_USER_FORM: AuthPolicy<"form"> = {
-  body: "form",
-  roles: ALL_ADMIN_LEVELS,
-};
-export const OWNER_MULTIPART: AuthPolicy<"multipart"> = {
-  body: "multipart",
-  role: "owner",
-};
 /* jscpd:ignore-end */
-export const ADMIN_API: AuthPolicy<"json"> = {
-  allowApiKey: true,
-  body: "json",
-};
 /**
  * Scanner check-in API: cookie-authenticated JSON with a CSRF max-age matching
  * the session lifetime. Door roles only.
@@ -153,6 +130,36 @@ const cookieSessionOrFailure = async (
   return session ?? authFailure(channel, "not-authenticated");
 };
 
+/** Forbidden failure for a role mismatch, narrowing owner-only HTML messages. */
+const forbiddenFor = (
+  channel: AuthChannel,
+  role: AdminLevel | undefined,
+  roles: readonly AdminLevel[] | undefined,
+): Response =>
+  authFailure(
+    channel,
+    "forbidden",
+    ownerOnlyAudience({ role, roles }) ? "owner-only" : undefined,
+  );
+
+type PageFeatureDenial = "not-found" | "paused-agent";
+type PageFeatureDenials = Partial<Record<AdminLevel, PageFeatureDenial>>;
+
+/** Refusal when any required site feature or host capability is off. */
+const featureRefusal = (
+  features: readonly SiteFeature[] | undefined,
+  channel: AuthChannel,
+  denial: PageFeatureDenial = "not-found",
+): Response | Promise<Response> | null => {
+  if (!features?.length) return null;
+  const missing = firstDisabledFeature(features, siteFeatures());
+  if (missing === null) return null;
+  if (denial === "paused-agent") return redirectResponse("/admin");
+  return channel === "json"
+    ? featureOffResponse(missing as AdminFeatureKey)
+    : notFoundResponse();
+};
+
 /**
  * Core session + role gate. Returns the session on success, or a
  * channel-appropriate failure Response.
@@ -165,14 +172,9 @@ const requireSessionFor = async (
 ): Promise<AuthSession | Response> => {
   const session = await cookieSessionOrFailure(request, channel);
   if (isResponse(session)) return session;
-  if (!sessionRoleAllowed(session.adminLevel, role, roles)) {
-    return authFailure(
-      channel,
-      "forbidden",
-      ownerOnlyAudience({ role, roles }) ? "owner-only" : undefined,
-    );
-  }
-  return session;
+  return sessionRoleAllowed(session.adminLevel, role, roles)
+    ? session
+    : forbiddenFor(channel, role, roles);
 };
 
 const isResponse = (v: unknown): v is Response => v instanceof Response;
@@ -193,42 +195,56 @@ export const withSession = async (
   return session ? handler(session) : onNoSession();
 };
 
-/** Build a session guard that admits any of the given roles. */
+/** Build a session guard that admits any of the given roles and enforces any
+ *  required site features. */
 const requireRolesOr =
-  (roles: readonly AdminLevel[]) =>
+  (
+    roles: readonly AdminLevel[],
+    features?: readonly SiteFeature[],
+    denials?: PageFeatureDenials,
+  ) =>
   async (request: Request, handler: AuthSessionHandler): Promise<Response> => {
     const result = await requireSessionFor(request, "html", undefined, roles);
-    return isResponse(result) ? result : handler(result);
+    if (isResponse(result)) return result;
+    const denial = denials?.[result.adminLevel];
+    const refusal = featureRefusal(features, "html", denial);
+    return refusal === null ? handler(result) : refusal;
   };
 
 /** Require a content-editing session (staff or editor). */
 export const requireContentOr = requireRolesOr(CONTENT_ADMIN_LEVELS);
 
-/** Require a site-editing session (owner or editor). */
-export const requireSiteOr = requireRolesOr(SITE_ADMIN_LEVELS);
-
-/** Require a delivery-run-sheet session (staff or agent). */
-export const requireDeliveryOr = requireRolesOr(DELIVERY_ADMIN_LEVELS);
-
-/** A GET page's gate, admitting exactly the roles its route declares. */
+/** A GET page's gate, admitting the roles and features its route declares. */
 export const pageGuardFor = (
   route: AdminDestinationDef,
-): SessionGuard<AuthSession> => requireRolesOr(route.audience);
+  denials?: PageFeatureDenials,
+): SessionGuard<AuthSession> =>
+  requireRolesOr(route.audience, route.features, denials);
 
 /**
- * One record page's gate: every role that can reach any route beneath it.
+ * One record page's gate: every role that can reach any route beneath it,
+ * plus any features the record route requires.
  * A page with a standalone tool beneath it passes its own tab `audience`.
  */
 export const recordPageGuardFor = (
   route: AdminDestinationDef,
-  audience?: readonly AdminLevel[],
-): SessionGuard<AuthSession> =>
-  requireRolesOr(audience ?? adminPageAudience(route));
+  audience: readonly AdminLevel[] = adminPageAudience(route),
+): SessionGuard<AuthSession> => requireRolesOr(audience, route.features);
 
-/** A form POST's policy, admitting exactly the roles its route declares. */
-export const formPolicyFor = (
-  route: AdminDestinationDef,
-): AuthPolicy<"form"> => ({ body: "form", roles: route.audience });
+const destinationPolicy =
+  <T extends "form" | "multipart">(body: T) =>
+  (route: AdminDestinationDef): AuthPolicy<T> => ({
+    body,
+    ...(route.features === undefined ? {} : { features: route.features }),
+    roles: route.audience,
+  });
+
+/** A form POST's policy, admitting the roles and feature its route declares. */
+export const formPolicyFor = destinationPolicy("form");
+
+/** A multipart POST's policy, admitting the roles and feature its route
+ *  declares. */
+export const multipartPolicyFor = destinationPolicy("multipart");
 
 /** A gate a route runs before its handler. */
 export type Guard<TArgs extends unknown[]> = (
@@ -286,29 +302,11 @@ export const contentResponsePage: ResponsePageFactory =
 /** Content-editing GET page (staff or editor). */
 export const contentPage = authPage(requireContentOr);
 
-/** Site-editing GET page (owner or editor). */
-export const sitePage = authPage(requireSiteOr);
-
-/** Delivery-run-sheet GET page (staff or agent). */
-export const deliveryPage = authPage(requireDeliveryOr);
-
 /** Look up the current session (or null) and hand it to `handler`. */
 export const withOptionalSession = async (
   request: Request,
   handler: ResponseHandler<[session: AuthSession | null]>,
 ): Promise<Response> => handler(await getAuthenticatedSession(request));
-
-/** Require any authenticated user. */
-const requireAnyUserOr = (
-  request: Request,
-  handler: AuthSessionHandler,
-): Promise<Response> =>
-  withOptionalSession(request, (session) =>
-    session ? handler(session) : authFailure("html", "not-authenticated"),
-  );
-
-/** Any-authenticated-user GET page: authenticate, apply flash, render HTML. */
-export const anyUserPage = authPage(requireAnyUserOr);
 
 /** Resolve either an API-key session or a cookie session for `policy`. */
 const resolveAuth = async <T extends BodyMode>(
@@ -336,16 +334,10 @@ export const authenticateFor = async <T extends BodyMode>(
   if (isResponse(auth)) return auth;
   return sessionRoleAllowed(auth.session.adminLevel, policy.role, policy.roles)
     ? auth
-    : authFailure(
-        channel,
-        "forbidden",
-        ownerOnlyAudience({ role: policy.role, roles: policy.roles })
-          ? "owner-only"
-          : undefined,
-      );
+    : forbiddenFor(channel, policy.role, policy.roles);
 };
 
-/** Unified auth pipeline: authenticate, enforce role, validate CSRF, parse body. */
+/** Authenticate, enforce roles, validate CSRF, check features, and parse body. */
 export async function withAuth<T extends BodyMode>(
   request: Request,
   policy: AuthPolicy<T>,
@@ -355,11 +347,13 @@ export async function withAuth<T extends BodyMode>(
 ): Promise<Response> {
   const auth = await authenticateFor(request, policy);
   if (isResponse(auth)) return auth;
+  const channel = channelFor(policy.body);
   const body = await parseCsrfBody(
     request,
     policy.body,
     auth.authKind === "apiKey",
     policy.csrfMaxAge,
+    () => featureRefusal(policy.features, channel),
   );
   if (isResponse(body)) return body;
   return handler(auth.session, body as ParsedBody<T>, auth.authKind);

@@ -3,7 +3,13 @@ import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { listRows } from "#test/blackbox/record-pages.ts";
 import { addListing, openApi } from "#test/blackbox/seed.ts";
-import { formToken, loggedIn } from "#test/blackbox/settings.ts";
+import {
+  expectFeatureTab,
+  followTo,
+  formToken,
+  loggedIn,
+  toggleFeature,
+} from "#test/blackbox/settings.ts";
 import { placeHold } from "#test/blackbox/stock/holds.ts";
 import {
   addBulkItem,
@@ -19,22 +25,22 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("blackbox > listing Stock tab", { db: true }, () => {
-  it("hides the Stock tab and returns 404 when the warehouse feature is off", async () => {
+  it("opens the Stock tab only with Warehouse, even before the first stock item", async () => {
     const app = await loggedIn();
     const api = await openApi(app);
     const listing = await addListing(api, { max_attendees: 5, name: "Tent" });
     const stockTabUrl = `/admin/listing/${listing.id}/stock`;
-    const overview = await app.get(`/admin/listing/${listing.id}`);
-    expect(overview.html).not.toContain(stockTabUrl);
-    expect((await app.get(stockTabUrl)).status).toBe(404);
-
-    // Direct POST with a valid CSRF token is also refused while warehouse is off.
+    await expectFeatureTab(app, stockTabUrl, false);
+    const csrfToken = await formToken(app, `/admin/listing/${listing.id}/edit`);
     const posted = await app.postRaw(stockTabUrl, {
-      csrfToken: await formToken(app, `/admin/listing/${listing.id}/edit`),
+      csrfToken,
       quantityRequired: "1",
       stockItemId: "1",
     });
     expect(posted.status).toBe(404);
+
+    await toggleFeature(app, csrfToken, "warehouse", true);
+    await expectFeatureTab(app, stockTabUrl, true);
   });
 
   it("keeps the listing open when another operator deletes the selected stock item", async () => {
@@ -100,10 +106,12 @@ describeWithEnv("blackbox > listing Stock tab", { db: true }, () => {
       quantityRequired: "1",
       stockItemId: "",
     });
-    expect(blank.status).toBe(302);
-    expect(blank.location).toContain(stockTabUrl);
-    expect((await room.app.get(blank.location ?? "")).html).toContain(
+    await followTo(
+      room.app,
+      blank,
+      stockTabUrl,
       t("stock.listing_stock.item_missing"),
+      "error",
     );
 
     // Invalid quantity redirects back with quantity error.
@@ -135,11 +143,14 @@ describeWithEnv("blackbox > listing Stock tab", { db: true }, () => {
       quantityRequired: "1000",
       stockItemId: String(cables.id),
     });
-    expect(linkedFirst.status).toBe(302);
-    expect(linkedFirst.location).toContain(stockTabUrl);
-    const afterFirst = await room.app.get(linkedFirst.location ?? "");
-    expectIncludesAll(afterFirst.html, [
+    const afterFirst = await followTo(
+      room.app,
+      linkedFirst,
+      stockTabUrl,
       t("stock.listing_stock.attached"),
+      "success",
+    );
+    expectIncludesAll(afterFirst.html, [
       "CBL-01",
       `${LIST}/${cables.id}`,
       "Stage Cables",

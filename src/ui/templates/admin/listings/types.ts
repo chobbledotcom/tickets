@@ -7,6 +7,7 @@ import type { SystemNote } from "#db/notes/types.ts";
 import type { WarningsByAttendee } from "#routes/admin/attendee-warnings.ts";
 import type { AssignPageContext } from "#routes/admin/listings-switch.ts";
 import type { ListingPublicPageState } from "#routes/public/page-listings.ts";
+import type { AdminSurfaceContext } from "#shared/admin-surface/definitions.ts";
 import type {
   AttendeeListSetup,
   AttendeeListState,
@@ -27,15 +28,10 @@ export type GroupContext = {
 };
 
 type ListingPanelSharedOptions = {
-  aggregateRecalculation?: ListingAggregateRecalculation | undefined;
   questionData?: AttendeeQuestionData | undefined;
   groupContext?: GroupContext | undefined;
-  moneyTotals?: ListingMoneyTotals | undefined;
-  ledgerHref?: string | undefined;
   systemNotes?: SystemNote[] | undefined;
-  /** Only owners can open the ledger pages, so a note's ledger link renders
-   * as plain text for everyone else. */
-  isOwner: boolean;
+  surface: AdminSurfaceContext;
 };
 
 /** The roster's filter/sort description: its controls and current choices. */
@@ -65,8 +61,11 @@ export type OverviewStats = {
 
 export type ListingOverviewPanelOptions = ListingPanelSharedOptions & {
   activity?: ActivityLogEntry[] | undefined;
+  aggregateRecalculation?: ListingAggregateRecalculation | undefined;
+  ledgerHref?: string | undefined;
   listing: ListingWithCount;
   allowedDomain: string;
+  moneyTotals?: ListingMoneyTotals | undefined;
   stats: OverviewStats;
   noteNames: Map<number, string>;
   /** The one share-eligibility state: why the listing's public page does not

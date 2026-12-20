@@ -27,8 +27,10 @@ import {
   adminFormPost,
   createTestManagerSession,
 } from "#test-utils/session.ts";
+import { useFeatures } from "#test-utils/settings.ts";
 
 describeWithEnv("servicing §22 - cost history and pages", { db: true }, () => {
+  useFeatures("money", "servicing");
   it("the servicing edit route records a cost from the cost form", async () => {
     const { id, listing } = await createServicingHold();
     const { response } = await adminFormPost(`/admin/servicing/${id}`, {

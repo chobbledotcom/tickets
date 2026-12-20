@@ -22,6 +22,7 @@ import {
 } from "#test-utils/record-pages.ts";
 import { mockRequest } from "#test-utils/request.ts";
 import { testCookie } from "#test-utils/session.ts";
+import { enableFeature } from "#test-utils/settings.ts";
 
 /** A page GET from the test owner's session. */
 const pageGet = async (path: string): Promise<Request> =>
@@ -149,6 +150,7 @@ describeWithEnv("the record page answers", { db: true }, () => {
   });
 
   it("the new page renders the error flash", async () => {
+    await enableFeature("questions");
     const seen: unknown[] = [];
     const pages = pagesForRecord(
       { surface: "questions" },

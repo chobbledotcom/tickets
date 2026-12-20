@@ -16,6 +16,7 @@ import {
   STOCK_LABEL_PRESETS,
   stockScanUrl,
 } from "#shared/stock/labels-and-scans.ts";
+import { STOCK_ITEM_MACHINE } from "#shared/stock/machines.ts";
 import { StockLabelPresetIdSchema } from "#shared/stock/primitives.ts";
 import {
   wireWarehouseLabels,
@@ -26,7 +27,6 @@ import {
   type DocsView,
   type EndpointDoc,
   recordDocsFor,
-  shownFor,
 } from "./endpoint-doc.ts";
 import {
   stockItemDocs,
@@ -52,66 +52,58 @@ const EXAMPLE_ITEM_SCAN_BASE = {
 
 const warehouseDoc = customRouteDoc(WAREHOUSE_RESOURCE.path);
 
-const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] =>
-  shownFor(view)(WAREHOUSE_RESOURCE, [
-    warehouseDoc(
-      WAREHOUSE_RESOURCE.custom.scan,
-      "Resolve a QR scan URL, compact token (whi:/whl:), SKU, or location path passed in ?q=. A plain code that names an item and a location answers 409 with both in matches",
-      wireWarehouseScanResult({
-        ...EXAMPLE_ITEM_SCAN_BASE,
-        path: `/admin/stock/items/${WAREHOUSE_DOC_FIXTURES.item.id}`,
-        status: "available",
-      }),
-    ),
-    warehouseDoc(
-      WAREHOUSE_RESOURCE.custom.inspect,
-      "Inspect one stock item or location (?kind=stock_item|stock_location&id=) for warehouse scanning and bin audits",
-      {
-        accessories: [],
-        allowed_events: [
-          "check_out",
-          "dispatch_transfer",
-          "report_damaged",
-          "report_missing",
-          "retire",
-          "start_maintenance",
-        ],
-        attributes: [],
-        item: WAREHOUSE_DOC_FIXTURES.item,
-        kind: "stock_item",
-        kit_summary: WAREHOUSE_DOC_FIXTURES.kitSummary,
-        location: WAREHOUSE_DOC_FIXTURES.location,
-      },
-    ),
-    warehouseDoc(
-      WAREHOUSE_RESOURCE.custom.labels,
-      `Generate QR labels with inline SVG for an item (source=item&id=&include_kit=0|1), a location (source=location&id=&include_children=0|1), all locations (source=locations), or the filtered stock items list (source=items), with preset ${StockLabelPresetIdSchema.options.join(", ")}. Each response holds up to ${LABELS_PER_PAGE} labels: ask for the next with page=2`,
-      wireWarehouseLabels({
-        labels: [
-          {
-            ...EXAMPLE_ITEM_SCAN_BASE,
-            subtitle: WAREHOUSE_DOC_FIXTURES.locationPath,
-            svg: generateQrSvg(EXAMPLE_ITEM_SCAN_URL),
-          },
-        ],
-        page: 1,
-        pageCount: 1,
-        preset: STOCK_LABEL_PRESETS[DEFAULT_LABEL_PRESET],
-        total: 1,
-      }),
-    ),
-    warehouseDoc(
-      WAREHOUSE_RESOURCE.custom.settings,
-      "Read warehouse settings",
-      { warehouse_settings: { reserved_ready_for_kit: false } },
-    ),
-    warehouseDoc(
-      WAREHOUSE_RESOURCE.custom.updateSettings,
-      "Update warehouse settings (owner only)",
-      { warehouse_settings: { reserved_ready_for_kit: true } },
-      { reserved_ready_for_kit: true },
-    ),
-  ]);
+const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] => [
+  warehouseDoc(
+    WAREHOUSE_RESOURCE.custom.scan,
+    "Resolve a QR scan URL, compact token (whi:/whl:), SKU, or location path passed in ?q=. A plain code that names an item and a location answers 409 with both in matches",
+    wireWarehouseScanResult({
+      ...EXAMPLE_ITEM_SCAN_BASE,
+      path: `/admin/stock/items/${WAREHOUSE_DOC_FIXTURES.item.id}`,
+      status: "available",
+    }),
+  ),
+  warehouseDoc(
+    WAREHOUSE_RESOURCE.custom.inspect,
+    "Inspect one stock item or location (?kind=stock_item|stock_location&id=) for warehouse scanning and bin audits",
+    {
+      accessories: [],
+      allowed_events: STOCK_ITEM_MACHINE.eventsFrom(
+        WAREHOUSE_DOC_FIXTURES.item.status,
+      ),
+      attributes: [],
+      item: WAREHOUSE_DOC_FIXTURES.itemFor(view),
+      kind: "stock_item",
+      kit_summary: WAREHOUSE_DOC_FIXTURES.kitSummary,
+      location: WAREHOUSE_DOC_FIXTURES.location,
+    },
+  ),
+  warehouseDoc(
+    WAREHOUSE_RESOURCE.custom.labels,
+    `Generate QR labels with inline SVG for an item (source=item&id=&include_kit=0|1), a location (source=location&id=&include_children=0|1), all locations (source=locations), or the filtered stock items list (source=items), with preset ${StockLabelPresetIdSchema.options.join(", ")}. Each response holds up to ${LABELS_PER_PAGE} labels: ask for the next with page=2`,
+    wireWarehouseLabels({
+      labels: [
+        {
+          ...EXAMPLE_ITEM_SCAN_BASE,
+          subtitle: WAREHOUSE_DOC_FIXTURES.locationPath,
+          svg: generateQrSvg(EXAMPLE_ITEM_SCAN_URL),
+        },
+      ],
+      page: 1,
+      pageCount: 1,
+      preset: STOCK_LABEL_PRESETS[DEFAULT_LABEL_PRESET],
+      total: 1,
+    }),
+  ),
+  warehouseDoc(WAREHOUSE_RESOURCE.custom.settings, "Read warehouse settings", {
+    warehouse_settings: { reserved_ready_for_kit: false },
+  }),
+  warehouseDoc(
+    WAREHOUSE_RESOURCE.custom.updateSettings,
+    "Update warehouse settings (owner only)",
+    { warehouse_settings: { reserved_ready_for_kit: true } },
+    { reserved_ready_for_kit: true },
+  ),
+];
 
 const hold = {
   first_day: "2099-06-12",
@@ -125,38 +117,37 @@ const hold = {
 } as const;
 
 const holdDoc = customRouteDoc(stockHoldApi.path);
-const holdDocs = (view: DocsView) =>
-  shownFor(view)(stockHoldApi, [
-    holdDoc(
-      {
-        bodySchema: stockHoldApi.createBodySchema,
-        method: "POST",
-        responseSchema: stockHoldApi.createResponseSchema,
-        subpath: "",
-      },
-      "Hold a quantity from today through last_day (YYYY-MM-DD) in the site time zone. Send the item revision and quantity. Use 1 for a unit. A new hold returns 201. An exact retry returns 200 with the saved hold. The outcome stays open after last_day unless you released the hold. Use the live holds list to check availability. A different request with the same key returns 409. If the quantity exceeds free stock, 409 gives available and conflict_day, the first day with that minimum.",
-      { hold, replayed: false },
-      {
-        held_for: hold.held_for,
-        idempotency_key: "hold-tents-alice-01",
-        last_day: hold.last_day,
-        quantity: hold.quantity,
-        revision: WAREHOUSE_DOC_FIXTURES.item.revision,
-        stock_item_id: hold.stock_item_id,
-      },
-    ),
-    customRouteDoc(ADMIN_API_RESOURCES["stock-items"].path)(
-      stockItemApi.custom.holds,
-      "List live holds for a stock item.",
-      { holds: [hold] },
-    ),
-    holdDoc(
-      stockHoldApi.custom.release,
-      "Release a live hold. Send the hold revision, not the item revision.",
-      { hold: { ...hold, outcome: "released", revision: 2 } },
-      { revision: hold.revision, stock_item_id: hold.stock_item_id },
-    ),
-  ]);
+const HOLD_DOCS = [
+  holdDoc(
+    {
+      bodySchema: stockHoldApi.createBodySchema,
+      method: "POST",
+      responseSchema: stockHoldApi.createResponseSchema,
+      subpath: "",
+    },
+    "Hold a quantity from today through last_day (YYYY-MM-DD) in the site time zone. Send the item revision and quantity. Use 1 for a unit. A new hold returns 201. An exact retry returns 200 with the saved hold. The outcome stays open after last_day unless you released the hold. Use the live holds list to check availability. A different request with the same key returns 409. If the quantity exceeds free stock, 409 gives available and conflict_day, the first day with that minimum.",
+    { hold, replayed: false },
+    {
+      held_for: hold.held_for,
+      idempotency_key: "hold-tents-alice-01",
+      last_day: hold.last_day,
+      quantity: hold.quantity,
+      revision: WAREHOUSE_DOC_FIXTURES.item.revision,
+      stock_item_id: hold.stock_item_id,
+    },
+  ),
+  customRouteDoc(ADMIN_API_RESOURCES["stock-items"].path)(
+    stockItemApi.custom.holds,
+    "List live holds for a stock item.",
+    { holds: [hold] },
+  ),
+  holdDoc(
+    stockHoldApi.custom.release,
+    "Release a live hold. Send the hold revision, not the item revision.",
+    { hold: { ...hold, outcome: "released", revision: 2 } },
+    { revision: hold.revision, stock_item_id: hold.stock_item_id },
+  ),
+];
 
 const pool = { id: 3, name: "Festival tents" };
 const poolDocs = (view: DocsView) => [
@@ -168,10 +159,11 @@ const poolDocs = (view: DocsView) => [
   ...stockListingDocs(stockPoolApi, pool.id),
 ];
 
+/** All warehouse endpoints, including stock holds. */
 export const warehouseDocs = (view: DocsView): EndpointDoc[] => [
   ...stockItemDocs(view),
-  ...holdDocs(view),
+  ...HOLD_DOCS,
   ...stockLocationDocs(view),
-  ...shownFor(view)(stockPoolApi, poolDocs(view)),
+  ...poolDocs(view),
   ...warehouseEndpointDocs(view),
 ];

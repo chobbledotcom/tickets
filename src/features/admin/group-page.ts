@@ -17,14 +17,17 @@ import {
   type EntityPage,
   type TabDef,
 } from "#routes/admin/entity-pages.ts";
-import { writeFormTab } from "#routes/admin/entity-write-tab.ts";
+import {
+  imagesTab,
+  linkTab,
+  staffOnly,
+  writeFormTab,
+} from "#routes/admin/entity-write-tab.ts";
 import { adminDestinationAllowed } from "#shared/admin-surface.ts";
-import { isReadOnly } from "#shared/read-only-mode.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { isStorageEnabled } from "#shared/storage/config.ts";
-import { CONTENT_ADMIN_LEVELS, type Group, isContentRole } from "#types";
+import { CONTENT_ADMIN_LEVELS, type Group } from "#types";
 import { groupNoteFeature } from "./catalog-notes.ts";
-import { catalogTabs, staffOnly } from "./catalog-tabs.ts";
+import { catalogTabs } from "./catalog-tabs.ts";
 import {
   loadGroupEditPanel,
   loadGroupImagesPanel,
@@ -89,35 +92,21 @@ const GROUP_ACTIONS: readonly ActionDef<LoadedGroup>[] = [
   },
 ];
 
-/** The Edit tab is content-gated but hidden in read-only mode. The global
- * guard redirects the edit route to /read-only. Rather than render a link
- * that immediately bounces, hide the tab: an editor's bare-URL default then
- * cannot resolve onto an un-editable form. */
-const editVisible = (): boolean => true;
-const imagesVisible = (): boolean => isStorageEnabled();
-
-/** The Actions tab: the export and group-wide links plus the delete danger
- * zone. Open to editors too — they can only use Export, since the group-wide
- * actions and Delete each carry their own `staffOnly` check. */
+/** Only the two sale actions need the member counts. Both have the same gate. */
 const actionsTab = (): TabDef<LoadedGroup> => ({
   labelKey: "entity.tab.actions",
   sections: [
     {
       actions: GROUP_ACTIONS,
       kind: "actions",
-      prepare: async (group, { session }) =>
-        adminDestinationAllowed(
-          "groupDeactivate",
-          session.adminLevel,
-          isReadOnly(),
-        )
+      prepare: async (group, { surface }) =>
+        adminDestinationAllowed("groupDeactivate", surface)
           ? { ...group, saleState: await getGroupSaleState(group.id) }
           : group,
       titleKey: "entity.tab.actions",
     },
   ],
   slug: "actions",
-  visible: (_group, session) => isContentRole(session.adminLevel),
 });
 
 /** The tabbed group page. */
@@ -133,25 +122,9 @@ export const groupPage: EntityPage<LoadedGroup> = defineEntityPage<LoadedGroup>(
         attendees: loadGroupRoster,
         overview: loadGroupOverview,
       }),
-      {
-        // The scanner route owns the panel. Only its link belongs here.
-        labelKey: "groups.detail.scanner",
-        sections: [],
-        slug: "scanner",
-        visible: staffOnly,
-      },
-      writeFormTab<LoadedGroup>(
-        "edit",
-        "entity.tab.edit",
-        loadGroupEditPanel,
-        editVisible,
-      ),
-      writeFormTab<LoadedGroup>(
-        "images",
-        "entity.tab.images",
-        loadGroupImagesPanel,
-        imagesVisible,
-      ),
+      linkTab<LoadedGroup>("scanner", "groups.detail.scanner", staffOnly),
+      writeFormTab<LoadedGroup>("edit", "entity.tab.edit", loadGroupEditPanel),
+      imagesTab<LoadedGroup>(loadGroupImagesPanel),
       actionsTab(),
     ],
     titleOf: (group) => group.name,

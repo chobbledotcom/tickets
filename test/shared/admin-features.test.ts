@@ -27,7 +27,7 @@ const EXPECTED_FEATURES = [
     "questions",
     "questions",
     "questions",
-    "EXISTS (SELECT 1 FROM questions AS question)",
+    "EXISTS (SELECT 1 FROM questions AS question) OR EXISTS (SELECT 1 FROM modifiers AS modifier WHERE modifier.trigger = 'answer')",
   ],
   [
     "modifiers",

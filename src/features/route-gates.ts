@@ -47,7 +47,7 @@ export const gatedPostAt = (route: string) => gatedPost(formPolicyAt(route));
 export const pageGuardRun = (
   route: string,
   request: Request,
-  run: (session: AuthSession) => Promise<Response>,
+  run: ResponseHandler<[session: AuthSession]>,
 ): Promise<Response> => pageGuardAt(route)(request, run);
 
 /** A GET page at a declared route, guarded by the roles that route

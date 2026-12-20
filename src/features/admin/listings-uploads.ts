@@ -116,6 +116,9 @@ export const handleAttachmentDelete: TypedRouteHandler<"POST /admin/listing/:id/
   listingWithCountHandler(formGuardAt("/admin/listing/:id/attachment/delete"))(
     async (listing, _session, _form, _request, { id }) => {
       const returnPath = entityReturnPath("/admin/listings", id);
+      if (!isStorageEnabled()) {
+        return redirect(returnPath, t("images.storage_off"), false);
+      }
       const url = listing.attachmentUrl;
       if (url) {
         const [deleteResult] = await Promise.allSettled([deleteFile(url)]);

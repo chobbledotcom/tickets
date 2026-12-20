@@ -9,22 +9,20 @@ import { settingsRead } from "#db/settings/read.ts";
 import { settings } from "#db/settings.ts";
 import { compact } from "#fp";
 import { apiErrorResponse } from "#routes/api/cors.ts";
-import { withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
-import type { RouteHandlerFn } from "#routes/router.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { type CappedText, withinCaps } from "#shared/forms/text-cap.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
+import { API_DESTINATIONS } from "#shared/records/api-surfaces.ts";
 import { parseApiBody } from "#shared/rest/crud-parsers.ts";
-import { recordJsonPolicy } from "#shared/rest/record-api.ts";
+import { jsonRoute } from "#shared/rest/record-api.ts";
 import { customResourceRoutes } from "#shared/rest/resource-feature.ts";
 import type { Result } from "#shared/result.ts";
 import type { Theme } from "#types";
 
 const SETTINGS_RESOURCE = ADMIN_API_RESOURCES.settings;
 const SETTINGS_CUSTOM = SETTINGS_RESOURCE.custom;
-const APPEARANCE_POLICY = recordJsonPolicy("settingsAppearance");
 
 type AppearanceResponse = v.InferOutput<
   typeof SETTINGS_CUSTOM.appearance.responseSchema
@@ -98,18 +96,19 @@ const saveAppearanceUpdate = async (
   await logActivity("Appearance settings updated");
 };
 
-const handleAppearanceGet: RouteHandlerFn = (request) =>
-  withAuth(request, APPEARANCE_POLICY, () =>
-    Promise.resolve(jsonResponse(appearancePayload())),
-  );
+const handleAppearanceGet = jsonRoute(API_DESTINATIONS.settings, () =>
+  jsonResponse(appearancePayload()),
+);
 
-const handleAppearancePut: RouteHandlerFn = (request) =>
-  withAuth(request, APPEARANCE_POLICY, async (_session, body) => {
+const handleAppearancePut = jsonRoute(
+  API_DESTINATIONS.settings,
+  async (_session, body) => {
     const parsed = parseAppearanceUpdate(body);
     if (!parsed.ok) return apiErrorResponse(parsed.error);
     await saveAppearanceUpdate(parsed.value);
     return jsonResponse(appearancePayload());
-  });
+  },
+);
 
 /** Owner-only admin JSON API routes under /api/admin/settings/*. */
 export const settingsApiRoutes = customResourceRoutes(SETTINGS_RESOURCE, {

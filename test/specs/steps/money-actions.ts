@@ -35,6 +35,7 @@ import { accountBalance } from "#test-utils/account-balance.ts";
 import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { singleItem } from "#test-utils/factories.ts";
+import { enableFeature } from "#test-utils/settings.ts";
 
 const FREE_MEETUP = "Free Meetup";
 const SHOW = "Show";
@@ -226,6 +227,7 @@ Then(
 Then(
   "the breakdown links to the Reconciled money record",
   async function (this: TicketsWorld): Promise<void> {
+    await enableFeature("money");
     const listingId = listingIdNamed(this, RECONCILED);
     assertStringIncludes(
       incomeLedgerArticle(await adminPageHtml(`/admin/listing/${listingId}`)),

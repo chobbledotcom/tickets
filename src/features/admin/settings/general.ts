@@ -4,7 +4,6 @@
  * access enforced via the settings-helpers route wrappers.
  */
 
-import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import {
@@ -12,11 +11,9 @@ import {
   demoResetForm,
 } from "#routes/admin/settings/database-reset.ts";
 import {
-  formTask,
   settingsHandler,
-  settingsPageRoute,
+  settingsPost,
 } from "#routes/admin/settings/helpers.ts";
-import { redirect } from "#routes/response.ts";
 import { clearSessionCookie } from "#shared/cookies.ts";
 import { existingPaymentProviderState } from "#shared/existing-payment-provider.ts";
 import {
@@ -25,10 +22,7 @@ import {
 } from "#shared/payment-providers.ts";
 import { ok } from "#shared/response.ts";
 import type { RequestRoute } from "#shared/response-steps.ts";
-import { settingsPagePath } from "#shared/settings/pages.ts";
 import { isPaymentProvider, type PaymentProviderType } from "#types";
-
-const PAYMENT_PATH = settingsPagePath("payment");
 
 /**
  * Handle POST /admin/settings/payment-provider - owner only
@@ -57,50 +51,46 @@ export const handlePaymentProviderPost = settingsHandler({
 });
 
 /** Record the provider for old payments without turning new sales on. */
-export const handlePaymentProviderRecoveryPost: RequestRoute =
-  settingsPageRoute("payment")(async (form, errorPage) => {
-    const formId = "settings-payment-provider-recovery";
-    const provider = form.getString("existingPaymentProvider");
+export const handlePaymentProviderRecoveryPost: RequestRoute = settingsHandler({
+  endpoint: "paymentProviderRecovery",
+  extract: (form) => form.getString("existingPaymentProvider"),
+  log: (provider) =>
+    t("success.existing_payment_provider_set", {
+      provider: PAYMENT_PROVIDERS[provider as PaymentProviderType].label,
+    }),
+  save: (provider) =>
+    settings.update.recoverPaymentProvider(provider as PaymentProviderType),
+  taskName: "payment-provider",
+  validate: (provider) => {
     if (settings.paymentProvider) {
-      return errorPage(
-        t("error.payment_provider_recovery_unavailable"),
-        formId,
-      );
+      return t("error.payment_provider_recovery_unavailable");
     }
     if (
       !isPaymentProvider(provider) ||
       !existingPaymentProviderState().recoveryChoices.includes(provider)
     ) {
-      return errorPage(t("error.invalid_existing_payment_provider"), formId);
+      return t("error.invalid_existing_payment_provider");
     }
-    const task = await formTask("payment-provider", form, async () => {
-      await settings.update.recoverPaymentProvider(provider);
-      const message = t("success.existing_payment_provider_set", {
-        provider: PAYMENT_PROVIDERS[provider].label,
-      });
-      await logActivity(message);
-      return redirect(PAYMENT_PATH, message, true, { formId });
-    });
-    if (!task.ok) return errorPage(task.error, formId);
-    return task.value;
-  });
+    return null;
+  },
+});
 
 /**
  * Handle POST /admin/settings/reset-database - owner only
  */
-export const handleResetDatabasePost = settingsPageRoute("advanced")(
-  async (form, errorPage) => {
-    const phraseResult = demoResetForm.validate(form);
-    if (!phraseResult.valid) {
-      return errorPage(phraseResult.error, "settings-reset-database");
-    }
+export const handleResetDatabasePost = settingsPost({
+  endpoint: "resetDatabase",
+})(async (form, errorPage) => {
+  const phraseResult = demoResetForm.validate(form);
+  if (!phraseResult.valid) {
+    return errorPage(phraseResult.error);
+  }
 
-    // No activity-log line: the reset drops the table the line writes to.
-    await deleteStorageAndResetDatabase();
+  // No activity-log line: the reset drops the table the line writes to.
+  await deleteStorageAndResetDatabase();
 
-    // Redirect to setup page since the database is now empty
-    return ok("/setup/", t("success.database_reset"), {
-      cookie: clearSessionCookie(),
-    });
-  },
-);
+  // Redirect to setup page since the database is now empty
+  return ok("/setup/", t("success.database_reset"), {
+    cookie: clearSessionCookie(),
+  });
+});

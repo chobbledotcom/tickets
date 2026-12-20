@@ -16,6 +16,7 @@ import {
   FilteredAttendeeTable,
 } from "#templates/attendee-table/controls.tsx";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
+import { surfaceCtx } from "#test-utils/admin-surface.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
   testBrowserListSetup,
@@ -256,6 +257,7 @@ describe("the filtered attendee table", () => {
     rows: [],
     showDate: false,
     showListing: false,
+    surface: surfaceCtx("owner", false, "servicing"),
   };
 
   it("offers the list's CSV download beneath the table", () => {

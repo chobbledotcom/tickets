@@ -32,7 +32,7 @@ import {
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { Given, Then, When } from "#test-utils/cucumber.ts";
 import type { TestListingOverrides } from "#test-utils/factories.ts";
-import { enablePublicSite } from "#test-utils/settings.ts";
+import { enableFeature, enablePublicSite } from "#test-utils/settings.ts";
 import { findAllLinks, pageText } from "#test-utils/test-browser/parsing.ts";
 import {
   eventPath,
@@ -62,6 +62,7 @@ const createEvent = async (
   name: string,
   fields: Record<string, string>,
 ) => {
+  await enableFeature("servicing");
   await fileEvent(world, name, { name, ...fields });
   expect(scenarioBrowser(world).answered).toBe(200);
   // single-assignment-ignore: Each tab follows this scenario's event.
