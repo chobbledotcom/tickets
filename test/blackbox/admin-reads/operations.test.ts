@@ -16,6 +16,7 @@ import {
 } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { assignOwnerAgents } from "#test-utils/deliveries.ts";
+import { refundBookedOrder } from "#test-utils/ledger.ts";
 import { createTestAgentSession } from "#test-utils/session.ts";
 import { checkAdminPage } from "./shop.ts";
 
@@ -59,19 +60,26 @@ describeWithEnv("daily operations reads", { db: true, triggers: true }, () => {
       date: `${today}T18:00:00Z`,
       max_attendees: 10,
       name: "Evening show",
+      unit_price: 2500,
     });
-    await addBooking(api, show, { name: "Kim Hill" });
+    const customer = await addBooking(api, show, {
+      name: "Kim Hill",
+      payments: [{ amount: 2500 }],
+    });
+    await refundBookedOrder(customer, show.id);
     const day = `/admin/calendar?date=${today}`;
     const all = await check(
       day,
       5,
       "Kim Hill",
+      ">Refunded<",
       "Gate for Sam Reed",
       "West van",
     );
     expect(all).not.toContain("Pat Lane");
     const filtered = await check(`${day}&agent=${van}`, 6, "Gate for Sam Reed");
     expect(filtered).not.toContain("Kim Hill");
+    expect(filtered).not.toContain(">Refunded<");
   });
 
   it("keeps drivers on their own dates and offers the date picker only to staff", async () => {

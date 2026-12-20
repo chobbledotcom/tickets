@@ -34,7 +34,6 @@ import { attendeeQuestionDataPart } from "#db/questions/attendee-answers/reads.t
 import { settingsRead } from "#db/settings/read.ts";
 import {
   fieldById,
-  filter,
   flatMap,
   groupToMap,
   map,
@@ -85,33 +84,29 @@ import {
   type LogisticsAgent,
 } from "#types";
 
-/** Build a map of YYYY-MM-DD → listing IDs for standard listings that have a date */
-const buildStandardListingDateMap = (
-  listings: ListingWithCount[],
-): Map<string, number[]> =>
-  groupToMap(
-    (entry: { calDate: string; id: number }) => entry.calDate,
-    (entry) => entry.id,
-  )(
-    mapNotNullish(
-      (listing: ListingWithCount): { calDate: string; id: number } | null => {
-        const calDate = listingDateToCalendarDate(listing.date);
-        return calDate ? { calDate, id: listing.id } : null;
-      },
-    )(listings),
-  );
+/** The date picker and the selected day use the same set of fixed listings. */
+const standardByDate = (listings: ListingWithCount[]) =>
+  pipe(
+    mapNotNullish((listing: ListingWithCount) => {
+      const date = listingDateToCalendarDate(listing.date);
+      return date ? { date, listing } : null;
+    }),
+    groupToMap(
+      (entry) => entry.date,
+      (entry) => entry.listing,
+    ),
+  )(listings);
 
 type CalendarContext = {
   allListings: ListingWithCount[];
   dailyListings: ListingWithCount[];
-  standardListingDateMap: Map<string, number[]>;
-  standardListings: ListingWithCount[];
+  standardByDate: Map<string, ListingWithCount[]>;
   privateKey: CryptoKey;
 };
 
 /** Every date a listing offers: available, already booked, and fixed. */
 const compileDateOptions = (
-  { dailyListings, standardListingDateMap, standardListings }: CalendarContext,
+  { dailyListings, standardByDate }: CalendarContext,
   attendeeDates: string[],
   holidays: Holiday[],
 ): DatePickerDate[] => {
@@ -122,29 +117,16 @@ const compileDateOptions = (
     (dates) => unique(dates),
   )(dailyListings);
 
-  const standardDates = Array.from(standardListingDateMap.keys());
-
   const allDates = sortStrings(
-    unique([...availableDates, ...attendeeDates, ...standardDates]),
+    unique([...availableDates, ...attendeeDates, ...standardByDate.keys()]),
   );
-
   const attendeeDateSet = new Set(attendeeDates);
-  // Standard listing dates with attendees count as having bookings
-  const standardDatesWithBookings = new Set(
-    pipe(
-      filter((d: string) =>
-        standardListings.some(
-          (e) =>
-            requiredMapValue(standardListingDateMap, d).includes(e.id) &&
-            e.attendeeCount > 0,
-        ),
-      ),
-    )(standardDates),
-  );
-
   return map((d: string) => ({
     label: formatDateLabel(d),
-    selectable: attendeeDateSet.has(d) || standardDatesWithBookings.has(d),
+    selectable:
+      attendeeDateSet.has(d) ||
+      standardByDate.get(d)?.some((listing) => listing.attendeeCount > 0) ===
+        true,
     value: d,
   }))(allDates);
 };
@@ -243,13 +225,11 @@ const loadCalendarContext = async (): Promise<CalendarContext> => {
   const [dailyListings, standardListings] = partition(
     (listing: ListingWithCount) => listing.listingType === "daily",
   )(allListings);
-  const standardListingDateMap = buildStandardListingDateMap(standardListings);
   return {
     allListings,
     dailyListings,
     privateKey,
-    standardListingDateMap,
-    standardListings,
+    standardByDate: standardByDate(standardListings),
   };
 };
 
@@ -266,25 +246,21 @@ const calendarDayPart = (
       attendees: [],
     });
   const { privateKey } = listings;
-  const matching = listings.standardListingDateMap.get(date) ?? [];
+  const matching = listings.standardByDate.get(date) ?? [];
   const parts = {
     agents: settingsRead.features.logistics
       ? logisticsAgentsPart
       : knownPart<LogisticsAgent[]>([]),
     daily: dailyAttendeesPart(date),
-    standard: attendeesByListingIdsPart(matching, {
-      activeOnly: true,
-      kindScope: "attendees-and-servicing",
-    }),
+    standard: attendeesByListingIdsPart(
+      matching.map((listing) => listing.id),
+      { activeOnly: true, kindScope: "attendees-and-servicing" },
+    ),
   };
   return combinePageParts(parts, async ({ daily, standard, agents }) => {
     const paidDaily =
       view === "csv" || listings.dailyListings.some(isPaidListing);
-    const paidStandard =
-      view === "csv" ||
-      listings.standardListings.some(
-        (listing) => isPaidListing(listing) && matching.includes(listing.id),
-      );
+    const paidStandard = view === "csv" || matching.some(isPaidListing);
     const [dailyRows, standardRows] = await Promise.all([
       decryptAttendees(daily, privateKey, paidDaily),
       decryptAttendees(standard, privateKey, paidStandard),
