@@ -5,6 +5,8 @@ import {
   dimensionsOf,
   inferTemplate,
   LISTING_TEMPLATES,
+  listingTemplate,
+  listingTemplateOrNull,
   submissionRequiresDate,
   type TemplateId,
 } from "#shared/listing-templates.ts";
@@ -197,8 +199,15 @@ describe("inferTemplate — template flags", () => {
         description: `${EXPECTED_LABELS[tmpl.id]}_description`,
         label: EXPECTED_LABELS[tmpl.id],
       });
+      expect(listingTemplate(tmpl.id)).toBe(tmpl);
     });
   }
+
+  test("listingTemplateOrNull ignores prototype keys and unknown ids", () => {
+    expect(listingTemplateOrNull("toString")).toBeNull();
+    expect(listingTemplateOrNull("custom")).toBeNull();
+    expect(listingTemplateOrNull(null)).toBeNull();
+  });
 });
 
 // ---------------------------------------------------------------------------

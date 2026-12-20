@@ -3,8 +3,6 @@ import { settingsRead } from "#db/settings/read.ts";
 import { compact } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { VALID_DAY_NAMES } from "#shared/day-names.ts";
-import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { renderFields } from "#shared/forms/rendering.tsx";
 import type { FieldValues } from "#shared/forms/values.ts";
@@ -27,63 +25,6 @@ import { renderDayPricesFieldset } from "./form-values.tsx";
 import { ListingImagesField } from "./listing-images.tsx";
 
 type ListingFieldsOptions = { includeSlug?: boolean; nameAutofocus?: boolean };
-
-const ALL_BOOKABLE_DAYS = VALID_DAY_NAMES.join(",");
-
-type ListingRenderValues = FormRenderValuesFor<
-  ReturnType<typeof getListingForm>["fields"]
->;
-
-/** A purchase-only, non-dated product seed: the buyer pays, nothing is
- *  checked in, and the form collects exactly the given contact fields. */
-const purchaseSeed = (fields: string): ListingRenderValues => ({
-  fields,
-  listingType: "standard",
-  purchaseOnly: "1",
-  usesLogistics: "",
-});
-
-/** A checked-in seed booked on a day the buyer picks from the given days. */
-const dailySeed = (bookableDays: string): ListingRenderValues => ({
-  bookableDays,
-  durationDays: "1",
-  fields: "email",
-  listingType: "daily",
-  maximumDaysAfter: "90",
-  minimumDaysBefore: "1",
-  purchaseOnly: "",
-  usesLogistics: "",
-});
-
-/* jscpd:ignore-start -- a list of strings, not code */
-export const TEMPLATE_SEEDS: Record<string, ListingRenderValues> = {
-  "day-pass": dailySeed(ALL_BOOKABLE_DAYS),
-  donation: { ...purchaseSeed("email"), canPayMore: "1" },
-  "hireable-item": {
-    ...dailySeed(ALL_BOOKABLE_DAYS),
-    fields: "email,phone,address",
-    purchaseOnly: "1",
-    usesLogistics: "1",
-  },
-  "one-off-event": {
-    fields: "email",
-    listingType: "standard",
-    purchaseOnly: "",
-    usesLogistics: "",
-  },
-  "online-digital": purchaseSeed("email"),
-  "physical-product": purchaseSeed("email,address"),
-  subscription: {
-    fields: "email",
-    listingType: "standard",
-    purchaseOnly: "",
-    recurringInterval: "month",
-    usesLogistics: "",
-  },
-  // One day ticked, so the operator picks the day the class runs.
-  "weekly-event": dailySeed(VALID_DAY_NAMES[0]),
-};
-/* jscpd:ignore-end */
 
 type ListingSectionId = Parameters<
   ReturnType<typeof getListingForm>["section"]

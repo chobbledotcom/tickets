@@ -11,21 +11,13 @@
 import { t } from "#i18n";
 import type { Child, SafeHtml } from "#jsx/jsx-runtime.ts";
 import { ICONS_PATH } from "#shared/asset-paths.ts";
+import type { ListingTemplateIcon } from "#shared/listing-templates.ts";
 
 /**
  * Icon ids for the listing type picker cards (the sprite symbols the picker
  * grid shows above each card label). A subset of {@link IconName}.
  */
-export type PickerIconName =
-  | "calendar-check"
-  | "calendar-days"
-  | "heart"
-  | "key-round"
-  | "package"
-  | "party-popper"
-  | "repeat"
-  | "sliders-horizontal"
-  | "ticket";
+export type PickerIconName = ListingTemplateIcon | "sliders-horizontal";
 
 /**
  * Icon ids available in the sprite (src/ui/static/icons.svg).
