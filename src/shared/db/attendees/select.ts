@@ -29,6 +29,7 @@ import {
   equal,
   given,
   greaterThan,
+  inQuery,
   inStatement,
   lessThan,
   literal,
@@ -37,6 +38,7 @@ import {
   or,
   orZero,
   sum,
+  type ValuesStatement,
   when,
   wholeCondition,
 } from "#db/select/expression.ts";
@@ -357,11 +359,7 @@ const KIND_CONDITION: Record<AttendeeKindFilter, Expr<boolean>> = {
   servicing: equal(ATTENDEE_ROW.kind, literal(SERVICING_KIND)),
 };
 
-/**
- * Which attendees a read keeps. Each present field adds one WHERE clause.
- * Absent fields do not constrain. `kind` defaults to regular attendees.
- * `attendeeIds` and `listingIds` take arrays, so one and many read the same way.
- */
+/** Each field adds one condition. The default kind excludes service holds. */
 export type AttendeeWhere = {
   kind?: AttendeeKindFilter;
   attendeeIds?: number[];
@@ -369,6 +367,7 @@ export type AttendeeWhere = {
    *  booking lines". It carries its own bound args. */
   attendeeIdsSubquery?: SqlStatement;
   listingIds?: number[];
+  listingIdsSubquery?: ValuesStatement<number>;
   /** Drop no-quantity sentinel lines (`quantity > 0`). */
   realLinesOnly?: boolean;
   /** Keep all lines until the last day of work. Undated jobs stay visible. */
@@ -419,6 +418,7 @@ const whereConditions = (
     inStatement(ATTENDEE_ROW.id, chosen),
   ),
   given(where.listingIds, (ids) => among(BOOKING_ROW.listingId, ids)),
+  given(where.listingIdsSubquery, (ids) => inQuery(BOOKING_ROW.listingId, ids)),
   where.realLinesOnly ? realLinesCondition(join) : true,
   given(where.upcomingFrom, (day) =>
     wholeCondition(sql`COALESCE(${lastServiceDay} >= ${day}, 1)`),

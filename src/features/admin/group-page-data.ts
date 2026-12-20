@@ -2,26 +2,19 @@
 
 import { listingMoneyTotalsPart } from "#accounting/listing-money-totals.ts";
 import { emptyRange } from "#accounting/range.ts";
-import { linePair } from "#booking/ticket-moves.ts";
+import { rosterBookings } from "#booking/ticket-moves.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
-import { getPairBookings } from "#db/attendees/ticket-lines.ts";
 import { categoryGroupLinks, getAdminCategories } from "#db/categories.ts";
-import { pageRows, readPage } from "#db/fill-together.ts";
-import { groupOverviewParts } from "#db/groups/candidates.ts";
-import {
-  getGroupPackagePricesByGroupIds,
-  getListingsByGroupId,
-  groupListingsPart,
-  groupPackagePriceRows,
-} from "#db/groups.ts";
-import { getGroupDayPrices, groupDayPricesPart } from "#db/listing-prices.ts";
-import { getAttendeesByListingIds } from "#db/listings/attendees.ts";
+import { type PagePart, pageRows, readPage } from "#db/fill-together.ts";
+import { groupOverviewParts, groupRosterParts } from "#db/groups/candidates.ts";
+import { groupListingsPart, groupPackagePriceRows } from "#db/groups.ts";
+import { groupDayPricesPart } from "#db/listing-prices.ts";
 import {
   choiceAnswersPart,
-  loadAttendeeQuestionData,
+  questionDataPart,
 } from "#db/questions/attendee-answers/reads.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { requiredMapValue, unique } from "#fp";
+import { unique } from "#fp";
 import {
   buyerSeesMember,
   groupBookable,
@@ -36,29 +29,53 @@ import {
   type PackageMemberValues,
 } from "#templates/admin/groups/form.tsx";
 import { GroupOverviewPanel } from "#templates/admin/groups/overview.tsx";
-import { type Group, isPaidListing, type ListingWithCount } from "#types";
+import {
+  type Group,
+  type GroupListing,
+  isPaidListing,
+  type ListingWithCount,
+} from "#types";
 import { groupNoteFeature } from "./catalog-notes.ts";
 import { loadItemImagesPanel } from "./item-images.ts";
 
-/** A free member can have a positive package price. Keep those rows for the
- * package capacity check, which also needs each member's quantity. */
-const groupPricing = async (group: Group, listings: ListingWithCount[]) => {
-  const hasPaidListing = listings.some(isPaidListing);
-  if (hasPaidListing || !group.isPackage || listings.length === 0) {
-    return { hasPaidListing, pricesByGroup: undefined };
-  }
-  const pricesByGroup = await getGroupPackagePricesByGroupIds([group.id]);
-  const rows = requiredMapValue(pricesByGroup, group.id);
-  if (rows.some((row) => (row.packagePrice ?? 0) > 0)) {
-    return { hasPaidListing: true, pricesByGroup };
-  }
-  const dayRows = await getGroupDayPrices(group.id);
-  for (const byDay of dayRows.values()) {
+const groupPriceParts = (id: number) => ({
+  dayPrices: groupDayPricesPart(id),
+  rows: pageRows(groupPackagePriceRows([id])),
+});
+
+type GroupPricing = {
+  hasPaidListing: boolean;
+  members?: GroupListing[];
+};
+
+const hasPaidDay = (prices: Map<number, Map<number, number>>) => {
+  for (const byDay of prices.values()) {
     for (const price of byDay.values()) {
-      if (price > 0) return { hasPaidListing: true, pricesByGroup };
+      if (price > 0) return true;
     }
   }
-  return { hasPaidListing: false, pricesByGroup };
+  return false;
+};
+
+/** A free member can have a positive package price. Keep the member rows
+ * for the capacity check on the overview. */
+const groupPricingPart = (
+  group: Group,
+  listings: ListingWithCount[],
+): PagePart<GroupPricing> => {
+  const hasPaidListing = listings.some(isPaidListing);
+  if (hasPaidListing || !group.isPackage || listings.length === 0) {
+    return { reads: [], rows: () => ({ hasPaidListing }) };
+  }
+  const { dayPrices, rows } = groupPriceParts(group.id);
+  return {
+    reads: [...rows.reads, ...dayPrices.reads],
+    rows: () => {
+      const members = rows.rows();
+      const paid = members.some((row) => (row.packagePrice ?? 0) > 0);
+      return { hasPaidListing: paid || hasPaidDay(dayPrices.rows()), members };
+    },
+  };
 };
 
 /** One customer can hold tickets for several members. */
@@ -66,15 +83,22 @@ const customerIds = (lines: readonly { id: number }[]) =>
   unique(lines.map(({ id }) => id));
 
 /** A regular group still has a public page when its members sell out. */
-const overviewFlags = async (group: Group, listings: ListingWithCount[]) => {
-  const pricing = await groupPricing(group, listings);
+const overviewFlags = async (
+  group: Group,
+  listings: ListingWithCount[],
+  pricing: GroupPricing,
+) => {
   const visible = listings.filter(
     (member) => member.active && buyerSeesMember(group, member),
   );
   const shareable =
     visible.length > 0 &&
     (!group.isPackage ||
-      (await groupBookable(group, visible, pricing.pricesByGroup)));
+      (await groupBookable(
+        group,
+        visible,
+        pricing.members ? new Map([[group.id, pricing.members]]) : undefined,
+      )));
   return { hasPaidListing: pricing.hasPaidListing, shareable };
 };
 
@@ -91,17 +115,15 @@ export const loadGroupOverview = async (
     });
   const listingIds = listings.map((listing) => listing.id);
   const hasChoices = questions.some((question) => question.answers.length > 0);
-  const [flags, { attendeeAnswerMap, money }] = await Promise.all([
-    overviewFlags(group, listings),
-    readPage({
-      attendeeAnswerMap: choiceAnswersPart(
-        hasChoices ? customerIds(attendees) : [],
-      ),
-      money: listingMoneyTotalsPart(emptyRange, listingIds),
-    }),
-  ]);
+  const { attendeeAnswerMap, money, pricing } = await readPage({
+    attendeeAnswerMap: choiceAnswersPart(
+      hasChoices ? customerIds(attendees) : [],
+    ),
+    money: listingMoneyTotalsPart(emptyRange, listingIds),
+    pricing: groupPricingPart(group, listings),
+  });
   const panel = GroupOverviewPanel({
-    ...flags,
+    ...(await overviewFlags(group, listings, pricing)),
     allowedDomain: getEffectiveDomain(),
     attendees,
     group,
@@ -116,33 +138,32 @@ export const loadGroupOverview = async (
   return { notes, panel };
 };
 
-/** The booking rows set the roster order. The listings supply labels by id. */
-export const loadGroupAttendeesPanel = async (
-  group: Group,
-): Promise<JSX.Element> => {
-  const [privateKey, listings] = await Promise.all([
-    requireRequestPrivateKey(),
-    getListingsByGroupId(group.id),
-  ]);
-  const listingIds = listings.map((listing) => listing.id);
-  const rawAttendees = await getAttendeesByListingIds(listingIds);
-  const hasPaidListing =
-    rawAttendees.length > 0 &&
-    (await groupPricing(group, listings)).hasPaidListing;
-  const [attendees, questionData, pairBookings] = await Promise.all([
-    decryptAttendees(rawAttendees, privateKey, hasPaidListing),
-    loadAttendeeQuestionData(listingIds, customerIds(rawAttendees), privateKey),
-    getPairBookings(rawAttendees.map(linePair)),
-  ]);
-  return GroupAttendeesPanel({
+export const loadGroupRoster = async (group: Group) => {
+  const key = await requireRequestPrivateKey();
+  const { listings, notes, questions, raw } = await readPage({
+    ...groupRosterParts(group.id),
+    notes: groupNoteFeature.page.notesPartFor(group, key),
+  });
+  const { pricing, questionData } = await readPage({
+    pricing: groupPricingPart(group, raw.length ? listings : []),
+    questionData: questionDataPart(
+      { questions },
+      listings.map((listing) => listing.id),
+      questions.length ? customerIds(raw) : [],
+      key,
+    ),
+  });
+  const panel = GroupAttendeesPanel({
     allowedDomain: getEffectiveDomain(),
-    attendees,
+    attendees: await decryptAttendees(raw, key, pricing.hasPaidListing),
     group,
     listings,
-    pairBookings,
+    // The display hides refunds on free listings. Check-in still excludes them.
+    pairBookings: rosterBookings(raw),
     phonePrefix: settingsRead.phonePrefix,
     ...(questionData !== undefined ? { questionData } : {}),
   });
+  return { notes, panel };
 };
 
 /** A null price leaves the box blank. Zero means free in this package. */
@@ -153,9 +174,8 @@ export const loadGroupEditPanel = async (
   const [{ listings, rows, dayPrices }, categories, selectedCategoryIds] =
     await Promise.all([
       readPage({
-        dayPrices: groupDayPricesPart(group.id),
+        ...groupPriceParts(group.id),
         listings: groupListingsPart(group.id),
-        rows: pageRows(groupPackagePriceRows([group.id])),
       }),
       categoriesEnabled ? getAdminCategories() : undefined,
       categoriesEnabled

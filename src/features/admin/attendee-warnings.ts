@@ -268,7 +268,6 @@ export const loadAttendeeListDetails = async (
     names: fieldById("name")(listings),
   });
   return {
-    attendeeIds,
     paymentReferenceAttendeeIds: facts.paymentReferenceAttendeeIds,
     questionData,
     systemNotes,

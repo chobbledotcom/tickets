@@ -1,5 +1,6 @@
 // effects: pure
 import type { PairBookings } from "#booking/ticket-moves.ts";
+import type { BookingLine } from "#db/attendee-types.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import {
@@ -12,11 +13,13 @@ import {
   attendeeTableOptions,
 } from "#templates/admin/attendee-table-block.tsx";
 import type { AttendeeQuestionData } from "#templates/attendee-table/types.ts";
-import type { Attendee, Group, ListingWithCount } from "#types";
+import type { DisplayAttendee, Group, ListingWithCount } from "#types";
+
+type GroupCustomer = DisplayAttendee & BookingLine;
 
 /** Keep one row per booking line so each line has its own check-in button. */
 const buildAttendeeRows = (
-  attendees: Attendee[],
+  attendees: GroupCustomer[],
   listings: ListingWithCount[],
   pairBookings: PairBookings,
 ): AttendeeTableRow[] => {
@@ -46,7 +49,7 @@ export const GroupAttendeesPanel = ({
 }: {
   group: Group;
   listings: ListingWithCount[];
-  attendees: Attendee[];
+  attendees: GroupCustomer[];
   allowedDomain: string;
   pairBookings: PairBookings;
   phonePrefix?: string;

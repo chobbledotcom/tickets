@@ -1,6 +1,7 @@
-/** The group overview and its member choices. */
+/** The group overview and customer roster. */
 
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
+import { attendeeBatchStatement } from "#db/attendees/select.ts";
 import { pageRows } from "#db/fill-together.ts";
 import { groupListingsPart } from "#db/groups.ts";
 import { activeHolidaysPart, type Holiday } from "#db/holidays.ts";
@@ -20,12 +21,8 @@ import type { LinkableItem } from "#types";
 export type GroupListingCandidate = OrderedListing &
   Pick<LinkableItem, "active">;
 
-/** The counts and the membership form must describe the same set of listings.
- * Keep zero-quantity lines: their owners still count in the answer summary. */
-export const groupOverviewParts = (
-  groupId: number,
-  includeChoices: boolean,
-) => {
+/** Include inactive members and customers with zero tickets on both tabs. */
+const groupScope = (groupId: number) => {
   const memberIds = from(tables.group_listings)
     .where((member) => equal(member.groupId, groupId))
     .values((member) => member.listingId);
@@ -35,18 +32,45 @@ export const groupOverviewParts = (
       inQuery(line.listingId, memberIds),
     ],
   );
+  return {
+    bookings,
+    memberIds,
+    parts: {
+      listings: groupListingsPart(groupId),
+      questions: groupQuestionsPart(memberIds, bookings.exists()),
+    },
+  };
+};
+
+/** Keep the package and parent of each line for its answers. The roster
+ * needs refund status but neither the price paid nor the balance. */
+export const groupRosterParts = (groupId: number) => {
+  const { memberIds, parts } = groupScope(groupId);
+  const lines = attendeeBatchStatement({
+    fields: ["refunded", "package_group_id", "parent_listing_id"],
+    order: "created_desc",
+    owedScope: "booking",
+    where: { listingIdsSubquery: memberIds },
+  });
+  return { ...parts, raw: pageRows(lines) };
+};
+
+export const groupOverviewParts = (
+  groupId: number,
+  includeChoices: boolean,
+) => {
+  const { bookings, memberIds, parts } = groupScope(groupId);
   const lines = bookings.select((line) => ({
     checked_in: line.checkedIn,
     id: line.attendeeId,
     quantity: line.quantity,
   }));
   return {
+    ...parts,
     attendees: pageRows(lines),
     candidates: includeChoices
       ? listingChoicesPart((listing) => notInQuery(listing.id, memberIds))
       : pageRows<GroupListingCandidate>(null),
     holidays: includeChoices ? activeHolidaysPart() : pageRows<Holiday>(null),
-    listings: groupListingsPart(groupId),
-    questions: groupQuestionsPart(memberIds, bookings.exists()),
   };
 };
