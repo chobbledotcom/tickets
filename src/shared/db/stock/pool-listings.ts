@@ -52,7 +52,7 @@ export const poolListingsQuery = (poolId: number) =>
     }),
   );
 
-const linkedPoolIds = (listingId: number) =>
+export const linkedPoolIds = (listingId: number) =>
   from(table)
     .where({ listingId })
     .values((link) => link.poolId);

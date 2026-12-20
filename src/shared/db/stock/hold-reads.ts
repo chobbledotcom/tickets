@@ -10,6 +10,7 @@ import {
   sum,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
+import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import type { RowsStatement, SqlStatement } from "#db/sql.ts";
 import type { StockHold } from "#shared/stock/holds.ts";
@@ -41,11 +42,14 @@ export const liveHoldRows = (
     ),
   ]);
 
+export const heldUnits = (hold: Node<"stock_holds">) =>
+  orZero(sum(hold.quantity));
+
 export const activeHoldsQuery = (...args: Parameters<typeof liveHoldRows>) =>
   liveHoldRows(...args)
     .groupBy((hold) => [hold.stockItemId])
     .select((hold) => ({
-      quantity: orZero(sum(hold.quantity)),
+      quantity: heldUnits(hold),
       stockItemId: hold.stockItemId,
     }));
 

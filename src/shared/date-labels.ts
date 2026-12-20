@@ -11,9 +11,9 @@ import {
 import { utcDay } from "#shared/booking-days.ts";
 import {
   addDays,
+  dailyBookingSpan,
   dateRange,
   listingDateToCalendarDate,
-  storedBookingSpan,
 } from "#shared/dates.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { utcToLocalInput } from "#shared/timezone.ts";
@@ -110,10 +110,7 @@ export const formatRecordBookingRange = (
   startAt: string,
   endAt: string | null,
 ): string => {
-  const { start, lastDay } = storedBookingSpan(
-    startAt.slice(0, 10),
-    endAt?.slice(0, 10) ?? null,
-  );
+  const { start, lastDay } = dailyBookingSpan(startAt, endAt);
   const first = formatRecordDate(start);
   return lastDay && lastDay > start
     ? `${first} – ${formatRecordDate(lastDay)}`

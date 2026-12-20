@@ -14,6 +14,7 @@ import {
   renderAdminPageSpec,
 } from "#templates/admin/admin-page-spec.tsx";
 import { StockBookingSection } from "#templates/admin/attendee-detail.tsx";
+import { stockCountColumn } from "#templates/admin/stock/shared.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { Panel } from "#templates/components/dashboard.tsx";
@@ -21,7 +22,6 @@ import { ErrorAlert } from "#templates/components/error.tsx";
 import { renderStackedTable } from "#templates/components/table.tsx";
 import {
   labelColumn,
-  quantityColumn,
   translatedTableColumn,
 } from "#templates/components/translated-table-column.ts";
 import type { AdminSession } from "#types";
@@ -33,8 +33,8 @@ const changesTable = defineTable<ImpactOrder["changes"][number]>([
     (row) => row.resourceKind,
   ),
   translatedTableColumn("common.name", (row) => row.resourceName),
-  quantityColumn("stock.impact.before", (row) => row.beforeRequired),
-  quantityColumn("stock.impact.after", (row) => row.afterRequired),
+  stockCountColumn("stock.impact.before", "beforeRequired"),
+  stockCountColumn("stock.impact.after", "afterRequired"),
 ]);
 
 const bookingChanges = (order: ImpactOrder) => (

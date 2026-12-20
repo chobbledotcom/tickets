@@ -1,6 +1,7 @@
 /** The booking lines a ticket count moves over: the live ticket lines of
  * each (person, listing) pair, in the order a count fills them. */
 
+import { uniqueListingIds } from "#booking/listing-ids.ts";
 import {
   type PairBookings,
   pairBookingsOf,
@@ -22,7 +23,7 @@ export const ticketLinesQuery = (
   pairs: readonly TicketPair[],
 ): SqlStatement => {
   const attendeeIds = unique(pairs.map((pair) => pair.attendeeId));
-  const listingIds = unique(pairs.map((pair) => pair.listingId));
+  const listingIds = uniqueListingIds(pairs);
   return sql`SELECT id, attendee_id, listing_id, quantity, checked_in
           FROM listing_attendees AS listingAttendee
           WHERE listingAttendee.attendee_id IN (${sqlList(attendeeIds)})

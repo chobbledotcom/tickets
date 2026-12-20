@@ -303,8 +303,11 @@ export const attendeePage: EntityPage<AttendeePageEntity> = defineEntityPage({
     panelTab<AttendeePageEntity>(
       "stock",
       "entity.tab.stock",
-      async (entity) =>
-        AttendeeStockPanel({ bookings: await loadBookingStock(entity) }),
+      async (entity, { query, tabHref }) =>
+        AttendeeStockPanel({
+          ...(await loadBookingStock(entity, query)),
+          stockPath: tabHref("stock"),
+        }),
       () => settingsRead.features.warehouse,
     ),
     panelTab<AttendeePageEntity>(

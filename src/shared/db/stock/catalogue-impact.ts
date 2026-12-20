@@ -1,3 +1,4 @@
+import { uniqueListingIds } from "#booking/listing-ids.ts";
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import { refundedForBooking, refundedRowOf } from "#db/attendees/select.ts";
 import type { TxScope } from "#db/client.ts";
@@ -14,7 +15,6 @@ import {
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { bookingItemReads, kitIds } from "#db/stock/kit-reads.ts";
-import { unique } from "#fp";
 import {
   affectedBookings,
   type CatalogueEdit,
@@ -61,7 +61,7 @@ export const checkImpactOn = async (
   if (previous === edit.quantityRequired) return null;
   const bookings = await queryAllOn(ordersFor(edit), tx);
   if (!bookings.length) return null;
-  const listingIds = unique(bookings.map((booking) => booking.listingId));
+  const listingIds = uniqueListingIds(bookings);
   const changes =
     edit.table === "stock_pool_listings"
       ? () => [

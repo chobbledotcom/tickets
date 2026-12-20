@@ -28,7 +28,10 @@ import {
   type StatItem,
   StatStrip,
 } from "#templates/components/dashboard.tsx";
-import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
+import {
+  quantityColumn,
+  translatedTableColumn,
+} from "#templates/components/translated-table-column.ts";
 import { catalogLabel } from "#templates/fields/picklist-options.ts";
 
 export const stockDetails = (
@@ -168,6 +171,12 @@ export const StatusPanel = (props: StatusPanelProps): JSX.Element => {
     </Panel>
   );
 };
+
+export const stockCountColumn = <Key extends string>(
+  label: string,
+  key: Key,
+): TableColumn<Readonly<Record<Key, number>>> =>
+  quantityColumn(label, (row) => row[key]);
 
 /** A column that shows the catalog word for one field of a row. `stem` is the
  *  catalog key before the word. */
