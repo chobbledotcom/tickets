@@ -5,12 +5,6 @@ import { type AuthPolicy, type AuthSession, withAuth } from "#routes/auth.ts";
 import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import type { AsyncApiResult } from "#shared/rest/crud-api-types.ts";
-import {
-  errorResult,
-  okResult,
-  parseEach,
-  type Result,
-} from "#shared/result.ts";
 
 /**
  * JSON body for confirmed delete endpoints
@@ -42,50 +36,6 @@ export const answerParsed = async <T>(
     ? run(result.value)
     : apiErrorResponse(result.error, result.status);
 };
-
-/**
- * Parse a required non-empty string field from a JSON body.
- * Returns the trimmed string or null if missing/empty.
- */
-const requireString = (
-  body: Record<string, unknown>,
-  key: string,
-): string | null =>
-  typeof body[key] === "string" && body[key].trim() !== ""
-    ? body[key].trim()
-    : null;
-
-/**
- * Read several required non-empty string fields from a JSON body in one call.
- * Returns the trimmed values keyed by field name, or a ready `{ ok: false }`
- * rejection naming the first missing/empty field.
- */
-export const requireStrings = <K extends string>(
-  body: Record<string, unknown>,
-  keys: readonly K[],
-): Result<Record<K, string>> => {
-  const parsed = parseEach((key: K): Result<readonly [K, string]> => {
-    const value = requireString(body, key);
-    return value
-      ? okResult([key, value] as const)
-      : errorResult(`${key} is required`);
-  })(keys);
-  return parsed.ok
-    ? okResult(Object.fromEntries(parsed.value) as Record<K, string>)
-    : parsed;
-};
-
-/**
- * Read a required JSON-array field. A non-array answers `label must be an
- * array`. Otherwise every element runs through `parseItem` with its index. The
- * first rejection fails the whole parse.
- */
-export const parseArray =
-  <T>(label: string, parseItem: (item: unknown, index: number) => Result<T>) =>
-  (raw: unknown): Result<T[]> =>
-    Array.isArray(raw)
-      ? parseEach(parseItem)(raw)
-      : errorResult(`${label} must be an array`);
 
 /** Callback receiving an entity row plus auth context */
 export type EntityHandler<Row> = (

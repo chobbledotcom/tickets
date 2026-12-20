@@ -4,14 +4,8 @@
  *  surface writes only its own refusal message around it. */
 
 import * as v from "valibot";
-import type {
-  CreateAdjustment,
-  CreateReceipts,
-} from "#shared/checkout-complete.ts";
-import * as result from "#shared/result.ts";
+import type { CreateAdjustment } from "#shared/checkout-complete.ts";
 import { integerAtLeast, numberWhere } from "#shared/validation/number.ts";
-import { parseResult } from "#shared/validation/parse.ts";
-import { isRecord } from "#types";
 
 /** The per-purchase cap a booking line's quantity must respect: one line never
  *  books more places than its listing allows in a single purchase. */
@@ -23,117 +17,97 @@ export const ADJUSTMENT_DESCRIPTION_LIMIT = 200;
 
 /** A named adjustment's amount is signed minor units and never zero:
  *  positive bills the attendee, negative forgives part of the debt. */
-export const isValidAdjustmentAmount = (amount: number): boolean =>
+const isValidAdjustmentAmount = (amount: number): boolean =>
   Number.isSafeInteger(amount) && amount !== 0;
 
-/** One booking line's agreed per-unit price, or the refusal. Absent means the
- *  listing's own list price. Zero is a deliberate free line, like a stored
- *  zero override. */
-export const parseLinePrice = (
-  raw: unknown,
-  at: string,
-): result.Result<number | undefined> =>
-  parseResult(
-    v.optional(
-      integerAtLeast(
-        0,
-        `${at}.price must be a whole number of pence or cents from 0`,
-      ),
-    ),
-    raw,
-  );
+/** Replace an `{at}` prefix in a schema message with the issue's `array[index]`
+ *  path segment when present. */
+export const formatIndexedIssue = (issue: v.BaseIssue<unknown>): string => {
+  const path = issue.path;
+  if (!issue.message.includes("{at}") || path === undefined) {
+    return issue.message;
+  }
+  const indexPos = path.findIndex((item) => typeof item.key === "number");
+  if (indexPos < 1) return issue.message;
+  const arrayKey = path[indexPos - 1]?.key;
+  const index = path[indexPos]?.key;
+  return issue.message.replaceAll("{at}", `${String(arrayKey)}[${index}]`);
+};
 
-/** One payment a create records: a positive minor-unit amount received. */
-const paymentSchema = (at: string) => {
-  const message = `${at}.amount must be a positive whole number of pence or cents`;
-  return v.pipe(
-    v.object({ amount: integerAtLeast(1, message) }, message),
+/** One booking line's optional agreed per-unit price (minor units). */
+export const LinePriceSchema: v.OptionalSchema<
+  v.GenericSchema<number>,
+  undefined
+> = v.optional(
+  integerAtLeast(
+    0,
+    "{at}.price must be a whole number of pence or cents from 0",
+  ),
+);
+
+const PAYMENT_ERROR =
+  "{at}.amount must be a positive whole number of pence or cents";
+
+/** One payment a booking records: a positive minor-unit amount received. */
+export const PaymentItemSchema: v.GenericSchema<{ amount: number }, number> =
+  v.pipe(
+    v.object({ amount: integerAtLeast(1, PAYMENT_ERROR) }, PAYMENT_ERROR),
     v.transform(({ amount }) => amount),
   );
-};
 
-const adjustmentSchema = (at: string) =>
-  v.pipe(
-    v.object({
-      amount: numberWhere(
-        isValidAdjustmentAmount,
-        `${at}.amount must be a whole number of pence or cents, not zero`,
-      ),
-      description: v.pipe(
-        v.string(`${at}.description must be text`),
-        v.minLength(1, `${at}.description must be text`),
-        v.maxLength(
-          ADJUSTMENT_DESCRIPTION_LIMIT,
-          `${at}.description must be ${ADJUSTMENT_DESCRIPTION_LIMIT} characters or fewer`,
-        ),
-      ),
-      taxable: v.optional(v.boolean(`${at}.taxable must be true or false`)),
-    }),
-    v.check(
-      ({ amount, taxable }) => !taxable || amount > 0,
-      `${at}.taxable only applies to a charge, not a writeoff`,
+const ADJUSTMENT_OBJECT = v.object(
+  {
+    amount: numberWhere(
+      isValidAdjustmentAmount,
+      "{at}.amount must be a whole number of pence or cents, not zero",
     ),
-    v.transform(
-      ({ amount, description, taxable }): CreateAdjustment =>
-        taxable === undefined
-          ? { amount, description }
-          : { amount, description, taxable },
+    description: v.pipe(
+      v.string("{at}.description must be text"),
+      v.minLength(1, "{at}.description must be text"),
+      v.maxLength(
+        ADJUSTMENT_DESCRIPTION_LIMIT,
+        `{at}.description must be ${ADJUSTMENT_DESCRIPTION_LIMIT} characters or fewer`,
+      ),
     ),
-  );
+    taxable: v.optional(v.boolean("{at}.taxable must be true or false")),
+  },
+  "{at} must name a description and an amount",
+);
 
-/** One adjustment's refusal, or the validated entry. A taxable adjustment is a
- *  charge that the tax counts, so it must bill the attendee. */
-const parseAdjustment = (
-  item: unknown,
-  at: string,
-): result.Result<CreateAdjustment> =>
-  isRecord(item)
-    ? parseResult(adjustmentSchema(at), item)
-    : result.errorResult(`${at} must name a description and an amount`);
+type AdjustmentParsed = v.InferOutput<typeof ADJUSTMENT_OBJECT>;
 
-/** Parse every element of an optional array, or the first refusal. Absent
- *  parses to an empty array. */
-export const parseEach = <T>(
-  raw: unknown,
-  label: string,
-  parseOne: (item: unknown, at: string) => result.Result<T>,
-): result.Result<T[]> => {
-  if (raw === undefined) return result.okResult([]);
-  if (!Array.isArray(raw)) {
-    return result.errorResult(`${label} must be an array`);
-  }
-  return result.parseEach<unknown, T>((item, index) =>
-    parseOne(item, `${label}[${index}]`),
-  )(raw);
-};
+const toAdjustment = ({
+  amount,
+  description,
+  taxable,
+}: AdjustmentParsed): CreateAdjustment =>
+  taxable === undefined
+    ? { amount, description }
+    : { amount, description, taxable };
 
-/** The payments a create records, or the refusal. Each is one cash amount
- *  already received (minor units). Absent means nothing was collected. */
-export const parsePayments = (raw: unknown): result.Result<number[]> =>
-  parseEach(raw, "payments", (item, at) =>
-    parseResult(paymentSchema(at), item),
-  );
+type AdjustmentInput = v.InferInput<typeof ADJUSTMENT_OBJECT>;
 
-/** The named one-off adjustments, or the refusal. Each names an amount
- *  (signed minor units, never zero) and a description. A positive amount bills
- *  the attendee. A negative one forgives part of the debt. */
-export const parseAdjustments = (
-  raw: unknown,
-): result.Result<CreateAdjustment[]> =>
-  parseEach(raw, "adjustments", parseAdjustment);
+const adjustmentSchema = (
+  allow: (item: AdjustmentParsed) => boolean,
+  message: string,
+): v.GenericSchema<AdjustmentInput, CreateAdjustment> =>
+  v.pipe(ADJUSTMENT_OBJECT, v.check(allow, message), v.transform(toAdjustment));
 
-/** The money a body records: the payments received and the named adjustments,
- *  or the first refusal. The create and the update read it the same way. */
-export const parseReceipts = (
-  rawPayments: unknown,
-  rawAdjustments: unknown,
-): result.Result<CreateReceipts> => {
-  const payments = parsePayments(rawPayments);
-  if (!payments.ok) return payments;
-  const adjustments = parseAdjustments(rawAdjustments);
-  if (!adjustments.ok) return adjustments;
-  return result.okResult({
-    adjustments: adjustments.value,
-    payments: payments.value,
-  });
-};
+/** One named adjustment on booking create. Positive bills, negative forgives.
+ *  Taxable only applies to a positive charge. */
+export const AdjustmentItemSchema: v.GenericSchema<
+  AdjustmentInput,
+  CreateAdjustment
+> = adjustmentSchema(
+  ({ amount, taxable }) => !taxable || amount > 0,
+  "{at}.taxable only applies to a charge, not a writeoff",
+);
+
+/** One named adjustment on booking update: taxable is create-only. */
+export const UpdateAdjustmentItemSchema: v.GenericSchema<
+  AdjustmentInput,
+  CreateAdjustment
+> = adjustmentSchema(
+  ({ taxable }) => taxable !== true,
+  "{at}.taxable only applies when a booking is created",
+);

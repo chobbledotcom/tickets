@@ -1,34 +1,60 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import * as v from "valibot";
 import {
   ADJUSTMENT_DESCRIPTION_LIMIT,
-  isValidAdjustmentAmount,
-  parseAdjustments,
-  parseLinePrice,
-  parsePayments,
-  parseReceipts,
+  AdjustmentItemSchema,
+  formatIndexedIssue,
+  LinePriceSchema,
+  PaymentItemSchema,
   quantityOverCap,
+  UpdateAdjustmentItemSchema,
 } from "#shared/booking-inputs.ts";
 
+const parseField = <Schema extends v.GenericSchema>(
+  key: string,
+  schema: Schema,
+  value: unknown,
+) => {
+  const result = v.safeParse(v.object({ [key]: schema }), { [key]: value });
+  return result.success
+    ? { ok: true, value: (result.output as Record<string, unknown>)[key] }
+    : { error: formatIndexedIssue(result.issues[0]), ok: false };
+};
+
 describe("booking-inputs", () => {
-  it("checks per-purchase quantity caps and adjustment amounts", () => {
+  it("checks per-purchase quantity caps", () => {
     expect(quantityOverCap(3, 2)).toBe(true);
     expect(quantityOverCap(2, 2)).toBe(false);
-    expect(isValidAdjustmentAmount(100)).toBe(true);
-    expect(isValidAdjustmentAmount(-50)).toBe(true);
-    expect(isValidAdjustmentAmount(0)).toBe(false);
-    expect(isValidAdjustmentAmount(1.5)).toBe(false);
+  });
+
+  it("leaves non-indexed or pathless issues unchanged", () => {
+    const plain = v.safeParse(v.string("plain message"), 5);
+    expect(plain.success ? "" : formatIndexedIssue(plain.issues[0])).toBe(
+      "plain message",
+    );
+    const noArray = v.safeParse(v.object({ x: v.string("{at} bad") }), {
+      x: 5,
+    });
+    expect(noArray.success ? "" : formatIndexedIssue(noArray.issues[0])).toBe(
+      "{at} bad",
+    );
   });
 
   it("parses optional non-negative whole line prices", () => {
-    expect(parseLinePrice(undefined, "lines[0]")).toEqual({
+    const linePrice = v.array(v.object({ price: LinePriceSchema }));
+    expect(parseField("lines", linePrice, [{}])).toEqual({
       ok: true,
-      value: undefined,
+      value: [{ price: undefined }],
     });
-    expect(parseLinePrice(0, "lines[0]")).toEqual({ ok: true, value: 0 });
-    expect(parseLinePrice(500, "lines[0]")).toEqual({ ok: true, value: 500 });
+    expect(
+      parseField("lines", linePrice, [{ price: 0 }, { price: 500 }]),
+    ).toEqual({
+      ok: true,
+      value: [{ price: 0 }, { price: 500 }],
+    });
     for (const invalid of [-1, 1.5, "100", null]) {
-      expect(parseLinePrice(invalid, "lines[0]")).toEqual({
+      expect(parseField("lines", linePrice, [{ price: invalid }])).toEqual({
         error: "lines[0].price must be a whole number of pence or cents from 0",
         ok: false,
       });
@@ -36,17 +62,19 @@ describe("booking-inputs", () => {
   });
 
   it("parses payment lists and refuses malformed entries", () => {
-    expect(parsePayments(undefined)).toEqual({ ok: true, value: [] });
-    expect(parsePayments(5)).toEqual({
+    const payments = v.array(PaymentItemSchema, "payments must be an array");
+    expect(parseField("payments", payments, 5)).toEqual({
       error: "payments must be an array",
       ok: false,
     });
-    expect(parsePayments([{ amount: 100 }, { amount: 250 }])).toEqual({
+    expect(
+      parseField("payments", payments, [{ amount: 100 }, { amount: 250 }]),
+    ).toEqual({
       ok: true,
       value: [100, 250],
     });
     for (const bad of [{ amount: 0 }, { amount: -5 }, { amount: 1.5 }, 5]) {
-      expect(parsePayments([bad])).toEqual({
+      expect(parseField("payments", payments, [bad])).toEqual({
         error:
           "payments[0].amount must be a positive whole number of pence or cents",
         ok: false,
@@ -55,12 +83,15 @@ describe("booking-inputs", () => {
   });
 
   it("parses adjustments and drops an explicit undefined taxable field", () => {
-    expect(parseAdjustments(undefined)).toEqual({ ok: true, value: [] });
-    expect(parseAdjustments("nope")).toEqual({
+    const adjustments = v.array(
+      AdjustmentItemSchema,
+      "adjustments must be an array",
+    );
+    expect(parseField("adjustments", adjustments, "nope")).toEqual({
       error: "adjustments must be an array",
       ok: false,
     });
-    const parsed = parseAdjustments([
+    const parsed = parseField("adjustments", adjustments, [
       { amount: 100, description: "Delivery" },
       { amount: 200, description: "Handling", taxable: undefined },
       { amount: 300, description: "Taxed", taxable: true },
@@ -76,12 +107,14 @@ describe("booking-inputs", () => {
       ],
     });
     if (parsed.ok) {
-      expect("taxable" in parsed.value[0]!).toBe(false);
-      expect("taxable" in parsed.value[1]!).toBe(false);
+      const items = parsed.value as object[];
+      expect("taxable" in items[0]!).toBe(false);
+      expect("taxable" in items[1]!).toBe(false);
     }
   });
 
   it("refuses malformed adjustment entries with exact messages", () => {
+    const adjustments = v.array(AdjustmentItemSchema);
     const cases: readonly (readonly [unknown, string])[] = [
       [null, "adjustments[0] must name a description and an amount"],
       [5, "adjustments[0] must name a description and an amount"],
@@ -102,6 +135,10 @@ describe("booking-inputs", () => {
         "adjustments[0].amount must be a whole number of pence or cents, not zero",
       ],
       [
+        { amount: 1.5, description: "Fraction" },
+        "adjustments[0].amount must be a whole number of pence or cents, not zero",
+      ],
+      [
         { amount: 100, description: "Bad flag", taxable: "yes" },
         "adjustments[0].taxable must be true or false",
       ],
@@ -111,29 +148,22 @@ describe("booking-inputs", () => {
       ],
     ];
     for (const [entry, error] of cases) {
-      expect(parseAdjustments([entry])).toEqual({ error, ok: false });
+      expect(parseField("adjustments", adjustments, [entry])).toEqual({
+        error,
+        ok: false,
+      });
     }
   });
 
-  it("parses combined receipts and returns the first refusal", () => {
+  it("refuses taxable adjustments on update", () => {
+    const updateAdjustments = v.array(UpdateAdjustmentItemSchema);
     expect(
-      parseReceipts(
-        [{ amount: 500 }],
-        [{ amount: -100, description: "Credit" }],
-      ),
+      parseField("adjustments", updateAdjustments, [
+        { amount: 50, description: "Plain" },
+        { amount: 100, description: "Taxed", taxable: true },
+      ]),
     ).toEqual({
-      ok: true,
-      value: {
-        adjustments: [{ amount: -100, description: "Credit" }],
-        payments: [500],
-      },
-    });
-    expect(parseReceipts(5, [{ amount: 100, description: "Fee" }])).toEqual({
-      error: "payments must be an array",
-      ok: false,
-    });
-    expect(parseReceipts([{ amount: 500 }], "bad")).toEqual({
-      error: "adjustments must be an array",
+      error: "adjustments[1].taxable only applies when a booking is created",
       ok: false,
     });
   });
