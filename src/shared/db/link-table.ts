@@ -9,7 +9,12 @@
  */
 
 import { execute, executeBatch, type TxScope } from "#db/client.ts";
-import { type FillableRead, pageRows } from "#db/fill-together.ts";
+import {
+  type FillableRead,
+  type PagePart,
+  pageRows,
+  projectPageRows,
+} from "#db/fill-together.ts";
 import { queryAllOn } from "#db/on-tx.ts";
 import { wholeCondition } from "#db/select/expression.ts";
 import type { TableHandle, TableName } from "#db/select/tables.ts";
@@ -45,6 +50,7 @@ export type LinkTableSide = LinkReader & {
   /** The linked ids for a key, ascending. An optional transaction reads
    * through it, including the transaction's own earlier writes. */
   getIds: (keyId: number, tx?: TxScope) => Promise<number[]>;
+  idsPart: (keyId: number) => PagePart<number[]>;
   /** Remove every row for this key (used before deleting the record). */
   removeAll: (keyId: number) => Promise<void>;
   /** Replace a key's linked set with exactly `ids` (deduped): delete the key's
@@ -104,6 +110,7 @@ const linkReader = <Entry>(
     registerTableInvalidation([table], cache.invalidate);
     return {
       getIdsByKeys: cache.getMany,
+      needsPrimary: cache.needsPrimary,
       withLinks: (ids, load) =>
         cache.fillWith(ids, async (missing) => {
           const rows = pageRows(missing.length > 0 ? statement(missing) : null);
@@ -117,6 +124,7 @@ const linkReader = <Entry>(
   const reader = shared ?? ownReader();
   return {
     getIdsByKeys: (ids, tx) => (tx ? fetch(ids, tx) : reader.getIdsByKeys(ids)),
+    needsPrimary: reader.needsPrimary,
     withLinks: reader.withLinks,
   };
 };
@@ -185,6 +193,7 @@ type ReadIdsByKeys<Entry> = (
 ) => Promise<Map<number, Entry>>;
 
 type LinkReader<Entry = number[]> = {
+  needsPrimary: () => boolean;
   getIdsByKeys: ReadIdsByKeys<Entry>;
   withLinks: <Result>(
     ids: readonly number[],
@@ -222,12 +231,9 @@ export const linkTableSide: OverLinkTable<
   const pinned = pinnedOf(options.pinned ?? {});
   const pinnedWords = pinned.map(([, word]) => word);
   const columns = sqlCommas([...pinned.map(([column]) => column), key, value]);
-  const reader = linkReader(
-    table,
-    (ids) => byKeysStatement(table, keyColumn, valueColumn, ids, pinned),
-    rowsToIdsByKeys,
-    options.reader,
-  );
+  const byKeys = (ids: readonly number[]) =>
+    byKeysStatement(table, keyColumn, valueColumn, ids, pinned);
+  const reader = linkReader(table, byKeys, rowsToIdsByKeys, options.reader);
 
   const clearStatement = (ids: readonly number[]): SqlStatement =>
     deleteFrom(handle).where(() =>
@@ -261,6 +267,12 @@ export const linkTableSide: OverLinkTable<
             ])} FROM ${linkTable} WHERE ${alsoPinned(sql`${key} = ${sourceKeyId}`, pinned)}`,
     getIds: async (keyId, tx?) =>
       requiredMapValue(await linkSide.getIdsByKeys([keyId], tx), keyId),
+    idsPart: (keyId) =>
+      projectPageRows(
+        byKeys([keyId]),
+        (rows) => rows.map((row) => row.value_id),
+        reader.needsPrimary,
+      ),
     removeAll: async (keyId) => {
       await execute(clearStatement([keyId]));
     },
@@ -331,6 +343,7 @@ export const selfLinkTableSides: OverLinkTable<SelfLinkTableSides> = (
         await links.getIdsByKeys(keyIds),
         (entry) => entry[direction],
       ),
+    needsPrimary: links.needsPrimary,
     withLinks: links.withLinks,
   });
 

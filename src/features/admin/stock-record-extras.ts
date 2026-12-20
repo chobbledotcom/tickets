@@ -3,12 +3,15 @@
  * and stock locations. One factory wires both records identically.
  */
 
-import {
-  ATTRIBUTE_OPTION_LINKS,
-  selectableAttributes,
-} from "#db/attributes.ts";
+import { attributeChoicesPart } from "#db/attributes.ts";
+import { readPage } from "#db/fill-together.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
+import {
+  type PageCtx,
+  panelWithBanner,
+  type TabDef,
+} from "#routes/admin/entity-pages.ts";
 import { panelTab, writeFormTab } from "#routes/admin/entity-write-tab.ts";
 import { destinationRoutes } from "#routes/admin/route-tables.ts";
 import { STAFF_FORM, STAFF_MULTIPART } from "#routes/auth.ts";
@@ -16,6 +19,7 @@ import { createIdEntityHandler, type EntityLoader } from "#routes/entity.ts";
 import { notFoundResponse, redirect } from "#routes/response.ts";
 import { formGuardAt } from "#routes/route-gates.ts";
 import { pageFailureResponse } from "#shared/rest/record-failure.ts";
+import { getSessionPrivateKey } from "#shared/session-private-key.ts";
 import { formRevisionOrNull } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
@@ -43,7 +47,6 @@ export const stockRecordExtras = <
 ) => {
   const meta = STOCK_SYSTEM.targets[kind];
   const attributeDestination = `${meta.singular}Attributes` as const;
-  const loadSelectable = selectableAttributes(kind);
 
   const notes = recordNoteFeature({
     entityKind: kind,
@@ -68,25 +71,31 @@ export const stockRecordExtras = <
     () => isStorageEnabled(),
   );
 
-  const attributesTab = writeFormTab<Row>(
-    "attributes",
-    "entity.tab.attributes",
-    async (row, ctx) => {
-      const [attributes, selectedIds] = await Promise.all([
-        loadSelectable(),
-        ATTRIBUTE_OPTION_LINKS[kind].getIds(row.id),
-      ]);
-      return RecordAttributesPanel({
-        action: `${meta.basePath}/${row.id}/attributes`,
-        attributes,
-        canManageAttributes: isOwnerRole(ctx.session.adminLevel),
-        recordName: row.name,
-        revision: row.revision,
-        selectedOptionIds: new Set(selectedIds),
-      });
-    },
-    () => settingsRead.features.attributes,
-  );
+  const attributeData = async (row: Row, { session }: PageCtx) =>
+    readPage({
+      choices: attributeChoicesPart(kind, row.id),
+      notes: notes.page.notesPartFor(row, await getSessionPrivateKey(session)),
+    });
+
+  const attributesTab: TabDef<Row> = {
+    intent: "write-form",
+    labelKey: "entity.tab.attributes",
+    loadPanel: panelWithBanner({
+      banner: (row, ctx, data) => notes.page.banner(row, ctx, data.notes),
+      load: attributeData,
+      render: (row, ctx, { choices }) =>
+        RecordAttributesPanel({
+          action: `${meta.basePath}/${row.id}/attributes`,
+          attributes: choices.options,
+          canManageAttributes: isOwnerRole(ctx.session.adminLevel),
+          recordName: row.name,
+          revision: row.revision,
+          selectedOptionIds: new Set(choices.selected),
+        }),
+    }),
+    slug: "attributes",
+    visible: () => settingsRead.features.attributes,
+  };
 
   const attributesPost = createIdEntityHandler(load)(
     formGuardAt(attributeDestination),

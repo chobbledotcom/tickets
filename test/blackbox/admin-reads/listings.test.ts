@@ -22,15 +22,15 @@ describeWithEnv("listing tab reads", { db: true, triggers: true }, () => {
     await check(root, 4, "Day ticket", "Exhibition", note);
     await check(
       `${root}/edit`,
-      6,
+      4,
       "Day ticket",
       "Exhibition",
       "Night ticket",
       note,
     );
     await check(`${root}/attendees`, 4, "Day ticket", "Amy Visitor", note);
-    await check(`${root}/questions`, 4, "Day ticket");
-    await check(`${root}/attributes`, 4, "Day ticket");
+    await check(`${root}/questions`, 3, "Day ticket");
+    await check(`${root}/attributes`, 3, "Day ticket");
     await check("/admin/calendar", 4, "Calendar", "Select a date");
     expect((await app.get("/admin/listing/999999/duplicate")).status).toBe(404);
   });

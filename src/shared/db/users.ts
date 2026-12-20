@@ -11,6 +11,7 @@ import type {
 } from "#crypto/sealed.ts";
 import { inOneBatch, removalWithChildren } from "#db/child-rows.ts";
 import { execute, insertedRowId, queryAll } from "#db/client.ts";
+import { pageRows } from "#db/fill-together.ts";
 import { createKeyedCache } from "#db/keyed-cache.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
@@ -258,8 +259,8 @@ export const isUsernameTaken = async (username: string): Promise<boolean> => {
 };
 
 /** Get the minimal encrypted user fields needed to show assignable users. */
-export const getUserDisplayFields = (): Promise<UserDisplayFields[]> =>
-  queryAll<UserDisplayFields>(USER_DISPLAY_SELECT);
+export const userDisplayFieldsPart = () =>
+  pageRows<UserDisplayFields>(USER_DISPLAY_SELECT);
 
 /**
  * Verify a user's password (decrypt stored hash, then verify)

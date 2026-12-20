@@ -7,7 +7,7 @@
  */
 
 import { queryAll } from "#db/client.ts";
-import { projectPageRows } from "#db/fill-together.ts";
+import { pageIds, projectPageRows, readPart } from "#db/fill-together.ts";
 import { linkTableSide } from "#db/link-table.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
 import { readRows } from "#db/read.ts";
@@ -81,7 +81,7 @@ const joinedColumns = (question: QuestionNode) => ({
 type JoinedRow = Out<ReturnType<typeof joinedColumns>>;
 
 /** The question asks every listing. */
-const asksEveryListing = (question: QuestionNode): Expr<boolean> =>
+const asksEveryListing = (question: Node<"questions">): Expr<boolean> =>
   equal(question.assignAll, literal(1));
 
 const joinedRowsOf = (read: QuestionRead) =>
@@ -128,13 +128,11 @@ const withAnswers = filter(
     q.displayType === "free_text" || q.answers.length > 0,
 );
 
-/** Get all questions with their answers, sorted by sort_order. */
-export const getAllQuestionsWithAnswers = async (): Promise<
-  QuestionWithAnswers[]
-> => {
-  const rows = await readRows(joinedRowsOf(questionsWithAnswers()));
-  return groupJoinedRows(rows);
-};
+/** Include questions that have no answers yet. */
+export const questionOptionsPart = () =>
+  projectPageRows(joinedRowsOf(questionsWithAnswers()), groupJoinedRows);
+
+export const getAllQuestionsWithAnswers = () => readPart(questionOptionsPart());
 
 const questionsOnListing = (listingId: number) =>
   questionsWithAnswers()
@@ -170,36 +168,33 @@ export const getQuestionsForListing = async (
 ): Promise<QuestionWithAnswers[]> =>
   assignedQuestions(await readRows(listingQuestionRows(listingId)));
 
-/** Get the assigned question IDs for a listing, in the global question order. */
-export const getListingQuestionIds = async (
-  listingId: number,
-): Promise<number[]> =>
-  map((r: { question_id: number }) => r.question_id)(
-    await queryAll<{ question_id: number }>(
-      sql`SELECT question.id AS question_id
-       FROM questions AS question
-       LEFT JOIN listing_questions AS listingQuestion ON question.id = listingQuestion.question_id AND listingQuestion.listing_id = ${listingId}
-       WHERE question.assign_all = 1 OR listingQuestion.listing_id IS NOT NULL
-       ORDER BY question.sort_order, question.id`,
-    ),
-  );
-
 /** Map from question ID to the set of listing IDs that use it */
 export type QuestionListingMap = Map<number, number[]>;
 
-/** Keep one row per answer, even when several listings ask the question. */
-const questionsForAssignments = (
-  assignments: Query<Node<"listing_questions">>,
-) =>
-  questionsWithAnswers().where((question) =>
+const assignedBy =
+  (assignments: Query<Node<"listing_questions">>) =>
+  (question: Node<"questions">) =>
     or(
       asksEveryListing(question),
       inQuery(
         question.id,
         assignments.values((assigned) => assigned.questionId),
       ),
-    ),
+    );
+
+/** A site-wide question has no need for a direct link. */
+export const listingQuestionIdsPart = (listingId: number) =>
+  pageIds(
+    from(tables.questions)
+      .where(assignedBy(from(tables.listing_questions).where({ listingId })))
+      .sortedBy("sortOrder", "id")
+      .pick("id"),
   );
+
+/** Keep one row per answer, even when several listings ask the question. */
+const questionsForAssignments = (
+  assignments: Query<Node<"listing_questions">>,
+) => questionsWithAnswers().where(assignedBy(assignments));
 
 /** An empty roster has no answer summary, even for a site-wide question. */
 export const groupQuestionsPart = (

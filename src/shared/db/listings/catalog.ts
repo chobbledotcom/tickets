@@ -3,10 +3,12 @@
 import {
   type FillableRead,
   type PagePart,
+  pageRows,
   projectPageRows,
   readPage,
 } from "#db/fill-together.ts";
 import { groupNamesPart } from "#db/groups.ts";
+import { listingReadsNeedPrimary } from "#db/listings/records.ts";
 import { LISTING_ORDER_SQL, LISTING_ROW } from "#db/listings/select.ts";
 import { readOneRow, readRows } from "#db/read.ts";
 import {
@@ -83,6 +85,12 @@ export type AttendeeBrowserListing = Pick<
 const newestListings = from(tables.listings).orderBy(() => [
   LISTING_ORDER_SQL.created_desc,
 ]);
+
+export const listingOptionsPart = () =>
+  pageRows(
+    newestListings.pick("id", "name", "active"),
+    listingReadsNeedPrimary,
+  );
 
 /** Both pickers sort daily listings by their effective bookable dates. */
 const effectiveListingChoices = <Row extends ResolvableListing>(

@@ -12,7 +12,7 @@ import {
   type AggregateValues,
   aggregateRepairs,
 } from "#db/common-schema.ts";
-import { readRows } from "#db/read.ts";
+import { projectPageRows, readPart } from "#db/fill-together.ts";
 import { records } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
@@ -40,16 +40,18 @@ export const answerAggregates = aggregateRepairs(tables.answers, {
  * questions, keyed by answer id. Reads the trigger-maintained column directly
  * rather than scanning attendee_answers. One query covers a question list, so
  * the admin API answers each answer's total without a read per question. */
-export const getAnswerSelectionTotals = async (
-  questionIds: number[],
-): Promise<Map<number, number>> =>
-  fieldById("timesSelected")(
-    await readRows(
-      from(tables.answers)
-        .where({ questionId: questionIds })
-        .pick("id", "timesSelected"),
-    ),
+export const answerSelectionTotalsPart = (questionIds: number[]) =>
+  projectPageRows(
+    questionIds.length
+      ? from(tables.answers)
+          .where({ questionId: questionIds })
+          .pick("id", "timesSelected")
+      : null,
+    (rows) => fieldById("timesSelected")(rows),
   );
+
+export const getAnswerSelectionTotals = (questionIds: number[]) =>
+  readPart(answerSelectionTotalsPart(questionIds));
 
 /** Return the stored `times_selected` alongside the value rebuilt from
  * `attendee_answers`. The edit page flags any drift, and the recalculate flow

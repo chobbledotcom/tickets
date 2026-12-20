@@ -34,17 +34,26 @@ export const fillRows = <Row>(
 export const projectPageRows = <Row, Value>(
   statement: RowsStatement<Row> | null,
   project: (rows: Row[]) => Value,
+  needsPrimary?: () => boolean,
 ) => {
   const rows = stateCell<Row[] | null>(statement ? null : []);
   return {
-    reads: statement ? [fillRows<Row>(statement, rows.write)] : [],
+    reads: statement
+      ? [fillRows<Row>(statement, rows.write, needsPrimary)]
+      : [],
     rows: () => project(requireValue(rows.get(), "Page read went unanswered")),
   };
 };
 
+/** Keep the order in which the query returns the selected ids. */
+export const pageIds = (statement: RowsStatement<{ id: number }>) =>
+  projectPageRows(statement, (rows) => rows.map((row) => row.id));
+
 /** Omit the statement for a hidden section. */
-export const pageRows = <Row>(statement: RowsStatement<Row> | null) =>
-  projectPageRows(statement, identity<Row[]>);
+export const pageRows = <Row>(
+  statement: RowsStatement<Row> | null,
+  needsPrimary?: () => boolean,
+) => projectPageRows(statement, identity<Row[]>, needsPrimary);
 
 /** Each part owns its statements and the value it supplies to the page.
  * Independent work such as a cached category lookup can run beside the batch. */

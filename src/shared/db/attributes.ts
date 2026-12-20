@@ -18,8 +18,9 @@ import {
   removalWithChildren,
   targetRowsRemoval,
 } from "#db/child-rows.ts";
+import { choicePart } from "#db/choice-part.ts";
 import { executeBatch, queryIdColumn, type TxScope } from "#db/client.ts";
-import { projectPageRows } from "#db/fill-together.ts";
+import { projectPageRows, readPart } from "#db/fill-together.ts";
 import { linkTableSide } from "#db/link-table.ts";
 import { listWithChildOrders } from "#db/ordered-collection.ts";
 import { readRows } from "#db/read.ts";
@@ -30,6 +31,7 @@ import {
   type Expr,
   equal,
   equalIf,
+  given,
   not,
 } from "#db/select/expression.ts";
 import { from, via } from "#db/select/query.ts";
@@ -38,7 +40,7 @@ import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { refuseTheWriteOn, txIdSet } from "#db/transaction.ts";
 import { deleteFrom } from "#db/write.ts";
-import { filter, mapFields, mapNotNullish, unique } from "#fp";
+import { mapFields, mapNotNullish, unique } from "#fp";
 import { mapGroupedRows, mapMapValues } from "#shared/fp-records.ts";
 import { requireValue } from "#shared/required-value.ts";
 
@@ -144,11 +146,14 @@ const groupAttributeRows = (
     }),
   );
 
-const attributeJoinedSql = (id?: number) =>
+const attributeJoinedSql = (id?: number, kind?: AttributeTargetKind) =>
   from(tables.attributes, {
     option: via(tables.attribute_options, "attribute").optional(),
   })
-    .where((attr) => equalIf(attr.id, id))
+    .where((attr) => [
+      equalIf(attr.id, id),
+      given(kind, (target) => among(attr.scope, scopesOffering(target))),
+    ])
     .orderBy((attr) => [
       attr.sortOrder,
       attr.id,
@@ -173,12 +178,18 @@ export const {
   onReplica: getAttributeWithOptions,
 } = onReplicaAndPrimary(attributeJoinedSql, attributeFromRows);
 
-/** The attributes that one kind of record can select, with their options. */
-export const selectableAttributes =
-  (kind: AttributeTargetKind) => async (): Promise<AttributeWithOptions[]> =>
-    filter((attribute: AttributeWithOptions) =>
-      scopesOffering(kind).includes(attribute.scope),
-    )(await getAllAttributesWithOptions());
+const selectableAttributesPart = (kind: AttributeTargetKind) =>
+  projectPageRows(attributeJoinedSql(undefined, kind), groupAttributeRows);
+
+export const selectableAttributes = (kind: AttributeTargetKind) => () =>
+  readPart(selectableAttributesPart(kind));
+
+/** Each record can select options only within its own scope. */
+export const attributeChoicesPart = (kind: AttributeTargetKind, id: number) =>
+  choicePart({
+    options: selectableAttributesPart(kind),
+    selected: ATTRIBUTE_OPTION_LINKS[kind].idsPart(id),
+  });
 
 export const getAttributeIdsOrdered = async (): Promise<number[]> =>
   queryIdColumn(from(tables.attributes).sortedBy("sortOrder", "id").pick("id"));

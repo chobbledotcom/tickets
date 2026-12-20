@@ -5,7 +5,7 @@
 import * as v from "valibot";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import { execute, executeBatch, queryAll, type TxScope } from "#db/client.ts";
-import { projectPageRows } from "#db/fill-together.ts";
+import { pageRows, projectPageRows, readPart } from "#db/fill-together.ts";
 import { validateListingGroupMembershipTx } from "#db/groups/membership.ts";
 import {
   clearMembersStatement,
@@ -80,14 +80,13 @@ export const getGroupsById = async (): Promise<Map<number, Group>> =>
 
 /** The id and name that an admin form needs for each group. */
 const groupChoices = from(tables.groups).sortedBy("id").pick("id", "name");
-export const getGroupChoices = () => readRows(groupChoices);
+export const groupChoicesPart = () => pageRows(groupChoices);
 
 export const groupNamesPart = () =>
   projectPageRows(groupChoices, (rows) => fieldById("name")(rows));
 
 /** Narrow id to name map for every group without loading the full cache. */
-export const getAllGroupNames = async (): Promise<Map<number, string>> =>
-  fieldById("name")(await getGroupChoices());
+export const getAllGroupNames = () => readPart(groupNamesPart());
 
 /** Read groups by id straight from the table. */
 export const getGroupsByIds = (

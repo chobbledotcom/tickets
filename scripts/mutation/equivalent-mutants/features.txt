@@ -57,7 +57,7 @@ src/shared/db/contact-tokens.ts::findTokenLine~1lcv0oh  ?? → || audited:0h09om
 # from the routeAdmin run over the manifest + footer suites.
 
 # listing edit panel (features/admin/listing-page-management-panels.ts) — group-id fallback.
-src/features/admin/listing-page-management-panels.ts::loadListingEditPanel.selectedGroupIds~0pbud0y  ?? → || audited:199mx7j # `selectedGroupIds ?? ctxData.selectedGroupIds`: selectedGroupIds is number[]|undefined — a submitted array (even []) is always truthy, so both operators return it unchanged, and undefined maps to the stored ids under both. No input distinguishes them (same class as attributes.tsx:173:61)
+src/features/admin/listing-page-management-panels.ts::loadListingEditPanel.selectedGroupIds~0pbud0y  ?? → || audited:0ejz6v0 # Even an empty array of submitted ids is truthy. Both operators use the stored ids only for undefined.
 
 # Strict-null cleanup source files — values where `??` and `||` agree, plus
 # assignments and SQL aliases whose mutations cannot change an observable result.

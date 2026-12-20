@@ -4,8 +4,8 @@ import { listingMoneyTotalsPart } from "#accounting/listing-money-totals.ts";
 import { emptyRange } from "#accounting/range.ts";
 import { rosterBookings } from "#booking/ticket-moves.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
-import { categoryGroupLinks, getAdminCategories } from "#db/categories.ts";
-import { readPage } from "#db/fill-together.ts";
+import { categoryGroupLinks } from "#db/categories.ts";
+import { knownPart, readPage } from "#db/fill-together.ts";
 import {
   type GroupPricing,
   groupOverviewParts,
@@ -15,6 +15,7 @@ import {
 } from "#db/groups/candidates.ts";
 import { groupListingsPart } from "#db/groups.ts";
 import type { SystemNote } from "#db/notes/types.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import {
   choiceAnswersPart,
   questionDataPart,
@@ -161,18 +162,16 @@ export const loadGroupRoster = groupPanel({
 export const loadGroupEditPanel = async (
   group: Group,
 ): Promise<JSX.Element> => {
-  const categoriesEnabled = settingsRead.features.categories;
-  const [{ listings, rows, dayPrices }, categories, selectedCategoryIds] =
-    await Promise.all([
+  const { listings, rows, dayPrices, categories } = await runWithPrimaryReads(
+    () =>
       readPage({
         ...groupPriceParts(group.id),
+        categories: settingsRead.features.categories
+          ? categoryGroupLinks.choicesPart(group.id)
+          : knownPart(null),
         listings: groupListingsPart(group.id),
       }),
-      categoriesEnabled ? getAdminCategories() : undefined,
-      categoriesEnabled
-        ? categoryGroupLinks.categoryIdsForItem(group.id)
-        : undefined,
-    ]);
+  );
   const members: PackageMemberValues = new Map(
     rows.map((row) => [
       row.listingId,
@@ -184,11 +183,11 @@ export const loadGroupEditPanel = async (
     ]),
   );
   return GroupEditPanel({
-    categories,
+    categories: categories?.options,
     group,
     listings,
     members,
-    selectedCategoryIds,
+    selectedCategoryIds: categories?.selected,
   });
 };
 

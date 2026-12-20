@@ -193,7 +193,7 @@ describeWithEnv("group page reads", { db: true, triggers: true }, () => {
       "Night ticket",
     );
     expect(overview).not.toContain("Amy Visitor");
-    await check(`${root}/edit`, 6, "Exhibition", "Day ticket");
+    await check(`${root}/edit`, 4, "Exhibition", "Day ticket");
     const roster = await check(
       `${root}/attendees`,
       3,

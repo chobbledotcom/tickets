@@ -6,6 +6,7 @@
  * under its length limit.
  */
 
+import type { ListingOption } from "#db/listings/catalog.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
@@ -27,7 +28,6 @@ import {
 } from "#templates/components/linked-items.tsx";
 import { orderedChildSection } from "#templates/components/reorder-list.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";
-import type { ListingWithCount } from "#types";
 
 /** Which listings a question applies to: the assign-to-listings form (or, in
  * read-only mode, the plain text of the assigned names). */
@@ -36,7 +36,7 @@ const QuestionListingAssignment = ({
   assignedListingIds,
   question,
 }: {
-  allListings: ListingWithCount[];
+  allListings: ListingOption[];
   assignedListingIds: Set<number>;
   question: QuestionWithAnswers;
 }): JSX.Element => {
@@ -181,7 +181,7 @@ export const QuestionListingsSection = ({
   assignedListingIds,
 }: {
   question: QuestionWithAnswers;
-  allListings: ListingWithCount[];
+  allListings: ListingOption[];
   assignedListingIds: Set<number>;
 }): JSX.Element => (
   <>

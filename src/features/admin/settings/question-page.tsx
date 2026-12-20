@@ -4,9 +4,11 @@
  * the type-the-name delete.
  */
 
-import { getAllListings } from "#db/listings/records.ts";
+import { choicePart } from "#db/choice-part.ts";
+import { readPage } from "#db/fill-together.ts";
+import { listingOptionsPart } from "#db/listings/catalog.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
-import { getAnswerSelectionTotals } from "#db/questions/aggregates.ts";
+import { answerSelectionTotalsPart } from "#db/questions/aggregates.ts";
 import {
   getQuestionWithAnswers,
   questionListings,
@@ -17,13 +19,10 @@ import {
   deleteActionTab,
   type EntityPage,
   overviewTab,
-  type SlotLoader,
-  type TabDef,
 } from "#routes/admin/entity-pages.ts";
 import {
   type EditPanelLoader,
   editErrorRenderer,
-  type RejectedEdit,
   submittedValueProps,
 } from "#routes/admin/entity-write-tab.ts";
 import { flatText } from "#shared/flat-text.ts";
@@ -33,45 +32,42 @@ import {
   QuestionListingsSection,
 } from "#templates/admin/settings/question-detail.tsx";
 
-const loadEditPanel: EditPanelLoader<QuestionWithAnswers> = (
+const loadOverview: EditPanelLoader<QuestionWithAnswers> = async (
   question,
   _ctx,
   rejected,
-) =>
-  Promise.resolve(
-    QuestionEditPanel({ question, ...submittedValueProps(rejected) }),
+) => {
+  const { answerCounts, listings } = await readPage({
+    answerCounts: answerSelectionTotalsPart(
+      question.answers.length ? [question.id] : [],
+    ),
+    listings: choicePart({
+      options: listingOptionsPart(),
+      selected: questionListings.idsPart(question.id),
+    }),
+  });
+  return (
+    <>
+      <QuestionEditPanel
+        question={question}
+        {...submittedValueProps(rejected)}
+      />
+      <QuestionAnswersSection answerCounts={answerCounts} question={question} />
+      <QuestionListingsSection
+        allListings={listings.options}
+        assignedListingIds={new Set(listings.selected)}
+        question={question}
+      />
+    </>
   );
-
-const loadAnswersPanel: SlotLoader<QuestionWithAnswers> = async (question) =>
-  QuestionAnswersSection({
-    answerCounts: await getAnswerSelectionTotals([question.id]),
-    question,
-  });
-
-const loadListingsPanel: SlotLoader<QuestionWithAnswers> = async (question) => {
-  const [allListings, assignedListingIds] = await Promise.all([
-    getAllListings(),
-    questionListings.getIds(question.id),
-  ]);
-  return QuestionListingsSection({
-    allListings,
-    assignedListingIds: new Set(assignedListingIds),
-    question,
-  });
 };
-
-const overview: TabDef<QuestionWithAnswers> = overviewTab([
-  customSection(loadEditPanel),
-  customSection(loadAnswersPanel),
-  customSection(loadListingsPanel),
-]);
 
 /** The tabbed question page. */
 export const questionPage: EntityPage<QuestionWithAnswers> = defineEntityPage({
   destination: "question",
   load: (id) => getQuestionWithAnswers(id),
   tabs: [
-    overview,
+    overviewTab([customSection(loadOverview)]),
     deleteActionTab("questions.delete.submit", "questionDelete"),
   ],
   titleOf: (question) => flatText(question.text),
@@ -82,11 +78,5 @@ export const questionPage: EntityPage<QuestionWithAnswers> = defineEntityPage({
 export const renderQuestionEditError = editErrorRenderer(
   () => questionPage,
   "",
-  async (question, ctx, rejected: RejectedEdit) => (
-    <>
-      {await loadEditPanel(question, ctx, rejected)}
-      {await loadAnswersPanel(question, ctx)}
-      {await loadListingsPanel(question, ctx)}
-    </>
-  ),
+  loadOverview,
 );
