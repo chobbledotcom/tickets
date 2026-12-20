@@ -290,8 +290,13 @@ purpose pull apart, serve the purpose. Say which rule you bent and why.
   --update` after a fall. When a branch deletes a test, the mutation gate
   mutates the `src/` file that the test mirrored. The remaining tests must kill
   every mutant. See [Black-box tests](docs/e2e-tests.md#black-box-tests).
-- **Hardest first, no need to ask**: When the only open question is the order to
-  build several things in, build the more difficult one first.
+- **Build the hardest part first**: If only the build order is open, build the
+  most difficult part first.
+- **Merge the smallest safe change into `main` first**: Always choose the
+  smallest change that passes its checks and is useful on its own. If a small
+  change in a larger pull request or stack meets this rule, split it out.
+  Target `main` directly. Keep the tests with the change. After each merge,
+  rebase the remaining work and choose again.
 - **Always the complete version**: Choose the complete, correct version, even
   when it touches more files than the estimate named.
 - **Feature-complete by default**: Build the whole feature. Stop short only when
