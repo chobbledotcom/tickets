@@ -27,11 +27,18 @@ import { requestCachedRows } from "#db/table-cache.ts";
 import type { Result } from "#shared/result.ts";
 import type { SitePage } from "#types";
 
-/** The nav columns of every page: id, slug, name, sort_order and hidden.
- * Only slug and name are decrypted. */
-const navRowsRead = from(tables.site_pages)
-  .sortedBy("sortOrder", "id")
-  .pick("hidden", "id", "name", "slug", "sortOrder");
+const orderedPages = from(tables.site_pages).sortedBy("sortOrder", "id");
+
+/** A link picker needs no slug or page content. */
+export const pageLinkRows = orderedPages.pick("id", "name");
+
+const navRowsRead = orderedPages.pick(
+  "hidden",
+  "id",
+  "name",
+  "slug",
+  "sortOrder",
+);
 
 // Request-scoped cache over those columns: computed once per request, and
 // cleared on any write to site_pages.

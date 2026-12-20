@@ -34,7 +34,7 @@ import { freshSlugIndexWrites, rowBySlugIndex } from "#db/slug-registry.ts";
 import type { SluggedContentInput } from "#db/slugged-content-input.ts";
 import { sql } from "#db/sql.ts";
 import { deleteFrom } from "#db/write.ts";
-import { fieldById, mapParallel } from "#fp";
+import { mapParallel } from "#fp";
 import { nowIso } from "#shared/now.ts";
 import { requireSuccess } from "#shared/result.ts";
 import { slugify, uniqueSlugFromBase } from "#shared/slug.ts";
@@ -111,12 +111,10 @@ export const newsPostCards = () =>
     mapParallel(openCard),
   );
 
-/** id → decrypted name for every post, newest first — the image library's
- * link-target labels (nothing but the name decrypted). */
-export const getNewsPostNames = async (): Promise<Map<number, string>> => {
-  const rows = await readRows(newestFirst.pick("id", "name"));
-  return fieldById("name")(rows);
-};
+/** The link picker orders posts by id, not by publication date. */
+export const newsLinkRows = from(tables.news_posts)
+  .orderBy((post) => [desc(post.id)])
+  .pick("id", "name");
 
 /** One full post (fully decrypted) by blind-index slug lookup — the public
  * `/news/:slug` read. Null when absent. */

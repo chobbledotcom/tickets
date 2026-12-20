@@ -3,7 +3,7 @@
 
 import { resultRows, type TxScope } from "#db/client.ts";
 import { columnsNamed } from "#db/picked-columns.ts";
-import { readBatchOn, readBatchPrimary, readRows } from "#db/read.ts";
+import { readBatchOn, readBatchPrimary } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
 import { desc, inQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -98,13 +98,10 @@ const { cache: allRows } = requestCachedTable(table, "id");
 /** Every stock item row. */
 export const getAllStockItems = (): Promise<StockItem[]> => allRows.getAll();
 
-const itemLinkOptionsQuery = () =>
-  from(table).sortedBy("id").pick("id", "name", "sku", "status");
-
-/** Narrow item fields for image link pickers. */
-export const getStockItemLinkOptions = (): Promise<
-  Pick<StockItem, "id" | "name" | "sku" | "status">[]
-> => readRows(itemLinkOptionsQuery());
+/** Narrow item fields for image and kit choices. */
+export const stockItemLinkRows = from(table)
+  .sortedBy("id")
+  .pick("id", "name", "sku", "status");
 
 /** One item by id, or null when it is gone. */
 export const getStockItem = (id: number): Promise<StockItem | null> =>
@@ -288,7 +285,7 @@ export const stockItemOverviewData = async (
     .byId(item.id)
     .values((row) => row.poolId);
   const choiceReads = canAttach
-    ? ([listingChoicesQuery(), itemLinkOptionsQuery()] as const)
+    ? ([listingChoicesQuery(), stockItemLinkRows] as const)
     : ([] as const);
   const [
     physicalItems,

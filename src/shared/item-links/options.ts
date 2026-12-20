@@ -1,14 +1,22 @@
-/** The link targets an admin can pick. The image library offers all allowed
- *  targets. The review form excludes warehouse targets. */
+/** The image library offers all allowed targets. Reviews exclude stock. */
 
-import { getAllGroupNames } from "#db/groups.ts";
-import { getActiveHolidays } from "#db/holidays.ts";
-import { getAllListingLinkOptions } from "#db/listings/catalog.ts";
-import { getNewsPostNames } from "#db/news-posts.ts";
-import { sitePages } from "#db/site-pages.ts";
-import { getStockItemLinkOptions } from "#db/stock/items.ts";
-import { getStockLocationLinkOptions } from "#db/stock/locations.ts";
-import { mapParallel } from "#fp";
+import { choicePart } from "#db/choice-part.ts";
+import {
+  combinePageParts,
+  type PagePart,
+  pageRows,
+  projectPageRows,
+  projectPart,
+  readPart,
+} from "#db/fill-together.ts";
+import { groupChoicesPart } from "#db/groups.ts";
+import { activeHolidaysPart } from "#db/holidays.ts";
+import { listingLinkRows } from "#db/listings/catalog.ts";
+import { newsLinkRows } from "#db/news-posts.ts";
+import { pageLinkRows } from "#db/site-pages.ts";
+import { stockItemLinkRows } from "#db/stock/items.ts";
+import { stockLocationLinkPart } from "#db/stock/locations.ts";
+import { mapNotNullish } from "#fp";
 import { itemLinkKindRefusal } from "#shared/images/library.ts";
 import { sortListings } from "#shared/sort-listings.ts";
 import {
@@ -16,42 +24,21 @@ import {
   STOCK_LOCATION_MACHINE,
 } from "#shared/stock/machines.ts";
 import { stockOptionLabel } from "#shared/stock/targets.ts";
-import type { AdminLevel } from "#types";
+import type { AdminLevel, NamedRecord } from "#types";
 import {
   type ItemLinkOption,
   type ItemLinkType,
   ItemLinkTypeSchema,
+  itemLinkTargets,
 } from "./target.ts";
 
-const listingOptions = async (): Promise<ItemLinkOption[]> => {
-  const listings = await getAllListingLinkOptions();
-  const holidays = listings.some((listing) => listing.listingType === "daily")
-    ? await getActiveHolidays()
-    : [];
-  return sortListings(listings, holidays).map((listing) => ({
-    active: listing.active,
-    id: listing.id,
-    label: listing.name,
-    type: "listing" as const,
-  }));
-};
+const namedOptions =
+  (type: ItemLinkType, read: () => PagePart<NamedRecord[]>) => () =>
+    projectPart(read(), (rows) =>
+      rows.map(({ id, name }) => ({ active: true, id, label: name, type })),
+    );
 
-const newestOptions = (
-  type: ItemLinkType,
-  names: ReadonlyMap<number, string>,
-): ItemLinkOption[] => {
-  const options = Array.from(names, ([id, label]) => ({
-    active: true,
-    id,
-    label,
-    type,
-  }));
-  return options.toSorted((left, right) => right.id - left.id);
-};
-
-const stockOptions = <
-  Row extends { readonly id: number; readonly name: string },
->(
+const stockOptions = <Row extends NamedRecord>(
   type: "stock_item" | "stock_location",
   rows: readonly Row[],
   code: (row: Row) => string,
@@ -64,44 +51,72 @@ const stockOptions = <
     type,
   }));
 
-const loadOptions: Record<ItemLinkType, () => Promise<ItemLinkOption[]>> = {
-  group: async () => newestOptions("group", await getAllGroupNames()),
-  listing: listingOptions,
-  news: async () => newestOptions("news", await getNewsPostNames()),
-  page: async () =>
-    (await sitePages.getAll()).map(({ id, name }) => ({
-      active: true,
-      id,
-      label: name,
-      type: "page",
-    })),
-  stock_item: async () =>
-    stockOptions(
-      "stock_item",
-      await getStockItemLinkOptions(),
-      (item) => item.sku,
-      STOCK_ITEM_MACHINE.deletable,
+const optionParts: Record<ItemLinkType, () => PagePart<ItemLinkOption[]>> = {
+  group: namedOptions("group", () =>
+    projectPart(groupChoicesPart(), (rows) => rows.toReversed()),
+  ),
+  listing: () =>
+    combinePageParts(
+      { holidays: activeHolidaysPart(), listings: pageRows(listingLinkRows) },
+      ({ holidays, listings }) =>
+        sortListings(listings, holidays).map(({ active, id, name }) => ({
+          active,
+          id,
+          label: name,
+          type: "listing" as const,
+        })),
     ),
-  stock_location: async () =>
-    stockOptions(
-      "stock_location",
-      await getStockLocationLinkOptions(),
-      (location) => location.path,
-      STOCK_LOCATION_MACHINE.deletable,
+  news: namedOptions("news", () => pageRows(newsLinkRows)),
+  page: namedOptions("page", () => pageRows(pageLinkRows)),
+  stock_item: () =>
+    projectPageRows(stockItemLinkRows, (rows) =>
+      stockOptions(
+        "stock_item",
+        rows,
+        (item) => item.sku,
+        STOCK_ITEM_MACHINE.deletable,
+      ),
+    ),
+  stock_location: () =>
+    projectPart(stockLocationLinkPart(), (rows) =>
+      stockOptions(
+        "stock_location",
+        rows,
+        (location) => location.path,
+        STOCK_LOCATION_MACHINE.deletable,
+      ),
     ),
 };
 
-/** The link targets this session can manage. News posts and pages need a Site
- *  role. Stock items and locations need a staff role and the warehouse feature. */
-export const itemLinkOptions = async (
+/** Check access before a target adds its reads. Keep the API's kind order. */
+export const itemLinkOptionsPart = (
   adminLevel: AdminLevel,
-  options: { readonly kinds?: readonly ItemLinkType[] } = {},
-): Promise<ItemLinkOption[]> => {
-  const allowed = (options.kinds ?? ItemLinkTypeSchema.options).filter(
-    (kind) => itemLinkKindRefusal(adminLevel, kind) === null,
+  kinds: readonly ItemLinkType[] = ItemLinkTypeSchema.options,
+): PagePart<ItemLinkOption[]> => {
+  const parts = mapNotNullish((kind: ItemLinkType) =>
+    itemLinkKindRefusal(adminLevel, kind) === null
+      ? ([kind, optionParts[kind]()] as const)
+      : null,
+  )(kinds);
+  return combinePageParts(Object.fromEntries(parts), (groups) =>
+    Object.values(groups).flat(),
   );
-  const loaded = await mapParallel((type: ItemLinkType) => loadOptions[type]())(
-    allowed,
+};
+
+type StoredTarget = { itemType: ItemLinkType; itemId: number };
+
+export const readItemLinkChoices = async (
+  adminLevel: AdminLevel,
+  selected: PagePart<StoredTarget[]> | StoredTarget[],
+  kinds?: readonly ItemLinkType[],
+) => {
+  const choices = choicePart({
+    options: itemLinkOptionsPart(adminLevel, kinds),
+    selected,
+  });
+  const { options, selected: targets } = await readPart(choices);
+  const keys = targets.map(({ itemType, itemId }) =>
+    itemLinkTargets.key({ id: itemId, kind: itemType }),
   );
-  return loaded.flat();
+  return { options, selected: new Set(keys) };
 };

@@ -5,6 +5,7 @@
 import { decrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import { removalWithChildren } from "#db/child-rows.ts";
+import { choicePart } from "#db/choice-part.ts";
 import {
   executeBatch,
   queryAllPrimary,
@@ -12,7 +13,7 @@ import {
   type TxScope,
   useTransaction,
 } from "#db/client.ts";
-import { pageRows } from "#db/fill-together.ts";
+import { pageIds, pageRows } from "#db/fill-together.ts";
 import { defineItemLinkTable, itemLinksOfOwner } from "#db/item-link-table.ts";
 import { defineOrderedCollection } from "#db/ordered-collection.ts";
 import { columnsNamed, pickedColumns } from "#db/picked-columns.ts";
@@ -28,6 +29,7 @@ import { type ReadByIds, readForIds } from "#db/rows-for-ids.ts";
 import {
   among,
   and,
+  desc,
   type Expr,
   equal,
   not,
@@ -35,6 +37,7 @@ import {
   valued,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
+import type { NodeOf, Selection } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsVersionIncrement } from "#db/settings/cache.ts";
 import { type SqlStatement, sql, sqlLiteral, sqlName } from "#db/sql.ts";
@@ -154,8 +157,7 @@ export const getImagesByIds = async (
 };
 
 /** The images attached to one item, in the order the operator arranged them.
- * Both image reads below want the same rows and differ only in which columns
- * they open, so they say it once here. */
+ * The gallery and the picker both omit images that await deletion. */
 const imagesOfItem = (target: ItemLinkTarget) =>
   from(tables.image_uses, { image: {} })
     .where((use) => [
@@ -181,12 +183,32 @@ export const getImageFilenamesForItem = async (
   };
 };
 
-const fullImagesOfItem = (target: ItemLinkTarget) =>
-  imagesOfItem(target).select((use) => ({
-    ...imageFileColumns(use.image),
-    deletePending: use.image.deletePending,
-    name: use.image.name,
-  }));
+const itemImagesWith =
+  <Fields extends Selection>(
+    columns: (use: NodeOf<ReturnType<typeof imagesOfItem>>) => Fields,
+  ) =>
+  (target: ItemLinkTarget) =>
+    imagesOfItem(target).select(columns);
+
+const imageIdsOfItem = itemImagesWith((use) => ({ id: use.imageId }));
+
+/** Open each picture only once, even when the record already shows it. */
+export const imageChoicesPart = (target: ItemLinkTarget) =>
+  choicePart({
+    options: pageRows(
+      from(tables.images)
+        .where({ deletePending: 0 })
+        .orderBy((image) => [desc(image.id)])
+        .everyColumn(),
+    ),
+    selected: pageIds(imageIdsOfItem(target)),
+  });
+
+const fullImagesOfItem = itemImagesWith((use) => ({
+  ...imageFileColumns(use.image),
+  deletePending: use.image.deletePending,
+  name: use.image.name,
+}));
 
 export const itemGallery = (target: ItemLinkTarget | null) =>
   pageRows(target && fullImagesOfItem(target));
@@ -241,10 +263,15 @@ export const getImageUsesForImages = async (
   );
   return Map.groupBy(rows, (use) => use.imageId);
 };
+
+const imageUses = (imageId: number) =>
+  itemLinksOfOwner(tables.image_uses, tables.images, imageId);
+
+export const imageTargetsPart = (imageId: number) =>
+  pageRows(imageUses(imageId).pick("itemType", "itemId"));
+
 const imageUseQuery = (imageId: number) =>
-  itemLinksOfOwner(tables.image_uses, tables.images, imageId).select(
-    imageUseColumns,
-  );
+  imageUses(imageId).select(imageUseColumns);
 
 /** Read the uses that govern an image write on its open transaction. */
 export const getImageUsesForImageOn = async (
@@ -268,10 +295,7 @@ export const moveItemImage = (
   change: ChangeOrder<number>,
 ) =>
   useTransaction(undefined, async (transaction) => {
-    const query = imagesOfItem(target).select((use) => ({
-      id: use.imageId,
-    }));
-    const rows = resultRows(await transaction.execute(query));
+    const rows = resultRows(await transaction.execute(imageIdsOfItem(target)));
     return change(
       rows.map((row) => row.id),
       (keys) =>
