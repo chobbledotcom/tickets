@@ -13,6 +13,7 @@ import {
   type EntityPageDef,
   overviewTab,
   type PageCtx,
+  type SectionTab,
   type SlotLoader,
   type TabDef,
 } from "#routes/admin/entity-pages.ts";
@@ -82,7 +83,7 @@ export type PanelTab = <Entity>(
   labelKey: string,
   load: SlotLoader<Entity>,
   visible?: (entity: Entity, session: AuthSession) => boolean,
-) => TabDef<Entity>;
+) => SectionTab<Entity>;
 
 const panelTabWithIntent =
   (intent?: "view" | "write-form"): PanelTab =>

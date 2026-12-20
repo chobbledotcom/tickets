@@ -8,7 +8,12 @@
 import { decryptWithOwnerKey } from "#crypto/hybrid.ts";
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { attendeeIdsOnListing } from "#db/attendees/booked-lines.ts";
-import { type PagePart, projectPageRows, readPage } from "#db/fill-together.ts";
+import {
+  combinePageParts,
+  type PagePart,
+  projectPageRows,
+  readPage,
+} from "#db/fill-together.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import type { ListsByIds } from "#db/query.ts";
 import type {
@@ -209,31 +214,21 @@ export const questionDataPart: QuestionRead<
   PagePart<AttendeeQuestionData | undefined>
 > = (assigned, listingIds, attendeeIds, privateKey) => {
   if (!assigned.questions.length) return { reads: [], rows: () => undefined };
-  const choices = choiceAnswersPart(attendeeIds);
-  const changes = changedAnswersPart(attendeeIds);
-  const reads = [...choices.reads, ...changes.reads];
-  const rows = () => ({
-    ...assigned,
-    attendeeAnswerMap: choices.rows(),
-    changedAttendeeIds: changes.rows(),
-  });
-  if (!privateKey) return { reads, rows };
-  const texts = textAnswersPart(attendeeIds, privateKey);
-  const lines = lineAnswersPart(
-    assigned.questions.some(asksEachLine) ? attendeeIds : [],
-    listingIds,
-    privateKey,
-  );
-  return {
-    reads: [...reads, ...texts.reads, ...lines.reads],
-    rows: async () => {
-      const [textAnswerMap, lineAnswerMap] = await Promise.all([
-        texts.rows(),
-        lines.rows(),
-      ]);
-      return { ...rows(), lineAnswerMap, textAnswerMap };
-    },
+  const parts = {
+    attendeeAnswerMap: choiceAnswersPart(attendeeIds),
+    changedAttendeeIds: changedAnswersPart(attendeeIds),
+    ...(privateKey
+      ? {
+          lineAnswerMap: lineAnswersPart(
+            assigned.questions.some(asksEachLine) ? attendeeIds : [],
+            listingIds,
+            privateKey,
+          ),
+          textAnswerMap: textAnswersPart(attendeeIds, privateKey),
+        }
+      : {}),
   };
+  return combinePageParts(parts, (answers) => ({ ...assigned, ...answers }));
 };
 
 export const answeredQuestionData: QuestionRead<

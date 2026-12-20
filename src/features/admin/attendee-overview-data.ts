@@ -1,201 +1,146 @@
-/**
- * Batched loader for the Attendee Overview tab and its banner.
- *
- * Round trip 2 loads activity, notes, statuses, answers, parent links,
- * contacts, and built-site claims in one `queryBatch`. Previous bookings,
- * note images and answer labels can each need another read.
- */
+/** The customer record supplies the ids for the banner and the active tab. */
 
 import {
-  type ActivityLogEntry,
   attendeeActivityLogStatement,
   decryptLogRows,
-  type StoredActivityLogEntry,
 } from "#db/activity-log.ts";
 import {
-  type AttendeeStatus,
+  attendeeStatuses,
   attendeeStatusesStatement,
 } from "#db/attendee-statuses.ts";
 import {
-  type AttendeeParentChildRow,
+  attendeeCorePart,
   attendeeParentChildrenStatement,
   bookedListingNames,
 } from "#db/attendees/page-read.ts";
-import { assignedBuiltSiteExistsStatement } from "#db/built-sites/claims.ts";
-import { queryBatch, type RowsResult, resultRows } from "#db/client.ts";
+import { assignedSiteListingsPart } from "#db/built-sites/claims.ts";
+import { contactPreferencesStatement } from "#db/contact-preferences.ts";
 import {
-  type ContactPreferenceRow,
-  contactPreferencesStatement,
-} from "#db/contact-preferences.ts";
-import { addNoteImageUrls } from "#db/image-urls.ts";
-import { noteRowsStatement } from "#db/notes/queries.ts";
-import { openNotes } from "#db/notes/sealing.ts";
-import type { SystemNote, SystemNoteRow } from "#db/notes/types.ts";
-import type { BookedAnswer } from "#db/question-types.ts";
+  combinePageParts,
+  fillRows,
+  pageRows,
+  projectPageRows,
+  readPage,
+} from "#db/fill-together.ts";
 import {
   bookedAnswersStatement,
-  type ComparedLineRow,
-  type ComparedRow,
   comparedLineAnswersStatement,
   openBookedAnswers,
   openBookedLineAnswers,
 } from "#db/questions/attendee-answers/at-booking.ts";
+import { lineSlotOfRow } from "#db/questions/line-answers.ts";
 import { partition } from "#fp";
+import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { answerLineNamesPart } from "./attendee-answer-slots.ts";
 import {
   buildLineAnswerRows,
   type KeyedLineAnswerRow,
-} from "#routes/admin/attendee-line-answers.ts";
+} from "./attendee-line-answers.ts";
+import { attendeeNoteFeature } from "./attendee-notes.ts";
+import { ATTENDEE_LOG_PREVIEW, withRefundOffer } from "./attendee-page-data.ts";
 import {
-  ATTENDEE_LOG_PREVIEW,
-  type LoadedAttendee,
-} from "#routes/admin/attendee-page-data.ts";
-import {
-  type AttendeePageWarnings,
   bookedPlanListingIds,
   buildAttendeePageWarnings,
-} from "#routes/admin/attendee-warnings.ts";
+} from "./attendee-warnings.ts";
 import {
   contactHashesForAttendee,
   decodeContactRecordsFromRows,
   presentContactHashes,
-} from "#routes/admin/contact-records.ts";
-import { loadPreviousBookingsFromRows } from "#routes/admin/previous-bookings.ts";
-import { requireValue } from "#shared/required-value.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import type {
-  ContactRecordsByChannel,
-  PreviousBooking,
-} from "#templates/admin/attendee-page.tsx";
+} from "./contact-records.ts";
+import { loadPreviousBookingsFromRows } from "./previous-bookings.ts";
 
-/** Everything the Overview tab and Banner render after Round trip 1. */
-export type AttendeeOverviewBundle = {
-  readonly activity: ActivityLogEntry[];
-  readonly atBooking: BookedAnswer[];
-  readonly contactRecords: ContactRecordsByChannel;
-  readonly lineAnswers: KeyedLineAnswerRow[];
-  readonly notes: SystemNote[];
-  readonly pastOrderCount: number;
-  readonly pastOrderValue: number;
-  readonly previousBookings: PreviousBooking[];
-  readonly statuses: AttendeeStatus[];
-  readonly warnings: AttendeePageWarnings;
+const statusRead = fillRows(
+  attendeeStatusesStatement(),
+  attendeeStatuses.prime,
+  attendeeStatuses.needsPrimary,
+);
+
+/** Every staff tab shows hidden answers. Only the unconditional Overview
+ * needs the rest. Leave the answer text sealed until the tab passes its gate. */
+export const loadAttendeeRecord = async (id: number, requestedTab: string) => {
+  const scope = requestedTab === "" ? "all" : "hidden";
+  const { record, answerRows, statuses } = await readPage({
+    answerRows: pageRows(comparedLineAnswersStatement(id, scope)),
+    record: attendeeCorePart(id, await requireRequestPrivateKey()),
+    statuses: { reads: [statusRead], rows: attendeeStatuses.getAll },
+  });
+  if (!record) return null;
+  return { ...withRefundOffer(record), answerRows, statuses };
 };
 
-const batchRows = <Row>(result: RowsResult<Row> | undefined): Row[] =>
-  resultRows<Row>(requireValue(result, "Overview batch missing result"));
+export type CustomerRecord = NonNullable<
+  Awaited<ReturnType<typeof loadAttendeeRecord>>
+>;
 
-/** Run the Round trip 2 batch, appending optional contact-preference and
- * built-site statements only when the attendee needs them. */
-const fetchOverviewBatchRows = async (
-  attendeeId: number,
-  contactHashes: readonly string[],
-  planIds: readonly number[],
-) => {
-  const hasContacts = contactHashes.length > 0;
-  const hasPlans = planIds.length > 0;
-  const [
-    activityRes,
-    noteRes,
-    statusRes,
-    bookedRes,
-    lineRes,
-    parentRes,
-    ...optional
-  ] = await queryBatch([
-    attendeeActivityLogStatement(attendeeId, ATTENDEE_LOG_PREVIEW),
-    noteRowsStatement("attendee", [attendeeId]),
-    attendeeStatusesStatement(),
-    bookedAnswersStatement(attendeeId),
-    comparedLineAnswersStatement(attendeeId, "all"),
-    attendeeParentChildrenStatement(attendeeId),
-    ...(hasContacts ? [contactPreferencesStatement(contactHashes)] : []),
-    ...(hasPlans
-      ? [assignedBuiltSiteExistsStatement(attendeeId, planIds)]
-      : []),
-  ]);
-  const contactRes = hasContacts ? optional[0] : undefined;
-  const siteRes = hasPlans ? optional.at(-1) : undefined;
-  return {
-    activityRows: batchRows<StoredActivityLogEntry>(activityRes),
-    bookedRows: batchRows<ComparedRow>(bookedRes),
-    contactRows: contactRes ? resultRows<ContactPreferenceRow>(contactRes) : [],
-    hasAssignedPlanSite: siteRes ? siteRes.rows.length > 0 : false,
-    lineRows: batchRows<ComparedLineRow>(lineRes),
-    noteRows: batchRows<SystemNoteRow>(noteRes),
-    parentChildren: batchRows<AttendeeParentChildRow>(parentRes),
-    statuses: batchRows<AttendeeStatus>(statusRes),
-  };
+/** Resolve names once for both the visible answers and the warning. */
+const bannerPart = (record: CustomerRecord, key: CryptoKey) => {
+  const { attendee, answerRows, bookedListings, statuses } = record;
+  const slots = answerRows.map(lineSlotOfRow);
+  return combinePageParts(
+    {
+      assigned: assignedSiteListingsPart(
+        [attendee.id],
+        bookedPlanListingIds(record),
+      ),
+      names: answerLineNamesPart(slots, bookedListingNames(bookedListings)),
+      notes: attendeeNoteFeature.page.notesPartFor(attendee, key),
+      parentChildren: pageRows(attendeeParentChildrenStatement(attendee.id)),
+    },
+    async ({ assigned, names, notes, parentChildren }) => {
+      const answers = await openBookedLineAnswers(answerRows, () =>
+        Promise.resolve(key),
+      );
+      const rows = buildLineAnswerRows(answers, names);
+      const [hiddenAnswers, lineAnswers] = partition(
+        (row: KeyedLineAnswerRow) => row.hidden,
+      )(rows);
+      const warnings = buildAttendeePageWarnings(record, {
+        hasAssignedPlanSite: assigned.has(attendee.id),
+        hiddenAnswers,
+        parentChildren,
+      });
+      return { banner: { notes, statuses, warnings }, lineAnswers };
+    },
+  );
 };
 
-export const loadAttendeeOverviewBatch = async (
-  entity: LoadedAttendee,
-): Promise<AttendeeOverviewBundle> => {
-  const { attendee } = entity;
-  const [hashes, privateKey] = await Promise.all([
+export const loadAttendeeBannerData = async (record: CustomerRecord) => {
+  const { details } = await readPage({
+    details: bannerPart(record, await requireRequestPrivateKey()),
+  });
+  return details.banner;
+};
+
+export const loadAttendeeOverview = async (record: CustomerRecord) => {
+  const { attendee, statuses } = record;
+  const [hashes, key] = await Promise.all([
     contactHashesForAttendee(attendee),
     requireRequestPrivateKey(),
   ]);
-  const presentHashes = presentContactHashes(hashes);
-  const planIds = bookedPlanListingIds(entity);
-
-  const fetched = await fetchOverviewBatchRows(
-    attendee.id,
-    presentHashes,
-    planIds,
-  );
-  const contactRowsByHash = new Map(
-    fetched.contactRows.map((row) => [row.contactHash, row]),
-  );
-  const keyReader = () => Promise.resolve(privateKey);
-  const notesWithImages = async () => {
-    const notes = await openNotes(fetched.noteRows, privateKey);
-    await addNoteImageUrls(notes);
-    return notes;
-  };
-  const overviewAnswers = async () => {
-    const answers = await openBookedLineAnswers(fetched.lineRows, keyReader);
-    // Resolve each package and listing name once across both answer lists.
-    const rows = await buildLineAnswerRows(
-      answers,
-      bookedListingNames(entity.bookedListings),
-    );
-    return partition((row: KeyedLineAnswerRow) => row.hidden)(rows);
-  };
-
-  const [
-    activity,
-    notes,
-    atBooking,
-    [hiddenAnswers, lineAnswers],
-    contactRecords,
-    pastOrders,
-  ] = await Promise.all([
-    decryptLogRows(fetched.activityRows),
-    notesWithImages(),
-    openBookedAnswers(fetched.bookedRows, keyReader),
-    overviewAnswers(),
-    decodeContactRecordsFromRows(hashes, contactRowsByHash, privateKey),
+  const contacts = presentContactHashes(hashes);
+  const { activity, atBooking, contactRows, details } = await readPage({
+    activity: projectPageRows(
+      attendeeActivityLogStatement(attendee.id, ATTENDEE_LOG_PREVIEW),
+      decryptLogRows,
+    ),
+    atBooking: projectPageRows(bookedAnswersStatement(attendee.id), (rows) =>
+      openBookedAnswers(rows, () => Promise.resolve(key)),
+    ),
+    contactRows: pageRows(
+      contacts.length ? contactPreferencesStatement(contacts) : null,
+    ),
+    details: bannerPart(record, key),
+  });
+  const byHash = new Map(contactRows.map((row) => [row.contactHash, row]));
+  const [contactRecords, pastOrders] = await Promise.all([
+    decodeContactRecordsFromRows(hashes, byHash, key),
     loadPreviousBookingsFromRows(
       attendee.ticket_token,
       hashes,
-      contactRowsByHash,
-      privateKey,
-      fetched.statuses,
+      byHash,
+      key,
+      statuses,
     ),
   ]);
-
-  return {
-    activity,
-    atBooking,
-    contactRecords,
-    lineAnswers,
-    notes,
-    ...pastOrders,
-    statuses: fetched.statuses,
-    warnings: buildAttendeePageWarnings(entity, {
-      hasAssignedPlanSite: fetched.hasAssignedPlanSite,
-      hiddenAnswers,
-      parentChildren: fetched.parentChildren,
-    }),
-  };
+  return { activity, atBooking, contactRecords, ...details, ...pastOrders };
 };

@@ -17,9 +17,18 @@ describeWithEnv("listing tab reads", { db: true, triggers: true }, () => {
   it("shows the listing and its group on the overview, edit form and roster", async () => {
     const { app, check, day } = await adminReadShop();
     const root = `/admin/listing/${day.id}`;
-    await check(root, 4, "Day ticket", "Exhibition");
-    await check(`${root}/edit`, 6, "Day ticket", "Exhibition", "Night ticket");
-    await check(`${root}/attendees`, 4, "Day ticket", "Amy Visitor");
+    const note = "Use the north gate";
+    expect((await app.submit(`${root}/note`, { note })).status).toBe(302);
+    await check(root, 4, "Day ticket", "Exhibition", note);
+    await check(
+      `${root}/edit`,
+      6,
+      "Day ticket",
+      "Exhibition",
+      "Night ticket",
+      note,
+    );
+    await check(`${root}/attendees`, 4, "Day ticket", "Amy Visitor", note);
     await check(`${root}/questions`, 4, "Day ticket");
     await check(`${root}/attributes`, 4, "Day ticket");
     await check("/admin/calendar", 4, "Calendar", "Select a date");

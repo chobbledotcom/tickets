@@ -1,6 +1,5 @@
 import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
-import { getGroupNamesByIds } from "#db/groups/names.ts";
-import { listingNamesByIds } from "#db/listings/records.ts";
+import { combinePageParts, pageRows, readPage } from "#db/fill-together.ts";
 import type { LineSlot, Question } from "#db/question-types.ts";
 import {
   asksEachLine,
@@ -15,7 +14,9 @@ import {
   getQuestionsWithListingIds,
   type QuestionListingMap,
 } from "#db/questions/queries.ts";
-import { unique } from "#fp";
+import { nameRows } from "#db/record-table.ts";
+import { tables } from "#db/select/tables.ts";
+import { fieldById, unique } from "#fp";
 import { formatDateRangeLabel } from "#shared/date-labels.ts";
 import { flatText } from "#shared/flat-text.ts";
 
@@ -47,10 +48,19 @@ export const questionsForAnswerSlots = (
 
 /** Names of the listings, parents and packages that an answer refers to.
  * Reuses already-loaded listing names and queries only missing ids. */
-export const loadAnswerLineNames = async (
+export const answerLineNamesPart = (
   slots: readonly LineSlot[],
-  knownListingNames: ReadonlyMap<number, string> = new Map(),
-): Promise<LineNames> => {
+  knownListingNames: ReadonlyMap<number, string>,
+) => {
+  if (!slots.length) {
+    return {
+      reads: [],
+      rows: (): LineNames => ({
+        listings: knownListingNames,
+        packages: new Map(),
+      }),
+    };
+  }
   const packageIds = unique(
     slots.map(({ packageGroupId }) => packageGroupId).filter((id) => id !== 0),
   );
@@ -62,20 +72,31 @@ export const loadAnswerLineNames = async (
   const missingListingIds = referencedListingIds.filter(
     (id) => !knownListingNames.has(id),
   );
-  const [fetchedListings, packages] = await Promise.all([
-    missingListingIds.length > 0
-      ? listingNamesByIds(missingListingIds)
-      : Promise.resolve(new Map<number, string>()),
-    packageIds.length > 0
-      ? getGroupNamesByIds(packageIds)
-      : Promise.resolve(new Map<number, string>()),
-  ]);
-  const allListingNames = new Map([...knownListingNames, ...fetchedListings]);
-  return {
-    listings: namesWithMissing(allListingNames, referencedListingIds),
-    packages: namesWithMissing(packages, packageIds),
-  };
+  return combinePageParts(
+    {
+      listings: pageRows(
+        missingListingIds.length
+          ? nameRows(tables.listings, missingListingIds)
+          : null,
+      ),
+      packages: pageRows(
+        packageIds.length ? nameRows(tables.groups, packageIds) : null,
+      ),
+    },
+    ({ listings, packages }): LineNames => ({
+      listings: namesWithMissing(
+        listings.length
+          ? new Map([...knownListingNames, ...fieldById("name")(listings)])
+          : knownListingNames,
+        referencedListingIds,
+      ),
+      packages: namesWithMissing(fieldById("name")(packages), packageIds),
+    }),
+  );
 };
+
+export const loadAnswerLineNames = async (slots: readonly LineSlot[]) =>
+  (await readPage({ names: answerLineNamesPart(slots, new Map()) })).names;
 
 /** A line answer names a question assigned to that row's listing. */
 export const asksOnSlot = (

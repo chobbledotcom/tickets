@@ -10,12 +10,11 @@ import {
   type ActionDef,
   defineEntityPage,
   type EntityPage,
-  overviewTab,
   prepareOwnerFields,
   type SlotLoader,
   type TabDef,
 } from "#routes/admin/entity-pages.ts";
-import { panelTab, writeFormTab } from "#routes/admin/entity-write-tab.ts";
+import { writeFormTab } from "#routes/admin/entity-write-tab.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
@@ -26,9 +25,8 @@ import {
   isContentRole,
   isOwnerRole,
   isPaidListing,
-  isStaffRole,
 } from "#types";
-import { listingNoteFeature } from "./catalog-notes.ts";
+import { catalogTabs, listingNoteFeature, staffOnly } from "./catalog-notes.ts";
 import {
   type LoadedListing,
   listingHasEmailableAttendees,
@@ -45,11 +43,6 @@ import {
   loadListingQuestionsPanel,
   loadListingStockPanel,
 } from "./listing-page-management-panels.ts";
-
-/** Tab visibility for staff-only surfaces such as roster and money. Content
- * editors can use Edit, Images, and the safe entries on Actions. */
-const staffOnly = (_entity: unknown, session: AuthSession): boolean =>
-  isStaffRole(session.adminLevel);
 
 /** Staff-only, and only when the listing also passes an extra check: for
  * example it is still active, or its public page serves. */
@@ -116,19 +109,6 @@ const LISTING_ACTIONS: readonly ActionDef<LoadedListing>[] = [
   },
 ];
 
-/** The Overview tab: the listing record sheet (rail + details + money +
- * activity preview). Info + money: staff only. */
-const overview = {
-  ...overviewTab<LoadedListing>([
-    {
-      kind: "custom",
-      load: (entity, ctx) =>
-        loadListingOverviewPanel(entity, isOwnerRole(ctx.session.adminLevel)),
-    },
-  ]),
-  visible: staffOnly,
-};
-
 const ownerFeatureWriteTab = (
   feature: AdminFeatureKey,
   slug: string,
@@ -164,12 +144,13 @@ export const listingPage: EntityPage<LoadedListing> = defineEntityPage({
     ({ listing }: LoadedListing) => listing,
   ),
   tabs: [
-    overview,
-    panelTab(
-      "attendees",
-      "entity.tab.attendees",
+    ...catalogTabs(
+      loadListingOverviewPanel,
       loadListingRosterPanel,
-      staffOnly,
+      async (entity, ctx, panel) => ({
+        banner: await loadBanner(entity, ctx),
+        panel,
+      }),
     ),
     {
       // The scanner is served by its own route (GET /admin/listing/:id/scanner,

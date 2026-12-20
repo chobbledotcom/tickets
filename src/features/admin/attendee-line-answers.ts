@@ -3,6 +3,7 @@ import {
   getBookedLineAnswers,
   type LineAnswerScope,
 } from "#db/questions/attendee-answers/at-booking.ts";
+import type { LineNames } from "#db/questions/line-answers.ts";
 import { t } from "#i18n";
 import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
@@ -36,15 +37,11 @@ const lineAnswerNotes = (answer: BookedLineAnswer): string[] => [
   ...(answer.lineRemoved ? [t("attendee_detail.no_longer_booked")] : []),
 ];
 
-/** Format already-loaded line answers into display rows, reusing known listing
- * names to avoid extra queries. */
-export const buildLineAnswerRows = async (
+export const buildLineAnswerRows = (
   answers: readonly BookedLineAnswer[],
-  knownListingNames?: ReadonlyMap<number, string>,
-): Promise<KeyedLineAnswerRow[]> => {
-  if (answers.length === 0) return [];
-  const names = await loadAnswerLineNames(answers, knownListingNames);
-  return answers.map((answer) => {
+  names: LineNames,
+): KeyedLineAnswerRow[] =>
+  answers.map((answer) => {
     const showOriginal = answer.lineRemoved || answer.question === null;
     const wording = requireValue(
       answer.lineRemoved ? answer.askedAs : (answer.question ?? answer.askedAs),
@@ -66,7 +63,6 @@ export const buildLineAnswerRows = async (
       unit: answer.unit,
     };
   });
-};
 
 /** The answers of one scope: `booked` gives the answers on booked tickets and
  * the original answers of removed lines. `hidden` gives the answers on
@@ -74,7 +70,11 @@ export const buildLineAnswerRows = async (
 export const loadLineAnswerRows = async (
   attendeeId: number,
   scope: LineAnswerScope,
-): Promise<KeyedLineAnswerRow[]> =>
-  buildLineAnswerRows(
-    await getBookedLineAnswers(attendeeId, requireRequestPrivateKey, scope),
+): Promise<KeyedLineAnswerRow[]> => {
+  const answers = await getBookedLineAnswers(
+    attendeeId,
+    requireRequestPrivateKey,
+    scope,
   );
+  return buildLineAnswerRows(answers, await loadAnswerLineNames(answers));
+};

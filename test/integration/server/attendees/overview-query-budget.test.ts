@@ -6,7 +6,10 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { recordQueries } from "#test-utils/record-queries.ts";
+import {
+  measureWarmRequest,
+  recordQueries,
+} from "#test-utils/record-queries.ts";
 import {
   latestAttendee,
   submitBuyerOrder,
@@ -52,12 +55,19 @@ describeWithEnv(
         "07700 900111",
       );
 
-      // Warm request populates session/settings caches so we measure steady-state Overview reads.
-      await overviewHtmlFor(current.id);
-
-      const seen: string[] = [];
-      const restore = recordQueries(seen);
-      const html = await overviewHtmlFor(current.id).finally(restore);
+      // The schema check runs once per client. Install both counters first.
+      const log: string[] = [];
+      const restore = recordQueries(log);
+      const read = () => overviewHtmlFor(current.id);
+      const visit = async () => {
+        const start = log.length;
+        const html = await read();
+        return { html, seen: log.slice(start) };
+      };
+      const { calls, result } = await measureWarmRequest(read, visit).finally(
+        restore,
+      );
+      const { html, seen } = result;
 
       // Rendered record sheet carries the bare attendee name, the pinned
       // detail rail, the reading column (this order first, activity last),
@@ -92,7 +102,7 @@ describeWithEnv(
 
       // One batch each for access, the record, the overview and past orders.
       expect(batches).toHaveLength(4);
-      expect(seen.length).toBeLessThanOrEqual(6);
+      expect(calls).toBeLessThanOrEqual(4);
 
       // Must not scan the full listings catalog on Overview.
       assert(!allSql.includes("FROM listings AS listing ORDER BY"));

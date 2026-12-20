@@ -143,7 +143,7 @@ export interface RecordNoteFeature<Record extends { id: number }> {
   page: {
     /** The notes section as the record page's whole banner, or null for a
      * session that cannot decrypt notes (a content-only editor). A page whose
-     * banner carries more composes its own from notesFor and noteDeleteUrl. */
+     * banner carries more can use notesPartFor and noteDeleteUrl. */
     banner: (
       entity: Record,
       ctx: PageCtx,
@@ -156,7 +156,6 @@ export interface RecordNoteFeature<Record extends { id: number }> {
     ) => SlotLoader<Loaded>;
     /** One record's notes, decrypted, with image references resolved. Empty
      * for a session that cannot derive the owner key. */
-    notesFor: (entity: Record, session: AuthSession) => Promise<SystemNote[]>;
     notesPartFor: (
       entity: Record,
       key: CryptoKey | null,
@@ -351,7 +350,6 @@ export const recordNoteFeature = <Record extends { id: number }>(
       noteDeleteUrl,
       noteLinkFor: (recordOf) => (loaded, ctx) =>
         proseExtra(recordOf(loaded), ctx),
-      notesFor,
       notesPartFor,
     },
     routes: { addGet, addPost, deleteGet, deletePost },
