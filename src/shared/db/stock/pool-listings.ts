@@ -6,7 +6,7 @@ import { pairLinkOps } from "#db/stock/link-writes.ts";
 import {
   listingKeys,
   listingLinkCommands,
-  listingNames,
+  listingPair,
   namedListings,
 } from "#db/stock/listing-links.ts";
 import { insertInto } from "#db/write.ts";
@@ -26,7 +26,7 @@ export type ListingPoolMember = StockPoolListing &
 
 const keys = listingKeys(table, (poolId) => ({ poolId }));
 const ops = pairLinkOps(table, { listing: {}, pool: {} }, keys.pair, (link) =>
-  listingNames(link.pool, link.listing),
+  listingPair(link.pool, link),
 );
 
 export const poolListingLinks = {

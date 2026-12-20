@@ -29,6 +29,7 @@ import {
 import { linkItemState } from "#scripts/verify-models/stock-listing-facts.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { okResult, type Result, requireSuccess } from "#shared/result.ts";
+import type { LinkResult } from "#shared/stock/catalogue-impact.ts";
 import type { StockItemStatus } from "#shared/stock/machines.ts";
 
 /** Expand state fields into paired `before*` and `after*` TLA schema fields. */
@@ -218,7 +219,7 @@ export const observeLinkTrail = <
     command: Command,
     revision: (id: Id) => number,
     fault?: Fault,
-  ) => Promise<Result<unknown, string>>;
+  ) => Promise<LinkResult<unknown, string>>;
   readonly stored: (fixture: Fixture) => Promise<StoredSnapshot<State, Id>>;
 }) =>
   stockTrail<Command, Fault>()(async (commands, faultFor) => {

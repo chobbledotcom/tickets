@@ -22,7 +22,6 @@ describeWithEnv("blackbox > stock page reads", { db: true }, () => {
   it("reads only the order kit and pool labels in one batch, without hold names", async () => {
     const room = await stockRoomWithListing("Other show");
     const { api, app, listing } = room;
-    const order = await addBooking(api, listing, { name: "Robin" });
     const pool = await addPool(api, "Stage lights");
     const unused = await addPool(api, "Curtains");
     await linkPoolListing(api, pool.id, listing.id);
@@ -52,6 +51,7 @@ describeWithEnv("blackbox > stock page reads", { db: true }, () => {
       expect(linked.status).toBe(201);
     }
     await placeHold(api, part, "Private recipient");
+    const order = await addBooking(api, listing, { name: "Robin" });
     const path = `/admin/attendees/${order}`;
     const stockReads = async (url: string) => {
       const queries: string[] = [];

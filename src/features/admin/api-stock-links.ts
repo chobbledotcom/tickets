@@ -20,15 +20,12 @@ import {
   type StockPoolListing,
 } from "#db/stock/pool-listings.ts";
 import { stockRowExistsPrimary } from "#db/stock/revision-writes.ts";
+import { t } from "#i18n";
 import { identifierMismatchMessage } from "#routes/admin/confirmation.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { type AuthPolicy, type AuthSession, withAuth } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
-import {
-  type AdminApiChild,
-  DeleteBodySchema,
-} from "#shared/admin-api-resources.ts";
 import { stockItemApi, stockPoolApi } from "#shared/admin-api-stock.ts";
 import { camelCaseKeys, snakeCaseKeys } from "#shared/column-names.ts";
 import {
@@ -40,14 +37,16 @@ import {
   stockPoolListingRefusals,
   stockPoolRecord,
 } from "#shared/records/stock-pools.ts";
+import { stockLinkVerdict } from "#shared/records/stock-refusals.ts";
 import { apiBodyRoute, parseApiBody } from "#shared/rest/crud-parsers.ts";
 import { recordJsonPolicy } from "#shared/rest/record-api.ts";
-import {
-  type RefusalWords,
-  refusalVerdict,
-} from "#shared/rest/record-command.ts";
+import type { RefusalWords } from "#shared/rest/record-command.ts";
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";
-import type { Result } from "#shared/result.ts";
+import type {
+  LinkFailure,
+  LinkResult,
+} from "#shared/stock/catalogue-impact.ts";
+import { IMPACT_CODE, wireImpactConflict } from "#shared/stock/impact-wire.ts";
 import { wireKitSummary } from "#shared/stock/wire.ts";
 
 type StockParent = {
@@ -69,10 +68,19 @@ type LinkRow = StockItemAccessory | StockItemListing | StockPoolListing;
 const childFailure = async <Failure extends string>(
   parent: StockParent,
   refusals: RefusalWords<Failure>,
-  error: Failure,
+  error: LinkFailure<Failure>,
   linkParentId?: number,
 ): Promise<Response> => {
-  const verdict = refusalVerdict(refusals, error);
+  if (typeof error !== "string") {
+    const conflict = wireImpactConflict({
+      affectedOrders: error.affectedOrders,
+      code: IMPACT_CODE,
+      confirmImpact: error.confirmImpact,
+      error: t(error.messageKey),
+    });
+    return jsonResponse(conflict, 409);
+  }
+  const verdict = stockLinkVerdict(refusals, error);
   const label =
     verdict.kind === "not-found" &&
     linkParentId !== undefined &&
@@ -86,7 +94,7 @@ const childAnswer = <Failure extends string>(
   parent: StockParent,
   key: "accessory" | "listing",
   refusals: RefusalWords<Failure>,
-  result: Result<LinkRow, Failure>,
+  result: LinkResult<LinkRow, Failure>,
   status: number,
   linkParentId?: number,
 ): Response | Promise<Response> =>
@@ -132,7 +140,9 @@ const childRoute = (
   );
 
 const childHandlers = <
-  Child extends Required<AdminApiChild>,
+  Child extends
+    | (typeof stockItemApi.children)[keyof typeof stockItemApi.children]
+    | typeof stockPoolApi.children.listings,
   Row extends LinkRow,
   Failure extends string,
 >(
@@ -142,20 +152,16 @@ const childHandlers = <
     readonly create: (
       id: number,
       parsed: v.InferOutput<Child["createBodySchema"]>,
-    ) => Promise<Result<Row, Failure>>;
-    readonly detach: (
-      id: number,
-      childId: number,
-      confirmation: string | null,
-    ) => Promise<Result<void, Failure | "confirmation_mismatch">>;
+    ) => Promise<LinkResult<Row, Failure | "notFound">>;
+    readonly detach: typeof kitLinkOps.detachConfirmed;
     readonly label: string;
-    readonly refusals: RefusalWords<Failure>;
+    readonly refusals: RefusalWords<Failure | "notFound">;
     readonly responseKey: "accessory" | "listing";
     readonly update: (
       id: number,
       childId: number,
       parsed: v.InferOutput<Child["updateBodySchema"]>,
-    ) => Promise<Result<Row, Failure>>;
+    ) => Promise<LinkResult<Row, Failure | "notFound">>;
   },
 ) => {
   const childSpec = spec.child;
@@ -172,16 +178,24 @@ const childHandlers = <
         ),
     ),
     delete: childRoute(parent, async (id, params, body) => {
-      const parsed = v.safeParse(DeleteBodySchema, body);
+      const parsed = v.safeParse(childSpec.deleteBodySchema, body);
+      const fields = parsed.success ? parsed.output : null;
       const detached = await spec.detach(
         id,
         params[childSpec.idParam] as number,
-        parsed.success ? parsed.output.confirm_identifier : null,
+        fields?.confirm_identifier ?? null,
+        fields?.confirm_impact,
       );
       if (detached.ok) return jsonResponse({ status: "ok" });
-      return detached.error === "confirmation_mismatch"
-        ? apiErrorResponse(identifierMismatchMessage(spec.label))
-        : childFailure(parent, spec.refusals, detached.error, id);
+      if (detached.error !== "confirmation_mismatch") {
+        return childFailure(parent, spec.refusals, detached.error, id);
+      }
+      const issue = parsed.issues?.[0];
+      return apiErrorResponse(
+        issue?.path?.[0]?.key === "confirm_impact"
+          ? issue.message
+          : identifierMismatchMessage(spec.label),
+      );
     }),
     update: stockRowBodyRoute<Child["updateBodySchema"]>(
       { ...parent, schema: childSpec.updateBodySchema },
@@ -240,13 +254,23 @@ const listingRoutes = <
     listings: childHandlers(parent, {
       child: api.children.listings,
       create: (id, body) =>
-        links.attach(id, body.listing_id, body.quantity_required),
+        links.attach(
+          id,
+          body.listing_id,
+          body.quantity_required,
+          body.confirm_impact,
+        ),
       detach: links.ops.detachConfirmed,
       label: "Listing name",
       refusals,
       responseKey: "listing",
       update: (id, listingId, body) =>
-        links.update(id, listingId, body.quantity_required),
+        links.update(
+          id,
+          listingId,
+          body.quantity_required,
+          body.confirm_impact,
+        ),
     }),
   },
   customHandlers: {
@@ -284,14 +308,19 @@ export const stockItemLinkApi = {
     ...itemLinks.childHandlers,
     accessories: childHandlers(item, {
       child: stockItemApi.children.accessories,
-      create: (itemId, parsed) =>
-        attachStockItemAccessory(itemId, camelCaseKeys(parsed)),
+      create: (itemId, { confirm_impact, ...fields }) =>
+        attachStockItemAccessory(itemId, camelCaseKeys(fields), confirm_impact),
       detach: kitLinkOps.detachConfirmed,
       label: "Accessory name",
       refusals: stockItemAccessoryRefusals,
       responseKey: "accessory",
-      update: (itemId, accessoryId, parsed) =>
-        updateStockItemAccessory(itemId, accessoryId, camelCaseKeys(parsed)),
+      update: (itemId, accessoryId, { confirm_impact, ...fields }) =>
+        updateStockItemAccessory(
+          itemId,
+          accessoryId,
+          camelCaseKeys(fields),
+          confirm_impact,
+        ),
     }),
   },
   customHandlers: {

@@ -1,12 +1,12 @@
 import type * as v from "valibot";
 import { partition } from "#fp";
+import { DeleteBodySchema } from "#shared/admin-api-delete.ts";
 import {
   type AdminApiChild,
   type AdminApiCustomRoute,
   type AdminApiResource,
   adminApiCustomRouteTakesId,
   adminApiServes,
-  DeleteBodySchema,
 } from "#shared/admin-api-resources.ts";
 import { CliError } from "./errors.ts";
 
@@ -473,7 +473,8 @@ export const bodySchemaFor = (
   command: Extract<ParsedCommand, { kind: "custom" | "write" }>,
 ): v.GenericSchema | undefined => {
   if (command.kind === "custom") return command.bodySchema;
-  if (command.verb === "delete") return DeleteBodySchema;
+  if (command.verb === "delete")
+    return command.child?.def.deleteBodySchema ?? DeleteBodySchema;
   const target = command.child?.def ?? entry;
   return command.verb === "create"
     ? target.createBodySchema

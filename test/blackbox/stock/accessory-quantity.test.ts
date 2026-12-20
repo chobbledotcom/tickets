@@ -188,12 +188,12 @@ describeWithEnv("stock accessory quantities", { db: true }, () => {
     });
   });
 
-  it("accepts 10,000 per link and keeps the saved count after a larger edit", async () => {
+  it("accepts 1,000 per link and keeps the saved count after a larger edit", async () => {
     const room = await stockRoom();
     const parent = await addItem(room.api, itemBody(room));
     const cables = await addBulkItem(room);
     const path = `${PATH}/${parent.id}/accessories`;
-    const limit = 10_000;
+    const limit = 1_000;
     const attach = (quantity: number) =>
       room.api.post(path, {
         accessory_item_id: cables.id,

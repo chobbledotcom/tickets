@@ -131,6 +131,7 @@ export const operationsSections = (): GuideSection[] => [
     "warehouse_pools",
     "warehouse_item_listings",
     "warehouse_booking_stock",
+    "warehouse_stock_changes",
     "warehouse_item_status",
     "warehouse_move_stock",
     "warehouse_kit_accessories",

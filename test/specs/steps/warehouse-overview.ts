@@ -155,6 +155,28 @@ const bookingRows = (world: TicketsWorld, listing: string) => {
 };
 
 Then(
+  "the owner sees that the {string} booking will need {int} of {string} instead of {int}",
+  function (
+    this: TicketsWorld,
+    listing: string,
+    after: number,
+    item: string,
+    before: number,
+  ) {
+    expect(bookingRows(this, listing)).toEqual([
+      ["Stock item", item, String(before), String(after)],
+    ]);
+  },
+);
+
+When(
+  "the owner confirms the stock change",
+  async function (this: TicketsWorld) {
+    await scenarioBrowser(this).submitForm({}, "Confirm change");
+  },
+);
+
+Then(
   "the {string} booking needs {int} from the {string} pool",
   function (this: TicketsWorld, listing: string, count: number, pool: string) {
     expect(bookingRows(this, listing)).toEqual([[pool, String(count)]]);

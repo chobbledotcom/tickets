@@ -5,6 +5,7 @@ import { t } from "#i18n";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import {
   type RefusalWords,
+  refusalVerdict,
   sharedResultWrites,
 } from "#shared/rest/record-command.ts";
 import type { Result } from "#shared/result.ts";
@@ -17,6 +18,14 @@ import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 
 /** The reason of a command for a row that is gone. */
 const NOT_FOUND = "notFound";
+
+export const stockLinkVerdict = <Failure extends string>(
+  words: RefusalWords<Failure>,
+  error: Failure | "count_overflow",
+) =>
+  error === "count_overflow"
+    ? { kind: "refused" as const, message: t("stock.impact.overflow") }
+    : refusalVerdict(words, error);
 
 /** The answer of each reason that a command of one stock record writes
  *  nothing, at the pages and at the JSON API. `stem` is the catalog key

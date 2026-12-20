@@ -1,5 +1,9 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import {
+  affectedBookings,
+  itemChangesFor,
+} from "#shared/stock/catalogue-impact.ts";
 import { bookingNeedsFor } from "#shared/stock/kit-counts.ts";
 import { stockKitLink } from "#test/shared/stock/stock-measure-fixtures.ts";
 
@@ -68,15 +72,58 @@ describe("Stock needed for a booking", () => {
     for (const kits of [
       [part(1, 2, 1), part(2, 1, 1)],
       [part(1, 5, 1)],
-      [part(1, 2, 10_000), part(2, 3, 10_000), part(3, 4, 10_000)],
+      [part(1, 2, 1_000), part(2, 3, 1_000), part(3, 4, 1_000)],
     ]) {
       const needs = bookingNeedsFor(items, direct, kits, []);
-      expect(needs(10, 10_000)).toEqual({ kind: "broken" });
+      expect(needs(10, 10_000_000)).toEqual({ kind: "broken" });
       expect(needs(11, 2)).toEqual({
         items: [needed(4, 4)],
         kind: "items",
         pools: [],
       });
+    }
+  });
+
+  it("stops a proposed link when its nested kit count exceeds the safe integer limit", () => {
+    const chain = [1, 2, 3, 4, 5].map((id) => part(id, id + 1, 1_000));
+    const changes = itemChangesFor(
+      {
+        childId: 10,
+        parentId: 1,
+        quantityRequired: 10,
+        table: "stock_item_listings",
+      },
+      [[...items, item(5), item(6)], [], chain],
+    );
+    expect(changes(10)).toBe("count_overflow");
+  });
+
+  it("refuses an unsafe booking total on either side of a change", () => {
+    const booking = {
+      attendeeId: 2,
+      date: "",
+      endAt: null,
+      listingAttendeeId: 3,
+      listingId: 10,
+      listingName: "Tent",
+      quantity: 10,
+      startAt: null,
+    };
+    const large = 1_000 ** 5;
+    for (const [beforeRequired, afterRequired] of [
+      [large, 1],
+      [1, large],
+    ] as const) {
+      const changes = () => [
+        {
+          afterRequired,
+          beforeRequired,
+          resourceId: 4,
+          resourceKind: "item" as const,
+          resourceName: "Pins",
+        },
+      ];
+      expect(affectedBookings([booking], [10], changes)).toBe("count_overflow");
     }
   });
 
