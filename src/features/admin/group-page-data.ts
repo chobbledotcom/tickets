@@ -39,7 +39,6 @@ import {
 import { GroupOverviewPanel } from "#templates/admin/groups/overview.tsx";
 import type { Group, ListingWithCount } from "#types";
 import { groupNoteFeature } from "./catalog-notes.ts";
-import type { PageCtx } from "./entity-pages.ts";
 import { loadItemImagesPanel } from "./item-images.ts";
 
 const idsOf = map(({ id }: { id: number }) => id);
