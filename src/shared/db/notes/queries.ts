@@ -10,9 +10,11 @@ import { attendeeNames } from "#db/attendees/queries.ts";
 import { execute, executeBatchWithResults, type TxScope } from "#db/client.ts";
 import {
   combinePageParts,
+  knownPart,
   pageRows,
   projectPageRows,
 } from "#db/fill-together.ts";
+import { addNoteImageUrls } from "#db/image-urls.ts";
 import { readOneRow, readRows } from "#db/read.ts";
 import {
   type Condition,
@@ -131,7 +133,7 @@ const noteRowsWhere = (where: readonly Condition[]): Promise<SystemNoteRow[]> =>
   readRows<SystemNoteRow>(noteRowsStatementWhere(where));
 
 /** Typed statement for the sealed notes of one or more records of one kind. */
-export const noteRowsStatement = (
+const noteRowsStatement = (
   entity: NoteEntity,
   ids: number[],
 ): RowsStatement<SystemNoteRow> =>
@@ -156,11 +158,23 @@ export const getNotesFor = async (
 ): Promise<SystemNote[]> =>
   openNotes(await getNoteRows(target.kind, [target.id]), privateKey);
 
-/** A list with no notes does not need the owner's key. */
-const openListNotes = async (
-  rows: SystemNoteRow[],
-  getPrivateKey: () => Promise<CryptoKey>,
-) => (rows.length === 0 ? [] : openNotes(rows, await getPrivateKey()));
+const openPageNotes = async (rows: SystemNoteRow[], key: CryptoKey) => {
+  const loaded = await openNotes(rows, key);
+  await addNoteImageUrls(loaded);
+  return loaded;
+};
+
+/** Content editors lack the owner key. Do not request their note rows. */
+export const recordNotesPart = (
+  entity: NoteEntity,
+  id: number,
+  key: CryptoKey | null,
+) =>
+  key
+    ? projectPageRows(noteRowsStatement(entity, [id]), (rows) =>
+        openPageNotes(rows, key),
+      )
+    : knownPart<SystemNote[]>([]);
 
 export const attendeeNotesPart = (
   attendeeIds: number[],
@@ -168,7 +182,8 @@ export const attendeeNotesPart = (
 ) =>
   projectPageRows(
     attendeeIds.length ? noteRowsStatement("attendee", attendeeIds) : null,
-    (rows) => openListNotes(rows, getPrivateKey),
+    async (rows) =>
+      rows.length ? openPageNotes(rows, await getPrivateKey()) : [],
   );
 
 /** Keep one sealed contact per person, even for several notes or bookings. */
@@ -194,7 +209,7 @@ export const listingNotesPart = (
       return { noteNames: new Map<number, string>(), systemNotes: [] };
     const key = await getPrivateKey();
     const [systemNotes, noteNames] = await Promise.all([
-      openNotes(data.sealed, key),
+      openPageNotes(data.sealed, key),
       attendeeNames(data.contacts, key),
     ]);
     return { noteNames, systemNotes };

@@ -9,6 +9,7 @@ import type {
   LineTicket,
   QuestionWithAnswers,
 } from "#db/question-types.ts";
+import { loadAnswerLineNames } from "#db/questions/attendee-answers/names.ts";
 import { getAttendeeLineAnswers } from "#db/questions/attendee-answers/reads.ts";
 import {
   type AttendeeLineAnswerWrite,
@@ -37,7 +38,6 @@ import {
   answerSlotOf,
   asksOnSlot,
   datedTicketAnswerName,
-  loadAnswerLineNames,
   questionsForAnswerSlots,
   slotAsksUnit,
 } from "./attendee-answer-slots.ts";

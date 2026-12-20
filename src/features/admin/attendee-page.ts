@@ -40,8 +40,9 @@ import {
   type ActionDef,
   defineEntityPage,
   type EntityPage,
+  overviewTab,
   type PageCtx,
-  type TabDef,
+  panelWithBanner,
 } from "#routes/admin/entity-pages.ts";
 import { panelTab, writeFormTab } from "#routes/admin/entity-write-tab.ts";
 import { refundReferenceProblemMessage } from "#routes/admin/refunds/readiness-problem.ts";
@@ -258,41 +259,29 @@ const bannerFor = (
     ...data,
   });
 
-const overview: TabDef<AttendeePageEntity> = {
-  labelKey: "entity.tab.overview",
-  loadPanel: async (entity, ctx) => {
-    const data = await loadAttendeeOverview(entity);
-    const bookings = bookingsFromExisting(
-      entity.existing,
-      entity.bookedListings,
-    );
-    const panel = AttendeeOverviewRecordSheet({
-      activity: data.activity,
-      atBooking: data.atBooking,
-      attendee: entity.attendee,
-      bookings,
-      contactRecords: data.contactRecords,
+const loadOverview = panelWithBanner({
+  banner: (entity: AttendeePageEntity, ctx, { banner }) =>
+    bannerFor(entity, ctx, banner),
+  load: loadAttendeeOverview,
+  render: (entity, ctx, { details }) => {
+    const { attendee, existing, bookedListings, invoices, paymentReferences } =
+      entity;
+    return AttendeeOverviewRecordSheet({
+      ...details,
+      attendee,
+      bookings: bookingsFromExisting(existing, bookedListings),
       isOwner: isOwnerRole(ctx.session.adminLevel),
-      lineAnswers: data.lineAnswers,
-      pastOrderCount: data.pastOrderCount,
-      pastOrderValue: data.pastOrderValue,
-      paymentRefresh: paymentRefreshControl(
-        entity.attendee.id,
-        entity.paymentReferences,
-      ),
-      previousBookings: data.previousBookings,
+      paymentRefresh: paymentRefreshControl(attendee.id, paymentReferences),
       ...attendeeSummaryRows({
         allowedDomain: getEffectiveDomain(),
-        attendee: entity.attendee,
+        attendee,
         hasRealLine: hasBooking(entity),
-        invoices: entity.invoices,
+        invoices,
         phonePrefix: settingsRead.phonePrefix,
       }),
     });
-    return { banner: bannerFor(entity, ctx, data.banner), panel };
   },
-  slug: "",
-};
+});
 
 /** The tabbed attendee page. */
 export const attendeePage: EntityPage<AttendeePageEntity> = defineEntityPage({
@@ -304,7 +293,7 @@ export const attendeePage: EntityPage<AttendeePageEntity> = defineEntityPage({
     ({ attendee }: AttendeePageEntity) => attendee,
   ),
   tabs: [
-    overview,
+    overviewTab(loadOverview),
     writeFormTab<AttendeePageEntity>("edit", "entity.tab.edit", loadEditPanel),
     writeFormTab<AttendeePageEntity>(
       "logistics",
@@ -318,25 +307,18 @@ export const attendeePage: EntityPage<AttendeePageEntity> = defineEntityPage({
         AttendeeStockPanel({ bookings: await loadBookingStock(entity) }),
       () => settingsRead.features.warehouse,
     ),
-    {
-      labelKey: "entity.tab.ledger",
-      sections: [
-        {
-          kind: "custom",
-          load: ({ attendee }, ctx) =>
-            loadAttendeeLedgerPanel(
-              attendee.id,
-              ctx.baseUrl,
-              ctx.returnUrl,
-              ctx.tabHref("activity"),
-            ),
-        },
-      ],
-      slug: "ledger",
-      // The ledger exposes money movements and the customer pay link, so it is
-      // owner-only — matching the standalone /admin/ledger* routes.
-      visible: (_entity, session) => session.adminLevel === "owner",
-    },
+    panelTab<AttendeePageEntity>(
+      "ledger",
+      "entity.tab.ledger",
+      ({ attendee }, ctx) =>
+        loadAttendeeLedgerPanel(
+          attendee.id,
+          ctx.baseUrl,
+          ctx.returnUrl,
+          ctx.tabHref("activity"),
+        ),
+      (_entity, session) => isOwnerRole(session.adminLevel),
+    ),
     {
       labelKey: "entity.tab.activity",
       sections: [

@@ -5,21 +5,23 @@ import { emptyRange } from "#accounting/range.ts";
 import { rosterBookings } from "#booking/ticket-moves.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { categoryGroupLinks, getAdminCategories } from "#db/categories.ts";
+import { readPage } from "#db/fill-together.ts";
 import {
-  combinePageParts,
-  type PagePart,
-  pageRows,
-  readPage,
-} from "#db/fill-together.ts";
-import { groupOverviewParts, groupRosterParts } from "#db/groups/candidates.ts";
-import { groupListingsPart, groupPackagePriceRows } from "#db/groups.ts";
-import { groupDayPricesPart } from "#db/listing-prices.ts";
+  type GroupPricing,
+  groupOverviewParts,
+  groupPriceParts,
+  groupPricingPart,
+  groupRosterParts,
+} from "#db/groups/candidates.ts";
+import { groupListingsPart } from "#db/groups.ts";
+import type { SystemNote } from "#db/notes/types.ts";
 import {
   choiceAnswersPart,
   questionDataPart,
 } from "#db/questions/attendee-answers/reads.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { unique } from "#fp";
+import { type PageCtx, panelWithBanner } from "#routes/admin/entity-pages.ts";
 import {
   buyerSeesMember,
   groupBookable,
@@ -34,49 +36,9 @@ import {
   type PackageMemberValues,
 } from "#templates/admin/groups/form.tsx";
 import { GroupOverviewPanel } from "#templates/admin/groups/overview.tsx";
-import {
-  type Group,
-  type GroupListing,
-  isPaidListing,
-  type ListingWithCount,
-} from "#types";
+import { type Group, isOwnerRole, type ListingWithCount } from "#types";
 import { groupNoteFeature } from "./catalog-notes.ts";
 import { loadItemImagesPanel } from "./item-images.ts";
-
-const groupPriceParts = (id: number) => ({
-  dayPrices: groupDayPricesPart(id),
-  rows: pageRows(groupPackagePriceRows([id])),
-});
-
-type GroupPricing = {
-  hasPaidListing: boolean;
-  members?: GroupListing[];
-};
-
-const hasPaidDay = (prices: Map<number, Map<number, number>>) => {
-  for (const byDay of prices.values()) {
-    for (const price of byDay.values()) {
-      if (price > 0) return true;
-    }
-  }
-  return false;
-};
-
-/** A free member can have a positive package price. Keep the member rows
- * for the capacity check on the overview. */
-const groupPricingPart = (
-  group: Group,
-  listings: ListingWithCount[],
-): PagePart<GroupPricing> => {
-  const hasPaidListing = listings.some(isPaidListing);
-  if (hasPaidListing || !group.isPackage || listings.length === 0) {
-    return { reads: [], rows: () => ({ hasPaidListing }) };
-  }
-  return combinePageParts(groupPriceParts(group.id), ({ dayPrices, rows }) => {
-    const paid = rows.some((row) => (row.packagePrice ?? 0) > 0);
-    return { hasPaidListing: paid || hasPaidDay(dayPrices), members: rows };
-  });
-};
 
 /** One customer can hold tickets for several members. */
 const customerIds = (lines: readonly { id: number }[]) =>
@@ -102,10 +64,27 @@ const overviewFlags = async (
   return { hasPaidListing: pricing.hasPaidListing, shareable };
 };
 
-export const loadGroupOverview = async (
-  group: Group,
-  canViewLedger = false,
-) => {
+const groupPanel = <Details>({
+  load,
+  render,
+}: {
+  load: (
+    group: Group,
+    ctx: PageCtx,
+  ) => Promise<{ notes: SystemNote[]; details: Details }>;
+  render: (
+    data: Details & { group: Group; allowedDomain: string },
+  ) => JSX.Element;
+}) =>
+  panelWithBanner({
+    banner: (group, ctx, { notes }) =>
+      groupNoteFeature.page.banner(group, ctx, notes),
+    load,
+    render: (group, _ctx, { details }) =>
+      render({ ...details, allowedDomain: getEffectiveDomain(), group }),
+  });
+
+const groupOverviewData = async (group: Group, ctx: PageCtx) => {
   const key = await requireRequestPrivateKey();
   const includeChoices = !isReadOnly();
   const { attendees, listings, candidates, holidays, notes, questions } =
@@ -122,23 +101,30 @@ export const loadGroupOverview = async (
     money: listingMoneyTotalsPart(emptyRange, listingIds),
     pricing: groupPricingPart(group, listings),
   });
-  const panel = GroupOverviewPanel({
-    ...(await overviewFlags(group, listings, pricing)),
-    allowedDomain: getEffectiveDomain(),
-    attendees,
-    group,
-    ...(canViewLedger ? { ledgerHref: `/admin/ledger?group=${group.id}` } : {}),
-    listings: includeChoices ? sortListings(listings, holidays) : listings,
-    money,
-    questionData: { attendeeAnswerMap, questions },
-    ungroupedListings: includeChoices
-      ? sortListings(candidates, holidays)
-      : candidates,
-  });
-  return { notes, panel };
+  return {
+    details: {
+      ...(await overviewFlags(group, listings, pricing)),
+      ...(isOwnerRole(ctx.session.adminLevel)
+        ? { ledgerHref: `/admin/ledger?group=${group.id}` }
+        : {}),
+      attendees,
+      listings: includeChoices ? sortListings(listings, holidays) : listings,
+      money,
+      questionData: { attendeeAnswerMap, questions },
+      ungroupedListings: includeChoices
+        ? sortListings(candidates, holidays)
+        : candidates,
+    },
+    notes,
+  };
 };
 
-export const loadGroupRoster = async (group: Group) => {
+export const loadGroupOverview = groupPanel({
+  load: groupOverviewData,
+  render: GroupOverviewPanel,
+});
+
+const groupRosterData = async (group: Group) => {
   const key = await requireRequestPrivateKey();
   const { listings, notes, questions, raw } = await readPage({
     ...groupRosterParts(group.id),
@@ -153,18 +139,23 @@ export const loadGroupRoster = async (group: Group) => {
       key,
     ),
   });
-  const panel = GroupAttendeesPanel({
-    allowedDomain: getEffectiveDomain(),
-    attendees: await decryptAttendees(raw, key, pricing.hasPaidListing),
-    group,
-    listings,
-    // The display hides refunds on free listings. Check-in still excludes them.
-    pairBookings: rosterBookings(raw),
-    phonePrefix: settingsRead.phonePrefix,
-    ...(questionData !== undefined ? { questionData } : {}),
-  });
-  return { notes, panel };
+  return {
+    details: {
+      attendees: await decryptAttendees(raw, key, pricing.hasPaidListing),
+      listings,
+      // The display hides refunds on free listings. Check-in still excludes them.
+      pairBookings: rosterBookings(raw),
+      phonePrefix: settingsRead.phonePrefix,
+      ...(questionData !== undefined ? { questionData } : {}),
+    },
+    notes,
+  };
 };
+
+export const loadGroupRoster = groupPanel({
+  load: groupRosterData,
+  render: GroupAttendeesPanel,
+});
 
 /** A null price leaves the box blank. Zero means free in this package. */
 export const loadGroupEditPanel = async (

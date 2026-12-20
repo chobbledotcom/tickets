@@ -108,11 +108,7 @@ export type AttendeeParentChildRow = {
   parent_id: number;
 };
 
-/** Typed statement reading every child listing of this attendee's booked
- * listings in one indexed query, with decoded child names. */
-export const attendeeParentChildrenStatement = (
-  attendeeId: number,
-): RowsStatement<AttendeeParentChildRow> =>
+const attendeeParentChildren = (attendeeId: number) =>
   typedSql<RowsStatement<AttendeeParentChildRow>>(
     CHILD_LISTING_NAME.decoded(
       sql`SELECT edge.parent_listing_id AS parent_id,
@@ -128,6 +124,10 @@ export const attendeeParentChildrenStatement = (
           ORDER BY edge.parent_listing_id, edge.child_listing_id`,
     ),
   );
+
+/** The warnings need the children of every parent that this customer booked. */
+export const attendeeParentChildrenPart = (attendeeId: number) =>
+  pageRows(attendeeParentChildren(attendeeId));
 
 /** The core attendee record plus its booking lines, booked listing metadata,
  * payment references, and invoices — loaded in one round trip. */

@@ -133,7 +133,34 @@ export type Section<E> =
       load: SlotLoader<E>;
     };
 
-export type TabPanel = { banner: JSX.Element | null; panel: JSX.Element };
+/** A tab that reads its banner and body together. */
+export type PanelLoader<E> = (
+  entity: E,
+  ctx: PageCtx,
+) => Promise<{ banner: JSX.Element | null; panel: JSX.Element }>;
+
+/** Share one authorised read between the two views. */
+export const panelWithBanner =
+  <E, Data>({
+    load,
+    banner,
+    render,
+  }: {
+    load: (entity: E, ctx: PageCtx) => Promise<Data>;
+    banner: (
+      entity: E,
+      ctx: PageCtx,
+      data: Data,
+    ) => JSX.Element | null | Promise<JSX.Element | null>;
+    render: (entity: E, ctx: PageCtx, data: Data) => JSX.Element;
+  }): PanelLoader<E> =>
+  async (entity, ctx) => {
+    const data = await load(entity, ctx);
+    return {
+      banner: await banner(entity, ctx, data),
+      panel: render(entity, ctx, data),
+    };
+  };
 
 export interface SectionTab<E> extends AdminGatedItem<E> {
   sections: readonly Section<E>[];
@@ -145,15 +172,17 @@ export type TabDef<E> =
   | SectionTab<E>
   | (AdminGatedItem<E> & {
       slug: string;
-      loadPanel: (entity: E, ctx: PageCtx) => Promise<TabPanel>;
+      loadPanel: PanelLoader<E>;
     });
 
-/** The Overview tab: the strip label and slug every entity page shares, over
- *  the page's own sections. */
-export const overviewTab = <E>(sections: readonly Section<E>[]): TabDef<E> => ({
+export const overviewTab = <E>(
+  content: readonly Section<E>[] | PanelLoader<E>,
+): TabDef<E> => ({
   labelKey: "entity.tab.overview",
-  sections,
   slug: "",
+  ...(typeof content === "function"
+    ? { loadPanel: content }
+    : { sections: content }),
 });
 
 /** One summary section: the entity's own rows in the table view. */

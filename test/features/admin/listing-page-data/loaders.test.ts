@@ -9,23 +9,25 @@ import { describe, it } from "@std/testing/bdd";
 import { createSystemNote } from "#db/notes/queries.ts";
 import { attendeeNotes } from "#db/notes/target.ts";
 import { sql } from "#db/sql.ts";
-import type { PageCtx } from "#routes/admin/entity-pages.ts";
 import {
   listingActivityPreviewPart,
   listingHasEmailableAttendees,
   loadListingActivity,
   loadListingForPage,
-  loadListingOverviewPanel,
-  loadListingRosterPanel,
 } from "#routes/admin/listing-page-data.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
-import { withTestSession } from "#test-utils/session.ts";
+import {
+  adminGet,
+  createTestManagerSession,
+  withTestSession,
+} from "#test-utils/session.ts";
 
 const SESSION: AuthSession = {
   adminLevel: "owner",
@@ -34,30 +36,11 @@ const SESSION: AuthSession = {
   wrappedDataKey: null,
 };
 
-const ctxWith = (query = ""): PageCtx => ({
-  activeTabSlug: "edit",
-  baseUrl: "https://example.test",
-  query: new URLSearchParams(query),
-  returnUrl: "/admin/listings/1",
-  session: SESSION,
-  tabHref: (slug: string) => `/admin/listings/1/${slug}`,
-});
+const overviewHtml = async (id: number) =>
+  (await adminGet(`/admin/listing/${id}`)).text();
 
-/** The overview panel's markup for a listing, as the tab would render it. */
-const overviewHtml = async (
-  listingId: number,
-  canViewLedger?: boolean,
-): Promise<string> =>
-  await withTestSession(async () =>
-    String(
-      canViewLedger === undefined
-        ? await loadListingOverviewPanel(await loaded(listingId))
-        : await loadListingOverviewPanel(
-            await loaded(listingId),
-            canViewLedger,
-          ),
-    ),
-  );
+const rosterHtml = async (id: number, query = "") =>
+  (await adminGet(`/admin/listing/${id}/attendees${query}`)).text();
 
 const loaded = async (id: number) => {
   const listing = await loadListingForPage(id, SESSION);
@@ -124,14 +107,7 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
         "Ada Lovelace",
         "ada@example.com",
       );
-      return await withTestSession(async () =>
-        String(
-          await loadListingRosterPanel(
-            await loaded(listing.id),
-            ctxWith(query),
-          ),
-        ),
-      );
+      return rosterHtml(listing.id, query);
     };
 
     it("lists an attendee who booked", async () => {
@@ -139,7 +115,7 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
     });
 
     it("ignores a chosen day on a listing not booked by the day", async () => {
-      assertStringIncludes(await rosterFor("date=2026-08-03"), "Ada Lovelace");
+      assertStringIncludes(await rosterFor("?date=2026-08-03"), "Ada Lovelace");
     });
 
     it("resolves a summary note's img#N reference", async () => {
@@ -158,11 +134,7 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
         ),
       );
 
-      const html = await withTestSession(async () =>
-        String(
-          await loadListingRosterPanel(await loaded(listing.id), ctxWith()),
-        ),
-      );
+      const html = await rosterHtml(listing.id);
       assertStringIncludes(
         html,
         `<img src="/image/${image.filename}" alt="RosterPoster">`,
@@ -180,19 +152,18 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
 
     it("links this listing's own ledger for someone who may see the money", async () => {
       const listing = await createTestListing({});
-      const html = await overviewHtml(listing.id, true);
+      const html = await overviewHtml(listing.id);
       assertStringIncludes(html, `/admin/ledger?listing=${listing.id}`);
     });
 
-    it("keeps the ledger away from someone who may not", async () => {
-      const listing = await createTestListing({});
-      const html = await overviewHtml(listing.id, false);
-      assert(!html.includes("/admin/ledger"));
-    });
-
-    it("keeps it away by default, so a caller must ask for it", async () => {
-      const listing = await createTestListing({});
-      const html = await overviewHtml(listing.id);
+    it("keeps the ledger away from a manager", async () => {
+      const listing = await createTestListing({ name: "Winter Show" });
+      const cookie = await createTestManagerSession();
+      const response = await awaitTestRequest(`/admin/listing/${listing.id}`, {
+        cookie,
+      });
+      const html = await response.text();
+      assertStringIncludes(html, listing.name);
       assert(!html.includes("/admin/ledger"));
     });
   });
@@ -254,11 +225,7 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
       const { listingChildren } = await import("#db/listing-parents.ts");
       await listingChildren.setIds(parent.id, [child.id]);
 
-      const html = await withTestSession(async () =>
-        String(
-          await loadListingRosterPanel(await loaded(parent.id), ctxWith()),
-        ),
-      );
+      const html = await rosterHtml(parent.id);
       assertStringIncludes(html, "Distinctive Child");
     });
   });
@@ -282,11 +249,7 @@ describeWithEnv("loading a listing's admin page", { db: true }, () => {
       });
       if (!booked.success) throw new Error("could not book the day");
 
-      const html = await withTestSession(async () =>
-        String(
-          await loadListingRosterPanel(await loaded(listing.id), ctxWith()),
-        ),
-      );
+      const html = await rosterHtml(listing.id);
       // The date picker only appears when the booked days were collected, so
       // its presence is the assertion — the attendee row below prints the same
       // date either way.
