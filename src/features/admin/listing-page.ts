@@ -11,7 +11,6 @@ import {
   defineEntityPage,
   type EntityPage,
   prepareOwnerFields,
-  type SlotLoader,
   type TabDef,
 } from "#routes/admin/entity-pages.ts";
 import { writeFormTab } from "#routes/admin/entity-write-tab.ts";
@@ -19,21 +18,22 @@ import type { AuthSession } from "#routes/auth.ts";
 import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
-import { ListingBanner } from "#templates/admin/listings/overview.tsx";
 import {
   CONTENT_ADMIN_LEVELS,
   isContentRole,
   isOwnerRole,
   isPaidListing,
 } from "#types";
-import { catalogTabs, listingNoteFeature, staffOnly } from "./catalog-notes.ts";
+import { listingNoteFeature } from "./catalog-notes.ts";
+import { catalogTabs, staffOnly } from "./catalog-tabs.ts";
 import {
   type LoadedListing,
   listingHasEmailableAttendees,
   loadListingActivity,
+  loadListingBanner,
   loadListingForPage,
-  loadListingOverviewPanel,
-  loadListingRosterPanel,
+  loadListingOverview,
+  loadListingRoster,
 } from "./listing-page-data.ts";
 import {
   loadListingAttributesPanel,
@@ -123,35 +123,20 @@ const ownerFeatureWriteTab = (
       isOwnerRole(session.adminLevel) && settingsRead.features[feature],
   );
 
-/** The listing's banner wiring comes from its note feature. The loader below
- * composes the deactivated alert above the shared notes section, so it cannot
- * use the feature's whole-banner helper. */
-const loadBanner: SlotLoader<LoadedListing> = async ({ listing, notes }, ctx) =>
-  ListingBanner({
-    active: listing.active,
-    deleteHref: listingNoteFeature.page.noteDeleteUrl,
-    isOwner: isOwnerRole(ctx.session.adminLevel),
-    notes,
-  });
-
 /** The tabbed listing page. */
 export const listingPage: EntityPage<LoadedListing> = defineEntityPage({
   audience: CONTENT_ADMIN_LEVELS,
-  banner: loadBanner,
+  banner: loadListingBanner,
   destination: "listing",
   load: loadListingForPage,
   proseExtra: listingNoteFeature.page.noteLinkFor(
     ({ listing }: LoadedListing) => listing,
   ),
   tabs: [
-    ...catalogTabs(
-      loadListingOverviewPanel,
-      loadListingRosterPanel,
-      async (entity, ctx, panel) => ({
-        banner: await loadBanner(entity, ctx),
-        panel,
-      }),
-    ),
+    ...catalogTabs({
+      attendees: loadListingRoster,
+      overview: loadListingOverview,
+    }),
     {
       // The scanner is served by its own route (GET /admin/listing/:id/scanner,
       // scanner.ts) rather than this tab framework's section loaders. The

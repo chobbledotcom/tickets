@@ -16,21 +16,18 @@ import { emptyRange } from "#accounting/range.ts";
 import { rosterBookings } from "#booking/ticket-moves.ts";
 import {
   type ActivityLogEntry,
-  decryptLogRows,
   getListingActivityLog,
-  listingActivityLogStatement,
+  listingActivityPart,
 } from "#db/activity-log.ts";
-import { rosterBookedLines } from "#db/attendees/booked-lines.ts";
 import { listingGroupPart } from "#db/attendees/capacity/groups.ts";
 import {
   decryptAttendees,
   hasListingRecipientEmail,
 } from "#db/attendees/pii.ts";
 import { categoryListingLinks, getAdminCategories } from "#db/categories.ts";
-import { pageRows, projectPageRows, readPage } from "#db/fill-together.ts";
+import { readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { groups } from "#db/groups.ts";
-import { addNoteImageUrls } from "#db/image-urls.ts";
 import { listingOverviewStatsPart } from "#db/listing-overview-stats.ts";
 import {
   hydrateListingLinks,
@@ -42,7 +39,7 @@ import {
   type ListingAggregateRecalculation,
   listingAggregatePart,
 } from "#db/listings/aggregates.ts";
-import { listingAttendeesStatement } from "#db/listings/attendees.ts";
+import { rosterCustomerParts } from "#db/listings/attendees.ts";
 import { storedListingPart } from "#db/listings/records.ts";
 import { listingNotesPart } from "#db/notes/queries.ts";
 import type { SystemNote } from "#db/notes/types.ts";
@@ -51,7 +48,11 @@ import { listingChoiceAnswersPart } from "#db/questions/attendee-answers/reads.t
 import { listingQuestionsPart } from "#db/questions/queries.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { loadAttendeeListDetails } from "#routes/admin/attendee-warnings.ts";
-import type { PageCtx } from "#routes/admin/entity-pages.ts";
+import {
+  type PageCtx,
+  panelWithBanner,
+  type SlotLoader,
+} from "#routes/admin/entity-pages.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import {
   type ListingPublicPageState,
@@ -66,6 +67,7 @@ import {
   requireRequestPrivateKey,
 } from "#shared/session-private-key.ts";
 import {
+  ListingBanner,
   ListingOverviewPanel,
   overviewStatsFromDbStats,
 } from "#templates/admin/listings/overview.tsx";
@@ -184,6 +186,17 @@ export const listingHasEmailableAttendees = async (
   return hasListingRecipientEmail(listingId, pk);
 };
 
+export const loadListingBanner: SlotLoader<LoadedListing> = async (
+  { listing, notes },
+  ctx,
+) =>
+  ListingBanner({
+    active: listing.active,
+    deleteHref: listingNoteFeature.page.noteDeleteUrl,
+    isOwner: isOwnerRole(ctx.session.adminLevel),
+    notes,
+  });
+
 /** Overview needs counts for the whole listing but names only for notes. */
 const overviewDetails = (loaded: LoadedListing) => {
   const { listing } = loaded;
@@ -199,67 +212,61 @@ const overviewDetails = (loaded: LoadedListing) => {
   });
 };
 
-export const loadListingOverviewPanel = async (
-  loaded: LoadedListing,
-  canViewLedger = false,
-): Promise<JSX.Element> => {
-  const { listing, publicPage } = loaded;
+const listingOverviewData = async (loaded: LoadedListing) => {
+  const { listing } = loaded;
   const [details] = await Promise.all([
     overviewDetails(loaded),
     deleteAllStaleReservations(),
   ]);
-  const {
-    activity,
-    attendeeAnswerMap,
-    groupContext,
-    moneyTotals,
-    notes,
-    questions,
-    stats,
-    totals,
-  } = details;
-  const { noteNames, systemNotes } = notes;
-  await addNoteImageUrls(systemNotes);
-  return ListingOverviewPanel({
-    activity,
+  const { attendeeAnswerMap, notes, questions, stats, totals, ...rest } =
+    details;
+  return {
+    ...rest,
+    ...notes,
     aggregateRecalculation: compareListingAggregates(listing, totals),
-    allowedDomain: getEffectiveDomain(),
-    groupContext,
-    publicPage,
-    ...(canViewLedger ? { ledgerHref: listingLedgerHref(listing.id) } : {}),
-    isOwner: canViewLedger,
-    listing,
-    moneyTotals,
-    noteNames,
     questionData: { attendeeAnswerMap, questions },
     stats: overviewStatsFromDbStats(
       stats,
       listing.attendeeCount,
-      moneyTotals.grossSales,
+      details.moneyTotals.grossSales,
       isPaidListing(listing),
     ),
-    systemNotes,
-  });
+  };
 };
+
+export const loadListingOverview = panelWithBanner({
+  banner: loadListingBanner,
+  load: listingOverviewData,
+  render: ({ listing, publicPage }, ctx, details) => {
+    const isOwner = isOwnerRole(ctx.session.adminLevel);
+    return ListingOverviewPanel({
+      ...details,
+      allowedDomain: getEffectiveDomain(),
+      isOwner,
+      listing,
+      publicPage,
+      ...(isOwner ? { ledgerHref: listingLedgerHref(listing.id) } : {}),
+    });
+  },
+});
 
 /** Build the Attendees (roster) tab: the filtered attendee table plus the
  *  failed-payments split-out and the quick add-attendee form. */
-export const loadListingRosterPanel = async (
+const listingRosterData = async (
   { listing }: LoadedListing,
-  ctx: PageCtx,
-): Promise<JSX.Element> => {
+  { query }: PageCtx,
+) => {
   const privateKey = await requireRequestPrivateKey();
   const ids = [listing.id];
   const controls = rosterListSetup(listing, []);
-  const state = readAttendeeListState(controls, ctx.query);
+  const state = readAttendeeListState(controls, query);
   const { groupContext, orders, questions, raw } =
     await listingChildren.withLinks(ids, (children) =>
       readPage(
         {
           groupContext: listingGroupPart(listing.id, state.date),
-          orders: pageRows(rosterBookedLines(listing.id)),
+          ...rosterCustomerParts(listing.id),
           questions: listingQuestionsPart(listing.id),
-          raw: pageRows(listingAttendeesStatement(listing.id)),
         },
         children,
       ),
@@ -277,27 +284,30 @@ export const loadListingRosterPanel = async (
       questions,
     }),
   ]);
-  const { paymentReferenceAttendeeIds, questionData, systemNotes, warnings } =
-    details;
-  await addNoteImageUrls(systemNotes);
-  return ListingRosterPanel({
-    allowedDomain: getEffectiveDomain(),
+  return {
+    ...details,
     attendees: filteredByDate,
     childNames: (childrenLinks.listingsByKey.get(listing.id) ?? []).map(
       (child) => child.name,
     ),
     groupContext,
-    isOwner: isOwnerRole(ctx.session.adminLevel),
     list: { setup, state },
-    listing,
     pairBookings: rosterBookings(attendees),
-    paymentReferenceAttendeeIds,
-    phonePrefix: settingsRead.phonePrefix,
-    questionData,
-    systemNotes,
-    warnings,
-  });
+  };
 };
+
+export const loadListingRoster = panelWithBanner({
+  banner: loadListingBanner,
+  load: listingRosterData,
+  render: ({ listing }, ctx, details) =>
+    ListingRosterPanel({
+      ...details,
+      allowedDomain: getEffectiveDomain(),
+      isOwner: isOwnerRole(ctx.session.adminLevel),
+      listing,
+      phonePrefix: settingsRead.phonePrefix,
+    }),
+});
 
 /** How many recent entries the Overview tab's activity preview shows before
  *  "View all activity" links into the full Activity tab. */
@@ -305,10 +315,7 @@ const ACTIVITY_PREVIEW_LIMIT = 5;
 
 /** The Overview tab's short activity preview. */
 export const listingActivityPreviewPart = ({ listing }: LoadedListing) =>
-  projectPageRows(
-    listingActivityLogStatement(listing.id, ACTIVITY_PREVIEW_LIMIT),
-    decryptLogRows,
-  );
+  listingActivityPart(listing.id, ACTIVITY_PREVIEW_LIMIT);
 
 /** The full activity log for the Activity tab. */
 export const loadListingActivity = ({

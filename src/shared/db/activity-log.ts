@@ -20,6 +20,7 @@ import {
 import type { EnvKeyEncrypted, OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { attendeeByToken } from "#db/attendees/create-batch.ts";
 import { requireOne, resultRows, type TxScope } from "#db/client.ts";
+import { projectPageRows } from "#db/fill-together.ts";
 import { readRows } from "#db/read.ts";
 import { batchOnScope } from "#db/scope-batch.ts";
 import { desc, valued } from "#db/select/expression.ts";
@@ -27,12 +28,7 @@ import { from } from "#db/select/query.ts";
 import type { Matching, Node } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
-import {
-  type RowsStatement,
-  type SqlStatement,
-  sql,
-  typedSql,
-} from "#db/sql.ts";
+import { type RowsStatement, type SqlStatement, sql } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
 import { isNullish } from "#fp";
 import { nowIso } from "#shared/now.ts";
@@ -42,7 +38,7 @@ import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 /** A stored log message: owner-key ciphertext for rows written since the
  * keypair existed, env-key ciphertext for legacy rows not yet re-encrypted.
  * The format prefix routes decryption at runtime. */
-export type StoredLogMessage = OwnerKeyEncrypted | EnvKeyEncrypted;
+type StoredLogMessage = OwnerKeyEncrypted | EnvKeyEncrypted;
 
 /** Activity log entry as callers see it: the message decrypted to plaintext. */
 export interface ActivityLogEntry {
@@ -56,7 +52,7 @@ export interface ActivityLogEntry {
  * Its crypto cannot be a codec: the write key is resolved at runtime and the
  * read key is the per-request private key. {@link decryptLogRows} turns these
  * rows into plaintext {@link ActivityLogEntry}s. */
-export type StoredActivityLogEntry = DecodedRowOf<"activity_log">;
+type StoredActivityLogEntry = DecodedRowOf<"activity_log">;
 
 /**
  * The newest entries that `where` keeps. Newest first, by id rather than by
@@ -225,7 +221,7 @@ export const bookingActivityStatements = (
  * uses the owner-key format. Purely legacy env-key rows (or an empty result)
  * decrypt without a key, so such pages render when no key is in scope.
  */
-export const decryptLogRows = async (
+const decryptLogRows = async (
   rows: StoredActivityLogEntry[],
 ): Promise<ActivityLogEntry[]> => {
   const needsKey = rows.some((row) => row.message.startsWith(HYBRID_PREFIX));
@@ -240,35 +236,22 @@ export const decryptLogRows = async (
   );
 };
 
-/** The Overview reads the newest entries with its other listing data. */
-export const listingActivityLogStatement = (listingId: number, limit: number) =>
-  newestEntries({ listingId }, limit);
-
 const readLog = async (statement: RowsStatement<StoredActivityLogEntry>) =>
   decryptLogRows(await readRows(statement));
 
-const activityFor =
-  (
-    statement: (
-      id: number,
-      limit: number,
-    ) => RowsStatement<StoredActivityLogEntry>,
-  ) =>
-  (id: number, limit = 100) =>
-    readLog(statement(id, limit));
+const activityFor = (
+  where: (id: number) => Matching<Node<"activity_log">>,
+) => ({
+  part: (id: number, limit: number) =>
+    projectPageRows(newestEntries(where(id), limit), decryptLogRows),
+  read: (id: number, limit = 100) => readLog(newestEntries(where(id), limit)),
+});
 
-export const getListingActivityLog = activityFor(listingActivityLogStatement);
+export const { part: listingActivityPart, read: getListingActivityLog } =
+  activityFor((listingId) => ({ listingId }));
+
+export const { part: attendeeActivityPart, read: getAttendeeActivityLog } =
+  activityFor((attendeeId) => ({ attendeeId }));
 
 export const getAllActivityLog = (limit = 100) =>
   readLog(newestEntries({}, limit));
-
-/** Typed statement for one attendee's newest activity log rows. */
-export const attendeeActivityLogStatement = (
-  attendeeId: number,
-  limit: number,
-): RowsStatement<StoredActivityLogEntry> =>
-  typedSql<RowsStatement<StoredActivityLogEntry>>(
-    newestEntries({ attendeeId }, limit),
-  );
-
-export const getAttendeeActivityLog = activityFor(attendeeActivityLogStatement);

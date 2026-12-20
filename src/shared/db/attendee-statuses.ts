@@ -16,6 +16,7 @@ import {
   type TxScope,
   withTransaction,
 } from "#db/client.ts";
+import { cachedPart, fillRows } from "#db/fill-together.ts";
 import { defineOrderedCollection } from "#db/ordered-collection.ts";
 
 import { type NewRecord, records, rowValuesOf } from "#db/record-table.ts";
@@ -23,13 +24,8 @@ import { among, equal, notEqual } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { CountRow } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import {
-  type RowsStatement,
-  type SqlStatement,
-  sql,
-  typedSql,
-} from "#db/sql.ts";
-import { requestCachedTable } from "#db/table-cache.ts";
+import { type RowsStatement, type SqlStatement, sql } from "#db/sql.ts";
+import { requestCachedRows } from "#db/table-cache.ts";
 import { deleteFrom, update } from "#db/write.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
@@ -132,18 +128,18 @@ export const statusDeleteProspects = async (
   return { blocker: statusDeleteBlocker(status, others.length > 0), others };
 };
 
-/** Typed statement reading every status in list order, for batched reads. */
-export const attendeeStatusesStatement = (): RowsStatement<AttendeeStatus> =>
-  typedSql<RowsStatement<AttendeeStatus>>(
-    from(tables.attendee_statuses).sortedBy("sortOrder", "id").everyColumn(),
-  );
-
-/** Every status in its list order, cached for the request. Only `name` is
- * encrypted, and its codec decrypts it. */
-export const attendeeStatuses = requestCachedTable(
+/** Every status in list order. The column codec decrypts each name. */
+const statusRows = from(tables.attendee_statuses)
+  .sortedBy("sortOrder", "id")
+  .everyColumn();
+export const attendeeStatuses = requestCachedRows(
   tables.attendee_statuses,
-  "sortOrder",
-  "id",
+  () => statusRows,
+);
+
+export const attendeeStatusesPart = cachedPart(
+  [fillRows(statusRows, attendeeStatuses.prime, attendeeStatuses.needsPrimary)],
+  attendeeStatuses.getAll,
 );
 
 export const attendeeStatusOrder = defineOrderedCollection({

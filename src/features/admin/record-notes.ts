@@ -7,15 +7,14 @@
  * config.
  */
 
-import { type PagePart, projectPageRows, readPage } from "#db/fill-together.ts";
-import { addNoteImageUrls, addPageImageUrls } from "#db/image-urls.ts";
+import { type PagePart, readPart } from "#db/fill-together.ts";
+import { addPageImageUrls } from "#db/image-urls.ts";
 import {
   createOwnerNote,
   deleteNotes,
   getNote,
-  noteRowsStatement,
+  recordNotesPart,
 } from "#db/notes/queries.ts";
-import { openNotes } from "#db/notes/sealing.ts";
 import { type NoteEntity, noteTargets } from "#db/notes/target.ts";
 import type { SystemNote } from "#db/notes/types.ts";
 import { t } from "#i18n";
@@ -294,27 +293,11 @@ export const recordNoteFeature = <Record extends { id: number }>(
       config.recordPagePath(note.entityId),
     );
 
-  /** One record's notes, decrypted, with image references resolved. A session
-   * that cannot derive the owner key reads none: a content-only editor, or a
-   * session whose wrapped key is unavailable. The banner is decoration, and
-   * must never break the page under it. */
   const notesPartFor = (entity: Record, key: CryptoKey | null) =>
-    projectPageRows(
-      key ? noteRowsStatement(entityKind, [entity.id]) : null,
-      async (rows) => {
-        if (!key) return [];
-        const loaded = await openNotes(rows, key);
-        await addNoteImageUrls(loaded);
-        return loaded;
-      },
-    );
+    recordNotesPart(entityKind, entity.id, key);
 
-  const notesFor = async (entity: Record, session: AuthSession) => {
-    const { notes } = await readPage({
-      notes: notesPartFor(entity, await getSessionPrivateKey(session)),
-    });
-    return notes;
-  };
+  const notesFor = async (entity: Record, session: AuthSession) =>
+    readPart(notesPartFor(entity, await getSessionPrivateKey(session)));
 
   /** Whether the session can read owner-key-encrypted notes at all: the staff
    * floor. A content-only editor cannot decrypt them. */
