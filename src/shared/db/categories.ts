@@ -298,6 +298,16 @@ const defineCategoryLinkTable = (
     categoryIdsByItems,
     categoryIdsForItem: async (id: number) =>
       requiredMapValue(await categoryIdsByItems([id]), id),
+    copyItemCategoriesStatement: (sourceItemId: number, newItemId: number) =>
+      sql`INSERT INTO ${tableSql} (${categorySql}, ${itemSql}, ${orderSql})
+          SELECT src.${categorySql}, ${newItemId},
+            COALESCE((
+              SELECT MAX(existing.${orderSql})
+              FROM ${tableSql} AS existing
+              WHERE existing.${categorySql} = src.${categorySql}
+            ), -1) + 1
+          FROM ${tableSql} AS src
+          WHERE src.${itemSql} = ${sourceItemId}`,
     countsPart: () =>
       projectPageRows(counts, (rows) => numericPairs(rows, "item_count")),
     itemsQuery: (ids: readonly number[]) => selectByIds("categoryId", ids),
