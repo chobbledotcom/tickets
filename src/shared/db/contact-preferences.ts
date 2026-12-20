@@ -26,7 +26,7 @@ import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { deleteFrom, insertInto, update } from "#db/write.ts";
-import { chunk, identity, mapBy, mapFields } from "#fp";
+import { chunk, mapFields } from "#fp";
 import { CRYPTO_CONCURRENCY, mapConcurrent } from "#shared/concurrency.ts";
 import { nowIso, nowMs } from "#shared/now.ts";
 import { normalizePhone } from "#shared/phone.ts";
@@ -259,7 +259,8 @@ const preferenceRows = (hashes: readonly string[]) =>
 export const contactPreferencesPart = (hashes: readonly string[]) =>
   projectPageRows(
     hashes.length ? preferenceRows(hashes) : null,
-    mapBy("contactHash", identity<ContactPreferenceRow>),
+    (rows: ContactPreferenceRow[]) =>
+      new Map(rows.map((row) => [row.contactHash, row])),
   );
 
 /** Decode an already-loaded contact row into its counts and decrypted note. */
