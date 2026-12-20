@@ -1,9 +1,11 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { PREVIEW_STOCK_ITEMS } from "#scripts/preview/stock-fixtures.ts";
+import { addDailyRig } from "#test/blackbox/bookings/edit-lines.ts";
 import {
   addBulkItem,
   addItem,
+  bookTwoDates,
   itemBody,
   LIST,
   stockRoom,
@@ -85,6 +87,40 @@ describeWithBrowser("the warehouse record sheet", { db: true }, (contract) => {
       expect(await recipient("Ben").isVisible()).toBe(true);
       const quantity = page.getByLabel("Quantity", { exact: true });
       expect(await quantity.getAttribute("max")).toBe("4");
+    });
+  });
+
+  it("shows both quantities on a narrow phone and cancels the change by keyboard", async () => {
+    const room = await stockRoom();
+    const listing = await addDailyRig(room.api, "Summer stage");
+    await bookTwoDates(room.api, listing.id);
+    const item = await addBulkItem(room);
+    const path = `${LIST}/${item.id}`;
+    await contract.withPage(async (page) => {
+      await page.setViewportSize({ height: 740, width: 320 });
+      await page.goto(path);
+      await page
+        .locator('select[name="listingId"]')
+        .selectOption(String(listing.id));
+      await page.getByRole("button", { name: "Link listing" }).press("Enter");
+      const changes = page.locator("[data-booking-id]");
+      await changes.first().waitFor();
+      expect(
+        await changes.locator("td.col-quantity").allTextContents(),
+      ).toEqual(["0", "2", "0", "3"]);
+      expect(
+        await changes
+          .locator(".table-scroll")
+          .evaluateAll((tables) =>
+            tables.map((table) => table.scrollWidth - table.clientWidth),
+          ),
+      ).toEqual([0, 0]);
+      await page.getByRole("button", { name: "Confirm change" }).press("Tab");
+      await page.keyboard.press("Enter");
+      await page.waitForURL(`**${path}`);
+      expect(await page.getByText("No listings linked yet.").isVisible()).toBe(
+        true,
+      );
     });
   });
 

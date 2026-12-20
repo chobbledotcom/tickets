@@ -27,6 +27,7 @@ import {
   stockMemberColumns,
 } from "#templates/admin/stock/link-section.tsx";
 import { StockSummaryBanner } from "#templates/admin/stock/metrics.tsx";
+import { Panel } from "#templates/components/dashboard.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 
 export const poolSupplyLabels = [
@@ -45,6 +46,7 @@ const LISTING_LINK_LABELS: LinkSectionLabels = {
   choosePrompt: "stock.listings.choose_listing",
   emptyKey: "stock.listings.none",
   heading: "stock.listings.heading",
+  quantityKey: "stock.listings.per_ticket",
 };
 
 const LISTING_STOCK_LABELS: LinkSectionLabels = {
@@ -54,6 +56,7 @@ const LISTING_STOCK_LABELS: LinkSectionLabels = {
   choosePrompt: "stock.listing_stock.choose_item",
   emptyKey: "stock.listing_stock.none",
   heading: "stock.listing_stock.heading",
+  quantityKey: "stock.listings.per_ticket",
 };
 
 const POOL_LABELS: LinkSectionLabels = {
@@ -63,6 +66,7 @@ const POOL_LABELS: LinkSectionLabels = {
   choosePrompt: "stock.listing_stock.choose_pool",
   emptyKey: "stock.listing_stock.pools_none",
   heading: "stock.listing_stock.pools_heading",
+  quantityKey: "stock.listings.per_ticket",
 };
 /* jscpd:ignore-end */
 
@@ -91,13 +95,13 @@ const linkedListingsTable = stockLinkTable<LinkedListing>(
       (row) => row.listingId,
       (row) => row.listingName,
     ),
-    quantityRequiredColumn((row) => row.quantityRequired),
+    quantityRequiredColumn(LISTING_LINK_LABELS.quantityKey),
   ],
   detachListingColumn(),
 );
 
 const listingStockTable = defineTable<ListingStockMember>([
-  ...stockMemberColumns<ListingStockMember>(),
+  ...stockMemberColumns<ListingStockMember>(LISTING_STOCK_LABELS.quantityKey),
   detachListingColumn("listing"),
 ]);
 
@@ -108,7 +112,7 @@ const listingPoolTable = defineTable<ListingPoolMember>([
     (row: ListingPoolMember) => row.poolId,
     (row) => row.poolName,
   ),
-  quantityRequiredColumn((row: ListingPoolMember) => row.quantityRequired),
+  quantityRequiredColumn(POOL_LABELS.quantityKey),
   ...poolSupplyLabels.map(([label, count]) =>
     translatedTableColumn(label, count),
   ),
@@ -149,22 +153,7 @@ export const ListingStockPanel = ({
   listingId: number;
   summary: StockCollectionSummary;
 }): JSX.Element => (
-  <>
-    {linkedItems.length > 0 ? (
-      <>
-        <StockSummaryBanner summary={summary} />
-        <p>
-          <a
-            href={stockFilterHref(adminPath("stockItems", {}), {
-              ...EMPTY_STOCK_FILTERS,
-              listingId,
-            })}
-          >
-            {t("stock.listing_stock.view_in_stock")}
-          </a>
-        </p>
-      </>
-    ) : null}
+  <div class="record-sheet-document stock-work">
     <LinkSection
       attachAction={adminPath("listingStock", { id: listingId })}
       choices={attachableItems}
@@ -180,5 +169,19 @@ export const ListingStockPanel = ({
       rows={linkedPools}
       table={listingPoolTable}
     />
-  </>
+    {linkedItems.length > 0 && (
+      <Panel
+        action={{
+          href: stockFilterHref(adminPath("stockItems", {}), {
+            ...EMPTY_STOCK_FILTERS,
+            listingId,
+          }),
+          label: t("stock.listing_stock.view_in_stock"),
+        }}
+        title={t("stock.listing_stock.totals")}
+      >
+        <StockSummaryBanner summary={summary} />
+      </Panel>
+    )}
+  </div>
 );

@@ -27,7 +27,7 @@ import {
 import { stockItemSummaryColumns } from "#templates/admin/stock/link-section.tsx";
 import { StockRecordSheet } from "#templates/admin/stock/shared.tsx";
 import { Panel } from "#templates/components/dashboard.tsx";
-import { renderTable } from "#templates/components/table.tsx";
+import { renderStackedTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import { fieldsForm } from "#templates/fields/record-fields.ts";
 
@@ -81,17 +81,17 @@ export const StockPoolOverviewPanel = (
   const supply = { ...counts, memberCount: members.length };
   return (
     <StockRecordSheet
-      facts={totals.map(([label, count]) => ({
+      name={pool.name}
+      stats={totals.map(([label, count]) => ({
         label: t(label),
         value: count(supply),
       }))}
-      name={pool.name}
     >
       <Panel title={t("stock.pool.members_heading")}>
         {members.length === 0 ? (
           <p>{t("stock.pool.members_none")}</p>
         ) : (
-          renderTable(memberTable, members)
+          renderStackedTable(memberTable, members)
         )}
       </Panel>
       <StockListingsPanel

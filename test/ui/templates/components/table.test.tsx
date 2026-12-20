@@ -5,6 +5,7 @@ import { t } from "#i18n";
 import { defineKeyedTable, defineTable } from "#shared/tables/definition.ts";
 import {
   renderColumnReference,
+  renderStackedTable,
   renderTable,
   tableColumnText,
 } from "#templates/components/table.tsx";
@@ -66,6 +67,10 @@ describe("typed table rendering", () => {
     assertStringIncludes(
       String(renderTable(table, [{ amount: 12 }])),
       '<td class="col-amount highlight" title="Exact amount">12</td>',
+    );
+    assertStringIncludes(
+      String(renderStackedTable(table, [{ amount: 12 }])),
+      '<td class="col-amount highlight" title="Exact amount" data-label="Amount">12</td>',
     );
     assertStringIncludes(
       String(renderTable(table, [], { empty: "None" })),

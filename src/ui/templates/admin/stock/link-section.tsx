@@ -22,7 +22,7 @@ import { wordColumn } from "#templates/admin/stock/shared.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { Panel } from "#templates/components/dashboard.tsx";
-import { renderTable } from "#templates/components/table.tsx";
+import { renderStackedTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 
 /** One stock item choice offered by an Attach dropdown. */
@@ -33,11 +33,9 @@ export const formatStockItemChoice = ({ name, sku }: StockItemChoice): string =>
   [sku, name].join(" — ");
 
 /** One table column showing a link's required quantity. */
-export const quantityRequiredColumn = <Row,>(
-  quantityOf: (row: Row) => number,
-): TableColumn<Row> =>
-  translatedTableColumn("stock.kit.quantity_required", (row) =>
-    String(quantityOf(row)),
+export const quantityRequiredColumn = (labelKey: string) =>
+  translatedTableColumn(labelKey, (row: { quantityRequired: number }) =>
+    String(row.quantityRequired),
   );
 
 const stockIdentityColumns = <
@@ -70,11 +68,13 @@ export const stockItemSummaryColumns: readonly TableColumn<StockItemSummary>[] =
 /** Linked stock shows the quantity that the parent needs. */
 export const stockMemberColumns = <
   Row extends StockMemberSummary & { readonly quantityRequired: number },
->(): TableColumn<Row>[] => [
+>(
+  labelKey: string,
+): TableColumn<Row>[] => [
   ...stockIdentityColumns<Row>((row) => row.itemId),
   itemStatusColumn,
   locationColumn,
-  quantityRequiredColumn((row) => row.quantityRequired),
+  quantityRequiredColumn(labelKey),
 ];
 
 /** A read-only relationship table retains the record links but has no Detach column. */
@@ -97,7 +97,9 @@ export const detachLinkColumn = <Row,>(
       {fromSide === undefined ? null : (
         <input name="from" type="hidden" value={fromSide} />
       )}
-      <SubmitButton icon="trash-2">{t("stock.kit.detach")}</SubmitButton>
+      <SubmitButton class="link-button" icon="x">
+        {t("stock.kit.detach")}
+      </SubmitButton>
     </AdminPostForm>
   ));
 
@@ -109,12 +111,12 @@ export type LinkSectionLabels = {
   readonly choosePrompt: string;
   readonly emptyKey: string;
   readonly heading: string;
+  readonly quantityKey: string;
 };
 
 /** Render a linked-records table and an optional inline Attach form. */
 export const LinkSection = <Row, Choice extends LinkOptionChoice>({
   attachAction,
-  children,
   choices,
   extraFields,
   formatChoice = (choice) => choice.name,
@@ -123,7 +125,6 @@ export const LinkSection = <Row, Choice extends LinkOptionChoice>({
   table,
 }: {
   attachAction: string;
-  children?: JSX.Element;
   choices: readonly Choice[];
   extraFields?: JSX.Element;
   formatChoice?: (choice: Choice) => string;
@@ -131,33 +132,40 @@ export const LinkSection = <Row, Choice extends LinkOptionChoice>({
   rows: readonly Row[];
   table: TableDefinition<Row>;
 }): JSX.Element => (
-  <Panel title={t(labels.heading)}>
-    {children}
-    {rows.length === 0 ? <p>{t(labels.emptyKey)}</p> : renderTable(table, rows)}
-    {choices.length === 0 ? null : (
-      <AdminPostForm action={attachAction} layout="inline">
-        <label>
-          {t(labels.choiceLabel)}
-          <select name={labels.choiceFieldName} required>
-            <option value="">{t(labels.choosePrompt)}</option>
-            {choices.map((choice) => (
-              <option value={choice.id}>{formatChoice(choice)}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {t("stock.kit.quantity_required")}
-          <input
-            max={MAX_STOCK_LINK_QUANTITY}
-            min="1"
-            name="quantityRequired"
-            type="number"
-            value="1"
-          />
-        </label>
-        {extraFields}
-        <SubmitButton icon="plus">{t(labels.attach)}</SubmitButton>
-      </AdminPostForm>
+  <Panel
+    footer={
+      choices.length === 0 ? null : (
+        <AdminPostForm action={attachAction} layout="inline">
+          <label>
+            {t(labels.choiceLabel)}
+            <select name={labels.choiceFieldName} required>
+              <option value="">{t(labels.choosePrompt)}</option>
+              {choices.map((choice) => (
+                <option value={choice.id}>{formatChoice(choice)}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t(labels.quantityKey)}
+            <input
+              max={MAX_STOCK_LINK_QUANTITY}
+              min="1"
+              name="quantityRequired"
+              type="number"
+              value="1"
+            />
+          </label>
+          {extraFields}
+          <SubmitButton icon="plus">{t(labels.attach)}</SubmitButton>
+        </AdminPostForm>
+      )
+    }
+    title={t(labels.heading)}
+  >
+    {rows.length === 0 ? (
+      <p>{t(labels.emptyKey)}</p>
+    ) : (
+      renderStackedTable(table, rows)
     )}
   </Panel>
 );

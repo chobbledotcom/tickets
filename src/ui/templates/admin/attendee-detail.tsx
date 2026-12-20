@@ -114,12 +114,14 @@ export const StockBookingSection = ({
   });
   return (
     <section class="panel-subsection" data-booking-id={bookingId}>
-      {attendeeId === undefined ? <h4>{title}</h4> : <h2>{title}</h2>}
-      <p>
-        {attendeeId === undefined
-          ? details
-          : t("stock.impact.attendee", { details, id: String(attendeeId) })}
-      </p>
+      <div class="stock-booking-heading">
+        <h4>{title}</h4>
+        <p>
+          {attendeeId === undefined
+            ? details
+            : t("stock.impact.attendee", { details, id: String(attendeeId) })}
+        </p>
+      </div>
       {children}
     </section>
   );

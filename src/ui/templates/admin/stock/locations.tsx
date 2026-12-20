@@ -29,6 +29,7 @@ import {
   StatusPanel,
   StockRecordSheet,
   sectionedFields,
+  stockDetails,
   wordColumn,
 } from "#templates/admin/stock/shared.tsx";
 import { ActionButton } from "#templates/components/actions.tsx";
@@ -106,18 +107,17 @@ export const StockLocationOverview = ({
   location: StockLocation;
 }): JSX.Element => (
   <StockRecordSheet
-    facts={[
-      { label: t("stock.location.path"), value: location.path },
-      {
-        label: t("stock.location.kind"),
-        value: t(`stock.location_kind.${location.kind}`),
-      },
+    details={stockDetails("location", location.path, {
+      label: t("stock.location.kind"),
+      value: t(`stock.location_kind.${location.kind}`),
+    })}
+    name={location.name}
+    stats={[
       {
         label: t("stock.location.status"),
         value: t(`stock.location_status.${location.status}`),
       },
     ]}
-    name={location.name}
   >
     <LocationCapacityPanel capacity={capacity} locationId={location.id} />
     <StatusPanel kind="location" row={location} />
