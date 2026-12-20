@@ -5,7 +5,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { columnName } from "#shared/column-names.ts";
-import type { FieldKind, FieldSpec } from "#shared/rest/field-specs.ts";
+import type { FieldSpec } from "#shared/rest/field-specs.ts";
 import {
   apiFieldsOf,
   apiRefusal,
@@ -43,13 +43,18 @@ const viewAnswer = (schema: v.GenericSchema, value: unknown) => {
 const refused = (error: string) => ({ error, ok: false });
 const accepted = (value: unknown) => ({ ok: true, value });
 
+/** Omit a key distributively across a union. */
+type OmitKey<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+
+type NamelessSpec = OmitKey<FieldSpec, "key">;
+
 /** True when the value rule of one field of the kind accepts the value. */
-const accepts = (field: Omit<FieldSpec, "key">, value: unknown): boolean =>
-  v.is(fieldValueSchema({ ...field, key: "x" }), value);
+const accepts = (field: NamelessSpec, value: unknown): boolean =>
+  v.is(fieldValueSchema({ ...field, key: "x" } as FieldSpec), value);
 
 /** One field of a kind, the values its rule must take, and the values it must
  *  refuse. */
-type ValueRule = [Omit<FieldSpec, "key">, unknown[], unknown[]];
+type ValueRule = [NamelessSpec, unknown[], unknown[]];
 
 /** Checks each field takes exactly its good values and refuses its bad ones. */
 const expectRules = (rules: ValueRule[]): void => {
@@ -162,7 +167,8 @@ describe("field values", () => {
   });
 
   it("a contact list comes back tidy, and a bad entry names its rule", () => {
-    const rule = (kind: FieldKind) => fieldValueSchema({ key: "x", kind });
+    const rule = (kind: "contactFields" | "dayPrices") =>
+      fieldValueSchema({ key: "x", kind });
     expect([
       viewAnswer(rule("contactFields"), " email , phone "),
       viewAnswer(rule("contactFields"), "fax"),

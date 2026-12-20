@@ -16,7 +16,7 @@ export const IMAGE_FIELDS = [
     key: "altText",
     kind: "text",
     label: "images.field.alt_text",
-    max: MAX_INPUT_LENGTH,
+    maxLength: MAX_INPUT_LENGTH,
     required: false,
   },
 ] as const satisfies readonly FormField[];

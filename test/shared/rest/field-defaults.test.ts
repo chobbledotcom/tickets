@@ -65,7 +65,7 @@ describe("newRowDefaults", () => {
   it("leaves out each kind that a new row must give", () => {
     expect(
       newRowDefaults([
-        { default: "x", key: "startDate", kind: "date" },
+        { key: "startDate", kind: "date" },
         { key: "dayPrices", kind: "dayPrices" },
         { key: "name", kind: "name" },
         { key: "opensAt", kind: "optionalDatetime" },
