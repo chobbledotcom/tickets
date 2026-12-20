@@ -22,9 +22,8 @@ export const kitIds = (
   ) SELECT id FROM kit`;
 };
 
-/** An item that staff want to add can itself require a kit. */
-export const bookingItemReads = (
-  listingId: number[],
+export const listingKit = (
+  listingId: number | number[],
   proposedItem?: number,
 ) => {
   const links = from(tables.stock_item_listings).where({ listingId });
@@ -33,6 +32,15 @@ export const bookingItemReads = (
     "required",
     proposedItem,
   );
+  return { ids, links };
+};
+
+/** An item that staff want to add can itself require a kit. */
+export const bookingItemReads = (
+  listingId: number[],
+  proposedItem?: number,
+) => {
+  const { ids, links } = listingKit(listingId, proposedItem);
   return [
     from(tables.stock_items)
       .where((item) => inStatement(item.id, ids))

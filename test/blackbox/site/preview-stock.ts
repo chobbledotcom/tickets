@@ -166,4 +166,30 @@ export const expectPreviewStock = async (owner: App) => {
     [PREVIEW_STOCK_POOL.name, "2"],
     ["XLR Cable Pack", "CBL-XLR", "13"],
   ]);
+
+  const check = requireValue(
+    findLinkByText(booking, "Check availability"),
+    "Missing availability link for the Big Show booking",
+  );
+  const results = pageRegion(
+    await owner.get(check.href),
+    "[data-stock-availability]",
+    "Available today",
+  );
+  expect(pageText(results)).toContain("Available today");
+  expect(
+    tableRows(results).map(([, sku, , status, , held, free]) => [
+      sku,
+      status,
+      held,
+      free,
+    ]),
+  ).toEqual([
+    ["PA-01", "Checked out", "0", "0"],
+    ["MIC-01", "Reserved", "1", "0"],
+    ["CBL-XLR", "Available", "0", "12"],
+    ["MIC-CLIP", "Reserved", "3", "2"],
+    ["MIC-02", "Available", "0", "1"],
+    ["MIC-03", "Damaged", "0", "0"],
+  ]);
 };

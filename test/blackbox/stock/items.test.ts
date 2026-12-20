@@ -119,14 +119,16 @@ describeWithEnv("stock items", { db: true }, () => {
       ]);
     });
 
-    it("the guide explains how to add stock and see what a booking needs", async () => {
+    it("the guide explains how to add stock and check it for a booking", async () => {
       const app = await warehouseOwner();
       expectIncludesAll((await app.get("/admin/guide")).html, [
         t("guide.q.warehouse_add_stock"),
         t("guide.q.warehouse_pools"),
         t("guide.q.warehouse_booking_stock"),
         "Open the customer and select <strong>Stock</strong>.",
-        "The list does not check availability or set stock aside.",
+        t("guide.q.warehouse_booking_availability"),
+        "Select <strong>Check availability</strong>",
+        "The check does not set stock aside.",
       ]);
     });
   });

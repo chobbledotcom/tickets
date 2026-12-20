@@ -141,6 +141,22 @@ Feature: The owner keeps stock in the warehouse
       When the owner opens Stock on the customer record
       Then the "Stage" booking needs 2 from the "Stage Microphones" pool
 
+  @rule:warehouse.booking-stock-availability
+  @surface:admin
+  Rule: A booking without dates shows how much stock is free today
+    Units on hold for another customer are not free for this booking.
+
+    @case:warehouse.check-partly-held-batch
+    Scenario: The owner checks whether enough cables are free for the stage
+      Given the site sells a Stage
+      And the owner adds bulk stock named "XLR Cables" with SKU "CBL-01" and quantity "5" to "B1"
+      And the owner links "XLR Cables" to listing "Stage" with needed quantity "4"
+      And the owner holds 3 of "XLR Cables" for "Ben"
+      And the organiser adds "Alice Hart" as a customer for the Stage
+      And the owner opens Stock on the customer record
+      When the owner selects Check availability
+      Then the "Stage" booking shows 3 held and 2 free today for "XLR Cables"
+
   @rule:warehouse.review-stock-changes
   @surface:admin
   Rule: The owner must confirm a change to the stock that a booking needs

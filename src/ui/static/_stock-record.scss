@@ -15,7 +15,8 @@
     margin-inline-start: auto;
   }
 
-  .panel-footer form.inline:not(.actions) {
+  .panel-footer form.inline:not(.actions),
+  [data-stock-availability] form.inline {
     margin: 0;
     width: 100%;
     align-items: end;
@@ -39,7 +40,12 @@
       flex: 1 1 12rem;
     }
 
-    select {
+    label:has(input[type="search"]) {
+      flex: 1 1 10rem;
+      max-width: min(100%, 24rem);
+    }
+
+    select, input[type="search"] {
       width: 100%;
       min-width: 0;
     }
@@ -101,12 +107,32 @@
     justify-content: space-between;
     gap: 0.25rem 1rem;
 
-    h4, p {
+    h4, h5, p {
       margin: 0;
     }
 
     p {
       font-size: 0.9rem;
+    }
+  }
+
+  [data-stock-availability] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-s);
+    margin-top: 0.5rem;
+
+    h5 {
+      font-size: 1rem;
+    }
+
+    p {
+      margin: 0;
+    }
+
+    th.col-quantity, td.col-quantity {
+      width: 1%;
+      white-space: nowrap;
     }
   }
 
@@ -202,5 +228,29 @@
 
   .panel-body .stat-value {
     font-size: 1rem;
+  }
+}
+
+/* Keep the three counts together below the item details. */
+@container stock-panel (max-width: 45rem) {
+  .stock-work [data-stock-availability] .stacked-table tr {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: 0.4rem;
+
+    td {
+      grid-column: span 3;
+    }
+
+    td.col-quantity {
+      grid-column: span 4;
+      width: auto;
+      white-space: normal;
+    }
+  }
+}
+
+@container stock-panel (max-width: 34rem) {
+  .stock-work [data-stock-availability] .stacked-table tr td {
+    grid-column: span 6;
   }
 }

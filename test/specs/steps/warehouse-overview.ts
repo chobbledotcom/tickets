@@ -147,12 +147,46 @@ When(
   },
 );
 
-const bookingRows = (world: TicketsWorld, listing: string) => {
+const bookingSection = (world: TicketsWorld, listing: string) => {
   const page = scenarioBrowser(world).page;
   const booking = pageRegion(page, "section[data-booking-id]", listing);
   expect(pageText(booking)).toContain(`${listing} · Booking #`);
-  return tableRows(booking);
+  return booking;
 };
+
+const bookingRows = (world: TicketsWorld, listing: string) =>
+  tableRows(bookingSection(world, listing));
+
+When(
+  "the owner selects Check availability",
+  async function (this: TicketsWorld) {
+    await scenarioBrowser(this).clickLink("Check availability");
+  },
+);
+
+Then(
+  "the {string} booking shows {int} held and {int} free today for {string}",
+  function (
+    this: TicketsWorld,
+    listing: string,
+    held: number,
+    free: number,
+    item: string,
+  ) {
+    const results = pageRegion(
+      bookingSection(this, listing),
+      "[data-stock-availability]",
+      "Available today",
+    );
+    expect(pageText(results)).toContain("Available today");
+    const counts = tableRows(results).map(([name, , , , , onHold, left]) => [
+      name,
+      onHold,
+      left,
+    ]);
+    expect(counts).toEqual([[item, String(held), String(free)]]);
+  },
+);
 
 Then(
   "the owner sees that the {string} booking will need {int} of {string} instead of {int}",

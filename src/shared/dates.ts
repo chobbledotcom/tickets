@@ -241,13 +241,17 @@ export const normalizeDatetime = (value: string, label: string): string => {
 /** The stored `[date, endDate)` booking's start and inclusive last day.
  *  `lastDay` is one day before the stored exclusive end, or null when no end
  *  is stored. A stored date the rule refuses stops the request loudly. */
-export const storedBookingSpan = (
+const storedBookingSpan = (
   date: string,
   endDate: string | null,
 ): { lastDay: DateString | null; start: DateString } => {
   const { lastDay, start } = storedBookingDays(date, endDate);
   return { lastDay: lastDay && isoDay(lastDay), start };
 };
+
+/** Daily bookings store calendar days at midnight UTC. */
+export const dailyBookingSpan = (startAt: string, endAt: string | null) =>
+  storedBookingSpan(startAt.slice(0, 10), endAt?.slice(0, 10) ?? null);
 
 /** Every YYYY-MM-DD day a stored `[date, endDate)` booking covers. The end is
  * exclusive, and a booking with no end recorded covers only the day it starts. */

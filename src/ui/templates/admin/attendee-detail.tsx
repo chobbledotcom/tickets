@@ -102,7 +102,7 @@ export const StockBookingSection = ({
   booking: BookingPeriod & Pick<BookingStock, "listingName" | "quantity">;
   bookingId: number;
   attendeeId?: number;
-  children: JSX.Element;
+  children: Child;
 }) => {
   const title = t("stock.booking.title", {
     id: String(bookingId),

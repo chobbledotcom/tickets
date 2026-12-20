@@ -8,6 +8,7 @@
  */
 
 import type { ResultSet } from "@libsql/client";
+import { uniqueListingIds } from "#booking/listing-ids.ts";
 import type { LineBooking } from "#db/attendee-types.ts";
 import {
   buildCartCapacitySql,
@@ -25,7 +26,6 @@ import {
   range,
   requiredMapValue,
   sortedNumbers,
-  unique,
 } from "#fp";
 import { MAX_FORM_LINES } from "#shared/limits.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
@@ -301,7 +301,7 @@ export const refusedOrderUnfitListingIds = async (
   lines: LineBooking[],
 ): Promise<number[]> => {
   if (lines.length === 0) return [];
-  const listingIds = unique(lines.map((line) => line.listingId));
+  const listingIds = uniqueListingIds(lines);
   const [listingResult, memberResult] = await queryBatchPrimary(
     buildFactsStatements(listingIds),
   );
