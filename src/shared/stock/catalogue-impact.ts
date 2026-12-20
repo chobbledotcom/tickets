@@ -38,7 +38,13 @@ export type ImpactRefusal = {
 };
 type ImpactBooking = Omit<ImpactOrder, "changes">;
 type Change = ImpactOrder["changes"][number];
-export type LinkFailure<Failure> = Failure | "count_overflow" | ImpactRefusal;
+export type LinkReview = ImpactRefusal & {
+  readonly table: CatalogueEdit["table"];
+  readonly itemName: string;
+  readonly targetName: string;
+  readonly quantityRequired: number;
+};
+export type LinkFailure<Failure> = Failure | "count_overflow" | LinkReview;
 export type LinkResult<Row, Failure> = Result<Row, LinkFailure<Failure>>;
 
 /** No preview is necessary if the edit has no effect or staff saw this exact effect. */

@@ -6,13 +6,19 @@ import type { FormParams } from "#shared/form-data.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import type {
   ImpactOrder,
-  ImpactRefusal,
+  LinkReview,
 } from "#shared/stock/catalogue-impact.ts";
 import { defineTable } from "#shared/tables/definition.ts";
-import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
+import {
+  FormHeader,
+  renderAdminPageSpec,
+} from "#templates/admin/admin-page-spec.tsx";
 import { StockBookingSection } from "#templates/admin/attendee-detail.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
-import { renderTable } from "#templates/components/table.tsx";
+import { AdminPostForm } from "#templates/components/admin-form.tsx";
+import { Panel } from "#templates/components/dashboard.tsx";
+import { ErrorAlert } from "#templates/components/error.tsx";
+import { renderStackedTable } from "#templates/components/table.tsx";
 import {
   labelColumn,
   quantityColumn,
@@ -37,7 +43,7 @@ const bookingChanges = (order: ImpactOrder) => (
     booking={order}
     bookingId={order.listingAttendeeId}
   >
-    {renderTable(changesTable, order.changes)}
+    {renderStackedTable(changesTable, order.changes)}
   </StockBookingSection>
 );
 
@@ -61,30 +67,71 @@ const linkFields = (form: FormParams) =>
 type ImpactPage = {
   action: string;
   form: FormParams;
-  impact: ImpactRefusal;
+  impact: LinkReview;
   returnPath: string;
   route: AdminDestinationId;
   session: AdminSession;
 };
 
-const reviewFields = ({ form, impact, returnPath }: ImpactPage) => (
-  <>
-    <p>{t(impact.messageKey)}</p>
-    {impact.affectedOrders.map(bookingChanges)}
-    {hiddenInputs([
-      ...linkFields(form),
-      ["confirmImpact", impact.confirmImpact],
-    ])}
-    <p class="actions">
-      <SubmitButton icon="check">{t("stock.impact.confirm")}</SubmitButton>
-      <a href={returnPath}>{t("common.cancel")}</a>
-    </p>
-  </>
+const changeLabels = {
+  stock_item_accessories: {
+    attach: "stock.impact.attach_part",
+    detach: "stock.impact.detach_part",
+  },
+  stock_item_listings: {
+    attach: "stock.impact.attach_item",
+    detach: "stock.impact.detach_item",
+  },
+  stock_pool_listings: {
+    attach: "stock.impact.attach_pool",
+    detach: "stock.impact.detach_pool",
+  },
+} as const;
+
+const proposedChange = ({
+  table,
+  itemName,
+  targetName,
+  quantityRequired,
+}: LinkReview) => {
+  const labels = changeLabels[table];
+  return t(quantityRequired === 0 ? labels.detach : labels.attach, {
+    count: quantityRequired,
+    item: itemName,
+    target: targetName,
+  });
+};
+
+const reviewBody = ({ action, form, impact, returnPath }: ImpactPage) => (
+  <div class="record-sheet-document stock-work">
+    <FormHeader title={t("stock.impact.heading")} />
+    <Panel
+      footer={
+        <AdminPostForm action={action} class="actions" layout="inline">
+          {hiddenInputs([
+            ...linkFields(form),
+            ["confirmImpact", impact.confirmImpact],
+          ])}
+          <SubmitButton icon="check">{t("stock.impact.confirm")}</SubmitButton>
+          <a href={returnPath}>{t("common.cancel")}</a>
+        </AdminPostForm>
+      }
+      title={t("stock.impact.proposal")}
+    >
+      <strong>{proposedChange(impact)}</strong>
+      {impact.messageKey === "stock.impact.changed" ? (
+        <ErrorAlert>{t(impact.messageKey)}</ErrorAlert>
+      ) : (
+        <p>{t(impact.messageKey)}</p>
+      )}
+      {impact.affectedOrders.map(bookingChanges)}
+    </Panel>
+  </div>
 );
 
 export const stockImpactPage = (page: ImpactPage): string =>
   renderAdminPageSpec({
-    form: { action: page.action, fields: reviewFields(page) },
+    body: reviewBody(page),
     guide: "warehouse",
     route: page.route,
     session: page.session,

@@ -25,25 +25,52 @@ import {
   KeyValueList,
   Panel,
   RecordSheet,
+  type StatItem,
+  StatStrip,
 } from "#templates/components/dashboard.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 import { catalogLabel } from "#templates/fields/picklist-options.ts";
 
+export const stockDetails = (
+  kind: "item" | "location",
+  identifier: string,
+  ...facts: KeyValueItem[]
+) => ({
+  items: [
+    {
+      label: t(kind === "item" ? "stock.item.sku" : "stock.location.path"),
+      value: identifier,
+    },
+    ...facts,
+  ],
+  title: t(`stock.${kind}.section.details`),
+});
+
 export const StockRecordSheet = ({
   children,
-  facts,
+  details,
   name,
+  stats,
 }: {
   children: Child;
-  facts: readonly KeyValueItem[];
+  details?: ReturnType<typeof stockDetails>;
   name: string;
+  stats: readonly StatItem[];
 }): JSX.Element => (
   <RecordSheet
+    className="stock-record"
     document={children}
     sidebar={
       <>
-        <h2>{name}</h2>
-        <KeyValueList items={facts} />
+        <div class="record-sheet-identity">
+          <h2>{name}</h2>
+        </div>
+        <StatStrip items={stats} />
+        {details && (
+          <Panel title={details.title}>
+            <KeyValueList items={details.items} />
+          </Panel>
+        )}
       </>
     }
   />
@@ -128,7 +155,12 @@ export const StatusPanel = (props: StatusPanelProps): JSX.Element => {
       >
         <RevisionInput revision={row.revision} />
         {events.map((event) => (
-          <SubmitButton icon="arrow-right" name="event" value={event}>
+          <SubmitButton
+            class="secondary"
+            icon="arrow-right"
+            name="event"
+            value={event}
+          >
             {t(`stock.${kind}.event.${event}`)}
           </SubmitButton>
         ))}

@@ -216,8 +216,8 @@ describeWithEnv("stock items", { db: true }, () => {
       expect(
         Array.from(tasks.querySelectorAll(".panel-header h3"), pageText),
       ).toEqual([
-        "Status",
         "Holds",
+        "Status",
         "Accessories in this kit",
         "Linked listings",
         "History",

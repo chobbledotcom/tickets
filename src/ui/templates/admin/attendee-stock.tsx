@@ -7,8 +7,8 @@ import type {
 } from "#shared/stock/kit-counts.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { StockBookingSection } from "#templates/admin/attendee-detail.tsx";
-import { TitledSection } from "#templates/admin/entity-pages.tsx";
 import { recordLinkColumn } from "#templates/admin/resource-pages.tsx";
+import { Panel } from "#templates/components/dashboard.tsx";
 import { ErrorNote } from "#templates/components/error.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import {
@@ -68,7 +68,11 @@ export const AttendeeStockPanel = ({
 }: {
   bookings: readonly BookingStock[];
 }): JSX.Element => (
-  <TitledSection titleKey="stock.booking.heading">
-    {bookings.length === 0 ? stockTableOrNote() : bookings.map(bookingSection)}
-  </TitledSection>
+  <div class="record-sheet-document stock-work">
+    <Panel title={t("stock.booking.heading")}>
+      {bookings.length === 0
+        ? stockTableOrNote()
+        : bookings.map(bookingSection)}
+    </Panel>
+  </div>
 );

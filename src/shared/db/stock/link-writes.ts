@@ -116,7 +116,17 @@ export const commitLinkWrite = <Row, Failure extends string>(spec: {
       planned.itemName,
       confirmImpact,
     );
-    if (impact) return errorResult(impact);
+    if (impact === "count_overflow") return errorResult(impact);
+    if (impact) {
+      const { itemName, targetName, quantityRequired } = planned;
+      return errorResult({
+        ...impact,
+        itemName,
+        quantityRequired,
+        table,
+        targetName,
+      });
+    }
     await tx.execute(planned.write);
     await logLinkActivity(
       tx,

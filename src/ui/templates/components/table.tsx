@@ -328,6 +328,25 @@ export function renderTable<TRow, TKey extends string, TContext = undefined>(
   );
 }
 
+/** Repeat text headings beside their values when the row stacks on a phone. */
+export const renderStackedTable = <Row,>(
+  table: TableDefinition<Row>,
+  rows: readonly Row[],
+): JSX.Element => {
+  const columns = table.columns.map((column) => {
+    const header = resolveColumnText(column.header);
+    return {
+      ...column,
+      cellAttrs: (row: Row) => ({
+        ...column.cellAttrs?.(row, undefined),
+        "data-label": String(header),
+      }),
+      header,
+    };
+  });
+  return renderTable({ columns }, rows, { tableClass: "stacked-table" });
+};
+
 /** Render a list part's table: the definition built from its columns, with
  *  the part's reorder controls and table context. Beside renderTable so the
  *  public signature's context guard stays in one module. */

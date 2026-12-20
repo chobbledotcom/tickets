@@ -33,7 +33,7 @@ const review = (page: Page, row: string[], attendees: number[]) => {
   expect(Array.from(sections, tableRows)).toEqual(attendees.map(() => [row]));
   const details = pageRoot(page).querySelectorAll("section[data-booking-id] p");
   expect(Array.from(details, pageText)).toEqual(
-    attendees.map((id) => `Attendee #${id} · No date · Booked: 1`),
+    attendees.map((id) => `Customer #${id} · No date · Booked: 1`),
   );
   const token = boxText(page.html, "confirmImpact");
   expect(token).toMatch(/^[a-f0-9]{64}$/);
@@ -102,6 +102,9 @@ describeWithEnv("the warehouse stock review", { db: true }, () => {
           action,
         );
         review(added, [...resource, "0", "3"], [id]);
+        expect(pageText(pageRoot(added))).toContain(
+          `Link the ${kind} “${record.name}” to “Tent”. Needed per ticket: 3.`,
+        );
         expect((await api.get(path)).body).toEqual({ listings: [] });
         expect(await activityLogEntries(app)).toEqual(before);
         await confirm(app, added, action, from);
@@ -117,6 +120,9 @@ describeWithEnv("the warehouse stock review", { db: true }, () => {
         expect((await api.get(path)).body).toEqual(linked);
         const removed = await app.submit(from, {}, detach);
         review(removed, [...resource, "3", "0"], [id]);
+        expect(pageText(pageRoot(removed))).toContain(
+          `Detach the ${kind} “${record.name}” from “Tent”.`,
+        );
         expect((await api.get(path)).body).toEqual(linked);
         await confirm(app, removed, detach, from);
         expect((await api.get(path)).body).toEqual({ listings: [] });
@@ -141,8 +147,8 @@ describeWithEnv("the warehouse stock review", { db: true }, () => {
       "section[data-booking-id] p",
     );
     expect(Array.from(details, pageText).toSorted()).toEqual([
-      `Attendee #${id} · 2 Jan 27 – 3 Jan 27 · Booked: 2`,
-      `Attendee #${id} · 4 Jan 27 · Booked: 3`,
+      `Customer #${id} · 2 Jan 27 – 3 Jan 27 · Booked: 2`,
+      `Customer #${id} · 4 Jan 27 · Booked: 3`,
     ]);
   });
 
@@ -172,7 +178,12 @@ describeWithEnv("the warehouse stock review", { db: true }, () => {
     const token = review(initial, increase, [first]);
     const second = await addBooking(api, listing, { name: "Morgan" });
     const stale = await app.submitPage(initial, action);
-    expect(stale.html).toContain(t("stock.impact.changed"));
+    expect(pageRoot(stale).querySelector('[role="alert"]')?.textContent).toBe(
+      t("stock.impact.changed"),
+    );
+    expect(pageText(pageRoot(stale))).toContain(
+      "Add “XLR Cables” to “Tent one”. Needed per kit: 4.",
+    );
     expect(review(stale, increase, [first, second])).not.toBe(token);
     expect((await api.get(path)).body).toMatchObject({ accessories: [] });
     await confirm(app, stale, action, parent);
@@ -191,6 +202,9 @@ describeWithEnv("the warehouse stock review", { db: true }, () => {
     const detach = `${action}/${part.id}/detach`;
     const removed = await app.submit(accessory, {}, detach);
     review(removed, ["Stock item", label, "4", "0"], [first, second]);
+    expect(pageText(pageRoot(removed))).toContain(
+      "Remove “XLR Cables” from the kit “Tent one”.",
+    );
     await confirm(app, removed, detach, accessory);
     expect((await api.get(path)).body).toMatchObject({ accessories: [] });
   });

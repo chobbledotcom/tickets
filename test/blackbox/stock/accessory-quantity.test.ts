@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
+import { tableRows } from "#test/blackbox/record-pages.ts";
 import { placeHold } from "#test/blackbox/stock/holds.ts";
 import {
   addBulkItem,
@@ -234,9 +235,9 @@ describeWithEnv("stock accessory quantities", { db: true }, () => {
     });
     const page = await room.app.get(`${LIST}/${parent.id}`);
     expect(page.status).toBe(200);
-    expectIncludesAll(page.html, [
-      `<td>${limit}</td>`,
+    expect(tableRows(page)[0]?.[4]).toBe(String(limit));
+    expect(page.html).toContain(
       "(0/0 required ready) · 1 optional, not counted",
-    ]);
+    );
   });
 });

@@ -26,6 +26,7 @@ import {
 } from "#shared/stock/format.ts";
 import type { KitBlocker, KitRollup } from "#shared/stock/kit-rollup.ts";
 import {
+  KeyValueList,
   linkedValue,
   Panel,
   type StatItem,
@@ -289,13 +290,8 @@ export const KitSummaryPanel = ({
     ...kitCountNotes(readiness),
   ].join(" · ");
   return (
-    <>
-      <StatStrip
-        items={[
-          { label: t("stock.kit.readiness"), value: headline },
-          ...measuredStats(kitRollup),
-        ]}
-      />
+    <Panel title={t("stock.kit.readiness")}>
+      <strong>{headline}</strong>
       {readiness.kind === "incomplete" ? (
         <ul>
           {readiness.blocking.map((blocker) => (
@@ -308,6 +304,10 @@ export const KitSummaryPanel = ({
           ))}
         </ul>
       ) : null}
-    </>
+      <details>
+        <summary>{t("stock.kit.measurements")}</summary>
+        <KeyValueList items={measuredStats(kitRollup)} />
+      </details>
+    </Panel>
   );
 };
