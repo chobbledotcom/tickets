@@ -11,11 +11,12 @@ import {
 import { emptyRange } from "#accounting/range.ts";
 import { postTransfers } from "#accounting/store.ts";
 import { account } from "#shared/ledger/account.ts";
-import { legMatches, sumLegs } from "#shared/ledger/legs.ts";
+import { legMatches } from "#shared/ledger/legs.ts";
 import { balanceOf } from "#shared/ledger/project.ts";
 import type { Transfer } from "#shared/ledger/types.ts";
 import { tx, useTransactionalDb } from "#test-utils/ledger.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
+import { sumLegs } from "#test-utils/transfer-factory.ts";
 
 const listingTotals = (id: number) =>
   readTestPart(listingMoneyTotalsPart(emptyRange, [id]));

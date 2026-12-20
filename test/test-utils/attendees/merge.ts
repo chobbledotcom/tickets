@@ -1,9 +1,10 @@
 import { expect } from "@std/expect";
 import { getAttendeesByTokens } from "#db/attendees/tokens.ts";
+import { queryAll } from "#db/client.ts";
 import type { Answer, Question } from "#db/question-types.ts";
-import { getAttendeeAnswersByQuestion } from "#db/questions/attendee-answers/reads.ts";
 import { listingQuestions } from "#db/questions/queries.ts";
 import { records } from "#db/record-table.ts";
+import { sql } from "#db/sql.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   expectFlash,
@@ -173,20 +174,20 @@ export const submitMerge = async (
   return { mergeVersion, response };
 };
 
-/** Read a merged attendee's answer for one question after a merge POST. Pass
- *  `undefined` for `expectedAnswerId` to assert the answer was cleared.
- *  File-local — only used by the merge helpers below. */
-const expectMergeAnswer = async (
+/** Check all choices for the question, so a second saved answer fails the test. */
+export const expectMergeAnswer = async (
   targetId: number,
   questionId: number,
   expectedAnswerId: number | undefined,
 ): Promise<void> => {
-  const finalAnswers = await getAttendeeAnswersByQuestion(targetId);
-  if (expectedAnswerId === undefined) {
-    expect(finalAnswers.has(questionId)).toBe(false);
-  } else {
-    expect(finalAnswers.get(questionId)?.answerId).toBe(expectedAnswerId);
-  }
+  const answers = await queryAll<{ id: number }>(
+    sql`SELECT answer.id FROM attendee_answers AS given
+          JOIN answers AS answer ON answer.id = given.answer_id
+         WHERE given.attendee_id = ${targetId} AND answer.question_id = ${questionId}`,
+  );
+  expect(answers).toEqual(
+    expectedAnswerId === undefined ? [] : [{ id: expectedAnswerId }],
+  );
 };
 
 /** Set up a merge pair with a two-answer question, assign target=a1/source=a2

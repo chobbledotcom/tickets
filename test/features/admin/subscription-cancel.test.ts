@@ -3,9 +3,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { type Stub, stub } from "@std/testing/mock";
-import { eventGroup } from "#accounting/refs.ts";
-import { selectByEventGroup } from "#accounting/rows.ts";
-import { execute, queryBatch } from "#db/client.ts";
+import { execute } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import { CANCELLABLE_STATUSES } from "#payment/subscription-machine-spec.ts";
@@ -25,6 +23,7 @@ import {
   bookingIdOf,
   bookOwnListing,
   MONTHLY,
+  renewalLegs,
   statusOf,
   subscribe,
   type TestBooking,
@@ -92,12 +91,7 @@ const withStripe = (
   );
 
 const renewalLegCount = async (): Promise<number> =>
-  (
-    await selectByEventGroup(
-      queryBatch,
-      await eventGroup(["renewal", "in_renewal"]),
-    )
-  ).length;
+  (await renewalLegs("in_renewal")).length;
 
 const cancelPath = async (booking: TestBooking): Promise<string> =>
   `/admin/subscriptions/${await bookingIdOf(booking)}/cancel`;

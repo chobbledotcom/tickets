@@ -223,7 +223,12 @@ const applyMergeDecisions = async (
   if ("refusal" in result) {
     return result.refusal === "missing"
       ? notFoundResponse()
-      : errorRedirect(mergePanel, t("attendees.merge_changed"), undefined, 409);
+      : errorRedirect(
+          mergePanel,
+          staleEditMessage(t("attendees.merge_changed")),
+          undefined,
+          409,
+        );
   }
 
   const mergedPiiName =

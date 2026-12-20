@@ -113,6 +113,7 @@ describeWithEnv(
           { mergeVersion, sourceToken, [booking]: "take_source" },
         );
         const html = await expectFormError(response, "out of date", 409);
+        expect(html).toContain("Open the latest version");
         expect(html).toContain("Current quantity: 1. Source quantity: 4.");
         expect(hasCheckedInput(html, booking, "take_source")).toBe(false);
         expect(
