@@ -1,7 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { transfersByAccount } from "#accounting/queries.ts";
-import { getAttendeeAnswersBatch } from "#db/questions/attendee-answers/reads.ts";
 import { records } from "#db/record-table.ts";
 import { settings } from "#db/settings.ts";
 import { account } from "#shared/ledger/account.ts";
@@ -9,7 +8,7 @@ import { assignQuestion } from "#test/shared/db/questions/helpers.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
 import { expectListingActivityLogContains } from "#test-utils/assertions/requests.ts";
 import { assertJson, expectApiError } from "#test-utils/assertions.ts";
-import { getTestPrivateKey } from "#test-utils/crypto.ts";
+import { attendeeAnswerIds } from "#test-utils/attendees/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createBooking,
@@ -254,11 +253,7 @@ describeWithEnv(
         { answerId: asked.answer.id, questionId: asked.question.id },
       ];
       await assertJson(updateBooking(attendeeId, { answers }), 200);
-      const stored = await getAttendeeAnswersBatch([attendeeId], {
-        privateKey: await getTestPrivateKey(),
-        texts: true,
-      });
-      expect(stored.answerIds.get(attendeeId)).toEqual([asked.answer.id]);
+      expect(await attendeeAnswerIds(attendeeId)).toEqual([asked.answer.id]);
       await expectApiError(
         updateBooking(attendeeId, {
           answers: [{ answerId: asked.answer.id, questionId: 987654 }],

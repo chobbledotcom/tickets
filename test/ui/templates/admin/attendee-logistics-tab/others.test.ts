@@ -9,7 +9,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { getAttendeeOrNull } from "#db/attendees/queries.ts";
 import {
-  getLogisticsAssignments,
+  logisticsAssignmentsPart,
   setLogisticsAssignments,
 } from "#db/logistics.ts";
 import {
@@ -35,7 +35,9 @@ import {
   deliveredListingSetup,
   logisticsTabHtml,
   makeAttendee,
+  unassignedWindow,
 } from "#test-utils/logistics-tab.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
 describeWithEnv("attendee Logistics tab — demo mode", { db: true }, () => {
@@ -106,17 +108,7 @@ describeWithEnv(
       await setLogisticsAssignments(
         id,
         false,
-        new Map([
-          [
-            listing.id,
-            {
-              endAgentId: null,
-              endTime: "16:00",
-              startAgentId: null,
-              startTime: "08:00",
-            },
-          ],
-        ]),
+        new Map([[listing.id, unassignedWindow]]),
       );
 
       // Submit new times together with an invalid pin.
@@ -137,12 +129,9 @@ describeWithEnv(
       expectIncludesAll(html, ['value="10:30"', 'value="18:30"']);
       assert(!html.includes('value="08:00"'));
       // …while nothing was saved.
-      expect((await getLogisticsAssignments(id)).get(listing.id)).toEqual({
-        endAgentId: null,
-        endTime: "16:00",
-        startAgentId: null,
-        startTime: "08:00",
-      });
+      expect(
+        (await readTestPart(logisticsAssignmentsPart(id))).get(listing.id),
+      ).toEqual(unassignedWindow);
     });
   },
 );

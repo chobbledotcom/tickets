@@ -181,12 +181,8 @@ describeWithEnv("server (admin refund UI)", { db: true }, () => {
       dailyParsed.dayCount = 2;
       standardParsed.dayCount = 2;
 
-      const dailyData = await buildTemplateData("create", dailyParsed, null);
-      const standardData = await buildTemplateData(
-        "create",
-        standardParsed,
-        null,
-      );
+      const dailyData = await buildTemplateData([], dailyParsed, null);
+      const standardData = await buildTemplateData([], standardParsed, null);
 
       assertStringIncludes(dailyData.topWarnings[0] ?? "", daily.name);
       expect(standardData.topWarnings).toEqual([]);
@@ -242,13 +238,9 @@ describeWithEnv("server (admin refund UI)", { db: true }, () => {
       );
       spanParsed.dayCount = 2;
 
-      const nextDateData = await buildTemplateData(
-        "create",
-        nextDateParsed,
-        null,
-      );
-      const noDateData = await buildTemplateData("create", noDateParsed, null);
-      const spanData = await buildTemplateData("create", spanParsed, null);
+      const nextDateData = await buildTemplateData([], nextDateParsed, null);
+      const noDateData = await buildTemplateData([], noDateParsed, null);
+      const spanData = await buildTemplateData([], spanParsed, null);
 
       expect(nextDateData.topWarnings).toEqual([]);
       expect(noDateData.topWarnings).toEqual([]);

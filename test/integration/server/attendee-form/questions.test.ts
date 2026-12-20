@@ -2,11 +2,13 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { attendeesApi } from "#db/attendees/api.ts";
-import { getAttendeeAnswersBatch } from "#db/questions/attendee-answers/reads.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
+import {
+  attendeeAnswerIds,
+  saveAttendeeAnswers,
+} from "#test-utils/attendees/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { buildAttendeeEditForm } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -66,11 +68,7 @@ describeWithEnv(
 
       /** The set of answer ids stored for `attendeeId`. */
       const savedAnswerIds = async (attendeeId: number): Promise<Set<number>> =>
-        new Set(
-          (await getAttendeeAnswersBatch([attendeeId], { texts: false })).get(
-            attendeeId,
-          ) ?? [],
-        );
+        new Set(await attendeeAnswerIds(attendeeId));
 
       /** Answer qA with its real option and qB with `qbAnswer`, submit the edit
        *  under `name`, confirm it saved (302), and return the stored answer ids
@@ -171,10 +169,7 @@ describeWithEnv(
         );
         expect(response.status).toBe(302);
 
-        const bobAnswers =
-          (await getAttendeeAnswersBatch([bob], { texts: false })).get(bob) ??
-          [];
-        expect(bobAnswers).toEqual([a2.id]);
+        expect(await attendeeAnswerIds(bob)).toEqual([a2.id]);
       });
     });
 

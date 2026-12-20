@@ -124,11 +124,12 @@ describeWithEnv("attendee page activity and questions", { db: true }, () => {
     first.selectedAnswerIds.push(1);
     first.selectedTextAnswers.set(2, "changed");
 
-    expect(second).toEqual({
-      atBooking: [],
-      questions: [],
-      selectedAnswerIds: [],
-      selectedTextAnswers: new Map(),
-    });
+    expect(second.selectedAnswerIds).toEqual([]);
+    expect(second.selectedTextAnswers).toEqual(new Map());
+    expect(second.assigned.questionListingMap).not.toBe(
+      first.assigned.questionListingMap,
+    );
+    expect(second.questions).toEqual([]);
+    expect(second.atBooking).toEqual([]);
   });
 });

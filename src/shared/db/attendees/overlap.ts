@@ -8,9 +8,9 @@
  */
 
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
-import { queryAll } from "#db/client.ts";
+import { pageRows } from "#db/fill-together.ts";
 import type { AssignmentRow } from "#db/logistics.ts";
-import { sql, sqlLiteral } from "#db/sql.ts";
+import { type RowsStatement, sql, sqlLiteral, typedSql } from "#db/sql.ts";
 
 /** One overlapping booking line: the logistics leg columns plus when and
  * how many. */
@@ -26,13 +26,14 @@ export type OverlappingBooking = AssignmentRow & {
  * with no dates never overlap anything, so they are excluded by the
  * predicate itself.
  */
-export const getOverlappingBookings = (
+export const overlappingBookingsPart = (
   attendeeId: number,
   startAt: string,
   endAt: string,
-): Promise<OverlappingBooking[]> =>
-  queryAll<OverlappingBooking>(
-    sql`SELECT listingAttendee.attendee_id, listingAttendee.listing_id,
+) =>
+  pageRows(
+    typedSql<RowsStatement<OverlappingBooking>>(
+      sql`SELECT listingAttendee.attendee_id, listingAttendee.listing_id,
             listingAttendee.start_at, listingAttendee.end_at,
             listingAttendee.quantity,
             listingAttendee.start_agent_id, listingAttendee.end_agent_id,
@@ -44,4 +45,5 @@ export const getOverlappingBookings = (
        AND listingAttendee.quantity > 0
        AND listingAttendee.start_at < ${endAt} AND listingAttendee.end_at > ${startAt}
      ORDER BY listingAttendee.start_at, listingAttendee.attendee_id, listingAttendee.listing_id`,
+    ),
   );

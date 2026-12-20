@@ -277,18 +277,6 @@ export const selectTransfers = async (
   return rows;
 };
 
-/** Read transfers whose rows a WHERE condition selects. The condition reads
- *  the ledger row as `transfer`. */
-export const selectTransfersScope = async (
-  read: BatchExecutor,
-  where: SqlStatement,
-): Promise<Transfer[]> => {
-  const [result] = await read([
-    sql`SELECT ${COLUMNS} FROM transfers AS transfer WHERE ${where}`,
-  ]);
-  return transfersIn(requireValue(result, "Ledger read went unanswered"));
-};
-
 /** Every leg of one business event (booking, refund, …). */
 export const selectByEventGroup = (
   read: BatchExecutor,

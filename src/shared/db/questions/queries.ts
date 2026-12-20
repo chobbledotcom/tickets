@@ -6,7 +6,6 @@
  * always comes from the question's own sort_order.
  */
 
-import { queryAll } from "#db/client.ts";
 import { pageIds, projectPageRows, readPart } from "#db/fill-together.ts";
 import { linkTableSide } from "#db/link-table.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
@@ -208,7 +207,7 @@ export const groupQuestionsPart = (
   return projectPageRows(joinedRowsOf(read), assignedQuestions);
 };
 
-export const assignedQuestionRows = (listingIds: number[]) => {
+const assignedQuestionRows = (listingIds: number[]) => {
   if (listingIds.length === 0) return null;
   const assignments = from(tables.listing_questions).where((assigned) =>
     among(assigned.listingId, listingIds),
@@ -230,7 +229,7 @@ export const assignedQuestionRows = (listingIds: number[]) => {
     });
 };
 
-export const questionsWithAssignments = (
+const questionsWithAssignments = (
   rows: (JoinedRow & { listing_ids: string | null })[],
 ) => {
   const listingEntries = mapGroupedRows(
@@ -249,10 +248,11 @@ export const questionsWithAssignments = (
   return { questionListingMap, questions };
 };
 
-export const getQuestionsWithListingIds = async (listingIds: number[]) => {
-  const read = assignedQuestionRows(listingIds);
-  return questionsWithAssignments(read ? await queryAll(read) : []);
-};
+export const assignedQuestionsPart = (listingIds: number[]) =>
+  projectPageRows(assignedQuestionRows(listingIds), questionsWithAssignments);
+
+export const getQuestionsWithListingIds = (listingIds: number[]) =>
+  readPart(assignedQuestionsPart(listingIds));
 
 /** Get question with answers by ID. A write sequence creates a question and
  *  then its first answer. The primary version cannot miss the row that the

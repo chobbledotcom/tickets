@@ -13,7 +13,7 @@ import {
   knownPart,
   type PagePart,
   projectPageRows,
-  readPage,
+  projectPart,
   readPart,
 } from "#db/fill-together.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
@@ -33,9 +33,8 @@ import {
   storedLineSlotOf,
 } from "#db/questions/line-answers.ts";
 import {
-  assignedQuestionRows,
+  assignedQuestionsPart,
   listingChoiceIds,
-  questionsWithAssignments,
 } from "#db/questions/queries.ts";
 import { readRows } from "#db/read.ts";
 import { equal } from "#db/select/expression.ts";
@@ -90,7 +89,7 @@ export const choiceAnswersPart = (attendeeIds: number[]) =>
 
 /** Registration emails need the answers that this request just saved. */
 export const choiceAnswerIdsPrimary: ListsByIds = (ids) =>
-  runWithPrimaryReads(() => getAttendeeAnswersBatch(ids, { texts: false }));
+  runWithPrimaryReads(() => readPart(choiceAnswersPart(ids)));
 
 /** Only choices on this listing count. No free text or private key is needed. */
 export const listingChoiceAnswersPart = (listingId: number) =>
@@ -113,7 +112,7 @@ type TextAnswerRow = {
 
 /** Decrypted free-text answers for several attendees: attendeeId → (questionId
  * → text). Needs the owner private key, so callers must opt in deliberately. */
-const textAnswersPart = (attendeeIds: number[], privateKey: CryptoKey) =>
+export const textAnswersPart = (attendeeIds: number[], privateKey: CryptoKey) =>
   projectPageRows(
     selectAttendeeAnswerRows<TextAnswerRow>(
       attendeeIds,
@@ -139,41 +138,6 @@ const openTextAnswers = async (
     (d) => [d.questionId, d.text] as const,
   )(decrypted);
 };
-
-/** Choice answer ids plus, when requested, decrypted free-text answers. */
-export type AttendeeAnswersBatch = {
-  answerIds: Map<number, number[]>;
-  textAnswers: Map<number, Map<number, string>>;
-};
-
-/** Whether {@link getAttendeeAnswersBatch} also fetches and decrypts free-text
- * answer strings. Pass `{ texts: false }` for choice-only contexts (the edit
- * form loads text itself, and the count summary cannot show free text). Pass
- * `{ texts: true, privateKey }` for tables and CSVs that show attendee text. */
-export type BatchTextOption =
-  | { texts: false }
-  | { texts: true; privateKey: CryptoKey };
-
-/** Get answers for multiple attendees in a single query. */
-export function getAttendeeAnswersBatch(
-  attendeeIds: number[],
-  option: { texts: false },
-): Promise<Map<number, number[]>>;
-export function getAttendeeAnswersBatch(
-  attendeeIds: number[],
-  option: { texts: true; privateKey: CryptoKey },
-): Promise<AttendeeAnswersBatch>;
-export async function getAttendeeAnswersBatch(
-  attendeeIds: number[],
-  option: BatchTextOption,
-): Promise<Map<number, number[]> | AttendeeAnswersBatch> {
-  const answerIds = choiceAnswersPart(attendeeIds);
-  if (!option.texts) return readPart(answerIds);
-  return readPage({
-    answerIds,
-    textAnswers: textAnswersPart(attendeeIds, option.privateKey),
-  });
-}
 
 /** Questions across a set of listings plus each attendee's selected answers —
  * the shape the attendee table, calendar, groups and edit form all render. */
@@ -249,13 +213,8 @@ export const attendeeQuestionDataPart = (
 ): PagePart<AttendeeQuestionData | undefined> => {
   if (attendeeIds.length === 0 || listingIds.length === 0)
     return knownPart(undefined);
-  return projectPageRows(assignedQuestionRows(listingIds), (rows) =>
-    answeredQuestionData(
-      questionsWithAssignments(rows),
-      listingIds,
-      attendeeIds,
-      privateKey,
-    ),
+  return projectPart(assignedQuestionsPart(listingIds), (assigned) =>
+    answeredQuestionData(assigned, listingIds, attendeeIds, privateKey),
   );
 };
 
@@ -318,16 +277,19 @@ const openLineAnswers = openOwnerAnswerRowsWith(
 
 /** The attendee's answers for each line and ticket, decrypted for the owner,
  * in the owner's question order, then by line, then by ticket. */
-export const getAttendeeLineAnswers = async (
+export const attendeeLineAnswersPart = (
   attendeeId: number,
   privateKey: OwnerKeyReader,
-): Promise<LineAnswer[]> => {
-  const where = sql`attendee_answer.attendee_id = ${attendeeId}`;
-  return openLineAnswers(
-    await readRows(lineAnswersStatement(where)),
-    privateKey,
+): PagePart<LineAnswer[]> =>
+  projectPageRows(
+    lineAnswersStatement(sql`attendee_answer.attendee_id = ${attendeeId}`),
+    (rows) => openLineAnswers(rows, privateKey),
   );
-};
+
+export const getAttendeeLineAnswers = (
+  attendeeId: number,
+  privateKey: OwnerKeyReader,
+) => readPart(attendeeLineAnswersPart(attendeeId, privateKey));
 
 const lineAnswersPart = (
   attendeeIds: number[],

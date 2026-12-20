@@ -3,7 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 import { execute, queryAll } from "#db/client.ts";
 import { runDatabasePruning } from "#db/prune.ts";
 import {
-  getAttendeeAnswersBatch,
+  choiceAnswerIdsPrimary,
   getAttendeeTextAnswers,
   listingChoiceAnswersPart,
 } from "#db/questions/attendee-answers/reads.ts";
@@ -14,7 +14,10 @@ import {
   createQuestion,
   saveTextAnswers,
 } from "#test/shared/db/questions/helpers.ts";
-import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
+import {
+  attendeeAnswerIds,
+  saveAttendeeAnswers,
+} from "#test-utils/attendees/helpers.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -28,15 +31,6 @@ import { withPoisonedWrite } from "#test-utils/db-poison.ts";
 import { testLineAnswer } from "#test-utils/factories-questions.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
 import { expectRejects } from "#test-utils/servicing.ts";
-
-/** The choice answer ids one attendee has saved (undefined when none). Shared by
- *  the replace and rollback tests so the read+assert pair stays one line each. */
-const choiceAnswersFor = async (att: {
-  id: number;
-}): Promise<number[] | undefined> => {
-  const batch = await getAttendeeAnswersBatch([att.id], { texts: false });
-  return batch.get(att.id);
-};
 
 /** "Colour?" question with Red/Blue options, an attendee who has saved Red, and
  *  the checked Red id — the prior state the replace and rollback tests start
@@ -52,7 +46,7 @@ const seedAttendeeHoldingRed = async (): Promise<{
   const listing = await createTestListing();
   const att = await createAttendee(listing.id);
   await saveAttendeeAnswers(new Map([[att.id, [a1.id]]]));
-  expect(await choiceAnswersFor(att)).toEqual([a1.id]);
+  expect(await attendeeAnswerIds(att.id)).toEqual([a1.id]);
   return { a1, a2, att };
 };
 
@@ -90,10 +84,7 @@ describeWithEnv("custom questions", { db: true }, () => {
 
       await saveAttendeeAnswers(new Map([[attendee.id, [a1.id]]]));
 
-      const batch = await getAttendeeAnswersBatch([attendee.id], {
-        texts: false,
-      });
-      expect(batch.get(attendee.id)).toEqual([a1.id]);
+      expect(await attendeeAnswerIds(attendee.id)).toEqual([a1.id]);
     });
 
     it("batch retrieval for multiple attendees", async () => {
@@ -109,15 +100,13 @@ describeWithEnv("custom questions", { db: true }, () => {
       await saveAttendeeAnswers(new Map([[att1.id, [a1.id]]]));
       await saveAttendeeAnswers(new Map([[att2.id, [a2.id]]]));
 
-      const batch = await getAttendeeAnswersBatch([att1.id, att2.id], {
-        texts: false,
-      });
+      const batch = await choiceAnswerIdsPrimary([att1.id, att2.id]);
       expect(batch.get(att1.id)).toEqual([a1.id]);
       expect(batch.get(att2.id)).toEqual([a2.id]);
     });
 
     it("empty batch for no attendees", async () => {
-      const batch = await getAttendeeAnswersBatch([], { texts: false });
+      const batch = await choiceAnswerIdsPrimary([]);
       expect(batch.size).toBe(0);
     });
 
@@ -164,7 +153,7 @@ describeWithEnv("custom questions", { db: true }, () => {
 
     it("saveAttendeeAnswers skips inserts for an answerless attendee", async () => {
       await saveAttendeeAnswers(new Map([[1, []]]));
-      const after = await getAttendeeAnswersBatch([1], { texts: false });
+      const after = await choiceAnswerIdsPrimary([1]);
       expect(after.has(1)).toBe(false);
     });
 
@@ -176,7 +165,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       const listing = await createTestListing();
       const att = await createAttendee(listing.id);
       await saveAttendeeAnswers(new Map([[att.id, [999_999]]]));
-      const after = await getAttendeeAnswersBatch([att.id], { texts: false });
+      const after = await choiceAnswerIdsPrimary([att.id]);
       expect(after.has(att.id)).toBe(false);
     });
 
@@ -185,7 +174,7 @@ describeWithEnv("custom questions", { db: true }, () => {
 
       await saveAttendeeAnswers(new Map([[att.id, [a2.id]]]));
 
-      expect(await choiceAnswersFor(att)).toEqual([a2.id]);
+      expect(await attendeeAnswerIds(att.id)).toEqual([a2.id]);
     });
 
     it("saveAttendeeAnswers rolls back the DELETE when the INSERT fails", async () => {
@@ -207,7 +196,7 @@ describeWithEnv("custom questions", { db: true }, () => {
       });
 
       // The DELETE rolled back with the failed INSERT: a1 survives, not empty.
-      expect(await choiceAnswersFor(att)).toEqual([a1.id]);
+      expect(await attendeeAnswerIds(att.id)).toEqual([a1.id]);
     });
 
     it("saveAttendeeAnswers rollback preserves a FREE-TEXT answer, not just choice ids", async () => {
@@ -374,7 +363,7 @@ describeWithEnv("custom questions", { db: true }, () => {
 
       await saveAttendeeAnswers(new Map([[att.id, []]]));
 
-      const after = await getAttendeeAnswersBatch([att.id], { texts: false });
+      const after = await choiceAnswerIdsPrimary([att.id]);
       expect(after.has(att.id)).toBe(false);
     });
   });

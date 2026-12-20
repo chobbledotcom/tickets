@@ -26,17 +26,19 @@ import { bookingGuardIndex } from "#db/attendees/create-batch.ts";
 import { attendeePiiWriteStatements } from "#db/attendees/pii-write.ts";
 import { LISTING_ATTENDEE_ROW_COLS } from "#db/attendees/queries.ts";
 import { capacityConditionFor } from "#db/capacity.ts";
-import {
-  executeBatchWithResults,
-  queryAll,
-  queryAllPrimary,
-} from "#db/client.ts";
+import { executeBatchWithResults, queryAll } from "#db/client.ts";
+import { knownPart, projectPageRows, readPart } from "#db/fill-together.ts";
 import { abortUnless } from "#db/guarded-writes.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { among, and, or, valued, whereTail } from "#db/select/expression.ts";
 import { tableNode } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { type SqlStatement, sql } from "#db/sql.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  typedSql,
+} from "#db/sql.ts";
 import { type Changes, deleteFrom, update } from "#db/write.ts";
 import { partition, requiredMapValue, unique } from "#fp";
 import {
@@ -353,13 +355,13 @@ export type AttendeeEditOptions = Partial<EditRules> & {
 };
 
 /** The listings among these rows that hold answers. */
-export const answeredListingIds = async (
+export const answeredListingsPart = (
   attendeeId: number,
   bookings: readonly ListingAttendeeRow[],
-): Promise<number[]> => {
-  if (bookings.length === 0) return [];
+) => {
+  if (bookings.length === 0) return knownPart<number[]>([]);
   const row = tableNode(tables.listing_attendees, "listingAttendee");
-  const rows = await queryAllPrimary<{ listing_id: number }>(
+  const read = typedSql<RowsStatement<{ listing_id: number }>>(
     sql`SELECT DISTINCT listingAttendee.listing_id
       FROM listing_attendees AS listingAttendee${whereTail([
         HOLDS_ANSWERS,
@@ -370,7 +372,11 @@ export const answeredListingIds = async (
         ),
       ])}`,
   );
-  return rows.map((found) => found.listing_id);
+  return projectPageRows(
+    read,
+    (rows) => rows.map((found) => found.listing_id),
+    () => true,
+  );
 };
 
 export const bookingGuardKind = (failed: SqlStatement | undefined) =>
@@ -447,7 +453,7 @@ export const applyAttendeeAtomicEdit = async (
   // A removed line also takes its answers, so the caller must say so.
   const answered =
     removedLineAnswers === "refuse"
-      ? await answeredListingIds(attendeeId, removed)
+      ? await readPart(answeredListingsPart(attendeeId, removed))
       : [];
   if (answered.length > 0) {
     return { listingIds: answered, reason: "answers_held", success: false };

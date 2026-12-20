@@ -15,13 +15,21 @@ import {
   oneAccount,
   touching,
 } from "#accounting/projection-sql.ts";
-import { LEDGER_ROW } from "#accounting/range.ts";
+import { transfersByAccountPart } from "#accounting/queries.ts";
 import { eventGroup } from "#accounting/refs.ts";
-import { selectTransfersScope } from "#accounting/rows.ts";
-import { queryBatchPrimary, queryOnePrimary } from "#db/client.ts";
+import {
+  combinePageParts,
+  projectPageRows,
+  readPart,
+} from "#db/fill-together.ts";
 import { and, coalesce, equal } from "#db/select/expression.ts";
 import { parseTaxPolicy } from "#db/settings/tax.ts";
-import { type SqlStatement, sql } from "#db/sql.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  typedSql,
+} from "#db/sql.ts";
 import { mapSequential, sumOf } from "#fp";
 import { CLAIM_MIRROR } from "#payment/admit-move.ts";
 import { mapGroupedRows } from "#shared/fp-records.ts";
@@ -31,9 +39,9 @@ import { nowIso } from "#shared/now.ts";
 import { assessTax } from "#shared/tax/assessment.ts";
 import { reassessmentStatements } from "#shared/tax/corrections.ts";
 import {
-  readTaxAssessments,
   type StoredTaxAssessment,
   taxAssessmentGuard,
+  taxAssessmentsPart,
   taxRevisionFence,
   taxStateInsert,
 } from "#shared/tax/store.ts";
@@ -198,20 +206,34 @@ const ledgerUnchanged = (
     )})`;
 };
 
-/** Primary reads plus commit fences keep previews separate from authority. */
-export const buildTaxSavePlan = async (
+/** The assessments require the primary for the whole batch. The save still
+ * checks the policy, ledger and revisions in the write transaction. */
+export const taxSavePlanPart = (attendeeId: number) =>
+  combinePageParts(
+    {
+      legs: transfersByAccountPart(attendeeAccount(attendeeId)),
+      rawPolicy: projectPageRows(
+        typedSql<RowsStatement<{ value: string }>>(
+          sql`SELECT value FROM settings WHERE key = 'tax'`,
+        ),
+        ([setting]) => setting?.value ?? "",
+      ),
+      stored: taxAssessmentsPart([attendeeId]),
+    },
+    ({ legs, rawPolicy, stored }) =>
+      taxPlan(attendeeId, legs, rawPolicy, stored),
+  );
+
+export const buildTaxSavePlan = (attendeeId: number) =>
+  readPart(taxSavePlanPart(attendeeId));
+
+const taxPlan = async (
   attendeeId: number,
+  legs: Transfer[],
+  rawPolicy: string,
+  stored: StoredTaxAssessment[],
 ): Promise<TaxSavePlan> => {
-  const stored = await readTaxAssessments([attendeeId]);
   const accountId = String(attendeeId);
-  const legs = await selectTransfersScope(
-    queryBatchPrimary,
-    touching(oneAccount(ATTENDEE, accountId))(LEDGER_ROW),
-  );
-  const setting = await queryOnePrimary<{ value: string }>(
-    sql`SELECT value FROM settings WHERE key = 'tax'`,
-  );
-  const rawPolicy = setting?.value ?? "";
   const policy = parseTaxPolicy(rawPolicy);
   const account = attendeeAccount(attendeeId);
   const persisted = new Set(stored.map((record) => record.bookingGroup));

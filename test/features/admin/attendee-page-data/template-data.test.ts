@@ -24,7 +24,7 @@ const ERROR_FIELDS = ["attendeeError", "dateError", "formError"] as const;
 const dataForStatus = async (status: { id: number }) => {
   const parsed = blankForm();
   parsed.statusId = status.id;
-  return buildTemplateData("create", parsed, null);
+  return buildTemplateData([], parsed, null);
 };
 
 describeWithEnv("attendee form template data", { db: true }, () => {
@@ -45,7 +45,7 @@ describeWithEnv("attendee form template data", { db: true }, () => {
   });
 
   it("preserves explicit empty errors and uses the default display values", async () => {
-    const data = await buildTemplateData("create", blankForm(), null, {
+    const data = await buildTemplateData([], blankForm(), null, {
       attendeeError: "",
       dateError: "",
       formError: "",
@@ -90,7 +90,7 @@ describeWithEnv("attendee form template data", { db: true }, () => {
     );
     parsed.lines[0]!.parentListingId = parent.id;
 
-    const data = await buildTemplateData("create", parsed, null);
+    const data = await buildTemplateData([], parsed, null);
 
     expect(data.parentNamesById).toEqual(new Map([[parent.id, parent.name]]));
   });

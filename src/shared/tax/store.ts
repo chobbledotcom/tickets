@@ -1,6 +1,7 @@
 import { eventGroup } from "#accounting/refs.ts";
-import { queryAllPrimary, type TxScope } from "#db/client.ts";
+import type { TxScope } from "#db/client.ts";
 import { encoded } from "#db/codecs/decode.ts";
+import { projectPageRows, readPart } from "#db/fill-together.ts";
 import { abortUnless } from "#db/guarded-writes.ts";
 import { notNullGuardFailureAt } from "#db/query.ts";
 import { among, type Operand } from "#db/select/expression.ts";
@@ -21,10 +22,8 @@ export type StoredTaxAssessment = {
 };
 
 /** A pre-VAT booking has no assessment until its first explicit save. */
-export const readTaxAssessments = async (
-  attendeeIds: readonly number[],
-): Promise<StoredTaxAssessment[]> => {
-  const rows = await queryAllPrimary(
+export const taxAssessmentsPart = (attendeeIds: readonly number[]) =>
+  projectPageRows(
     from(tables.booking_tax_assessments)
       .where((assessment) => among(assessment.attendeeId, attendeeIds))
       .sortedBy("bookingGroup", "revision")
@@ -37,12 +36,16 @@ export const readTaxAssessments = async (
         "revision",
         "state",
       ),
+    (rows): StoredTaxAssessment[] =>
+      rows.map(({ assessment, revision, state, ...stored }) => ({
+        ...stored,
+        state: { assessment, kind: state, revision },
+      })),
+    () => true,
   );
-  return rows.map(({ assessment, revision, state, ...stored }) => ({
-    ...stored,
-    state: { assessment, kind: state, revision },
-  }));
-};
+
+export const readTaxAssessments = (attendeeIds: readonly number[]) =>
+  readPart(taxAssessmentsPart(attendeeIds));
 
 export const taxRevisionGroup = (
   bookingGroup: string,

@@ -2,13 +2,13 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { queryAll } from "#db/client.ts";
 import { getAllModifiers } from "#db/modifiers.ts";
-import { getAttendeeAnswersBatch } from "#db/questions/attendee-answers/reads.ts";
 import { sql } from "#db/sql.ts";
 import { addDays } from "#shared/dates.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import { createDailyListing } from "#test/integration/server/public/daily-listing.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { expectReservedRedirectWithTokens } from "#test-utils/assertions.ts";
+import { attendeeAnswerIds } from "#test-utils/attendees/helpers.ts";
 import { submitTicketForm } from "#test-utils/csrf.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -53,10 +53,7 @@ describeWithEnv(
           "#test-utils/db-helpers/attendees.ts"
         );
         const attendees = await getAttendeesRaw(listing.id);
-        const batch = await getAttendeeAnswersBatch([attendees[0]!.id], {
-          texts: false,
-        });
-        expect(batch.get(attendees[0]!.id)).toEqual([answer1.id]);
+        expect(await attendeeAnswerIds(attendees[0]!.id)).toEqual([answer1.id]);
       });
 
       it("records the answer as the answer at booking", async () => {

@@ -1,10 +1,38 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import {
+  addPartyPack,
+  attendeeIds,
+  book,
+  fieldFor,
+  openDiscos,
+  withPupilName,
+} from "#test/blackbox/bookings/discos.ts";
 import { addBooking, addGroup } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { adminReadShop } from "./shop.ts";
+import { adminReadShop, checkAdminPage } from "./shop.ts";
 
 describeWithEnv("attendee browser reads", { db: true, triggers: true }, () => {
+  it("offers package paths and limits each answer to its booked listing on Edit", async () => {
+    const discos = await openDiscos();
+    const shop = await withPupilName(discos, discos.discoA);
+    const { api, discoA, discoB, owner, question } = shop;
+    const field = fieldFor(question, discoA);
+    await book(shop, [1, 1], { [field]: "Rory West" });
+    const [id] = await attendeeIds(api, discoA);
+    await addPartyPack(shop, [discoA, discoB]);
+    const check = checkAdminPage(owner);
+    await check("/admin/attendees/new", 3, "Party Pack", "Disco A", "Disco B");
+    const html = await check(
+      `/admin/attendees/${id}/edit`,
+      4,
+      "Party Pack",
+      "Rory West",
+      `${field}_at`,
+    );
+    expect(html).not.toContain(fieldFor(question, discoB));
+  });
+
   it("shares the customer note with the overview and reads past orders only for a repeat buyer", async () => {
     const { api, app, check, day, night } = await adminReadShop();
     const email = "pat@example.com";

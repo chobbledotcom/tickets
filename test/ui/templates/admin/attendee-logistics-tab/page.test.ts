@@ -13,7 +13,7 @@ import { attendeesApi } from "#db/attendees/api.ts";
 import { getAttendeeOrNull } from "#db/attendees/queries.ts";
 import { updateListing } from "#db/listings/records.ts";
 import {
-  getLogisticsAssignments,
+  logisticsAssignmentsPart,
   setLogisticsAssignments,
 } from "#db/logistics.ts";
 import { settings } from "#db/settings.ts";
@@ -30,7 +30,9 @@ import {
   deliveredListingSetup,
   logisticsTabHtml,
   makeAttendee,
+  unassignedWindow,
 } from "#test-utils/logistics-tab.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 import { featureSetting } from "#test-utils/settings.ts";
 
@@ -186,7 +188,9 @@ describeWithEnv("attendee Logistics tab (POST)", { db: true }, () => {
       [startTimeField()]: "09:15",
     });
 
-    expect((await getLogisticsAssignments(id)).get(listing.id)).toEqual({
+    expect(
+      (await readTestPart(logisticsAssignmentsPart(id))).get(listing.id),
+    ).toEqual({
       endAgentId: null,
       endTime: "17:00",
       startAgentId: van.id,
@@ -203,17 +207,7 @@ describeWithEnv("attendee Logistics tab (POST)", { db: true }, () => {
     await setLogisticsAssignments(
       id,
       false,
-      new Map([
-        [
-          listing.id,
-          {
-            endAgentId: null,
-            endTime: "16:00",
-            startAgentId: null,
-            startTime: "08:00",
-          },
-        ],
-      ]),
+      new Map([[listing.id, unassignedWindow]]),
     );
 
     await adminFormPost(`/admin/attendees/${id}/logistics`, {
@@ -222,11 +216,8 @@ describeWithEnv("attendee Logistics tab (POST)", { db: true }, () => {
       lng: "",
     });
 
-    expect((await getLogisticsAssignments(id)).get(listing.id)).toEqual({
-      endAgentId: null,
-      endTime: "16:00",
-      startAgentId: null,
-      startTime: "08:00",
-    });
+    expect(
+      (await readTestPart(logisticsAssignmentsPart(id))).get(listing.id),
+    ).toEqual(unassignedWindow);
   });
 });

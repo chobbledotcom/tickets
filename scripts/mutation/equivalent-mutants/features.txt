@@ -145,8 +145,6 @@ src/features/admin/api-site-pages.ts::hydrateParents.parent~1gj7tiu  ?? → || a
 src/features/public/ticket-routes.ts::getFromEmailIfConfigured.config~15giq6g  ?? → || audited:0e3zqxa # getEmailConfig answers a populated config object or null (email.ts returns null when apiKey or fromAddress is missing), so the || fallback is unreachable
 src/features/public/ticket-routes.ts::handleReservedGet.normalizedTokens~10w3ne2  → "mutated" audited:0e3zqxa # the fallback feeds only token splitting; "mutated" resolves to no verified token exactly like the empty string, and the page renders the same
 src/features/admin/booking-warnings.ts::bookingRangeFor.durationDays~0gz2j63  1 → 0 audited:0wzoevf # A standard line carries date null. The capacity check reads duration only for dated rows.
-src/features/admin/attendee-page-data.ts::assembleTemplateData.balanceNotice~0gnct02  ?? → || audited:1rvpn7i # the fallback is 0 and remaining balances are non-negative money, so 0 || 0 = 0 ?? 0
-src/features/admin/attendee-page-data.ts::assembleTemplateData.balanceNotice~0ec14e6  0 → 1 audited:1rvpn7i # the depositPaid fallback only feeds owed = max(fullPrice, listed) - paid on a path where orderSummary is absent, so fullPrice and listed are both 0 and owed stays ≤ 0 under either value
 
 # Success-redirect ticket URLs (payment-success.ts): the join separator never
 # appears because every producer of result.ticketTokens hands over at most one

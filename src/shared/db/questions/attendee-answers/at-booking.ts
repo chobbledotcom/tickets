@@ -365,22 +365,11 @@ const toBookedAnswer = async (
 
 const openBookedAnswers = openOwnerAnswerRowsWith(toBookedAnswer);
 
-export const bookedAnswersPart = (attendeeId: number, key: CryptoKey) =>
+/** One customer's answers now and at booking, in question order. */
+export const bookedAnswersPart = (attendeeId: number, key: OwnerKeyReader) =>
   projectPageRows(bookedAnswersStatement(attendeeId), (rows) =>
-    openBookedAnswers(rows, () => Promise.resolve(key)),
+    openBookedAnswers(rows, key),
   );
-
-/** One attendee's answers now and at booking, in question order. */
-export function getBookedAnswers(
-  attendeeId: number,
-  privateKey: OwnerKeyReader,
-): Promise<BookedAnswer[]> {
-  return readOwnerAnswers(
-    bookedAnswersStatement(attendeeId),
-    privateKey,
-    toBookedAnswer,
-  );
-}
 
 /** The current and original free-text answer for a line and unit. The
  * original still supplies the line and question when either is deleted. */

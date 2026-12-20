@@ -10,6 +10,7 @@
 import { attendeeStatuses } from "#db/attendee-statuses.ts";
 import {
   existingByKeyMap,
+  existingListingIds,
   loadExistingLines,
   removedLineAnswersFor,
 } from "#db/attendees/atomic-update.ts";
@@ -17,8 +18,8 @@ import type { StoredBooking } from "#db/attendees/booking-review.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { logisticsAgents } from "#db/logistics-agents.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
-import type { SelectedQuestionAnswers } from "#db/question-types.ts";
 import { parseQuestionAnswers } from "#db/questions/parsing.ts";
+import { getQuestionsWithListingIds } from "#db/questions/queries.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { fieldById, identity, mapById } from "#fp";
 import { t } from "#i18n";
@@ -51,9 +52,11 @@ import {
   getRenderListings,
   loadAttendeeForEdit,
   loadPackagePaths,
+  type PackagePath,
   packagesByListingIdFrom,
 } from "#routes/admin/attendee-page-data.ts";
 import {
+  type EditQuestions,
   emptySelectedQuestionAnswers,
   loadQuestionsForExisting,
 } from "#routes/admin/attendee-questions.ts";
@@ -102,15 +105,18 @@ export const handleAttendeeNewGet: TypedRouteHandler<
 > = (request) =>
   pageGuardRun("/admin/attendees/new", request, async (session) => {
     applyFlash(request);
-    const renderListings = await getRenderListings([]);
+    const [renderListings, paths] = await Promise.all([
+      getRenderListings([]),
+      loadPackagePaths(),
+    ]);
     const params = new URL(request.url).searchParams;
     const parsed = buildCreateForm(
       renderListings,
-      await loadPackagePaths(),
+      paths,
       selectedListingQuantities(params),
       selectedStartDate(params),
     );
-    const data = await buildTemplateData("create", parsed, null, {
+    const data = await buildTemplateData(paths, parsed, null, {
       returnUrl: getSearchParam(request, "return_url"),
     });
     return htmlResponse(attendeeFormPage(withCreateGuideVideo(data), session));
@@ -121,7 +127,7 @@ export const handleAttendeeNewGet: TypedRouteHandler<
 // ---------------------------------------------------------------------------
 
 /** Everything the submit handler needs about an attendee being edited. */
-type EditContext = SelectedQuestionAnswers & {
+type EditContext = EditQuestions & {
   attendee: Attendee | null;
   existingByKey: Map<string, StoredBooking>;
 };
@@ -167,9 +173,11 @@ const renderSubmittedForm = (
 type ShowSubmitErrors = (
   errors: Parameters<typeof buildTemplateData>[3],
   override?: {
-    readonly hasMixedTimings?: boolean;
-    readonly parsed?: ParsedAttendeeForm;
-    readonly status?: number;
+    readonly assigned: EditQuestions["assigned"];
+    readonly hasMixedTimings: boolean;
+    readonly parsed: ParsedAttendeeForm;
+    readonly paths: PackagePath[];
+    readonly status: number;
   },
 ) => Promise<Response>;
 
@@ -179,9 +187,10 @@ const renderBookingConflict = async (
   showErrors: ShowSubmitErrors,
 ): Promise<Response> => {
   const freshExisting = await loadExistingLines(attendee.id);
-  const [renderListings, packagePaths] = await Promise.all([
+  const [renderListings, packagePaths, assigned] = await Promise.all([
     getRenderListings(freshExisting),
     loadPackagePaths(),
+    getQuestionsWithListingIds(existingListingIds(freshExisting)),
   ]);
   const fresh = buildEditFormFromAttendee(
     attendee,
@@ -192,8 +201,10 @@ const renderBookingConflict = async (
   return showErrors(
     { saveError: t("error.booking_changed") },
     {
+      assigned,
       hasMixedTimings: fresh.hasMixedTimings,
       parsed: buildConflictEditForm(parsed, fresh.parsed),
+      paths: packagePaths,
       status: 409,
     },
   );
@@ -304,12 +315,15 @@ const handleSubmitInner = async (
   );
   // Coerce a missing/blank status back to the public default (the form offers
   // no "no status" choice) — the same resolver the template pre-selects with.
-  const statuses = await attendeeStatuses.getAll();
+  const [statuses, paths] = await Promise.all([
+    attendeeStatuses.getAll(),
+    loadPackagePaths(),
+  ]);
   const rawParsed = parseAttendeeForm(
     form,
     listingsById,
     existingByKey,
-    packagesByListingIdFrom(await loadPackagePaths()),
+    packagesByListingIdFrom(paths),
     sharedDates.dayCount,
   );
   const parsed: ParsedAttendeeForm = {
@@ -337,14 +351,13 @@ const handleSubmitInner = async (
     renderSubmittedForm(
       session,
       await buildTemplateData(
-        mode,
+        override?.paths ?? paths,
         override?.parsed ?? result.values,
-        attendee,
+        attendee && { assigned: override?.assigned ?? edit.assigned, attendee },
         {
           ...renderOpts,
-          ...(override?.hasMixedTimings === undefined
-            ? {}
-            : { hasMixedTimings: override.hasMixedTimings }),
+          hasMixedTimings:
+            override?.hasMixedTimings ?? renderOpts.hasMixedTimings,
           ...errors,
         },
       ),
