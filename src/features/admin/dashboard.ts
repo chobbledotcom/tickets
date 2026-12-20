@@ -1,5 +1,4 @@
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
-import type { TypedRouteHandler } from "#routes/router.ts";
 
 /**
  * Admin dashboard route
@@ -34,10 +33,10 @@ import {
 } from "#routes/admin/actions.ts";
 import { generateListingsCsv } from "#routes/admin/listings-csv.ts";
 import { returnPathFromQuery } from "#routes/admin/login-return.ts";
-import { contentPage, formPost, withSession } from "#routes/auth.ts";
+import { formPost, withSession } from "#routes/auth.ts";
 import { flashForPage } from "#routes/flash-for-page.ts";
 import { htmlResponse, redirect, redirectResponse } from "#routes/response.ts";
-import { authPageAt, formPolicyAt, pageGuardRun } from "#routes/route-gates.ts";
+import { guardedDestinationRoutes } from "#routes/route-gates.ts";
 import type { SiteFeatures } from "#shared/admin-features.ts";
 import { adminLandingPathOrNull } from "#shared/admin-pages.ts";
 import {
@@ -197,51 +196,48 @@ const listingIndex = async (request: Request, forPage: boolean) => {
 /** Editors land on this page, so it is gated to content roles (staff +
  * editor). The template renders role-aware columns and links, so editors see
  * no financials or forbidden detail links. */
-const handleAdminListingsGet: TypedRouteHandler<"GET /admin/listings"> =
-  contentPage(async (session, request) => {
-    const { attributeContext, groupId, groups, shownListings, unbookableIds } =
-      await listingIndex(request, true);
-    return adminListingsPage(
-      shownListings,
-      session,
-      session.adminLevel === "editor"
-        ? undefined
-        : settings.listingColumnLayout,
-      attributeContext,
-      unbookableIds,
-      { activeGroupId: groupId, groups },
-    );
-  });
+const renderAdminListings = async (
+  session: Parameters<typeof adminListingsPage>[1],
+  request: Request,
+) => {
+  const { attributeContext, groupId, groups, shownListings, unbookableIds } =
+    await listingIndex(request, true);
+  return adminListingsPage(
+    shownListings,
+    session,
+    session.adminLevel === "editor" ? undefined : settings.listingColumnLayout,
+    attributeContext,
+    unbookableIds,
+    { activeGroupId: groupId, groups },
+  );
+};
 
 /** Exports every listing, filtered by the same ?type= category and attribute
  * filters the listings views use. The attribute filter context loads from the
  * full listing set, before the type filter narrows it. An attribute that only
  * exists on a different listing type is then still recognised by
  * selectedAttributeFiltersFromRequest rather than silently dropped. */
-const handleListingsCsvExport: TypedRouteHandler<"GET /admin/listings/csv"> = (
-  request,
-) =>
-  pageGuardRun("/admin/listings/csv", request, async () => {
-    const {
-      attributeContext: { activeAttributeFilters, attributesByListing },
-      groupId,
-      names: groupNames,
-      shownListings: inGroupListings,
-    } = await listingIndex(request, false);
-    const type = listingTypeFromRequest(request);
-    const filteredListings = filterByAttributes(
-      activeAttributeFilters,
-      attributesByListing,
-    )(filterListingsByType(type)(inGroupListings));
-    const csv = generateListingsCsv(filteredListings, settings.timezone);
-    const suffix = type === "all" ? "" : `_${type}`;
-    await logActivity(
-      `Listings CSV exported${type === "all" ? "" : ` (type: ${type})`}${
-        groupId === null ? "" : ` (group: ${groupNames.get(groupId)})`
-      }`,
-    );
-    return csvResponse(csv, `listings${suffix}.csv`);
-  });
+const exportListingsCsv = async (request: Request) => {
+  const {
+    attributeContext: { activeAttributeFilters, attributesByListing },
+    groupId,
+    names: groupNames,
+    shownListings: inGroupListings,
+  } = await listingIndex(request, false);
+  const type = listingTypeFromRequest(request);
+  const filteredListings = filterByAttributes(
+    activeAttributeFilters,
+    attributesByListing,
+  )(filterListingsByType(type)(inGroupListings));
+  const csv = generateListingsCsv(filteredListings, settings.timezone);
+  const suffix = type === "all" ? "" : `_${type}`;
+  await logActivity(
+    `Listings CSV exported${type === "all" ? "" : ` (type: ${type})`}${
+      groupId === null ? "" : ` (group: ${groupNames.get(groupId)})`
+    }`,
+  );
+  return csvResponse(csv, `listings${suffix}.csv`);
+};
 
 const LOG_DISPLAY_LIMIT = 200;
 
@@ -270,30 +266,38 @@ const loadActivityLogRefs = (
     ),
   );
 
-const handleAdminLog: TypedRouteHandler<"GET /admin/log"> = authPageAt(
-  "/admin/log",
-)(async (session) => {
+const renderAdminLog = async (
+  session: Parameters<typeof adminGlobalActivityLogPage>[2],
+) => {
   const entries = await getAllActivityLog(LOG_DISPLAY_LIMIT + 1);
   const truncated = entries.length > LOG_DISPLAY_LIMIT;
   const displayEntries = entries.slice(0, LOG_DISPLAY_LIMIT);
   const refs = await loadActivityLogRefs(displayEntries);
   return adminGlobalActivityLogPage(displayEntries, truncated, session, refs);
-});
-
-/** The owner chose "Got it": store the welcome flag as off for the site, so no
- *  later login shows the message again. Owner-only, with the form CSRF check
- *  in `formPost`. */
-const handleWelcomeDismiss = formPost(formPolicyAt("/admin/welcome/dismiss"))(
-  async () => {
-    await settings.update.welcomeEnabled(false);
-    return redirect("/admin", t("admin.dashboard.welcome.dismissed"), true);
-  },
-);
+};
 
 export const adminHandlers = defineAdminRoutes({
   "GET /admin": handleAdminGet,
-  "GET /admin/listings": handleAdminListingsGet,
-  "GET /admin/listings/csv": handleListingsCsvExport,
-  "GET /admin/log": handleAdminLog,
-  "POST /admin/welcome/dismiss": handleWelcomeDismiss,
+  ...guardedDestinationRoutes({
+    listings: { get: ({ page }) => page(renderAdminListings) },
+    listingsCsv: {
+      get: ({ responsePage }) =>
+        responsePage((_session, request) => exportListingsCsv(request)),
+    },
+    log: { get: ({ page }) => page(renderAdminLog) },
+    /** The owner chose "Got it": store the welcome flag as off for the site, so no
+     *  later login shows the message again. Owner-only, with the form CSRF check
+     *  in `formPost`. */
+    welcomeDismiss: {
+      post: ({ formPolicy }) =>
+        formPost(formPolicy)(async () => {
+          await settings.update.welcomeEnabled(false);
+          return redirect(
+            "/admin",
+            t("admin.dashboard.welcome.dismissed"),
+            true,
+          );
+        }),
+    },
+  }),
 });
