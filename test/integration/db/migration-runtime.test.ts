@@ -23,7 +23,6 @@ import {
   SCHEMA_HASH,
   SCHEMA_TABLE_NAMES,
 } from "#db/migrations.ts";
-import { createSession } from "#db/sessions.ts";
 import { settings } from "#db/settings.ts";
 import {
   type SqlStatement,
@@ -47,6 +46,7 @@ import {
   TEST_ADMIN_PASSWORD,
   TEST_ADMIN_USERNAME,
 } from "#test-utils/internal.ts";
+import { createLiveSessions } from "#test-utils/live-sessions.ts";
 import {
   freshLockStamp,
   LONG_EXPIRED_LOCK_STAMP,
@@ -366,13 +366,7 @@ describeWithEnv("db > migration runtime", { db: true }, () => {
         name: "Test Listing",
         thankYouUrl: "https://example.com",
       });
-      await createSession(
-        "test-token",
-        "test-csrf",
-        Date.now() + 1000,
-        null,
-        1,
-      );
+      await createLiveSessions(["test-token"]);
 
       await resetDatabase();
       invalidateTestDbCache();

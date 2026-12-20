@@ -101,9 +101,9 @@ export const messagesAreWorking: SetsUpMessages = takesMessagesWith({
   spamProtection: false,
 });
 
-/** The same, but the email provider is having a bad day. */
+/** The email provider refuses the message. */
 export const sendingIsBroken: SetsUpMessages = takesMessagesWith({
-  providerStatus: 500,
+  providerStatus: 422,
   spamProtection: false,
 });
 

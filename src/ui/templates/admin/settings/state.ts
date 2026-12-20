@@ -28,6 +28,8 @@ export type SettingsPageState = {
   shownPaymentProvider: ShownPaymentProvider | null;
   /** The site's ISO currency code — decides which providers can be picked. */
   currency: string;
+  squareLocationId: string;
+  squareSandboxDraft: boolean | null;
   squareWebhookConfigured: boolean;
   webhookUrl: string;
   bookingFee: string;

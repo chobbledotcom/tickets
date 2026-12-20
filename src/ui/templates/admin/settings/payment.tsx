@@ -8,7 +8,7 @@ import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { renderFields } from "#shared/forms/rendering.tsx";
+import { renderField, renderFields } from "#shared/forms/rendering.tsx";
 import type { PaymentProviderMode } from "#shared/payment-provider-status.ts";
 import {
   PAYMENT_PROVIDER_IDS,
@@ -16,8 +16,12 @@ import {
   providerCurrencyBlock,
 } from "#shared/payment-providers.ts";
 import { settingsFormTarget } from "#shared/settings/endpoints.ts";
+import { validateSquareLocationId } from "#shared/square-validation.ts";
 import { guideHref } from "#templates/admin/guide-footer.tsx";
-import type { SettingsPageState } from "#templates/admin/settings/state.ts";
+import type {
+  SettingsPageState,
+  ShownPaymentProvider,
+} from "#templates/admin/settings/state.ts";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import {
   AdminPostForm,
@@ -86,29 +90,57 @@ export const PaymentProviderForm = (s: SettingsPageState): JSX.Element => (
   </AdminSaveForm>
 );
 
-/** Square alone points at a separate test estate, and the operator switches
- *  to it here rather than by swapping the credentials. */
-const SquareSandboxToggle = (mode: PaymentProviderMode): JSX.Element => (
-  <label>
-    <input checked={mode === "sandbox"} name="squareSandbox" type="checkbox" />
-    {t("settings.square.sandbox_mode")}
-  </label>
-);
+type CredentialsView = (
+  state: SettingsPageState,
+  shown: ShownPaymentProvider,
+) => JSX.Element;
 
-/** What one provider's credentials form asks for beyond the shared shape:
- *  the fields it shows, and any extra control only it needs. */
-type CredentialsView = {
-  readonly extraControl?: (mode: PaymentProviderMode) => JSX.Element;
-  readonly fields: () => Parameters<typeof renderFields>[0];
+const squareInputs: CredentialsView = (
+  { squareLocationId, squareSandboxDraft },
+  { configured, mode },
+) => {
+  const storedSandbox = mode === "sandbox";
+  const sandbox = squareSandboxDraft ?? storedSandbox;
+  const token = configured && sandbox === storedSandbox ? MASK_SENTINEL : "";
+  const location = validateSquareLocationId(squareLocationId)
+    ? ""
+    : squareLocationId;
+  return (
+    <>
+      {squareAccessTokenFields().map((field) => (
+        <Raw
+          html={renderField(
+            field,
+            field.type === "password" ? token : location,
+          )}
+        />
+      ))}
+      <label>
+        <input checked={sandbox} name="squareSandbox" type="checkbox" />
+        {t("settings.square.sandbox_mode")}
+      </label>
+    </>
+  );
 };
 
+const standardInputs =
+  (fields: () => Parameters<typeof renderFields>[0]): CredentialsView =>
+  (_state, { configured, provider }) => {
+    const { secretField } = PAYMENT_PROVIDERS[provider];
+    return (
+      <Raw
+        html={renderFields(
+          fields(),
+          configured ? { [secretField]: MASK_SENTINEL } : {},
+        )}
+      />
+    );
+  };
+
 const CREDENTIALS_VIEW: Record<PaymentProviderType, CredentialsView> = {
-  square: {
-    extraControl: SquareSandboxToggle,
-    fields: squareAccessTokenFields,
-  },
-  stripe: { fields: getStripeKeyFields },
-  sumup: { fields: sumupFields },
+  square: squareInputs,
+  stripe: standardInputs(getStripeKeyFields),
+  sumup: standardInputs(sumupFields),
 };
 
 /** What the notice says about each estate, or nothing when the stored
@@ -150,8 +182,7 @@ export const ProviderCredentialsForm = (
   const shown = s.shownPaymentProvider;
   if (shown === null) return null;
   const { configured, mode, provider } = shown;
-  const { extraControl, fields } = CREDENTIALS_VIEW[provider];
-  const { label, secretField } = PAYMENT_PROVIDERS[provider];
+  const { label } = PAYMENT_PROVIDERS[provider];
   return (
     <AdminPostForm
       legend={t("settings.provider.heading", { provider: label })}
@@ -174,13 +205,7 @@ export const ProviderCredentialsForm = (
         </small>
       </p>
       {/* jscpd:ignore-end */}
-      <Raw
-        html={renderFields(
-          fields(),
-          configured ? { [secretField]: MASK_SENTINEL } : {},
-        )}
-      />
-      {extraControl?.(mode)}
+      {CREDENTIALS_VIEW[provider](s, shown)}
       <footer>
         <SubmitButton icon="save">
           {t("settings.provider.update_credentials", { provider: label })}

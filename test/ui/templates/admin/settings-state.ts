@@ -19,6 +19,8 @@ export const defaultSettingsState = (): SettingsPageState => ({
   paymentProviderRecoveryChoices: [],
   shownPaymentProvider: null,
   siteFooter: "",
+  squareLocationId: "",
+  squareSandboxDraft: null,
   squareWebhookConfigured: false,
   storageEnabled: false,
   superuser: { available: false },

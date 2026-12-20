@@ -9,6 +9,7 @@ import {
   wrapDataKeyForPassword,
 } from "#crypto/keys.ts";
 import type { PasswordHash, WrappedKey } from "#crypto/sealed.ts";
+import { logActivity } from "#db/activity-log.ts";
 import { withTransaction } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
 import { deleteAllSessions } from "#db/sessions.ts";
@@ -65,6 +66,7 @@ export const updateUserPassword = async (
     const result = await tx.execute(change);
     if (result.rowsAffected === 0) return "conflict";
     await deleteAllSessions(tx);
+    await logActivity("Password changed", undefined, undefined, tx);
     return "changed";
   });
 };

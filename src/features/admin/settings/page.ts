@@ -22,11 +22,14 @@ import {
 import { hostEmail } from "#shared/email.ts";
 import { EMAIL_PROVIDER_LABELS } from "#shared/email-providers.ts";
 import { existingPaymentProviderState } from "#shared/existing-payment-provider.ts";
+import { getFlashFormId } from "#shared/flash-context.ts";
+import { getSavedFormData } from "#shared/forms/saved-data.ts";
 import {
   paymentProviderHasCredentials,
   paymentProviderMode,
 } from "#shared/payment-provider-status.ts";
 import { getPaymentWebhookUrl } from "#shared/payment-webhook-url.ts";
+import { settingsFormId } from "#shared/settings/endpoints.ts";
 import {
   EMAILS_ADMIN_PATH,
   EMAILS_CONFIRMATION_PATH,
@@ -34,6 +37,7 @@ import {
   type SettingsPageKey,
   settingsPagePath,
 } from "#shared/settings/pages.ts";
+import { squareFields } from "#shared/square-validation.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import { getSuperuserState, type SuperuserState } from "#shared/superuser.ts";
 import { taxRatePercent } from "#shared/tax/types.ts";
@@ -52,17 +56,15 @@ const hostWalletLabel = (detail: string | undefined): string =>
 /** The provider whose credentials form the settings page shows, and what the
  *  stored credentials for it say. */
 const shownPaymentProvider = (
-  existing: PaymentProviderType | null,
-): ShownPaymentProvider | null => {
-  const provider = settingsRead.paymentProvider ?? existing;
-  return provider === null
+  provider: PaymentProviderType | null,
+): ShownPaymentProvider | null =>
+  provider === null
     ? null
     : {
         configured: paymentProviderHasCredentials(provider),
         mode: paymentProviderMode(provider),
         provider,
       };
-};
 
 const hostEmailLabel = (): string => {
   const hostConfig = hostEmail.getHostConfig();
@@ -84,6 +86,9 @@ const getSettingsPageState = async (page: SettingsPageKey) => {
   ]);
   const existingPaymentProvider = existingPaymentProviderState();
   const tax = settingsRead.tax;
+  const rejected =
+    getFlashFormId() === settingsFormId("square") ? getSavedFormData() : null;
+  const squareDraft = rejected && squareFields(rejected);
   return {
     /* jscpd:ignore-start -- flat settings page state projection */
     bookingFee: settingsRead.bookingFee,
@@ -101,9 +106,13 @@ const getSettingsPageState = async (page: SettingsPageKey) => {
     paymentProvider: settingsRead.paymentProvider,
     paymentProviderRecoveryChoices: existingPaymentProvider.recoveryChoices,
     shownPaymentProvider: shownPaymentProvider(
-      existingPaymentProvider.provider,
+      squareDraft
+        ? "square"
+        : (settingsRead.paymentProvider ?? existingPaymentProvider.provider),
     ),
     siteFooter: settingsRead.siteFooter,
+    squareLocationId: squareDraft?.locationId ?? settingsRead.square.locationId,
+    squareSandboxDraft: squareDraft?.sandbox ?? null,
     squareWebhookConfigured: settingsRead.square.webhookSignatureKey !== "",
     storageEnabled: isStorageEnabled(),
     superuser,

@@ -1,5 +1,6 @@
 import { loadMigrations } from "#db/migrations/context.ts";
 import { tables } from "#db/select/tables.ts";
+import { createSession } from "#db/sessions.ts";
 import { insertInto } from "#db/write.ts";
 /**
  * Run-scoped test state: the golden schema database plus the completed
@@ -234,7 +235,6 @@ const createDirectAdminSession = async (): Promise<{
   const { deriveKEKFromPassword, unwrapKey, wrapKeyWithToken } = await import(
     "#crypto/keys.ts"
   );
-  const { createSession: createDbSession } = await import("#db/sessions.ts");
   const { buildSessionCookie } = await import("#shared/cookies.ts");
   const { getUserByUsername, verifyUserPassword } = await import(
     "#db/users.ts"
@@ -253,7 +253,7 @@ const createDirectAdminSession = async (): Promise<{
   const csrfToken = generateSecureToken();
   const expires = nowMs() + 24 * 60 * 60 * 1000;
   const wrappedDataKey = await wrapKeyWithToken(dataKey, token);
-  await createDbSession(token, csrfToken, expires, wrappedDataKey, user.id);
+  await createSession(token, csrfToken, expires, wrappedDataKey, user);
 
   const cookie = buildSessionCookie(token);
   const signedCsrf = await signCsrfToken(token);

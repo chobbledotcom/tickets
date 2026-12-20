@@ -325,6 +325,8 @@
   "error.stripe_key_format": "Invalid Stripe key format. Keys must start with sk_test_ (test mode) or sk_live_ (live mode).",
   "error.square_demo_mode": "Cannot configure Square in demo mode",
   "error.square_location_required": "Location ID is required",
+  "error.square_location_token": "That looks like a Square access token, not a Location ID. Copy the Location ID from your Square Dashboard.",
+  "error.square_mode_token": "Live and Sandbox modes use different access tokens. Enter the Square access token for the mode you chose.",
   "error.square_token_required": "Square access token is required.",
   "error.booking_fee_range": "Order fee must be a number between 0 and 10",
   "error.invalid_theme": "Invalid theme selection",

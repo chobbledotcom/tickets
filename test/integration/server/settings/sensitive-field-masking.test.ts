@@ -108,6 +108,87 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       expect(settings.square.locationId).toBe("L_updated");
     });
 
+    it("requires a live token when the owner clears Sandbox mode", async () => {
+      const path = "/admin/settings/square";
+      const page = "/admin/settings/payment";
+      await postSettings(path, {
+        squareAccessToken: "EAAA_sandbox_private",
+        squareLocationId: "L_sandbox",
+        squareSandbox: "on",
+      });
+      const opened = settingsFormDraft(
+        await (await adminGet(page)).text(),
+        path,
+      );
+      expect(opened).toMatchObject({
+        squareAccessToken: MASK_SENTINEL,
+        squareLocationId: "L_sandbox",
+        squareSandbox: "on",
+      });
+      for (const squareAccessToken of [MASK_SENTINEL, ""]) {
+        const refused = await postSettings(path, {
+          squareAccessToken,
+          squareLocationId: "L_live",
+        });
+        const html = await expectFormError(refused, "access token");
+        expect(html).not.toContain("EAAA_sandbox_private");
+        const draft = settingsFormDraft(html, path);
+        expect(draft).toMatchObject({
+          settingsVersion: opened.settingsVersion,
+          squareAccessToken: "",
+          squareLocationId: "L_live",
+        });
+        expect(draft).not.toHaveProperty("squareSandbox");
+        expect(settings.square.sandbox).toBe(true);
+        expect(settings.square.locationId).toBe("L_sandbox");
+        expect(settings.square.accessToken).toBe("EAAA_sandbox_private");
+      }
+      const saved = await postSettings(path, {
+        squareAccessToken: "EAAA_live_private",
+        squareLocationId: "L_live",
+      });
+      expect(saved.status).toBe(303);
+      expect(settings.square.sandbox).toBe(false);
+      expect(settings.square.accessToken).toBe("EAAA_live_private");
+      expect(settings.square.locationId).toBe("L_live");
+    });
+
+    it("keeps the Square draft when the provider changes in another tab", async () => {
+      const path = "/admin/settings/square";
+      await postSettings(path, {
+        squareAccessToken: "EAAA_live_private",
+        squareLocationId: "L_live",
+      });
+      const settingsVersion = String(await getCurrentSettingsVersion());
+      await settings.update.paymentProvider("stripe");
+      const draft = {
+        settingsVersion,
+        squareLocationId: "L_test",
+        squareSandbox: "on",
+      };
+      const stale = await postSettings(path, {
+        ...draft,
+        squareAccessToken: "EAAA_test_private",
+      });
+      const html = await expectFormError(
+        stale,
+        t("error.settings_changed"),
+        409,
+      );
+      expect(
+        settingsFormDraft(html, path, "/admin/settings/payment"),
+      ).toMatchObject({
+        ...draft,
+        squareAccessToken: "",
+      });
+      expect(html).not.toContain("EAAA_live_private");
+      expect(html).not.toContain("EAAA_test_private");
+      expect(settings.paymentProvider).toBe("stripe");
+      expect(settings.square.sandbox).toBe(false);
+      expect(settings.square.locationId).toBe("L_live");
+      expect(settings.square.accessToken).toBe("EAAA_live_private");
+    });
+
     it("submitting sentinel or blank email API key does not overwrite existing key", async () => {
       await postSettings("/admin/settings/email", {
         emailApiKey: "re_original_key",
@@ -225,15 +306,18 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       );
     });
 
-    it("empty Square token rejected when no token is configured", async () => {
+    it("rejects a blank or masked Square access token when none is saved", async () => {
       await settings.update.paymentProvider("square");
-      await expectFormError(
-        await postSettings("/admin/settings/square", {
-          squareAccessToken: "",
-          squareLocationId: "L_test",
-        }),
-        "required",
-      );
+      for (const squareAccessToken of ["", MASK_SENTINEL]) {
+        await expectFormError(
+          await postSettings("/admin/settings/square", {
+            squareAccessToken,
+            squareLocationId: "L_test",
+          }),
+          "required",
+        );
+        expect(settings.square.locationId).toBe("");
+      }
     });
   });
 });

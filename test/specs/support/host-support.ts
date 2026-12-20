@@ -45,8 +45,7 @@ const hostWithinReach = (
   putAWatchInPlace(world);
 };
 
-/** The host in reach of the email provider, which answers with one status —
- * 200 when it takes the message, 500 when it is having a bad day. */
+/** The email provider accepts or refuses a message for the host. */
 const hostHearingTheProvider = (world: TicketsWorld, status: number): void =>
   hostWithinReach(world, answersTheEmailProviderWith(status));
 
@@ -54,9 +53,9 @@ const hostHearingTheProvider = (world: TicketsWorld, status: number): void =>
 export const hostListens = (world: TicketsWorld): void =>
   hostHearingTheProvider(world, 200);
 
-/** The host listens, but the email provider is having a bad day. */
+/** The email provider refuses the message. */
 export const hostCannotTakeMessages = (world: TicketsWorld): void =>
-  hostHearingTheProvider(world, 500);
+  hostHearingTheProvider(world, 422);
 
 /** A host state set for one scenario and put back at the end. */
 type SetsHostState = (world: TicketsWorld) => void;

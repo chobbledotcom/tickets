@@ -18,7 +18,7 @@ import { sendContactMessage } from "#shared/contact-form.ts";
 import { isContactFormActive } from "#shared/contact-form-state.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { getContactForm } from "#shared/forms/contact.ts";
-import { MESSAGE_SEND_FAILED } from "#shared/inbound-message.ts";
+import { messageFailure } from "#shared/inbound-message.ts";
 import { isPublicListing } from "#shared/listing-visibility.ts";
 import { publicListingsPageServes } from "#shared/public-listings-mode.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
@@ -161,13 +161,7 @@ export const handlePublicContact: ResponseHandler<[request: Request]> = () =>
   requirePublicSite(renderContactPage);
 
 const CONTACT_PATH = "/contact";
-const CONTACT_ERROR_STATUS = { failed: 502, refused: 422, unavailable: 503 };
-
-const contactError = (
-  message: string,
-  reason: keyof typeof CONTACT_ERROR_STATUS,
-): Response =>
-  errorRedirect(CONTACT_PATH, message, undefined, CONTACT_ERROR_STATUS[reason]);
+const VERIFICATION_STATUS = { failed: 502, refused: 422, unavailable: 503 };
 
 /** Validate, run Botpoison verification, and deliver to the owner. */
 const contactSubmitRoute = createFormRoute({
@@ -179,13 +173,24 @@ const contactSubmitRoute = createFormRoute({
         form.getString(BOTPOISON_FIELD),
       );
       if (verdict !== "verified") {
-        return contactError(t("public.verification_failed"), verdict);
+        return errorRedirect(
+          CONTACT_PATH,
+          t("public.verification_failed"),
+          undefined,
+          VERIFICATION_STATUS[verdict],
+        );
       }
     }
 
     const delivery = await sendContactMessage(email, message);
     if (delivery !== "sent") {
-      return contactError(MESSAGE_SEND_FAILED, delivery);
+      const failure = messageFailure(delivery);
+      return errorRedirect(
+        CONTACT_PATH,
+        failure.message,
+        undefined,
+        failure.status,
+      );
     }
     return redirect(CONTACT_PATH, t("public.message_sent"), true);
   },

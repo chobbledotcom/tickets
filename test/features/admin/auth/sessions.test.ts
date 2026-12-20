@@ -1,7 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { createSession, getSession } from "#db/sessions.ts";
+import { getSession } from "#db/sessions.ts";
 import { handleRequest } from "#routes";
 import { getSessionCookieName } from "#shared/cookies.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
@@ -18,6 +18,7 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createLiveSessions } from "#test-utils/live-sessions.ts";
 import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
+import { createSessionWithoutKey } from "#test-utils/role-sessions.ts";
 import { loginAsAdmin } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin sessions)", { db: true }, () => {
@@ -130,13 +131,10 @@ describeWithEnv("server (admin sessions)", { db: true }, () => {
     });
 
     it("expired session is deleted and shows login page", async () => {
-      // Add an expired session directly to the database
-      await createSession(
+      await createSessionWithoutKey(
         "expired-token",
         "csrf-expired",
         Date.now() - 1000,
-        null,
-        1,
       );
 
       const response = await awaitTestRequest("/admin/", "expired-token");
@@ -149,14 +147,11 @@ describeWithEnv("server (admin sessions)", { db: true }, () => {
   });
   describe("session expiration (blank screen test)", () => {
     it("expired session shows login page, not blank screen", async () => {
-      // Create an expired session using the real createSession function
       const expiredToken = "expired-blank-screen-test-token";
-      await createSession(
+      await createSessionWithoutKey(
         expiredToken,
         "csrf-expired",
         Date.now() - 1000,
-        null,
-        1,
       );
 
       // Make request with expired session cookie
@@ -176,14 +171,11 @@ describeWithEnv("server (admin sessions)", { db: true }, () => {
     });
 
     it("multiple requests with expired session consistently show login page", async () => {
-      // Create an expired session using the real createSession function
       const expiredToken = "expired-multi-request-test-token";
-      await createSession(
+      await createSessionWithoutKey(
         expiredToken,
         "csrf-expired",
         Date.now() - 1000,
-        null,
-        1,
       );
 
       // Make multiple requests with the same expired session token

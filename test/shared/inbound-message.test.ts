@@ -18,19 +18,12 @@ import {
   buildMessageHtml,
   buildMessageText,
   deliverMessage,
-  MESSAGE_SEND_FAILED,
   resolveMessageEmailConfig,
 } from "#shared/inbound-message.ts";
 import { emailTestSandbox, validEmail } from "#test-utils/email.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
 
 describe("inbound-message", () => {
-  it("MESSAGE_SEND_FAILED is the submitter-facing failure copy", () => {
-    expect(MESSAGE_SEND_FAILED).toBe(
-      "Sorry, your message could not be sent. Please try again later.",
-    );
-  });
-
   describe("buildMessageHtml", () => {
     it("lays out intro, from, and message with no warning", () => {
       const html = buildMessageHtml(
@@ -197,15 +190,29 @@ describe("inbound-message", () => {
       );
     });
 
-    it("counts a response below 300 as delivered, 300 and above as failed", async () => {
-      // The contract is `status < 300`, so 299 delivers and 300 does not — this
-      // pins the exact boundary rather than a vaguer "2xx" range.
+    it("distinguishes a refusal from a missing or uncertain answer", async () => {
       expect(await deliverWith(299)).toBe("sent");
-      expect(await deliverWith(300)).toBe("failed");
+      expect(await deliverWith(300)).toBe("unknown");
+      expect(await deliverWith(400)).toBe("failed");
+      expect(await deliverWith(408)).toBe("unknown");
+      expect(await deliverWith(499)).toBe("failed");
+      expect(await deliverWith(500)).toBe("unknown");
+      sandbox.stubFetch(new TypeError("Connection lost"));
+      expect(await deliverMessage(config, opts())).toBe("unknown");
+      expect(sandbox.fetchStub?.calls).toHaveLength(1);
     });
 
-    it("reports a failed delivery for a 5xx error", async () => {
-      expect(await deliverWith(500)).toBe("failed");
+    it("keeps a provider acceptance when the reply body breaks", async () => {
+      const body = new ReadableStream({
+        start(controller) {
+          controller.error(new TypeError("Connection lost"));
+        },
+      });
+      sandbox.stubFetch(() =>
+        Promise.resolve(new Response(body, { status: 202 })),
+      );
+      expect(await deliverMessage(config, opts())).toBe("sent");
+      expect(sandbox.fetchStub?.calls).toHaveLength(1);
     });
   });
 });

@@ -7,14 +7,12 @@
  * or the form's own validation, so the send path never re-validates one.
  */
 
+import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import type { EmailConfig } from "#shared/email.ts";
-import { sendEmailOk } from "#shared/email-ok.ts";
+import { sendEmailReport } from "#shared/email-ok.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import type { ValidEmail } from "#shared/validation/email.ts";
-
-export const MESSAGE_SEND_FAILED =
-  "Sorry, your message could not be sent. Please try again later.";
 
 /** Body content for a notification email: sender label shown to the reader,
  * the message itself, and an optional bold warning prepended to both bodies. */
@@ -59,7 +57,15 @@ export const resolveMessageEmailConfig =
     return config;
   };
 
-export type MessageResult = "sent" | "failed" | "unavailable";
+export type MessageResult = "sent" | "failed" | "unavailable" | "unknown";
+
+export const messageFailure = (result: Exclude<MessageResult, "sent">) => ({
+  message:
+    result === "unknown"
+      ? t("public.message_unknown")
+      : t("public.message_failed"),
+  status: result === "unavailable" ? 503 : 502,
+});
 
 /** A configured provider accepts a message only on a 2xx response. */
 export const deliverMessage = async (
@@ -71,13 +77,17 @@ export const deliverMessage = async (
     intro: string;
     body: MessageBody;
   },
-): Promise<"sent" | "failed"> => {
-  const sent = await sendEmailOk(config, {
+): Promise<Exclude<MessageResult, "unavailable">> => {
+  const { delivered, status } = await sendEmailReport(config, {
     html: buildMessageHtml(opts.body, opts.intro),
     replyTo: opts.replyTo,
     subject: opts.subject,
     text: buildMessageText(opts.body, opts.intro),
     to: opts.to,
   });
-  return sent ? "sent" : "failed";
+  if (delivered) return "sent";
+  // A timeout or server error can follow acceptance.
+  return status !== undefined && status >= 400 && status < 500 && status !== 408
+    ? "failed"
+    : "unknown";
 };

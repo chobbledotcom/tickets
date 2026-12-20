@@ -41,7 +41,7 @@ import { DAY_MS } from "#shared/time-constants.ts";
 import { adminLoginPage } from "#templates/admin/login.tsx";
 import { adminLogoutPage } from "#templates/admin/logout.tsx";
 import { getLoginForm } from "#templates/fields/admin.ts";
-import type { AdminLevel } from "#types";
+import type { User } from "#types";
 
 /** Random delay between 100-200ms to prevent timing attacks */
 const randomDelay = (): Promise<void> =>
@@ -49,18 +49,11 @@ const randomDelay = (): Promise<void> =>
     ? Promise.resolve()
     : new Promise((resolve) => setTimeout(resolve, 100 + Math.random() * 100));
 
-/** Create a session and redirect to the page login is returning to, or to the
- * user's landing page when there is no safe target. Delivery agents go to
- * their run sheet, editors to listings, staff to the dashboard. When the
- * user holds a DATA_KEY, the session wraps it under the session token, so the
- * private key can be derived later. The keyless editor gets a null wrap and so
- * can never derive the private key. */
-const createLoginSession = async (
+/** A password change or account removal can invalidate the verified user. */
+const issueLoginTokenOrNull = async (
   dataKey: CryptoKey | null,
-  userId: number,
-  adminLevel: AdminLevel,
-  returnPath: string | null,
-): Promise<Response> => {
+  user: User,
+): Promise<string | null> => {
   const token = generateSecureToken();
   const csrfToken = generateSecureToken();
   const expires = nowMs() + DAY_MS;
@@ -68,16 +61,14 @@ const createLoginSession = async (
     ? await wrapKeyWithToken(dataKey, token)
     : null;
 
-  await createSession(token, csrfToken, expires, wrappedDataKey, userId);
-
-  return redirect(
-    returnPath ?? adminLandingPath(adminLevel),
-    t("success.logged_in"),
-    true,
-    {
-      cookie: buildSessionCookie(token),
-    },
+  const created = await createSession(
+    token,
+    csrfToken,
+    expires,
+    wrappedDataKey,
+    user,
   );
+  return created ? token : null;
 };
 
 /** Unwrap DATA_KEY with the user's KEK scheme, or return null on a mismatch. */
@@ -156,9 +147,20 @@ const handleAdminLogin = async (
   const passwordHash = await verifyUserPassword(user, password);
   if (!passwordHash) return failedCredentials();
 
-  await clearLoginAttempts(clientIp);
-
   const adminLevel = await decryptAdminLevel(user);
+  const completeLogin = async (
+    dataKey: CryptoKey | null,
+  ): Promise<Response> => {
+    const token = await issueLoginTokenOrNull(dataKey, user);
+    if (token === null) return failedCredentials();
+    await clearLoginAttempts(clientIp);
+    return redirect(
+      returnPath ?? adminLandingPath(adminLevel),
+      t("success.logged_in"),
+      true,
+      { cookie: buildSessionCookie(token) },
+    );
+  };
 
   // Editors are activated without a DATA_KEY, so a missing wrap is normal for
   // them — give them a keyless session (no private key derivable). For every
@@ -167,7 +169,7 @@ const handleAdminLogin = async (
   // password and is genuinely active.
   if (!user.wrappedDataKey) {
     if (adminLevel === "editor") {
-      return createLoginSession(null, user.id, adminLevel, returnPath);
+      return completeLogin(null);
     }
     return refused(t("error.account_not_activated"), 403);
   }
@@ -190,7 +192,7 @@ const handleAdminLogin = async (
     await migrateUserToV2Kek(user.id, dataKey, password, passwordHash);
   }
 
-  return createLoginSession(dataKey, user.id, adminLevel, returnPath);
+  return completeLogin(dataKey);
 };
 
 const handleAdminLogout = (request: Request): Promise<Response> =>

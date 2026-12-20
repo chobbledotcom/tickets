@@ -20,7 +20,10 @@ import {
 } from "#test-utils/assertions.ts";
 import { withMocks } from "#test-utils/mocks.ts";
 import { adminFormPost, adminGet, testCookie } from "#test-utils/session.ts";
-import { describeAdminSettings } from "#test-utils/settings.ts";
+import {
+  describeAdminSettings,
+  settingsFormDraft,
+} from "#test-utils/settings.ts";
 
 describeAdminSettings(() => {
   describe("POST /admin/settings/square", () => {
@@ -93,12 +96,26 @@ describeAdminSettings(() => {
       await expectFormError(response, "application ID or secret");
     });
 
-    it("rejects a location ID that looks like an application ID", async () => {
-      const { response } = await adminFormPost("/admin/settings/square", {
-        squareAccessToken: "EAAAl_test_new",
-        squareLocationId: "sq0idp-EXAMPLE",
-      });
-      await expectFormError(response, "not a Location ID");
+    it("never shows a credential pasted into Location ID", async () => {
+      await settings.update.paymentProvider("square");
+      for (const squareLocationId of ["sq0csp-EXAMPLE", "EAAA_wrong_field"]) {
+        const { response } = await adminFormPost("/admin/settings/square", {
+          squareAccessToken: "EAAAl_test_new",
+          squareLocationId,
+          squareSandbox: "on",
+        });
+        const html = await expectFormError(response, "not a Location ID");
+        expect(html).not.toContain(squareLocationId);
+        expect(html).not.toContain("EAAAl_test_new");
+        expect(settingsFormDraft(html, "/admin/settings/square")).toMatchObject(
+          {
+            squareAccessToken: "",
+            squareLocationId: "",
+            squareSandbox: "on",
+          },
+        );
+        expect(settings.square.locationId).toBe("");
+      }
     });
 
     it("settings page shows Square is not configured initially", async () => {
