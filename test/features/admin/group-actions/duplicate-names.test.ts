@@ -5,14 +5,14 @@ import { groups } from "#db/groups.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { expectErrorFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
+import {
+  createGroupWithListings,
+  createTestGroup,
+} from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
-/** POST a duplicate that must be rejected on name uniqueness: assert it
- * redirects back to the form with the cause-specific refusal, and creates no
- * new group or listing rows (a regression that wrote an orphan before
- * rejecting would pass a group-count-only check). */
+/** Check both counts. A group count alone misses a stray listing. */
 const expectDuplicateRejected = async (
   groupId: number,
   body: Record<string, string>,
@@ -49,6 +49,20 @@ describeWithEnv(
   "Group actions — duplicate name invariant",
   { db: true },
   () => {
+    it("refuses the whole copy if a listing name becomes empty or only spaces", async () => {
+      const { group } = await createGroupWithListings("Shows", [
+        "An Encore Encore Show",
+        "Encore Encore",
+      ]);
+      for (const nameFind of ["Encore Encore", "Encore"]) {
+        await expectDuplicateRejected(
+          group.id,
+          duplicateForm({ nameFind }),
+          'The copy of "Encore Encore" would have a blank name. Change "Find in listing names" or "Replace with".',
+        );
+      }
+    });
+
     it("rejects a new group name already used by another entity", async () => {
       // Sits beside the Cucumber story `catalogue.copy-a-group-of-listings`
       // (case `catalogue.copy-refuses-a-clashing-name`), which proves the

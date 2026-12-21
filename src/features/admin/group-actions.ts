@@ -183,13 +183,7 @@ const handleReactivateGroupPost = groupTogglePost({
   destination: "groupReactivate",
 });
 
-/** The first generated name that breaks the cross-entity name invariant. The
- * name belongs to the new group or one of the clones and is already used by
- * another listing/group or duplicated within this batch. Returns null when
- * every name is unique. The batch insert below bypasses the create-path
- * validators, so the rules the form/API enforce are re-checked here. A blank
- * find/replace otherwise clones names verbatim and later makes name-based
- * catalog imports ambiguous. */
+/** The batch bypasses the normal name checks. A clash makes imports ambiguous. */
 const firstDuplicateNameError = async (
   newGroupName: string,
   cloneInputs: readonly { input: ListingInput }[],
@@ -202,9 +196,7 @@ const firstDuplicateNameError = async (
     entries.map(({ index, key }) => [key, index] as const).toReversed(),
   );
   for (const { index, key, name } of entries) {
-    // The length rule is re-checked for the same reason as the uniqueness
-    // rule: the batch insert bypasses the validators the form and API run.
-    // One over-long clone name breaks Square checkouts like any other.
+    // One long name can break Square checkout.
     const lengthError = fieldsTooLongErrorOrNull([NAME_FIELD], { name });
     if (lengthError) return lengthError;
     if (requiredMapValue(firstIndexByKey, key) < index) {
@@ -253,8 +245,14 @@ const handleDuplicateGroupPost = groupFormPost(
         sourceId: listing.id,
       };
     });
-    // Reject before any write if the new group name or a clone name collides
-    // (with an existing entity or another clone) — upholding the name invariant.
+    const unnamed = cloneInputs.find(({ input }) => !input.name.trim());
+    if (unnamed) {
+      const source = requiredMapValue(storedById, unnamed.sourceId);
+      return errorRedirect(
+        formUrl,
+        t("group_actions.blank_copy_name", { name: source.name }),
+      );
+    }
     const nameError = await firstDuplicateNameError(newName, cloneInputs);
     if (nameError) return errorRedirect(formUrl, nameError);
     // The clone batch bypasses the membership validators, so refuse the whole
