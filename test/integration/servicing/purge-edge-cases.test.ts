@@ -13,7 +13,7 @@ import { getDb } from "#db/client.ts";
 import { createSystemNote, getNoteRows } from "#db/notes/queries.ts";
 import { attendeeNotes } from "#db/notes/target.ts";
 import {
-  countPurgeableOrphanedAttendees,
+  purgeableOrphanCountPart,
   purgeOrphanedAttendees,
 } from "#db/orphan-attendees.ts";
 import { sql } from "#db/sql.ts";
@@ -22,6 +22,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { attendeeExists } from "#test-utils/db-helpers/attendees.ts";
 import { dropAttendeeBookings } from "#test-utils/db-helpers/booking-shapes.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import {
   childRowCount,
   createServicingHold,
@@ -44,7 +45,7 @@ describeWithEnv("servicing edge cases — purge", { db: true }, () => {
     await getDb().execute(
       sql`UPDATE attendees SET created = ${cutoff} WHERE id = ${edgeId}`,
     );
-    expect(await countPurgeableOrphanedAttendees(cutoff)).toBe(0);
+    expect(await readTestPart(purgeableOrphanCountPart(cutoff))).toBe(0);
     expect(await purgeOrphanedAttendees(cutoff)).toBe(0);
     expect(await attendeeExists(oldId)).toBe(true);
     expect(await attendeeExists(edgeId)).toBe(true);
@@ -79,7 +80,7 @@ describeWithEnv("servicing edge cases — purge", { db: true }, () => {
     await getDb().execute(
       sql`UPDATE attendees SET created = ${daysAgoIso(30)} WHERE id = ${real.id}`,
     );
-    expect(await countPurgeableOrphanedAttendees(nowIso())).toBe(1);
+    expect(await readTestPart(purgeableOrphanCountPart(nowIso()))).toBe(1);
     expect(await purgeOrphanedAttendees(nowIso())).toBe(1);
     expect(await attendeeExists(servicingId)).toBe(true);
     expect(await attendeeExists(real.id)).toBe(false);
@@ -118,6 +119,6 @@ describeWithEnv("servicing edge cases — purge", { db: true }, () => {
     await deactivateTestListing(listing.id);
     expect(await attendeeExists(id)).toBe(true);
     expect(await childRowCount("listing_attendees", id)).toBe(1);
-    expect(await countPurgeableOrphanedAttendees(nowIso())).toBe(0);
+    expect(await readTestPart(purgeableOrphanCountPart(nowIso()))).toBe(0);
   });
 });

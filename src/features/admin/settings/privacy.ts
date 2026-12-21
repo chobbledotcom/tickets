@@ -15,9 +15,10 @@ import {
   forgetContact,
   isContactChannel,
 } from "#db/contact-preferences.ts";
+import { readPage } from "#db/fill-together.ts";
 import {
-  countPurgeableOrphanedAttendees,
-  getOrphanPaymentWorkPage,
+  orphanPaymentWorkPart,
+  purgeableOrphanCountPart,
   purgeOrphanedAttendees,
 } from "#db/orphan-attendees.ts";
 import {
@@ -25,9 +26,9 @@ import {
   resolveProviderRefundCase,
 } from "#db/provider-refund-case-resolution.ts";
 import {
-  listProviderRefundCases,
   loadProviderRefundCase,
   type ProviderRefundCase,
+  providerRefundCasesPart,
 } from "#db/provider-refund-cases.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
@@ -95,21 +96,18 @@ const privacyGetRoute = authResponsePageRoute(PRIVACY_PATH)(
     if (refundAfter === null) {
       return htmlResponse(t("privacy.refunds.invalid_cursor"), 400);
     }
-    const [purgeableOrphanCount, paymentWorkPage, providerRefundCases] =
-      await Promise.all([
-        countPurgeableOrphanedAttendees(nowIso()),
-        getOrphanPaymentWorkPage(paymentWorkCursor(request)),
-        listProviderRefundCases(refundAfter),
-      ]);
+    const queues = await readPage({
+      paymentWorkPage: orphanPaymentWorkPart(paymentWorkCursor(request)),
+      providerRefundCases: providerRefundCasesPart(refundAfter),
+      purgeableOrphanCount: purgeableOrphanCountPart(nowIso()),
+    });
     return htmlResponse(
       adminPrivacyPage(session, {
+        ...queues,
         autoPurgeOrphans: settings.autoPurgeOrphans,
         error: flash.error,
         info: flash.info,
         orphanRetention: settings.orphanPurgeRetention,
-        paymentWorkPage,
-        providerRefundCases,
-        purgeableOrphanCount,
         success: flash.success,
       }),
     );

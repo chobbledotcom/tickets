@@ -3,7 +3,7 @@ import { it } from "@std/testing/bdd";
 import { deleteAttendee } from "#db/attendees/delete.ts";
 import { getAttendeeOrNull } from "#db/attendees/queries.ts";
 import { getRefundPaymentReferencesForAttendee } from "#db/payment-references.ts";
-import { listProviderRefundCases } from "#db/provider-refund-cases.ts";
+import { providerRefundCasesPart } from "#db/provider-refund-cases.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import type { ChargeMoney } from "#payment/resources.ts";
 import type { RefundCandidate } from "#routes/admin/refunds/candidates.ts";
@@ -33,6 +33,7 @@ import {
   finalizeProcessedPayment,
   taggedPaymentReference,
 } from "#test-utils/processed-payments.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 const SESSION_ID = "sess_uncertain_claim_lifecycle";
 const PAYMENT_REFERENCE = "pi_uncertain_claim_lifecycle";
@@ -122,7 +123,7 @@ describeWithEnv(
       expect(reads).toBe(1);
       expect(sends).toBe(1);
       expect(await protectedStateOf(SESSION_ID)).toBe("");
-      expect((await listProviderRefundCases()).cases).toEqual([
+      expect((await readTestPart(providerRefundCasesPart())).cases).toEqual([
         expect.objectContaining({ state: "observing" }),
       ]);
       await expect(deleteAttendee(attendee.id)).rejects.toThrow(
