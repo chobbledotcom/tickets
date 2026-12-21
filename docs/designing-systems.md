@@ -387,7 +387,7 @@ require decryption:
   decrypting (`loadAttendeeRows` and the paged reads in
   `src/shared/db/attendees/queries.ts`), and `decryptAttendees` runs only at
   render time. `decryptPiiBlob`'s `paidListing` flag even gates which fields
-  come out of the blob, and `getAttendeeNamesByIds` decrypts just the name.
+  come out of the blob. `attendeeNamesPart` returns only the names.
 - **Skip encrypted columns when you can.** `findApiKeyAuthOrNull` needs the
   role, not the key name. `getAttendeeKindsByIds` needs only the id and kind.
 - **Declarative encryption at the column layer.**

@@ -3,6 +3,7 @@
  * Reads of the attendees table that more than one module needs.
  */
 
+import { inQuery, type ValuesStatement } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 
@@ -14,6 +15,10 @@ export const attendeeIdOfToken = (tokenIndex: string) =>
     .where({ ticketTokenIndex: tokenIndex })
     .pick("id");
 
-/** The id and the sealed contact details of each of these attendees. */
-export const sealedContactsOf = (attendeeIds: readonly number[]) =>
-  from(tables.attendees).where({ id: attendeeIds }).pick("id", "piiBlob");
+/** One contact per person, even when several records name the same attendee. */
+export const sealedContactsOf = (
+  ids: readonly number[] | ValuesStatement<number>,
+) =>
+  from(tables.attendees)
+    .where("sql" in ids ? (attendee) => inQuery(attendee.id, ids) : { id: ids })
+    .pick("id", "piiBlob");
