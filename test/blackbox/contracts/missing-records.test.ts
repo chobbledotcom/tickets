@@ -37,6 +37,7 @@ const METHODS: Partial<Record<string, Methods>> = {
   attendeeActions: "GET",
   attendeeCheckin: "both",
   attendeeEdit: "GET",
+  attendeeStock: "both",
   attributeEdit: "POST",
   attributeOptionAdd: "POST",
   builtSiteCompleteDatabaseKeyRotation: "GET",
@@ -49,6 +50,7 @@ const METHODS: Partial<Record<string, Methods>> = {
   listingAttendeeDeleteIncomplete: "POST",
   listingDuplicate: "GET",
   listingScan: "POST",
+  listingStockPoolAttach: "POST",
   newsActions: "GET",
   privacyRefund: "both",
   servicingCost: "POST",
@@ -60,6 +62,7 @@ const METHODS: Partial<Record<string, Methods>> = {
   stockItemAccessoryDetach: "POST",
   stockItemHoldRelease: "POST",
   stockItemListingDetach: "POST",
+  stockPoolListingDetach: "POST",
   subscriptionCancel: "POST",
 } satisfies Partial<Record<AdminDestinationId, Methods>>;
 
