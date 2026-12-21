@@ -5,6 +5,7 @@ import { ItemLinksAnswerSchema } from "#shared/admin-api-item-links.ts";
 import { ReviewRowSchema } from "#shared/admin-api-reviews.ts";
 import type { Api } from "#test/blackbox/api.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
+import { expectRefusedApiWrites } from "#test/blackbox/record-pages.ts";
 import {
   createdId,
   loggedInWithFeatures,
@@ -82,6 +83,38 @@ describeWithEnv("review admin API", { db: true }, () => {
     });
     expect(refused.status).toBe(400);
     expect(await listedReviews(api)).toEqual([]);
+  });
+
+  it("refuses invalid dates without adding or changing a review", async () => {
+    const api = await apiFor();
+    const body = { name: "Ada", text: "Great" };
+    const invalid = "date has an invalid value";
+    await expectRefusedApiWrites(
+      api,
+      "POST",
+      REVIEWS,
+      [
+        [{ ...body, date: "2026-02-30" }, invalid],
+        [{ ...body, date: "  " }, "date is required"],
+      ],
+      REVIEWS,
+    );
+
+    const created = await api.post(REVIEWS, { ...body, date: " 2028-02-29 " });
+    expect(created.status).toBe(201);
+    const review = reviewFrom(created.body);
+    expect(review.date).toBe("2028-02-29");
+    const path = `${REVIEWS}/${review.id}`;
+    await expectRefusedApiWrites(
+      api,
+      "PUT",
+      path,
+      [
+        [{ date: "bad" }, invalid],
+        [{ date: "  " }, invalid],
+      ],
+      path,
+    );
   });
 
   it("creates a review with item links and lists it", async () => {

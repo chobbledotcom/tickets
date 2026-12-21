@@ -163,7 +163,11 @@ describe("FIELD_KINDS rules", () => {
         "box_name has an invalid value",
       ],
       count: [undefined, 0, 0],
-      date: ["box_name is required", "2026-02-30", "2026-02-30"],
+      date: [
+        "box_name is required",
+        "box_name has an invalid value",
+        "box_name has an invalid value",
+      ],
       datetime: [
         undefined,
         "box_name must be a UTC instant of a real calendar day",

@@ -6,6 +6,7 @@
 
 import { mapValues } from "@std/collections/map-values";
 import * as v from "valibot";
+import { isIsoDate } from "#shared/validation/date-string.ts";
 import { positiveIntegerSchema } from "#shared/validation/number.ts";
 import { requiredTextSchema } from "#shared/validation/string.ts";
 
@@ -120,16 +121,22 @@ export const switchField = (
 ): FieldPair<OptionalValueSchema<boolean>> =>
   sameViews(v.optional(v.boolean(`${field} must be a boolean`)));
 
-/** A required date text. The create view is non-empty and trimmed. The update
- *  view leaves an empty value to the date reader. A value of the wrong type
- *  answers the field's invalid-value message on both views. */
-export const dateField = (field: string): FieldPair<v.GenericSchema<string>> =>
-  requiredStringField(
-    dateMessage(field),
-    trimText,
-    `${field} is required`,
-    `${field} has an invalid value`,
-  );
+/** A blank date counts as missing on create and invalid on update. */
+export const dateField = (
+  field: string,
+): FieldPair<v.GenericSchema<string>> => {
+  const invalid = `${field} has an invalid value`;
+  const day = v.check(isIsoDate, invalid);
+  return {
+    create: v.pipe(
+      v.string(dateMessage(field)),
+      v.trim(),
+      v.nonEmpty(`${field} is required`),
+      day,
+    ),
+    update: v.pipe(v.string(invalid), v.trim(), day),
+  };
+};
 
 /** A required picklist. The create view answers "is required" for a missing
  *  value, and the rule's own message for any other refusal. The update view
