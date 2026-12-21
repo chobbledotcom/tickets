@@ -5,7 +5,10 @@ import { settings } from "#db/settings.ts";
 import { resetI18nForTest, t } from "#i18n";
 import { handleRequest } from "#routes";
 import { signCsrfToken } from "#shared/csrf.ts";
-import { followRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectRedirectWithFlash,
+  followRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import { expectHtmlResponse, expectRedirect } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -28,6 +31,34 @@ const postUnsubscribe = async (
 // customer's GET renders and POST actions; these own the website-title render,
 // I18N_REPLACEMENTS rebrand, and crafted POST guards.
 describeWithEnv("routes (unsubscribe)", { db: true }, () => {
+  it("offers no actions and records no opt-out for a broken link", async () => {
+    const hash = await hashEmail("truncated@example.com");
+    const expectInvalidLink = expectRedirectWithFlash(
+      "/unsubscribe",
+      t("unsubscribe.invalid_link_flash"),
+      false,
+    );
+    for (const email of [
+      hash.slice(0, -1),
+      ` ${hash}`,
+      `-${hash.slice(1)}`,
+      `${hash.slice(0, -2)}B=`,
+    ]) {
+      const page = await getUnsubscribe(`?email=${encodeURIComponent(email)}`);
+      const html = await expectHtmlResponse(
+        page,
+        200,
+        t("unsubscribe.invalid_link"),
+      );
+      expect(html).not.toContain('action="/unsubscribe"');
+      expectInvalidLink(
+        await postUnsubscribe({ action: "unsubscribe", email }),
+      );
+      expect(await isHashUnsubscribed(email)).toBe(false);
+    }
+    expect(await isHashUnsubscribed(hash)).toBe(false);
+  });
+
   describe("GET /unsubscribe", () => {
     it("includes the website title when one is set", async () => {
       settings.setForTest({ website_title: "Acme Tickets" });
