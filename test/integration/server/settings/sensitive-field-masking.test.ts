@@ -5,7 +5,10 @@ import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { getCurrentSettingsVersion, settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFlash,
+  followRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { mockFormRequest } from "#test-utils/request.ts";
 import { adminGet, testCookie, testCsrfToken } from "#test-utils/session.ts";
@@ -106,6 +109,43 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       expect(response.status).toBe(302);
       expect(settings.square.accessToken).toBe("EAAAl_original");
       expect(settings.square.locationId).toBe("L_updated");
+    });
+
+    it("keeps saved Square credentials when an access token goes in Location ID", async () => {
+      const path = "/admin/settings/square";
+      await postSettings(path, {
+        squareAccessToken: "EAAA_original",
+        squareLocationId: "L_original",
+      });
+      for (const squareLocationId of [
+        "EAAA_misplaced",
+        "sq0atp-legacy",
+        "sandbox-sq0atp-legacy",
+        "eyJheader.payload.signature",
+      ]) {
+        const response = await postSettings(path, {
+          squareAccessToken: "EAAA_replacement",
+          squareLocationId,
+          squareSandbox: "on",
+        });
+        expectFlash(
+          response,
+          "That looks like a Square access token, not a Location ID. Copy the Location ID from your Square Dashboard.",
+          false,
+        );
+        const page = await followRedirectWithFlash(
+          response,
+          handleRequest,
+          await testCookie(),
+        );
+        const html = await page.text();
+        expect(html).toContain('name="squareLocationId"');
+        expect(html).not.toContain(squareLocationId);
+        expect(html).not.toContain("EAAA_replacement");
+        expect(settings.square.locationId).toBe("L_original");
+        expect(settings.square.accessToken).toBe("EAAA_original");
+        expect(settings.square.sandbox).toBe(false);
+      }
     });
 
     it("submitting sentinel for Square webhook key does not overwrite", async () => {

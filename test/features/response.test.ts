@@ -169,6 +169,17 @@ describeWithEnv("route responses", { db: true }, () => {
         )(response);
       }));
 
+    it("uses a single hash when the form target already starts with one", () =>
+      withRequestContext(() => {
+        const response = redirect("/admin/settings", "Updated", true, {
+          formId: "#settings-square",
+        });
+        expectRedirectWithFlash(
+          "/admin/settings?form=%23settings-square#settings-square",
+          "Updated",
+        )(response);
+      }));
+
     it("preserves an existing query and fragment", () =>
       withRequestContext(() => {
         const response = redirect(
@@ -251,7 +262,11 @@ describeWithEnv("route responses", { db: true }, () => {
 
     it("stashes the submitted form without secret fields after an error", () =>
       withRequestContext(() => {
-        const form = new URLSearchParams("name=Bob&apiKey=abc");
+        const form = new URLSearchParams({
+          apiKey: "abc",
+          name: "Bob",
+          squareLocationId: "L_valid",
+        });
         const response = redirect("/admin/x", "Bad", false, { form });
         const { error, formToken } = parseFlashCookie(response);
         expect(error).toBe("Bad");

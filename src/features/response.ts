@@ -205,9 +205,11 @@ type AdminRedirect = <Id extends AdminDestinationId>(
  */
 const SENSITIVE_STASH_KEY = /(?:^|_)(?:password|secret|token|key)(?:_|$)/i;
 
-/** True when a word of the field name marks a secret. */
 const isSecretField = (key: string): boolean =>
-  SENSITIVE_STASH_KEY.test(key) || SENSITIVE_STASH_KEY.test(columnName(key));
+  // An owner can paste a token into the plain text Location ID box.
+  key === "squareLocationId" ||
+  SENSITIVE_STASH_KEY.test(key) ||
+  SENSITIVE_STASH_KEY.test(columnName(key));
 
 /**
  * On a failed PRG redirect, stash the just-submitted form values so the
