@@ -2,17 +2,23 @@
  * Active listings and groups offered by the markdown editor's booking picker.
  */
 
-import { readRows } from "#db/read.ts";
+import { pageRows, readPage } from "#db/fill-together.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { contentResponsePage } from "#routes/auth.ts";
 import { jsonResponse } from "#routes/response.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
-import type {
-  BookingOption,
-  BookingOptionKind,
+import {
+  BOOKING_OPTION_KINDS,
+  type BookingOption,
+  type BookingOptionKind,
 } from "#shared/booking-embed.ts";
+
+const groups = from(tables.groups).pick("name", "slug");
+const activeListings = from(tables.listings)
+  .where({ active: 1 })
+  .pick("name", "slug");
 
 const toBookingOptions = (
   kind: BookingOptionKind,
@@ -24,15 +30,14 @@ const toBookingOptions = (
 
 const handleBookingOptionsGet: TypedRouteHandler<"GET /admin/bookings/options"> =
   contentResponsePage(async () => {
-    const [listings, groups] = await Promise.all([
-      readRows(from(tables.listings).where({ active: 1 }).pick("name", "slug")),
-      readRows(from(tables.groups).pick("name", "slug")),
-    ]);
+    const options = await readPage({
+      group: pageRows(groups),
+      listing: pageRows(activeListings),
+    });
     return jsonResponse({
-      bookings: [
-        ...toBookingOptions("listing", listings),
-        ...toBookingOptions("group", groups),
-      ],
+      bookings: BOOKING_OPTION_KINDS.flatMap((kind) =>
+        toBookingOptions(kind, options[kind]),
+      ),
     });
   });
 
