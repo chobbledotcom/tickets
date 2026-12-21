@@ -48,7 +48,10 @@ const renderEditor = async (
   data: ContactHistoryFormProps,
 ): Promise<Response> => {
   await addPageImageUrls([data.record.adminNotes]);
-  return htmlResponse(contactHistoryPage(session, data));
+  return htmlResponse(
+    contactHistoryPage(session, data),
+    data.formError ? 422 : 200,
+  );
 };
 
 const handleContactHistoryGet: TypedRouteHandler<"GET /admin/history/:hmac"> = (

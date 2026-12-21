@@ -199,7 +199,7 @@ describeWithEnv(
             revision: allowedBody.item.revision,
           })
         ).status,
-      ).toBe(400);
+      ).toBe(422);
       expect(
         (
           await room.api.post(`${PATH}/99999/move`, {
@@ -258,7 +258,7 @@ describeWithEnv(
         ["bad key!", shape],
       ] as const) {
         const refused = await moveWithKey(key);
-        expect(refused.status).toBe(400);
+        expect(refused.status).toBe(422);
         expect(refused.body).toEqual({ error });
       }
 

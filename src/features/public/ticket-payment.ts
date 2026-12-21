@@ -123,12 +123,12 @@ export const checkoutStartResponses = (
 ): KindAnswers<CheckoutStart, Response | Promise<Response>> => ({
   checkout: ({ checkoutUrl }) => checkoutResponse(checkoutUrl),
   checkout_failed: () =>
-    onError("Failed to create payment session. Please try again.", 500),
-  checkout_refused: ({ error }) => onError(error, 400),
+    onError("Failed to create payment session. Please try again.", 502),
+  checkout_refused: ({ error }) => onError(error, 422),
   no_provider: () =>
     onError(
       "Payments are not configured. Please contact the administrator.",
-      500,
+      503,
     ),
 });
 
@@ -262,7 +262,8 @@ export const foldSelectedChildren = async (
   // book refuses here, before the walk prices it. Capacity stays with the
   // walk and the checkout's SQL.
   const verdict = judgeSubmittedCart({ base, choices, ctx, holidays });
-  if (!verdict.ok) return { error: verdict.error, ok: false };
+  if (!verdict.ok)
+    return { error: verdict.error, ok: false, unavailable: true };
   return foldBookingTree(tree, resolved, choices, base, holidays);
 };
 

@@ -24,7 +24,7 @@ describeWithEnv("server previous bookings", { db: true }, () => {
       thankYouUrl: "https://example.com",
       unitPrice: 1250,
     });
-    expect((await submitBuyerOrder(paid, { email })).status).toBe(302);
+    expect((await submitBuyerOrder(paid, { email })).status).toBe(303);
 
     const free = await createTestListing({ maxAttendees: 200 });
     const { attendee: firstPhoneOrder } = await createTestAttendeeDirect(
@@ -82,7 +82,7 @@ describeWithEnv("server previous bookings", { db: true }, () => {
     const response = await submitBuyerOrder(listing, {
       email: "owed-previous@example.com",
     });
-    expect(response.status).toBe(302);
+    expect(response.status).toBe(303);
     const previous = await latestAttendee();
     expect(previous.pricePaid).toBe(1000);
     expect(previous.remainingBalance).toBe(1000);

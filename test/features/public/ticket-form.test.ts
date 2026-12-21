@@ -17,6 +17,7 @@ import {
   ticketResponse,
 } from "#routes/public/ticket-form.ts";
 import { FormParams } from "#shared/form-data.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
@@ -377,20 +378,14 @@ describeWithEnv("ticket responses", { db: true }, () => {
   it("carries the error and status it is given", async () => {
     const { ctx } = await oneListingTicketContext();
 
-    const response = ticketResponse(ctx)("No room", 400);
-    expect(response.status).toBe(400);
+    const response = ticketResponse(ctx)("No room", 409);
+    expect(response.status).toBe(409);
     assertStringIncludes(await response.text(), "No room");
   });
 
-  it("redirects a form error back to the page the form lives on", async () => {
-    const { ctx, first, second } = await twoListingContext();
-
-    const response = ticketFormErrorResponse(ctx)("Pick one");
-    // Two listings share one page address, joined by a plus.
-    assertStringIncludes(
-      response.headers.get("Location") ?? "",
-      `/ticket/${first.slug}+${second.slug}`,
-    );
+  it("reports a field error without a redirect", async () => {
+    const { ctx } = await twoListingContext();
+    await expectFormError(ticketFormErrorResponse(ctx)("Pick one"), "Pick one");
   });
 
   it("counts months on a renewal page and tickets on a plain page", async () => {

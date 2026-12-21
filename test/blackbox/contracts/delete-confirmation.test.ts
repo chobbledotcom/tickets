@@ -207,10 +207,10 @@ const pageProblems = async (
 ): Promise<string[]> => {
   const { app } = shop;
   const sent = await app.submit(row.page.path, { confirmIdentifier: WRONG });
-  if (sent.status !== 302 || sent.location?.split("?")[0] !== row.page.path) {
+  if (sent.status !== 422 || sent.location !== null) {
     return [`${row.page.path} answered ${sent.status} to ${sent.location}`];
   }
-  const shown = pageText(await app.get(sent.location));
+  const shown = pageText(sent);
   const said = shown.includes(pageMessage(row.page.label))
     ? []
     : [`${row.page.path} did not say: ${pageMessage(row.page.label)}`];
@@ -227,7 +227,7 @@ const apiProblems = async (
   });
   const expected = { error: apiMessage(row.api.label) };
   const said =
-    answer.status === 400 &&
+    answer.status === 422 &&
     JSON.stringify(answer.body) === JSON.stringify(expected)
       ? []
       : [

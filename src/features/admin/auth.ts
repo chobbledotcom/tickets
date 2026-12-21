@@ -16,10 +16,7 @@ import {
 } from "#db/users.ts";
 import { t } from "#i18n";
 import { loginResponse } from "#routes/admin/dashboard.ts";
-import {
-  adminLoginPageHref,
-  adminReturnPath,
-} from "#routes/admin/login-return.ts";
+import { adminReturnPath } from "#routes/admin/login-return.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import {
   ANY_USER_FORM,
@@ -27,21 +24,21 @@ import {
   withAuth,
   withOptionalSession,
 } from "#routes/auth.ts";
+import { authFailure } from "#routes/auth-failures.ts";
+import { getAuthenticatedSession } from "#routes/auth-session.ts";
 import { parseFormData } from "#routes/csrf.ts";
-import { redirect } from "#routes/response.ts";
-import { parseCookies } from "#routes/url.ts";
+import { htmlResponse, redirect, withCookie } from "#routes/response.ts";
 import { adminLandingPath } from "#shared/admin-pages.ts";
-import {
-  buildSessionCookie,
-  clearSessionCookie,
-  getSessionCookieName,
-} from "#shared/cookies.ts";
-import { verifySignedCsrfToken } from "#shared/csrf.ts";
+import { buildSessionCookie, clearSessionCookie } from "#shared/cookies.ts";
+import { signCsrfToken, verifySignedCsrfToken } from "#shared/csrf.ts";
+import { FormParams } from "#shared/form-data.ts";
+import { setSavedFormData } from "#shared/forms/saved-data.ts";
 import { nowMs } from "#shared/now.ts";
 import { getRequestClientIp } from "#shared/request-context.ts";
-import { fail, ok } from "#shared/response.ts";
+import { ok } from "#shared/response.ts";
 import { getSkipLoginDelay } from "#shared/test-overrides.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
+import { adminLoginPage } from "#templates/admin/login.tsx";
 import { adminLogoutPage } from "#templates/admin/logout.tsx";
 import { getLoginForm } from "#templates/fields/admin.ts";
 import type { AdminLevel } from "#types";
@@ -117,42 +114,47 @@ const handleAdminLogin = async (
   // or the role's landing page. The validator refuses every off-site shape.
   const returnPath = adminReturnPath(form.getString("returnUrl"));
 
-  // Validate login CSRF token (signed token pattern)
+  // A failed login can close a live session, so it needs that session's proof.
+  const sessionToken = (await getAuthenticatedSession(request))?.token;
   const csrfForm = form.getString("csrfToken");
-  if (!csrfForm || !(await verifySignedCsrfToken(csrfForm))) {
-    return fail(adminLoginPageHref(returnPath), t("error.csrf_invalid"));
+  if (!(await verifySignedCsrfToken(csrfForm, { sessionToken }))) {
+    return authFailure("html", "invalid-csrf");
   }
+
+  const refused = async (
+    message: string,
+    status: number,
+    closeSession = false,
+  ): Promise<Response> => {
+    await signCsrfToken(closeSession ? undefined : sessionToken);
+    setSavedFormData(new FormParams({ username: form.get("username") ?? "" }));
+    const response = htmlResponse(adminLoginPage(message, returnPath), status);
+    return closeSession ? withCookie(response, clearSessionCookie()) : response;
+  };
 
   const clientIp = getRequestClientIp();
-
   if (await loginLimiter.isLimited(clientIp)) {
-    return fail(adminLoginPageHref(returnPath), t("error.too_many_attempts"));
+    return refused(t("error.too_many_attempts"), 429);
   }
-
-  // A failed credential check also logs the user out of any existing
-  // session, so the redirect lands on the login page (not the dashboard).
-  const existingToken = parseCookies(request).get(getSessionCookieName());
-  const failedCredentialsRedirect = async (): Promise<Response> => {
+  const failedCredentials = async (): Promise<Response> => {
     await loginLimiter.record(clientIp);
-    if (existingToken) await deleteSession(existingToken);
-    return fail(adminLoginPageHref(returnPath), t("error.login_failed"), {
-      ...(existingToken ? { cookie: clearSessionCookie() } : {}),
-    });
+    if (sessionToken) await deleteSession(sessionToken);
+    return refused(t("error.login_failed"), 422, sessionToken !== undefined);
   };
 
   const validation = getLoginForm().validate(form);
 
   if (!validation.valid) {
-    return fail(adminLoginPageHref(returnPath), validation.error);
+    return refused(validation.error, 422);
   }
 
   const { username, password } = validation.values;
 
   const user = await getUserByUsername(username);
-  if (!user) return failedCredentialsRedirect();
+  if (!user) return failedCredentials();
 
   const passwordHash = await verifyUserPassword(user, password);
-  if (!passwordHash) return failedCredentialsRedirect();
+  if (!passwordHash) return failedCredentials();
 
   await clearLoginAttempts(clientIp);
 
@@ -167,10 +169,7 @@ const handleAdminLogin = async (
     if (adminLevel === "editor") {
       return createLoginSession(null, user.id, adminLevel, returnPath);
     }
-    return fail(
-      adminLoginPageHref(returnPath),
-      t("error.account_not_activated"),
-    );
+    return refused(t("error.account_not_activated"), 403);
   }
 
   // Unwrap DATA_KEY with the user's KEK scheme. Version 2 derives the KEK
@@ -183,7 +182,7 @@ const handleAdminLogin = async (
     password,
     passwordHash,
   );
-  if (!dataKey) return failedCredentialsRedirect();
+  if (!dataKey) return failedCredentials();
 
   // Upgrade a legacy wrap to the password-bound scheme now that we hold the raw
   // password — closes the DB-dump-recoverable path for this user going forward.
@@ -205,7 +204,11 @@ const handleAdminLogout = (request: Request): Promise<Response> =>
 const handleLoginGet = (request: Request): Promise<Response> =>
   withOptionalSession(request, (session) =>
     session
-      ? ok(adminLandingPath(session.adminLevel), t("success.already_logged_in"))
+      ? ok(
+          adminLandingPath(session.adminLevel),
+          t("success.already_logged_in"),
+          { status: 302 },
+        )
       : loginResponse(request),
   );
 

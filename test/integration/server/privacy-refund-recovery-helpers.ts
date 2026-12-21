@@ -6,7 +6,7 @@ import type { ChargeMoney } from "#payment/resources.ts";
 import { handleRequest } from "#routes";
 import { sumupPaymentProvider } from "#shared/sumup-provider.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
-import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { foundCharge, fullyRefundedMoney } from "#test-utils/payment-state.ts";
 import { mockFormRequest } from "#test-utils/request.ts";
 import { testCookie, testCsrfToken } from "#test-utils/session.ts";
@@ -56,14 +56,15 @@ export const returnedProviderCheck = () =>
 export const expectProviderCheck = async (
   id: number,
   provider: ReturnType<typeof providerCheck>,
-  flashMessage: string,
+  message: string,
+  status: number,
   activityMessage?: string,
 ): Promise<void> => {
-  await expectFlashRedirect(
-    refundCasePath(id),
-    flashMessage,
-    false,
-  )(await submitRefundCase(await testCookie(), { choice: "check_again" }, id));
+  await expectFormError(
+    await submitRefundCase(await testCookie(), { choice: "check_again" }, id),
+    message,
+    status,
+  );
   expect(provider.read.calls).toHaveLength(1);
   expect(provider.send.calls).toHaveLength(0);
   if (activityMessage) {
@@ -74,6 +75,16 @@ export const expectProviderCheck = async (
   }
 };
 
+export const expectRefundChanged = async (
+  response: Response,
+): Promise<void> => {
+  await expectFormError(
+    response,
+    "This refund changed while you were checking it. Read the current details and choose again.",
+    409,
+  );
+};
+
 export const expectStaleProviderCheckRefused = async <Stored>(
   id: number,
   expected: Stored,
@@ -81,11 +92,7 @@ export const expectStaleProviderCheckRefused = async <Stored>(
 ): Promise<void> => {
   using read = stub(sumupPaymentProvider, "readCharge");
   using send = stub(sumupPaymentProvider, "refundCharge");
-  await expectFlashRedirect(
-    refundCasePath(id),
-    "This refund changed while you were checking it. Read the current details and choose again.",
-    false,
-  )(
+  await expectRefundChanged(
     await submitRefundCase(
       await testCookie(),
       { choice: "check_again", revision: "1" },

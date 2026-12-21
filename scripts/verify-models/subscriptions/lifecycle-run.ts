@@ -121,13 +121,13 @@ const runCheck = async (row: number): Promise<string> => {
 
 /** The owner cancel of the Subscriptions page, below its route. The outcome
  * is the answer that the route turns into the message for the owner. */
-const runCancel = async (row: number): Promise<string> =>
-  cancelOwnerSubscription(
-    requireValue(
-      await getSubscribedRowOrNull(row),
-      "The subscription row is absent before its cancel",
-    ),
+const runCancel = async (row: number): Promise<string> => {
+  const booking = requireValue(
+    await getSubscribedRowOrNull(row),
+    "The subscription row is absent before its cancel",
   );
+  return (await cancelOwnerSubscription(booking)).outcome;
+};
 
 const COMMAND_RUNNERS = { cancel: runCancel, check: runCheck };
 

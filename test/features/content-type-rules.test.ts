@@ -51,6 +51,13 @@ describe("isValidContentType", () => {
     expect(lowerContentType(requestWithType("POST"))).toBe("");
   });
 
+  it("keeps only the media type before the first parameter", () => {
+    const params = "; charset=utf-8; boundary=form";
+    expect(lowerContentType(requestWithType("POST", params))).toBe("");
+    const request = requestWithType("POST", `Application/JSON ${params}`);
+    expect(lowerContentType(request)).toBe("application/json");
+  });
+
   it("non-POST requests need no content type", () => {
     expect(isValidContentType(requestWithType("PATCH"), "/admin/login")).toBe(
       true,
@@ -119,6 +126,18 @@ describe("isValidContentType", () => {
         "/admin/login",
       ),
     ).toBe(true);
+  });
+
+  it("does not accept a media type by prefix or suffix", () => {
+    for (const [path, media] of [
+      ["/api/listings", "application/jsonp"],
+      ["/admin/login", "multipart/form-datax"],
+      ["/admin/login", "text/application/x-www-form-urlencoded"],
+    ] as const) {
+      const request = requestWithType("POST", media);
+      expect(isValidContentType(request, path)).toBe(false);
+      expect(shouldBufferRequestBody(request)).toBe(false);
+    }
   });
 
   it("ordinary forms reject missing content", () => {

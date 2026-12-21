@@ -171,11 +171,18 @@ const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
     save: saveSettings("theme", "underlineLinks"),
   },
   warehouse: {
-    save: saveSettings("warehouseReservedReady"),
-    validate: () =>
-      settingsRead.features.warehouse
-        ? null
-        : t("features.api_disabled", { feature: t("features.warehouse.name") }),
+    save: async ({ warehouseReservedReady }) => {
+      if (!settingsRead.features.warehouse) {
+        return {
+          error: t("features.api_disabled", {
+            feature: t("features.warehouse.name"),
+          }),
+          status: 403,
+        };
+      }
+      await generatedUpdaters.warehouseReservedReady(warehouseReservedReady);
+      return null;
+    },
   },
 };
 

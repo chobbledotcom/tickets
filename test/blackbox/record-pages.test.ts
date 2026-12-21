@@ -10,7 +10,7 @@ import {
   expectAbsentAll,
   expectBoxes,
   expectChildNotFound,
-  expectFlashRefusals,
+  expectFormRefusals,
   expectRefusedApiWrites,
   expectRefusedForm,
   fieldsetsOf,
@@ -90,7 +90,7 @@ describe("the records a page shows", () => {
             )
           : new Response(
               '<div class="error">Name is required</div><p>Existing row</p><input name="name" value=""><input name="code" value="A1">',
-              { status: 400 },
+              { status: 422 },
             ),
       ),
     );
@@ -116,7 +116,7 @@ describe("the records a page shows", () => {
           request.method === "GET"
             ? new Response('{"item":{"id":1,"name":"Kept"}}', { status: 200 })
             : new Response(`{"error":"Bad ${request.method}"}`, {
-                status: 400,
+                status: 422,
               }),
         ),
       "k1",
@@ -133,14 +133,13 @@ describe("the records a page shows", () => {
     );
   });
 
-  it("extracts redirect IDs, checks PRG flash refusals, DOM controls, boxes, absences, log rows, and missing children", async () => {
+  it("extracts redirect IDs, checks form refusals, DOM controls, boxes, absences, log rows, and missing children", async () => {
     const app = createApp((request) => {
       const { pathname } = new URL(request.url);
       if (request.method === "POST") {
         return Promise.resolve(
-          new Response(null, {
-            headers: { location: "/items/new?flash=1" },
-            status: 302,
+          new Response('<div class="error">Name required</div>', {
+            status: 422,
           }),
         );
       }
@@ -163,14 +162,13 @@ describe("the records a page shows", () => {
           headers: new Headers(),
           html: "",
           location: "/admin/questions/42?flash=ok",
-          status: 302,
+          status: 303,
         },
         "/admin/questions",
       ),
     ).toBe(42);
-    await expectFlashRefusals(
+    await expectFormRefusals(
       app,
-      "/items/new",
       "/items/new",
       [[{ a: "" }, "Name required"]],
       "/items",

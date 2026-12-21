@@ -9,6 +9,7 @@ import {
   openAdminPage,
   scenarioBrowser,
 } from "#test/specs/support/browser.ts";
+import { expectInlineError } from "#test/specs/support/flash.ts";
 import {
   cancelInvoice,
   invoiceCopy,
@@ -90,9 +91,10 @@ Then(
 Then(
   "the site refuses it because the booking already has a new invoice",
   async function (this: TicketsWorld): Promise<void> {
-    assertStringIncludes(
-      whatTheyWereTold(this, ORGANISER),
+    expectInlineError(
+      scenarioBrowser(this),
       await invoiceCopy("invoices.error.open_invoice_exists"),
+      409,
     );
   },
 );

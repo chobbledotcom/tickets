@@ -20,6 +20,6 @@ export const expectFormStoresMarkdown = async (
   stored: () => string | Promise<string>,
 ): Promise<void> => {
   const { response } = await adminFormPost(path, body);
-  expect(response.status).toBe(302);
+  expect(response.status).toBe(303);
   expect(await stored()).toBe(MARKDOWN_CODE);
 };

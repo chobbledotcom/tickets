@@ -8,6 +8,7 @@ import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { loadAgentUserOptions } from "#routes/admin/settings/logistics-agent-page.tsx";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createLogisticsAgent } from "#test-utils/db-helpers/logistics-agents.ts";
@@ -63,9 +64,8 @@ describeWithEnv("the logistics agent page", { db: true }, () => {
       name: "",
       userIds: [String(userId)],
     });
-    const html = await response.text();
+    const html = await expectFormError(response, "Agent name is required");
 
-    expect(response.status).toBe(400);
     expectIncludesAll(html, [`checked name="userIds"`, `value="${userId}"`]);
   });
 

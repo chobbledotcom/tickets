@@ -239,7 +239,7 @@ const tamperCancelledRow: Tamper = async (sample, fault) => {
 };
 
 export type OwnerAttemptResult = {
-  answer: OwnerCancel | "threw";
+  answer: OwnerCancel["outcome"] | "threw";
   threw: boolean;
 };
 
@@ -262,7 +262,7 @@ export const invokeOwnerCancellation = async (
   const command = wrongCommand ? { ...row, subscriptionId: "sub_wrong" } : row;
   const result = await outcomeOf<OwnerAttemptResult>(
     async () => ({
-      answer: await cancelOwnerSubscription(command),
+      answer: (await cancelOwnerSubscription(command)).outcome,
       threw: false,
     }),
     [

@@ -143,7 +143,7 @@ describeWithEnv(
         { anchor: String(subA.id) },
         `${CATEGORIES}/${subB.id}/move-before`,
       );
-      expect(movedSub.status).toBe(302);
+      expect(movedSub.status).toBe(303);
 
       const withSubs = await app.get(CATEGORIES);
       expect(withSubs.html.indexOf("Sub Two")).toBeLessThan(

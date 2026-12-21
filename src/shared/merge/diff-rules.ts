@@ -264,6 +264,7 @@ export const validateAttendeeMergeDecision = (
 ): AttendeeMergeValidationResult => {
   if (decision.version !== diff.version) {
     return {
+      conflict: true,
       errors: [
         "The merge preview is out of date. Please reload and try again.",
       ],
@@ -271,16 +272,22 @@ export const validateAttendeeMergeDecision = (
     };
   }
 
+  const payments = strandedPaymentErrors(diff, decision);
+  const subscriptions = droppedSubscriptionErrors(diff.bookingItems, (item) =>
+    copiesSourceBooking(item, decision),
+  );
   const errors = [
     ...answerDecisionErrors(diff, decision),
     ...bookingDecisionErrors(diff, decision),
-    ...strandedPaymentErrors(diff, decision),
-    ...droppedSubscriptionErrors(diff.bookingItems, (item) =>
-      copiesSourceBooking(item, decision),
-    ),
+    ...payments,
+    ...subscriptions,
   ];
-
-  return errors.length > 0 ? { errors, valid: false } : { valid: true };
+  if (errors.length === 0) return { valid: true };
+  return {
+    conflict: payments.length > 0 || subscriptions.length > 0,
+    errors,
+    valid: false,
+  };
 };
 
 /** One writeoff adjustment moving an account balance by a signed delta. */

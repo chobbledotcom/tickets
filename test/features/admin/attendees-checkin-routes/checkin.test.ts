@@ -11,9 +11,11 @@ import {
   setupAdminTest,
 } from "#test-utils/admin-fixture.ts";
 import { assertAdminHtml } from "#test-utils/assertions/html.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
-import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
-import { expectHtmlResponse, expectRedirect } from "#test-utils/assertions.ts";
+import {
+  expectFlash,
+  expectFormError,
+} from "#test-utils/assertions/redirect.ts";
+import { expectHtmlResponse, expectSeeOther } from "#test-utils/assertions.ts";
 import {
   brunoOnTwoListings,
   createDualPackageAttendee,
@@ -76,7 +78,7 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
         checkIn: "true",
         quantity: "1",
       })();
-      expectRedirect(response, `/admin/listing/${listing.id}/attendees`);
+      expectSeeOther(response, `/admin/listing/${listing.id}/attendees`);
       expectFlash(response, expect.stringContaining("Checked John Doe in"));
 
       // The check-in is recorded in the listing activity log.
@@ -98,15 +100,17 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
         `/admin/listing/${other.id}/attendee/${attendee.id}/checkin`,
         { checkIn: "true", quantity: "1" },
       );
-      expectRedirect(response, `/admin/listing/${other.id}/attendees`);
+      expectSeeOther(response, `/admin/listing/${other.id}/attendees`);
       expectFlash(response, expect.stringContaining("Checked Bruno in"));
     });
 
     it("redirects to the in-filtered roster when returnFilter is set", async () => {
       const { response, listing } = await checkinAction({
+        checkIn: "true",
+        quantity: "1",
         returnFilter: "in",
       })();
-      expectRedirect(
+      expectSeeOther(
         response,
         `/admin/listing/${listing.id}/attendees?filter=in`,
       );
@@ -117,7 +121,7 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
       const { response, listing } = await checkInThenPost({
         returnFilter: "out",
       });
-      expectRedirect(
+      expectSeeOther(
         response,
         `/admin/listing/${listing.id}/attendees?filter=out`,
       );
@@ -125,9 +129,11 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
 
     it("redirects to the unfiltered roster when returnFilter is all", async () => {
       const { response, listing } = await checkinAction({
+        checkIn: "true",
+        quantity: "1",
         returnFilter: "all",
       })();
-      const location = expectRedirect(
+      const location = expectSeeOther(
         response,
         `/admin/listing/${listing.id}/attendees`,
       );
@@ -140,13 +146,22 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
         quantity: "1",
         returnUrl: "/admin/calendar?date=2026-03-15#attendees",
       })();
-      expectRedirect(
+      expectSeeOther(
         response,
         "/admin/calendar",
         "date=2026-03-15",
         "#attendees",
       );
       expectFlash(response, expect.stringContaining("Checked"));
+    });
+
+    it("returns staff to the ticket page after a check-in", async () => {
+      const { response } = await checkinAction({
+        checkIn: "true",
+        quantity: "1",
+        returnUrl: "/checkin/ticket-token",
+      })();
+      expectSeeOther(response, "/checkin/ticket-token");
     });
 
     it("checks out an already checked-in attendee", async () => {
@@ -295,13 +310,11 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
         "checkin",
         "listing",
       );
-      // With no returnUrl the refusal lands back on the listing page (not an
-      // empty redirect), carrying the flash.
-      await expectFlashRedirect(
-        `/admin/listing/${listingId}`,
+      await expectFormError(
+        response,
         "Cannot check in a no-quantity line",
-        false,
-      )(response);
+        409,
+      );
       const row = await getDb().execute(
         sql`SELECT checked_in FROM listing_attendees WHERE listing_id = ${listingId}`,
       );
@@ -310,10 +323,10 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
 
     it("re-send notification refuses a no-quantity row", async () => {
       const { response } = await ghostRowAction("resend-notification");
-      expectFlash(
+      await expectFormError(
         response,
         "Cannot re-send a notification for a no-quantity line",
-        false,
+        409,
       );
     });
 
@@ -321,8 +334,7 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
       const { response } = await ghostRowAction("refund");
       // The listing-scoped refund hides on a ghost row rather than refunding a
       // charge from a listing it doesn't belong to.
-      expectRedirect(response, "/refund");
-      expectFlash(response, expect.stringContaining("no payment"), false);
+      await expectFormError(response, "no payment", 409);
     });
   });
 });

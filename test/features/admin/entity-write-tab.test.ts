@@ -125,7 +125,7 @@ describeWithEnv("an edit entity page", { db: true }, () => {
     assertStringIncludes(html, 'href="/admin/holidays/7/delete"');
   });
 
-  it("re-renders the edit tab at 400 with what was typed", async () => {
+  it("keeps the submitted values when the edit conflicts", async () => {
     const session = await getTestAuthSession();
 
     const response = await editPage.renderEditError(
@@ -133,9 +133,10 @@ describeWithEnv("an edit entity page", { db: true }, () => {
       session,
       new FormParams({ name: "Half typed" }),
       "Name is taken",
+      409,
     );
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(409);
     assertStringIncludes(await response.text(), "<p>Widget|Half typed</p>");
   });
 

@@ -19,7 +19,10 @@ import { getDb, queryOne } from "#db/client.ts";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { parseEnabledFeatures } from "#shared/admin-features.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFlash,
+  expectFormError,
+} from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 import {
@@ -47,8 +50,7 @@ const IN_USE_HELP =
 describeAdminSettings(() => {
   it("treats an absent checkbox as disabled", async () => {
     const { response } = await adminFormPost("/admin/features/money", {});
-    expect(response.status).toBe(302);
-    expectFlash(response, "Money disabled.", true);
+    expectFlash(response, "Money disabled.");
     expect(settings.features.money).toBe(false);
   });
 
@@ -186,7 +188,7 @@ describeAdminSettings(() => {
       const { response } = await adminFormPost("/admin/features/logistics", {
         enabled: "false",
       });
-      expectFlash(response, IN_USE_HELP, false);
+      await expectFormError(response, IN_USE_HELP, 409);
     }
     settings.invalidateCache();
     await settings.loadKeys([
@@ -225,8 +227,7 @@ describeAdminSettings(() => {
     const { response } = await adminFormPost("/admin/features/modifiers", {
       enabled: "false",
     });
-    expect(response.status).toBe(302);
-    expectFlash(response, IN_USE_HELP, false);
+    await expectFormError(response, IN_USE_HELP, 409);
     expect(await storedFeatureEnabled("modifiers")).toBe(true);
   });
 
@@ -252,7 +253,7 @@ describeAdminSettings(() => {
       const { response } = await adminFormPost("/admin/features/modifiers", {
         enabled: "false",
       });
-      expectFlash(response, IN_USE_HELP, false);
+      await expectFormError(response, IN_USE_HELP, 409);
     }
     expect(await storedFeatureEnabled("modifiers")).toBe(true);
   });

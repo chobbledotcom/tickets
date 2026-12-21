@@ -8,14 +8,15 @@ import { builderApi } from "#shared/builder.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import {
   expectFlash,
-  expectRedirectWithFlash,
+  expectFormError,
+  expectRefusalHeaders,
   FLASH_TEST_ID,
   flashCookieHeader,
 } from "#test-utils/assertions/redirect.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
-  expectRedirect,
+  expectSeeOther,
 } from "#test-utils/assertions.ts";
 import { MOCK_DB_RESULT } from "#test-utils/builder-mocks.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -31,22 +32,23 @@ import {
 } from "./build-mocks.ts";
 
 /** Each build form the builder must refuse, with the environment the refusal
- *  needs and the error flash it shows. */
+ *  needs and the error it shows. */
 /* jscpd:ignore-start -- a table of cases, not code */
 const BUILDER_ERROR_CASES: ReadonlyArray<{
   env: Record<string, string | undefined>;
-  flash: string;
+  message: string;
+  status?: number;
   form: Record<string, string>;
   name: string;
 }> = [
   {
     env: {},
-    flash: "Site name is required",
     form: {
       dbToken: "token",
       dbUrl: "libsql://test.turso.io",
       siteName: "",
     },
+    message: "Site name is required",
     name: "POST /admin/builder returns error when site name is empty",
   },
   {
@@ -55,15 +57,17 @@ const BUILDER_ERROR_CASES: ReadonlyArray<{
       DENO_DEPLOY_ORG_SLUG: undefined,
       DENO_DEPLOY_TOKEN: undefined,
     },
-    flash: "Deno Deploy is not configured",
     form: { hostingProvider: "deno", siteName: "Deno Site" },
+    message: "Deno Deploy is not configured",
     name: "POST /admin/builder returns error when Deno Deploy is not configured",
+    status: 503,
   },
   {
     env: { BUNNY_API_KEY: undefined },
-    flash: "Bunny database is not configured",
     form: { dbProvider: "bunny", siteName: "Bunny DB Site" },
+    message: "Bunny database is not configured",
     name: "POST /admin/builder returns error when Bunny DB is not configured",
+    status: 503,
   },
   {
     env: {
@@ -71,14 +75,15 @@ const BUILDER_ERROR_CASES: ReadonlyArray<{
       TURSO_GROUP: undefined,
       TURSO_ORGANIZATION: undefined,
     },
-    flash: "Turso is not configured",
     form: { dbProvider: "turso", siteName: "Turso Site" },
+    message: "Turso is not configured",
     name: "POST /admin/builder returns error when Turso is not configured",
+    status: 503,
   },
   {
     env: {},
-    flash: "Database URL is required",
     form: { dbProvider: "manual", siteName: "Manual Site" },
+    message: "Database URL is required",
     name: "POST /admin/builder returns error when manual provider has no db_url",
   },
 ];
@@ -95,21 +100,16 @@ describeWithEnv(
       settings.clearTestOverrides();
     });
 
-    /** POST a build request and assert it redirects to /admin/builder with
-     *  an error flash containing `message`. Collapses the shared
-     *  `adminFormPost` + `expectRedirect` + `expectFlash(false)` body used by
-     *  the build-fails, task-in-progress, and db-connection-fails tests. */
-    const expectBuildFlashError = async (message: string): Promise<void> => {
+    const expectBuildError = async (
+      message: string,
+      status: number,
+    ): Promise<void> => {
       const { response } = await adminFormPost("/admin/builder", {
         dbToken: "token",
         dbUrl: "libsql://test.turso.io",
         siteName: "Test",
       });
-      expectRedirectWithFlash(
-        "/admin/builder",
-        expect.stringContaining(message),
-        false,
-      )(response);
+      await expectFormError(response, message, status);
     };
 
     it("GET /admin/builder returns 404 when CAN_BUILD_SITES is not set", async () => {
@@ -163,15 +163,11 @@ describeWithEnv(
       assertStringIncludes(html, "Build failed");
     });
 
-    for (const { env, flash, form, name } of BUILDER_ERROR_CASES) {
+    for (const { env, message, form, name, status } of BUILDER_ERROR_CASES) {
       it(name, async () => {
         using _env = withEnv(env);
         const { response } = await adminFormPost("/admin/builder", form);
-        expectRedirectWithFlash(
-          "/admin/builder",
-          expect.stringContaining(flash),
-          false,
-        )(response);
+        await expectFormError(response, message, status);
       });
     }
 
@@ -185,16 +181,7 @@ describeWithEnv(
             }),
           ),
         async () => {
-          const { response } = await adminFormPost("/admin/builder", {
-            dbToken: "token",
-            dbUrl: "libsql://test.turso.io",
-            siteName: "Test",
-          });
-          expectRedirectWithFlash(
-            "/admin/builder",
-            expect.stringContaining("Database connection failed"),
-            false,
-          )(response);
+          await expectBuildError("Database connection failed", 502);
         },
       );
     });
@@ -259,7 +246,7 @@ describeWithEnv(
           siteName: "Assignable Site",
         });
 
-        expectRedirect(response, "/admin/builder");
+        expectSeeOther(response, "/admin/builder");
         const sites = await builtSites.getAll();
         expect(sites).toHaveLength(1);
         expect(sites[0]!.assignable).toBe(true);
@@ -290,7 +277,7 @@ describeWithEnv(
             dbUrl: "libsql://test.io",
             siteName: "Stable Address Site",
           });
-          expectRedirect(response, "/admin/builder");
+          expectSeeOther(response, "/admin/builder");
           expectFlash(
             response,
             expect.stringContaining("https://freshsite.b-cdn.net"),
@@ -311,7 +298,7 @@ describeWithEnv(
           dbTestStub: stubDbOk(),
         }),
         async () => {
-          await expectBuildFlashError("Create edge script failed");
+          await expectBuildError("Create edge script failed", 502);
         },
       );
     });
@@ -341,7 +328,10 @@ describeWithEnv(
               siteName: "Unretained",
             }),
           );
-          expect(response.status).toBe(503);
+          expectRefusalHeaders(response, 500);
+          expect(await response.text()).not.toContain(
+            "Built site was published before it was retained",
+          );
           expect(
             errorStub.calls.some((call) =>
               call.args.some((arg) =>
@@ -386,7 +376,7 @@ describeWithEnv(
           dbTestStub: stubDbOk(),
         }),
         async () => {
-          await expectBuildFlashError("already in progress");
+          await expectBuildError("already in progress", 409);
         },
       );
 
@@ -423,7 +413,7 @@ describeWithEnv(
             hostingProvider: "deno",
             siteName: "Deno Site",
           });
-          expectRedirect(response, "/admin/builder");
+          expectSeeOther(response, "/admin/builder");
           expect(capture.input?.hostingProvider).toBe("deno");
           expect(capture.currentTask).toBe("builder");
           expect(settings.currentTask).toBe("");
@@ -446,7 +436,7 @@ describeWithEnv(
             dbUrl: "libsql://test.turso.io",
             siteName: "Turso Site",
           });
-          expectRedirect(response, "/admin/builder");
+          expectSeeOther(response, "/admin/builder");
           expect(capture.input?.dbProvider).toBe("turso");
         },
       );

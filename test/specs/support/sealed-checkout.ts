@@ -108,6 +108,7 @@ export const startPaidTicketCheckout: BooksTwoTickets = async (
     },
     `/ticket/${listing.slug}`,
   );
+  expect(sent.status).toBe(303);
   expect(sent.location).toMatch(/^https:\/\/checkout\.stripe\.test\//);
   updateSealedState(world, {
     checkout: requiredWorldValue(

@@ -46,7 +46,7 @@ const saveFeatureChoice = async (
     (!enabled && (await getAdminFeatureUsage())[feature.key]) ||
     !(await setAdminFeatureEnabled(feature.key, enabled))
   ) {
-    return errorRedirect(path, featureInUseHelp(feature));
+    return errorRedirect(path, featureInUseHelp(feature), undefined, 409);
   }
   const message = t(
     enabled ? "features.enabled_success" : "features.disabled_success",

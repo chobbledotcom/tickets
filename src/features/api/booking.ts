@@ -27,7 +27,7 @@ import { isPaidListing, type ListingWithCount } from "#types";
 
 /** Check a booking's quantity against the listing and resolve its date.
  * Listings booked per date must submit an available date. Date-less listings
- * (whose capacity is one running total) resolve to a null date. Returns a 400
+ * (whose capacity is one running total) resolve to a null date. Returns a 422
  * response for a quantity out of range or a missing/unavailable date. Shared
  * by the standalone and parent booking paths. */
 const resolveQuantityAndDate = async (
@@ -64,7 +64,7 @@ export const handleBook = withActiveListing(async (request, listing) => {
   if (limited) return limited;
 
   if (isRegistrationClosed(listing)) {
-    return apiError("Registration is closed");
+    return apiError("Registration is closed", 409);
   }
 
   return withApiBody(request, async (raw) => {

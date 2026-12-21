@@ -10,7 +10,7 @@
  */
 
 import type { KeyEncrypted, OwnerKeyEncrypted } from "#crypto/sealed.ts";
-import { publicPageValue } from "#db/public-page-reads.ts";
+import { getCacheState, setCacheState } from "#db/settings/cache-state.ts";
 import { recordSettingRead } from "#db/settings-audit.ts";
 import { DEFAULT_COUNTRY } from "#shared/countries.ts";
 import { recordCell } from "#shared/fp-cells.ts";
@@ -93,24 +93,13 @@ const defaults: Readonly<SettingsData> = {
   superuser_choice: "",
 };
 
-const snapshotStore = publicPageValue<SettingsData>(() => ({ ...defaults }));
-
-export const snapshot = (): SettingsData => snapshotStore.current();
-
-/** Reset both the shared snapshot and any active public-render snapshot. */
-export const resetSnapshot = (): void => {
-  snapshotStore.clearAll((fields) => {
-    Object.assign(fields, defaults);
-  });
-};
-
 /** Type-safe setter for a single snapshot field. */
 export const setSnapshotField = <K extends keyof SettingsData>(
   key: K,
   value: SettingsData[K],
 ): void => {
-  // single-assignment-ignore: updates live settings snapshot field in place
-  snapshot()[key] = value;
+  const state = getCacheState();
+  setCacheState({ ...state, fields: { ...state.fields, [key]: value } }, state);
 };
 
 /** Snapshot keys whose value is a boolean. */
@@ -158,5 +147,6 @@ export const snap = <K extends keyof SettingsData>(key: K): SettingsData[K] => {
   // a declared load. Skip the audit (production never has overrides).
   if (key in overrides) return overrides[key] as SettingsData[K];
   recordSettingRead(auditKeyFor(key as string));
-  return snapshot()[key];
+  const value = getCacheState().fields[key];
+  return value === undefined ? defaults[key] : value;
 };

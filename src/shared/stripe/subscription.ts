@@ -1,6 +1,7 @@
 // effects: pure
 /** What a Stripe subscription read tells a completed checkout. */
 
+import { PaymentReadError } from "#payment/provider-read.ts";
 import type { SubscriptionStart } from "#shared/subscriptions/plan.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import type { StripeInvoicePayments, StripeSubscription } from "./schemas.ts";
@@ -21,7 +22,7 @@ const subscribedListingId = (subscription: StripeSubscription): number => {
   const written = subscription.metadata.listing_id;
   const listingId = written === undefined ? null : parsePositiveInt(written);
   if (listingId === null) {
-    throw new Error(
+    throw new PaymentReadError(
       `Stripe subscription ${subscription.id} names no listing in its metadata`,
     );
   }

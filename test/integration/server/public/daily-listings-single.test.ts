@@ -1,16 +1,17 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { handleRequest } from "#routes";
 import { addDays } from "#shared/dates.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import { createDailyListing } from "#test/integration/server/public/daily-listing.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
-import { expectRedirect } from "#test-utils/assertions.ts";
-import { extractCsrfToken, submitTicketForm } from "#test-utils/csrf.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
+import {
+  expectCheckoutRedirect,
+  expectSeeOther,
+} from "#test-utils/assertions.ts";
+import { submitTicketForm } from "#test-utils/csrf.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 
 describeWithEnv(
@@ -51,7 +52,7 @@ describeWithEnv(
           email: "daily@example.com",
           name: "Daily User",
         });
-        expectRedirect(response, "https://example.com/thanks");
+        expectSeeOther(response, "https://example.com/thanks");
       });
 
       it("POST rejects daily listing with missing date", async () => {
@@ -60,12 +61,7 @@ describeWithEnv(
           email: "daily@example.com",
           name: "Daily User",
         });
-        expect(response.status).toBe(302);
-        expectFlash(
-          response,
-          expect.stringContaining("Please select a valid date"),
-          false,
-        );
+        await expectFormError(response, "Please select a valid date");
       });
 
       it("POST rejects daily listing with invalid date", async () => {
@@ -75,12 +71,7 @@ describeWithEnv(
           email: "daily@example.com",
           name: "Daily User",
         });
-        expect(response.status).toBe(302);
-        expectFlash(
-          response,
-          expect.stringContaining("Please select a valid date"),
-          false,
-        );
+        await expectFormError(response, "Please select a valid date");
       });
 
       it("POST checks per-date capacity for daily listings", async () => {
@@ -100,11 +91,10 @@ describeWithEnv(
           email: "second@example.com",
           name: "Second User",
         });
-        expect(response.status).toBe(302);
-        expectFlash(
+        await expectFormError(
           response,
-          expect.stringContaining("no longer has enough spots available"),
-          false,
+          "no longer has enough spots available",
+          409,
         );
       });
 
@@ -117,7 +107,7 @@ describeWithEnv(
           email: "first@example.com",
           name: "First User",
         });
-        expect(response1.status).toBe(302);
+        expect(response1.status).toBe(303);
 
         // Book different date should succeed
         const otherDate = addDays(testDate(todayInTz("UTC")), 2);
@@ -126,7 +116,7 @@ describeWithEnv(
           email: "second@example.com",
           name: "Second User",
         });
-        expect(response2.status).toBe(302);
+        expect(response2.status).toBe(303);
       });
 
       it("POST redirects to checkout for paid daily listing", async () => {
@@ -134,27 +124,12 @@ describeWithEnv(
 
         const listing = await createDailyListing({ unitPrice: 500 });
 
-        const getResponse = await handleRequest(
-          mockRequest(`/ticket/${listing.slug}`),
-        );
-        const csrfToken = extractCsrfToken(await getResponse.text());
-        if (!csrfToken) throw new Error("Failed to get CSRF token");
-
-        const response = await handleRequest(
-          mockFormRequest(
-            `/ticket/${listing.slug}`,
-            {
-              csrfToken,
-              date: validDate,
-              email: "paid@example.com",
-              name: "Paid Daily User",
-            },
-            `csrfToken=${csrfToken}`,
-          ),
-        );
-        expect(response.status).toBe(302);
-        const location = response.headers.get("location");
-        expect(location).not.toBeNull();
+        const response = await submitTicketForm(listing.slug, {
+          date: validDate,
+          email: "paid@example.com",
+          name: "Paid Daily User",
+        });
+        expectCheckoutRedirect(response);
       });
     });
   },

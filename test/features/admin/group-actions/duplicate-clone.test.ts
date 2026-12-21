@@ -50,7 +50,7 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
           newName: "Priced Copy",
         },
       );
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       // A clean duplicate reports plain success — no dropped-children caveat —
       // and logs the copy against the source group.
       expectFlash(
@@ -114,7 +114,7 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
               newName: "Evening programme",
             }),
         );
-        expect(result.response.status).toBe(302);
+        expect(result.response.status).toBe(303);
         const copy = await duplicatedGroupNamed("Evening programme");
         const members = await getListingsByGroupId(copy.id);
         expect(members.map((member) => member.name).toSorted()).toEqual(
@@ -168,7 +168,7 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
           newName: "Pkg Copy",
         },
       );
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
 
       const newGroup = (await groups.getAll()).find(
         (g) => g.name === "Pkg Copy",
@@ -246,7 +246,7 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
           newName: "Cloned Group",
         },
       );
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
 
       const copy = await duplicatedGroupNamed("Cloned Group");
       expect(copy.scanChecksInAllListings).toBe(true);

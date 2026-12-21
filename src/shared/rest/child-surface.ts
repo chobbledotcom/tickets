@@ -147,7 +147,7 @@ export const recordChild = <
         body.confirm_identifier,
         config.confirmLabel,
       );
-      if (error) return apiErrorResponse(error);
+      if (error) return apiErrorResponse(error, 422);
       await config.remove(parent, child);
       return jsonResponse({ status: "ok" });
     }),
@@ -191,13 +191,13 @@ export const recordTextChild = <
     respond: ParentRowResponder,
   ): Promise<Response> => {
     const error = maxLengthError(field.label, limit, text);
-    if (error) return apiErrorResponse(error);
+    if (error) return apiErrorResponse(error, 422);
     if (child) {
       const saved = await rename(parent, child, text);
       return saved ? respond(parent.id, session) : childNotFound(noun);
     }
     const refusal = await add(parent, text);
-    if (refusal) return apiErrorResponse(refusal);
+    if (refusal) return apiErrorResponse(refusal, 409);
     return respond(parent.id, session, 201);
   };
   return recordChild(record, childKey, {

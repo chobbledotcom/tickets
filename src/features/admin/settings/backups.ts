@@ -1,7 +1,11 @@
 /** Admin backup routes. Restores run out of band through `deno task restore`. */
 
 import { getEncryptionKeyString } from "#crypto/encryption.ts";
-import { backupBudget, createAndUploadBackup } from "#db/backup.ts";
+import {
+  backupBudget,
+  createAndUploadBackup,
+  PostUploadPruneError,
+} from "#db/backup.ts";
 import {
   backupDir,
   backupTimestamp,
@@ -14,7 +18,12 @@ import { t } from "#i18n";
 import { createActionHandler } from "#routes/admin/actions.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { pageGuardFor } from "#routes/auth.ts";
-import { downloadResponse, htmlResponse } from "#routes/response.ts";
+import {
+  downloadResponse,
+  errorRedirect,
+  htmlResponse,
+  warningRedirect,
+} from "#routes/response.ts";
 import { authPageAt } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { adminDestinationAt, adminPattern } from "#shared/admin-surface.ts";
@@ -104,15 +113,48 @@ const handleBackupGet: TypedRouteHandler<"GET /admin/backup"> = authPageAt(
 const handleBackupCreate: TypedRouteHandler<"POST /admin/backup/create"> =
   createActionHandler({
     execute: async () => {
+      if (getStorageBackend() === "none") {
+        return errorRedirect(
+          adminPattern("backup"),
+          t("backup.storage_not_configured"),
+          undefined,
+          503,
+        );
+      }
       // Refuse up front when the dump cannot fit the request's subrequest
       // allowance, instead of crashing partway through the table reads.
       const budget = await backupBudget();
       if (!budget.fits) {
-        throw new Error(t("backup.create_too_large_error"));
+        return errorRedirect(
+          adminPattern("backup"),
+          t("backup.create_too_large_error"),
+          undefined,
+          409,
+        );
       }
-      await createAndUploadBackup();
+      return createAndUploadBackup();
     },
     message: "Database backup created",
+    onError: (error) => {
+      if (error instanceof PostUploadPruneError) {
+        logError({
+          code: ErrorCode.STORAGE_LIST,
+          detail: "backup prune",
+          error,
+        });
+        return warningRedirect(
+          adminPattern("backup"),
+          t("backup.prune_warning"),
+        );
+      }
+      logError({ code: ErrorCode.STORAGE_UPLOAD, detail: "backup", error });
+      return errorRedirect(
+        adminPattern("backup"),
+        t("backup.create_error"),
+        undefined,
+        502,
+      );
+    },
     pattern: "/admin/backup/create",
     successRedirect: adminPattern("backup"),
   });

@@ -48,6 +48,8 @@ export type AuthSession = AdminSession & {
 /** How the request was authenticated. */
 export type AuthKind = "cookie" | "apiKey";
 
+export type RequestAuth = { session: AuthSession; authKind: AuthKind };
+
 /** Policy controlling authentication, CSRF, role, and body parsing. */
 export type AuthPolicy<T extends BodyMode = BodyMode> = {
   body: T;
@@ -315,9 +317,10 @@ const resolveAuth = async <T extends BodyMode>(
   request: Request,
   policy: AuthPolicy<T>,
   channel: AuthChannel,
-): Promise<{ session: AuthSession; authKind: AuthKind } | Response> => {
+): Promise<RequestAuth | Response> => {
   if (policy.allowApiKey) {
     const session = await getAuthenticatedApiKey(request);
+    if (session === "rate-limited") return authFailure(channel, "rate-limited");
     if (session) return { authKind: "apiKey", session };
     if (getBearerToken(request)) {
       return authFailure(channel, "invalid-api-key");
@@ -330,7 +333,7 @@ const resolveAuth = async <T extends BodyMode>(
 export const authenticateFor = async <T extends BodyMode>(
   request: Request,
   policy: AuthPolicy<T>,
-): Promise<{ session: AuthSession; authKind: AuthKind } | Response> => {
+): Promise<RequestAuth | Response> => {
   const channel = channelFor(policy.body);
   const auth = await resolveAuth(request, policy, channel);
   if (isResponse(auth)) return auth;
@@ -355,12 +358,7 @@ export async function withAuth<T extends BodyMode>(
 ): Promise<Response> {
   const auth = await authenticateFor(request, policy);
   if (isResponse(auth)) return auth;
-  const body = await parseCsrfBody(
-    request,
-    policy.body,
-    auth.authKind === "apiKey",
-    policy.csrfMaxAge,
-  );
+  const body = await parseCsrfBody(request, policy, auth);
   if (isResponse(body)) return body;
   return handler(auth.session, body as ParsedBody<T>, auth.authKind);
 }

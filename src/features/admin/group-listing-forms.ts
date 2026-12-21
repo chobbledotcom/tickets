@@ -70,12 +70,11 @@ const selectedMembers = async (
 ): Promise<ListingWithCount[]> =>
   compact(await getListingsWithCountsByIds(listingIdsFrom(values)));
 
-/** Where a refused membership write sends the operator next: the group's own
- * page, or the groups list when the group itself went missing. */
-const refusedWriteTarget = (groupPath: string, error: string): string =>
+/** Only a deleted group needs the list page instead of its own page. */
+const membershipRefusal = (groupPath: string, error: string): Response =>
   error === t("error.selected_group_deleted")
-    ? adminPattern("groups")
-    : groupPath;
+    ? errorRedirect(adminPattern("groups"), error, undefined, 404)
+    : errorRedirect(groupPath, error, undefined, 409);
 
 const groupPathOf = (groupId: number): string =>
   entityReturnPath(adminPattern("groups"), groupId);
@@ -98,10 +97,7 @@ const saveMembership = async (
   success: string,
 ): Promise<Response> => {
   const writeError = await write();
-  if (writeError) {
-    const target = refusedWriteTarget(groupPath, writeError);
-    return redirect(target, writeError, false);
-  }
+  if (writeError) return membershipRefusal(groupPath, writeError);
   await logActivity(message);
   return redirect(groupPath, success, true);
 };
@@ -161,7 +157,7 @@ export const handleAddListingsToGroup = membershipRoute({
     const packageError = await packageListingError(group, listings);
     return packageError === null
       ? null
-      : redirect(groupPath, packageError, false);
+      : membershipRefusal(groupPath, packageError);
   },
   success: t("success.listings_added_to_group"),
   write: (group, listingIds) => assignListingsToGroup(listingIds, group.id),
@@ -199,19 +195,11 @@ export const handleRemoveListingsPost = createVerifiedFormRoute<
 >({
   actionLabel: "removal",
   auth: CONTENT_FORM,
-  ...groupConfirmBase(
-    // The mismatch lands the operator back on the group's page: the
-    // confirmation page's state lives in the query string, which an error
-    // redirect drops.
-    ({ id }) => groupPathOf(id),
-  ),
+  ...groupConfirmBase(({ id }) => groupPathOf(id)),
   onConfirm: async ({ context: group, form }) => {
     const listingIds = listingIdsFrom(form.getAll("listingIds"));
     const writeError = await removeListingsFromGroup(listingIds, group.id);
-    if (writeError) {
-      const target = refusedWriteTarget(groupPathOf(group.id), writeError);
-      return errorRedirect(target, writeError);
-    }
+    if (writeError) return membershipRefusal(groupPathOf(group.id), writeError);
     await logActivity(
       `${xCount(listingIds.length)} listings removed from group '${group.name}'`,
     );

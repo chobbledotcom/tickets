@@ -9,6 +9,7 @@ import * as v from "valibot";
 import { makeCreateCheckoutSession } from "#payment/checkout-session.ts";
 import {
   mapProviderReader,
+  PaymentReadError,
   type ProviderRead,
 } from "#payment/provider-read.ts";
 import { keyedRefund } from "#payment/refund-provider-authorization.ts";
@@ -36,7 +37,9 @@ const foundOrThrow = <Resource>(
   name: string,
 ): Resource => {
   if (read.status === "found") return read.resource;
-  throw new Error(`Stripe ${name} could not be read: ${JSON.stringify(read)}`);
+  throw new PaymentReadError(
+    `Stripe ${name} could not be read: ${JSON.stringify(read)}`,
+  );
 };
 
 /** The charge a session paid with. A subscription-mode session names no
@@ -52,7 +55,9 @@ const sessionCharge = async (
   }
   const invoiceId = session.invoice;
   if (invoiceId === null) {
-    throw new Error(`Stripe session ${session.id} names no first invoice`);
+    throw new PaymentReadError(
+      `Stripe session ${session.id} names no first invoice`,
+    );
   }
   const [subscription, invoice] = await Promise.all([
     stripeApi.readSubscription(session.subscription),

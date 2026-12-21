@@ -8,7 +8,9 @@
  */
 
 import { t } from "#i18n";
+import { getConflictPage } from "#shared/flash-context.ts";
 import type { MovePlace } from "#shared/reorder.ts";
+import { ReturnUrlField } from "#shared/return-url-field.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 
 /** The reorder inputs for one row: its path and its own anchor. It also
@@ -53,6 +55,7 @@ type ArrowProps = {
 const ArrowForm = ({ anchor, path, place, title }: ArrowProps): JSX.Element => (
   <AdminPostForm action={moveAction(path, place)} layout="inline">
     <input name="anchor" type="hidden" value={anchor} />
+    <ReturnUrlField returnUrl={getConflictPage()} />
     <button class="link-button small" title={title} type="submit">
       {ARROW_GLYPH[place]}
     </button>

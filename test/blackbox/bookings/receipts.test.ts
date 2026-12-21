@@ -49,7 +49,7 @@ const refusalOf = async (
   body: Record<string, unknown>,
 ): Promise<string> => {
   const answer = await api.put(path, body);
-  expect(answer.status).toBe(400);
+  expect(answer.status).toBe(409);
   return v.parse(Refused, answer.body).error;
 };
 

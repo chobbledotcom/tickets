@@ -17,9 +17,12 @@ import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import {
   type CacheState,
+  emptySettings,
   getCacheState,
+  getSharedState,
   setCacheState,
 } from "#db/settings/cache-state.ts";
+import type { SettingsData } from "#db/settings/snapshot.ts";
 import { isSqlStatement, type SqlStatement, sql, sqlList } from "#db/sql.ts";
 import { insertInto, type Write } from "#db/write.ts";
 import { mapNotNullish } from "#fp";
@@ -35,8 +38,6 @@ import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 
 /** Keep the version and its setting values on the same primary-backed view. */
 export const settingsReadRefill = createPrimaryCacheRefill();
-
-export { type CacheState, getCacheState, setCacheState };
 
 export const settingsQuery = (
   keys: readonly string[] | SqlStatement,
@@ -61,7 +62,7 @@ export const readSettingEntries = async (query: SqlStatement) => {
   return rows.map(({ key, value }) => [key, value] as const);
 };
 
-const versionNumber = (value: string | undefined): number =>
+export const versionNumber = (value: string | undefined): number =>
   Number.parseInt(value ?? "0", 10);
 
 const VERSION_QUERY = sql`SELECT value FROM settings WHERE key = ${CONFIG_KEYS.SETTINGS_VERSION}`;
@@ -89,21 +90,17 @@ const versionProbe = requestCache<number>(async () => [
   await getCurrentSettingsVersion(),
 ]);
 
-const primeVersion = (value: string | undefined) => {
-  const version = versionNumber(value);
-  versionProbe.prime([version]);
-  return version;
+/** Update the probe and its complete view without an await between them. */
+export const publishSettings = (state: CacheState): void => {
+  versionProbe.prime([state.version]);
+  setCacheState(state);
 };
 
 export const settingsVersionRead = fillRows<{ value: string }>(
   VERSION_QUERY,
-  ([row]) => primeVersion(row?.value),
+  ([row]) => versionProbe.prime([versionNumber(row?.value)]),
   settingsReadRefill.needsPrimary,
 );
-
-/** A public page reads its version and its settings in one statement. */
-export const primeSettingsVersion = (values: ReadonlyMap<string, string>) =>
-  primeVersion(values.get(CONFIG_KEYS.SETTINGS_VERSION));
 
 export const currentVersion = async (): Promise<number> =>
   firstOf(await versionProbe.getAll(), "settings version probe is empty")[0];
@@ -176,16 +173,41 @@ export const bumpSettingsVersion = async (): Promise<void> => {
   await executeWithoutCacheInvalidation(settingsVersionIncrement());
 };
 
-/**
- * Replace the in-memory raw cache with `entries` merged in and `loadedKeys`
- * marked loaded. A null value drops that key from `values`. The version stamp
- * decides reuse on the next load. Updating the cache keeps later reads in this
- * request consistent without a reload.
- */
+/** Add a complete batch at one revision. Missing keys count as loaded. */
+export const settingsWithEntries = (
+  base: CacheState,
+  entries: readonly (readonly [string, string])[],
+  loaded: readonly string[],
+  fields: Partial<SettingsData>,
+  version: number,
+): CacheState => ({
+  fields: { ...base.fields, ...fields },
+  loaded: new Set([...base.loaded, ...loaded]),
+  values: new Map([...base.values, ...entries]),
+  version,
+});
+
+/** Only the immediate predecessor can supply the unchanged fields. */
+export const publishSettingsGroup = (
+  version: number,
+  entries: readonly (readonly [string, string])[],
+  fields: Partial<SettingsData>,
+): void => {
+  settingsReadRefill.afterInvalidation(true);
+  const current = getSharedState();
+  if (current.version > version) {
+    publishSettings(current);
+    return;
+  }
+  const base = current.version >= version - 1 ? current : emptySettings();
+  const keys = entries.map(([key]) => key);
+  publishSettings(settingsWithEntries(base, entries, keys, fields, version));
+};
+
+/** A low-level writer can also remove a value from the current request. */
 export const mergeCacheEntries = (
   entries: readonly (readonly [string, string | null])[],
-  loadedKeys: readonly string[] = entries.map(([key]) => key),
-): CacheState => {
+): void => {
   const current = getCacheState();
   const deleted = new Set(
     entries.filter(([, value]) => value === null).map(([key]) => key),
@@ -193,21 +215,13 @@ export const mergeCacheEntries = (
   const added = entries.filter(
     (entry): entry is readonly [string, string] => entry[1] !== null,
   );
-  const next: CacheState = {
-    loaded: new Set([...current.loaded, ...loadedKeys]),
-    values: new Map([
-      ...[...current.values].filter(([key]) => !deleted.has(key)),
-      ...added,
-    ]),
-    version: current.version,
-  };
-  setCacheState(next);
-  return next;
-};
-
-/** Reset the raw cache to a fresh, empty state stamped at `version`. */
-export const resetCache = (version: number): CacheState => {
-  const fresh: CacheState = { loaded: new Set(), values: new Map(), version };
-  setCacheState(fresh);
-  return fresh;
+  const values = [...current.values].filter(([key]) => !deleted.has(key));
+  setCacheState(
+    {
+      ...current,
+      loaded: new Set([...current.loaded, ...entries.map(([key]) => key)]),
+      values: new Map([...values, ...added]),
+    },
+    current,
+  );
 };

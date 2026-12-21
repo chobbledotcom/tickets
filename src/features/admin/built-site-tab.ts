@@ -7,7 +7,9 @@ import { identity } from "#fp";
 import { errorRedirect, redirect } from "#routes/response.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { tabPath } from "#shared/entity-pages/core.ts";
-import type { Outcome } from "#shared/result.ts";
+import type { SiteFailure } from "#shared/site-hosting.ts";
+
+type SiteOutcome = { ok: true } | SiteFailure;
 
 /** One tab of a built site's page, by its URL segment. */
 type BuiltSiteTab = "maintenance" | "renewal" | "secrets" | "support-message";
@@ -20,13 +22,16 @@ const builtSiteTabPath = (id: number, tab: BuiltSiteTab): string =>
 export const answerTab = (
   tab: BuiltSiteTab,
   id: number,
-  outcome: Outcome,
+  outcome: SiteOutcome,
   success: string,
   failure: (error: string) => string = identity,
+  successStatus: 302 | 303 = 303,
 ): Response =>
   outcome.ok
-    ? redirect(builtSiteTabPath(id, tab), success, true)
-    : errorRedirect(builtSiteTabPath(id, tab), failure(outcome.error));
+    ? redirect(builtSiteTabPath(id, tab), success, true, {
+        status: successStatus,
+      })
+    : refuseTab(tab, id, failure(outcome.error), outcome.status ?? 502);
 
 /** Refuse a tab write whose message the handler already knows, back on that
  * tab. The other half of {@link answerTab}: a write that runs first answers
@@ -35,12 +40,15 @@ export const refuseTab = (
   tab: BuiltSiteTab,
   id: number,
   message: string,
-): Response => errorRedirect(builtSiteTabPath(id, tab), message);
+  status = 409,
+): Response =>
+  errorRedirect(builtSiteTabPath(id, tab), message, undefined, status);
 
 /** What a tab write leaves when it worked, and what its tab shows either way. */
 export type LoggedTabLines = {
   activity: string;
   success: string;
+  successStatus?: 302;
 };
 
 /** Log a tab write's activity line when it worked, then answer its tab. The
@@ -48,9 +56,9 @@ export type LoggedTabLines = {
 export const answerLoggedTab = async (
   tab: BuiltSiteTab,
   id: number,
-  outcome: Outcome,
-  { activity, success }: LoggedTabLines,
+  outcome: SiteOutcome,
+  { activity, success, successStatus }: LoggedTabLines,
 ): Promise<Response> => {
   if (outcome.ok) await logActivity(activity);
-  return answerTab(tab, id, outcome, success);
+  return answerTab(tab, id, outcome, success, identity, successStatus);
 };

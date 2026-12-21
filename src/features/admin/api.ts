@@ -98,12 +98,14 @@ const handleToggleActive = (
 ): Promise<Response> =>
   listingGate(request, listingId, async (listing) => {
     const result = await toggleListingActive(listingId, listing, active);
+    if ("missing" in result) return apiErrorResponse("Listing not found", 404);
     if ("noChange" in result) {
       return apiErrorResponse(
         `Listing is already ${active ? "active" : "deactivated"}`,
+        409,
       );
     }
-    if ("error" in result) return apiErrorResponse(result.error);
+    if ("error" in result) return apiErrorResponse(result.error, 409);
     return jsonResponse({
       listing: await runWithPrimaryReads(() => toApiListing(result.updated)),
     });

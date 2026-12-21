@@ -7,10 +7,12 @@ import { records } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
-import { signCsrfToken } from "#shared/csrf.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
 import { wasActivityLogged } from "#test-utils/activity-log.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFlash,
+  expectFormError,
+} from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectHtmlResponse, expectStatus } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -26,6 +28,7 @@ import {
   adminFormPost,
   adminGet,
   createTestManagerSession,
+  postFormAs,
   testCookie,
   testCsrfToken,
 } from "#test-utils/session.ts";
@@ -80,21 +83,17 @@ describeWithEnv("server (admin groups) — edit & delete", { db: true }, () => {
         slug: "edit-allow",
       });
       const cookie = await createTestManagerSession("mgr-edit-post");
-      const csrfToken = await signCsrfToken();
-      const response = await handleRequest(
-        mockFormRequest(
-          `/admin/groups/${group.id}/edit`,
-          {
-            csrfToken,
-            maxAttendees: "0",
-            name: "Changed",
-            slug: "changed",
-            termsAndConditions: "",
-          },
-          cookie,
-        ),
+      const response = await postFormAs(
+        `/admin/groups/${group.id}/edit`,
+        cookie,
+        {
+          maxAttendees: "0",
+          name: "Changed",
+          slug: "changed",
+          termsAndConditions: "",
+        },
       );
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       // Follow as the manager who made the POST, so the render check verifies
       // the landing page that role actually sees (not the default owner's).
       await expectFlashRedirect(
@@ -153,11 +152,7 @@ describeWithEnv("server (admin groups) — edit & delete", { db: true }, () => {
         slug: g1.slug,
         termsAndConditions: "",
       });
-      await expectFlashRedirect(
-        `/admin/groups/${g2.id}/edit`,
-        expect.stringContaining("Slug is already in use"),
-        false,
-      )(response);
+      await expectFormError(response, "Slug is already in use", 409);
     });
 
     it("returns 404 when editing a non-existent group", async () => {
@@ -195,7 +190,7 @@ describeWithEnv("server (admin groups) — edit & delete", { db: true }, () => {
         slug: "delete-allow",
       });
       const cookie = await createTestManagerSession("mgr-delete-post");
-      const csrfToken = await signCsrfToken();
+      const csrfToken = await testCsrfToken(cookie);
       const response = await handleRequest(
         mockFormRequest(
           `/admin/groups/${group.id}/delete`,
@@ -206,7 +201,7 @@ describeWithEnv("server (admin groups) — edit & delete", { db: true }, () => {
           cookie,
         ),
       );
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       expect(response.headers.get("location")).toMatch(/\/admin\/groups(\?|$)/);
       expectFlash(response, "Group deleted");
     });

@@ -13,6 +13,7 @@ import {
   boxText,
   followed,
   formToken,
+  refusedPage,
 } from "#test/blackbox/settings.ts";
 import {
   ADMIN_SITE_PAGES,
@@ -237,8 +238,7 @@ describeWithEnv("blackbox > admin site page items", { db: true }, () => {
       ],
     ];
     for (const [target, fields, message] of badAdds) {
-      const refused = await followed(
-        app,
+      const refused = refusedPage(
         await app.postRaw(target, { csrfToken, ...fields }),
       );
       expect(refused.html).toContain(message);

@@ -11,13 +11,14 @@ describeWithEnv("check-in route matching", { db: true }, () => {
       expect(result).toBeNull();
     });
 
-    it("returns null for unsupported methods", async () => {
+    it("lists both check-in methods for an unsupported method", async () => {
       const { routeCheckin } = await import("#routes/checkin.ts");
       const request = new Request("http://localhost/checkin/tok", {
         method: "PUT",
       });
       const result = await routeCheckin(request, "/checkin/tok", "PUT");
-      expect(result).toBeNull();
+      expect(result?.status).toBe(405);
+      expect(result?.headers.get("allow")).toBe("GET, POST");
     });
   });
 });

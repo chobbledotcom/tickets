@@ -92,7 +92,7 @@ describeWithEnv(
           `Warning ${hidden(1)} ${line} Delete these answers`,
         );
         expect(marked).toContain("(changed)");
-        expect(sent.status).toBe(302);
+        expect(sent.status).toBe(303);
         expect(await tabText(booked)).not.toContain(HIDDEN);
         expect(await listingPage()).not.toContain("(changed)");
       });

@@ -7,7 +7,6 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { appendImageToItem, getAllImages } from "#db/images.ts";
 import { handleRequest } from "#routes";
-import { signCsrfToken } from "#shared/csrf.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import {
   adminGet,
@@ -17,6 +16,7 @@ import {
   makeImage,
   postImageUpload,
 } from "#test-utils/admin-images.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -70,11 +70,7 @@ describeWithEnv(
         name: "Missing file",
       });
 
-      await expectFlashRedirect(
-        "/admin/images/new",
-        "Choose an image file to upload",
-        false,
-      )(response);
+      await expectFormError(response, "Choose an image file to upload");
       expect(await getAllImages()).toEqual([]);
     });
 
@@ -117,7 +113,7 @@ describeWithEnv(
         formRequest(
           `/admin/images/${imageId}/edit`,
           [
-            ["csrfToken", await signCsrfToken()],
+            ["csrfToken", await testCsrfToken(cookie)],
             ["name", "Renamed"],
             ["altText", "alt"],
             ...items.map((item): [string, string] => ["imageItems", item]),
@@ -160,18 +156,13 @@ describeWithEnv(
     };
 
     describe("saving the edit form", () => {
-      it("blocks a manager from an image a news post uses, with an error flash", async () => {
+      it("blocks a manager from an image a news post uses", async () => {
         const image = await imageOnNewsPost("Managed image", "Guarded post");
         const managerCookie = await createTestManagerSession();
 
         const response = await saveImageEdit(image.id, managerCookie, []);
 
-        await expectFlashRedirect(
-          `/admin/images/${image.id}/edit`,
-          NEWS_GATED,
-          false,
-          managerCookie,
-        )(response);
+        await expectFormError(response, NEWS_GATED, 403);
         await expectImageName(image.id, "Managed image");
       });
 
@@ -191,12 +182,11 @@ describeWithEnv(
         const { image, listing, post, response } =
           await submitListingAndNewsEdit(managerCookie);
 
-        await expectFlashRedirect(
-          `/admin/images/${image.id}/edit`,
+        await expectFormError(
+          response,
           "Only an owner or editor can link an image to a news post or a page.",
-          false,
-          managerCookie,
-        )(response);
+          403,
+        );
         await expectImageName(image.id, "Free image");
         expect(await imageNamesForItem("listing", listing.id)).toEqual([]);
         expect(await imageNamesForItem("news", post.id)).toEqual([]);

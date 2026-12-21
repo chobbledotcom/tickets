@@ -1,10 +1,6 @@
 /**
- * Signed CSRF tokens using HMAC.
- *
- * Each token embeds a timestamp, nonce, and HMAC signed with DB_ENCRYPTION_KEY.
- * The server verifies the signature and checks expiry — no cookies needed.
- * This works everywhere including iframes in iOS in-app browsers (Facebook,
- * Instagram) where Safari/WebKit blocks third-party cookies.
+ * Public forms work in frames that block third-party cookies.
+ * A signed-in form also proves which session opened the page.
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
@@ -23,18 +19,21 @@ const DEFAULT_MAX_AGE_S = 3600; // 1 hour
 /** Default message for invalid/expired CSRF form submissions (request-scoped). */
 export const csrfInvalidFormMessage = (): string => t("error.csrf_invalid");
 
-/** Build the HMAC message from timestamp and nonce */
 /* jscpd:ignore-start -- one-line signed-token template coincidence */
-const buildMessage = (timestamp: number, nonce: string): string =>
+const buildMessage = (timestamp: string, nonce: string): string =>
   `${SIGNED_PREFIX}${timestamp}.${nonce}`;
 /* jscpd:ignore-end */
 
-/** Create a signed CSRF token: s1.{timestamp}.{nonce}.{hmac} */
-export const signCsrfToken = async (): Promise<string> => {
-  const timestamp = nowSeconds();
+/** Only the HMAC input includes the session secret. The form never does. */
+const signatureInput = (message: string, sessionToken?: string): string =>
+  sessionToken === undefined ? message : `${message}.${sessionToken}`;
+
+export const signCsrfToken = async (sessionToken?: string): Promise<string> => {
+  const timestamp = String(nowSeconds());
   const nonce = generateSecureToken();
   const message = buildMessage(timestamp, nonce);
-  const hmac = base64ToBase64Url(await hmacHash(message));
+  const input = signatureInput(message, sessionToken);
+  const hmac = base64ToBase64Url(await hmacHash(input));
   const token = `${message}.${hmac}`;
   writeRequestField("csrfToken", token);
   return token;
@@ -44,7 +43,10 @@ export { getCurrentCsrfToken };
 /** Verify a signed CSRF token's signature and expiry */
 export const verifySignedCsrfToken = async (
   token: string,
-  maxAge = DEFAULT_MAX_AGE_S,
+  {
+    maxAge = DEFAULT_MAX_AGE_S,
+    sessionToken,
+  }: { maxAge?: number | undefined; sessionToken?: string | undefined } = {},
 ): Promise<boolean> => {
   if (!token.startsWith(SIGNED_PREFIX)) return false;
 
@@ -63,6 +65,6 @@ export const verifySignedCsrfToken = async (
     // Valid for `maxAge` seconds after issue, rejecting future timestamps
     // beyond 60s of clock-skew slack.
     (timestamp, nowS) => nowS - timestamp <= maxAge && timestamp - nowS <= 60,
-    (timestamp) => buildMessage(timestamp, nonce),
+    () => signatureInput(buildMessage(timestampStr, nonce), sessionToken),
   );
 };

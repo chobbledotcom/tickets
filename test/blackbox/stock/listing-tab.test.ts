@@ -3,7 +3,12 @@ import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { listRows } from "#test/blackbox/record-pages.ts";
 import { addListing, openApi } from "#test/blackbox/seed.ts";
-import { formToken, loggedIn } from "#test/blackbox/settings.ts";
+import {
+  followed,
+  formToken,
+  loggedIn,
+  refusedPage,
+} from "#test/blackbox/settings.ts";
 import { placeHold } from "#test/blackbox/stock/holds.ts";
 import {
   addBulkItem,
@@ -51,11 +56,7 @@ describeWithEnv("blackbox > listing Stock tab", { db: true }, () => {
       confirm_identifier: item.name,
     });
     expect(removed.status).toBe(200);
-    const refused = await submit();
-    expect(refused.status).toBe(302);
-    expect(refused.location).toContain(path);
-    const notice = await room.app.get(refused.location ?? "");
-    expect(notice.status).toBe(200);
+    const notice = refusedPage(await submit());
     expect(notice.html).toContain(t("stock.listing_stock.item_missing"));
 
     await room.api.del(`/api/admin/listings/${room.listing.id}`, {
@@ -95,25 +96,20 @@ describeWithEnv("blackbox > listing Stock tab", { db: true }, () => {
     // Retired items are excluded from the attach dropdown.
     expect(initial.html).not.toContain("RET-01");
 
-    // Blank stock item id redirects back with missing-item error.
     const blank = await room.app.submitPage(initial, stockTabUrl, {
       quantityRequired: "1",
       stockItemId: "",
     });
-    expect(blank.status).toBe(302);
-    expect(blank.location).toContain(stockTabUrl);
-    expect((await room.app.get(blank.location ?? "")).html).toContain(
+    expect(refusedPage(blank).html).toContain(
       t("stock.listing_stock.item_missing"),
     );
 
-    // Invalid quantity redirects back with quantity error.
     for (const quantityRequired of ["0", "1001"]) {
       const badQty = await room.app.submitPage(initial, stockTabUrl, {
         quantityRequired,
         stockItemId: String(cables.id),
       });
-      expect(badQty.status).toBe(302);
-      expect((await room.app.get(badQty.location ?? "")).html).toContain(
+      expect(refusedPage(badQty).html).toContain(
         t("stock.kit.quantity_invalid"),
       );
     }
@@ -123,9 +119,7 @@ describeWithEnv("blackbox > listing Stock tab", { db: true }, () => {
       quantityRequired: "2",
       stockItemId: String(tent.id),
     });
-    expect(unitQty.status).toBe(302);
-    expect(unitQty.location).toContain(stockTabUrl);
-    expect((await room.app.get(unitQty.location ?? "")).html).toContain(
+    expect(refusedPage(unitQty).html).toContain(
       t("stock.item.error.listing_quantity_unit"),
     );
 
@@ -135,9 +129,8 @@ describeWithEnv("blackbox > listing Stock tab", { db: true }, () => {
       quantityRequired: "1000",
       stockItemId: String(cables.id),
     });
-    expect(linkedFirst.status).toBe(302);
     expect(linkedFirst.location).toContain(stockTabUrl);
-    const afterFirst = await room.app.get(linkedFirst.location ?? "");
+    const afterFirst = await followed(room.app, linkedFirst);
     expectIncludesAll(afterFirst.html, [
       t("stock.listing_stock.attached"),
       "CBL-01",
@@ -149,9 +142,8 @@ describeWithEnv("blackbox > listing Stock tab", { db: true }, () => {
       quantityRequired: "1",
       stockItemId: String(tent.id),
     });
-    expect(linkedSecond.status).toBe(302);
     await placeHold(room.api, cables);
-    const afterSecond = await room.app.get(linkedSecond.location ?? "");
+    const afterSecond = await followed(room.app, linkedSecond);
     const rows = await listRows(room.app, stockTabUrl);
     expect(rows.map((row) => row.slice(0, 5))).toEqual([
       ["TENT-01", "Bell Tent", "Available", "B1", "1"],
@@ -164,8 +156,7 @@ describeWithEnv("blackbox > listing Stock tab", { db: true }, () => {
       quantityRequired: "1",
       stockItemId: String(retired.id),
     });
-    expect(retiredPost.status).toBe(302);
-    expect((await room.app.get(retiredPost.location ?? "")).html).toContain(
+    expect(refusedPage(retiredPost, 409).html).toContain(
       t("stock.item.error.item_retired"),
     );
 
@@ -173,9 +164,8 @@ describeWithEnv("blackbox > listing Stock tab", { db: true }, () => {
     // and reveals the attach form again.
     const detachAction = `${LIST}/${cables.id}/listings/${room.listing.id}/detach`;
     const detached = await room.app.submitPage(afterSecond, detachAction);
-    expect(detached.status).toBe(302);
     expect(detached.location).toContain(stockTabUrl);
-    const afterDetach = await room.app.get(detached.location ?? "");
+    const afterDetach = await followed(room.app, detached);
     expectIncludesAll(afterDetach.html, [
       t("stock.listing_stock.detached"),
       `action="${stockTabUrl}"`,

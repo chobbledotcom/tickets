@@ -3,13 +3,21 @@ import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { getCurrentSettingsVersion, settings } from "#db/settings.ts";
+import { t } from "#i18n";
 import { handleRequest } from "#routes";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFlash,
+  expectFormError,
+} from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { mockFormRequest } from "#test-utils/request.ts";
 import { adminGet, testCookie, testCsrfToken } from "#test-utils/session.ts";
-import { withSuccessfulStripeWebhook } from "#test-utils/settings.ts";
+import {
+  connectEmailProvider,
+  settingsFormDraft,
+  withSuccessfulStripeWebhook,
+} from "#test-utils/settings.ts";
 
 /** POST a settings form with a valid CSRF token and the admin cookie. */
 const postSettings = async (
@@ -38,14 +46,7 @@ const expectMaskedAt = async (path: string, secret: string): Promise<void> => {
 
 /** Assert a redirect with the "unchanged" flash (a preserved secret). */
 const expectUnchangedFlash = (response: Response): void => {
-  expect(response.status).toBe(302);
   expectFlash(response, expect.stringContaining("unchanged"));
-};
-
-/** Assert a redirect with the "required" error flash (a rejected empty value). */
-const expectRequiredError = (response: Response): void => {
-  expect(response.status).toBe(302);
-  expectFlash(response, expect.stringContaining("required"), false);
 };
 
 describeWithEnv("server (admin settings)", { db: true }, () => {
@@ -74,8 +75,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
     });
 
     it("shows mask sentinel for configured email API key", async () => {
-      await settings.update.email.provider("resend");
-      await settings.update.email.apiKey("re_real_secret_key");
+      await connectEmailProvider("resend", "re_real_secret_key");
       await expectMaskedAt("/admin/settings/emails", "re_real_secret_key");
     });
 
@@ -103,7 +103,7 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         squareAccessToken: MASK_SENTINEL,
         squareLocationId: "L_updated",
       });
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       expect(settings.square.accessToken).toBe("EAAAl_original");
       expect(settings.square.locationId).toBe("L_updated");
     });
@@ -119,25 +119,120 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
           emailApiKey: submittedKey,
           emailProvider: "resend",
         });
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
         expect(settings.email.apiKey).toBe("re_original_key");
       }
+      expect(settings.email.fromAddress).toBe("from@test.com");
+      const cleared = await postSettings("/admin/settings/email", {
+        emailFromAddress: "",
+        emailProvider: "resend",
+      });
+      expect(cleared.status).toBe(303);
+      expect(settings.email.fromAddress).toBe("");
+      expect(settings.email.apiKey).toBe("re_original_key");
+    });
+
+    it("keeps the first sender when a stale tab corrects an invalid address", async () => {
+      const page = "/admin/settings/emails";
+      const path = "/admin/settings/email";
+      await connectEmailProvider("resend", "stored-key", "old@example.com");
+      const opened = await adminGet(page);
+      const original = settingsFormDraft(await opened.text(), path);
+      expect(original.settingsOriginal).toMatch(/\S/);
+      const first = await postSettings(path, {
+        ...original,
+        emailFromAddress: "saved@example.com",
+      });
+      expect(first.status).toBe(303);
+      const invalid = await postSettings(path, {
+        ...original,
+        emailApiKey: "private-replacement",
+        emailFromAddress: "broken",
+      });
+      const html = await expectFormError(invalid, t("fields.validation.email"));
+      expect(html).not.toContain("private-replacement");
+      const draft = settingsFormDraft(html, path);
+      expect(draft).toMatchObject({
+        emailFromAddress: "broken",
+        settingsOriginal: original.settingsOriginal,
+        settingsVersion: original.settingsVersion,
+      });
+      const corrected = await postSettings(path, {
+        ...draft,
+        emailFromAddress: "corrected@example.com",
+      });
+      const refused = await expectFormError(
+        corrected,
+        t("error.settings_changed"),
+        409,
+      );
+      expect(settingsFormDraft(refused, path, page)).toMatchObject({
+        emailFromAddress: "corrected@example.com",
+        settingsOriginal: original.settingsOriginal,
+        settingsVersion: original.settingsVersion,
+      });
+      expect(settings.email.fromAddress).toBe("saved@example.com");
+      expect(settings.email.apiKey).toBe("stored-key");
+    });
+
+    it("keeps the provider and sender with their key until a replacement arrives", async () => {
+      const path = "/admin/settings/email";
+      const initial = {
+        emailApiKey: "resend-key",
+        emailFromAddress: "old@example.com",
+        emailProvider: "resend",
+      };
+      await postSettings(path, initial);
+      const revision = await getCurrentSettingsVersion();
+      const next = {
+        emailFromAddress: "new@example.com",
+        emailProvider: "postmark",
+      };
+      for (const emailApiKey of ["", MASK_SENTINEL]) {
+        const refused = await postSettings(path, { ...next, emailApiKey });
+        await expectFormError(refused, "API key");
+        expect(await getCurrentSettingsVersion()).toBe(revision);
+      }
+      await postSettings(path, { ...next, emailApiKey: "postmark-key" });
+      expect(await getCurrentSettingsVersion()).toBe(revision + 1);
+      const stale = await postSettings(path, {
+        ...initial,
+        settingsVersion: String(revision),
+      });
+      const html = await expectFormError(
+        stale,
+        t("error.settings_changed"),
+        409,
+      );
+      expect(settingsFormDraft(html, path)).toMatchObject({
+        emailApiKey: "",
+        emailFromAddress: initial.emailFromAddress,
+        emailProvider: initial.emailProvider,
+        settingsVersion: String(revision),
+      });
+      expect(html).not.toContain(initial.emailApiKey);
+      expect(html).not.toContain("postmark-key");
+      expect(settings.email.provider).toBe("postmark");
+      expect(settings.email.apiKey).toBe("postmark-key");
+      expect(settings.email.fromAddress).toBe("new@example.com");
     });
 
     it("empty Stripe key rejected when no key is configured", async () => {
       await settings.update.paymentProvider("stripe");
-      expectRequiredError(
+      await expectFormError(
         await postSettings("/admin/settings/stripe", { stripeSecretKey: "" }),
+        "required",
       );
     });
 
     it("empty Square token rejected when no token is configured", async () => {
       await settings.update.paymentProvider("square");
-      expectRequiredError(
+      await expectFormError(
         await postSettings("/admin/settings/square", {
           squareAccessToken: "",
           squareLocationId: "L_test",
         }),
+        "required",
       );
     });
   });

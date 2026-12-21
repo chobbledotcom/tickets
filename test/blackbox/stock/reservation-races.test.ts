@@ -64,7 +64,7 @@ describeWithEnv("last check before a reservation", { db: true }, () => {
     expect(edited.status).toBe(200);
     expect((await submit()).status).toBe(409);
     const fresh = await reserveForm(app, id, unit.sku, "Replacement");
-    expect((await app.postRaw(fresh.path, fresh.fields)).status).toBe(302);
+    expect((await app.postRaw(fresh.path, fresh.fields)).status).toBe(303);
     const replacement = await api.put(path, {
       lines: [{ listingId: listing.id, quantity: 1 }],
     });

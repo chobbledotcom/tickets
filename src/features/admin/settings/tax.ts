@@ -1,9 +1,11 @@
-import { parseTaxPolicy } from "#db/settings/tax.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import type { SettingsFormValues } from "#routes/admin/settings/form-handler.ts";
+import { staleEditMessage } from "#shared/flash-context.ts";
+import { parseJsonOrNull } from "#shared/read-json.ts";
 import { SETTINGS_FORMS } from "#shared/settings/forms.ts";
-import type { TaxPolicy } from "#shared/tax/types.ts";
+import { type TaxPolicy, TaxPolicySchema } from "#shared/tax/types.ts";
+import { parseOrNull } from "#shared/validation/parse.ts";
 
 type TaxValues = SettingsFormValues<typeof SETTINGS_FORMS.tax>;
 
@@ -30,20 +32,11 @@ const parseTaxRate = (
   return { ok: true, rateBasisPoints };
 };
 
-const tryParseTaxPolicy = (raw: string): TaxPolicy | null => {
-  if (!raw) return null;
-  try {
-    return parseTaxPolicy(raw);
-  } catch {
-    return null;
-  }
-};
-
 /** Reads the tax form. The form definition already refused a mode that the
  *  radios do not offer. */
 export const parseTaxSettings = (values: TaxValues): TaxFormResult => {
   const { expectedTax, taxMode, taxRate } = values;
-  const expected = tryParseTaxPolicy(expectedTax);
+  const expected = parseOrNull(TaxPolicySchema, parseJsonOrNull(expectedTax));
   if (expected === null) return { error: t("settings.tax_invalid"), ok: false };
   if (taxMode === "none" && taxRate === "")
     return { expected, ok: true, policy: { mode: "none" } };
@@ -59,14 +52,12 @@ export const parseTaxSettings = (values: TaxValues): TaxFormResult => {
   };
 };
 
-/** Saves the tax form. The result is the refusal message, or null when the
- *  policy saved. The save refuses a stored policy that moved since the form
- *  opened. */
-export const saveTaxSettings = async (
-  values: TaxValues,
-): Promise<string | null> => {
+/** Distinguish invalid entries from a change to the stored policy. */
+export const saveTaxSettings = async (values: TaxValues) => {
   const parsed = parseTaxSettings(values);
-  if (!parsed.ok) return parsed.error;
+  if (!parsed.ok) return { error: parsed.error, status: 422 };
   const saved = await settings.update.tax(parsed.policy, parsed.expected);
-  return saved ? null : t("settings.tax_stale");
+  return saved
+    ? null
+    : { error: staleEditMessage(t("settings.tax_stale")), status: 409 };
 };

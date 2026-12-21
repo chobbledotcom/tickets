@@ -11,7 +11,12 @@ import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { ADMIN_NEWS, createNewsPostForm } from "#test/blackbox/news/support.ts";
 import { openShop, uploadImage } from "#test/blackbox/seed.ts";
-import { activityLog, boxText, followed } from "#test/blackbox/settings.ts";
+import {
+  activityLog,
+  boxText,
+  followed,
+  refusedPage,
+} from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
@@ -212,8 +217,7 @@ describeWithEnv("blackbox > public news", { db: true }, () => {
     );
 
     // Over-length news intro is rejected and leaves the saved intro intact.
-    const tooLongIntro = await followed(
-      app,
+    const tooLongIntro = refusedPage(
       await app.submit(
         ADMIN_NEWS,
         { newsIntroText: "x".repeat(MAX_TEXTAREA_LENGTH + 1) },

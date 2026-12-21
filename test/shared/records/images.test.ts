@@ -8,6 +8,7 @@ import { describe, it } from "@std/testing/bdd";
 import { getImagesForItem } from "#db/images.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
+import { MAX_IMAGE_SIZE } from "#shared/limits.ts";
 import {
   imageMetadata,
   imageRecord,
@@ -163,7 +164,23 @@ describeWithEnv(
         await withStorageDisabled(() =>
           uploadImageFiles({ bytes, contentType: "image/png" }),
         ),
-      ).toEqual({ error: "File storage is not configured.", ok: false });
+      ).toEqual({
+        error: "File storage is not configured.",
+        ok: false,
+        status: 503,
+      });
+    });
+
+    it("reports an oversize upload before it tries to decode the image", async () => {
+      const result = await uploadImageFiles({
+        bytes: new Uint8Array(MAX_IMAGE_SIZE + 1),
+        contentType: "image/png",
+      });
+      expect(result).toEqual({
+        error: "Image exceeds the 32MB size limit",
+        ok: false,
+        status: 413,
+      });
     });
 
     it("refuses a file that is not an image", async () => {
@@ -233,7 +250,7 @@ describeWithEnv(
   () => {
     const errors = setupErrorSpy();
 
-    it("answers a failed upload with its cause and logs it", async () => {
+    it("keeps provider details out of the upload error and the activity log", async () => {
       const bytes = await makeTestPng(4, 4);
 
       await withExpectedError(() =>
@@ -241,14 +258,14 @@ describeWithEnv(
           expect(
             await uploadImageFiles({ bytes, contentType: "image/png" }),
           ).toEqual({
-            error: "Image upload failed: Error: upload down",
+            error: "Image upload failed",
             ok: false,
+            status: 502,
           });
         }),
       );
-      expect(
-        errors.contains('detail="Image upload failed: Error: upload down"'),
-      ).toBe(true);
+      expect(errors.contains('detail="Image upload failed"')).toBe(true);
+      expect(errors.contains("upload down")).toBe(false);
     });
 
     it("logs each file it cannot remove after a failed insert", async () => {
@@ -427,7 +444,7 @@ describeRecord(imageRecord, "Image", "Type the image name to confirm", () => {
     ).toEqual({
       kind: "refused",
       message: "File storage is not configured.",
-      status: 400,
+      status: 503,
     });
     expect(await records.images.find(image.id)).not.toBeNull();
   });

@@ -159,7 +159,7 @@ describeWithEnv("site footer", { db: true, triggers: true }, () => {
     for (const [path, status] of [
       ["/ticket/reserved", 200],
       ["/read-only", 200],
-      ["/pay/bal1.bogus.bogus", 200],
+      ["/pay/bal1.bogus.bogus", 404],
       ["/unsubscribe?email=abc", 200],
       ["/join/not-a-real-invite", 404],
       ["/ticket/no-such-listing/qr-book", 400],
@@ -243,11 +243,9 @@ describeWithEnv("site footer", { db: true, triggers: true }, () => {
     await enablePublicSite();
     const image = await makeImage("FooterForm");
     await settings.update.siteFooter(`Note.![FooterForm](img#${image.id})`);
-    // A balance post without a valid CSRF token renders the invalid-link page
-    // directly, and its footer resolves the same way a GET render does.
     const html = await expectHtmlResponse(
       await handleRequest(mockFormRequest("/pay/bal1.bogus.bogus", {})),
-      200,
+      403,
       `<img src="/image/${image.filename}" alt="FooterForm">`,
     );
     assert(!html.includes("img#"));
@@ -398,7 +396,7 @@ describeWithEnv("site footer", { db: true, triggers: true }, () => {
       await handleRequest(
         mockRequest(`/renew/?t=${encodeURIComponent(token)}`),
       ),
-      200,
+      503,
       "Renewal Unavailable",
       `<img src="/image/${image.filename}" alt="FooterRenewal">`,
     );

@@ -18,6 +18,7 @@ import {
 } from "#shared/records/images.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import type { ApiBody } from "#shared/rest/api-body-fields.ts";
+import type { WriteResult } from "#shared/rest/crud-api-types.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { Image } from "#types";
 
@@ -57,7 +58,7 @@ const imageFileFromForm = (formData: FormData): Result<File> => {
 export const createImageFromUpload = async (
   formData: FormData,
   target?: ItemLinkTarget,
-): Promise<Result<Image>> => {
+): Promise<WriteResult<Image>> => {
   const metadata = imageMetadataFromForm(formDataToParams(formData));
   if (!metadata.ok) return metadata;
   const file = imageFileFromForm(formData);
@@ -82,6 +83,8 @@ export const withUploadedImage = async (
   const result = await createImageFromUpload(formData, target);
   if (result.ok) return useImage(result.value);
   if (result.error === "notFound") return notFoundResponse();
-  return redirect(failurePath, result.error, false);
+  return redirect(failurePath, result.error, false, {
+    status: result.status ?? 422,
+  });
 };
 /* jscpd:ignore-end */

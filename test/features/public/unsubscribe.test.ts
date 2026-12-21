@@ -24,7 +24,7 @@ describeWithEnv(
         method: "POST",
       });
 
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
 
       // The redirect carries the flash suffix; the page path leads it.
       const location = response.headers.get("location") ?? "";

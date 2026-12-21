@@ -12,6 +12,10 @@ import {
   scenarioBrowser,
 } from "#test/specs/support/browser.ts";
 import {
+  expectInlineError,
+  expectPostRedirect,
+} from "#test/specs/support/flash.ts";
+import {
   A_GOOD_NEW_PASSWORD,
   ownerCanSignInWith,
   ownerChangesPassword,
@@ -69,9 +73,11 @@ When(
 Then(
   "the owner is told the current password is incorrect",
   function (this: TicketsWorld): void {
-    assertStringIncludes(
-      whatTheyWereTold(this, ORGANISER),
+    expectInlineError(
+      scenarioBrowser(this),
       t("error.current_password_incorrect"),
+      422,
+      "settings-password",
     );
   },
 );
@@ -79,9 +85,11 @@ Then(
 Then(
   "the owner is told the new passwords do not match",
   function (this: TicketsWorld): void {
-    assertStringIncludes(
-      whatTheyWereTold(this, ORGANISER),
+    expectInlineError(
+      scenarioBrowser(this),
       t("error.new_passwords_mismatch"),
+      422,
+      "settings-password",
     );
   },
 );
@@ -89,6 +97,7 @@ Then(
 Then(
   "the owner is told the password changed and to log in again",
   function (this: TicketsWorld): void {
+    expectPostRedirect(scenarioBrowser(this), "/admin");
     assertStringIncludes(
       whatTheyWereTold(this, ORGANISER),
       t("success.password_changed"),

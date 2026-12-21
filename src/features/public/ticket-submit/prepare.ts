@@ -76,6 +76,8 @@ const namedLines = (
     .filter(buyerSeesLine(ctx.packages, shownIds))
     .map((line) => ({ ...line, label: lineLabel(line, names) }));
 
+type OrderRefusal = { ok: false; error: string; status: 409 | 422 | 503 };
+
 export type PrepareResult =
   | {
       ok: true;
@@ -83,15 +85,18 @@ export type PrepareResult =
       pricedOrder: PricedOrder;
       allocations: ChildAllocation[];
     }
-  | { ok: false; error: string };
+  | OrderRefusal;
+
+const refusedOrder = (
+  error: string,
+  status: OrderRefusal["status"] = 422,
+): OrderRefusal => ({ error, ok: false, status });
 
 /**
  * Validate and price a submitted booking form up to (but not including) contact
  * details and any database writes. Shared by {@link processSubmission} (which
  * continues on to charge/save) and {@link calculateTicket} (which renders the
- * priced order as a quote). Errors surface as messages so each caller maps
- * them to its own response shape. Submit uses a flash redirect, and the running
- * total uses inline HTML.
+ * priced order as a quote). Both pages show the same refusal and status.
  */
 export const prepareOrder = async (
   ctx: TicketCtx,
@@ -99,7 +104,7 @@ export const prepareOrder = async (
 ): Promise<PrepareResult> => {
   const tree = buildBookingTree(ctxToBuildTreeInput(ctx));
   const stateError = validateFormState(form, ctx, tree);
-  if (stateError) return { error: stateError, ok: false };
+  if (stateError) return { ...stateError, ok: false };
 
   const { nodeQuantities, quantities: pageQuantities } = resolvePageQuantities(
     form,
@@ -108,14 +113,14 @@ export const prepareOrder = async (
   );
   const totalQuantity = sum(Array.from(pageQuantities.values()));
   if (totalQuantity === 0) {
-    return { error: "Please select at least one ticket", ok: false };
+    return refusedOrder("Please select at least one ticket");
   }
 
   // Resolve the order's date and day-count *before* folding children, so the
   // child bookability filter and inherited durations evaluate against the real
   // values.
   const dateResult = resolvePageDate(ctx.dates, form.getString("date"));
-  if (!dateResult.ok) return { error: dateResult.error, ok: false };
+  if (!dateResult.ok) return refusedOrder(dateResult.error);
   const date = dateResult.date;
 
   const pageSelected = listingsWithQuantity(ctx.listings, pageQuantities);
@@ -144,13 +149,13 @@ export const prepareOrder = async (
     date,
     dayErrorStandIns,
   );
-  if ("error" in dayResult) return { error: dayResult.error, ok: false };
+  if ("error" in dayResult) return refusedOrder(dayResult.error);
 
   // Parse the page listings' pay-more prices, then apply any signed QR
   // override. Both apply to page listings only, never to folded children.
   const customPricesResult = parseCustomPrices(form, ctx, pageQuantities);
   if (typeof customPricesResult === "string") {
-    return { error: customPricesResult, ok: false };
+    return refusedOrder(customPricesResult);
   }
   await applyQrTokenOverride(form, ctx, customPricesResult);
 
@@ -167,7 +172,7 @@ export const prepareOrder = async (
     },
     tree,
   );
-  if (!fold.ok) return { error: fold.error, ok: false };
+  if (!fold.ok) return refusedOrder(fold.error, fold.unavailable ? 409 : 422);
   const { hasCustomisable, dayCount, quantities } = fold;
   // A folded ctx carries the expanded listing set for availability, item
   // building, contact fields, and free reservations downstream. The
@@ -210,7 +215,7 @@ export const prepareOrder = async (
   const selected = listingsWithQuantity(foldedCtx.listings, quantities);
   const siteAssignmentCheck = await validateSiteAssignmentConfig(selected);
   if (!siteAssignmentCheck.ok) {
-    return { error: siteAssignmentCheck.message, ok: false };
+    return refusedOrder(siteAssignmentCheck.message, 503);
   }
 
   const activeQuestions = foldedCtx.questions.filter((q) => {
@@ -221,7 +226,7 @@ export const prepareOrder = async (
     form,
     activeQuestions.filter((question) => !asksEachLine(question)),
   );
-  if (!answersResult.ok) return { error: answersResult.error, ok: false };
+  if (!answersResult.ok) return refusedOrder(answersResult.error);
   // A concealed package member has no field, so it owes no answer.
   const names = pageLineNames(ctx, shownListingIds(tree.nodes));
   const lineAnswersResult = parseLineTextAnswers(form, {
@@ -231,7 +236,7 @@ export const prepareOrder = async (
     questions: activeQuestions,
   });
   if (!lineAnswersResult.ok) {
-    return { error: lineAnswersResult.error, ok: false };
+    return refusedOrder(lineAnswersResult.error);
   }
 
   const info: AnswerInfo = {

@@ -2,6 +2,7 @@ import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getGroupById, getGroupPackagePrices, groups } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
+import { records } from "#db/record-table.ts";
 import type { GroupInput } from "#shared/records/group-fields.ts";
 import type { TestListingOverrides } from "#test-utils/factories.ts";
 import type { Group, ListingWithCount } from "#types";
@@ -81,6 +82,11 @@ export const createTestGroup = async (
   return group;
 };
 
+/** A stored slug can fall outside the rules for a new form submission. */
+export const insertGroupWithStoredSlug = (
+  input: Pick<GroupInput, "name" | "slug" | "slugIndex">,
+): Promise<Group> => records.groups.insert(input);
+
 /** Create a package that hides member names on its own buyer surfaces.
  *  `fields` sets the other group fields, such as the slug. */
 export const createHiddenPackageGroup = async (
@@ -88,7 +94,6 @@ export const createHiddenPackageGroup = async (
   fields: Partial<Omit<GroupInput, "slugIndex">> = {},
 ): Promise<Group> => {
   const group = await createTestGroup({ ...fields, isPackage: true, name });
-  const { records } = await import("#db/record-table.ts");
   // Return the updated row. The object from before the update still says the
   // package shows its members, so a caller reading the flag reads a stale one.
   return (await records.groups.update(group.id, {

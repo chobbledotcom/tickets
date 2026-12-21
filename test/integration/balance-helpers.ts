@@ -15,8 +15,8 @@ import {
 } from "#test-utils/balance.ts";
 import { signMeta, webhookMeta } from "#test-utils/factories.ts";
 import { postListingSale } from "#test-utils/ledger.ts";
-import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
-import { testCsrfToken } from "#test-utils/session.ts";
+import { mockPublicFormRequest } from "#test-utils/mocks.ts";
+import { mockRequest } from "#test-utils/request.ts";
 
 /** A settle identity (session id + business time) for settleAttendeeBalance. */
 export const settle = (id = "settle-session") => ({
@@ -26,9 +26,7 @@ export const settle = (id = "settle-session") => ({
 
 /** POST a pay form for a token as the customer. */
 export const postPay = async (token: string): Promise<Response> =>
-  handleRequest(
-    mockFormRequest(`/pay/${token}`, { csrfToken: await testCsrfToken() }, ""),
-  );
+  handleRequest(await mockPublicFormRequest(`/pay/${token}`));
 
 /** Insert a bare attendee row (no bookings) with a status and balance. */
 export const insertBareAttendee = async (
@@ -84,11 +82,14 @@ export const expectRecap = (html: string): void => {
   ]);
 };
 
-/** GET /pay for an attendee's signed token; assert 200 and return the html. */
-export const getPayPage = async (attendeeId: number): Promise<string> => {
+/** Open the balance link and check its status before reading the page. */
+export const getPayPage = async (
+  attendeeId: number,
+  status = 200,
+): Promise<string> => {
   const token = await signBalanceToken(attendeeId);
   const response = await handleRequest(mockRequest(`/pay/${token}`));
-  expect(response.status).toBe(200);
+  expect(response.status).toBe(status);
   return response.text();
 };
 

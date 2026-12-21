@@ -32,7 +32,7 @@ describeWithEnv("content save", { db: true, storage: "cdn" }, () => {
   });
 
   it("returns a refusal as it is and logs nothing", async () => {
-    const refusal = new Response("no", { status: 400 });
+    const refusal = new Response("no", { status: 422 });
 
     const response = await saveContent(
       () => Promise.resolve(refusal),

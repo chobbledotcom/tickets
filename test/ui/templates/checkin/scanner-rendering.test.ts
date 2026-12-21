@@ -3,7 +3,6 @@
  * never see. The admin view lives in rendering.test.ts beside it. */
 
 import { assert, assertStringIncludes } from "@std/assert";
-import { expect } from "@std/expect";
 import { afterEach, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import {
@@ -14,12 +13,13 @@ import {
 } from "#test/features/checkin/helpers.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectExcludesAll } from "#test-utils/assertions/absent.ts";
+import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts";
 import { createTwoListingBooking } from "#test-utils/db-helpers/bookings.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";
-import { testCsrfToken } from "#test-utils/session.ts";
+import { testSessionProof } from "#test-utils/session.ts";
 
 describeWithEnv(
   "check-in page (GET /checkin/:tokens) for a door-only scanner",
@@ -55,7 +55,7 @@ describeWithEnv(
       );
       const token = attendee.ticket_token;
       const { cookie } = await createTestScannerSession();
-      const session = { cookie, csrfToken: await testCsrfToken() };
+      const session = await testSessionProof(cookie);
 
       // One leg is attended and then refunded; the other still waits.
       await postCheckin(token, session, "true");
@@ -71,10 +71,7 @@ describeWithEnv(
       expectIncludesAll(beforeBody, ["Refunded", "Not checked in"]);
 
       const went = await postCheckin(token, session, "true");
-      expect(went.status).toBe(302);
-      expect(went.headers.get("location")).toBe(
-        `/checkin/${token}?message=Checked%20in%201%20ticket`,
-      );
+      expectRedirectWithFlash(`/checkin/${token}`, "Checked in 1 ticket")(went);
 
       const afterBody = await readTicketPage(token, cookie);
       assertStringIncludes(afterBody, "Checked in");
@@ -90,7 +87,7 @@ describeWithEnv(
         "nora@test.com",
       );
       const { cookie } = await createTestScannerSession();
-      const session = { cookie, csrfToken: await testCsrfToken() };
+      const session = await testSessionProof(cookie);
 
       // The token's only leg is attended and then refunded: the POST has
       // nothing it is allowed to change.
@@ -134,7 +131,7 @@ describeWithEnv(
     it("offers checkout once a row is checked, with no per-row controls", async () => {
       const { token } = await setupCheckinTest("Todd", "todd@test.com");
       const { cookie } = await createTestScannerSession();
-      const session = { cookie, csrfToken: await testCsrfToken() };
+      const session = await testSessionProof(cookie);
       await postCheckin(token, session, "true");
 
       const body = await readTicketPage(token, cookie);

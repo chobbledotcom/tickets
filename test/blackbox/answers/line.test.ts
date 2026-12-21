@@ -33,6 +33,7 @@ import {
 } from "#test/blackbox/bookings/discos.ts";
 import { createApp, type Fields, inProcess } from "#test/blackbox/driver.ts";
 import { addBooking } from "#test/blackbox/seed.ts";
+import { redirectOf, refusedPage } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 const HEADING = t("attendee_detail.line_answers");
@@ -73,7 +74,7 @@ describeWithEnv(
 
       const booked = await book(shop, [2, 2], pupilNames(shop, "Ava", "Ben"));
 
-      expect(booked.status).toBe(302);
+      expect(booked.status).toBe(303);
       const page = await attendeePage(shop);
       expect(page).toContain(BOTH_NAMES);
       expect(page).not.toContain("Pupil name (Disco A) Ben");
@@ -95,7 +96,7 @@ describeWithEnv(
         `/admin/attendees/${id}`,
       );
 
-      expect(saved.status).toBe(302);
+      expect(saved.status).toBe(303);
       expect(await attendeePage(shop)).toContain(
         "Pupil name (Disco A) Amy Changed. At order: &quot;Ava&quot;. Pupil name (Disco B) Ben",
       );
@@ -164,7 +165,7 @@ describeWithEnv(
             : {},
           `${target}/merge`,
         );
-        expect(merged.status).toBe(302);
+        expect(merged.status).toBe(303);
         expect(await attendeeIds(shop.api, shop.discoA)).toEqual([targetId]);
         expect(textOf((await shop.owner.get(target)).html)).toContain(
           "Pupil name (Disco A) Amy Changed. At order: &quot;Ava&quot;.",
@@ -206,15 +207,13 @@ describeWithEnv(
         pupilNames(shop, "Ava", "Ben"),
         buyer,
       );
-      const page = await buyer.get(
-        requireValue(sent.location, "The booking form sent the parent nowhere"),
-      );
+      const page = refusedPage(sent);
       const kept = await book(shop, [1, 0], pupilNames(shop, "Ava", ""));
 
       expect(textOf(page.html)).toContain(
         "You did not order this, so clear its answer: Pupil name (Disco B)",
       );
-      expect(kept.status).toBe(302);
+      expect(kept.status).toBe(303);
       expect(await attendeePage(shop)).toContain(
         `${HEADING} Pupil name (Disco A) Ava`,
       );
@@ -234,7 +233,7 @@ describeWithEnv(
         `/admin/attendees/${id}`,
       );
 
-      expect(saved.status).toBe(302);
+      expect(saved.status).toBe(303);
       expect(await attendeeIds(shop.api, shop.discoB)).toEqual([]);
       const history = await attendeePage(shop);
       expect(history).not.toContain("Pupil name (Disco B) Bo");
@@ -258,7 +257,7 @@ describeWithEnv(
           "The app opened no checkout",
         );
 
-        expect(sent.location).toMatch(/^https:\/\/checkout\.stripe\.test\//);
+        expect(redirectOf(sent)).toMatch(/^https:\/\/checkout\.stripe\.test\//);
         expect(checkout.amountTotal).toBe(2000);
         expect(Object.keys(checkout.metadata).toSorted()).toEqual([
           "_origin",
@@ -274,7 +273,7 @@ describeWithEnv(
           `/admin/questions/${shop.question}/delete`,
           { confirmIdentifier: "Pupil name" },
         );
-        expect(deleted.status).toBe(302);
+        expect(deleted.status).toBe(303);
         const history = await attendeePage(shop);
         expect(history.replaceAll(" This question was deleted.", "")).toContain(
           shown,

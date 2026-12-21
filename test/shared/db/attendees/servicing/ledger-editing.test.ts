@@ -6,6 +6,8 @@ import { KIND } from "#accounting/kinds.ts";
 import { transfersByAccount } from "#accounting/queries.ts";
 import { getServicingCosts } from "#db/attendees/service-cost-legs.ts";
 import { formatCurrency } from "#shared/currency.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
+import { expectSeeOther } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createServicingHold,
@@ -89,10 +91,7 @@ describeWithEnv("servicing §22 - editing costs", { db: true }, () => {
         costRevision: String(costId),
       },
     );
-    assertStringIncludes(
-      response.headers.get("location") ?? "",
-      `/admin/servicing/${id}`,
-    );
+    expectSeeOther(response, `/admin/servicing/${id}`, `#cost-${costId}`);
     expect(await listingCostOf(listing.id)).toBe(6000);
   });
 
@@ -209,9 +208,12 @@ describeWithEnv("servicing §22 - editing costs", { db: true }, () => {
       `/admin/servicing/${id}/cost/${costId}/reverse`,
       { costRevision: String(costId) },
     );
-    expect(stale.response.status).toBe(302);
-    expect(stale.response.headers.get("location")).toContain(`#cost-${costId}`);
-    stale.response.body?.cancel();
+    const html = await expectFormError(
+      stale.response,
+      `The cost is now ${formatCurrency(6000)}.`,
+      409,
+    );
+    expect(html).toContain(`id="cost-${costId}"`);
     expect(await listingCostOf(listing.id)).toBe(6000);
   });
 });

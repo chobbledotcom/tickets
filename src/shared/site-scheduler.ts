@@ -7,6 +7,7 @@ import { siteBaseUrl } from "#shared/site-address.ts";
 import {
   resolveHostingProvider,
   siteHostingAccess,
+  siteRefusal,
 } from "#shared/site-hosting.ts";
 
 type SiteSchedulerResult = Result<void>;
@@ -49,11 +50,9 @@ export const provisionSiteScheduler = async (
     const listed = await provider.getSecretNames(access.hostingId);
     if (!listed.ok) return listed;
     if (listed.value.includes(SCHEDULED_TASK_KEY_ENV)) {
-      return {
-        error:
-          "The child already has a scheduled task key that this site cannot read.",
-        ok: false,
-      };
+      return siteRefusal(
+        "The child already has a scheduled task key that this site cannot read.",
+      );
     }
   }
   const key = await ensureBuiltSiteSchedulerKey(siteId);

@@ -11,6 +11,10 @@ import {
 import { sumupPaymentProvider } from "#shared/sumup-provider.ts";
 import { refundProviderFor } from "#test/specs/steps/refund-safety/common.ts";
 import { adminBrowser, scenarioBrowser } from "#test/specs/support/browser.ts";
+import {
+  expectInlineError,
+  expectPostRedirect,
+} from "#test/specs/support/flash.ts";
 import { fillInAndSend } from "#test/specs/support/form-controls.ts";
 import {
   type RefundSafetyState,
@@ -258,9 +262,10 @@ Then("SumUp receives no refund attempt", function (this: TicketsWorld): void {
 Then(
   "the owner is told that unreadable evidence sent no refund",
   function (this: TicketsWorld): void {
-    assertStringIncludes(
-      scenarioBrowser(this).pageText,
-      "No refund was sent; check the payment there and make the required choice.",
+    expectInlineError(
+      scenarioBrowser(this),
+      t("privacy.refunds.choice_opened"),
+      409,
     );
   },
 );
@@ -268,6 +273,10 @@ Then(
 Then(
   "the current page asks for the returned money to be recorded in Money",
   function (this: TicketsWorld): void {
+    expectPostRedirect(
+      scenarioBrowser(this),
+      `/admin/privacy/refunds/${ownerCase(this).id}`,
+    );
     assertStringIncludes(
       scenarioBrowser(this).pageText,
       "I confirm that this returned money is now recorded in Money.",
@@ -302,6 +311,7 @@ When(
 Then(
   "saving the choice sends no second refund",
   function (this: TicketsWorld): void {
+    expectPostRedirect(scenarioBrowser(this), "/admin/privacy");
     expect(refundProviderFor(this).sendCount("sumup", REFERENCE)).toBe(1);
   },
 );
@@ -309,6 +319,7 @@ Then(
 Then(
   "the resolved case leaves the owner queue",
   function (this: TicketsWorld): void {
+    expectPostRedirect(scenarioBrowser(this), "/admin/privacy");
     assert(
       !scenarioBrowser(this).pageText.includes(
         `Open refund ${ownerCase(this).id}`,

@@ -9,7 +9,12 @@ import { describe, it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import type { StockLocationTransition } from "#shared/stock/commands.ts";
-import { activityLog, boxText, followed } from "#test/blackbox/settings.ts";
+import {
+  activityLog,
+  boxText,
+  followed,
+  refusedPage,
+} from "#test/blackbox/settings.ts";
 import {
   addLocation,
   answersOf,
@@ -64,13 +69,13 @@ const REFUSED_COMMANDS: readonly (readonly [object, number, string])[] = [
     409,
     "This location cannot change to that status now.",
   ],
-  [{ event: "close", revision: 1 }, 400, NO_EVENT],
-  [{ revision: 1 }, 400, NO_EVENT],
-  [{ event: "mark_full" }, 400, NO_REVISION],
-  [{ event: "mark_full", revision: 1.5 }, 400, NO_REVISION],
-  [{ event: "mark_full", revision: 0 }, 400, NO_REVISION],
-  [{ event: "mark_full", revision: "1" }, 400, NO_REVISION],
-  [{ event: "mark_full", revision: 9_007_199_254_740_992 }, 400, NO_REVISION],
+  [{ event: "close", revision: 1 }, 422, NO_EVENT],
+  [{ revision: 1 }, 422, NO_EVENT],
+  [{ event: "mark_full" }, 422, NO_REVISION],
+  [{ event: "mark_full", revision: 1.5 }, 422, NO_REVISION],
+  [{ event: "mark_full", revision: 0 }, 422, NO_REVISION],
+  [{ event: "mark_full", revision: "1" }, 422, NO_REVISION],
+  [{ event: "mark_full", revision: 9_007_199_254_740_992 }, 422, NO_REVISION],
 ];
 
 /** Each status with the buttons that its page shows. */
@@ -269,7 +274,7 @@ describeWithEnv("the status of a stock location", { db: true }, () => {
       const sent = await press(app, LIST, full.id, "reopen", {
         revision: String(full.revision),
       });
-      expect((await followed(app, sent)).html).toContain(
+      expect(refusedPage(sent, 409).html).toContain(
         t("stock.location.error.stale"),
       );
       expect(await listed(api)).toEqual([held]);
@@ -301,7 +306,7 @@ describeWithEnv("the status of a stock location", { db: true }, () => {
       const sent = await press(app, LIST, rows[0]!.id, "mark_full", {
         revision: "1e0",
       });
-      expect((await followed(app, sent)).html).toContain(
+      expect(refusedPage(sent).html).toContain(
         t("stock.location.error.refused"),
       );
       expect(await listed(api)).toEqual(rows);
@@ -310,10 +315,13 @@ describeWithEnv("the status of a stock location", { db: true }, () => {
     it("a press that the location refuses says why", async () => {
       const { api, app, rows } = await warehouseWith(SITE_AND_ZONE);
       const pressed = await inTurn(
-        ["retire", "reopen", "close"],
-        async (event) =>
-          (await followed(app, await press(app, LIST, rows[0]!.id, event)))
-            .html,
+        [
+          ["retire", 409],
+          ["reopen", 409],
+          ["close", 422],
+        ] as const,
+        async ([event, status]) =>
+          refusedPage(await press(app, LIST, rows[0]!.id, event), status).html,
       );
       const said = [
         "stock.location.error.not_empty",

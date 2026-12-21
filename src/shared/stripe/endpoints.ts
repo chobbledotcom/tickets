@@ -132,7 +132,7 @@ export const setupWebhookEndpoint: SetupWebhookEndpoint = async (
       code: ErrorCode.STRIPE_WEBHOOK_SETUP,
       detail: sanitizeStripeError(error),
     });
-    return { error: errorMessage(error), success: false };
+    return { success: false };
   }
 };
 

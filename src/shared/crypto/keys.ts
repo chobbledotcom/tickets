@@ -3,6 +3,7 @@
  * Key management: KEK derivation and key wrapping
  */
 
+import { requireValue } from "#shared/required-value.ts";
 import { aesGcmDecryptRaw, aesGcmEncryptRaw } from "./aes-gcm.ts";
 import {
   formatPrefixed,
@@ -219,6 +220,9 @@ export const unwrapSessionDataKey = (session: {
   token: string;
   wrappedDataKey: WrappedKey | null;
 }): Promise<CryptoKey> => {
-  if (!session.wrappedDataKey) throw new Error("Session key unavailable");
-  return unwrapKeyWithToken(session.wrappedDataKey, session.token);
+  const wrapped = requireValue(
+    session.wrappedDataKey,
+    "Session key unavailable",
+  );
+  return unwrapKeyWithToken(wrapped, session.token);
 };

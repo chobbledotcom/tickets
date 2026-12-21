@@ -108,7 +108,10 @@ describe("guide integrations section", () => {
       "works with the free <a href=",
       "Message text and phone numbers are <strong>end-to-end",
       "shows you a <strong>username and password</strong>",
-      "recorded in the <a href=",
+      'delivery reports and replies in the <a href="/admin/log">activity log</a>',
+      "If the gateway refuses a text, the page keeps your draft.",
+      "If the queue reached its limit, check the phone app.",
+      "If the site cannot confirm or save the result, do not send the text again.",
       "The starting address is your own site address (for example <code>https://",
       "Returns <code>{ &quot;error&quot;: &quot;Listing not found&quot; }</code> with status 404",
       // The app link join: the link text and the following word share one space.
@@ -119,7 +122,7 @@ describe("guide integrations section", () => {
       "date=YYYY-MM-DD</code> — check whether places are free",
       // The daily-listing parameter note joins its inline code the same way.
       "For daily listings, add <code>&amp;date=YYYY-MM-DD</code> to check",
-      "(use a date from <code>availableDates</code>)",
+      "For a daily listing, use a <code>date</code> from <code>availableDates</code>.",
     ]);
   });
 

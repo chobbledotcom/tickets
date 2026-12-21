@@ -57,7 +57,7 @@ describeWithEnv("attribute scope", { db: true }, () => {
       expect([
         await scopeOf(api, forListings.id),
         await api.statusOf("POST", ATTRIBUTES, { name: "Weight", scope: "x" }),
-      ]).toEqual(["listing", 400]);
+      ]).toEqual(["listing", 422]);
     });
   });
 
@@ -98,7 +98,7 @@ describeWithEnv("attribute scope", { db: true }, () => {
       expect(
         refusalOf(await reselect(api, show, [forListings, forStock])),
       ).toEqual([
-        400,
+        422,
         "attribute_option_ids must name options that a listing can select",
       ]);
       expect(await selectionOf(api, show)).toEqual([forListings.optionId]);
@@ -114,7 +114,7 @@ describeWithEnv("attribute scope", { db: true }, () => {
         (statement) => statement.includes("attribute.scope IN"),
         () => Promise.resolve(stubResultSet([{ id: forAll.optionId }])),
       );
-      expect((await submit()).status).toBe(302);
+      expect((await submit()).status).toBe(303);
       expect(await selectionOf(api, show)).toEqual([]);
     });
 
@@ -138,13 +138,13 @@ describeWithEnv("attribute scope", { db: true }, () => {
       [
         "is refused while a listing uses the attribute",
         "stock",
-        400,
+        409,
         "listing",
       ],
       [
         "is refused for each scope that leaves listings out",
         "location",
-        400,
+        409,
         "listing",
       ],
       [
@@ -160,7 +160,7 @@ describeWithEnv("attribute scope", { db: true }, () => {
         const answer = await changeAttribute(api, forListings, { scope });
         expect(refusalOf(answer)).toEqual([
           status,
-          status === 400 ? t("attributes.scope_in_use") : null,
+          status === 409 ? t("attributes.scope_in_use") : null,
         ]);
         expect(await scopeOf(api, forListings.id)).toBe(stored);
         expect(await selectionOf(api, show)).toEqual([forListings.optionId]);
@@ -173,12 +173,12 @@ describeWithEnv("attribute scope", { db: true }, () => {
       const send = () => app.submit(page, { scope: "stock" }, `${page}/edit`);
 
       const refused = await send();
-      expect(refused.status).toBe(400);
+      expect(refused.status).toBe(409);
       expect(refused.html).toContain(t("attributes.scope_in_use"));
       expect(await scopeOf(api, forListings.id)).toBe("listing");
 
       await reselect(api, show, []);
-      expect((await send()).status).toBe(302);
+      expect((await send()).status).toBe(303);
       expect(await scopeOf(api, forListings.id)).toBe("stock");
       expect(await boxOf(app, show, forListings)).toBe("absent");
     });
@@ -189,7 +189,7 @@ describeWithEnv("attribute scope", { db: true }, () => {
       expect(answer.status).toBe(200);
       expect(
         (await changeAttribute(api, forStock, { scope: "warehouse" })).status,
-      ).toBe(400);
+      ).toBe(422);
       expect(await scopeOf(api, forStock.id)).toBe("stock");
     });
 
@@ -214,7 +214,7 @@ describeWithEnv("attribute scope", { db: true }, () => {
         { name: "Volts", scope: null },
         `${page}/edit`,
       );
-      expect(answer.status).toBe(302);
+      expect(answer.status).toBe(303);
       const stored = await api.get(`${ATTRIBUTES}/${forStock.id}`);
       expect(stored.body).toMatchObject({
         attribute: { name: "Volts", scope: "stock" },

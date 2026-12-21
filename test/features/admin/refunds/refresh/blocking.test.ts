@@ -39,6 +39,7 @@ describeWithEnv("refresh payment under an attendee claim", { db: true }, () => {
     expect(await refresh(run)).toEqual({
       kind: "not_ready",
       message: "Payment pi_refresh at stripe does not recognize the payment.",
+      status: 502,
     });
     expect(run.observed).toEqual([]);
     expect(run.claim.released).toEqual([run.reference.rowSessionIds]);
@@ -141,6 +142,7 @@ describeWithEnv("refresh payment under an attendee claim", { db: true }, () => {
       kind: "not_ready",
       message:
         "The attendee or payment set changed while this refresh was starting. Try again.",
+      status: 409,
     });
     expect(run.calls.prepare).toBe(0);
   });

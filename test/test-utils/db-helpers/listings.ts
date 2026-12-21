@@ -14,6 +14,8 @@ import {
 } from "#test-utils/factories.ts";
 import type { TestFormValues } from "#test-utils/form-values.ts";
 import type { BookAttendeeOpts } from "#test-utils/internal.ts";
+import { runWrite } from "#test-utils/raw-db.ts";
+import { racedBy } from "#test-utils/record-queries.ts";
 import type { Listing, ListingWithCount } from "#types";
 import {
   buildCreateListingForm,
@@ -215,6 +217,13 @@ export const createDeactivatedTestListing = async (
   await deactivateTestListing(id);
   return { id, name };
 };
+
+/** A second form POST would wait for the transaction that the test paused. */
+export const racedByListingDelete = <T>(
+  id: number,
+  submit: () => Promise<T>,
+): Promise<T> =>
+  racedBy(() => runWrite(sql`DELETE FROM listings WHERE id = ${id}`), submit);
 
 /** Delete a listing the way the admin's confirmed delete form does. */
 export const deleteTestListing = (

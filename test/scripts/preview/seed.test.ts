@@ -342,8 +342,7 @@ describe("seedSite", () => {
     const { result, site } = await run({ loginRefused: true });
 
     expect(result).toEqual({
-      error:
-        "The owner login was refused. The site answered 302 to /admin/login?flash=x.",
+      error: "The owner login was refused. The site answered 422.",
       ok: false,
     });
     expect(site.features.size).toBe(0);

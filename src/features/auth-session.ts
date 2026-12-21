@@ -63,7 +63,7 @@ export const getAuthenticatedSession = async (
   }
 
   const adminLevel = await decryptAdminLevel(user);
-  await signCsrfToken();
+  await signCsrfToken(token);
 
   const result: AuthSession = {
     adminLevel,
@@ -92,7 +92,7 @@ export const getBearerToken = (request: Request): string | null => {
  */
 export const getAuthenticatedApiKey = async (
   request: Request,
-): Promise<AuthSession | null> => {
+): Promise<AuthSession | "rate-limited" | null> => {
   const token = getBearerToken(request);
   if (!token) return null;
 
@@ -107,7 +107,7 @@ export const getAuthenticatedApiKey = async (
       code: ErrorCode.AUTH_INVALID_SESSION,
       detail: "API key authentication rate limited",
     });
-    return null;
+    return "rate-limited";
   }
 
   const apiKeyRow = await findApiKeyAuthOrNull(token);

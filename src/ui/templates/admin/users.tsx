@@ -5,6 +5,7 @@
 
 import { t } from "#i18n";
 import type { FlashFields } from "#shared/flash-fields.ts";
+import { getSavedFormData } from "#shared/forms/saved-data.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage } from "#templates/admin/delete-page.tsx";
@@ -150,7 +151,10 @@ export const adminUserNewPage = (
         title={t("users.invite.heading")}
       >
         {agents.length > 0 && (
-          <AgentSelector agents={agents} selected={new Set()} />
+          <AgentSelector
+            agents={agents}
+            selected={new Set(getSavedFormData()?.getNumberArray("agentIds"))}
+          />
         )}
       </NewResourceForm>
     ),

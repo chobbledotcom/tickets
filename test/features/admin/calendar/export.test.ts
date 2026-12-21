@@ -11,7 +11,7 @@ import {
   fetchCalendarResponse,
   tomorrow,
 } from "#test/features/admin/calendar-test-helpers.ts";
-import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import {
   expectCsvDownloadHeaders,
   expectIncludesAll,
@@ -37,13 +37,13 @@ describeWithEnv(
   { db: true, env: { NTFY_URL: undefined }, triggers: true },
   () => {
     describe("GET /admin/calendar/export", () => {
-      it("redirects to calendar when no date provided", async () => {
-        const response = await fetchCalendarResponse("/admin/calendar/export");
-        expectRedirectWithFlash(
-          "/admin/calendar",
-          "Select a date to export",
-          false,
-        )(response);
+      it("requires a valid date for export", async () => {
+        for (const query of ["", "?date=2026-02-30"]) {
+          const response = await fetchCalendarResponse(
+            `/admin/calendar/export${query}`,
+          );
+          await expectFormError(response, "Select a date to export", 400);
+        }
       });
 
       it("returns CSV with correct headers", async () => {

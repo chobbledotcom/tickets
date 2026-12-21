@@ -126,7 +126,7 @@ const editLines = async (
     `/admin/attendees/${attendeeId}`,
     form,
   );
-  expect(response.status).toBe(302);
+  expect(response.status).toBe(303);
 };
 
 /** Create an attendee through the admin form and return their id. */
@@ -139,7 +139,7 @@ const createViaForm = async (
     name,
     ...attendeeLineFields(lines),
   });
-  expect(response.status).toBe(302);
+  expect(response.status).toBe(303);
   return (await getAttendeesRaw(listingId))[0]!.id;
 };
 

@@ -9,6 +9,36 @@ import {
 } from "#shared/url-safety.ts";
 
 describe("url-safety", () => {
+  it("keeps a local return link with a query and fragment", () => {
+    const link = "/checkin/ticket-token?next=https%3A%2F%2Fexample.org#door";
+    expect(localDestinationOr(link, "/admin")).toBe(link);
+  });
+
+  it("uses the local fallback for absent or unsafe return links", () => {
+    for (const bad of [
+      null,
+      undefined,
+      "",
+      "admin/path",
+      "http://[::1",
+      "https://example.org/admin",
+      "http://localhost/admin",
+      "//localhost/admin",
+      "///example.org",
+      "/\\example.org",
+      "/admin/..//example.org",
+      "/%2fexample.org",
+      "/admin/%5cexample.org",
+      "/admin/%ZZ",
+      "/admin/%0aheader",
+      "/admin\r\nSet-Cookie: a=1",
+    ]) {
+      expect(localDestinationOr(bad, "/fallback"), String(bad)).toBe(
+        "/fallback",
+      );
+    }
+  });
+
   describe("isSafeServerFetchUrl accepts public https domains", () => {
     const safe = [
       "https://example.com/webhook",

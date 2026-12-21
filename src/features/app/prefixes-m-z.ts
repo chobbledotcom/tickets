@@ -80,7 +80,7 @@ export const PREFIXES_M_Z = {
   // External order library module: enable flag + embed allow-list (CORS) +
   // country (currency for the embedded prices). No public nav, no secrets.
   "order.js": {
-    getOnly: true,
+    getOnly: "exact",
     handler: orderJsPrefixHandler,
     settings: [
       CONFIG_KEYS.EXTERNAL_ORDER_ENABLED,
@@ -124,7 +124,7 @@ export const PREFIXES_M_Z = {
     settings: [...PAYMENT_SETTINGS, ...EMAIL_SETTINGS],
   },
   "read-only": {
-    getOnly: true,
+    getOnly: "exact",
     handler: readOnlyInfoHandler,
     settings: [],
   },

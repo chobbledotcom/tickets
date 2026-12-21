@@ -120,7 +120,7 @@ describeWithEnv(
 
       await expectApiError(
         updateBooking(attendeeId, { payments: [{ amount: 250 }] }),
-        400,
+        409,
         "payments[0] is already recorded with a different amount",
       );
       expect(await balanceOf(attendeeId)).toBe(-350);
@@ -134,7 +134,7 @@ describeWithEnv(
             { amount: 250, description: "Delivery", taxable: true },
           ],
         }),
-        400,
+        422,
         "adjustments[0].taxable only applies when a booking is created",
       );
       expect(await balanceOf(attendeeId)).toBe(-500);
@@ -212,7 +212,7 @@ describeWithEnv(
         [{ created: "2026-01-01T00:00:00Z" }, "created cannot be changed"],
       ];
       for (const [body, message] of refusals) {
-        await expectApiError(updateBooking(attendeeId, body), 400, message);
+        await expectApiError(updateBooking(attendeeId, body), 422, message);
       }
     });
 
@@ -226,7 +226,7 @@ describeWithEnv(
         updateBooking(booking.attendeeId, {
           lines: [{ listingId: elsewhere.id, quantity: 1 }],
         }),
-        400,
+        409,
         "A line with a running subscription cannot be removed. Cancel the subscription first.",
       );
       expect(await rosterAttendeeIds(booking.listingId)).toContain(
@@ -241,7 +241,7 @@ describeWithEnv(
       });
       await expectApiError(
         updateBooking(attendeeId, { name: "Ada Taxed" }),
-        400,
+        409,
         "The tax on this order has changed. Confirm the new tax on the customer page, then send the update again.",
       );
     });
@@ -258,7 +258,7 @@ describeWithEnv(
         updateBooking(attendeeId, {
           answers: [{ answerId: asked.answer.id, questionId: 987654 }],
         }),
-        400,
+        422,
         "answers[0] names a question this order does not ask",
       );
     });

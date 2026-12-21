@@ -7,7 +7,7 @@
 import { expect } from "@std/expect";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { getGroupById, getGroupPackagePrices } from "#db/groups.ts";
-import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import {
   createHiddenPackageGroup,
   type createTestGroup,
@@ -101,11 +101,7 @@ export const expectPackageRefused = async (
   group: { id: number },
   response: Response,
 ): Promise<Group> => {
-  await expectFlashRedirect(
-    `/admin/groups/${group.id}/edit`,
-    expect.stringContaining("Packages cannot contain"),
-    false,
-  )(response);
+  await expectFormError(response, "Packages cannot contain", 409);
   return (await getGroupById(group.id))!;
 };
 
@@ -128,7 +124,7 @@ export const expectPackageAccepted = async (group: {
   slug: string;
 }): Promise<void> => {
   const { response } = await postIsPackage(group);
-  expect(response.status).toBe(302);
+  expect(response.status).toBe(303);
   expect((await getGroupById(group.id))!.isPackage).toBe(true);
 };
 
@@ -142,11 +138,7 @@ export const expectAddListingRejected = async (
     `/admin/groups/${group.id}/add-listings`,
     { listingIds: String(listingId) },
   );
-  await expectFlashRedirect(
-    `/admin/groups/${group.id}`,
-    expect.stringContaining("Packages cannot contain"),
-    false,
-  )(response);
+  await expectFormError(response, "Packages cannot contain", 409);
   expect(await getGroupPackagePrices(group.id)).toEqual([]);
 };
 

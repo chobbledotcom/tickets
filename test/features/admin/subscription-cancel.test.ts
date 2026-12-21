@@ -15,7 +15,11 @@ import type {
 } from "#shared/stripe/schemas.ts";
 import { stripeApi } from "#shared/stripe.ts";
 import { wasActivityLogged } from "#test-utils/activity-log.ts";
-import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFormError,
+  expectRedirectWithFlash,
+  expectRefusalHeaders,
+} from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   bookingIdOf,
@@ -101,15 +105,22 @@ const cancelPath = async (booking: TestBooking): Promise<string> =>
 const ownerCancel = async (booking: TestBooking): Promise<Response> =>
   (await adminFormPost(await cancelPath(booking))).response;
 
-const expectBack = (message: string, succeeded: boolean) =>
-  expectRedirectWithFlash("/admin/subscriptions", message, succeeded);
-
-const expectCancelled = expectBack("Subscription cancelled.", true);
-
-const expectNotCancelled = expectBack(
-  "Stripe did not cancel the subscription. Please try again.",
-  false,
+const expectCancelled = expectRedirectWithFlash(
+  "/admin/subscriptions",
+  "Subscription cancelled.",
 );
+
+const expectNotCancelled = async (
+  response: Response,
+  status = 502,
+): Promise<void> => {
+  const html = await expectFormError(
+    response,
+    "Stripe did not cancel the subscription. Please try again.",
+    status,
+  );
+  expect(html).toContain("<title>Subscriptions");
+};
 
 /** The subscription ids each call of `mock` asked Stripe about. */
 const askedAbout = (mock: Stub): unknown[][] =>
@@ -143,7 +154,7 @@ describeWithEnv("server (cancel a subscription)", { db: true }, () => {
       const cookie = await cookieOf();
       await withStripe({ cancel: found("canceled") }, async (mocks) => {
         const response = await postFormAs(path, cookie);
-        expect(response.status).toBe(403);
+        expectRefusalHeaders(response, 403);
         expect(mocks.cancel.calls).toEqual([]);
         expect(mocks.read.calls).toEqual([]);
         expect(mocks.invoices.calls).toEqual([]);
@@ -155,10 +166,12 @@ describeWithEnv("server (cancel a subscription)", { db: true }, () => {
   it("refuses a subscription that already ended and asks Stripe nothing", async () => {
     const ada = await subscribe("Ada", { ...MONTHLY, status: "canceled" });
     await withStripe({ cancel: found("canceled") }, async (mocks) => {
-      expectBack(
+      const html = await expectFormError(
+        await ownerCancel(ada),
         "This subscription has already ended.",
-        false,
-      )(await ownerCancel(ada));
+        409,
+      );
+      expect(html).toContain("<title>Subscriptions");
       expect(mocks.cancel.calls).toEqual([]);
     });
   });
@@ -168,10 +181,10 @@ describeWithEnv("server (cancel a subscription)", { db: true }, () => {
   const refusedCancelStores = async (
     row: Awaited<ReturnType<typeof subscribe>>,
     status: Parameters<typeof found>[0],
-    expectAnswer: typeof expectCancelled,
+    expectAnswer: (response: Response) => Response | Promise<void>,
   ): Promise<void> => {
     await withStripe({ cancel: refused, read: found(status) }, async () => {
-      expectAnswer(await ownerCancel(row));
+      await expectAnswer(await ownerCancel(row));
     });
     expect(await statusOf(row)).toBe(status);
   };
@@ -199,11 +212,51 @@ describeWithEnv("server (cancel a subscription)", { db: true }, () => {
   it("changes nothing and reads no invoices when Stripe cannot answer", async () => {
     const ada = await subscribe("Ada", MONTHLY);
     await withStripe({ cancel: refused }, async (mocks) => {
-      expectNotCancelled(await ownerCancel(ada));
+      await expectNotCancelled(await ownerCancel(ada));
       expect(askedAbout(mocks.invoices)).toEqual([]);
     });
     expect(await statusOf(ada)).toBe("trialing");
   });
+
+  for (const [reason, status] of [
+    ["network_error", 502],
+    ["not_configured", 503],
+    ["provider_error", 502],
+    ["rate_limited", 429],
+    ["timeout", 504],
+  ] as const) {
+    it(`reports ${status} when Stripe cannot confirm cancellation: ${reason}`, async () => {
+      const ada = await subscribe("Ada", MONTHLY);
+      const unavailable = (): Promise<SubscriptionRead> =>
+        Promise.resolve({ reason, status: "unavailable" });
+      await withStripe({ cancel: unavailable, read: unavailable }, async () => {
+        await expectNotCancelled(await ownerCancel(ada), status);
+      });
+      expect(await statusOf(ada)).toBe("trialing");
+    });
+  }
+
+  for (const status of ["active", "canceled"] as const) {
+    it(`keeps a cancellation rate limit unless Stripe confirms an end: ${status}`, async () => {
+      const ada = await subscribe("Ada", MONTHLY);
+      await withStripe(
+        {
+          cancel: async () => ({
+            reason: "rate_limited",
+            status: "unavailable",
+          }),
+          read: found(status),
+        },
+        async () => {
+          const response = await ownerCancel(ada);
+          if (status === "active") await expectNotCancelled(response, 429);
+          else expectCancelled(response);
+        },
+      );
+      expect(await statusOf(ada)).toBe(status);
+      expect(await renewalLegCount()).toBe(3);
+    });
+  }
 
   it("says that the page is behind when Stripe cancels and the invoice read fails", async () => {
     const ada = await subscribe("Ada", MONTHLY);
@@ -215,9 +268,9 @@ describeWithEnv("server (cancel a subscription)", { db: true }, () => {
           Promise.resolve({ reason: "timeout", status: "unavailable" }),
       },
       async () => {
-        expectBack(
+        expectRedirectWithFlash(
+          "/admin/subscriptions",
           "Stripe cancelled the subscription. This page will show it after the next check.",
-          true,
         )(await ownerCancel(ada));
       },
     );
@@ -251,7 +304,7 @@ describeWithEnv("server (cancel a subscription)", { db: true }, () => {
   it("answers not found for a real booking that has no subscription", async () => {
     const plain = await bookOwnListing("Bob");
     await withStripe({ cancel: found("canceled") }, async (mocks) => {
-      expect((await ownerCancel(plain)).status).toBe(404);
+      expectRefusalHeaders(await ownerCancel(plain), 404);
       expect(askedAbout(mocks.cancel)).toEqual([]);
     });
   });

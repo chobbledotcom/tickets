@@ -131,7 +131,7 @@ it("parseApiBody returns the parsed body", () => {
   });
 });
 
-it("answerParsed runs the handler for ok input and answers 400 for a refusal", async () => {
+it("answerParsed runs the handler for ok input and answers 422 for a refusal", async () => {
   const accepted = await answerParsed(okResult({ name: "free" }), (input) =>
     Promise.resolve(Response.json(input)),
   );
@@ -141,7 +141,7 @@ it("answerParsed runs the handler for ok input and answers 400 for a refusal", a
   const refused = await answerParsed(errorResult("That name is taken"), () =>
     Promise.resolve(new Response("must not run")),
   );
-  expect(refused.status).toBe(400);
+  expect(refused.status).toBe(422);
   expect(await refused.json()).toEqual({ error: "That name is taken" });
 });
 

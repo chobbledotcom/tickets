@@ -9,6 +9,7 @@ import { getListingWithAttendeesRaw } from "#db/listings/attendees.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { namesByIdsPart } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
+import { t } from "#i18n";
 import {
   type AuthPolicy,
   type AuthSession,
@@ -25,6 +26,7 @@ import {
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { errorMessage } from "#shared/error-message.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import { logDbError } from "#shared/logger.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { isIsoMonth } from "#shared/validation/date.ts";
@@ -104,7 +106,7 @@ export const listingAttendeesLoader =
   (handler: ListingAttendeesHandler): Promise<Response> =>
     withListingAttendeesAuth(pattern, request, listingId, handler);
 
-/** Error mapping: convert an Error into a redirect response */
+/** Map an action error to its public response. */
 export type ErrorMapper = (error: Error) => Response;
 
 /** A value that is either a ready `string`, or a `(session, form, output)`
@@ -134,15 +136,15 @@ export type ActionHandlerConfig<TSession = AuthSession, TResult = void> = {
   pattern: string;
   /** CSRF body mode: "form" (default) or "multipart" */
   bodyMode?: "form" | "multipart";
-  /** Executor: receives session and parsed form, returns an optional result */
-  execute: (session: TSession, form: FormParams) => Promise<TResult>;
+  /** Return a refusal directly, or the value for the success message. */
+  execute: (session: TSession, form: FormParams) => Promise<TResult | Response>;
   /** Optional listing/resource id for activity logging context */
   listingId?: number | ((form: FormParams) => number | undefined);
   /** Message used for both flash and activity log */
   message: SessionFormString<TSession, TResult>;
   /** Redirect URL on success */
   successRedirect: string | ((session: TSession, form: FormParams) => string);
-  /** Optional custom error mapping (falls back to errorRedirect with message) */
+  /** Only the action can map a known error to a specific message. */
   onError?: ErrorMapper;
   /** Set-Cookie for the success redirect, built fresh on every request. */
   cookie?: () => string;
@@ -159,20 +161,20 @@ const executeActionOrError = async <TSession, TResult>(
   session: TSession,
   form: FormParams,
   redirectUrl: string,
-): Promise<
-  { ok: true; value: TResult } | { ok: false; response: Response }
-> => {
+): Promise<TResult | Response> => {
   try {
-    return { ok: true, value: await execute(session, form) };
+    return await execute(session, form);
   } catch (caught) {
     const error =
       caught instanceof Error ? caught : new Error(errorMessage(caught));
-    return {
-      ok: false,
-      response: onError
-        ? onError(error)
-        : errorRedirect(redirectUrl, error.message),
-    };
+    if (onError) return onError(error);
+    logDbError("Admin action failed", error);
+    return errorRedirect(
+      redirectUrl,
+      t("public.temporary_error.message_manual"),
+      undefined,
+      500,
+    );
   }
 };
 
@@ -238,13 +240,13 @@ export const createActionHandler = <TSession = AuthSession, TResult = void>(
         form,
         redirectUrl,
       );
-      if (!outcome.ok) return outcome.response;
+      if (outcome instanceof Response) return outcome;
 
       const msg = await resolveValue(
         config.message,
         session as TSession,
         form,
-        outcome.value,
+        outcome,
       );
       // A blank string or an absent value both mean "no secret to redact".
       const secret = config.redactedSecret
@@ -252,7 +254,7 @@ export const createActionHandler = <TSession = AuthSession, TResult = void>(
             config.redactedSecret,
             session as TSession,
             form,
-            outcome.value,
+            outcome,
           )
         : undefined;
       const logMsg = secret ? msg.replaceAll(secret, "***") : msg;

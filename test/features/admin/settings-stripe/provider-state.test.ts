@@ -2,7 +2,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 import {
   activateStripe,
@@ -17,7 +17,11 @@ describeAdminSettings(() => {
       const { response } = await adminFormPost("/admin/settings/stripe", {
         stripeSecretKey: "sk_test_demo",
       });
-      expectFlash(response, "Cannot configure Stripe in demo mode", false);
+      await expectFormError(
+        response,
+        "Cannot configure Stripe in demo mode",
+        403,
+      );
     } finally {
       setDemoModeForTest(false);
     }
@@ -31,7 +35,7 @@ describeAdminSettings(() => {
       const { response } = await adminFormPost("/admin/settings/stripe", {
         stripeSecretKey: "sk_test_sales_off",
       });
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       expect(settings.paymentProvider).toBeNull();
       expect(settings.lastActivePaymentProvider).toBe("stripe");
       expect(settings.stripe.secretKey).toBe("sk_test_sales_off");

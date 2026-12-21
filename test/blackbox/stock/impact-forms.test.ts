@@ -9,7 +9,7 @@ import {
   tableRows,
 } from "#test/blackbox/record-pages.ts";
 import { addBooking } from "#test/blackbox/seed.ts";
-import { boxText } from "#test/blackbox/settings.ts";
+import { boxText, redirectOf } from "#test/blackbox/settings.ts";
 import {
   addBulkItem,
   addItem,
@@ -42,8 +42,7 @@ const review = (page: Page, row: string[], attendees: number[]) => {
 
 const confirm = async (app: App, page: Page, action: string, back: string) => {
   const result = await app.submitPage(page, action);
-  expect(result.status).toBe(302);
-  expect(result.location?.split("?")[0]).toBe(back);
+  expect(redirectOf(result).split("?")[0]).toBe(back);
 };
 
 const records = [

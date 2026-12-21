@@ -25,7 +25,7 @@ describeWithEnv("pool links on listing deletion", { db: true }, () => {
     expect(page.html).toContain(refusal);
     const remove = (id: number, name: string) =>
       api.del(`/api/admin/listings/${id}`, { confirm_identifier: name });
-    expect(errorOf(await remove(listing.id, "Tent"))).toEqual([400, refusal]);
+    expect(errorOf(await remove(listing.id, "Tent"))).toEqual([409, refusal]);
     expect((await remove(secondListing.id, "Spare")).status).toBe(200);
 
     await app.submit(feature, { enabled: "true" });

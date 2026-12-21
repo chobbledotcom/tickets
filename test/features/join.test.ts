@@ -4,8 +4,10 @@ import { sql } from "#db/sql.ts";
 import { createInvitedUser, getUserByUsername } from "#db/users.ts";
 import { handleRequest } from "#routes";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
-import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
-import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import {
+  expectFormError,
+  expectRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
@@ -15,23 +17,22 @@ import { requireJoinCsrfToken, submitJoinForm } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestInvite } from "#test-utils/db-helpers/misc.ts";
 import { TEST_ADMIN_PASSWORD } from "#test-utils/internal.ts";
-import { mockAdminLoginRequest } from "#test-utils/mocks.ts";
+import {
+  mockAdminLoginRequest,
+  mockPublicFormRequest,
+} from "#test-utils/mocks.ts";
 import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 
 describeWithEnv("server (multi-user admin)", { db: true }, () => {
   describe("login flow", () => {
-    it("login with wrong username returns 401", async () => {
+    it("login with wrong username returns 422", async () => {
       const response = await handleRequest(
         await mockAdminLoginRequest({
           password: TEST_ADMIN_PASSWORD,
           username: "nonexistent",
         }),
       );
-      await expectFlashRedirect(
-        "/admin",
-        expect.stringContaining("Username or password was wrong"),
-        false,
-      )(response);
+      await expectFormError(response, "Username or password was wrong");
     });
   });
 
@@ -126,11 +127,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
         }),
       );
 
-      await expectFlashRedirect(
-        `/join/${inviteCode}`,
-        expect.stringContaining("invalid"),
-        false,
-      )(response);
+      await expectFormError(response, "invalid", 409);
       // The replay set no password — the account never bound to it.
       expect((await getUserByUsername("stale-replay"))!.wrappedDataKey).toBe(
         null,
@@ -145,11 +142,10 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
         passwordConfirm: "differentpassword",
       });
 
-      await expectFlashRedirect(
-        `/join/${inviteCode}`,
-        expect.stringContaining("do not match"),
-        false,
-      )(joinPostResponse);
+      const html = await expectFormError(joinPostResponse, "do not match");
+      expect(html).toContain("joiner3");
+      expect(html).not.toContain("newpassword123");
+      expect(html).not.toContain("differentpassword");
     });
 
     it("refuses short passwords and invalid CSRF while keeping the invite usable", async () => {
@@ -159,11 +155,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
         password: "1234567",
         passwordConfirm: "1234567",
       });
-      await expectFlashRedirect(
-        `/join/${inviteCode}`,
-        expect.stringContaining("at least 8 characters"),
-        false,
-      )(shortResponse);
+      await expectFormError(shortResponse, "at least 8 characters");
 
       const badCsrfResponse = await handleRequest(
         mockFormRequest(`/join/${inviteCode}`, {
@@ -172,17 +164,17 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
           passwordConfirm: "validpassword123",
         }),
       );
-      await expectFlashRedirect(
-        `/join/${inviteCode}`,
-        expect.stringContaining("Invalid"),
-        false,
-      )(badCsrfResponse);
+      const retry = await expectFormError(badCsrfResponse, "Invalid", 403);
+      expect(retry).not.toContain("joiner-refusal");
+      expect(retry).not.toContain("validpassword123");
 
-      // Invite remains unconsumed and still activates on a valid submission.
-      const okResponse = await submitJoinForm(inviteCode, {
-        password: "validpassword123",
-        passwordConfirm: "validpassword123",
-      });
+      const okResponse = await handleRequest(
+        mockFormRequest(`/join/${inviteCode}`, {
+          csrfToken: requireJoinCsrfToken(retry),
+          password: "validpassword123",
+          passwordConfirm: "validpassword123",
+        }),
+      );
       expectRedirectWithFlash(
         "/join/complete",
         "Password set successfully",
@@ -213,8 +205,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       await createInvitedUser("expired-post-user", "manager", codeHash, expiry);
 
       const response = await handleRequest(
-        mockFormRequest("/join/expired-post-123", {
-          csrfToken: "fake",
+        await mockPublicFormRequest("/join/expired-post-123", {
           password: "pass12345678",
           passwordConfirm: "pass12345678",
         }),
@@ -224,15 +215,14 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
   });
 
   describe("join.ts edge cases", () => {
-    it("POST /join/:code withValidInvite extracts code from params", async () => {
-      const response = await handleRequest(
-        mockFormRequest("/join/nonexistent-code", {
-          csrfToken: "csrf",
-          password: "testpass123",
-          passwordConfirm: "testpass123",
-        }),
+    it("checks CSRF before the invite and the invite before the password", async () => {
+      const path = "/join/nonexistent-code";
+      const refused = await handleRequest(mockFormRequest(path, {}));
+      const html = await expectFormError(refused, "Invalid or expired", 403);
+      const retry = await handleRequest(
+        mockFormRequest(path, { csrfToken: requireJoinCsrfToken(html) }),
       );
-      expect(response.status).toBe(404);
+      await expectFormError(retry, "invalid", 404);
     });
   });
 });

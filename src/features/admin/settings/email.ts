@@ -1,59 +1,89 @@
 /**
  * Admin email settings routes - provider configuration and test send.
- * Owner-only access enforced via settingsFormRouteHandler / settingsPageRoute.
+ * Only the owner can change the connection or send a test.
  */
 
+import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import {
-  saveSecret,
-  settingsFormRouteHandler,
+  settingsChanged,
   settingsPageRoute,
 } from "#routes/admin/settings/helpers.ts";
+import { OWNER_FORM } from "#routes/auth.ts";
+import { errorRedirect } from "#routes/response.ts";
+import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { getEmailConfig, sendTestEmail } from "#shared/email.ts";
-import type { FormValues } from "#shared/forms/definition.ts";
 import { ok } from "#shared/response.ts";
 import { getEmailSettingsForm } from "#shared/settings/fields.ts";
 import { settingsPagePath } from "#shared/settings/pages.ts";
+import { reviewedSettings } from "#shared/settings/review.ts";
 import { parseEmail } from "#shared/validation/email.ts";
 
 const EMAILS_PATH = settingsPagePath("emails");
 
 /** Handle POST /admin/settings/email - owner only */
-export const handleEmailPost = settingsFormRouteHandler<
-  FormValues<typeof getEmailSettingsForm>
->({
-  endpoint: "email",
-  log: ({ emailProvider }) =>
-    emailProvider === null
-      ? t("success.email_provider_disabled")
-      : t("success.email_settings_updated"),
-  parse: (form) => getEmailSettingsForm().validate(form),
-  save: async ({ emailProvider, emailApiKey, emailFromAddress }) => {
-    if (emailProvider === null) {
-      await settings.update.email.provider("");
-      await settings.update.email.apiKey("");
-      await settings.update.email.fromAddress("");
-      return;
+const saveEmail = createAuthedFormRoute({
+  auth: OWNER_FORM,
+  errorRedirect: EMAILS_PATH,
+  form: getEmailSettingsForm,
+  formId: "settings-email",
+  onValid: async ({ form, values }) => {
+    const { emailProvider, emailApiKey, emailFromAddress } = values;
+    if (form.getAll("emailProvider").length !== 1) {
+      return errorRedirect(
+        EMAILS_PATH,
+        t("error.invalid_email_provider"),
+        "settings-email",
+      );
     }
-    await settings.update.email.provider(emailProvider);
-    await saveSecret(emailApiKey, settings.update.email.apiKey);
-    if (emailFromAddress) {
-      await settings.update.email.fromAddress(emailFromAddress);
+    const result = await settings.update.email.connection(
+      reviewedSettings(form),
+      emailProvider === null
+        ? null
+        : {
+            apiKey: emailApiKey.action === "provided" ? emailApiKey.value : "",
+            fromAddress: form.has("emailFromAddress")
+              ? emailFromAddress
+              : undefined,
+            provider: emailProvider,
+          },
+    );
+    if (result === "changed")
+      return settingsChanged(EMAILS_PATH, "settings-email");
+    if (result === "key-required") {
+      return errorRedirect(
+        EMAILS_PATH,
+        t("error.email_provider_key"),
+        "settings-email",
+      );
     }
+    const message =
+      emailProvider === null
+        ? t("success.email_provider_disabled")
+        : t("success.email_settings_updated");
+    await logActivity(message);
+    return ok(EMAILS_PATH, message, { formId: "settings-email" });
   },
 });
+
+export const handleEmailPost = (request: Request): Promise<Response> =>
+  saveEmail(request, {});
 
 /** Handle POST /admin/settings/email/test - send test email to business email */
 export const handleEmailTestPost = settingsPageRoute("emails")(
   async (_form, errorPage) => {
     const config = await getEmailConfig();
     if (!config) {
-      return errorPage(t("error.email_not_configured"), "settings-email");
+      return errorPage(t("error.email_not_configured"), "settings-email", 503);
     }
     const businessEmail = parseEmail(settings.businessEmail);
     if (!businessEmail) {
-      return errorPage(t("error.no_business_email"), "settings-email-test");
+      return errorPage(
+        t("error.no_business_email"),
+        "settings-email-test",
+        409,
+      );
     }
     const delivery = await sendTestEmail(config, businessEmail);
     if (delivery.delivered) {
@@ -67,6 +97,7 @@ export const handleEmailTestPost = settingsPageRoute("emails")(
       return errorPage(
         t("error.test_email_no_response"),
         "settings-email-test",
+        502,
       );
     }
     return errorPage(
@@ -77,6 +108,7 @@ export const handleEmailTestPost = settingsPageRoute("emails")(
           })
         : t("error.test_email_failed", { status: delivery.status }),
       "settings-email-test",
+      502,
     );
   },
 );

@@ -1,17 +1,19 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { settings } from "#db/settings.ts";
+import { MASK_SENTINEL } from "#db/settings/mask.ts";
+import { SNAPSHOT_KEYS, settings } from "#db/settings.ts";
 import { defineProviderCredentialsRoute } from "#routes/admin/settings/provider-credentials.ts";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import {
-  expectFlash,
+  expectFormError,
   expectRedirectWithFlash,
 } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { mockFn } from "#test-utils/mock-fn.ts";
 import { mockFormRequest } from "#test-utils/request.ts";
 import { testCookie, testCsrfToken } from "#test-utils/session.ts";
+import { settingsAsStored } from "#test-utils/settings.ts";
 
 type Fields = { merchant: string };
 
@@ -49,7 +51,8 @@ const post = async (
   handler: (request: Request) => Promise<Response>,
   fields: Record<string, string>,
 ): Promise<Response> => {
-  await settings.loadKeys([]);
+  // The direct route needs the same snapshot as an admin request.
+  await settings.loadKeys(SNAPSHOT_KEYS);
   return handler(
     mockFormRequest(
       "/admin/settings/test-provider",
@@ -63,6 +66,15 @@ const post = async (
   );
 };
 
+const saveCredentials = async (...args: Parameters<typeof post>) => {
+  const response = await post(...args);
+  expectRedirectWithFlash(
+    "/admin/settings/payment?form=settings-stripe#settings-stripe",
+    "Test provider credentials saved",
+  )(response);
+  await settingsAsStored();
+};
+
 const saveCredentialsWhile = async (
   changeSetting: () => Promise<void>,
 ): Promise<void> => {
@@ -74,7 +86,7 @@ const saveCredentialsWhile = async (
       await releaseSave.promise;
     },
   });
-  const saving = post(routes.save, {
+  const saving = saveCredentials(routes.save, {
     merchant: "merchant-1",
     [SECRET_FIELD]: "new-secret",
   });
@@ -87,15 +99,11 @@ const saveCredentialsWhile = async (
 describeWithEnv("provider credential route", { db: true }, () => {
   it("saves credentials, selects the provider, and logs the change", async () => {
     const { routes, saveFields, saveSecret } = makeProviderRoute();
-    const response = await post(routes.save, {
+    await saveCredentials(routes.save, {
       merchant: "merchant-1",
       [SECRET_FIELD]: "new-secret",
     });
 
-    expectRedirectWithFlash(
-      "/admin/settings/payment?form=settings-stripe#settings-stripe",
-      "Test provider credentials saved",
-    )(response);
     expect(saveSecret).toHaveBeenCalledWith("new-secret", true);
     expect(saveFields).toHaveBeenCalledWith({ merchant: "merchant-1" });
     expect(settings.paymentProvider).toBe("stripe");
@@ -107,7 +115,7 @@ describeWithEnv("provider credential route", { db: true }, () => {
   it("keeps sales off while updating credentials", async () => {
     await settings.update.setPaymentProviderNone();
     const { routes, saveSecret } = makeProviderRoute();
-    await post(routes.save, {
+    await saveCredentials(routes.save, {
       merchant: "merchant-1",
       [SECRET_FIELD]: "new-secret",
     });
@@ -123,6 +131,7 @@ describeWithEnv("provider credential route", { db: true }, () => {
 
     expect(settings.paymentProvider).toBeNull();
     expect(settings.paymentProviderSetting).toBe("none");
+    expect(settings.lastActivePaymentProvider).toBe("square");
   });
 
   it("keeps a provider selected during a stale credential save", async () => {
@@ -142,7 +151,11 @@ describeWithEnv("provider credential route", { db: true }, () => {
         [SECRET_FIELD]: "new-secret",
       });
 
-      expectFlash(response, "Another task is already in progress", false);
+      await expectFormError(
+        response,
+        "Another task is already in progress",
+        409,
+      );
       expect(saveSecret).not.toHaveBeenCalled();
       expect(saveFields).not.toHaveBeenCalled();
     } finally {
@@ -154,7 +167,10 @@ describeWithEnv("provider credential route", { db: true }, () => {
     await settings.update.clearPaymentProvider();
     await storeProviderSecret();
     const { routes } = makeProviderRoute();
-    await post(routes.save, { merchant: "merchant-1", [SECRET_FIELD]: "" });
+    await saveCredentials(routes.save, {
+      merchant: "merchant-1",
+      [SECRET_FIELD]: "",
+    });
 
     expect(settings.paymentProvider).toBeNull();
     expect(settings.paymentProviderSetting).toBe("none");
@@ -163,24 +179,31 @@ describeWithEnv("provider credential route", { db: true }, () => {
   it("allows an empty field when a secret is already stored", async () => {
     await storeProviderSecret();
     const { routes, saveFields, saveSecret } = makeProviderRoute();
-    const response = await post(routes.save, {
+    await saveCredentials(routes.save, {
       merchant: "updated-merchant",
       [SECRET_FIELD]: "",
     });
 
-    expectFlash(response, "Test provider credentials saved");
+    expect(settings.stripe.secretKey).toBe("sk_test_stored_key");
     expect(saveSecret).not.toHaveBeenCalled();
     expect(saveFields).toHaveBeenCalledWith({ merchant: "updated-merchant" });
   });
 
-  it("requires an empty secret when none is stored", async () => {
-    const { routes, saveFields } = makeProviderRoute();
-    const response = await post(routes.save, {
-      merchant: "merchant-1",
-      [SECRET_FIELD]: "",
-    });
+  for (const [name, secret] of [
+    ["blank", ""],
+    ["masked", MASK_SENTINEL],
+  ] as const) {
+    it(`rejects a ${name} secret when none is stored`, async () => {
+      const { routes, saveFields, saveSecret } = makeProviderRoute();
+      const response = await post(routes.save, {
+        merchant: "merchant-1",
+        [SECRET_FIELD]: secret,
+      });
 
-    expectFlash(response, "Secret is required", false);
-    expect(saveFields).not.toHaveBeenCalled();
-  });
+      await expectFormError(response, "Secret is required");
+      expect(saveSecret).not.toHaveBeenCalled();
+      expect(saveFields).not.toHaveBeenCalled();
+      expect(settings.paymentProvider).toBeNull();
+    });
+  }
 });

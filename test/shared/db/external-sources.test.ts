@@ -221,7 +221,7 @@ describeWithEnv("db > external sources", { db: true }, () => {
     });
 
     expect(refused).toEqual({
-      error: { message: "No listing has id 999999", status: 400 },
+      error: { message: "No listing has id 999999", status: 422 },
       ok: false,
     });
   });

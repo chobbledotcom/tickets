@@ -64,7 +64,7 @@ describeWithEnv("QR booking submission", { db: true }, () => {
         name: "Ada",
       });
 
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       expect((await getAttendeesRaw(listing.id)).length).toBe(1);
     });
   });

@@ -194,8 +194,8 @@ describeWithEnv(
         item: { id: item.id, revision: item.revision, status: "reserved" },
       });
       for (const [event, status] of [
-        ["reserve", 400],
-        ["release", 400],
+        ["reserve", 422],
+        ["release", 422],
         ["check_out", 409],
       ] as const) {
         const denied = await scannerPost(`${PATH}/${item.id}/transition`, {

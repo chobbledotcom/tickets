@@ -12,6 +12,8 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getGroupPackagePrices, groups } from "#db/groups.ts";
 import { records } from "#db/record-table.ts";
+import { t } from "#i18n";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
   expectHtmlResponse,
@@ -36,7 +38,7 @@ describeWithEnv(
         name: "Bundle",
         termsAndConditions: "",
       });
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       const allGroups = await groups.getAll();
       expect(allGroups[allGroups.length - 1]!.isPackage).toBe(true);
     });
@@ -165,7 +167,7 @@ describeWithEnv(
       );
     });
 
-    it("edit POST treats a negative or non-numeric package price as no override", async () => {
+    it("rejects a negative or non-numeric package price", async () => {
       const group = await createTestGroup({ name: "Bad", slug: "bad" });
       const a = await member(group, "Neg");
       const b = await member(group, "NaN");
@@ -179,8 +181,7 @@ describeWithEnv(
           [`packagePrice${b.id}`]: "abc",
         },
       );
-      expect(response.status).toBe(302);
-      // Both invalid inputs store 0 (no override), so neither appears in the map.
+      await expectFormError(response, t("error.package_member_price"));
       expect((await getTestPackagePrices(group.id)).size).toBe(0);
     });
 
@@ -194,17 +195,15 @@ describeWithEnv(
         {
           ...editFields("Typo", "typo"),
           isPackage: "1",
-          // parseFloat would turn these into a real 12 / 1 override; the strict
-          // parser treats the whole non-numeric string as "no override" (0).
           [`packagePrice${a.id}`]: "12abc",
           [`packagePrice${b.id}`]: "1,50",
         },
       );
-      expect(response.status).toBe(302);
+      await expectFormError(response, t("error.package_member_price"));
       expect((await getTestPackagePrices(group.id)).size).toBe(0);
     });
 
-    it("edit POST rejects an out-of-range package price as no override", async () => {
+    it("rejects an out-of-range package price", async () => {
       const group = await createTestGroup({ name: "Huge", slug: "huge" });
       const a = await member(group, "Big");
 
@@ -213,12 +212,11 @@ describeWithEnv(
         {
           ...editFields("Huge", "huge"),
           isPackage: "1",
-          // 14 nines scales past Number.MAX_SAFE_INTEGER in minor units, so it would
-          // store a lossy amount — rejected to 0 (no override) instead.
+          // The price in minor units exceeds Number.MAX_SAFE_INTEGER.
           [`packagePrice${a.id}`]: "99999999999999",
         },
       );
-      expect(response.status).toBe(302);
+      await expectFormError(response, t("error.package_member_price"));
       expect((await getTestPackagePrices(group.id)).size).toBe(0);
     });
 

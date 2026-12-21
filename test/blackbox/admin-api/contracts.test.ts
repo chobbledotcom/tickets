@@ -26,8 +26,13 @@ import {
   expectApiDeleteOk,
   expectJson,
 } from "#test/blackbox/api.ts";
+import { createApp } from "#test/blackbox/driver.ts";
 import { createdId, openShop, uploadImage } from "#test/blackbox/seed.ts";
-import { openSessionApi } from "#test/blackbox/settings.ts";
+import {
+  formToken,
+  loggedIn,
+  openSessionApi,
+} from "#test/blackbox/settings.ts";
 import { seedAllSubjects } from "#test/blackbox/shop-subjects.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
@@ -142,7 +147,7 @@ const isOverriddenPattern = (
       key.split("/").length === pattern.split("/").length,
   );
 
-/** Verify every unserved, non-overridden standard verb returns 404. */
+/** A known path refuses the method. A missing path refuses the resource. */
 const expectUnservedVerbs = async (api: Api): Promise<void> => {
   for (const [name, entry] of RESOURCES) {
     const base = `/api/admin/${entry.path}`;
@@ -151,14 +156,19 @@ const expectUnservedVerbs = async (api: Api): Promise<void> => {
         !adminApiServes(entry, verb) &&
         !isOverriddenPattern(method, base, patternOf(base)),
     );
-    for (const [, method, pathOf] of unserved) {
+    for (const [, method, pathOf, patternOf] of unserved) {
       const target = pathOf(base);
+      const known = VERB_PROBES.some(([, other]) =>
+        isOverriddenPattern(other, base, patternOf(base)),
+      );
       const status = await api.statusOf(
         method,
         target,
         method === "GET" ? undefined : {},
       );
-      expect(status, `${name}: unserved ${method} ${target}`).toBe(404);
+      expect(status, `${name}: unserved ${method} ${target}`).toBe(
+        known ? 405 : 404,
+      );
     }
   }
 };
@@ -239,15 +249,14 @@ describeWithEnv(
         "Session Renamed",
       );
 
-      // Both missing and invalid CSRF tokens are refused with 403 and persist nothing.
-      const badClients: readonly [string, Api][] = [
-        ["missing", createSessionApi(app.target, app.cookieHeader())],
-        [
-          "wrong",
-          createSessionApi(app.target, app.cookieHeader(), "wrong-csrf-token"),
-        ],
-      ];
-      for (const [label, client] of badClients) {
+      const badTokens = [
+        ["missing", undefined],
+        ["wrong", "wrong-csrf-token"],
+        ["public", await formToken(createApp(app.target), "/admin/login")],
+        ["other session", await formToken(await loggedIn(), "/admin/logout")],
+      ] as const;
+      for (const [label, token] of badTokens) {
+        const client = createSessionApi(app.target, app.cookieHeader(), token);
         const refused = await client.post("/api/admin/holidays", {
           end_date: "2031-01-02",
           name: `Blocked ${label}`,

@@ -1,4 +1,5 @@
 import { money } from "#payment/money.ts";
+import { PaymentReadError } from "#payment/provider-read.ts";
 import {
   type TaggedPaymentReference,
   taggedPaymentReference,
@@ -168,7 +169,9 @@ export const validatedPaymentSession = (fields: {
     fields.paymentStatus === "paid" &&
     !isResourceId(fields.paymentReference)
   ) {
-    throw new Error(`Paid subscription session ${fields.id} names no charge`);
+    throw new PaymentReadError(
+      `Paid subscription session ${fields.id} names no charge`,
+    );
   }
   const charge = money(fields.amountTotal, fields.currency);
   if (charge === null) {

@@ -336,7 +336,7 @@ describeWithEnv(
         confirmIdentifier: "Sealed Buyer",
         releaseBookings: "on",
       });
-      expect(deleted.status).toBe(302);
+      expect(deleted.status).toBe(303);
       expect(await rosterOf(opened)).toEqual([]);
 
       await expectReturnAnswer(opened, checkout, {

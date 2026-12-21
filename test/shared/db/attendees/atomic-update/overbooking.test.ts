@@ -35,7 +35,7 @@ describeWithEnv(
             { eventId: listing.id, quantity: Number("1") },
           ]),
         });
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
         expect((await getAttendeesRaw(listing.id)).length).toBe(2);
       });
 
@@ -63,7 +63,7 @@ describeWithEnv(
           `/admin/attendees/${attendee.id}`,
           form,
         );
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
         expect((await getAttendeesRaw(listing.id))[0]!.quantity).toBe(10);
       });
 
@@ -95,7 +95,7 @@ describeWithEnv(
           `/admin/attendees/${attendee.id}`,
           form,
         );
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
         expect((await getAttendeesRaw(full.id)).length).toBe(2);
       });
 
@@ -112,7 +112,7 @@ describeWithEnv(
             { eventId: listing.id, quantity: Number("1") },
           ]),
         });
-        const html = await expectHtmlResponse(response, 200);
+        const html = await expectHtmlResponse(response, 422);
         assertStringIncludes(html, "Solo is overbooked");
       });
 

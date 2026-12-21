@@ -60,12 +60,16 @@ const holdStatus = async (statusId: number): Promise<void> => {
 
 /** Assert that the admin API refuses to create this status with `message`. */
 const expectCreateRefused = (body: JsonBody, message: string) =>
-  expectApiError(postJson(STATUSES, body), 400, message);
+  expectApiError(postJson(STATUSES, body), 422, message);
 
 /** Assert that the admin API refuses this change to one status with
  *  `message`. */
-const expectUpdateRefused = (id: number, body: JsonBody, message: string) =>
-  expectApiError(putJson(statusPath(id), body), 400, message);
+const expectUpdateRefused = (
+  id: number,
+  body: JsonBody,
+  message: string,
+  status = 422,
+) => expectApiError(putJson(statusPath(id), body), status, message);
 
 /** Assert that the admin API refuses to delete one status with `message`,
  *  and that the status stays. */
@@ -75,7 +79,7 @@ const expectDeleteRefused = async (
 ): Promise<void> => {
   await expectApiError(
     deleteJson(statusPath(status.id), { confirm_identifier: status.name }),
-    400,
+    409,
     message,
   );
   expect((await getAttendeeStatus(status.id))?.name).toBe(status.name);
@@ -189,7 +193,7 @@ describeWithEnv("Admin API - Attendee statuses", { db: true }, () => {
           name: "Paid hold",
           reservation_amount: "10",
         }),
-        400,
+        422,
         "A paid status can't also be",
       );
     });
@@ -208,7 +212,7 @@ describeWithEnv("Admin API - Attendee statuses", { db: true }, () => {
           name: "Bad hold",
           reservation_amount: "soon",
         }),
-        400,
+        422,
         "Enter an amount like 10",
       );
     });
@@ -243,6 +247,7 @@ describeWithEnv("Admin API - Attendee statuses", { db: true }, () => {
         (await seededStatus()).id,
         { is_public_default: false },
         "Choose another public default before clearing this one",
+        409,
       );
     });
 
@@ -251,6 +256,7 @@ describeWithEnv("Admin API - Attendee statuses", { db: true }, () => {
         (await seededStatus()).id,
         { is_paid_default: false },
         "Choose another paid default before clearing this one",
+        409,
       );
     });
 

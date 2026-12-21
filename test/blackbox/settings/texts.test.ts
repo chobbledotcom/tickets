@@ -8,6 +8,7 @@ import {
   loggedIn,
   pageAfter,
   redirectOf,
+  refusedPage,
   type SettingsForm,
   send,
 } from "#test/blackbox/settings.ts";
@@ -110,9 +111,10 @@ describeWithEnv(
       await save(app, BUSINESS_EMAIL, BUSINESS_EMAIL.value);
       await save(app, BUSINESS_EMAIL, "  Test@Example.Com  ");
       expect(await textNow(app, BUSINESS_EMAIL)).toBe("test@example.com");
-      expect(await save(app, BUSINESS_EMAIL, "not-an-email")).toContain(
-        t("fields.validation.email"),
-      );
+      const sent = await send(app, BUSINESS_EMAIL, {
+        [BUSINESS_EMAIL.field]: "not-an-email",
+      });
+      expect(refusedPage(sent).html).toContain(t("fields.validation.email"));
       expect(await textNow(app, BUSINESS_EMAIL)).toBe("test@example.com");
       expect(await save(app, BUSINESS_EMAIL, "   ")).toContain(
         BUSINESS_EMAIL.cleared,

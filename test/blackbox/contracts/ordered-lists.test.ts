@@ -100,7 +100,7 @@ const imageSubject = async (
     csrfToken,
     imageIds: images.map(String),
   });
-  expect(saved.status).toBe(302);
+  expect(saved.status).toBe(303);
   return {
     anchors: [String(images[0]), String(images[1]), String(images[2])],
     foreignAnchor: String(foreignImageId),
@@ -170,7 +170,7 @@ const seedAllOrderedLists = async (
       itemId: String(itemId),
       itemType,
     });
-    expect(added.status).toBe(302);
+    expect(added.status).toBe(303);
   }
 
   await seedStatus(api, "Status B");
@@ -377,7 +377,7 @@ const expectOrderedList = async (
     `${name}: after move-before`,
   ).toEqual([c, b, a]);
 
-  // Stale / self / foreign-parent anchors refuse with stale flash and keep order.
+  // A stale, self or foreign anchor keeps the order.
   const badAnchors = [
     b,
     "999999",
@@ -394,6 +394,7 @@ const expectOrderedList = async (
       subject.listPath,
       STALE_MESSAGE,
       "error",
+      409,
     );
     expect(
       anchorsInList(stalePage, a, subject.rowPath),

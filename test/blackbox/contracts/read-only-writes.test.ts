@@ -1,6 +1,6 @@
 /**
- * Every admin write that read-only mode blocks answers the redirect to the
- * read-only page, and every admin API write answers the API refusal. Update
+ * Each blocked form write answers 503. Each blocked API write answers
+ * the API refusal. Update
  * mode blocks the narrower set its routes declare. The routes come from the
  * admin surface, so a new write is asked as soon as it is declared.
  */
@@ -24,7 +24,7 @@ const WRITES = Object.values(ADMIN_SURFACE.destinations).filter(
   (route) => route.intent === "write-form",
 );
 
-/** The pages a write route offers on its GET, which read-only mode redirects. */
+/** The pages that read-only mode blocks. */
 const BLOCKED_GETS = readOnlyGetRoutePatterns();
 
 /** One mode's blocked writes and its API refusal. */
@@ -78,9 +78,9 @@ const jsonRequest = (route: DeclaredRoute, path: string): Request =>
 const pageBlocked = (page: {
   location: string | null;
   status: number;
-}): boolean => page.status === 302 && page.location === "/read-only";
+}): boolean => page.status === 503 && page.location === null;
 
-/** Why the listed pages were not redirected to the read-only page. */
+/** Why the listed pages did not show the refusal. */
 const getFailures = async (app: App): Promise<string[]> => {
   const failures = await Promise.all(
     BLOCKED_GETS.map(async (pattern) => {
@@ -102,7 +102,7 @@ const blockedWrites = (mode: Mode) =>
       !(mode.scansClose && pattern.endsWith("/scan")),
   );
 
-/** Why the listed writes were not redirected to the read-only page. */
+/** Why the listed writes did not show the read-only refusal. */
 const writeFailures = async (
   app: App,
   writes: readonly (typeof WRITES)[number][],
@@ -146,11 +146,11 @@ const apiFailures = async (app: App, status: number): Promise<string[]> => {
 
 for (const mode of MODES) {
   describeWithEnv(`${mode.name} writes`, { db: true, env: mode.env }, () => {
-    it("every write page redirects to the read-only page", async () => {
+    it("every write page shows the refusal directly", async () => {
       expect(await getFailures(createApp(inProcess))).toEqual([]);
     });
 
-    it("every blocked admin write redirects to the read-only page", async () => {
+    it("every blocked admin write shows the refusal directly", async () => {
       expect(
         await writeFailures(createApp(inProcess), blockedWrites(mode)),
       ).toEqual([]);
@@ -162,13 +162,14 @@ for (const mode of MODES) {
       );
     });
 
-    it("the writes the routes keep open are not redirected", async () => {
+    it("the writes the routes keep open are not blocked", async () => {
       const app = createApp(inProcess);
       for (const { pattern } of WRITES.filter(({ pattern }) =>
         mode.safe.has(pattern),
       )) {
         const path = oneServedPath(pattern);
         const answer = await app.target(formRequest(path, "POST"));
+        expect(answer.status).not.toBe(503);
         expect(answer.headers.get("location")).not.toBe("/read-only");
       }
     });

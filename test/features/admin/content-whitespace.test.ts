@@ -197,9 +197,10 @@ describeWithRecordFeatures("Markdown content whitespace", { db: true }, () => {
     const refused = await putGroup<{ error: string }>(
       id,
       { description: 7 },
-      400,
+      422,
     );
     expect(refused.error).toBe("description has an invalid value");
+    expect((await groupNamed("Refused group")).description).toBe("Group");
   });
 
   it("the question form keeps the indentation of a code block", async () => {

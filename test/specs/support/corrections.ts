@@ -47,8 +47,7 @@ export const surchargeEarning = async (
 export const surchargeId = (world: TicketsWorld): number =>
   requiredWorldValue(world.modifierId, "the extra charge");
 
-/** Type a new figure into a correction form the page offers, and check the
- * organiser is told it saved — a refused save redirects just the same. */
+/** Check that the site confirms the correction to the organiser. */
 type CorrectsOnAPage = (
   world: TicketsWorld,
   page: string,

@@ -20,7 +20,7 @@ describeAdminSettings(() => {
     const { response } = await adminFormPost("/admin/settings/site-footer", {
       siteFooter: "Call Dana on 555-0139",
     });
-    expect(response.status).toBe(302);
+    expect(response.status).toBe(303);
 
     setDemoModeForTest(false);
     const page = await (await adminGet("/admin/settings/appearance")).text();

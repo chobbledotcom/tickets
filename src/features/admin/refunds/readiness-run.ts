@@ -38,7 +38,7 @@ type RefundReadinessRunBase<TResult> = {
   changedMessage: string;
   claim: RowClaim;
   listingId: number;
-  notReady: (message: string) => TResult;
+  notReady: (message: string, status: 409 | 502 | 503) => TResult;
   prepare: (
     candidates: readonly RefundCandidate[],
     claim: HeldRefundWork["claim"],
@@ -187,7 +187,7 @@ const refuseForBudget = <TResult>(
     run.action === "refresh"
       ? REFRESH_BUDGET_MESSAGE
       : REFUND_BUDGET_MESSAGES[run.budgetAudience];
-  return run.notReady(message);
+  return run.notReady(message, 503);
 };
 
 /** The budget refusal when the remaining allowance cannot carry this
@@ -227,17 +227,17 @@ export const runRefundReadiness = async <TResult>(
           ? t("error.payment_reference_holders_too_large")
           : run.changedMessage;
       reportCandidateProblems(run, run.candidates, block.kind);
-      return run.notReady(message);
+      return run.notReady(message, 409);
     },
     work: async (held) => {
       reconcileSharedReferences(held);
       if (held.shared.size > 0) {
-        return run.notReady(reportSharedReference(run, held));
+        return run.notReady(reportSharedReference(run, held), 409);
       }
       const admissionProblem = ADMISSION_BY_ACTION[run.action](held);
       if (admissionProblem !== null) {
         reportCandidateProblems(run, run.candidates, admissionProblem.reason);
-        return run.notReady(admissionProblem.message);
+        return run.notReady(admissionProblem.message, 409);
       }
       const providerRefusal = budgetRefusal(
         run,
@@ -254,6 +254,13 @@ export const runRefundReadiness = async <TResult>(
       if (readiness.kind === "not_ready") {
         return run.notReady(
           await reportReadinessFailure(run, run.candidates, readiness, held),
+          readiness.reads.some(
+            ({ evidence }) =>
+              evidence.status === "unavailable" &&
+              evidence.reason === "not_configured",
+          )
+            ? 503
+            : 502,
         );
       }
       return await run.ready(readiness.candidates, held);

@@ -61,7 +61,7 @@ const mergeSourceInto = async (
     choices,
     `${attendee}/merge`,
   );
-  expect(merged.status).toBe(302);
+  expect(merged.status).toBe(303);
   return textOf((await owner.get(attendee)).html);
 };
 

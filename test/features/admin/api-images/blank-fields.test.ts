@@ -15,7 +15,7 @@ describeWithEnv(
       const image = await makeImage("Named");
       await expectApiError(
         putImage(image.id, { name: "" }),
-        400,
+        422,
         t("images.error.name_required"),
       );
       expect((await records.images.find(image.id))?.name).toBe("Named");

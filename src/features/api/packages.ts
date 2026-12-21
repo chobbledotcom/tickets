@@ -253,11 +253,11 @@ const resolvePackageChildChoices = (
 const PACKAGE_BOOKING_REFUSED =
   "This package cannot be booked with those choices.";
 
-/** Re-body a failed client refusal (400 or 409) as the generic refusal.
+/** Use the generic refusal for both invalid input and conflicts.
  * Successful responses, root 404s, rate limits, and server errors pass
  * through, and nothing here turns a failure into a success. */
 const concealedPackageRefusal = (response: Response): Response =>
-  response.status === 400 || response.status === 409
+  response.status === 422 || response.status === 409
     ? apiError(PACKAGE_BOOKING_REFUSED)
     : response;
 
@@ -320,7 +320,7 @@ const resolvePackageOrder = async (
  * dated package, `dayCount` for a customisable one, and `children` — entries
  * of `{ parent, slug, quantity }` choosing each parent member's add-ons. All
  * of it drives the same fold and pricing walk the web package page submits
- * through. A bundle count above the bundle limit reads a 400 refusal: the
+ * through. A bundle count above the bundle limit reads a 422 refusal: the
  * form's select never offers one, so only a crafted POST can send it. */
 export const handleBookPackage: SlugRouteHandler = async (
   request,

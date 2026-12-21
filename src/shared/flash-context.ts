@@ -8,6 +8,7 @@
 import {
   currentRequestStore,
   patchRequestSlot,
+  requestField,
   requestSlotAction,
   storeSlot,
 } from "#shared/request-context.ts";
@@ -18,24 +19,44 @@ export type Flash = {
   error?: string | undefined;
   info?: string | undefined;
   result?: string | undefined;
-  /**
-   * Redemption token for the in-memory form re-fill stash. Carried in the
-   * flash cookie and consumed at the read seam. Never stored in the flash
-   * context itself.
-   */
-  formToken?: string | undefined;
 };
 
 /**
- * Internal store shape: the flash message plus two render-coordination fields.
+ * Internal store shape: the flash message and its display state.
  * The `formId` field names the form a redirect targeted (`?form=`), so a
  * matching CsrfForm renders the flash inline. The `consumed` flag is set once
  * any component renders it, so the Layout backstop does not render it twice.
  */
-export type FlashStore = Flash & { formId?: string; consumed?: boolean };
+export type FlashStore = Flash & {
+  formId?: string;
+  consumed?: boolean;
+  conflictPage?: string;
+  staleEdit?: boolean;
+};
 
 const FLASH_SLOT = storeSlot("flash", () => ({}));
 const patchFlash = patchRequestSlot(FLASH_SLOT);
+
+/** A full date or a busy task can also give 409, but a reload cannot fix it. */
+export const staleEditMessage = (message: string): string => {
+  patchFlash({ staleEdit: true });
+  return message;
+};
+
+export const getLatestEditPage = requestField(
+  (store) => (store.flash?.staleEdit ? store.flash.conflictPage : undefined),
+  undefined,
+);
+
+/** Only an authorised GET page can offer a fresh copy of the record. */
+export const setConflictPage = (conflictPage: string): void => {
+  patchFlash({ conflictPage });
+};
+
+export const getConflictPage = requestField(
+  (store) => store.flash?.conflictPage,
+  undefined,
+);
 
 /** Record which form a redirect targeted. The matching CsrfForm then renders
  *  the flash inline instead of the Layout rendering it at the top of the
@@ -44,8 +65,10 @@ export const setFlashFormId = (formId: string | null): void => {
   if (formId) patchFlash({ formId });
 };
 
-export const getFlashFormId = (): string | undefined =>
-  currentRequestStore()?.flash?.formId;
+export const getFlashFormId = requestField(
+  (store) => store.flash?.formId,
+  undefined,
+);
 
 /** Mark the flash as rendered, so the Layout backstop will not render it again. */
 export const consumeFlash = requestSlotAction(FLASH_SLOT, { consumed: true });

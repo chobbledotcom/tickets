@@ -124,7 +124,7 @@ describeWithEnv(
         email: "balance@example.com",
         name: "Jordan Due",
       });
-      expect(submitted.status).toBe(302);
+      expect(submitted.status).toBe(303);
       const attendee = await latestAttendee();
 
       const ownerHtml = await overviewHtmlFor(attendee.id);

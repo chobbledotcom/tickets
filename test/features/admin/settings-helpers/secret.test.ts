@@ -8,7 +8,7 @@ import {
   secretFieldHandler,
 } from "#routes/admin/settings/helpers.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
-import { expectRedirect } from "#test-utils/assertions.ts";
+import { expectSeeOther } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { mockFn } from "#test-utils/mock-fn.ts";
 import {
@@ -75,7 +75,7 @@ describeWithEnv("secretFieldHandler", { db: true }, () => {
       mockErrorPage,
     );
 
-    expectRedirect(res, "/admin/settings");
+    expectSeeOther(res, "/admin/settings");
     expect(saveFn).not.toHaveBeenCalled();
     expectFlash(res, "API key unchanged");
   });
@@ -84,7 +84,7 @@ describeWithEnv("secretFieldHandler", { db: true }, () => {
     const { handler, saveFn } = makeSecret();
     const res = await runHandler(handler, { api_key: "" }, mockErrorPage);
 
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(422);
     expect(saveFn).not.toHaveBeenCalled();
     expect(mockErrorPage).toHaveBeenCalledWith(
       "API key is required",
@@ -100,7 +100,7 @@ describeWithEnv("secretFieldHandler", { db: true }, () => {
       mockErrorPage,
     );
 
-    expectRedirect(res, "/admin/settings");
+    expectSeeOther(res, "/admin/settings");
     expect(saveFn).toHaveBeenCalledWith("new_secret_value");
     expect(await lastLogMessage()).toBe("API key configured");
     expectFlash(res, "API key updated successfully");
@@ -117,7 +117,7 @@ describeWithEnv("secretFieldHandler", { db: true }, () => {
       mockErrorPage,
     );
 
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(422);
     expect(saveFn).not.toHaveBeenCalled();
     expect(mockErrorPage).toHaveBeenCalledWith(
       "Key must start with sk_",
@@ -145,7 +145,7 @@ describeWithEnv("secretFieldHandler", { db: true }, () => {
           { api_key: value },
           mockErrorPage,
         );
-        expectRedirect(res, "/admin/settings/advanced");
+        expectSeeOther(res, "/admin/settings/advanced");
       });
     }
   });

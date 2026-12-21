@@ -25,6 +25,7 @@ import {
   visitorBooksTicketsAnswering,
   visitorOpensBooking,
 } from "#test/specs/support/buyer-questions.ts";
+import { expectDeleteMismatch } from "#test/specs/support/flash.ts";
 import { step, type TicketsWorld } from "#test/specs/support/world.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { Given, Then, When } from "#test-utils/cucumber.ts";
@@ -243,7 +244,7 @@ When(
 Then(
   "the owner is told the question's text does not match",
   function (this: TicketsWorld): void {
-    assertStringIncludes(ownerLastTold(this), "Question text does not match");
+    expectDeleteMismatch(this, "Question text");
     // Still there to be asked: the page the owner is on is the question's own
     // delete page, which only exists while the question does.
     assertStringIncludes(ownerLastTold(this), askedQuestion(this).text);

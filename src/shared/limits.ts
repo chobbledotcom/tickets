@@ -181,9 +181,6 @@ const LIMIT_SPECS_AFTER_CHECKOUT = [
   ],
   ["MAX_EMAIL_TEMPLATES", 1000, "Max saved email templates", "templates"],
   ["SUPPORT_FORM_NAG_DAYS", 7, "Support form repeat-submit notice", "days"],
-  ["FORM_STASH_TTL_MS", 15_000, "Form re-fill stash TTL", "ms"],
-  ["FORM_STASH_MAX_BYTES", 32 * 1024, "Form re-fill stash max size", "bytes"],
-  ["FORM_STASH_MAX_ENTRIES", 100, "Form re-fill stash max entries", "entries"],
 ] as const satisfies readonly LimitRow[];
 /* jscpd:ignore-end */
 
@@ -313,9 +310,6 @@ export const CHECKOUT_WINDOW_MINUTES = computedLimit(
 export const {
   ACTIVITY_LOG_BACKFILL_BATCH,
   ADDRESS_CACHE_DAYS,
-  FORM_STASH_MAX_BYTES,
-  FORM_STASH_MAX_ENTRIES,
-  FORM_STASH_TTL_MS,
   MAINTENANCE_PRUNE_BATCH,
   MAX_EMAIL_TEMPLATES,
   PRUNE_CONTACTS_RETENTION_DAYS,

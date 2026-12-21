@@ -2,8 +2,6 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
-import { handleRequest } from "#routes";
-import { signCsrfToken } from "#shared/csrf.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -11,14 +9,14 @@ import { buildCreateListingForm } from "#test-utils/db-helpers/listing-forms.ts"
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";
 import { testListingInput } from "#test-utils/factories.ts";
-import { mockMultipartRequest } from "#test-utils/request.ts";
 import {
   createTestEditorSession,
   getTestSession,
   postFormAs,
+  postMultipartAs,
 } from "#test-utils/session.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
-import { bookedQuantity, getAs, postMultipartAs } from "./editor/helpers.ts";
+import { bookedQuantity, getAs } from "./editor/helpers.ts";
 
 describeWithEnv("server (editor role)", { db: true }, () => {
   describe("allowed pages", () => {
@@ -50,21 +48,23 @@ describeWithEnv("server (editor role)", { db: true }, () => {
 
     it("editor can import a listing from a JSON file", async () => {
       const { cookie } = await createTestEditorSession();
-      const csrfToken = await signCsrfToken();
       const blob = {
         kind: "listing",
         listing: { maxAttendees: 5, name: "Editor Import" },
         version: 1,
       };
-      const response = await handleRequest(
-        mockMultipartRequest("/admin/catalog/import", { csrfToken }, cookie, {
+      const response = await postMultipartAs(
+        "/admin/catalog/import",
+        cookie,
+        {},
+        {
           contentType: "application/json",
           data: new TextEncoder().encode(JSON.stringify(blob)),
           fieldName: "catalogFile",
           name: "listing.json",
-        }),
+        },
       );
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       assertStringIncludes(
         response.headers.get("location") ?? "",
         "/admin/listings",
@@ -93,7 +93,7 @@ describeWithEnv("server (editor role)", { db: true }, () => {
         name: "By Editor",
         slug: "by-editor",
       });
-      expect(created.status).toBe(302);
+      expect(created.status).toBe(303);
       assertStringIncludes(
         created.headers.get("location") ?? "",
         "/admin/site/pages/",
@@ -203,7 +203,7 @@ describeWithEnv("server (editor role)", { db: true }, () => {
       });
       // The group page opens on the first tab its viewer can see, which for
       // an editor is Edit, so the record's own page is where they land.
-      expect(createResp.status).toBe(302);
+      expect(createResp.status).toBe(303);
       expect(createResp.headers.get("location")).toMatch(
         /\/admin\/groups\/\d+(\?|$)/,
       );
@@ -220,7 +220,7 @@ describeWithEnv("server (editor role)", { db: true }, () => {
           termsAndConditions: "",
         },
       );
-      expect(editResp.status).toBe(302);
+      expect(editResp.status).toBe(303);
       assertStringIncludes(
         editResp.headers.get("location") ?? "",
         `/admin/groups/${group.id}`,
@@ -261,7 +261,7 @@ describeWithEnv("server (editor role)", { db: true }, () => {
         cookie,
         editBody,
       );
-      expect(editorResp.status).toBe(302);
+      expect(editorResp.status).toBe(303);
       // The record page itself, not the edit form under it, which the
       // substring of the one is a substring of the other.
       expect(
@@ -278,7 +278,7 @@ describeWithEnv("server (editor role)", { db: true }, () => {
         ownerCookie,
         editBody,
       );
-      expect(ownerResp.status).toBe(302);
+      expect(ownerResp.status).toBe(303);
       expect(await bookedQuantity(listing.id)).toBe(999);
     });
   });
@@ -365,7 +365,7 @@ describeWithEnv("server (editor role)", { db: true }, () => {
         homepageText: "Edited by the editor",
         websiteTitle: "Editor Site",
       });
-      expect(editorSave.status).toBe(302);
+      expect(editorSave.status).toBe(303);
       assertStringIncludes(
         editorSave.headers.get("location") ?? "",
         "/admin/site",

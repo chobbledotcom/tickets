@@ -40,7 +40,7 @@ describeWithEnv("assignment reads", { db: true, triggers: true }, () => {
     const detail = await check(path, 3, "Day ticket", "Night ticket", "Pasta");
     expectChecked(detail, "listingIds", day.id);
     const refused = await app.submit(path, { text: "" }, `${path}/edit`);
-    expect(refused.status).toBe(400);
+    expect(refused.status).toBe(422);
     expect(refused.html).toContain("Pasta");
     expectChecked(refused.html, "listingIds", day.id);
   });

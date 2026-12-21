@@ -12,12 +12,11 @@ import type { TxScope } from "#db/client.ts";
 import { newRecordOf, recordsOf, rowValuesOf } from "#db/record-table.ts";
 import type { TableHandle, TableWithId } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
-import { refusingTheWriteOn } from "#db/transaction.ts";
 import { compact } from "#fp";
 import type { AdminApiResource } from "#shared/admin-api-resources.ts";
 import type { RecordAreaId } from "#shared/admin-surface/ids.ts";
 import { fieldsTooLongErrorOrNull } from "#shared/rest/field-caps.ts";
-import { withPreparedPlan } from "#shared/rest/record-command.ts";
+import { withPreparedPlan, writeRefusal } from "#shared/rest/record-command.ts";
 import {
   type AdminRecord,
   type AnswersOf,
@@ -28,6 +27,7 @@ import {
   type RecordActor,
   type RecordAnswers,
   type RecordApiDeclaration,
+  type RecordRule,
   type RecordShape,
   type RecordSpec,
   type RecordSurface,
@@ -42,6 +42,7 @@ import {
   type WritePlan,
   type WriteVerdict,
 } from "#shared/rest/record-contract.ts";
+import { checkReviewedEdit } from "#shared/rest/review-edit.ts";
 import {
   type JoinWrite,
   refusingCheckTx,
@@ -208,7 +209,7 @@ export const buildRecord = <
   type State = StateOf<Shape>;
   const surface = recordSurfaceOf(spec.surface);
   const fields = recordFieldsOrNull(spec) ?? [];
-  const rule = spec.rule ?? acceptInput;
+  const rule: RecordRule<Input, Row> = spec.rule ?? acceptInput;
   const declaresNo = (what: string) => (): never => {
     throw new Error(`The record for ${surface.list} declares no ${what}`);
   };
@@ -307,7 +308,7 @@ export const buildRecord = <
       input,
       existing === null ? null : storedValues(existing),
     );
-    if (!ruled.ok) return { kind: "refused", message: ruled.error };
+    if (!ruled.ok) return writeRefusal(ruled.error, ruled.status);
     return withPreparedPlan(
       steps.plan,
       ruled.value,
@@ -318,9 +319,11 @@ export const buildRecord = <
             afterCommit: spec.afterCommit,
             buildStatement: () =>
               Promise.resolve(steps.statementFor(ruled.value)),
-            checkTx: steps.plan?.checkTx
-              ? refusingTheWriteOn(steps.plan.checkTx)
-              : refusingCheckTx(spec.checkTx, ruled.value),
+            checkTx: checkReviewedEdit(
+              requireTable(),
+              steps.plan?.reviewedItem,
+              refusingCheckTx(steps.plan?.checkTx ?? spec.checkTx, ruled.value),
+            ),
             existingId: existing === null ? null : existing.id,
             joinWrites: joinWritesFor(
               ruled.value,

@@ -45,12 +45,19 @@ describe("authFailure", () => {
   });
 
   describe("json channel", () => {
-    it("not-authenticated returns 401 JSON error", async () => {
-      const res = authFailure("json", "not-authenticated");
-      expect(res.status).toBe(401);
-      const body = await res.json();
-      expect(body).toEqual({ error: "Not authenticated" });
-    });
+    for (const [reason, error] of [
+      ["not-authenticated", "Not authenticated"],
+      ["invalid-api-key", "Invalid API key"],
+    ] as const) {
+      it(`${reason} returns 401 with a Bearer challenge`, async () => {
+        const res = authFailure("json", reason);
+        expect(res.status).toBe(401);
+        expect(res.headers.get("www-authenticate")).toBe(
+          'Bearer realm="admin"',
+        );
+        expect(await res.json()).toEqual({ error });
+      });
+    }
 
     it("forbidden returns 403 JSON error", async () => {
       const res = authFailure("json", "forbidden");
@@ -66,11 +73,11 @@ describe("authFailure", () => {
       expect(body).toEqual({ error: "Forbidden" });
     });
 
-    it("invalid-api-key returns 401 JSON error", async () => {
-      const res = authFailure("json", "invalid-api-key");
-      expect(res.status).toBe(401);
-      const body = await res.json();
-      expect(body).toEqual({ error: "Invalid API key" });
+    it("distinguishes a lockout from invalid credentials", async () => {
+      const response = authFailure("html", "rate-limited");
+      expect(response.status).toBe(429);
+      expect(response.headers.get("location")).toBeNull();
+      expect(await response.text()).toBe(t("error.too_many_attempts"));
     });
   });
 });

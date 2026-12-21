@@ -163,6 +163,7 @@ const handleAddSecrets = builtSiteFormPost(
         "secrets",
         site.id,
         t("built_sites.secrets_failed", { error: result.error }),
+        result.status ?? 502,
       );
     }
     if (result.added.length === 0) {

@@ -6,8 +6,13 @@ import { settings } from "#db/settings.ts";
 import { account } from "#shared/ledger/account.ts";
 import { readTaxAssessments } from "#shared/tax/store.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";
-import { postAttendeePayment } from "#test/integration/server/ledger/helpers.ts";
+import {
+  expectStaleEntryDraft,
+  openEntry,
+  postAttendeePayment,
+} from "#test/integration/server/ledger/helpers.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
   assertJson,
@@ -149,7 +154,7 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
     ] as const) {
       await expectApiError(
         bookWithAdjustments(added, 1000, [adjustment]),
-        400,
+        422,
         message,
       );
     }
@@ -195,8 +200,13 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
     `/admin/ledger/entries/${legId}/${action}`;
   const editPage = (legId: number) =>
     `${entry(legId, "edit")}?return_url=%2Fadmin%2Fledger`;
-  const editCharge = (legId: number, fields: Record<string, string>) =>
-    adminFormPost(entry(legId, "edit"), {
+  const postChargeChange = async (
+    legId: number,
+    fields: Record<string, string>,
+    action: "edit" | "delete" = "edit",
+  ) =>
+    adminFormPost(entry(legId, action), {
+      ...(await openEntry(legId, action)),
       occurredAt: "2026-06-23T10:15",
       returnUrl: "/admin/ledger",
       ...fields,
@@ -208,12 +218,7 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
     action: "edit" | "delete",
     fields: Record<string, string>,
   ) => {
-    const { response } = await adminFormPost(entry(legId, action), {
-      occurredAt: "2026-06-23T10:15",
-      returnUrl: "/admin/ledger",
-      taxRevision: "0",
-      ...fields,
-    });
+    const { response } = await postChargeChange(legId, fields, action);
     await expectFlashRedirect(
       "/admin/ledger",
       action === "edit" ? "Money change updated." : "Money change deleted.",
@@ -273,7 +278,7 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
       [300, "4.00", 400],
     ] as const) {
       const leg = await chargeLeg(id, from);
-      await editCharge(leg.id, { amount: typed });
+      await postChargeChange(leg.id, { amount: typed });
       expect((await chargeLeg(id, to)).id).toBe(leg.id);
     }
     await changeFromFirstPage((await chargeLeg(id, 1000)).id, "edit", {
@@ -301,21 +306,47 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
     });
   });
 
+  for (const amount of ["10.00", "20.00"]) {
+    it(`a corrected draft cannot replace a later date and amount of ${amount}`, async () => {
+      const id = await bookTaxedAndUntaxed();
+      const taxed = await chargeLeg(id, 1000);
+      const path = entry(taxed.id, "edit");
+      const original = await openEntry(taxed.id);
+      await changeFromFirstPage(taxed.id, "edit", { amount });
+      const saved = await bookingState(id);
+      await expectStaleEntryDraft(path, original);
+      expect(await bookingState(id)).toEqual(saved);
+      expect((await chargeLeg(id, 1000)).occurredAt).toBe(
+        "2026-06-23T10:15:00.000Z",
+      );
+    });
+  }
+
   it("a page from before a tax change saves nothing", async () => {
     const id = await bookTaxedAndUntaxed();
     const taxed = await chargeLeg(id, 1000);
     await changeFromFirstPage(taxed.id, "edit", { amount: "20.00" });
     const saved = await bookingState(id);
-    for (const fields of [{ taxRevision: "0" }, {}]) {
-      const { response } = await editCharge(taxed.id, {
+    const { entryVersion } = await openEntry(taxed.id);
+    for (const taxRevision of ["0", ""]) {
+      const { response } = await adminFormPost(entry(taxed.id, "edit"), {
         amount: "30.00",
-        ...fields,
+        entryVersion: entryVersion!,
+        occurredAt: "2026-06-23T10:15",
+        returnUrl: "/admin/ledger",
+        ...(taxRevision ? { taxRevision } : {}),
       });
-      await expectFlashRedirect(
-        editPage(taxed.id),
+      const html = await expectFormError(
+        response,
         "This order's tax changed after you opened this page. Check the amount, then try again.",
-        false,
-      )(response);
+        409,
+      );
+      expectIncludesAll(html, [
+        `action="${entry(taxed.id, "edit")}"`,
+        'name="returnUrl" type="hidden" value="/admin/ledger"',
+        `name="taxRevision" type="hidden" value="${taxRevision}"`,
+        'value="30.00"',
+      ]);
     }
     expect(await bookingState(id)).toEqual(saved);
   });
@@ -360,9 +391,8 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
     await expectFlashRedirect("/admin/ledger", "Money change added.")(response);
     await expectBooking(id, [1000], 13200, 1, 2200);
     // The new charge is a taxed charge, so its edit works out the tax again.
-    await editCharge((await chargeLeg(id, 1000)).id, {
+    await postChargeChange((await chargeLeg(id, 1000)).id, {
       amount: "20.00",
-      taxRevision: "1",
     });
     expect((await bookingState(id)).owed).toBe(14400);
   });
@@ -382,19 +412,30 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
   it("refuses tax on another kind of entry, and an order that is not on offer", async () => {
     const id = await bookedId(added, 10000, [], 12000);
     const order = await orderOf(id);
-    for (const [fields, message] of [
-      [
-        { entryType: "manual_attendee_payment", taxOrder: order },
-        "Only an extra amount this customer needs to pay can carry tax. Choose No tax, or change the type.",
-      ],
-      [
-        { taxOrder: "no-such-order" },
-        "This order's tax changed after you opened this page. Check the amount, then try again.",
-      ],
-    ] as const) {
-      const { response } = await addEntry(id, fields);
-      await expectFlashRedirect(addPage(id), message, false)(response);
-    }
+    const payment = await addEntry(id, {
+      entryType: "manual_attendee_payment",
+      taxOrder: order,
+    });
+    const draft = await expectFormError(
+      payment.response,
+      "Only an extra amount this customer needs to pay can carry tax. Choose No tax, or change the type.",
+    );
+    expectIncludesAll(draft, [
+      `action="/admin/ledger/attendee/${id}/add"`,
+      'name="returnUrl" type="hidden" value="/admin/ledger"',
+      `<option selected value="${order}">`,
+      'value="10.00"',
+    ]);
+    const stale = await addEntry(id, { taxOrder: "no-such-order" });
+    const current = await expectFormError(
+      stale.response,
+      "This order's tax changed after you opened this page. Check the amount, then try again.",
+      409,
+    );
+    expectIncludesAll(current, [
+      `action="/admin/ledger/attendee/${id}/add"`,
+      'name="returnUrl" type="hidden" value="/admin/ledger"',
+    ]);
     expect((await bookingState(id)).revision).toBe(0);
   });
 

@@ -198,7 +198,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
           },
           method: "POST",
         }),
-        400,
+        422,
         (body) => {
           assertStringIncludes(body.error, "same type");
         },
@@ -229,7 +229,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
           },
           method: "POST",
         }),
-        400,
+        422,
         (body) => {
           assertStringIncludes(
             body.error,
@@ -275,7 +275,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
           body: { listing_type: "daily" },
           method: "PUT",
         }),
-        400,
+        422,
         (body) => {
           assertStringIncludes(body.error, "same type");
         },

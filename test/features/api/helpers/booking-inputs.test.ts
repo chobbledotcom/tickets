@@ -32,7 +32,7 @@ const expectError = async (
 };
 
 describe("readBookingBody", () => {
-  it("answers each refused quantity with a 400 and its message", async () => {
+  it("answers each refused quantity with a 422 and its message", async () => {
     const refusals: [Record<string, unknown>, string][] = [
       [{}, "Quantity is required"],
       [{ quantity: "2.5" }, "Quantity must be a whole number of 1 or more"],
@@ -41,7 +41,7 @@ describe("readBookingBody", () => {
     for (const [body, error] of refusals) {
       await expectError(
         readBookingBody(ListingBookingBodySchema, body),
-        400,
+        422,
         error,
       );
     }
@@ -149,13 +149,17 @@ describe("API helper composition", () => {
     expect(await response.json()).toEqual({ body: { quantity: 2 } });
   });
 
-  it("rejects malformed or non-record JSON bodies with a 400", async () => {
-    for (const raw of ["{", "null", "[]"]) {
+  it("distinguishes malformed JSON from a body of the wrong shape", async () => {
+    for (const [raw, status] of [
+      ["{", 400],
+      ["null", 422],
+      ["[]", 422],
+    ] as const) {
       const response = await withApiBody(
         new Request("http://localhost/api", { body: raw, method: "POST" }),
         () => Promise.resolve(Response.json({ ok: true })),
       );
-      await expectError(response, 400, "Invalid JSON body");
+      await expectError(response, status, "Invalid JSON body");
     }
   });
 
@@ -215,6 +219,6 @@ describe("API helper composition", () => {
       storedListingFields("email"),
       false,
     );
-    await expectError(missing, 400, "Your Email is required");
+    await expectError(missing, 422, "Your Email is required");
   });
 });

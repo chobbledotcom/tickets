@@ -75,7 +75,7 @@ describeWithEnv("Admin API - update body parsing", { db: true }, () => {
       [{ answers: 5 }, "answers must be an array"],
     ];
     for (const [body, error] of refusals) {
-      await assertJson(putAttendee(id, body), 400, (parsed) =>
+      await assertJson(putAttendee(id, body), 422, (parsed) =>
         expect(parsed.error).toBe(error),
       );
     }
@@ -121,7 +121,7 @@ describeWithEnv("Admin API - update body parsing", { db: true }, () => {
       putAttendee(answered.attendee.id as number, {
         lines: [{ listingId: other.id, quantity: 1 }],
       }),
-      400,
+      409,
       (parsed) =>
         expect(parsed.error).toBe(
           "A line that the update removes holds answers. Send deleteRemovedAnswers: true to remove it and delete its answers.",

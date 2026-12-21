@@ -94,7 +94,7 @@ describeWithEnv("server (admin site home)", { db: true }, () => {
         homepageText: "",
         websiteTitle: "",
       });
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       expect(settings.websiteTitle).toBe("");
       expect(settings.homepageText).toBe("");
     });

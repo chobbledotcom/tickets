@@ -6,6 +6,7 @@
  */
 
 import { assert } from "@std/assert";
+import { expect } from "@std/expect";
 import { getAllUsers } from "#db/users.ts";
 import { t } from "#i18n";
 import { requireValue } from "#shared/required-value.ts";
@@ -18,6 +19,10 @@ import {
   opensAdminPageAt,
   rememberBrowser,
 } from "#test/specs/support/browser.ts";
+import {
+  expectInlineError,
+  expectPostRedirect,
+} from "#test/specs/support/flash.ts";
 import {
   type RowOnList,
   rowsOnList,
@@ -127,11 +132,22 @@ export const rememberAcceptedStaffInvite = async (
 
 /** Sign in through the ordinary login form from a fresh browser, and hand
  * back the browser they are now looking at. */
-const signsInOnAFreshPage = (
+const signsInOnAFreshPage = async (
   who: string,
   password: string,
-): Promise<TestBrowser> =>
-  newcomerSends("/admin/", { password, username: who }, t("login.submit"));
+): Promise<TestBrowser> => {
+  const browser = await newcomerSends(
+    "/admin/",
+    { password, username: who },
+    t("login.submit"),
+  );
+  if (browser.answered === 422) {
+    expectInlineError(browser, t("error.login_failed"));
+  } else {
+    expectPostRedirect(browser, "/admin");
+  }
+  return browser;
+};
 
 /** Sign in with these credentials and keep the window under one story name,
  * for whoever needs a signed-in window of their own — a staff member's, or
@@ -237,11 +253,12 @@ export const signsInAndCanOpen = async (
   maySeeWhenSignedIn: string,
 ): Promise<boolean> => {
   const browser = await signsInOnAFreshPage(who, password);
+  const loggedIn = browser.answered === 200;
   const answered = await browser.visit(maySeeWhenSignedIn);
-  return (
-    answered === 200 &&
-    browser.currentUrl.replace(/\/$/, "") === maySeeWhenSignedIn
-  );
+  expect(answered).toBe(200);
+  const opened = browser.currentUrl.replace(/\/$/, "") === maySeeWhenSignedIn;
+  expect(opened).toBe(loggedIn);
+  return opened;
 };
 
 /** Whether an invited staff member can still sign in with the password they

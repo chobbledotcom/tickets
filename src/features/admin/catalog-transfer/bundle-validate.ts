@@ -20,7 +20,11 @@ import { buildContext, collectPairs } from "./bundle-site.ts";
 
 /** The validation outcome: the complete plan, or every item failure. */
 export type BundleValidation =
-  | { failures: readonly BundleFailure[]; ok: false }
+  | {
+      failures: readonly BundleFailure[];
+      ok: false;
+      status: number | undefined;
+    }
   | { ok: true; plan: BundlePlan };
 
 /** Validate the whole document, or collect every failure. */
@@ -35,7 +39,9 @@ export const validateBundle = async (
   const listingPlans = await validateListings(context, pairs, adminLevel, fail);
   const edges = validateEdges(context, listingPlans, pairs, fail);
   const groupPlans = await validateGroups(context, pairs, listingPlans, fail);
-  if (fail.failures.length > 0) return { failures: fail.failures, ok: false };
+  const failures = fail.failures;
+  if (failures.length > 0)
+    return { failures, ok: false, status: fail.status() };
   return {
     ok: true,
     plan: {

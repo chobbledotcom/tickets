@@ -3,12 +3,9 @@ import { describe, it } from "@std/testing/bdd";
 import { bookingError } from "#booking/form.ts";
 import { handleRequest } from "#routes";
 import { expectBothReservedAtTwoAndOne } from "#test/integration/server/public/_shared-multi.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectAttendeeCounts } from "#test-utils/assertions/requests.ts";
-import {
-  expectHtmlResponse,
-  expectReservedRedirectWithTokens,
-} from "#test-utils/assertions.ts";
+import { expectReservedRedirectWithTokens } from "#test-utils/assertions.ts";
 import { extractCsrfToken } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -59,8 +56,10 @@ describeWithEnv(
             [`quantity${listing1.id}`]: "1",
           },
         );
-        expect(response.status).toBe(302);
-        expectFlash(response, expect.stringContaining("required"), false);
+        const html = await expectFormError(response, "Your Name is required");
+        expect(html).toContain(
+          `action="/ticket/${listing1.slug}+${listing2.slug}"`,
+        );
       });
 
       it("requires at least one ticket selected", async () => {
@@ -81,42 +80,11 @@ describeWithEnv(
             [`quantity${listing2.id}`]: "0",
           },
         );
-        expect(response.status).toBe(302);
-        expectFlash(
+        const html = await expectFormError(
           response,
-          expect.stringContaining("Please select at least one ticket"),
-          false,
-        );
-      });
-
-      it("renders flashed 'select at least one ticket' error after redirect", async () => {
-        const { FLASH_TEST_ID, flashCookieHeader } = await import(
-          "#test-utils/assertions/redirect.ts"
-        );
-        const listing1 = await createTestListing({
-          maxAttendees: 50,
-          name: "Multi Flash Render 1",
-        });
-        const listing2 = await createTestListing({
-          maxAttendees: 50,
-          name: "Multi Flash Render 2",
-        });
-        const slug = `${listing1.slug}+${listing2.slug}`;
-        const response = await handleRequest(
-          mockRequest(`/ticket/${slug}?flash=${FLASH_TEST_ID}`, {
-            headers: {
-              cookie: flashCookieHeader(
-                "Please select at least one ticket",
-                false,
-              ),
-            },
-          }),
-        );
-        await expectHtmlResponse(
-          response,
-          200,
           "Please select at least one ticket",
         );
+        expect(html).toContain("John Doe");
       });
 
       it("creates attendees for selected free listings", async () => {
@@ -190,10 +158,9 @@ describeWithEnv(
             [`quantity${listing2.id}`]: "0",
           },
         );
-        expectFlash(
+        await expectFormError(
           response,
           bookingError.maximum("Post Multi Cap 1", 2),
-          false,
         );
 
         // A refusal books nothing, not a clamped count.

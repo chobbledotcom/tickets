@@ -10,7 +10,6 @@
 
 import { assert } from "@std/assert";
 import * as v from "valibot";
-import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import { leaveEvidencePage } from "#scripts/specs/evidence/pages.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -46,7 +45,7 @@ import {
 } from "#test/specs/support/world.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { connectResendProvider } from "#test-utils/settings.ts";
+import { connectEmailProvider } from "#test-utils/settings.ts";
 import type { TestBrowser } from "#test-utils/test-browser.ts";
 
 /** Where pressing Send really goes. Asked of the page as well as posted to, so
@@ -79,8 +78,7 @@ export const writtenMessage = (
 /** The owner's own email provider. Without one the site still composes and
  * previews, but will not send in bulk. */
 export const ownerHasAnEmailProvider = async (): Promise<void> => {
-  await connectResendProvider();
-  await settings.update.email.fromAddress("tickets@example.com");
+  await connectEmailProvider("resend", "re_test_key", "tickets@example.com");
 };
 
 /** Answer the email provider for one story, and remember every send. */

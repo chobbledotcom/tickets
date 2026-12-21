@@ -1,12 +1,9 @@
-import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, it } from "@std/testing/bdd";
 import { servicingStateRevision } from "#db/attendees/servicing-rules.ts";
 import { setupAdminPageTest } from "#test-utils/admin-page-test.ts";
-import {
-  expectFormErrorPage,
-  expectIncludesAll,
-} from "#test-utils/assertions.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
+import { expectIncludesAll, expectSeeOther } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   bookableStartDates,
@@ -71,10 +68,7 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
       servicingRevision: servicingStateRevision(event),
     });
 
-    assertStringIncludes(
-      response.headers.get("location") ?? "",
-      `/admin/servicing/${id}`,
-    );
+    expectSeeOther(response, `/admin/servicing/${id}`);
     // Read the row the route itself wrote — the next helper call would
     // overwrite it, and a rejected POST must not pass this assertion.
     const saved = await getServicingEvent(id);
@@ -104,7 +98,7 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
       `/admin/listing/${hall.id}/edit`,
       dailySwitchForm(hall, { listingType: "standard" }),
     );
-    expect(switched.response.status).toBe(302);
+    expectSeeOther(switched.response);
     const path = `/admin/servicing/${id}`;
     const html = await renderAdminPage(path);
     expectIncludesAll(html, [
@@ -120,7 +114,7 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
       servicingRevision: servicingStateRevision((await getServicingEvent(id))!),
       startDate: "2099-07-05",
     });
-    expect(response.status).toBe(302);
+    expectSeeOther(response);
     expect((await getServicingEvent(id))?.bookings).toEqual([
       { date: null, listingId: hall.id, quantity: 1 },
       {
@@ -151,7 +145,7 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
       `/admin/listing/${hall.id}/edit`,
       dailySwitchForm(hall, { assignUndatedTo: day! }),
     );
-    expect(switched.response.status).toBe(302);
+    expectSeeOther(switched.response);
     const path = `/admin/servicing/${id}`;
     expectIncludesAll(await renderAdminPage(path), [
       "different start dates or lengths",
@@ -171,7 +165,7 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
         servicingRevision: servicingStateRevision(event!),
         startDate,
       });
-      expect(response.status).toBe(302);
+      expectSeeOther(response);
       return (await getServicingEvent(id))?.bookings;
     };
     const standard = { date: null, listingId: store.id, quantity: 1 };
@@ -221,7 +215,7 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
       `/admin/listing/${hall.id}/edit`,
       dailySwitchForm(hall, { listingType: "standard" }),
     );
-    expect(switched.response.status).toBe(302);
+    expectSeeOther(switched.response);
     const { response } = await adminFormPost(`/admin/servicing/${before.id}`, {
       dayCount: "1",
       name: "Renamed repairs",
@@ -230,7 +224,7 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
       servicingRevision: staleRevision,
       startDate: "2026-07-01",
     });
-    await expectFormErrorPage(
+    await expectFormError(
       response,
       "This service event changed while you were editing it.",
       409,
@@ -269,7 +263,7 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
       [`quantity${inactive.id}`]: "2",
       servicingRevision: staleRevision,
     });
-    await expectFormErrorPage(
+    await expectFormError(
       stalePost.response,
       "This service event changed while you were editing it.",
       409,
@@ -278,7 +272,7 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
       name: "New job",
       [`quantity${inactive.id}`]: "1",
     });
-    await expectFormErrorPage(
+    await expectFormError(
       deactivatedCreate.response,
       "Not enough spots available for: Old Barn",
       422,
@@ -296,10 +290,7 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
       targetListingId: String(listing.id),
     });
 
-    assertStringIncludes(
-      response.headers.get("location") ?? "",
-      `/admin/servicing/${id}`,
-    );
+    expectSeeOther(response, `/admin/servicing/${id}`);
   });
 
   it("servicing create rejects retained zero-quantity and over-capacity holds", async () => {
@@ -317,10 +308,7 @@ describeWithEnv("admin servicing routes", { db: true }, () => {
         [`quantity${listing.id}`]: "0",
       },
     );
-    expect(noQtyResponse.status).toBe(302);
-    expect(noQtyResponse.headers.get("location") ?? "").toMatch(
-      /^\/admin\/servicing\/\d+/,
-    );
+    expectSeeOther(noQtyResponse, /^\/admin\/servicing\/\d+/);
     noQtyResponse.body?.cancel();
 
     await expect(

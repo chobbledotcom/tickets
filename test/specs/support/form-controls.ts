@@ -7,7 +7,10 @@
 
 import { assert } from "@std/assert";
 import { t } from "#i18n";
-import { boxOffered } from "#test/specs/support/form-controls/reading.ts";
+import {
+  boxOffered,
+  checkboxValueOffered,
+} from "#test/specs/support/form-controls/reading.ts";
 import {
   expectCanReallySend,
   expectCanReallyTick,
@@ -31,7 +34,7 @@ export interface TakesThingsDown extends FillsInForms {
 export type SendingAForm = [
   values: Record<string, string>,
   buttonText: string,
-  ticked?: Record<string, string[]>,
+  ticked?: Record<string, string[]> | string[],
 ];
 
 /** Read the overrides from the same form that the button submits. */
@@ -49,8 +52,14 @@ type FieldOverrides = [values: SendingAForm[0], ticked?: SendingAForm[2]];
 
 const checkedFields = (
   form: HTMLFormElement,
-  ...[values, ticked = {}]: FieldOverrides
+  ...[values, boxes = {}]: FieldOverrides
 ): Record<string, string | string[]> => {
+  // A named box takes its value from the form that the browser will send.
+  const ticked = Array.isArray(boxes)
+    ? Object.fromEntries(
+        boxes.map((box) => [box, [checkboxValueOffered(form, box)]]),
+      )
+    : boxes;
   expectCanReallySend(form, values);
   expectCanReallyTick(form, ticked);
   expectNothingInsistedIsEmpty(form, values);
@@ -73,7 +82,7 @@ export const fillInAndSend = async (
 ): Promise<void> => {
   const selected = browser.selectForm(buttonText, [
     ...Object.keys(values),
-    ...Object.keys(ticked),
+    ...(Array.isArray(ticked) ? ticked : Object.keys(ticked)),
   ]);
   await fillSelectedAndSend(browser, selected, values, ticked);
 };

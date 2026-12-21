@@ -79,6 +79,9 @@ type FoldState = FoldedOrder & {
   allocations: ChildAllocation[];
 };
 
+/** The buyer can correct a choice, but cannot restore lost capacity. */
+type FoldRefusal = { error: string; unavailable?: true };
+
 export type FoldChildrenResult =
   | (FoldedOrder & {
       ok: true;
@@ -89,7 +92,7 @@ export type FoldChildrenResult =
       dayCount: number;
       allocations: ChildAllocation[];
     })
-  | { ok: false; error: string };
+  | ({ ok: false } & FoldRefusal);
 
 export type FoldBase = OrderSpan & {
   customPrices: Map<number, number>;
@@ -156,10 +159,13 @@ export const resolveChildSelections = (
   parentQty: number,
   choices: ChildChoices,
   name = parent.listing.name,
-): ChildSelection[] | { error: string } => {
+): ChildSelection[] | FoldRefusal => {
   const [soleChild] = bookable;
   if (!soleChild) {
-    return { error: t("public.ticket.child_sold_out", { name }) };
+    return {
+      error: t("public.ticket.child_sold_out", { name }),
+      unavailable: true,
+    };
   }
   const parentId = parent.listing.id;
   const bookableIds = new Set(bookable.map((c) => c.listing.id));
@@ -253,7 +259,7 @@ export const foldChild = (
   parentId: number,
   price: number | undefined,
   name = child.listing.name,
-): string | null => {
+): FoldRefusal | null => {
   const childId = child.listing.id;
   const summed = (state.quantities.get(childId) ?? 0) + childQty;
   // A daily child's `maxPurchasable` is the date-less aggregate cap, which is 0
@@ -262,18 +268,19 @@ export const foldChild = (
   // (reject, never clamp). A standard child's cap is cumulative and
   // date-independent, so it stays authoritative here.
   if (child.listing.listingType !== "daily" && summed > child.maxPurchasable) {
-    return formatAtomicError("capacity_exceeded", name);
+    return {
+      error: formatAtomicError("capacity_exceeded", name),
+      unavailable: true,
+    };
   }
   if (child.listing.customisableDays) {
     const durationError = recordDuration(state, duration);
-    if (durationError) return durationError;
+    if (durationError) return { error: durationError };
   }
   if (price !== undefined) {
     const existing = state.customPrices.get(childId);
     if (existing !== undefined && existing !== price) {
-      return t("public.ticket.child_price_mismatch", {
-        name,
-      });
+      return { error: t("public.ticket.child_price_mismatch", { name }) };
     }
     // single-assignment-ignore: records child price in fold accumulator
     state.customPrices.set(childId, price);
@@ -307,7 +314,7 @@ const foldParentNode = (
   date: string | null,
   holidays: Holiday[],
   nameFor: StandInName | undefined,
-): string | null => {
+): FoldRefusal | null => {
   const duration = parentResolvedDuration(parent.listing, dayCount);
   // Every child node was built from the same resolved context, so its key is
   // always present in `resolved` (non-null by construction).
@@ -321,7 +328,7 @@ const foldParentNode = (
     choices,
     nameFor?.(parent.listing.id),
   );
-  if ("error" in selections) return selections.error;
+  if ("error" in selections) return selections;
   for (const { child, qty } of selections) {
     const name =
       nameFor?.(child.listing.id, [
@@ -331,7 +338,7 @@ const foldParentNode = (
           .map((allocation) => allocation.parentId),
       ]) ?? child.listing.name;
     const price = childCustomPrice(parent.listing.id, child, choices, name);
-    if (price && typeof price === "object") return price.error;
+    if (price && typeof price === "object") return price;
     const error = foldChild(
       state,
       child,
@@ -427,7 +434,7 @@ export const foldBookingTree = (
       holidays,
       base.nameFor,
     );
-    if (error) return { error, ok: false };
+    if (error) return { ...error, ok: false };
   }
 
   return {

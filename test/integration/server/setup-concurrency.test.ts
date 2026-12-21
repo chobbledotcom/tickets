@@ -5,6 +5,8 @@ import { getDb } from "#db/client.ts";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
+import { expectSeeOther } from "#test-utils/assertions.ts";
 import { extractCsrfToken } from "#test-utils/csrf.ts";
 import { createTestDb, describeWithEnv, resetDb } from "#test-utils/db.ts";
 import { mockRequest, mockSetupFormRequest } from "#test-utils/request.ts";
@@ -65,9 +67,9 @@ describeWithEnv("server (setup concurrency)", { db: true }, () => {
       postSetup("secondadmin", secondToken),
     ]);
 
-    expect(
-      responses.map((response) => response.headers.get("location")).sort(),
-    ).toEqual(["/", "/setup/complete"]);
+    const [winner, loser] = responses.toSorted((a, b) => a.status - b.status);
+    expectSeeOther(winner!, "/setup/complete");
+    await expectFormError(loser!, "already set up", 409);
     const count = await getDb().execute(
       sql`SELECT COUNT(*) AS n FROM users AS user`,
     );

@@ -9,9 +9,12 @@ import { handleRequest } from "#routes";
 import { nowIso } from "#shared/now.ts";
 import { getAttendeeActivityLog } from "#test-utils/activity-log.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
-import { parseFlashCookie } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFormError,
+  parseFlashCookie,
+} from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
-import { expectHtmlResponse, expectRedirect } from "#test-utils/assertions.ts";
+import { expectHtmlResponse, expectSeeOther } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -43,7 +46,6 @@ const CLAIMED =
 type ReviewContext = {
   attendeeId: number;
   cookie: string;
-  csrfToken: string;
   listingId: number;
   sessionId: string;
 };
@@ -86,7 +88,6 @@ const setupReview = async (review = true): Promise<ReviewContext> => {
   return {
     attendeeId: attendee.id,
     cookie: await testCookie(),
-    csrfToken: await testCsrfToken(),
     listingId: listing.id,
     sessionId,
   };
@@ -104,7 +105,7 @@ const submitReview = async (
       reviewUrl(context.attendeeId),
       {
         confirmIdentifier: NAME,
-        csrfToken: context.csrfToken,
+        csrfToken: await testCsrfToken(cookie),
         reviewIdentity,
         ...values,
       },
@@ -145,7 +146,7 @@ describeWithEnv("admin payment review action", { db: true }, () => {
         cookie: context.cookie,
       });
 
-      await expectHtmlResponse(response, 400, NOTHING);
+      await expectHtmlResponse(response, 409, NOTHING);
     });
 
     it("translates guard errors inside the current request", async () => {
@@ -159,7 +160,7 @@ describeWithEnv("admin payment review action", { db: true }, () => {
 
         await expectHtmlResponse(
           response,
-          400,
+          409,
           "This payment no longer needs inspection.",
         );
       } finally {
@@ -183,14 +184,11 @@ describeWithEnv("admin payment review action", { db: true }, () => {
       const context = await setupReview();
       const before = await storedRecordOf(context.sessionId);
 
-      await expectFlashRedirect(
-        reviewUrl(context.attendeeId),
-        "Customer name does not match. Please type the exact customer name to confirm payment review.",
-        false,
-      )(
+      await expectFormError(
         await submitReview(context, {
           confirmIdentifier: "Somebody Else",
         }),
+        "Customer name does not match. Please type the exact customer name to confirm payment review.",
       );
       expect(await storedRecordOf(context.sessionId)).toBe(before);
     });
@@ -244,10 +242,9 @@ describeWithEnv("admin payment review action", { db: true }, () => {
       const context = await setupReview(false);
       const response = await submitReview(context);
 
-      expectRedirect(response, actionsUrl(context.attendeeId));
+      expectSeeOther(response, actionsUrl(context.attendeeId));
       const flash = parseFlashCookie(response);
       expect(flash.info).toBe(NOTHING);
-      expect(flash.formToken).toBe(undefined);
       expect(await paymentReviewActivity(context.attendeeId)).toEqual([]);
     });
 
@@ -256,7 +253,7 @@ describeWithEnv("admin payment review action", { db: true }, () => {
       await submitReview(context);
       const replay = await submitReview(context);
 
-      expectRedirect(replay, actionsUrl(context.attendeeId));
+      expectSeeOther(replay, actionsUrl(context.attendeeId));
       expect(parseFlashCookie(replay).info).toBe(
         "This payment review was already acknowledged.",
       );
@@ -271,11 +268,11 @@ describeWithEnv("admin payment review action", { db: true }, () => {
         throw new Error("review was omitted");
       await setReview(context.sessionId, "new-route-case");
 
-      await expectFlashRedirect(
-        reviewUrl(context.attendeeId),
+      await expectFormError(
+        await submitReview(context, { reviewIdentity: first.identity }),
         "The payment review changed. Check the current details and confirm again.",
-        false,
-      )(await submitReview(context, { reviewIdentity: first.identity }));
+        409,
+      );
       expect(await paymentReviewActivity(context.attendeeId)).toEqual([]);
     });
 
@@ -301,17 +298,15 @@ describeWithEnv("admin payment review action", { db: true }, () => {
         await awaitTestRequest(reviewUrl(context.attendeeId), {
           cookie: context.cookie,
         }),
-        400,
+        409,
         CLAIMED,
       );
 
-      await expectFlashRedirect(
-        `${reviewUrl(context.attendeeId)}?return_url=${encodeURIComponent(
-          returnUrl,
-        )}`,
+      await expectFormError(
+        await submitReview(context, { returnUrl }),
         CLAIMED,
-        false,
-      )(await submitReview(context, { returnUrl }));
+        409,
+      );
       expect(await protectedStateOf(context.sessionId)).toBe(CLAIM_MIRROR);
       expect(await paymentReviewActivity(context.attendeeId)).toEqual([]);
     });

@@ -1,21 +1,13 @@
-/**
- * The `current_task` lock — prevents two heavy operations (a backup, a
- * migration, etc.) running at once. The lock is a single `settings` table row
- * whose value is the running task's name: atomic `UPDATE … WHERE value = ''`
- * claims it, and the `finally` clears it. The lock is per-node (a single
- * edge isolate or process), not cross-isolate.
- */
+/** The database row holds the active task name. An empty name releases it. */
 
 import { executeWithoutCacheInvalidation } from "#db/client.ts";
 import { type Expr, equal, equalIf, valued } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
-import {
-  plaintextUpdate,
-  publishStoredSetting,
-} from "#db/settings/raw-writes.ts";
+import { publishStoredSetting } from "#db/settings/raw-writes.ts";
 import { sql } from "#db/sql.ts";
 import { insertInto, update } from "#db/write.ts";
 import { t } from "#i18n";
+import { staleEditMessage } from "#shared/flash-context.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 
 /** The stored settings version, or 0 when no version row exists. */
@@ -26,19 +18,12 @@ const storedVersion = (): Expr<number> =>
 
 /* jscpd:ignore-start -- simple error result literal coincidence */
 const staleTask = (): { error: string; ok: false } => ({
-  error: t("error.settings_changed"),
+  error: staleEditMessage(t("error.settings_changed")),
   ok: false,
 });
 /* jscpd:ignore-end */
 
-/**
- * Run `fn` while holding the `current_task` lock for `taskName`.
- * If a task is already in progress, returns `{ ok: false, error }`.
- * The lock is always cleared when `fn` completes (success or error).
- *
- * Uses an atomic UPDATE … WHERE value = '' to avoid race conditions
- * between concurrent requests on the same node.
- */
+/** Claim the task and check the form revision in one statement. */
 export const withCurrentTask = async <T>(
   taskName: string,
   fn: () => Promise<T>,
@@ -68,13 +53,19 @@ export const withCurrentTask = async <T>(
     const currentVersion = Number(version.rows[0]?.value);
     return expectedVersion !== undefined && expectedVersion !== currentVersion
       ? staleTask()
-      : { error: "Another task is already in progress", ok: false };
+      : { error: t("error.settings_busy"), ok: false };
   }
   publishStoredSetting(CONFIG_KEYS.CURRENT_TASK, taskName);
   try {
     const value = await fn();
     return { ok: true, value };
   } finally {
-    await plaintextUpdate(CONFIG_KEYS.CURRENT_TASK)("");
+    // The lock is not an edit. A failed task must leave its form valid.
+    await executeWithoutCacheInvalidation(
+      update(tables.settings, { value: "" }).where({
+        key: CONFIG_KEYS.CURRENT_TASK,
+      }),
+    );
+    publishStoredSetting(CONFIG_KEYS.CURRENT_TASK, "");
   }
 };

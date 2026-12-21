@@ -4,7 +4,10 @@ import { orderedListRoutes } from "#shared/ordered-list-routes.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { CATEGORIES, topLevel } from "#test/blackbox/categories/support.ts";
 import { openShop } from "#test/blackbox/seed.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFlash,
+  expectFormError,
+} from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { mockFormRequest } from "#test-utils/request.ts";
 import { testCookie, testCsrfToken } from "#test-utils/session.ts";
@@ -67,7 +70,7 @@ describeWithEnv("ordered list routes", { db: true }, () => {
       });
 
     const moved = await Promise.all([before(b.id, a.id), before(d.id, c.id)]);
-    expect(moved.map((page) => page.status)).toEqual([302, 302]);
+    expect(moved.map((page) => page.status)).toEqual([303, 303]);
     const stored = await api.get("/api/admin/categories");
     expect(stored.body).toMatchObject({
       categories: [b, a, d, c].map(({ id }) => ({ id })),
@@ -83,10 +86,10 @@ describeWithEnv("ordered list routes", { db: true }, () => {
       const { response, stored } = await moved("after", 2, anchor);
 
       expect(stored).toEqual([]);
-      expectFlash(
+      await expectFormError(
         response,
         "That list changed since you opened it. Please try the move again.",
-        false,
+        409,
       );
     });
   }

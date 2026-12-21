@@ -40,17 +40,20 @@ export const handlePaymentProviderPost = settingsHandler({
     v === "none"
       ? t("success.payment_provider_disabled")
       : `Payment provider set to ${v}`,
-  save: (v) =>
-    v === "none"
-      ? settings.update.setPaymentProviderNone()
-      : settings.update.paymentProvider(v as PaymentProviderType),
+  save: async (v) => {
+    if (v === "none") await settings.update.setPaymentProviderNone();
+    else if (existingPaymentProviderState().recoveryChoices.length > 0) {
+      return {
+        error: t("error.payment_provider_activation_requires_recovery"),
+        status: 409,
+      };
+    } else await settings.update.paymentProvider(v as PaymentProviderType);
+    return null;
+  },
   taskName: "payment-provider",
   validate: (v) => {
     if (v === "none") return null;
     if (!isPaymentProvider(v)) return t("error.invalid_payment_provider");
-    if (existingPaymentProviderState().recoveryChoices.length > 0) {
-      return t("error.payment_provider_activation_requires_recovery");
-    }
     // The page switches this off already. Refuse it here too.
     return providerCurrencyBlock(v, settings.currency);
   },
@@ -65,6 +68,7 @@ export const handlePaymentProviderRecoveryPost: RequestRoute =
       return errorPage(
         t("error.payment_provider_recovery_unavailable"),
         formId,
+        409,
       );
     }
     if (
@@ -81,7 +85,7 @@ export const handlePaymentProviderRecoveryPost: RequestRoute =
       await logActivity(message);
       return redirect(PAYMENT_PATH, message, true, { formId });
     });
-    if (!task.ok) return errorPage(task.error, formId);
+    if (!task.ok) return errorPage(task.error, formId, 409);
     return task.value;
   });
 

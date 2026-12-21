@@ -3,7 +3,6 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { requireValue } from "#shared/required-value.ts";
 import {
   addQuestion,
   fieldFor,
@@ -11,6 +10,7 @@ import {
 } from "#test/blackbox/bookings/discos.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { addListing, openApi } from "#test/blackbox/seed.ts";
+import { refusedPage } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createTestBuiltSite,
@@ -48,12 +48,7 @@ describeWithEnv(
         [`quantity${tier.id}`]: "1",
       });
 
-      const page = await buyer.get(
-        requireValue(
-          refused.location,
-          "The renewal form sent the buyer nowhere",
-        ),
-      );
+      const page = refusedPage(refused);
 
       expect(textOf(page.html)).toContain(
         "Please answer: Site note (Monthly Tier)",

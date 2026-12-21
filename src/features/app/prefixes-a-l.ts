@@ -52,7 +52,7 @@ export const PREFIXES_A_L = {
   // resolution (staff skip the rate limit) can hit the owner settings-nag
   // reads, so the owner-auth keys ride along.
   "address-lookup": {
-    getOnly: true,
+    getOnly: "exact",
     handler: routerFromModule(
       () => import("#routes/public/address-lookup.ts"),
       ({ handleAddressLookupGet }) =>
@@ -148,7 +148,7 @@ export const PREFIXES_A_L = {
     settings: [...PUBLIC_NAV_SETTINGS, CONFIG_KEYS.COUNTRY, ...EMAIL_SETTINGS],
   },
   "custom.css": {
-    getOnly: true,
+    getOnly: "exact",
     handler: customCssPrefixHandler,
     settings: [],
   },
@@ -166,7 +166,7 @@ export const PREFIXES_A_L = {
     settings: [],
   },
   events: {
-    getOnly: true,
+    getOnly: "exact",
     handler: legacyEventsRedirectHandler,
     settings: [],
   },
@@ -207,6 +207,7 @@ export const PREFIXES_A_L = {
   // The non-expiring invoice share link. It renders the frozen body and the
   // shared pay button, and reads the site currency for the amount it charges.
   invoice: {
+    getOnly: true,
     handler: routeFromModule(
       () => import("#routes/public/invoice.ts"),
       "routeInvoice",

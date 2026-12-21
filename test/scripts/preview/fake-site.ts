@@ -25,8 +25,8 @@ export const FORM_TOKEN = '<input type="hidden" name="csrfToken" value="t1">';
 export const htmlPage = (html: string, status = 200): Response =>
   new Response(html, { headers: { "content-type": "text/html" }, status });
 
-export const redirect = (location: string): Response =>
-  new Response("", { headers: { location }, status: 302 });
+export const redirect = (location: string, status = 303): Response =>
+  new Response("", { headers: { location }, status });
 
 export const loginPage = (): Response =>
   htmlPage(`<form method="post" action="/admin/login">${FORM_TOKEN}</form>`);
@@ -51,7 +51,7 @@ export const fakeSite = (options: FakeSiteOptions = {}) => {
     const answers = options.setupAnswers ?? [200];
     const status = answers[Math.min(setupRequests, answers.length - 1)];
     setupRequests += 1;
-    if (setupDone || status === 302) return redirect("/");
+    if (setupDone || status === 302) return redirect("/", 302);
     if (status !== 200) return htmlPage("not ready", status);
     return htmlPage(
       `<form method="post" action="/setup/">${FORM_TOKEN}<input type="text" name="adminUsername"></form>`,
@@ -76,7 +76,7 @@ export const fakeSite = (options: FakeSiteOptions = {}) => {
   const choose = async (request: Request): Promise<Response> => {
     const id = new URLSearchParams(await request.text()).get("paymentProvider");
     if (id === options.refuseSelect)
-      return redirect("/admin/settings/payment?flash=select");
+      return htmlPage(NOTICES.select as string, 409);
     active = id as string;
     return redirect("/admin/settings/payment?flash=chosen");
   };
@@ -84,8 +84,7 @@ export const fakeSite = (options: FakeSiteOptions = {}) => {
   const save = (id: string): Response => {
     if (id === options.invalidSave)
       return htmlPage(NOTICES.save as string, 400);
-    if (id === options.refuseSave)
-      return redirect("/admin/settings/payment?flash=save");
+    if (id === options.refuseSave) return htmlPage(NOTICES.save as string, 422);
     if (id !== options.silentSave) configured.add(id);
     return redirect("/admin/settings/payment?flash=saved");
   };
@@ -99,7 +98,7 @@ export const fakeSite = (options: FakeSiteOptions = {}) => {
   };
 
   const completeSetup = (): Response => {
-    if (options.setupRefused) return redirect("/setup/?flash=e");
+    if (options.setupRefused) return htmlPage("Invalid setup", 422);
     setupDone = true;
     return redirect("/setup/complete");
   };
@@ -107,9 +106,9 @@ export const fakeSite = (options: FakeSiteOptions = {}) => {
   const logIn = (): Response =>
     options.loginRefusedWithPage
       ? htmlPage("wrong login")
-      : redirect(
-          options.loginRefused ? "/admin/login?flash=x" : "/admin?flash=y",
-        );
+      : options.loginRefused
+        ? htmlPage("Invalid credentials", 422)
+        : redirect("/admin?flash=y");
 
   type Route = [
     key: string,

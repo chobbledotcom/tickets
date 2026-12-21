@@ -95,7 +95,7 @@ describeWithEnv(
 
     // Child-quantity validation rejections: each builds a 2-child parent named
     // "Base unit", posts a booking whose child quantities are invalid, and
-    // asserts a 302 + flash + zero parent rows. Per-row fields cover the cases
+    // checks the refusal and zero parent rows. Per-row fields cover the cases
     // that need a stranger listing or extra child-row assertions.
     type ParentResult = Awaited<ReturnType<typeof makeParent>>;
     type StrangerListing = Awaited<ReturnType<typeof createTestListing>>;
@@ -114,14 +114,14 @@ describeWithEnv(
         children: ParentResult["children"];
         stranger: StrangerListing | undefined;
       }) => Record<string, string>;
-      flash: string;
+      message: string;
       // The not-subtracted case also pins childA/childB to zero rows.
       extraChildIdsZero?: boolean;
     }[] = [
       // Parent quantity 2 but only 1 child unit chosen → "choose 1 more add-on".
       {
         children: [{}, {}],
-        flash: "Choose 1 more add-on for Base unit.",
+        message: "Choose 1 more add-on for Base unit.",
         name: "a child total below the parent quantity is rejected (choose more)",
         parent: { maxQuantity: 5, name: "Base unit" },
         postFields: ({ parent, children }) => ({
@@ -132,7 +132,7 @@ describeWithEnv(
       // Parent quantity 1 but 2 child units chosen → too many.
       {
         children: [{ maxQuantity: 5 }, { maxQuantity: 5 }],
-        flash: "Too many add-ons chosen for Base unit — remove 1 add-on.",
+        message: "Too many add-ons chosen for Base unit — remove 1 add-on.",
         name: "a child total above the parent quantity is rejected (too many)",
         parent: { maxQuantity: 5, name: "Base unit" },
         postFields: ({ parent, children }) => ({
@@ -146,7 +146,7 @@ describeWithEnv(
       // short of the parent quantity.
       {
         children: [{}, {}],
-        flash: "Choose 1 more add-on for Base unit.",
+        message: "Choose 1 more add-on for Base unit.",
         name: "a non-numeric child quantity is treated as zero (rejected as too few)",
         parent: { name: "Base unit" },
         postFields: ({ parent, children }) => ({
@@ -162,7 +162,7 @@ describeWithEnv(
       {
         children: [{}, {}],
         extraChildIdsZero: true,
-        flash: "Too many add-ons chosen for Base unit — remove 1 add-on.",
+        message: "Too many add-ons chosen for Base unit — remove 1 add-on.",
         name: "a negative child quantity is treated as zero, not subtracted from the total",
         parent: { name: "Base unit" },
         postFields: ({ parent, children }) => ({
@@ -176,8 +176,8 @@ describeWithEnv(
       // valid total must not be reached by it.
       {
         children: [{}, {}],
-        flash: "Please choose an option for Base unit.",
         makeStranger: true,
+        message: "Please choose an option for Base unit.",
         name: "a positive quantity for a listing that is not a child of the parent is rejected",
         parent: { name: "Base unit" },
         postFields: ({ parent, stranger }) => ({
@@ -199,7 +199,7 @@ describeWithEnv(
         const res = await bookParent(parent.slug, {
           ...c.postFields({ children, parent, stranger }),
         });
-        await expectRejectedBooking(res, parent.id, c.flash);
+        await expectRejectedBooking(res, parent.id, c.message);
         if (c.extraChildIdsZero) {
           const [childA, childB] = [children[0]!, children[1]!];
           await expectNoBooking(childA);

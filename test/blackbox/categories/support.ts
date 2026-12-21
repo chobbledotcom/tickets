@@ -92,6 +92,6 @@ export const shopWithListing = async (name: string) => {
 export const shopInMode = async (mode: string) => {
   const { app } = await openShop();
   const saved = await setListingsMode(app, mode);
-  expect(saved.status).toBe(302);
+  expect(saved.status).toBe(303);
   return app;
 };

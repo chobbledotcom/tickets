@@ -4,7 +4,7 @@ import { execute } from "#db/client.ts";
 import { invalidateListingsCache } from "#db/listings/records.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -46,11 +46,11 @@ describeWithEnv(
           name: "",
         },
       );
-      await expectHtmlResponse(response, 400, "Listing name is required");
+      await expectHtmlResponse(response, 422, "Listing name is required");
     };
 
     describe("admin/listings.ts (listingErrorPage with deleted listing)", () => {
-      it("edit validation returns 400 with error when listing exists", async () => {
+      it("edit validation returns 422 with error when listing exists", async () => {
         await setupListingAndLogin({
           maxAttendees: 100,
           name: "First Edit Err",
@@ -64,8 +64,7 @@ describeWithEnv(
           name: "",
           thankYouUrl: "https://example.com",
         });
-        // Should return 400 with error page (listing exists -> listingErrorPage returns htmlResponse)
-        await expectHtmlResponse(response, 400, "Listing name is required");
+        await expectHtmlResponse(response, 422, "Listing name is required");
       });
     });
     describe("admin/listings.ts (form.get fallbacks)", () => {
@@ -81,12 +80,7 @@ describeWithEnv(
           `/admin/listing/${listing.id}/deactivate`,
           {},
         );
-        expect(response.status).toBe(302);
-        expectFlash(
-          response,
-          expect.stringContaining("Listing name does not match"),
-          false,
-        );
+        await expectFormError(response, "Listing name does not match");
       });
 
       it("reactivate listing without confirm_identifier uses empty fallback", async () => {
@@ -102,12 +96,7 @@ describeWithEnv(
           `/admin/listing/${listing.id}/reactivate`,
           {},
         );
-        expect(response.status).toBe(302);
-        expectFlash(
-          response,
-          expect.stringContaining("Listing name does not match"),
-          false,
-        );
+        await expectFormError(response, "Listing name does not match");
       });
 
       it("delete listing without confirm_identifier uses empty fallback", async () => {
@@ -119,8 +108,7 @@ describeWithEnv(
 
         // Submit without confirm_identifier field
         const { response } = await adminFormPost("/admin/listing/1/delete", {});
-        expect(response.status).toBe(302);
-        expectFlash(response, expect.stringContaining("does not match"), false);
+        await expectFormError(response, "does not match");
       });
     });
     describe("POST /admin/listing/:id/edit validation error", () => {

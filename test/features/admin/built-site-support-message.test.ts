@@ -2,19 +2,18 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
-import { handleRequest } from "#routes";
 import {
   type SupportMessageResult,
   supportMessageApi,
 } from "#shared/site-support-message.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
-import { followRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestBuiltSite } from "#test-utils/db-helpers/built-sites.ts";
 import { withEnv } from "#test-utils/env.ts";
-import { adminFormPost, adminGet, testCookie } from "#test-utils/session.ts";
+import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 describeWithEnv(
   "POST /admin/built-sites/:id/support-message",
@@ -120,6 +119,9 @@ describeWithEnv(
     });
 
     it("rejects text past the stored byte limit", async () => {
+      using _read = stub(supportMessageApi, "readSupportMessage", () =>
+        Promise.resolve({ ok: true as const, value: null }),
+      );
       const site = await createTestBuiltSite({
         hostingId: "8201",
         name: "Long Site",
@@ -130,19 +132,15 @@ describeWithEnv(
           // while seating under it in characters.
           supportMessage: "é".repeat(1025),
         });
-        await expectFlashRedirect(
-          tabPath(site.id),
+        await expectFormError(
+          response,
           "The support message is too long. A site holds at most 2,048 bytes of text.",
-          false,
-        )(response);
+        );
         expect(saved).toEqual([]);
       });
     });
 
-    /** Submit a support message whose save fails, then follow the refused
-     * save's own redirect: the page the operator lands on, and what the
-     * follow-up read answered in the editor's place. */
-    const followedRefusedSave = async (
+    const refusedSaveHtml = async (
       siteId: number,
       read: SupportMessageResult,
       value: string,
@@ -159,13 +157,11 @@ describeWithEnv(
       const { response } = await adminFormPost(tabPath(siteId), {
         supportMessage: value,
       });
-      const followed = await followRedirectWithFlash(
+      return expectFormError(
         response,
-        handleRequest,
-        await testCookie(),
+        "The support message could not be saved",
+        502,
       );
-      expect(followed.status).toBe(200);
-      return await followed.text();
     };
 
     it("re-fills the refused draft over the stored text", async () => {
@@ -173,7 +169,7 @@ describeWithEnv(
         hostingId: "8203",
         name: "Retry Site",
       });
-      const html = await followedRefusedSave(
+      const html = await refusedSaveHtml(
         site.id,
         { ok: true, value: "# Old text" },
         "# Draft that failed to save",
@@ -188,7 +184,7 @@ describeWithEnv(
         hostingId: "8204",
         name: "Outage Site",
       });
-      const html = await followedRefusedSave(
+      const html = await refusedSaveHtml(
         site.id,
         {
           error: "Read support message failed (500): outage",
@@ -208,7 +204,7 @@ describeWithEnv(
         hostingId: "8205",
         name: "Clear Site",
       });
-      const html = await followedRefusedSave(
+      const html = await refusedSaveHtml(
         site.id,
         { ok: true, value: "# Old text" },
         "",
@@ -224,6 +220,9 @@ describeWithEnv(
     });
 
     it("shows the Bunny error when the write fails", async () => {
+      using _read = stub(supportMessageApi, "readSupportMessage", () =>
+        Promise.resolve({ ok: true as const, value: null }),
+      );
       const site = await createTestBuiltSite({
         hostingId: "8202",
         name: "Refused Site",
@@ -237,11 +236,11 @@ describeWithEnv(
       const { response } = await adminFormPost(tabPath(site.id), {
         supportMessage: "hi",
       });
-      await expectFlashRedirect(
-        tabPath(site.id),
+      await expectFormError(
+        response,
         "The support message could not be saved: Set support message failed (400): name is in use",
-        false,
-      )(response);
+        502,
+      );
     });
   },
 );

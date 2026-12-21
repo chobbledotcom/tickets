@@ -2,7 +2,11 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { handleRequest } from "#routes";
-import { awaitTestRequest } from "#test-utils/app-request.ts";
+import {
+  expectFormError,
+  expectRedirectWithFlash,
+  followRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts";
@@ -15,6 +19,7 @@ import {
   createTestEditorSession,
   testCookie,
   testCsrfToken,
+  testSessionProof,
 } from "#test-utils/session.ts";
 import { postCheckin, setupCheckinTest } from "./helpers.ts";
 
@@ -29,17 +34,14 @@ describeWithEnv(
           "eve@test.com",
         );
         const response = await postCheckin(token, session, "true");
-        expect(response.status).toBe(302);
-        expect(response.headers.get("location")).toBe(
-          `/checkin/${token}?message=Checked%20in%201%20ticket`,
-        );
-
-        // Follow redirect and verify checked-in state
-        const viewResponse = await awaitTestRequest(
-          `/checkin/${token}?message=Checked%20in%201%20ticket`,
-          {
-            cookie: session.cookie,
-          },
+        expectRedirectWithFlash(
+          `/checkin/${token}`,
+          "Checked in 1 ticket",
+        )(response);
+        const viewResponse = await followRedirectWithFlash(
+          response,
+          handleRequest,
+          session.cookie,
         );
         const body = await viewResponse.text();
         expectIncludesAll(body, [
@@ -63,17 +65,11 @@ describeWithEnv(
 
         // Then check out
         const response = await postCheckin(token, session, "false");
-        expect(response.status).toBe(302);
-        expect(response.headers.get("location")).toBe(
-          `/checkin/${token}?message=Checked%20out`,
-        );
-
-        // Follow redirect and verify checked-out state
-        const viewResponse = await awaitTestRequest(
-          `/checkin/${token}?message=Checked%20out`,
-          {
-            cookie: session.cookie,
-          },
+        expectRedirectWithFlash(`/checkin/${token}`, "Checked out")(response);
+        const viewResponse = await followRedirectWithFlash(
+          response,
+          handleRequest,
+          session.cookie,
         );
         const body = await viewResponse.text();
         expectIncludesAll(body, ["Check in", "Checked out"]);
@@ -88,15 +84,14 @@ describeWithEnv(
         // Check in twice (simulates two tabs)
         await postCheckin(token, session, "true");
         const response = await postCheckin(token, session, "true");
-        expect(response.status).toBe(302);
-        expect(response.headers.get("location")).toBe(
-          `/checkin/${token}?message=Already%20checked%20in%201%20ticket`,
-        );
-
-        // Follow redirect and verify still checked in
-        const viewResponse = await awaitTestRequest(
-          `/checkin/${token}?message=Already%20checked%20in%201%20ticket`,
-          { cookie: session.cookie },
+        expectRedirectWithFlash(
+          `/checkin/${token}`,
+          "Already checked in 1 ticket",
+        )(response);
+        const viewResponse = await followRedirectWithFlash(
+          response,
+          handleRequest,
+          session.cookie,
         );
         const body = await viewResponse.text();
         expectIncludesAll(body, ["Check out", "Already checked in 1 ticket"]);
@@ -111,10 +106,10 @@ describeWithEnv(
         );
 
         const response = await postCheckin(token, session, "true");
-        expect(response.status).toBe(302);
-        expect(response.headers.get("location")).toBe(
-          `/checkin/${token}?message=Checked%20in%203%20tickets`,
-        );
+        expectRedirectWithFlash(
+          `/checkin/${token}`,
+          "Checked in 3 tickets",
+        )(response);
       });
 
       it("a two-ticket page checks both in and returns to both", async () => {
@@ -123,9 +118,10 @@ describeWithEnv(
         const tokens = `${first.token}+${second.token}`;
 
         const response = await postCheckin(tokens, first.session, "true");
-        expect(response.headers.get("location")).toBe(
-          `/checkin/${tokens}?message=Checked%20in%202%20tickets`,
-        );
+        expectRedirectWithFlash(
+          `/checkin/${tokens}`,
+          "Checked in 2 tickets",
+        )(response);
       });
 
       it("blocks check-in for refunded attendee", async () => {
@@ -145,9 +141,10 @@ describeWithEnv(
         });
 
         const response = await postCheckin(token, session, "true");
-        expect(response.status).toBe(302);
-        expect(response.headers.get("location")).toBe(
-          `/checkin/${token}?message=No%20tickets%20on%20this%20token%20can%20be%20checked%20in`,
+        await expectFormError(
+          response,
+          "No tickets on this token can be checked in",
+          409,
         );
       });
 
@@ -168,9 +165,10 @@ describeWithEnv(
         });
 
         const response = await postCheckin(token, session, "false");
-        expect(response.status).toBe(302);
-        expect(response.headers.get("location")).toBe(
-          `/checkin/${token}?message=No%20tickets%20on%20this%20token%20can%20be%20checked%20in`,
+        await expectFormError(
+          response,
+          "No tickets on this token can be checked in",
+          409,
         );
       });
 
@@ -201,11 +199,10 @@ describeWithEnv(
         };
 
         const response = await postCheckin(token, session, "true");
-        expect(response.status).toBe(302);
-        // Only the checkable ticket is counted and updated.
-        expect(response.headers.get("location")).toBe(
-          `/checkin/${token}?message=Checked%20in%201%20ticket`,
-        );
+        expectRedirectWithFlash(
+          `/checkin/${token}`,
+          "Checked in 1 ticket",
+        )(response);
         const rows = await queryAll<{ listing_id: number; checked_in: number }>(
           sql`SELECT listing_id, checked_in FROM listing_attendees WHERE attendee_id = ${result.attendees[0]!.id}`,
         );
@@ -228,6 +225,29 @@ describeWithEnv(
         );
         expect(response.status).toBe(302);
         expect(response.headers.get("Location")).toBe("/admin");
+      });
+
+      it("does not check anyone out when the action is missing", async () => {
+        const { token, session } = await setupCheckinTest(
+          "Sam",
+          "sam@example.com",
+        );
+        await postCheckin(token, session, "true");
+        const response = await handleRequest(
+          mockFormRequest(
+            `/checkin/${token}`,
+            { csrfToken: session.csrfToken },
+            session.cookie,
+          ),
+        );
+        await expectFormError(
+          response,
+          "Choose whether to check in or check out",
+        );
+        expectRedirectWithFlash(
+          `/checkin/${token}`,
+          "Already checked in 1 ticket",
+        )(await postCheckin(token, session, "true"));
       });
 
       it("returns 403 for invalid CSRF token", async () => {
@@ -264,19 +284,16 @@ describeWithEnv(
         const { cookie } = await createTestScannerSession({
           token: "flows-scanner",
         });
-        const session = { cookie, csrfToken: await testCsrfToken() };
+        const session = await testSessionProof(cookie);
 
         const went = await postCheckin(token, session, "true");
-        expect(went.status).toBe(302);
-        expect(went.headers.get("location")).toBe(
-          `/checkin/${token}?message=Checked%20in%201%20ticket`,
-        );
+        expectRedirectWithFlash(
+          `/checkin/${token}`,
+          "Checked in 1 ticket",
+        )(went);
 
         const came = await postCheckin(token, session, "false");
-        expect(came.status).toBe(302);
-        expect(came.headers.get("location")).toBe(
-          `/checkin/${token}?message=Checked%20out`,
-        );
+        expectRedirectWithFlash(`/checkin/${token}`, "Checked out")(came);
 
         expect(await storedCheckinRows(attendee.id)).toEqual([
           { checked_in: 0 },
@@ -294,7 +311,7 @@ describeWithEnv(
 
         const response = await postCheckin(
           token,
-          { cookie, csrfToken: await testCsrfToken() },
+          await testSessionProof(cookie),
           "true",
         );
         expect(response.status).toBe(403);
@@ -320,10 +337,10 @@ describeWithEnv(
         const tokens = `${first.token}+${second.token}`;
 
         const response = await postCheckin(tokens, session, "true");
-        expect(response.status).toBe(302);
-        expect(response.headers.get("location")).toBe(
-          `/checkin/${tokens}?message=Checked%20in%202%20tickets`,
-        );
+        expectRedirectWithFlash(
+          `/checkin/${tokens}`,
+          "Checked in 2 tickets",
+        )(response);
       });
     });
   },

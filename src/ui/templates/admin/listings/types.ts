@@ -5,12 +5,13 @@ import type { ActivityLogEntry } from "#db/activity-log.ts";
 import type { ListingAggregateRecalculation } from "#db/listings/aggregates.ts";
 import type { SystemNote } from "#db/notes/types.ts";
 import type { WarningsByAttendee } from "#routes/admin/attendee-warnings.ts";
-import type { AssignPageContext } from "#routes/admin/listings-switch.ts";
+import type { AssignCard } from "#routes/admin/listings-switch.ts";
 import type { ListingPublicPageState } from "#routes/public/page-listings.ts";
 import type {
   AttendeeListSetup,
   AttendeeListState,
 } from "#shared/attendee-list-controls.ts";
+import type { FormParams } from "#shared/form-data.ts";
 import type { CheckedInStats } from "#templates/admin/detail-rows.tsx";
 import type { AttendeeQuestionData } from "#templates/attendee-table/types.ts";
 import type {
@@ -104,8 +105,6 @@ export type ListingEditPanelOptions = {
   parents?: ListingParentsSection | undefined;
   selectedCategoryIds?: readonly number[] | undefined;
   selectedGroupIds?: number[] | undefined;
-  /** Set when undated bookings block a switch to booked-by-the-day. The card
-   * names them and offers the move's date, and the form carries the organiser's
-   * submitted values. */
-  assignUndatedDay?: AssignPageContext | undefined;
+  submitted?: FormParams | undefined;
+  assignUndatedDay?: AssignCard | undefined;
 };

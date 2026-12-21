@@ -17,9 +17,10 @@ import { sql } from "#db/sql.ts";
 import { makeCounter } from "#shared/counter.ts";
 import {
   expectFlashSuccess,
+  expectFormError,
   parseFlashCookie,
 } from "#test-utils/assertions/redirect.ts";
-import { expectFormErrorPage } from "#test-utils/assertions.ts";
+import { expectSeeOther } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   aroundDbRead,
@@ -139,10 +140,9 @@ describeWithEnv("servicing §22 - cost idempotency", { db: true }, () => {
         targetListingId: "business_cost",
       },
     );
-    await expectFormErrorPage(
+    await expectFormError(
       response,
       "Reload the page and enter the cost again.",
-      422,
     );
     expect(await transfersOfKind(KIND.serviceCost)).toEqual([]);
   });
@@ -294,7 +294,7 @@ describeWithEnv("servicing §22 - cost idempotency", { db: true }, () => {
     const key = "idem-double-submit";
     await postCost(key);
     const retried = await postCost(key);
-    expect(retried.status).toBe(302);
+    expectSeeOther(retried, `/admin/servicing/${id}`);
     expect(parseFlashCookie(retried).error).toBe(undefined);
     expectFlashSuccess(retried);
     expect((await transfersOfKind(KIND.serviceCost)).length).toBe(1);
@@ -320,7 +320,8 @@ describeWithEnv("servicing §22 - cost idempotency", { db: true }, () => {
     const changed = await postCost("50.00");
     expect((await transfersOfKind(KIND.serviceCost)).length).toBe(1);
     expect(await listingCostOf(listing.id)).toBe(9000);
-    await expectFormErrorPage(changed, COST_REPLAY_MISMATCH, 422);
+    const html = await expectFormError(changed, COST_REPLAY_MISMATCH, 409);
+    expect(html).not.toContain("Replace the saved event");
     const costs = await getServicingCosts(id);
     expect(costs.map((cost) => cost.amount)).toEqual([9000]);
   });
@@ -339,7 +340,7 @@ describeWithEnv("servicing §22 - cost idempotency", { db: true }, () => {
       ).response;
     await postCost("Original memo");
     const changed = await postCost("Edited memo");
-    await expectFormErrorPage(changed, COST_REPLAY_MISMATCH, 422);
+    await expectFormError(changed, COST_REPLAY_MISMATCH, 409);
     const costs = await getServicingCosts(id);
     expect(costs).toHaveLength(1);
     expect(costs[0]!.memo).toBe("Original memo");

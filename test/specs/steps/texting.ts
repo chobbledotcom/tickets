@@ -1,7 +1,10 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { ORGANISER, scenarioBrowser } from "#test/specs/support/browser.ts";
-import { expectFlashBanner } from "#test/specs/support/flash.ts";
+import {
+  expectFlashBanner,
+  expectInlineError,
+} from "#test/specs/support/flash.ts";
 import {
   gatewayIsSetUp,
   gatewayIsSwitchedOff,
@@ -13,6 +16,7 @@ import {
   organiserTexts,
   phoneOf,
   recordAgainstPhone,
+  sendOpenDraft,
   somebodyBooks,
   textingCopy,
 } from "#test/specs/support/texting.ts";
@@ -28,9 +32,22 @@ Given("the gateway is set up", (): Promise<void> => gatewayIsSetUp());
 Given(
   "the gateway is refusing everything",
   function (this: TicketsWorld): void {
-    gatewayWillAnswer(this, () => new Response("boom", { status: 500 }));
+    gatewayWillAnswer(this, () => new Response("Forbidden", { status: 403 }));
   },
 );
+
+Given(
+  "the gateway queue has reached its limit",
+  function (this: TicketsWorld): void {
+    gatewayWillAnswer(this, () =>
+      Response.json({ error: "QueueLimitExceeded" }, { status: 503 }),
+    );
+  },
+);
+
+Given("the gateway gives no clear answer", function (this: TicketsWorld): void {
+  gatewayWillAnswer(this, () => new Response('{"id":'));
+});
 
 When(
   "the gateway is switched off",
@@ -72,6 +89,42 @@ When(
   "the organiser texts {word} {string}",
   function (this: TicketsWorld, who: string, message: string): Promise<void> {
     return organiserTexts(this, who, message);
+  },
+);
+
+When(
+  "the organiser sends {string} from the open page",
+  function (this: TicketsWorld, message: string): Promise<void> {
+    return sendOpenDraft(this, message);
+  },
+);
+
+When(
+  "the organiser removes {word}'s number in another tab before sending {string}",
+  function (this: TicketsWorld, who: string, message: string): Promise<void> {
+    return sendOpenDraft(this, message, who);
+  },
+);
+
+Then(
+  "the organiser is told the gateway is not set up",
+  async function (this: TicketsWorld): Promise<void> {
+    expectInlineError(
+      scenarioBrowser(this),
+      await textingCopy("sms.error.gateway_not_configured"),
+      503,
+    );
+  },
+);
+
+Then(
+  "the organiser is told there is no phone number",
+  async function (this: TicketsWorld): Promise<void> {
+    expectInlineError(
+      scenarioBrowser(this),
+      await textingCopy("sms.error.no_phone_number"),
+      409,
+    );
   },
 );
 
@@ -141,13 +194,34 @@ Then(
 );
 
 Then(
-  "the organiser is told the text could not be queued",
-  function (this: TicketsWorld): void {
+  "the organiser is told the gateway refused the text",
+  async function (this: TicketsWorld): Promise<void> {
+    expectInlineError(
+      scenarioBrowser(this),
+      await textingCopy("sms.error.refused"),
+      502,
+    );
+  },
+);
+
+Then(
+  "the organiser sees the queue limit and can edit {string}",
+  async function (this: TicketsWorld, message: string): Promise<void> {
+    const browser = scenarioBrowser(this);
+    expectInlineError(browser, await textingCopy("sms.error.queue_limit"), 503);
+    const draft = browser.selectForm(await textingCopy("sms.contact.send"));
+    expect(draft.form.querySelector("textarea")?.textContent).toBe(message);
+  },
+);
+
+Then(
+  "the organiser sees a warning not to send the text again",
+  async function (this: TicketsWorld): Promise<void> {
     expectFlashBanner(
       scenarioBrowser(this),
       "/admin/sms",
       "error",
-      "Message could not be queued",
+      await textingCopy("sms.error.unknown"),
     );
   },
 );
@@ -155,12 +229,7 @@ Then(
 Then(
   "the organiser is told the message cannot be empty",
   function (this: TicketsWorld): void {
-    expectFlashBanner(
-      scenarioBrowser(this),
-      "/admin/sms",
-      "error",
-      "Message cannot be empty",
-    );
+    expectInlineError(scenarioBrowser(this), "Message cannot be empty");
   },
 );
 
@@ -186,11 +255,11 @@ Then(
 );
 
 Then(
-  "{word}'s history says the text could not be queued",
+  "{word}'s history says the gateway refused the text",
   async function (this: TicketsWorld, who: string): Promise<void> {
     assertStringIncludes(
       await historyShownTo(this, who),
-      "could not be queued",
+      await textingCopy("sms.error.refused"),
     );
   },
 );

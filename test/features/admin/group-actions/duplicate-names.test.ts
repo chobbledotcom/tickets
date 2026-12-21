@@ -1,9 +1,8 @@
-import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { groups } from "#db/groups.ts";
 import { getAllListings } from "#db/listings/records.ts";
-import { expectErrorFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -14,6 +13,7 @@ const expectDuplicateRejected = async (
   groupId: number,
   body: Record<string, string>,
   refusal: string,
+  status = 422,
 ): Promise<void> => {
   const groupsBefore = (await groups.getAll()).length;
   const listingsBefore = (await getAllListings()).length;
@@ -21,12 +21,7 @@ const expectDuplicateRejected = async (
     `/admin/groups/${groupId}/duplicate`,
     body,
   );
-  expect(response.status).toBe(302);
-  assertStringIncludes(
-    response.headers.get("location") ?? "",
-    `/admin/groups/${groupId}/duplicate`,
-  );
-  expectErrorFlash(response, refusal);
+  await expectFormError(response, refusal, status);
   expect((await groups.getAll()).length).toBe(groupsBefore);
   expect((await getAllListings()).length).toBe(listingsBefore);
 };
@@ -79,6 +74,7 @@ describeWithEnv(
           newName: "Taken Name",
         }),
         'named "Taken Name" already exists',
+        409,
       );
     });
 

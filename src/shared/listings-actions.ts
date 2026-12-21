@@ -24,7 +24,10 @@ import {
   type ListingCheck,
   refusalWhileRows,
 } from "#db/listings/delete-check.ts";
-import { getListingWithCount, isSlugTaken } from "#db/listings/records.ts";
+import {
+  getListingWithCountPrimary,
+  isSlugTaken,
+} from "#db/listings/records.ts";
 import { isNameTakenAnywhere } from "#db/name-registry.ts";
 import { records } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
@@ -51,10 +54,10 @@ import {
   LISTING_FIELDS,
   type ListingInput,
 } from "#shared/records/listing-fields.ts";
-import { requireValue } from "#shared/required-value.ts";
 import { parseUpdateSlug } from "#shared/rest/crud-parsers.ts";
 import { optionalFieldsSchema } from "#shared/rest/field-kinds.ts";
 import { transferValues } from "#shared/rest/field-reads.ts";
+import { errorResult, type Failure } from "#shared/result.ts";
 import {
   generateUniqueSlug,
   normalizeSlug,
@@ -117,13 +120,12 @@ export type ListingValidationContext = {
   siblingsByGroup?: Map<number, ListingWithCount[]>;
 };
 
-/** An async listing check that can depend on the update target's id (undefined
- * on create), returning a user-facing error or null. */
-type ListingUpdateCheck = (
+/** An edit supplies its listing id. An import can share the group lookup. */
+type ListingUpdateCheck<Problem = string> = (
   input: ListingInput,
-  existingId: number | undefined,
-  preloaded: ListingValidationContext | undefined,
-) => Promise<string | null>;
+  existingId?: number,
+  preloaded?: ListingValidationContext,
+) => Promise<Problem | null>;
 
 /** The package-membership error for a listing joining `group`, or null when the
  * group is not a package or the listing is a valid member. A package member
@@ -267,24 +269,40 @@ const validateMinQuantity = (input: ListingInput): string | null => {
     : null;
 };
 
-/** Validate listing input (slug uniqueness on update, group, max price, listing type) */
-export const validateListingInput = async (
-  input: ListingInput,
-  existingId?: number,
-  preloaded?: ListingValidationContext,
-): Promise<string | null> => {
+/** Only a name or slug that another record holds is a conflict. */
+export const listingInputFailure: ListingUpdateCheck<
+  Failure & { status?: number }
+> = async (input, existingId, preloaded) => {
   const nameError = await listingNameError(input.name, existingId);
-  if (nameError) return nameError;
+  if (nameError) return { ...errorResult(nameError), status: 409 };
   // The booking form parses this string into contact-field names and drops
   // the ones it does not know. An unknown token collects nothing, without a
   // word to the operator. Reject it instead, on the web form and the admin
   // JSON API alike.
   if (!v.is(optionalFieldsSchema, input.fields)) {
-    return t("error.listing_fields_unknown");
+    return errorResult(t("error.listing_fields_unknown"));
   }
   if (existingId !== undefined && (await isSlugTaken(input.slug, existingId))) {
-    return t("error.slug_in_use");
+    return { ...errorResult(t("error.slug_in_use")), status: 409 };
   }
+  const error = await listingFieldsError(input, existingId, preloaded);
+  return error === null ? null : errorResult(error);
+};
+
+export const validateListingInput: ListingUpdateCheck = async (
+  input,
+  existingId,
+  preloaded,
+) => {
+  const failure = await listingInputFailure(input, existingId, preloaded);
+  return failure?.error ?? null;
+};
+
+const listingFieldsError: ListingUpdateCheck = async (
+  input,
+  existingId,
+  preloaded,
+) => {
   const minError = validateMinQuantity(input);
   if (minError) return minError;
   if (input.canPayMore) {
@@ -295,7 +313,7 @@ export const validateListingInput = async (
   if (customisableError) return customisableError;
   const groupError = await validateListingGroup(input, existingId, preloaded);
   if (groupError) return groupError;
-  const edgeError = await validateListingEdges(input, existingId, undefined);
+  const edgeError = await validateListingEdges(input, existingId);
   if (edgeError) return edgeError;
 
   return (
@@ -393,6 +411,7 @@ export const buildDuplicateListingInput = (
 
 export type ToggleActiveResult =
   | { updated: ListingWithCount }
+  | { missing: true }
   | { noChange: true }
   | { error: string };
 
@@ -426,11 +445,8 @@ export const toggleListingActive = async (
       const [row] = resultRows(
         await tx.execute(records.listings.byId(listingId).pick("active")),
       );
-      // The listing vanished under a concurrent delete. There is nothing to
-      // toggle.
-      if (row === undefined || listingAlreadyInState(row.active, active)) {
-        return { noChange: true };
-      }
+      if (row === undefined) return { missing: true };
+      if (listingAlreadyInState(row.active, active)) return { noChange: true };
       if (!active) {
         const refusal = await deactivationOrphanedAddOnError(
           new Set([listingId]),
@@ -455,12 +471,8 @@ export const toggleListingActive = async (
     },
   );
   if (outcome !== null) return outcome;
-  return {
-    updated: requireValue(
-      await getListingWithCount(listingId),
-      `Updated listing ${listingId} not found`,
-    ),
-  };
+  const updated = await getListingWithCountPrimary(listingId);
+  return updated === null ? { missing: true } : { updated };
 };
 
 /** The listing save's in-transaction guard. It runs the add-on reachability

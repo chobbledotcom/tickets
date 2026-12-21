@@ -46,14 +46,14 @@ const connect = async (owner: App, provider: string): Promise<void> => {
       },
       "/admin/settings/email",
     ),
-  ).toMatchObject({ status: 302 });
+  ).toMatchObject({ status: 303 });
   expect(
     await owner.submit(
       SETTINGS,
       { businessEmail: BUSINESS_EMAIL },
       "/admin/settings/business-email",
     ),
-  ).toMatchObject({ status: 302 });
+  ).toMatchObject({ status: 303 });
 };
 
 const choosePromotion = async (
@@ -62,7 +62,7 @@ const choosePromotion = async (
   site = false,
 ): Promise<void> => {
   const fields = chobbleCreditFields({ emails, site });
-  expect((await send(owner, CHOBBLE_CREDIT_FORM, fields)).status).toBe(302);
+  expect((await send(owner, CHOBBLE_CREDIT_FORM, fields)).status).toBe(303);
 };
 
 type Capture = ReturnType<typeof useFetchStub>;
@@ -182,7 +182,7 @@ const addBuyer = async (owner: App) => {
 
 const sendTestMail = async (owner: App): Promise<void> => {
   expect(await owner.submit(SETTINGS, {}, TEST_SEND)).toMatchObject({
-    status: 302,
+    status: 303,
   });
 };
 
@@ -195,7 +195,7 @@ describeWithEnv("Chobble Tickets in outbound email", { db: true }, () => {
       await connect(owner, provider);
       const site = "/admin/features/site";
       expect(await owner.submit(site, { enabled: null })).toMatchObject({
-        status: 302,
+        status: 303,
       });
       const { html } = await owner.get(site);
       expect(boxTicked(html, "enabled")).toBe(false);
@@ -234,6 +234,7 @@ describeWithEnv("Chobble Tickets in outbound email", { db: true }, () => {
         },
         BULK_PREVIEW,
       );
+      expect(draft.status).toBe(303);
       expect(draft.location).toContain(BULK_PREVIEW);
       const before = await owner.get(BULK_PREVIEW);
       const mailto = before.html.match(/href="mailto:[^"]*"/)?.[0];
@@ -245,7 +246,7 @@ describeWithEnv("Chobble Tickets in outbound email", { db: true }, () => {
       expect(preview.html).toContain(mailto);
 
       expect(await owner.submit(BULK_PREVIEW, {}, BULK_SEND)).toMatchObject({
-        status: 302,
+        status: 303,
       });
       expect(fetch.callCount()).toBe(1);
       const sent = readMail(fetch, 0, true);
@@ -293,7 +294,7 @@ describeWithEnv("Chobble Tickets in outbound email", { db: true }, () => {
       await connect(owner, "resend");
       expect(
         await owner.submit("/admin/features/site", { enabled: "true" }),
-      ).toMatchObject({ status: 302 });
+      ).toMatchObject({ status: 303 });
       await choosePromotion(owner, true, true);
       const settings = await owner.get(PROMOTION);
       expect(settings.html).toContain("Promote Chobble Tickets");
@@ -322,13 +323,13 @@ describeWithEnv("Chobble Tickets in outbound email", { db: true }, () => {
         },
         "/admin/settings/email-templates/confirmation",
       ),
-    ).toMatchObject({ status: 302 });
+    ).toMatchObject({ status: 303 });
     await choosePromotion(owner, true);
 
     const resend = `/admin/attendees/${id}/resend-notification`;
     expect(
       await owner.submit(resend, { confirmIdentifier: "Buyer" }),
-    ).toMatchObject({ status: 302 });
+    ).toMatchObject({ status: 303 });
 
     expect(fetch.allRecipients().flat().toSorted()).toEqual([
       BUYER_EMAIL,

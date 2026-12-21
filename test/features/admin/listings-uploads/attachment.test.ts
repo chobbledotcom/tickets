@@ -3,16 +3,17 @@
  * record an upload writes, the file it clears away, and how a rejection reads.
  */
 
-import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
+import { assert, assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { requireOne } from "#db/client.ts";
 import { updateListing } from "#db/listings/records.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { processUploadsAndRedirect } from "#routes/admin/listings-uploads.ts";
-import { MAX_ATTACHMENT_SIZE } from "#shared/limits.ts";
-import { ATTACHMENT_ERROR_MESSAGES } from "#shared/storage.ts";
+import {
+  processUploadsAndRedirect,
+  readListingAttachment,
+} from "#routes/admin/listings-uploads.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -24,6 +25,7 @@ import {
 } from "#test-utils/debug-log.ts";
 import {
   withBunnyDeleteCapture,
+  withBunnyStorageStub,
   withCdnRejecting,
   withStorageMock,
 } from "#test-utils/mocks.ts";
@@ -32,10 +34,12 @@ import { adminFormPost } from "#test-utils/session.ts";
 const RETURN_PATH = "/admin/listing/1";
 
 /** A form carrying one attachment field, whatever the caller wants in it. */
-const attachmentForm = (entry: FormDataEntryValue): FormData => {
+const attachmentFrom = (entry: FormDataEntryValue): File | null => {
   const form = new FormData();
   form.set("attachment", entry);
-  return form;
+  const result = readListingAttachment(form);
+  assert(result.ok);
+  return result.value;
 };
 
 const leaflet = (bytes = 3): File =>
@@ -63,8 +67,14 @@ const upload = async (
   id: number;
 }> => {
   const listing = await createTestListing({ name: "Takes A Leaflet" });
+  if (existingUrl) {
+    await updateListing(listing.id, {
+      attachmentName: "old.pdf",
+      attachmentUrl: existingUrl,
+    });
+  }
   const response = await processUploadsAndRedirect(
-    attachmentForm(entry),
+    attachmentFrom(entry),
     listing.id,
     RETURN_PATH,
     "Listing updated",
@@ -139,21 +149,6 @@ describeWithEnv("uploading a listing's attachment", { db: true }, () => {
     });
   });
 
-  it("refuses a file over the size limit and says so", async () => {
-    await withStorageMock(async () => {
-      const { response, stored } = await upload(
-        leaflet(MAX_ATTACHMENT_SIZE + 1),
-      );
-
-      expectRedirectWithFlash(
-        RETURN_PATH,
-        `Listing updated but: ${ATTACHMENT_ERROR_MESSAGES.too_large}`,
-        false,
-      )(response);
-      expect(stored.url).toBe("");
-    });
-  });
-
   describe("with the error log captured", () => {
     const errorSpy = useErrorLogSpy();
 
@@ -165,28 +160,33 @@ describeWithEnv("uploading a listing's attachment", { db: true }, () => {
       });
     });
 
-    it("writes a failed old-attachment cleanup to the error log", async () => {
-      await withCdnRejecting(new Error("storage is down"), async () => {
-        await upload(leaflet(), "old-leaflet.pdf");
+    it("logs a failed cleanup and keeps the new attachment", async () => {
+      await withBunnyStorageStub(
+        (_url, init) =>
+          new Response(null, { status: init?.method === "DELETE" ? 503 : 201 }),
+        async () => {
+          const { stored, response } = await upload(
+            leaflet(),
+            "old-leaflet.pdf",
+          );
 
-        expect(logLogged(errorSpy, "old Attachment cleanup")).toBe(true);
-      });
+          expectRedirectWithFlash(RETURN_PATH, "Listing updated")(response);
+          expect(stored.url).toMatch(/^[0-9a-f-]{36}-leaflet\.pdf$/);
+          expect(logLogged(errorSpy, "old Attachment cleanup")).toBe(true);
+        },
+      );
     });
   });
 
   it("says the upload failed rather than claiming a plain success", async () => {
     await withCdnRejecting(new Error("storage is down"), async () => {
-      const { response, stored } = await upload(leaflet());
+      const { id, response, stored } = await upload(leaflet());
 
-      const flash = expectRedirectWithFlash(
-        RETURN_PATH,
-        undefined,
+      expectRedirectWithFlash(
+        `/admin/listing/${id}`,
+        "Listing updated. Attachment upload failed. Upload the file from this listing.",
         false,
       )(response);
-      assertStringIncludes(
-        flash.headers.get("set-cookie") ?? "",
-        "Attachment%20upload%20failed",
-      );
       expect(stored.url).toBe("");
     });
   });
@@ -195,23 +195,19 @@ describeWithEnv("uploading a listing's attachment", { db: true }, () => {
     await withCdnRejecting(new Error("storage is down"), async () => {
       const listing = await createTestListing({ name: "Two Caveats" });
       const response = await processUploadsAndRedirect(
-        attachmentForm(leaflet()),
+        leaflet(),
         listing.id,
         RETURN_PATH,
         "Listing duplicated",
         undefined,
-        "its required child was left off",
+        "Required child not copied.",
       );
 
-      const flash = expectRedirectWithFlash(
-        RETURN_PATH,
-        undefined,
+      expectRedirectWithFlash(
+        `/admin/listing/${listing.id}`,
+        "Listing duplicated. Required child not copied. Attachment upload failed. Upload the file from this listing.",
         false,
       )(response);
-      assertStringIncludes(
-        decodeURIComponent(flash.headers.get("set-cookie")!),
-        "its required child was left off; Attachment upload failed",
-      );
     });
   });
 });

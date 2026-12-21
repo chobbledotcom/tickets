@@ -19,6 +19,7 @@
   "images.empty": "No images yet.",
   "images.error.file_required": "Choose an image file to upload",
   "images.error.name_required": "Image name is required",
+  "images.error.upload_failed": "Image upload failed",
   "images.field.alt_text": "Alt text",
   "images.field.file": "Image file",
   "images.field.name": "Image name",

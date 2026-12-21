@@ -62,7 +62,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
             max_attendees: 50,
             name,
           }),
-          400,
+          422,
           `duration_days must be a whole number from 1 to ${MAX_DURATION_DAYS}`,
         );
       }
@@ -131,7 +131,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
           name: "SSRF Attempt",
           webhook_url: "http://169.254.169.254/latest/meta-data",
         }),
-        400,
+        422,
         (body) => {
           assertStringIncludes(body.error, "Webhook URL");
         },
@@ -145,7 +145,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
           max_attendees: 10,
           name: "Unknown Field",
         }),
-        400,
+        422,
         "fields has an invalid value",
       );
       expect(
@@ -205,7 +205,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
             max_attendees: 20,
             name: "Bad Prices",
           }),
-          400,
+          422,
           "day_prices has an invalid value",
         );
       }
@@ -240,12 +240,12 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
 
     const refusedCreates: [string, Record<string, unknown>, string][] = [
       [
-        "returns 400 when name is missing",
+        "returns 422 when name is missing",
         { max_attendees: 50 },
         "name is required",
       ],
       [
-        "returns 400 when max_attendees is missing",
+        "returns 422 when max_attendees is missing",
         { name: "No Max" },
         "max_attendees is required",
       ],
@@ -257,29 +257,29 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
     ];
     for (const [title, body, message] of refusedCreates) {
       it(title, async () => {
-        await expectApiError(postListing(body), 400, message);
+        await expectApiError(postListing(body), 422, message);
       });
     }
 
-    it("returns 400 when name is longer than 250 characters", async () => {
+    it("returns 422 when name is longer than 250 characters", async () => {
       // The name travels to payment providers on the order ("Ticket: <name>"
       // at Square caps at 512), so a name beyond 250 must be refused rather
       // than stored and later fatal at checkout.
       await expectApiError(
         postListing({ max_attendees: 50, name: "N".repeat(251) }),
-        400,
+        422,
         "Name must be 250 characters or fewer",
       );
       await expectListingCreated({ max_attendees: 50, name: "N".repeat(250) });
     });
 
-    it("returns 400 when max_attendees is zero", async () => {
+    it("returns 422 when max_attendees is zero", async () => {
       const response = await postListing({
         max_attendees: 0,
         name: "Zero Max",
       });
 
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
     });
 
     it("validates can_pay_more requires sufficient max_price", async () => {
@@ -291,7 +291,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
           name: "Pay More Listing",
           unit_price: 500,
         }),
-        400,
+        422,
         (body) => {
           assertStringIncludes(body.error, "Maximum price");
         },
@@ -326,7 +326,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
     it("creates listing with empty name string returns error", async () => {
       await expectApiError(
         postListing({ max_attendees: 10, name: "   " }),
-        400,
+        422,
         "name cannot be empty",
       );
     });
@@ -340,7 +340,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       });
       await expectApiError(
         putListing(created.listing.id, { fields: "emailx" }),
-        400,
+        422,
         "fields has an invalid value",
       );
     });

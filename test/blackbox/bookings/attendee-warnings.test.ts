@@ -33,6 +33,7 @@ import {
   createTestAgentSession,
   createTestEditorSession,
   createTestManagerSession,
+  testCsrfToken,
 } from "#test-utils/session.ts";
 
 const QUESTION_BOOKINGS = v.object({
@@ -60,21 +61,14 @@ const flashesOf = (html: string): [string, string][] =>
     ),
   ].map(([, style = "", text = ""]) => [style, text.trim()]);
 
-/** The value of one hidden field of the owner's delete page. */
-const ownerFormValue = async (
-  shop: Shop & { id: number },
-  name: string,
-): Promise<string> => {
+/** The answers that the delete page offers to delete. */
+const offeredIds = async (shop: Shop & { id: number }): Promise<string> => {
   const page = await shop.owner.get(deletePath(shop.id));
   return requireValue(
-    page.html.match(new RegExp(`name="${name}"[^>]*value="([^"]*)"`))?.[1],
-    `The delete page has no ${name} field`,
+    page.html.match(/name="answer_ids"[^>]*value="([^"]*)"/)?.[1],
+    "The delete page has no answer_ids field",
   );
 };
-
-/** The answers that the delete page offers to delete. */
-const offeredIds = (shop: Shop & { id: number }): Promise<string> =>
-  ownerFormValue(shop, "answer_ids");
 
 /** Each role below staff, as a visitor with its session. */
 const rolesBelowStaff = async (): Promise<[string, App][]> => [
@@ -83,27 +77,16 @@ const rolesBelowStaff = async (): Promise<[string, App][]> => [
   ["scanner", createApp(inProcess, (await createTestScannerSession()).cookie)],
 ];
 
-/** The visitor posts the fields of a valid confirmation, as the form sends
- * them. The visitor cannot open the page, so the fields come from the
- * owner's copy of it. */
+/** Use the owner's answer IDs but each visitor's own session proof. */
 const postConfirmation = async (
   visitor: App,
   path: string,
   fields: Record<string, string>,
-): Promise<{ body: string; status: number }> => {
-  const response = await visitor.target(
-    new Request(`http://localhost${path}`, {
-      body: new URLSearchParams(fields).toString(),
-      headers: {
-        "content-type": "application/x-www-form-urlencoded",
-        cookie: visitor.cookieHeader(),
-        host: "localhost",
-      },
-      method: "POST",
-    }),
-  );
-  return { body: await response.text(), status: response.status };
-};
+) =>
+  visitor.postRaw(path, {
+    ...fields,
+    csrfToken: await testCsrfToken(visitor.cookieHeader()),
+  });
 
 /** A delete page opened at one quantity, and sent after the owner sets
  * another: what the attendee page still shows, and what is gone. */
@@ -188,7 +171,7 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     await setQuantity(shop, 3);
 
     expect([sent.status, sent.location?.split("?")[0]]).toEqual([
-      302,
+      303,
       `/admin/attendees/${shop.id}`,
     ]);
     const page = await tabText(shop);
@@ -204,7 +187,6 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     const confirmation = {
       answer_ids: await offeredIds(shop),
       confirmIdentifier: "PTA Parent",
-      csrfToken: await ownerFormValue(shop, "csrfToken"),
     };
     const refused = "Ask the site owner for help.";
 
@@ -221,7 +203,7 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
             opened.status,
             opened.html.includes(refused),
             sent.status,
-            sent.body.includes(refused),
+            sent.html.includes(refused),
           ],
         ];
       },
@@ -238,7 +220,7 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     );
     const manager = createApp(inProcess, await createTestManagerSession());
     const control = await postConfirmation(manager, path, confirmation);
-    expect(control.status).toBe(302);
+    expect(control.status).toBe(303);
     expect(await tabText(shop)).not.toContain(HIDDEN);
   });
 
@@ -262,7 +244,7 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     expect(link).toBe(
       `${deletePath(shop.id)}?return_url=${encodeURIComponent(editTab)}`,
     );
-    expect([sent.status, sent.location?.split("?")[0]]).toEqual([302, editTab]);
+    expect([sent.status, sent.location?.split("?")[0]]).toEqual([303, editTab]);
     expect(await tabText(shop)).not.toContain(HIDDEN);
   });
 
@@ -297,7 +279,7 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
       { [field]: "Bea" },
       attendeePath,
     );
-    expect(saved.status).toBe(302);
+    expect(saved.status).toBe(303);
     await setQuantity(otherShop, 1);
 
     await confirmDelete(shop, answerIds);
@@ -317,12 +299,11 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     await setQuantity(shop, 2);
 
     const sent = await confirmDelete(shop, bookedAgain);
-    const page = await shop.owner.get(
-      requireValue(sent.location, "The delete sent the owner nowhere"),
-    );
+    expect(sent.status).toBe(409);
+    expect(sent.location).toBeNull();
     const log = await shop.owner.get("/admin/log");
 
-    expect(flashesOf(page.html)).toEqual([
+    expect(flashesOf(sent.html)).toEqual([
       [
         "error",
         "Nothing was deleted. Open the page again to check the answers.",
@@ -338,7 +319,7 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
 
     const page = await shop.owner.get(deletePath(shop.id));
 
-    expect(page.status).toBe(400);
+    expect(page.status).toBe(409);
     expect(textOf(page.html)).toContain(
       "This order has no answers for items that are no longer in the order.",
     );
@@ -363,11 +344,9 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     await setQuantity(shop, 1);
 
     const sent = await confirmDelete(shop, "2:x");
-    const page = await shop.owner.get(
-      requireValue(sent.location, "The delete sent the owner nowhere"),
-    );
-
-    expect(textOf(page.html)).toContain(
+    expect(sent.status).toBe(422);
+    expect(sent.location).toBeNull();
+    expect(textOf(sent.html)).toContain(
       "The answers to delete are not valid. Open the page again.",
     );
     expect(await tabText(shop)).toContain(hidden(2));

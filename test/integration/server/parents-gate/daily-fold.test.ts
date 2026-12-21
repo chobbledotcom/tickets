@@ -1,6 +1,5 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import {
@@ -21,6 +20,25 @@ import {
   makeDailyChildFilledOnDayA,
   makeDailyGroupWithFiller,
 } from "#test-utils/parents-gate/helpers.ts";
+import type { Listing } from "#types";
+
+const expectFullDateRejection = async (
+  parent: Pick<Listing, "id" | "slug">,
+  date: string,
+): Promise<void> => {
+  const response = await bookParent(parent.slug, {
+    date,
+    email: "b@c.com",
+    name: "Bea",
+    ...parentField(parent, "1"),
+  });
+  await expectRejectedBooking(
+    response,
+    parent.id,
+    "no longer has enough spots",
+    409,
+  );
+};
 
 describeWithEnv(
   "server > parents gate > daily child fold",
@@ -55,6 +73,7 @@ describeWithEnv(
         res,
         parent.id,
         "Daily base has no available options right now.",
+        409,
       );
     });
 
@@ -106,16 +125,7 @@ describeWithEnv(
       // genuinely full day A.
       const { parent, dayA } = await makeDailyChildFilledOnDayA();
 
-      const fullRes = await bookParent(parent.slug, {
-        date: dayA,
-        email: "b@c.com",
-        name: "Bea",
-        ...parentField(parent, "1"),
-      });
-      expect(fullRes.status).toBe(302);
-      expectFlash(fullRes, undefined, false);
-      // The rejected day-A attempt created no parent booking.
-      expect((await getAttendeesRaw(parent.id)).length).toBe(0);
+      await expectFullDateRejection(parent, dayA);
     });
 
     // Don't apply the date-less GROUP cap to a daily parent's children. A
@@ -173,13 +183,7 @@ describeWithEnv(
       // on a date whose shared group is full, so deferring does not oversell.
       const { parent, child, dayA } = await makeDailyGroupWithFiller();
 
-      const fullRes = await bookParent(parent.slug, {
-        date: dayA,
-        email: "b@c.com",
-        name: "Bea",
-        ...parentField(parent, "1"),
-      });
-      await expectRejectedBooking(fullRes, parent.id);
+      await expectFullDateRejection(parent, dayA);
       await expectNoBooking(child);
     });
 
@@ -197,6 +201,7 @@ describeWithEnv(
         res,
         parent.id,
         "Standard base has no available options right now.",
+        409,
       );
     });
   },

@@ -102,7 +102,7 @@ describeWithEnv("blackbox > holidays", { db: true }, () => {
       listed.html.indexOf(`href="/admin/holidays/${id}"`),
     );
 
-    // Create validation refusals return 400, keep existing rows and typed values, and write nothing.
+    // Validation errors keep existing rows and typed values.
     const createErrors = [
       [
         { endDate: "2027-01-02", name: "", startDate: "2027-01-01" },

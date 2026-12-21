@@ -9,7 +9,7 @@ import {
   type ErrorPageFn,
 } from "#routes/admin/settings/helpers.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
-import { expectRedirect } from "#test-utils/assertions.ts";
+import { expectSeeOther } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   lastLogMessage,
@@ -43,7 +43,7 @@ describeWithEnv("createSettingsHandler", { db: true }, () => {
     const { handler, saveFn } = makeCreate({ label: "Test setting" });
     const res = await runHandler(handler, { value: "hello" }, mockErrorPage);
 
-    expectRedirect(res, "/admin/settings", "form=settings-superuser");
+    expectSeeOther(res, "/admin/settings", "form=settings-superuser");
     expectFlash(res, "Test setting updated");
     expect(saveFn).toHaveBeenCalledWith("hello");
     expect(await lastLogMessage()).toBe("Test setting updated");
@@ -79,7 +79,7 @@ describeWithEnv("createSettingsHandler", { db: true }, () => {
       const { handler, saveFn } = makeCreate({ validate });
       const res = await runHandler(handler, { value: "" }, mockErrorPage);
 
-      expect(res.status).toBe(400);
+      expect(res.status).toBe(422);
       expect(saveFn).not.toHaveBeenCalled();
       expect(mockErrorPage).toHaveBeenCalledWith(message, "settings-superuser");
     });
@@ -95,7 +95,7 @@ describeWithEnv("createSettingsHandler", { db: true }, () => {
         mockErrorPage,
       );
 
-      expect(res.status).toBe(302);
+      expect(res.status).toBe(303);
       expect(saveFn).toHaveBeenCalledWith("hello");
       expect(mockErrorPage).not.toHaveBeenCalled();
     });
@@ -113,6 +113,7 @@ describeWithEnv("createSettingsHandler", { db: true }, () => {
       expect(mockErrorPage).toHaveBeenCalledWith(
         t("error.settings_changed"),
         "settings-superuser",
+        409,
       );
     });
   });
@@ -121,7 +122,7 @@ describeWithEnv("createSettingsHandler", { db: true }, () => {
     const { handler, saveFn } = makeCreate();
     const res = await runHandler(handler, { value: "" }, mockErrorPage);
 
-    expect(res.status).toBe(302);
+    expect(res.status).toBe(303);
     expect(saveFn).toHaveBeenCalledWith("");
     expect(mockErrorPage).not.toHaveBeenCalled();
   });
@@ -130,13 +131,13 @@ describeWithEnv("createSettingsHandler", { db: true }, () => {
     it("redirects to the advanced page for an advanced endpoint", async () => {
       const { handler } = makeCreate({ endpoint: "resetDatabase" });
       const res = await runHandler(handler, { value: "x" }, mockErrorPage);
-      expectRedirect(res, "/admin/settings/advanced");
+      expectSeeOther(res, "/admin/settings/advanced");
     });
 
     it("redirects to the main settings page without an endpoint or a path", async () => {
       const { handler } = makeCreate({ endpoint: undefined });
       const res = await runHandler(handler, { value: "x" }, mockErrorPage);
-      expectRedirect(res, /^\/admin\/settings\?/);
+      expectSeeOther(res, /^\/admin\/settings\?/);
     });
 
     it("redirects to custom path when redirectTo is set", async () => {
@@ -144,7 +145,7 @@ describeWithEnv("createSettingsHandler", { db: true }, () => {
         redirectTo: "/admin/site",
       });
       const res = await runHandler(handler, { value: "x" }, mockErrorPage);
-      expectRedirect(res, "/admin/site");
+      expectSeeOther(res, "/admin/site");
     });
 
     it("omits form= param from redirect when no endpoint is given", async () => {

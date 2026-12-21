@@ -1,3 +1,4 @@
+import { expect } from "@std/expect";
 import { afterEach, beforeEach, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { setAdminFeatureEnabled } from "#db/admin-features.ts";
@@ -5,6 +6,7 @@ import { execute, executeBatch, queryOne } from "#db/client.ts";
 import {
   ALL_SETTINGS_KEYS,
   CONFIG_KEYS,
+  getCurrentSettingsVersion,
   type SettingsData,
   settings,
 } from "#db/settings.ts";
@@ -17,9 +19,32 @@ import {
   setFeatureEnabled,
 } from "#shared/admin-features.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
+import { extractFormEntries } from "#test-utils/test-browser/forms.ts";
+import { pageRoot } from "#test-utils/test-browser/page.ts";
+import { theWayToPost } from "#test-utils/test-browser/pressing.ts";
 import { describeWithEnv } from "./db.ts";
 import { withMocks } from "./mocks.ts";
 import { insertModifier } from "./modifiers.ts";
+
+/** Read the controls of one form, not the first revision on a shared page. */
+export const settingsFormDraft = (
+  html: string,
+  action: string,
+  latestPage?: string,
+) => {
+  const page = pageRoot(html);
+  const { form } = theWayToPost(page, action);
+  if (latestPage) {
+    const link = page.querySelector("div.error a");
+    expect(link?.getAttribute("href")).toBe(
+      `${latestPage}?form=${form.id}#${form.id}`,
+    );
+  }
+  const { csrfToken: _, ...draft } = Object.fromEntries(
+    extractFormEntries(form),
+  );
+  return draft;
+};
 
 /** Read every setting back off disk, throwing away what this process last
  * cached. A test that saved through a route and then asks what the site holds
@@ -277,9 +302,25 @@ export const CONTACT_OWNER_EMAIL = "owner@example.com";
 /** Point the site's email at the stand-in provider, so every kind of message
  * the site sends — contact, support, bulk — shares one set-up. The key is
  * never checked; only that a provider is configured. */
-export const connectResendProvider = async (): Promise<void> => {
-  await settings.update.email.provider("resend");
-  await settings.update.email.apiKey("re_test_key");
+export const connectEmailProvider = async (
+  provider: string,
+  apiKey: string,
+  fromAddress?: string,
+): Promise<void> => {
+  const saved = await settings.update.email.connection(
+    { original: null, version: await getCurrentSettingsVersion() },
+    { apiKey, fromAddress, provider },
+  );
+  expect(saved).toBe("saved");
+};
+
+export const connectResendProvider = (): Promise<void> =>
+  connectEmailProvider("resend", "re_test_key");
+
+/** Exercise legacy provider values without the form's choice check. */
+export const setStoredProvider = async (provider: string): Promise<void> => {
+  await settings.setRaw(CONFIG_KEYS.EMAIL_PROVIDER, provider);
+  await settingsAsStored();
 };
 
 /** Everything the public contact form needs before anybody can use it. Shared

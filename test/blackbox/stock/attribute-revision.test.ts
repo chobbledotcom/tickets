@@ -1,7 +1,7 @@
-import { assertExists } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { addAttribute } from "#test/blackbox/attributes/support.ts";
+import { refusedPage } from "#test/blackbox/settings.ts";
 import {
   addItem,
   itemBody,
@@ -26,7 +26,7 @@ describeWithEnv("stock attribute revisions", { db: true }, () => {
       optionIds: [String(battery.optionId)],
       revision: String(item.revision),
     });
-    expect(saved.status).toBe(302);
+    expect(saved.status).toBe(303);
     const stale = await api.put(path, {
       attribute_option_ids: [mains.optionId],
       revision: item.revision,
@@ -53,23 +53,19 @@ describeWithEnv("stock attribute revisions", { db: true }, () => {
     });
     expect(change.status).toBe(200);
     const stale = await app.submitPage(old, tab, { optionIds: null });
-    assertExists(stale.location);
-    expect((await app.get(stale.location)).html).toContain(
+    expect(refusedPage(stale, 409).html).toContain(
       "This location changed after you opened it.",
     );
     const invalid = await app.submit(tab, {
       optionIds: [String(wrong.optionId)],
     });
-    assertExists(invalid.location);
-    expect((await app.get(invalid.location)).html).toContain(
-      "A choice is not available.",
-    );
+    expect(refusedPage(invalid).html).toContain("A choice is not available.");
     expect(
       await api.statusOf("PUT", apiPath, {
         attribute_option_ids: [wrong.optionId],
         revision: bin.revision + 1,
       }),
-    ).toBe(400);
+    ).toBe(422);
     expect(
       await api.statusOf("PUT", apiPath, {
         name: "Renamed",

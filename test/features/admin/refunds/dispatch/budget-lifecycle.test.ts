@@ -67,6 +67,7 @@ it("an over-budget batch makes zero durable authority or provider calls", async 
     kind: "not_ready",
     message:
       "This run has too many payments to refund at once. Refund fewer customers at a time.",
+    status: 503,
   });
   expect(authorityCalled).toBe(false);
   expect(source.refunds).toEqual([]);

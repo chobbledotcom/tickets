@@ -5,22 +5,20 @@
 import { logActivity } from "#db/activity-log.ts";
 import { SetupAlreadyCompleteError, settings } from "#db/settings.ts";
 import { t } from "#i18n";
-import { applyFlash, parseFormWithCsrf } from "#routes/csrf.ts";
-import {
-  errorRedirect,
-  htmlResponse,
-  redirectResponse,
-} from "#routes/response.ts";
+import { applyFlash, requireCsrfForm } from "#routes/csrf.ts";
+import { htmlResponse, redirectResponse } from "#routes/response.ts";
 import { createRouter, defineRoutes } from "#routes/router.ts";
-import { isValidCountry } from "#shared/countries.ts";
-import { signCsrfToken, verifySignedCsrfToken } from "#shared/csrf.ts";
+import { DEFAULT_COUNTRY, isValidCountry } from "#shared/countries.ts";
+import { csrfInvalidFormMessage, signCsrfToken } from "#shared/csrf.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import { clearSavedFormData } from "#shared/forms/saved-data.ts";
 import { ErrorCode, logDbError, logDebug, logError } from "#shared/logger.ts";
 import { getSetupForm } from "#templates/fields/admin.ts";
-import { setupCompletePage, setupPage } from "#templates/setup.tsx";
-
-/** Response helper - renders setup page with current stored CSRF token */
-const setupResponse = (error?: string) => htmlResponse(setupPage(error));
+import {
+  setupCompletePage,
+  setupConflictPage,
+  setupPage,
+} from "#templates/setup.tsx";
 
 /**
  * Validate setup form data (uses form framework + custom validation)
@@ -34,7 +32,10 @@ type SetupValidation =
     }
   | { valid: false; error: string };
 
-const validateSetupForm = (form: FormParams): SetupValidation => {
+const validateSetupForm = (
+  form: FormParams,
+  country: string,
+): SetupValidation => {
   logDebug("Setup", "Validating form data...");
   logDebug("Setup", `Form keys: ${Array.from(form.keys()).join(", ")}`);
 
@@ -46,7 +47,6 @@ const validateSetupForm = (form: FormParams): SetupValidation => {
 
   const { adminUsername: username, adminPassword: password } =
     validation.values;
-  const country = (form.get("country") || "GB").trim().toUpperCase();
 
   // Check Data Controller Agreement acceptance
   const acceptAgreement = form.get("acceptAgreement");
@@ -88,7 +88,7 @@ const handleSetupGet: SetupHandler = async (request, isSetupComplete) => {
   if (await isSetupComplete()) return redirectResponse("/");
   await signCsrfToken();
   const flash = applyFlash(request);
-  return setupResponse(flash.error);
+  return htmlResponse(setupPage(flash.error));
 };
 
 /**
@@ -98,30 +98,26 @@ const handleSetupGet: SetupHandler = async (request, isSetupComplete) => {
 const handleSetupPost: SetupHandler = async (request, isSetupComplete) => {
   logDebug("Setup", "POST request received");
 
-  if (await isSetupComplete()) {
-    logDebug("Setup", "Setup already complete, redirecting");
-    return redirectResponse("/");
-  }
-
-  // Validate signed CSRF token
-  const { form, formCsrf } = await parseFormWithCsrf(request);
-  logDebug(
-    "Setup",
-    `CSRF form present: ${!!formCsrf} length: ${formCsrf.length}`,
-  );
-
-  if (!formCsrf || !(await verifySignedCsrfToken(formCsrf))) {
+  const csrf = await requireCsrfForm(request, () => {
     logError({ code: ErrorCode.AUTH_CSRF_MISMATCH, detail: "setup form" });
-    return errorRedirect("/setup/", t("error.csrf_invalid"));
-  }
+    return htmlResponse(setupPage(csrfInvalidFormMessage()), 403);
+  });
+  if (!csrf.ok) return csrf.response;
+  clearSavedFormData();
+  if (await isSetupComplete()) return htmlResponse(setupConflictPage(), 409);
 
-  logDebug("Setup", "CSRF validation passed, validating form...");
-
-  const validation = validateSetupForm(form);
-
+  const { form } = csrf;
+  const country = (form.get("country") || DEFAULT_COUNTRY).trim().toUpperCase();
+  const validation = validateSetupForm(form, country);
   if (!validation.valid) {
     logError({ code: ErrorCode.VALIDATION_FORM, detail: "setup" });
-    return errorRedirect("/setup/", validation.error);
+    await signCsrfToken();
+    const page = setupPage(
+      validation.error,
+      form.get("adminUsername"),
+      isValidCountry(country) ? country : DEFAULT_COUNTRY,
+    );
+    return htmlResponse(page, 422);
   }
 
   logDebug("Setup", "Form validation passed, completing setup...");
@@ -137,8 +133,7 @@ const handleSetupPost: SetupHandler = async (request, isSetupComplete) => {
     return redirectResponse("/setup/complete");
   } catch (error) {
     if (error instanceof SetupAlreadyCompleteError) {
-      logDebug("Setup", "Setup already completed by another request");
-      return redirectResponse("/");
+      return htmlResponse(setupConflictPage(), 409);
     }
     logDbError("setup completion", error);
     throw error;

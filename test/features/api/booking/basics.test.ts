@@ -57,8 +57,9 @@ describePublicApi(() => {
       });
       // A quantity-0 line is admin-only — the public API must never coerce 0 to a
       // one-ticket booking.
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
       expect(body.error).toMatch(/quantity/i);
+      expectCorsHeaders(response);
       const { getAttendeesRaw } = await import(
         "#test-utils/db-helpers/attendees.ts"
       );
@@ -76,21 +77,21 @@ describePublicApi(() => {
         email: "alice@test.com",
         name: "Alice",
       });
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
       assertStringIncludes(body.error ?? "", "website");
     });
 
-    it("returns 400 when required name is missing", async () => {
+    it("returns 422 when required name is missing", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       const { response, body } = await bookListing(listing.slug, {
         email: "alice@test.com",
         name: undefined,
       });
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
       expect(body.error).toBe("Your Name is required");
     });
 
-    it("returns 400 when required email is missing", async () => {
+    it("returns 422 when required email is missing", async () => {
       const listing = await createTestListing({
         fields: "email",
         maxAttendees: 10,
@@ -99,7 +100,7 @@ describePublicApi(() => {
         email: undefined,
         name: "Alice",
       });
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
       expect(body.error).toBe("Your Email is required");
     });
 
@@ -114,26 +115,24 @@ describePublicApi(() => {
       expect(body.error).toMatch(/not enough spots/);
     });
 
-    // `null` and an array parse as JSON but are not a record, so they are
-    // refused like broken JSON.
-    for (const [title, body] of [
-      ["malformed JSON", "not valid json{{{"],
-      ["a null body", "null"],
-      ["an array body", "[1,2,3]"],
+    for (const [title, body, status] of [
+      ["malformed JSON", "not valid json{{{", 400],
+      ["a null body", "null", 422],
+      ["an array body", "[1,2,3]", 422],
     ] as const) {
-      it(`returns 400 for ${title}`, async () => {
+      it(`returns ${status} for ${title}`, async () => {
         const listing = await createTestListing({ maxAttendees: 10 });
-        await assertJson(
-          handleRequest(rawPostRequest(listing.slug, "application/json", body)),
-          400,
-          (parsed) => {
-            expect(parsed.error).toBe("Invalid JSON body");
-          },
+        const response = await handleRequest(
+          rawPostRequest(listing.slug, "application/json", body),
         );
+        expectCorsHeaders(response);
+        await assertJson(Promise.resolve(response), status, (parsed) => {
+          expect(parsed.error).toBe("Invalid JSON body");
+        });
       });
     }
 
-    it("returns 400 for wrong content-type", async () => {
+    it("returns 415 for wrong content-type", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       const response = await handleRequest(
         rawPostRequest(
@@ -142,7 +141,8 @@ describePublicApi(() => {
           "name=Alice&email=alice@test.com",
         ),
       );
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(415);
+      expectCorsHeaders(response);
     });
 
     it("respects quantity parameter", async () => {
@@ -170,17 +170,17 @@ describePublicApi(() => {
         quantity: 99,
       });
       // Should refuse — the form's select never offers more than 2
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
     });
 
-    it("returns 400 when registration is closed", async () => {
+    it("returns 409 when registration is closed", async () => {
       const pastDate = new Date(Date.now() - 60000).toISOString().slice(0, 16);
       const listing = await createTestListing({
         closesAt: pastDate,
         maxAttendees: 10,
       });
       const { response, body } = await bookListing(listing.slug);
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(409);
       expect(body.error).toMatch(/closed/i);
     });
   });

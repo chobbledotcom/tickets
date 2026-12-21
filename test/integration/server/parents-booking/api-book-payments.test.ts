@@ -53,11 +53,11 @@ describeWithEnv(
     it("an API parent booking rejects an out-of-range parent customPrice", async () => {
       await enablePublicApi();
       // The pay-more parent's submitted price exceeds its max_price, so the
-      // parent custom-price parse fails and the booking is rejected with a 400 —
+      // parent custom-price parse fails and the booking is rejected with a 422 —
       // never silently falling back to the unit price.
       const { parent } = await makePayMoreParent();
       const res = await apiBook(parent.slug, { customPrice: "100.00" });
-      expect(res.status).toBe(400);
+      expect(res.status).toBe(422);
     });
 
     it("a paid API parent booking carries the folded dayCount for a customisable child", async () => {

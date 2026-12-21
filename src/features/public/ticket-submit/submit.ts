@@ -4,10 +4,9 @@
 import { placeOrder, withPaidBookingMetadata } from "#booking/place-order.ts";
 import { withCsrfForm } from "#routes/csrf.ts";
 import { ticketFormErrorResponse } from "#routes/public/ticket-form.ts";
-import { ticketPageUrl } from "#routes/public/ticket-page-url.ts";
 import { checkAvailability } from "#routes/public/ticket-payment.ts";
 import type { TicketCtx } from "#routes/public/types.ts";
-import { errorRedirect, htmlResponse } from "#routes/response.ts";
+import { htmlResponse } from "#routes/response.ts";
 import { isPaymentsEnabled } from "#shared/config.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import {
@@ -40,16 +39,16 @@ import {
 /** A parsed-and-priced order (the ok branch of {@link prepareOrder}). */
 type PreparedOrder = Extract<PrepareResult, { ok: true }>;
 
-/** Parse-and-price the submitted form, or map its failure message to a response
- *  via `onError` (a flash redirect for submit, an HTML fragment for the quote).
- *  Returns the priced order on success, or the already-formed error Response. */
+/** A refusal needs a full page for a booking and a fragment for a quote. */
+type RefusalResponse = (message: string, status: number) => Response;
+
 const preparedOrderOr = async (
   ctx: TicketCtx,
   form: FormParams,
-  onError: (message: string) => Response,
+  onError: RefusalResponse,
 ): Promise<PreparedOrder | Response> => {
   const prepared = await prepareOrder(ctx, form);
-  return prepared.ok ? prepared : onError(prepared.error);
+  return prepared.ok ? prepared : onError(prepared.error, prepared.status);
 };
 
 /** Validate contact fields, price with the buyer's real visit count, and
@@ -118,7 +117,7 @@ const processSubmission = async (
   // that does not apply — a cart below its minimum, or too few visits — is not
   // reported sold out.
   const soldOut = await checkSoldOutTiers(pricingParams, visits);
-  if (soldOut) return errorResponse(soldOut);
+  if (soldOut) return errorResponse(soldOut, 409);
 
   const placement = await placeOrder({
     hasSpots: () =>
@@ -151,18 +150,13 @@ const processSubmission = async (
       }),
     total: finalPricedOrder.total,
   });
-  return ticketPlacementResponse(
-    { folded: foldedCtx, page: ctx, thankYouUrl },
-    placement,
-  );
+  return ticketPlacementResponse({ errorResponse, thankYouUrl }, placement);
 };
 
-/** A booking-page POST route: check the CSRF token, then hand the submitted
- * form to `handle`. `onCsrfError` shapes the failure response for the route's
- * medium (a redirect for the full submit, an HTML fragment for the quote). */
+/** Only a verified form can reach the price calculation or the order checks. */
 const ticketFormRoute =
   (
-    onCsrfError: (ctx: TicketCtx) => (message: string) => Response,
+    onCsrfError: (ctx: TicketCtx) => RefusalResponse,
     handle: (
       request: Request,
       ctx: TicketCtx,
@@ -176,15 +170,15 @@ const ticketFormRoute =
 
 /** Handle POST for ticket registration */
 export const submitTicket = ticketFormRoute(
-  // CSRF failures redirect with a flash (the token expired or was tampered
-  // with — the page reloads with a fresh token). Field-level validation
-  // errors instead re-render inline so the visitor keeps what they entered.
-  (ctx) => (message) => errorRedirect(ticketPageUrl(ctx), message),
+  ticketFormErrorResponse,
   (request, ctx, form) => {
     applyDemoOverrides(form, ATTENDEE_DEMO_FIELDS);
     return processSubmission(request, ctx, form);
   },
 );
+
+const quoteError: RefusalResponse = (message, status) =>
+  htmlResponse(orderSummaryMessage(message), status);
 
 /**
  * A quote strips the PII needed to look up a buyer's visit count, so it runs at
@@ -199,13 +193,11 @@ const renderQuote = async (
   ctx: TicketCtx,
   form: FormParams,
 ): Promise<Response> => {
-  const prepared = await preparedOrderOr(ctx, form, (message) =>
-    htmlResponse(orderSummaryMessage(message)),
-  );
+  const prepared = await preparedOrderOr(ctx, form, quoteError);
   if (prepared instanceof Response) return prepared;
   const { pricingParams, pricedOrder } = prepared;
   const soldOut = await checkSoldOutTiers(pricingParams, 0);
-  if (soldOut) return htmlResponse(orderSummaryMessage(soldOut));
+  if (soldOut) return quoteError(soldOut, 409);
   // Reject a cart that used up its capacity, as the booking submit does. For
   // example, a dated daily listing whose capped group is full for the chosen
   // day. The folded ctx (page listings ∪ selected children) drives the check,
@@ -217,7 +209,7 @@ const renderQuote = async (
     pricingParams.dayCount,
   );
   if (!available) {
-    return htmlResponse(orderSummaryMessage(TICKETS_UNAVAILABLE_MESSAGE));
+    return quoteError(TICKETS_UNAVAILABLE_MESSAGE, 409);
   }
   if (isPaymentsEnabled()) {
     return htmlResponse(
@@ -247,6 +239,6 @@ const renderQuote = async (
  * ignores any that arrive.
  */
 export const calculateTicket = ticketFormRoute(
-  () => (message) => htmlResponse(orderSummaryMessage(message), 403),
+  () => quoteError,
   (_request, ctx, form) => renderQuote(ctx, form),
 );

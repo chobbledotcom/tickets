@@ -42,11 +42,20 @@ export const withPreparedPlan = async <Prepared, State, Input, FullRow, Answer>(
 export const ruleFromValidator =
   <Input, Row extends { id: number }>(
     validate: InputValidator<Input>,
+    status?: number,
   ): RecordRule<Input, Row> =>
   async (input, stored) => {
     const error = await validate(input, stored?.id);
-    return error === null ? okResult(input) : errorResult(error);
+    if (error === null) return okResult(input);
+    return status === undefined
+      ? errorResult(error)
+      : { ...errorResult(error), status };
   };
+
+export const writeRefusal = (message: string, status?: number): Refused =>
+  status === undefined
+    ? { kind: "refused", message }
+    : { kind: "refused", message, status };
 
 /** Run the record's one rule, then a command that answers its own verdict.
  * The answer is the command's own answers, or the rule's refusal. */
@@ -63,7 +72,7 @@ export const ruledCommand = async <
   const ruled = await config.rule(config.input, config.stored);
   return ruled.ok
     ? config.run(ruled.value)
-    : { kind: "refused", message: ruled.error };
+    : writeRefusal(ruled.error, ruled.status);
 };
 
 /** The steps one record delete runs. */
@@ -137,9 +146,15 @@ export type RefusalWords<Error extends string> = {
   readonly message: (error: Error) => string;
   /** The one code that means the row is not there. */
   readonly notFound?: NoInfer<Error>;
-  /** The HTTP status of one code at the JSON API, in place of 400. */
+  /** The HTTP status of one code at both doors. */
   readonly status?: (error: Error) => number | undefined;
 };
+
+/** These reasons conflict with a stored record. The other reasons reject the input. */
+export const conflictOn =
+  <Reason extends string>(...conflicts: Reason[]) =>
+  (reason: Reason): number =>
+    conflicts.includes(reason) ? 409 : 422;
 
 /** The verdict of one code: not-found, or the refusal with its message and
  *  its status. */
@@ -148,11 +163,7 @@ export const refusalVerdict = <Error extends string>(
   error: Error,
 ): Refused | Missing => {
   if (words.notFound === error) return { kind: "not-found" };
-  const message = words.message(error);
-  const status = words.status?.(error);
-  return status === undefined
-    ? { kind: "refused", message }
-    : { kind: "refused", message, status };
+  return writeRefusal(words.message(error), words.status?.(error));
 };
 
 /** A delete that can refuse: it reads the input and actor the door sent, and
@@ -404,6 +415,7 @@ export const indexedResultWrites = <
   words: {
     readonly destroy: (row: Row) => Promise<unknown>;
     readonly message?: (error: Taken | "notFound") => string;
+    readonly status?: (error: Taken | "notFound") => number;
     readonly takenKey: string;
     readonly transaction: WriteTransaction;
   },
@@ -413,6 +425,7 @@ export const indexedResultWrites = <
     message: words.message ?? (() => t(words.takenKey)),
     notFound: "notFound",
     remove: removeRow(words.destroy),
+    status: words.status ?? (() => 409),
     transaction: words.transaction,
     update: writes.update,
   });

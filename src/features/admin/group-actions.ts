@@ -47,7 +47,12 @@ import { loadGroupContext } from "#routes/admin/group-form-post.ts";
 import { groupConfirmBase } from "#routes/admin/group-listing-forms.ts";
 import { withGroup } from "#routes/admin/groups.ts";
 import { formPolicyFor, pageGuardFor } from "#routes/auth.ts";
-import { errorRedirect, htmlResponse, redirect } from "#routes/response.ts";
+import {
+  errorRedirect,
+  htmlResponse,
+  redirect,
+  warningRedirect,
+} from "#routes/response.ts";
 import { deactivationOrphanedAddOnError } from "#shared/add-on-reachability.ts";
 import { adminDestination, adminPath } from "#shared/admin-surface.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
@@ -67,6 +72,9 @@ import {
   fieldsTooLongErrorOrNull,
   NAME_FIELD,
 } from "#shared/rest/field-caps.ts";
+import { writeRefusal } from "#shared/rest/record-command.ts";
+import type { Refused } from "#shared/rest/record-contract.ts";
+import { pageFailureResponse } from "#shared/rest/record-failure.ts";
 import { sortListings } from "#shared/sort-listings.ts";
 import {
   adminDeactivateGroupPage,
@@ -153,7 +161,7 @@ const groupTogglePost = (opts: {
           : { refusal };
       });
       if ("refusal" in outcome) {
-        return errorRedirect(pageUrl(group), outcome.refusal);
+        return errorRedirect(pageUrl(group), outcome.refusal, undefined, 409);
       }
       const { affected } = outcome;
       await logActivity(
@@ -195,7 +203,7 @@ const handleReactivateGroupPost = groupTogglePost({
 const firstDuplicateNameError = async (
   newGroupName: string,
   cloneInputs: readonly { input: ListingInput }[],
-): Promise<string | null> => {
+): Promise<Refused | null> => {
   const entries = [
     newGroupName,
     ...cloneInputs.map(({ input }) => input.name),
@@ -208,12 +216,17 @@ const firstDuplicateNameError = async (
     // rule: the batch insert bypasses the validators the form and API run.
     // One over-long clone name breaks Square checkouts like any other.
     const lengthError = fieldsTooLongErrorOrNull([NAME_FIELD], { name });
-    if (lengthError) return lengthError;
+    if (lengthError) return writeRefusal(lengthError);
     if (requiredMapValue(firstIndexByKey, key) < index) {
-      return t("fields.validation.duplicate_clone_names", { name });
+      return writeRefusal(
+        t("fields.validation.duplicate_clone_names", { name }),
+      );
     }
     if (await isNameTakenAnywhere(name)) {
-      return t("fields.validation.clone_name_taken", { name });
+      return writeRefusal(
+        t("fields.validation.clone_name_taken", { name }),
+        409,
+      );
     }
   }
   return null;
@@ -262,7 +275,7 @@ const handleDuplicateGroupPost = createAuthedFormRoute({
       );
     }
     const nameError = await firstDuplicateNameError(newName, cloneInputs);
-    if (nameError) return errorRedirect(formUrl, nameError);
+    if (nameError) return pageFailureResponse(nameError, formUrl);
     // The clone batch bypasses the membership validators, so refuse the whole
     // duplication here. A clone of a built-site plan lands inside the new
     // group, a row no save path can create.
@@ -273,6 +286,8 @@ const handleDuplicateGroupPost = createAuthedFormRoute({
       return errorRedirect(
         formUrl,
         sitePlanMemberError(sitePlanClone.input.name),
+        undefined,
+        409,
       );
     }
 
@@ -373,10 +388,7 @@ const handleDuplicateGroupPost = createAuthedFormRoute({
       }),
     ]);
 
-    // A cloned parent whose remapped edge set fails re-validation is left gateless
-    // rather than written. Surface those as a warning flash (mirroring the
-    // single-listing duplicate's "but: …" behaviour) instead of silently
-    // reporting success while producing a gateless standalone clone.
+    // The copy remains even when the new group cannot keep a child link.
     const edgeErrors = await remapDuplicatedGroupEdges(idMap);
 
     await logActivity(
@@ -384,17 +396,17 @@ const handleDuplicateGroupPost = createAuthedFormRoute({
     );
 
     const success = `Duplicated '${group.name}' to '${newName}' (${xCount(listings.length)} listings)`;
+    const copyUrl = `/admin/groups/${newGroupId}`;
     if (edgeErrors.length > 0) {
-      return redirect(
-        `/admin/groups/${newGroupId}`,
+      return warningRedirect(
+        copyUrl,
         t("listings_table.group_duplicate_children_dropped", {
           reason: edgeErrors.join("; "),
           success,
         }),
-        false,
       );
     }
-    return redirect(`/admin/groups/${newGroupId}`, success, true);
+    return redirect(copyUrl, success, true);
   },
 });
 

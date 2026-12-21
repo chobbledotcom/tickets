@@ -312,7 +312,7 @@ describeWithEnv("group scanner scans", { db: true }, () => {
     expect(missing.json.status).toBe("not_found");
   });
 
-  it("answers 401, 403, and 400 like the listing scan", async () => {
+  it("checks the session and CSRF before the scan fields", async () => {
     const { group } = await groupDoor(1);
 
     const unauth = await handleRequest(
@@ -338,7 +338,7 @@ describeWithEnv("group scanner scans", { db: true }, () => {
     expect(badCsrf.status).toBe(403);
 
     const missing = await scanAtDoor(group.id, {});
-    expect(missing.response.status).toBe(400);
+    expect(missing.response.status).toBe(422);
     expect(missing.json.error).toBe("Missing token");
   });
 });

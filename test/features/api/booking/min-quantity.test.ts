@@ -12,7 +12,7 @@ describePublicApi(() => {
         { maxAttendees: 10 },
         { quantity: undefined },
       );
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
       expect(body.error).toBe("Quantity is required");
       const { getAttendeesRaw } = await import(
         "#test-utils/db-helpers/attendees.ts"
@@ -25,7 +25,7 @@ describePublicApi(() => {
         { maxAttendees: 10 },
         { quantity: "abc" },
       );
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
       expect(body.error).toBe("Quantity must be a whole number of 1 or more");
     });
 
@@ -34,7 +34,7 @@ describePublicApi(() => {
         { maxAttendees: 10, maxQuantity: 10, minQuantity: 3 },
         { quantity: 2 },
       );
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
       expect(body.error).toBe("Quantity must be at least 3.");
       const { getAttendeesRaw } = await import(
         "#test-utils/db-helpers/attendees.ts"
@@ -50,7 +50,7 @@ describePublicApi(() => {
         { maxAttendees: 10, maxQuantity: 4 },
         { quantity: 5 },
       );
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
       expect(body.error).toBe("Quantity must be at most 4.");
       const { getAttendeesRaw } = await import(
         "#test-utils/db-helpers/attendees.ts"

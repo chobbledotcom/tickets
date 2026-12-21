@@ -79,7 +79,6 @@ export const ListingFormSections = ({
   categories,
   selectedCategoryIds,
   selectedGroupIds,
-  dayPricesListing,
   durationWarning,
   advancedOpen,
   childOfNote = "",
@@ -97,7 +96,6 @@ export const ListingFormSections = ({
   categories: readonly Category[];
   selectedCategoryIds: readonly number[];
   selectedGroupIds: number[];
-  dayPricesListing?: ListingWithCount;
   durationWarning: string;
   advancedOpen: boolean;
   childOfNote?: string;
@@ -171,7 +169,7 @@ export const ListingFormSections = ({
         <>
           {durationWarning && <Raw html={durationWarning} />}
           <Raw html={sectionFields("customisable")} />
-          <Raw html={renderDayPricesFieldset(dayPricesListing)} />
+          <Raw html={renderDayPricesFieldset(values)} />
         </>,
       ),
       legend: t("listings_table.booking_duration_day_prices"),

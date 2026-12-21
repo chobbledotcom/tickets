@@ -73,6 +73,7 @@ export type RequestStore = {
   /** The stashed submitted form for re-filling a redirected form
    * (src/shared/forms/saved-data.ts). */
   savedForm?: SavedFormState;
+  reviewedEdit?: { action: string; original: string };
   /** Set while an admin page renders, consumed by the Layout footer
    * (src/ui/templates/admin/footer.tsx). */
   adminFooter?: AdminFooterState;
@@ -319,8 +320,7 @@ export const addEmbedFrameOrigin = (origin: string): void => {
 export const detectIframeMode = (url: URL): void =>
   writeRequestField("iframe", url.searchParams.get("iframe") === "true");
 
-/** Append iframe=true query param to a site-local URL when in iframe mode.
- *  Whole external URLs keep their host unchanged. */
+/** Only a local link needs the iframe marker. Keep external URLs intact. */
 export const appendIframeParam = (url: string): string => {
   if (!getIframeMode()) return url;
   const parsed = localDestinationUrlOrNull(url);

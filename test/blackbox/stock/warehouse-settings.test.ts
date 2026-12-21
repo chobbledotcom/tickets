@@ -10,11 +10,14 @@ import {
   KitSummarySchema,
   WarehouseSettingsResponseSchema,
 } from "#shared/stock/wire.ts";
-import { createSessionApi } from "#test/blackbox/api.ts";
-import { inProcess } from "#test/blackbox/driver.ts";
+import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { listRows } from "#test/blackbox/record-pages.ts";
 import { openApi } from "#test/blackbox/seed.ts";
-import { formToken, loggedIn } from "#test/blackbox/settings.ts";
+import {
+  formToken,
+  loggedIn,
+  openSessionApi,
+} from "#test/blackbox/settings.ts";
 import { placeHold, releaseHold } from "#test/blackbox/stock/holds.ts";
 import {
   addBulkItem,
@@ -91,7 +94,8 @@ describeWithEnv("blackbox > warehouse settings", { db: true }, () => {
       csrfToken,
       warehouseReservedReady: "true",
     });
-    expect(postWhileOff.status).toBe(302);
+    expect(postWhileOff.status).toBe(403);
+    expect(postWhileOff.location).toBeNull();
     expect((await offKey.get("/api/admin/warehouse/settings")).status).toBe(
       403,
     );
@@ -115,10 +119,8 @@ describeWithEnv("blackbox > warehouse settings", { db: true }, () => {
     });
 
     // Manager can read API settings, cannot update (403 Forbidden with valid CSRF).
-    const managerApi = createSessionApi(
-      inProcess,
-      await createTestManagerSession(),
-      csrfToken,
+    const managerApi = await openSessionApi(
+      createApp(inProcess, await createTestManagerSession()),
     );
     expect((await managerApi.get("/api/admin/warehouse/settings")).status).toBe(
       200,
@@ -129,11 +131,10 @@ describeWithEnv("blackbox > warehouse settings", { db: true }, () => {
       }),
     ).toEqual({ body: { error: "Forbidden" }, status: 403 });
 
-    // Invalid PUT body answers 400.
     const badPut = await room.api.put("/api/admin/warehouse/settings", {
       reserved_ready_for_kit: "yes",
     });
-    expect(badPut.status).toBe(400);
+    expect(badPut.status).toBe(422);
 
     // Create kit: speaker + reserved mic (required) + bulk cable (req 4, qty 2 -> short).
     const speaker = await addItem(
@@ -230,7 +231,7 @@ describeWithEnv("blackbox > warehouse settings", { db: true }, () => {
     const saved = await room.app.submit("/admin/settings/warehouse", {
       warehouseReservedReady: "true",
     });
-    expect(saved.status).toBe(302);
+    expect(saved.status).toBe(303);
     const afterToggle = await room.api.get("/api/admin/warehouse/settings");
     expect(v.parse(WarehouseSettingsResponseSchema, afterToggle.body)).toEqual({
       warehouse_settings: { reserved_ready_for_kit: true },

@@ -3,6 +3,7 @@
 import { getServicingCosts } from "#db/attendees/service-cost-legs.ts";
 import {
   type CostEditResult,
+  CostReplayMismatchError,
   isServiceCostRefusal,
 } from "#db/attendees/service-cost-rules.ts";
 import {
@@ -64,7 +65,11 @@ import {
 } from "#routes/route-gates.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { setFlashContext } from "#shared/flash-context.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import { FormParams } from "#shared/form-data.ts";
+import {
+  clearSavedFormData,
+  setSavedFormData,
+} from "#shared/forms/saved-data.ts";
 import {
   selectedListingQuantities,
   selectedStartDate,
@@ -187,7 +192,14 @@ const handleCostPost = async (
     return error;
   });
   if (receipt instanceof Error) {
-    return refusedEdit(event, session, costRefusalMessage(receipt));
+    return refusedEdit(
+      event,
+      session,
+      costRefusalMessage(receipt),
+      receipt instanceof CostReplayMismatchError
+        ? SERVICING_REFUSED_STATUS.conflict
+        : SERVICING_REFUSED_STATUS.invalid,
+    );
   }
   const destination = await costDestinationName(listingId);
   return adminRedirect(
@@ -300,9 +312,12 @@ const handleServicingDuplicatePost = servicingAction(async (id) => {
     const copy = await duplicateServicingEvent(id);
     return savedEvent(copy, "servicing.success.duplicated");
   } catch (err) {
-    return eventRefusal(err, (message) =>
-      adminRedirect("servicingEdit", { id }, message, false),
-    );
+    return eventRefusal(err, (message) => {
+      clearSavedFormData();
+      return adminRedirect("servicingEdit", { id }, message, false, {
+        status: SERVICING_REFUSED_STATUS.conflict,
+      });
+    });
   }
 });
 
@@ -318,12 +333,16 @@ const costMutationRedirect = (
     settingsRead.currency,
   );
   if (feedback === null) return notFoundResponse();
+  if (!feedback.succeeded) clearSavedFormData();
   return adminRedirect(
     "servicingEdit",
     { id },
     feedback.message,
     feedback.succeeded,
-    { formId: servicingCostRowId(costId) },
+    {
+      formId: servicingCostRowId(costId),
+      status: feedback.succeeded ? 303 : SERVICING_REFUSED_STATUS.conflict,
+    },
   );
 };
 
@@ -362,10 +381,10 @@ const handleServicingCostPost: TypedRouteHandler<"POST /admin/servicing/:id/cost
   costRowMutation(
     "/admin/servicing/:id/cost/:costId",
     (costId, revision, id, form) => {
-      const amount = parsePositiveMinorUnits(
-        form.getString(SERVICING_FIELDS.amount),
-      );
+      const value = form.getString(SERVICING_FIELDS.amount);
+      const amount = parsePositiveMinorUnits(value);
       if (amount === null) {
+        setSavedFormData(new FormParams({ [SERVICING_FIELDS.amount]: value }));
         return adminRedirect(
           "servicingEdit",
           { id },

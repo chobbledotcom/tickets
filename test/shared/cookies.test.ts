@@ -156,24 +156,6 @@ describe("buildFlashCookie", () => {
     const cookie = buildFlashCookie("abc123", "Saved", true);
     assertStringIncludes(cookie, "Max-Age=10");
   });
-
-  it("embeds the form re-fill token when provided", () => {
-    setEffectiveDomainForTest("localhost");
-    const cookie = buildFlashCookie(
-      "abc123",
-      "Saved",
-      true,
-      "res-1",
-      undefined,
-      "stash-token",
-    );
-    assertStringIncludes(
-      cookie,
-      encodeURIComponent(
-        JSON.stringify({ f: "stash-token", m: "Saved", r: "res-1", t: "s" }),
-      ),
-    );
-  });
 });
 
 describe("clearFlashCookie", () => {
@@ -192,7 +174,6 @@ describe("parseFlashValue", () => {
     const encoded = JSON.stringify({ m: "Listing created", t: "s" });
     expect(parseFlashValue(encoded)).toEqual({
       error: undefined,
-      formToken: undefined,
       info: undefined,
       result: undefined,
       success: "Listing created",
@@ -203,7 +184,6 @@ describe("parseFlashValue", () => {
     const encoded = JSON.stringify({ m: "Something went wrong", t: "e" });
     expect(parseFlashValue(encoded)).toEqual({
       error: "Something went wrong",
-      formToken: undefined,
       info: undefined,
       result: undefined,
       success: undefined,
@@ -214,7 +194,6 @@ describe("parseFlashValue", () => {
     const encoded = JSON.stringify({ m: "You've unsubscribed", t: "i" });
     expect(parseFlashValue(encoded)).toEqual({
       error: undefined,
-      formToken: undefined,
       info: "You've unsubscribed",
       result: undefined,
       success: undefined,
@@ -227,7 +206,6 @@ describe("parseFlashValue", () => {
     );
     expect(parseFlashValue(encoded)).toEqual({
       error: undefined,
-      formToken: undefined,
       info: undefined,
       result: undefined,
       success: "Hello world",
@@ -238,16 +216,10 @@ describe("parseFlashValue", () => {
     const encoded = JSON.stringify({ m: "Created", r: "abc123", t: "s" });
     expect(parseFlashValue(encoded)).toEqual({
       error: undefined,
-      formToken: undefined,
       info: undefined,
       result: "abc123",
       success: "Created",
     });
-  });
-
-  it("surfaces the form re-fill token when present", () => {
-    const encoded = JSON.stringify({ f: "stash-token", m: "Failed", t: "e" });
-    expect(parseFlashValue(encoded).formToken).toBe("stash-token");
   });
 
   it("throws for invalid format", () => {

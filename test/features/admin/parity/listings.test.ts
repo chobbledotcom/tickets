@@ -10,8 +10,10 @@ import { listingGroups } from "#db/groups/table.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { t } from "#i18n";
 import { handleRequest } from "#routes";
-import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
-import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import {
+  expectFormError,
+  expectRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import { assertJson, expectApiError } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -46,7 +48,7 @@ describeWithEnv("Listing parity pins", { db: true }, () => {
     });
     await expectApiError(
       post({ 0: 900, 1: 0 }),
-      400,
+      422,
       "day_prices has an invalid value",
     );
   });
@@ -105,7 +107,7 @@ describeWithEnv("Listing parity pins", { db: true }, () => {
         },
       ),
     );
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
     expect((await response.json()).error).toBe("name must be a string");
     expect((await getListingWithCount(listing.id))?.name).toBe(
       "Pinned Name Type",
@@ -138,11 +140,11 @@ describeWithEnv("Listing parity pins", { db: true }, () => {
         confirmIdentifier: "Pinned Page Toggle",
       },
     );
-    await expectFlashRedirect(
-      `/admin/listing/${pageListing.id}/deactivate`,
+    await expectFormError(
+      pageRepeat,
       t("error.listing_already_deactivated"),
-      false,
-    )(pageRepeat);
+      409,
+    );
     expect((await getListingWithCount(pageListing.id))?.active).toBe(false);
 
     const deactivateViaApi = (id: number) =>
@@ -152,7 +154,7 @@ describeWithEnv("Listing parity pins", { db: true }, () => {
     expect((await getListingWithCount(apiListing.id))?.active).toBe(false);
 
     const apiRepeat = await deactivateViaApi(apiListing.id);
-    expect(apiRepeat.status).toBe(400);
+    expect(apiRepeat.status).toBe(409);
     assertStringIncludes((await apiRepeat.json()).error, "already deactivated");
   });
 

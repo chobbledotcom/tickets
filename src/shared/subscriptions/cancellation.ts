@@ -1,6 +1,8 @@
 /** Stop subscription charges for an owner or a failed checkout. */
 
 import type { LiveRow } from "#db/subscriptions.ts";
+import type { ProviderUnavailableReason } from "#payment/provider-read.ts";
+import { PaymentReconciliationError } from "#payment/reconciliation-error.ts";
 import { isCancellable } from "#payment/subscription-machine-spec.ts";
 import { stripeApi } from "#shared/stripe.ts";
 import {
@@ -12,11 +14,11 @@ import {
   recordObserved,
 } from "#shared/subscriptions/record.ts";
 
-const cancelOrRead = async (id: string) => {
-  const cancelled = await stripeApi.cancelSubscription(id);
-  return cancelled.status === "found"
-    ? cancelled
-    : stripeApi.readSubscription(id);
+const cancelOrRead = async (id: string, read = stripeApi.readSubscription) => {
+  const cancellation = await stripeApi.cancelSubscription(id);
+  const subscription =
+    cancellation.status === "found" ? cancellation : await read(id);
+  return { cancellation, subscription };
 };
 
 /** A refused cancel can mean that another caller ended it. Keep the original
@@ -27,13 +29,13 @@ export const endFailedCheckoutSubscription = async (
   if (start === undefined || SUBSCRIPTION_NODE_OF[start.status] === "ended") {
     return;
   }
-  const observed = await cancelOrRead(start.id);
+  const { subscription } = await cancelOrRead(start.id);
   if (
-    observed.status !== "found" ||
-    SUBSCRIPTION_NODE_OF[observed.resource.status] !== "ended"
+    subscription.status !== "found" ||
+    SUBSCRIPTION_NODE_OF[subscription.resource.status] !== "ended"
   ) {
-    throw new Error(
-      `Failed checkout subscription ${start.id} did not end: ${JSON.stringify(observed)}`,
+    throw new PaymentReconciliationError(
+      `Failed checkout subscription ${start.id} did not end: ${JSON.stringify(subscription)}`,
     );
   }
 };
@@ -41,18 +43,38 @@ export const endFailedCheckoutSubscription = async (
 /** What an owner cancel did. `behind` means that Stripe ended the subscription
  * and the row does not hold the end yet. `ended` means that the row already
  * holds an end, so no request went to Stripe. */
-export type OwnerCancel = "cancelled" | "behind" | "not_cancelled" | "ended";
+export type OwnerCancel =
+  | { outcome: "cancelled" | "behind" | "ended" }
+  | {
+      outcome: "not_cancelled";
+      reason: ProviderUnavailableReason | "refused";
+    };
 
 /** Cancel at once and record the last paid renewals. A refused cancel reads
  * the current status so concurrent callers get the same result. */
 export const cancelOwnerSubscription = async (
   row: LiveRow,
 ): Promise<OwnerCancel> => {
-  if (!isCancellable(row.subscriptionStatus)) return "ended";
-  const subscription = await readForSubscription(row, cancelOrRead);
-  if (subscription.status !== "found") return "not_cancelled";
+  if (!isCancellable(row.subscriptionStatus)) return { outcome: "ended" };
+  const { cancellation, subscription } = await cancelOrRead(
+    row.subscriptionId,
+    () => readForSubscription(row, stripeApi.readSubscription),
+  );
+  if (subscription.status !== "found") {
+    return {
+      outcome: "not_cancelled",
+      reason:
+        subscription.status === "unavailable" ? subscription.reason : "refused",
+    };
+  }
   const observed = subscription.resource.status;
   const recorded = await recordObserved(row, observed);
-  if (SUBSCRIPTION_NODE_OF[observed] !== "ended") return "not_cancelled";
-  return recorded === "recorded" ? "cancelled" : "behind";
+  if (SUBSCRIPTION_NODE_OF[observed] !== "ended") {
+    return {
+      outcome: "not_cancelled",
+      reason:
+        cancellation.status === "unavailable" ? cancellation.reason : "refused",
+    };
+  }
+  return { outcome: recorded === "recorded" ? "cancelled" : "behind" };
 };

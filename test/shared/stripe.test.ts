@@ -184,7 +184,7 @@ describeStripe("reading back a checkout Stripe will not show us", () => {
     const error = await readFailing(
       transportError.answered(providerDetail.stripe(), 500),
     );
-    expect((error as Error).name).toBe("StripeCheckoutReadError");
+    expect((error as Error).name).toBe("PaymentReadError");
     expect((error as Error).message).toBe(
       "Stripe checkout could not be read (unavailable:provider_error)",
     );
@@ -193,7 +193,7 @@ describeStripe("reading back a checkout Stripe will not show us", () => {
   it("says a failure Stripe does not own was unexpected", async () => {
     // A bug of ours reaching here has no provider meaning to report.
     const error = await readFailing(new RangeError("a bug of ours"));
-    expect((error as Error).name).toBe("StripeCheckoutReadError");
+    expect((error as Error).name).toBe("Error");
     expect((error as Error).message).toBe(
       "Stripe checkout could not be read (unexpected_failure)",
     );

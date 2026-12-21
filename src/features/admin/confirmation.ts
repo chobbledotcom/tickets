@@ -40,7 +40,7 @@ export type FormGuard<TSession> = Guard<[TSession, FormParams]>;
 const confirmLabel = (label: string | (() => string)): string =>
   typeof label === "function" ? label() : label;
 
-/** Checks the form's confirm field, returning a redirect when it differs. */
+/** Show the expected name rule when the confirmation differs. */
 export const verifyOrRedirect = (
   form: FormParams,
   expected: string,
@@ -90,7 +90,7 @@ type VerifiedFormRouteConfig<TParams, TContext> = AuthedBase<
   identifierLabel: string | (() => string);
   /** Action suffix for the mismatch error (for example, "deletion") */
   actionLabel?: string;
-  /** Where to redirect on identifier mismatch */
+  /** Page that shows an identifier mismatch. */
   mismatchRedirect: (context: TContext, params: TParams) => string;
   /** Run after identifier verifies */
   onConfirm: AuthedHandleStep<TParams, TContext>;
@@ -174,15 +174,9 @@ export type ConfirmedHandlerConfig<T, TSession = AuthSession> = {
     session: TSession,
   ) => Response | null | Promise<Response | null>;
   /**
-   * Optional guard producing a user-facing error message, or null when the
-   * action is allowed. Unlike {@link preValidate}, this distinguishes the GET
-   * from the POST. The GET renders the error into the confirmation page with
-   * status 200, so it never redirects to itself. The POST blocks with an
-   * error redirect back to the confirmation page. The guard runs after the
-   * entity loads, so it can reason about the loaded model's id. Set
-   * {@link guardInTx} when the POST re-runs this guard inside the write's
-   * transaction. The framework then skips its own POST-time check, so the
-   * guarded state is read once.
+   * The guard checks the loaded record. A GET shows the reason on the
+   * confirmation page with status 200. A POST refuses the action with 409.
+   * Set {@link guardInTx} when the write checks the same rule in its transaction.
    */
   guardError?: (
     model: T,
@@ -190,7 +184,7 @@ export type ConfirmedHandlerConfig<T, TSession = AuthSession> = {
     session: TSession,
   ) => Promise<string | null>;
   /** True when the handler's `onConfirm` re-runs this guard inside the write
-   *  transaction and maps a refusal to its own redirect. */
+   *  transaction and answers a refusal itself. */
   guardInTx?: boolean;
   /** Optional custom not-found handler (defaults to 404 page) */
   onNotFound?: ResponseHandler<[id: number, session: TSession]>;
@@ -268,24 +262,23 @@ export const createConfirmedHandlers = <T, TSession = AuthSession>(
       }),
     );
 
-  /** The POST-time pre-check for handlers whose refusal lives in the
-   *  framework: an error redirect when the guard refuses, or null. A handler
-   *  that re-runs the guard inside its write transaction (guardInTx) blocks
-   *  there instead, so the guarded state is read once. */
-  const preGuardRedirect = async (
+  /** A transactional guard checks the current state inside the write instead. */
+  const guardRefusal = async (
     result: T,
     id: number,
     session: TSession,
   ): Promise<Response | null> => {
     if (config.guardInTx) return null;
     const guard = await guardError(result, id, session);
-    return guard === null ? null : errorRedirect(confirmPath(id), guard);
+    return guard === null
+      ? null
+      : errorRedirect(confirmPath(id), guard, undefined, 409);
   };
 
   const post = (request: Request, id: number): Promise<Response> =>
     withForm(request, (session, form) =>
       withModel(id, session, async (result) => {
-        const refusal = await preGuardRedirect(result, id, session);
+        const refusal = await guardRefusal(result, id, session);
         if (refusal) return refusal;
 
         const expected = await config.identifier(result);

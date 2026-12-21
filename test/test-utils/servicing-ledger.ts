@@ -4,7 +4,7 @@
  * `test/shared/db/attendees/servicing/`; the fixtures and assertions they all
  * lean on live here so no two files carry their own copy.
  */
-import { assertExists, assertStringIncludes } from "@std/assert";
+import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { allTransfers } from "#accounting/queries.ts";
 import {
@@ -12,7 +12,7 @@ import {
   invalidateListingsCache,
 } from "#db/listings/records.ts";
 import type { Transfer } from "#shared/ledger/types.ts";
-import { expectFlashError } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { postListingSale } from "#test-utils/ledger.ts";
 import { recordServiceCost } from "#test-utils/servicing.ts";
@@ -62,20 +62,11 @@ export const expectCostFormError = async (
   response: Response,
   servicingId: number,
   before: number,
-  kind: "create" | "edit",
+  costId?: number,
 ): Promise<void> => {
+  const body = await expectFormError(response);
   const path = `/admin/servicing/${servicingId}`;
-  if (kind === "create") {
-    expect(response.status).toBe(422);
-    const body = await response.text();
-    assertStringIncludes(body, `action="${path}"`);
-    assertStringIncludes(body, 'role="alert"');
-  } else {
-    expect(response.status).toBe(302);
-    const location = response.headers.get("location");
-    assertExists(location);
-    assertStringIncludes(location, path);
-    expectFlashError(response);
-  }
+  const action = costId === undefined ? path : `${path}/cost/${costId}`;
+  assertStringIncludes(body, `action="${action}"`);
   expect((await allTransfers()).length).toBe(before);
 };

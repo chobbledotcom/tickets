@@ -59,6 +59,7 @@ export const redirectRecord = defineRecord<
     create: createRedirect,
     message: (conflict) => t(`redirects.error.${conflict}`),
     remove: removeRow((row) => deleteRedirect(row.id)),
+    status: () => 409,
     transaction: "own",
   }),
 });

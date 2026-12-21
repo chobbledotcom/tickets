@@ -181,7 +181,7 @@ describeWithEnv("database key rotation access", { env: HOST_SETTINGS }, () => {
         databaseKeyRotationAccess(
           testBuiltSite({ dbUrl: DB_URLS[database], hostingId }),
         ),
-      ).toEqual({ error, ok: false });
+      ).toEqual({ error, ok: false, status: unset ? 503 : 409 });
     });
   }
 
@@ -261,6 +261,7 @@ describeWithEnv("database key start", { db: true, env: HOST_SETTINGS }, () => {
       expect(await startDatabaseKeyRotation(site)).toEqual({
         error,
         ok: false,
+        ...(invalidate ? {} : { status: 409 }),
       });
       expect(provider.invalidate.calls.length).toBe(Number(calls));
       expect(await claimOf(site.id)).toBe(0);
@@ -381,6 +382,7 @@ describeWithEnv(
         error:
           "This rotation link is no longer valid. Start the rotation again.",
         ok: false,
+        status: 409,
       });
       expect(await claimOf(rotation.id)).toBe(newer);
       time.tick(60_000);
@@ -400,6 +402,7 @@ describeWithEnv(
         error:
           "This rotation link is no longer valid. Start the rotation again.",
         ok: false,
+        status: 409,
       });
       expect(rotation.calls.issue.calls.length).toBe(1);
     });
@@ -420,6 +423,7 @@ describeWithEnv(
         error:
           "This site's database is a local file, so its key cannot be changed.",
         ok: false,
+        status: 409,
       });
       expect(calls.issue.calls.length).toBe(0);
       expect(await claimOf(id)).toBe(START_MS);

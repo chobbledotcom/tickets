@@ -37,17 +37,25 @@ import {
 } from "./attendee-edit-save.ts";
 
 /** What a caller reads when an update is not saved. */
-const REFUSALS: Record<AttendeeEditFailure, string> = {
-  answers_held:
+const REFUSALS: Record<AttendeeEditFailure, [string, number]> = {
+  answers_held: [
     "A line that the update removes holds answers. Send deleteRemovedAnswers: true to remove it and delete its answers.",
-  booking_changed:
+    409,
+  ],
+  booking_changed: [
     "The booking changed. Read the current dates and quantities before you try again.",
-  capacity_exceeded: "Two lines book the same slot",
-  no_lines: "Add at least one booking line",
-  subscription_live:
+    409,
+  ],
+  capacity_exceeded: ["Two lines book the same slot", 422],
+  no_lines: ["Add at least one booking line", 422],
+  subscription_live: [
     "A line with a running subscription cannot be removed. Cancel the subscription first.",
-  tax_changed:
+    409,
+  ],
+  tax_changed: [
     "The tax on this order has changed. Confirm the new tax on the customer page, then send the update again.",
+    409,
+  ],
 };
 
 /** The attendee with its decrypted contact fields and its stored lines, or
@@ -67,11 +75,11 @@ const updateFromParsed = async (
   parsed: ParsedApiUpdate,
 ): Promise<Response> => {
   const receipts = await newReceiptLegs(attendee.id, parsed.receipts);
-  if (!receipts.ok) return apiErrorResponse(receipts.error);
+  if (!receipts.ok) return apiErrorResponse(receipts.error, 409);
   // A tax change needs the operator to confirm it, as the Edit tab asks. The
   // API has no preview to confirm, so it refuses the update.
   const taxPlan = await confirmedTaxSavePlanOrNull(attendee.id, null);
-  if (taxPlan === null) return apiErrorResponse(REFUSALS.tax_changed);
+  if (taxPlan === null) return apiErrorResponse(...REFUSALS.tax_changed);
   const saved = await saveAttendeeEdit({
     activity: `Customer '${parsed.contact.name}' updated via API`,
     answers: parsed.answers,
@@ -84,7 +92,7 @@ const updateFromParsed = async (
     statusId: parsed.statusId,
     taxPlan,
   });
-  if (!saved.ok) return apiErrorResponse(REFUSALS[saved.reason]);
+  if (!saved.ok) return apiErrorResponse(...REFUSALS[saved.reason]);
   const stored = requireValue(
     await loadAttendeeToUpdate(attendee.id),
     "Customer vanished after its update",

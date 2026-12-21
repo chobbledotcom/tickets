@@ -9,7 +9,10 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFormError,
+  expectRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
@@ -43,11 +46,7 @@ describeWithEnv("server (admin settings: email)", { db: true }, () => {
       const { response: testSend } = await adminFormPost(
         "/admin/settings/email/test",
       );
-      expectRedirectWithFlash(
-        SETTINGS_FORM_URL,
-        expect.stringContaining("Email not configured"),
-        false,
-      )(testSend);
+      await expectFormError(testSend, "Email not configured", 503);
     });
 
     it("refuses a non-dotted sender address when keeping a provider connected", async () => {
@@ -63,11 +62,7 @@ describeWithEnv("server (admin settings: email)", { db: true }, () => {
         emailProvider: "resend",
       });
 
-      expectRedirectWithFlash(
-        SETTINGS_FORM_URL,
-        expect.stringContaining("valid email address"),
-        false,
-      )(response);
+      await expectFormError(response, "valid email address");
       const page = await (await adminGet("/admin/settings/emails")).text();
       expect(page).toContain('value="live@example.com"');
       expect(page).toContain('selected value="resend"');
@@ -80,11 +75,7 @@ describeWithEnv("server (admin settings: email)", { db: true }, () => {
       // send is one no browser could have made either.
       const { response } = await adminFormPost("/admin/settings/email/test");
 
-      expectRedirectWithFlash(
-        SETTINGS_FORM_URL,
-        expect.stringContaining("Email not configured"),
-        false,
-      )(response);
+      await expectFormError(response, "Email not configured", 503);
     });
   });
 });

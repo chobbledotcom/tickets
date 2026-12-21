@@ -37,6 +37,10 @@ import {
   testFormParams,
 } from "#test-utils/form-values.ts";
 import { adminMultipartPost } from "#test-utils/session.ts";
+import {
+  selectedEntries,
+  theWayToPost,
+} from "#test-utils/test-browser/pressing.ts";
 import type { ListingWithCount } from "#types";
 
 /** Set a listing's stored capacity, so a test can seat a dated booking past
@@ -272,26 +276,24 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
   it("an unconfirmed plan serves the page and names the missing pick", async () => {
     const listing = await hallWithOneUndatedBooking();
     const step = await planSwitch(listing);
-    expect(step).toMatchObject({ kind: "page", status: 200 });
+    expect(step).toMatchObject({ kind: "page", status: 422 });
     if (step.kind !== "page") return;
     expect(step.error).toContain("Pick a date to move the bookings to.");
-    expect(step.page.card.count).toBe(1);
-    expect(step.page.card.dates.length).toBeGreaterThan(0);
-    expect(step.page.submittedValues.listingType).toBe("daily");
+    expect(step.page.count).toBe(1);
+    expect(step.page.dates.length).toBeGreaterThan(0);
   });
 
   it("the card and the plan count the bookings, not the places they hold", async () => {
     // Two bookings hold five places between them: the warning names the two.
     const listing = await listingWithTwoUndatedBookings();
     const { step } = await firstDayAssignStep(listing, 2);
-    expect(step.page.card.count).toBe(2);
-    expect(step.page.card.noneFits).toBe(false);
+    expect(step.page).toMatchObject({ count: 2, noneFits: false });
   });
 
   it("a pick outside the offered dates is refused with the pick error", async () => {
     const listing = await hallWithOneUndatedBooking();
     const step = await planSwitch(listing, { assignUndatedTo: "2020-01-01" });
-    expect(step).toMatchObject({ kind: "page", status: 400 });
+    expect(step).toMatchObject({ kind: "page", status: 422 });
   });
 
   it("a listing with no bookable dates offers none and asks for none", async () => {
@@ -299,11 +301,13 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
     // The submission checks no bookable day, so the would-be calendar is
     // empty and there is no date to pick.
     const step = await planSwitch(listing, { bookableDays: [] });
-    expect(step).toMatchObject({ kind: "page", status: 200 });
+    expect(step).toMatchObject({ kind: "page", status: 422 });
     if (step.kind !== "page") return;
-    expect(step.page.card.noDates).toBe(true);
-    expect(step.page.card.noneFits).toBe(false);
-    expect(step.page.card.dates).toEqual([]);
+    expect(step.page).toMatchObject({
+      dates: [],
+      noDates: true,
+      noneFits: false,
+    });
   });
 
   it("the card says no date fits only when every offered date is full", async () => {
@@ -313,8 +317,8 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
     const open = await planSwitch(listing, oneDay);
     expect(open).toMatchObject({ kind: "page" });
     if (open.kind !== "page") return;
-    expect(open.page.card.noneFits).toBe(false);
-    const [day] = open.page.card.dates;
+    expect(open.page.noneFits).toBe(false);
+    const [day] = open.page.dates;
 
     await setCapacity(listing.id, 4);
     await bookAttendee(listing, {
@@ -328,8 +332,8 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
     const full = await planSwitch(listing, oneDay);
     expect(full).toMatchObject({
       kind: "page",
-      page: { card: { dates: [day], noneFits: true } },
-      status: 200,
+      page: { dates: [day], noneFits: true },
+      status: 422,
     });
   });
 
@@ -353,8 +357,8 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
         name: listing.name,
       }),
       kind: "page",
-      page: { card: { noneFits: false } },
-      status: 400,
+      page: { noneFits: false },
+      status: 409,
     });
   });
 
@@ -362,16 +366,21 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
     const listing = await hallWithOneUndatedBooking();
     const group = await createTestGroup({ name: "Chosen group" });
 
-    const { response } = await adminMultipartPost(
-      `/admin/listing/${listing.id}/edit`,
-      {
-        ...buildUpdateListingForm(
-          { bookableDays: allDays, listingType: "daily", maxAttendees: 1 },
-          listing,
-        ),
-        groupIds: String(group.id),
-      },
-    );
+    const path = `/admin/listing/${listing.id}/edit`;
+    const { response } = await adminMultipartPost(path, {
+      ...buildUpdateListingForm(
+        {
+          bookableDays: allDays,
+          customisableDays: true,
+          dayPrices: { 1: 0, 3: 1750 },
+          durationDays: 3,
+          listingType: "daily",
+          maxAttendees: 1,
+        },
+        listing,
+      ),
+      groupIds: String(group.id),
+    });
 
     expect(response.status).toBe(200);
     const html = await response.text();
@@ -383,10 +392,36 @@ describeWithEnv("admin: the switch plan and its probe", { db: true }, () => {
       `<a aria-current="page" class="active" href="/admin/listing/${listing.id}/edit">Edit</a>`,
     );
     expect(optionChosen(html, "listingType")).toBe("daily");
-    const room =
-      html.match(/name="maxAttendees"[^>]*value="([^"]*)"/)?.[1] ??
-      html.match(/value="([^"]*)"[^>]*name="maxAttendees"/)?.[1];
-    expect(room).toBe("1");
+    const fields = selectedEntries(theWayToPost(html, path));
+    expect(Object.fromEntries(fields)).toMatchObject({
+      customisableDays: "1",
+      dayPrice1: "0.00",
+      dayPrice2: "",
+      dayPrice3: "17.50",
+      durationDays: "3",
+      maxAttendees: "1",
+    });
+  });
+
+  it("keeps the chosen day without a move when the group requires standard listings", async () => {
+    const listing = await hallWithOneUndatedBooking();
+    const group = await createTestGroup({ name: "Venues" });
+    await createTestListing({ groupId: group.id, name: "Studio" });
+    const [day] = await bookableStartDates(listing.id);
+
+    const { response } = await adminMultipartPost(
+      `/admin/listing/${listing.id}/edit`,
+      dailySwitchForm(listing, {
+        assignUndatedTo: day!,
+        groupIds: String(group.id),
+      }),
+    );
+
+    expect(response.status).toBe(422);
+    const html = await response.text();
+    expect(html).toContain("already contains standard listings");
+    expect(optionChosen(html, "assignUndatedTo")).toBe(day);
+    expect(await rawRows(listing.id)).toEqual([{ start_at: null }]);
   });
 
   it("a confirmed pick carries the move into the save", async () => {

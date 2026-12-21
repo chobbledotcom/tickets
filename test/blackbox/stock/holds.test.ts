@@ -2,9 +2,11 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { sql } from "#db/sql.ts";
+import { once } from "#fp";
 import { stockHoldApi } from "#shared/admin-api-stock.ts";
 import { expectJson } from "#test/blackbox/api.ts";
-import { activityLog, followed } from "#test/blackbox/settings.ts";
+import type { App, Page } from "#test/blackbox/driver.ts";
+import { activityLog, refusedPage } from "#test/blackbox/settings.ts";
 import {
   disableBeforeWrite,
   HOLD_API,
@@ -37,6 +39,14 @@ const setup = async () => {
   const read = () => room.api.get(`${PATH}/${item.id}/holds`);
   const disable = () => room.app.submit(feature, { enabled: "false" });
   return { ...room, disable, item, read };
+};
+
+const expectDisableRefused = async (app: App, page: Page) => {
+  const refused = refusedPage(
+    await app.submitPage(page, feature, { enabled: "false" }),
+    409,
+  );
+  expect(refused.html).toContain("Release all holds or wait until they end");
 };
 
 const holdEvents = (log: string) => log.match(/Stock item '[^']+' [^<]+ hold/g);
@@ -123,7 +133,7 @@ describeWithEnv("named stock holds", { db: true }, () => {
       { last_day: "2000-01-01" },
     ]) {
       expect((await api.post(HOLD_API, { ...body, ...change })).status).toBe(
-        400,
+        422,
       );
     }
     expect(
@@ -151,7 +161,7 @@ describeWithEnv("named stock holds", { db: true }, () => {
           stock_item_id: item.id,
         })
       ).status,
-    ).toBe(400);
+    ).toBe(422);
     expect(
       (
         await api.post(`${HOLD_API}/${hold.id + 1}/release`, {
@@ -269,11 +279,7 @@ describeWithEnv("named stock holds", { db: true }, () => {
     const { app, api, disable, item, read } = await setup();
     const old = await app.get(feature);
     const hold = await placeHold(api, item);
-    const refused = await followed(
-      app,
-      await app.submitPage(old, feature, { enabled: "false" }),
-    );
-    expect(refused.html).toContain("Release all holds or wait until they end");
+    await expectDisableRefused(app, old);
     expect((await read()).status).toBe(200);
     await releaseHold(api, hold);
     await disable();
@@ -316,17 +322,19 @@ describeWithEnv("named stock holds", { db: true }, () => {
   it("blocks disable if a hold wins between the feature page check and the write", async () => {
     const { app, api, item, read } = await setup();
     const page = await app.get(feature);
+    // The refusal page reads usage again. Only one request races the save.
+    const claim = once(() => placeHold(api, item));
     using _claim = aroundDbRead(
       (statement) =>
         statement.includes("SELECT json_object") &&
         statement.includes("stock_holds"),
       async (query) => {
         const usage = await query();
-        await placeHold(api, item);
+        await claim();
         return usage;
       },
     );
-    await app.submitPage(page, feature, { enabled: "false" });
+    await expectDisableRefused(app, page);
     expect(await read()).toMatchObject({
       body: { holds: [{ held_for: "Ada" }] },
       status: 200,

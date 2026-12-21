@@ -8,10 +8,12 @@ import { Raw } from "#jsx/jsx-runtime.ts";
 import { COUNTRIES, DEFAULT_COUNTRY } from "#shared/countries.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { Flash } from "#shared/forms/flash.tsx";
+import { ActionButton } from "#templates/components/actions.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { SuccessCompletePage } from "#templates/components/success-complete-page.tsx";
 import { getSetupForm } from "#templates/fields/admin.ts";
 import { Layout } from "#templates/layout.tsx";
+import { simplePublicPage } from "#templates/public/prose-page.tsx";
 
 /* jscpd:ignore-start -- literal i18n agreement clauses */
 const agreementClauses = (): readonly (readonly [string, string])[] => [
@@ -91,7 +93,11 @@ export const AuthFormPage = ({
 /**
  * Initial setup page
  */
-export const setupPage = (error?: string): string =>
+export const setupPage = (
+  error?: string,
+  adminUsername: string | null = null,
+  country: string = DEFAULT_COUNTRY,
+): string =>
   AuthFormPage({
     action: "/setup/",
     children: [
@@ -100,7 +106,7 @@ export const setupPage = (error?: string): string =>
           {t("setup.country_label")}
           <select name="country" required>
             {Object.entries(COUNTRIES).map(([code, data]) => (
-              <option selected={code === DEFAULT_COUNTRY} value={code}>
+              <option selected={code === country} value={code}>
                 {data.name} ({data.currency})
               </option>
             ))}
@@ -112,11 +118,25 @@ export const setupPage = (error?: string): string =>
       <button type="submit">{t("setup.submit")}</button>,
     ],
     error,
-    formHtml: getSetupForm().render(),
+    formHtml: getSetupForm().render({ adminUsername }),
     heading: t("setup.heading"),
     intro: t("setup.welcome"),
     title: t("setup.title"),
   });
+
+export const setupConflictPage = (): string =>
+  simplePublicPage(
+    t("setup.complete.title"),
+    t("setup.complete.title"),
+    "system",
+  )(
+    <>
+      <Flash error={t("setup.complete.conflict")} />
+      <ActionButton href="/admin/login" icon="log-in">
+        {t("setup.complete.login_link")}
+      </ActionButton>
+    </>,
+  );
 
 /**
  * Setup complete page

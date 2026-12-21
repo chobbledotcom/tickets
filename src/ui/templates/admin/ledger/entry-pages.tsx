@@ -7,6 +7,7 @@ import {
 import { formatCurrency } from "#shared/currency.ts";
 import { formatDateLongLabel } from "#shared/date-labels.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
+import { getSavedFormData, savedFormValue } from "#shared/forms/saved-data.ts";
 import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
 import type { TaxedOrder } from "#shared/tax/charges.ts";
 import { taxRatePercent } from "#shared/tax/types.ts";
@@ -15,6 +16,7 @@ import {
   defineLedgerEntryAddForm,
   type LedgerEntryAddOption,
   ledgerEntryForm,
+  ledgerEntryVersion,
 } from "#templates/admin/ledger/entry-form.ts";
 import { humanDescription } from "#templates/admin/ledger/formatting.tsx";
 import {
@@ -127,7 +129,7 @@ const TaxOrderField = ({
             value: record.bookingGroup,
           })),
         ]}
-        value=""
+        value={savedFormValue(TAX_ORDER_FIELD)}
       />
       <small>{t("admin.ledger.add.tax_order_hint")}</small>
     </label>
@@ -170,12 +172,22 @@ export const adminLedgerEntryNewPage = ({
     </LedgerEntryForm>,
   );
 
-/** The hidden tax revision of a taxed charge's forms, and nothing for any
- * other entry. */
-const taxRevisionInput = (taxRevision: number | null): Child =>
-  taxRevision === null
-    ? null
-    : hiddenInputs([[TAX_REVISION_FIELD, String(taxRevision)]]);
+/** The draft must keep the versions that the operator saw. */
+const entryVersions = (
+  transfer: Transfer,
+  taxRevision: number | null,
+): Record<string, string> => {
+  const draft = getSavedFormData();
+  const entryVersion =
+    draft?.getString("entryVersion") ?? ledgerEntryVersion(transfer);
+  return taxRevision === null
+    ? { entryVersion }
+    : {
+        entryVersion,
+        [TAX_REVISION_FIELD]:
+          draft?.getString(TAX_REVISION_FIELD) ?? String(taxRevision),
+      };
+};
 
 /** The edit page of one owner-entered entry. A taxed charge carries the tax
  * revision that the page shows, so a save from an old page is refused.
@@ -193,8 +205,9 @@ export const adminLedgerEntryEditPage = ({
   amount: number;
   taxRevision: number | null;
   transfer: Transfer;
-}): string =>
-  ledgerEntryPage(
+}): string => {
+  const versions = entryVersions(transfer, taxRevision);
+  return ledgerEntryPage(
     "admin.ledger.edit.heading",
     session,
     error,
@@ -213,17 +226,17 @@ export const adminLedgerEntryEditPage = ({
         legend={t("admin.ledger.edit.heading")}
         returnUrl={returnUrl}
       >
-        {taxRevisionInput(taxRevision)}
+        {hiddenInputs(Object.entries(versions))}
       </LedgerEntryForm>
       <ConfirmForm
         action={`/admin/ledger/entries/${transfer.id}/delete`}
         buttonText={t("admin.ledger.delete.submit")}
+        hiddenFields={versions}
         label={t("admin.ledger.delete.label")}
         legend={t("admin.ledger.delete.heading")}
         name={formatCurrency(amount)}
         returnUrl={returnUrl}
       >
-        {taxRevisionInput(taxRevision)}
         <p>
           {t(
             taxRevision === null
@@ -240,3 +253,4 @@ export const adminLedgerEntryEditPage = ({
       <LedgerEntryCancel returnUrl={returnUrl} />
     </>,
   );
+};

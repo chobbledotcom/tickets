@@ -19,7 +19,10 @@ import { handleRequest } from "#routes";
 import { handleSitemapXml } from "#routes/sitemap.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
+import {
+  createTestGroup,
+  insertGroupWithStoredSlug,
+} from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import {
   createTestNewsPost,
@@ -232,8 +235,7 @@ describeWithEnv("server public > sitemap.xml", { db: true }, () => {
   it("names no listing or group whose slug the route rejects", async () => {
     await enablePublicSite();
     try {
-      // The edit form refuses an unroutable slug, so the listing write goes
-      // to the stored row: the malleable-data case the filter exists for.
+      // The forms refuse these slugs. Test the stored rows independently.
       const rejected = await createTestListing({ name: "Ampersand Deal" });
       await updateListing(rejected.id, {
         slug: "plans&pricing",
@@ -241,9 +243,10 @@ describeWithEnv("server public > sitemap.xml", { db: true }, () => {
       });
       // A group enters the document only when a member makes its page
       // bookable, so each group under test carries one.
-      const odd = await createTestGroup({
+      const odd = await insertGroupWithStoredSlug({
         name: "Odd Bundle",
-        slug: "plans&pricing",
+        slug: "deals&offers",
+        slugIndex: await hmacHash("deals&offers"),
       });
       await createTestListing({ groupIds: [odd.id], name: "Odd Member" });
       const plain = await createTestListing({ name: "Plain Deal" });
@@ -258,12 +261,10 @@ describeWithEnv("server public > sitemap.xml", { db: true }, () => {
       ).text();
       // The route's slug pattern rejects the ampersand, so those /ticket
       // pages answer 404 and stay out. A normal slug stays in.
-      assert(
-        !xml.includes("<loc>https://localhost/ticket/plans&pricing</loc>"),
-      );
-      assert(
-        !xml.includes("<loc>https://localhost/ticket/plans&amp;pricing</loc>"),
-      );
+      for (const slug of ["plans&pricing", "deals&offers"]) {
+        expect(xml).not.toContain(slug);
+        expect(xml).not.toContain(slug.replace("&", "&amp;"));
+      }
       expectIncludesAll(xml, [
         `<loc>https://localhost/ticket/${plain.slug}</loc>`,
         `<loc>https://localhost/ticket/${plainGroup.slug}</loc>`,

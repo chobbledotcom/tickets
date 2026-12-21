@@ -237,7 +237,7 @@ describeWithEnv(
             items: [{ item_id: missingId, item_type: "listing" }],
             name: "Renamed",
           }),
-          400,
+          422,
           `items must name existing records: listing:${missingId}`,
         );
         await expectImageName(image.id, "Kept");
@@ -251,7 +251,7 @@ describeWithEnv(
           putImage(image.id, {
             items: [{ item_id: 4, item_type: "attendee" }],
           }),
-          400,
+          422,
           "Each link needs an item_type of listing, group, news, page, stock_item, stock_location, and a whole item_id",
         );
       });
@@ -260,7 +260,7 @@ describeWithEnv(
         const image = await makeImage("Named");
         await expectApiError(
           putImage(image.id, { name: " " }),
-          400,
+          422,
           "Image name is required",
         );
       });
@@ -273,7 +273,7 @@ describeWithEnv(
           { body: { items: "listing:1" }, error: "items must be an array" },
         ];
         for (const { body, error } of cases) {
-          await expectApiError(putImage(image.id, body), 400, error);
+          await expectApiError(putImage(image.id, body), 422, error);
         }
       });
       it("answers 404 when the image vanished before the update committed", async () => {
@@ -312,7 +312,7 @@ describeWithEnv(
         const image = await makeImage("Keep me");
         await expectImageDeleteError(
           image,
-          400,
+          422,
           "Image name does not match. Please provide the exact image name in confirm_identifier.",
           "wrong",
         );
@@ -322,7 +322,7 @@ describeWithEnv(
       it("refuses deleting an image when storage is off", async () => {
         const image = await makeImage("No storage");
         await withStorageDisabled(() =>
-          expectImageDeleteError(image, 400, "File storage is not configured."),
+          expectImageDeleteError(image, 503, "File storage is not configured."),
         );
         await expectImageName(image.id, "No storage");
       });
@@ -332,7 +332,7 @@ describeWithEnv(
         await withCdnRejecting(new Error("delete down"), async () => {
           await expectImageDeleteError(
             image,
-            500,
+            502,
             "Could not delete the image files from storage. The image was kept so you can try again.",
           );
         });

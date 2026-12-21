@@ -40,6 +40,7 @@ import { validateForm } from "#shared/forms/validation.ts";
 import { isIncompletePayment } from "#shared/incomplete-payment.ts";
 import { bestEffort } from "#shared/logger.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { fail } from "#shared/response.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
 import {
@@ -78,7 +79,7 @@ import { handleReservation } from "./attendee-reservations.ts";
 import {
   handleAttendeeCheckin,
   handleAttendeeCheckinGet,
-  redirectIfNoActiveBookingLine,
+  refuseIfNoActiveBookingLine,
 } from "./attendees-checkin-routes.ts";
 import { handleRefreshPayment } from "./attendees-edit.ts";
 import {
@@ -114,6 +115,7 @@ const handleDeleteIncomplete = attendeeFormAction(
         `/admin/listing/${listingId}/attendees`,
         t("error.attendee_no_incomplete_payment"),
         false,
+        { status: 409 },
       );
     }
 
@@ -201,6 +203,7 @@ const handleAddAttendee: TypedRouteHandler<"POST /admin/listing/:listingId/atten
           `/admin/listing/${params.listingId}/attendees`,
           t("error.not_enough_spots"),
           false,
+          { status: 409 },
         );
       }
       await logActivity(
@@ -310,20 +313,17 @@ const resendNotification = async (
   // customer-service resend for a buyer whose email never arrived.
   const sides = resendSides(form);
   if (sides === null) {
-    return redirect(actionsTab, t("attendees.resend_sides_invalid"), false, {
-      form,
-    });
+    return redirect(actionsTab, t("attendees.resend_sides_invalid"), false);
   }
   // Refuse on a no-quantity ghost row: the customer email/webhook is built
   // from the home listing, so it must not fire for a non-booking.
-  const noLineRedirect = await redirectIfNoActiveBookingLine(
+  const refusal = await refuseIfNoActiveBookingLine(
     attendeeId,
     data.listing.id,
     actionsTab,
     t("attendees.resend_refused_no_line"),
-    { form },
   );
-  if (noLineRedirect) return noLineRedirect;
+  if (refusal) return refusal;
 
   // Every line the attendee holds, refunded ones included: the site
   // assignment reads them all, because one site serves the whole buyer. A
@@ -334,38 +334,35 @@ const resendNotification = async (
   // The webhook reports how the booking was made. It reads the stored
   // booking, not who pressed the button. A booking with no contact history
   // has no stored source, so the payload says "unknown".
+  const privateKey = await requireRequestPrivateKey();
   const source =
     (await storedBookingSource(
       data.attendee.email,
       data.attendee.phone,
       data.attendee.ticket_token,
-      await requireRequestPrivateKey(),
+      privateKey,
     )) ?? "unknown";
 
   // A refunded line bought nothing now, so the resend must not notify it
   // again.
   const notify = entries.filter((entry) => !entry.attendee.refunded);
   if (notify.length === 0) {
-    return redirect(actionsTab, t("attendees.resend_refused_refunded"), false, {
-      form,
+    return fail(actionsTab, t("attendees.resend_refused_refunded"), {
+      status: 409,
     });
   }
 
   // The page offers the webhook choice only when a webhook exists, so a
   // webhook choice without one is a forged or stale form.
   if (sides.webhooks && registrationWebhookUrls(notify).length === 0) {
-    return redirect(
-      actionsTab,
-      t("attendees.resend_refused_no_webhook"),
-      false,
-      { form },
-    );
+    return fail(actionsTab, t("attendees.resend_refused_no_webhook"), {
+      status: 409,
+    });
   }
 
   // An admin session can spend the owner key. The resend is therefore the
   // one path that reads the buyer's free-text answers straight from the
   // strings table.
-  const privateKey = await requireRequestPrivateKey();
   const [bookingTexts, lineAnswers] = await Promise.all([
     getAttendeeTextAnswers(attendeeId, privateKey),
     getAttendeeLineAnswers(attendeeId, () => Promise.resolve(privateKey)),

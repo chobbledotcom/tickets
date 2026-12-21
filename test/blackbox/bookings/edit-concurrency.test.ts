@@ -29,14 +29,14 @@ describeWithEnv("blackbox > attendee edit concurrency", { db: true }, () => {
     const old = await edit();
     expect(
       (await submitEdits(app, await edit(), path, [[listing.id, "2"]])).status,
-    ).toBe(302);
+    ).toBe(303);
 
     const refused = await app.submitPage(old, path, { name: "   " });
     expect(refused.html).toContain(t("error.name_required"));
     expect(qtyOf(refused.html, listing.id)).toBe("1");
     expect(
       (await app.submitPage(refused, path, { name: "Robert" })).status,
-    ).toBe(302);
+    ).toBe(303);
     const saved = await edit();
     expect(boxText(saved.html, "name")).toBe("Robert");
     expect(qtyOf(saved.html, listing.id)).toBe("2");
@@ -77,7 +77,7 @@ describeWithEnv("blackbox > attendee edit concurrency", { db: true }, () => {
     expect(
       (await submitEdits(app, initialEdit, orderPath, [[listingB.id, "1"]]))
         .status,
-    ).toBe(302);
+    ).toBe(303);
 
     // Both staff open Edit (A=1, B=1). Staff 1 changes A 1 -> 2.
     const staffOne = await app.get(editUrl);
@@ -85,7 +85,7 @@ describeWithEnv("blackbox > attendee edit concurrency", { db: true }, () => {
     expect(
       (await submitEdits(app, staffOne, orderPath, [[listingA.id, "2"]]))
         .status,
-    ).toBe(302);
+    ).toBe(303);
 
     // Staff 2 edits A 1 -> 3: refused (409), shows current 2, retains proposed 3.
     const conflict = await submitEdits(app, staffTwo, orderPath, [
@@ -100,7 +100,7 @@ describeWithEnv("blackbox > attendee edit concurrency", { db: true }, () => {
     expect(qtyOf((await app.get(editUrl)).html, listingA.id)).toBe("2");
 
     // Staff 2 confirms after review and saves 3.
-    expect((await app.submitPage(conflict, orderPath, {})).status).toBe(302);
+    expect((await app.submitPage(conflict, orderPath, {})).status).toBe(303);
     expect(qtyOf((await app.get(editUrl)).html, listingA.id)).toBe("3");
 
     // Unrelated no-op: Staff 1 edits B (1 -> 4); Staff 2 edits ONLY A (3 -> 5).
@@ -108,10 +108,10 @@ describeWithEnv("blackbox > attendee edit concurrency", { db: true }, () => {
     const tab2 = await app.get(editUrl);
     expect(
       (await submitEdits(app, tab1, orderPath, [[listingB.id, "4"]])).status,
-    ).toBe(302);
+    ).toBe(303);
     expect(
       (await submitEdits(app, tab2, orderPath, [[listingA.id, "5"]])).status,
-    ).toBe(302);
+    ).toBe(303);
     const afterNoOp = await app.get(editUrl);
     expect(qtyOf(afterNoOp.html, listingA.id)).toBe("5");
     expect(qtyOf(afterNoOp.html, listingB.id)).toBe("4");
@@ -121,7 +121,7 @@ describeWithEnv("blackbox > attendee edit concurrency", { db: true }, () => {
     const rem2 = await app.get(editUrl);
     expect(
       (await submitEdits(app, rem1, orderPath, [[listingB.id, "6"]])).status,
-    ).toBe(302);
+    ).toBe(303);
     const staleRemove = await submitEdits(app, rem2, orderPath, [
       [listingB.id, "0"],
     ]);
@@ -167,13 +167,13 @@ describeWithEnv("blackbox > attendee edit concurrency", { db: true }, () => {
           startDate: SAT,
         })
       ).status,
-    ).toBe(302);
+    ).toBe(303);
     const original = await app.get(editUrl);
     for (const qty of ["0", "1"]) {
       const page = await app.get(editUrl);
       expect(
         (await submitEdits(app, page, orderPath, [[s1.id, qty]])).status,
-      ).toBe(302);
+      ).toBe(303);
     }
     const pending = await submitEdits(
       app,
@@ -219,7 +219,7 @@ describeWithEnv("blackbox > attendee edit concurrency", { db: true }, () => {
             name: "Concurrent Daily",
           })
         ).status,
-      ).toBe(302);
+      ).toBe(303);
     }
     expect(
       (
@@ -227,17 +227,17 @@ describeWithEnv("blackbox > attendee edit concurrency", { db: true }, () => {
           name: "Same line untouched",
         })
       ).status,
-    ).toBe(302);
+    ).toBe(303);
 
     // Concurrent unseen addition: Staff 1 adds D2 while Staff 2 edits S1 -> both survive.
     const add1 = await app.get(editUrl);
     const add2 = await app.get(editUrl);
     expect(
       (await submitEdits(app, add1, orderPath, [[d2.id, "1"]])).status,
-    ).toBe(302);
+    ).toBe(303);
     expect(
       (await submitEdits(app, add2, orderPath, [[s1.id, "2"]])).status,
-    ).toBe(302);
+    ).toBe(303);
     const afterAdd = await app.get(editUrl);
     expect(qtyOf(afterAdd.html, d2.id)).toBe("1");
     expect(qtyOf(afterAdd.html, s1.id)).toBe("2");
@@ -247,7 +247,7 @@ describeWithEnv("blackbox > attendee edit concurrency", { db: true }, () => {
     const blank2 = await app.get(editUrl);
     expect(
       (await submitEdits(app, blank1, orderPath, [[s2.id, "1"]])).status,
-    ).toBe(302);
+    ).toBe(303);
     const blankConflict = await submitEdits(app, blank2, orderPath, [
       [s2.id, "2"],
     ]);
@@ -262,7 +262,7 @@ describeWithEnv("blackbox > attendee edit concurrency", { db: true }, () => {
     const rm2 = await app.get(editUrl);
     expect(
       (await submitEdits(app, rm1, orderPath, [[s2.id, "0"]])).status,
-    ).toBe(302);
+    ).toBe(303);
     const rmZeroConflict = await submitEdits(app, rm2, orderPath, [
       [s2.id, "0"],
     ]);
@@ -282,7 +282,7 @@ describeWithEnv("blackbox > attendee edit concurrency", { db: true }, () => {
     );
     expect(
       (await app.submitPage(rm2, orderPath, { name: "After removal" })).status,
-    ).toBe(302);
+    ).toBe(303);
     expect(qtyOf((await app.get(editUrl)).html, s2.id)).toBe("0");
 
     // Both tabs change the same standard line. Only the first extends the hire.
@@ -294,7 +294,7 @@ describeWithEnv("blackbox > attendee edit concurrency", { db: true }, () => {
           dayCount: "2",
         })
       ).status,
-    ).toBe(302);
+    ).toBe(303);
     const durConflict = await submitEdits(app, dur2, orderPath, [
       [d1.id, "3"],
       [s1.id, "4"],
@@ -307,7 +307,7 @@ describeWithEnv("blackbox > attendee edit concurrency", { db: true }, () => {
     const unrelated = await submitEdits(app, dur2, orderPath, [[s1.id, "5"]]);
     expect(unrelated.status).toBe(409);
     expect(selectedValue(unrelated, "dayCount")).toBe("2");
-    expect((await app.submitPage(unrelated, orderPath, {})).status).toBe(302);
+    expect((await app.submitPage(unrelated, orderPath, {})).status).toBe(303);
     const resolved = await app.get(editUrl);
     expect(qtyOf(resolved.html, s1.id)).toBe("5");
     expect(selectedValue(resolved, "dayCount")).toBe("2");
@@ -325,7 +325,7 @@ describeWithEnv("blackbox > attendee edit concurrency", { db: true }, () => {
     const mv2 = await app.get(editUrl);
     expect(
       (await app.submitPage(mv1, orderPath, { startDate: SUN })).status,
-    ).toBe(302);
+    ).toBe(303);
     const mvConflict = await submitEdits(app, mv2, orderPath, [[d1.id, "5"]]);
     expect(mvConflict.status).toBe(409);
     expect(boxText(mvConflict.html, "startDate")).toBe(SUN);
@@ -343,7 +343,7 @@ describeWithEnv("blackbox > attendee edit concurrency", { db: true }, () => {
       [`qty${s1Idx}`]: "2",
       startDate: SUN,
     });
-    expect(directRes.status).toBe(302);
+    expect(directRes.status).toBe(303);
     const afterDirect = await app.get(editUrl);
     expect(qtyOf(afterDirect.html, s1.id)).toBe("2");
     expect(qtyOf(afterDirect.html, d1.id)).toBe("0");

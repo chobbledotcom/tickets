@@ -1,6 +1,7 @@
 /** Package booking-flow test helpers. */
 
-import { assert, assertArrayIncludes } from "@std/assert";
+import { assert } from "@std/assert";
+import { expectSeeOther } from "#test-utils/assertions.ts";
 import type { Group, ListingWithCount } from "#types";
 
 /**
@@ -100,7 +101,5 @@ export const createFlexPackage = async (
 export const expectPackageBookingAccepted = async (
   submit: Response,
 ): Promise<void> => {
-  assertArrayIncludes([302, 303], [submit.status]);
-  // A 30x always carries a Location header.
-  assert(!submit.headers.get("location")!.includes("error"));
+  assert(!expectSeeOther(submit).includes("error"));
 };

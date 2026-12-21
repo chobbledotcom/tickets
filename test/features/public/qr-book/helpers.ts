@@ -72,7 +72,7 @@ export const expectStripeCheckoutAtPrice = (
   stripe: StripeStub,
   expectedUnitPrice: number,
 ): void => {
-  expect(response.status).toBe(302);
+  expect(response.status).toBe(303);
   // Exactly one provider checkout: a price override must not mint a second
   // session beside the one the redirect follows.
   expect(stripe.calls()).toBe(1);

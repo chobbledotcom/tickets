@@ -8,12 +8,15 @@ import { settings } from "#db/settings.ts";
 import { getUserById, verifyUserPassword } from "#db/users.ts";
 import { t } from "#i18n";
 import { OWNER_FORM } from "#routes/auth.ts";
-import { errorRedirect } from "#routes/response.ts";
+import { errorRedirect, htmlResponse } from "#routes/response.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { clearSessionCookie } from "#shared/cookies.ts";
+import { signCsrfToken } from "#shared/csrf.ts";
+import { clearSavedFormData } from "#shared/forms/saved-data.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { ok } from "#shared/response.ts";
 import { settingsPagePath } from "#shared/settings/pages.ts";
+import { adminLoginPage } from "#templates/admin/login.tsx";
 import { getChangePasswordForm } from "#templates/fields/admin.ts";
 
 const ACCOUNT_PATH = settingsPagePath("account");
@@ -42,18 +45,22 @@ const changePasswordRoute = createAuthedFormRoute({
       return passwordError(t("error.current_password_incorrect"));
     }
 
-    const success = await settings.updateUserPassword(session.userId, {
+    const result = await settings.updateUserPassword(user, {
       newPassword,
-      oldKekVersion: user.kekVersion,
       oldPassword: currentPassword,
       oldPasswordHash: passwordHash,
-      oldWrappedDataKey: requireValue(
-        user.wrappedDataKey,
-        "Active user has no wrapped data key",
-      ),
     });
-    if (!success) {
+    if (result === "unwrap-failed") {
       return passwordError(t("error.password_update_failed"));
+    }
+    if (result === "conflict") {
+      // The other change ended this session. Do not show the account form.
+      clearSavedFormData();
+      await signCsrfToken();
+      return htmlResponse(
+        adminLoginPage(t("error.password_change_conflict")),
+        409,
+      );
     }
 
     await logActivity("Password changed");

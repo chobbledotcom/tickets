@@ -8,7 +8,9 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectStatus } from "#test-utils/assertions.ts";
+import { extractInputValue } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createDailyTestListing } from "#test-utils/db-helpers/listings.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
@@ -40,8 +42,7 @@ describeWithEnv("the attendee pages every listing shares", { db: true }, () => {
     // it, rather than the submission going through.
     const { response } = await adminFormPost("/admin/attendees/new", {});
 
-    expect(response.status).toBe(200);
-    assertStringIncludes(await response.text(), "required");
+    await expectFormError(response, "Name is required");
   });
 
   it("renders the date error when a malformed startDate rides a daily booking", async () => {
@@ -57,10 +58,11 @@ describeWithEnv("the attendee pages every listing shares", { db: true }, () => {
       startDate: "not-a-date",
     });
 
-    expect(response.status).toBe(200);
-    assertStringIncludes(
-      await response.text(),
+    const html = await expectFormError(
+      response,
       "A start date is required for the booked daily listings",
     );
+    expect(extractInputValue(html, "startDate")).toBe("not-a-date");
+    expect(extractInputValue(html, "email")).toBe("a@test.com");
   });
 });

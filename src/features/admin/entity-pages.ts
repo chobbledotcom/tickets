@@ -28,6 +28,7 @@ import {
   splitActions,
   tabPath,
 } from "#shared/entity-pages/core.ts";
+import { setConflictPage } from "#shared/flash-context.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import type { AdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import {
@@ -384,6 +385,7 @@ export const defineEntityPage = <E, Id extends EntityId = number>(
       session,
       tabHref: (slug) => tabPath(base, slug),
     };
+    if (opts.status === 409) setConflictPage(ctx.returnUrl);
     const [{ sections, banner }, proseExtra, titleNav] = await Promise.all([
       loadTab(
         tab.active,

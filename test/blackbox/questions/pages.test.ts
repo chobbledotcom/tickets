@@ -7,19 +7,21 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { sql } from "#db/sql.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import {
   ADMIN_QUESTIONS,
   API_QUESTIONS,
   addAnswerApi,
+  createQuestionApi,
 } from "#test/blackbox/questions/support.ts";
 import {
   expectAbsentAll,
-  expectFlashRefusals,
+  expectFormRefusals,
   expectOrder,
   selectedValue,
 } from "#test/blackbox/record-pages.ts";
-import { addListing, openApi } from "#test/blackbox/seed.ts";
+import { addListing, openApi, openShop } from "#test/blackbox/seed.ts";
 import {
   activityLog,
   boxText,
@@ -30,15 +32,88 @@ import {
   loggedIn,
   READ_ONLY_ENV,
   redirectOf,
+  refusedPage,
 } from "#test/blackbox/settings.ts";
+import { activityMessages } from "#test-utils/activity-log.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.ts";
 import { withEnv } from "#test-utils/env.ts";
 
 const DISPLAY_TYPE_ERROR =
   "Display as must be radio buttons, a select box, or free text";
 
 describeWithEnv("blackbox > admin questions", { db: true }, () => {
+  const openQuestion = async () => {
+    const { api, app } = await openShop();
+    const { id } = await createQuestionApi(api, {
+      display_type: "radio",
+      text: "Size?",
+    });
+    const path = `${ADMIN_QUESTIONS}/${id}`;
+    const original = await app.get(path);
+    return { app, edit: `${path}/edit`, id, original, path };
+  };
+
+  it("does not save or log an edit if the question disappears before the write", async () => {
+    const { app, edit, id, original, path } = await openQuestion();
+    const messages = await activityMessages();
+    using _delete = writeBeforeTransaction(
+      sql`DELETE FROM questions WHERE id = ${id}`,
+    );
+    const result = await app.submitPage(original, edit, { text: "Shoe size?" });
+    expect(result.status).toBe(404);
+    expect((await app.get(path)).status).toBe(404);
+    expect(await activityMessages()).toEqual(messages);
+  });
+
+  it("never gives an unreviewed draft a fresh revision on refusal", async () => {
+    const { app, edit, original, path } = await openQuestion();
+    const messages = await activityMessages();
+    const invalid = refusedPage(
+      await app.submitPage(original, edit, { reviewedItem: null, text: "" }),
+    );
+    const draft = { text: "Shoe size?" };
+    const conflict = refusedPage(
+      await app.submitPage(invalid, edit, draft),
+      409,
+    );
+    expect(boxText(conflict.html, "text")).toBe(draft.text);
+    expect(conflict.html).toContain(
+      `href="${path}">Open the latest version</a>`,
+    );
+    expect((await app.submitPage(conflict, edit)).status).toBe(409);
+    expect(boxText((await app.get(path)).html, "text")).toBe("Size?");
+    expect(await activityMessages()).toEqual(messages);
+  });
+
+  it("keeps a stale question draft separate from the saved question", async () => {
+    const { app, edit, original, path } = await openQuestion();
+    const saved = await app.submitPage(original, edit, { text: "Shirt size?" });
+    expect(saved.status).toBe(303);
+
+    const stale = refusedPage(
+      await app.submitPage(original, edit, { text: "Shoe size?" }),
+      409,
+    );
+    expectIncludesAll(stale.html, [
+      "Someone else changed this item.",
+      `href="${path}">Open the latest version</a>`,
+    ]);
+    expect(boxText(stale.html, "text")).toBe("Shoe size?");
+    expect(boxText(stale.html, "reviewedItem")).toBe(
+      boxText(original.html, "reviewedItem"),
+    );
+    expect((await app.submitPage(stale, edit)).status).toBe(409);
+    expect(boxText((await app.get(path)).html, "text")).toBe("Shirt size?");
+
+    const deleted = await app.submit(`${path}/delete`, {
+      confirmIdentifier: "Shirt size?",
+    });
+    expect(deleted.status).toBe(303);
+    expect((await app.submitPage(stale, edit)).status).toBe(404);
+  });
+
   it("runs HTML list, create with auto-enable, detail, edit, read-only filtering, and delete", async () => {
     const app = await loggedIn();
     const api = await openApi(app);
@@ -54,7 +129,7 @@ describeWithEnv("blackbox > admin questions", { db: true }, () => {
     expect(emptyList.html).not.toContain("<h1");
     expect(emptyList.html).not.toContain('<form action="/admin/questions"');
 
-    // Invalid creates refuse with flash errors and keep the Questions feature OFF.
+    // Invalid creates show errors and keep the Questions feature off.
     const listingForGate = await addListing(api, {
       max_attendees: 5,
       name: "Spring Gig",
@@ -66,9 +141,8 @@ describeWithEnv("blackbox > admin questions", { db: true }, () => {
       (await app.postRaw(listingTab, { csrfToken, questionIds: "1" })).status,
     ).toBe(404);
 
-    await expectFlashRefusals(
+    await expectFormRefusals(
       app,
-      `${ADMIN_QUESTIONS}/new`,
       `${ADMIN_QUESTIONS}/new`,
       [
         [{ displayType: "radio", text: "" }, "Question text is required"],
@@ -190,7 +264,7 @@ describeWithEnv("blackbox > admin questions", { db: true }, () => {
       { displayType: "select", text: "" },
       `${firstUrl}/edit`,
     );
-    expect(emptyTextEdit.status).toBe(400);
+    expect(emptyTextEdit.status).toBe(422);
     expectIncludesAll(emptyTextEdit.html, [
       "Question text is required",
       "Small",
@@ -205,7 +279,7 @@ describeWithEnv("blackbox > admin questions", { db: true }, () => {
       displayType: "",
       text: "Typed with blank type",
     });
-    expect(emptyTypeEdit.status).toBe(400);
+    expect(emptyTypeEdit.status).toBe(422);
     expect(emptyTypeEdit.html).toContain("Display as is required");
     expect(boxText(emptyTypeEdit.html, "text")).toBe("Typed with blank type");
     expect(selectedValue(emptyTypeEdit, "displayType")).toBeNull();
@@ -215,7 +289,7 @@ describeWithEnv("blackbox > admin questions", { db: true }, () => {
       displayType: "dropdown",
       text: "Typed but not saved",
     });
-    expect(badTypeEdit.status).toBe(400);
+    expect(badTypeEdit.status).toBe(422);
     expect(badTypeEdit.html).toContain(DISPLAY_TYPE_ERROR);
     expect(boxText(badTypeEdit.html, "text")).toBe("Typed but not saved");
     expect(badTypeEdit.html).not.toContain(">T-shirt size?</textarea>");
@@ -235,11 +309,11 @@ describeWithEnv("blackbox > admin questions", { db: true }, () => {
       "Notes?",
     ]);
 
-    const choiceLockSent = await app.postRaw(`${firstUrl}/edit`, {
-      csrfToken,
-      displayType: "free_text",
-      text: "Shirt size locked?",
-    });
+    const choiceLockSent = await app.submit(
+      firstUrl,
+      { displayType: "free_text", text: "Shirt size locked?" },
+      `${firstUrl}/edit`,
+    );
     expect((await followed(app, choiceLockSent)).html).toContain(
       "Question updated",
     );
@@ -247,11 +321,11 @@ describeWithEnv("blackbox > admin questions", { db: true }, () => {
       question: { display_type: "select", text: "Shirt size locked?" },
     });
 
-    const freeLockSent = await app.postRaw(`${freeUrl}/edit`, {
-      csrfToken,
-      displayType: "radio",
-      text: "Notes updated",
-    });
+    const freeLockSent = await app.submit(
+      freeUrl,
+      { displayType: "radio", text: "Notes updated" },
+      `${freeUrl}/edit`,
+    );
     expect((await followed(app, freeLockSent)).html).toContain(
       "Question updated",
     );

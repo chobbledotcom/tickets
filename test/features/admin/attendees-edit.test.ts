@@ -14,8 +14,8 @@ import { sql } from "#db/sql.ts";
 import { filter, map, pipe } from "#fp";
 import { getAttendeeActivityLog } from "#test-utils/activity-log.ts";
 import {
-  expectErrorFlash,
   expectFlash,
+  expectFormError,
 } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createPaidAttendeeWithoutLedger } from "#test-utils/db-helpers/attendee-payments.ts";
@@ -114,8 +114,7 @@ const setupTaggedRefresh = async (
 /** Submits the refresh-payment route with a stubbed provider so each refund
  *  reference's provider status is whatever `refundedPredicate` returns.
  *  Returns the references the route actually asked the provider about, in
- *  call order, and asserts on the expected flash + success flag so a mutant
- *  that picks the wrong redirect or message is caught at the response. */
+ *  call order, and checks the response and its message. */
 const submitRefreshPayment = async (
   attendee: Attendee,
   refundedPredicate: (reference: string) => Promise<boolean>,
@@ -132,7 +131,8 @@ const submitRefreshPayment = async (
       const { response } = await adminFormPost(
         `/admin/attendees/${attendee.id}/refresh-payment`,
       );
-      expectFlash(response, expectedFlash, succeeded);
+      if (succeeded) expectFlash(response, expectedFlash);
+      else await expectFormError(response, expectedFlash, 409);
     },
   );
   return providerQueries;
@@ -309,7 +309,7 @@ describeWithEnv("server (admin attendee refresh payment)", { db: true }, () => {
       const { response } = await adminFormPost(
         `/admin/attendees/${attendee.id}/refresh-payment`,
       );
-      expectErrorFlash(response, "No payment to refresh");
+      await expectFormError(response, "No payment to refresh", 409);
     });
 
     it("reports the status is current when a provider charge is not refunded", async () => {
@@ -339,9 +339,10 @@ describeWithEnv("server (admin attendee refresh payment)", { db: true }, () => {
         `/admin/attendees/${attendee.id}/refresh-payment`,
       );
 
-      expectErrorFlash(
+      await expectFormError(
         response,
         "A refund for this payment is still settling. Do not send the refund again. Refresh payment status after it completes.",
+        409,
       );
     });
 
@@ -360,7 +361,7 @@ describeWithEnv("server (admin attendee refresh payment)", { db: true }, () => {
           "The payment provider sent the refund. It could not be recorded in Money. Fix Money, then refresh payment status. Do not send the refund again.",
           false,
         );
-        // Money moved without a ledger record: the flash alone is not enough,
+        // Money moved without a ledger record: the banner alone is not enough,
         // the incident must reach the classified error fan-out too.
         expect(
           errors.contains(
@@ -391,10 +392,10 @@ describeWithEnv(
           const { response } = await adminFormPost(
             `/admin/attendees/${attendee.id}/refresh-payment`,
           );
-          expectFlash(
+          await expectFormError(
             response,
             "This payment needs an owner review before another refund can be attempted.",
-            false,
+            409,
           );
         },
       );

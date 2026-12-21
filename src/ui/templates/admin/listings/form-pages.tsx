@@ -111,8 +111,8 @@ const byPickerPlace = sort<ListingTemplate>(
   (a, b) => a.pickerOrder - b.pickerOrder,
 );
 
-/** What a disabled card says in place of its description. */
-const REQUIREMENT_HINTS: Record<TemplateRequirement, string> = {
+/** The disabled card and a rejected save explain the same requirement. */
+export const REQUIREMENT_HINTS: Record<TemplateRequirement, string> = {
   logistics: "listings_table.template_requires_logistics",
   subscriptions: "listings_table.template_requires_subscriptions",
 };
@@ -342,7 +342,6 @@ export const adminDuplicateListingPage = (
         {form.formSections({
           advancedOpen: advancedSectionHasValues(listing, builderEnabled),
           customiseOpen: false,
-          dayPricesListing: listing,
           durationWarning: "",
           useDefaultsChecked: listing.useDefaults,
           values,

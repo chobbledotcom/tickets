@@ -1,8 +1,9 @@
-import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { getAttendeeRaw } from "#db/attendees/queries.ts";
 import { queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
+import { t } from "#i18n";
+import { expectInlineError } from "#test/specs/support/flash.ts";
 import { expectCanReallySend } from "#test/specs/support/form-controls/rules.ts";
 import {
   buyDuplicateFreePlace,
@@ -45,12 +46,12 @@ const windowsFor = (world: TicketsWorld): RefundWindows => {
   return windows;
 };
 
-const expectBrowserSays = (
-  world: TicketsWorld,
-  which: "first" | "second",
-  words: string,
-): void => {
-  assertStringIncludes(windowsFor(world)[which].pageText, words);
+const expectRefundInProgress = (world: TicketsWorld): void => {
+  expectInlineError(
+    windowsFor(world).second,
+    "A refund for this person is still in progress. Finish or re-run the refund, then try again.",
+    409,
+  );
 };
 
 Given(
@@ -143,14 +144,14 @@ When(
 Then(
   "one browser says the refund is still settling",
   function (this: TicketsWorld): void {
-    expectBrowserSays(this, "first", "still settling");
+    expectInlineError(windowsFor(this).first, t("error.refund_pending"), 409);
   },
 );
 
 Then(
   "the other browser says another refund is still in progress",
   function (this: TicketsWorld): void {
-    expectBrowserSays(this, "second", "still settling");
+    expectInlineError(windowsFor(this).second, t("error.refund_pending"), 409);
   },
 );
 
@@ -158,11 +159,7 @@ Then(
   "the second browser is told {word} cannot be deleted yet",
   function (this: TicketsWorld, who: string): void {
     expect(safetyBooking(this, who).attendeeId).toBeGreaterThan(0);
-    expectBrowserSays(
-      this,
-      "second",
-      "refund for this person is still in progress",
-    );
+    expectRefundInProgress(this);
   },
 );
 
@@ -227,11 +224,7 @@ When(
 Then(
   "the second browser is told the bookings cannot be merged yet",
   function (this: TicketsWorld): void {
-    expectBrowserSays(
-      this,
-      "second",
-      "refund for this person is still in progress",
-    );
+    expectRefundInProgress(this);
   },
 );
 

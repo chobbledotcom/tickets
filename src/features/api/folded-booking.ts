@@ -99,11 +99,7 @@ type FoldedBookingInput = {
   parentThankYouUrl?: string;
 };
 
-/** Fold the selected children, bailing with the fold's own 400 response: a
- * child the buyer cannot pick, an over-capacity selection, or a conflicting
- * child price. Then build the per-path order lines from the tree with the
- * given node quantities. The standalone parent and package book flows share
- * this fold-then-build seam. */
+/** A lost place is a conflict. A bad selection needs a correction. */
 export const foldAndBuildOrderLines = async (
   ctx: TicketCtx,
   choices: ChildChoices,
@@ -115,7 +111,7 @@ export const foldAndBuildOrderLines = async (
   | Response
 > => {
   const fold = await foldSelectedChildren(ctx, choices, base, tree);
-  if (!fold.ok) return apiError(fold.error);
+  if (!fold.ok) return apiError(fold.error, fold.unavailable ? 409 : 422);
   // The JSON API sells ordinary purchases: the web renewal page is the only
   // surface that carries a renewal context.
   const items = buildOrderLines(

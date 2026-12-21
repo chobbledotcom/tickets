@@ -2,10 +2,9 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { getAllModifiers } from "#db/modifiers.ts";
-import { handleRequest } from "#routes";
 import { toMinorUnits } from "#shared/currency.ts";
 import { modifierRecord } from "#shared/records/modifiers.ts";
-import { followRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectHtmlResponse, expectStatus } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
@@ -156,7 +155,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
     });
 
     it("re-renders the create form with the validation error", async () => {
-      const { cookie, response } = await adminFormPost(
+      const { response } = await adminFormPost(
         "/admin/modifiers",
         createData({
           calcKind: "fixed",
@@ -164,12 +163,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
           direction: "charge",
         }),
       );
-      const page = await followRedirectWithFlash(
-        response,
-        (request) => handleRequest(request),
-        cookie,
-      );
-      await expectHtmlResponse(page, 200, "Amount must be greater than 0");
+      await expectFormError(response, "Amount must be greater than 0");
     });
   });
 
@@ -221,7 +215,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
 
       await expectHtmlResponse(
         response,
-        400,
+        422,
         "The stored modifier refused this save",
       );
     });

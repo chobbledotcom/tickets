@@ -172,7 +172,7 @@ const OUTCOMES: [name: string, options: FakeSiteOptions, expected: Outcome][] =
       {
         posts: ["POST /setup/"],
         result: {
-          error: "Setup was refused. The site answered 302 to /setup/?flash=e.",
+          error: "Setup was refused. The site answered 422.",
           ok: false,
         },
         waits: [],
@@ -184,8 +184,7 @@ const OUTCOMES: [name: string, options: FakeSiteOptions, expected: Outcome][] =
       {
         posts: ["POST /setup/", "POST /admin/login"],
         result: {
-          error:
-            "The owner login was refused. The site answered 302 to /admin/login?flash=x.",
+          error: "The owner login was refused. The site answered 422.",
           ok: false,
         },
         waits: [],
@@ -232,7 +231,7 @@ const OUTCOMES: [name: string, options: FakeSiteOptions, expected: Outcome][] =
         ],
         result: {
           error:
-            "Choosing sumup was refused. The site answered 302 to /admin/settings/payment?flash=select: Choose the provider for existing payments.",
+            "Choosing sumup was refused. The site answered 409: Choose the provider for existing payments.",
           ok: false,
         },
         waits: [],
@@ -252,7 +251,7 @@ const OUTCOMES: [name: string, options: FakeSiteOptions, expected: Outcome][] =
         ],
         result: {
           error:
-            "Saving square was refused. The site answered 302 to /admin/settings/payment?flash=save: Key rejected.",
+            "Saving square was refused. The site answered 422: Key rejected.",
           ok: false,
         },
         waits: [],
@@ -270,7 +269,7 @@ const OUTCOMES: [name: string, options: FakeSiteOptions, expected: Outcome][] =
         ],
         result: {
           error:
-            "Saving sumup was refused. The site answered 302 to /admin/settings/payment?flash=saved.",
+            "Saving sumup was refused. The site answered 303 to /admin/settings/payment?flash=saved.",
           ok: false,
         },
         waits: [],

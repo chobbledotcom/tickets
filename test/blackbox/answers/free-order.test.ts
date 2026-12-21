@@ -23,7 +23,7 @@ describeWithEnv("answers of a free order", { db: true }, () => {
       [`question${note}`]: "Call first",
     });
 
-    expect(sent.status).toBe(302);
+    expect(sent.status).toBe(303);
     expect((await storedTexts(shop.api, shop.question)).toSorted()).toEqual([
       "Ava",
       "Ben",

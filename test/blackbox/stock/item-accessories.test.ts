@@ -12,6 +12,7 @@ import {
   type StockAccessoryFailure,
 } from "#shared/stock/accessories.ts";
 import { tableRows } from "#test/blackbox/record-pages.ts";
+import { redirectOf, refusedPage } from "#test/blackbox/settings.ts";
 import {
   addBulkItem,
   addItem,
@@ -188,7 +189,7 @@ describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
       room.api.del(linkPath, body);
     const confirmed = { confirm_identifier: cables.name };
     for (const body of [{}, { confirm_identifier: amp.name }]) {
-      expect((await detachLink(body)).status).toBe(400);
+      expect((await detachLink(body)).status).toBe(422);
     }
     expect(
       (await room.api.get(`${PATH}/${amp.id}/accessories`)).body,
@@ -313,7 +314,7 @@ describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
           accessory_item_id: "bad",
         })
       ).status,
-    ).toBe(400);
+    ).toBe(422);
     expect(
       errorOf(
         await room.api.post(`${PATH}/${rig.id}/accessories`, {
@@ -338,7 +339,7 @@ describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
           quantity_required: 0,
         })
       ).status,
-    ).toBe(400);
+    ).toBe(422);
     const missingAccessory = await room.api.put(
       `${PATH}/${rig.id}/accessories/999999`,
       { required_in_kit: true },
@@ -383,28 +384,28 @@ describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
       fields: Record<string, string>,
     ) => {
       const sent = await room.app.submit(pagePath, fields, action);
-      expect(sent.status).toBe(302);
-      const location = sent.location ?? "";
+      const location = redirectOf(sent);
       return { location, page: await room.app.get(location) };
     };
 
     const paPage = `${LIST}/${pa.id}`;
     const attachAction = `${paPage}/accessories`;
 
-    // Invalid HTML inputs flash clear errors.
-    const badAccessory = await submitAndFollow(paPage, attachAction, {
+    const attach = (fields: Record<string, string>) =>
+      room.app.submit(paPage, fields, attachAction);
+    const badAccessory = await attach({
       accessoryItemId: "0",
       quantityRequired: "1",
     });
-    expect(badAccessory.page.html).toContain(
+    expect(refusedPage(badAccessory).html).toContain(
       t("stock.item.error.accessory_missing"),
     );
 
-    const badQty = await submitAndFollow(paPage, attachAction, {
+    const badQty = await attach({
       accessoryItemId: String(cable.id),
       quantityRequired: "1001",
     });
-    expect(badQty.page.html).toContain(t("stock.kit.quantity_invalid"));
+    expect(refusedPage(badQty).html).toContain(t("stock.kit.quantity_invalid"));
 
     // Attach via HTML form.
     const attached = await submitAndFollow(paPage, attachAction, {
@@ -426,11 +427,11 @@ describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
       room.api,
       itemBody(room, { name: "Spare Mic", sku: "MIC-9" }),
     );
-    const dupHtml = await submitAndFollow(paPage, attachAction, {
+    const dupHtml = await attach({
       accessoryItemId: String(cable.id),
       quantityRequired: "",
     });
-    expect(dupHtml.page.html).toContain(
+    expect(refusedPage(dupHtml, 409).html).toContain(
       t("stock.item.error.accessory_already_attached"),
     );
 
@@ -492,6 +493,6 @@ describeWithEnv("blackbox > stock item kit accessories", { db: true }, () => {
         accessory_item_id: first.id,
       }),
     ]);
-    expect(cycleRace.map((res) => res.status).toSorted()).toEqual([201, 400]);
+    expect(cycleRace.map((res) => res.status).toSorted()).toEqual([201, 422]);
   });
 });

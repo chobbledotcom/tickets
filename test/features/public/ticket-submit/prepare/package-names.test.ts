@@ -236,6 +236,7 @@ describeWithEnv("selected package names", { db: true }, () => {
       expect(result).toEqual({
         error: formatAtomicError("capacity_exceeded", child.name),
         ok: false,
+        status: 409,
       });
     });
   }

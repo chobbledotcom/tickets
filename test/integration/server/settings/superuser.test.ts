@@ -18,7 +18,7 @@ import { buildSessionCookie } from "#shared/cookies.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { hostEmail } from "#shared/email.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
-import { expectErrorFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { validEmail } from "#test-utils/email.ts";
@@ -50,14 +50,14 @@ const postSelfManaged = (): ReturnType<typeof postChoice> => {
   return postChoice("self-managed");
 };
 
-/** Assert `choice` is rejected with the "not available" flash for the given email. */
+/** Check the refusal when the host cannot offer recovery. */
 const expectNotAvailable = async (
   choice: string,
   email: string | undefined,
 ): Promise<void> => {
   restoreAdminEmail(email);
   const { response } = await postChoice(choice);
-  expectErrorFlash(response, "Superuser is not available");
+  await expectFormError(response, "Superuser is not available", 503);
 };
 
 /** setupForEnable + POST enable-superuser with email OK; runs `body(response)`. */
@@ -106,13 +106,13 @@ describeWithEnv("server (admin settings superuser)", { db: true }, () => {
   describe("POST self-managed — success", () => {
     it("persists superuserChoice to 'self-managed'", async () => {
       const { response } = await postSelfManaged();
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       expect(settings.superuserChoice).toBe("self-managed");
     });
 
     it("logs activity 'Superuser recovery declined'", async () => {
       const { response } = await postSelfManaged();
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       const logs = await getAllActivityLog();
       expect(
         logs.some((l) => l.message === "Superuser recovery declined"),
@@ -130,7 +130,7 @@ describeWithEnv("server (admin settings superuser)", { db: true }, () => {
     it("is idempotent (already self-managed)", async () => {
       await postSelfManaged();
       const { response } = await postSelfManaged();
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       expect(settings.superuserChoice).toBe("self-managed");
     });
   });
@@ -140,18 +140,18 @@ describeWithEnv("server (admin settings superuser)", { db: true }, () => {
   // ---------------------------------------------------------------------------
 
   describe("POST self-managed — errors", () => {
-    it("redirects with error when ADMIN_EMAIL_ADDRESS is unset", () =>
+    it("shows an error when ADMIN_EMAIL_ADDRESS is unset", () =>
       expectNotAvailable("self-managed", undefined));
 
-    it("redirects with error when ADMIN_EMAIL_ADDRESS is invalid", () =>
+    it("shows an error when ADMIN_EMAIL_ADDRESS is invalid", () =>
       expectNotAvailable("self-managed", "not-an-email"));
 
-    it("redirects with already-exists message when derived username already exists", async () => {
+    it("reports a conflict when the derived username already exists", async () => {
       restoreAdminEmail("admin@example.com");
       await createUser("admin", "", null, "owner");
       const { response } = await postChoice("self-managed");
       expect(settings.superuserChoice).toBe("");
-      expectErrorFlash(response, "already exists");
+      await expectFormError(response, "already exists", 409);
     });
   });
 
@@ -162,7 +162,7 @@ describeWithEnv("server (admin settings superuser)", { db: true }, () => {
   describe("POST enable-superuser — success path", () => {
     it("creates a user with the derived username", () =>
       withEnableSuperuser(async (response) => {
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
         const user = await getUserByUsername("admin");
         expect(user).not.toBeNull();
       }));
@@ -190,7 +190,7 @@ describeWithEnv("server (admin settings superuser)", { db: true }, () => {
 
     it("settings.superuserChoice persisted as 'enabled' after email success", () =>
       withEnableSuperuser((response) => {
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
         expect(settings.superuserChoice).toBe("enabled");
       }));
 
@@ -244,7 +244,7 @@ describeWithEnv("server (admin settings superuser)", { db: true }, () => {
       });
       await withEmailOk(async () => {
         const { response } = await postChoice("enable-superuser");
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
         expect(settings.superuserChoice).toBe("enabled");
       });
     });
@@ -255,15 +255,15 @@ describeWithEnv("server (admin settings superuser)", { db: true }, () => {
   // ---------------------------------------------------------------------------
 
   describe("POST enable-superuser — error: missing env", () => {
-    it("redirects with error when ADMIN_EMAIL_ADDRESS is unset", () =>
+    it("shows an error when ADMIN_EMAIL_ADDRESS is unset", () =>
       expectNotAvailable("enable-superuser", undefined));
 
-    it("redirects with error when ADMIN_EMAIL_ADDRESS is invalid", () =>
+    it("shows an error when ADMIN_EMAIL_ADDRESS is invalid", () =>
       expectNotAvailable("enable-superuser", "not-an-email"));
   });
 
   describe("POST enable-superuser — error: existing user", () => {
-    it("when user already exists AND is activated redirects with message", async () => {
+    it("reports a conflict for an active superuser", async () => {
       restoreAdminEmail("admin@example.com");
       const passwordHash = await hashPassword("test");
       // Hand-crafted stored wrap — test fixture cast.
@@ -274,14 +274,14 @@ describeWithEnv("server (admin settings superuser)", { db: true }, () => {
         "owner",
       );
       const { response } = await postChoice("enable-superuser");
-      expectErrorFlash(response, "already activated");
+      await expectFormError(response, "already activated", 409);
     });
 
-    it("when user exists but is NOT activated redirects with username-exists message", async () => {
+    it("reports the existing username for an inactive superuser", async () => {
       restoreAdminEmail("admin@example.com");
       await createUser("admin", "", null, "owner");
       const { response } = await postChoice("enable-superuser");
-      expectErrorFlash(response, "Username admin");
+      await expectFormError(response, "Username admin", 409);
     });
   });
 
@@ -290,11 +290,11 @@ describeWithEnv("server (admin settings superuser)", { db: true }, () => {
   // ---------------------------------------------------------------------------
 
   describe("POST enable-superuser — error: missing email config", () => {
-    it("redirects with error when neither DB nor host email config is set", async () => {
+    it("shows an error when neither DB nor host email config is set", async () => {
       restoreAdminEmail("admin@example.com");
       hostEmail.setOverride(null);
       const { response } = await postChoice("enable-superuser");
-      expectErrorFlash(response, "Email must be configured");
+      await expectFormError(response, "Email must be configured", 503);
     });
 
     it("email config error is returned before any user is created", async () => {
@@ -331,7 +331,11 @@ describeWithEnv("server (admin settings superuser)", { db: true }, () => {
         await setupForEnable("admin@example.com");
         using _fetch = stubFetch(reply);
         const { response } = await postChoice("enable-superuser");
-        expect(response.status).toBe(302);
+        await expectFormError(
+          response,
+          "Failed to send superuser credentials email",
+          502,
+        );
         const user = await getUserByUsername("admin");
         expect(user).toBeNull();
       });
@@ -339,11 +343,11 @@ describeWithEnv("server (admin settings superuser)", { db: true }, () => {
 
     const DELETE_FAILURES: { name: string; rejection: unknown }[] = [
       {
-        name: "when email fails and deleteUser throws an Error, still redirects successfully",
+        name: "when email fails and deleteUser throws an Error, still reports the email failure",
         rejection: new Error("DB delete failed"),
       },
       {
-        name: "when email fails and deleteUser throws a non-Error, still redirects successfully",
+        name: "when email fails and deleteUser throws a non-Error, still reports the email failure",
         rejection: "non-error rejection",
       },
     ];
@@ -367,7 +371,11 @@ describeWithEnv("server (admin settings superuser)", { db: true }, () => {
           }),
           async () => {
             const { response } = await postChoice("enable-superuser");
-            expect(response.status).toBe(302);
+            await expectFormError(
+              response,
+              "Failed to send superuser credentials email",
+              502,
+            );
           },
         );
       });
@@ -384,7 +392,7 @@ describeWithEnv("server (admin settings superuser)", { db: true }, () => {
     const user = await getUserByUsername(TEST_ADMIN_USERNAME);
     expect(user).not.toBeNull();
     const token = generateSecureToken();
-    const csrf = await signCsrfToken();
+    const csrf = await signCsrfToken(token);
     await createSession(token, csrf, Date.now() + 60_000, null, user!.id);
     const cookie = buildSessionCookie(token);
     const response = await handleRequest(
@@ -394,7 +402,7 @@ describeWithEnv("server (admin settings superuser)", { db: true }, () => {
         cookie,
       ),
     );
-    expectErrorFlash(response, "session lacks data key");
+    await expectFormError(response, "session lacks data key", 403);
   });
 
   // ---------------------------------------------------------------------------
@@ -408,7 +416,7 @@ describeWithEnv("server (admin settings superuser)", { db: true }, () => {
         setupForEnable("admin@example.com");
         using mail = stubFetch(new Response());
         const { response } = await postChoice(choice);
-        expectErrorFlash(response, "Invalid choice");
+        await expectFormError(response, "Invalid choice");
         expect(mail.calls).toEqual([]);
         expect(await getUserByUsername("admin")).toBeNull();
         expect(settings.superuserChoice).toBe("");

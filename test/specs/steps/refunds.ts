@@ -1,5 +1,8 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
+import { t } from "#i18n";
+import { scenarioBrowser } from "#test/specs/support/browser.ts";
+import { expectInlineError } from "#test/specs/support/flash.ts";
 import { listingIdNamed } from "#test/specs/support/listings.ts";
 import {
   askForRefund,
@@ -99,11 +102,7 @@ When(
 Then(
   "the organiser is told it was already refunded",
   async function (this: TicketsWorld): Promise<void> {
-    expectRefundMessage(
-      this,
-      bookingPagePath(this, "refund"),
-      "already been refunded",
-    );
+    expectInlineError(scenarioBrowser(this), t("error.already_refunded"), 409);
   },
 );
 

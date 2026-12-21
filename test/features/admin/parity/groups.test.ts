@@ -23,7 +23,7 @@ describeWithEnv("Group parity pins", { db: true }, () => {
       maxAttendees: "0",
       name: "Pinned Page Group",
     });
-    expect(response.status).toBe(302);
+    expect(response.status).toBe(303);
     const row = await storedGroup("Pinned Page Group");
     expect(row.description).toBe("Pinned page group");
     expect(row.hidden).toBe(false);
@@ -90,7 +90,7 @@ describeWithEnv("Group parity pins", { db: true }, () => {
         name: "Pinned Bad Member Group",
         package_members: [{ listing_id: 1 }],
       }),
-      400,
+      422,
       (body) => {
         expect(body.error).toBe(
           "package_members cannot be set on create; create the group, assign listings, then update it",
@@ -108,7 +108,7 @@ describeWithEnv("Group parity pins", { db: true }, () => {
     );
     await assertJson(
       ownerApiPut(`/api/admin/groups/${created.group.id}`, { name: 123 }),
-      400,
+      422,
       (body) => {
         expect(body.error).toBe("name must be a string");
       },

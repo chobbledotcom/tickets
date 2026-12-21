@@ -22,10 +22,9 @@ const postForm = (path: string, body = "name=test"): Promise<Response> =>
     }),
   );
 
-/** Assert a response is the read-only guard's 302 → /read-only redirect. */
-const expectReadOnlyRedirect = (res: Response): void => {
-  expect(res.status).toBe(302);
-  expect(res.headers.get("location")).toBe("/read-only");
+const expectUnavailable = (res: Response): void => {
+  expect(res.status).toBe(503);
+  expect(res.headers.get("location")).toBeNull();
 };
 
 /** Assert a JSON API response is the read-only guard's 403 with message. */
@@ -80,16 +79,13 @@ describeWithEnv(
       expect(res.status).not.toBe(403);
     });
 
-    it("POST /ticket/my-listing redirects to /read-only", async () => {
-      expectReadOnlyRedirect(await postForm("/ticket/my-listing"));
+    it("POST /ticket/my-listing returns 503", async () => {
+      expectUnavailable(await postForm("/ticket/my-listing"));
     });
 
-    /** POST a form body to `path`, asserting it is blocked (redirect to
-     * /read-only) by the read-only guard AND that it posted no ledger leg — the
-     * guard runs before the handler, so a blocked ledger-mutating correction
-     * (decision 14) must never reach the transfers table. */
+    /** A blocked balance change must not reach the transfers table. */
     const expectBlockedNoLedgerLeg = async (path: string): Promise<void> => {
-      expectReadOnlyRedirect(await postForm(path, "income=5.00"));
+      expectUnavailable(await postForm(path, "income=5.00"));
       // The correction was blocked before it could post a writeoff adjustment.
       expect((await allTransfers()).length).toBe(0);
     };
@@ -102,7 +98,7 @@ describeWithEnv(
       await expectBlockedNoLedgerLeg("/admin/modifiers/7/revenue");
     });
 
-    it("POST /admin/attendees/42 (balance correction) redirects to /read-only", async () => {
+    it("POST /admin/attendees/42 refuses a balance correction", async () => {
       // The unified attendee edit posts a writeoff balance correction, so it
       // must be blocked read-only. The bare-id pattern ends in `$`, so it matches
       // only the edit endpoint, not its `/merge` or `/refresh-payment` sub-routes.
@@ -162,7 +158,7 @@ describeWithEnv(
     it("GET /ticket/my-listing is allowed (view form)", async () => {
       const res = await handleRequest(mockRequest("/ticket/my-listing"));
       // 404 (no such listing) is fine — not blocked by read-only
-      expect(res.status).not.toBe(302);
+      expect(res.status).toBe(404);
     });
 
     it("POST /admin/login is not blocked (safe list)", async () => {
@@ -217,11 +213,7 @@ describeWithEnv(
       expect(res.headers.get("location")).not.toBe("/read-only");
     });
 
-    // POST /read-only serves no route (the page is GET-only), so the
-    // pre-routing fast-404 gate answers it with a bare 404 before the
-    // read-only guard runs. The mutation still never reaches a handler. The
-    // default-deny guard itself stays covered by the /admin/* posts above.
-    it("POST /read-only is fast-404'd before the guard", async () => {
+    it("POST /read-only returns 405 before the guard", async () => {
       const res = await handleRequest(
         mockRequest("/read-only", {
           body: "test=1",
@@ -229,17 +221,17 @@ describeWithEnv(
           method: "POST",
         }),
       );
-      expect(res.status).toBe(404);
+      expect(res.status).toBe(405);
+      expect(res.headers.get("allow")).toBe("GET");
       expect(await res.text()).toBe("");
     });
 
-    // HEAD is not a mutating method, so it passes the guard and reaches the
-    // /read-only prefix handler, which only handles GET — returning null → 404.
-    it("HEAD /read-only returns 404 (handler only handles GET)", async () => {
+    it("HEAD /read-only reports that the handler only accepts GET", async () => {
       const res = await handleRequest(
         mockRequest("/read-only", { method: "HEAD" }),
       );
-      expect(res.status).toBe(404);
+      expect(res.status).toBe(405);
+      expect(res.headers.get("allow")).toBe("GET");
     });
   },
 );
@@ -288,10 +280,10 @@ describeWithEnv(
       expect(res.status).toBe(503);
     });
 
-    it("update mode refuses the public writes read-only mode allows, with the redirect", async () => {
-      expectReadOnlyRedirect(await postForm("/renew"));
-      expectReadOnlyRedirect(await postForm("/join/some-code"));
-      expectReadOnlyRedirect(await postForm("/contact"));
+    it("update mode refuses the public writes that read-only mode allows", async () => {
+      expectUnavailable(await postForm("/renew"));
+      expectUnavailable(await postForm("/join/some-code"));
+      expectUnavailable(await postForm("/contact"));
     });
 
     it("the admin can still sign in and read pages", async () => {
@@ -301,14 +293,14 @@ describeWithEnv(
       expect(page.headers.get("location")).not.toBe("/read-only");
     });
 
-    it("update mode refuses the listed admin writes, with the redirect", async () => {
+    it("update mode refuses the listed admin writes", async () => {
       // The migration must see a still database, so even the operations
       // ordinary read-only mode allows stop while an update runs. The scan
       // API takes JSON; the check-in form takes a form post.
-      expectReadOnlyRedirect(
+      expectUnavailable(
         await postForm("/admin/listing/42/attendee/99/checkin"),
       );
-      expectReadOnlyRedirect(
+      expectUnavailable(
         await handleRequest(
           jsonRequest("/admin/listing/42/scan", {
             body: {},
@@ -317,8 +309,8 @@ describeWithEnv(
         ),
       );
     });
-    it("an admin mutation still redirects to /read-only", async () => {
-      expectReadOnlyRedirect(await postForm("/admin/listing"));
+    it("an admin mutation returns 503", async () => {
+      expectUnavailable(await postForm("/admin/listing"));
     });
   },
 );

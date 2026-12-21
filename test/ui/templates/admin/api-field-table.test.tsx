@@ -76,6 +76,9 @@ describe("FieldTable", () => {
       ADMIN_API_ENDPOINTS,
     );
 
+    expectIncludesAll(tableRowContaining(html, "<code>customPrice</code>"), [
+      "Price in major units, such as 2.50 for £2.50",
+    ]);
     expectIncludesAll(html, [
       "<code>closes_at</code>",
       "Whole number from 1 to 90",

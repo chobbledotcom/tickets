@@ -1,8 +1,8 @@
-import { assertExists } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { loggedInWithFeatures } from "#test/blackbox/seed.ts";
+import { refusedPage } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 
@@ -31,12 +31,7 @@ describeWithEnv("Settings collection Add pages", { db: true }, () => {
       expect(page.html.split(addHref).length - 1, list).toBe(2);
       expect(page.html, list).not.toContain(formAction);
 
-      const { location, status } = await app.submit(add, invalid, list);
-      expect(status, add).toBe(302);
-      assertExists(location, add);
-      expect(new URL(location, "http://localhost").pathname).toBe(add);
-      const retry = await app.get(location);
-      expect(retry.status, add).toBe(200);
+      const retry = refusedPage(await app.submit(add, invalid, list));
       expect(retry.html, add).toContain(formAction);
       expect(retry.html, add).toContain(message);
     }
@@ -52,8 +47,8 @@ describeWithEnv("Settings collection Add pages", { db: true }, () => {
       expect(page.html, list).toContain(`href="${list}"`);
       expect(page.html, list).not.toContain(`href="${add}"`);
       expect(await app.get(add), add).toMatchObject({
-        location: "/read-only",
-        status: 302,
+        location: null,
+        status: 503,
       });
     }
   });

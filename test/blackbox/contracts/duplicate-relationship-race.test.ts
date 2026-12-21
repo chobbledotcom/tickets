@@ -4,14 +4,11 @@ import { sql } from "#db/sql.ts";
 import { createApi } from "#test/blackbox/api.ts";
 import { inProcess } from "#test/blackbox/driver.ts";
 import { addGroup, addListing } from "#test/blackbox/seed.ts";
-import {
-  expectErrorFlash,
-  expectFlash,
-} from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";
 import { listingEditPageHtml } from "#test-utils/parents.ts";
 import { adminFormPost, createTestApiKeyToken } from "#test-utils/session.ts";
+import { expectGroupCopy } from "./duplicate-relationship.ts";
 
 const cases = [
   {
@@ -59,17 +56,16 @@ describeWithEnv("Group copy and concurrent listing edits", { db: true }, () => {
             newName: "Summer programme",
           }),
       );
-      if (copies.length === 0) {
-        expectErrorFlash(
-          response,
-          "This listing was deleted. Please go back and try again.",
-        );
-      } else {
-        expectFlash(
-          response,
-          "Duplicated 'Programme' to 'Summer programme' (x2 listings)",
-        );
-      }
+      await expectGroupCopy(
+        api,
+        response,
+        "Programme",
+        "Summer programme",
+        parents.length,
+        copies.length === 0
+          ? ["This listing was deleted. Please go back and try again."]
+          : [],
+      );
       const html = await listingEditPageHtml(child.id);
       const offered = html.match(
         /This listing is itself offered under: ([^<]+?)\./,

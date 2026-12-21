@@ -43,7 +43,6 @@ import { showUseDefaultsToggle } from "#shared/listing-defaults.ts";
 import {
   generateUniqueListingSlug,
   keepDailyListingDate,
-  refuseUndatedListingSwitch,
 } from "#shared/listings-actions.ts";
 import {
   LISTING_FIELDS,
@@ -335,7 +334,7 @@ const writeCreateListingJoins = async (
 /** One listing create's answer: the row, or the text that refused it. */
 export type ListingWriteResult =
   | { ok: true; row: ListingWithCount }
-  | { ok: false; error: string };
+  | { ok: false; error: string; status?: number };
 
 /** Parse the create form into the record's input and write it through the
  * record with the create door's join plan. `imageIds` are the pictures the
@@ -352,10 +351,13 @@ export const createListingFromForm = async (
     persist: (tx, id) => writeCreateListingJoins(tx, id, input, form, imageIds),
   });
   if (verdict.kind === "written") return { ok: true, row: verdict.row };
-  return {
-    error: verdict.kind === "refused" ? verdict.message : "Listing not found",
-    ok: false,
-  };
+  if (verdict.kind === "not-found") {
+    return { ...errorResult("Listing not found"), status: 404 };
+  }
+  const failure = errorResult(verdict.message);
+  return verdict.status === undefined
+    ? failure
+    : { ...failure, status: verdict.status };
 };
 
 /** Parse the edit form into the record's input (including the slug field).
@@ -394,18 +396,13 @@ export const updateListingFromForm = async (
   if (!parsed.ok) return { kind: "refused", message: parsed.error };
   const dated = parsed.value;
   return listingRecord.update(stored.id, dated, {
-    // The add-on reachability half of the save refuses inside the row
-    // write's transaction, so two concurrent page-removing saves cannot
-    // both commit. Without a confirmed move, a type switch that leaves
-    // undated bookings behind is refused here too.
-    checkTx:
-      assign === undefined
-        ? (tx, rowId) => refuseUndatedListingSwitch(tx, rowId, dated)
-        : (tx, rowId) => listingSaveOrphanedAddOnTx(tx, rowId, dated),
-    persist: (tx, rowId) =>
-      assign === undefined
-        ? writeListingJoins(tx, rowId, dated)
-        : moveAssignedListing(tx, rowId, dated, stored, assign),
+    reviewedItem: submitted.get("reviewedItem"),
+    // The confirmed move resolves undated bookings, not add-on conflicts.
+    ...(assign ? { checkTx: listingSaveOrphanedAddOnTx } : {}),
+    persist: (tx, id) =>
+      assign
+        ? moveAssignedListing(tx, id, dated, stored, assign)
+        : writeListingJoins(tx, id, dated),
   });
 };
 

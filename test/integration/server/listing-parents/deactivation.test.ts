@@ -7,7 +7,7 @@ import { tables } from "#db/select/tables.ts";
 import { update } from "#db/write.ts";
 import { toggleListingActive } from "#shared/listings-actions.ts";
 import { expectApiDeactivation } from "#test-utils/admin-listing-status.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -37,17 +37,17 @@ const twoRescuerSetup = async () => {
   return { child, pageOne, pageTwo };
 };
 
-/** The flash text a rejected orphaning deactivate/delete surfaces. */
-const childOnlyAddOnFlash = async (): Promise<string> => {
+/** The refusal when a change leaves an add-on without a page. */
+const childOnlyAddOnError = async (): Promise<string> => {
   const { t } = await import("#i18n");
   return t("modifiers.err_child_only_addon", { name: "Child-scoped extra" });
 };
 
-/** Assert a JSON API call is rejected (400) with the orphaned-add-on error. */
+/** Assert a JSON API call is rejected (409) with the orphaned-add-on error. */
 const expectApiAddOnError = async (
   request: Promise<Response>,
 ): Promise<void> => {
-  await assertJson<{ error: string }>(request, 400, (json) => {
+  await assertJson<{ error: string }>(request, 409, (json) => {
     assertStringIncludes(json.error, ADDON_ERROR);
   });
 };
@@ -86,8 +86,7 @@ const expectDirectDeleteRefused = async (listingId: number): Promise<void> => {
   const { response } = await adminFormPost(
     `/admin/listing/${listingId}/delete?verify_identifier=false`,
   );
-  response.body?.cancel();
-  expectFlash(response, await childOnlyAddOnFlash(), false);
+  await expectFormError(response, await childOnlyAddOnError(), 409);
   expect(await getListingWithCount(listingId)).not.toBe(null);
 };
 
@@ -106,9 +105,7 @@ describeWithEnv(
         `/admin/listing/${thatPage.id}/deactivate`,
         { confirmIdentifier: thatPage.name },
       );
-      response.body?.cancel();
-      expect(response.status).toBe(302);
-      expectFlash(response, await childOnlyAddOnFlash(), false);
+      await expectFormError(response, await childOnlyAddOnError(), 409);
       expect((await getListingWithCount(thatPage.id))?.active).toBe(true);
     });
 
@@ -186,7 +183,7 @@ describeWithEnv(
       // Renders the confirmation page (200), not a 302 back to itself.
       expect(response.status).toBe(200);
       expect(response.headers.get("location")).toBe(null);
-      assertStringIncludes(body, await childOnlyAddOnFlash());
+      assertStringIncludes(body, await childOnlyAddOnError());
       // The listing is untouched by the GET.
       expect((await getListingWithCount(thatPage.id))?.active).toBe(true);
     });
@@ -202,8 +199,7 @@ describeWithEnv(
         `/admin/listing/${thatPage.id}/delete`,
         { confirmIdentifier: thatPage.name },
       );
-      response.body?.cancel();
-      expectFlash(response, await childOnlyAddOnFlash(), false);
+      await expectFormError(response, await childOnlyAddOnError(), 409);
       // The listing is NOT deleted.
       expect(await getListingWithCount(thatPage.id)).not.toBe(null);
     });

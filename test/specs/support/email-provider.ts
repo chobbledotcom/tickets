@@ -15,7 +15,10 @@ import {
 import { copyFrom } from "#test/specs/support/copy.ts";
 import type { ActOnTheStory, TicketsWorld } from "#test/specs/support/world.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
-import { settingsAsStored } from "#test-utils/settings.ts";
+import {
+  connectEmailProvider,
+  settingsAsStored,
+} from "#test-utils/settings.ts";
 
 const MESSAGES_PATH = "/admin/settings/emails";
 
@@ -66,9 +69,7 @@ export const siteAlreadySendsThrough = async (
   provider: string,
   from: string,
 ): Promise<void> => {
-  await settings.update.email.provider(provider);
-  await settings.update.email.apiKey(KEY_ALREADY_GIVEN);
-  await settings.update.email.fromAddress(from);
+  await connectEmailProvider(provider, KEY_ALREADY_GIVEN, from);
   settings.invalidateCache();
 };
 

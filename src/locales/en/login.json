@@ -29,6 +29,7 @@
   "error.account_not_activated": "Your account has not been activated yet. Please contact the site owner.",
   "error.new_passwords_mismatch": "New passwords do not match",
   "error.current_password_incorrect": "Current password is incorrect",
+  "error.password_change_conflict": "Your password changed in another request. We did not save this change. Log in with the new password.",
   "error.password_update_failed": "Failed to update password",
   "error.invite_invalid": "This invite link is invalid or has already been used.",
   "error.invite_expired": "This invite link has expired.",

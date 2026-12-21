@@ -40,6 +40,10 @@ import {
   theListing,
 } from "#test/specs/support/world.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
+import {
+  expectFormError,
+  expectRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import { Given, Then, When } from "#test-utils/cucumber.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 
@@ -60,14 +64,21 @@ Given(
 When(
   "the organiser merges them without saying what to do with the money",
   async function (this: TicketsWorld): Promise<void> {
-    this.mergeOutcome = await mergeDuplicates(this);
+    this.mergeRefusal = await mergeDuplicates(this);
   },
 );
+
+const expectMerged = (world: TicketsWorld, response: Response): void => {
+  expectRedirectWithFlash(
+    `/admin/attendees/${theBooking(world)}`,
+    expect.stringContaining("Merged "),
+  )(response);
+};
 
 When(
   "the organiser merges them and keeps it as credit for them",
   async function (this: TicketsWorld): Promise<void> {
-    this.mergeOutcome = await mergeDuplicates(this, "credit");
+    expectMerged(this, await mergeDuplicates(this, "credit"));
   },
 );
 
@@ -75,7 +86,7 @@ When(
   "the organiser merges them and keeps the money",
   async function (this: TicketsWorld): Promise<void> {
     this.writeoffBefore = norm(await accountBalance(WRITEOFF));
-    this.mergeOutcome = await mergeDuplicates(this, "writeoff");
+    expectMerged(this, await mergeDuplicates(this, "writeoff"));
   },
 );
 
@@ -88,10 +99,11 @@ When(
 
 Then(
   "the organiser is told a money decision is needed",
-  function (this: TicketsWorld): void {
-    const outcome = requiredWorldValue(this.mergeOutcome, "the merge outcome");
-    expect(outcome.applied).toBe(false);
-    assertStringIncludes(outcome.message, "money decision");
+  async function (this: TicketsWorld): Promise<void> {
+    await expectFormError(
+      requiredWorldValue(this.mergeRefusal, "the merge refusal"),
+      `Missing money decision for booking: Listing #${theListing(this)}`,
+    );
   },
 );
 
@@ -172,8 +184,7 @@ Then(
 Then(
   "merging leaves one booking and no money moved",
   async function (this: TicketsWorld): Promise<void> {
-    const outcome = await mergeDuplicates(this);
-    expect(outcome.applied).toBe(true);
+    expectMerged(this, await mergeDuplicates(this));
     const listingId = theListing(this);
     expect((await getAttendeesRaw(listingId)).length).toBe(1);
     expect(await incomeOf(listingId)).toBe(0);
@@ -250,9 +261,10 @@ When(
   "the organiser merges them, keeping the incoming booking and the opened one's money as credit",
   async function (this: TicketsWorld): Promise<void> {
     const [bookingField] = (await mergeChoices(this)).bookingFields;
-    this.mergeOutcome = await mergeDeciding(this, [
+    const response = await mergeDeciding(this, [
       { choice: "take_source", field: bookingField!, money: "credit" },
     ]);
+    expectMerged(this, response);
   },
 );
 
@@ -260,10 +272,11 @@ When(
   "the organiser merges them keeping the incoming bundle part",
   async function (this: TicketsWorld): Promise<void> {
     const { bookingFields } = await mergeChoices(this);
-    this.mergeOutcome = await mergeDeciding(this, [
+    const response = await mergeDeciding(this, [
       { choice: "take_source", field: bundleBookingField(bookingFields) },
       { choice: "keep_target", field: plainBookingField(bookingFields) },
     ]);
+    expectMerged(this, response);
   },
 );
 
@@ -351,8 +364,7 @@ When(
     const { bookingFields } = await mergeChoices(this);
     const field = requiredWorldValue(bookingFields[0], "the booking choice");
     const choice = which === "incoming" ? "take_source" : "keep_target";
-    const outcome = await mergeDeciding(this, [{ choice, field }]);
-    expect(outcome.applied).toBe(true);
+    expectMerged(this, await mergeDeciding(this, [{ choice, field }]));
   },
 );
 

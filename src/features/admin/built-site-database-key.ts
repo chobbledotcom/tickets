@@ -5,7 +5,11 @@ import type { BuiltSite } from "#db/built-sites/types.ts";
 import { findBuiltSiteByIdPrimary } from "#db/built-sites.ts";
 import { t } from "#i18n";
 import { createIdEntityHandler } from "#routes/entity.ts";
-import { htmlResponse, redirectResponse } from "#routes/response.ts";
+import {
+  htmlResponse,
+  publicPageResponse,
+  redirectResponse,
+} from "#routes/response.ts";
 import { pageGuardAt } from "#routes/route-gates.ts";
 import { adminRecordPath } from "#shared/admin-surface.ts";
 import {
@@ -16,6 +20,7 @@ import {
 } from "#shared/database-key-rotation.ts";
 import { isUpdateInProgress } from "#shared/read-only-mode.ts";
 import { DatabaseKeyRotationPage } from "#templates/admin/built-sites/database-key.tsx";
+import { readOnlyPage } from "#templates/public/errors.tsx";
 import { builtSiteFormPost } from "./built-site-form.ts";
 import { answerLoggedTab, refuseTab } from "./built-site-tab.ts";
 
@@ -28,7 +33,9 @@ const COMPLETE_ROTATION_PATTERN =
  * browser to the timer page. */
 const handleRotateDatabaseKey = builtSiteFormPost(async (site) => {
   const started = await startDatabaseKeyRotation(site);
-  if (!started.ok) return refuseTab("secrets", site.id, started.error);
+  if (!started.ok) {
+    return refuseTab("secrets", site.id, started.error, started.status ?? 502);
+  }
   return redirectResponse(
     adminRecordPath("builtSiteRotateDatabaseKey", site.id),
   );
@@ -65,7 +72,7 @@ const handleShowDatabaseKeyRotation = createIdEntityHandler<BuiltSite>(
 const handleCompleteDatabaseKeyRotation = createIdEntityHandler<BuiltSite>(
   findBuiltSiteByIdPrimary,
 )(pageGuardAt(COMPLETE_ROTATION_PATTERN))(async (site, _session, request) => {
-  if (isUpdateInProgress()) return redirectResponse("/read-only");
+  if (isUpdateInProgress()) return publicPageResponse(readOnlyPage, 503);
   const search = new URL(request.url).searchParams;
   const started = await databaseKeyLinkStartOrNull(
     site.id,
@@ -83,6 +90,7 @@ const handleCompleteDatabaseKeyRotation = createIdEntityHandler<BuiltSite>(
   return answerLoggedTab("secrets", site.id, outcome, {
     activity: `Rotated database key for '${site.name}'`,
     success: t("built_sites.database_key_rotated"),
+    successStatus: 302,
   });
 });
 

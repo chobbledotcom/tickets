@@ -3,8 +3,10 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { attendeesApi } from "#db/attendees/api.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { oneLineAttendeeForm } from "#test-utils/attendee-form/_shared-setup.ts";
+import { extractInputValue } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   attendeeLineFields,
@@ -21,22 +23,33 @@ import {
 import { withMocks } from "#test-utils/mocks.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
+const expectAttendeeDraft = async (
+  response: Response,
+  message: string,
+  name: string,
+  status = 422,
+): Promise<string> => {
+  const html = await expectFormError(response, message, status);
+  expect(extractInputValue(html, "name")).toBe(name);
+  return html;
+};
+
 describeWithEnv(
   "server (unified attendee form) — error paths",
   { db: true },
   () => {
     describe("error paths and edge cases", () => {
       it("create re-renders with an error when no listing line is filled in", async () => {
-        await createTestListing({ maxAttendees: 100 });
+        const event = await createTestListing({ maxAttendees: 100 });
         const { response } = await adminFormPost("/admin/attendees/new", {
           name: "No Lines",
         });
-        await expectHtmlResponse(
+        await expectAttendeeDraft(
           response,
-          200,
           "Add at least one listing",
           "No Lines",
         );
+        expect(await getAttendeesRaw(event.id)).toEqual([]);
       });
 
       it("create re-renders with error when atomic create fails with capacity_exceeded", async () => {
@@ -48,8 +61,9 @@ describeWithEnv(
               { eventId: event.id, quantity: Number("1") },
             ]),
           });
-          await expectHtmlResponse(response, 200, "spots");
+          await expectAttendeeDraft(response, "Not enough spots", "Cap", 409);
         });
+        expect(await getAttendeesRaw(event.id)).toEqual([]);
       });
 
       it("treats a non-numeric quantity as not booked", async () => {
@@ -63,9 +77,12 @@ describeWithEnv(
             { eventId: event.id, quantity: Number("abc") },
           ]),
         });
-        // "abc" parses to no quantity, so nothing is booked.
-        await expectHtmlResponse(response, 200, "Add at least one listing");
-        expect((await getAttendeesRaw(event.id)).length).toBe(0);
+        await expectAttendeeDraft(
+          response,
+          "Add at least one listing",
+          "Valid",
+        );
+        expect(await getAttendeesRaw(event.id)).toEqual([]);
       });
 
       it("create re-renders with line-level error only (no attendee error)", async () => {
@@ -77,12 +94,12 @@ describeWithEnv(
           name: "Valid Name",
           ...attendeeLineFields([{ eventId: event.id, quantity: Number("5") }]),
         });
-        await expectHtmlResponse(
+        await expectAttendeeDraft(
           response,
-          200,
           "Quantity must be at most 2.",
           "Valid Name",
         );
+        expect(await getAttendeesRaw(event.id)).toEqual([]);
       });
 
       it("create rejects a malformed email and saves nothing", async () => {
@@ -98,16 +115,13 @@ describeWithEnv(
             name: "Valid Name",
           }),
         );
-        // Re-renders in place (200) with the field error; the browser's
-        // type=email guard is bypassed by a no-JS / crafted POST, so the server
-        // is the only thing standing between bad data and the PII blob.
-        await expectHtmlResponse(
+        const html = await expectAttendeeDraft(
           response,
-          200,
           "Please enter a valid email address",
           "Valid Name",
         );
-        expect((await getAttendeesRaw(event.id)).length).toBe(0);
+        expect(extractInputValue(html, "email")).toBe("not-an-email");
+        expect(await getAttendeesRaw(event.id)).toEqual([]);
       });
 
       it("create requires a start date for a booked daily listing", async () => {
@@ -124,14 +138,15 @@ describeWithEnv(
         // top of the page — no JavaScript involved.
         const html = await expectHtmlResponse(
           response,
-          200,
+          422,
           `<div autofocus class="error" role="alert" tabindex="-1">A start date is required`,
           // The name field gives up its default autofocus so it doesn't win the
           // focus race over the (lower) date error.
           `autocomplete="off" id="name"`,
         );
         assert(!html.includes(`autocomplete="off" autofocus id="name"`));
-        expect((await getAttendeesRaw(daily.id)).length).toBe(0);
+        expect(extractInputValue(html, "name")).toBe("Dateless");
+        expect(await getAttendeesRaw(daily.id)).toEqual([]);
       });
 
       it("edit that un-books every listing re-renders with the no-lines error", async () => {
@@ -140,6 +155,8 @@ describeWithEnv(
           "Blank",
           "blank@example.com",
         );
+        const before = await getAttendeesRaw(event.id);
+        expect(before).toHaveLength(1);
         // Set the only booked listing to quantity 0 — nothing remains booked.
         const { response } = await adminFormPost(
           `/admin/attendees/${attendee.id}`,
@@ -150,9 +167,12 @@ describeWithEnv(
             ]),
           },
         );
-        await expectHtmlResponse(response, 200, "Add at least one listing");
-        // The existing booking is untouched (no_lines short-circuits the diff).
-        expect((await getAttendeesRaw(event.id)).length).toBe(1);
+        await expectAttendeeDraft(
+          response,
+          "Add at least one listing",
+          "Blank",
+        );
+        expect(await getAttendeesRaw(event.id)).toEqual(before);
       });
 
       it("edit re-renders preserving data when capacity is exceeded", async () => {
@@ -161,6 +181,7 @@ describeWithEnv(
           "Cap",
           "cap@example.com",
         );
+        const before = await getAttendeesRaw(event.id);
         await withMocks(
           () =>
             stub(attendeesApi, "applyAttendeeAtomicEdit", () =>
@@ -178,16 +199,15 @@ describeWithEnv(
               `/admin/attendees/${attendee.id}`,
               form,
             );
-            // Re-render in place (200), keeping the operator's edits, with a
-            // page-level explanation that nothing was saved.
-            await expectHtmlResponse(
+            await expectAttendeeDraft(
               response,
-              200,
               "nothing was saved",
               "Cap Edited",
+              409,
             );
           },
         );
+        expect(await getAttendeesRaw(event.id)).toEqual(before);
       });
 
       it("GET edit page for attendee with no bookings renders with no questions", async () => {
@@ -202,7 +222,11 @@ describeWithEnv(
           `/admin/attendees/${attendee.id}`,
           { name: "Orphan" },
         );
-        await expectHtmlResponse(response, 200, "Add at least one listing");
+        await expectAttendeeDraft(
+          response,
+          "Add at least one listing",
+          "Orphan",
+        );
       });
     });
   },

@@ -6,7 +6,10 @@ import { attendeeNotes } from "#db/notes/target.ts";
 import { t } from "#i18n";
 import { setupAdminTest } from "#test-utils/admin-fixture.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
-import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFormError,
+  expectRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -32,7 +35,7 @@ describeWithEnv("admin > attendee notes routes", { db: true }, () => {
       { note: "Spoke to them on the phone", returnUrl },
     );
     // Redirects to the return target with a SUCCESS flash naming the action.
-    expectRedirectWithFlash(returnUrl, t("notes.added"), true)(response);
+    expectRedirectWithFlash(returnUrl, t("notes.added"))(response);
 
     const notes = await getNotesFor(
       attendeeNotes(attendee.id),
@@ -45,14 +48,35 @@ describeWithEnv("admin > attendee notes routes", { db: true }, () => {
     });
   });
 
+  it("keeps note links and completed changes on this site", async () => {
+    const { attendee } = await setupAdminTest();
+    const path = `/admin/attendee/${attendee.id}/note`;
+    const fallback = `/admin/attendees/${attendee.id}`;
+    const returnUrl = "https://example.org/outside";
+    const page = await adminGet(`${path}?return_url=${returnUrl}`);
+    const html = await page.text();
+    expectIncludesAll(html, [
+      `href="${fallback}"`,
+      `name="returnUrl" type="hidden" value="${fallback}"`,
+    ]);
+    expect(html).not.toContain(`href="${returnUrl}"`);
+    const added = await adminFormPost(path, { note: "Keep here", returnUrl });
+    expectRedirectWithFlash(fallback, t("notes.added"))(added.response);
+    const [row] = await getNoteRows("attendee", [attendee.id]);
+    const removed = await adminFormPost(`${path}/${row!.id}/delete`, {
+      returnUrl: "//example.org/outside",
+    });
+    expectRedirectWithFlash(fallback, t("notes.deleted"))(removed.response);
+    expect(await getNoteRows("attendee", [attendee.id])).toEqual([]);
+  });
+
   it("POST with a blank note re-renders the form with an error and saves nothing", async () => {
     const { attendee } = await setupAdminTest();
     const { response } = await adminFormPost(
       `/admin/attendee/${attendee.id}/note`,
       { note: "   " },
     );
-    expect(response.status).toBe(400);
-    assertStringIncludes(await response.text(), "Enter a note");
+    await expectFormError(response, "Enter a note");
     expect(await getNoteRows("attendee", [attendee.id])).toEqual([]);
   });
 
@@ -112,7 +136,7 @@ describeWithEnv("admin > attendee notes routes", { db: true }, () => {
       { returnUrl },
     );
     // Redirects to the return target with a SUCCESS flash confirming deletion.
-    expectRedirectWithFlash(returnUrl, t("notes.deleted"), true)(response);
+    expectRedirectWithFlash(returnUrl, t("notes.deleted"))(response);
     expect(await getNoteRows("attendee", [attendee.id])).toEqual([]);
   });
 

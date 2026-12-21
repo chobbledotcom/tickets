@@ -51,6 +51,7 @@ export type RefundBatchResult =
       counts: RefundCounts;
       kind: "not_ready";
       message: string;
+      status: 409 | 502 | 503;
     };
 
 const noRefunds = (failedCount = 0): RefundCounts => ({
@@ -68,10 +69,12 @@ const finished = (counts: RefundCounts): RefundBatchResult => ({
 const notReady = (
   counts: RefundCounts,
   message: string,
+  status: 409 | 502 | 503,
 ): RefundBatchResult => ({
   counts,
   kind: "not_ready",
   message,
+  status,
 });
 
 const logBulkRefundProblem = (
@@ -213,7 +216,8 @@ export const processRefundBatch = async (
         "The attendee or payment set changed while this refund was starting. Try again.",
       claim: rowClaim,
       listingId,
-      notReady: (message) => notReady(noRefunds(candidates.length), message),
+      notReady: (message, status) =>
+        notReady(noRefunds(candidates.length), message, status),
       prepare,
       ready: async (readyCandidates, held) => {
         const dispatched = await dispatchRefundBatch(
@@ -226,6 +230,7 @@ export const processRefundBatch = async (
           return notReady(
             noRefunds(candidates.length),
             REFUND_BUDGET_MESSAGES[audience],
+            503,
           );
         }
         return finished(

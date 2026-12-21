@@ -88,6 +88,6 @@ describeWithEnv("server webhooks > signature validation", { db: true }, () => {
         method: "POST",
       }),
     );
-    await expectHtmlResponse(response, 400, "Invalid Content-Type");
+    await expectHtmlResponse(response, 415, "Invalid Content-Type");
   });
 });

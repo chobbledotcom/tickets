@@ -46,13 +46,13 @@ const pages = recordPages(logisticsAgentRecord, {
     return { persist: (tx, id) => agentUsers.setIdsTx(tx, id, userIds) };
   },
   form: getLogisticsAgentForm(),
-  renderCreateError: async (session, form, error) =>
+  renderCreateError: async (session, form, error, status) =>
     htmlResponse(
       adminLogisticsAgentsPage(session, await logisticsAgentRecord.getAll(), {
         error,
         values: form,
       }),
-      400,
+      status,
     ),
   renderDelete: logisticsAgentDeletePage,
   renderEditError: logisticsAgentPage.renderEditError,

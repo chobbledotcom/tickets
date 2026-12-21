@@ -1,9 +1,4 @@
-import { DatabaseBusyError } from "#db/busy-error.ts";
-import {
-  classifyDatabaseError,
-  databaseErrorFingerprint,
-  isDatabaseError,
-} from "#db/errors.ts";
+import { isDatabaseError } from "#db/errors.ts";
 import {
   MigrationInProgressError,
   MissingSettingsTableError,
@@ -18,19 +13,21 @@ import { assertSettingsReadsDeclared } from "#db/settings-audit.ts";
 import { once } from "#fp";
 import { withMessageGroups } from "#i18n";
 import { SETUP_MESSAGE_GROUPS } from "#locales/groups.ts";
-import { isValidContentType } from "#routes/content-type-rules.ts";
+import { apiError, apiErrorResponse } from "#routes/api/cors.ts";
+import { isJsonApiPath } from "#routes/content-type-rules.ts";
 import {
   applySecurityHeaders,
   contentTypeRejectionResponse,
+  getSecurityHeaders,
 } from "#routes/middleware.ts";
 import { requestScopedHandler } from "#routes/request-scopes.ts";
 import {
-  databaseBusyResponse,
+  FormRefusal,
   migrationInProgressResponse,
   redirectResponse,
   siteNotActivatedResponse,
-  temporaryErrorResponse,
   withCookie,
+  withHeaders,
 } from "#routes/response.ts";
 import {
   getPrefix,
@@ -38,41 +35,36 @@ import {
   settingsForPath,
 } from "#routes/settings-bundles.ts";
 import { parseCookies, parseRequest } from "#routes/url.ts";
+import { PRIVATE_NO_STORE } from "#shared/cache-headers.ts";
 import {
   loadEffectiveDomain,
   seedEffectiveDomainHost,
 } from "#shared/config.ts";
+import { clearFlashCookie, parseFlashValue } from "#shared/cookies.ts";
 import {
-  clearFlashCookie,
-  clearSessionCookie,
-  parseFlashValue,
-} from "#shared/cookies.ts";
-import { hasFlash, setFlashContext } from "#shared/flash-context.ts";
-import { FormParams } from "#shared/form-data.ts";
-import { takeForm } from "#shared/form-stash.ts";
-import {
-  clearSavedFormData,
-  setSavedFormData,
-} from "#shared/forms/saved-data.ts";
-import {
-  createRequestTimer,
-  ErrorCode,
-  formatRequestError,
-  logError,
-  logRequest,
-} from "#shared/logger.ts";
+  hasFlash,
+  setConflictPage,
+  setFlashContext,
+  setFlashFormId,
+} from "#shared/flash-context.ts";
+import { clearSavedFormData } from "#shared/forms/saved-data.ts";
+import { createRequestTimer, logRequest } from "#shared/logger.ts";
 import { reportMaintenanceFailure } from "#shared/maintenance/report.ts";
+import { normalizePath } from "#shared/path.ts";
 import { publicPageVariantOrNull } from "#shared/public-page-etag.ts";
-import { redactPath } from "#shared/redact-path.ts";
 import { detectIframeMode } from "#shared/request-context.ts";
-import { SessionKeyError } from "#shared/session-private-key.ts";
-import { getRethrowErrors } from "#shared/test-overrides.ts";
 import {
   finishResponse,
   type PipelineResult,
   servePublicPage,
 } from "./public-cache.ts";
-import { defineAppRoute, routeMainApp, servesBodyRequests } from "./routes.ts";
+import {
+  defineAppRoute,
+  routeMainApp,
+  servesBodyRequests,
+  unservedBodyResponse,
+} from "./routes.ts";
+import { handleRoutingError } from "./routing-error.ts";
 import {
   bufferRequestIfNeeded,
   ensureCustomCssResponse,
@@ -81,6 +73,7 @@ import {
   runOrganicMaintenanceWhenDue,
   shouldPrefetchSettings,
   trackingRedirectLocation,
+  withDraftPage,
 } from "./rules.ts";
 
 const loadSetupRoutes = once(async () =>
@@ -185,10 +178,6 @@ const applyFlashFromCookie = (request: Request, url: URL): string | null => {
   const flash = flashRaw ? parseFlashValue(flashRaw) : null;
   if (flash) setFlashContext(flash);
 
-  if (flash?.formToken) {
-    const stashed = takeForm(flash.formToken);
-    if (stashed) setSavedFormData(new FormParams(stashed));
-  }
   return flash ? flashId : null;
 };
 
@@ -216,14 +205,79 @@ type RequestStep<T> = (
   method: string,
 ) => Promise<T>;
 
+const isRecoveryPage = (page: Response): boolean =>
+  (page.ok || page.status === 409) &&
+  !(page instanceof FormRefusal) &&
+  page.headers.get("content-type")?.startsWith("text/html") === true &&
+  !page.headers.has("content-disposition");
+
+/** A public form can only render its own page. An authenticated draft must
+ * stay in the admin area. Never follow a redirect or return a download. */
+const renderRefusal = (
+  request: Request,
+  source: string,
+  refusal: FormRefusal,
+): Promise<Response> => {
+  const path = normalizePath(refusal.page.pathname);
+  return withDraftPage(source, path, refusal, (admin) =>
+    renderDraft(request, path, refusal, admin),
+  );
+};
+
+const renderDraft = async (
+  request: Request,
+  path: string,
+  refusal: FormRefusal,
+  admin: boolean,
+): Promise<Response> => {
+  const { pathname, search, searchParams } = refusal.page;
+  const pageRequest = new Request(new URL(pathname + search, request.url), {
+    headers: request.headers,
+  });
+  if (admin && refusal.status === 409) {
+    setConflictPage(pathname + search + refusal.page.hash);
+  }
+  setFlashContext({ error: refusal.message });
+  setFlashFormId(searchParams.get("form"));
+  const page = await routeMainApp({
+    method: "GET",
+    path,
+    request: pageRequest,
+  });
+  // A stale edit can now require a delete retry. Only an explicit conflict
+  // can name that page. Never pass the edit draft to the next form.
+  if (
+    admin &&
+    request.method === "POST" &&
+    refusal.status === 409 &&
+    page instanceof FormRefusal &&
+    page.status === 409
+  ) {
+    clearSavedFormData();
+    return renderRefusal(pageRequest, path, page);
+  }
+  if (!isRecoveryPage(page)) return refusal;
+  return new Response(page.body, {
+    headers: refusal.headers,
+    status: refusal.status,
+  });
+};
+
 const routeAndFinalize: RequestStep<Response> = async (
   request,
   url,
   path,
   method,
 ) => {
-  const consumedFlashId = applyFlashFromCookie(request, url);
-  const response = await handleRequestInternal(request, path, method);
+  const reading = method === "GET" || method === "HEAD";
+  const consumedFlashId = reading ? applyFlashFromCookie(request, url) : null;
+  const answer = await handleRequestInternal(request, path, method);
+  if (answer.status === 415 && !answer.body) return unsupportedMedia(path);
+  const response =
+    answer instanceof FormRefusal &&
+    (!reading || normalizePath(answer.page.pathname) !== path)
+      ? await renderRefusal(request, path, answer)
+      : answer;
 
   if (consumedFlashId && hasFlash()) {
     withCookie(response, clearFlashCookie(consumedFlashId));
@@ -231,43 +285,13 @@ const routeAndFinalize: RequestStep<Response> = async (
   return applySecurityHeaders(response, path);
 };
 
-const handleRoutingError = async (
-  error: unknown,
-  method: string,
-  path: string,
-): Promise<Response> => {
-  if (error instanceof DatabaseBusyError) {
-    logError({
-      code: ErrorCode.DB_BUSY,
-      detail: formatRequestError(method, path, error),
-      error,
-    });
-    return await databaseBusyResponse(method);
-  }
-
-  const kind = classifyDatabaseError(error);
-  const code = isDatabaseError(error)
-    ? ErrorCode.DB_CONNECTION
-    : ErrorCode.CDN_REQUEST;
-  logError({
-    code,
-    detail: formatRequestError(method, path, error),
-    error,
-    // A transport failure's message names the connection's IP, port, and
-    // database host, so the report must group by kind and route instead.
-    fingerprint: databaseErrorFingerprint(kind, code, method, redactPath(path)),
-  });
-  if (
-    getRethrowErrors() &&
-    !(error instanceof SessionKeyError) &&
-    !Deno.env.get("TEST_EXPECT_ERROR")
-  ) {
-    throw error;
-  }
-  if (error instanceof SessionKeyError) {
-    return redirectResponse("/admin", clearSessionCookie());
-  }
-  return await temporaryErrorResponse(method);
+const unsupportedMedia = async (path: string): Promise<Response> => {
+  if (!isJsonApiPath(path)) return contentTypeRejectionResponse();
+  const error =
+    path.startsWith("/api/") && !path.startsWith("/api/admin/")
+      ? apiError
+      : apiErrorResponse;
+  return applySecurityHeaders(error("Invalid Content-Type", 415), path);
 };
 
 const runRequestPipeline: RequestStep<PipelineResult> = async (
@@ -280,9 +304,12 @@ const runRequestPipeline: RequestStep<PipelineResult> = async (
   // before the body read: the read waits out the connection and reports a
   // CDN error for a scanner.
   if (method !== "GET" && method !== "HEAD" && !servesBodyRequests(path)) {
+    const response =
+      (await (await loadStaticRoutes())(request, path, method)) ??
+      (await unservedBodyResponse(request, path, method));
     return {
       maintain: false,
-      response: new Response(null, { status: 404 }),
+      response: withHeaders(response, getSecurityHeaders("/unserved")),
     };
   }
 
@@ -327,13 +354,6 @@ const runRequestPipeline: RequestStep<PipelineResult> = async (
   await loadKeys(keys, boot);
   loadEffectiveDomain(url);
 
-  if (!isValidContentType(bufferedRequest, path)) {
-    return {
-      maintain: false,
-      response: contentTypeRejectionResponse(),
-    };
-  }
-
   const response = await routeAndFinalize(bufferedRequest, url, path, method);
   assertSettingsReadsDeclared(`${method} ${path}`);
   return { maintain: true, response };
@@ -377,6 +397,12 @@ const processRequest = requestScopedHandler(
 
     const result = await routeWithCache(request, url, path, method);
     const { maintain } = result;
+    if (
+      (method !== "GET" && method !== "HEAD") ||
+      result.response.status >= 400
+    ) {
+      result.response.headers.set("cache-control", PRIVATE_NO_STORE);
+    }
     const response = logAndReturn(
       ensureCustomCssResponse(path, result.response),
       method,
@@ -394,4 +420,9 @@ const processRequest = requestScopedHandler(
 export const handleRequest = async (
   request: Request,
   clientIp?: string,
-): Promise<Response> => finishResponse(await processRequest(request, clientIp));
+): Promise<Response> => {
+  const response = finishResponse(await processRequest(request, clientIp));
+  if (request.method !== "HEAD" || !response.body) return response;
+  await response.body.cancel();
+  return new Response(null, response);
+};

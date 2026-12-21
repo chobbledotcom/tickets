@@ -10,8 +10,11 @@ import { getImagesForItem } from "#db/images.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { listingWithImages } from "#test-utils/admin-images.ts";
-import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
-import { expectRedirect } from "#test-utils/assertions.ts";
+import {
+  expectFormError,
+  expectRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
+import { expectSeeOther } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { buildCreateListingForm } from "#test-utils/db-helpers/listing-forms.ts";
 import { testListingInput } from "#test-utils/factories.ts";
@@ -57,10 +60,10 @@ const createWithImages = (
 const expectRefusedCreate = async (
   response: Response,
   message = "This form sent a field it does not show",
+  status = 422,
 ): Promise<void> => {
-  expect(response.status).toBe(400);
-  assertStringIncludes(await response.text(), message);
-  expect((await getAllListings()).map((one) => one.name)).toEqual([]);
+  await expectFormError(response, message, status);
+  expect(await getAllListings()).toEqual([]);
 };
 
 describeWithEnv(
@@ -78,7 +81,7 @@ describeWithEnv(
           createWithImages(name, [second.id, first.id], templateId),
         );
 
-        expectRedirect(response);
+        expectSeeOther(response);
         const listing = requireValue(
           await emptyListing(name),
           "The created listing is missing",
@@ -102,6 +105,7 @@ describeWithEnv(
       await expectRefusedCreate(
         response,
         "One of the chosen pictures is no longer available. Please choose again.",
+        409,
       );
     });
 
@@ -125,7 +129,11 @@ describeWithEnv(
           "/admin/listing",
           createWithImages("No Storage Listing", [image.id]),
         );
-        await expectRefusedCreate(response);
+        await expectRefusedCreate(
+          response,
+          "File storage is not configured.",
+          503,
+        );
       });
     });
 
@@ -137,7 +145,7 @@ describeWithEnv(
         ...createWithImages("", [second.id, first.id]),
       });
 
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
       const html = await response.text();
       const ids = [
         ...html.matchAll(/name="imageIds" type="hidden" value="(\d+)"/g),
@@ -157,7 +165,7 @@ describeWithEnv(
         createWithImages("", []),
       );
 
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
       const html = await response.text();
       assert(html.includes("data-listing-images"));
       assert(!html.includes('name="imageIds"'));

@@ -14,6 +14,7 @@ import {
   type SealedSumupCheckout,
 } from "#db/sumup-checkouts.ts";
 import { makeCreateCheckoutSession } from "#payment/checkout-session.ts";
+import { PaymentReadError } from "#payment/provider-read.ts";
 import {
   type RefundAttemptResult,
   refundOutcomeAfterReread,
@@ -129,7 +130,7 @@ export const sumupPaymentProvider: PaymentProvider = {
     // answer honest. Returning null turns a passing outage into a "not found"
     // page that reads as a missing payment.
     if (read.status === "unavailable") {
-      throw new Error(
+      throw new PaymentReadError(
         `SumUp could not answer for a staged checkout (${read.reason})`,
       );
     }

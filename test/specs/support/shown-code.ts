@@ -16,6 +16,7 @@ import {
   openAsNewcomer,
   requireGroup,
 } from "#test/specs/support/browser.ts";
+import { expectPostRedirect } from "#test/specs/support/flash.ts";
 import { listingIdNamed } from "#test/specs/support/listings.ts";
 import type { ActOnOneThing, TicketsWorld } from "#test/specs/support/world.ts";
 import { STUB_CHECKOUT_URL } from "#test-utils/checkout.ts";
@@ -211,7 +212,7 @@ export const customerPaysMore = (
     // page that called it and then showed an error would look identical from
     // the captured order alone. The whole address matters, not just its path —
     // a local page at the same path is not the payment page.
-    const { STUB_CHECKOUT_URL } = await import("#test-utils/checkout.ts");
+    expectPostRedirect(browser, STUB_CHECKOUT_URL);
     expect(browser.redirectedTo).toBe(STUB_CHECKOUT_URL);
     return whatIsBeingCharged(whatWasCharged(), timesReached());
   });

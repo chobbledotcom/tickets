@@ -11,6 +11,7 @@ import { setSavedFormData } from "#shared/forms/saved-data.ts";
 import { testCases } from "#test-utils/case-table.ts";
 import { field } from "#test-utils/field.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
+import { pageRoot } from "#test-utils/test-browser/page.ts";
 
 const rendered = (
   overrides: Partial<Field> & { name: string; label: string },
@@ -316,6 +317,15 @@ describe("renderField", () => {
 });
 
 describe("renderFields", () => {
+  it("keeps the first blank line when a textarea restores a draft", () => {
+    const bio = "\n  Notes & <labels>\n";
+    const html = renderFields(
+      [field({ label: "Bio", name: "bio", type: "textarea" })],
+      { bio },
+    );
+    expect(pageRoot(html).querySelector("textarea")?.textContent).toBe(bio);
+  });
+
   it("renders visible fields in order with string and number values", () => {
     expect(
       renderFields(

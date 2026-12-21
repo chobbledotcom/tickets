@@ -74,7 +74,7 @@ describeWithEnv("group scanner answer edges", { db: true }, () => {
 
     const answer = await scanAtDoor(group.id, {});
 
-    expectScanAnswer(answer, 400, { error: "Missing token" });
+    expectScanAnswer(answer, 422, { error: "Missing token" });
   });
 
   it("a manual pick admits by attendee id, with no ticket token in the request", async () => {
@@ -132,7 +132,7 @@ describeWithEnv("group scanner answer edges", { db: true }, () => {
         quantity,
         token: attendee.ticket_token,
       });
-      expectScanAnswer(answer, 400, { error: "Invalid quantity" });
+      expectScanAnswer(answer, 422, { error: "Invalid quantity" });
     }
   });
 

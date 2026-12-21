@@ -8,11 +8,13 @@ import { describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { deleteListing } from "#db/listings/delete.ts";
 import { tables } from "#db/select/tables.ts";
-import { settings } from "#db/settings.ts";
+import { getCurrentSettingsVersion, settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
+import { t } from "#i18n";
 import { nowMs } from "#shared/now.ts";
 import { cachedAdminPage } from "#test-utils/assertions/html.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -29,6 +31,7 @@ import {
 } from "#test-utils/payment-claim.ts";
 import { recordQueries } from "#test-utils/record-queries.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
+import { settingsFormDraft } from "#test-utils/settings.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const oldIso = (): string => new Date(nowMs() - 365 * DAY_MS).toISOString();
@@ -289,6 +292,33 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
       expect(await attendeeExists(id)).toBe(true);
     });
 
+    it("commits the whole policy once and refuses a stale Delete now", async () => {
+      const id = await insertOrphan(oldIso());
+      const version = await getCurrentSettingsVersion();
+      const path = "/admin/privacy/orphans";
+      await adminFormPost(path, { action: "save", retention: "0" });
+      expect(await getCurrentSettingsVersion()).toBe(version + 1);
+      const { response } = await adminFormPost(path, {
+        action: "purge",
+        autoPurge: "true",
+        retention: "182",
+        settingsVersion: String(version),
+      });
+      const html = await expectFormError(
+        response,
+        t("error.settings_changed"),
+        409,
+      );
+      expect(settingsFormDraft(html, path, "/admin/privacy")).toMatchObject({
+        autoPurge: "true",
+        retention: "182",
+        settingsVersion: String(version),
+      });
+      expect(settings.orphanPurgeRetention).toBe("0");
+      expect(settings.autoPurgeOrphans).toBe(false);
+      expect(await attendeeExists(id)).toBe(true);
+    });
+
     it("accepts both pre-deploy '1' and 'true' for autoPurge, and keeps omission false", async () => {
       for (const [label, fields, expected] of [
         ["previous checked value '1'", { autoPurge: "1" }, true],
@@ -300,7 +330,7 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
           retention: "182",
           ...fields,
         });
-        expect(response.status, label).toBe(302);
+        expect(response.status, label).toBe(303);
         expect(settings.autoPurgeOrphans, label).toBe(expected);
       }
     });

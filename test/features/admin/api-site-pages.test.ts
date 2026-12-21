@@ -47,7 +47,7 @@ describeWithSitePages(
             name: "Renamed",
             parent: target.id,
           }),
-          400,
+          409,
           t("site.pages.error.ineligible"),
         );
       } finally {

@@ -8,6 +8,8 @@ import {
   EMAIL_PROVIDER_LABELS,
   VALID_EMAIL_PROVIDERS,
 } from "#shared/email-providers.ts";
+import { getFlashFormId } from "#shared/flash-context.ts";
+import { savedFormValueOrNull } from "#shared/forms/saved-data.ts";
 import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import { settingsFormFieldAttributes } from "#shared/settings/forms.ts";
 import { guideHref } from "#templates/admin/guide-footer.tsx";
@@ -16,6 +18,9 @@ import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";
 import { SettingsSection } from "#templates/components/settings-section.tsx";
 import { TextField } from "#templates/components/text-field.tsx";
+
+const emailDraft = (name: string): string | null =>
+  getFlashFormId() === "settings-email" ? savedFormValueOrNull(name) : null;
 
 export const EmailNotificationsForm: AdvancedSettingsSection = (s) => (
   <>
@@ -44,7 +49,7 @@ export const EmailNotificationsForm: AdvancedSettingsSection = (s) => (
               value: p,
             })),
           ]}
-          value={s.emailProvider}
+          value={emailDraft("emailProvider") ?? s.emailProvider}
         />
       </label>
       <TextField
@@ -52,7 +57,12 @@ export const EmailNotificationsForm: AdvancedSettingsSection = (s) => (
         {...settingsFormFieldAttributes("email", "emailApiKey")}
         placeholder={t("settings.advanced.api_key_placeholder")}
         type="password"
-        value={s.emailApiKeyConfigured ? MASK_SENTINEL : undefined}
+        value={
+          s.emailApiKeyConfigured &&
+          (emailDraft("emailProvider") ?? s.emailProvider) === s.emailProvider
+            ? MASK_SENTINEL
+            : undefined
+        }
       />
       {/* A format check in the browser can block a disconnect. */}
       <TextField
@@ -62,7 +72,7 @@ export const EmailNotificationsForm: AdvancedSettingsSection = (s) => (
         {...settingsFormFieldAttributes("email", "emailFromAddress")}
         placeholder={s.businessEmail || "tickets@yourdomain.com"}
         type="text"
-        value={s.emailFromAddress}
+        value={emailDraft("emailFromAddress") ?? s.emailFromAddress}
       />
     </SettingsSection>
     {s.emailProvider && (

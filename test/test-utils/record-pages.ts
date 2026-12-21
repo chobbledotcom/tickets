@@ -136,15 +136,13 @@ export const deleteAs = async (
     { id: 7 },
   );
 
-/** Assert the PRG answer a page gives after a write: a 302 to this path. */
+/** Check the destination after a successful write. */
 export const expectRedirect = (response: Response, path: string): void => {
   expect(
-    new URL(responseAssertions.expectRedirect(response), "http://localhost")
+    new URL(responseAssertions.expectSeeOther(response), "http://localhost")
       .pathname,
   ).toBe(path);
 };
-
-export const editUrl = "/admin/holidays/7/edit";
 
 export const refusedWrite = () =>
   Promise.resolve({ kind: "refused" as const, message: "Nope" });
@@ -156,17 +154,9 @@ export type LandingRow = [
   flash: string,
 ];
 
-/** What every row in one group shares: the action, the writes it meets, and
- * whether the flash is a success. */
-export type LandingGroup = {
-  act: (pages: RouteTable) => Promise<Response>;
-  succeeded: boolean;
-  write?: Partial<WriteSet>;
-};
-
-/** Register one test per row, named by its key. */
+/** Register one test per successful write. */
 export const testLandings = (
-  group: LandingGroup,
+  act: (pages: RouteTable) => Promise<Response>,
   rows: Readonly<Record<string, LandingRow>>,
 ): void => {
   for (const [name, [config, path, flash]] of Object.entries(rows)) {
@@ -174,8 +164,7 @@ export const testLandings = (
       redirectAssertions.expectRedirectWithFlash(
         path,
         flash,
-        group.succeeded,
-      )(await group.act(pagesFor(config, group.write)));
+      )(await act(pagesFor(config)));
     });
   }
 };

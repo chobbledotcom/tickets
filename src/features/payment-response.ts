@@ -33,7 +33,7 @@ export const paymentErrorResponse = (
   publicPageResponse(() => paymentErrorPage(message, diagnostics), status);
 
 /**
- * Respond with checkout: popup page in iframe mode, 302 redirect otherwise.
+ * In iframe mode, show a popup page. Otherwise, redirect to checkout.
  * Stripe Checkout cannot run inside iframes, so we show a page that opens
  * the checkout URL in a popup window instead.
  * Reads iframe mode from the per-request store (set by detectIframeMode).

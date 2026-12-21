@@ -19,7 +19,12 @@ import {
   createdId,
   type SeededListing,
 } from "#test/blackbox/seed.ts";
-import { followed, formToken, toggleFeature } from "#test/blackbox/settings.ts";
+import {
+  followed,
+  formToken,
+  refusedPage,
+  toggleFeature,
+} from "#test/blackbox/settings.ts";
 import {
   addItem,
   itemBody,
@@ -109,15 +114,15 @@ describeWithEnv("changes to orders with reserved stock", { db: true }, () => {
     const refused = await app.submitPage(merge, `${path}/merge`, {
       [`booking${listing.id}:null:0:0`]: "take_source",
     });
-    expect((await followed(app, refused)).html).toContain(problem);
+    expect(refusedPage(refused, 409).html).toContain(problem);
     const deleted = await app.submitPage(removal, `${path}/delete`, {
       confirmIdentifier: "Jo",
     });
-    expect((await followed(app, deleted)).html).toContain(problem);
+    expect(refusedPage(deleted, 409).html).toContain(problem);
     const disable = await app.submitPage(switchPage, feature, {
       enabled: "false",
     });
-    expect((await followed(app, disable)).html).toContain(
+    expect(refusedPage(disable, 409).html).toContain(
       "Cancel all stock reservations",
     );
     expect((await api.get(`${PATH}/${item.id}`)).status).toBe(200);
@@ -185,7 +190,7 @@ describeWithEnv("changes to orders with reserved stock", { db: true }, () => {
       listing: { listing_type: "standard" },
     });
     await cancelReservation(app, id, item.sku);
-    expect((await confirm()).status).toBe(302);
+    expect((await confirm()).status).toBe(303);
   });
 
   it("protects both ends of the stay but not the maximum days to choose", async () => {

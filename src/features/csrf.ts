@@ -2,6 +2,7 @@
  * Form parsing and CSRF utilities
  */
 
+import { lowerContentType } from "#routes/content-type-rules.ts";
 import { getSearchParam } from "#routes/url.ts";
 import {
   csrfInvalidFormMessage,
@@ -10,17 +11,29 @@ import {
 } from "#shared/csrf.ts";
 import { type Flash, getFlash, setFlashFormId } from "#shared/flash-context.ts";
 import { FormParams } from "#shared/form-data.ts";
-import { setSavedFormData } from "#shared/forms/saved-data.ts";
+import {
+  clearSavedFormData,
+  setSavedFormData,
+} from "#shared/forms/saved-data.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 
 export { FormParams } from "#shared/form-data.ts";
 
-/**
- * Parse form data from request
- */
+export class InvalidFormDataError extends Error {}
+
+/** Only a parse error warrants a 400. Let transport errors propagate. */
+export const readFormData = (request: Request): Promise<FormData> =>
+  request.formData().catch((error: unknown) => {
+    if (!(error instanceof TypeError)) throw error;
+    throw new InvalidFormDataError("Invalid form data", { cause: error });
+  });
+
+/** A multipart form carries the same text fields as a URL-encoded form. */
 export const parseFormData = async (request: Request): Promise<FormParams> => {
-  const text = await request.text();
-  return new FormParams(text);
+  if (lowerContentType(request) !== "multipart/form-data") {
+    return new FormParams(await request.text());
+  }
+  return formDataToParams(await readFormData(request));
 };
 
 /**
@@ -72,15 +85,12 @@ export const requireCsrfForm = async (
 ): Promise<CsrfFormResult> => {
   const { form, formCsrf } = await parseFormWithCsrf(request);
 
-  // Always save form data so validation errors can restore user input.
-  // This clears any stale data from a prior request and makes the current
-  // submission available to renderFields/getSavedValue during re-rendering.
-  setSavedFormData(form);
-
   if (formCsrf && (await verifySignedCsrfToken(formCsrf))) {
+    setSavedFormData(form);
     return { form, ok: true };
   }
 
+  clearSavedFormData();
   await signCsrfToken();
   return { ok: false, response: await onInvalid() };
 };

@@ -4,6 +4,7 @@ import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { defineForm, type FormDefinition } from "#shared/forms/definition.ts";
 import { requireChoiceOptions } from "#shared/forms/field.ts";
+import type { Transfer } from "#shared/ledger/types.ts";
 import { localToUtc } from "#shared/timezone.ts";
 import { parsePositiveMinorUnits } from "#shared/validation/money.ts";
 
@@ -11,6 +12,10 @@ export type LedgerEntryAddOption = ManualLedgerEntryOption & {
   hint: string;
   label: string;
 };
+
+/** Match the full stored time even when the form shows only minutes. */
+export const ledgerEntryVersion = (transfer: Transfer): string =>
+  `${transfer.id}:${transfer.amount}:${transfer.occurredAt}`;
 
 const parseOccurredAt = (value: string): string | null => {
   try {

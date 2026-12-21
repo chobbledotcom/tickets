@@ -12,7 +12,7 @@ import {
 import { settingsFormFields } from "#shared/settings/forms.ts";
 import {
   expectFlash,
-  expectRedirectWithFlash,
+  expectFormError,
 } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { stubFetch, useFetchStub } from "#test-utils/fetch-stub.ts";
@@ -90,11 +90,7 @@ describeWithEnv("settings length refusals", { db: true }, () => {
       const { response } = await adminFormPost(path, {
         [field]: "x".repeat(limit + 1),
       });
-      expectFlash(
-        response,
-        expect.stringContaining(`${limit} characters or fewer`),
-        false,
-      );
+      await expectFormError(response, `${limit} characters or fewer`);
     }
     expect(fetch.calls).toHaveLength(0);
   });
@@ -124,11 +120,10 @@ describeWithEnv("settings length refusals", { db: true }, () => {
           emailProvider: "postmark",
           [field]: tooLong,
         });
-        expectRedirectWithFlash(
-          "/admin/settings/emails?form=settings-email#settings-email",
-          expect.stringContaining(`${MAX_INPUT_LENGTH} characters or fewer`),
-          false,
-        )(response);
+        await expectFormError(
+          response,
+          `${MAX_INPUT_LENGTH} characters or fewer`,
+        );
         expect(fetch.callCount()).toBe(0);
 
         // A test send reveals which key the site kept behind the mask.
@@ -151,10 +146,6 @@ describeWithEnv("settings length refusals", { db: true }, () => {
     const { response } = await adminFormPost("/admin/listing-defaults", {
       bookNowText: "x".repeat(MAX_INPUT_LENGTH + 1),
     });
-    expectFlash(
-      response,
-      expect.stringContaining(`${MAX_INPUT_LENGTH} characters or fewer`),
-      false,
-    );
+    await expectFormError(response, `${MAX_INPUT_LENGTH} characters or fewer`);
   });
 });

@@ -5,6 +5,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { modifierListings } from "#db/modifiers.ts";
 import { t } from "#i18n";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -47,11 +48,11 @@ describeWithEnv("db > admin modifier links", { db: true }, () => {
     const { response } = await adminFormPost(`/admin/modifiers/${id}/links`, {
       listingIds: String(child.id),
     });
-    await expectFlashRedirect(
-      `/admin/modifiers/${id}/edit`,
+    await expectFormError(
+      response,
       t("modifiers.err_child_only_addon", { name: "Blocked" }),
-      false,
-    )(response);
+      409,
+    );
 
     expect(await modifierListings.getIds(id)).toEqual([]);
   });

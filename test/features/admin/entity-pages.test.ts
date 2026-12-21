@@ -320,7 +320,7 @@ describe("defineEntityPage", () => {
     expect((await deletePage.renderPage(SESSION, 7, "")).status).toBe(404);
   });
 
-  it("an edit page preserves the submitted form at status 400", async () => {
+  it("an edit page preserves the submitted form at status 422", async () => {
     const editPage = defineEditEntityPage({
       deleteDestination: "holidayDelete",
       deleteLabelKey: "common.delete",
@@ -340,7 +340,7 @@ describe("defineEntityPage", () => {
       new FormParams({ name: "Submitted" }),
       "Invalid",
     );
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
     assertStringIncludes(
       await response.text(),
       "<p>Widget|/admin/holidays/7|Submitted|Invalid</p>",

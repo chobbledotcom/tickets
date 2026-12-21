@@ -11,9 +11,13 @@ import {
   expectListingRowQuantity,
 } from "#test-utils/assertions.ts";
 import { everydayDailyListing } from "#test-utils/attendee-form/helpers.ts";
+import { extractInputValue } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
-import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
+import {
+  createTestAttendee,
+  getAttendeesRaw,
+} from "#test-utils/db-helpers/attendees.ts";
 import {
   createDailyTestListing,
   createTestListing,
@@ -195,6 +199,7 @@ describeWithEnv(
           name: "Timing",
         });
         if (!result.success) throw new Error("setup");
+        const before = await getAttendeesRaw(daily.id);
         const { response } = await adminFormPost(
           `/admin/attendees/${result.attendees[0]!.id}`,
           {
@@ -205,11 +210,14 @@ describeWithEnv(
             startDate: "2026-06-15",
           },
         );
-        const html = await expectHtmlResponse(response, 200);
-        expectIncludesAll(html, [
+        const html = await expectHtmlResponse(
+          response,
+          422,
           "Choose a whole number from 1 to 90 for Length.",
           "Saving these dates will apply them to all daily listings.",
-        ]);
+        );
+        expect(extractInputValue(html, "startDate")).toBe("2026-06-15");
+        expect(await getAttendeesRaw(daily.id)).toEqual(before);
       });
 
       it("does not show the mixed-timing alert when daily bookings are uniform", async () => {

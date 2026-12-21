@@ -23,8 +23,9 @@ import {
   createTestEditorSession,
   getTestSession,
   postFormAs,
+  postMultipartAs,
 } from "#test-utils/session.ts";
-import { adminUsersHtml, getAs, postMultipartAs } from "./helpers.ts";
+import { adminUsersHtml, getAs } from "./helpers.ts";
 
 describeWithEnv("server (editor role) security", { db: true }, () => {
   describe("PII safety: webhooks, previews, footer, guide", () => {
@@ -60,7 +61,7 @@ describeWithEnv("server (editor role) security", { db: true }, () => {
         cookie,
         editorForm,
       );
-      expect([crafted.status, saved.status]).toEqual([400, 302]);
+      expect([crafted.status, saved.status]).toEqual([422, 303]);
 
       // Clearing the default reveals the listing's preserved own webhook —
       // proving the editor's save materialised neither the default nor the
@@ -93,7 +94,7 @@ describeWithEnv("server (editor role) security", { db: true }, () => {
           slug: listing.slug,
         },
       );
-      expect(resp.status).toBe(302);
+      expect(resp.status).toBe(303);
       // The flag is preserved, so the listing keeps inheriting.
       expect((await getListingWithCount(listing.id))!.useDefaults).toBe(true);
 
@@ -114,7 +115,7 @@ describeWithEnv("server (editor role) security", { db: true }, () => {
         cookie,
         buildCreateListingForm(testListingInput(), "editor"),
       );
-      expect(resp.status).toBe(302);
+      expect(resp.status).toBe(303);
       // Not the dashboard (/admin) or bare /admin/listings, which render no
       // Flash for editors — the new listing's own page does.
       expect(resp.headers.get("location")).toMatch(
@@ -192,7 +193,7 @@ describeWithEnv("server (editor role) security", { db: true }, () => {
           username: "loginEditor",
         }),
       );
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       assertStringIncludes(
         response.headers.get("location") ?? "",
         "/admin/listings",
@@ -233,7 +234,7 @@ describeWithEnv("server (editor role) security", { db: true }, () => {
           passwordConfirm: "joinpass12345",
         }),
       );
-      expect(joinPost.status).toBe(302);
+      expect(joinPost.status).toBe(303);
       assertStringIncludes(
         joinPost.headers.get("location") ?? "",
         "/join/complete",

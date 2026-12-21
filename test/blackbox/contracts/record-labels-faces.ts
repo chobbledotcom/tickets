@@ -4,6 +4,7 @@
  */
 
 import type { App, Page } from "#test/blackbox/driver.ts";
+import { refusedPage } from "#test/blackbox/settings.ts";
 import { type PageScope, pageRoot } from "#test-utils/test-browser/page.ts";
 import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
 
@@ -75,9 +76,7 @@ const faceOf =
 /** Send a wrong name to the delete page, and read what the page answers. */
 const refusalOf = async (app: App, path: string): Promise<string> => {
   const sent = await app.submit(path, { confirmIdentifier: "Not the name" });
-  return pageText(
-    pageRegion(await app.get(sent.location!), "div.error", "error"),
-  );
+  return pageText(pageRegion(refusedPage(sent), "div.error", "error"));
 };
 
 /** The title, the headings, and the Add link of a list page. */

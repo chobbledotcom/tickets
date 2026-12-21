@@ -1,14 +1,11 @@
-import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { listingAttributeOptions } from "#db/attributes.ts";
 import { getListingsByGroupId, groups } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { t } from "#i18n";
-import {
-  expectFlash,
-  parseFlashCookie,
-} from "#test-utils/assertions/redirect.ts";
+import { escapeRegExp } from "#shared/regexp.ts";
+import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   assignTestAttributeOptions,
@@ -19,7 +16,7 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
 /** Duplicate a group under a new name, renaming its members so every clone
- * name is unique, and hand back the raw redirect for flash assertions. */
+ * name is unique. */
 const duplicate = (
   groupId: number,
   newName: string,
@@ -54,7 +51,7 @@ const gatedGroupWithExternalNest = async (
 
 describeWithEnv("Group actions — duplicate edge remaps", { db: true }, () => {
   it("warns when one cloned parent's edge copy fails re-validation", async () => {
-    // Exactly one dropped edge must still surface the warning flash, not a
+    // Exactly one dropped edge must still show the warning, not a
     // success — a single failure is not quietly absorbed into plain success.
     const reason = t("listings_table.children_err_child_is_parent", {
       name: "External child",
@@ -68,15 +65,15 @@ describeWithEnv("Group actions — duplicate edge remaps", { db: true }, () => {
       "Cloned",
     );
 
-    expect(response.status).toBe(302);
-    expectFlash(
-      response,
+    const copy = (await groups.getAll()).find((g) => g.name === "Gated Copy")!;
+    expectRedirectWithFlash(
+      `/admin/groups/${copy.id}`,
       t("listings_table.group_duplicate_children_dropped", {
         reason,
         success: "Duplicated 'Gated' to 'Gated Copy' (x1 listings)",
       }),
       false,
-    );
+    )(response);
   });
 
   it("joins several dropped child edges into one warning reason", async () => {
@@ -116,12 +113,20 @@ describeWithEnv("Group actions — duplicate edge remaps", { db: true }, () => {
       "clone",
     );
 
-    expect(response.status).toBe(302);
-    const message = parseFlashCookie(response).error;
-    assertArrayIncludes(
-      [dropWarning(`${first}; ${second}`), dropWarning(`${second}; ${first}`)],
-      [message],
-    );
+    const messages = [
+      dropWarning(`${first}; ${second}`),
+      dropWarning(`${second}; ${first}`),
+    ];
+    const copy = (await groups.getAll()).find(
+      (g) => g.name === "Dual gate Copy",
+    )!;
+    expectRedirectWithFlash(
+      `/admin/groups/${copy.id}`,
+      expect.stringMatching(
+        new RegExp(`^(?:${messages.map(escapeRegExp).join("|")})$`),
+      ),
+      false,
+    )(response);
   });
 
   it("copies the source listing's attribute selections onto its clone", async () => {

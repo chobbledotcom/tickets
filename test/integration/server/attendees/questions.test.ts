@@ -119,14 +119,14 @@ describeWithEnv(
 
         const contact = { email: "john@example.com", name: "John Doe" };
         const omitted = await submitAttendeeEdit(attendee.id, contact);
-        expect(omitted.status).toBe(302);
+        expect(omitted.status).toBe(303);
         expect(await attendeeAnswerIds(attendee.id)).toEqual([a1.id]);
 
         const blank = await submitAttendeeEdit(attendee.id, {
           ...contact,
           extra: { [`question${q.id}`]: "" },
         });
-        expect(blank.status).toBe(302);
+        expect(blank.status).toBe(303);
         expect(await attendeeAnswerIds(attendee.id)).toEqual([]);
       });
 
@@ -141,7 +141,7 @@ describeWithEnv(
           extra: { [`question${q.id}`]: "99999" },
           name: "John Doe",
         });
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
         expect((await attendeeAnswerIds(attendee.id)).length).toBe(0);
       });
     });

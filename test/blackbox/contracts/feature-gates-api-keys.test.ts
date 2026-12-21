@@ -70,7 +70,7 @@ describeWithEnv(
             max_attendees: 5,
             name: "Walk",
           }),
-          400,
+          422,
           "attribute_option_ids needs attributes turned on",
         );
         expect(
@@ -94,7 +94,7 @@ describeWithEnv(
 
         expectApiError(
           await api.put(one, { attribute_option_ids: [] }),
-          400,
+          422,
           "attribute_option_ids needs attributes turned on",
         );
 

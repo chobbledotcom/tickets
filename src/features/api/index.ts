@@ -12,7 +12,7 @@ import {
   handleGetCategory,
   handleListCategories,
 } from "#routes/api/categories.ts";
-import { handleOptions } from "#routes/api/cors.ts";
+import { apiMethodNotAllowed, handleOptions } from "#routes/api/cors.ts";
 import {
   handleCheckAvailability,
   handleGetListing,
@@ -43,4 +43,4 @@ const preflightRoutes = Object.fromEntries(
 
 export const apiRoutes = defineRoutes({ ...endpoints, ...preflightRoutes });
 
-export const routeApi = createRouter(apiRoutes);
+export const routeApi = createRouter(apiRoutes, apiMethodNotAllowed);

@@ -60,7 +60,7 @@ export const queuedDelivery = (
     (shapedId &&
       (typeof body.token === "string" || typeof body.attendee_id === "number"))
   ) {
-    return apiErrorResponse("Invalid operation");
+    return apiErrorResponse("Invalid operation", 422);
   }
   if (typeof tokenHash !== "string" || !shapedId) return;
   const quantity = isAdmitCount(body.quantity) ? body.quantity : undefined;

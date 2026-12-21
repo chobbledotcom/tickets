@@ -3,11 +3,10 @@
  * the route must load their message catalogs or a refusal becomes a 500.
  */
 
-import { assertStringIncludes } from "@std/assert";
-import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { handleRequest } from "#routes";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -15,9 +14,9 @@ import { mockMultipartRequest } from "#test-utils/request.ts";
 import { loginAsAdmin } from "#test-utils/session.ts";
 
 describeWithEnv("catalog import refusal messages", { db: true }, () => {
-  const importAndReadFlash = async (payload: unknown): Promise<string> => {
+  const submitImport = async (payload: unknown): Promise<Response> => {
     const { cookie, csrfToken } = await loginAsAdmin();
-    const response = await handleRequest(
+    return handleRequest(
       mockMultipartRequest("/admin/catalog/import", { csrfToken }, cookie, {
         contentType: "application/json",
         data: new TextEncoder().encode(JSON.stringify(payload)),
@@ -25,14 +24,10 @@ describeWithEnv("catalog import refusal messages", { db: true }, () => {
         name: "catalog.json",
       }),
     );
-
-    expect(response.status).toBe(302);
-    const flash = response.headers.get("set-cookie") ?? "";
-    return decodeURIComponent(flash);
   };
 
   it("a customisable-days and pay-more clash is explained, not a server error", async () => {
-    const flash = await importAndReadFlash({
+    const response = await submitImport({
       kind: "listing",
       listing: {
         canPayMore: true,
@@ -48,7 +43,7 @@ describeWithEnv("catalog import refusal messages", { db: true }, () => {
       version: 1,
     });
 
-    assertStringIncludes(flash, t("error.customisable_days_with_pay_more"));
+    await expectFormError(response, t("error.customisable_days_with_pay_more"));
   });
 
   it("a group type clash is explained, not a server error", async () => {
@@ -59,7 +54,7 @@ describeWithEnv("catalog import refusal messages", { db: true }, () => {
       name: "Daily Member",
     });
 
-    const flash = await importAndReadFlash({
+    const response = await submitImport({
       groups: [{ group: "Import Type Group" }],
       kind: "listing",
       listing: {
@@ -72,8 +67,8 @@ describeWithEnv("catalog import refusal messages", { db: true }, () => {
       version: 1,
     });
 
-    assertStringIncludes(
-      flash,
+    await expectFormError(
+      response,
       t("error.group_listing_type_mismatch", { type: "daily" }),
     );
   });

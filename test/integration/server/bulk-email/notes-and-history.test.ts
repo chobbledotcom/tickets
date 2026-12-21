@@ -24,6 +24,7 @@ import {
   expectHtmlResponse,
   expectIncludesAll,
   expectRedirect,
+  expectSeeOther,
 } from "#test-utils/assertions.ts";
 import { seedOrderActivity } from "#test-utils/contact-tokens.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
@@ -462,7 +463,7 @@ describeWithEnv("server bulk email > notes and history", { db: true }, () => {
         }),
       );
 
-      expectRedirect(response, `/admin/attendees/${attendee.id}/edit`);
+      expectSeeOther(response, `/admin/attendees/${attendee.id}/edit`);
     });
   });
 });

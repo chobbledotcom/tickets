@@ -12,6 +12,7 @@ import {
   boxText,
   followed,
   loggedIn,
+  refusedPage,
 } from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -47,9 +48,7 @@ describeWithEnv("blackbox > admin news", { db: true }, () => {
     expect(newPage.html).not.toContain('name="slug"');
     expect(newPage.html).not.toContain("/news/");
 
-    // Rejected create bounces back to the create form with an error flash.
-    const badCreate = await followed(
-      app,
+    const badCreate = refusedPage(
       await app.submit(`${ADMIN_NEWS}/new`, { name: "" }, ADMIN_NEWS),
     );
     expect(badCreate.html).toContain("Post Name is required");
@@ -169,12 +168,12 @@ describeWithEnv("blackbox > admin news", { db: true }, () => {
         { name: "Collision", slug: first.slug },
         "already used by another news post",
         `value="${first.slug}"`,
+        409,
       ],
     ] as const;
-    for (const [fields, error, preserved] of editErrors) {
+    for (const [fields, error, preserved, status] of editErrors) {
       const bad = await app.submit(`${ADMIN_NEWS}/${second.id}/edit`, fields);
-      expect(bad.status).toBe(400);
-      expectIncludesAll(bad.html, [error, preserved]);
+      expectIncludesAll(refusedPage(bad, status).html, [error, preserved]);
     }
     const unchanged = await app.get(`${ADMIN_NEWS}/${second.id}/edit`);
     expect(boxText(unchanged.html, "name")).toBe("Spring Sale Renamed");

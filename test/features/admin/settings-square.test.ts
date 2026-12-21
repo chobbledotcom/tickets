@@ -9,8 +9,8 @@ import { squareApi } from "#shared/square/api.ts";
 import type { SquareConnectionTestResult } from "#shared/square/connection.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import {
-  expectErrorFlash,
   expectFlash,
+  expectFormError,
 } from "#test-utils/assertions/redirect.ts";
 import {
   assertJson,
@@ -34,8 +34,7 @@ describeAdminSettings(() => {
         squareAccessToken: "EAAAl_test_123",
         squareLocationId: "L_test_123",
       });
-      expect(response.status).toBe(302);
-      expectFlash(response, expect.stringContaining("demo mode"), false);
+      await expectFormError(response, "demo mode", 403);
       // The refused save must store nothing.
       expect(settings.square.hasToken).toBe(false);
       expect(settings.square.locationId).toBe("");
@@ -46,8 +45,7 @@ describeAdminSettings(() => {
         squareAccessToken: "EAAAl_test_123",
         squareLocationId: "",
       });
-      expect(response.status).toBe(302);
-      expectFlash(response, expect.stringContaining("required"), false);
+      await expectFormError(response, "required");
     });
 
     it("updates Square credentials successfully", async () => {
@@ -56,7 +54,6 @@ describeAdminSettings(() => {
         squareLocationId: "L_test_456",
       });
 
-      expect(response.status).toBe(302);
       expectFlash(
         response,
         expect.stringContaining("Square credentials updated"),
@@ -83,7 +80,7 @@ describeAdminSettings(() => {
         squareSandbox: "on",
       });
 
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       // The checkbox ("on") must be stored as sandbox=true, not just accepted.
       expect(settings.square.sandbox).toBe(true);
     });
@@ -93,7 +90,7 @@ describeAdminSettings(() => {
         squareAccessToken: "sq0idp-EXAMPLE",
         squareLocationId: "L_test_456",
       });
-      expectErrorFlash(response, "application ID or secret");
+      await expectFormError(response, "application ID or secret");
     });
 
     it("rejects a location ID that looks like an application ID", async () => {
@@ -101,7 +98,7 @@ describeAdminSettings(() => {
         squareAccessToken: "EAAAl_test_new",
         squareLocationId: "sq0idp-EXAMPLE",
       });
-      expectErrorFlash(response, "not a Location ID");
+      await expectFormError(response, "not a Location ID");
     });
 
     it("settings page shows Square is not configured initially", async () => {
@@ -138,7 +135,6 @@ describeAdminSettings(() => {
         { squareWebhookSignatureKey: "sig_key_new" },
       );
 
-      expect(response.status).toBe(302);
       expectFlash(
         response,
         expect.stringContaining("Square webhook signature key updated"),
@@ -153,7 +149,7 @@ describeAdminSettings(() => {
         "/admin/settings/square-webhook",
         { squareWebhookSignatureKey: "sq0idp-EXAMPLE" },
       );
-      expectErrorFlash(response, "not a webhook signature key");
+      await expectFormError(response, "not a webhook signature key");
     });
   });
 

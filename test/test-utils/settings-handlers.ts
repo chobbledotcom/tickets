@@ -20,11 +20,11 @@ export const lastLogMessage = async (): Promise<string> => {
   return requireValue(logs[0], "Expected an activity log entry").message;
 };
 
-/** A fresh spy ErrorPageFn that renders `error: <msg>` as a bad request. */
+/** A spy that uses the handler's refusal status. */
 export const makeMockErrorPage = (): MockOf<ErrorPageFn> =>
   mockFn(
-    (error: string, _formId?: string) =>
-      new Response(`error: ${error}`, { status: 400 }),
+    (error: string, _formId?: string, status = 422) =>
+      new Response(`error: ${error}`, { status }),
   );
 
 /** Invoke a settings handler with form `data` + `errorPage` and a null session. */

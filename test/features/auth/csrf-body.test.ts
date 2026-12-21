@@ -11,13 +11,14 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { ADMIN_API, SCANNER_JSON, withAuth } from "#routes/auth.ts";
-import { signCsrfToken } from "#shared/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { setupErrorSpy } from "#test-utils/error-spy.ts";
+import { mockRequest } from "#test-utils/request.ts";
 import {
   createTestApiKeyToken,
   getTestSession,
   requestAsApiKey,
+  testCsrfToken,
 } from "#test-utils/session.ts";
 
 const FORBIDDEN = 403;
@@ -58,7 +59,7 @@ describeWithEnv("a JSON call that changes something", { db: true }, () => {
   it("is admitted with the token in the x-csrf-token header", async () => {
     const request = await jsonRequest("POST", {
       contentType: "application/json",
-      token: await signCsrfToken(),
+      token: await testCsrfToken(),
     });
 
     expect((await run(ADMIN_API, request)).status).toBe(OK);
@@ -122,14 +123,14 @@ describeWithEnv("what a JSON body must look like", { db: true }, () => {
   ): Promise<Response> =>
     await run(
       ADMIN_API,
-      await jsonRequest("POST", { ...opts, token: await signCsrfToken() }),
+      await jsonRequest("POST", { ...opts, token: await testCsrfToken() }),
     );
 
   it("refuses a write that is not sent as JSON", async () => {
     const response = await post({ body: "hello", contentType: "text/plain" });
 
-    expect(response.status).toBe(400);
-    assertStringIncludes(await response.text(), "Invalid request body");
+    expect(response.status).toBe(415);
+    assertStringIncludes(await response.text(), "Invalid Content-Type");
   });
 
   it("refuses JSON that does not parse", async () => {
@@ -187,7 +188,7 @@ const carriesItsTokenInAField = (
   describeWithEnv(what, { db: true }, () => {
     it("is admitted with the token in its csrfToken field", async () => {
       const response = await run(
-        await build({ csrfToken: await signCsrfToken(), hello: "there" }),
+        await build({ csrfToken: await testCsrfToken(), hello: "there" }),
       );
 
       expect(response.status).toBe(OK);
@@ -247,6 +248,25 @@ carriesItsTokenInAField("a multipart submission", multipartBody, (request) =>
     Promise.resolve(new Response(String(formData.get("hello")))),
   ),
 );
+
+describeWithEnv("a multipart read failure", { db: true }, () => {
+  it("propagates a lost connection instead of blaming the form", async () => {
+    const { cookie } = await getTestSession();
+    const failure = new Error("Upload interrupted");
+    const init = {
+      body: new ReadableStream<Uint8Array>({
+        pull() {
+          throw failure;
+        },
+      }),
+      duplex: "half",
+      headers: { "content-type": "multipart/form-data; boundary=file", cookie },
+      method: "POST",
+    };
+    const request = mockRequest("/admin/images", init);
+    await expect(run({ body: "multipart" }, request)).rejects.toBe(failure);
+  });
+});
 
 describeWithEnv("a form sent as a read", { db: true }, () => {
   it("is still refused without a token, because a form always writes", async () => {

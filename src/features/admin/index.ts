@@ -28,6 +28,7 @@ import type { AdminAreaId } from "#shared/admin-surface/ids.ts";
 import { ADMIN_SURFACE } from "#shared/admin-surface.ts";
 import { getSessionCookieName } from "#shared/cookies.ts";
 import { writeRequestField } from "#shared/request-context.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { isStaffRole } from "#types";
 
 type AdminSegment = {
@@ -105,20 +106,20 @@ export const routeAdmin: PathMethodRoute = async (request, path, method) => {
 
   const { getAuthenticatedSession } = await import("#routes/auth-session.ts");
   const session = await getAuthenticatedSession(request);
-  if (
-    !session &&
-    !isJsonApiPath(path) &&
-    segment !== "" &&
-    segment !== "login"
-  ) {
+  // A record's GET /:tab must not claim a scanner JSON command.
+  const json = isJsonApiPath(path);
+  const handlers = json
+    ? requireValue(segmentRouters.scanner, "The scanner has no router")
+    : segmentRouter;
+  if (!session && !json && segment !== "" && segment !== "login") {
     // Hand the login page the address the visitor asked for, so a successful
     // login returns here. An absent or unsafe target keeps the plain
     // dashboard landing.
-    const { redirectResponse } = await import("#routes/response.ts");
+    const { loginRedirect } = await import("#routes/response.ts");
     const { adminLoginPageHref, returnPathFromRequest } = await import(
       "#routes/admin/login-return.ts"
     );
-    return redirectResponse(adminLoginPageHref(returnPathFromRequest(request)));
+    return loginRedirect(adminLoginPageHref(returnPathFromRequest(request)));
   }
 
   return await withMessageGroups(segmentRouter.messageGroups, async () => {
@@ -129,7 +130,7 @@ export const routeAdmin: PathMethodRoute = async (request, path, method) => {
     }
 
     // Some area modules translate form schemas while their module evaluates.
-    const router = await segmentRouter.load();
+    const router = await handlers.load();
     return router(request, path, method);
   });
 };

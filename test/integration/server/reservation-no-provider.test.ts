@@ -37,7 +37,7 @@ const bookLatestAttendee = async (
   fields: Record<string, string> = {},
 ) => {
   const response = await submitBuyerOrder(listing, fields);
-  expect(response.status).toBe(302);
+  expect(response.status).toBe(303);
   return { attendee: await latestAttendee(), response };
 };
 

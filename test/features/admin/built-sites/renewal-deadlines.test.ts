@@ -5,6 +5,7 @@ import type { BuiltSite } from "#db/built-sites/types.ts";
 import { builtSites } from "#db/built-sites.ts";
 import { handleRequest } from "#routes";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -59,7 +60,7 @@ describeWithEnv(
         assert(!secretNames.includes("RENEWAL_URL"));
       });
 
-      it("redirects when deadline is empty", async () => {
+      it("refuses an empty deadline", async () => {
         const site = await createTestBuiltSite({
           hostingId: "6032",
           name: "Resync Empty",
@@ -68,11 +69,7 @@ describeWithEnv(
         const { response } = await adminFormPost(
           `/admin/built-sites/${site.id}/re-sync-deadline`,
         );
-        await expectFlashRedirect(
-          `/admin/built-sites/${site.id}/renewal`,
-          "No deadline to re-sync",
-          false,
-        )(response);
+        await expectFormError(response, "No deadline to re-sync", 409);
 
         expect(suite.secretStub.calls.length).toBe(0);
       });
@@ -126,17 +123,17 @@ describeWithEnv(
           `/admin/built-sites/${site.id}/provision-renewal`,
           { months: "3" },
         );
-        await expectFlashRedirect(
-          `/admin/built-sites/${site.id}/renewal`,
+        await expectFormError(
+          response,
           "Create a qualifying renewal tier listing before provisioning",
-          false,
-        )(response);
+          409,
+        );
 
         const updated = await findSite(site.id);
         expect(updated.renewalTokenIndex).toBeNull();
       });
 
-      it("redirects on already provisioned site", async () => {
+      it("refuses an already provisioned site", async () => {
         await createTestListing({
           hidden: true,
           monthsPerUnit: 1,
@@ -153,11 +150,11 @@ describeWithEnv(
           `/admin/built-sites/${site.id}/provision-renewal`,
           { months: "3" },
         );
-        await expectFlashRedirect(
-          `/admin/built-sites/${site.id}/renewal`,
+        await expectFormError(
+          response,
           "Renewal is already provisioned for this site",
-          false,
-        )(response);
+          409,
+        );
       });
 
       it("Bunny failure leaves renewal state unprovisioned", async () => {
@@ -177,11 +174,11 @@ describeWithEnv(
             `/admin/built-sites/${site.id}/provision-renewal`,
             { months: "3" },
           );
-          await expectFlashRedirect(
-            `/admin/built-sites/${site.id}/renewal`,
+          await expectFormError(
+            response,
             "Renewal could not be pushed to the site",
-            false,
-          )(response);
+            502,
+          );
 
           const updated = await findSite(site.id);
           expect(updated.renewalTokenIndex).not.toBeNull();

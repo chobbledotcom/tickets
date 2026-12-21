@@ -5,10 +5,11 @@ import { logisticsAgents } from "#db/logistics-agents.ts";
 import { records } from "#db/record-table.ts";
 import { userAgents } from "#db/user-agents.ts";
 import { deleteUser, getUserByUsername } from "#db/users.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import {
   expectHtml,
   expectIncludesAll,
-  expectRedirect,
+  expectSeeOther,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -19,6 +20,7 @@ import {
 } from "#test-utils/session.ts";
 import { enableFeature } from "#test-utils/settings.ts";
 import { testStatus } from "#test-utils/status-tests.ts";
+import { paramsFromEntries } from "#test-utils/test-browser/helpers.ts";
 
 const inviteAgent = (username: string, agentId?: string) =>
   adminFormPost("/admin/users", {
@@ -47,17 +49,38 @@ describeWithEnv("server (agent user management)", { db: true }, () => {
     const van = await enableLogisticsWithVan();
 
     const { response } = await inviteAgent("driverbob", String(van.id));
-    expect(response.status).toBe(302);
+    expect(response.status).toBe(303);
 
     const user = await getUserByUsername("driverbob");
     expect(await userAgents.getIds(user!.id)).toEqual([van.id]);
+  });
+
+  it("keeps the chosen vans when the username is taken", async () => {
+    const username = "driverlee";
+    const { userId, van } = await vanWithAssignedAgent("ulee", username);
+    const second = await records.logistics_agents.insert({ name: "Van 2" });
+    const third = await records.logistics_agents.insert({ name: "Van 3" });
+    const agentIds = [String(second.id), String(third.id)];
+    const { response } = await adminFormPost("/admin/users", {
+      adminLevel: "agent",
+      agentIds,
+      password: "private-password",
+      username,
+    });
+    const html = await expectFormError(response, undefined, 409);
+    const fields = paramsFromEntries(html);
+    expect(fields.get("username")).toBe(username);
+    expect(fields.get("adminLevel")).toBe("agent");
+    expect(fields.getAll("agentIds")).toEqual(agentIds);
+    expect(html).not.toContain("private-password");
+    expect(await userAgents.getIds(userId)).toEqual([van.id]);
   });
 
   it("inviting an agent drops unknown agent ids", async () => {
     await enableLogisticsWithVan();
 
     const { response } = await inviteAgent("driverjoe", "99999");
-    expect(response.status).toBe(302);
+    expect(response.status).toBe(303);
 
     const user = await getUserByUsername("driverjoe");
     expect(await userAgents.getIds(user!.id)).toEqual([]);
@@ -118,7 +141,8 @@ describeWithEnv("server (agent user management)", { db: true }, () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
 
     const response = await adminGet(`/admin/users/${userId}/agents`);
-    expectRedirect(response, "/read-only");
+    expect(response.status).toBe(503);
+    expect(response.headers.get("location")).toBeNull();
   });
 
   it("the edit-agents page renders the agent's checkboxes", async () => {
@@ -140,7 +164,7 @@ describeWithEnv("server (agent user management)", { db: true }, () => {
     const { response } = await adminFormPost(`/admin/users/${userId}/agents`, {
       agentIds: String(van.id),
     });
-    expectRedirect(response, "/admin/users");
+    expectSeeOther(response, "/admin/users");
     expect(await userAgents.getIds(userId)).toEqual([van.id]);
   });
 
@@ -168,7 +192,7 @@ describeWithEnv("server (agent user management)", { db: true }, () => {
     const { response } = await adminFormPost("/admin/users/1/agents", {
       agentIds: "1",
     });
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
   });
 
   it("deleting an agent user removes their links but keeps the agents", async () => {

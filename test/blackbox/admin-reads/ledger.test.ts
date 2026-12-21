@@ -84,7 +84,7 @@ describeWithEnv("Ledger reads", { db: true, triggers: true }, () => {
     expect(await statement()).toContain(invoice);
     const preview = await app.submit(invoice, {}, "/admin/invoices/preview");
     const created = await app.submitPage(preview, "/admin/invoices/new", {});
-    expect(created.status).toBe(302);
+    expect(created.status).toBe(303);
     expect(await statement()).not.toContain(invoice);
   });
 });

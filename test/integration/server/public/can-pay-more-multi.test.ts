@@ -1,9 +1,8 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { handleRequest } from "#routes";
 import { payMoreListing } from "#test/integration/server/public/can-pay-more-listing.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectCheckoutRedirect } from "#test-utils/assertions.ts";
 import { submitMultiTicketForm } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -107,8 +106,7 @@ describeWithEnv(
           "1",
           "2.00",
         );
-        expect(response.status).toBe(302);
-        expectFlash(response, expect.stringContaining("minimum"), false);
+        await expectFormError(response, "minimum");
       });
 
       it("POST ticket rejects custom_price above maximum", async () => {
@@ -124,8 +122,7 @@ describeWithEnv(
           "1",
           "200.00",
         );
-        expect(response.status).toBe(302);
-        expectFlash(response, expect.stringContaining("maximum"), false);
+        await expectFormError(response, "maximum");
       });
 
       it("POST ticket skips price check for can_pay_more listing with qty 0", async () => {

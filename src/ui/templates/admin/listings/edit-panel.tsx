@@ -98,6 +98,13 @@ const ListingChildrenSection = ({
   </StackDetails>
 );
 
+const parentNamesOrNull = (parents: ListingEditPanelOptions["parents"]) => {
+  const offeredUnder = parents?.offeredUnder ?? [];
+  return offeredUnder.length > 0
+    ? offeredUnder.map((parent) => parent.name).join(", ")
+    : null;
+};
+
 export const ListingEditPanel = ({
   listing,
   groups,
@@ -108,18 +115,16 @@ export const ListingEditPanel = ({
   parents,
   selectedCategoryIds = [],
   selectedGroupIds = [],
+  submitted,
   assignUndatedDay,
 }: ListingEditPanelOptions): JSX.Element => {
-  const offeredUnder = parents?.offeredUnder ?? [];
-  const childOfNames =
-    offeredUnder.length > 0
-      ? offeredUnder.map((parent) => parent.name).join(", ")
-      : null;
+  const childOfNames = parentNamesOrNull(parents);
   const storageEnabled = isStorageEnabled();
   const builderEnabled = isBuilderEnabled();
   const durationWarning = String(<DurationWarning listing={listing} />);
   const template = inferTemplate(listing);
   const showFinancials = session.adminLevel !== "editor";
+  const values = listingToFieldValues(listing, submitted);
   const form = listingFormState(
     session,
     groups,
@@ -144,9 +149,7 @@ export const ListingEditPanel = ({
         id="listing-edit-form"
         layout="sections"
       >
-        {assignUndatedDay && (
-          <AssignUndatedDayCard card={assignUndatedDay.card} />
-        )}
+        {assignUndatedDay && <AssignUndatedDayCard card={assignUndatedDay} />}
         {form.formSections({
           advancedOpen:
             advancedSectionHasValues(listing, builderEnabled) || !!error,
@@ -154,19 +157,12 @@ export const ListingEditPanel = ({
             childOfNames !== null
               ? t("listings_table.child_field_inherited")
               : "",
-          customiseOpen: !!error,
-          dayPricesListing: listing,
+          customiseOpen: !!error || !!assignUndatedDay,
           durationWarning,
-          useDefaultsChecked: listing.useDefaults,
-          // On the switch page the form carries the organiser's submitted
-          // values, so the confirm save still submits the switch it started
-          // from. The stored row answers the type radio "Standard".
-          values: assignUndatedDay
-            ? {
-                ...listingToFieldValues(listing),
-                ...assignUndatedDay.submittedValues,
-              }
-            : listingToFieldValues(listing),
+          useDefaultsChecked: submitted
+            ? submitted.getFlag("useDefaults")
+            : listing.useDefaults,
+          values,
         })}
         {showFinancials && (
           <RunningTotalsSection
@@ -174,8 +170,8 @@ export const ListingEditPanel = ({
             record={listing}
             snapshot={aggregateRecalculation}
             values={{
-              bookedQuantity: listing.attendeeCount,
-              ticketsCount: listing.ticketsCount,
+              bookedQuantity: values.bookedQuantity ?? listing.attendeeCount,
+              ticketsCount: values.ticketsCount ?? listing.ticketsCount,
             }}
           />
         )}

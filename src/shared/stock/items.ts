@@ -68,23 +68,23 @@ export type StockItemFailure =
 
 /* jscpd:ignore-start -- static data, not code */
 /** The HTTP status of each reason that a command writes nothing. A wrong
- *  input is 400. A row or a location in a state that refuses the command is
+ *  input is 422. A row or a location in a state that refuses the command is
  *  409. A new reason is a type error until it has a status here. */
 export const STOCK_ITEM_FAILURE_STATUS = {
   ...SHARED_STOCK_FAILURE_STATUS,
-  accessory_quantity_unit: 400,
+  accessory_quantity_unit: 422,
   has_hold: 409,
   has_kit_links: 409,
   has_listing_links: 409,
   has_reservation: 409,
   idempotency_conflict: 409,
-  listing_quantity_unit: 400,
+  listing_quantity_unit: 422,
   location_closed: 409,
-  location_missing: 400,
+  location_missing: 422,
   not_movable: 409,
-  pool_missing: 400,
-  quantity_unit: 400,
-  sku_taken: 400,
+  pool_missing: 422,
+  quantity_unit: 422,
+  sku_taken: 409,
 } as const satisfies Record<StockItemFailure, number>;
 /* jscpd:ignore-end */
 

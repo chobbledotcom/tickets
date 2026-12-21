@@ -24,10 +24,10 @@ import {
   declaredRoutes,
   missingPath,
 } from "#test/blackbox/admin-api/routes.ts";
-import { type Api, createSessionApi } from "#test/blackbox/api.ts";
-import { inProcess } from "#test/blackbox/driver.ts";
+import type { Api } from "#test/blackbox/api.ts";
+import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { loggedInWithFeatures } from "#test/blackbox/seed.ts";
-import { formToken } from "#test/blackbox/settings.ts";
+import { openSessionApi } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";
 import {
@@ -157,7 +157,6 @@ const probe = (client: Api, route: DeclaredRoute) => {
  *  token so every 403 proves the role gate rather than a token failure. */
 const roleClients = async (): Promise<Map<AdminLevel, Api>> => {
   const owner = await loggedInWithFeatures();
-  const csrf = await formToken(owner);
   const cookies: [AdminLevel, string][] = [
     ["owner", owner.cookieHeader()],
     ["manager", await createTestManagerSession()],
@@ -165,12 +164,13 @@ const roleClients = async (): Promise<Map<AdminLevel, Api>> => {
     ["agent", (await createTestAgentSession()).cookie],
     ["scanner", (await createTestScannerSession()).cookie],
   ];
-  return new Map(
-    cookies.map(([role, cookie]) => [
-      role,
-      createSessionApi(inProcess, cookie, csrf),
-    ]),
+  const clients = await Promise.all(
+    cookies.map(async ([role, cookie]) => {
+      const api = await openSessionApi(createApp(inProcess, cookie));
+      return [role, api] as const;
+    }),
   );
+  return new Map(clients);
 };
 
 /** Check one `(route, role)` pair and return a failure line, or null on pass. */

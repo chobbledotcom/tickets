@@ -29,8 +29,9 @@ import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import {
   refusingTheWriteOn,
+  TransactionConflictError,
   TransactionValidationError,
-} from "#db/transaction.ts";
+} from "#db/transaction-error.ts";
 import { deleteFrom, insertInto } from "#db/write.ts";
 import { byId, compact, fieldById, firstProblem, requiredMapValue } from "#fp";
 import { t } from "#i18n";
@@ -89,7 +90,7 @@ const requireNotSoldHiddenPackageTx = async (
 ): Promise<void> => {
   if (!wasHiddenPackage || isPackaging) return;
   if (await hasPackageBookingsTx(tx, groupId)) {
-    throw new TransactionValidationError(t("error.sold_hidden_package"));
+    throw new TransactionConflictError(t("error.sold_hidden_package"));
   }
 };
 

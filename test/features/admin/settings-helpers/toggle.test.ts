@@ -6,7 +6,7 @@ import {
   toggleHandler,
 } from "#routes/admin/settings/helpers.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
-import { expectRedirect } from "#test-utils/assertions.ts";
+import { expectSeeOther } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   lastLogMessage,
@@ -40,7 +40,7 @@ describeWithEnv("toggleHandler", { db: true }, () => {
     const { handler, saveFn } = makeToggle();
     const res = await runHandler(handler, { my_toggle: "true" }, mockErrorPage);
 
-    expectRedirect(res, "/admin/settings");
+    expectSeeOther(res, "/admin/settings");
     expect(saveFn).toHaveBeenCalledWith(true);
     expect(await lastLogMessage()).toBe("My feature enabled");
     expectFlash(res, "My feature enabled");
@@ -54,7 +54,7 @@ describeWithEnv("toggleHandler", { db: true }, () => {
       mockErrorPage,
     );
 
-    expectRedirect(res, "/admin/settings");
+    expectSeeOther(res, "/admin/settings");
     expect(saveFn).toHaveBeenCalledWith(false);
     expect(await lastLogMessage()).toBe("My feature disabled");
     expectFlash(res, "My feature disabled");
@@ -70,6 +70,6 @@ describeWithEnv("toggleHandler", { db: true }, () => {
   it("redirects to the advanced page for an advanced endpoint", async () => {
     const { handler } = makeToggle({ endpoint: "resetDatabase" });
     const res = await runHandler(handler, { my_toggle: "true" }, mockErrorPage);
-    expectRedirect(res, "/admin/settings/advanced");
+    expectSeeOther(res, "/admin/settings/advanced");
   });
 });

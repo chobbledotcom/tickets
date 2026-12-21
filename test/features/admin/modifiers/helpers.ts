@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getAllModifiers } from "#db/modifiers.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 import type { Modifier } from "#types";
@@ -19,13 +20,13 @@ export const createData = (
   ...overrides,
 });
 
-/** POST a modifier create and assert the create page flashes `message`. */
+/** Check the refusal on the create page. */
 export const expectCreateRefused = async (
   data: Record<string, string>,
   message: string,
 ): Promise<void> => {
   const { response } = await adminFormPost("/admin/modifiers", data);
-  await expectFlashRedirect("/admin/modifiers/new", message, false)(response);
+  await expectFormError(response, message);
 };
 
 /** POST a modifier create and assert the list page flashes its success. */

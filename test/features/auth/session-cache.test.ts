@@ -70,7 +70,7 @@ describeWithEnv("who is calling, kept for the request", { db: true }, () => {
 
     await withRequestContext(async () => {
       const byKey = await getAuthenticatedApiKey(request);
-      expect(byKey?.adminLevel).toBe("owner");
+      expect(byKey).toMatchObject({ adminLevel: "owner" });
 
       await execute(sql`DELETE FROM api_keys`);
       expect(await getAuthenticatedApiKey(request)).toEqual(byKey);

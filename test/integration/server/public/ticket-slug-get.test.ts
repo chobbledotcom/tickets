@@ -6,7 +6,7 @@ import { handleRequest } from "#routes";
 import { BROKEN_IMAGE_FILENAME } from "#shared/images/broken.ts";
 import { insertBrokenImage } from "#test-utils/admin-images.ts";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
@@ -267,7 +267,7 @@ describeWithEnv(
             [`quantity${listing.id}`]: "1",
           },
         );
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
       });
 
       /** POSTs a listing's iframe ticket form with a deliberately wrong CSRF
@@ -286,12 +286,7 @@ describeWithEnv(
 
       it("CSRF error response does not set cookies in iframe mode", async () => {
         const response = await postWrongCsrfToNewListing();
-        expect(response.status).toBe(302);
-        expectFlash(
-          response,
-          expect.stringContaining("Invalid or expired form"),
-          false,
-        );
+        await expectFormError(response, "Invalid or expired form", 403);
         const cookies = response.headers.getSetCookie().join("; ");
         assert(!cookies.includes("csrf_token="));
       });
@@ -322,18 +317,17 @@ describeWithEnv(
             csrfToken: signedToken,
           }),
         );
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
       });
 
       it("CSRF error regenerates a signed token", async () => {
         const response = await postWrongCsrfToNewListing();
-        // Now redirects with flash error instead of rendering a 403 page
-        expect(response.status).toBe(302);
-        expectFlash(
+        const html = await expectFormError(
           response,
-          expect.stringContaining("Invalid or expired form"),
-          false,
+          "Invalid or expired form",
+          403,
         );
+        expect(extractInputValue(html, "csrfToken")).toMatch(/^s1\./);
       });
     });
   },

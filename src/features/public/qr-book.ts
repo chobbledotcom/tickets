@@ -111,7 +111,7 @@ const buildCheckoutIntent = (
 
 /** Redirect directly to Stripe checkout using the signed values. Pass the
  * payment flow's error straight to the page so the visitor sees why it failed.
- * This covers both a provider 400 refusal and a failed session 500. */
+ * A refusal names the field. A failed session keeps provider details private. */
 const skipToCheckout = (
   request: Request,
   listing: ListingWithCount,

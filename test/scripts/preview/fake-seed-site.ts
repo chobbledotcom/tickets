@@ -159,7 +159,9 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     const status = answers[Math.min(state.setupRequests, answers.length - 1)];
     // single-assignment-ignore: test fake counts setup answers
     state.setupRequests += 1;
-    return status === 302 ? redirect("/admin") : htmlPage("not ready", status);
+    return status === 302
+      ? redirect("/admin", 302)
+      : htmlPage("not ready", status);
   };
 
   const saveFeature = async (
@@ -444,7 +446,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     if (pathname === "/admin/") return loginPage();
     if (pathname === "/admin/login") {
       return options.loginRefused
-        ? redirect("/admin/login?flash=x")
+        ? htmlPage("Invalid credentials", 422)
         : redirect("/admin?flash=y");
     }
     if (pathname.endsWith("/items")) {

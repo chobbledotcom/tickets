@@ -4,7 +4,9 @@
  */
 
 import { groupToMap } from "#fp";
+import { isValidContentType } from "#routes/content-type-rules.ts";
 import type { PathMethodRoute } from "#routes/types.ts";
+import { methodNotAllowed } from "#shared/method-not-allowed.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import {
@@ -168,18 +170,38 @@ const matchRequest = (
   return null;
 };
 
+/** Check the media type only after the path and method match. The app
+ * supplies the error body for the route's channel. */
+export const mediaRefusalOrNull = (
+  request: Request,
+  path: string,
+): Response | null =>
+  isValidContentType(request, path)
+    ? null
+    : new Response(null, { status: 415 });
+
 /**
  * Create a router function from route definitions
  */
 export const createRouter = (
   routes: Record<string, RouteHandlerFn>,
+  rejectMethod = methodNotAllowed,
 ): PathMethodRoute => {
   const compiled = compileRoutes(routes);
 
   return (request, path, method) => {
     const match = matchRequest(compiled, method, path);
-    if (!match) return Promise.resolve(null);
-    return Promise.resolve(match.handler(request, match.params));
+    if (!match) {
+      const allowed = Array.from(compiled.keys()).filter((candidate) =>
+        compiled.get(candidate)?.some((route) => route.regex.test(path)),
+      );
+      return Promise.resolve(
+        allowed.length ? rejectMethod(allowed.toSorted()) : null,
+      );
+    }
+    return Promise.resolve(
+      mediaRefusalOrNull(request, path) ?? match.handler(request, match.params),
+    );
   };
 };
 

@@ -12,7 +12,7 @@ import { getModifierNamesByIds } from "#db/modifiers.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { requiredMapValue, unique } from "#fp";
 import { t } from "#i18n";
-import { htmlResponse } from "#routes/response.ts";
+import { htmlResponse, methodNotAllowed } from "#routes/response.ts";
 import {
   type ModifierLine,
   splitModifiersAcrossCards,
@@ -167,11 +167,8 @@ const tokenRoute = createTokenRoute("t", { GET: handleTicketView });
 
 /** Route ticket view and SVG requests */
 export const routeTicketView: PathMethodRoute = (request, path, method) => {
-  if (method === "GET") {
-    const svgToken = matchSvgPath(path);
-    if (svgToken) {
-      return withTokenRateLimit([svgToken], () => handleTicketSvg(svgToken));
-    }
-  }
-  return tokenRoute(request, path, method);
+  const svgToken = matchSvgPath(path);
+  if (!svgToken) return tokenRoute(request, path, method);
+  if (method !== "GET") return Promise.resolve(methodNotAllowed(["GET"]));
+  return withTokenRateLimit([svgToken], () => handleTicketSvg(svgToken));
 };

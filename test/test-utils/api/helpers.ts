@@ -4,6 +4,7 @@ import { stub } from "@std/testing/mock";
 import * as v from "valibot";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
+import type { CheckoutSessionResult } from "#shared/payments.ts";
 import { PublicListingDetailSchema } from "#test-utils/api-schemas.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -158,12 +159,17 @@ export const rawPostRequest = (
 
 /** Stub a stripe checkout method and run a test, restoring after */
 export const withCheckoutStub = async (
-  stubResult: import("#shared/payments.ts").CheckoutSessionResult,
+  stubResult: CheckoutSessionResult | Error,
   fn: () => Promise<void>,
 ) => {
   const { stripePaymentProvider } = await import("#shared/stripe-provider.ts");
-  using _mockCreate = stub(stripePaymentProvider, "createCheckoutSession", () =>
-    Promise.resolve(stubResult),
+  using _mockCreate = stub(
+    stripePaymentProvider,
+    "createCheckoutSession",
+    () =>
+      stubResult instanceof Error
+        ? Promise.reject(stubResult)
+        : Promise.resolve(stubResult),
   );
   await fn();
 };

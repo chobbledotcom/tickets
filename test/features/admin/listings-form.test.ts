@@ -38,7 +38,11 @@ import {
 } from "#test-utils/db-helpers/listings.ts";
 import { testFormParams } from "#test-utils/form-values.ts";
 import { testEachRefusal } from "#test-utils/refusal-table.ts";
-import { adminFormPost, apiRequest } from "#test-utils/session.ts";
+import {
+  adminFormPost,
+  apiRequest,
+  listingRevision,
+} from "#test-utils/session.ts";
 
 import {
   createListing,
@@ -288,6 +292,7 @@ describeWithEnv("listings form", { db: true }, () => {
       expect(await tryCreateListing()).toEqual({
         error: "Listing not found",
         ok: false,
+        status: 404,
       });
     });
   });
@@ -325,6 +330,7 @@ describeWithEnv("listings form", { db: true }, () => {
       expect(await saveListingEdit(second.id, { name: first.name })).toEqual({
         kind: "refused",
         message: t("error.name_in_use"),
+        status: 409,
       });
     });
 
@@ -446,7 +452,12 @@ describeWithEnv("listings form", { db: true }, () => {
         );
         const [date] = await bookableStartDates(stored.id);
         const assign = confirmed ? { count: 1, date: date! } : undefined;
-        const form = testFormParams(dailySwitchForm(stored, { groupIds }));
+        const form = testFormParams(
+          dailySwitchForm(stored, {
+            groupIds,
+            reviewedItem: await listingRevision(stored.id),
+          }),
+        );
         const view = listingFormView("owner");
         return {
           date: date!,
@@ -461,6 +472,7 @@ describeWithEnv("listings form", { db: true }, () => {
         expect(result).toEqual({
           kind: "refused",
           message: t("listings_table.switch_daily_undated_guard", { count: 1 }),
+          status: 409,
         });
       });
 

@@ -10,16 +10,18 @@ import type {
 } from "#shared/admin-surface/ids.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import { PRIVATE_NO_STORE } from "#shared/cache-headers.ts";
-import { columnName } from "#shared/column-names.ts";
 import { buildFlashCookie, type FlashLevel } from "#shared/cookies.ts";
-import { stashForm } from "#shared/form-stash.ts";
-import { getSavedFormData } from "#shared/forms/saved-data.ts";
-import { appendIframeParam, getRequestId } from "#shared/request-context.ts";
+import {
+  appendIframeParam,
+  getRequestId,
+  getRequestTrace,
+} from "#shared/request-context.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import {
   localDestinationPath,
   localDestinationUrlOrNull,
 } from "#shared/url-safety.ts";
+import { ErrorAlert } from "#templates/components/error.tsx";
 import {
   databaseBusyPage,
   MIGRATION_IN_PROGRESS_REFRESH_SECONDS,
@@ -140,7 +142,7 @@ export const migrationInProgressResponse = async (): Promise<Response> =>
   });
 
 const htmlRedirect = (
-  status: 301 | 302,
+  status: 301 | 302 | 303,
   location: string,
   cookie?: string,
 ): Response =>
@@ -154,14 +156,19 @@ const htmlRedirect = (
   });
 
 /**
- * Create bare 302 redirect response (no message).
- * Use for external URLs, setup flow, public pages, and other cases
- * where the target page does not render success/error banners.
- * For admin redirects that must show a message, use `redirect` instead.
- * Automatically appends ?iframe=true when the current request is in iframe mode.
+ * A successful write must lead to a fresh GET, not a repeat submission.
  */
 export const redirectResponse = (url: string, cookie?: string): Response =>
+  htmlRedirect(
+    getRequestTrace()?.method === "POST" ? 303 : 302,
+    url.startsWith("/") ? appendIframeParam(url) : url,
+    cookie,
+  );
+
+export const loginRedirect = (url: string, cookie?: string): Response =>
   htmlRedirect(302, appendIframeParam(url), cookie);
+
+export { methodNotAllowed } from "#shared/method-not-allowed.ts";
 
 /**
  * Create a 301 redirect response to a saved address. A path of this site keeps
@@ -171,7 +178,8 @@ export const permanentRedirectResponse = (target: string): Response =>
   htmlRedirect(301, appendIframeParam(target));
 
 /** Options for redirect */
-type RedirectOpts = {
+export type RedirectOpts = {
+  status?: number;
   formId?: string;
   cookie?: string;
   form?: URLSearchParams;
@@ -195,38 +203,24 @@ type AdminRedirect = <Id extends AdminDestinationId>(
 ) => Response;
 
 /**
- * Field-name segments whose values must never go into the re-fill stash.
- * Users must re-enter secrets (passwords, API/secret keys, signing tokens,
- * the CSRF token). The server must not keep them in memory.
- * Matched as whole words of a snake_case or camelCase name, so "monkey" and
- * "keyword" are safe. PII is deliberately not listed — restoring it is the
- * point of the feature, and it is never reflected for sensitive field *types*
- * anyway.
+ * The dispatcher renders the form in the same request. If the target has no
+ * HTML page, the response still explains the refusal.
  */
-const SENSITIVE_STASH_KEY = /(?:^|_)(?:password|secret|token|key)(?:_|$)/i;
-
-/** True when a word of the field name marks a secret. */
-const isSecretField = (key: string): boolean =>
-  SENSITIVE_STASH_KEY.test(key) || SENSITIVE_STASH_KEY.test(columnName(key));
-
-/**
- * On a failed PRG redirect, stash the just-submitted form values so the
- * follow-up GET can re-fill the fields. Prefers an explicitly passed form,
- * otherwise the per-request submission captured during CSRF parsing. Secret
- * fields are dropped so users re-enter them and the server never persists
- * them. Returns the redemption token, or null when there is nothing (eligible)
- * to stash.
- */
-const maybeStashForm = (explicit?: URLSearchParams): string | null => {
-  const source = explicit ?? getSavedFormData();
-  if (!source) return null;
-  const safe = new URLSearchParams();
-  for (const [key, value] of source) {
-    if (!isSecretField(key)) safe.append(key, value);
+export class FormRefusal extends Response {
+  constructor(
+    readonly page: URL,
+    readonly message: string,
+    status = 422,
+  ) {
+    super(encodeBody(String(ErrorAlert({ children: message }))), {
+      headers: {
+        "cache-control": PRIVATE_NO_STORE,
+        "content-type": "text/html; charset=utf-8",
+      },
+      status,
+    });
   }
-  const serialized = safe.toString();
-  return serialized ? stashForm(serialized) : null;
-};
+}
 
 const applyRedirectForm = (url: URL, formId: string): URL => {
   const next = new URL(`#${formId.replace(/^#/, "")}`, url);
@@ -234,22 +228,23 @@ const applyRedirectForm = (url: URL, formId: string): URL => {
   return next;
 };
 
-/**
- * Redirect with a success or error message (PRG pattern).
- * Stores the message in a flash cookie instead of the query string
- * to avoid leaking potentially sensitive data in URLs, browser history,
- * and referrer headers.
- * When formId is provided, adds a `form` param and `#formId` anchor so the
- * browser scrolls to the form that was just submitted.
- */
-export const redirect: UrlRedirect = (url, message, succeeded, opts) => {
-  const u =
-    localDestinationUrlOrNull(opts?.form?.get("returnUrl")) ??
-    localDestinationUrlOrNull(url || "/");
-  if (!u) {
-    throw new TypeError("Invalid redirect URL");
-  }
+const localTarget = (target: string, submitted?: string | null): URL => {
+  const destination = localDestinationUrlOrNull(submitted);
+  if (destination?.pathname.startsWith("/admin/")) return destination;
+  const fallback = localDestinationUrlOrNull(target === "" ? "/" : target);
+  if (!fallback) throw new TypeError("Invalid redirect URL");
+  return fallback;
+};
 
+/** A submitted return address cannot choose which page receives the draft. */
+export const redirect: UrlRedirect = (url, message, succeeded, opts) => {
+  const returnUrl = succeeded ? opts?.form?.get("returnUrl") : null;
+  const u = localTarget(url, returnUrl);
+  if (!succeeded) {
+    const page = opts?.formId ? applyRedirectForm(u, opts.formId) : u;
+    const refusal = new FormRefusal(page, message, opts?.status);
+    return opts?.cookie ? withCookie(refusal, opts.cookie) : refusal;
+  }
   const flashId = getRequestId();
   u.searchParams.set("flash", flashId);
   const destination = opts?.formId ? applyRedirectForm(u, opts.formId) : u;
@@ -259,9 +254,12 @@ export const redirect: UrlRedirect = (url, message, succeeded, opts) => {
     succeeded,
     opts?.result,
     opts?.level,
-    succeeded ? undefined : (maybeStashForm(opts?.form) ?? undefined),
   );
-  const response = redirectResponse(localDestinationPath(destination), flash);
+  const response = htmlRedirect(
+    opts?.status === 302 ? 302 : 303,
+    appendIframeParam(localDestinationPath(destination)),
+    flash,
+  );
   if (opts?.cookie) withCookie(response, opts.cookie);
   return response;
 };
@@ -275,18 +273,24 @@ export const adminRedirect: AdminRedirect = (
   opts,
 ) => redirect(adminPath(endpoint, params), message, succeeded, opts);
 
-/**
- * Redirect with an error message (PRG pattern).
- * Shorthand for `redirect(url, message, false, { formId })`.
- */
+/** Refuse the submission on its own form. */
 export const errorRedirect = (
   url: string,
   message: string,
   formId?: string,
-): Response => redirect(url, message, false, formId ? { formId } : undefined);
+  status = 422,
+): Response =>
+  redirect(url, message, false, { ...(formId ? { formId } : {}), status });
 
-export const infoRedirect = (url: string, message: string): Response =>
-  redirect(url, message, true, { level: "info" });
+const committedRedirect =
+  (level: "error" | "info") =>
+  (url: string, message: string): Response =>
+    redirect(url, message, true, { level });
+
+export const infoRedirect = committedRedirect("info");
+
+/** A write took effect, but another step failed. Reload must not repeat it. */
+export const warningRedirect = committedRedirect("error");
 
 const jsonBody = encodedResponse("application/json");
 

@@ -5,10 +5,15 @@ import { setAdminFeatureEnabled } from "#db/admin-features.ts";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { boxText } from "#test/blackbox/settings.ts";
+import {
+  expectFlash,
+  expectFormError,
+} from "#test-utils/assertions/redirect.ts";
 import {
   expectIncludesAll,
   expectRedirect,
+  expectSeeOther,
   getHeader,
 } from "#test-utils/assertions.ts";
 import { extractCsrfToken } from "#test-utils/csrf.ts";
@@ -28,10 +33,15 @@ const BOTPOISON_ENV = {
 
 /** Install a fetch stub that answers the Botpoison verify and Resend endpoints.
  * Records request bodies so tests can assert what was sent. */
-const installContactFetch = (opts: { botpoisonOk: boolean }) =>
+const installContactFetch = (opts: {
+  botpoisonOk: boolean;
+  botpoisonStatus?: number;
+}) =>
   installRecordingFetch((url) => {
     if (url.includes("api.botpoison.com")) {
-      return new Response(JSON.stringify({ ok: opts.botpoisonOk }));
+      return new Response(JSON.stringify({ ok: opts.botpoisonOk }), {
+        status: opts.botpoisonStatus ?? 200,
+      });
     }
     if (url.includes("api.resend.com")) {
       return new Response(null, { status: 200 });
@@ -166,7 +176,7 @@ describeWithEnv(
             email: "visitor@external.test",
             message: "Hello!",
           });
-          expectRedirect(response, "/contact");
+          expectSeeOther(response, "/contact");
           expectFlash(response, "Message sent");
           expect(mock.emailCall()?.body?.to).toEqual([CONTACT_OWNER_EMAIL]);
           expect(mock.emailCall()?.body?.reply_to).toBe(
@@ -175,26 +185,37 @@ describeWithEnv(
         });
       });
 
-      it("does not send and flashes an error when verification fails", async () => {
-        await activateContactForm();
-        await withContactFetch({ botpoisonOk: false }, async (mock) => {
-          const response = await postContactForm({
-            _botpoison: "bad",
-            email: "visitor@example.com",
-            message: "Hello!",
+      for (const [reason, botpoisonStatus, status] of [
+        ["a rejected puzzle", 200, 422],
+        ["a verifier outage", 503, 502],
+      ] as const) {
+        it(`keeps the draft but does not send after ${reason}`, async () => {
+          await activateContactForm();
+          const options = { botpoisonOk: false, botpoisonStatus };
+          await withContactFetch(options, async (mock) => {
+            const response = await postContactForm({
+              _botpoison: "bad",
+              email: "visitor@example.com",
+              message: "Hello!",
+            });
+            const html = await expectFormError(
+              response,
+              "Could not verify your submission.",
+              status,
+            );
+            expect(boxText(html, "email")).toBe("visitor@example.com");
+            expect(boxText(html, "message")).toBe("Hello!");
+            expect(mock.emailCall()).toBe(undefined);
           });
-          expectRedirect(response, "/contact");
-          expectFlash(
-            response,
-            expect.stringContaining("Could not verify your submission."),
-            false,
-          );
-          expect(mock.emailCall()).toBe(undefined);
         });
-      });
+      }
 
       for (const [email, message, error] of [
-        ["not-an-email", "Hello!", "valid email address"],
+        [
+          "not-an-email",
+          `  <draft> & ${"漢字".repeat(4000)}  `,
+          "valid email address",
+        ],
         [
           "visitor@example.com",
           "x".repeat(MAX_TEXTAREA_LENGTH + 1),
@@ -209,12 +230,39 @@ describeWithEnv(
               email,
               message,
             });
-            expectRedirect(response, "/contact");
-            expectFlash(response, expect.stringContaining(error), false);
+            const html = await expectFormError(response, error);
+            expect(boxText(html, "email")).toBe(email);
+            expect(boxText(html, "message")).toBe(message);
+            expect(html).not.toContain("<draft>");
             expect(mock.calls).toEqual([]);
           });
         });
       }
+
+      it("rejects a forged form before verification or delivery", async () => {
+        await activateContactForm();
+        await withContactFetch({ botpoisonOk: true }, async (mock) => {
+          const response = await postContactForm({
+            _botpoison: "forged-solution",
+            csrfToken: "wrong-token",
+            email: "forged@example.com",
+            message: "Forged question",
+          });
+          const html = await expectFormError(
+            response,
+            "Invalid or expired",
+            403,
+          );
+          for (const field of [
+            "forged@",
+            "Forged question",
+            "forged-solution",
+          ]) {
+            expect(html).not.toContain(field);
+          }
+          expect(mock.calls).toEqual([]);
+        });
+      });
 
       it("redirects to login when the public site is disabled", async () => {
         await activateContactForm();
@@ -247,12 +295,13 @@ describeWithEnv(
         expect(response.status).toBe(404);
       });
 
-      it("404s unsupported methods on /contact", async () => {
+      it("lists the allowed methods on /contact", async () => {
         await activateContactForm();
         const response = await handleRequest(
           mockRequest("/contact", { method: "PUT" }),
         );
-        expect(response.status).toBe(404);
+        expect(response.status).toBe(405);
+        expect(response.headers.get("allow")).toBe("GET, POST");
       });
     });
   },
@@ -267,6 +316,18 @@ describeWithEnv(
       expectIncludesAll(html, ['name="email"', 'name="message"']);
       assert(!html.includes("data-botpoison-public-key"));
       assert(!html.includes("/contact.js"));
+    });
+
+    it("keeps the draft when no email provider is available", async () => {
+      await enablePublicSite();
+      await settings.update.businessEmail(CONTACT_OWNER_EMAIL);
+      await settings.update.contactFormEnabled(true);
+      const response = await postContactForm({
+        email: "visitor@example.com",
+        message: "A question",
+      });
+      const html = await expectFormError(response, "could not be sent", 503);
+      expect(boxText(html, "message")).toBe("A question");
     });
 
     it("404s when the form is not enabled", async () => {

@@ -29,9 +29,7 @@ export const stripeRoutes = defineProviderCredentialsRoute<undefined>({
       webhookUrl,
       previousEndpointId,
     );
-    if (!result.success) {
-      return `Failed to set up Stripe webhook: ${result.error}`;
-    }
+    if (!result.success) return t("error.stripe_webhook_setup");
     await settings.update.stripe.configure({
       secretKey: value,
       webhookEndpointId: result.endpointId,

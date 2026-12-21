@@ -56,7 +56,7 @@ describeWithEnv(
         extra: { [`question${questionId}`]: "Coming by train" },
         name: "Current Wording",
       });
-      expect(edited.status).toBe(302);
+      expect(edited.status).toBe(303);
 
       await expectOwedResend(attendee.id, "Current Wording");
       const resent = buyerEmailTexts("wording@example.com").at(-1);

@@ -3,7 +3,12 @@ import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
 import { hashSessionToken } from "#crypto/hashing.ts";
-import { execute, executeWithoutCacheInvalidation, getDb } from "#db/client.ts";
+import {
+  execute,
+  executeWithoutCacheInvalidation,
+  getDb,
+  withTransaction,
+} from "#db/client.ts";
 import {
   createSession,
   deleteAllSessions,
@@ -74,7 +79,7 @@ describeWithEnv("db > sessions", { db: true }, () => {
     await createSession("session2", "csrf2", Date.now() + 10000, null, 1);
     await createSession("session3", "csrf3", Date.now() + 10000, null, 1);
 
-    await deleteAllSessions();
+    await withTransaction(deleteAllSessions);
 
     const session1 = await getSession("session1");
     const session2 = await getSession("session2");

@@ -1,6 +1,11 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { t } from "#i18n";
+import { scenarioBrowser } from "#test/specs/support/browser.ts";
+import {
+  expectDeleteMismatch,
+  expectInlineError,
+} from "#test/specs/support/flash.ts";
 import {
   imageChoicesOffered,
   imageIdNamed,
@@ -81,16 +86,23 @@ Then("the owner is told it saved", function (this: TicketsWorld): void {
   assertStringIncludes(whatOwnerWasTold(this), "Page created");
 });
 
-Then("the owner is told that will not do", function (this: TicketsWorld): void {
-  // One of the site's own two refusals, read from the catalog rather than
-  // written out here, so a refusal that stopped explaining itself fails.
-  const told = whatOwnerWasTold(this);
-  const refusals = [
-    t("site.pages.error.reserved"),
-    t("site.pages.error.slug_taken"),
-  ];
-  expect(refusals.some((refusal) => told.includes(refusal))).toBe(true);
-});
+Then(
+  "the owner is told the address is already in use",
+  function (this: TicketsWorld): void {
+    expectInlineError(
+      scenarioBrowser(this),
+      t("site.pages.error.slug_taken"),
+      409,
+    );
+  },
+);
+
+Then(
+  "the owner is told the site reserves that address",
+  function (this: TicketsWorld): void {
+    expectInlineError(scenarioBrowser(this), t("site.pages.error.reserved"));
+  },
+);
 
 Then(
   "the site has no page called {word}",
@@ -164,7 +176,7 @@ When(
 Then(
   "the owner is told the page name does not match",
   function (this: TicketsWorld): void {
-    assertStringIncludes(whatOwnerWasTold(this), "does not match");
+    expectDeleteMismatch(this, "Page name");
   },
 );
 

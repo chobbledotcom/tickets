@@ -15,7 +15,7 @@ describeWithBrowser("service event review", { db: true }, (contract) => {
       const field = (name: string) => page.locator(`input[name="${name}"]`);
       // single-assignment-ignore: Playwright edits the visible field
       await field(quantity).fill("3");
-      expect((await move()).status).toBe(302);
+      expect((await move()).status).toBe(303);
       await page
         .getByRole("button", { name: t("servicing.action.save_event") })
         .click();

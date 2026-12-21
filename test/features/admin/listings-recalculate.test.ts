@@ -67,7 +67,7 @@ describeWithEnv("admin listing recalculate routes", { db: true }, () => {
         { listingId: listing.id },
       );
 
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       expect(response.headers.get("location")).toMatch(
         new RegExp(`^/admin/listing/${listing.id}/edit(\\?|$)`),
       );
@@ -117,7 +117,7 @@ describeWithEnv("admin listing recalculate routes", { db: true }, () => {
 
       // The page comes back as a client error, not a success, because the
       // operator still has to choose.
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
       assertStringIncludes(
         await response.text(),
         "Choose at least one total to recalculate",

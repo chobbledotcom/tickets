@@ -6,7 +6,7 @@ import { sql } from "#db/sql.ts";
 import { getListingActivityLog } from "#test-utils/activity-log.ts";
 import {
   expectFlash,
-  expectRedirectWithFlash,
+  expectFormError,
 } from "#test-utils/assertions/redirect.ts";
 import {
   expectHtmlResponse,
@@ -83,6 +83,14 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
         '<input name="returnFilter" type="hidden" value="out">',
         '<input name="returnUrl" type="hidden" value="/admin/calendar">',
       ]);
+    });
+
+    it("does not put an external return link on the check-in form", async () => {
+      const { attendee, listing } = await threePlaceAttendee();
+      const path = `/admin/listing/${listing.id}/attendee/${attendee.id}/checkin`;
+      const page = await adminGet(`${path}?return_url=%2F%2Fexample.org`);
+      const html = await expectHtmlResponse(page, 200, "Check in tickets");
+      expect(html).not.toContain('name="returnUrl"');
     });
 
     it("offers both directions once part of the line is in", async () => {
@@ -204,11 +212,7 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
           checkIn: "true",
           quantity,
         });
-        expectRedirectWithFlash(
-          `/admin/listing/${listing.id}/attendees`,
-          "Invalid ticket count",
-          false,
-        )(response);
+        await expectFormError(response, "Invalid ticket count");
         await expectHtmlResponse(
           await adminGet(path),
           200,

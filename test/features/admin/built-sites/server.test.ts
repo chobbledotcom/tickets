@@ -3,6 +3,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { BuiltSite, BuiltSiteFormInput } from "#db/built-sites/types.ts";
 import { findBuiltSiteById } from "#db/built-sites.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import {
   expectActivityLogShows,
   expectFlashRedirect,
@@ -189,11 +190,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
         name: "Test site",
         ...fields,
       });
-      await expectFlashRedirect(
-        "/admin/built-sites/new",
-        message,
-        false,
-      )(response);
+      await expectFormError(response, message);
       await expectHtmlResponse(
         await adminGet("/admin/built-sites"),
         200,
@@ -335,7 +332,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
         `/admin/built-sites/${site.id}/edit`,
         { name: "Keep Beta Renamed", siteUrl: site.siteUrl },
       );
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       expect(await findBuiltSiteById(site.id)).toMatchObject({
         name: "Keep Beta Renamed",
         updates: "beta",

@@ -75,7 +75,7 @@ describeWithEnv("API package detail", { db: true }, () => {
       (await apiBookPackage(group.slug, { quantity: 2 })).response.status,
     ).toBe(200);
     const below = await apiBookPackage(group.slug, { quantity: 1 });
-    expect(below.response.status).toBe(400);
+    expect(below.response.status).toBe(422);
     expect(below.body.error).toBe(
       "Sorry, Floor Kit A sells at least 3 per order.",
     );
@@ -288,7 +288,7 @@ describeWithEnv("API package detail", { db: true }, () => {
       children: [{ parent: member.slug, quantity: 2, slug: child.slug }],
       quantity: 3,
     });
-    expect(refused.response.status).toBe(400);
+    expect(refused.response.status).toBe(422);
     expect(await getAttendeesRaw(member.id)).toEqual([]);
 
     const { body, response } = await apiBookPackage(group.slug, {

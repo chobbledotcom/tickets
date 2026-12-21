@@ -39,6 +39,7 @@ describeWithEnv("server (public balance page) > GET", { db: true }, () => {
 
   it("GET rejects an invalid token", async () => {
     const response = await handleRequest(mockRequest("/pay/bal1.bogus.bogus"));
+    expect(response.status).toBe(404);
     const html = await response.text();
     assertStringIncludes(html, "not valid");
   });
@@ -47,7 +48,7 @@ describeWithEnv("server (public balance page) > GET", { db: true }, () => {
     // The token verifies, but no attendee row matches, so the balance state is
     // null. The handler must short-circuit to the not-valid page rather than
     // dereference the absent state.
-    assertStringIncludes(await getPayPage(999_999), "not valid");
+    assertStringIncludes(await getPayPage(999_999, 404), "not valid");
   });
 
   it("GET shows the recap for a non-reservation attendee with an outstanding balance", async () => {
@@ -127,21 +128,15 @@ describeWithEnv("server (public balance page) > GET", { db: true }, () => {
     assertStringIncludes(html, "Package");
   });
 
-  it("non-matching /pay requests fall through", async () => {
-    // The bare prefix and an unsupported method are not handled here (→ not 200).
-    expect((await handleRequest(mockRequest("/pay"))).status).not.toBe(200);
-    expect((await handleRequest(mockRequest("/pay/"))).status).not.toBe(200);
-    const del = await handleRequest(
-      new Request("http://localhost/pay/bal1.x.y", { method: "DELETE" }),
-    );
-    expect(del.status).not.toBe(200);
-  });
-
-  it("routeBalance delegates (returns null) for a non-/pay path or unsupported method", async () => {
-    // The dispatcher must return exactly null (not undefined) to delegate: a
-    // path outside /pay/, and an unsupported method on a /pay/ path.
-    const request = mockRequest("/pay/bal1.x.y");
+  it("lists the allowed methods only on the balance route", async () => {
+    for (const path of ["/pay", "/pay/", "/pay/other/path"]) {
+      const response = await handleRequest(mockRequest(path));
+      expect(response.status).toBe(404);
+    }
+    const request = mockRequest("/pay/bal1.x.y", { method: "DELETE" });
     expect(await routeBalance(request, "/other", "GET")).toBe(null);
-    expect(await routeBalance(request, "/pay/bal1.x.y", "DELETE")).toBe(null);
+    const refused = await handleRequest(request);
+    expect(refused.status).toBe(405);
+    expect(refused.headers.get("allow")).toBe("GET, POST");
   });
 });

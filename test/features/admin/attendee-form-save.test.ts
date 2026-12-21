@@ -52,7 +52,7 @@ describeWithEnv("server (attendee form) — tax save", { db: true }, () => {
 
   /** Assert the save refused the stale preview and re-rendered the form. */
   const expectTaxConflict = async (response: Response): Promise<void> => {
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(409);
     assertStringIncludes(
       await response.text(),
       "The tax or money record changed",
@@ -122,7 +122,7 @@ describeWithEnv("server (attendee form) — tax save", { db: true }, () => {
       `/admin/attendees/${attendee.id}`,
       form,
     );
-    expect(response.status).toBe(302);
+    expect(response.status).toBe(303);
     expect(
       (await readTaxAssessments([attendee.id])).map(
         (row) => row.state.revision,
@@ -148,7 +148,7 @@ describeWithEnv("server (attendee form) — tax save", { db: true }, () => {
     );
     await expectHtmlResponse(
       response,
-      200,
+      422,
       "Add at least one listing before saving",
     );
   });
@@ -183,7 +183,7 @@ describeWithEnv("server (attendee form) — tax save", { db: true }, () => {
       );
       await expectHtmlResponse(
         emptyRes,
-        200,
+        422,
         "Add at least one listing before saving",
       );
 
@@ -195,7 +195,7 @@ describeWithEnv("server (attendee form) — tax save", { db: true }, () => {
             ...attendeeLineFields([{ eventId: listing.id, quantity: 1 }]),
           },
         );
-        await expectHtmlResponse(refusedRes, 200, "Not enough spots available");
+        await expectHtmlResponse(refusedRes, 409, "Not enough spots available");
       });
 
       const { response } = await adminFormPost("/admin/attendees/new", {
@@ -240,7 +240,7 @@ describeWithEnv("server (attendee form) — tax save", { db: true }, () => {
       `/admin/attendees/${sited.id}`,
       sitedForm,
     );
-    await expectHtmlResponse(sitedRes, 200, "Unassign the built site");
+    await expectHtmlResponse(sitedRes, 409, "Unassign the built site");
 
     const paidListing = await createTestListing({
       maxAttendees: 10,
@@ -263,7 +263,7 @@ describeWithEnv("server (attendee form) — tax save", { db: true }, () => {
       `/admin/attendees/${paidAttendee.id}`,
       paidForm,
     );
-    await expectHtmlResponse(paidRes, 200, "Refund this order's payment");
+    await expectHtmlResponse(paidRes, 409, "Refund this order's payment");
 
     const spareListing = await createTestListing({
       maxAttendees: 10,
@@ -278,7 +278,7 @@ describeWithEnv("server (attendee form) — tax save", { db: true }, () => {
       `/admin/attendees/${sub.attendeeId}`,
       subForm,
     );
-    await expectHtmlResponse(subRes, 200, "Cancel the subscription first");
+    await expectHtmlResponse(subRes, 409, "Cancel the subscription first");
 
     const lineQuestion = await createQuestion("Note", {
       answerLevel: "listing",
@@ -309,7 +309,7 @@ describeWithEnv("server (attendee form) — tax save", { db: true }, () => {
     );
     await expectHtmlResponse(
       heldRes,
-      200,
+      409,
       "A listing that you removed has answers.",
     );
 

@@ -45,7 +45,11 @@ import {
 import { stockPoolRecord } from "#shared/records/stock-pools.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { HydratedRows } from "#shared/rest/crud-api-types.ts";
-import { parseApiBody } from "#shared/rest/crud-parsers.ts";
+import {
+  answerParsed,
+  apiBodyRoute,
+  parseApiBody,
+} from "#shared/rest/crud-parsers.ts";
 import { bodyMappers } from "#shared/rest/field-reads.ts";
 import {
   recordApi,
@@ -364,22 +368,17 @@ const warehouseHandlers: Record<keyof typeof WAREHOUSE_CUSTOM, RouteHandlerFn> =
     settings: warehouseReadRoute(() =>
       jsonResponse(warehouseSettingsPayload()),
     ),
-    updateSettings: (request) =>
-      withAuth(
-        request,
-        recordJsonPolicy("settingsWarehouse"),
-        async (_session, body) => {
-          const parsed = parseApiBody(
-            WAREHOUSE_CUSTOM.updateSettings.bodySchema,
-            body,
-          );
-          if (!parsed.ok) return apiErrorResponse(parsed.error);
-          const { reserved_ready_for_kit: ready } = parsed.value;
-          await settings.update.warehouseReservedReady(ready);
-          await logActivity("Warehouse settings updated");
-          return jsonResponse(warehouseSettingsPayload());
-        },
-      ),
+    updateSettings: apiBodyRoute(recordJsonPolicy("settingsWarehouse"))(
+      (body) =>
+        answerParsed(
+          parseApiBody(WAREHOUSE_CUSTOM.updateSettings.bodySchema, body),
+          async ({ reserved_ready_for_kit: ready }) => {
+            await settings.update.warehouseReservedReady(ready);
+            await logActivity("Warehouse settings updated");
+            return jsonResponse(warehouseSettingsPayload());
+          },
+        ),
+    ),
   };
 
 const warehouseSettingsApiRoutes = customResourceRoutes(

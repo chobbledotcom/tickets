@@ -154,16 +154,6 @@ export const expectStatus =
     return response;
   };
 
-/** Assert a refused form answered with the given status and page message. */
-export const expectFormErrorPage = async (
-  response: Response,
-  message: string,
-  status = 400,
-): Promise<void> => {
-  expect(response.status).toBe(status);
-  expect(await response.text()).toContain(message);
-};
-
 export const expectTestAttendeeCsvColumns = (
   row: string | undefined,
   quantity = 1,
@@ -274,21 +264,23 @@ export const expectAltTextPreview = async (
   assertStringIncludes(body, `<p>${name}</p>`);
 };
 
-export const expectRedirect = (
-  response: Response,
-  ...patterns: (string | RegExp)[]
-): string => {
-  expect(response.status).toBe(302);
-  const location = getHeader(response, "location");
-  for (const p of patterns) {
-    if (typeof p === "string") {
-      assertStringIncludes(location, p);
-    } else {
-      expect(location).toMatch(p);
+const redirectStatus =
+  (status: 302 | 303) =>
+  (response: Response, ...patterns: (string | RegExp)[]): string => {
+    expect(response.status).toBe(status);
+    const location = getHeader(response, "location");
+    for (const p of patterns) {
+      if (typeof p === "string") {
+        assertStringIncludes(location, p);
+      } else {
+        expect(location).toMatch(p);
+      }
     }
-  }
-  return location;
-};
+    return location;
+  };
+
+export const expectRedirect = redirectStatus(302);
+export const expectSeeOther = redirectStatus(303);
 
 export const expectAdminRedirect = (response: Response): string =>
   expectRedirect(response, "/admin");
@@ -296,7 +288,7 @@ export const expectAdminRedirect = (response: Response): string =>
 /** A successful public booking redirects to the reserved/thank-you page
  * carrying one or more attendee tokens in the query string. */
 export const expectReservedRedirectWithTokens = (response: Response): void => {
-  expectRedirect(response, /^\/ticket\/reserved\?tokens=.+$/);
+  expectSeeOther(response, /^\/ticket\/reserved\?tokens=.+$/);
 };
 
 /** The exact `form` search param of a redirect's Location (the flash anchor
@@ -309,7 +301,7 @@ export const redirectFormId = (response: Response): string | null =>
   );
 
 export const expectCheckoutRedirect = (response: Response): string =>
-  expectRedirect(response, /^https:\/\//);
+  expectSeeOther(response, /^https:\/\//);
 
 export const getHeader = (response: Response, name: string): string =>
   response.headers.get(name)!;

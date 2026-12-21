@@ -27,6 +27,7 @@ import {
   placeholderRefundNote,
 } from "#payment/placeholder-refund.ts";
 import type { TaggedPaymentReference } from "#payment/provider-reference.ts";
+import { PaymentReconciliationError } from "#payment/reconciliation-error.ts";
 import { refundReferenceSet } from "#payment/refund-reference-set.ts";
 import {
   type RefundClaim,
@@ -250,7 +251,7 @@ export const requireRefundClaim = (
   rows: readonly unknown[],
 ): void => {
   if (rows.length === 0) {
-    throw new Error(
+    throw new PaymentReconciliationError(
       `Failed subscription checkout ${sessionId} names a paid charge that has no refund claim`,
     );
   }

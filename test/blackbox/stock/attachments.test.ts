@@ -64,7 +64,7 @@ for (const target of ["items", "locations"] as const) {
           ],
         });
         expect(await api.statusOf("POST", collection, { note: "   " })).toBe(
-          400,
+          422,
         );
         expect(
           await api.statusOf(
@@ -116,7 +116,7 @@ for (const target of ["items", "locations"] as const) {
             ...upload,
             file: btoa("not-an-image"),
           }),
-        ).toBe(400);
+        ).toBe(422);
         expect((await api.get(collection)).body).toEqual({
           images: [
             expect.objectContaining({ id: second, name: "Back" }),
@@ -141,8 +141,8 @@ describeWithEnv(
   () => {
     it("refuses image routes when file storage is off and keeps validation errors on existing records", async () => {
       const { api, endpoint } = await attachmentRecord("items");
-      expect(await api.statusOf("GET", `${endpoint}/images`)).toBe(400);
-      expect(await api.statusOf("POST", `${endpoint}/notes`, {})).toBe(400);
+      expect(await api.statusOf("GET", `${endpoint}/images`)).toBe(503);
+      expect(await api.statusOf("POST", `${endpoint}/notes`, {})).toBe(422);
     });
   },
 );
@@ -151,22 +151,19 @@ describeWithEnv(
   "warehouse attachment API upload races and storage errors",
   { db: true, storage: "cdn" },
   () => {
-    it("answers 404 when the record vanishes before the upload transaction commits and 400 when storage rejects", async () => {
+    it("answers 404 for a deleted record and 502 for a storage failure", async () => {
       const { api, bin } = await stockRoom();
       const item = await addItem(api, itemBody({ bin }));
       const upload = await imageUploadBody("Race photo");
 
-      // Storage upload failure answers 400 with the upload error detail and inserts no image.
       await withExpectedError(() =>
         withCdnRejecting(new Error("cdn down"), async () => {
           const failed = await api.post(
             `/api/admin/stock-items/${item.id}/images`,
             upload,
           );
-          expect(failed.status).toBe(400);
-          expect((failed.body as { error: string }).error).toContain(
-            "Image upload failed",
-          );
+          expect(failed.status).toBe(502);
+          expect(failed.body).toEqual({ error: "Image upload failed" });
         }),
       );
       expect(

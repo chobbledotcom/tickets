@@ -5,22 +5,23 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { handleRequest } from "#routes";
-import { signCsrfToken } from "#shared/csrf.ts";
+import {
+  editorSession,
+  managerSession,
+  type SessionProof,
+} from "#test-utils/api/admin-json.ts";
 import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import {
   createTestAgentSession,
-  createTestEditorSession,
-  createTestManagerSession,
   requestAsSession,
+  testSessionProof,
 } from "#test-utils/session.ts";
-
-type ApiSession = { cookie: string; csrfToken: string };
 
 /** One JSON write through the listings API as the session. */
 const jsonWrite = (
-  session: ApiSession,
+  session: SessionProof,
   method: "DELETE" | "POST" | "PUT",
   path: string,
   body: Record<string, unknown>,
@@ -34,14 +35,6 @@ const jsonWrite = (
   );
 
 describeWithEnv("Admin API - Listings role parity", { db: true }, () => {
-  const editorSession = async (): Promise<{
-    cookie: string;
-    csrfToken: string;
-  }> => ({
-    cookie: (await createTestEditorSession()).cookie,
-    csrfToken: await signCsrfToken(),
-  });
-
   /** The write answers with the named listing and no money totals. */
   const expectMoneyFreeAnswer = (
     written: Promise<Response>,
@@ -85,7 +78,7 @@ describeWithEnv("Admin API - Listings role parity", { db: true }, () => {
   it("refuses an agent with 403 and creates nothing", async () => {
     const agent = await createTestAgentSession();
     const response = await jsonWrite(
-      { cookie: agent.cookie, csrfToken: await signCsrfToken() },
+      await testSessionProof(agent.cookie),
       "POST",
       "/api/admin/listings",
       { name: "Agent Made Listing" },
@@ -151,7 +144,7 @@ describeWithEnv("Admin API - Listings role parity", { db: true }, () => {
       row?.name,
       row?.webhookUrl,
     ]).toEqual([
-      400,
+      422,
       { error: "editors cannot set webhook_url" },
       "Editor Lock",
       "https://hooks.example.com/stored",
@@ -172,22 +165,18 @@ describeWithEnv("Admin API - Listings role parity", { db: true }, () => {
     );
 
     expect([response.status, await response.json()]).toEqual([
-      400,
+      422,
       { error: "editors cannot set active" },
     ]);
   });
 
   it("deactivates a normal listing through the update body for staff", async () => {
     const listing = await createTestListing({ name: "Manager Active Set" });
-    const managerCookie = await createTestManagerSession();
 
     const response = await handleRequest(
       requestAsSession(
         `/api/admin/listings/${listing.id}`,
-        {
-          cookie: managerCookie,
-          csrfToken: await signCsrfToken(),
-        },
+        await managerSession(),
         {
           body: JSON.stringify({ active: false }),
           headers: { "content-type": "application/json" },
@@ -203,7 +192,7 @@ describeWithEnv("Admin API - Listings role parity", { db: true }, () => {
   /** The row one editor/staff read answers with, after checking the status. */
   const readOne = async (
     id: number,
-    session: { cookie: string; csrfToken: string },
+    session: SessionProof,
   ): Promise<Record<string, unknown>> => {
     const one = await handleRequest(
       requestAsSession(`/api/admin/listings/${id}`, session, {}),
@@ -215,10 +204,9 @@ describeWithEnv("Admin API - Listings role parity", { db: true }, () => {
   };
 
   /** The rows one list read answers with, after checking the status. */
-  const readList = async (session: {
-    cookie: string;
-    csrfToken: string;
-  }): Promise<Record<string, unknown>[]> => {
+  const readList = async (
+    session: SessionProof,
+  ): Promise<Record<string, unknown>[]> => {
     const list = await handleRequest(
       requestAsSession("/api/admin/listings", session, {}),
     );
@@ -252,15 +240,11 @@ describeWithEnv("Admin API - Listings role parity", { db: true }, () => {
 
   it("keeps staff money totals in staff reads", async () => {
     const listing = await createTestListing({ name: "Manager Money Read" });
-    const managerCookie = await createTestManagerSession();
 
     const one = await handleRequest(
       requestAsSession(
         `/api/admin/listings/${listing.id}`,
-        {
-          cookie: managerCookie,
-          csrfToken: await signCsrfToken(),
-        },
+        await managerSession(),
         {},
       ),
     );
@@ -308,11 +292,7 @@ describeWithEnv("Admin API - Listings role parity", { db: true }, () => {
     expectFieldsAbsent(updatedBody.listing, lockedFields);
 
     // Staff keep the fields: the staff form edits the webhook.
-    const managerCookie = await createTestManagerSession();
-    const staffRow = await readOne(listing.id, {
-      cookie: managerCookie,
-      csrfToken: await signCsrfToken(),
-    });
+    const staffRow = await readOne(listing.id, await managerSession());
     expect(staffRow.webhook_url).toBe(
       "https://hooks.example.com/secret?token=t0k3n",
     );

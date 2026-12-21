@@ -10,7 +10,7 @@ import { describe, it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import type { StockItemTransition } from "#shared/stock/items.ts";
-import { activityLog, followed } from "#test/blackbox/settings.ts";
+import { activityLog, followed, refusedPage } from "#test/blackbox/settings.ts";
 import { placeHold, releaseHold } from "#test/blackbox/stock/holds.ts";
 import {
   addItem,
@@ -76,14 +76,14 @@ const REFUSED_COMMANDS: readonly (readonly [object, number, string])[] = [
     409,
     "This stock item cannot change to that status now.",
   ],
-  [{ event: "lose", revision: 1 }, 400, NO_EVENT],
-  [{ event: "reserve", revision: 1 }, 400, NO_EVENT],
-  [{ event: "release", revision: 1 }, 400, NO_EVENT],
-  [{ revision: 1 }, 400, NO_EVENT],
-  [{ event: "retire" }, 400, NO_REVISION],
-  [{ event: "retire", revision: 1.5 }, 400, NO_REVISION],
-  [{ event: "retire", revision: 0 }, 400, NO_REVISION],
-  [{ event: "retire", revision: "1" }, 400, NO_REVISION],
+  [{ event: "lose", revision: 1 }, 422, NO_EVENT],
+  [{ event: "reserve", revision: 1 }, 422, NO_EVENT],
+  [{ event: "release", revision: 1 }, 422, NO_EVENT],
+  [{ revision: 1 }, 422, NO_EVENT],
+  [{ event: "retire" }, 422, NO_REVISION],
+  [{ event: "retire", revision: 1.5 }, 422, NO_REVISION],
+  [{ event: "retire", revision: 0 }, 422, NO_REVISION],
+  [{ event: "retire", revision: "1" }, 422, NO_REVISION],
 ];
 
 /** Each status with the buttons that its page shows. */
@@ -287,10 +287,7 @@ describeWithEnv("the status of a stock item", { db: true }, () => {
     it("rejects manual reserve and release commands without a status change", async () => {
       const { app, tent } = await roomWithTent();
       for (const event of ["reserve", "release"]) {
-        const answer = await followed(
-          app,
-          await press(app, LIST, tent.id, event),
-        );
+        const answer = refusedPage(await press(app, LIST, tent.id, event));
         expect(answer.html).toContain(t("stock.item.error.refused"));
       }
       expect(await historyOf(app, tent.id)).toEqual([["Added", "—", "B1"]]);
@@ -330,13 +327,13 @@ describeWithEnv("the status of a stock item", { db: true }, () => {
       await moveItem(api, tent.id, "check_out", 1);
       const pressed = await inTurn(
         [
-          ["check_in", { revision: "1" }],
-          ["arrive", {}],
-          ["lose", {}],
-          ["check_in", { revision: "2e0" }],
+          ["check_in", { revision: "1" }, 409],
+          ["arrive", {}, 409],
+          ["lose", {}, 422],
+          ["check_in", { revision: "2e0" }, 422],
         ] as const,
-        async ([event, fields]) =>
-          (await followed(app, await press(app, LIST, tent.id, event, fields)))
+        async ([event, fields, status]) =>
+          refusedPage(await press(app, LIST, tent.id, event, fields), status)
             .html,
       );
       const said = [

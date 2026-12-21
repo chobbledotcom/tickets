@@ -23,6 +23,7 @@ import {
 } from "#test/blackbox/bookings/discos.ts";
 import { createApp, type Fields, inProcess } from "#test/blackbox/driver.ts";
 import { addListing, type SeededListing } from "#test/blackbox/seed.ts";
+import { refusedPage } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 /** A booking line: a listing, and the parent it is booked under. */
@@ -265,7 +266,7 @@ describeWithEnv(
         expect(fieldsOn(page.html, shop.question)).toEqual(
           shape.asked.map((line) => fieldOfLine(shop, line)),
         );
-        expect(sent.status).toBe(302);
+        expect(sent.status).toBe(303);
         const shown = await attendeePage(discos, shape.booked);
         expect(shape.shows.map((part) => timesIn(shown, part))).toEqual(
           shape.shows.map(() => 1),
@@ -285,12 +286,7 @@ describeWithEnv(
           ...wholeOrder(shop, shape),
           [fieldOfLine(shop, owed)]: null,
         });
-        const shown = await buyer.get(
-          requireValue(
-            sent.location,
-            "The booking form sent the parent nowhere",
-          ),
-        );
+        const shown = refusedPage(sent);
 
         expect(textOf(shown.html)).toContain(
           `Please answer: Pupil name (${listingName})`,

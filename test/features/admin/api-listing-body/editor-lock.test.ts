@@ -85,7 +85,7 @@ describeWithEnv("Admin API listing body closed fields", { db: true }, () => {
           body: { [field]: value, name: "Edited" },
           method: "PUT",
         }),
-        400,
+        422,
         `editors cannot set ${field}`,
       );
     }

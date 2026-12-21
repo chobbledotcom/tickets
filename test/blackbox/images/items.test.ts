@@ -1,10 +1,10 @@
 /**
  * Every image-backed record kind in `IMAGE_ORDERS` shares the same image-tab
  * contract:
- * - Storage off: tab link hidden, GET 404, POST link & upload bounce to `.../edit`
+ * - Storage off: tab link hidden, GET 404, POST link and upload show the edit page
  *   with "File storage is not configured."
  * - Storage on: panel form actions match record paths, linking saves chosen order
- *   and logs activity, invalid/unknown image ids refuse with error flash,
+ *   and logs activity, invalid or unknown image ids show an error,
  *   multipart upload attaches & logs activity (on kinds with inline upload),
  *   and missing records answer 404.
  *
@@ -131,7 +131,7 @@ describeWithEnv(
   "blackbox > item images (storage off)",
   { db: true, storage: "local" },
   () => {
-    it("hides the Images tab, 404s GET, bounces POST link & upload to edit, and writes nothing", async () => {
+    it("hides the Images tab, answers 404 on GET and 503 on POST, and writes nothing", async () => {
       const shop = await openShop();
       const { api, app } = shop;
       const csrfToken = await formToken(app);
@@ -163,6 +163,7 @@ describeWithEnv(
             `${subject.recordPath}/edit`,
             "File storage is not configured.",
             "error",
+            503,
           );
 
           if (subject.hasUpload) {
@@ -178,6 +179,7 @@ describeWithEnv(
               `${subject.recordPath}/edit`,
               "File storage is not configured.",
               "error",
+              503,
             );
           }
         }
@@ -229,7 +231,10 @@ const verifyStorageOnKind = async (
     String(firstId),
   ]);
 
-  for (const bad of ["not-an-id", "999999"]) {
+  for (const [bad, status] of [
+    ["not-an-id", 422],
+    ["999999", 409],
+  ] as const) {
     const refused = await app.postRaw(imagesPath, {
       csrfToken,
       imageIds: bad,
@@ -240,6 +245,7 @@ const verifyStorageOnKind = async (
       imagesPath,
       "An image is not available. Open the page again and choose from the images shown.",
       "error",
+      status,
     );
     expect(
       linkedImageIds(afterRefusal),

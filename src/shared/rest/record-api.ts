@@ -33,9 +33,11 @@ import type {
   SideEffectCall,
   WriteBody,
   WriteMapper,
+  WriteResult,
 } from "#shared/rest/crud-api-types.ts";
 import {
   answerParsed,
+  mapWriteBody,
   parseApiBody,
   withApiEntity,
 } from "#shared/rest/crud-parsers.ts";
@@ -54,7 +56,7 @@ import {
 } from "#shared/rest/record.ts";
 import { apiFailureResponse } from "#shared/rest/record-failure.ts";
 import { gatedByFeature } from "#shared/rest/resource-feature.ts";
-import { type AsyncResult, okResult, type Result } from "#shared/result.ts";
+import { okResult, type Result } from "#shared/result.ts";
 import type { AdminSession } from "#types";
 
 type RecordSideEffectCall<
@@ -287,25 +289,6 @@ export const recordApi = <
       : (parseApiBody(schema, body) as Result<WriteBody<Entry[Key]>>);
   };
 
-  /** Parse one write body with its schema, then map it to the record's input.
-   *  An entry with no schema keeps the body as sent. */
-  const parseWrite = async <
-    Key extends "createBodySchema" | "updateBodySchema",
-  >(
-    key: Key,
-    body: Record<string, unknown>,
-    toInput: (parsed: WriteBody<Entry[Key]>) => AsyncResult<InputOf<Shape>>,
-  ): Promise<
-    Result<{ body: WriteBody<Entry[Key]>; input: InputOf<Shape> }>
-  > => {
-    const parsed = parseBody(key, body);
-    if (!parsed.ok) return parsed;
-    const input = await toInput(parsed.value);
-    return input.ok
-      ? okResult({ body: parsed.value, input: input.value })
-      : input;
-  };
-
   const respondToWrite = (
     verdict: WriteVerdict<FullRowOf<Shape>>,
     status: number,
@@ -317,7 +300,7 @@ export const recordApi = <
 
   /** Validate one write input, run the write, and answer its verdict. */
   const runValidatedWrite = <Body>(
-    raw: AsyncResult<{ body: Body; input: InputOf<Shape> }>,
+    raw: Promise<WriteResult<{ body: Body; input: InputOf<Shape> }>>,
     write: (
       input: InputOf<Shape>,
       body: Body,
@@ -332,7 +315,7 @@ export const recordApi = <
   const handleCreate: RouteHandlerFn = (request) =>
     withAuth(request, readPolicy, (session, rawBody) =>
       runValidatedWrite(
-        parseWrite("createBodySchema", rawBody, (parsed) =>
+        mapWriteBody(parseBody("createBodySchema", rawBody), (parsed) =>
           config.toCreateInput(parsed, null, session),
         ),
         (input, body) =>
@@ -380,7 +363,7 @@ export const recordApi = <
   ) =>
     entityRoute((existing, session, rawBody, id) =>
       runValidatedWrite(
-        parseWrite("updateBodySchema", rawBody, (parsed) =>
+        mapWriteBody(parseBody("updateBodySchema", rawBody), (parsed) =>
           toUpdateInput(parsed, existing, session),
         ),
         (input, body) =>
@@ -401,12 +384,12 @@ export const recordApi = <
       body.confirm_identifier,
       `${singular} name`,
     );
-    if (error) return apiErrorResponse(error);
+    if (error) return apiErrorResponse(error, 422);
     const verdict = await record.remove(id, config.deleteInput?.(body), {
       session,
     });
     if (verdict.kind !== "deleted")
-      return apiFailureResponse(singular, verdict);
+      return apiFailureResponse(singular, verdict, 409);
     return jsonResponse({ status: "ok" });
   }, deletePolicy);
 
@@ -462,7 +445,7 @@ export const recordApi = <
             const parsed = parseBody("updateBodySchema", body);
             if (!parsed.ok) {
               return (await config.existsForUpdate(id, session))
-                ? apiErrorResponse(parsed.error)
+                ? apiErrorResponse(parsed.error, 422)
                 : apiFailureResponse(singular, { kind: "not-found" });
             }
             return respondToWrite(

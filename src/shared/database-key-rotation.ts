@@ -14,15 +14,12 @@ import { getEnv } from "#shared/env.ts";
 import { stateCell } from "#shared/fp-cells.ts";
 import { nowMs } from "#shared/now.ts";
 import type { DatabaseProviderApi } from "#shared/provider-types.ts";
-import {
-  errorResult,
-  type Outcome,
-  okResult,
-  type Result,
-} from "#shared/result.ts";
+import { errorResult, type Outcome, okResult } from "#shared/result.ts";
 import {
   resolveHostingProvider,
+  type SiteFailure,
   siteHostingAccess,
+  siteRefusal,
 } from "#shared/site-hosting.ts";
 import { tursoDbProvider } from "#shared/turso-api.ts";
 
@@ -59,7 +56,7 @@ export const DATABASE_PROVIDER_LABEL_KEYS: Record<DatabaseKeyProvider, string> =
  * it calls. A failure here carries the message the admin reads. */
 export type DatabaseKeyRotationAccess =
   | { ok: true; hostingId: string; provider: DatabaseKeyProvider }
-  | { ok: false; error: string };
+  | SiteFailure;
 
 const missingProviderSettings = (provider: DatabaseKeyProvider): string[] =>
   PROVIDER_ENV_KEYS[provider].filter((name) => !getEnv(name));
@@ -70,11 +67,11 @@ export const databaseKeyRotationAccess = (
   site: BuiltSite,
 ): DatabaseKeyRotationAccess => {
   if (!site.dbUrl) {
-    return errorResult(t("built_sites.database_key_no_address"));
+    return siteRefusal(t("built_sites.database_key_no_address"));
   }
   const host = databaseHostFor(site.dbUrl);
   if (host !== "bunny" && host !== "turso") {
-    return errorResult(
+    return siteRefusal(
       t(
         host === "local"
           ? "built_sites.database_key_local"
@@ -84,11 +81,12 @@ export const databaseKeyRotationAccess = (
   }
   const missing = missingProviderSettings(host);
   if (missing.length > 0) {
-    return errorResult(
+    return siteRefusal(
       t("built_sites.database_key_unconfigured", {
         keys: missing.join(" and "),
         provider: t(DATABASE_PROVIDER_LABEL_KEYS[host]),
       }),
+      503,
     );
   }
   const access = siteHostingAccess(
@@ -100,7 +98,7 @@ export const databaseKeyRotationAccess = (
 };
 
 /** A rotation step's answer: what it did, or the refusal that stopped it. */
-type StepAnswer<Answer> = Answer | { error: string; ok: false };
+type StepAnswer<Answer> = Answer | SiteFailure;
 
 /** One rotation step for a site, run after this host's access check passes.
  * The provider and the hosting id come from that check. */
@@ -158,7 +156,7 @@ const withRotationClaim = async <Answer>(
   nextState: (answer: Answer) => number = () => 0,
 ): Promise<StepAnswer<Answer>> => {
   const reserved = await changeRotation(siteId, reserve);
-  if (reserved === null) return errorResult(refusal);
+  if (reserved === null) return siteRefusal(refusal);
   try {
     const answer = await run(reserved);
     await updateBuiltSite(siteId, () => ({
@@ -180,7 +178,7 @@ export const startDatabaseKeyRotation = stepFor((site, provider) =>
     site.id,
     (current) => (current < 0 ? null : -Math.max(nowMs(), current + 1)),
     t("built_sites.database_key_rotation_busy"),
-    async (reserved): Promise<Result<number>> => {
+    async (reserved): Promise<{ ok: true; value: number } | SiteFailure> => {
       const invalidated = await provider.invalidateDatabaseTokens(site.dbUrl);
       if (!invalidated.ok) return invalidated;
       return okResult(Math.max(nowMs(), -reserved));

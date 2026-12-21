@@ -16,7 +16,9 @@ import {
 } from "#test/blackbox/categories/support.ts";
 import { inProcess } from "#test/blackbox/driver.ts";
 import { openShop } from "#test/blackbox/seed.ts";
+import { refusedPage } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { paramsFromEntries } from "#test-utils/test-browser/helpers.ts";
 
 const createGroupWithListing = async (
   api: Awaited<ReturnType<typeof openShop>>["api"],
@@ -49,6 +51,40 @@ describeWithEnv(
   "category groups and group image cards",
   { db: true, storage: "local" },
   () => {
+    it("keeps the group edits when the owner must choose another slug", async () => {
+      const { api, app, category } = await shopWithCategory("Walks");
+      const { group: other } = await createGroupWithListing(api, {
+        listingName: "Morning",
+        name: "Early walks",
+      });
+      const { group } = await createGroupWithListing(api, {
+        listingName: "Evening",
+        name: "Late walks",
+      });
+      const path = `/admin/groups/${group.id}/edit`;
+      const draft = {
+        categoryIds: String(category.id),
+        description: "    New details & directions",
+        maxAttendees: "18",
+        name: "Sunset walks",
+        showHiddenListings: null,
+        slug: other.slug,
+      };
+      const refused = refusedPage(await app.submit(path, draft), 409);
+      expect(refused.html).toContain("Slug is already in use");
+      const fields = paramsFromEntries(refused.html);
+      for (const [name, value] of Object.entries(draft)) {
+        expect(fields.get(name), name).toBe(value);
+      }
+      const retry = await app.submitPage(refused, path, {
+        slug: "sunset-walks",
+      });
+      expect(retry.status).toBe(303);
+      const saved = paramsFromEntries((await app.get(path)).html);
+      expect(saved.get("description")).toBe(draft.description);
+      expect(saved.get("categoryIds")).toBe(draft.categoryIds);
+    });
+
     it("links groups from category edit and group forms, shows them on overview and public category page, and cleans up on delete", async () => {
       const { api, app, category } = await shopWithCategory("Festivals");
       const { group: visibleGroup } = await createGroupWithListing(api, {
@@ -84,7 +120,7 @@ describeWithEnv(
         },
         action,
       );
-      expect(saved.status).toBe(302);
+      expect(saved.status).toBe(303);
 
       // Overview shows linked groups; list shows group count.
       const overview = await app.get(`${CATEGORIES}/${category.id}`);
@@ -111,7 +147,7 @@ describeWithEnv(
         { categoryIds: String(other.id), name: "Standup Pass" },
         "/admin/groups",
       );
-      expect(createdGroup.status).toBe(302);
+      expect(createdGroup.status).toBe(303);
       const createdId = Number(
         createdGroup.location?.match(/\/admin\/groups\/(\d+)/)?.[1],
       );
@@ -128,15 +164,21 @@ describeWithEnv(
         { groupIds: "not-an-id" },
         action,
       );
-      expect(badGroupChoice.status).toBe(400);
+      expect(badGroupChoice.status).toBe(422);
 
       const badGroupCat = await app.submit(
         "/admin/groups/new",
-        { categoryIds: "not-an-id", name: "Broken Cat Group" },
+        {
+          categoryIds: [String(other.id), "not-an-id"],
+          name: "Broken Cat Group",
+          showHiddenListings: null,
+        },
         "/admin/groups",
       );
-      expect(badGroupCat.status).toBe(302);
-      expect(badGroupCat.location).toContain("/admin/groups/new");
+      expect(refusedPage(badGroupCat).html).toContain('action="/admin/groups"');
+      const draft = paramsFromEntries(badGroupCat.html);
+      expect(draft.getAll("categoryIds")).toEqual([String(other.id)]);
+      expect(draft.has("showHiddenListings")).toBe(false);
 
       // Edit the created group to clear its category links.
       const clearedGroup = await app.submit(`/admin/groups/${createdId}/edit`, {
@@ -144,7 +186,7 @@ describeWithEnv(
         name: "Standup Pass",
         slug: "standup-pass",
       });
-      expect(clearedGroup.status).toBe(302);
+      expect(clearedGroup.status).toBe(303);
       expect(
         (
           (await api.get(`/api/admin/groups/${createdId}`)).body as {
@@ -158,14 +200,14 @@ describeWithEnv(
         `/admin/groups/${visibleGroup.id}/delete`,
         { confirmIdentifier: "Weekend Group" },
       );
-      expect(deletedGroup.status).toBe(302);
+      expect(deletedGroup.status).toBe(303);
       expect((await app.get(CATEGORIES)).html).toMatch(
         /Festivals<\/a><\/td><td>0<\/td><td>2<\/td>/,
       );
 
       // Deleting the category keeps the remaining group intact.
       expect((await deleteCategory(app, category.id, "Festivals")).status).toBe(
-        302,
+        303,
       );
       expect((await app.get(`/admin/groups/${packageGroup.id}`)).status).toBe(
         200,
@@ -205,7 +247,7 @@ describeWithEnv(
             name: "Bad",
           })
         ).status,
-      ).toBe(400);
+      ).toBe(422);
 
       const groupPath = `/api/admin/groups/${group.id}`;
       const updated = await api.put(groupPath, {
@@ -226,7 +268,7 @@ describeWithEnv(
         name: "Rejected Name",
         package_members: [{ listing_id: listingId, price: 200 }],
       });
-      expect(badCatOnGroup.status).toBe(400);
+      expect(badCatOnGroup.status).toBe(422);
       expect(badCatOnGroup.body).toEqual({
         error: "category_ids must name existing categories",
       });
@@ -267,7 +309,7 @@ describeWithEnv(
       const blockedGroupWrite = await api.put(`/api/admin/groups/${group.id}`, {
         category_ids: [],
       });
-      expect(blockedGroupWrite.status).toBe(400);
+      expect(blockedGroupWrite.status).toBe(422);
       expect(blockedGroupWrite.body).toEqual({
         error: "category_ids needs categories turned on",
       });
@@ -281,8 +323,7 @@ describeWithEnv(
         { categoryIds: "1", name: "Sneaky Group" },
         "/admin/groups",
       );
-      expect(blockedForm.status).toBe(302);
-      expect(blockedForm.location).toContain("/admin/groups/new");
+      expect(refusedPage(blockedForm).html).toContain('action="/admin/groups"');
     });
 
     it("renders linked groups and packages as image cards on /category/:slug in card display mode", async () => {

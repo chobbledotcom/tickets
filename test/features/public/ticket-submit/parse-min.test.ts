@@ -49,7 +49,10 @@ describeWithEnv("ticket-submit parse — minimum quantity", { db: true }, () => 
           ctx,
           pageBookingTree(ctx),
         ),
-      ).toBe(bookingError.minimum(listing.name, listing.minQuantity));
+      ).toEqual({
+        error: bookingError.minimum(listing.name, listing.minQuantity),
+        status: 422,
+      });
     });
 
     it("accepts a quantity of exactly the minimum", async () => {
@@ -122,7 +125,7 @@ describeWithEnv("ticket-submit parse — minimum quantity", { db: true }, () => 
           closedRow,
           pageBookingTree(closedRow),
         ),
-      ).toBe(REGISTRATION_CLOSED_SUBMIT_MESSAGE);
+      ).toEqual({ error: REGISTRATION_CLOSED_SUBMIT_MESSAGE, status: 409 });
     });
 
     /** A hidden one-member package whose member sells at least three per
@@ -152,7 +155,10 @@ describeWithEnv("ticket-submit parse — minimum quantity", { db: true }, () => 
           ctx,
           tree,
         ),
-      ).toBe("Sorry, Mystery Box sells at least 3 per order.");
+      ).toEqual({
+        error: "Sorry, Mystery Box sells at least 3 per order.",
+        status: 422,
+      });
       expect(
         validateFormState(
           quantityForm({}, { [ctx.packages[0]!.groupId]: 3 }),
@@ -179,7 +185,10 @@ describeWithEnv("ticket-submit parse — minimum quantity", { db: true }, () => 
 
       expect(
         validateFormState(quantityForm({}, { [groupId]: 2 }), packageCtx, tree),
-      ).toBe("Sorry, Mystery Box sells at least 3 per order.");
+      ).toEqual({
+        error: "Sorry, Mystery Box sells at least 3 per order.",
+        status: 422,
+      });
       expect(
         validateFormState(quantityForm({}, { [groupId]: 3 }), packageCtx, tree),
       ).toBe(null);

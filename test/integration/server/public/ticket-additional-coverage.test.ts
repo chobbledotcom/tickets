@@ -5,12 +5,12 @@ import { stub } from "@std/testing/mock";
 import { hashPhone } from "#db/contact-preferences.ts";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectAttendeeCounts } from "#test-utils/assertions/requests.ts";
 import {
   expectCheckoutRedirect,
-  expectRedirect,
   expectReservedRedirectWithTokens,
+  expectSeeOther,
 } from "#test-utils/assertions.ts";
 import { setContactVisits } from "#test-utils/contact-preferences.ts";
 import {
@@ -61,7 +61,7 @@ describeWithEnv(
           phone: "555-1234",
         });
         // With fields="phone", email is not collected and extractContact returns "" for email
-        expectRedirect(response, "https://example.com/thanks");
+        expectSeeOther(response, "https://example.com/thanks");
       });
 
       it("Square requires email before a returning discount makes a paid listing free", async () => {
@@ -86,11 +86,7 @@ describeWithEnv(
           phone: "555-1234",
         });
 
-        expectFlash(
-          response,
-          expect.stringContaining("Your Email is required"),
-          false,
-        );
+        await expectFormError(response, "Your Email is required");
       });
 
       it("Square requires email when a free listing has a paid add-on", async () => {
@@ -117,12 +113,7 @@ describeWithEnv(
           name: "John Doe",
           phone: "555-1234",
         });
-        expect(response.status).toBe(302);
-        expectFlash(
-          response,
-          expect.stringContaining("Your Email is required"),
-          false,
-        );
+        await expectFormError(response, "Your Email is required");
       });
 
       it("Square requires email when a returning-customer charge makes a free listing paid", async () => {
@@ -134,12 +125,7 @@ describeWithEnv(
           phone: "555-1234",
         });
 
-        expect(response.status).toBe(302);
-        expectFlash(
-          response,
-          expect.stringContaining("Your Email is required"),
-          false,
-        );
+        await expectFormError(response, "Your Email is required");
       });
 
       it("Square redirects when a returning-customer charge has the required email", async () => {
@@ -188,12 +174,7 @@ describeWithEnv(
           name: "John Doe",
           [`quantity${listing.id}`]: "abc",
         });
-        expect(response.status).toBe(302);
-        expectFlash(
-          response,
-          expect.stringContaining("select at least one ticket"),
-          false,
-        );
+        await expectFormError(response, "select at least one ticket");
       });
 
       it("skips sold-out listings in quantity parsing", async () => {
@@ -307,7 +288,7 @@ describeWithEnv(
         );
 
         // Should redirect to checkout since only listing2 has quantity (listing1 is sold out and skipped)
-        expect(response.status).toBe(302);
+        expectCheckoutRedirect(response);
       });
 
       it("returns null for non-ticket paths", async () => {

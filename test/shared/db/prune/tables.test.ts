@@ -5,7 +5,7 @@ import { stub } from "@std/testing/mock";
 import { PRUNE_SCAN_OPERATIONS_RETENTION_MS } from "#db/processed-scan-operations.ts";
 import { runDatabasePruning } from "#db/prune.ts";
 import { createSession, getAllSessions } from "#db/sessions.ts";
-import { settings } from "#db/settings.ts";
+import { getCurrentSettingsVersion, settings } from "#db/settings.ts";
 import {
   MAINTENANCE_PRUNE_BATCH,
   PRUNE_CONTACTS_RETENTION_MS,
@@ -298,8 +298,15 @@ describeWithEnv("db > table pruning", { db: true }, () => {
   });
 
   describe("pruneOrphanAttendees", () => {
+    const setPolicy = async (age: string, automatic = true) =>
+      settings.update.orphanPolicy(
+        { original: null, version: await getCurrentSettingsVersion() },
+        age,
+        automatic,
+      );
+
     it("keeps old orphans while automatic purging is off", async () => {
-      await settings.update.autoPurgeOrphans(false);
+      await setPolicy("182", false);
       const id = await insertOrphanAttendee(oldOrphanIso());
 
       await runDatabasePruning();
@@ -308,7 +315,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
     });
 
     it("deletes orphans older than the configured retention", async () => {
-      await settings.update.orphanPurgeRetention("182");
+      await setPolicy("182");
       const id = await insertOrphanAttendee(oldOrphanIso());
 
       await runDatabasePruning();
@@ -317,7 +324,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
     });
 
     it("keeps orphans newer than the configured retention", async () => {
-      await settings.update.orphanPurgeRetention("1825");
+      await setPolicy("1825");
       const id = await insertOrphanAttendee(oldOrphanIso());
 
       await runDatabasePruning();
@@ -326,7 +333,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
     });
 
     it("keeps an orphan whose payment is still being worked on", async () => {
-      await settings.update.orphanPurgeRetention("182");
+      await setPolicy("182");
       const id = await insertOrphanAttendee(oldOrphanIso());
       await insertClaimedPayment("ps-orphan-held", oldOrphanIso(), id);
 

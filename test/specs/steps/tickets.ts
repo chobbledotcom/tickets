@@ -7,6 +7,10 @@ import {
   organiserSellsAsBundle,
   thingsGroupedTogether,
 } from "#test/specs/support/bundles.ts";
+import {
+  expectInlineError,
+  expectPostRedirect,
+} from "#test/specs/support/flash.ts";
 import { minorUnits } from "#test/specs/support/money.ts";
 import {
   A_MADE_UP_CODE,
@@ -380,7 +384,7 @@ When(
   async function (this: TicketsWorld, count: number): Promise<void> {
     for (let tried = 0; tried < count; tried++) {
       const page = await ownerSignsInWith(`wrong-password-${tried}`);
-      this.firstBody = page.pageText;
+      expectInlineError(page, t("error.login_failed"));
     }
   },
 );
@@ -389,7 +393,7 @@ Then(
   "even the right password is told to wait",
   async function (this: TicketsWorld): Promise<void> {
     const page = await ownerSignsInWith(TEST_ADMIN_PASSWORD);
-    assertStringIncludes(page.pageText, t("error.too_many_attempts"));
+    expectInlineError(page, t("error.too_many_attempts"), 429);
   },
 );
 
@@ -397,6 +401,7 @@ Then(
   "the owner signs in and sees their pages",
   async function (this: TicketsWorld): Promise<void> {
     const page = await ownerSignsInWith(TEST_ADMIN_PASSWORD);
+    expectPostRedirect(page, "/admin");
     // The nav's own label is an aria-label, not text a reader sees, so the
     // assertion reads a page name the signed-in nav actually shows.
     assertStringIncludes(page.pageText, t("nav.calendar"));

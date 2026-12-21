@@ -11,7 +11,7 @@ import {
   saveRedirect,
   withReviews,
 } from "#test/blackbox/reviews/support.ts";
-import { followed, loggedIn } from "#test/blackbox/settings.ts";
+import { followed, loggedIn, refusedPage } from "#test/blackbox/settings.ts";
 import { expectIncludesAll, inputNamed } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -89,10 +89,8 @@ describeWithEnv("the reviews page", { db: true }, () => {
         "An intro reviewer",
       ]);
 
-      const tooLongIntro = await followed(
-        app,
-        await saveRedirect(
-          app,
+      const tooLongIntro = refusedPage(
+        await app.submit(
           "/admin/site/reviews",
           { reviewsIntroText: "x".repeat(MAX_TEXTAREA_LENGTH + 1) },
           "/admin/site/reviews/intro",
@@ -196,13 +194,13 @@ describeWithEnv("the reviews page", { db: true }, () => {
         "First reviewer",
         "https://example.com/reviews/same",
       );
-      const refused = await followed(
-        app,
+      const refused = refusedPage(
         await app.submit(
           "/admin/site/reviews/new",
           fields("A second reviewer", "https://example.com/reviews/same"),
           "/admin/site/reviews",
         ),
+        409,
       );
       expect(refused.html).toContain(
         "That review URL is already used by another review.",
@@ -214,8 +212,7 @@ describeWithEnv("the reviews page", { db: true }, () => {
 
   it("refuses a review URL that is not a web address", () =>
     withReviews(async (app) => {
-      const refused = await followed(
-        app,
+      const refused = refusedPage(
         await app.submit(
           "/admin/site/reviews/new",
           fields("A reviewer", "ftp://example.com/review"),
@@ -247,8 +244,7 @@ describeWithEnv("the reviews page", { db: true }, () => {
       const max = Number(box?.match(/maxlength="(\d+)"/)?.[1]);
       expect(max).toBeGreaterThan(250);
 
-      const refused = await followed(
-        app,
+      const refused = refusedPage(
         await app.submit(
           "/admin/site/reviews/new",
           fields("A long reviewer", "", "x".repeat(max + 1)),
@@ -271,12 +267,12 @@ describeWithEnv("the reviews page", { db: true }, () => {
         "Second reviewer",
         "https://example.com/reviews/second",
       );
-      const refused = await followed(
-        app,
+      const refused = refusedPage(
         await app.submit(
           "/admin/site/reviews/1/edit",
           fields("First reviewer", "https://example.com/reviews/second"),
         ),
+        409,
       );
       expect(refused.html).toContain(
         "That review URL is already used by another review.",

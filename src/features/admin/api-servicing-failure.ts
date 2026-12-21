@@ -29,6 +29,6 @@ export const serviceWriteFailure = (error: unknown): Missing | Refused => {
   return {
     kind: "refused",
     message: costRefusalMessage(error),
-    status: error instanceof CostReplayMismatchError ? 409 : 400,
+    status: error instanceof CostReplayMismatchError ? 409 : 422,
   };
 };

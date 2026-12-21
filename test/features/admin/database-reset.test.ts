@@ -16,13 +16,13 @@ import {
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import {
   expectDatabaseResetRedirect,
-  expectFlash,
+  expectFormError,
   expectRedirectWithFlash,
 } from "#test-utils/assertions/redirect.ts";
-import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
+  inputNamed,
 } from "#test-utils/assertions.ts";
 import { extractCsrfToken } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -111,10 +111,9 @@ describeWithEnv("server (demo reset)", { db: true }, () => {
         const response = await submitDemoResetForm({
           confirmPhrase: "x".repeat(MAX_INPUT_LENGTH + 1),
         });
-        expectFlash(
+        await expectFormError(
           response,
           `Confirmation code must be ${MAX_INPUT_LENGTH} characters or fewer`,
-          false,
         );
       } finally {
         resetI18nForTest();
@@ -127,12 +126,12 @@ describeWithEnv("server (demo reset)", { db: true }, () => {
         const response = await submitDemoResetForm(
           confirmPhrase === undefined ? {} : { confirmPhrase },
         );
-        await expectFlashRedirect(
-          "/demo/reset",
+        const html = await expectFormError(
+          response,
           RESET_PHRASE_MISMATCH_ERROR,
-          false,
-          "",
-        )(response);
+        );
+        expect(html.split(RESET_PHRASE_MISMATCH_ERROR)).toHaveLength(2);
+        expect(inputNamed(html, "confirmPhrase")).not.toContain("wrong phrase");
       }
     });
 
@@ -141,17 +140,23 @@ describeWithEnv("server (demo reset)", { db: true }, () => {
       const listing = await createTestListing({ maxAttendees: 10 });
 
       const response = await handleRequest(
-        mockFormRequest("/demo/reset", {
+        mockFormRequest("/demo/reset/", {
           confirmPhrase: RESET_DATABASE_PHRASE,
           csrfToken: "invalid-csrf-token",
         }),
       );
 
-      expect(response.status).toBe(302);
-      expect(
-        new URL(response.headers.get("location")!, "http://localhost").pathname,
-      ).toBe("/demo/reset");
-      expectFlash(response, expect.stringContaining("Invalid"), false);
+      const html = await expectFormError(response, "Invalid or expired", 403);
+      expect(inputNamed(html, "confirmPhrase")).not.toContain(
+        RESET_DATABASE_PHRASE,
+      );
+      const retry = await handleRequest(
+        mockFormRequest("/demo/reset", {
+          confirmPhrase: "incorrect",
+          csrfToken: extractCsrfToken(html)!,
+        }),
+      );
+      await expectFormError(retry, RESET_PHRASE_MISMATCH_ERROR);
       const listingsResponse = await adminGet("/admin/listings");
       expect(listingsResponse.status).toBe(200);
       expect(await listingsResponse.text()).toContain(

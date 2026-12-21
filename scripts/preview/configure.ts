@@ -42,7 +42,7 @@ const COUNTRY = "GB";
  * none. A refused form leaves its reason in such a notice. */
 const noticeTextOrNull = (html: string): string | null => {
   const notice = html.match(
-    /<div class="(?:error|success|info)"[^>]*role="alert"[^>]*>([\s\S]*?)<\/div>/i,
+    /<div\b[^>]*\bclass="(?:error|success|info)"[^>]*role="alert"[^>]*>([\s\S]*?)<\/div>/i,
   );
   return notice?.[1] === undefined
     ? null
@@ -52,7 +52,9 @@ const noticeTextOrNull = (html: string): string | null => {
 /** The page that shows what a form did. A redirect names it, and it carries
  * the notice. An answer with no redirect is that page itself. */
 const landingOf = (client: SiteClient, sent: Page): Promise<Page> =>
-  sent.location === null ? Promise.resolve(sent) : client.get(sent.location);
+  sent.status === 303 && sent.location !== null
+    ? client.get(sent.location)
+    : Promise.resolve(sent);
 
 const refusal = (what: string, sent: Page, notice: string | null): string =>
   `${what} The site answered ${sent.status}${
@@ -114,7 +116,7 @@ const completeSetup = async (
     },
     SETUP_PATH,
   );
-  return sent.status === 302 && sent.location === "/setup/complete"
+  return sent.status === 303 && sent.location === "/setup/complete"
     ? okResult(true)
     : errorResult(refusal("Setup was refused.", sent, null));
 };
@@ -130,7 +132,7 @@ const logIn = async (
     "/admin/login",
   );
   const address = sent.location ?? "";
-  const accepted = sent.status === 302 && !address.startsWith("/admin/login");
+  const accepted = sent.status === 303 && /^\/admin(?:\?|$)/.test(address);
   return accepted
     ? okResult(null)
     : errorResult(refusal("The owner login was refused.", sent, null));
@@ -156,7 +158,10 @@ const configureProvider = async (
     `${SETTINGS_PATH}/payment-provider`,
   );
   const chosenPage = await landingOf(client, chosen);
-  if (!chosenPage.html.includes(`action="${SETTINGS_PATH}/${id}"`)) {
+  if (
+    chosen.status !== 303 ||
+    !chosenPage.html.includes(`action="${SETTINGS_PATH}/${id}"`)
+  ) {
     return errorResult(
       refusal(
         `Choosing ${id} was refused.`,
@@ -171,7 +176,7 @@ const configureProvider = async (
     `${SETTINGS_PATH}/${id}`,
   );
   const savedPage = await landingOf(client, saved);
-  return isConfigured(savedPage.html, id)
+  return saved.status === 303 && isConfigured(savedPage.html, id)
     ? okResult(`${id} configured.`)
     : errorResult(
         refusal(

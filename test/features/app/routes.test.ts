@@ -30,8 +30,12 @@ const routeRequest = async (
   return response;
 };
 
-const route = (path: string, method = "GET"): Promise<Response> =>
-  routeRequest(mockRequest(path, { method }), path, method);
+const route = (path: string, method = "GET", url = path): Promise<Response> =>
+  routeRequest(
+    method === "POST" ? mockFormRequest(url) : mockRequest(url, { method }),
+    path,
+    method,
+  );
 
 const routeRenewal = async (method: string): Promise<Response> => {
   await insertBuiltSite("Route Renewal Site", "route-renewal.b-cdn.net");
@@ -40,11 +44,7 @@ const routeRenewal = async (method: string): Promise<Response> => {
   );
   if (!site) throw new Error("Route renewal site not found");
   const { token } = await provisionTestBuiltSite(site.id);
-  return routeRequest(
-    mockRequest(`/renew?t=${encodeURIComponent(token)}`, { method }),
-    "/renew",
-    method,
-  );
+  return route("/renew", method, `/renew?t=${encodeURIComponent(token)}`);
 };
 
 describeWithEnv("main app router", { db: true }, () => {
@@ -136,7 +136,7 @@ describeWithEnv("main app router", { db: true }, () => {
 
   it("routes contact form POST requests", async () => {
     await enableContactForm();
-    expect((await route("/contact", "POST")).status).toBe(302);
+    expect((await route("/contact", "POST")).status).toBe(403);
   });
 
   it("routes configured address lookup on its exact path", async () => {
@@ -146,12 +146,9 @@ describeWithEnv("main app router", { db: true }, () => {
     expect((await route("/address-lookup")).status).toBe(400);
   });
 
-  it("routes renewal GET requests", async () => {
-    expect((await routeRenewal("GET")).status).toBe(200);
-  });
-
-  it("routes renewal POST requests", async () => {
-    expect((await routeRenewal("POST")).status).toBe(200);
+  it("refuses renewal when no tier is available", async () => {
+    expect((await routeRenewal("GET")).status).toBe(503);
+    expect((await routeRenewal("POST")).status).toBe(503);
   });
 
   it("routes unsubscribe GET requests", async () => {
@@ -164,32 +161,48 @@ describeWithEnv("main app router", { db: true }, () => {
     });
 
     expect((await routeRequest(request, "/unsubscribe", "POST")).status).toBe(
-      302,
+      422,
     );
   });
 
   it("serves the read-only information page only for GET", async () => {
     expect((await route("/read-only")).status).toBe(200);
-    expect((await route("/read-only", "HEAD")).status).toBe(404);
+    expect((await route("/read-only", "HEAD")).status).toBe(405);
   });
 
   it("applies the read-only guard before loading a route group", async () => {
     using _env = withEnv({ READ_ONLY_FROM: "2020-01-01T00:00:00.000Z" });
     const response = await route("/ticket/missing", "POST");
-    expect(response.status).toBe(302);
-    expect(response.headers.get("location")).toBe("/read-only");
+    expect(response.status).toBe(503);
+    expect(response.headers.get("location")).toBeNull();
   });
 
-  it("a GET-only prefix rejects a POST before its handler", async () => {
-    for (const path of getOnlyPrefixPaths()) {
-      expect([path, (await route(path, "POST")).status]).toEqual([path, 404]);
+  it("a GET-only route rejects a POST before its handler", async () => {
+    const paths = [
+      ...getOnlyPrefixPaths("exact"),
+      "/attachment/1",
+      "/caldav/events.ics",
+      "/category/sample",
+      "/feeds/listings.ics",
+      "/gwallet/token",
+      "/image/abc.jpg",
+      "/invoice/token",
+      "/news",
+      "/order",
+      "/page/sample",
+      "/reviews",
+      "/t/token",
+      "/wallet/token.pkpass",
+    ];
+    for (const path of paths) {
+      expect([path, (await route(path, "POST")).status]).toEqual([path, 405]);
     }
   });
 
   it("a body-bearing prefix still accepts a POST", async () => {
     await enableContactForm();
 
-    expect((await route("/contact", "POST")).status).toBe(302);
+    expect((await route("/contact", "POST")).status).toBe(403);
   });
 
   it("returns the read-only API error for blocked API writes", async () => {
@@ -217,9 +230,9 @@ describeWithEnv("main app router", { db: true }, () => {
   });
 });
 
-const getOnlyPrefixPaths = (): string[] => {
-  const getOnly = Object.entries(prefixRoutes).filter(
-    ([, route]) => route.getOnly,
+const getOnlyPrefixPaths = (kind?: "exact"): string[] => {
+  const getOnly = Object.entries(prefixRoutes).filter(([, route]) =>
+    kind ? route.getOnly === kind : route.getOnly,
   );
   expect(getOnly.length).toBeGreaterThan(0);
   return getOnly.map(([prefix]) => (prefix === "" ? "/" : `/${prefix}`));

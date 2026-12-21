@@ -38,7 +38,7 @@ const refusedRegroup = async (
     groupIds: String(groupId),
     ...boxes,
   });
-  await expectHtmlResponse(response, 400, message);
+  await expectHtmlResponse(response, 422, message);
   // Nothing moved: the listing keeps its membership.
   expect(await listingGroups.getIds(listing.id)).toEqual([groupId]);
   return requireListingWithCount(listing.id);

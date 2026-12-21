@@ -29,6 +29,8 @@ const reviewError = (
   errorRedirect(
     attendeeActionUrlWithReturn(attendeeId, ACTION, returnUrl),
     t(messageKey),
+    undefined,
+    409,
   );
 
 const handlePaymentReviewGet = attendeeActions[ACTION].page(

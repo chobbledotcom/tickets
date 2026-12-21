@@ -4,7 +4,7 @@ import { it } from "@std/testing/bdd";
 import { bookingError } from "#booking/form.ts";
 import { updateListing } from "#db/listings/records.ts";
 import { handleRequest } from "#routes";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { submitPackageBooking } from "#test-utils/packages.ts";
@@ -70,7 +70,7 @@ describeWithEnv("package child availability", { db: true }, () => {
       name: "Clamp Buyer",
       [`packageQuantity${group.id}`]: "9",
     });
-    expectFlash(submit, bookingError.packageMaximum("Clamp", 3), false);
+    await expectFormError(submit, bookingError.packageMaximum("Clamp", 3));
 
     // A refusal books nothing, not a clamped count.
     expect((await bookingRows(parent.id)).length).toBe(0);

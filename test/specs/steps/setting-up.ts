@@ -1,5 +1,6 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
+import { FakeTime } from "@std/testing/time";
 import { t } from "#i18n";
 import {
   browserSeenBy,
@@ -7,6 +8,10 @@ import {
   newcomerReading,
   rememberBrowser,
 } from "#test/specs/support/browser.ts";
+import {
+  expectInlineError,
+  expectPostRedirect,
+} from "#test/specs/support/flash.ts";
 import {
   aNameTheBrowserRefuses,
   aSiteNobodyHasSetUp,
@@ -16,8 +21,8 @@ import {
   latecomerSendsSetup,
   openingSetupAgain,
   openSetup,
+  setupBrowser,
   somebodySetsUp,
-  whatSetterWasTold,
 } from "#test/specs/support/setting-up.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { Given, Then, When } from "#test-utils/cucumber.ts";
@@ -65,8 +70,14 @@ When(
   (): Promise<void> => aNameTheBrowserRefuses(),
 );
 
+const expectSetupComplete = (world: TicketsWorld): void => {
+  const browser = setupBrowser(world);
+  expectPostRedirect(browser, "/setup/complete");
+  assertStringIncludes(browser.pageText, t("setup.complete.heading"));
+};
+
 Then("they are told the site is set up", function (this: TicketsWorld): void {
-  assertStringIncludes(whatSetterWasTold(this), t("setup.complete.heading"));
+  expectSetupComplete(this);
 });
 
 Then(
@@ -79,7 +90,7 @@ Then(
 Then(
   "they are told the passwords do not match",
   function (this: TicketsWorld): void {
-    assertStringIncludes(whatSetterWasTold(this), "Passwords do not match");
+    expectInlineError(setupBrowser(this), t("error.passwords_mismatch"));
   },
 );
 
@@ -91,6 +102,27 @@ Then(
     expect(await firstOwnerCanSignIn(GOOD_PASSWORD)).toBe(false);
     const { said } = await newcomerReading("/");
     assertStringIncludes(said, t("public.not_activated.message"));
+  },
+);
+
+When(
+  "somebody sends the setup form two hours after they open it",
+  async function (this: TicketsWorld): Promise<void> {
+    const browser = rememberBrowser(this, LATECOMER, await openSetup());
+    using clock = new FakeTime();
+    clock.tick(2 * 60 * 60 * 1000);
+    await latecomerSendsSetup(browser);
+  },
+);
+
+Then(
+  "the site asks them to try setup again",
+  function (this: TicketsWorld): void {
+    expectInlineError(
+      browserSeenBy(this, LATECOMER),
+      t("error.csrf_invalid"),
+      403,
+    );
   },
 );
 
@@ -113,6 +145,11 @@ Then(
   async function (this: TicketsWorld): Promise<void> {
     // Setting up again would make a second owner and replace the keys that
     // protect everybody's details, so the first owner would lose their site.
+    expectInlineError(
+      browserSeenBy(this, LATECOMER),
+      "Someone already set up this site. Log in to continue.",
+      409,
+    );
     expect(await latecomerCanSignIn()).toBe(false);
     expect(await firstOwnerCanSignIn(GOOD_PASSWORD)).toBe(true);
   },
@@ -134,7 +171,7 @@ Then(
     // the site unable to be set up at all — the username is taken and nobody
     // can sign in. Setting it up properly now is what proves nothing was left.
     await somebodySetsUp(this, GOOD_PASSWORD, GOOD_PASSWORD);
-    assertStringIncludes(whatSetterWasTold(this), t("setup.complete.heading"));
+    expectSetupComplete(this);
     expect(await firstOwnerCanSignIn(GOOD_PASSWORD)).toBe(true);
   },
 );

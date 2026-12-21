@@ -1,22 +1,21 @@
 /** The per-listing package prices and quantities the group edit form writes. */
 
-import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getGroupPackagePrices } from "#db/groups.ts";
 import { getGroupDayPrices } from "#db/listing-prices.ts";
 import { t } from "#i18n";
-import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import type { TestFormValues } from "#test-utils/form-values.ts";
 import { adminFormPost } from "#test-utils/session.ts";
+import { paramsFromEntries } from "#test-utils/test-browser/helpers.ts";
 import type { GroupListing, ListingWithCount } from "#types";
 
 describeWithEnv("admin package member overrides", { db: true }, () => {
-  /** Post the group edit form as a package save. The success and the refusal
-   *  path both answer with a redirect. */
+  /** Post the group edit form as a package save. */
   const postPackage = async (
     group: { id: number; name: string; slug: string },
     memberInputs: TestFormValues,
@@ -39,7 +38,7 @@ describeWithEnv("admin package member overrides", { db: true }, () => {
     memberInputs: TestFormValues,
   ): Promise<void> => {
     const response = await postPackage(group, memberInputs);
-    expect(response.status).toBe(302);
+    expect(response.status).toBe(303);
   };
 
   /** Save a one-member package with the typed price and quantity, and hand
@@ -161,15 +160,14 @@ describeWithEnv("admin package member overrides", { db: true }, () => {
       [`packageQty${member.id}`]: "2",
     });
 
-    await expectFlashRedirect(
-      `/admin/groups/${group.id}/edit`,
+    await expectFormError(
+      response,
       t("error.package_member_cap", {
         max_quantity: 1,
         name: "Two cap member",
         quantity: 2,
       }),
-      false,
-    )(response);
+    );
     const [row] = await getGroupPackagePrices(group.id);
     expect(row?.quantity).toBe(1);
   });
@@ -181,17 +179,14 @@ describeWithEnv("admin package member overrides", { db: true }, () => {
     group: { id: number; name: string; slug: string },
     memberInputs: TestFormValues,
     message: string,
-  ): Promise<void> => {
+  ): Promise<string> => {
     const response = await postPackage(group, memberInputs);
-    await expectFlashRedirect(
-      `/admin/groups/${group.id}/edit`,
-      message,
-      false,
-    )(response);
+    const html = await expectFormError(response, message);
     // The refused save wrote no override: the membership keeps its defaults.
     const [row] = await getGroupPackagePrices(group.id);
     expect(row?.packagePrice).toBeNull();
     expect(row?.quantity).toBe(1);
+    return html;
   };
 
   /** A one-listing package group whose member can be refused. */
@@ -272,7 +267,7 @@ describeWithEnv("admin package member overrides", { db: true }, () => {
       [`packagePrice${member.id}`]: "12abc",
     });
 
-    assertArrayIncludes([200, 302], [response.status]);
+    expect(response.status).toBe(303);
     const rows = await getGroupPackagePrices(group.id);
     expect(rows).toHaveLength(1);
     expect(rows[0]?.packagePrice).toBeNull();
@@ -280,14 +275,17 @@ describeWithEnv("admin package member overrides", { db: true }, () => {
 
   it("refuses a junk day price with a plain-words message", async () => {
     const { group, member } = await dayPricedPackage("Junk day price");
-    await expectMemberInputRefused(
+    const inputs = {
+      [`packagePrice${member.id}`]: "9.00",
+      [`packageDayPrice${member.id}Days1`]: "abc",
+      [`packageQty${member.id}`]: "2",
+    };
+    const html = await expectMemberInputRefused(
       group,
-      {
-        [`packagePrice${member.id}`]: "9.00",
-        [`packageDayPrice${member.id}Days1`]: "abc",
-      },
+      inputs,
       t("error.package_member_day_price"),
     );
+    expect(Object.fromEntries(paramsFromEntries(html))).toMatchObject(inputs);
     // The member keeps its own per-day prices.
     expect(await getGroupDayPrices(group.id)).toEqual(new Map());
   });

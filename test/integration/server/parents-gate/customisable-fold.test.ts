@@ -107,7 +107,7 @@ describeWithEnv(
         date,
         ...parentField(parent, "1"),
       });
-      expect(res.status).toBe(302);
+      expect(res.status).toBe(303);
       // The folded order is customisable, so the chosen span is serialized on the
       // intent (the webhook reprices the child for the inherited 3-day span).
       expect(getCaptured()?.dayCount).toBe(3);
@@ -166,7 +166,7 @@ describeWithEnv(
         dayCount: "2",
         ...parentField(parent, "1"),
       });
-      expect(res.status).toBe(302);
+      expect(res.status).toBe(303);
       expect((await getAttendeesRaw(parent.id)).length).toBe(1);
       // The child folded as an ordinary (dateless) line of quantity 1.
       await expectFoldedLine(child, 1);
@@ -222,6 +222,7 @@ describeWithEnv(
         rejected,
         parent.id,
         "Daily base has no available options right now.",
+        409,
       );
     });
 

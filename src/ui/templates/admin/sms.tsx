@@ -6,6 +6,7 @@
 
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
+import type { AttendeeWithListing } from "#routes/admin/attendees-route-helpers.ts";
 import { getSmsMessageForm, getSmsTargetForm } from "#shared/forms/sms.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
@@ -17,7 +18,7 @@ import {
   datetimeColumn,
   translatedTableColumn,
 } from "#templates/components/translated-table-column.ts";
-import type { AdminSession, Attendee, ListingWithCount } from "#types";
+import type { AdminSession } from "#types";
 
 /** A text-message activity-log entry, shown as conversation history. */
 export type SmsHistoryItem = {
@@ -25,12 +26,19 @@ export type SmsHistoryItem = {
   message: string;
 };
 
-type SmsPageOptions = {
+type SmsConversation = {
   configured: boolean;
   queueCount: number;
   flash: { success?: string | undefined; error?: string | undefined };
-  target?: { attendee: Attendee; listing: ListingWithCount };
+  target?: AttendeeWithListing;
   history: SmsHistoryItem[];
+};
+
+/** Only a confirmed refusal can offer the draft again. */
+type SmsRefusal = {
+  error: string;
+  target: AttendeeWithListing;
+  draft: { message: string };
 };
 
 const historyColumns: readonly TableColumn<SmsHistoryItem>[] = [
@@ -45,18 +53,13 @@ const historyTable = (history: SmsHistoryItem[]): string =>
     ? `<p>${t("sms.contact.no_messages")}</p>`
     : String(renderTable(smsHistoryTable, history));
 
-const ComposeForm = ({
-  attendee,
-  listing,
-  configured,
-  history,
-}: {
-  attendee: Attendee;
-  listing: ListingWithCount;
-  configured: boolean;
-  history: SmsHistoryItem[];
-}): string =>
-  String(
+const contactPanel = (
+  { attendee, listing }: AttendeeWithListing,
+  page: SmsConversation | SmsRefusal,
+): string => {
+  const conversation = "queueCount" in page;
+  const canCompose = !conversation || page.configured;
+  return String(
     <>
       <div class="prose">
         <h2>{t("sms.contact.heading", { name: attendee.name })}</h2>
@@ -66,9 +69,11 @@ const ComposeForm = ({
         </p>
       </div>
 
-      {!configured && <Raw html={t("sms.contact.not_configured")} />}
+      {conversation && !page.configured && (
+        <Raw html={t("sms.contact.not_configured")} />
+      )}
 
-      {attendee.phone && configured && (
+      {attendee.phone && canCompose && (
         <AdminSaveForm
           action="/admin/sms"
           legend={t("sms.contact.compose_heading")}
@@ -81,36 +86,40 @@ const ComposeForm = ({
               listing: listing.id,
             })}
           />
-          <Raw html={getSmsMessageForm().render()} />
+          <Raw
+            html={getSmsMessageForm().render(
+              conversation ? undefined : page.draft,
+            )}
+          />
         </AdminSaveForm>
       )}
 
-      <h3>{t("sms.contact.history_heading")}</h3>
-      <Raw html={historyTable(history)} />
+      {conversation && (
+        <>
+          <h3>{t("sms.contact.history_heading")}</h3>
+          <Raw html={historyTable(page.history)} />
+        </>
+      )}
     </>,
   );
+};
 
-export const smsPage = (session: AdminSession, opts: SmsPageOptions): string =>
+export const smsPage = (
+  session: AdminSession,
+  opts: SmsConversation | SmsRefusal,
+): string =>
   renderAdminPageSpec({
     body: (
       <>
-        <ProsePanel>
-          <p>{t("sms.queue.awaiting", { count: opts.queueCount })}</p>
-        </ProsePanel>
-
-        {opts.target && (
-          <Raw
-            html={ComposeForm({
-              attendee: opts.target.attendee,
-              configured: opts.configured,
-              history: opts.history,
-              listing: opts.target.listing,
-            })}
-          />
+        {"queueCount" in opts && (
+          <ProsePanel>
+            <p>{t("sms.queue.awaiting", { count: opts.queueCount })}</p>
+          </ProsePanel>
         )}
+        {opts.target && <Raw html={contactPanel(opts.target, opts)} />}
       </>
     ),
-    flash: { error: opts.flash.error, success: opts.flash.success },
+    flash: "error" in opts ? { error: opts.error } : opts.flash,
     guide: true,
     route: "sms",
     session,

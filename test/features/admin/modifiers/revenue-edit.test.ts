@@ -8,7 +8,10 @@ import {
 } from "#db/modifiers.ts";
 import { handleRequest } from "#routes";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
-import { followRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFormError,
+  followRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -85,17 +88,13 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       assert(!entry!.message.includes("12.34"));
     });
 
-    it("rejects a blank amount with an error flash", async () => {
+    it("shows an error for a blank amount", async () => {
       const id = await seedModifier();
       const { response } = await adminFormPost(
         `/admin/modifiers/${id}/revenue`,
         { totalRevenue: "" },
       );
-      await expectFlashRedirect(
-        `/admin/modifiers/${id}/edit`,
-        "Enter a valid amount",
-        false,
-      )(response);
+      await expectFormError(response, "Enter a valid amount");
     });
   });
 
@@ -169,7 +168,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       });
       await expectHtmlResponse(
         response,
-        400,
+        422,
         "Total Uses must be 0 or greater",
         'name="totalUses"',
         'value="-1"',
@@ -198,7 +197,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       );
       await expectHtmlResponse(
         response,
-        400,
+        422,
         "Percentage must be greater than 0 and at most 100",
         'value="Rejected name"',
         'value="150"',
@@ -296,7 +295,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
       );
       await expectHtmlResponse(
         response,
-        400,
+        422,
         "Choose at least one total to recalculate",
       );
     });

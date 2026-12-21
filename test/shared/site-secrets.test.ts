@@ -249,6 +249,7 @@ describeWithEnv(
       expect(view).toEqual({
         error: "This site has no hosting ID, so its secrets can't be read.",
         ok: false,
+        status: 409,
       });
     });
   },

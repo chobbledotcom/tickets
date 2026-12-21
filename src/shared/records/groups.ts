@@ -117,6 +117,7 @@ export const deleteGroup = async (id: InValue) => {
 /** The one group rule: the name, the slug, and the package invariants. */
 const groupRule = ruleFromValidator<GroupInput, Group>(
   validateGroupWithPackage,
+  409,
 );
 
 export const groupRecord = defineNamedRowRecord<

@@ -6,6 +6,7 @@ import {
   downloadAttendeeList,
   organiserAddsBooking,
 } from "#test/specs/support/by-hand.ts";
+import { expectInlineError } from "#test/specs/support/flash.ts";
 import {
   dayFromToday,
   guest,
@@ -53,10 +54,7 @@ Then(
     expect(this.bookingWasTaken).toBe(false);
     // It has to be refused for want of room: any other failure would otherwise
     // count as the days being held.
-    assertStringIncludes(
-      scenarioBrowser(this).pageText,
-      t("error.not_enough_spots"),
-    );
+    expectInlineError(scenarioBrowser(this), t("error.not_enough_spots"), 409);
   },
 );
 

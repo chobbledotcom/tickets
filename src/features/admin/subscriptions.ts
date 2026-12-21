@@ -16,9 +16,8 @@ import { map, requiredMapValue, unique } from "#fp";
 import { t } from "#i18n";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { createIdEntityHandler } from "#routes/entity.ts";
-import { adminRedirect, errorRedirect } from "#routes/response.ts";
+import { adminRedirect } from "#routes/response.ts";
 import { authPageAt, formGuardAt } from "#routes/route-gates.ts";
-import { adminPath } from "#shared/admin-surface.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {
   cancelOwnerSubscription,
@@ -76,34 +75,43 @@ const handleSubscriptionsGet = authPageAt("subscriptions")(
     }),
 );
 
-/** What the owner reads after each cancel result, and whether this request
- * stopped the subscription at Stripe. */
-const CANCEL_ANSWERS: Record<
-  OwnerCancel,
-  { message: string; stopped: boolean }
+const CANCEL_MESSAGES: Record<OwnerCancel["outcome"], string> = {
+  behind: "subscriptions.success.cancelled_behind",
+  cancelled: "subscriptions.success.cancelled",
+  ended: "subscriptions.error.ended",
+  not_cancelled: "subscriptions.error.not_cancelled",
+};
+
+const CANCEL_FAILURE_STATUS: Record<
+  Extract<OwnerCancel, { outcome: "not_cancelled" }>["reason"],
+  number
 > = {
-  behind: { message: "subscriptions.success.cancelled_behind", stopped: true },
-  cancelled: { message: "subscriptions.success.cancelled", stopped: true },
-  ended: { message: "subscriptions.error.ended", stopped: false },
-  not_cancelled: {
-    message: "subscriptions.error.not_cancelled",
-    stopped: false,
-  },
+  network_error: 502,
+  not_configured: 503,
+  provider_error: 502,
+  rate_limited: 429,
+  refused: 502,
+  timeout: 504,
 };
 
 const handleSubscriptionCancelPost = createIdEntityHandler(
   getSubscribedRowOrNull,
 )(formGuardAt("/admin/subscriptions/:id/cancel"))(async (row) => {
-  const answer = CANCEL_ANSWERS[await cancelOwnerSubscription(row)];
-  if (!answer.stopped) {
-    return errorRedirect(adminPath("subscriptions", {}), t(answer.message));
+  const answer = await cancelOwnerSubscription(row);
+  const message = t(CANCEL_MESSAGES[answer.outcome]);
+  if (answer.outcome === "ended" || answer.outcome === "not_cancelled") {
+    const status =
+      answer.outcome === "not_cancelled"
+        ? CANCEL_FAILURE_STATUS[answer.reason]
+        : 409;
+    return adminRedirect("subscriptions", {}, message, false, { status });
   }
   await logActivity(
     `Subscription ${row.subscriptionId} cancelled`,
     row.listingId,
     row.attendeeId,
   );
-  return adminRedirect("subscriptions", {}, t(answer.message), true);
+  return adminRedirect("subscriptions", {}, message, true);
 });
 
 export const adminHandlers = defineAdminRoutes({

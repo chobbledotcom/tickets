@@ -14,6 +14,7 @@ import {
   type DemoFieldMap,
 } from "#shared/demo/overrides.ts";
 import type { FormValuesFor } from "#shared/forms/definition.ts";
+import { stripSensitiveSavedFields } from "#shared/forms/saved-data.ts";
 import { validateForm } from "#shared/forms/validation.ts";
 import type { RequestRoute } from "#shared/response-steps.ts";
 import type { SettingsFormConfig } from "#shared/settings/form-schema.ts";
@@ -44,10 +45,9 @@ export const definitionHandler = <Definition extends SettingsFormConfig>(
       `${definition.routeLabel} updated`,
     parse: (form) => {
       if (saver.demoFields) applyDemoOverrides(form, saver.demoFields);
-      return validateForm<SettingsFormValues<Definition>>(
-        form,
-        definition.fields(),
-      );
+      const fields = definition.fields();
+      stripSensitiveSavedFields(fields);
+      return validateForm<SettingsFormValues<Definition>>(form, fields);
     },
     save: saver.save,
     taskName: saver.taskName,

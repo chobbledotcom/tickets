@@ -19,6 +19,7 @@ import {
   imageOnListingAndGroup,
   makeImage,
 } from "#test-utils/admin-images.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -91,38 +92,23 @@ describeWithEnv(
       return { cookie, response: response! };
     };
 
-    /** Assert one page write's answer: its status, or its refusal flash. */
-    const expectWriteAnswer = async (
-      path: string,
-      cookie: string,
-      response: Response,
-      expected: { status: number } | { flash: string },
-    ): Promise<void> => {
-      if ("status" in expected) {
-        expect(response.status).toBe(expected.status);
-        return;
-      }
-      await expectFlashRedirect(path, expected.flash, false, cookie)(response);
-    };
-
-    /** Assert one image page write's answer when the record's command answers
-     *  `verdict`: its 404, or its refusal flash. */
+    /** Check the page response when the image disappears or the write fails. */
     const expectImageWriteAnswer = async (
       imageName: string,
       write: "remove" | "update",
       verdict: DeleteVerdict | WriteVerdict<Image>,
-      expected: { status: number } | { flash: string },
+      expected: { status: number } | { message: string },
     ): Promise<void> => {
       const image = await makeImage(imageName);
       using _write = stub(imageRecord, write, () =>
         Promise.resolve(verdict as never),
       );
-      const path = `/admin/images/${image.id}/${write === "update" ? "edit" : "delete"}`;
-      const answer =
+      const { response } =
         write === "update"
           ? await postImageEdit(image)
           : await answerImageDelete(image);
-      await expectWriteAnswer(path, answer.cookie, answer.response, expected);
+      if ("status" in expected) expect(response.status).toBe(expected.status);
+      else await expectFormError(response, expected.message);
       await expectImageName(image.id, imageName);
     };
 
@@ -134,7 +120,7 @@ describeWithEnv(
           verdict: { kind: "not-found" as const },
         },
         {
-          expected: { flash: "The image refused the change" },
+          expected: { message: "The image refused the change" },
           name: "Refused",
           verdict: {
             kind: "refused" as const,
@@ -209,20 +195,20 @@ describeWithEnv(
         expect(retiredIndex).toBeGreaterThan(liveIndex);
       });
 
-      it("redirects away from edit when storage is disabled", async () => {
+      it("reports unavailable storage on edit", async () => {
         const image = await makeImage("Disabled edit");
 
         await withStorageDisabled(async () => {
           const response = await adminGet(`/admin/images/${image.id}/edit`);
-          await expectFlashRedirect(
-            "/admin/images",
+          await expectFormError(
+            response,
             "File storage is not configured.",
-            false,
-          )(response);
+            503,
+          );
         });
       });
 
-      it("redirects a delete-pending image straight to the library when storage is disabled", async () => {
+      it("reports unavailable storage before it offers a pending delete retry", async () => {
         const image = await makeImage("Pending disabled");
         const { request } = await deleteRequest(image);
         await withCdnRejecting(new Error("delete down"), async () => {
@@ -231,11 +217,11 @@ describeWithEnv(
 
         await withStorageDisabled(async () => {
           const response = await adminGet(`/admin/images/${image.id}/edit`);
-          await expectFlashRedirect(
-            "/admin/images",
+          await expectFormError(
+            response,
             "File storage is not configured.",
-            false,
-          )(response);
+            503,
+          );
         });
       });
     });
@@ -299,47 +285,45 @@ describeWithEnv(
         const image = await makeImage("Storage-off edit");
 
         await withStorageDisabled(async () => {
-          const { cookie, response } = await postImageEdit(image, [
+          const { response } = await postImageEdit(image, [
             ["name", "Should not save"],
             ["altText", "Should not save"],
           ]);
-          await expectFlashRedirect(
-            "/admin/images",
+          await expectFormError(
+            response,
             "File storage is not configured.",
-            false,
-            cookie,
-          )(response);
+            503,
+          );
         });
         await expectImageName(image.id, "Storage-off edit");
       });
     });
 
     describe("POST /admin/images/:id/delete", () => {
-      it("redirects away from delete confirmation when storage is disabled", async () => {
+      it("reports unavailable storage on delete confirmation", async () => {
         const image = await makeImage("Disabled delete");
 
         await withStorageDisabled(async () => {
           const response = await adminGet(`/admin/images/${image.id}/delete`);
-          await expectFlashRedirect(
-            "/admin/images",
+          await expectFormError(
+            response,
             "File storage is not configured.",
-            false,
-          )(response);
+            503,
+          );
         });
       });
 
       it("rejects direct deletes when storage is disabled", async () => {
         const image = await makeImage("Storage-off delete");
-        const { cookie, request } = await deleteRequest(image);
+        const { request } = await deleteRequest(image);
 
         await withStorageDisabled(async () => {
           const response = await handleRequest(request);
-          await expectFlashRedirect(
-            "/admin/images",
+          await expectFormError(
+            response,
             "File storage is not configured.",
-            false,
-            cookie,
-          )(response);
+            503,
+          );
         });
         await expectImageName(image.id, "Storage-off delete");
       });
@@ -349,12 +333,10 @@ describeWithEnv(
         const mismatchRequest = await deleteRequest(image, "wrong");
 
         const mismatch = await handleRequest(mismatchRequest.request);
-        await expectFlashRedirect(
-          `/admin/images/${image.id}/delete`,
+        await expectFormError(
+          mismatch,
           "Confirmation did not match the image name",
-          false,
-          mismatchRequest.cookie,
-        )(mismatch);
+        );
         await expectImageName(image.id, "Discard");
 
         const { request } = await deleteRequest(image);
@@ -378,16 +360,15 @@ describeWithEnv(
 
       it("keeps the image row when storage cleanup fails", async () => {
         const image = await makeImage("Storage failure");
-        const { cookie, request } = await deleteRequest(image);
+        const { request } = await deleteRequest(image);
 
         await withCdnRejecting(new Error("delete down"), async () => {
           const response = await handleRequest(request);
-          await expectFlashRedirect(
-            `/admin/images/${image.id}/delete`,
+          await expectFormError(
+            response,
             "Could not delete the image files from storage. The image was kept so you can try again.",
-            false,
-            cookie,
-          )(response);
+            502,
+          );
         });
         // The record survives so the admin can retry rather than orphaning the
         // stored files under a deleted library entry.

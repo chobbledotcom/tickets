@@ -88,7 +88,7 @@ describeWithEnv("server listings > delete", { db: true }, () => {
         `/admin/listing/${listing.id}/delete`,
         { confirmIdentifier: listing.name },
       );
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
 
       // The listing is gone and no attendees remain linked to it (the attendee
       // rows themselves are orphaned, not purged).
@@ -110,7 +110,7 @@ describeWithEnv("server listings > delete", { db: true }, () => {
       const { response } = await adminFormPost(
         "/admin/listing/1/delete?verify_identifier=false",
       );
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
 
       // Verify listing was deleted
       const listing = await getListingWithCount(1);
@@ -142,7 +142,7 @@ describeWithEnv("server listings > delete", { db: true }, () => {
           },
         ),
       );
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
 
       // Verify listing was deleted
       const listing = await getListingWithCount(1);

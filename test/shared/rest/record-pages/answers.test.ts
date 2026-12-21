@@ -8,6 +8,7 @@ import { it } from "@std/testing/bdd";
 import type { RouteTable } from "#routes/admin/route-tables.ts";
 import { setFlashContext } from "#shared/flash-context.ts";
 import { runWithRequestContext } from "#shared/request-context.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   callRoute,
@@ -60,12 +61,8 @@ const missing = () => Promise.resolve({ kind: "not-found" as const });
 
 const refused = { create: refusedWrite, update: refusedWrite };
 
-const created = { act: createAs, succeeded: true };
-const refusedCreate = { act: createAs, succeeded: false, write: refused };
-const updated = { act: editAs, succeeded: true };
-
 describeWithEnv("the record page answers", { db: true }, () => {
-  testLandings(created, {
+  testLandings(createAs, {
     "a create lands on the save page with a success flash": [
       {},
       "/admin/holidays/9",
@@ -93,20 +90,16 @@ describeWithEnv("the record page answers", { db: true }, () => {
     ],
   });
 
-  testLandings(refusedCreate, {
-    "a form refusal returns to the list page": [
-      { validateForm: () => "Fill it in" },
-      "/admin/holidays",
-      "Fill it in",
-    ],
-    "a refused create returns to the list page with its refusal": [
-      {},
-      "/admin/holidays",
-      "Nope",
-    ],
+  it("a form refusal shows the validation message", async () => {
+    const pages = pagesFor({ validateForm: () => "Fill it in" }, refused);
+    await expectFormError(await createAs(pages), "Fill it in");
   });
 
-  testLandings(updated, {
+  it("a refused create shows its reason", async () => {
+    await expectFormError(await createAs(pagesFor({}, refused)), "Nope");
+  });
+
+  testLandings(editAs, {
     "an update lands on the save page with a success flash": [
       {},
       "/admin/holidays/7",

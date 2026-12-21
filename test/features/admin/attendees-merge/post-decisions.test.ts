@@ -32,9 +32,9 @@ describeWithEnv(
   () => {
     it("a take_source booking decision replaces the target's row", async () => {
       const { listing1, response } = await submitBookingDecision("take_source");
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       // The flash is a short confirmation; the replaced count is log-only.
-      expectFlash(response, "Merged John Smith into Jane Doe", true);
+      expectFlash(response, "Merged John Smith into Jane Doe");
       expect(await mergeLog(listing1.id)).toBe(
         "Customer 'John Smith' merged into 'Jane Doe'. 1 order(s) replaced",
       );
@@ -48,7 +48,7 @@ describeWithEnv(
           "source",
           "source",
         );
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       expect(await answerOf(target.id, a2!.questionId)).toBe(a2!.id);
 
       // The merged person is named by the name decision: the source here.
@@ -66,7 +66,7 @@ describeWithEnv(
           "clear",
           "target",
         );
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       expect(await answerOf(target.id, a1.questionId)).toBe(undefined);
 
       // Keeping the target's name names the merged person after the target.

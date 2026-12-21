@@ -5,6 +5,7 @@
  */
 
 import { expect } from "@std/expect";
+import { requireValue } from "#shared/required-value.ts";
 import {
   type App,
   createApp,
@@ -12,7 +13,7 @@ import {
   type Page,
 } from "#test/blackbox/driver.ts";
 import { errorOn, recordRows } from "#test/blackbox/record-pages.ts";
-import { followed } from "#test/blackbox/settings.ts";
+import { followed, refusedPage } from "#test/blackbox/settings.ts";
 import { cellText } from "#test-utils/test-browser/parsing.ts";
 
 export const LIST = "/admin/redirects";
@@ -26,34 +27,30 @@ export const addRedirect = async (
 ): Promise<Page> =>
   followed(app, await app.submit(`${LIST}/new`, { fromPath, toUrl }, LIST));
 
-/** The text of the error that a refused add shows on the add page. */
-export const refusalOf = (page: Page): string => {
-  expect(page.status).toBe(200);
-  const error = errorOn(page);
-  expect(error).not.toBeUndefined();
-  return error!;
-};
-
 /** The message that the add page shows after the owner sends an add that the
  *  rules refuse. */
 export const refusedWith = async (
   app: App,
   fromPath: string,
   toUrl: string,
+  status = 422,
 ): Promise<string> => {
   const sent = await app.submit(`${LIST}/new`, { fromPath, toUrl }, LIST);
-  expect(sent.location).toMatch(/^\/admin\/redirects\/new\?flash=/);
-  return refusalOf(await followed(app, sent));
+  return requireValue(
+    errorOn(refusedPage(sent, status)),
+    "The form shows no error.",
+  );
 };
 
 /** The message of each refused add, one add after the other. */
 export const refusalsOf = async (
   app: App,
   pairs: readonly (readonly [string, string, ...unknown[]])[],
+  status = 422,
 ): Promise<string[]> => {
   const said: string[] = [];
   for (const [fromPath, toUrl] of pairs) {
-    said.push(await refusedWith(app, fromPath, toUrl));
+    said.push(await refusedWith(app, fromPath, toUrl, status));
   }
   return said;
 };

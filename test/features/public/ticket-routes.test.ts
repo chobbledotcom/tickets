@@ -22,6 +22,7 @@ import { createTestSitePage } from "#test-utils/db-helpers/misc.ts";
 import { validEmail } from "#test-utils/email.ts";
 import { mockRequest } from "#test-utils/request.ts";
 import {
+  connectEmailProvider,
   connectResendProvider,
   enablePublicSite,
 } from "#test-utils/settings.ts";
@@ -186,7 +187,7 @@ describeWithEnv("public ticket routes", { db: true }, () => {
       [`quantity${publicTier.id}`]: "1",
       [`quantity${hiddenTier.id}`]: "3",
     });
-    expect(booking.status).toBe(302);
+    expect(booking.status).toBe(303);
     const bookingLocation = booking.headers.get("location");
     assert(bookingLocation !== null);
     assertStringIncludes(bookingLocation, "/ticket/reserved");
@@ -407,9 +408,7 @@ describeWithEnv("public ticket routes", { db: true }, () => {
         fromAddress: validEmail("host@example.com"),
         provider: "resend",
       });
-      await settings.update.email.provider("resend");
-      await settings.update.email.apiKey("re_test_key");
-      await settings.update.email.fromAddress("site@example.com");
+      await connectEmailProvider("resend", "re_test_key", "site@example.com");
       expect(await getFromEmailIfConfigured()).toBe("site@example.com");
     });
   });

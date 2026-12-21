@@ -2,16 +2,11 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { groups } from "#db/groups.ts";
-import { handleRequest } from "#routes";
 import { sitePlanMemberError } from "#shared/package-membership.ts";
-import {
-  expectErrorFlash,
-  expectFlash,
-  followRedirectWithFlash,
-} from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import {
   expectIncludesAll,
-  expectRedirect,
+  expectSeeOther,
   inputNamed,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -26,7 +21,6 @@ import {
   adminFormPost,
   adminGet,
   getGroupActionForm,
-  testCookie,
 } from "#test-utils/session.ts";
 
 const getDuplicateForm = getGroupActionForm("duplicate");
@@ -102,10 +96,9 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
           `/admin/groups/${group.id}/duplicate`,
           { nameFind: "Lengthy", nameReplace, newName },
         );
-        expectFlash(
+        await expectFormError(
           response,
           `${label} must be 250 characters or fewer`,
-          false,
         );
         expect((await groups.getAll()).map((g) => g.name)).not.toContain(
           newName,
@@ -135,15 +128,13 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
 
       // The whole duplication is rejected: the clone would be a built-site
       // plan inside a group, which no save path may write.
-      expectErrorFlash(response, sitePlanMemberError("Cloned Plan"));
+      await expectFormError(response, sitePlanMemberError("Cloned Plan"), 409);
       expect((await groups.getAll()).map((g) => g.name)).not.toContain(
         "Plan Copy",
       );
     });
 
-    /** Post a duplicate whose new name equals the source group's own name, so
-     * the name check fails, then follow the error redirect and return the
-     * restored form page's HTML. */
+    /** A duplicate with the source name must show the submitted values. */
     const postFailingDuplicateAndGetForm = async (
       groupId: number,
       values: TestFormValues,
@@ -152,14 +143,7 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
         `/admin/groups/${groupId}/duplicate`,
         values,
       );
-      expectErrorFlash(response, "already exists");
-      return await (
-        await followRedirectWithFlash(
-          response,
-          handleRequest,
-          await testCookie(),
-        )
-      ).text();
+      return expectFormError(response, "already exists", 409);
     };
 
     const FAILED_DUPLICATE_VALUES: TestFormValues = {
@@ -238,14 +222,7 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
             newName: "Date Guard Copy",
           },
         );
-        expectErrorFlash(response, "valid date");
-        const redirected = await followRedirectWithFlash(
-          response,
-          handleRequest,
-          await testCookie(),
-        );
-        expect(redirected.status).toBe(200);
-        const html = await redirected.text();
+        const html = await expectFormError(response, "valid date");
         expect(html).toContain("Dated Day");
         expect(html).toMatch(
           /data-preview-new-date[^>]*>2026-03-02 18:00<\/td>/,
@@ -268,7 +245,7 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
           newName: "Space Copy",
         },
       );
-      const location = expectRedirect(response, /^\/admin\/groups\/\d+(\?|$)/);
+      const location = expectSeeOther(response, /^\/admin\/groups\/\d+(\?|$)/);
       const copy = new URL(location, "http://localhost").pathname;
       const saved = await adminGet(`${copy}/duplicate`);
       expect(saved.status).toBe(200);

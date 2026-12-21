@@ -377,12 +377,12 @@ export const processScan = async (
   door: string,
 ): Promise<Response> => {
   if (body.quantity !== undefined && !isAdmitCount(body.quantity)) {
-    return apiErrorResponse("Invalid quantity");
+    return apiErrorResponse("Invalid quantity", 422);
   }
   const delivery = queuedDelivery(body);
   if (delivery instanceof Response) return delivery;
   const ref = personRef(body);
-  if (!ref) return apiErrorResponse("Missing token");
+  if (!ref) return apiErrorResponse("Missing token", 422);
   const privateKey = await getRequestPrivateKey();
   if (!privateKey) {
     logError({

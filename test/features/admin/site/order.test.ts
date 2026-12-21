@@ -5,12 +5,12 @@ import { settings } from "#db/settings.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import {
   expectFlash,
+  expectFormError,
   expectRedirectWithFlash,
 } from "#test-utils/assertions/redirect.ts";
-import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
   expectHtmlResponse,
-  expectRedirect,
+  expectSeeOther,
   inputNamed,
 } from "#test-utils/assertions.ts";
 import { hasCheckedInput } from "#test-utils/csrf.ts";
@@ -101,13 +101,10 @@ describeWithEnv("server (admin site order)", { db: true }, () => {
       const { response } = await adminFormPost("/admin/site/order", {
         orderIntroText: "x".repeat(MAX_TEXTAREA_LENGTH + 1),
       });
-      await expectFlashRedirect(
-        "/admin/site/order",
-        expect.stringContaining(
-          `Order intro must be ${MAX_TEXTAREA_LENGTH} characters or fewer`,
-        ),
-        false,
-      )(response);
+      await expectFormError(
+        response,
+        `Order intro must be ${MAX_TEXTAREA_LENGTH} characters or fewer`,
+      );
     });
   });
 
@@ -116,7 +113,7 @@ describeWithEnv("server (admin site order)", { db: true }, () => {
       const { response } = await adminFormPost("/admin/site/order/toggle", {
         orderEnabled: "true",
       });
-      expectRedirect(response, "/admin/site/order");
+      expectSeeOther(response, "/admin/site/order");
       expectFlash(response, "Order page enabled");
       expect(settings.orderEnabled).toBe(true);
     });
@@ -124,7 +121,7 @@ describeWithEnv("server (admin site order)", { db: true }, () => {
     it("disables the order page when the box is unchecked", async () => {
       await settings.update.orderEnabled(true);
       const { response } = await adminFormPost("/admin/site/order/toggle", {});
-      expectRedirect(response, "/admin/site/order");
+      expectSeeOther(response, "/admin/site/order");
       expectFlash(response, "Order page disabled");
       expect(settings.orderEnabled).toBe(false);
     });

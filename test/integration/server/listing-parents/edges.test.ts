@@ -7,7 +7,7 @@ import { getListingWithCount } from "#db/listings/records.ts";
 import { t } from "#i18n";
 import {
   expectFlash,
-  expectRedirectWithFlash,
+  expectFormError,
 } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -49,11 +49,10 @@ describeWithEnv("server > listing parents > edges", { db: true }, () => {
       name: "Daily add-on",
     });
     const res = await postChildren(parent.id, [child.id]);
-    expectRedirectWithFlash(
-      `/admin/listing/${parent.id}/edit`,
+    await expectFormError(
+      res,
       t("listings_table.children_err_child_daily", { name: "Daily add-on" }),
-      false,
-    )(res);
+    );
     expect(await listingChildren.getIds(parent.id)).toEqual([]);
   });
 
@@ -257,7 +256,7 @@ describeWithEnv("server > listing parents > edges", { db: true }, () => {
     expect(await listingChildren.getIds(parent.id)).toEqual([child.id]);
   });
 
-  it("keeps a package child conflict as an error flash", async () => {
+  it("shows a package child conflict on the form", async () => {
     const parent = await createTestListing({ name: "Plain parent" });
     const child = await createTestListing({ name: "Package child" });
     const group = await createTestGroup({
@@ -266,11 +265,11 @@ describeWithEnv("server > listing parents > edges", { db: true }, () => {
     });
     await assignListingsToGroup([child.id], group.id);
 
-    expectRedirectWithFlash(
-      `/admin/listing/${parent.id}/edit`,
+    await expectFormError(
+      await postChildren(parent.id, [child.id]),
       t("error.package_child_is_member"),
-      false,
-    )(await postChildren(parent.id, [child.id]));
+      409,
+    );
     expect(await listingChildren.getIds(parent.id)).toEqual([]);
   });
 });

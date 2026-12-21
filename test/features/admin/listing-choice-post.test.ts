@@ -4,7 +4,7 @@ import { it } from "@std/testing/bdd";
 import { createListingChoicePost } from "#routes/admin/listing-choice-post.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
-import { expectRedirect } from "#test-utils/assertions.ts";
+import { expectSeeOther } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { mockFormRequest } from "#test-utils/request.ts";
@@ -55,7 +55,7 @@ describeWithEnv("admin listing choice post", { db: true }, () => {
     });
 
     expect(saved).toEqual([{ ids: [4, 7], listingId: listing.id }]);
-    expectRedirect(response, `/admin/listing/${listing.id}/widgets`);
+    expectSeeOther(response, `/admin/listing/${listing.id}/widgets`);
     expectFlash(response, "Widgets updated");
     assertArrayIncludes(await activityMessages(), [
       "Widgets updated for 'Fair' (2 widgets)",

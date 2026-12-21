@@ -4,7 +4,10 @@
  */
 
 import { expect } from "@std/expect";
-import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFormError,
+  expectRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import { submitDeleteIncomplete } from "#test-utils/attendees/helpers.ts";
 import { createPaidTestAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
@@ -35,8 +38,7 @@ export const stuckPaidAttendee = async () => {
   return { attendee, listing };
 };
 
-/** Clears the attendee's incomplete payment. Then checks the redirect to the
- * Attendees tab, the flash, and how many attendees stay on the listing. */
+/** Check the outcome and how many attendees stay on the listing. */
 export const expectClearOutcome = async (
   listing: Row,
   attendee: Row,
@@ -50,10 +52,13 @@ export const expectClearOutcome = async (
     csrfToken,
   );
 
-  expectRedirectWithFlash(
-    `/admin/listing/${listing.id}/attendees`,
-    flash,
-    succeeded,
-  )(response);
+  if (succeeded) {
+    expectRedirectWithFlash(
+      `/admin/listing/${listing.id}/attendees`,
+      flash,
+    )(response);
+  } else {
+    await expectFormError(response, flash, 409);
+  }
   expect(await getAttendeesRaw(listing.id)).toHaveLength(left);
 };

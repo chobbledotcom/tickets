@@ -4,7 +4,7 @@ import { builtSites } from "#db/built-sites.ts";
 import { settings } from "#db/settings.ts";
 import { builderApi } from "#shared/builder.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
-import { expectRedirect } from "#test-utils/assertions.ts";
+import { expectSeeOther } from "#test-utils/assertions.ts";
 import { stubBuildSiteApis } from "#test-utils/builder-mocks.ts";
 import { TEST_SCHEDULED_KEY } from "#test-utils/scheduled.ts";
 
@@ -23,7 +23,7 @@ export const stubSuccessfulBuild = () => ({
 /** Assert a build redirected to /admin/builder with the "created successfully"
  *  flash, then return the single recorded built site for per-test checks. */
 export const expectSiteCreated = async (response: Response) => {
-  expectRedirect(response, "/admin/builder");
+  expectSeeOther(response, "/admin/builder");
   expectFlash(response, expect.stringContaining("created successfully"));
   const sites = await builtSites.getAll();
   expect(sites).toHaveLength(1);

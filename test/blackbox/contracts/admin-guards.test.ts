@@ -33,16 +33,16 @@ const JSON_READ_IDS = new Set([
   "listingScanSearch",
 ]);
 
-/** The scanner's JSON routes refuse a form body with 400 before they look at
+/** The scanner's JSON routes refuse a form body with 415 before they look at
  * the session. */
-const JSON_WRITE_IDS = new Set([...JSON_READ_IDS, "groupScan", "listingScan"]);
+const JSON_WRITE_IDS = new Set(["groupScan", "listingScan"]);
 
 const declared = Object.values(ADMIN_SURFACE.destinations).filter(
   (destination) => !PUBLIC_IDS.has(destination.id),
 );
 
-const formWrites = declared.filter(
-  (destination) => !JSON_WRITE_IDS.has(destination.id),
+const formPages = declared.filter(
+  ({ id }) => !JSON_WRITE_IDS.has(id) && !JSON_READ_IDS.has(id),
 );
 
 /** Ask as a visitor without a session. */
@@ -75,8 +75,7 @@ const failing = async (
 
 describeWithEnv("the admin guards", { db: true }, () => {
   it("every admin page sends a visitor who is not logged in to the login page", async () => {
-    const pages = declared.filter((one) => !JSON_READ_IDS.has(one.id));
-    expect(await failing(pages, "GET", sendsToLogin)).toEqual([]);
+    expect(await failing(formPages, "GET", sendsToLogin)).toEqual([]);
   });
 
   it("every scanner JSON read refuses a visitor who is not logged in", async () => {
@@ -87,19 +86,36 @@ describeWithEnv("the admin guards", { db: true }, () => {
     ).toEqual([]);
   });
 
-  it("every admin form sends a visitor who is not logged in to the login page", async () => {
-    expect(await failing(formWrites, "POST", sendsToLogin)).toEqual([]);
+  it("refuses POST on read-only scanner routes before the media check", async () => {
+    const reads = declared.filter((one) => JSON_READ_IDS.has(one.id));
+    const getOnly = (answer: Page) =>
+      answer.status === 405 && answer.headers.get("allow") === "GET";
+    expect(await failing(reads, "POST", getOnly)).toEqual([]);
   });
 
-  it("a form sent without its origin is refused before the login check", async () => {
+  it("refuses form data on scanner JSON routes before the login check", async () => {
+    const routes = declared.filter((one) => JSON_WRITE_IDS.has(one.id));
+    const postOnly = (answer: Page) =>
+      answer.status === 405 && answer.headers.get("allow") === "POST";
+    expect(await failing(routes, "GET", postOnly)).toEqual([]);
+    expect(
+      await failing(routes, "POST", (answer) => answer.status === 415),
+    ).toEqual([]);
+  });
+
+  it("every admin form sends a visitor who is not logged in to the login page", async () => {
+    expect(await failing(formPages, "POST", sendsToLogin)).toEqual([]);
+  });
+
+  it("checks the session before it names methods on protected pages", async () => {
     const wrong: string[] = [];
-    for (const destination of formWrites) {
+    for (const destination of formPages) {
       const path = oneServedPath(destination.pattern);
       const response = await inProcess(
         new Request(`http://localhost${path}`, { method: "POST" }),
       );
       await response.body?.cancel();
-      if (response.status !== 400) {
+      if (response.status !== 302 || response.headers.has("allow")) {
         wrong.push(`POST ${destination.pattern} answered ${response.status}`);
       }
     }
@@ -147,6 +163,11 @@ describeWithEnv("the admin guards", { db: true }, () => {
 
   it("refuses group and multipart listing creation before any write", async () => {
     const app = await loggedIn();
+    const tokens = [
+      badToken.csrfToken,
+      await formToken(createApp(inProcess), "/admin/login"),
+      await formToken(await loggedIn(), "/admin/logout"),
+    ];
     for (const { action, page, list, fields } of [
       {
         action: "/admin/groups",
@@ -161,16 +182,20 @@ describeWithEnv("the admin guards", { db: true }, () => {
         page: "/admin/listing/new?template=custom",
       },
     ]) {
-      const refused = await app.submit(
-        page,
-        { ...fields, ...badToken },
-        action,
-      );
-      expect(refused.status, action).toBe(403);
+      const form = await app.get(page);
+      for (const csrfToken of tokens) {
+        const refused = await app.submitPage(form, action, {
+          ...fields,
+          csrfToken,
+        });
+        expect(refused.status, action).toBe(403);
+        expect(refused.html).not.toContain(fields.name);
+        expect(refused.location).toBeNull();
+      }
       const before = await app.get(list);
       expect(before.status, list).toBe(200);
       expect(before.html, list).not.toContain(fields.name);
-      redirectOf(await app.submit(page, fields, action));
+      redirectOf(await app.submitPage(form, action, fields));
       expect((await app.get(list)).html, list).toContain(fields.name);
     }
   });

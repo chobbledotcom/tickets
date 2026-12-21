@@ -11,6 +11,7 @@ import {
   getGroupSaleState,
 } from "#db/groups/sale-state.ts";
 import { getGroupById } from "#db/groups.ts";
+import { tables } from "#db/select/tables.ts";
 import {
   type ActionDef,
   defineEntityPage,
@@ -21,6 +22,7 @@ import { writeFormTab } from "#routes/admin/entity-write-tab.ts";
 import { adminDestinationAllowed } from "#shared/admin-surface.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { reviewEdit } from "#shared/rest/review-edit.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import { CONTENT_ADMIN_LEVELS, type Group, isContentRole } from "#types";
 import { groupNoteFeature } from "./catalog-notes.ts";
@@ -143,7 +145,10 @@ export const groupPage: EntityPage<LoadedGroup> = defineEntityPage<LoadedGroup>(
       writeFormTab<LoadedGroup>(
         "edit",
         "entity.tab.edit",
-        loadGroupEditPanel,
+        (group, ctx) => {
+          reviewEdit(ctx.returnUrl, tables.groups, group);
+          return loadGroupEditPanel(group);
+        },
         editVisible,
       ),
       writeFormTab<LoadedGroup>(

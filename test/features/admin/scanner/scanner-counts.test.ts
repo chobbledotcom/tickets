@@ -16,7 +16,7 @@ import { createTestAttendeeWithToken } from "#test-utils/db-helpers/attendees.ts
 import { storedCheckinRows } from "#test-utils/db-helpers/checkin-rows.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";
-import { requestAsSession, testCsrfToken } from "#test-utils/session.ts";
+import { requestAsSession, testSessionProof } from "#test-utils/session.ts";
 
 /** One door scan sent as a scanner session, with the page script's body. */
 const scanAsScanner = async (
@@ -26,15 +26,11 @@ const scanAsScanner = async (
 ): Promise<Record<string, unknown>> =>
   (await (
     await handleRequest(
-      requestAsSession(
-        path,
-        { cookie, csrfToken: await testCsrfToken() },
-        {
-          body: JSON.stringify(body),
-          headers: { "content-type": "application/json" },
-          method: "POST",
-        },
-      ),
+      requestAsSession(path, await testSessionProof(cookie), {
+        body: JSON.stringify(body),
+        headers: { "content-type": "application/json" },
+        method: "POST",
+      }),
     )
   ).json()) as Record<string, unknown>;
 
@@ -88,7 +84,7 @@ describeWithEnv("a scanner login and part bookings", { db: true }, () => {
     const response = await handleRequest(
       requestAsSession(
         `/admin/listing/${closed.id}/scan`,
-        { cookie, csrfToken: await testCsrfToken() },
+        await testSessionProof(cookie),
         {
           body: JSON.stringify({ token: "tok12345" }),
           headers: { "content-type": "application/json" },
@@ -128,24 +124,19 @@ describeWithEnv("a scanner login and part bookings", { db: true }, () => {
     const { attendee, cookie, listing } = await partyOfThree();
     const path = `/admin/listing/${listing.id}/attendee/${attendee.id}/checkin`;
 
-    const page = await handleRequest(
-      requestAsSession(path, { cookie, csrfToken: await testCsrfToken() }),
-    );
+    const session = await testSessionProof(cookie);
+    const page = await handleRequest(requestAsSession(path, session));
     expect(page.status).toBe(403);
 
     const post = await handleRequest(
-      requestAsSession(
-        path,
-        { cookie, csrfToken: await testCsrfToken() },
-        {
-          body: new URLSearchParams({
-            check_in: "true",
-            csrfToken: await testCsrfToken(),
-            quantity: "3",
-          }),
-          method: "POST",
-        },
-      ),
+      requestAsSession(path, session, {
+        body: new URLSearchParams({
+          check_in: "true",
+          csrfToken: session.csrfToken,
+          quantity: "3",
+        }),
+        method: "POST",
+      }),
     );
     expect(post.status).toBe(403);
     expect(await storedCheckinRows(attendee.id)).toEqual([{ checked_in: 0 }]);

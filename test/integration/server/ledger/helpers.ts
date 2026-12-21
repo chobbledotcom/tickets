@@ -1,15 +1,62 @@
-import { assert, assertExists, assertStringIncludes } from "@std/assert";
+import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { KIND } from "#accounting/kinds.ts";
 import { MANUAL_ATTENDEE_PAYMENT } from "#accounting/manual-entries.ts";
 import { account } from "#shared/ledger/account.ts";
 import type { TransferInput } from "#shared/ledger/types.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { postListingSale, tx } from "#test-utils/ledger.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
+import { extractFormEntries } from "#test-utils/test-browser/forms.ts";
+import { pageRegion } from "#test-utils/test-browser/parsing.ts";
+
+export const entryExpectations = (
+  html: string,
+  action: string,
+): Record<string, string> => {
+  const form = pageRegion(html, `form[action="${action}"]`, "money change");
+  return Object.fromEntries(
+    extractFormEntries(form).filter(
+      ([name]) => name === "entryVersion" || name === "taxRevision",
+    ),
+  );
+};
+
+export const openEntry = async (id: number, action = "edit") => {
+  const base = `/admin/ledger/entries/${id}`;
+  const page = await adminGet(`${base}/edit`);
+  expect(page.status).toBe(200);
+  return entryExpectations(await page.text(), `${base}/${action}`);
+};
+
+/** Correct an invalid amount on an old page. Neither refusal can update its versions. */
+export const expectStaleEntryDraft = async (
+  path: string,
+  original: Record<string, string>,
+) => {
+  const occurredAt = "2026-06-25T09:30";
+  const invalid = await adminFormPost(path, {
+    ...original,
+    amount: "0",
+    occurredAt,
+  });
+  const html = await expectFormError(invalid.response, "Enter a valid amount.");
+  const retry = entryExpectations(html, path);
+  expect(retry).toEqual(original);
+  const corrected = await adminFormPost(path, {
+    ...retry,
+    amount: "30.00",
+    occurredAt,
+  });
+  const draft = await expectFormError(corrected.response, "changed", 409);
+  expectIncludesAll(draft, ['value="30.00"', `value="${occurredAt}"`]);
+  expect(entryExpectations(draft, path)).toEqual(original);
+};
 
 /** GET an admin ledger page, assert it loads (200) with the "Money" heading and
  *  not the old "Money history" name, and return its HTML for further checks. */
@@ -102,14 +149,6 @@ export const seededAttendee = async (): Promise<{
     "ada@example.com",
   );
   return { attendeeId: attendee.id, listingId: listing.id };
-};
-
-export const redirectTargetWithoutFlash = (response: Response): string => {
-  const location = response.headers.get("location");
-  assertExists(location);
-  const url = new URL(location, "http://localhost");
-  url.searchParams.delete("flash");
-  return `${url.pathname}${url.search}${url.hash}`;
 };
 
 export const postAttendeePayment = async (

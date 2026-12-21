@@ -62,6 +62,33 @@ describePublicApi(() => {
     });
   });
 
+  it("exposes Allow on a wrong method before it checks the body type", async () => {
+    for (const [path, method, allow] of [
+      ["/api/listings", "POST", "GET, OPTIONS"],
+      ["/api/listings/test/book", "GET", "OPTIONS, POST"],
+    ] as const) {
+      const response = await handleRequest(jsonRequest(path, { method }));
+      expect(response.status).toBe(405);
+      expect(response.headers.get("allow")).toBe(allow);
+      expectCorsHeaders(response);
+      expect(response.headers.get("access-control-expose-headers")).toBe(
+        "Allow",
+      );
+      expect(response.headers.get("content-security-policy")).toContain(
+        "frame-ancestors 'none'",
+      );
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+    }
+  });
+
+  it("does not claim an unknown API path on a POST without a media type", async () => {
+    const response = await handleRequest(
+      jsonRequest("/api/listings/test/unknown", { method: "POST" }),
+    );
+    expect(response.status).toBe(404);
+    expect(response.headers.get("allow")).toBeNull();
+  });
+
   describe("API disabled", () => {
     it("returns 404 when public API setting is disabled", async () => {
       await settings.update.showPublicApi(false);

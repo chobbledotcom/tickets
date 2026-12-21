@@ -8,6 +8,7 @@ import {
   loggedIn,
   pageAfter,
   redirectOf,
+  refusedPage,
   type SettingsForm,
   send,
 } from "#test/blackbox/settings.ts";
@@ -76,7 +77,8 @@ describeWithEnv("the setting /admin/settings/booking-fee", { db: true }, () => {
   it("refuses a fee above the maximum without overwriting the saved fee", async () => {
     const app = await withProvider();
     await save(app, "2.5");
-    expect(await save(app, "15")).toContain("10 or fewer");
+    const sent = await send(app, BOOKING_FEE, { bookingFee: "15" });
+    expect(refusedPage(sent).html).toContain("10 or fewer");
     expect(await feeNow(app)).toBe("2.5");
   });
 });

@@ -16,6 +16,10 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 import { configureTestEmail } from "#test-utils/email.ts";
 import { withEnv } from "#test-utils/env.ts";
+import {
+  connectEmailProvider,
+  setStoredProvider,
+} from "#test-utils/settings.ts";
 
 type SettingsOverrides = Parameters<typeof settings.setForTest>[0];
 
@@ -154,18 +158,15 @@ describeWithEnv("getEmailConfig", { db: true }, () => {
   });
 
   it("returns null when API key missing", async () => {
-    await settings.update.email.provider("resend");
-    await settings.update.email.fromAddress("from@test.com");
-    settings.invalidateCache();
-    await settings.loadKeys(ALL_SETTINGS_KEYS);
+    await settings.update.businessEmail("from@test.com");
+    await setStoredProvider("resend");
 
     const config = await getEmailConfig();
     expect(config).toBeNull();
   });
 
   it("falls back to business email when from address not set", async () => {
-    await settings.update.email.provider("resend");
-    await settings.update.email.apiKey("test-key");
+    await connectEmailProvider("resend", "test-key");
     await settings.update.businessEmail("biz@example.com");
     settings.invalidateCache();
     await settings.loadKeys(ALL_SETTINGS_KEYS);
@@ -179,8 +180,7 @@ describeWithEnv("getEmailConfig", { db: true }, () => {
   });
 
   it("returns null when neither from address nor business email set", async () => {
-    await settings.update.email.provider("resend");
-    await settings.update.email.apiKey("test-key");
+    await connectEmailProvider("resend", "test-key");
     settings.invalidateCache();
     await settings.loadKeys(ALL_SETTINGS_KEYS);
 

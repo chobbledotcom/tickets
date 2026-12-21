@@ -9,7 +9,7 @@ import {
   isNameTakenAnywhere,
   loadCatalogNameIndex,
 } from "#db/name-registry.ts";
-import { mapNotNullish } from "#fp";
+import { lazyRef, mapNotNullish } from "#fp";
 import { t } from "#i18n";
 import type { CatalogBundle } from "#shared/catalog-transfer/schema.ts";
 import { matchKey } from "#shared/keys.ts";
@@ -24,7 +24,9 @@ import { nameTakenError } from "./import-listing.ts";
 /** Collects one entry per failing item, naming every reason found for it. */
 export const failureCollector = () => {
   const byItem = new Map<string, string[]>();
-  const failItem = (item: string, reason: string): void => {
+  const [status, refuseAs] = lazyRef<number | undefined>(() => undefined);
+  const failItem = (item: string, reason: string, code?: number): void => {
+    if (code !== undefined) refuseAs(code);
     const reasons = byItem.get(item);
     if (reasons === undefined) {
       // single-assignment-ignore: collector accumulates validation failures across phases
@@ -45,6 +47,7 @@ export const failureCollector = () => {
       return [...byItem].map(([item, reasons]) => ({ item, reasons }));
     },
     hasFailed: (item: string): boolean => byItem.has(item),
+    status,
   };
 };
 
@@ -90,9 +93,13 @@ export const checkItemNames = async (
   const siteIndex = await loadCatalogNameIndex();
   // The bundle inserts its rows directly, so the record's length check never
   // runs. The name phase reports a taken name before its length.
-  const nameProblem = async (name: string): Promise<string | null> =>
-    ((await isNameTakenAnywhere(name)) ? nameTakenError(name) : null) ??
-    fieldsTooLongErrorOrNull([NAME_FIELD], { name });
+  const checkName = async (name: string): Promise<void> => {
+    if (await isNameTakenAnywhere(name)) {
+      fail.failItem(name, nameTakenError(name), 409);
+    } else {
+      fail.failIf(name, fieldsTooLongErrorOrNull([NAME_FIELD], { name }));
+    }
+  };
   for (const body of bundle.listings) {
     // A built-site plan never imports, whatever its name — the same refusal
     // the single import raises before its name checks.
@@ -104,10 +111,10 @@ export const checkItemNames = async (
           })
         : null,
     );
-    fail.failIf(body.listing.name, await nameProblem(body.listing.name));
+    await checkName(body.listing.name);
   }
   for (const body of bundle.groups) {
-    fail.failIf(body.group.name, await nameProblem(body.group.name));
+    await checkName(body.group.name);
   }
   return { groupIndexByName, listingIndexByName, siteIndex };
 };

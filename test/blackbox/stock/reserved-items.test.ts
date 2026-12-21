@@ -4,18 +4,17 @@ import { FakeTime } from "@std/testing/time";
 import { ImpactConflictSchema } from "#shared/stock/impact-wire.ts";
 import {
   type Answer,
-  createSessionApi,
   expectApiDeleteOk,
   expectJson,
 } from "#test/blackbox/api.ts";
-import { inProcess } from "#test/blackbox/driver.ts";
+import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import {
   errorOn,
   expectAbsentAll,
   recordPanel,
 } from "#test/blackbox/record-pages.ts";
 import { addListing } from "#test/blackbox/seed.ts";
-import { formToken } from "#test/blackbox/settings.ts";
+import { openSessionApi } from "#test/blackbox/settings.ts";
 import { HOLD_API, holdBody, placeHold } from "#test/blackbox/stock/holds.ts";
 import {
   addBulkItem,
@@ -79,11 +78,8 @@ const expectProtected = (answer: Answer) =>
 describeWithEnv("items reserved for a booking", { db: true }, () => {
   it("keeps the unit through local moves and damage without offering it for checkout", async () => {
     const { api, app, args, current, item, path, page } = await setup();
-    const scanner = createSessionApi(
-      inProcess,
-      (await createTestScannerSession()).cookie,
-      await formToken(app),
-    );
+    const { cookie } = await createTestScannerSession();
+    const scanner = await openSessionApi(createApp(inProcess, cookie));
     await reserve(...args);
     const stale = await moveItem(scanner, item.id, "check_out", item.revision);
     expect(errorOf(stale)).toEqual(itemRefusal("stale"));
@@ -240,10 +236,10 @@ describeWithEnv("items reserved for a booking", { db: true }, () => {
       ]);
       const success = write === "hold" || write === "require" ? 201 : 200;
       expect([attempt.status, booking.status]).toEqual(
-        booking.status === 302 ? [409, 302] : [success, 409],
+        booking.status === 303 ? [409, 303] : [success, 409],
       );
       expect(await tableRowCount("stock_allocations")).toBe(
-        booking.status === 302 ? 1 : 0,
+        booking.status === 303 ? 1 : 0,
       );
     });
   }

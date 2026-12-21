@@ -159,13 +159,9 @@ describeWithEnv(
       );
     });
 
-    it("an unexpected error after the charge answers 503 for the provider to redeliver", async () => {
+    it("an unexpected error after the charge answers 500 for the provider to redeliver", async () => {
       const listing = await createStripeTestListing();
-      // Make the real-quantity happy-path create (the batch booking write) throw
-      // while nothing else breaks: the batch carries the booking's whole
-      // completion, so nothing is committed, the reservation is released, and
-      // the thrown error answers the provider 503 — it redelivers and the whole
-      // booking is tried again. No money is refunded on a guess.
+      // The provider can redeliver after a failed write. No refund on a guess.
       const { attendeesApi } = await import("#db/attendees/api.ts");
       using _boom = stub(attendeesApi, "createBookingAtomic", () =>
         Promise.reject(new Error("synthetic create failure")),
@@ -179,8 +175,7 @@ describeWithEnv(
           }),
         },
         async (refund) => {
-          // The 503 body is an error page, not JSON: check the status only.
-          expect((await webhookRequest()).status).toBe(503);
+          expect((await webhookRequest()).status).toBe(500);
           expect(await getAttendeesRaw(listing.id)).toEqual([]);
           expect(refund.calls.length).toBe(0);
           // The reservation was released, so the redelivery starts fresh.

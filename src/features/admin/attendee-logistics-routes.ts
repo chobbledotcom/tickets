@@ -2,7 +2,7 @@
  * The address and pinned lat/lng go into the encrypted PII blob (everything
  * else in the blob is preserved). The start/end times and agents go onto the
  * booking rows. A validation failure re-renders the submitted form in place
- * at 400, like the Edit tab. A success PRG-redirects back to this tab.
+ * at 422, like the Edit tab. A success returns to this tab.
  */
 
 import { logActivity } from "#db/activity-log.ts";
@@ -39,9 +39,7 @@ import { parseCoordinatePair } from "#shared/validation/coordinates.ts";
 import { AttendeeLogisticsPanel } from "#templates/admin/attendee-logistics-tab.tsx";
 import { validateAddress } from "#templates/fields/validators.ts";
 
-/** Re-render the submitted form in place at 400 (validation failure). The
- * start/end selectors show the SUBMITTED choices, not the saved ones, so
- * fixing the address or pin never silently reverts the operator's times. */
+/** Keep the submitted times when the address or pin is invalid. */
 const renderSubmittedLogistics = (
   session: AuthSession,
   attendeeId: number,
@@ -54,7 +52,7 @@ const renderSubmittedLogistics = (
       AttendeeLogisticsPanel({
         data: await buildLogisticsTabData(entity, values, errors, form),
       }),
-    status: 400,
+    status: 422,
   });
 
 /** Persist the submitted start/end selectors, mirroring exactly what the

@@ -12,6 +12,7 @@ import {
   withSettingsFields,
 } from "#routes/admin/settings/helpers.ts";
 import { redirect } from "#routes/response.ts";
+import { isDemoMode } from "#shared/demo/mode.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import {
   processSecretField,
@@ -66,13 +67,35 @@ type ProviderCredentialsConfig<T> = {
   testFn: () => Promise<unknown>;
 };
 
+type CredentialSubmission<T> = {
+  cfg: ProviderCredentialsConfig<T>;
+  fields: T;
+  secret: SecretFieldResult;
+  activateFromMissing: boolean;
+};
+
+const credentialRefusalOrNull = async <T>({
+  cfg,
+  fields,
+  secret,
+  activateFromMissing,
+}: CredentialSubmission<T>): Promise<{
+  error: string;
+  status: number;
+} | null> => {
+  const invalid = await cfg.validate(fields, secret);
+  if (invalid) return { error: invalid, status: isDemoMode() ? 403 : 422 };
+  if (secret.action !== "provided" && activateFromMissing) {
+    return { error: cfg.secretRequiredError, status: 422 };
+  }
+  return null;
+};
+
 /** Persist a validated submission without switching sales back on. */
 const persistProviderCredentials = async <T>(
-  cfg: ProviderCredentialsConfig<T>,
-  fields: T,
-  secret: SecretFieldResult,
-  activateFromMissing: boolean,
+  submission: CredentialSubmission<T>,
 ): Promise<string | null> => {
+  const { cfg, fields, secret, activateFromMissing } = submission;
   if (secret.action === "provided") {
     const error = await cfg.saveSecret(secret.value, activateFromMissing);
     if (error) return error;
@@ -111,15 +134,9 @@ export const defineProviderCredentialsRoute = <T>(
       const settingsFlash = (message: string): Response =>
         redirect(PAYMENT_PATH, message, true, { formId });
 
-      // Provider validation + the "secret required unless already stored" guard.
-      const invalid = await cfg.validate(fields, secret);
-      if (invalid) return errorPage(invalid, formId);
-      if (
-        secret.action === "cleared" &&
-        !paymentProviderHasCredentials(cfg.provider)
-      ) {
-        return errorPage(cfg.secretRequiredError, formId);
-      }
+      const submission = { activateFromMissing, cfg, fields, secret };
+      const refusal = await credentialRefusalOrNull(submission);
+      if (refusal) return errorPage(refusal.error, formId, refusal.status);
 
       // A secret-only provider with no new secret is a genuine no-op.
       if (cfg.unchangedMessage && secret.action !== "provided") {
@@ -130,18 +147,13 @@ export const defineProviderCredentialsRoute = <T>(
         `payment-provider-${cfg.provider}`,
         form,
         async () => {
-          const saveError = await persistProviderCredentials(
-            cfg,
-            fields,
-            secret,
-            activateFromMissing,
-          );
-          if (saveError) return errorPage(saveError, formId);
+          const saveError = await persistProviderCredentials(submission);
+          if (saveError) return errorPage(saveError, formId, 502);
           await logActivity(cfg.logMessage);
           return settingsFlash(cfg.successMessage);
         },
       );
-      return task.ok ? task.value : errorPage(task.error, formId);
+      return task.ok ? task.value : errorPage(task.error, formId, 409);
     }),
   );
 

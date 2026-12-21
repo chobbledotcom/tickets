@@ -143,7 +143,11 @@ describeWithEnv("in-tx member validation", { db: true }, () => {
         members: [{ listing: member.name }],
         version: 1,
       }),
-    ).toEqual({ error: t("catalog_transfer.member_missing"), ok: false });
+    ).toEqual({
+      error: t("catalog_transfer.member_missing"),
+      ok: false,
+      status: 409,
+    });
   });
 
   it("rejects a group import naming a built-site plan member", async () => {
@@ -168,6 +172,7 @@ describeWithEnv("in-tx member validation", { db: true }, () => {
       await expectPlanMemberImportRefused(
         { isPackage: true, name: "Tx flipped member group" },
         member,
+        409,
       );
     } finally {
       await execute(sql`DROP TRIGGER plan_member_after_group_insert`);
@@ -180,6 +185,7 @@ describeWithEnv("in-tx member validation", { db: true }, () => {
 async function expectPlanMemberImportRefused(
   group: { isPackage?: boolean; name: string },
   member: { name: string },
+  status?: number,
 ): Promise<void> {
   expect(
     await importCatalog({
@@ -191,6 +197,7 @@ async function expectPlanMemberImportRefused(
   ).toEqual({
     error: sitePlanMemberError(member.name),
     ok: false,
+    ...(status === undefined ? {} : { status }),
   });
   const { groups } = await import("#db/groups.ts");
   expect((await groups.getAll()).find((row) => row.name === group.name)).toBe(

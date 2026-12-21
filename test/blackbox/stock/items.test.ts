@@ -18,6 +18,8 @@ import {
   activityLog,
   boxText,
   followed,
+  redirectOf,
+  refusedPage,
   sendLoggedOut,
   sendWithWrongToken,
 } from "#test/blackbox/settings.ts";
@@ -68,10 +70,11 @@ const FIELDSETS = [
 
 /** An add that the form refuses: the fields, and the message. The room
  *  already holds the item TENT-01. */
-const REFUSED_ADDS: readonly (readonly [Fields, string])[] = [
+const REFUSED_ADDS: readonly (readonly [Fields, string, number?])[] = [
   [
     { sku: "TENT-01" },
     "Another stock item already has this SKU. Choose a different SKU.",
+    409,
   ],
   [
     { quantity: "3" },
@@ -172,7 +175,7 @@ describeWithEnv("stock items", { db: true }, () => {
       await room.api.post(`/api/admin/stock-items/${tent!.id}/listings`, {
         listing_id: room.listing.id,
       });
-      expect(sent.location).toMatch(
+      expect(redirectOf(sent)).toMatch(
         new RegExp(`^${LIST}/${tent!.id}\\?flash=`),
       );
       expect(await listRows(room.app, LIST)).toEqual([
@@ -241,14 +244,13 @@ describeWithEnv("stock items", { db: true }, () => {
     it("each refusal says why, and adds nothing", async () => {
       const room = await stockRoom();
       const tent = await addItem(room.api, itemBody(room));
-      const said = await inTurn(REFUSED_ADDS, async ([fields]) =>
-        errorOn(
-          await followed(
-            room.app,
-            await add(room.app, typed(room, { sku: "TENT-02", ...fields })),
-          ),
-        ),
-      );
+      const said = await inTurn(REFUSED_ADDS, async ([fields, , status]) => {
+        const sent = await add(
+          room.app,
+          typed(room, { sku: "TENT-02", ...fields }),
+        );
+        return errorOn(refusedPage(sent, status));
+      });
       expect(said).toEqual(REFUSED_ADDS.map(([, message]) => message));
       expect(await listedItems(room.api)).toEqual([tent]);
     });
@@ -322,7 +324,7 @@ describeWithEnv("stock items", { db: true }, () => {
         revision: "1",
       });
       expect([page.status, errorOn(page), boxText(page.html, "name")]).toEqual([
-        400,
+        409,
         "This stock item changed after you opened it. Open it again, then make your changes.",
         "Late",
       ]);
@@ -331,7 +333,7 @@ describeWithEnv("stock items", { db: true }, () => {
         `${LIST}/${tent.id}/edit`,
       );
       expect([retried.status, errorOn(retried)]).toEqual([
-        400,
+        409,
         "This stock item changed after you opened it. Open it again, then make your changes.",
       ]);
       expect((await listedItems(room.api)).map((row) => row.name)).toEqual([
@@ -348,11 +350,13 @@ describeWithEnv("stock items", { db: true }, () => {
       const error = await room.app.submitPage(page, `${path}/edit`, {
         lengthMm: "1.5",
       });
-      expect(errorOn(error)).toBe("Length (mm) must be a whole number");
+      expect(errorOn(refusedPage(error))).toBe(
+        "Length (mm) must be a whole number",
+      );
       const corrected = await room.app.submitPage(error, `${path}/edit`, {
         lengthMm: "500",
       });
-      expect(corrected.status).toBe(400);
+      expect(corrected.status).toBe(409);
       expect(await listedItems(room.api)).toEqual([
         { ...tent, revision: 2, weight_g: 500 },
       ]);
@@ -369,7 +373,7 @@ describeWithEnv("stock items", { db: true }, () => {
       );
       const rejected = await save(room.app, batch.id, { quantity: "" });
       expect([rejected.status, errorOn(rejected)]).toEqual([
-        400,
+        422,
         "Quantity is required",
       ]);
       expect(await listedItems(room.api)).toEqual([batch]);
@@ -383,7 +387,7 @@ describeWithEnv("stock items", { db: true }, () => {
         room.app,
         typed(room, { name: "Tent two", sku: "TENT-02" }),
       );
-      expect(errorOn(await followed(room.app, page))).toBe(
+      expect(errorOn(refusedPage(page, 409))).toBe(
         "That location does not take this stock item now. Choose a location that is in use.",
       );
       expect(await listedItems(room.api)).toEqual([tent]);
@@ -394,10 +398,7 @@ describeWithEnv("stock items", { db: true }, () => {
     it("a wrong name deletes nothing, and the right name deletes the item", async () => {
       const room = await stockRoom();
       const tent = await addRetiredItem(room.api, itemBody(room));
-      const wrong = await followed(
-        room.app,
-        await remove(room.app, tent.id, "Tent two"),
-      );
+      const wrong = refusedPage(await remove(room.app, tent.id, "Tent two"));
       const kept = (await listedItems(room.api)).length;
       const sent = await remove(room.app, tent.id, "Tent one");
       expect([errorOn(wrong), kept, await listedItems(room.api)]).toEqual([
@@ -405,7 +406,7 @@ describeWithEnv("stock items", { db: true }, () => {
         1,
         [],
       ]);
-      expect(sent.location).toMatch(new RegExp(`^${LIST}\\?flash=`));
+      expect(redirectOf(sent)).toMatch(new RegExp(`^${LIST}\\?flash=`));
     });
 
     it("the delete page of a listing says that stock is still linked to it", async () => {

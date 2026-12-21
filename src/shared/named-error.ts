@@ -7,7 +7,12 @@
  * The concrete subclass stays a real named class, so it works as both a value
  * (`new`, `instanceof`) and a type.
  */
-export const namedError = (name: string): (new (message?: string) => Error) =>
+export const namedError = (
+  name: string,
+): (new (
+  message?: string,
+  options?: ErrorOptions,
+) => Error) =>
   class extends Error {
     override readonly name = name;
   };

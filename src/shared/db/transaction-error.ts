@@ -15,16 +15,23 @@ export class TransactionValidationError extends namedError(
   "TransactionValidationError",
 ) {}
 
+/** The record state prevents a write with valid input. */
+export class TransactionConflictError extends TransactionValidationError {}
+
 /** Stops the containing write when a check has something to say about it.
  *  A check that finds nothing wrong answers null, and the write carries on. */
-export const refuseTheWriteOn = (error: string | null): void => {
-  if (error) throw new TransactionValidationError(error);
+export const refuseTheWriteOn = (
+  error: string | null,
+  Refusal = TransactionValidationError,
+): void => {
+  if (error) throw new Refusal(error);
 };
 
 /** The same check, wrapped so the caller runs it and stops on what it finds. */
 export const refusingTheWriteOn =
   <TArgs extends unknown[]>(
     check: (...args: TArgs) => Promise<string | null>,
+    Refusal = TransactionValidationError,
   ): ((...args: TArgs) => Promise<void>) =>
   async (...args) =>
-    refuseTheWriteOn(await check(...args));
+    refuseTheWriteOn(await check(...args), Refusal);

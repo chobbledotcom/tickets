@@ -17,6 +17,7 @@ import { execute } from "#db/client.ts";
 import { sql, sqlLiteral, sqlName } from "#db/sql.ts";
 import { statusRecord } from "#shared/records/statuses.ts";
 import { activityMessages } from "#test-utils/activity-log.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { setupListingAndAttendee } from "#test-utils/attendees/helpers.ts";
@@ -71,11 +72,7 @@ describeWithEnv("deleting a status", { db: true }, () => {
 
     const { response } = await remove(only.id, only.name);
 
-    await expectFlashRedirect(
-      `${PATH}/${only.id}/delete`,
-      "You must keep at least one status",
-      false,
-    )(response);
+    await expectFormError(response, "You must keep at least one status", 409);
     assertArrayIncludes(await names(), [only.name]);
   });
 
@@ -85,11 +82,11 @@ describeWithEnv("deleting a status", { db: true }, () => {
 
     const { response } = await remove(only.id, only.name);
 
-    await expectFlashRedirect(
-      `${PATH}/${only.id}/delete`,
+    await expectFormError(
+      response,
       "Choose another public default before deleting this status",
-      false,
-    )(response);
+      409,
+    );
   });
 
   it("refuses the one a paid booking gets", async () => {
@@ -99,11 +96,11 @@ describeWithEnv("deleting a status", { db: true }, () => {
 
     const { response } = await remove(only.id, only.name);
 
-    await expectFlashRedirect(
-      `${PATH}/${only.id}/delete`,
+    await expectFormError(
+      response,
       "Choose another paid default before deleting this status",
-      false,
-    )(response);
+      409,
+    );
   });
 
   it("a held status refuses a delete with no target, and everything stays", async () => {
@@ -115,11 +112,11 @@ describeWithEnv("deleting a status", { db: true }, () => {
 
     const { response } = await remove(id, "In Use");
 
-    await expectFlashRedirect(
-      `${PATH}/${id}/delete`,
+    await expectFormError(
+      response,
       "Choose another status for its customers before deleting",
-      false,
-    )(response);
+      409,
+    );
     assertArrayIncludes(await names(), ["In Use"]);
     expect(await attendeeStatusCount(id)).toBe(1);
   });
@@ -139,11 +136,10 @@ describeWithEnv("the delete confirmation", { db: true }, () => {
 
     const { response } = await remove(id, "Not Exact");
 
-    await expectFlashRedirect(
-      `${PATH}/${id}/delete`,
+    await expectFormError(
+      response,
       "Name does not match. Please type the exact name to confirm deletion.",
-      false,
-    )(response);
+    );
     assertArrayIncludes(await names(), ["Exact"]);
   });
 });
@@ -243,11 +239,11 @@ describeWithEnv("retiring a status attendees hold", { db: true }, () => {
       reassignStatusId: "999999",
     });
 
-    await expectFlashRedirect(
-      `${PATH}/${busyId}/delete`,
+    await expectFormError(
+      response,
       "Choose another status for its customers before deleting",
-      false,
-    )(response);
+      409,
+    );
     assertArrayIncludes(await names(), ["Busy"]);
     expect(await attendeeStatusCount(busyId)).toBe(1);
   });

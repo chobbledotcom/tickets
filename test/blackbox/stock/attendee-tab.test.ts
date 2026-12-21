@@ -23,6 +23,7 @@ import {
   formToken,
   openBareApiShop,
   READ_ONLY_ENV,
+  refusedPage,
   toggleFeature,
 } from "#test/blackbox/settings.ts";
 import { placeHold } from "#test/blackbox/stock/holds.ts";
@@ -305,14 +306,11 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
     });
     const problem =
       "The stock total is too large. Check the kit links and quantities.";
-    expectApiError(refusal, 400, problem);
+    expectApiError(refusal, 422, problem);
     const address = `${LIST}/${boxes.id}`;
     const detach = `${address}/listings/${listing.id}/detach`;
     const result = await app.submit(address, {}, detach);
-    expect(result.status).toBe(302);
-    expect(
-      (await app.get(requireValue(result.location, "Missing redirect"))).html,
-    ).toContain(problem);
+    expect(refusedPage(result).html).toContain(problem);
     expect((await api.get(path)).body).toEqual({
       listings: [
         {
@@ -338,7 +336,7 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
       [`noqty${index}`]: "1",
       [`qty${index}`]: "0",
     });
-    expect(saved.status).toBe(302);
+    expect(saved.status).toBe(303);
     await expectNoBookings(app, id);
     const updated = await api.put(
       `${PATH}/${cables.id}/listings/${listing.id}`,
@@ -368,6 +366,7 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
     const refund = await owner.submit(`${attendeePath(id)}/refund`, {
       confirmIdentifier: "Sealed Buyer",
     });
+    expect(refund.status).toBe(303);
     expect(refund.location).toContain(`${attendeePath(id)}/actions`);
     expect(opened.fake.refunds).toEqual([
       { amount: checkout.amountTotal, paymentIntent: checkout.paymentIntent },

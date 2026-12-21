@@ -1,6 +1,6 @@
 /**
  * Black-box tests for HTML attachment form validation and concurrent deletion
- * races on stock records, verifying flash messages and absence of orphan rows
+ * races on stock records, checking errors and the absence of orphan rows
  * or leftover storage files.
  */
 
@@ -9,6 +9,7 @@ import { it } from "@std/testing/bdd";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import { createdId } from "#test/blackbox/seed.ts";
+import { refusedPage } from "#test/blackbox/settings.ts";
 import { addItem, itemBody, stockRoom } from "#test/blackbox/stock/items.ts";
 import {
   expectUploadCleanedOnConcurrentDelete,
@@ -47,19 +48,22 @@ describeWithEnv(
         `/admin/stock/items/${item.id}/images`,
         { imageIds: [String(imageId)] },
       );
-      expect(attached.status).toBe(302);
+      expect(attached.status).toBe(303);
 
-      // Invalid and unavailable imageIds redirect with unavailable flash and preserve existing links.
-      for (const badIds of ["not-an-id", "999999"]) {
+      // Invalid and unavailable choices preserve existing links.
+      for (const [badIds, status] of [
+        ["not-an-id", 422],
+        ["999999", 409],
+      ] as const) {
         const refused = await app.submitPage(
           imagesPage,
           `/admin/stock/items/${item.id}/images`,
           { imageIds: badIds },
         );
-        expect(refused.status).toBe(302);
-        const flashPage = await app.get(refused.location!);
-        expect(flashPage.html).toContain(t("images.item.unavailable"));
-        expect(flashPage.html).not.toContain(t("images.item.saved"));
+        expect(refusedPage(refused, status).html).toContain(
+          t("images.item.unavailable"),
+        );
+        expect(refused.html).not.toContain(t("images.item.saved"));
         expect(
           (
             (await api.get(`/api/admin/images/${imageId}`)).body as {
@@ -76,7 +80,7 @@ describeWithEnv(
             note: "Vanishing note",
           })
         ).status,
-      ).toBe(302);
+      ).toBe(303);
       const withNote = await app.get(`/admin/stock/items/${item.id}`);
       const noteDeletePath = withNote.html.match(
         new RegExp(

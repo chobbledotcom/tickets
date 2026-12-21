@@ -19,6 +19,7 @@ import {
   type TaggedPaymentReference,
   taggedPaymentReference,
 } from "#payment/provider-reference.ts";
+import { PaymentReconciliationError } from "#payment/reconciliation-error.ts";
 import type { MalformedRejection } from "#payment/validated-session.ts";
 import { attendeeBaseFields } from "#routes/api/payment-processing/create.ts";
 import { extractIntent } from "#routes/api/payment-processing/metadata.ts";
@@ -102,14 +103,14 @@ const storeNoChargePlan = async (plan: PlanStore): Promise<void> => {
     async (tx) => {
       const result = await tx.execute(plan.sessionFailure.statement);
       if (result.rowsAffected !== 1) {
-        throw new Error(
+        throw new PaymentReconciliationError(
           `Rejected subscription session lost its reservation: ${plan.sessionId}`,
         );
       }
     },
   );
   if (!stored.success) {
-    throw new Error(
+    throw new PaymentReconciliationError(
       `Rejected subscription placeholder was refused: ${plan.sessionId}`,
     );
   }

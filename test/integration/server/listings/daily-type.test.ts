@@ -153,7 +153,7 @@ describeWithEnv("server listings > daily listing type", { db: true }, () => {
         listingType: "invalid",
         name: "Bad Type Listing",
       });
-      expectStatus(400)(response);
+      expectStatus(422)(response);
     });
 
     it("creates listing with non_transferable flag", async () => {
@@ -224,7 +224,7 @@ describeWithEnv("server listings > daily listing type", { db: true }, () => {
         name: "Edit Target",
         slug: listing.slug,
       });
-      await expectHtmlResponse(response, 400, "Invalid day");
+      await expectHtmlResponse(response, 422, "Invalid day");
     });
 
     it("saves an empty bookable-days selection for a daily listing", async () => {

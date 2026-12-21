@@ -47,9 +47,27 @@ describePublicApi(() => {
     it("refuses to book a child listing on its own", async () => {
       const { children } = await freeParentWithChild();
       const { response, body } = await bookListing(children[0]!.slug);
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
       expect(body).toEqual({
         error: "This listing must be booked through its parent listing.",
+      });
+    });
+
+    it("returns 409 when another buyer takes the last place on the only child", async () => {
+      const { parent, child } = await makeParent({
+        children: [{ maxAttendees: 1 }],
+        parent: { maxAttendees: 2, name: "Workshop" },
+      });
+      await bookForToken(parent.slug);
+
+      const { response, body } = await bookListing(parent.slug, {
+        children: [{ quantity: 1, slug: child.slug }],
+        email: "bob@test.com",
+        name: "Bob",
+      });
+      expect(response.status).toBe(409);
+      expect(body).toEqual({
+        error: "Workshop has no available options right now.",
       });
     });
 
@@ -61,22 +79,22 @@ describePublicApi(() => {
       expect(body.booking?.checkoutUrl).toMatch(/^https:\/\//);
     });
 
-    it("returns 400 when the parent checkout session errors", async () => {
+    it("returns 422 when the parent checkout session errors", async () => {
       await setupStripe();
       const parent = await parentWithPaidChild();
       await withCheckoutStub({ error: "Provider rejected" }, async () => {
         const { response, body } = await bookListing(parent.slug);
-        expect(response.status).toBe(400);
+        expect(response.status).toBe(422);
         expect(body.error).toBe("Provider rejected");
       });
     });
 
-    it("returns 500 when the parent checkout session can't be created", async () => {
+    it("returns 502 when the provider supplies no parent checkout session", async () => {
       await setupStripe();
       const parent = await parentWithPaidChild();
       await withCheckoutStub(null, async () => {
         const { response, body } = await bookListing(parent.slug);
-        expect(response.status).toBe(500);
+        expect(response.status).toBe(502);
         expect(body.error).toMatch(/payment session/i);
       });
     });
@@ -198,7 +216,7 @@ describePublicApi(() => {
         child,
         [30, 20],
       );
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
       expect(body.error).toMatch(/conflicting prices/i);
     });
 

@@ -3,7 +3,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { getApiKeysForUser, touchApiKeyLastUsed } from "#db/api-keys.ts";
 import { handleRequest } from "#routes";
-import { followRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -136,14 +136,7 @@ describeWithEnv("API key manage page", { db: true }, () => {
           confirmIdentifier: "Wrong Name",
         })
       ).response;
-      const followed = await followRedirectWithFlash(
-        post,
-        handleRequest,
-        await testCookie(),
-      );
-
-      expect(followed.status).toBe(200);
-      const html = await followed.text();
+      const html = await expectFormError(post, "API key name does not match");
       // The confirmation page renders the error in its own flash slot — inside
       // the page content, after the admin nav — not via the pre-nav Layout
       // backstop that catches pages that dropped their error.

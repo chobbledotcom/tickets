@@ -21,8 +21,9 @@ import {
   getListingActivityLog,
 } from "#test-utils/activity-log.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
-import { expectIncludesAll, expectRedirect } from "#test-utils/assertions.ts";
+import { expectIncludesAll, expectSeeOther } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -36,11 +37,7 @@ describeWithEnv("server bulk email > send", { db: true }, () => {
 
     it("errors when there is no draft", async () => {
       const { response } = await adminFormPost("/admin/emails/send", {});
-      await expectFlashRedirect(
-        "/admin/emails",
-        "There's no email to send.",
-        false,
-      )(response);
+      await expectFormError(response, "There's no email to send.", 404);
     });
 
     it("rejects the post when no provider is configured", async () => {
@@ -51,11 +48,11 @@ describeWithEnv("server bulk email > send", { db: true }, () => {
         subject: "Subject",
       });
       const { response } = await adminFormPost("/admin/emails/send", {});
-      await expectFlashRedirect(
-        "/admin/emails/preview",
+      await expectFormError(
+        response,
         "Configure your own email provider before sending bulk email.",
-        false,
-      )(response);
+        503,
+      );
       expect(fetch.callCount()).toBe(0);
     });
 
@@ -154,11 +151,7 @@ describeWithEnv("server bulk email > send", { db: true }, () => {
         "/admin/emails/send",
         {},
       );
-      await expectFlashRedirect(
-        "/admin/emails",
-        "There's no email to send.",
-        false,
-      )(resend);
+      await expectFormError(resend, "There's no email to send.", 404);
       expect(fetch.callCount()).toBe(1);
     });
 
@@ -232,13 +225,13 @@ describeWithEnv("server bulk email > send", { db: true }, () => {
 
       const { response } = await sendDraft("nope", 500);
 
-      await expectFlashRedirect(
-        "/admin/emails",
+      await expectFormError(
+        response,
         "Resend sent none of your 2 messages." +
           " The email provider responded with HTTP 500: nope." +
           " It refused 2 messages.",
-        false,
-      )(response);
+        502,
+      );
     });
 
     it("logs an audience send against no specific listing", async () => {
@@ -252,7 +245,7 @@ describeWithEnv("server bulk email > send", { db: true }, () => {
 
       const { response } = await adminFormPost("/admin/emails/send", {});
 
-      expectRedirect(response, "/admin/emails");
+      expectSeeOther(response, "/admin/emails");
       const log = await getAllActivityLog(10);
       const entry = log.find((e) =>
         e.message.includes('Sent bulk email "Monthly"'),
@@ -269,11 +262,11 @@ describeWithEnv("server bulk email > send", { db: true }, () => {
         subject: "Subject",
       });
       const { response } = await adminFormPost("/admin/emails/send", {});
-      await expectFlashRedirect(
-        "/admin/emails/preview",
+      await expectFormError(
+        response,
         "There are no recipients to send to.",
-        false,
-      )(response);
+        409,
+      );
     });
   });
 

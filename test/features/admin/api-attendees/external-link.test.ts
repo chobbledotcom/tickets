@@ -279,14 +279,14 @@ describeWithEnv(
 
       it("an id without a source", async () => {
         expect(await refusal(() => ({ external_id: "INV-5" }))).toEqual(
-          refusedWith(400, together),
+          refusedWith(422, together),
         );
       });
 
       it("a source without an id", async () => {
         expect(
           await refusal((sourceId) => ({ external_source_id: sourceId })),
-        ).toEqual(refusedWith(400, together));
+        ).toEqual(refusedWith(422, together));
       });
 
       it("a source id that is not a whole number", async () => {
@@ -297,7 +297,7 @@ describeWithEnv(
           })),
         ).toEqual(
           refusedWith(
-            400,
+            422,
             "external_source_id must be a whole number of 1 or more",
           ),
         );
@@ -309,7 +309,7 @@ describeWithEnv(
             external_id: "",
             external_source_id: sourceId,
           })),
-        ).toEqual(refusedWith(400, "external_id is required"));
+        ).toEqual(refusedWith(422, "external_id is required"));
       });
 
       it("an external id that is too long", async () => {
@@ -319,7 +319,7 @@ describeWithEnv(
             external_source_id: sourceId,
           })),
         ).toEqual(
-          refusedWith(400, "external_id must be 250 characters or fewer"),
+          refusedWith(422, "external_id must be 250 characters or fewer"),
         );
       });
 
@@ -329,7 +329,7 @@ describeWithEnv(
             external_id: "INV-5",
             external_source_id: 9999,
           })),
-        ).toEqual(refusedWith(400, "Unknown external source"));
+        ).toEqual(refusedWith(422, "Unknown external source"));
       });
 
       it("answers 403 while the external sources feature is off", async () => {

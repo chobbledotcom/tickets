@@ -9,7 +9,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { claimOutstandingNotificationFlags } from "#db/attendees/notification-flags.ts";
-import { settings } from "#db/settings.ts";
 import { sql, sqlLiteral } from "#db/sql.ts";
 import { t } from "#i18n";
 import { withErrorSpy } from "#test/shared/webhook/helpers.ts";
@@ -21,6 +20,7 @@ import {
 } from "#test-utils/db-helpers/attendees.ts";
 import { configureTestEmail } from "#test-utils/email.ts";
 import { stubFetchEachTest } from "#test-utils/fetch-stub.ts";
+import { setStoredProvider } from "#test-utils/settings.ts";
 import {
   addWebhook,
   bookWebhookBuyer,
@@ -312,7 +312,7 @@ describeWithEnv(
         2,
         0,
       );
-      await settings.update.email.provider("unknown-provider");
+      await setStoredProvider("unknown-provider");
 
       const { response } = await resend(attendee.id, "Email Provider Fault");
       expectRedirectWithFlash(

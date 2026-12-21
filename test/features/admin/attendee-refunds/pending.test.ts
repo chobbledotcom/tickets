@@ -5,6 +5,7 @@ import {
   createRefundableAttendee,
 } from "#test/features/admin/refunds-helpers.ts";
 import { getListingActivityLog } from "#test-utils/activity-log.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { claimCurrentAttendeeRows } from "#test-utils/payment-claim.ts";
@@ -112,11 +113,11 @@ describeWithEnv("server (admin refunds still settling)", { db: true }, () => {
     await holdPayment(held.id);
 
     await withRefundMock(refundCompletes, async (mockRefund) => {
-      await expectFlashRedirect(
-        refundAllUrl(listing.id),
+      await expectFormError(
+        await postRefundAll(listing),
         "A refund for this payment is still settling. Do not send the refund again. Refresh payment status after it completes. 2 refunds remain. Submit again to continue.",
-        false,
-      )(await postRefundAll(listing));
+        409,
+      );
       if (mockRefund.calls.length !== 0) {
         throw new Error("A blocked bulk run asked the provider for money");
       }

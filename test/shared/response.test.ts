@@ -7,7 +7,7 @@ import {
 } from "#test-utils/assertions/redirect.ts";
 
 describe("ok", () => {
-  it("returns a 302 redirect with success flash cookie", () => {
+  it("returns a 303 redirect with success flash cookie", () => {
     const response = ok("/admin/settings", "Saved successfully", {
       formId: "settings-test",
     });
@@ -40,27 +40,15 @@ describe("ok", () => {
 });
 
 describe("fail", () => {
-  it("returns a 302 redirect with error flash cookie", () => {
+  it("does not put errors or their results in cookies", async () => {
     const response = fail("/admin/settings", "Invalid input", {
       formId: "settings-test",
+      result: "private",
     });
-
-    expectRedirectWithFlash(
-      "/admin/settings?form=settings-test#settings-test",
-      "Invalid input",
-      false,
-    )(response);
-  });
-
-  it("works without formId", () => {
-    const response = fail("/admin", "Something went wrong");
-    expectRedirectWithFlash("/admin", "Something went wrong", false)(response);
-  });
-
-  it("includes result in flash cookie when provided", () => {
-    const response = fail("/admin", "Failed", { result: "err456" });
-    expectRedirectWithFlash("/admin", "Failed", false)(response);
-    expect(parseFlashCookie(response).result).toBe("err456");
+    expect(response.status).toBe(422);
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.getSetCookie()).toEqual([]);
+    expect(await response.text()).toContain("Invalid input");
   });
 
   it("appends additional cookie when provided", () => {

@@ -121,7 +121,7 @@ describeWithEnv("group page reads", { db: true, triggers: true }, () => {
     );
     const action = `/admin/listing/${fair.id}/attendee/${buyer}/checkin`;
     const admitted = await owner.submit(action, { quantity: "1" });
-    expect(admitted.status).toBe(302);
+    expect(admitted.status).toBe(303);
     const path = `/admin/groups/${group}/attendees`;
     const roster = await checkAdminPage(owner)(
       path,

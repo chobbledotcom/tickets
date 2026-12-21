@@ -1,5 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { ownerLastTold } from "#test/specs/support/buyer-questions.ts";
+import { expectDeleteMismatch } from "#test/specs/support/flash.ts";
 import {
   ownerKeepsDetail,
   ownerMarksListing,
@@ -67,7 +68,7 @@ When(
 Then(
   "the owner is told the detail's name does not match",
   function (this: TicketsWorld): void {
-    assertStringIncludes(ownerLastTold(this), "Attribute name does not match");
+    expectDeleteMismatch(this, "Attribute name");
   },
 );
 

@@ -78,7 +78,7 @@ export const fetchListingExportCsv = async (
 };
 
 /** PUT `{ name: "" }` to a JSON API entity endpoint and assert the standard
- *  400 "name cannot be empty" rejection. The PUT-name-empty validation is
+ *  422 "name cannot be empty" rejection. The PUT-name-empty validation is
  *  shared by every writable-named admin entity (holidays, groups, listings),
  *  so hoisting the assertion here keeps each api test focused on the
  *  behaviour specific to that resource. */
@@ -86,7 +86,7 @@ export const expectRejectsEmptyName = async (path: string): Promise<void> => {
   const { apiRequest } = await import("#test-utils/session.ts");
   await expectApiError(
     apiRequest(path, { body: { name: "" }, method: "PUT" }),
-    400,
+    422,
     "name cannot be empty",
   );
 };
@@ -164,10 +164,11 @@ const defaultFollowCookie = async (): Promise<string> => {
 
 /** Follow the redirect with the caller's session, the new session or the owner
  * session. Check that the destination shows the flash exactly once. */
-export const expectFlashRedirect =
+const flashRedirectFor =
+  (status: 302 | 303) =>
   (location: string, message: unknown, succeeded = true, cookie?: string) =>
   async (response: Response): Promise<Response> => {
-    expectRedirectWithFlash(location, message, succeeded)(response);
+    expectRedirectWithFlash(location, message, succeeded, status)(response);
 
     const followed = await followRedirectWithFlash(
       response,
@@ -175,6 +176,7 @@ export const expectFlashRedirect =
       cookie ??
         sessionCookieOf(response)?.split(";", 1)[0] ??
         (await defaultFollowCookie()),
+      status,
     );
     const html = await followed.text();
     const parsed = parseFlashCookie(response);
@@ -187,3 +189,6 @@ export const expectFlashRedirect =
     expect(html.split(banner).length - 1).toBe(1);
     return response;
   };
+
+export const expectFlashRedirect = flashRedirectFor(303);
+export const expectGetFlashRedirect = flashRedirectFor(302);

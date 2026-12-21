@@ -281,11 +281,11 @@ describe("stock item kit accessory rules", () => {
   it("assigns every accessory failure an HTTP status", () => {
     expect(STOCK_ACCESSORY_FAILURE_STATUS).toEqual({
       accessory_already_attached: 409,
-      accessory_missing: 400,
-      accessory_quantity_unit: 400,
+      accessory_missing: 422,
+      accessory_quantity_unit: 422,
       accessory_retired: 409,
       already_packed: 409,
-      kit_cycle: 400,
+      kit_cycle: 422,
       notFound: 404,
       parent_retired: 409,
     });

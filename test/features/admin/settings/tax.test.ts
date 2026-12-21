@@ -7,7 +7,10 @@ import { parseTaxSettings } from "#routes/admin/settings/tax.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";
 import { TaxSaveFields } from "#templates/admin/attendee-form/tax.tsx";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFlash,
+  expectFormError,
+} from "#test-utils/assertions/redirect.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
   extractInputValue,
@@ -16,6 +19,7 @@ import {
 } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost, getTestSession } from "#test-utils/session.ts";
+import { settingsFormDraft } from "#test-utils/settings.ts";
 
 type TaxValues = Parameters<typeof parseTaxSettings>[0];
 
@@ -192,7 +196,7 @@ const postTaxForm = async (stored: TaxPolicy, rate: string) => {
 describeWithEnv("server (settings form) — tax save", { db: true }, () => {
   it("saves a tax choice through the settings form", async () => {
     const { response, cookie } = await postTaxForm({ mode: "none" }, "20");
-    expect(response.status).toBe(302);
+    expect(response.status).toBe(303);
     expect(settings.tax).toEqual({
       mode: "add_to_total",
       rateBasisPoints: 2000,
@@ -220,20 +224,64 @@ describeWithEnv("server (settings form) — tax save", { db: true }, () => {
       { mode: "none" },
       "99999999999999999999",
     );
-    expect(response.status).toBe(302);
+    await expectFormError(response, "Enter a non-negative tax rate");
     expect(settings.tax).toEqual({ mode: "none" });
   });
 
-  it("refuses a save whose stored setting has moved", async () => {
-    const { response } = await postTaxForm(
-      { mode: "add_to_total", rateBasisPoints: 2000 },
-      "20",
+  it("refuses a stale policy even when both tabs chose the same rate", async () => {
+    const stored = { mode: "add_to_total", rateBasisPoints: 2000 } as const;
+    const { response } = await postTaxForm(stored, "20");
+    await expectFormError(response, "Tax settings changed", 409);
+    expect(settings.tax).toEqual(stored);
+  });
+
+  it("keeps the original tax and revision after an invalid edit in a stale tab", async () => {
+    const path = "/admin/settings/tax";
+    const page = "/admin/settings/payment";
+    await settings.update.tax({ mode: "none" });
+    await settings.loadKeys([]);
+    const settingsVersion = String(settings.version);
+    const first = await adminFormPost(path, {
+      ...settingsForm({ taxMode: "add_to_total", taxRate: "20" }),
+      settingsVersion,
+    });
+    expect(first.response.status).toBe(303);
+    const draft = {
+      ...settingsForm({ taxMode: "calculate_from_total", taxRate: "bad" }),
+      settingsVersion,
+    };
+    const invalid = await adminFormPost(path, draft);
+    const html = await expectFormError(
+      invalid.response,
+      "Enter a non-negative tax rate",
     );
-    expect(response.status).toBe(302);
+    const original = settingsFormDraft(html, path);
+    expect(original).toMatchObject(draft);
+    const corrected = { ...original, taxRate: "12.5" };
+    const stale = await adminFormPost(path, corrected);
+    const refused = await expectFormError(
+      stale.response,
+      "Tax settings changed",
+      409,
+    );
+    expect(settingsFormDraft(refused, path, page)).toMatchObject({
+      ...draft,
+      taxRate: "12.5",
+    });
     expect(settings.tax).toEqual({
       mode: "add_to_total",
       rateBasisPoints: 2000,
     });
+  });
+
+  it("does not give an incomplete tax draft the latest policy", async () => {
+    const path = "/admin/settings/tax";
+    const { response } = await adminFormPost(path, {
+      taxMode: "add_to_total",
+      taxRate: "15",
+    });
+    const html = await expectFormError(response, "Tax settings are invalid");
+    expect(settingsFormDraft(html, path).expectedTax).toBe("");
   });
 
   it("shows an empty rate box when the site collects no tax", async () => {

@@ -170,22 +170,22 @@ const CASES: readonly (readonly [
 
 /** The status of each reason. This table is independent of production. */
 const STATUSES = {
-  accessory_quantity_unit: 400,
+  accessory_quantity_unit: 422,
   has_hold: 409,
   has_kit_links: 409,
   has_listing_links: 409,
   has_reservation: 409,
   idempotency_conflict: 409,
-  listing_quantity_unit: 400,
+  listing_quantity_unit: 422,
   location_closed: 409,
-  location_missing: 400,
+  location_missing: 422,
   not_movable: 409,
   not_retired: 409,
   notFound: 404,
-  pool_missing: 400,
-  quantity_unit: 400,
+  pool_missing: 422,
+  quantity_unit: 422,
   refused: 409,
-  sku_taken: 400,
+  sku_taken: 409,
   stale: 409,
 };
 /* jscpd:ignore-end */

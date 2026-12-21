@@ -1,4 +1,4 @@
-import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
+import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { ORGANISER, scenarioBrowser } from "#test/specs/support/browser.ts";
 import {
@@ -17,7 +17,7 @@ import {
 } from "#test/specs/support/email-provider.ts";
 import {
   expectFormFlashBanner,
-  type FlashKind,
+  expectInlineError,
 } from "#test/specs/support/flash.ts";
 import {
   type TicketsWorld,
@@ -140,28 +140,34 @@ Then(
   },
 );
 
-Then(
-  "the owner is told the email settings were updated",
+const connectionSaved = (key: string) =>
   async function (this: TicketsWorld): Promise<void> {
     expectFormFlashBanner(
       scenarioBrowser(this),
       "settings-email",
       "/admin/settings/emails",
-      "success",
-      await settingsCopy("success.email_settings_updated"),
+      await settingsCopy(key),
     );
-  },
+  };
+
+Then(
+  "the owner is told the email settings were updated",
+  connectionSaved("success.email_settings_updated"),
 );
 
 Then(
   "the owner is told the email provider was disabled",
+  connectionSaved("success.email_provider_disabled"),
+);
+
+Then(
+  "the owner is asked for a key for the new provider",
   async function (this: TicketsWorld): Promise<void> {
-    expectFormFlashBanner(
+    expectInlineError(
       scenarioBrowser(this),
+      await settingsCopy("error.email_provider_key"),
+      422,
       "settings-email",
-      "/admin/settings/emails",
-      "success",
-      await settingsCopy("success.email_provider_disabled"),
     );
   },
 );
@@ -238,39 +244,34 @@ Then(
   },
 );
 
-const expectTestFormFlash = (
+const expectTestError = (
   world: TicketsWorld,
-  kind: FlashKind,
   message: string,
-): string => {
-  const browser = scenarioBrowser(world);
-  expect(browser.currentUrl).toBe("/admin/settings/emails");
-  return expectFormFlashBanner(
-    browser,
-    "settings-email-test",
-    "/admin/settings/emails",
-    kind,
+  status = 502,
+): void =>
+  expectInlineError(
+    scenarioBrowser(world),
     message,
+    status,
+    "settings-email-test",
   );
-};
 
 Then(
   "the owner is told no business email is set",
   async function (this: TicketsWorld): Promise<void> {
-    expectTestFormFlash(
-      this,
-      "error",
-      await settingsCopy("error.no_business_email"),
-    );
+    expectTestError(this, await settingsCopy("error.no_business_email"), 409);
   },
 );
 
 Then(
   "the owner is told the test email was sent",
   async function (this: TicketsWorld): Promise<void> {
-    expectTestFormFlash(
-      this,
-      "success",
+    const browser = scenarioBrowser(this);
+    expect(browser.currentUrl).toBe("/admin/settings/emails");
+    expectFormFlashBanner(
+      browser,
+      "settings-email-test",
+      "/admin/settings/emails",
       await settingsCopy("success.test_email_sent", { status: 200 }),
     );
   },
@@ -283,9 +284,8 @@ Then(
     status: number,
     reason: string,
   ): Promise<void> {
-    expectTestFormFlash(
+    expectTestError(
       this,
-      "error",
       await settingsCopy("error.test_email_failed_reason", { reason, status }),
     );
   },
@@ -294,21 +294,16 @@ Then(
 Then(
   "the owner is told the test failed with {int}, and no reason",
   async function (this: TicketsWorld, status: number): Promise<void> {
-    const expected = await settingsCopy("error.test_email_failed", { status });
-    const told = expectTestFormFlash(this, "error", expected);
-    // Exact wording: the sentence that carries a reason shares this prefix.
-    expect(told).toBe(expected);
-    assert(!told.includes("provider said"));
+    expectTestError(
+      this,
+      await settingsCopy("error.test_email_failed", { status }),
+    );
   },
 );
 
 Then(
   "the owner is told the test failed with no response",
   async function (this: TicketsWorld): Promise<void> {
-    expectTestFormFlash(
-      this,
-      "error",
-      await settingsCopy("error.test_email_no_response"),
-    );
+    expectTestError(this, await settingsCopy("error.test_email_no_response"));
   },
 );

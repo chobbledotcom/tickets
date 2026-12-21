@@ -2,7 +2,8 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { expectFormErrorPage } from "#test-utils/assertions.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
+import { expectSeeOther } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createDailyTestListing,
@@ -10,7 +11,6 @@ import {
 } from "#test-utils/db-helpers/listings.ts";
 import type { TestFormValues } from "#test-utils/form-values.ts";
 import {
-  assertRedirectTo,
   createDatedServicingScenario,
   createServicingHold,
   createTestServicingEvent,
@@ -74,10 +74,9 @@ describeWithEnv(
         name: "Bad Service",
         // Deliberately omitting start_date.
       });
-      await expectFormErrorPage(
+      await expectFormError(
         response,
         "Choose a start date for daily listings.",
-        422,
       );
     });
 
@@ -91,10 +90,9 @@ describeWithEnv(
         startDate: "2026-07-01",
         [`quantity${listingId}`]: "1",
       });
-      await expectFormErrorPage(
+      await expectFormError(
         response,
         "Enter a whole number from 1 to 90 for Days.",
-        422,
       );
     };
 
@@ -120,8 +118,7 @@ describeWithEnv(
       payload: TestFormValues,
     ): Promise<ServicingEvent> => {
       const { response } = await adminFormPost("/admin/servicing/new", payload);
-      expect(response.status).toBe(302);
-      const location = response.headers.get("location") ?? "";
+      const location = expectSeeOther(response);
       response.body?.cancel();
       const eventId = Number(location.match(/\/admin\/servicing\/(\d+)/)?.[1]);
       expect(eventId).toBeGreaterThan(0);
@@ -167,7 +164,7 @@ describeWithEnv(
         name: "Invalid date",
         startDate: "2027-02-29",
       });
-      await expectFormErrorPage(response, "Enter a valid start date.", 422);
+      await expectFormError(response, "Enter a valid start date.");
     });
 
     it("a daily hold with no start date leaves the draft on the edit page", async () => {
@@ -177,23 +174,21 @@ describeWithEnv(
         name: "Updated",
         // Deliberately omitting start_date.
       });
-      expect(response.status).toBe(422);
-      assertStringIncludes(await response.text(), 'value="Updated"');
+      assertStringIncludes(await expectFormError(response), 'value="Updated"');
     });
 
-    it("duplicating a full-capacity event redirects back with an error (duplicate catch block)", async () => {
-      // Exercises the try/catch in handleServicingDuplicatePost: duplicateServicingEvent
-      // calls createServicingEvent which throws when the listing is at capacity.
+    it("refuses to duplicate a full event on the original event page", async () => {
       const { id } = await createServicingHold({
         listing: { maxAttendees: 1, name: "Tiny" },
         quantity: 1,
       });
-      // The listing now has 1/1 capacity used. Duplicating would need another slot.
       const { response } = await adminFormPost(
         `/admin/servicing/${id}/duplicate`,
-        {},
+        { name: "Unrelated draft" },
       );
-      assertRedirectTo(response, `/admin/servicing/${id}`);
+      const html = await expectFormError(response, "Not enough spots", 409);
+      expect(html).toContain(`action="/admin/servicing/${id}"`);
+      expect(html).not.toContain("Unrelated draft");
     });
 
     it("expectRejects meta: fails the enclosing test when the promise resolves", async () => {

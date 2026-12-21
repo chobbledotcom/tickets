@@ -20,6 +20,8 @@ import {
   boxText,
   followed,
   loggedIn,
+  redirectOf,
+  refusedPage,
   sendLoggedOut,
   sendWithWrongToken,
 } from "#test/blackbox/settings.ts";
@@ -88,10 +90,11 @@ const BIN_BOXES = [
 ];
 
 /** An add that the form refuses: the fields, and the message. */
-const REFUSED_ADDS: readonly (readonly [Fields, string])[] = [
+const REFUSED_ADDS: readonly (readonly [Fields, string, number?])[] = [
   [
     { code: "wh1", kind: "site", parentPath: "" },
     "Another location already has this code in the same place. Choose a different code.",
+    409,
   ],
   [
     { kind: "site" },
@@ -193,7 +196,7 @@ describeWithEnv("stock locations", { db: true }, () => {
         BIN_BOXES,
       );
       const sent = await add(app, { code: "B2", kind: "bin", name: "Two" });
-      expect(sent.location).toMatch(
+      expect(redirectOf(sent)).toMatch(
         new RegExp(`^${LIST}/${rows.length + 1}\\?flash=`),
       );
     });
@@ -241,20 +244,16 @@ describeWithEnv("stock locations", { db: true }, () => {
 
     it("each refusal says why, and adds nothing", async () => {
       const { api, app } = await warehouseWith([["site", "WH1"]]);
-      const said = await inTurn(REFUSED_ADDS, async ([fields]) =>
-        errorOn(
-          await followed(
-            app,
-            await add(app, {
-              code: "A",
-              kind: "zone",
-              name: "Zone",
-              parentPath: "WH1",
-              ...fields,
-            }),
-          ),
-        ),
-      );
+      const said = await inTurn(REFUSED_ADDS, async ([fields, , status]) => {
+        const sent = await add(app, {
+          code: "A",
+          kind: "zone",
+          name: "Zone",
+          parentPath: "WH1",
+          ...fields,
+        });
+        return errorOn(refusedPage(sent, status));
+      });
       expect(said).toEqual(REFUSED_ADDS.map(([, message]) => message));
       expect(await listedPaths(api)).toEqual([["WH1", 1]]);
     });
@@ -310,7 +309,7 @@ describeWithEnv("stock locations", { db: true }, () => {
         refused.status,
         errorOn(refused),
         boxText(refused.html, "name"),
-      ]).toEqual([400, STALE, "Late"]);
+      ]).toEqual([409, STALE, "Late"]);
       expect(boxText(refused.html, "revision")).toBe(String(site.revision));
       expect((await listed(api)).map((row) => row.name)).toContain("First");
     });
@@ -321,7 +320,7 @@ describeWithEnv("stock locations", { db: true }, () => {
       const { api, app, rows } = await warehouseWith([["bin", "B1"]]);
       const { id, revision } = rows[0]!;
       await moveLocation(api, id, "retire", revision);
-      const wrong = await followed(app, await remove(app, id, "B2"));
+      const wrong = refusedPage(await remove(app, id, "B2"));
       const kept = (await listed(api)).length;
       const sent = await remove(app, id, "B1");
       expect([errorOn(wrong), kept, (await listed(api)).length]).toEqual([
@@ -329,7 +328,7 @@ describeWithEnv("stock locations", { db: true }, () => {
         1,
         0,
       ]);
-      expect(sent.location).toMatch(new RegExp(`^${LIST}\\?flash=`));
+      expect(redirectOf(sent)).toMatch(new RegExp(`^${LIST}\\?flash=`));
       expect((await app.get(`${LIST}/${id}/delete`)).status).toBe(404);
     });
 
@@ -352,7 +351,9 @@ describeWithEnv("stock locations", { db: true }, () => {
         confirmIdentifier: bin.name,
         csrfToken: boxText(html, "csrfToken"),
       });
-      expect(sent.status).toBe(302);
+      expect(refusedPage(sent, 409).html).toContain(
+        t("stock.location.error.not_retired"),
+      );
       expect(await listed(api)).toEqual([bin]);
 
       await moveLocation(api, bin.id, "retire", bin.revision);

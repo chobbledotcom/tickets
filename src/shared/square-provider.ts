@@ -8,6 +8,7 @@
 import { makeCreateCheckoutSession } from "#payment/checkout-session.ts";
 import {
   mapProviderReader,
+  PaymentReadError,
   type ProviderRead,
 } from "#payment/provider-read.ts";
 import { keyedRefund } from "#payment/refund-provider-authorization.ts";
@@ -61,7 +62,7 @@ const sessionPayment = async (
   const read = await squareApi.readPayment(paymentReference);
   if (read.status === "found") return read.resource;
   if (read.status === "missing") return null;
-  throw new Error(
+  throw new PaymentReadError(
     `Square payment could not be read (${read.status}:${read.reason})`,
   );
 };
@@ -100,17 +101,19 @@ const webhookPayment = (listing: WebhookEvent): SquareWebhookPayment => {
   const status = nonEmptyTextOrNull(payment.status);
   const orderId = nonEmptyTextOrNull(payment.order_id);
   if (id === null) {
-    throw new Error("Square payment webhook is missing id");
+    throw new PaymentReadError("Square payment webhook is missing id");
   }
   if (status === null) {
-    throw new Error("Square payment webhook is missing status");
+    throw new PaymentReadError("Square payment webhook is missing status");
   }
   if (!isSquarePaymentStatus(status)) {
-    throw new Error(`Square payment webhook has unknown status: ${status}`);
+    throw new PaymentReadError(
+      `Square payment webhook has unknown status: ${status}`,
+    );
   }
   if (status !== "COMPLETED") return { kind: "not_completed", status };
   if (orderId === null) {
-    throw new Error("Completed Square payment is missing order id");
+    throw new PaymentReadError("Completed Square payment is missing order id");
   }
   return { id, kind: "completed", orderId };
 };
@@ -127,7 +130,7 @@ const readSessionOrder = async (
     // null ends redelivery and leaves the buyer charged with no booking.
     // Without a completed payment, missing really is "not one of ours".
     if (paidPaymentId) {
-      throw new Error(
+      throw new PaymentReadError(
         "Square order is not readable yet for a completed payment",
       );
     }
@@ -135,7 +138,7 @@ const readSessionOrder = async (
     return null;
   }
   if (read.status !== "found") {
-    throw new Error(
+    throw new PaymentReadError(
       `Square order could not be read (${read.status}:${read.reason})`,
     );
   }
@@ -189,7 +192,9 @@ const sessionMetadata = (
   if (classified.kind === "ours") return classified.metadata;
   const unusable = UNUSABLE_METADATA[classified.kind];
   if (paidPaymentId && unusable.retryCompletedWebhook) {
-    throw new Error("Completed Square order is missing required metadata");
+    throw new PaymentReadError(
+      "Completed Square order is missing required metadata",
+    );
   }
   logDebug("Square", unusable.log);
   return null;
@@ -209,7 +214,7 @@ const readOrderPayment = async (
   const payment = await sessionPayment(paymentReference);
   // A completed webhook must stay retryable until Square's read agrees.
   if (paidPaymentId && payment?.status !== "COMPLETED") {
-    throw new Error(
+    throw new PaymentReadError(
       `Square payment did not read back as completed (status=${
         payment?.status ?? "unreadable"
       })`,
@@ -217,7 +222,7 @@ const readOrderPayment = async (
   }
   // Never book one order's signed metadata against another order's payment.
   if (payment?.orderId !== undefined && payment.orderId !== order.id) {
-    throw new Error("Square payment reports a different order");
+    throw new PaymentReadError("Square payment reports a different order");
   }
   return { payment, paymentReference };
 };

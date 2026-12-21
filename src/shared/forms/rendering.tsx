@@ -10,11 +10,12 @@ import {
   type Field,
   requireCheckboxOptions,
 } from "#shared/forms/field.ts";
-import { getSavedFieldValue } from "#shared/forms/saved-data.ts";
+import { savedFieldValueOrNull } from "#shared/forms/saved-data.ts";
 import type { FieldValues } from "#shared/forms/values.ts";
 import { commaParts } from "#shared/split.ts";
 import { PriceInput } from "#templates/components/price-input.tsx";
 import { RequiredMark } from "#templates/components/required-mark.tsx";
+import { textareaBody } from "#templates/components/textarea.tsx";
 
 export type SelectOption = {
   value: string;
@@ -346,11 +347,7 @@ const resolveFieldValue = (
   explicit: string | number | null | undefined,
 ): string => {
   if (isNotNullish(explicit) && explicit !== "") return String(explicit);
-  const saved = getSavedFieldValue(field);
-  if (saved !== "") return saved;
-  // The caller gave no value, so the box draws its default. A blank explicit
-  // value is no value: it must not hide the default the page promises.
-  return String(field.defaultValue ?? "");
+  return savedFieldValueOrNull(field) ?? String(field.defaultValue ?? "");
 };
 
 export const renderFields = (
@@ -358,8 +355,14 @@ export const renderFields = (
   values: FieldValues = {},
 ): string =>
   pipe(
-    map((field: Field) =>
-      renderField(field, resolveFieldValue(field, values[field.name])),
-    ),
+    map((field: Field) => {
+      const value = resolveFieldValue(field, values[field.name]);
+      return renderField(
+        field,
+        field.type === "textarea" && /^[\r\n]/.test(value)
+          ? textareaBody(value)
+          : value,
+      );
+    }),
     joinStrings,
   )(fields.filter((field) => field.visible !== false));

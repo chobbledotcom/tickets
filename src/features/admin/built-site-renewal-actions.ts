@@ -83,7 +83,12 @@ const bumpDeadline: RenewalWrite = async (site, form) => {
 const overrideDeadline: RenewalWrite = async (site, form) => {
   const dateStr = form.getString("date");
   if (!dateStr) {
-    return refuseTab("renewal", site.id, t("built_sites.choose_deadline_date"));
+    return refuseTab(
+      "renewal",
+      site.id,
+      t("built_sites.choose_deadline_date"),
+      422,
+    );
   }
   const cutoffIso = parseDeadlineDate(dateStr);
   if (!cutoffIso) {
@@ -91,6 +96,7 @@ const overrideDeadline: RenewalWrite = async (site, form) => {
       "renewal",
       site.id,
       t("built_sites.choose_valid_deadline_date"),
+      422,
     );
   }
   const result = await syncReadOnlyFrom(site, cutoffIso);

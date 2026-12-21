@@ -225,7 +225,7 @@ describeWithEnv(
         });
 
         expect([refused.status, refused.body]).toEqual([
-          400,
+          422,
           { error: error.replace("PUPIL", String(pupil)) },
         ]);
         expect(await attendeeIds(shop.api, shop.discoA)).toEqual([]);
@@ -245,7 +245,7 @@ describeWithEnv(
       });
 
       expect([refused.status, refused.body]).toEqual([
-        400,
+        422,
         { error: "answers[0] names a question this listing does not ask" },
       ]);
     });
@@ -273,9 +273,9 @@ describeWithEnv(
         name: "Child Buyer",
       });
 
-      expect((await api.post(CREATE, withParent(discoB.id))).status).toBe(400);
+      expect((await api.post(CREATE, withParent(discoB.id))).status).toBe(422);
       expect((await api.post(CREATE, withParent(discoA.id, 9))).status).toBe(
-        400,
+        422,
       );
       await created(api, withParent(discoA.id, 0));
       await created(api, {
@@ -305,7 +305,7 @@ describeWithEnv(
       });
 
       expect([ambiguous.status, ambiguous.body]).toEqual([
-        400,
+        422,
         { error: "answers[0].line must identify one booked row" },
       ]);
       expect(dated.status).toBe(200);

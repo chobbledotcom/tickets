@@ -2,6 +2,7 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { ORGANISER } from "#test/specs/support/browser.ts";
 import { ownerLastTold } from "#test/specs/support/buyer-questions.ts";
+import { expectDeleteMismatch } from "#test/specs/support/flash.ts";
 import {
   newsLinkOfferedOnFrontPage,
   ownerPostsNews,
@@ -111,10 +112,7 @@ When(
 Then(
   "the owner is told the post name does not match",
   function (this: TicketsWorld): void {
-    assertStringIncludes(
-      ownerLastTold(this),
-      "Post name does not match. Please type the exact post name to confirm deletion.",
-    );
+    expectDeleteMismatch(this, "Post name");
   },
 );
 

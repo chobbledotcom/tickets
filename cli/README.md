@@ -14,10 +14,22 @@ Every command answers with one JSON document and one exit code:
   status, or `null` when no server answered. `fields` names per-field body
   problems, or `null` when no field failed. A stock review also includes
   `error.impact` with the affected bookings and the confirmation code.
-- **Exit codes**: `0` success. `2` bad command or arguments. `3` the body
-  failed validation (the client-side check, or a server `400`). `4` not
-  allowed (`401`/`403`). `5` not found (`404`). `6` stock review (`409`),
-  server error, network failure, local I/O error or malformed reply.
+- **Exit codes**:
+  - `0`: Success.
+  - `2`: Bad command or arguments.
+  - `3`: The request failed validation. Check `error.status` for the cause:
+    - `null`: The client refused the body before it sent the request.
+    - `400`: Bad request, such as malformed JSON.
+    - `405`: The endpoint does not accept the HTTP method.
+    - `409`: The request conflicts with the current data. Read the record
+      again before you retry.
+    - `413`: The request is too large.
+    - `415`: The endpoint does not accept the content type.
+    - `422`: The JSON is valid but the fields do not meet the rules.
+  - `4`: Not allowed (`401` or `403`).
+  - `5`: Not found (`404`).
+  - `6`: Other server or network failure, such as a `5xx` response, a curl
+    failure or a malformed reply.
 
 There are no prompts. A missing site or key is an exit `2` usage error.
 

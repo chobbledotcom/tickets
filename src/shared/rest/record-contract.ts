@@ -18,6 +18,7 @@ import type {
   AfterCommitConfig,
   CheckTxHook,
   PersistStep,
+  WriteResult,
 } from "#shared/rest/crud-api-types.ts";
 import type { FieldSpecs } from "#shared/rest/field-specs.ts";
 import type {
@@ -60,8 +61,7 @@ export type Written<Row> = { kind: "written"; row: Row };
 /** A delete that removed its row. */
 export type Deleted = { kind: "deleted" };
 
-/** A command a domain rule refused. A page and the JSON API answer it with the
- * same text. `status` overrides the JSON API's default 400 when set. */
+/** A page and the JSON API use the same refusal message and status. */
 export type Refused = { kind: "refused"; message: string; status?: number };
 
 /** A command whose row is not there. */
@@ -253,7 +253,9 @@ export type WritePlan<
 > = {
   /** A guard for this call, run inside the transaction before the row
    * statement. Overrides the record's `checkTx` when present. */
-  checkTx?: (tx: TxScope, id: number) => Promise<string | null>;
+  checkTx?: CheckTxHook<Input>;
+  /** Only HTML edits supply this field. A missing form revision is null. */
+  reviewedItem?: string | null;
   prepare?: (input: Input, existing: FullRow | null) => AsyncResult<Prepared>;
   persist?: PersistStep<Prepared, State>;
 };
@@ -271,7 +273,7 @@ export type InputValidator<Input> = (
 export type RecordRule<Input, Row> = (
   input: Input,
   stored: Row | null,
-) => AsyncResult<Input>;
+) => WriteResult<Input> | Promise<WriteResult<Input>>;
 
 /** One ordered collection's create-time append. */
 export type RecordOrder = Pick<OrderedCollection<"id", undefined>, "append">;

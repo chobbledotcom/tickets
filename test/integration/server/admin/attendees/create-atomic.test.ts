@@ -1,10 +1,11 @@
-import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import {
   withRejectedBookingWrite,
   withSkippedBookingWrite,
 } from "#test-utils/atomic-booking.ts";
+import { extractInputValue } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   attendeeLineFields,
@@ -26,8 +27,8 @@ describeWithEnv("admin attendee create atomic failures", { db: true }, () => {
           { eventId: full.id, quantity: 1 },
         ]),
       });
-      expect(response.status).toBe(200);
-      assertStringIncludes(await response.text(), "spots");
+      const html = await expectFormError(response, "Not enough spots", 409);
+      expect(extractInputValue(html, "name")).toBe("Admin Partial Capacity");
     });
 
     await expectNoAttendeesForListings([first.id, full.id]);

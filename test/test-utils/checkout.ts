@@ -1,8 +1,8 @@
-import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { stub } from "@std/testing/mock";
 import type { CheckoutIntent } from "#shared/payments.ts";
 import { stripePaymentProvider } from "#shared/stripe-provider.ts";
+import { expectSeeOther } from "./assertions.ts";
 import { submitTicketForm } from "./csrf.ts";
 import { stubRetrieveCheckoutSession } from "./webhooks/stripe.ts";
 
@@ -54,7 +54,7 @@ export const captureCheckoutIntent = async (
     name: "Buyer",
     ...fields,
   });
-  assertArrayIncludes([302, 303], [response.status]);
+  expectSeeOther(response, STUB_CHECKOUT_URL);
   return getCaptured();
 };
 

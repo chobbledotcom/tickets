@@ -15,7 +15,7 @@ import { getGroupPackagePrices } from "#db/groups.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { records } from "#db/record-table.ts";
 import { t } from "#i18n";
-import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -52,7 +52,7 @@ const hidePackageNames = async (groupId: number): Promise<void> => {
   await records.groups.update(groupId, { hidePackageListings: true });
 };
 
-/** Write a listing through the JSON API and assert the 400 error it names.
+/** Write a listing through the JSON API and assert the 422 error it names.
  *  The package rules carry the offending listing's name, so the caller states
  *  the exact message. */
 const expectApiRefused = async (
@@ -61,7 +61,7 @@ const expectApiRefused = async (
   message: string,
   method: "POST" | "PUT" = "POST",
 ): Promise<void> => {
-  await assertJson(apiRequest(path, { body, method }), 400, (json) => {
+  await assertJson(apiRequest(path, { body, method }), 422, (json) => {
     expect(json.error).toBe(message);
   });
 };
@@ -238,11 +238,7 @@ describeWithEnv(
       const parent = await createTestListing({ name: "Form Parent" });
 
       const response = await postChildrenForm(parent.id, memberListing.id);
-      await expectFlashRedirect(
-        `/admin/listing/${parent.id}/edit`,
-        t("error.package_child_is_member"),
-        false,
-      )(response);
+      await expectFormError(response, t("error.package_child_is_member"), 409);
       expect(await listingChildren.getIds(parent.id)).toEqual([]);
     });
 
@@ -254,7 +250,7 @@ describeWithEnv(
       // Visible package: the member's child gate saves and the package page can
       // render its selector.
       const accepted = await postChildrenForm(memberListing.id, child.id);
-      expect(accepted.status).toBe(302);
+      expect(accepted.status).toBe(303);
       expect(await listingChildren.getIds(memberListing.id)).toEqual([
         child.id,
       ]);
@@ -263,11 +259,7 @@ describeWithEnv(
       // Hidden package: the same edge would leak the collapsed member.
       await hidePackageNames(group.id);
       const response = await postChildrenForm(memberListing.id, child.id);
-      await expectFlashRedirect(
-        `/admin/listing/${memberListing.id}/edit`,
-        t("error.package_gate_in_hidden"),
-        false,
-      )(response);
+      await expectFormError(response, t("error.package_gate_in_hidden"), 409);
       expect(await listingChildren.getIds(memberListing.id)).toEqual([]);
     });
 
@@ -311,7 +303,7 @@ describeWithEnv(
         `/admin/groups/${group.id}/add-listings`,
         { listingIds: String(flexible.id) },
       );
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       const prices = await getGroupPackagePrices(group.id);
       assertArrayIncludes(
         prices.map((r) => r.listingId),
@@ -327,7 +319,7 @@ describeWithEnv(
         `/admin/groups/${group.id}/add-listings`,
         { listingIds: String(fixed.id) },
       );
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       const rows = await getGroupPackagePrices(group.id);
       expect(rows.map((r) => r.listingId)).toEqual([fixed.id]);
     });

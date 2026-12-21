@@ -13,6 +13,7 @@ import {
 } from "#shared/stock/item-listings.ts";
 import { listRows } from "#test/blackbox/record-pages.ts";
 import { addListing } from "#test/blackbox/seed.ts";
+import { followed, refusedPage } from "#test/blackbox/settings.ts";
 import {
   addBulkItem,
   addItem,
@@ -51,7 +52,7 @@ describeWithEnv("blackbox > stock item listing links", { db: true }, () => {
       listing_id: room.listing.id,
       quantity_required: 1_001,
     });
-    expect(refused.status).toBe(400);
+    expect(refused.status).toBe(422);
     const first = await room.api.post(path, {
       listing_id: room.listing.id,
       quantity_required: 1_000,
@@ -82,7 +83,7 @@ describeWithEnv("blackbox > stock item listing links", { db: true }, () => {
     const tooMany = await room.api.put(`${path}/${room.listing.id}`, {
       quantity_required: 1_001,
     });
-    expect(tooMany.status).toBe(400);
+    expect(tooMany.status).toBe(422);
 
     // GET lists all linked listings sorted by listing_id.
     const listed = await room.api.get(`${PATH}/${cables.id}/listings`);
@@ -143,7 +144,7 @@ describeWithEnv("blackbox > stock item listing links", { db: true }, () => {
     const detach = (body: Record<string, unknown>) =>
       room.api.del(linkPath, body);
     for (const bad of [{}, { confirm_identifier: cables.name }]) {
-      expect((await detach(bad)).status).toBe(400);
+      expect((await detach(bad)).status).toBe(422);
     }
     const detached = await detach({ confirm_identifier: "Festival Hire" });
     expect(detached.status).toBe(200);
@@ -229,7 +230,7 @@ describeWithEnv("blackbox > stock item listing links", { db: true }, () => {
       ),
     ).toEqual(linkRefusal("item_retired"));
 
-    // Missing listing is 400; missing item or link is 404 (404 before 400 on body).
+    // Missing listing is 422; missing item or link is 404 (404 before 422 on body).
     expect(
       errorOf(
         await room.api.post(`${PATH}/${unit.id}/listings`, {
@@ -261,7 +262,7 @@ describeWithEnv("blackbox > stock item listing links", { db: true }, () => {
       expect(errorOf(detach)).toEqual([404, message]);
     }
 
-    // Non-positive and unsafe integers return 400 on existing items.
+    // Non-positive and unsafe integers return 422 on existing items.
     for (const invalid of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
       expect(
         (
@@ -270,14 +271,14 @@ describeWithEnv("blackbox > stock item listing links", { db: true }, () => {
             quantity_required: invalid,
           })
         ).status,
-      ).toBe(400);
+      ).toBe(422);
       expect(
         (
           await room.api.put(`${PATH}/${unit.id}/listings/${room.listing.id}`, {
             quantity_required: invalid,
           })
         ).status,
-      ).toBe(400);
+      ).toBe(422);
     }
 
     // After detaching the listing link, retirement succeeds.
@@ -312,24 +313,18 @@ describeWithEnv("blackbox > stock item listing links", { db: true }, () => {
     const initial = await room.app.get(itemUrl);
     expect(initial.html).toContain(t("stock.listings.none"));
 
-    // Invalid quantity redirects with error flash.
     const badQty = await room.app.submitPage(initial, `${itemUrl}/listings`, {
       listingId: String(room.listing.id),
       quantityRequired: "1001",
     });
-    expect(badQty.status).toBe(302);
-    expect((await room.app.get(badQty.location ?? "")).html).toContain(
-      t("stock.kit.quantity_invalid"),
-    );
+    expect(refusedPage(badQty).html).toContain(t("stock.kit.quantity_invalid"));
 
-    // Blank listing id redirects with missing listing error.
     const noListing = await room.app.submitPage(
       initial,
       `${itemUrl}/listings`,
       { listingId: "", quantityRequired: "1" },
     );
-    expect(noListing.status).toBe(302);
-    expect((await room.app.get(noListing.location ?? "")).html).toContain(
+    expect(refusedPage(noListing).html).toContain(
       t("stock.item.error.listing_missing"),
     );
 
@@ -338,18 +333,15 @@ describeWithEnv("blackbox > stock item listing links", { db: true }, () => {
       listingId: String(room.listing.id),
       quantityRequired: "",
     });
-    expect(first.status).toBe(302);
-    const afterFirst = await room.app.get(first.location ?? "");
+    const afterFirst = await followed(room.app, first);
     expect(afterFirst.html).toContain(t("stock.item.success.listing_attached"));
     expect(afterFirst.html).toContain(`/admin/listing/${room.listing.id}`);
 
-    // Duplicate attach via direct POST redirects with error.
     const dup = await room.app.submitPage(initial, `${itemUrl}/listings`, {
       listingId: String(room.listing.id),
       quantityRequired: "1",
     });
-    expect(dup.status).toBe(302);
-    expect((await room.app.get(dup.location ?? "")).html).toContain(
+    expect(refusedPage(dup, 409).html).toContain(
       t("stock.item.error.listing_already_attached"),
     );
 
@@ -359,15 +351,13 @@ describeWithEnv("blackbox > stock item listing links", { db: true }, () => {
       `${itemUrl}/listings`,
       { listingId: String(secondListing.id), quantityRequired: "3" },
     );
-    expect(second.status).toBe(302);
-    const afterSecond = await room.app.get(second.location ?? "");
+    const afterSecond = await followed(room.app, second);
     expect(afterSecond.html).not.toContain(`action="${itemUrl}/listings"`);
 
     // Detach second listing; form reappears.
     const detachAction = `${itemUrl}/listings/${secondListing.id}/detach`;
     const detached = await room.app.submitPage(afterSecond, detachAction);
-    expect(detached.status).toBe(302);
-    const afterDetach = await room.app.get(detached.location ?? "");
+    const afterDetach = await followed(room.app, detached);
     expect(afterDetach.html).toContain(
       t("stock.item.success.listing_detached"),
     );

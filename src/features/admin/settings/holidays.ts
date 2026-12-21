@@ -25,7 +25,7 @@ import { holidayPage } from "./holiday-page.ts";
 const pages = recordPages(holidayRecord, {
   form: getHolidayForm(),
   preprocessForm: (form) => applyDemoOverrides(form, HOLIDAY_DEMO_FIELDS),
-  renderCreateError: async (session, form, error) =>
+  renderCreateError: async (session, form, error, status) =>
     htmlResponse(
       holidayPages.listPage(
         await holidayRecord.getAll(),
@@ -34,7 +34,7 @@ const pages = recordPages(holidayRecord, {
         error,
         form,
       ),
-      400,
+      status,
     ),
   renderDelete: holidayDeletePage,
   renderEditError: holidayPage.renderEditError,

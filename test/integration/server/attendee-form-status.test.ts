@@ -1,4 +1,4 @@
-import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
+import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { attendeeAccount } from "#accounting/accounts.ts";
@@ -89,7 +89,7 @@ describeWithEnv(
           `/admin/attendees/${id}`,
           form,
         );
-        assertArrayIncludes([302, 303], [response.status]);
+        expect(response.status).toBe(303);
 
         const state = await getAttendeeBalanceState(id);
         expect(state?.statusId).toBe(reservation.id);
@@ -264,7 +264,7 @@ describeWithEnv(
             { eventId: listing.id, quantity: Number("1") },
           ]),
         });
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
         const record = await getContactRecord(
           await hashEmail("newbuyer@example.com"),
           await getTestPrivateKey(),
@@ -291,7 +291,7 @@ describeWithEnv(
             { eventId: listing.id, quantity: Number("1") },
           ]),
         });
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
 
         const record = await getContactRecord(hash, pk);
         // The blank form does NOT clobber the stored note (the old create bug)...
@@ -322,7 +322,7 @@ describeWithEnv(
           `/admin/attendees/${attendee.id}`,
           form,
         );
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
 
         // Bob's contact must NOT inherit Alice's note (the old leak bug)...
         expect((await getContactRecord(bobHash, pk)).adminNotes).toBe("");

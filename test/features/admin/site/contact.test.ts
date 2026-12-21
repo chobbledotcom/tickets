@@ -6,15 +6,15 @@ import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import {
   expectFlash,
+  expectFormError,
   expectRedirectWithFlash,
   FLASH_TEST_ID,
   flashCookieHeader,
 } from "#test-utils/assertions/redirect.ts";
-import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
-  expectRedirect,
+  expectSeeOther,
 } from "#test-utils/assertions.ts";
 import { hasCheckedInput } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -95,7 +95,7 @@ describeWithEnv("server (admin site contact)", { db: true }, () => {
       const { response } = await adminFormPost("/admin/site/contact", {
         contactPageText: "",
       });
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       expect(settings.contactPageText).toBe("");
     });
 
@@ -103,18 +103,15 @@ describeWithEnv("server (admin site contact)", { db: true }, () => {
       const { response } = await adminFormPost("/admin/site/contact", {
         contactPageText: "x".repeat(MAX_TEXTAREA_LENGTH + 1),
       });
-      await expectFlashRedirect(
-        "/admin/site/contact",
-        expect.stringContaining(
-          `Contact page text must be ${MAX_TEXTAREA_LENGTH} characters or fewer`,
-        ),
-        false,
-      )(response);
+      await expectFormError(
+        response,
+        `Contact page text must be ${MAX_TEXTAREA_LENGTH} characters or fewer`,
+      );
     });
 
     it("handles missing field gracefully", async () => {
       const { response } = await adminFormPost("/admin/site/contact");
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
     });
   });
 });
@@ -184,7 +181,7 @@ describeWithEnv(
         const { response } = await adminFormPost("/admin/site/contact/form", {
           contactFormEnabled: "true",
         });
-        expectRedirect(response, "/admin/site/contact");
+        expectSeeOther(response, "/admin/site/contact");
         expectFlash(response, "Contact form enabled");
         expect(settings.contactFormEnabled).toBe(true);
       });
@@ -195,7 +192,7 @@ describeWithEnv(
           "/admin/site/contact/form",
           {},
         );
-        expectRedirect(response, "/admin/site/contact");
+        expectSeeOther(response, "/admin/site/contact");
         expectFlash(response, "Contact form disabled");
         expect(settings.contactFormEnabled).toBe(false);
       });

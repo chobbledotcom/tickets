@@ -4,14 +4,17 @@
  * per-kind work is the table below.
  */
 
-import { assert, assertStringIncludes } from "@std/assert";
+import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getNoteRows, getNotesFor } from "#db/notes/queries.ts";
 import { type NoteTarget, noteTargets } from "#db/notes/target.ts";
 import { t } from "#i18n";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
-import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFormError,
+  expectRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -120,8 +123,7 @@ const noteRoutesSuite = (kind: NoteKind): void => {
       const { response } = await adminFormPost(kind.notePath(id), {
         note: "   ",
       });
-      expect(response.status).toBe(400);
-      assertStringIncludes(await response.text(), "Enter a note");
+      await expectFormError(response, "Enter a note");
       expect(await getNoteRows(kind.entity, [id])).toEqual([]);
     });
 

@@ -5,7 +5,7 @@ import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTwoListingBooking } from "#test-utils/db-helpers/bookings.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";
-import { testCsrfToken } from "#test-utils/session.ts";
+import { testSessionProof } from "#test-utils/session.ts";
 import {
   checkOneLegAsStaff,
   postCheckin,
@@ -55,7 +55,7 @@ describeWithEnv(
         // action then admits only the leg that still waits.
         await checkOneLegAsStaff(first.id, attendee.id);
         const { cookie } = await createTestScannerSession();
-        const session = { cookie, csrfToken: await testCsrfToken() };
+        const session = await testSessionProof(cookie);
 
         await postCheckin(attendee.ticket_token, session, "true");
 

@@ -14,9 +14,13 @@ import type { AuthSession } from "#routes/auth.ts";
 import { navActiveOf } from "#shared/admin-surface/faces.ts";
 import { bookedRangeLabel } from "#shared/booking-date-labels.ts";
 import { countsPerDate } from "#shared/capacity-rules.ts";
+import { getFlashFormId } from "#shared/flash-context.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { renderFields } from "#shared/forms/rendering.tsx";
-import { getSavedFormData } from "#shared/forms/saved-data.ts";
+import {
+  clearSavedFormData,
+  getSavedFormData,
+} from "#shared/forms/saved-data.ts";
 import {
   HOLD_DAILY_ATTR,
   HOLD_LISTING_ATTR,
@@ -307,11 +311,14 @@ export const renderServicingPage = ({
   const { action, icon, label, revision, route, title } =
     servicePageMode(event);
   const timing = serviceTimings(event);
+  const form = getFlashFormId() ? null : getSavedFormData();
   const {
     conflict,
     cost,
     event: eventDraft,
-  } = restoreServicingDraft(getSavedFormData(), revision);
+  } = restoreServicingDraft(form, revision);
+  // The other forms must not reuse fields from this draft.
+  if (form) clearSavedFormData();
   const { dates, details } = reviewDraft(eventDraft, guardConflict);
   const fieldValues = eventFormFieldValues(event, prefill, details, timing);
   const quantities = eventFormQuantities(
@@ -376,7 +383,7 @@ export const renderServicingPage = ({
         />
         {revision && (
           <RevisionChoice
-            conflict={guardConflict || conflict}
+            conflict={conflict || (guardConflict && eventDraft !== null)}
             revision={revision}
           />
         )}

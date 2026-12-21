@@ -266,7 +266,14 @@ describe("db > accounting > manual ledger entries", () => {
     });
     const [before] = await allTransfers();
 
-    await updateManualLedgerEntry(before!, 250, "2026-06-23T10:00:00.000Z");
+    const later = "2026-06-23T10:00:00.000Z";
+    expect(await updateManualLedgerEntry(before!, 100, later)).toBe(true);
+    expect(
+      await updateManualLedgerEntry(before!, 400, before!.occurredAt),
+    ).toBe(false);
+    const [rescheduled] = await allTransfers();
+    expect(await updateManualLedgerEntry(rescheduled!, 250, later)).toBe(true);
+    expect(await deleteManualLedgerEntry(rescheduled!)).toBe(false);
 
     const [after] = await allTransfers();
     expect(after!.amount).toBe(250);

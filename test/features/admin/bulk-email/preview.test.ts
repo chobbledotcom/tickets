@@ -10,9 +10,13 @@ import {
   useResend,
 } from "#test/integration/server/bulk-email/helpers.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
-import { expectIncludesAll, expectRedirect } from "#test-utils/assertions.ts";
+import {
+  expectIncludesAll,
+  expectRedirect,
+  expectSeeOther,
+} from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
@@ -60,7 +64,7 @@ describeWithEnv("server bulk email > preview", { db: true }, () => {
         body: "Hello",
         subject: "News",
       });
-      expectRedirect(response, "/admin/emails/preview");
+      expectSeeOther(response, "/admin/emails/preview");
     });
 
     it("rejects an empty subject", async () => {
@@ -69,14 +73,8 @@ describeWithEnv("server bulk email > preview", { db: true }, () => {
         body: "Body",
         subject: "",
       });
-      expectRedirect(response, "/admin/emails?audience=active");
-      expectFlash(response, "Subject is required", false);
-      // The error is aimed at the compose form, so the page can show it
-      // beside the field rather than only at the top.
-      assertStringIncludes(
-        response.headers.get("location") ?? "",
-        "form=bulk-email",
-      );
+      const html = await expectFormError(response, "Subject is required");
+      expectIncludesAll(html, ['id="bulk-email"', 'value="active"']);
     });
 
     it("rejects a posted listing that no longer exists", async () => {
@@ -85,11 +83,7 @@ describeWithEnv("server bulk email > preview", { db: true }, () => {
         listingId: "9999",
         subject: "Subject",
       });
-      await expectFlashRedirect(
-        "/admin/emails",
-        "That listing no longer exists.",
-        false,
-      )(response);
+      await expectFormError(response, "That listing no longer exists.", 404);
     });
 
     it("rejects a posted non-positive listing id", async () => {
@@ -98,11 +92,7 @@ describeWithEnv("server bulk email > preview", { db: true }, () => {
         listingId: "0",
         subject: "Subject",
       });
-      await expectFlashRedirect(
-        "/admin/emails",
-        "That listing no longer exists.",
-        false,
-      )(response);
+      await expectFormError(response, "That listing no longer exists.", 404);
     });
   });
 

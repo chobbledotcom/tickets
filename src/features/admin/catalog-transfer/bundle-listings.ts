@@ -66,10 +66,17 @@ export const validateListings = async (
   for (const { body, plan, refs } of entries) {
     const item = body.listing.name;
     if (fail.hasFailed(item)) continue;
-    fail.failIf(
-      item,
-      closedFieldErrorOrNull(closed, Object.keys(body.listing)),
-    );
+    const fields = Object.keys(body.listing);
+    const fieldError = closedFieldErrorOrNull(closed, fields);
+    if (fieldError !== null) {
+      const restricted = fields.some((key) => {
+        const reason = closed.get(key);
+        return (
+          reason === "editor" || reason === "nonOwner" || reason === "demo"
+        );
+      });
+      fail.failItem(item, fieldError, restricted ? 403 : undefined);
+    }
     fail.failIf(
       item,
       await validateListingInput(plan.input, undefined, { siblingsByGroup }),

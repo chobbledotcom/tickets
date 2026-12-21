@@ -8,6 +8,8 @@
   "backup.create_backup_heading": "Create backup",
   "backup.create_backup_description": "Creates a .zip archive containing a .sql file for each database table. Backups are not encrypted (the sensitive contents are already encrypted at the field level).",
   "backup.create_button": "Create backup now",
+  "backup.create_error": "Could not save the backup. Check your storage and try again.",
+  "backup.prune_warning": "Backup saved. We could not check which old backups to remove.",
   "backup.create_too_large": "<p>This database is now too big to back up from this page. A full backup needs about {needed} database calls. One page request only allows {available}.</p><p>Run <code>deno task backup</code> from a checkout of this app instead. Backups made that way still appear on this page.</p>",
   "backup.create_too_large_error": "This database is too big to back up from this page. Run deno task backup from a checkout of this app instead.",
   "backup.existing_backups_heading": "Existing backups",

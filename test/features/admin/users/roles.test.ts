@@ -21,6 +21,7 @@ import {
   adminFormPost,
   adminGet,
   createTestManagerSession,
+  testCsrfToken,
 } from "#test-utils/session.ts";
 
 describeWithEnv("server (multi-user admin)", { db: true }, () => {
@@ -94,8 +95,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       const { jsonResponse } = await import("#routes/response.ts");
 
       const response = await withRequestContext(async () => {
-        const { signCsrfToken } = await import("#shared/csrf.ts");
-        const signedCsrf = await signCsrfToken();
+        const signedCsrf = await testCsrfToken(cookie);
         return withAuth(
           mockRequest("/test", {
             headers: {

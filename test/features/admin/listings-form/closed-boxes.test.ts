@@ -59,7 +59,9 @@ describeWithEnv("listings form closed boxes", { db: true }, () => {
     const row = await withSetting(featureSetting("logistics"), () =>
       createListing({ usesLogistics: "1" }),
     );
-    const saved = await updateListing(row.id, { name: "Renamed" });
+    const saved = await withSetting(featureSetting(), () =>
+      updateListing(row.id, { name: "Renamed" }),
+    );
     expect([saved.name, saved.usesLogistics]).toEqual(["Renamed", true]);
   });
 });

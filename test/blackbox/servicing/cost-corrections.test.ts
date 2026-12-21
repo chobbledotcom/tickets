@@ -9,7 +9,7 @@ import {
   loggedInWithFeatures,
   openShop,
 } from "#test/blackbox/seed.ts";
-import { followed } from "#test/blackbox/settings.ts";
+import { followed, refusedPage } from "#test/blackbox/settings.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withSetting } from "#test-utils/settings.ts";
@@ -40,13 +40,13 @@ describeWithEnv("service cost corrections", { db: true }, () => {
   it("keeps the first save and accepts a repeat transition from a fresh form", async () => {
     const { app, id, page } = await insurance();
     const action = costEditAction(page, id);
-    const edit = async (form: Page, amount: string) =>
-      followed(app, await app.submitPage(form, action, { amount }));
-    const saved = await edit(page, "40");
+    const edit = (form: Page, amount: string) =>
+      app.submitPage(form, action, { amount });
+    const saved = await followed(app, await edit(page, "40"));
     expectIncludesAll(saved.html, ["Service event cost updated.", "£40"]);
-    const repeat = await edit(page, "40");
+    const repeat = await followed(app, await edit(page, "40"));
     expect(repeat.html).toContain("Service event cost updated.");
-    const stale = await edit(page, "50");
+    const stale = refusedPage(await edit(page, "50"), 409);
     expect(stale.html).toContain(
       "The cost is now £40. Review it before you save again.",
     );
@@ -54,13 +54,13 @@ describeWithEnv("service cost corrections", { db: true }, () => {
       '#servicing-cost-form input[name="amount"]',
     );
     expect(newCharge?.getAttribute("value")).toBeNull();
-    const restored = await edit(stale, "25");
+    const restored = await followed(app, await edit(stale, "25"));
     expect(restored.html).toContain("£25");
-    const oldForm = await edit(page, "40");
+    const oldForm = refusedPage(await edit(page, "40"), 409);
     expect(oldForm.html).toContain(
       "The cost is now £25. Review it before you save again.",
     );
-    const latest = await edit(oldForm, "40");
+    const latest = await followed(app, await edit(oldForm, "40"));
     expect(latest.html).toContain("Service event cost updated.");
     const statement = await app.get(`${LEDGER_PATH}/business_cost/${id}`);
     expect(statement.html).toContain("Total service event costs: £40");

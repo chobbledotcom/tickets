@@ -1,12 +1,14 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
+import { checkoutFailure } from "#payment/checkout-failure.ts";
 import {
   bookForToken,
   bookListing,
   createAndBook,
   createPayMoreListing,
   describePublicApi,
+  expectCorsHeaders,
   fetchListingBySlug,
   withCheckoutStub,
 } from "#test-utils/api/helpers.ts";
@@ -16,6 +18,7 @@ import {
   createDailyTestListing,
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
+import { withExpectedError } from "#test-utils/mocks.ts";
 import { setupStripe } from "#test-utils/settings.ts";
 
 describePublicApi(() => {
@@ -108,21 +111,21 @@ describePublicApi(() => {
       expect(body.booking?.ticketToken).toMatch(/^[A-Za-z0-9_-]{8,}$/);
     });
 
-    it("returns 400 for daily listing without date", async () => {
+    it("returns 422 for daily listing without date", async () => {
       const listing = await createDailyTestListing();
       const { response, body } = await bookListing(listing.slug);
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
       expect(body.error).toMatch(/valid date/i);
     });
 
-    it("returns 400 for daily listing with invalid date", async () => {
+    it("returns 422 for daily listing with invalid date", async () => {
       const listing = await createDailyTestListing();
       const { response, body } = await bookListing(listing.slug, {
         date: "1999-01-01",
         email: "alice@test.com",
         name: "Alice",
       });
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
       expect(body.error).toMatch(/valid date/i);
     });
 
@@ -140,7 +143,7 @@ describePublicApi(() => {
       expect(response.status).toBe(200);
     });
 
-    it("returns 400 for invalid custom price", async () => {
+    it("returns 422 for invalid custom price", async () => {
       const listing = await createPayMoreListing({
         maxPrice: 10000,
         unitPrice: 500,
@@ -150,11 +153,11 @@ describePublicApi(() => {
         email: "alice@test.com",
         name: "Alice",
       });
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
       expect(body.error).toMatch(/price/i);
     });
 
-    it("returns 400 for custom price below minimum", async () => {
+    it("returns 422 for custom price below minimum", async () => {
       const listing = await createPayMoreListing({
         maxPrice: 10000,
         unitPrice: 500,
@@ -164,11 +167,11 @@ describePublicApi(() => {
         email: "alice@test.com",
         name: "Alice",
       });
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
       expect(body.error).toMatch(/minimum/i);
     });
 
-    it("returns 400 for custom price above maximum", async () => {
+    it("returns 422 for custom price above maximum", async () => {
       const listing = await createPayMoreListing({
         maxPrice: 1000,
         unitPrice: 500,
@@ -178,7 +181,7 @@ describePublicApi(() => {
         email: "alice@test.com",
         name: "Alice",
       });
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
       expect(body.error).toMatch(/maximum/i);
     });
 
@@ -213,7 +216,7 @@ describePublicApi(() => {
         unitPrice: 500,
       });
       const { response, body } = await bookListing(listing.slug);
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
       expect(body.error).toMatch(/price/i);
     });
 
@@ -222,7 +225,7 @@ describePublicApi(() => {
         { maxAttendees: 10 },
         { quantity: "2x" },
       );
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
       expect(body.error).toBe("Quantity must be a whole number of 1 or more");
 
       const { getAttendeesRaw } = await import(
@@ -244,20 +247,30 @@ describePublicApi(() => {
       expect(body.booking?.ticketToken).toMatch(/^[A-Za-z0-9_-]{8,}$/);
     });
 
-    it("returns 500 when checkout session returns null", async () => {
-      await setupStripe();
-      const listing = await createTestListing({
-        maxAttendees: 10,
-        unitPrice: 1000,
+    for (const [failure, result, status] of [
+      ["returns no session", null, 502],
+      ["times out", checkoutFailure.connection("stripe", "timeout"), 502],
+      ["has an application fault", new Error("Internal checkout fault"), 500],
+    ] as const) {
+      it(`returns ${status} when checkout ${failure}`, async () => {
+        await setupStripe();
+        await withCheckoutStub(result, async () => {
+          const { response, body } = await withExpectedError(() =>
+            createAndBook({ maxAttendees: 10, unitPrice: 1000 }),
+          );
+          expect(response.status).toBe(status);
+          expect(response.headers.get("retry-after")).toBeNull();
+          if (status === 502) {
+            expectCorsHeaders(response);
+            expect(body).toEqual({ error: "Failed to create payment session" });
+          } else {
+            expect(body.error).not.toContain("Internal checkout fault");
+          }
+        });
       });
-      await withCheckoutStub(null, async () => {
-        const { response, body } = await bookListing(listing.slug);
-        expect(response.status).toBe(500);
-        expect(body.error).toMatch(/payment session/i);
-      });
-    });
+    }
 
-    it("returns 400 when checkout session returns error", async () => {
+    it("returns 422 when checkout session returns error", async () => {
       await setupStripe();
       const listing = await createTestListing({
         maxAttendees: 10,
@@ -265,7 +278,7 @@ describePublicApi(() => {
       });
       await withCheckoutStub({ error: "Invalid amount" }, async () => {
         const { response, body } = await bookListing(listing.slug);
-        expect(response.status).toBe(400);
+        expect(response.status).toBe(422);
         expect(body.error).toBe("Invalid amount");
       });
     });

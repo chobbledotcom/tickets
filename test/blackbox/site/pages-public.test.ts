@@ -48,7 +48,7 @@ describeWithEnv(
             slug: listing.slug,
           })
         ).status,
-      ).toBe(400);
+      ).toBe(409);
       expect((await visit(`/page/${listing.slug}`)).status).toBe(404);
 
       // Upload two images (one with alt text, one without) for markdown + gallery.

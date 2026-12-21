@@ -70,10 +70,15 @@ describe("route matching", () => {
     }
   });
 
-  it("returns null when the method or path does not match", async () => {
-    const router = createRouter({ "GET /known": () => new Response("ok") });
+  it("lists the permitted methods only for a known path", async () => {
+    const router = createRouter({
+      "GET /known": () => new Response("ok"),
+      "POST /known": () => new Response("saved"),
+    });
     const request = new Request("http://localhost/unknown");
     expect(await router(request, "/unknown", "GET")).toBeNull();
-    expect(await router(request, "/known", "POST")).toBeNull();
+    const refused = await router(request, "/known", "PUT");
+    expect(refused?.status).toBe(405);
+    expect(refused?.headers.get("allow")).toBe("GET, POST");
   });
 });

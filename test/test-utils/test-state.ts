@@ -256,7 +256,7 @@ const createDirectAdminSession = async (): Promise<{
   await createDbSession(token, csrfToken, expires, wrappedDataKey, user.id);
 
   const cookie = buildSessionCookie(token);
-  const signedCsrf = await signCsrfToken();
+  const signedCsrf = await signCsrfToken(token);
   return { cookie, csrfToken: signedCsrf };
 };
 

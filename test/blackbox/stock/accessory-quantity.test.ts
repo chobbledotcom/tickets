@@ -200,12 +200,12 @@ describeWithEnv("stock accessory quantities", { db: true }, () => {
         accessory_item_id: cables.id,
         quantity_required: quantity,
       });
-    expect((await attach(limit + 1)).status).toBe(400);
+    expect((await attach(limit + 1)).status).toBe(422);
     expect((await attach(limit)).status).toBe(201);
     const update = await room.api.put(`${path}/${cables.id}`, {
       quantity_required: limit + 1,
     });
-    expect(update.status).toBe(400);
+    expect(update.status).toBe(422);
     const weight = { measured_items: 0, total: 0, unmeasured_items: 2 };
     const space = { ...weight, packed_inside: 0 };
     expect((await room.api.get(path)).body).toEqual({

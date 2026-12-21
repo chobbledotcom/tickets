@@ -8,8 +8,10 @@ import {
   requirePaymentProviderRecovery,
   withValidatedDomain,
 } from "#test/features/admin/settings-domains/support.ts";
-import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
-import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import {
+  expectFormError,
+  expectRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import { withMockBunnyCdnApi } from "#test-utils/mocks.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
@@ -21,21 +23,13 @@ describeCustomDomain("custom domain validation", (enable) => {
   describe("POST /admin/settings/custom-domain/validate", () => {
     it("rejects when Bunny CDN is not configured", async () => {
       const { response } = await adminFormPost(PATH);
-      expectRedirectWithFlash(
-        REDIRECT,
-        "Bunny CDN is not configured",
-        false,
-      )(response);
+      await expectFormError(response, "Bunny CDN is not configured", 503);
     });
 
     it("rejects when no custom domain is saved", async () => {
       enable();
       const { response } = await adminFormPost(PATH);
-      expectRedirectWithFlash(
-        REDIRECT,
-        "No custom domain is configured",
-        false,
-      )(response);
+      await expectFormError(response, "No custom domain is configured", 409);
     });
 
     it("saves the validation time and logs success", async () => {
@@ -58,11 +52,11 @@ describeCustomDomain("custom domain validation", (enable) => {
       await requirePaymentProviderRecovery();
       await withValidatedDomain(async () => {
         const { response } = await adminFormPost(PATH);
-        expectRedirectWithFlash(
-          REDIRECT,
+        await expectFormError(
+          response,
           "Choose the provider for existing payments before changing your domain.",
-          false,
-        )(response);
+          409,
+        );
         expect(settings.customDomainLastValidated).toBe("");
       });
     });
@@ -80,11 +74,7 @@ describeCustomDomain("custom domain validation", (enable) => {
         },
         async () => {
           const { response } = await adminFormPost(PATH);
-          expectRedirectWithFlash(
-            REDIRECT,
-            expect.stringContaining("Add hostname failed"),
-            false,
-          )(response);
+          await expectFormError(response, "Add hostname failed", 502);
         },
       );
     });
@@ -123,11 +113,11 @@ describeCustomDomain("custom domain validation", (enable) => {
           "/admin/settings/custom-domain",
           { customDomain: "tickets.example.com" },
         );
-        await expectFlashRedirect(
-          "/admin/settings/domains?form=settings-custom-domain#settings-custom-domain",
-          expect.stringContaining("Another task is already in progress"),
-          false,
-        )(response);
+        await expectFormError(
+          response,
+          "Another task is already in progress",
+          409,
+        );
       });
     });
 
@@ -136,11 +126,11 @@ describeCustomDomain("custom domain validation", (enable) => {
       await settings.update.customDomain("tickets.example.com");
       await whileTaskRuns(async () => {
         const { response } = await adminFormPost(PATH);
-        await expectFlashRedirect(
-          REDIRECT,
-          expect.stringContaining("Another task is already in progress"),
-          false,
-        )(response);
+        await expectFormError(
+          response,
+          "Another task is already in progress",
+          409,
+        );
       });
     });
 

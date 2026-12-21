@@ -19,17 +19,17 @@ import { testListingWithCount } from "#test-utils/factories.ts";
 
 describe("renderDayPricesFieldset", () => {
   it("offers one row per day of the listing's longest stay", () => {
-    const html = renderDayPricesFieldset(
-      testListingWithCount({ durationDays: 2 }),
-    );
+    const html = renderDayPricesFieldset({ durationDays: "2" });
     expectIncludesAll(html, ['name="dayPrice1"', 'name="dayPrice2"']);
     assert(!html.includes('name="dayPrice3"'));
   });
 
   it("draws a stored override and leaves an unset day to its placeholder", () => {
-    const html = renderDayPricesFieldset(
-      testListingWithCount({ dayPrices: { 1: 1500 }, durationDays: 2 }),
-    );
+    const listing = testListingWithCount({
+      dayPrices: { 1: 1500 },
+      durationDays: 2,
+    });
+    const html = renderDayPricesFieldset(listingToFieldValues(listing));
     expect(html).toMatch(/name="dayPrice1"[^>]*value="15\.00"/);
     // Day 2 has no stored override, so its own price stands in as the
     // placeholder and its value stays empty.
@@ -37,9 +37,7 @@ describe("renderDayPricesFieldset", () => {
   });
 
   it("wraps its rows in one fieldset and labels them tight together", () => {
-    const html = renderDayPricesFieldset(
-      testListingWithCount({ durationDays: 2 }),
-    );
+    const html = renderDayPricesFieldset({ durationDays: "2" });
     expectIncludesAll(html, [
       "</fieldset>",
       // Every day's row is one label with its box inside it, labeled by the
@@ -49,8 +47,19 @@ describe("renderDayPricesFieldset", () => {
     ]);
   });
 
+  it("keeps the price rows when the operator clears the duration", () => {
+    const html = renderDayPricesFieldset({
+      dayPrice1: "",
+      dayPrice3: "18.5",
+      dayPrice9999: "1.00",
+      durationDays: "",
+    });
+    expect(html).toMatch(/name="dayPrice3"[^>]*value="18\.5"/);
+    expect(html).not.toContain('name="dayPrice4"');
+  });
+
   it("a fresh form offers a single day", () => {
-    const html = renderDayPricesFieldset();
+    const html = renderDayPricesFieldset({});
     assertStringIncludes(html, 'name="dayPrice1"');
     assert(!html.includes('name="dayPrice2"'));
   });

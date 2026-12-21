@@ -6,7 +6,8 @@ import {
   formatTransferIssues,
 } from "#shared/catalog-transfer/schema.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { okResult, type Result } from "#shared/result.ts";
+import type { WriteResult } from "#shared/rest/crud-api-types.ts";
+import { okResult } from "#shared/result.ts";
 import type { AdminLevel } from "#types";
 import { formatBundleFailures, importBundleItems } from "./bundle.ts";
 import type { BundleFailure, ImportedBundle } from "./bundle-plan.ts";
@@ -38,7 +39,7 @@ const firstSingleFailure = (failures: readonly BundleFailure[]): string =>
 export const importCatalog = async (
   blob: unknown,
   adminLevel?: AdminLevel,
-): Promise<Result<ImportedEntity | ImportedBundle>> => {
+): Promise<WriteResult<ImportedEntity | ImportedBundle>> => {
   const parsed = v.safeParse(CatalogTransferSchema, blob);
   if (!parsed.success) {
     const isBundle =
@@ -83,6 +84,7 @@ export const importCatalog = async (
         single === undefined
           ? formatBundleFailures(outcome.failures)
           : firstSingleFailure(outcome.failures),
+        outcome.status,
       );
     }
     if (single === undefined) {

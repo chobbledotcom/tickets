@@ -8,8 +8,11 @@ import {
   stubWebhookFetch,
 } from "#test/shared/webhook/helpers.ts";
 import { assertAdminHtml } from "#test-utils/assertions/html.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
-import { expectHtmlResponse, expectRedirect } from "#test-utils/assertions.ts";
+import {
+  expectFlash,
+  expectFormError,
+} from "#test-utils/assertions/redirect.ts";
+import { expectHtmlResponse, expectSeeOther } from "#test-utils/assertions.ts";
 import {
   expectAttendeeAdded,
   expectFlashPage,
@@ -43,7 +46,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
         name: "Jane Doe",
         quantity: "1",
       });
-      expectRedirect(response, `/admin/listing/${listing.id}`);
+      expectSeeOther(response, `/admin/listing/${listing.id}`);
       expectFlash(response, expect.stringContaining("Added"));
 
       const attendees = await getAttendeesRaw(listing.id);
@@ -77,7 +80,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
         quantity: "1",
         specialInstructions: "Aisle seat",
       });
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
 
       // Each contact field round-trips to the edit form; a field dropped to ""
       // on the way in would be missing here.
@@ -109,7 +112,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
         name: "Postcode Person",
         quantity: "1",
       });
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
 
       const [added] = await getAttendeesRaw(listing.id);
       const edit = await adminGet(`/admin/attendees/${added!.id}/edit`);
@@ -137,7 +140,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
         name: "Jane Doe",
         quantity: "1",
       });
-      expectRedirect(response, `/admin/listing/${listing.id}`);
+      expectSeeOther(response, `/admin/listing/${listing.id}`);
 
       // The booking reserves the admin's chosen 2 days (10th–11th), not the
       // listing's maximum of 3.
@@ -176,7 +179,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
       expect(added.quantity).toBe(2);
     });
 
-    it("redirects with error when capacity exceeded", async () => {
+    it("shows the capacity conflict on the roster", async () => {
       const listing = await createTestListing({ maxAttendees: 1 });
       await createTestAttendee(
         listing.id,
@@ -193,8 +196,8 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
           quantity: "1",
         },
       );
-      expect(response.status).toBe(302);
-      expectFlash(response, expect.stringContaining("spots"), false);
+      const html = await expectFormError(response, "Not enough spots", 409);
+      assertStringIncludes(html, `/admin/listing/${listing.id}/attendee`);
     });
 
     it("adds attendee to daily listing with date", async () => {
@@ -223,7 +226,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
         name: "Daily User",
         quantity: "1",
       });
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       expectFlash(response, expect.stringContaining("Added"));
 
       const attendees = await getAttendeesRaw(listing.id);
@@ -254,18 +257,6 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
       );
     });
 
-    it("listing page shows error message when flash cookie present", async () => {
-      const { listing, cookie } = await setupListingAndLogin({
-        maxAttendees: 100,
-      });
-      await expectFlashPage(
-        `/admin/listing/${listing.id}`,
-        cookie,
-        "Not enough spots",
-        false,
-      );
-    });
-
     describe("outgoing webhooks", () => {
       const fetchSpy = stubWebhookFetch();
 
@@ -286,7 +277,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
             quantity: "2",
           },
         );
-        expectRedirect(response, `/admin/listing/${listing.id}`);
+        expectSeeOther(response, `/admin/listing/${listing.id}`);
         expectManualAddWebhook(fetchSpy, {
           amountOwed: 0,
           contact: { email: "quick@example.com", name: "Quick Add" },
@@ -314,8 +305,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
             quantity: "0",
           },
         );
-        expectRedirect(response, `/admin/listing/${listing.id}/attendees`);
-        expectFlash(response, "Quantity must be 1 or greater", false);
+        await expectFormError(response, "Quantity must be 1 or greater");
         expect(await getAttendeesRaw(listing.id)).toHaveLength(0);
         expect(fetchSpy.calls).toHaveLength(0);
       });
@@ -342,7 +332,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
             quantity: "1",
           },
         );
-        expect(response.status).toBe(302);
+        await expectFormError(response, "Date is required");
         expect(await getAttendeesRaw(listing.id)).toHaveLength(0);
       });
 
@@ -371,7 +361,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
             quantity: "1",
           },
         );
-        expect(response.status).toBe(302);
+        await expectFormError(response, "Number of days is invalid");
         expect(await getAttendeesRaw(listing.id)).toHaveLength(0);
       });
     });

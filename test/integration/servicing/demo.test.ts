@@ -27,6 +27,7 @@ import {
 } from "#shared/demo/overrides.ts";
 import { DEMO_NAMES, DEMO_SERVICING_NAMES } from "#shared/demo/samples.ts";
 import { FormParams } from "#shared/form-data.ts";
+import { expectSeeOther } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { getServicingEvent } from "#test-utils/servicing.ts";
@@ -119,7 +120,7 @@ describeWithEnv(
         "/admin/servicing/new",
         servicingForm(listingId, name),
       );
-      const location = response.headers.get("location") ?? "";
+      const location = expectSeeOther(response);
       return Number(location.match(/\/admin\/servicing\/(\d+)/)![1]);
     };
 

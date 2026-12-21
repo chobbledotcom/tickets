@@ -15,7 +15,7 @@ import { AuthFormPage } from "#templates/setup.tsx";
  */
 export const joinPage = (
   code: string,
-  username: string,
+  username: string | null,
   error?: string,
 ): string =>
   AuthFormPage({
@@ -23,8 +23,10 @@ export const joinPage = (
     children: [<button type="submit">{t("join.set_password.submit")}</button>],
     error,
     formHtml: getJoinForm().render(),
-    /* jscpd:ignore-start -- declarative SuccessCompletePage call matching setup.tsx */
-    heading: t("join.set_password.welcome", { username }),
+    heading:
+      username === null
+        ? t("join.set_password.title")
+        : t("join.set_password.welcome", { username }),
     intro: t("join.set_password.instructions"),
     title: t("join.set_password.title"),
   });
@@ -32,6 +34,7 @@ export const joinPage = (
 /**
  * Join complete page - password set and account self-activated, ready to log in
  */
+/* jscpd:ignore-start -- declarative SuccessCompletePage call matching setup.tsx */
 export const joinCompletePage = (): string =>
   SuccessCompletePage({
     heading: t("join.success.heading"),

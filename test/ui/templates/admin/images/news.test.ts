@@ -1,11 +1,10 @@
-import { assert, assertArrayIncludes } from "@std/assert";
+import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { appendImageToItem, getImageUsesForImage } from "#db/images.ts";
 import { records } from "#db/record-table.ts";
 import { t } from "#i18n";
 import { handleRequest } from "#routes";
-import { signCsrfToken } from "#shared/csrf.ts";
 import {
   adminGet,
   formRequest,
@@ -13,6 +12,7 @@ import {
   makeImage,
   postImageUpload,
 } from "#test-utils/admin-images.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
   expectHtmlResponse,
@@ -126,7 +126,7 @@ describeWithEnv("admin news image routes", { db: true, storage: "cdn" }, () => {
         formRequest(
           `/admin/images/${image.id}/edit`,
           [
-            ["csrfToken", await signCsrfToken()],
+            ["csrfToken", await testCsrfToken(managerCookie)],
             ["name", "Renamed by manager"],
             ["altText", "changed alt"],
             ["imageItems", "news:9999"],
@@ -134,12 +134,7 @@ describeWithEnv("admin news image routes", { db: true, storage: "cdn" }, () => {
           managerCookie,
         ),
       );
-      await expectFlashRedirect(
-        `/admin/images/${image.id}/edit`,
-        NEWS_GATED,
-        false,
-        managerCookie,
-      )(saveResponse);
+      await expectFormError(saveResponse, NEWS_GATED, 403);
       // Metadata unchanged and the news use survives.
       expect((await records.images.find(image.id))?.name).toBe("Managed image");
       expect(await getImageUsesForImage(image.id)).toEqual([
@@ -161,7 +156,7 @@ describeWithEnv("admin news image routes", { db: true, storage: "cdn" }, () => {
         formRequest(
           `/admin/images/${image.id}/edit`,
           [
-            ["csrfToken", await signCsrfToken()],
+            ["csrfToken", await testCsrfToken(managerCookie)],
             ["name", "Renamed freely"],
             ["altText", "new alt"],
             ["imageItems", `news:${post.id}`],
@@ -169,12 +164,7 @@ describeWithEnv("admin news image routes", { db: true, storage: "cdn" }, () => {
           managerCookie,
         ),
       );
-      await expectFlashRedirect(
-        `/admin/images/${image.id}/edit`,
-        t("images.news_target_gated"),
-        false,
-        managerCookie,
-      )(refused);
+      await expectFormError(refused, t("images.news_target_gated"), 403);
       expect((await records.images.find(image.id))?.name).toBe("Free image");
       expect(await imageNamesForItem("news", post.id)).toEqual([]);
 
@@ -183,7 +173,7 @@ describeWithEnv("admin news image routes", { db: true, storage: "cdn" }, () => {
         formRequest(
           `/admin/images/${image.id}/edit`,
           [
-            ["csrfToken", await signCsrfToken()],
+            ["csrfToken", await testCsrfToken(managerCookie)],
             ["name", "Renamed freely"],
             ["altText", "new alt"],
           ],
@@ -211,19 +201,13 @@ describeWithEnv("admin news image routes", { db: true, storage: "cdn" }, () => {
         formRequest(
           `/admin/images/${image.id}/delete`,
           [
-            ["csrfToken", await signCsrfToken()],
+            ["csrfToken", await testCsrfToken(managerCookie)],
             ["confirmIdentifier", "News-linked image"],
           ],
           managerCookie,
         ),
       );
-      // Blocked with an error flash; the image and its news use both survive.
-      await expectFlashRedirect(
-        `/admin/images/${image.id}/delete`,
-        NEWS_GATED,
-        false,
-        managerCookie,
-      )(response);
+      await expectFormError(response, NEWS_GATED, 403);
       expect(await imageNamesForItem("news", post.id)).toEqual([
         "News-linked image",
       ]);
@@ -263,7 +247,7 @@ describeWithEnv("admin news image routes", { db: true, storage: "cdn" }, () => {
         ),
       );
 
-      assertArrayIncludes([302, 303], [response.status]);
+      expect(response.status).toBe(303);
       expect(await getImageUsesForImage(image.id)).toEqual([
         {
           imageId: image.id,

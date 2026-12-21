@@ -12,6 +12,7 @@ import {
   recordPageIds,
 } from "#shared/rest/record.ts";
 import { loadWithSession } from "#shared/rest/record-pages.ts";
+import { reviewEdit } from "#shared/rest/review-edit.ts";
 import { deleteLabelKeyOf } from "#templates/admin/delete-page.tsx";
 import {
   defineEditEntityPage,
@@ -46,6 +47,12 @@ export const recordEditPage = <Shape extends NamedShape>(
       : { deleteVisible: (row) => record.deleteBlock?.(row) === null }),
     ...config,
     ...recordPageIds(record),
+    edit: (row, ctx, rejected) => {
+      if (record.table && !record.write) {
+        reviewEdit(ctx.tabHref("edit"), record.table, row);
+      }
+      return config.edit(row, ctx, rejected);
+    },
     load: loadWithSession(record.load),
     navRoute: config.navRoute ?? record.list,
   });

@@ -5,7 +5,7 @@ import { handleRequest } from "#routes";
 import { twoListingsAttendees } from "#test/integration/server/attendee-read-helpers.ts";
 import { expectBasicTicketBookingRedirectsToThanks } from "#test/integration/server/public/basic-ticket-booking.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectReservedRedirectWithTokens } from "#test-utils/assertions.ts";
 import {
   expectMissingCsrfRejected,
@@ -145,12 +145,7 @@ describeWithEnv(
         );
         // The first atomic insert (listing1 qty=1) succeeds (group: 3/3),
         // but the second (listing2 qty=1) fails because group is now full
-        expect(r2.status).toBe(302);
-        expectFlash(
-          r2,
-          expect.stringContaining("no longer has enough spots available"),
-          false,
-        );
+        await expectFormError(r2, "no longer has enough spots available", 409);
       });
 
       it("returns 404 for inactive listing", async () => {
@@ -169,26 +164,36 @@ describeWithEnv(
         expect(response.status).toBe(404);
       });
 
-      it("rejects request without CSRF token", async () => {
+      it("rejects missing CSRF before a sold-out order", async () => {
         const listing = await createTestListing({
-          maxAttendees: 50,
-          thankYouUrl: "https://example.com",
+          maxAttendees: 1,
+          thankYouUrl: "",
         });
-        await expectMissingCsrfRejected(`/ticket/${listing.slug}`, {
+        const booked = await submitTicketForm(listing.slug, {
           email: "john@example.com",
           name: "John",
         });
+        expectReservedRedirectWithTokens(booked);
+        await expectMissingCsrfRejected(`/ticket/${listing.slug}`, {
+          [`quantity${listing.id}`]: "1",
+        });
       });
 
-      it("preserves form data on CSRF failure", async () => {
+      it("discards all submitted fields on CSRF failure", async () => {
         const listing = await createTestListing({
           maxAttendees: 50,
           thankYouUrl: "https://example.com",
         });
-        await expectMissingCsrfRejected(`/ticket/${listing.slug}`, {
-          email: "john@example.com",
-          name: "John Doe",
-        });
+        const html = await expectMissingCsrfRejected(
+          `/ticket/${listing.slug}`,
+          {
+            email: "john@example.com",
+            name: "John Doe",
+          },
+        );
+        expect(html).not.toContain("John Doe");
+        expect(html).not.toContain("john@example.com");
+        expect(extractCsrfToken(html)).toMatch(/^s1\./);
       });
 
       it("does not leak saved form data into subsequent GET request", async () => {
@@ -196,7 +201,7 @@ describeWithEnv(
           maxAttendees: 50,
           thankYouUrl: "https://example.com",
         });
-        // First: POST with invalid CSRF to save form data
+        // A forged submission must not affect a later request.
         await handleRequest(
           mockFormRequest(`/ticket/${listing.slug}`, {
             email: "stale@example.com",
@@ -227,13 +232,9 @@ describeWithEnv(
           email: "second@example.com",
           name: "",
         });
-        // Now redirects with flash error
-        expect(response.status).toBe(302);
-        expectFlash(
-          response,
-          expect.stringContaining("Your Name is required"),
-          false,
-        );
+        const html = await expectFormError(response, "Your Name is required");
+        expect(html).toContain("second@example.com");
+        expect(html).not.toContain("first@example.com");
       });
 
       it("validates required fields", async () => {
@@ -245,12 +246,7 @@ describeWithEnv(
           email: "",
           name: "",
         });
-        expect(response.status).toBe(302);
-        expectFlash(
-          response,
-          expect.stringContaining("Your Name is required"),
-          false,
-        );
+        await expectFormError(response, "Your Name is required");
       });
 
       it("validates name is required", async () => {
@@ -262,7 +258,7 @@ describeWithEnv(
           email: "john@example.com",
           name: "   ",
         });
-        expect(response.status).toBe(302);
+        await expectFormError(response, "Your Name is required");
       });
 
       it("validates email is required", async () => {
@@ -274,7 +270,7 @@ describeWithEnv(
           email: "   ",
           name: "John",
         });
-        expect(response.status).toBe(302);
+        await expectFormError(response, "Your Email is required");
       });
 
       it("creates attendee and redirects to thank you page", async () => {
@@ -291,7 +287,7 @@ describeWithEnv(
           email: "jane@example.com",
           name: "Jane Doe",
         });
-        expect(response.status).toBe(302);
+        expectReservedRedirectWithTokens(response);
         const location = response.headers.get("location") || "";
         assertStringIncludes(location, "/ticket/reserved?tokens=");
 
@@ -315,15 +311,10 @@ describeWithEnv(
           email: "jane@example.com",
           name: "Jane",
         });
-        expect(response.status).toBe(302);
-        expectFlash(
-          response,
-          expect.stringContaining("not enough spots available"),
-          false,
-        );
+        await expectFormError(response, "not enough spots available", 409);
       });
 
-      it("returns 404 for unsupported method on ticket route", async () => {
+      it("lists the allowed methods for the ticket route", async () => {
         const listing = await createTestListing({
           maxAttendees: 50,
           thankYouUrl: "https://example.com",
@@ -331,7 +322,8 @@ describeWithEnv(
         const response = await awaitTestRequest(`/ticket/${listing.slug}`, {
           method: "PUT",
         });
-        expect(response.status).toBe(404);
+        expect(response.status).toBe(405);
+        expect(response.headers.get("allow")).toBe("GET, POST");
       });
     });
   },

@@ -46,14 +46,14 @@ describeWithEnv("Admin API listing duration", { db: true }, () => {
       );
     });
 
-    it("returns 400 for a fractional duration", async () => {
+    it("returns 422 for a fractional duration", async () => {
       const listing = await createTestListing({ name: "Whole Days" });
       await assertJson(
         apiRequest(`/api/admin/listings/${listing.id}`, {
           body: { duration_days: 2.5 },
           method: "PUT",
         }),
-        400,
+        422,
         (body) => {
           expect(body.error).toBe(
             "duration_days must be a whole number from 1 to 90",
@@ -79,7 +79,7 @@ describeWithEnv("Admin API listing duration", { db: true }, () => {
           body: { listing_type: "daily" },
           method: "PUT",
         }),
-        400,
+        409,
         (body) => {
           expect(body.error).toBe(
             t("listings_table.switch_daily_undated_guard", { count: 2 }),

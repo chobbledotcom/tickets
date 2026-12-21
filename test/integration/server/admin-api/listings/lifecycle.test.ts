@@ -46,7 +46,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
         method: "DELETE",
       });
 
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
     });
 
     it("confirm_identifier is case-insensitive", async () => {
@@ -77,7 +77,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    it("returns 400 when listing is already deactivated", async () => {
+    it("returns 409 when listing is already deactivated", async () => {
       const listing = await createTestListing({ name: "Inactive Listing" });
       const apiKey = await createTestApiKeyToken();
 
@@ -93,7 +93,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
           apiKey,
           method: "POST",
         }),
-        400,
+        409,
         (body) => {
           expect(body.error).toBe("Listing is already deactivated");
         },
@@ -126,14 +126,14 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
       );
     });
 
-    it("returns 400 when listing is already active", async () => {
+    it("returns 409 when listing is already active", async () => {
       const listing = await createTestListing({ name: "Already Active" });
 
       await assertJson(
         apiRequest(`/api/admin/listings/${listing.id}/reactivate`, {
           method: "POST",
         }),
-        400,
+        409,
         (body) => {
           expect(body.error).toBe("Listing is already active");
         },

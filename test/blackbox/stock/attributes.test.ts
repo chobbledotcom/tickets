@@ -8,6 +8,7 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { t } from "#i18n";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
+import { refusedPage } from "#test/blackbox/settings.ts";
 import { addItem, itemBody, stockRoom } from "#test/blackbox/stock/items.ts";
 import { addLocation, moveLocation } from "#test/blackbox/stock/locations.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
@@ -42,7 +43,7 @@ describeWithEnv("blackbox > stock attributes", { db: true }, () => {
         "/api/admin/stock-items",
         itemBody(room, { attribute_option_ids: [], sku: "ATTR-OFF" }),
       );
-      expect(createOff.status).toBe(400);
+      expect(createOff.status).toBe(422);
       expect((createOff.body as { error: string }).error).toBe(
         "attribute_option_ids needs attributes turned on",
       );
@@ -50,7 +51,7 @@ describeWithEnv("blackbox > stock attributes", { db: true }, () => {
         `/api/admin/stock-items/${tent.id}`,
         { attribute_option_ids: [], revision: tent.revision },
       );
-      expect(updateOff.status).toBe(400);
+      expect(updateOff.status).toBe(422);
       expect((updateOff.body as { error: string }).error).toBe(
         "attribute_option_ids needs attributes turned on",
       );
@@ -163,16 +164,12 @@ describeWithEnv("blackbox > stock attributes", { db: true }, () => {
         `/admin/stock/items/${tent.id}/attributes`,
         { optionIds: [String(stockAttr.optionId), String(allAttr.optionId)] },
       );
-      expect(savedItemAttrs.status).toBe(302);
+      expect(savedItemAttrs.status).toBe(303);
       const invalidItemAttrs = await manager.submit(
         `/admin/stock/items/${tent.id}/attributes`,
         { optionIds: "not-an-id" },
       );
-      expect(invalidItemAttrs.status).toBe(302);
-      expect(invalidItemAttrs.location).toContain(
-        `/admin/stock/items/${tent.id}/attributes`,
-      );
-      expect((await manager.get(invalidItemAttrs.location!)).html).toContain(
+      expect(refusedPage(invalidItemAttrs).html).toContain(
         t("attributes.record.invalid_choice"),
       );
 
@@ -216,7 +213,7 @@ describeWithEnv("blackbox > stock attributes", { db: true }, () => {
           revision: tent.revision + 2,
         },
       );
-      expect(outOfScopeItem.status).toBe(400);
+      expect(outOfScopeItem.status).toBe(422);
 
       const createdLocWithAttr = await addLocation(room.api, ["bin", "B2"], {
         attribute_option_ids: [locAttr.optionId],
@@ -231,7 +228,7 @@ describeWithEnv("blackbox > stock attributes", { db: true }, () => {
         kind: "bin",
         name: "Bad attr bin",
       });
-      expect(outOfScopeLoc.status).toBe(400);
+      expect(outOfScopeLoc.status).toBe(422);
 
       // /admin/attributes/:id shows stock items and locations using the attribute + option edit page.
       const stockAttrDetail = await room.app.get(
@@ -306,7 +303,7 @@ describeWithEnv("blackbox > stock attributes", { db: true }, () => {
         `/api/admin/attributes/${stockAttr.id}`,
         { scope: "listing" },
       );
-      expect(narrowedBefore.status).toBe(400);
+      expect(narrowedBefore.status).toBe(409);
 
       await room.api.del(`/api/admin/stock-items/${tent.id}`, {
         confirm_identifier: "Tent renamed",

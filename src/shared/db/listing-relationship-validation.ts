@@ -5,7 +5,10 @@ import { records } from "#db/record-table.ts";
 import { from, tableNode } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql, sqlList } from "#db/sql.ts";
-import { refusingTheWriteOn } from "#db/transaction.ts";
+import {
+  refusingTheWriteOn,
+  TransactionConflictError,
+} from "#db/transaction-error.ts";
 import { firstProblem, requiredMapValue, unique } from "#fp";
 import { mapMapValues } from "#shared/fp-records.ts";
 import {
@@ -146,8 +149,10 @@ const relationshipErrorTx = async (
   )(edges);
 };
 
-export const requireCurrentRelationshipRules =
-  refusingTheWriteOn(relationshipErrorTx);
+export const requireCurrentRelationshipRules = refusingTheWriteOn(
+  relationshipErrorTx,
+  TransactionConflictError,
+);
 
 /** Recheck every current edge touching a saved listing through the writer's
  * transaction, including edges another writer added after request validation. */

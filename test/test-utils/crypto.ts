@@ -53,18 +53,12 @@ export const generateGoogleTestCreds = (): GoogleWalletCredentials => ({
 });
 
 export const getTestDataKey = async (): Promise<CryptoKey> => {
-  const { testCookie } = await import("#test-utils/session.ts");
-  const { getSessionCookieName } = await import("#shared/cookies.ts");
+  // Certificate tests do not load the app or the session database.
+  const { getTestAuthSession } = await import("#test-utils/session.ts");
   const { unwrapKeyWithToken } = await import("#crypto/keys.ts");
-  const { getSession } = await import("#db/sessions.ts");
   /* jscpd:ignore-end */
-  const cookie = await testCookie();
-  const sessionMatch = cookie.match(
-    new RegExp(`${getSessionCookieName()}=([^;]+)`),
-  );
-  const token = sessionMatch![1]!;
-  const session = await getSession(token);
-  return unwrapKeyWithToken(session!.wrappedDataKey!, token);
+  const { token, wrappedDataKey } = await getTestAuthSession();
+  return unwrapKeyWithToken(wrappedDataKey!, token);
 };
 
 /* jscpd:ignore-start -- lazy test-helper imports matching role-sessions preamble */

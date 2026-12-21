@@ -50,7 +50,7 @@ const expectApiRefusesChildren = async (
 ): Promise<void> => {
   await assertJson(
     putListing(parent.id, body),
-    400,
+    422,
     error === undefined
       ? undefined
       : (json) => {
@@ -112,7 +112,7 @@ describeWithEnv("server > listing parents > admin API", { db: true }, () => {
 
   it("admin API rejects a non-numeric child id entry without clearing edges", async () => {
     // A JSON client sending a stringified id (e.g. `"oops"`, or `"7"`) must fail
-    // closed with a 400 — never be silently filtered out, which could shrink the
+    // closed with a 422 — never be silently filtered out, which could shrink the
     // array to empty and turn a gated parent into a standalone listing.
     const { parent, child } = await linkedParentChild();
     await expectApiRefusesChildren(
@@ -213,7 +213,7 @@ describeWithEnv("server > listing parents > admin API", { db: true }, () => {
         },
         method: "POST",
       }),
-      400,
+      422,
     );
     const after = await getAllListings();
     expect(after.length).toBe(before);

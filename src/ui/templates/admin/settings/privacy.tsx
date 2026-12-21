@@ -24,6 +24,7 @@ import {
   PURGE_ACTION,
 } from "#shared/forms/privacy.ts";
 import { renderField } from "#shared/forms/rendering.tsx";
+import { savedFieldValueOrNull } from "#shared/forms/saved-data.ts";
 import { dataPageRenderer } from "#templates/admin/admin-page-spec.tsx";
 import { ProviderRefundCaseQueue } from "#templates/admin/settings/provider-refund-cases.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
@@ -58,8 +59,17 @@ const orphanControls = (age: string, automatic: boolean): JSX.Element => {
   const [retention, autoPurge, action] = getPrivacyOrphansForm().fields;
   return (
     <>
-      {privacySelect(retention, age)}
-      <Raw html={renderField(autoPurge, String(automatic))} />
+      {privacySelect(
+        retention,
+        savedFieldValueOrNull(retention, "privacy-orphans") ?? age,
+      )}
+      <Raw
+        html={renderField(
+          autoPurge,
+          savedFieldValueOrNull(autoPurge, "privacy-orphans") ??
+            String(automatic),
+        )}
+      />
       <p class="actions">
         <button name={action.name} type="submit" value="save">
           {t("privacy.orphans.save_button")}
@@ -162,8 +172,16 @@ const EraseForm = (): JSX.Element => {
       <div class="prose">
         <Raw html={t("privacy.erase.intro_html")} />
       </div>
-      {privacySelect(contactType, "")}
-      <Raw html={renderField({ ...identifier, required: false })} />
+      {privacySelect(
+        contactType,
+        savedFieldValueOrNull(contactType, "privacy-erase") ?? "",
+      )}
+      <Raw
+        html={renderField(
+          { ...identifier, required: false },
+          savedFieldValueOrNull(identifier, "privacy-erase") ?? "",
+        )}
+      />
       <button class="danger" type="submit">
         {t("privacy.erase.button")}
       </button>

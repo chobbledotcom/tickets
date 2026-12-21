@@ -51,7 +51,7 @@ describeWithEnv("admin group pages", { db: true }, () => {
       termsAndConditions: "",
     });
 
-    expect(response.status).toBe(302);
+    expect(response.status).toBe(303);
     expect(response.headers.get("location")).toMatch(/^\/admin\/groups\/\d+/);
     assertStringIncludes(parseFlashCookie(response).success ?? "", "Group");
   });
@@ -65,6 +65,7 @@ describeWithEnv("admin group pages", { db: true }, () => {
         confirmIdentifier: group.name,
       },
     );
+    expect(response.status).toBe(303);
     expect(response.headers.get("location")).toMatch(/^\/admin\/groups(\?|$)/);
     assertStringIncludes(parseFlashCookie(response).success ?? "", "Group");
   });

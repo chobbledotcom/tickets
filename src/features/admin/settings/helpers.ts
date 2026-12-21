@@ -10,6 +10,7 @@
  */
 
 import { logActivity } from "#db/activity-log.ts";
+import { getCacheState } from "#db/settings/cache-state.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import {
@@ -21,14 +22,18 @@ import {
 } from "#routes/auth.ts";
 import { errorRedirect, jsonResponse, redirect } from "#routes/response.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
+import { staleEditMessage } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { formFieldError } from "#shared/forms/constraints.ts";
+import { stripSensitiveSavedFields } from "#shared/forms/saved-data.ts";
 import {
   processSecretField,
   type SecretFieldResult,
 } from "#shared/forms/secret.ts";
 import type { ValidationResult } from "#shared/forms/validation.ts";
 import { mapValidationError } from "#shared/optional-validate.ts";
+import { normalizePath } from "#shared/path.ts";
+import { getRequestTrace } from "#shared/request-context.ts";
 import { ok } from "#shared/response.ts";
 import type { RequestRoute, ResponseHandler } from "#shared/response-steps.ts";
 import {
@@ -41,10 +46,17 @@ import {
   type SettingsPageKey,
   settingsPagePath,
 } from "#shared/settings/pages.ts";
+import {
+  groupForAction,
+  reviewedSettings,
+  reviewMatches,
+} from "#shared/settings/review.ts";
 
 // ── Types ───────────────────────────────────────────────────────────
 
-type ErrorPageFn = ResponseHandler<[error: string, formId?: string]>;
+type ErrorPageFn = ResponseHandler<
+  [error: string, formId?: string, status?: number]
+>;
 
 type SettingsFormHandler = ResponseHandler<
   [form: FormParams, errorPage: ErrorPageFn, session: AuthSession]
@@ -52,11 +64,13 @@ type SettingsFormHandler = ResponseHandler<
 
 type ValidateFn<T> = (value: T) => string | null | Promise<string | null>;
 
-/** Persist the value. A save that can find the stored setting moved since the
- *  form opened returns the message to show, or null when it saved. */
-type SaveFn<T> =
-  | ((value: T) => Promise<void> | void)
-  | ((value: T) => Promise<string | null>);
+type SaveRefusal = { error: string; status: number };
+
+type SaveResult<Success = void> =
+  | Success
+  | Promise<Success | SaveRefusal | null>;
+
+type SaveFn<T> = (value: T, form: FormParams) => SaveResult;
 
 /** Redirect target: the page and form of a settings endpoint, a custom path
  * for a page outside settings, or else the main settings page. `auth`
@@ -90,8 +104,8 @@ const formIdOf = (
 const wrapRoute = (path: string, auth: AuthPolicy<"form"> = OWNER_FORM) => {
   const mkErrorPage =
     (_session: AuthSession) =>
-    (error: string, formId?: string): Response =>
-      errorRedirect(path, error, formId);
+    (error: string, formId?: string, status?: number): Response =>
+      errorRedirect(path, error, formId, status);
   return (handler: SettingsFormHandler) =>
     (request: Request): Promise<Response> =>
       withAuth(request, auth, (session, form) =>
@@ -102,6 +116,14 @@ const wrapRoute = (path: string, auth: AuthPolicy<"form"> = OWNER_FORM) => {
 /** Owner auth form route for one settings page — errors land on that page. */
 export const settingsPageRoute = (page: SettingsPageKey) =>
   wrapRoute(settingsPagePath(page));
+
+export const settingsChanged = (path: string, formId: string): Response =>
+  errorRedirect(
+    path,
+    staleEditMessage(t("error.settings_changed")),
+    formId,
+    409,
+  );
 
 /** A success message beside one form on a settings page. */
 export const settingsPageOk = (
@@ -125,6 +147,7 @@ export const withSettingsFields =
   ): SettingsFormHandler =>
   (form, errorPage, session) => {
     const fields = endpoint ? settingsFormFields(endpoint) : [];
+    stripSensitiveSavedFields(fields);
     const error = formFieldError(form, fields);
     return error
       ? errorPage(error, formIdOf(endpoint))
@@ -175,13 +198,13 @@ type SettingsSaveConfig<T> = RedirectOpts &
   SettingsMessage<T> & {
     /** Validate the value. Return error string or null if valid. */
     validate?: ValidateFn<T> | undefined;
-    save: SaveFn<T>;
     taskName?: string | undefined;
   };
 
 type SettingsHandlerConfig<T> = SettingsSaveConfig<T> & {
   /** Extract the value from form data */
   extract: (form: FormParams) => T;
+  save: (value: T) => SaveResult;
 };
 
 const validatedSettings =
@@ -189,31 +212,41 @@ const validatedSettings =
   (cfg: C): SettingsFormHandler =>
     withSettingsFields(cfg.endpoint, build(cfg));
 
-/** Run the work as the named settings task. The task refuses a form that read
- *  an older settings version than the stored one. */
+/** An unrelated edit is safe only if the atomic task claim still sees
+ * the same revision as the snapshot that matched the form. */
+const taskRevision = (form: FormParams): number | null => {
+  const review = reviewedSettings(form);
+  const group = groupForAction.get(
+    normalizePath(getRequestTrace()?.route ?? ""),
+  );
+  const current = getCacheState();
+  return group && reviewMatches(group, review, current)
+    ? current.version
+    : review.version;
+};
+
 const formTask = <T>(
   taskName: string,
   form: FormParams,
   work: () => Promise<T>,
 ): ReturnType<typeof settings.withCurrentTask<T>> =>
-  settings.withCurrentTask(
-    taskName,
-    work,
-    form.getOptionalInt("settingsVersion"),
-  );
+  settings.withCurrentTask(taskName, work, taskRevision(form));
 
-/** Run the save, inside the named settings task when there is one. The result
- *  is the message of a refused save. */
+/** A stale version or a busy task blocks the save before it starts. */
 const runSave = async <T>(
   cfg: SettingsHandlerConfig<T>,
   value: T,
   form: FormParams,
-): Promise<unknown> => {
-  if (!cfg.taskName) return await cfg.save(value);
-  const task = await formTask(cfg.taskName, form, () =>
-    Promise.resolve(cfg.save(value)),
-  );
-  return task.ok ? task.value : task.error;
+) => {
+  const taskName =
+    cfg.taskName ??
+    (form.has("settingsOriginal") && cfg.endpoint !== "smsGateway"
+      ? cfg.endpoint
+      : undefined);
+  const save = () => Promise.resolve(cfg.save(value));
+  if (!taskName) return save();
+  const task = await formTask(taskName, form, save);
+  return task.ok ? task.value : { error: task.error, status: 409 };
 };
 
 const settingsValueHandler =
@@ -228,7 +261,8 @@ const settingsValueHandler =
       flashFormId,
       async () => {
         const refusal = await runSave(cfg, value, form);
-        if (typeof refusal === "string") return errorPage(refusal, flashFormId);
+        if (refusal)
+          return errorPage(refusal.error, flashFormId, refusal.status);
         const msg = cfg.log ? cfg.log(value) : `${cfg.label} updated`;
         await logActivity(msg);
         return redirect(
@@ -254,16 +288,17 @@ const settingsHandler: <T = string>(
 const settingsFormRouteHandler = <T>(
   cfg: SettingsSaveConfig<T> & {
     parse: (form: FormParams) => ValidationResult<T>;
+    save: SaveFn<T>;
   },
 ): RequestRoute =>
   asRoute(cfg, (form, errorPage, session) => {
     const parsed = cfg.parse(form);
     if (!parsed.valid) return errorPage(parsed.error, formIdOf(cfg.endpoint));
-    return settingsValueHandler({ ...cfg, extract: () => parsed.values })(
-      form,
-      errorPage,
-      session,
-    );
+    return settingsValueHandler({
+      ...cfg,
+      extract: () => parsed.values,
+      save: (value) => cfg.save(value, form),
+    })(form, errorPage, session);
   });
 
 // ── Specialization: toggleHandler ───────────────────────────────────

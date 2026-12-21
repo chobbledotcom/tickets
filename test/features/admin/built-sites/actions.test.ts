@@ -5,6 +5,7 @@ import { type Stub, stub } from "@std/testing/mock";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
 import { expectedSiteSecrets } from "#shared/site-secrets.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestBuiltSite } from "#test-utils/db-helpers/built-sites.ts";
@@ -203,13 +204,11 @@ describeWithEnv(
         const { response } = await adminFormPost(
           `/admin/built-sites/${site.id}/add-secrets`,
         );
-        await expectFlashRedirect(
-          `/admin/built-sites/${site.id}/secrets`,
-          expect.stringContaining(
-            "Secrets could not be set: The site already holds",
-          ),
-          false,
-        )(response);
+        await expectFormError(
+          response,
+          "Secrets could not be set: The site already holds",
+          409,
+        );
         // Nothing is copied while the conflict stands.
         expect(secrets.setCalls).toEqual([]);
       } finally {
@@ -281,11 +280,7 @@ describeWithEnv(
       const { response } = await adminFormPost(
         `/admin/built-sites/${site.id}/add-secrets`,
       );
-      await expectFlashRedirect(
-        `/admin/built-sites/${site.id}/secrets`,
-        expect.stringContaining("Secrets could not be set"),
-        false,
-      )(response);
+      await expectFormError(response, "Secrets could not be set", 502);
     });
 
     it("returns 404 for a non-existent built site", async () => {

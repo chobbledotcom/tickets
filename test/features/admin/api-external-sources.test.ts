@@ -27,7 +27,7 @@ const expectSourceRefused = async (
 ): Promise<void> => {
   await assertJson(
     apiRequest("/api/admin/external-sources", { body, method: "POST" }),
-    400,
+    422,
     (response) => {
       expect(response.error).toBe(message);
     },
@@ -216,7 +216,7 @@ describeWithEnv("Admin API - External sources", { db: true }, () => {
             body,
             method: "PUT",
           }),
-          400,
+          422,
           (refused) => {
             expect(refused.error).toBe(error);
           },

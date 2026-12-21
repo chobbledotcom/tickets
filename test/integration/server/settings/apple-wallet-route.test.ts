@@ -12,7 +12,7 @@ import { attendeeWithoutBookings } from "#test-utils/db-helpers/booking-shapes.t
 import { withEnv } from "#test-utils/env.ts";
 import {
   expectMultiTokenPass404,
-  expectPassRouteIgnoresNonGet,
+  expectPassRouteRejectsPost,
   expectWalletCacheControl,
   expectWalletPass404,
   walletAliceToken,
@@ -158,9 +158,9 @@ describeWithEnv("wallet route (/wallet/:token)", { db: true }, () => {
     expect(passJson.authenticationToken.length).toBeGreaterThanOrEqual(16);
   });
 
-  it("returns null for non-GET methods", async () => {
+  it("advertises GET when a visitor posts to the pass address", async () => {
     const { routeWallet } = await import("#routes/wallet/index.ts");
-    await expectPassRouteIgnoresNonGet(routeWallet, "/wallet/some-token");
+    await expectPassRouteRejectsPost(routeWallet, "/wallet/some-token.pkpass");
   });
 
   it("wallet route works with env var config", async () => {

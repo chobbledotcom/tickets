@@ -1,13 +1,13 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { handlePublicContactSubmit } from "#routes/public/pages.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { MESSAGE_SEND_FAILED } from "#shared/inbound-message.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import {
+  expectFormError,
   expectRedirectWithFlash,
   FLASH_TEST_ID,
   flashCookieHeader,
@@ -15,7 +15,6 @@ import {
 import { inputNamed } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { installRecordingFetch, withMocks } from "#test-utils/mocks.ts";
-import { mockFormRequest } from "#test-utils/request.ts";
 import { activateContactForm, enablePublicSite } from "#test-utils/settings.ts";
 
 const BOTPOISON_ENV = {
@@ -25,14 +24,10 @@ const BOTPOISON_ENV = {
 
 const submitContact = async (
   fields: Record<string, string>,
-  csrfToken?: string,
 ): Promise<Response> =>
-  handlePublicContactSubmit(
-    mockFormRequest("/contact", {
-      ...fields,
-      csrfToken: csrfToken ?? (await signCsrfToken()),
-    }),
-  );
+  awaitTestRequest("/contact", {
+    data: { ...fields, csrfToken: await signCsrfToken() },
+  });
 
 const withContactProvider = (
   verify: boolean,
@@ -66,11 +61,10 @@ describeWithEnv(
           message: "Hello!",
         });
 
-        expectRedirectWithFlash(
-          "/contact",
+        await expectFormError(
+          response,
           "Could not verify your submission. Please try again.",
-          false,
-        )(response);
+        );
       });
     });
 
@@ -83,11 +77,9 @@ describeWithEnv(
           message: "Hello!",
         });
 
-        expectRedirectWithFlash(
-          "/contact",
-          MESSAGE_SEND_FAILED,
-          false,
-        )(response);
+        const html = await expectFormError(response, MESSAGE_SEND_FAILED, 502);
+        expect(html).toContain('value="visitor@example.com"');
+        expect(html).toContain("Hello!</textarea>");
       });
     });
 
@@ -100,7 +92,7 @@ describeWithEnv(
           message: "Hello!",
         });
 
-        expectRedirectWithFlash("/contact", "Message sent", true)(response);
+        expectRedirectWithFlash("/contact", "Message sent")(response);
       });
     });
 
@@ -152,18 +144,13 @@ describeWithEnv(
       );
     });
 
-    it("shows success and error messages after redirects", async () => {
+    it("shows the success message after a redirect", async () => {
       await activateContactForm();
       const success = await awaitTestRequest(
         `/contact?flash=${FLASH_TEST_ID}`,
         { cookie: flashCookieHeader("Sent") },
       );
       assertStringIncludes(await success.text(), "Sent");
-
-      const error = await awaitTestRequest(`/contact?flash=${FLASH_TEST_ID}`, {
-        cookie: flashCookieHeader("Try again", false),
-      });
-      assertStringIncludes(await error.text(), "Try again");
     });
   },
 );

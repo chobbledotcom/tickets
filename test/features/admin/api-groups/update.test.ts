@@ -6,7 +6,6 @@ import { describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
 import { sql, sqlLiteral } from "#db/sql.ts";
-import { signCsrfToken } from "#shared/csrf.ts";
 import {
   expectApiRecord,
   type JsonBody,
@@ -21,6 +20,7 @@ import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import {
   createTestAgentSession,
   createTestEditorSession,
+  testSessionProof,
 } from "#test-utils/session.ts";
 
 /** The path of one group in the admin API. */
@@ -31,7 +31,7 @@ const expectGroup = expectApiRecord("group");
 
 /** Rename a group through the admin API as a signed-in session. */
 const renameAs = async (cookie: string, id: number, name: string) =>
-  requestAs({ cookie, csrfToken: await signCsrfToken() }, groupPath(id), {
+  requestAs(await testSessionProof(cookie), groupPath(id), {
     body: { name },
     method: "PUT",
   });
@@ -94,7 +94,7 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
           hidden: "maybe",
           name: "Catalog Guard",
         }),
-        400,
+        422,
         "hidden must be a boolean",
       );
     });
@@ -166,7 +166,7 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
 
       await expectApiError(
         putJson(groupPath(group.id), { max_attendees: "20" }),
-        400,
+        422,
         "max_attendees has an invalid value",
       );
 
@@ -208,7 +208,7 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
 
       await expectApiError(
         putJson(groupPath(group2.id), { slug: group1.slug }),
-        400,
+        409,
         "Slug is already in use",
       );
     });

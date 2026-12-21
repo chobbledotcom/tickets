@@ -28,23 +28,11 @@ const setupWhileFetchThrows = (thrown: unknown, url: string) =>
     }),
   );
 
-const expectFetchFailure = async (
-  thrown: unknown,
-  url: string,
-  expected: string,
-): Promise<void> => {
-  const result = await setupWhileFetchThrows(thrown, url);
-  expect(result).toEqual({
-    error: expected,
-    success: false,
-  });
-};
-
 const expectFailedResultWithNoDeletes = (
   result: Awaited<ReturnType<typeof stripeApi.setupWebhookEndpoint>>,
   calls: { deleted: string[] },
 ): void => {
-  expect(result).toEqual({ error: expect.any(String), success: false });
+  expect(result).toEqual({ success: false });
   expect(calls.deleted).toEqual([]);
 };
 
@@ -130,7 +118,7 @@ describeStripe("Stripe webhook setup", () => {
         },
       );
 
-      expect(result).toEqual({ error: expect.any(String), success: false });
+      expect(result).toEqual({ success: false });
       expect(settings.stripe.secretKey).toBe("sk_test_mock");
       expect(settings.stripe.webhookEndpointId).toBe("we_recorded");
       expect(settings.stripe.webhookSecret).toBe("whsec_recorded");
@@ -155,7 +143,7 @@ describeStripe("Stripe webhook setup", () => {
         },
       );
 
-      expect(result).toEqual({ error: expect.any(String), success: false });
+      expect(result).toEqual({ success: false });
       expect(calls.createAttempts).toBe(1);
       expect(calls.deleted).toEqual([]);
       expect(calls.liveEndpointIds.has("we_recorded")).toBe(true);
@@ -260,10 +248,7 @@ describeStripe("Stripe webhook setup", () => {
         { omitSecret: true },
       );
 
-      expect(result).toEqual({
-        error: "Invalid response received from the Stripe API",
-        success: false,
-      });
+      expect(result).toEqual({ success: false });
     });
 
     it("delegates through the stubbable API", async () => {
@@ -290,36 +275,17 @@ describeStripe("Stripe webhook setup", () => {
       }
     });
 
-    it("returns the stubbable API error", async () => {
-      const originalSetup = stripeApi.setupWebhookEndpoint;
-      stripeApi.setupWebhookEndpoint = () =>
-        Promise.resolve({ error: "API rate limited", success: false });
-      try {
-        expect(
-          await stripeApi.setupWebhookEndpoint(
-            "sk_test",
-            "https://example.com/webhook",
-          ),
-        ).toEqual({ error: "API rate limited", success: false });
-      } finally {
-        stripeApi.setupWebhookEndpoint = originalSetup;
-      }
-    });
-
-    it("returns an error when Stripe requests fail", async () => {
-      await expectFetchFailure(
+    it("keeps provider details out of a failed setup result", async () => {
+      for (const cause of [
         new TypeError("Network unavailable"),
-        "https://example.com/webhook/error-test",
-        "Stripe could not be reached",
-      );
-    });
-
-    it("preserves a non-Error implementation failure", async () => {
-      await expectFetchFailure(
-        "string_error",
-        "https://example.com/webhook/non-error-throw",
-        "string_error",
-      );
+        "private detail",
+      ]) {
+        const result = await setupWhileFetchThrows(
+          cause,
+          "https://example.com/webhook",
+        );
+        expect(result).toEqual({ success: false });
+      }
     });
 
     it("retries a transient endpoint setup failure", async () => {

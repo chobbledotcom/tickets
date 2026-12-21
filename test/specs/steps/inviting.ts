@@ -1,7 +1,8 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { t } from "#i18n";
-import { ORGANISER } from "#test/specs/support/browser.ts";
+import { ORGANISER, scenarioBrowser } from "#test/specs/support/browser.ts";
+import { expectInlineError } from "#test/specs/support/flash.ts";
 import {
   howManyMaySignIn,
   type InvitedStaffRole,
@@ -52,7 +53,9 @@ When(
 Then(
   "the owner is given a link to send {word}",
   function (this: TicketsWorld, _who: string): void {
-    expect(inviteLinkIn(whatTheyWereTold(this, ORGANISER))).toBeDefined();
+    expect(inviteLinkIn(whatTheyWereTold(this, ORGANISER))).toMatch(
+      /^\/join\/[A-Za-z0-9_-]+$/,
+    );
   },
 );
 
@@ -84,10 +87,7 @@ Then("the list holds the owner as well", function (this: TicketsWorld): void {
 Then(
   "the owner is told that username is taken",
   function (this: TicketsWorld): void {
-    assertStringIncludes(
-      whatTheyWereTold(this, ORGANISER),
-      t("error.username_taken"),
-    );
+    expectInlineError(scenarioBrowser(this), t("error.username_taken"), 409);
   },
 );
 

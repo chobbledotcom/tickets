@@ -9,9 +9,10 @@ import { getSessionCookieName } from "#shared/cookies.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { setCachedSession } from "#shared/session-context.ts";
+import { needsSettingsVersion } from "#shared/settings/endpoints.ts";
 import { awaitTestRequest, testPageHtml } from "#test-utils/app-request.ts";
 import { sessionCookieOf } from "#test-utils/assertions/redirect.ts";
-import { extractCsrfToken } from "#test-utils/csrf.ts";
+import { extractCsrfToken, extractInputValue } from "#test-utils/csrf.ts";
 import type { TestListingOverrides } from "#test-utils/factories.ts";
 import type { TestFormValues } from "#test-utils/form-values.ts";
 import {
@@ -29,6 +30,22 @@ import {
 } from "#test-utils/role-sessions.ts";
 import { getSetupState } from "#test-utils/test-state.ts";
 import type { Listing } from "#types";
+
+const sessionTokenOf = (cookie: string): string =>
+  requireValue(
+    cookie.match(new RegExp(`${getSessionCookieName()}=([^;]+)`))?.[1],
+    "The test cookie has no session token.",
+  );
+
+export const testCsrfToken = async (cookie?: string): Promise<string> =>
+  cookie === undefined
+    ? (await getTestSession()).csrfToken
+    : signCsrfToken(sessionTokenOf(cookie));
+
+export const testSessionProof = async (cookie: string) => ({
+  cookie,
+  csrfToken: await testCsrfToken(cookie),
+});
 
 export const loginAsAdmin = async (
   username: string = TEST_ADMIN_USERNAME,
@@ -49,9 +66,7 @@ export const loginAsAdmin = async (
     sessionCookieOf(loginResponse),
     "No session cookie in login response",
   );
-  const csrfToken = await signCsrfToken();
-
-  return { cookie, csrfToken };
+  return testSessionProof(cookie);
 };
 
 export const getTestSession = async (): Promise<{
@@ -65,8 +80,7 @@ export const getTestSession = async (): Promise<{
   if (cached) {
     const { getDb } = await import("#db/client.ts");
     await getDb().execute(insertInto(tables.sessions, cached.sessionRow));
-    const csrfToken = await signCsrfToken();
-    const session = { cookie: cached.cookie, csrfToken };
+    const session = await testSessionProof(cached.cookie);
     setTestSession(session);
     return session;
   }
@@ -79,15 +93,9 @@ export const getTestSession = async (): Promise<{
 export const testCookie = async (): Promise<string> =>
   (await getTestSession()).cookie;
 
-export const testCsrfToken = async (): Promise<string> =>
-  (await getTestSession()).csrfToken;
-
 /** Build an owner AuthSession from the live test admin session row. */
 export const getTestAuthSession = async (): Promise<AuthSession> => {
-  const cookie = await testCookie();
-  const token = cookie.match(
-    new RegExp(`${getSessionCookieName()}=([^;]+)`),
-  )![1]!;
+  const token = sessionTokenOf(await testCookie());
   const session = requireValue(
     await getSession(token),
     "Test admin session row not found",
@@ -276,6 +284,31 @@ export const setupListingAndLogin = async (
   return { cookie, csrfToken, listing };
 };
 
+/** Read the revision from the same form that the operator opens. */
+const editRevision = async (path: string, cookie: string) => {
+  const page = await awaitTestRequest(path, { cookie });
+  return extractInputValue(await page.text(), "reviewedItem");
+};
+
+export const listingRevision = async (id: number) =>
+  editRevision(`/admin/listing/${id}/edit`, await testCookie());
+
+const reviewField = async (
+  path: string,
+  cookie: string,
+  data: TestFormValues,
+) => {
+  if ("reviewedItem" in data) return;
+  const page = path.replace(
+    /^(\/admin\/(?:attributes|logistics|questions)\/\d+)\/edit$/,
+    "$1",
+  );
+  return page !== path ||
+    /^\/admin\/(?:listing|groups|holidays|modifiers)\/\d+\/edit$/.test(path)
+    ? { reviewedItem: await editRevision(page, cookie) }
+    : undefined;
+};
+
 /** POST a urlencoded form to `path` from the session holding this cookie, with
  * the signed CSRF token every form carries. */
 export const postFormAs = async (
@@ -283,10 +316,10 @@ export const postFormAs = async (
   cookie: string,
   data: TestFormValues = {},
 ): Promise<Response> => {
-  const csrfToken = await signCsrfToken();
+  const csrfToken = await testCsrfToken(cookie);
   return awaitTestRequest(path, {
     cookie,
-    data: { ...data, csrfToken },
+    data: { ...(await reviewField(path, cookie, data)), ...data, csrfToken },
   });
 };
 
@@ -294,15 +327,8 @@ export const adminFormPost = async (
   path: string,
   data: TestFormValues = {},
 ): Promise<{ response: Response; cookie: string; csrfToken: string }> => {
-  // Mirror what a rendered CsrfForm sends: only the settings, features, and
-  // listing-defaults forms carry settings_version, and only those routes read
-  // it (a missing value there refuses the version-guarded save).
-  const versioned =
-    path.startsWith("/admin/settings") ||
-    path.startsWith("/admin/features/") ||
-    path === "/admin/listing-defaults";
   let version: string | undefined;
-  if (versioned) {
+  if (needsSettingsVersion(path)) {
     const { settings } = await import("#db/settings.ts");
     await settings.loadKeys([]);
     version = String(settings.version);
@@ -313,25 +339,43 @@ export const adminFormPost = async (
     data: {
       csrfToken,
       ...(version !== undefined ? { settingsVersion: version } : {}),
+      ...(await reviewField(path, cookie, data)),
       ...data,
     },
   });
   return { cookie, csrfToken, response };
 };
 
+export const postMultipartAs = async (
+  path: string,
+  cookie: string,
+  data: TestFormValues,
+  file?: Parameters<typeof mockMultipartRequest>[3],
+): Promise<Response> => {
+  const csrfToken = await testCsrfToken(cookie);
+  return handleRequest(
+    mockMultipartRequest(
+      path,
+      { ...(await reviewField(path, cookie, data)), ...data, csrfToken },
+      cookie,
+      file,
+    ),
+  );
+};
+
 export const adminMultipartPost = async (
   path: string,
   data: TestFormValues = {},
-  file?: {
-    name: string;
-    fieldName: string;
-    data: Uint8Array;
-    contentType: string;
-  },
+  file?: Parameters<typeof mockMultipartRequest>[3],
 ): Promise<{ response: Response; cookie: string; csrfToken: string }> => {
   const { cookie, csrfToken } = await getTestSession();
   const response = await handleRequest(
-    mockMultipartRequest(path, { csrfToken, ...data }, cookie, file),
+    mockMultipartRequest(
+      path,
+      { csrfToken, ...(await reviewField(path, cookie, data)), ...data },
+      cookie,
+      file,
+    ),
   );
   return { cookie, csrfToken, response };
 };

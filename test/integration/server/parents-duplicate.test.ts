@@ -10,7 +10,7 @@ import { listingChildren, listingParents } from "#db/listing-parents.ts";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import { handleRequest } from "#routes";
-import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createHiddenPackageGroup,
@@ -91,7 +91,6 @@ const duplicateGroupResponse = async (
     `/admin/groups/${groupId}/duplicate`,
     { dateFind: "", dateReplace: "", nameFind, nameReplace, newName },
   );
-  response.body?.cancel();
   return response;
 };
 
@@ -106,21 +105,33 @@ const duplicateGroup = async (
   return getListingsByGroupId(newGroup.id);
 };
 
+const expectListingDropWarning = (
+  response: Response,
+  id: number,
+  reason: string,
+) => {
+  const warning = t("listings_table.duplicate_children_dropped", { reason });
+  expectRedirectWithFlash(
+    `/admin/listing/${id}`,
+    `${t("success.listing_created")}. ${warning}`,
+    false,
+  )(response);
+};
+
 const expectGroupDropWarning = (
   response: Response,
-  newGroupId: number,
+  copy: { id: number; name: string },
   sourceName: string,
-  copyName: string,
   addon: string,
   name: string,
 ) => {
   const reason = t("listings_table.children_err_child_addon", { addon, name });
   const expected = t("listings_table.group_duplicate_children_dropped", {
     reason,
-    success: `Duplicated '${sourceName}' to '${copyName}' (x1 listings)`,
+    success: `Duplicated '${sourceName}' to '${copy.name}' (x1 listings)`,
   });
-  return expectFlashRedirect(
-    `/admin/groups/${newGroupId}`,
+  expectRedirectWithFlash(
+    `/admin/groups/${copy.id}`,
     expected,
     false,
   )(response);
@@ -155,10 +166,16 @@ describeWithEnv(
       await listingChildren.setIds(parent.id, [child.id]);
       await listingChildren.setIds(child.id, [grandchild.id]);
 
-      const copy = await duplicateTestListing(parent.id, {
-        name: "Nested base copy",
-      });
+      const { copy, response } = await duplicateListingResponse(
+        parent.id,
+        "Nested base copy",
+      );
 
+      expectListingDropWarning(
+        response,
+        copy.id,
+        t("listings_table.children_err_child_is_parent", { name: child.name }),
+      );
       expect(await listingChildren.getIds(copy.id)).toEqual([]);
     });
 
@@ -167,9 +184,7 @@ describeWithEnv(
       // (valid originally — reachable from the original parent's page). On the
       // COPY the add-on is reachable only through the original parent and the
       // (suppressed) child — a dead end from the new parent — so re-validation
-      // fails. The fix surfaces a WARNING flash and does NOT write the edge,
-      // instead of silently reporting success while leaving a gateless bookable
-      // copy.
+      // fails. The operator must see that the copy lacks the edge.
       const { parent, child } = await makeParent({
         children: [{ name: "Add-on" }],
         parent: { name: "Base unit" },
@@ -184,17 +199,11 @@ describeWithEnv(
       // The copy's required-child gate was NOT silently created (would-be
       // gateless standalone is instead flagged, not hidden).
       expect(await listingChildren.getIds(copy.id)).toEqual([]);
-      // The operator is warned (a non-success flash), not told "created":
-      // the create success prefix is suffixed with the dropped-children caveat.
       const reason = t("listings_table.children_err_child_addon", {
         addon: "Reachable extra",
         name: "Add-on",
       });
-      const warning = t("listings_table.duplicate_children_dropped", {
-        reason,
-      });
-      const expectedMessage = `${t("success.listing_created")} but: ${warning}`;
-      await expectFlashRedirect("/admin", expectedMessage, false)(response);
+      expectListingDropWarning(response, copy.id, reason);
     });
 
     it("duplicating a non-parent listing adds no edges", async () => {
@@ -268,10 +277,7 @@ describeWithEnv(
     });
 
     it("group duplicate remaps an incoming edge from a parent outside the group", async () => {
-      // When a cloned member is a CHILD whose parent lives OUTSIDE the
-      // group, the incoming `outsideParent -> clonedChild` edge must be
-      // recreated, so the clone stays a child (never standalone-bookable) — the
-      // one-cloned-endpoint rule keeps the original opposite endpoint.
+      // The copy must not become bookable without its parent.
       const group = await createTestGroup({ name: "Child only" });
       const outsideParent = await createTestListing({ name: "Outside parent" });
       const child = await createTestListing({
@@ -325,12 +331,10 @@ describeWithEnv(
       const copies = await getListingsByGroupId(newGroup.id);
       const parentCopy = copies.find((l) => l.name === "Cloned parent")!;
       expect(await listingChildren.getIds(parentCopy.id)).toEqual([]);
-      expect(response.status).toBe(302);
-      await expectGroupDropWarning(
+      expectGroupDropWarning(
         response,
-        newGroup.id,
+        newGroup,
         "Stranded bundle",
-        "Stranded bundle copy",
         "Reachable extra",
         "External add-on",
       );
@@ -360,11 +364,10 @@ describeWithEnv(
       expect(
         (await listingChildren.getIds(outsideParent.id)).includes(childCopy.id),
       ).toBe(false);
-      await expectGroupDropWarning(
+      expectGroupDropWarning(
         response,
-        newGroup.id,
+        newGroup,
         "Incoming bundle",
-        "Incoming bundle copy",
         "Child-only extra",
         "Bundled add-on",
       );

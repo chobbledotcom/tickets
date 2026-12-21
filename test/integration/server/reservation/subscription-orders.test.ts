@@ -7,7 +7,7 @@ import { t } from "#i18n";
 import { processParentApiBooking } from "#routes/api/folded-booking.ts";
 import { ListingBookingBodySchema } from "#routes/api/request-schemas.ts";
 import { processBooking } from "#shared/booking.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withMonthlyPlan } from "#test-utils/db-helpers/subscriptions.ts";
@@ -98,8 +98,7 @@ const expectRefusedOrder = async (
   message: string,
 ): Promise<void> => {
   const response = await submitBuyerOrder(listing);
-  expect(response.status).toBe(302);
-  expectFlash(response, t(message), false);
+  await expectFormError(response, t(message));
   await expectNoBooking(listing);
 };
 
@@ -128,7 +127,7 @@ describeWithEnv("subscription orders", { db: true, triggers: true }, () => {
 
   it("refuses a subscription parent through the API on a site that takes no payment", async () => {
     const { parent, response } = await bookParentThroughApi(1000);
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
     expect(await response.json()).toEqual({ error: t(NEEDS_STRIPE) });
     await expectNoBooking(parent);
   });
@@ -145,7 +144,7 @@ describeWithEnv("subscription orders", { db: true, triggers: true }, () => {
   it("refuses a subscription parent through the API when nothing is paid today", async () => {
     await setupStripe();
     const { parent, response } = await bookParentThroughApi(0);
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
     expect(await response.json()).toEqual({ error: t(FREE) });
     await expectNoBooking(parent);
   });

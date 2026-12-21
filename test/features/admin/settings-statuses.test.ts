@@ -8,11 +8,9 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { attendeeStatuses } from "#db/attendee-statuses.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
-import {
-  expectFormErrorPage,
-  expectIncludesAll,
-} from "#test-utils/assertions.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import { arrangeBusy, create, statusIdOf } from "./settings-statuses/held.ts";
@@ -127,11 +125,11 @@ describeWithEnv("attendee statuses", { db: true }, () => {
         const { second } = await threeStatuses();
         const order = await names();
 
-        await expectFlashRedirect(
-          PATH,
+        await expectFormError(
+          await move(second, "after", anchorOf(second)),
           "That list changed since you opened it. Please try the move again.",
-          false,
-        )(await move(second, "after", anchorOf(second)));
+          409,
+        );
 
         expect(await names()).toEqual(order);
       });
@@ -183,7 +181,7 @@ describeWithEnv("attendee statuses", { db: true }, () => {
     it("refuses a status with no name", async () => {
       const { response } = await adminFormPost(PATH, { name: "" });
 
-      await expectFormErrorPage(response, "Please enter a name");
+      await expectFormError(response, "Please enter a name");
     });
   });
 

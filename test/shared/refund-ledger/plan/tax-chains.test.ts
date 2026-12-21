@@ -29,6 +29,7 @@ import { computeAttendeeRefund } from "#shared/refund-ledger/plan.ts";
 import { recordAttendeeRefund } from "#shared/refund-ledger/record.ts";
 import { assessTax } from "#shared/tax/assessment.ts";
 import { NO_TAX, type TaxPolicy } from "#shared/tax/types.ts";
+import { openEntry } from "#test/integration/server/ledger/helpers.ts";
 import {
   ATTENDEE,
   BOOKING_AT,
@@ -36,7 +37,8 @@ import {
   sessionReference,
 } from "#test/shared/refund-ledger/helpers.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
-import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
+import { inputNamed } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createBooking } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
@@ -335,17 +337,20 @@ describeWithEnv("refund ledger > tax assessment chains", { db: true }, () => {
     const { response } = await adminFormPost(
       `/admin/ledger/entries/${charge.id}/edit`,
       {
+        ...(await openEntry(charge.id)),
         amount: "9.00",
         occurredAt: "2026-06-23T10:15",
         returnUrl: "/admin/ledger",
         taxRevision: "1",
       },
     );
-    await expectFlashRedirect(
-      `/admin/ledger/entries/${charge.id}/edit?return_url=%2Fadmin%2Fledger`,
+    const html = await expectFormError(
+      response,
       "This order was refunded, so its taxed charges cannot change.",
-      false,
-    )(response);
+      409,
+    );
+    expect(html).toContain(`action="/admin/ledger/entries/${charge.id}/edit"`);
+    expect(inputNamed(html, "returnUrl")).toContain('value="/admin/ledger"');
     expect(
       await queryAll<{ revision: number }>(
         sql`SELECT revision FROM booking_tax_assessments WHERE attendee_id = ${attendeeId} ORDER BY revision`,

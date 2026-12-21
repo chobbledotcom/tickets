@@ -130,7 +130,7 @@ export type AttendeeMergeDecisionInput = {
 
 export type AttendeeMergeValidationResult =
   | { valid: true }
-  | { valid: false; errors: string[] };
+  | { valid: false; conflict: boolean; errors: string[] };
 
 // ---------------------------------------------------------------------------
 // Apply result

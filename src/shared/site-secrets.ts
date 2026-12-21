@@ -22,7 +22,9 @@ import {
 import type { Result } from "#shared/result.ts";
 import {
   resolveHostingProvider,
+  type SiteFailure,
   siteHostingAccess,
+  siteRefusal,
 } from "#shared/site-hosting.ts";
 import { tryStep } from "#shared/try-step.ts";
 
@@ -74,7 +76,7 @@ export type SiteSecretsView =
       /** All names copied to a fresh build of this site. */
       expected: string[];
     }
-  | { ok: false; error: string };
+  | SiteFailure;
 
 /** Fetch the live secret names for a site, resilient to network/parse errors. */
 const listSecretNames = (
@@ -97,9 +99,7 @@ type ResolvedSiteSecrets = {
  */
 const resolveSiteSecrets = async (
   site: BuiltSite,
-): Promise<
-  { ok: true; data: ResolvedSiteSecrets } | { ok: false; error: string }
-> => {
+): Promise<{ ok: true; data: ResolvedSiteSecrets } | SiteFailure> => {
   const pre = siteHostingAccess(site, "its secrets can't be read");
   if (!pre.ok) return pre;
   const listed = await listSecretNames(site, pre.hostingId);
@@ -117,7 +117,7 @@ const resolveSiteSecrets = async (
 const withResolvedSite = async <S>(
   site: BuiltSite,
   fn: (data: ResolvedSiteSecrets) => Promise<S>,
-): Promise<S | { ok: false; error: string }> => {
+): Promise<S | SiteFailure> => {
   const resolved = await resolveSiteSecrets(site);
   if (!resolved.ok) return resolved;
   return fn(resolved.data);
@@ -141,7 +141,7 @@ export const loadSiteSecretsStatus = async (
 /** Outcome of backfilling a site's missing secrets. */
 export type AddMissingSecretsResult =
   | { ok: true; added: string[] }
-  | { ok: false; error: string };
+  | SiteFailure;
 
 /**
  * Re-verify the site's live secrets, then set only the ones still missing from
@@ -165,12 +165,11 @@ export const addMissingSiteSecrets = (
       present,
     );
     if (conflicts.length > 0 && !confirmPairs) {
-      return {
-        error: t("built_sites.copy_stopped_pair_conflict", {
+      return siteRefusal(
+        t("built_sites.copy_stopped_pair_conflict", {
           names: conflicts.join(", "),
         }),
-        ok: false,
-      };
+      );
     }
 
     if (toAdd.length === 0) return { added: [], ok: true };

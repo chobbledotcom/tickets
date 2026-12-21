@@ -9,7 +9,7 @@ import {
   recordRoutes,
 } from "#routes/admin/route-tables.ts";
 import { createIdEntityHandler, type EntityLoader } from "#routes/entity.ts";
-import { adminRedirect } from "#routes/response.ts";
+import { adminRedirect, errorRedirect } from "#routes/response.ts";
 import { formGuardAt } from "#routes/route-gates.ts";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { FormParams } from "#shared/form-data.ts";
@@ -18,7 +18,6 @@ import {
   refusalVerdict,
 } from "#shared/rest/record-command.ts";
 import { pageFailureResponse } from "#shared/rest/record-failure.ts";
-import { errorResult } from "#shared/result.ts";
 import type { StatusMove } from "#shared/stock/status-machine.ts";
 
 /* jscpd:ignore-start -- static data, not code */
@@ -63,9 +62,13 @@ export const stockRecordRoutes = <
     formGuardAt(`${page}Status`),
   )(async (row, _session, form) => {
     const command = spec.status.machine.readForm(form);
-    const moved = command.success
-      ? await spec.status.move(row.id, command.output)
-      : errorResult("refused" as const);
+    if (!command.success) {
+      return errorRedirect(
+        adminPath(page, { id: row.id }),
+        spec.status.refusals.message("refused"),
+      );
+    }
+    const moved = await spec.status.move(row.id, command.output);
     if (moved.ok) {
       return adminRedirect(
         page,

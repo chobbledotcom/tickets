@@ -9,9 +9,11 @@ import { t } from "#i18n";
 import { settingsPageRoute } from "#routes/admin/settings/helpers.ts";
 import { OWNER_MULTIPART, withAuth } from "#routes/auth.ts";
 import { errorRedirect } from "#routes/response.ts";
+import { ImageDecodeError } from "#shared/images/formats.ts";
 import { FULL_IMAGE_TARGET } from "#shared/images/targets.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import { fail, ok } from "#shared/response.ts";
+import { tryResultAsync } from "#shared/result.ts";
 import { settingsPagePath } from "#shared/settings/pages.ts";
 import {
   deleteFile,
@@ -37,17 +39,31 @@ const applyHeaderImageChange = async <T>(
     okMessage: string;
   },
 ): Promise<Response> => {
-  const [result] = await Promise.allSettled([run()]);
-  if (result.status === "fulfilled") {
-    await settings.update.headerImageUrl(opts.nextUrl(result.value));
+  const previous = settings.headerImageUrl;
+  const result = await tryResultAsync(run);
+  if (result.ok) {
+    const next = opts.nextUrl(result.value);
+    await settings.update.headerImageUrl(next);
+    if (previous && next) {
+      await tryDeleteFile(previous, undefined, `header image: ${previous}`);
+    }
     await logActivity(opts.activity);
     return ok(APPEARANCE_PATH, opts.okMessage, { formId: opts.formId });
   }
+  if (result.error instanceof ImageDecodeError) {
+    return fail(APPEARANCE_PATH, IMAGE_ERROR_MESSAGES.invalid_content, {
+      formId: opts.formId,
+      status: 422,
+    });
+  }
   logError({
     code: opts.errorCode,
-    detail: `${opts.failLogPrefix}: ${String(result.reason)}`,
+    detail: `${opts.failLogPrefix}: ${String(result.error)}`,
   });
-  return fail(APPEARANCE_PATH, opts.failMessage, { formId: opts.formId });
+  return fail(APPEARANCE_PATH, opts.failMessage, {
+    formId: opts.formId,
+    status: 502,
+  });
 };
 
 /** Handle POST /admin/settings/header-image - owner only (multipart) */
@@ -57,7 +73,8 @@ export const handleHeaderImagePost = (request: Request): Promise<Response> =>
       return errorRedirect(
         APPEARANCE_PATH,
         t("error.image_storage_not_configured"),
-        "settings-header-image",
+        undefined,
+        503,
       );
     }
 
@@ -77,17 +94,7 @@ export const handleHeaderImagePost = (request: Request): Promise<Response> =>
         APPEARANCE_PATH,
         IMAGE_ERROR_MESSAGES[validation.error],
         "settings-header-image",
-      );
-    }
-
-    // Delete the old header image when one exists (best-effort: a failure
-    // here does not block the new upload)
-    const existingUrl = settings.headerImageUrl;
-    if (existingUrl) {
-      await tryDeleteFile(
-        existingUrl,
-        undefined,
-        `header image: ${existingUrl}`,
+        validation.error === "too_large" ? 413 : 422,
       );
     }
 
@@ -114,6 +121,7 @@ export const handleHeaderImageDeletePost = settingsPageRoute("appearance")(
         APPEARANCE_PATH,
         t("error.no_header_image"),
         "settings-header-image",
+        404,
       );
     }
 

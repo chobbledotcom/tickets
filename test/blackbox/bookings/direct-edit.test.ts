@@ -58,7 +58,7 @@ const mixedOrder = async () => {
 describeWithEnv("direct edits without review fields", { db: true }, () => {
   it("keeps both dates when only the quantity changes", async () => {
     const { first, second, key, post, read } = await mixedOrder();
-    expect((await post({})).status).toBe(302);
+    expect((await post({})).status).toBe(303);
     const saved = await read();
     expect(qtyOf(saved, first.id)).toBe("2");
     for (const { id } of [first, second]) {

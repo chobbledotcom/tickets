@@ -2,7 +2,10 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { t } from "#i18n";
 import { scenarioBrowser } from "#test/specs/support/browser.ts";
-import { expectFlashBanner } from "#test/specs/support/flash.ts";
+import {
+  expectFlashBanner,
+  expectInlineError,
+} from "#test/specs/support/flash.ts";
 import {
   adaBooks,
   listingStillLists,
@@ -171,10 +174,8 @@ Then(
 Then(
   "the organiser is told to enter an email or phone number",
   function (this: TicketsWorld): void {
-    expectFlashBanner(
+    expectInlineError(
       scenarioBrowser(this),
-      "/admin/privacy",
-      "error",
       t("privacy.erase.error_identifier"),
     );
   },

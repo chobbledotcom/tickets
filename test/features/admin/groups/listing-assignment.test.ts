@@ -5,8 +5,10 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getListingsByGroupId } from "#db/groups.ts";
 import { t } from "#i18n";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
-import { expectRedirect } from "#test-utils/assertions.ts";
+import {
+  expectFlash,
+  expectFormError,
+} from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createGroupWithListings,
@@ -33,7 +35,7 @@ const expectRejectedListingBatch = async (
   message: string,
 ): Promise<void> => {
   const response = await addListings(groupId, listingIds);
-  expectFlash(response, message, false);
+  await expectFormError(response, message, 409);
   // A refused batch must not add its first listing before it notices the next.
   expect(await getListingsByGroupId(groupId)).toEqual([]);
 };
@@ -70,13 +72,11 @@ describeWithEnv("admin group listing assignment", { db: true }, () => {
     const daily = await createDailyOutsider("Daily outsider");
 
     const response = await addListings(group.id, [daily.id]);
-    expectFlash(
+    await expectFormError(
       response,
       t("error.group_listing_type_mismatch", { type: "standard" }),
-      false,
+      409,
     );
-    // A refusal keeps the operator on the group they were adding to.
-    expectRedirect(response, new RegExp(`^/admin/groups/${group.id}\\?flash=`));
     expect(await getListingsByGroupId(group.id)).toHaveLength(1);
   });
 
@@ -134,7 +134,11 @@ describeWithEnv("admin group listing assignment", { db: true }, () => {
     );
 
     const response = await addListings(group.id, [customisable.id]);
-    expectFlash(response, t("error.group_customisable_days_unexpected"), false);
+    await expectFormError(
+      response,
+      t("error.group_customisable_days_unexpected"),
+      409,
+    );
     // Not just the same count: the group still holds exactly the member it had.
     expect(
       (await getListingsByGroupId(group.id)).map((listing) => listing.id),
@@ -153,10 +157,10 @@ describeWithEnv("admin group listing assignment", { db: true }, () => {
 
     const response = await addListings(group.id, [donation.id]);
 
-    expectFlash(
+    await expectFormError(
       response,
       t("error.package_member_pay_more", { name: donation.name }),
-      false,
+      409,
     );
     expect(await getListingsByGroupId(group.id)).toEqual([]);
   });
@@ -233,10 +237,10 @@ describeWithEnv("admin group listing assignment", { db: true }, () => {
     const daily = await createDailyOutsider("Daily outsider");
 
     const response = await setListings(group.id, [listings[0]!.id, daily.id]);
-    expectFlash(
+    await expectFormError(
       response,
       t("error.group_listing_type_mismatch", { type: "standard" }),
-      false,
+      409,
     );
     expect(await memberIds(group.id)).toEqual([listings[0]!.id]);
   });
@@ -257,7 +261,7 @@ describeWithEnv("admin group listing assignment", { db: true }, () => {
     );
 
     const response = await setListings(group.id, [999_999]);
-    expectFlash(response, t("error.selected_listing_deleted"), false);
+    await expectFormError(response, t("error.selected_listing_deleted"), 409);
     expect(await memberIds(group.id)).toEqual([listings[0]!.id]);
   });
 

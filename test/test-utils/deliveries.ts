@@ -15,7 +15,6 @@ import { sql } from "#db/sql.ts";
 import { userAgents } from "#db/user-agents.ts";
 import { getUserByUsername } from "#db/users.ts";
 import { handleRequest } from "#routes";
-import { signCsrfToken } from "#shared/csrf.ts";
 import { addDays } from "#shared/dates.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
@@ -25,7 +24,11 @@ import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { TEST_ADMIN_USERNAME } from "#test-utils/internal.ts";
 import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
-import { createTestAgentSession, testCookie } from "#test-utils/session.ts";
+import {
+  createTestAgentSession,
+  testCookie,
+  testCsrfToken,
+} from "#test-utils/session.ts";
 
 /** Assign logistics agents (vans) to the owner test user, so the staff run
  * sheet — scoped to the viewer's own agents — has deliveries to show. */
@@ -125,7 +128,7 @@ export const markRequest = async (
   handleRequest(
     mockFormRequest(
       "/admin/deliveries/mark",
-      { csrfToken: await signCsrfToken(), ...data },
+      { csrfToken: await testCsrfToken(cookie), ...data },
       cookie,
     ),
   );

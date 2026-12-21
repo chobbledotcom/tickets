@@ -44,30 +44,24 @@ const FLASH_TYPE_CHAR: Record<FlashLevel, string> = {
 };
 
 const FlashCookieSchema = v.object({
-  f: v.optional(v.string()),
   m: v.string(),
   r: v.optional(v.string()),
   t: v.picklist(["e", "i", "s"]),
 });
 
 /** Build a flash cookie containing a success, error, or info message, keyed by
- * ID. `level` defaults to success/error from `succeeded`. Pass it to override.
- * `formToken` redeems the in-memory form re-fill stash on the follow-up GET.
- * It rides in this HttpOnly, SameSite=Strict cookie instead of the URL so
- * nobody can guess it or leak it via history or referrer. */
+ * ID. `level` defaults to success/error from `succeeded`. */
 export const buildFlashCookie = (
   id: string,
   message: string,
   succeeded: boolean,
   result?: string,
   level: FlashLevel = succeeded ? "success" : "error",
-  formToken?: string,
 ): string => {
   const type = FLASH_TYPE_CHAR[level];
   // Keys are assigned in alphabetical order so the serialized JSON matches the
   // sorted object literals the tests build. Parsing is order-independent.
   const obj: Record<string, string> = {
-    ...(formToken ? { f: formToken } : {}),
     m: message,
     ...(result ? { r: result } : {}),
     t: type,
@@ -80,13 +74,11 @@ export const buildFlashCookie = (
 export const clearFlashCookie = (id: string): string =>
   formatCookie(flashCookieName(id), "", 0);
 
-/** Parse a flash cookie value into type, message, optional result, and the
- * optional form re-fill stash token. */
+/** Read the message and optional result. */
 export const parseFlashValue = (value: string): Flash => {
   const obj = parseJson(FlashCookieSchema, decodeURIComponent(value));
   return {
     error: obj.t === "e" ? obj.m : undefined,
-    formToken: obj.f,
     info: obj.t === "i" ? obj.m : undefined,
     result: obj.r,
     success: obj.t === "s" ? obj.m : undefined,

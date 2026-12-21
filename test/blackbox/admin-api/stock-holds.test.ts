@@ -16,7 +16,7 @@ describeWithEnv("Admin API hold requests", { db: true }, () => {
       revision: hold.revision,
       stock_item_id: item.id,
     });
-    expect(release.status).toBe(400);
+    expect(release.status).toBe(422);
     const live = await api.get(`${PATH}/${item.id}/holds`);
     expect(live.body).toEqual({ holds: [hold] });
   });

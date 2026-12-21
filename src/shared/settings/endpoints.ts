@@ -20,6 +20,12 @@ import {
   settingsSlugPath,
 } from "#shared/settings/pages.ts";
 
+export const needsSettingsVersion = (action: string): boolean =>
+  action.startsWith("/admin/settings") ||
+  action.startsWith("/admin/features/") ||
+  action === "/admin/listing-defaults" ||
+  action === "/admin/privacy/orphans";
+
 type SettingsEndpointSpec = {
   /** Set only where the page uses an id that the slug cannot give. */
   readonly formId?: string;

@@ -61,7 +61,11 @@ const toPath = (url: string): string =>
 export class TestBrowser {
   /** Current page URL path */
   currentUrl = "";
-  page: { readonly html: string } = { html: "" };
+  page: {
+    readonly html: string;
+    /** The status and headers before any redirect. Read the body from `html`. */
+    readonly firstResponse?: Response;
+  } = { html: "" };
 
   get currentHtml(): string {
     return this.page.html;
@@ -116,11 +120,12 @@ export class TestBrowser {
   ): Promise<Response> {
     let currentPath = toPath(path);
     this.redirectedTo = "";
-    let response = await this.send(
+    const firstResponse = await this.send(
       currentPath,
       options,
       `${options.method ?? "GET"} ${path}`,
     );
+    let response = firstResponse;
 
     // Follow redirects (max 10 hops)
     let hops = 0;
@@ -140,7 +145,7 @@ export class TestBrowser {
       this.redirectedTo = finalLocation;
       this.currentUrl = toPath(finalLocation).split("?")[0]!;
     }
-    this.currentHtml = await response.text();
+    this.page = { firstResponse, html: await response.text() };
     this.answered = response.status;
     return response;
   }

@@ -17,7 +17,7 @@ describeWithEnv("driver choices", { db: true }, () => {
       { userIds: String(driver) },
       `${path}/edit`,
     );
-    expect(saved.status).toBe(302);
+    expect(saved.status).toBe(303);
     const html = await checkAdminPage(app)(
       path,
       3,

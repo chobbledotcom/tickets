@@ -32,7 +32,7 @@ import {
   createTestAgentSession,
   createTestEditorSession,
   requestAsSession,
-  testCsrfToken,
+  testSessionProof,
 } from "#test-utils/session.ts";
 import { doorCachePage, doorSearch, groupDoor } from "./support.ts";
 
@@ -43,15 +43,11 @@ const scanAsScanner = async (
   token: string,
 ): Promise<Response> =>
   await handleRequest(
-    requestAsSession(
-      path,
-      { cookie, csrfToken: await testCsrfToken() },
-      {
-        body: JSON.stringify({ token }),
-        headers: { "content-type": "application/json" },
-        method: "POST",
-      },
-    ),
+    requestAsSession(path, await testSessionProof(cookie), {
+      body: JSON.stringify({ token }),
+      headers: { "content-type": "application/json" },
+      method: "POST",
+    }),
   );
 
 /** The scanner page GET one session would send. */

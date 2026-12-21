@@ -43,6 +43,7 @@ import {
   CheckboxFieldset,
   CheckboxLabel,
 } from "#templates/components/aggregate-sections.tsx";
+import { ErrorAlert } from "#templates/components/error.tsx";
 import { ProseArticle } from "#templates/components/prose-article.tsx";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { renderListPartTable } from "#templates/components/table.tsx";
@@ -127,7 +128,7 @@ export const LogisticsAgentsPanel = ({
     <>
       {pageFlash}
       {createError === undefined ? null : (
-        <p class="error">{createError.error}</p>
+        <ErrorAlert>{createError.error}</ErrorAlert>
       )}
       {writable ? (
         <AdminSaveForm

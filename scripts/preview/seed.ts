@@ -64,7 +64,7 @@ import { errorResult, okResult, type Result } from "#shared/result.ts";
 
 type ItemRef = v.InferOutput<typeof ItemRefSchema>;
 
-const FORM_ACCEPTED = 302;
+const FORM_ACCEPTED = 303;
 const UPDATE_STATUS = 503;
 const UPDATE_TEXT = "The site is being updated.";
 /** Seven checks give six growing quiet gaps (10s through 60s = 210s) so a warm

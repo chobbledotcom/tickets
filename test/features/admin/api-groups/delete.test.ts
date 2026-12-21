@@ -4,7 +4,6 @@ import { listingGroups } from "#db/groups/table.ts";
 import { groups } from "#db/groups.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { handleRequest } from "#routes";
-import { signCsrfToken } from "#shared/csrf.ts";
 import { assertApiDeleteOk } from "#test-utils/assertions/requests.ts";
 import { assertJson } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -16,6 +15,7 @@ import {
   createTestEditorSession,
   createTestManagerSession,
   requestAsSession,
+  testSessionProof,
 } from "#test-utils/session.ts";
 
 describeWithEnv("Admin API - Groups", { db: true }, () => {
@@ -57,14 +57,13 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
   describe("delete role parity", () => {
     const deleteAs = async (
       cookie: string,
-      csrfToken: string,
       groupId: number,
       name: string,
     ): Promise<Response> =>
       handleRequest(
         requestAsSession(
           `/api/admin/groups/${groupId}`,
-          { cookie, csrfToken },
+          await testSessionProof(cookie),
           {
             body: JSON.stringify({ confirm_identifier: name }),
             headers: { "content-type": "application/json" },
@@ -83,12 +82,7 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
         const role = await make();
         const cookie = typeof role === "string" ? role : role.cookie;
 
-        const response = await deleteAs(
-          cookie,
-          await signCsrfToken(),
-          group.id,
-          name,
-        );
+        const response = await deleteAs(cookie, group.id, name);
         expect(response.status).toBe(403);
 
         const all = await groups.getAll();
@@ -101,7 +95,6 @@ describeWithEnv("Admin API - Groups", { db: true }, () => {
 
       const response = await deleteAs(
         await createTestManagerSession(),
-        await signCsrfToken(),
         group.id,
         "Manager Proof",
       );

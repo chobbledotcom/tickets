@@ -1,4 +1,3 @@
-import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { attendeeStatuses } from "#db/attendee-statuses.ts";
@@ -69,7 +68,7 @@ describeWithEnv(
       const response = await handleRequest(
         mockRequest("/payment/success?session_id=cs_discount_dep"),
       );
-      assertArrayIncludes([200, 302, 303], [response.status]);
+      expect(response.status).toBe(302);
 
       const attendee = await latestAttendee();
       expect(attendee.remainingBalance).toBe(810);

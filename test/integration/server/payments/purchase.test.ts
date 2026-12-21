@@ -5,12 +5,11 @@ import { stub } from "@std/testing/mock";
 import { hmacHash } from "#crypto/hashing.ts";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
-import { ProviderCheckoutError } from "#payment/checkout-failure.ts";
 import { matchKey } from "#shared/keys.ts";
 import { stripePaymentProvider } from "#shared/stripe-provider.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
-import { expectRedirect } from "#test-utils/assertions.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
+import { expectSeeOther } from "#test-utils/assertions.ts";
 import {
   capturedModifierQuantity,
   stubCheckout,
@@ -41,17 +40,18 @@ const expectFreeListingRedirectsToThanks = async (): Promise<void> => {
     email: "john@example.com",
     name: "John Doe",
   });
-  expectRedirect(response, "https://example.com/thanks");
+  expectSeeOther(response, "https://example.com/thanks");
 };
 
 describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
   describe("payment routes", () => {
-    it("returns 404 for unsupported method on payment routes", async () => {
+    it("allows only GET on the payment success page", async () => {
       const response = await awaitTestRequest("/payment/success", {
         data: {},
         method: "POST",
       });
-      expect(response.status).toBe(404);
+      expect(response.status).toBe(405);
+      expect(response.headers.get("allow")).toBe("GET");
     });
   });
 
@@ -59,17 +59,18 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
     // These tests use the stripe-mock host and port chosen by the harness.
     // Stripe keys are now set via environment variables
 
-    it("lets Stripe checkout failures propagate", async () => {
-      // Set a fake Stripe key to enable payments, and make a paid listing
+    it("returns 502 without provider details if Stripe rejects checkout", async () => {
       const listing = await setupPaidListing(1000, "sk_test_fake_key");
-
-      // Try to reserve a ticket - should fail because Stripe key is invalid
-      await expect(
-        submitTicketForm(listing.slug, {
-          email: "john@example.com",
-          name: "John Doe",
-        }),
-      ).rejects.toThrow(ProviderCheckoutError);
+      const response = await submitTicketForm(listing.slug, {
+        email: "john@example.com",
+        name: "John Doe",
+      });
+      const html = await expectFormError(
+        response,
+        "Failed to create payment session",
+        502,
+      );
+      expect(html).not.toContain("sk_test_fake_key");
     });
 
     it("shows specific error when payment provider returns validation error", async () => {
@@ -91,11 +92,9 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
         name: "John Doe",
       });
 
-      expect(response.status).toBe(302);
-      expectFlash(
+      await expectFormError(
         response,
-        expect.stringContaining("payment processor rejected the phone number"),
-        false,
+        "payment processor rejected the phone number",
       );
     });
 
@@ -117,7 +116,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
         name: "Hidden buyer",
       });
 
-      expectRedirect(response, "https://example.com/thanks");
+      expectSeeOther(response, "https://example.com/thanks");
       expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
     });
 
@@ -138,7 +137,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
         name: "John Doe",
       });
 
-      expectRedirect(response, "https://example.com/thanks");
+      expectSeeOther(response, "https://example.com/thanks");
     });
 
     it("rejects a booking with no day count chosen for a customisable listing", async () => {
@@ -156,12 +155,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
         name: "John Doe",
       });
 
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("choose how many days"),
-        false,
-      );
+      await expectFormError(response, "choose how many days");
     });
 
     it("creates a checkout session for a customisable-days listing priced by day count", async () => {
@@ -184,7 +178,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
         name: "John Doe",
       });
 
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       // The chosen span and its price are carried into the checkout intent.
       expect(getCaptured()?.dayCount).toBe(2);
       expect(getCaptured()?.items[0]?.unitPrice).toBe(1800);
@@ -229,7 +223,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
         promoCode: "save10",
       });
 
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       const intent = getCaptured();
       // The add-on is applied at the chosen quantity, the promo at quantity 1,
       // and the unselected add-on is absent.
@@ -251,7 +245,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
       });
 
       // Should redirect to Stripe checkout URL
-      expect(response.status).toBe(302);
+      expect(response.status).toBe(303);
       const location = response.headers.get("location");
       expect(location).not.toBeNull();
       assertStringIncludes(location ?? "", "checkout.stripe.com");
@@ -280,12 +274,7 @@ describeWithEnv("server (payment flow)", { db: true, triggers: true }, () => {
         name: "Second",
       });
 
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("not enough spots available"),
-        false,
-      );
+      await expectFormError(response, "not enough spots available", 409);
     });
   });
 });

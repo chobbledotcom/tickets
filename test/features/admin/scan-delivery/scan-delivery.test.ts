@@ -42,12 +42,12 @@ const resolveFor = async (
     `group:${door.group.id}`,
   );
 
-/** The refusal the parser answers: the 400 body the door reads. */
+/** The door reads field errors from a 422 response. */
 const refusalBody = async (
   refused: QueuedDelivery | Response | undefined,
 ): Promise<Record<string, unknown>> => {
   expect(refused instanceof Response).toBe(true);
-  expect((refused as Response).status).toBe(400);
+  expect((refused as Response).status).toBe(422);
   return (await (refused as Response).json()) as Record<string, unknown>;
 };
 

@@ -83,6 +83,7 @@ const expectRunStandsDown = async (
     kind: "not_ready",
     message:
       "The attendee or payment set changed while this refund was starting. Try again.",
+    status: 409,
   });
   expect(prepared).toBe(false);
 };

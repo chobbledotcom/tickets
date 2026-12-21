@@ -13,6 +13,7 @@ import {
   getQuestionWithAnswers,
   questionListings,
 } from "#db/questions/queries.ts";
+import { tables } from "#db/select/tables.ts";
 import {
   customSection,
   defineEntityPage,
@@ -26,6 +27,7 @@ import {
   submittedValueProps,
 } from "#routes/admin/entity-write-tab.ts";
 import { flatText } from "#shared/flat-text.ts";
+import { reviewEdit } from "#shared/rest/review-edit.ts";
 import {
   QuestionAnswersSection,
   QuestionEditPanel,
@@ -34,9 +36,10 @@ import {
 
 const loadOverview: EditPanelLoader<QuestionWithAnswers> = async (
   question,
-  _ctx,
+  ctx,
   rejected,
 ) => {
+  reviewEdit(ctx.tabHref("edit"), tables.questions, question);
   const { answerCounts, listings } = await readPage({
     answerCounts: answerSelectionTotalsPart(
       question.answers.length ? [question.id] : [],

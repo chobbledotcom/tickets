@@ -11,7 +11,7 @@ import {
   type EntityLoader,
   type IdParam,
 } from "#routes/entity.ts";
-import { htmlResponse, redirect } from "#routes/response.ts";
+import { errorRedirect, htmlResponse, redirect } from "#routes/response.ts";
 import { formGuardAt } from "#routes/route-gates.ts";
 import { parseRequest } from "#routes/url.ts";
 import { type AdminDestinationId, adminPath } from "#shared/admin-surface.ts";
@@ -91,7 +91,7 @@ const runLinkAttachForm = async <Input, Failure extends string>(
 ): Promise<Response> => {
   const read = spec.read(spec.form);
   if (!read.ok) {
-    return redirect(spec.returnPath, t(LINK_FORM_ERRORS[read.error]), false);
+    return errorRedirect(spec.returnPath, t(LINK_FORM_ERRORS[read.error]));
   }
   return await runLinkAction(spec, (token) =>
     spec.attach(spec.id, read.value, token),
@@ -172,7 +172,7 @@ const listingForms = <Failure extends string>(
     attach: ListingWrite<unknown, Failure | "listing_missing" | "notFound">;
     ops: Pick<typeof itemListingLinks.ops, "detach">;
   },
-  refusals: RefusalWords<Failure | "listing_missing" | "notFound">,
+  refusals: Required<RefusalWords<Failure | "listing_missing" | "notFound">>,
 ) => {
   const spec = LISTING_FORMS[parent];
   const read = readLinkTargetForm(spec.field, spec.missing);
@@ -190,6 +190,9 @@ const listingForms = <Failure extends string>(
             ? t(LINK_FORM_ERRORS[spec.missing])
             : refusals.message(error),
         notFound: "listing_missing",
+        // The listing owns this page. The item or pool is a form choice.
+        status: (error) =>
+          error === "notFound" ? 422 : refusals.status(error),
       },
       request,
       returnPath: adminPath("listingStock", { id: listing.id }),
@@ -200,12 +203,13 @@ const listingForms = <Failure extends string>(
   );
   return {
     fromListing,
-    ...stockLinkHandlers(parent, "listingId", {
-      attach: (
-        parentId,
-        input: { id: number; quantityRequired: number },
-        token,
-      ) => links.attach(parentId, input.id, input.quantityRequired, token),
+    ...stockLinkHandlers<
+      "listingId",
+      { id: number; quantityRequired: number },
+      Failure | "listing_missing" | "notFound"
+    >(parent, "listingId", {
+      attach: (parentId, input, token) =>
+        links.attach(parentId, input.id, input.quantityRequired, token),
       attachDestination: `${parent}ListingAttach`,
       detach: links.ops.detach,
       detachDestination: `${parent}ListingDetach`,

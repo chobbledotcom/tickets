@@ -165,7 +165,7 @@ const createFromParsed = async (parsed: ParsedApiCreate): Promise<Response> => {
   if (!outcome.ok) {
     return outcome.reason === "recovered"
       ? outcome.recovered
-      : apiErrorResponse("The order could not be created");
+      : apiErrorResponse("The order could not be created", 409);
   }
   if (externalLink !== undefined) {
     await logLinkActivity(

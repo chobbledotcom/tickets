@@ -4,7 +4,7 @@ import { describe, it } from "@std/testing/bdd";
 import { findBuiltSiteById } from "#db/built-sites.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import {
-  expectFlash,
+  expectFormError,
   FLASH_TEST_ID,
   flashCookieHeader,
 } from "#test-utils/assertions/redirect.ts";
@@ -70,7 +70,10 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       for (const path of [tab, "/admin/update"]) {
         expectStatus(404)(await adminGet(path));
       }
-      for (const path of [tab, "/admin/update", "/admin/update/check"]) {
+      const tabPost = await adminFormPost(tab);
+      expectStatus(405)(tabPost.response);
+      expect(tabPost.response.headers.get("allow")).toBe("GET");
+      for (const path of ["/admin/update", "/admin/update/check"]) {
         const { response } = await adminFormPost(path);
         expectStatus(404)(response);
       }
@@ -182,7 +185,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
       );
       const html = await expectHtmlResponse(
         response,
-        400,
+        422,
         "Site name is required",
         "https://test.b-cdn.net",
       );
@@ -242,12 +245,7 @@ describeWithEnv("server (admin built sites)", builtSitesTestEnv, () => {
           confirmIdentifier: "Wrong Name",
         },
       );
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("Built site name does not match"),
-        false,
-      );
+      await expectFormError(response, "Built site name does not match");
 
       expect(await findBuiltSiteById(site.id)).toMatchObject({
         id: site.id,

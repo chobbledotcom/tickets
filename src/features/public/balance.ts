@@ -15,7 +15,7 @@ import { t } from "#i18n";
 import { withCsrfForm } from "#routes/csrf.ts";
 import { runCheckoutFlow } from "#routes/public/ticket-payment.ts";
 import { publicPageResponse } from "#routes/response.ts";
-import type { PathMethodRoute } from "#routes/types.ts";
+import { createRouter, defineRoutes } from "#routes/router.ts";
 import { verifyBalanceToken } from "#shared/balance-link.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { orderLineItems } from "#shared/order-line-items.ts";
@@ -25,6 +25,7 @@ import {
   balanceInvalidPage,
   balanceNoItemsPage,
   balancePaymentPage,
+  balanceRetryPage,
   balanceSettledPage,
 } from "#templates/public/balance.tsx";
 
@@ -38,17 +39,20 @@ type Outstanding = {
 
 const withOutstanding = async (
   token: string,
+  method: "GET" | "POST",
   fn: (out: Outstanding) => Promise<Response>,
 ): Promise<Response> => {
   const payload = await verifyBalanceToken(token);
   const state = payload ? await getAttendeeBalanceState(payload.a) : null;
   if (!payload || !state) {
-    return publicPageResponse(balanceInvalidPage);
+    return publicPageResponse(balanceInvalidPage, 404);
   }
+  // A settled order is a valid recap, but it cannot start another payment.
+  const notPayableStatus = method === "GET" ? 200 : 409;
   // Any attendee who still owes money can pay it online — the balance to
   // collect is what is outstanding, whatever status the booking sits in.
   if (state.remainingBalance <= 0) {
-    return publicPageResponse(balanceSettledPage);
+    return publicPageResponse(balanceSettledPage, notPayableStatus);
   }
   const summary = await getAttendeeOrderSummary(payload.a);
   // Publicly payable only when the attendee has ≥1 real (quantity > 0) line to
@@ -58,7 +62,7 @@ const withOutstanding = async (
   // honestly rather than claiming the link is invalid.
   const [firstLine] = summary.lines;
   if (!firstLine) {
-    return publicPageResponse(balanceNoItemsPage);
+    return publicPageResponse(balanceNoItemsPage, notPayableStatus);
   }
   return fn({
     amount: state.remainingBalance,
@@ -68,34 +72,40 @@ const withOutstanding = async (
   });
 };
 
-/** GET /pay/:token — render the recap + pay button. */
-const handleBalanceGet = (token: string): Promise<Response> =>
-  withOutstanding(token, async ({ amount, summary }) => {
-    await signCsrfToken();
-    const lines = await orderLineItems(
-      summary.lines,
-      t("public_balance.package"),
-    );
-    return publicPageResponse(() =>
-      balancePaymentPage(token, amount, {
-        depositPaid: summary.depositPaid,
-        fullPrice: summary.fullPrice,
-        lines,
-      }),
-    );
-  });
+const renderBalance = async (
+  token: string,
+  { amount, summary }: Outstanding,
+  error?: string,
+  status = 200,
+): Promise<Response> => {
+  await signCsrfToken();
+  const lines = await orderLineItems(
+    summary.lines,
+    t("public_balance.package"),
+  );
+  const recap = {
+    depositPaid: summary.depositPaid,
+    fullPrice: summary.fullPrice,
+    lines,
+  };
+  return publicPageResponse(
+    () => balancePaymentPage(token, amount, recap, error),
+    status,
+  );
+};
 
-/** POST /pay/:token — create a fee-free checkout for the balance and redirect.
- * Any failure, a missing provider included, shows the not-payable page. */
+/** POST /pay/:token — start a fee-free checkout for the balance. */
 const handleBalancePost = (
   request: Request,
   token: string,
 ): Promise<Response> =>
   withCsrfForm(
     request,
-    () => publicPageResponse(balanceInvalidPage),
+    (error, status) =>
+      publicPageResponse(() => balanceRetryPage(token, error), status),
     () =>
-      withOutstanding(token, ({ amount, attendeeId, firstListingId }) => {
+      withOutstanding(token, "POST", (outstanding) => {
+        const { amount, attendeeId, firstListingId } = outstanding;
         const intent: CheckoutIntent = {
           address: "",
           balanceAttendeeId: attendeeId,
@@ -119,18 +129,18 @@ const handleBalancePost = (
           special_instructions: "",
           taxPolicy: NO_TAX,
         };
-        return runCheckoutFlow("balance", request, intent, () =>
-          publicPageResponse(balanceInvalidPage),
+        return runCheckoutFlow("balance", request, intent, (error, status) =>
+          renderBalance(token, outstanding, error, status),
         );
       }),
   );
 
-/** Dispatch /pay/:token (GET recap, POST checkout). An empty or invalid token
- * renders the not-valid page from the handlers. */
-export const routeBalance: PathMethodRoute = (request, path, method) => {
-  if (!path.startsWith("/pay/")) return Promise.resolve(null);
-  const token = path.slice("/pay/".length);
-  if (method === "GET") return handleBalanceGet(token);
-  if (method === "POST") return handleBalancePost(request, token);
-  return Promise.resolve(null);
-};
+/** Dispatch /pay/:token (GET recap, POST checkout). */
+export const routeBalance = createRouter(
+  defineRoutes({
+    "GET /pay/:token": (_request, { token }) =>
+      withOutstanding(token, "GET", (out) => renderBalance(token, out)),
+    "POST /pay/:token": (request, { token }) =>
+      handleBalancePost(request, token),
+  }),
+);

@@ -2,7 +2,11 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { decrypt } from "#crypto/encryption.ts";
 import type { WrappedKey } from "#crypto/sealed.ts";
-import { CONFIG_KEYS, settings } from "#db/settings.ts";
+import {
+  CONFIG_KEYS,
+  getCurrentSettingsVersion,
+  settings,
+} from "#db/settings.ts";
 import { getUserByUsername, verifyUserPassword } from "#db/users.ts";
 import { DEFAULT_ORPHAN_RETENTION } from "#shared/orphan-retention.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -91,7 +95,7 @@ describeWithEnv("db > settings", { db: true }, () => {
       );
     });
 
-    it("updateUserPassword returns false when dataKey unwrap fails", async () => {
+    it("reports a data key unwrap failure separately from a conflict", async () => {
       const user = await getUserByUsername(TEST_ADMIN_USERNAME);
       expect(user).not.toBeNull();
       const storedHash = user!.passwordHash;
@@ -103,16 +107,18 @@ describeWithEnv("db > settings", { db: true }, () => {
       // The verify hands back the stored hash, decrypted, for KEK derivation.
       expect(passwordHash).toBe(await decrypt(storedHash));
 
-      const { settings: s } = await import("#db/settings.ts");
-      const result = await s.updateUserPassword(user!.id, {
-        newPassword: "newpassword",
-        oldKekVersion: user!.kekVersion,
-        oldPassword: TEST_ADMIN_PASSWORD,
-        oldPasswordHash: passwordHash!,
-        // Hand-crafted corrupt stored wrap — test fixture cast.
-        oldWrappedDataKey: "corrupted_wrapped_data_key" as WrappedKey,
-      });
-      expect(result).toBe(false);
+      const result = await settings.updateUserPassword(
+        {
+          ...user!,
+          wrappedDataKey: "corrupted_wrapped_data_key" as WrappedKey,
+        },
+        {
+          newPassword: "newpassword",
+          oldPassword: TEST_ADMIN_PASSWORD,
+          oldPasswordHash: passwordHash!,
+        },
+      );
+      expect(result).toBe("unwrap-failed");
     });
   });
 
@@ -276,11 +282,17 @@ describeWithEnv("db > settings", { db: true }, () => {
       expect(settings.autoPurgeOrphans).toBe(true);
     });
 
-    it("update.autoPurgeOrphans persists across a round-trip", async () => {
-      await settings.update.autoPurgeOrphans(false);
+    it("keeps both parts of the orphan policy across a round-trip", async () => {
+      await settings.update.orphanPolicy(
+        { original: null, version: await getCurrentSettingsVersion() },
+        "730",
+        false,
+      );
       expect(settings.autoPurgeOrphans).toBe(false);
+      expect(settings.orphanPurgeRetention).toBe("730");
       await reloadSettings(orphanKeys);
       expect(settings.autoPurgeOrphans).toBe(false);
+      expect(settings.orphanPurgeRetention).toBe("730");
     });
 
     it("orphanPurgeRetention defaults to 6 months (182 days)", async () => {
@@ -298,13 +310,6 @@ describeWithEnv("db > settings", { db: true }, () => {
       await settings.setRaw(CONFIG_KEYS.ORPHAN_PURGE_RETENTION, "not-an-age");
       await reloadSettings(orphanKeys);
       expect(settings.orphanPurgeRetention).toBe(DEFAULT_ORPHAN_RETENTION);
-    });
-
-    it("update.orphanPurgeRetention persists across a round-trip", async () => {
-      await settings.update.orphanPurgeRetention("730");
-      expect(settings.orphanPurgeRetention).toBe("730");
-      await reloadSettings(orphanKeys);
-      expect(settings.orphanPurgeRetention).toBe("730");
     });
   });
 });

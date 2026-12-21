@@ -8,8 +8,13 @@ import { getAllListings, getListingWithCount } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
-import { expectHtmlResponse, expectStatus } from "#test-utils/assertions.ts";
+import {
+  expectHtmlResponse,
+  expectIncludesAll,
+  expectStatus,
+} from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
@@ -30,18 +35,19 @@ describeWithEnv("server listings > create", { db: true }, () => {
   });
 
   describe("POST /admin/listing", () => {
-    it("redirects to picker when posting a logistics template with logistics disabled", async () => {
+    it("explains the template conflict on the picker when logistics is off", async () => {
       settings.setForTest(featureSetting());
       const { response } = await submitListingCreate({
         name: "Hireable",
         templateId: "hireable-item",
       });
-      await expectHtmlResponse(
+      const html = await expectFormError(
         response,
-        200,
-        "Add Listing",
-        "Choose a listing type",
+        "Turn on Logistics on the Features page to use this.",
+        409,
       );
+      expectIncludesAll(html, ["Add Listing", "Choose a listing type"]);
+      expect(await getAllListings()).toEqual([]);
     });
 
     for (const [name, boxes, shown] of [
@@ -63,7 +69,7 @@ describeWithEnv("server listings > create", { db: true }, () => {
     ] as const) {
       it(name, async () => {
         const { response } = await submitListingCreate(boxes);
-        expect(response.status).toBe(400);
+        expect(response.status).toBe(422);
         assertStringIncludes(await response.text(), shown);
       });
     }
@@ -144,7 +150,7 @@ describeWithEnv("server listings > create", { db: true }, () => {
       });
 
       expect([response.status, await getListingWithCount(1)]).toEqual([
-        400,
+        422,
         null,
       ]);
     });
@@ -169,7 +175,7 @@ describeWithEnv("server listings > create", { db: true }, () => {
         groupIds: "999",
         name: "Bad Group Listing",
       });
-      expectStatus(400)(response);
+      expectStatus(422)(response);
 
       const listings = await getAllListings();
       expect(listings.map((e) => e.name)).not.toContain("Bad Group Listing");
@@ -192,7 +198,7 @@ describeWithEnv("server listings > create", { db: true }, () => {
         listingType: "daily",
         name: "Daily Mismatch",
       });
-      expectStatus(400)(response);
+      expectStatus(422)(response);
       const body = await response.clone().text();
       assertStringIncludes(body, "already contains standard listings");
     });
@@ -203,7 +209,7 @@ describeWithEnv("server listings > create", { db: true }, () => {
         name: "",
         thankYouUrl: "",
       });
-      await expectHtmlResponse(response, 400, "Add Listing");
+      await expectHtmlResponse(response, 422, "Add Listing");
     });
 
     it("preserves submitted group selection when create fails validation", async () => {
@@ -215,7 +221,7 @@ describeWithEnv("server listings > create", { db: true }, () => {
         thankYouUrl: "",
       });
       const html = await response.text();
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
       // The submitted group checkbox re-renders as checked rather than empty, so
       // a fixed-and-resubmitted listing keeps its membership.
       assertStringIncludes(html, `value="${group.id}"`);
@@ -239,7 +245,7 @@ describeWithEnv("server listings > create", { db: true }, () => {
       const { response } = await submitListingCreate({
         name: "Duplicate Listing",
       });
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(409);
       assertStringIncludes(
         await response.text(),
         "Name is already in use by another listing or group",

@@ -16,11 +16,12 @@ import {
   ownerTakesBackKey,
 } from "#test/specs/support/api-keys.ts";
 import { listingSoldAsOrNull } from "#test/specs/support/editors.ts";
+import { expectDeleteMismatch } from "#test/specs/support/flash.ts";
 import {
   requiredWorldValue,
   type TicketsWorld,
 } from "#test/specs/support/world.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { expectIncludesAll, expectRedirect } from "#test-utils/assertions.ts";
 import { Given, Then, When } from "#test-utils/cucumber.ts";
 
 Given(
@@ -182,9 +183,9 @@ When(
 Then(
   "the site sells the {word}",
   async function (this: TicketsWorld, name: string): Promise<void> {
-    expect(
-      requiredWorldValue(this.apiKeyWrite, "what the site answered"),
-    ).toBeLessThan(300);
+    expect(requiredWorldValue(this.apiKeyWrite, "what the site answered")).toBe(
+      201,
+    );
     expect(await listingSoldAsOrNull(name)).not.toBeNull();
   },
 );
@@ -217,15 +218,16 @@ When(
 Then("{word} is not let in", function (this: TicketsWorld, _who: string): void {
   // Sent to sign in, which is what the site does with anyone it does not know
   // — the key buys nothing here.
-  expect(
+  expectRedirect(
     requiredWorldValue(this.apiKeyPageAnswer, "what the page answered"),
-  ).toBe(302);
+    "/admin",
+  );
 });
 
 When(
   "the owner takes back the key called {word}",
   async function (this: TicketsWorld, name: string): Promise<void> {
-    this.apiKeyTakeBack = await ownerTakesBackKey(this, name, name);
+    await ownerTakesBackKey(this, name, name);
   },
 );
 
@@ -236,16 +238,13 @@ When(
     name: string,
     typed: string,
   ): Promise<void> {
-    this.apiKeyTakeBack = await ownerTakesBackKey(this, name, typed);
+    await ownerTakesBackKey(this, name, typed);
   },
 );
 
 Then(
   "the owner is told the name does not match",
   function (this: TicketsWorld): void {
-    assertStringIncludes(
-      requiredWorldValue(this.apiKeyTakeBack, "what the owner was told"),
-      "does not match",
-    );
+    expectDeleteMismatch(this, "API key name");
   },
 );

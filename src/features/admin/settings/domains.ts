@@ -28,26 +28,20 @@ import { settingsPagePath } from "#shared/settings/pages.ts";
 
 const DOMAINS_PATH = settingsPagePath("domains");
 
-const orErrorPage = <S extends { ok: true }, R>(
-  result: S | { ok: false; error: string },
-  errorPage: ErrorPageFn,
-  formId: string,
-  onOk: (ok: S) => R | Promise<R>,
-): ReturnType<ErrorPageFn> | R | Promise<R> =>
-  result.ok ? onOk(result) : errorPage(result.error, formId);
-
 const requireSetting =
-  (ready: () => boolean, errorKey: string) =>
+  (ready: () => boolean, errorKey: string, status: number) =>
   (errorPage: ErrorPageFn, formId: string): ReturnType<ErrorPageFn> | null =>
-    ready() ? null : errorPage(t(errorKey), formId);
+    ready() ? null : errorPage(t(errorKey), formId, status);
 
 const requireBunnyCdn = requireSetting(
   isBunnyCdnEnabled,
   "error.bunny_cdn_not_configured",
+  503,
 );
 const requireRecovery = requireSetting(
   () => existingPaymentProviderState().recoveryChoices.length === 0,
   "error.payment_provider_recovery_required",
+  409,
 );
 /** Run a domain command while no other settings task is active. Every domain
  * command waits for the owner to settle existing payments first, because any
@@ -62,7 +56,7 @@ const runGuardedTask = async (
   const run = () =>
     Promise.resolve(requireRecovery(errorPage, formId) ?? task());
   const result = await formTask(taskName, form, run);
-  return orErrorPage(result, errorPage, formId, (ok) => ok.value);
+  return result.ok ? result.value : errorPage(result.error, formId, 409);
 };
 
 /** Run one Bunny API call as a domain task. Hold the task lock, wait for any
@@ -75,9 +69,10 @@ const runBunnyDomainTask = <T extends { ok: true }>(
   call: () => Promise<T | { ok: false; error: string }>,
   onOk: (value: T) => Promise<Response>,
 ): Promise<Response> =>
-  runGuardedTask(taskName, formId, errorPage, form, async () =>
-    orErrorPage(await call(), errorPage, formId, onOk),
-  );
+  runGuardedTask(taskName, formId, errorPage, form, async () => {
+    const result = await call();
+    return result.ok ? onOk(result) : errorPage(result.error, formId, 502);
+  });
 
 /** Handle POST /admin/settings/custom-domain - save custom domain */
 export const handleCustomDomainPost = settingsPageRoute("domains")(
@@ -128,7 +123,7 @@ export const handleCustomDomainPost = settingsPageRoute("domains")(
           t("settings.advanced.custom_domain_saved_unvalidated", {
             error: result.error,
           }),
-          { formId: "settings-custom-domain" },
+          { formId: "settings-custom-domain", status: 502 },
         );
       },
     );
@@ -149,6 +144,7 @@ export const handleCustomDomainValidatePost = settingsPageRoute("domains")(
       return errorPage(
         t("error.no_custom_domain"),
         "settings-custom-domain-validate",
+        409,
       );
     }
 
@@ -183,12 +179,14 @@ export const handleHostSubdomainPost = settingsPageRoute("domains")(
       return errorPage(
         t("settings.subdomain.flash.not_configured"),
         FORM_ID_HOST_SUBDOMAIN,
+        503,
       );
     }
     if (settings.bunnySubdomain) {
       return errorPage(
         t("settings.subdomain.flash.already_set"),
         FORM_ID_HOST_SUBDOMAIN,
+        409,
       );
     }
 
@@ -206,12 +204,13 @@ export const handleHostSubdomainPost = settingsPageRoute("domains")(
       // Preview: check availability only
       const check = await checkSubdomainAvailable(raw);
       if (!check.ok) {
-        return errorPage(check.error, FORM_ID_HOST_SUBDOMAIN);
+        return errorPage(check.error, FORM_ID_HOST_SUBDOMAIN, 502);
       }
       if (!check.available) {
         return errorPage(
           t("settings.subdomain.flash.taken", { name: raw }),
           FORM_ID_HOST_SUBDOMAIN,
+          409,
         );
       }
       return settingsPageResultOk(

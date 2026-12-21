@@ -47,7 +47,7 @@ describeWithEnv("catalog import policy", { db: true }, () => {
     const result = await importPolicy("Editor policy", "editor");
 
     expect([result, await hasStoredListing("Editor policy")]).toEqual([
-      { error: "editors cannot set useDefaults", ok: false },
+      { error: "editors cannot set useDefaults", ok: false, status: 403 },
       false,
     ]);
   });

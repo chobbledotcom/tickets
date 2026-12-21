@@ -325,7 +325,7 @@ export type AdminApiResource = {
   singleSchema: v.GenericSchema;
   updateBodySchema?: v.GenericSchema;
   /** Keys an update always refuses to go without when `updateBodySchema` leaves
-   *  them optional so absence answers 409 conflict instead of 400. */
+   *  them optional so absence answers 409 conflict instead of 422. */
   updateRequiredKeys?: readonly string[];
 };
 

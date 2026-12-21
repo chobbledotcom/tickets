@@ -1,14 +1,18 @@
-import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { t } from "#i18n";
 import {
   regionShowsPicture,
   uploadsAPicture,
 } from "#test/specs/support/attendee-images.ts";
-import { openAdminPage, scenarioBrowser } from "#test/specs/support/browser.ts";
+import {
+  openAdminPage,
+  requireGroup,
+  scenarioBrowser,
+} from "#test/specs/support/browser.ts";
 import { ownerAsksChoiceQuestion } from "#test/specs/support/buyer-questions.ts";
 import { organiserAddsBooking } from "#test/specs/support/by-hand.ts";
 import { emailFor } from "#test/specs/support/emails.ts";
+import { expectInlineError } from "#test/specs/support/flash.ts";
 import { whyValueCannotBeSent } from "#test/specs/support/form-controls/rules.ts";
 import { dayFromToday, newestStayOn } from "#test/specs/support/stays.ts";
 import type { TicketsWorld } from "#test/specs/support/world.ts";
@@ -128,20 +132,17 @@ Then(
     const field = `question${this.buyerQuestion!.id}`;
     // The radio's sendable value is the answer's own number, read from the
     // served form the way a browser would send it.
-    const offered = html.match(
-      new RegExp(`name="${field}"[^>]*value="([^"]+)"`),
-    )?.[1];
-    expect(offered).toBeDefined();
-    expect(whyValueCannotBeSent(html, field, offered!)).toBeNull();
+    const offered = requireGroup(
+      html.match(new RegExp(`name="${field}"[^>]*value="([^"]+)"`)),
+      "The question has no answer to select",
+    );
+    expect(whyValueCannotBeSent(html, field, offered)).toBeNull();
   },
 );
 
 Then(
   "the organiser is told to enter a name",
   function (this: TicketsWorld): void {
-    assertStringIncludes(
-      scenarioBrowser(this).pageText,
-      t("error.name_required"),
-    );
+    expectInlineError(scenarioBrowser(this), t("error.name_required"));
   },
 );

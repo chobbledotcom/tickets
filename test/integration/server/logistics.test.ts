@@ -8,10 +8,12 @@ import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
 import { agentUsers } from "#db/user-agents.ts";
 import { getAllUsers } from "#db/users.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
+  expectSeeOther,
   expectStatus,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -92,7 +94,7 @@ describeWithEnv("server (admin logistics)", { db: true }, () => {
         name: "Unassigned van",
         userIds: String(userId),
       });
-      expect(response.status).toBe(302);
+      expectSeeOther(response, "/admin/logistics");
       const id = (await logisticsAgents.getAll()).find(
         (agent) => agent.name === "Unassigned van",
       )!.id;
@@ -103,9 +105,7 @@ describeWithEnv("server (admin logistics)", { db: true }, () => {
       const { response } = await adminFormPost("/admin/logistics", {
         name: "",
       });
-      expect(response.status).toBe(400);
-      const body = await response.text();
-      assertStringIncludes(body, "Agent name is required");
+      const body = await expectFormError(response, "Agent name is required");
       assertStringIncludes(body, "Add logistics agent");
     });
 
@@ -258,9 +258,7 @@ describeWithEnv("server (admin logistics)", { db: true }, () => {
         name: "   ",
         userIds: String(userId),
       });
-      const body = await response.text();
-      expect(response.status).toBe(400);
-      assertStringIncludes(body, "Agent name is required");
+      const body = await expectFormError(response, "Agent name is required");
       expect(body).toMatch(
         new RegExp(
           `checked[^>]*value="${userId}"|value="${userId}"[^>]*checked`,

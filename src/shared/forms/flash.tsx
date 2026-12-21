@@ -1,10 +1,17 @@
 // effects: pure
-import { consumeFlash, getFlash } from "#shared/flash-context.ts";
+import { t } from "#i18n";
+import {
+  consumeFlash,
+  getFlash,
+  getLatestEditPage,
+} from "#shared/flash-context.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
+import { appendIframeParam } from "#shared/request-context.ts";
 import { ErrorAlert } from "#templates/components/error.tsx";
 
 export const Flash = ({ error, success, info }: FlashFields): JSX.Element => {
   if (error || success || info) consumeFlash();
+  const current = error && getLatestEditPage();
   return (
     <>
       {success ? (
@@ -17,7 +24,17 @@ export const Flash = ({ error, success, info }: FlashFields): JSX.Element => {
           {info}
         </div>
       ) : null}
-      {error ? <ErrorAlert>{error}</ErrorAlert> : null}
+      {error ? (
+        <ErrorAlert>
+          {error}
+          {current ? (
+            <>
+              {" "}
+              <a href={appendIframeParam(current)}>{t("common.open_latest")}</a>
+            </>
+          ) : null}
+        </ErrorAlert>
+      ) : null}
     </>
   );
 };

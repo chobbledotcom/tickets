@@ -1,4 +1,9 @@
 // effects: pure
+import { namedError } from "#shared/named-error.ts";
+
+/** The decoder rejected the submitted bytes. */
+export class ImageDecodeError extends namedError("ImageDecodeError") {}
+
 type ImageMagic = {
   readonly bytes: readonly number[];
   readonly offset: number;

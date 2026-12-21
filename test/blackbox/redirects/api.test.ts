@@ -72,32 +72,33 @@ describeWithEnv("redirects over the admin API", { db: true }, () => {
       expect(await sentFrom("/old")).toEqual([301, "/new"]);
     });
 
-    it("answers 400 with the message of each rule, and adds nothing", async () => {
+    it("distinguishes invalid paths from conflicts and adds nothing", async () => {
       const { api } = await openShop(["/taken", "/b"]);
       /* jscpd:ignore-start -- a list of strings, not code */
-      const bodies: [string, string, string][] = [
-        ["old", "/b", "from_not_a_path"],
-        ["/admin/x", "/b", "from_reserved"],
-        ["/x", "ftp://example.com", "to_not_http"],
-        ["/x", "/X/", "same_page"],
-        ["/TAKEN", "/c", "from_taken"],
-        ["/y", "/taken?z=1", "to_is_redirect"],
-        ["/b", "/c", "from_is_target"],
+      const bodies: [string, string, string, number][] = [
+        ["old", "/b", "from_not_a_path", 422],
+        ["/admin/x", "/b", "from_reserved", 422],
+        ["/x", "ftp://example.com", "to_not_http", 422],
+        ["/x", "/X/", "same_page", 422],
+        ["/TAKEN", "/c", "from_taken", 409],
+        ["/y", "/taken?z=1", "to_is_redirect", 409],
+        ["/b", "/c", "from_is_target", 409],
       ];
       /* jscpd:ignore-end */
       await expectRefusedApiWrites(
         api,
         "POST",
         PATH,
-        bodies.map(([from_path, to_url, key]) => [
+        bodies.map(([from_path, to_url, key, status]) => [
           { from_path, to_url },
           t(`redirects.error.${key}`),
+          status,
         ]),
         PATH,
       );
     });
 
-    it("answers 400 for a body that is missing a field, is blank, is not text, or is past the form's cap", async () => {
+    it("answers 422 for a body that is missing a field, is blank, is not text, or is past the form's cap", async () => {
       const { api } = await openShop();
       const long = `/${"a".repeat(250)}`;
       await expectRefusedApiWrites(
@@ -135,7 +136,7 @@ describeWithEnv("redirects over the admin API", { db: true }, () => {
       ];
       for (const pair of pairs) {
         const answers = await Promise.all(pair.map((body) => added(api, body)));
-        expect(answers.map(([status]) => status).sort()).toEqual([201, 400]);
+        expect(answers.map(([status]) => status).sort()).toEqual([201, 409]);
       }
       expect(await listed(api)).toHaveLength(2);
     });
@@ -158,7 +159,7 @@ describeWithEnv("redirects over the admin API", { db: true }, () => {
       const path = `${PATH}/${await firstId(api)}`;
       expect(
         (await api.del(path, { confirm_identifier: "/other" })).status,
-      ).toBe(400);
+      ).toBe(422);
       expect(await listed(api)).toHaveLength(1);
 
       expect((await api.del(path, { confirm_identifier: "/old" })).status).toBe(
@@ -174,13 +175,13 @@ describeWithEnv("redirects over the admin API", { db: true }, () => {
   });
 
   describe("the routes that a redirect does not serve", () => {
-    it("have no route: no read by id and no edit", async () => {
+    it("refuse read by id and edit at the delete address", async () => {
       const { api, app } = await openShop(["/old", "/new"]);
       const id = await firstId(api);
       expect([
         await api.statusOf("GET", `${PATH}/${id}`),
         await api.statusOf("PUT", `${PATH}/${id}`, { to_url: "/x" }),
-      ]).toEqual([404, 404]);
+      ]).toEqual([405, 405]);
       await addRedirect(app, "/other", "/z");
       expect(await listed(api)).toEqual([
         ["/old", "/new"],

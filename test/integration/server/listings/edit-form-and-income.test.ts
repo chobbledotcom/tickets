@@ -7,6 +7,7 @@ import {
 } from "#db/listings/records.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { assertAdminHtml } from "#test-utils/assertions/html.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -122,7 +123,7 @@ describeWithEnv("server listings > edit form and income", { db: true }, () => {
       assert(!entry!.message.includes("12.34"));
     });
 
-    it("rejects a blank amount with an error flash", async () => {
+    it("rejects a blank amount with an error on the page", async () => {
       const listing = await createTestListing({
         maxAttendees: 100,
         thankYouUrl: "https://example.com",
@@ -131,14 +132,10 @@ describeWithEnv("server listings > edit form and income", { db: true }, () => {
         `/admin/listing/${listing.id}/income`,
         { income: "" },
       );
-      await expectFlashRedirect(
-        `/admin/listing/${listing.id}/edit`,
-        "Enter a valid amount",
-        false,
-      )(response);
+      await expectFormError(response, "Enter a valid amount");
     });
 
-    it("rejects a non-numeric amount with an error flash", async () => {
+    it("rejects a non-numeric amount with an error on the page", async () => {
       const listing = await createTestListing({
         maxAttendees: 100,
         thankYouUrl: "https://example.com",
@@ -147,11 +144,7 @@ describeWithEnv("server listings > edit form and income", { db: true }, () => {
         `/admin/listing/${listing.id}/income`,
         { income: "abc" },
       );
-      await expectFlashRedirect(
-        `/admin/listing/${listing.id}/edit`,
-        "Enter a valid amount",
-        false,
-      )(response);
+      await expectFormError(response, "Enter a valid amount");
     });
   });
 });

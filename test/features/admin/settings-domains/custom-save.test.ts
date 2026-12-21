@@ -8,7 +8,7 @@ import {
   withValidatedDomain,
 } from "#test/features/admin/settings-domains/support.ts";
 import {
-  expectFlash,
+  expectFormError,
   expectRedirectWithFlash,
 } from "#test-utils/assertions/redirect.ts";
 import { withMockBunnyCdnApi } from "#test-utils/mocks.ts";
@@ -26,22 +26,18 @@ describeCustomDomain("POST /admin/settings/custom-domain", (enable) => {
 
   it("rejects when Bunny CDN is not configured", async () => {
     const { response } = await post("tickets.example.com");
-    expectRedirectWithFlash(
-      REDIRECT,
-      "Bunny CDN is not configured",
-      false,
-    )(response);
+    await expectFormError(response, "Bunny CDN is not configured", 503);
   });
 
   it("blocks changes until payment provider recovery is complete", async () => {
     enable();
     await requirePaymentProviderRecovery();
     const { response } = await post("tickets.example.com");
-    expectRedirectWithFlash(
-      REDIRECT,
+    await expectFormError(
+      response,
       "Choose the provider for existing payments before changing your domain.",
-      false,
-    )(response);
+      409,
+    );
     expect(settings.customDomain).toBe("");
   });
 
@@ -72,15 +68,10 @@ describeCustomDomain("POST /admin/settings/custom-domain", (enable) => {
       },
       async () => {
         const { response } = await post("tickets.example.com");
-        expectRedirectWithFlash(
-          REDIRECT,
-          expect.stringContaining("Validation failed: DNS not configured"),
-          false,
-        )(response);
-        expectFlash(
+        await expectFormError(
           response,
-          expect.stringContaining("DNS not configured"),
-          false,
+          "Validation failed: DNS not configured",
+          502,
         );
         expect(settings.customDomain).toBe("tickets.example.com");
         expect(settings.customDomainLastValidated).toBe("");
@@ -105,11 +96,11 @@ describeCustomDomain("POST /admin/settings/custom-domain", (enable) => {
     await settings.update.currentTask("payment-provider-stripe");
     try {
       const { response } = await post("");
-      expectRedirectWithFlash(
-        REDIRECT,
+      await expectFormError(
+        response,
         "Another task is already in progress",
-        false,
-      )(response);
+        409,
+      );
       expect(settings.customDomain).toBe("tickets.example.com");
     } finally {
       await settings.update.currentTask("");
@@ -119,7 +110,7 @@ describeCustomDomain("POST /admin/settings/custom-domain", (enable) => {
   it("rejects an invalid domain", async () => {
     enable();
     const { response } = await post("not a domain!");
-    expectRedirectWithFlash(REDIRECT, "Invalid domain format", false)(response);
+    await expectFormError(response, "Invalid domain format");
   });
 
   it("holds the custom-domain task lock while validating", async () => {

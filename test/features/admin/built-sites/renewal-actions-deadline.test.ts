@@ -5,6 +5,7 @@ import { FakeTime } from "@std/testing/time";
 import { updateBuiltSiteRenewalState } from "#db/built-sites.ts";
 import { addMonthsIso } from "#shared/dates.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestBuiltSite } from "#test-utils/db-helpers/built-sites.ts";
@@ -31,7 +32,7 @@ const expectBumpClamps = async (
     name: siteName,
   });
   const { response } = await siteAction(site, "bump-deadline", { months });
-  expect(response.status).toBe(302);
+  expect(response.status).toBe(303);
   const updated = await findSite(site.id);
   expect(updated.readOnlyFrom).toBe(
     addMonthsIso(new Date(NOW_MS).toISOString(), expectedMonths),
@@ -122,7 +123,7 @@ describeWithEnv(
           `/admin/built-sites/${site.id}/bump-deadline`,
           { months: "1" },
         );
-        expect(response.status).toBe(302);
+        expect(response.status).toBe(303);
 
         const secretNames = secretNamesOf(suite.secretStub);
         assert(!secretNames.includes("RENEWAL_URL"));
@@ -144,11 +145,7 @@ describeWithEnv(
             `/admin/built-sites/${site.id}/bump-deadline`,
             { months: "1" },
           );
-          await expectFlashRedirect(
-            `/admin/built-sites/${site.id}/renewal`,
-            expect.stringContaining("could not be pushed"),
-            false,
-          )(response);
+          await expectFormError(response, "could not be pushed", 502);
         });
       });
     });

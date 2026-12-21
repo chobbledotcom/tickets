@@ -45,25 +45,34 @@ describeWithEnv("ordered answers and options", { db: true }, () => {
       const checkReads = async (
         send: () => Promise<{ status: number }>,
         status: number,
+        parentReads: number,
       ) => {
         const reads: string[] = [];
         using _trace = { [Symbol.dispose]: recordQueries(reads) };
         expect((await send()).status).toBe(status);
         const parents = reads.filter((sql) => readsParent.test(sql));
-        // Only the API success response needs the parent with all its children.
-        expect(parents).toHaveLength(status === 201 ? 2 : 1);
+        // The refused form and the API success show the parent with its children.
+        expect(parents).toHaveLength(parentReads);
         expect(parents[0]).not.toMatch(/\b(answers|attribute_options|text)\b/i);
       };
-      for (const text of ["", "Medium"]) {
+      for (const [text, status, reads] of [
+        ["", 422, 2],
+        ["Medium", 303, 1],
+      ] as const) {
         await checkReads(
           () => app.postRaw(collection, { csrfToken, text }),
-          302,
+          status,
+          reads,
         );
       }
-      for (const text of ["", "Large"]) {
+      for (const [text, status, reads] of [
+        ["", 422, 1],
+        ["Large", 201, 2],
+      ] as const) {
         await checkReads(
           () => api.post(`/api${collection}`, { text }),
-          text ? 201 : 400,
+          status,
+          reads,
         );
       }
       expect((await api.get(`/api${path}/${id}`)).body).toMatchObject({

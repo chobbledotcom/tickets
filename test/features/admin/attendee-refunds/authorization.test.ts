@@ -1,7 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { handleRequest } from "#routes";
 import {
   type RefundCtx,
   setupRefundTest,
@@ -9,8 +8,7 @@ import {
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { refundCompletes, withRefundMock } from "#test-utils/refund-routes.ts";
-import { mockFormRequest } from "#test-utils/request.ts";
-import { createTestManagerSession } from "#test-utils/session.ts";
+import { createTestManagerSession, postFormAs } from "#test-utils/session.ts";
 
 type RefundSurface = {
   confirm: (ctx: RefundCtx) => string;
@@ -42,16 +40,9 @@ const refundPost = (
   ctx: RefundCtx,
   cookie: string,
 ): Promise<Response> =>
-  handleRequest(
-    mockFormRequest(
-      surface.url(ctx),
-      {
-        confirmIdentifier: surface.confirm(ctx),
-        csrfToken: ctx.csrfToken,
-      },
-      cookie,
-    ),
-  );
+  postFormAs(surface.url(ctx), cookie, {
+    confirmIdentifier: surface.confirm(ctx),
+  });
 
 describeWithEnv("refund authorization", { db: true }, () => {
   for (const surface of REFUND_SURFACES) {
@@ -80,7 +71,7 @@ describeWithEnv("refund authorization", { db: true }, () => {
         );
         expect(refundCharge.calls).toHaveLength(0);
 
-        expect((await refundPost(surface, ctx, ctx.cookie)).status).toBe(302);
+        expect((await refundPost(surface, ctx, ctx.cookie)).status).toBe(303);
         expect(refundCharge.calls).toHaveLength(1);
       });
     });

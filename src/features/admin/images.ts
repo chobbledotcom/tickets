@@ -51,7 +51,7 @@ import { withUploadedImage } from "./image-upload.ts";
 const MODAL_VIEW = "modal";
 
 const withStorageEnabled = featureGate(isStorageEnabled, () =>
-  adminRedirect("images", {}, t("images.storage_off"), false),
+  adminRedirect("images", {}, t("images.storage_off"), false, { status: 503 }),
 );
 const imageHandler = createIdEntityHandler<Image>(records.images.find);
 type ImagePost = (
@@ -101,6 +101,7 @@ const handleImageEditGet: TypedRouteHandler<"GET /admin/images/:id/edit"> =
           { id: image.id },
           t("images.delete.pending"),
           false,
+          { status: 409 },
         );
       // The modal shows the form alone. Its save answers the library page, so
       // the modal takes no flash of its own.
@@ -141,16 +142,16 @@ const handleImageEditPost: TypedRouteHandler<"POST /admin/images/:id/edit"> =
       verdict,
       () => adminRedirect("images", {}, t("images.updated"), true),
       notFoundResponse,
-      (message) => imageRefusalRedirect("imageEdit", image.id, message),
+      (message, status) => imageRefusal("imageEdit", image.id, message, status),
     );
   });
 
-/** Send a refused image write back to its edit or delete page. */
-const imageRefusalRedirect = (
+const imageRefusal = (
   destination: "imageEdit" | "imageDelete",
   id: number,
   message: string,
-): Response => adminRedirect(destination, { id }, message, false);
+  status = 422,
+): Response => adminRedirect(destination, { id }, message, false, { status });
 
 const handleImageDeleteGet: TypedRouteHandler<"GET /admin/images/:id/delete"> =
   imageHandlers.get((image, session, request) =>
@@ -169,14 +170,15 @@ const handleImageDeletePost: TypedRouteHandler<"POST /admin/images/:id/delete"> 
   imageHandlers.post(async (image, form, session) => {
     const mismatch = confirmDelete(form, image);
     if (mismatch) {
-      return imageRefusalRedirect("imageDelete", image.id, mismatch);
+      return imageRefusal("imageDelete", image.id, mismatch);
     }
     const verdict = await imageRecord.remove(image.id, undefined, { session });
     return answerImageWrite(
       verdict,
       notFoundResponse,
       () => adminRedirect("images", {}, t("images.deleted"), true),
-      (message) => imageRefusalRedirect("imageDelete", image.id, message),
+      (message, status) =>
+        imageRefusal("imageDelete", image.id, message, status),
     );
   });
 
@@ -198,9 +200,10 @@ const answerImageWrite = async <Row>(
   verdict: WriteVerdict<Row> | DeleteVerdict,
   written: ResponseHandler<[row: Row]>,
   deleted: ResponseHandler,
-  refused: ResponseHandler<[message: string]>,
+  refused: ResponseHandler<[message: string, status?: number]>,
 ): Promise<Response> => {
-  if (verdict.kind === "refused") return refused(verdict.message);
+  if (verdict.kind === "refused")
+    return refused(verdict.message, verdict.status);
   if (verdict.kind === "not-found") return notFoundResponse();
   if (verdict.kind === "written") return written(verdict.row);
   return deleted();

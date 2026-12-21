@@ -1,6 +1,7 @@
 /** The invoices an organiser sends for what a booking still owes, and the link
  *  the buyer is sent to read one. */
 
+import { expect } from "@std/expect";
 import { requireValue } from "#shared/required-value.ts";
 import {
   keepsWhatTheOrganiserSaw,
@@ -11,6 +12,7 @@ import {
 } from "#test/specs/support/browser.ts";
 import { messagesSent, type SentMessage } from "#test/specs/support/contact.ts";
 import { copyFrom } from "#test/specs/support/copy.ts";
+import { expectPostRedirect } from "#test/specs/support/flash.ts";
 import { fillInAndSend } from "#test/specs/support/form-controls.ts";
 import {
   requiredWorldValue,
@@ -59,9 +61,7 @@ const sendInvoiceForm = async (
   return browser;
 };
 
-/** Open the preview page for the booking the story is working on. A booking
- *  the site refuses stays on the create page, where the story reads what it
- *  said. */
+/** Ask for a preview of the invoice for this booking. */
 const openInvoicePreview = async (world: TicketsWorld): Promise<TestBrowser> =>
   sendInvoiceForm(
     world,
@@ -70,16 +70,15 @@ const openInvoicePreview = async (world: TicketsWorld): Promise<TestBrowser> =>
     { attendeeId: String(theBooking(world)) },
   );
 
-/** The preview page for the story's booking, or null when the site refused the
- *  booking and stayed on the create page. Where the organiser landed is kept
- *  either way. */
+/** A refusal and a preview share the form action, not the status. */
 const openPreviewOrRefusal = async (
   world: TicketsWorld,
 ): Promise<TestBrowser | null> => {
   const browser = await openInvoicePreview(world);
-  if (browser.currentUrl === "/admin/invoices/preview") return browser;
-  world.invoicePath = browser.currentUrl;
-  return null;
+  if (browser.answered !== 200) return null;
+  expect(browser.currentUrl).toBe("/admin/invoices/preview");
+  expect(browser.redirectedTo).toBe("");
+  return browser;
 };
 
 /** Confirm the preview page, with the text the organiser kept when the story
@@ -96,6 +95,7 @@ const confirmThePreview = async (
   } else {
     await fillInAndSend(browser, { body: text }, button);
   }
+  expectPostRedirect(browser, /^\/admin\/invoices\/\d+\?/);
   keepsWhatTheOrganiserSaw(world, browser);
   world.invoicePath = browser.currentUrl;
 };
@@ -115,7 +115,7 @@ export const sendInvoice: StoryJourney<[text?: string | null], void> = async (
 export const previewInvoiceFor = async (world: TicketsWorld): Promise<void> => {
   requireValue(
     await openPreviewOrRefusal(world),
-    `The site did not show the preview page: ${world.invoicePath}`,
+    `The site did not show the preview page: ${scenarioBrowser(world).pageText}`,
   );
 };
 

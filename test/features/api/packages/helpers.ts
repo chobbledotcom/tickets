@@ -62,7 +62,7 @@ export const expectPackageNeedsEmail = async (slug: string): Promise<void> => {
     {},
     JSON.stringify({ name: "No Email", quantity: 1 }),
   );
-  expect(response.status).toBe(400);
+  expect(response.status).toBe(422);
   expect(body.error).toMatch(/email/i);
 };
 

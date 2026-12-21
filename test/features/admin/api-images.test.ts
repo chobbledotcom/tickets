@@ -24,6 +24,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { withStorageDisabled, withStorageMock } from "#test-utils/mocks.ts";
 import { apiRequest } from "#test-utils/session.ts";
+import { PNG_SIGNATURE } from "#test-utils/test-image.ts";
 
 describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
   describe("GET /api/admin/images", () => {
@@ -142,7 +143,7 @@ describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
       await withStorageDisabled(() =>
         expectApiError(
           apiRequest(IMAGE_API_ROOT, { body, method: "POST" }),
-          400,
+          503,
           "File storage is not configured.",
         ),
       );
@@ -152,9 +153,29 @@ describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
       const body = await imageUploadBody("Not base64", { file: "not base64!" });
       await expectApiError(
         apiRequest(IMAGE_API_ROOT, { body, method: "POST" }),
-        400,
+        422,
         "file must be base64 text",
       );
+    });
+
+    it("refuses a PNG signature without pixels before storage", async () => {
+      await withStorageMock(async (calls) => {
+        const body = {
+          content_type: "image/png",
+          file: toBase64(PNG_SIGNATURE),
+          name: "Truncated",
+        };
+        await expectApiError(
+          apiRequest(IMAGE_API_ROOT, { body, method: "POST" }),
+          422,
+          "File does not appear to be a valid image",
+        );
+        expect(calls).toEqual([]);
+        expect(await assertJson(apiRequest(IMAGE_API_ROOT), 200)).toEqual({
+          images: [],
+          storage_enabled: true,
+        });
+      });
     });
 
     it("refuses a format the image pipeline cannot decode", async () => {
@@ -165,7 +186,7 @@ describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
       });
       await expectApiError(
         apiRequest(IMAGE_API_ROOT, { body, method: "POST" }),
-        400,
+        422,
         "Image must be a JPEG, PNG, or WebP file",
       );
     });
@@ -188,7 +209,7 @@ describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
       for (const { body, error } of bodies) {
         await expectApiError(
           apiRequest(IMAGE_API_ROOT, { body, method: "POST" }),
-          400,
+          422,
           error,
         );
       }
@@ -204,7 +225,7 @@ describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
       for (const { body, error } of cases) {
         await expectApiError(
           apiRequest(IMAGE_API_ROOT, { body, method: "POST" }),
-          400,
+          422,
           error,
         );
       }
@@ -214,7 +235,7 @@ describeWithEnv("Admin API - Images", { db: true, storage: "cdn" }, () => {
       const body = await imageUploadBody("x".repeat(MAX_INPUT_LENGTH + 1));
       await expectApiError(
         apiRequest(IMAGE_API_ROOT, { body, method: "POST" }),
-        400,
+        422,
         t("fields.validation.max_length", {
           label: t("images.field.name"),
           max: MAX_INPUT_LENGTH,

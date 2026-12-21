@@ -22,7 +22,7 @@ import { parseSignedInt } from "#shared/validation/number.ts";
 export const STOCK_ITEM_LISTING_FAILURE_STATUS = {
   ...STOCK_POOL_LISTING_FAILURE_STATUS,
   item_retired: 409,
-  listing_quantity_unit: 400,
+  listing_quantity_unit: 422,
 } as const;
 /* jscpd:ignore-end */
 

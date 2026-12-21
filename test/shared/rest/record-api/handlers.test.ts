@@ -166,13 +166,13 @@ describeWithEnv("the record API handlers", { db: true }, () => {
     );
 
     expect(await answerOf(response)).toEqual([
-      400,
+      422,
       { error: "name must be a string" },
     ]);
     expect(calls.create).toEqual([]);
   });
 
-  it("a mapper refusal answers 400 and writes nothing", async () => {
+  it("a mapper refusal answers 422 and writes nothing", async () => {
     const calls = newCalls();
     const routes = widgetRoutes(
       { toCreateInput: () => errorResult("Bad widget") },
@@ -184,7 +184,7 @@ describeWithEnv("the record API handlers", { db: true }, () => {
       name: "Made",
     });
 
-    expect(await answerOf(response)).toEqual([400, { error: "Bad widget" }]);
+    expect(await answerOf(response)).toEqual([422, { error: "Bad widget" }]);
     expect(calls.create).toEqual([]);
   });
 
@@ -221,12 +221,12 @@ describeWithEnv("the record API handlers", { db: true }, () => {
     ["create", "POST /api/admin/widgets", undefined],
     ["update", "PUT /api/admin/widgets/:widgetId", 1],
   ] as const) {
-    it(`a refused ${verb} answers 400 and a vanished one 404`, async () => {
+    it(`a refused ${verb} answers 422 and a vanished one 404`, async () => {
       const send = (verdicts: Verdicts) =>
         callRoute(widgetRoutes({}, verdicts), key, { name: "New" }, id);
 
       expect(await answerOf(await send({ [verb]: refused }))).toEqual([
-        400,
+        422,
         { error: "Nope" },
       ]);
       expect(await answerOf(await send({ [verb]: missing }))).toEqual(

@@ -108,7 +108,7 @@ describeWithEnv(
         quantity: 1,
         token_hash: await doorDigest(door.group.id, attendee.ticket_token),
       });
-      expectScanAnswer(answer, 400, { error: "Invalid operation" });
+      expectScanAnswer(answer, 422, { error: "Invalid operation" });
       // Nothing was admitted, so a resent delivery cannot double-admit.
       await expectCheckinRow(attendee.id, 0);
     });
@@ -245,7 +245,7 @@ describeWithEnv(
         },
       ]) {
         const answer = await scanAtDoor(door.group.id, body);
-        expectScanAnswer(answer, 400, { error: "Invalid operation" });
+        expectScanAnswer(answer, 422, { error: "Invalid operation" });
       }
       await expectCheckinRow(attendee.id, 0);
     });

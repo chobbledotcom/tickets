@@ -105,7 +105,7 @@ const handleHiddenAnswersPost = attendeeActions[ACTION].verified(
           : "attendee_warnings.nothing_deleted",
       ),
       deleted > 0,
-      { form },
+      deleted > 0 ? { form } : { status: 409 },
     );
   },
 );

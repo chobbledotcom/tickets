@@ -11,7 +11,7 @@ import {
   adminAttendeeAction,
   adminListingPage,
 } from "#test-utils/admin-fixture.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import {
@@ -114,7 +114,7 @@ describeWithEnv("server (admin attendees) > delete", { db: true }, () => {
       const response = await adminGet(`/admin/attendees/${attendeeId}/delete`);
       const html = await response.text();
 
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(409);
       assertStringIncludes(
         html,
         "A refund for this person is still in progress. Finish or re-run the refund, then try again.",
@@ -194,19 +194,11 @@ describeWithEnv("server (admin attendees) > delete", { db: true }, () => {
         confirmIdentifier: "Wrong Name",
         returnUrl: "/admin/calendar#attendees",
       })();
-      expect(response.status).toBe(302);
-      expectFlash(
+      const html = await expectFormError(
         response,
         "Customer name does not match. Please type the exact customer name to confirm deletion.",
-        false,
       );
-      // The bounce-back confirm page must keep the caller's return_url so a
-      // corrected retry still lands where the operator came from.
-      const location = response.headers.get("location") ?? "";
-      assertStringIncludes(
-        location,
-        `return_url=${encodeURIComponent("/admin/calendar#attendees")}`,
-      );
+      assertStringIncludes(html, 'value="/admin/calendar#attendees"');
     });
 
     it("deletes attendee with matching name (case insensitive)", async () => {
@@ -343,10 +335,10 @@ describeWithEnv("server (admin attendees) > delete", { db: true }, () => {
         { confirmIdentifier: "Buyer" },
       );
 
-      expectFlash(
+      await expectFormError(
         response,
         "A refund for this person is still in progress. Finish or re-run the refund, then try again.",
-        false,
+        409,
       );
       expect(await attendeeExists(attendeeId)).toBe(true);
     });

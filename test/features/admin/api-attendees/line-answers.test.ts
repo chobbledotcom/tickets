@@ -21,7 +21,7 @@ describeWithEnv(
         createBooking(listing.id, {
           answers: [{ freeText: "Ava", questionId: pupil.id }],
         }),
-        400,
+        422,
         (body: { error: string }) => {
           expect(body.error).toBe(
             "answers[0] names a question this order does not ask",

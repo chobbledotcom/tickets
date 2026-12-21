@@ -8,18 +8,18 @@ import { formRevisionOrNull, RevisionSchema } from "#shared/stock/revision.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 /** The HTTP status of each reason. This table is independent of the
- *  production table. A wrong input is 400, a state that refuses is 409. */
+ *  production table. A wrong input is 422, a state that refuses is 409. */
 const EXPECTED_STATUS = {
-  child_rank: 400,
-  code_invalid: 400,
+  child_rank: 422,
+  code_invalid: 422,
   not_empty: 409,
   not_retired: 409,
   notFound: 404,
   parent_closed: 409,
-  parent_inside: 400,
-  parent_missing: 400,
-  parent_rank: 400,
-  path_taken: 400,
+  parent_inside: 422,
+  parent_missing: 422,
+  parent_rank: 422,
+  path_taken: 409,
   refused: 409,
   stale: 409,
 };
