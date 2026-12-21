@@ -10,6 +10,7 @@ import { addListing, openShop } from "#test/blackbox/seed.ts";
 import { formToken } from "#test/blackbox/settings.ts";
 import { addSitePageApi } from "#test/blackbox/site/pages-support.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { measureWarmRequest } from "#test-utils/record-queries.ts";
 
 const visit = (path: string) => createApp(inProcess).get(path);
 
@@ -36,31 +37,32 @@ describeWithEnv("blackbox > booking embed shortcodes", { db: true }, () => {
       max_attendees: 10,
       name: "Active Workshop",
     });
-    const inactive = await addListing(api, {
+    await addListing(api, {
       active: false,
       max_attendees: 10,
       name: "Paused Workshop",
     });
     const group = await createGroupWithSlug(api, "Festival Bundle");
+    const early = await createGroupWithSlug(api, "Early access");
 
     // Unauthenticated visitor is redirected to login.
     const anon = await visit("/admin/bookings/options");
     expect(anon.status).toBe(302);
 
-    // Authenticated owner receives active listings and groups, sorted by name, excluding inactive listings.
-    const authed = await app.get("/admin/bookings/options");
-    expect(authed.status).toBe(200);
-    const data = JSON.parse(authed.html) as {
-      bookings: { kind: string; name: string; slug: string }[];
+    const read = async () => {
+      const response = await app.get("/admin/bookings/options");
+      expect(response.status).toBe(200);
+      expect(JSON.parse(response.html)).toEqual({
+        bookings: [
+          { kind: "listing", name: "Active Workshop", slug: active.slug },
+          { kind: "listing", name: "Zebra Workshop", slug: zebra.slug },
+          { kind: "group", name: "Early access", slug: early.slug },
+          { kind: "group", name: "Festival Bundle", slug: group.slug },
+        ],
+      });
     };
-    expect(data.bookings).toEqual([
-      { kind: "listing", name: "Active Workshop", slug: active.slug },
-      { kind: "listing", name: "Zebra Workshop", slug: zebra.slug },
-      { kind: "group", name: "Festival Bundle", slug: group.slug },
-    ]);
-    expect(data.bookings.some((option) => option.slug === inactive.slug)).toBe(
-      false,
-    );
+    const { calls } = await measureWarmRequest(read, read);
+    expect(calls).toBeLessThanOrEqual(2);
   });
 
   it("embeds booking iframes on public site pages and preview, never on ticket pages or footers", async () => {
