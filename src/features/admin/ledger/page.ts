@@ -10,13 +10,21 @@ import {
   visibleTransfersPart,
 } from "#accounting/queries.ts";
 import type { LedgerRange } from "#accounting/range.ts";
-import { type PagePart, projectPart, readPage } from "#db/fill-together.ts";
+import {
+  combinePageParts,
+  knownPart,
+  type PagePart,
+  projectPart,
+  readPage,
+  readPart,
+} from "#db/fill-together.ts";
 import { groupListings } from "#db/groups/table.ts";
 import {
+  listingAndGroupParts,
   listingOptionsPart,
-  readListingAndGroupChoices,
 } from "#db/listings/catalog.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { fieldById } from "#fp";
 import { t } from "#i18n";
 import { withGroupMembers } from "#routes/admin/group-filter.ts";
 import { loadLedgerNames } from "#routes/admin/ledger/names.ts";
@@ -28,8 +36,10 @@ import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { formatSignedCurrency } from "#shared/currency.ts";
 import { addDays } from "#shared/dates.ts";
 import {
+  defaultLedgerScope,
   groupScopeOptions,
   type LedgerScope,
+  ledgerFilterId,
   resolveLedgerScope,
   transferScopeForLedgerScope,
 } from "#shared/ledger-scope.ts";
@@ -162,6 +172,30 @@ const statsPart = (
   }
 };
 
+/** Only a listing or group id needs a check against the choices before the totals. */
+const ledgerScopeAndChoices = async (params: URLSearchParams) => {
+  const choices = combinePageParts(
+    listingAndGroupParts(listingOptionsPart()),
+    ({ listings, groups }) => ({
+      groups: groupScopeOptions(groups),
+      listings: sortByName(listings),
+    }),
+  );
+  if (
+    ledgerFilterId(params, "listing") === null &&
+    ledgerFilterId(params, "group") === null
+  ) {
+    return { choices, scope: defaultLedgerScope(params) };
+  }
+  const options = await withGroupMembers(params, (links) =>
+    readPart(choices, links),
+  );
+  return {
+    choices: knownPart(options),
+    scope: resolveLedgerScope(params, options.listings, options.groups),
+  };
+};
+
 export const handleLedgerGet: TypedRouteHandler<"GET /admin/ledger"> = (
   request,
 ) =>
@@ -176,28 +210,26 @@ export const handleLedgerGet: TypedRouteHandler<"GET /admin/ledger"> = (
       const today = todayDateInTz(tz);
       const range = filterRange(from, to, tz);
 
-      const { listings, groups } = await withGroupMembers(params, (links) =>
-        readListingAndGroupChoices(listingOptionsPart(), links),
-      );
-      const listingOptions = sortByName(listings);
-      const groupOptions = groupScopeOptions(groups);
-      const scope = resolveLedgerScope(params, listingOptions, groupOptions);
+      const { choices, scope } = await ledgerScopeAndChoices(params);
       const groupListingIds =
         scope.kind === "group" ? await groupListings.getIds(scope.id) : [];
-      const { bounds, fetched, stats } = await readPage({
+      const { bounds, fetched, stats, options } = await readPage({
         bounds: transferActivityBoundsPart(),
         fetched: visibleTransfersPart(
           range,
           transferScopeForLedgerScope(scope, groupListingIds),
           LEDGER_DISPLAY_LIMIT + 1,
         ),
+        options: choices,
         stats: statsPart(range, scope, groupListingIds),
       });
       const truncated = fetched.length > LEDGER_DISPLAY_LIMIT;
       const transfers = truncated
         ? fetched.slice(0, LEDGER_DISPLAY_LIMIT)
         : fetched;
-      const names = await loadLedgerNames(transfers);
+      const names = await loadLedgerNames(transfers, {
+        listings: fieldById("name")(options.listings),
+      });
       const dates = pickerDatesFromBounds(bounds, today, tz);
       const filters: LedgerFilterState = {
         from,
@@ -213,8 +245,8 @@ export const handleLedgerGet: TypedRouteHandler<"GET /admin/ledger"> = (
           {
             dates,
             filters,
-            groups: groupOptions,
-            listings: listingOptions,
+            groups: options.groups,
+            listings: options.listings,
             names,
             returnUrl: url.pathname + url.search,
             stats: stats.rows,

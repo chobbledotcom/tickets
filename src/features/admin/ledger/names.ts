@@ -9,7 +9,7 @@ import {
 import { readPage } from "#db/fill-together.ts";
 import { namesByIdsPart } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
-import { mapNotNullish, unique } from "#fp";
+import { isOneOf, keepAndTake, unique } from "#fp";
 import { attendeeAndListingParts } from "#routes/admin/actions.ts";
 import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
 import {
@@ -23,36 +23,60 @@ export const hasLedgerName = (
   names: LedgerNames,
 ): boolean => ledgerNameOrNull(type, Number(id), names) !== null;
 
-const referencedAccountIds = (
+const missingIds = (
   accounts: AccountRef[],
-  type: RowAccountType,
-): number[] =>
-  unique(
-    mapNotNullish((account: AccountRef) =>
-      account.type === type ? Number(account.id) : null,
-    )(accounts),
-  );
+  known: Map<number, string> | undefined,
+  ...types: RowAccountType[]
+) => {
+  const matches = isOneOf(types);
+  const ids = keepAndTake(
+    (account: AccountRef) => matches(account.type),
+    (account) => Number(account.id),
+  )(accounts);
+  const distinct = unique(ids);
+  return known ? distinct.filter((id) => !known.has(id)) : distinct;
+};
+
+const completeNames = (
+  known: Map<number, string> | undefined,
+  found: Map<number, string>,
+) => {
+  if (!known) return found;
+  return found.size ? new Map([...known, ...found]) : known;
+};
 
 export const accountsOf = (transfers: Transfer[]): AccountRef[] =>
   transfers.flatMap((transfer) => [transfer.source, transfer.destination]);
 
-export const loadLedgerNamesForAccounts = (
+/** Past transfers can name records outside the current order. */
+export const loadLedgerNamesForAccounts = async (
   accounts: AccountRef[],
+  known: Partial<LedgerNames> = {},
 ): Promise<LedgerNames> => {
-  const attendeeIds = unique([
-    ...referencedAccountIds(accounts, ATTENDEE),
-    ...referencedAccountIds(accounts, BUSINESS_COST),
-  ]);
-  const listingIds = unique([
-    ...referencedAccountIds(accounts, REVENUE),
-    ...referencedAccountIds(accounts, COST),
-  ]);
-  const modifierIds = referencedAccountIds(accounts, MODIFIER);
-  return readPage({
+  const attendeeIds = missingIds(
+    accounts,
+    known.attendees?.names,
+    ATTENDEE,
+    BUSINESS_COST,
+  );
+  const listingIds = missingIds(accounts, known.listings, REVENUE, COST);
+  const modifierIds = missingIds(accounts, known.modifiers, MODIFIER);
+  const { attendees, listings, modifiers } = await readPage({
     ...attendeeAndListingParts(attendeeIds, listingIds),
     modifiers: namesByIdsPart(tables.modifiers, modifierIds),
   });
+  return {
+    attendees: {
+      kinds: completeNames(known.attendees?.kinds, attendees.kinds),
+      names: completeNames(known.attendees?.names, attendees.names),
+    },
+    listings: completeNames(known.listings, listings),
+    modifiers: completeNames(known.modifiers, modifiers),
+  };
 };
 
-export const loadLedgerNames = (transfers: Transfer[]): Promise<LedgerNames> =>
-  loadLedgerNamesForAccounts(accountsOf(transfers));
+export const loadLedgerNames = (
+  transfers: Transfer[],
+  known?: Partial<LedgerNames>,
+): Promise<LedgerNames> =>
+  loadLedgerNamesForAccounts(accountsOf(transfers), known);

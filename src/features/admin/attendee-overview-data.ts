@@ -49,7 +49,12 @@ export const loadAttendeeRecord = async (id: number, requestedTab: string) => {
     statuses: attendeeStatusesPart,
   });
   if (!record) return null;
-  return { ...withRefundOffer(record), answerRows, statuses };
+  return {
+    ...withRefundOffer(record),
+    answerRows,
+    listingNames: bookedListingNames(record.bookedListings),
+    statuses,
+  };
 };
 
 export type CustomerRecord = NonNullable<
@@ -58,17 +63,13 @@ export type CustomerRecord = NonNullable<
 
 /** The warning and the order share one set of answers. */
 export const attendeeBannerPart = (record: CustomerRecord, key: CryptoKey) => {
-  const { attendee, answerRows, bookedListings, statuses } = record;
+  const { attendee, answerRows, listingNames, statuses } = record;
   const parts = {
     assigned: assignedSiteListingsPart(
       [attendee.id],
       bookedPlanListingIds(record),
     ),
-    lines: namedLineAnswersPart(
-      answerRows,
-      bookedListingNames(bookedListings),
-      key,
-    ),
+    lines: namedLineAnswersPart(answerRows, listingNames, key),
     notes: attendeeNoteFeature.page.notesPartFor(attendee, key),
     parentChildren: attendeeParentChildrenPart(attendee.id),
   };

@@ -37,6 +37,11 @@ const optionFromParam = (
 ): NamedRecord | undefined =>
   id === null ? undefined : options.find((option) => option.id === id);
 
+export const defaultLedgerScope = (params: URLSearchParams): LedgerScope =>
+  params.get("scope") === BUSINESS_COST
+    ? BUSINESS_COST_LEDGER_SCOPE
+    : ALL_LEDGER_SCOPE;
+
 /** Resolve valid URL params to one scope. A valid listing wins, then a valid
  * group, then `scope=business_cost`, otherwise everything. */
 export const resolveLedgerScope = (
@@ -48,9 +53,7 @@ export const resolveLedgerScope = (
   if (listing) return { ...listing, kind: "listing" };
   const group = optionFromParam(ledgerFilterId(params, "group"), groups);
   if (group) return { ...group, kind: "group" };
-  return params.get("scope") === BUSINESS_COST
-    ? BUSINESS_COST_LEDGER_SCOPE
-    : ALL_LEDGER_SCOPE;
+  return defaultLedgerScope(params);
 };
 
 /** The query parameter pair for a selected ledger scope, or null for all. */

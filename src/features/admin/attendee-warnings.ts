@@ -6,10 +6,9 @@
  * the same few reads as one attendee page. */
 
 import { linePair, type TicketPair } from "#booking/ticket-moves.ts";
-import {
-  type AttendeeCoreBundle,
-  type AttendeeParentChildRow,
-  bookedListingNames,
+import type {
+  AttendeeCoreBundle,
+  AttendeeParentChildRow,
 } from "#db/attendees/page-read.ts";
 import {
   type PlanSaleRow,
@@ -271,10 +270,10 @@ export type AttendeePageWarnings = {
 
 /** Pre-loaded attendee facts that compute every single-attendee warning with
  * zero extra reads of `listing_attendees`, `listings`, or `processed_payments`. */
-export type SingleAttendeeWarningSubject = Pick<
+type SingleAttendeeWarningSubject = Pick<
   AttendeeCoreBundle,
   "attendee" | "bookedListings" | "existing" | "hasPaymentReference"
->;
+> & { readonly listingNames: Map<number, string> };
 
 /** Every plan listing id on this attendee's stored rows (including refunded
  * rows, since a claim recorded on a refunded plan still serves the buyer). */
@@ -303,8 +302,7 @@ export const buildAttendeePageWarnings = (
     readonly parentChildren: readonly AttendeeParentChildRow[];
   },
 ): AttendeePageWarnings => {
-  const { attendee, bookedListings, existing, hasPaymentReference } = subject;
-  const names = bookedListingNames(bookedListings);
+  const { attendee, existing, hasPaymentReference, listingNames } = subject;
   const bookedIds = existing
     .filter(({ booking }) => booking.quantity > 0)
     .map(({ booking }) => booking.listing_id);
@@ -333,13 +331,18 @@ export const buildAttendeePageWarnings = (
           planRows,
           hasPaymentReference,
           facts.hasAssignedPlanSite,
-          names,
+          listingNames,
         );
   const warnings: AttendeeWarning[] = [
     ...(facts.hiddenAnswers.length > 0
       ? [{ count: facts.hiddenAnswers.length, kind: "hidden_answers" as const }]
       : []),
-    ...parentsWithoutChild(bookedIds, childIdsByParent, names, childNames),
+    ...parentsWithoutChild(
+      bookedIds,
+      childIdsByParent,
+      listingNames,
+      childNames,
+    ),
     ...(planWarning === null ? [] : [planWarning]),
   ];
   return { hiddenAnswers: facts.hiddenAnswers, warnings };

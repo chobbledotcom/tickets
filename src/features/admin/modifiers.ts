@@ -31,7 +31,7 @@ import {
   recalculateRoute,
 } from "#routes/admin/aggregate-recalculation.ts";
 import type { EditEntityPage } from "#routes/admin/entity-write-tab.ts";
-import { loadAccountLedger } from "#routes/admin/ledger/statements.ts";
+import { accountLedgerPart } from "#routes/admin/ledger/statements.ts";
 import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
 import type { TypedRouteHandler } from "#routes/router.ts";
 import { toMinorUnits } from "#shared/currency.ts";
@@ -137,33 +137,28 @@ const scopeLinksFor = ({
   return projectPart(choices, (links) => ({ kind: scope, ...links }));
 };
 
-const loadModifierLedgerForSession = (
-  session: { adminLevel: string },
-  modifier: Modifier,
-) => {
-  if (session.adminLevel !== "owner") return Promise.resolve(undefined);
-  return loadAccountLedger(modifierAccount(modifier.id));
-};
-
 const loadModifierEditPanel = async (
   modifier: Modifier,
   session: { adminLevel: string },
   error?: string,
   values?: Record<string, string | number | null>,
 ): Promise<JSX.Element> => {
-  const [{ answerLinks, links }, ledger] = await Promise.all([
-    readPage({
-      answerLinks:
-        modifier.trigger === "answer"
-          ? choicePart({
-              options: modifierAnswerOptionsPart(),
-              selected: modifierAnswerIdsPart(modifier.id),
-            })
-          : knownPart(null),
-      links: scopeLinksFor(modifier),
-    }),
-    loadModifierLedgerForSession(session, modifier),
-  ]);
+  const { answerLinks, links, ledger } = await readPage({
+    answerLinks:
+      modifier.trigger === "answer"
+        ? choicePart({
+            options: modifierAnswerOptionsPart(),
+            selected: modifierAnswerIdsPart(modifier.id),
+          })
+        : knownPart(null),
+    ledger:
+      session.adminLevel === "owner"
+        ? accountLedgerPart(modifierAccount(modifier.id), {
+            modifiers: new Map([[modifier.id, modifier.name]]),
+          })
+        : knownPart(undefined),
+    links: scopeLinksFor(modifier),
+  });
   return ModifierEditPanel({
     answerLinks,
     links,

@@ -7,7 +7,7 @@ import {
 import { transfersByAccountPart } from "#accounting/queries.ts";
 import { decrypt, ENCRYPTION_PREFIX } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
-import { combinePageParts, readPart } from "#db/fill-together.ts";
+import { projectPart, readPart } from "#db/fill-together.ts";
 import {
   accountsOf,
   loadLedgerNamesForAccounts,
@@ -21,6 +21,7 @@ import {
   type AccountLedgerData,
   adminAccountStatementPage,
 } from "#templates/admin/ledger/statement.tsx";
+import type { LedgerNames } from "#templates/admin/ledger.tsx";
 
 export const accountFromRoute = (
   type: string,
@@ -47,6 +48,7 @@ export const readableMemo = async (
 const accountLedger = async (
   account: AccountRef,
   transfers: Transfer[],
+  known: Partial<LedgerNames> | undefined,
 ): Promise<AccountLedgerData> => {
   const readable = await Promise.all(
     transfers.map(async (transfer) => ({
@@ -57,28 +59,27 @@ const accountLedger = async (
   return {
     account,
     lines: statementFor(account)(readable),
-    names: await loadLedgerNamesForAccounts([
-      account,
-      ...accountsOf(transfers),
-    ]),
+    names: await loadLedgerNamesForAccounts(
+      [account, ...accountsOf(transfers)],
+      known,
+    ),
   };
 };
 
-export const accountLedgerPart = (account: AccountRef) =>
-  combinePageParts(
-    { transfers: transfersByAccountPart(account) },
-    ({ transfers }) => accountLedger(account, transfers),
+export const accountLedgerPart = (
+  account: AccountRef,
+  known?: Partial<LedgerNames>,
+) =>
+  projectPart(transfersByAccountPart(account), (transfers) =>
+    accountLedger(account, transfers, known),
   );
-
-export const loadAccountLedger = (account: AccountRef) =>
-  readPart(accountLedgerPart(account));
 
 export const handleAccountStatementGet: TypedRouteHandler<"GET /admin/ledger/:type/:ref"> =
   pageTypeRefHtml("/admin/ledger/:type/:ref")(
     async (_request, session, { type, ref }) => {
       const account = accountFromRoute(type, ref);
       if (!account) return null;
-      const { lines, names } = await loadAccountLedger(account);
+      const { lines, names } = await readPart(accountLedgerPart(account));
       return adminAccountStatementPage(account, lines, names, session);
     },
   );

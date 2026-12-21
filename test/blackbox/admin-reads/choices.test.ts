@@ -83,9 +83,10 @@ describeWithEnv("assignment reads", { db: true, triggers: true }, () => {
       await app.submit(edit, { answerIds: String(answer) }, `${path}/answers`);
       const page = await check(
         edit,
-        5,
+        3,
         label,
         "Size? — Large",
+        "Add money change",
         `href="/admin/ledger/modifier/${id}"`,
       );
       expectChecked(page, field, target);
