@@ -4,7 +4,6 @@ import {
   renewalTax,
   type SubscriptionStatus,
 } from "#shared/subscriptions/plan.ts";
-import type { RenewalFacts } from "./renewal-facts.ts";
 
 export type InvoiceInput = {
   amount: number;
@@ -134,7 +133,7 @@ const STANDARD_AMOUNTS = {
 } as const;
 
 /** These check local integer arithmetic, not admission of a very large Stripe charge. */
-export const arithmeticFacts = (): RenewalFacts["arithmetic"] => {
+export const arithmeticFacts = () => {
   const inputs = [
     ...Object.entries(STANDARD_AMOUNTS).map(([caseId, amount]) => ({
       amount,

@@ -1,187 +1,62 @@
-/** The notification flag lease checker data: the production flag functions
- *  supply every fact, and the negative controls keep the safety verdicts
- *  honest. */
-
 import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
-import {
-  clearPendingFlagStatement,
-  restorePendingFlagStatement,
-} from "#db/attendees/notification-flags.ts";
-import {
-  claimFacts,
-  clearFacts,
-  corruptClaimWithoutCapture,
-  corruptRestoreColour,
-  REPRESENTATIVE,
-  restoreFacts,
-} from "#scripts/verify-models/notification-flag-lease.ts";
-import { PENDING_NOTIFICATION } from "#shared/attendees/notification-flags.ts";
-import { placed } from "#test-utils/sql-text.ts";
-import { records } from "#test-utils/tla-data.ts";
+import { it } from "@std/testing/bdd";
 import { registeredModel } from "./registered-model.ts";
+import { allowed, initialState, successors } from "./successors.ts";
 
-const { data: notificationFlagLeaseModelData, controls } = registeredModel(
-  "NotificationFlagLease",
-);
-const corruptClaimWithoutCaptureData = controls[0].data;
-const corruptRestoreColourData = controls[1]!.data;
+const { data, controls } = registeredModel("NotificationFlagLease");
+const pending = {
+  email: 2,
+  emailLease: "none",
+  webhooks: 1,
+  webhooksLease: "none",
+};
+const held = { email: 0, emailLease: "w1", webhooks: 0, webhooksLease: "w1" };
+const retry = { ...held, email: 2, emailLease: "none" };
 
-type DataRecord = Record<string, string | boolean | number>;
-
-const claimOf = (
-  beforeEmail: number,
-  beforeWebhooks: number,
-  claimsEmail: boolean,
-  claimsWebhooks: boolean,
-  worker: "w1" | "w2",
-): DataRecord => ({
-  beforeEmail,
-  beforeWebhooks,
-  claimsEmail,
-  claimsWebhooks,
-  worker,
+it("a second recovery can take only the side that the first restored", async () => {
+  const model = await data();
+  expect(initialState(model)).toEqual(pending);
+  expect(successors(model, pending)).toContainEqual(held);
+  const choices = successors(model, held);
+  expect(choices).toContainEqual(held);
+  expect(choices).not.toContainEqual({ ...held, emailLease: "w2" });
+  expect(choices).toContainEqual(retry);
+  expect(choices).toContainEqual(pending);
+  const split = { ...held, emailLease: "w2" };
+  expect(successors(model, retry)).toContainEqual(split);
+  expect(allowed(model, split)).toBe(true);
+  expect(successors(model, split)).not.toContainEqual(pending);
+  const sent = { ...split, webhooksLease: "sent" };
+  expect(successors(model, split)).toContainEqual(sent);
+  expect(successors(model, sent)).toContainEqual({
+    ...retry,
+    webhooksLease: "sent",
+  });
 });
 
-describe("notification flag lease checker data", () => {
-  it("records the claim facts both recoveries meet", () => {
-    expect(claimFacts()).toEqual([
-      claimOf(0, 0, false, false, "w1"),
-      claimOf(0, 1, false, true, "w1"),
-      claimOf(2, 0, true, false, "w1"),
-      claimOf(2, 1, true, true, "w1"),
-      claimOf(0, 0, false, false, "w2"),
-      claimOf(0, 1, false, true, "w2"),
-      claimOf(2, 0, true, false, "w2"),
-      claimOf(2, 1, true, true, "w2"),
-    ]);
-  });
-
-  it("a claim captures exactly the outstanding sides", () => {
-    for (const fact of claimFacts()) {
-      expect(fact.claimsEmail).toBe(fact.beforeEmail > 0);
-      expect(fact.claimsWebhooks).toBe(fact.beforeWebhooks > 0);
-    }
-  });
-
-  it("the claim captures the representative's own colours", () => {
-    for (const fact of claimFacts()) {
-      if (fact.claimsEmail) {
-        expect(fact.beforeEmail).toBe(REPRESENTATIVE.email);
-      }
-      if (fact.claimsWebhooks) {
-        expect(fact.beforeWebhooks).toBe(REPRESENTATIVE.webhooks);
-      }
-    }
-  });
-
-  it("the restore facts name each side subset at its own captured colour", () => {
-    expect(restoreFacts()).toEqual([
-      {
-        emailValue: PENDING_NOTIFICATION.admin,
-        returnsEmail: true,
-        returnsWebhooks: false,
-        webhooksValue: PENDING_NOTIFICATION.none,
-      },
-      {
-        emailValue: PENDING_NOTIFICATION.none,
-        returnsEmail: false,
-        returnsWebhooks: true,
-        webhooksValue: PENDING_NOTIFICATION.online,
-      },
-      {
-        emailValue: PENDING_NOTIFICATION.admin,
-        returnsEmail: true,
-        returnsWebhooks: true,
-        webhooksValue: PENDING_NOTIFICATION.online,
-      },
-    ]);
-  });
-
-  it("the clear facts name both sides", () => {
-    expect(clearFacts()).toEqual([{ side: "email" }, { side: "webhooks" }]);
-  });
-
-  it("the production restore writes the captured colour back", () => {
-    for (const side of ["email", "webhooks"] as const) {
-      expect(
-        restorePendingFlagStatement(side, [1], REPRESENTATIVE[side]).args[0],
-      ).toBe(REPRESENTATIVE[side]);
-      expect(restorePendingFlagStatement(side, [1], 0).sql).toContain(
-        `${side}_pending = ?`,
-      );
-    }
-  });
-
-  it("the production clear statement zeroes an up flag", () => {
-    for (const side of ["email", "webhooks"] as const) {
-      expect(placed(clearPendingFlagStatement(side, [1]))).toEqual({
-        args: [0, 1, 0],
-        sql: `UPDATE attendees SET ${side}_pending = ? WHERE attendees.id IN (?) AND attendees.${side}_pending > ?`,
-      });
-    }
-  });
-
-  it("emitted claims capture outstanding flags and restore only captured colours", async () => {
-    const data = await notificationFlagLeaseModelData();
-    for (const fact of records(data, "ClaimFacts")) {
-      expect(fact.claimsEmail).toBe(Number(fact.beforeEmail) > 0);
-      expect(fact.claimsWebhooks).toBe(Number(fact.beforeWebhooks) > 0);
-    }
-    for (const fact of records(data, "RestoreFacts")) {
-      expect(fact.emailValue).toBe(
-        Number(fact.returnsEmail) * REPRESENTATIVE.email,
-      );
-      expect(fact.webhooksValue).toBe(
-        Number(fact.returnsWebhooks) * REPRESENTATIVE.webhooks,
-      );
-    }
-  });
-
-  it("the corrupted claim zeroes an up email flag without capturing it", async () => {
-    const corrupted = corruptClaimWithoutCapture();
-    const unsafe = corrupted.filter(
-      (fact) => fact.beforeEmail > 0 && !fact.claimsEmail,
-    );
-    expect(unsafe).toEqual([
-      claimOf(
-        REPRESENTATIVE.email,
-        PENDING_NOTIFICATION.none,
-        false,
-        false,
-        "w1",
-      ),
-    ]);
-    const data = await corruptClaimWithoutCaptureData();
-    expect(records(data, "ClaimFacts")).toContainEqual(
-      claimOf(
-        REPRESENTATIVE.email,
-        PENDING_NOTIFICATION.none,
-        false,
-        false,
-        "w1",
-      ),
-    );
-  });
-
-  it("a corruption that matches no claim fact refuses to corrupt", () => {
-    expect(() => corruptClaimWithoutCapture([])).toThrow(
-      "The claim-without-capture control matches no claim fact.",
-    );
-  });
-
-  it("the corrupted restore returns a colour the claim never captured", async () => {
-    const invented = corruptRestoreColour().filter(
-      (fact) => fact.returnsEmail && fact.emailValue !== REPRESENTATIVE.email,
-    );
-    expect(invented).toHaveLength(1);
-    expect(invented[0]?.emailValue).toBe(PENDING_NOTIFICATION.online);
-    const data = await corruptRestoreColourData();
-    expect(records(data, "RestoreFacts")).toContainEqual({
-      emailValue: PENDING_NOTIFICATION.online,
-      returnsEmail: true,
-      returnsWebhooks: true,
-      webhooksValue: REPRESENTATIVE.webhooks,
+it("a send clears only its own flag in either order", async () => {
+  const model = await data();
+  const email = { ...pending, email: 0, emailLease: "sent" };
+  const hook = { ...pending, webhooks: 0, webhooksLease: "sent" };
+  expect(successors(model, pending)).toEqual(
+    expect.arrayContaining([email, hook]),
+  );
+  for (const first of [email, hook]) {
+    expect(successors(model, first)).toContainEqual({
+      ...email,
+      webhooks: 0,
+      webhooksLease: "sent",
     });
-  });
+  }
+});
+
+it("lost claim results and wrong restore arguments reach the state after the write", async () => {
+  const lost = await controls[0].data();
+  const dropped = { ...held, emailLease: "none" };
+  expect(successors(lost, pending)).toContainEqual(dropped);
+  expect(allowed(lost, dropped)).toBe(false);
+  const wrong = await controls[1]!.data();
+  const changed = { ...retry, email: 1 };
+  expect(successors(wrong, held)).toContainEqual(changed);
+  expect(allowed(wrong, changed)).toBe(false);
 });

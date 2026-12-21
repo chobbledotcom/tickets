@@ -175,6 +175,18 @@ the state or input that exposes the problem, its effect, and the preferred fix.
     the state that the test or model claims to cover? Exercise the transition
     and check that an incorrect outcome fails.
 
+### Model checks
+
+Apply the [model verification standard](model-verification.md) to each changed claim.
+
+- What event order or history makes a model necessary?
+- Which production call supplies each observation? What independent law can reject it?
+- Which real defect breaks the check before a fact reaches the model?
+- Can each important action occur? Can a refusal lose state?
+- Does the translation preserve the choices and results of the readable rules?
+- Which input bounds, identities, clock assumptions and atomic writes limit the claim?
+- Which tests cover the omitted cases and the joins between models?
+
 ## Schemas, libraries, and simplification
 
 49. **Express the full domain constraint in Valibot.** Does a schema accept

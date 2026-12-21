@@ -28,7 +28,7 @@ export type VerificationModule = ModuleContext &
   );
 
 /** Load a producer only when the checker requests its data. */
-export const dataFrom =
+const dataFrom =
   <Module>(load: () => Promise<Module>) =>
   (select: (module: Module) => ModelDataSource): ModelDataSource =>
   async () =>
@@ -72,30 +72,6 @@ export const modelFrom = <
     module: declaration.module,
   };
 };
-
-type TrailProducer<ControlName extends string> = {
-  readonly controls: Readonly<Record<ControlName, ModelDataSource>>;
-  readonly data: ModelDataSource;
-};
-
-/** Declare a lazy model whose data and controls sit on one trail object. */
-export const trailModelFrom = <ControlName extends string>(
-  load: () => Promise<TrailProducer<ControlName>>,
-  declaration: ModelDeclaration<ControlName>,
-): Extract<VerificationModule, { readonly kind: "model" }> =>
-  modelFrom<
-    ControlName | "data",
-    Record<ControlName | "data", ModelDataSource>
-  >(
-    async () => {
-      const { controls, data } = await load();
-      return { ...controls, data } as Record<
-        ControlName | "data",
-        ModelDataSource
-      >;
-    },
-    { ...declaration, data: "data" },
-  );
 
 /** Review context is source code under the declared repository roots. */
 export const isReviewSourcePath = (path: string): boolean =>

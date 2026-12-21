@@ -8,9 +8,7 @@ export const DEFAULT_RUNNER = "RUNNER_2";
 /** Slow models get more cores. A runner costs per minute in proportion to its
  *  cores, so a larger runner pays only when it finishes twice as fast. */
 export const MODEL_RUNNERS: Readonly<Record<string, string>> = {
-  ModalFocus: "RUNNER_4",
   SubscriptionLifecycle: "RUNNER_8",
-  SubscriptionRenewals: "RUNNER_4",
 };
 
 /** One model check job: the model and the Actions variable that names its

@@ -12,7 +12,7 @@ const helper: VerificationModule = {
   module: "Shared",
 };
 const model: VerificationModule = {
-  context: ["scripts/verify-models/vat.ts"],
+  context: ["scripts/verify-models/sealed-order.ts"],
   controls: [
     { data: async () => "control", name: "lost money", phase: "initial" },
   ],
@@ -70,7 +70,10 @@ describe("maintained model inventory", () => {
   it("refuses duplicate context paths", () => {
     const duplicateContext = {
       ...helper,
-      context: ["scripts/verify-models/vat.ts", "scripts/verify-models/vat.ts"],
+      context: [
+        "scripts/verify-models/sealed-order.ts",
+        "scripts/verify-models/sealed-order.ts",
+      ],
     };
     expect(
       findRegistryIssues([duplicateContext], ["verification/Shared.tla"]).map(

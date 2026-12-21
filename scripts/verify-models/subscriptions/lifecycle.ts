@@ -1,100 +1,76 @@
 /** Subscription lifecycle evidence. No provider call or database runs at import. */
 import { once } from "#fp";
-import { tlaModule, tlaSet } from "#scripts/verify-models/data.ts";
 import {
-  missingFault,
-  producerFor,
-  recordSetsFor,
-  wholeFaults,
-} from "#scripts/verify-models/subscriptions/controls.ts";
+  corruptOneFact,
+  tlaModule,
+  tlaRecords,
+  tlaSet,
+} from "#scripts/verify-models/data.ts";
+import { requireValue } from "#shared/required-value.ts";
+import { SubscriptionStatusSchema } from "#shared/subscriptions/plan.ts";
 import {
-  LIFECYCLE_TABLES,
   type LifecycleFacts,
   lifecycleCases,
-} from "#scripts/verify-models/subscriptions/lifecycle-facts.ts";
-import { lifecycleMoves } from "#scripts/verify-models/subscriptions/lifecycle-run.ts";
-import { SubscriptionStatusSchema } from "#shared/subscriptions/plan.ts";
+  lifecycleScenario,
+  MOVE_FIELDS,
+} from "./lifecycle-facts.ts";
+import { lifecycleMoves, lostCancelMove } from "./lifecycle-run.ts";
 
-/** The commands run once for each process: 1152 real commands are slow. */
-const observedMoves = once(() => lifecycleMoves(lifecycleCases()));
+const cases = lifecycleCases();
+export const lifecycleFacts = once(
+  async (): Promise<LifecycleFacts> => ({ moves: await lifecycleMoves(cases) }),
+);
 
-/** Each caller gets a copy of its own, so a control cannot change the clean
- * facts. */
-export const lifecycleFacts = async (): Promise<LifecycleFacts> => ({
-  moves: structuredClone(await observedMoves()),
-});
+type Move = LifecycleFacts["moves"][number];
 
-const recordSets = recordSetsFor(LIFECYCLE_TABLES);
-
-/** The expected count comes from the case list, not from the observed moves. */
-const moduleFor = (facts: LifecycleFacts): string =>
+const moduleFor = (moves: readonly Move[]): string =>
   tlaModule("SubscriptionLifecycleData", [
     `Statuses == ${tlaSet(SubscriptionStatusSchema.options)}`,
-    `ExpectedMovesCount == ${lifecycleCases().length}`,
-    ...recordSets(facts),
+    `ExpectedMovesCount == ${cases.length}`,
+    tlaRecords("Moves", MOVE_FIELDS, moves),
   ]);
 
-const LAST_RENEWAL = "check/answers/active/canceled/1/0";
+export const modelData = async () => moduleFor((await lifecycleFacts()).moves);
 
-/** Each row names a control, the field it corrupts, the wrong text for a
- * text field, and the move it changes. */
-/* jscpd:ignore-start -- a list of strings, not code */
-const FIELD_FAULTS = [
-  [
-    "local end before the Stripe end",
-    "storedAfter",
-    "canceled",
-    "check/answers/active/active/0/0",
-  ],
-  [
-    "renewal recorded twice",
-    "recordedAfter",
-    "",
-    "check/answers/active/active/1/1",
-  ],
-  [
-    "ended row opened again",
-    "storedAfter",
-    "active",
-    "check/answers/canceled/canceled/0/0",
-  ],
-  [
-    "cancelled answer without an end",
-    "outcome",
-    "cancelled",
-    "cancel/subscription-refused/active/active/0/0",
-  ],
-] as const;
-/* jscpd:ignore-end */
+export const missingMove = async () =>
+  moduleFor((await lifecycleFacts()).moves.slice(1));
 
-export const { controls, modelData } = producerFor(
-  lifecycleFacts,
-  moduleFor,
-  (facts) => facts,
-  wholeFaults(
-    FIELD_FAULTS.map(([name, field, wrongText, scenario]) => [
-      name,
-      "moves",
-      field,
-      wrongText,
-      { scenario },
-    ]),
-    [
-      missingFault("missing lifecycle move", "moves", {
-        scenario: "cancel/answers/active/active/0/0",
-      }),
-    ],
-  ),
-  (changedData) => [
-    {
-      data: changedData((facts) => ({
-        ...facts,
-        moves: facts.moves.map((fact) =>
-          fact.scenario === LAST_RENEWAL ? { ...fact, recordedAfter: 0 } : fact,
-        ),
-      })),
-      name: "end before the last renewal",
-      phase: "step",
-    },
-  ],
+const changedMove = (scenario: string, patch: Partial<Move>) => async () => {
+  const { moves } = await lifecycleFacts();
+  return moduleFor(
+    corruptOneFact(
+      moves,
+      (move) => move.scenario === scenario,
+      `Missing lifecycle move: ${scenario}`,
+      (move) => ({ ...move, ...patch }),
+    ),
+  );
+};
+
+export const lostRenewal = changedMove("check/answers/active/canceled/1/0", {
+  recordedAfter: 0,
+});
+export const duplicateRenewal = changedMove("check/answers/active/active/1/1", {
+  recordedAfter: 2,
+});
+export const reopened = changedMove("check/answers/canceled/canceled/0/0", {
+  storedAfter: "active",
+});
+export const prematureEnd = changedMove("check/answers/active/active/0/0", {
+  storedAfter: "canceled",
+});
+export const refusedChange = changedMove(
+  "check/invoices-refused/active/paused/1/0",
+  { storedAfter: "paused" },
 );
+
+/** Run the real owner command against a database that loses its status write. */
+export const lostCancelWrite = async () => {
+  const scenario = "cancel/answers/active/active/0/0";
+  const sample = requireValue(
+    cases.find((item) => lifecycleScenario(item) === scenario),
+    "Missing owner cancel case",
+  );
+  const { position: _, ...observed } = await lostCancelMove(sample);
+  return changedMove(scenario, observed)();
+};

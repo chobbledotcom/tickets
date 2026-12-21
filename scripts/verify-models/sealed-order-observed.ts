@@ -1,13 +1,10 @@
-import { FakeTime } from "@std/testing/time";
 import { hmacHash } from "#crypto/hashing.ts";
-import { deleteAttendee } from "#db/attendees/delete.ts";
 import {
   type BundleRead,
   linkCheckoutBundleToSession,
   openCheckoutBundle,
   sealCheckoutBundle,
 } from "#db/checkout-bundles.ts";
-import { countRows } from "#db/client.ts";
 import { deleteListing } from "#db/listings/delete.ts";
 import { createListing } from "#db/listings/records.ts";
 import {
@@ -27,19 +24,16 @@ import {
   CHECKOUT_SESSION,
   type CheckoutProbe,
   checkoutMetadata,
-  checkoutPublicKey,
-  checkoutReadback,
   checkoutReference,
   checkoutStart,
-  recordCheckoutBooking,
   seedCheckout,
+  seedHonouredCheckout,
   withCheckoutProvider,
 } from "#scripts/verify-models/subscriptions/cancellation-checkout-fixture.ts";
 import {
   MODEL_TIME,
   moveClockTo,
   outcomeOf,
-  seedBooking,
   withModelClock,
   withSubscriptionDb,
 } from "#scripts/verify-models/subscriptions/environment.ts";
@@ -73,9 +67,9 @@ export type ObservedRowState = RowState | "refund_pending";
 export const retentionFields = {
   age: "Int",
   deadline: "Int",
-  mayPrunePaymentRow: "Bool",
   provider: "Str",
   removed: "Bool",
+  removedFailure: "Bool",
 } as const;
 
 type RetentionFact = TlaFact<typeof retentionFields>;
@@ -105,10 +99,13 @@ const retentionFor = (provider: CardProvider): Promise<RetentionFact[]> =>
     const ages = [
       ...new Set([
         0,
+        2 * DAY_MS,
+        CHECKOUT_BUNDLE_RETENTION_MS + 1,
         3 * DAY_MS + 60 * 60 * 1000 + 1,
         deadline - 1,
         deadline,
         deadline + 1,
+        PRUNE_PAYMENTS_RETENTION_MS,
         PRUNE_PAYMENTS_RETENTION_MS + 1,
       ]),
     ].toSorted((left, right) => left - right);
@@ -118,6 +115,7 @@ const retentionFor = (provider: CardProvider): Promise<RetentionFact[]> =>
       clock.tick(DAY_MS);
       await linkCheckoutBundleToSession(token, CHECKOUT_SESSION);
     }
+    await seedRow("failed", CHECKOUT_SESSION);
     const start = clock.now;
     const factAt = async (age: number): Promise<RetentionFact> => {
       moveClockTo(clock, start + age);
@@ -125,27 +123,14 @@ const retentionFor = (provider: CardProvider): Promise<RetentionFact[]> =>
       return {
         age,
         deadline,
-        mayPrunePaymentRow: age > PRUNE_PAYMENTS_RETENTION_MS,
         provider,
         removed: (await openCheckoutBundle(token)).status === "missing",
+        removedFailure:
+          (await readSessionPaymentOrNull(CHECKOUT_SESSION)) === null,
       };
     };
     return await mapSequential(factAt)(ages);
   });
-
-export const replayFields = {
-  answer: "Str",
-  bookedRows: "Int",
-  bundle: "Str",
-  held: "Int",
-  pass: "Int",
-  paymentRow: "Bool",
-  refundLegs: "Int",
-  refunds: "Int",
-  scenario: "Str",
-} as const;
-
-type ReplayFact = TlaFact<typeof replayFields>;
 
 /** Seal an order or its receipt and sign the metadata pointer for it. */
 export const sealedMetadata = async (
@@ -265,9 +250,9 @@ export const seedRow = async (
     return;
   }
   if (row === "finalized") {
-    await seedBooking({ attendeeId: 1, id: 2, listingId: 1, quantity: 1 });
+    await seedHonouredCheckout(false);
     await reserveSession(sessionId);
-    await finalizeSessionIfUnresolved(sessionId, 1, null);
+    await finalizeSessionIfUnresolved(sessionId, 1, checkoutReference);
     return;
   }
   await reserveSession(sessionId);
@@ -276,84 +261,6 @@ export const seedRow = async (
     refunded: true,
   });
 };
-
-type ReplayStep = Pick<ReplayFact, "answer" | "pass"> &
-  (
-    | { scenario: "delete_attendee" }
-    | { scenario: "refund"; providerRefunds: number }
-  );
-
-const observeReplay = async (
-  session: ValidatedPaymentSession,
-  start: SubscriptionStart,
-  step: ReplayStep,
-): Promise<ReplayFact> => {
-  const { authorityRows, held, quantity, refundLegs } =
-    await checkoutReadback(start);
-  const { answer, pass, scenario } = step;
-  return {
-    answer,
-    bookedRows:
-      scenario === "delete_attendee"
-        ? await countRows("listing_attendees")
-        : quantity,
-    bundle: (await openCheckoutBundle(session.metadata.bundle)).status,
-    held,
-    pass,
-    paymentRow: (await readSessionPaymentOrNull(session.id)) !== null,
-    refundLegs,
-    refunds:
-      scenario === "delete_attendee" ? authorityRows : step.providerRefunds,
-    scenario,
-  };
-};
-
-/** Delete the attendee through the application and replay the remaining receipt. */
-const replayAfterDelete = (): Promise<ReplayFact> =>
-  withSubscriptionDb(async () => {
-    const session = await paidSession(true);
-    await seedRow("finalized", session.id);
-    await recordCheckoutBooking();
-    await deleteAttendee(1);
-    const answer = await settlePaymentCallback(session);
-    return observeReplay(session, checkoutStart(), {
-      answer: answer.kind,
-      pass: 1,
-      scenario: "delete_attendee",
-    });
-  });
-
-/** A failed cancellation leaves real work for a later provider delivery. */
-const replayRefund = (publicKey: string): Promise<ReplayFact[]> =>
-  withSubscriptionDb(async () => {
-    await seedCheckout(publicKey);
-    using clock = new FakeTime(MODEL_TIME);
-    const createdAt = clock.now;
-    const start = checkoutStart();
-    const session = await deletedSubscriptionSession(start);
-    clock.tick(2 * DAY_MS);
-    return await withCheckoutProvider(start, "none", async (probe) => {
-      const factOf = async (pass: number): Promise<ReplayFact> => {
-        if (pass === 2) {
-          moveClockTo(clock, createdAt + CHECKOUT_BUNDLE_RETENTION_MS + 1);
-          await runDatabasePruning();
-        }
-        const answer = await settleSubscriptionCallback(
-          session,
-          start,
-          probe,
-          pass <= 2,
-        );
-        return await observeReplay(session, start, {
-          answer,
-          pass,
-          providerRefunds: probe.get().refunds,
-          scenario: "refund",
-        });
-      };
-      return await mapSequential(factOf)([1, 2, 3, 4]);
-    });
-  });
 
 /** Whether a reserved row still claims its session, read by the real
  * standing query at each sampled age: new, at the stale limit, and past it. */
@@ -375,19 +282,14 @@ const observeReservationClaims = (): Promise<boolean[]> =>
   });
 
 type Observations = {
-  replays: readonly ReplayFact[];
   reservationClaims: readonly boolean[];
   retention: readonly RetentionFact[];
 };
 
 const observe = async (): Promise<Observations> => {
-  const publicKey = await checkoutPublicKey();
   const stripe = await retentionFor("stripe");
   const square = await retentionFor("square");
-  const deletion = await replayAfterDelete();
-  const recovery = await replayRefund(publicKey);
   return {
-    replays: [deletion, ...recovery],
     reservationClaims: await observeReservationClaims(),
     retention: [...stripe, ...square],
   };

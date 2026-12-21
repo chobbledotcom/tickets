@@ -108,6 +108,22 @@ const expectConditionChanged = (
   }
 };
 
+const expectSendAuthority = (
+  cell: string,
+  event: RefundMachineEvent,
+  source: RefundAuthorityState,
+): void => {
+  const result = event.run(structuredClone(source));
+  expect(result.kind === "send_armed", cell).toBe(event.movesMoney);
+  if (!event.movesMoney) return;
+  expect(result.request, cell).toEqual(source.request);
+  if (event.id !== "replay") return;
+  if (source.request.capability !== "keyed" || result.kind !== "send_armed") {
+    throw new Error(`${cell} did not re-arm a keyed request`);
+  }
+  expect(result.armedAt, cell).toBeLessThanOrEqual(source.request.replayUntil);
+};
+
 describe("the refund machine graph", () => {
   it("every node is reachable from ready", () => {
     expect([...graph.reachableFrom("ready")].sort()).toEqual(
@@ -115,12 +131,22 @@ describe("the refund machine graph", () => {
     );
   });
 
-  it("every shape of a node agrees on whether it blocks deleting", () => {
+  it("only the local money record permits deletion and age cleanup", () => {
+    for (const { id, reps } of REFUND_NODES) {
+      for (const { state, tag } of reps) {
+        const lifecycle = refundLifecycleFor(state);
+        const cell = `${id} [${tag}]`;
+        expect(lifecycle.prunable, cell).toBe(id === "recorded");
+        expect(lifecycle.blocks.delete, cell).toBe(id !== "recorded");
+      }
+    }
+  });
+
+  it("only sends arm a refund and each send keeps the exact request", () => {
     for (const node of REFUND_NODES) {
-      const answers = new Set(
-        node.reps.map(({ state }) => refundLifecycleFor(state).blocks.delete),
-      );
-      expect(answers.size, node.id).toBe(1);
+      for (const { event, source, tag } of declaredExits(node)) {
+        expectSendAuthority(`${node.id} × ${event.id} [${tag}]`, event, source);
+      }
     }
   });
 

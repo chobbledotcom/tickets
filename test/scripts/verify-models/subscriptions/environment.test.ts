@@ -115,7 +115,6 @@ describe("subscription model fixtures", () => {
 
   it("rejects a fault whose target scenario produced no clean facts", async () => {
     const produce = faultedScenarioFacts(
-      "demo",
       [{ scenario: "first" }, { scenario: "second" }, { scenario: "third" }],
       { "wrong-owner-subscription-read": "second" },
       (sample, fault) =>
@@ -127,7 +126,7 @@ describe("subscription model fixtures", () => {
     );
 
     await expect(produce("wrong-owner-subscription-read")).rejects.toThrow(
-      "Missing clean demo fact for scenario: second",
+      "Missing clean cancellation result: second",
     );
   });
 

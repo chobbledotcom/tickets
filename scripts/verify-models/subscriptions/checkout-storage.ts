@@ -11,7 +11,7 @@ import { update } from "#db/write.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { withSubscriptionPlan } from "#shared/subscriptions/booking-plan.ts";
 import type { SubscriptionStart } from "#shared/subscriptions/plan.ts";
-import { type CheckoutFacts, expectedVat } from "./checkout-facts.ts";
+import { expectedVat } from "./checkout-facts.ts";
 import type { CheckoutBoundary, CheckoutCase } from "./checkout-provider.ts";
 import {
   readStoredBookings,
@@ -130,7 +130,7 @@ const storedPlanFact = (
   reference: ExpectedBooking,
   scenario: string,
   stage: string,
-): CheckoutFacts["plans"][number] => {
+) => {
   assert(
     row.attendeeId === reference.attendee &&
       row.listingId === reference.listing &&
@@ -139,7 +139,6 @@ const storedPlanFact = (
   );
   return {
     amount: row.recurringPrice,
-    attempt: 1,
     attendee: row.attendeeId,
     booking: row.id,
     expectedAmount: reference.plan?.amount ?? 0,
@@ -167,7 +166,7 @@ const readPlanBookings = async (
   other: number,
   scenario: string,
   stage: string,
-): Promise<CheckoutFacts["plans"]> => {
+) => {
   const rows = await readStoredBookings(
     sql`attendee_id IN (${attendee}, ${other})`,
   );
@@ -186,12 +185,11 @@ export const observePlans = async (
   example: CheckoutCase,
   observed: SubscriptionStart,
   boundary: CheckoutBoundary,
-): Promise<{ facts: CheckoutFacts["plans"]; universe: string[] }> => {
+) => {
   const { expected, attendee, other } = await seedPlanBookings(
     example,
     observed,
   );
-  const stages = ["stored", "edited"] as const;
   const stored = await readPlanBookings(
     expected,
     attendee,
@@ -217,10 +215,5 @@ export const observePlans = async (
     example.scenario,
     "edited",
   );
-  return {
-    facts: [...stored, ...edited],
-    universe: stages.flatMap((stage) =>
-      expected.map((row) => `${example.scenario}-${stage}-${row.booking}`),
-    ),
-  };
+  return [...stored, ...edited];
 };

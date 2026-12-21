@@ -19,6 +19,22 @@ import {
   withFirstStep,
 } from "./fixtures.ts";
 
+it("shows the complete worker laws and example failure in each published walkthrough", async () => {
+  const pages = await generateModelGuidePages();
+  for (const [page, declaration, example] of [
+    ["TwoWorkers.md", "refundMachine", "replacement claim"],
+    ["NotificationFlagLease.md", "notificationMachine", "wrong origin"],
+  ] as const) {
+    const text = pages.get(page);
+    expectIncludesAll(text ?? "", [
+      declaration,
+      "forbidden:",
+      "actions:",
+      example,
+    ]);
+  }
+});
+
 describe("findModelGuideIssues", () => {
   it("accepts a current guide set", async () => {
     expect(await issues()).toEqual([]);

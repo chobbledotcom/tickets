@@ -23,7 +23,7 @@ import {
 } from "#shared/subscriptions/plan.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";
 import { intentOf, item } from "./checkout-admission.ts";
-import { type CheckoutFacts, expectedCharge } from "./checkout-facts.ts";
+import { expectedCharge } from "./checkout-facts.ts";
 import { providerSubscription } from "./environment.ts";
 
 export type CheckoutBoundary = {
@@ -111,10 +111,7 @@ export const checkoutCases = (): CheckoutCase[] =>
 export const observeCheckout = async (
   example: CheckoutCase,
   boundary: CheckoutBoundary,
-): Promise<{
-  request: CheckoutFacts["requests"][number];
-  start: SubscriptionStart;
-}> => {
+) => {
   const {
     scenario,
     index,
@@ -126,15 +123,20 @@ export const observeCheckout = async (
     price,
     start,
   } = example;
-  const requestId = `request_${index}`;
   const firstInvoice = `in_first_${index}`;
   const reference = `pi_first_${index}`;
   const sessionId = `cs_model_${index}`;
   const observedCalls = recordCell<{
     invoiceRead: string;
     params: StripeCheckoutSessionCreateParams | undefined;
+    sessionRead: string;
     subscriptionRead: string;
-  }>({ invoiceRead: "", params: undefined, subscriptionRead: "" });
+  }>({
+    invoiceRead: "",
+    params: undefined,
+    sessionRead: "",
+    subscriptionRead: "",
+  });
   const session: StripeCheckoutSession = {
     amount_total: 1000 * quantity + 137,
     created: Date.parse(now) / 1000,
@@ -164,7 +166,10 @@ export const observeCheckout = async (
           observedCalls.patch({ params: boundary.request?.(sent) ?? sent });
           return session;
         },
-        retrieve: async () => boundary.session?.(session) ?? session,
+        retrieve: async (id) => {
+          observedCalls.patch({ sessionRead: id });
+          return boundary.session?.(session) ?? session;
+        },
       },
     },
     invoices: {
@@ -268,7 +273,6 @@ export const observeCheckout = async (
   const { invoiceRead, subscriptionRead } = observedCalls.get();
   return {
     request: {
-      attempt: 1,
       expectedAmount: start.amount,
       expectedInitial: expectedCharge(1000 * quantity + 137, policy.mode, rate),
       expectedInterval: interval,
@@ -296,9 +300,9 @@ export const observeCheckout = async (
       recurringAmount: line.price_data.unit_amount,
       recurringLines: recurring.length,
       recurringQuantity: line.quantity,
-      request: requestId,
       scenario,
       session: observed.id,
+      sessionRead: observedCalls.get().sessionRead,
       status: observed.subscription.status,
       subscribedInitial: initial.quantity * initial.price_data.unit_amount,
       subscription: start.id,

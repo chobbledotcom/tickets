@@ -1,250 +1,41 @@
-/** Flat evidence keeps each invoice and attempt distinct in TLA sets. */
-import {
-  prefixFields,
-  type TlaRecord,
-  type TlaRecordSchema,
-  tlaModule,
-  tlaRecords,
-} from "#scripts/verify-models/data.ts";
-import { requireValue } from "#shared/required-value.ts";
-import { type FactsOf, recordSetsFor } from "./controls.ts";
+import type { SubscribedRow } from "#db/subscriptions.ts";
+import type { Transfer } from "#shared/ledger/types.ts";
+import type { OwnerCancel } from "#shared/subscriptions/cancellation.ts";
+import type { ReportOutcome } from "#shared/subscriptions/record.ts";
+import type { RenewalPass } from "./renewal-cases.ts";
 
-/* jscpd:ignore-start -- a list of strings, not code */
-const RENEWAL_TABLES = {
-  arithmetic: [
-    "ArithmeticFacts",
-    {
-      amount: "Int",
-      caseId: "Str",
-      observedTax: "Int",
-      price: "Int",
-      tax: "Int",
-    },
-  ],
-  expected: ["ExpectedAttempts", { attempt: "Str", scenario: "Str" }],
-  expectedInvoices: ["ExpectedInvoices", { attempt: "Str", invoice: "Str" }],
-  failedJoins: [
-    "FailedJoinFacts",
-    {
-      amount: "Int",
-      attempt: "Int",
-      attendee: "Int",
-      authorityReturned: "Int",
-      booking: "Int",
-      confirmed: "Bool",
-      consumedReference: "Str",
-      held: "Int",
-      interval: "Str",
-      listing: "Int",
-      observedAmount: "Int",
-      observedInterval: "Str",
-      observedListing: "Int",
-      observedReference: "Str",
-      observedStatus: "Str",
-      observedSubscription: "Str",
-      quantity: "Int",
-      refundBeforeEnd: "Int",
-      refundCash: "Int",
-      refunds: "Int",
-      status: "Str",
-      subscription: "Str",
-      tax: "Int",
-    },
-  ],
-  invoices: [
-    "InvoiceFacts",
-    {
-      amount: "Int",
-      attempt: "Str",
-      attendee: "Str",
-      cashReference: "Str",
-      expectedAt: "Int",
-      expectedGroup: "Str",
-      foreign: "Bool",
-      invoice: "Str",
-      listing: "Str",
-      price: "Int",
-      reason: "Str",
-      saleReference: "Str",
-      tax: "Int",
-      vatReference: "Str",
-    },
-  ],
-  journeys: [
-    "JourneyFacts",
-    {
-      attendee: "Int",
-      attendeeAccount: "Str",
-      booking: "Int",
-      cancelReturned: "Bool",
-      checkoutAt: "Int",
-      expectedAttendee: "Int",
-      expectedListing: "Int",
-      expectedTrialAt: "Int",
-      inputPrice: "Int",
-      inputQuantity: "Int",
-      interval: "Str",
-      listing: "Int",
-      listingAccount: "Str",
-      observedAmount: "Int",
-      observedInterval: "Str",
-      observedListing: "Int",
-      observedStatus: "Str",
-      observedSubscription: "Str",
-      phase: "Str",
-      price: "Int",
-      projectionCount: "Int",
-      quantity: "Int",
-      rate: "Int",
-      requestedAmount: "Int",
-      requestedInterval: "Str",
-      requestedListing: "Int",
-      requestedSubscription: "Str",
-      status: "Str",
-      subscription: "Str",
-      tax: "Int",
-      trialAt: "Int",
-    },
-  ],
-  operations: [
-    "OperationFacts",
-    {
-      afterStatus: "Str",
-      attempt: "Str",
-      beforeStatus: "Str",
-      fault: "Bool",
-      index: "Int",
-      observed: "Str",
-      outcome: "Str",
-      readStatus: "Str",
-      scenario: "Str",
-      snapshotAttendee: "Int",
-      snapshotId: "Int",
-      snapshotListing: "Int",
-      snapshotStatus: "Str",
-      snapshotSubscription: "Str",
-      storedAttendee: "Int",
-      storedId: "Int",
-      storedListing: "Int",
-      storedSubscription: "Str",
-    },
-  ],
-  reads: [
-    "ReadFacts",
-    {
-      kind: "Str",
-      ordinal: "Int",
-      owner: "Str",
-      target: "Str",
-    },
-  ],
-  scenarios: [
-    "ScenarioFacts",
-    {
-      initialStatus: "Str",
-      scenario: "Str",
-      steps: "Int",
-    },
-  ],
-  snapshots: [
-    "SnapshotFacts",
-    {
-      attempt: "Str",
-      cashAmount: "Int",
-      cashCount: "Int",
-      cashDestination: "Str",
-      cashPaidAt: "Int",
-      cashReference: "Str",
-      cashSource: "Str",
-      eventGroup: "Str",
-      invoice: "Str",
-      otherCount: "Int",
-      saleAmount: "Int",
-      saleCount: "Int",
-      saleDestination: "Str",
-      salePaidAt: "Int",
-      saleReference: "Str",
-      saleSource: "Str",
-      scenario: "Str",
-      vatAmount: "Int",
-      vatCount: "Int",
-      vatDestination: "Str",
-      vatPaidAt: "Int",
-      vatReference: "Str",
-      vatSource: "Str",
-      when: "Str",
-    },
-  ],
-} as const;
-/* jscpd:ignore-end */
-
-export type RenewalFacts = FactsOf<typeof RENEWAL_TABLES>;
-
-const {
-  invoices: [, INVOICE_FIELDS],
-  snapshots: [, SNAPSHOT_FIELDS],
-  ...OTHER_TABLES
-} = RENEWAL_TABLES;
-
-type Invoice = RenewalFacts["invoices"][number];
-
-/** Names each ledger field of a snapshot after its time, as in `afterCashAmount`.
- * The fields that only identify the snapshot are left out. */
-const legFieldsAt = <Value>(
-  when: string,
-  {
-    attempt,
-    invoice,
-    scenario,
-    when: _when,
-    ...legs
-  }: Readonly<Record<string, Value>>,
-): Readonly<Record<string, Value>> => prefixFields(when, legs);
-
-const JOINED_INVOICE_FIELDS: TlaRecordSchema = {
-  ...INVOICE_FIELDS,
-  ...legFieldsAt("before", SNAPSHOT_FIELDS),
-  ...legFieldsAt("after", SNAPSHOT_FIELDS),
+/** Compare each invoice with both sets of stored legs, including their ids. */
+export type InvoiceObservation = {
+  attempt: string;
+  invoice: string;
+  amount: number;
+  expectedAt: number;
+  expectedGroup: string;
+  foreign: boolean;
+  reason: string | null;
+  cashReference: string;
+  saleReference: string;
+  vatReference: string;
+  before: readonly Transfer[];
+  after: readonly Transfer[];
 };
 
-/** The ledger legs of one invoice at one time. A missing or repeated snapshot
- * is lost evidence, so the join fails. */
-const legsAt = (
-  facts: RenewalFacts,
-  { attempt, invoice }: Invoice,
-  when: string,
-): TlaRecord => {
-  const matches = facts.snapshots.filter(
-    (snapshot) =>
-      snapshot.attempt === attempt &&
-      snapshot.invoice === invoice &&
-      snapshot.when === when,
-  );
-  return legFieldsAt(
-    when,
-    requireValue(
-      matches.length === 1 ? matches[0] : undefined,
-      `The invoice ${invoice} of ${attempt} has ${matches.length} ledger snapshots ${when} the call.`,
-    ),
-  );
+/** A snapshot is the row the caller read. A concurrent edit can change it
+ * before the write. The two reads around the write follow the actual row. */
+export type Operation = {
+  attempt: string;
+  snapshot: SubscribedRow;
+  before: SubscribedRow;
+  after: SubscribedRow;
+  observed: RenewalPass["observed"];
+  readStatus: RenewalPass["read"];
+  outcome: string;
+  report: ReportOutcome | OwnerCancel | undefined;
+  otherMoneyUnchanged: boolean;
 };
 
-/** Each invoice fact with its ledger legs before and after the call, so the
- * model reads one row for one invoice. */
-const joinedInvoices = (facts: RenewalFacts): TlaRecord[] => {
-  if (facts.snapshots.length !== 2 * facts.invoices.length)
-    throw new Error("A ledger snapshot has no invoice fact.");
-  return facts.invoices.map((invoice) => ({
-    ...invoice,
-    ...legsAt(facts, invoice, "before"),
-    ...legsAt(facts, invoice, "after"),
-  }));
+export type PassFacts = {
+  invoices: InvoiceObservation[];
+  operations: Operation[];
+  reads: { ordinal: number; owner: string; target: string }[];
 };
-
-const recordSets = recordSetsFor(OTHER_TABLES);
-
-export const renderRenewals = (facts: RenewalFacts): string =>
-  tlaModule("SubscriptionRenewalsData", [
-    ...recordSets(facts),
-    tlaRecords("InvoiceFacts", JOINED_INVOICE_FIELDS, joinedInvoices(facts)),
-  ]);

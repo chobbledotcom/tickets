@@ -7,6 +7,7 @@ import {
   lifecycleCases,
   lifecycleScenario,
 } from "#scripts/verify-models/subscriptions/lifecycle-facts.ts";
+import { lifecycleTrace } from "#scripts/verify-models/subscriptions/lifecycle-run.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   cleanFacts,
@@ -112,8 +113,14 @@ const CONTROL_CASES: readonly (readonly [
   [
     "cancelled answer without an end",
     "step",
-    "cancel/subscription-refused/active/active/0/0",
-    '{"outcome":"cancelled","storedAfter":"active"}',
+    "cancel/answers/active/active/0/0",
+    '{"outcome":"cancelled","storedAfter":"active","providerAfter":"canceled"}',
+  ],
+  [
+    "invoice refusal changed the row",
+    "step",
+    "check/invoices-refused/active/paused/1/0",
+    '{"stored":"active","storedAfter":"paused","recordedAfter":0}',
   ],
   [
     "end before the last renewal",
@@ -124,11 +131,27 @@ const CONTROL_CASES: readonly (readonly [
   [
     "missing lifecycle move",
     "initial",
-    "cancel/answers/active/active/0/0",
+    "check/answers/active/active/0/0",
     "null",
   ],
 ];
 /* jscpd:ignore-end */
+
+const successfulRead = (fact: LifecycleFacts["moves"][number]) => {
+  const ended = ["canceled", "incomplete_expired"];
+  const live = !ended.includes(fact.stored);
+  const cancel = fact.command === "cancel";
+  const answered = live && fact.reply !== "subscription-refused";
+  const accepted = cancel && answered && !ended.includes(fact.provider);
+  return {
+    cancels: Number(cancel && live),
+    committed: live && fact.reply === "answers",
+    invoiceReads: Number(answered),
+    otherLegs: 0,
+    providerAfter: accepted ? "canceled" : fact.provider,
+    reads: Number(live && !accepted),
+  };
+};
 
 describe("SubscriptionLifecycle production evidence", () => {
   beforeAll(async () => {
@@ -160,32 +183,59 @@ describe("SubscriptionLifecycle production evidence", () => {
     }
   });
 
-  it("records every paid renewal when a successful check keeps the row live", () => {
-    const live = new Set([
-      "active",
-      "trialing",
-      "past_due",
-      "unpaid",
-      "paused",
-      "incomplete",
-    ]);
-    const checked = clean().moves.filter(
-      (fact) =>
-        fact.command === "check" &&
-        fact.reply === "answers" &&
-        live.has(fact.stored) &&
-        live.has(fact.provider) &&
-        fact.paid === 1 &&
-        fact.recorded === 0,
-    );
-    expect(checked).toHaveLength(36);
-    for (const fact of checked)
+  it("retains the row and its ledger on refusal and records all money on success", () => {
+    for (const fact of clean().moves) {
+      const { committed, ...expected } = successfulRead(fact);
       expect(fact).toMatchObject({
-        invoiceReads: 1,
-        outcome: "returned",
-        recordedAfter: 1,
-        storedAfter: fact.provider,
+        ...expected,
+        recordedAfter: committed ? fact.paid : fact.recorded,
+        storedAfter: committed ? expected.providerAfter : fact.stored,
       });
+    }
+  });
+
+  it("matches the checker moves to both real command orders across a refused invoice read", async () => {
+    const data = await registeredModel("SubscriptionLifecycle").data();
+    const moves = records(data, "Moves");
+    const check = { command: "check", reply: "answers" } as const;
+    const cancel = { command: "cancel", reply: "invoices-refused" } as const;
+    const start = {
+      paid: 1,
+      provider: "active",
+      recorded: 0,
+      stored: "trialing",
+    } as const;
+    for (const order of [
+      [check, cancel],
+      [cancel, check],
+    ] as const) {
+      const [first, second] = order;
+      const path = await lifecycleTrace({ ...start, ...first }, [
+        second,
+        check,
+        { command: "cancel", reply: "answers" },
+      ]);
+      expect(path.map((step) => step.outcome)).toEqual([
+        first.command === "check" ? "returned" : "behind",
+        second.command === "check" ? "returned" : "behind",
+        "returned",
+        "ended",
+      ]);
+      for (const { position: _, ...step } of path)
+        expect(moves.filter((row) => row.scenario === step.scenario)).toEqual([
+          expect.objectContaining(step),
+        ]);
+      expect(path.at(-1)).toMatchObject({
+        cancels: 0,
+        invoiceReads: 0,
+        provider: "canceled",
+        reads: 0,
+        recorded: 1,
+        recordedAfter: 1,
+        stored: "canceled",
+        storedAfter: "canceled",
+      });
+    }
   });
 
   for (const [title, scenario, expected] of MOVE_CASES) {

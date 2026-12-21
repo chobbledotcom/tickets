@@ -5,237 +5,79 @@ import {
   linkDeleteResult,
   linkItemState,
 } from "#scripts/verify-models/stock-listing-facts.ts";
-import { describeLinkEvidence } from "./stock-command-evidence.ts";
+import { observeLinks } from "#scripts/verify-models/stock-listing-observed.ts";
+import { expectStockChanges } from "./stock-command-evidence.ts";
 
-/* jscpd:ignore-start -- static data, not code */
-const outcomes = {
-  attach: [
-    "item_retired",
-    "listing_already_attached",
-    "listing_missing",
-    "listing_quantity_unit",
-    "notFound",
-    "written",
-  ],
-  deleteItem: ["notFound", "not_retired", "written"],
-  deleteListing: ["has_stock", "written"],
-  detach: ["notFound", "written"],
-  retire: ["has_listing_links", "notFound", "refused", "written"],
-  setBulk: ["notFound", "written"],
-  setUnit: ["listing_quantity_unit", "notFound", "written"],
-  update: ["listing_quantity_unit", "notFound", "written"],
-};
+const initial = {
+  A: "bulk",
+  AX: 0,
+  AY: 0,
+  aRevision: 1,
+  B: "unit",
+  BX: 0,
+  BY: 0,
+  bRevision: 1,
+  count: 0,
+  X: true,
+  Y: true,
+} as const;
 
-const fullGraph = { beforeAX: 1, beforeAY: 1, beforeBX: 1, beforeBY: 1 };
-const unequal = { ...fullGraph, beforeAY: 2 };
-const controls = [
-  [
-    {
-      ...fullGraph,
-      action: "update",
-      afterAX: 1,
-      afterAY: 2,
-      beforeA: "bulk",
-      item: 1,
-      listing: 2,
-      outcome: "written",
-      quantity: 2,
-    },
-    { afterAX: 2, afterAY: 1 },
-  ],
-  [
-    {
-      ...unequal,
-      action: "detach",
-      afterAX: 0,
-      afterAY: 2,
-      afterBX: 1,
-      afterBY: 1,
-      item: 1,
-      listing: 1,
-      outcome: "written",
-    },
-    { afterBX: 0 },
-  ],
-  [
-    {
-      ...unequal,
-      action: "retire",
-      afterA: "bulk",
-      beforeAX: 0,
-      item: 1,
-      outcome: "has_listing_links",
-    },
-    { afterA: "retired", outcome: "written" },
-  ],
-  [
-    {
-      action: "attach",
-      beforeAX: 0,
-      item: 1,
-      listing: 1,
-      outcome: "written",
-      quantity: 1,
-    },
-    { beforeAX: 3 },
-  ],
-] as const;
+it("changes only the selected item and listing pair and protects both ends until the last detach", async () => {
+  await expectStockChanges(observeLinks, initial, [
+    [["attach", 1, 1, 1], "written", { AX: 1, count: 1 }],
+    [["deleteListing", 0, 1, 0], "has_stock"],
+    [["attach", 1, 2, 1], "written", { AY: 1, count: 2 }],
+    [["attach", 2, 1, 2], "listing_quantity_unit"],
+    [["update", 2, 1, 1], "notFound"],
+    [["detach", 2, 1, 0], "notFound"],
+    [["attach", 2, 1, 1], "written", { BX: 1, count: 3 }],
+    [["attach", 2, 2, 1], "written", { BY: 1, count: 4 }],
+    [["attach", 2, 1, 2], "listing_already_attached"],
+    [["update", 2, 1, 2], "listing_quantity_unit"],
+    [["update", 1, 2, 2], "written", { AY: 2 }],
+    [["deleteListing", 0, 2, 0], "has_stock"],
+    [["setUnit", 1, 0, 0], "listing_quantity_unit"],
+    [["deleteItem", 1, 0, 0], "not_retired"],
+    [["detach", 1, 1, 0], "written", { AX: 0, count: 3 }],
+    [["deleteListing", 0, 1, 0], "has_stock"],
+    [["retire", 1, 0, 0], "has_listing_links"],
+    [["detach", 2, 1, 0], "written", { BX: 0, count: 2 }],
+    [["deleteListing", 0, 1, 0], "written", { X: false }],
+    [["attach", 2, 1, 1], "listing_missing"],
+    [["update", 2, 1, 1], "notFound"],
+    [["detach", 2, 1, 0], "notFound"],
+    [["update", 1, 2, 1], "written", { AY: 1 }],
+    [["setBulk", 2, 0, 0], "written", { B: "bulk", bRevision: 2 }],
+    [["update", 2, 2, 2], "written", { BY: 2 }],
+    [["setUnit", 1, 0, 0], "written", { A: "unit", aRevision: 2 }],
+    [["detach", 1, 2, 0], "written", { AY: 0, count: 1 }],
+    [["retire", 1, 0, 0], "written", { A: "retired", aRevision: 3 }],
+    [["retire", 1, 0, 0], "refused"],
+    [["attach", 1, 2, 1], "item_retired"],
+    [["deleteItem", 1, 0, 0], "written", { A: "absent", aRevision: 0 }],
+    [["attach", 1, 2, 1], "notFound"],
+    [["update", 1, 2, 1], "notFound"],
+    [["detach", 1, 2, 0], "notFound"],
+    [["setUnit", 1, 0, 0], "notFound"],
+    [["setBulk", 1, 0, 0], "notFound"],
+    [["retire", 1, 0, 0], "notFound"],
+    [["deleteItem", 1, 0, 0], "notFound"],
+    [["detach", 2, 2, 0], "written", { BY: 0, count: 0 }],
+    [["deleteListing", 0, 2, 0], "written", { Y: false }],
+    [["attach", 1, 2, 1], "notFound"],
+  ]);
+});
 
-const blockedDeleteX = {
-  action: "deleteListing",
-  listing: 1,
-  outcome: "has_stock",
-};
-const examples = [
-  { ...blockedDeleteX, beforeAX: 1, beforeBX: 0 },
-  { ...blockedDeleteX, beforeAX: 0, beforeBX: 1 },
-  { ...unequal, action: "deleteListing", listing: 2, outcome: "has_stock" },
-  {
-    ...unequal,
-    action: "setUnit",
-    beforeA: "bulk",
-    item: 1,
-    outcome: "listing_quantity_unit",
-  },
-  {
-    action: "setUnit",
-    afterA: "unit",
-    afterAY: 1,
-    afterBY: 2,
-    beforeA: "bulk",
-    beforeAY: 1,
-    item: 1,
-    outcome: "written",
-  },
-  {
-    action: "setBulk",
-    afterB: "bulk",
-    afterBY: 1,
-    beforeB: "unit",
-    item: 2,
-    outcome: "written",
-  },
-  {
-    action: "deleteListing",
-    afterAY: 2,
-    afterBY: 1,
-    afterX: false,
-    beforeX: true,
-    listing: 1,
-    outcome: "written",
-  },
-  {
-    action: "attach",
-    beforeB: "unit",
-    beforeBX: 1,
-    item: 2,
-    listing: 1,
-    outcome: "listing_already_attached",
-    quantity: 2,
-  },
-  {
-    action: "attach",
-    beforeB: "unit",
-    beforeX: false,
-    item: 2,
-    listing: 1,
-    outcome: "listing_missing",
-  },
-  {
-    action: "update",
-    beforeX: false,
-    item: 2,
-    listing: 1,
-    outcome: "notFound",
-  },
-  {
-    action: "detach",
-    beforeX: false,
-    item: 2,
-    listing: 1,
-    outcome: "notFound",
-  },
-  {
-    action: "retire",
-    afterA: "retired",
-    afterBY: 2,
-    beforeA: "unit",
-    item: 1,
-    outcome: "written",
-  },
-  {
-    action: "deleteItem",
-    afterA: "absent",
-    afterBY: 2,
-    beforeA: "retired",
-    item: 1,
-    outcome: "written",
-  },
-  {
-    action: "attach",
-    beforeA: "retired",
-    beforeY: true,
-    item: 1,
-    listing: 2,
-    outcome: "item_retired",
-  },
-  {
-    action: "attach",
-    beforeA: "absent",
-    beforeY: true,
-    item: 1,
-    listing: 2,
-    outcome: "notFound",
-  },
-  {
-    action: "update",
-    beforeA: "absent",
-    item: 1,
-    listing: 2,
-    outcome: "notFound",
-  },
-  {
-    action: "detach",
-    beforeA: "absent",
-    item: 1,
-    listing: 2,
-    outcome: "notFound",
-  },
-  {
-    action: "attach",
-    beforeA: "absent",
-    beforeY: false,
-    item: 1,
-    listing: 2,
-    outcome: "notFound",
-  },
-];
-/* jscpd:ignore-end */
+it("rejects a reserved item instead of counting it as an available unit", () => {
+  expect(() =>
+    linkItemState({ status: "reserved", trackingMode: "unit" }),
+  ).toThrow("Unexpected stock item status: reserved");
+});
 
-describeLinkEvidence(
-  "stock listing link",
-  {
-    controls,
-    examples,
-    factSet: "LinkFacts",
-    initial: ["bulk", "unit", true, true, 0, 0, 0, 0],
-    keys: ["A", "B", "X", "Y", "AX", "AY", "BX", "BY"],
-    module: "StockListingLinks",
-    outcomes,
-  },
-  () => {
-    it("rejects a reserved item instead of treating it as an available unit", () => {
-      expect(() =>
-        linkItemState({ status: "reserved", trackingMode: "unit" }),
-      ).toThrow("Unexpected item status in the link model: reserved");
-    });
-
-    it("does not credit the stock guard for a live subscription refusal", () => {
-      const refusal =
-        "This order has a subscription that still charges. Cancel the subscription first.";
-      expect(() => linkDeleteResult(refusal)).toThrow(
-        `Unexpected listing delete refusal: ${refusal}`,
-      );
-    });
-  },
-);
+it("does not credit the stock guard for a live subscription refusal", () => {
+  const refusal =
+    "This order has a subscription that still charges. Cancel the subscription first.";
+  expect(() => linkDeleteResult(refusal)).toThrow(
+    `Unexpected listing delete refusal: ${refusal}`,
+  );
+});

@@ -46,9 +46,9 @@ export const subscriptionLifecycle: ModelGuide = {
     "This page follows one booking row through the scheduled check and the owner cancel. A row becomes ended only when Stripe ends and every paid renewal sits in the ledger. The ledger never holds a renewal that Stripe does not hold as paid.",
   limits: [
     "The examples use one row, one month plan of 600 with no tax, at most one renewal, and all eight statuses.",
-    "The commands run one after another. A command that overlaps another belongs to SubscriptionCancellation.",
+    "The commands run one after another. Separate SQL tests check a status write from an old snapshot.",
     "Stripe replies are assumptions. The model does not prove provider truth or a provider network.",
-    "The model reads one command result. SQL batch atomicity and the real scheduler need separate tests.",
+    "Each command starts from the previous result. SQL batch atomicity and the real scheduler need separate tests.",
     "The model checks safety. It does not prove that a check runs or that a retry finishes.",
   ],
   module: "SubscriptionLifecycle",
@@ -89,7 +89,7 @@ export const subscriptionLifecycle: ModelGuide = {
           symbol: "SUBSCRIPTION_NODE_OF",
         },
       ],
-      rules: ["ProviderStep"],
+      rules: ["LiveStatuses", "EndedStatuses", "ProviderStep"],
       title: "Stripe moves on its own",
       values: [
         { name: "provider", value: "active, then canceled" },
@@ -113,14 +113,14 @@ export const subscriptionLifecycle: ModelGuide = {
       rules: ["StartsHere", "CommandStep"],
       title: "One move runs at its own position",
       values: [
-        { name: "move position", value: "17" },
+        { name: "move position", value: "1" },
         {
           name: "state",
           value: "active stored, active provider, 0 paid, 0 recorded",
         },
         { name: "command", value: "check" },
       ],
-      what: "The producer lists every expected move before it runs. Each move keeps its position in that list. A move can run only from the state that it started in. The checker applies a move at its own position. A move from another state changes no stored value, and the model still checks that move. The model keeps no second result for one position.",
+      what: "Each move needs the current row status, Stripe status, paid count and ledger count. The checker can choose any command and reply with those four inputs. The observed result supplies the next state. Direct tests check the start of each move and repeat both command orders on a real row.",
     },
     {
       code: [
@@ -195,7 +195,7 @@ export const subscriptionLifecycle: ModelGuide = {
         { name: "recorded", value: "1" },
         { name: "refused read", value: "No stored value changes." },
       ],
-      what: "The ledger never holds more renewals than Stripe. An ended row needs an ended Stripe subscription and every paid renewal in the ledger. A refused read or a refused write changes no stored value. An ended row takes no command at all. No command posts a leg for another row. The scheduled check reads live rows only.",
+      what: "The ledger never holds more renewals than Stripe. An ended row needs the same end status as Stripe and every paid renewal in the ledger. A refused read changes no stored value. A successful check records all paid renewals even if the status stays live. An ended row sends no requests. The scheduled check reads live rows only.",
     },
     {
       code: [

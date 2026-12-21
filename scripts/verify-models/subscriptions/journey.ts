@@ -1,4 +1,4 @@
-/** These joins retain the same real rows across the model evidence boundaries. */
+/** Follow one plan from the provider request to the final paid invoice. */
 
 import { assert } from "@std/assert";
 import { pick } from "@std/collections/pick";
@@ -25,12 +25,7 @@ import { checkoutCases, observeCheckout } from "./checkout-provider.ts";
 import { providerSubscription, seedBooking } from "./environment.ts";
 import { recordPlanObservation } from "./records-facts.ts";
 import type { RenewalCase, RenewalPass } from "./renewal-cases.ts";
-import type { RenewalFacts } from "./renewal-facts.ts";
-import {
-  combinePassFacts,
-  observePass,
-  type PassFacts,
-} from "./renewal-observations.ts";
+import { combinePassFacts, observePass } from "./renewal-observations.ts";
 
 /** The stored rows of one provider subscription, and the one the join needs. */
 const subscribedRowOf = async (
@@ -77,9 +72,7 @@ const storedRowFacts = (row: SubscribedRow) => {
 };
 
 /** This joins component contracts. It does not execute the HTTP completion route. */
-export const observeJourney = async (): Promise<
-  PassFacts & Pick<RenewalFacts, "expected" | "journeys" | "scenarios">
-> => {
+export const observeJourney = async () => {
   const example = requireValue(
     checkoutCases().find(
       (item) =>
@@ -118,18 +111,12 @@ export const observeJourney = async (): Promise<
   await executeBatch(
     lines.map((line) => buildCapacityCheckedInsert(line, attendee)),
   );
-  const capture = async (
-    phase: string,
-    cancelReturned = false,
-  ): Promise<{
-    journey: RenewalFacts["journeys"][number];
-    row: SubscribedRow;
-  }> => {
+  const capture = async (phase: string, cancelReturned = false) => {
     const { row, rows } = await subscribedRowOf(
       observed.start.id,
       "The joined subscription row is absent",
     );
-    const journey: RenewalFacts["journeys"][number] = {
+    const journey = {
       ...storedRowFacts(row),
       ...observedPlanFacts(observed.start),
       attendeeAccount: `attendee:${attendee}`,
@@ -209,26 +196,16 @@ export const observeJourney = async (): Promise<
   );
   const cancelled = await capture(
     "cancelled",
-    lastPassFacts.value === "cancelled",
+    requireValue(lastPassFacts.operations[0], "Missing owner cancel").report ===
+      "cancelled",
   );
   return {
     ...combinePassFacts([firstPassFacts, lastPassFacts]),
-    expected: [
-      { attempt: "joined:0", scenario: "joined" },
-      { attempt: "joined:1", scenario: "joined" },
-    ],
     journeys: [
       stored.journey,
       edited.journey,
       renewed.journey,
       cancelled.journey,
-    ],
-    scenarios: [
-      {
-        initialStatus: stored.row.subscriptionStatus,
-        scenario: scenario.name,
-        steps: 2,
-      },
     ],
   };
 };
@@ -237,9 +214,7 @@ export const observeJourney = async (): Promise<
  * supplied Stripe subscription and first invoice. The consumed charge is the
  * one that the refund request named at the provider boundary. The callback reads its rows
  * before the isolated client closes. It never rebuilds the expected outcome. */
-export const failedJourneyFacts = async (): Promise<
-  RenewalFacts["failedJoins"]
-> => {
+export const failedJourneyFacts = async () => {
   const start = checkoutStart();
   const observed = subscriptionStartOf(providerSubscription(start), {
     id: "in_failed_join",

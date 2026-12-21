@@ -7,7 +7,7 @@ import {
 } from "#scripts/verify-models/check.ts";
 import type { ModelCheck } from "#scripts/verify-models/jobs.ts";
 
-/** The uncached suite takes about 46 minutes with two workers. */
+/** A timeout is a failed run, not evidence of an unsafe transition. */
 export const COMMAND_TIMEOUT_MS = {
   check: 30 * 60_000,
   prepare: 15 * 60_000,

@@ -9,9 +9,11 @@ import {
 } from "#db/subscriptions.ts";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import { type RecordCell, recordCell } from "#scripts/fp.ts";
-import type { CancellationFault } from "#scripts/verify-models/subscriptions/cancellation-facts.ts";
+import type {
+  CancellationFault,
+  CancellationProbe,
+} from "#scripts/verify-models/subscriptions/cancellation-facts.ts";
 import {
-  type CancellationProbe,
   type CancellationProvider,
   cancellationProbe,
   observeCancellationRead,

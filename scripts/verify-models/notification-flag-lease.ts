@@ -1,226 +1,195 @@
-/** The notification flag lease checker data: one attendee's
- *  pending-notification flags leased between two racing recoveries. The
- *  claim captures each outstanding flag's colour and zeroes it. The restore
- *  returns the captured colour. A clear-on-accept removes the owed work.
- *  The negative controls keep the safety verdicts honest. */
-
-import * as v from "valibot";
+import { assert } from "@std/assert";
 import {
+  type ClaimedNotificationSide,
+  claimOutstandingNotificationFlags,
   clearPendingFlagStatement,
-  restorePendingFlagStatement,
+  restoreClaimedNotificationFlags,
 } from "#db/attendees/notification-flags.ts";
+import { execute, queryOne } from "#db/client.ts";
+import { sql } from "#db/sql.ts";
+import { mapSequential } from "#fp";
 import {
-  type ModelDataSource,
-  modelDataFor,
-  tlaRecordModuleFor,
-} from "#scripts/verify-models/data.ts";
+  type FiniteMachine,
+  finiteData,
+  type Move,
+} from "#scripts/verify-models/finite.ts";
 import {
-  PENDING_NOTIFICATION,
+  MODEL_TIME,
+  withSubscriptionDb,
+} from "#scripts/verify-models/subscriptions/environment.ts";
+import {
+  PENDING_NOTIFICATION_SIDES,
   type PendingNotificationFlag,
   type PendingNotificationSide,
 } from "#shared/attendees/notification-flags.ts";
+import { requireValue } from "#shared/required-value.ts";
 
-/** The two racing recoveries. The claim transaction lets only one capture
- *  the outstanding flags. */
-const WORKERS = ["w1", "w2"] as const;
+const workers = ["w1", "w2"] as const;
+const leases = ["none", ...workers, "sent"] as const;
+const initial = {
+  email: 2,
+  emailLease: "none",
+  webhooks: 1,
+  webhooksLease: "none",
+} as const;
+type Worker = (typeof workers)[number];
+type Stored = Record<PendingNotificationSide, PendingNotificationFlag>;
+type State = Stored &
+  Record<`${PendingNotificationSide}Lease`, (typeof leases)[number]>;
+type Fault = "none" | "lost email" | "wrong colour";
 
-/** The two flag sides one attendee's row carries. */
-const SIDES = ["email", "webhooks"] as const;
-
-/** The representative attendee the model leases: an admin-added line whose
- *  email badge is orange and whose webhooks badge is red. The claim
- *  captures these two colours, and the restore must return each side's own
- *  colour, never a fixed one. */
-export const REPRESENTATIVE = {
-  email: PENDING_NOTIFICATION.admin,
-  webhooks: PENDING_NOTIFICATION.online,
+const store = ({ email, webhooks }: Stored) =>
+  execute(
+    sql`UPDATE attendees SET email_pending = ${email}, webhooks_pending = ${webhooks} WHERE id = 1`,
+  );
+const read = async (): Promise<Stored> => {
+  const row = await queryOne<Stored>(
+    sql`SELECT email_pending AS email, webhooks_pending AS webhooks FROM attendees WHERE id = 1`,
+  );
+  return requireValue(
+    row,
+    "The attendee disappeared after a notification write.",
+  );
 };
 
-/** One claim fact: the flags the claim read, which sides it captured, and
- *  which recovery claimed. */
-const ClaimFactSchema = v.object({
-  beforeEmail: v.picklist([0, 1, 2] as const),
-  beforeWebhooks: v.picklist([0, 1, 2] as const),
-  claimsEmail: v.boolean(),
-  claimsWebhooks: v.boolean(),
-  worker: v.picklist(WORKERS),
-});
-export type ClaimFact = v.InferOutput<typeof ClaimFactSchema>;
+const leaseOf = (side: PendingNotificationSide) => `${side}Lease` as const;
 
-/** One restore fact: which sides one restore returns, and the colour it
- *  writes back on each named side. An unnamed side carries no colour. */
-const RestoreFactSchema = v.object({
-  emailValue: v.picklist([0, 1, 2] as const),
-  returnsEmail: v.boolean(),
-  returnsWebhooks: v.boolean(),
-  webhooksValue: v.picklist([0, 1, 2] as const),
-});
-export type RestoreFact = v.InferOutput<typeof RestoreFactSchema>;
+const observeWrite = async <Result>(
+  before: Stored,
+  write: () => Promise<Result>,
+) => {
+  await store(before);
+  const result = await write();
+  return { after: await read(), result };
+};
 
-/** One clear fact: the side a clear-on-accept zeroes. */
-const ClearFactSchema = v.object({
-  side: v.picklist(SIDES),
-});
-export type ClearFact = v.InferOutput<typeof ClearFactSchema>;
-
-/* jscpd:ignore-start -- static TLA record field type tables, not code */
-/** The checker field types for one claim fact. */
-const claimFields = {
-  beforeEmail: "Int",
-  beforeWebhooks: "Int",
-  claimsEmail: "Bool",
-  claimsWebhooks: "Bool",
-  worker: "Str",
-} as const;
-
-/** The checker field types for one restore fact. */
-const restoreFields = {
-  emailValue: "Int",
-  returnsEmail: "Bool",
-  returnsWebhooks: "Bool",
-  webhooksValue: "Int",
-} as const;
-
-/** The checker field types for one clear fact. */
-const clearFields = {
-  side: "Str",
-} as const;
-/* jscpd:ignore-end */
-
-/** Parse one fact list against its schema, so a changed fact shape fails in
- *  the generator before it reaches the checker. */
-const parsedFacts = <Schema extends v.GenericSchema>(
-  schema: Schema,
-  facts: readonly v.InferOutput<Schema>[],
-): v.InferOutput<Schema>[] => facts.map((fact) => v.parse(schema, fact));
-
-/** The flag values the representative can hold on one side: zeroed, or its
- *  own colour. A claim reads one of these before it captures. */
-const beforeValues = (
-  side: PendingNotificationSide,
-): readonly PendingNotificationFlag[] => [
-  PENDING_NOTIFICATION.none,
-  REPRESENTATIVE[side],
-];
-
-/** An outstanding flag colour, the only colour a restore can return. */
-type RestoreColour = Exclude<PendingNotificationFlag, 0>;
-
-/** The claim facts one recovery meets: every pair of before-values the
- *  representative can hold, for both recoveries. A side is captured exactly
- *  when its value is outstanding, the claim's own rule. */
-export const claimFacts = (): ClaimFact[] =>
-  parsedFacts(
-    ClaimFactSchema,
-    WORKERS.flatMap((worker) =>
-      beforeValues("email").flatMap((beforeEmail) =>
-        beforeValues("webhooks").map((beforeWebhooks) => ({
-          beforeEmail,
-          beforeWebhooks,
-          claimsEmail: beforeEmail > PENDING_NOTIFICATION.none,
-          claimsWebhooks: beforeWebhooks > PENDING_NOTIFICATION.none,
-          worker,
-        })),
-      ),
-    ),
+const claim = async (before: Stored, fault: Fault): Promise<Move<State>[]> => {
+  const { after, result: claimed } = await observeWrite(before, () =>
+    claimOutstandingNotificationFlags(1),
   );
-
-/** The colour the production restore statement writes back for one side.
- *  The claim captured it, and the restore returns it. */
-const restoreValueFor = (side: PendingNotificationSide): RestoreColour =>
-  restorePendingFlagStatement(side, [1], REPRESENTATIVE[side])
-    .args[0] as RestoreColour;
-
-/** The restore facts: each subset of claimed sides one restore returns,
- *  every named side at its own captured colour. An unnamed side carries no
- *  colour. */
-export const restoreFacts = (): RestoreFact[] =>
-  parsedFacts(RestoreFactSchema, [
-    {
-      emailValue: restoreValueFor("email"),
-      returnsEmail: true,
-      returnsWebhooks: false,
-      webhooksValue: PENDING_NOTIFICATION.none,
-    },
-    {
-      emailValue: PENDING_NOTIFICATION.none,
-      returnsEmail: false,
-      returnsWebhooks: true,
-      webhooksValue: restoreValueFor("webhooks"),
-    },
-    {
-      emailValue: restoreValueFor("email"),
-      returnsEmail: true,
-      returnsWebhooks: true,
-      webhooksValue: restoreValueFor("webhooks"),
-    },
-  ]);
-
-/** The clear facts: production builds a clear statement for each side. */
-export const clearFacts = (): ClearFact[] =>
-  parsedFacts(
-    ClearFactSchema,
-    SIDES.map((side) => {
-      clearPendingFlagStatement(side, [1]);
-      return { side };
-    }),
+  const captures = claimed.filter(
+    ({ side }) => !(fault === "lost email" && side === "email"),
   );
-
-/** One claim fact changed so the claim zeroes an up email flag without
- *  capturing it. The checker must reject the data. The facts are injectable
- *  so a test can reach the missing-victim throw. */
-export const corruptClaimWithoutCapture = (
-  facts: readonly ClaimFact[] = claimFacts(),
-): ClaimFact[] => {
-  const victim = facts.find(
-    (fact) =>
-      fact.worker === "w1" &&
-      fact.beforeEmail === REPRESENTATIVE.email &&
-      fact.claimsEmail,
+  assert(
+    new Set(captures.map(({ side }) => side)).size === captures.length,
+    "Duplicate notification claim.",
   );
-  if (victim === undefined) {
-    throw new Error("The claim-without-capture control matches no claim fact.");
+  for (const { side, previous } of captures) {
+    assert(
+      previous > 0 && previous === before[side],
+      "The recovery captured the wrong flag.",
+    );
   }
-  return facts.map((fact) =>
-    fact === victim ? { ...fact, claimsEmail: false } : fact,
-  );
+  return workers.map((worker) => ({
+    when: before,
+    write: {
+      ...after,
+      ...Object.fromEntries(
+        captures.map(({ side }) => [leaseOf(side), worker]),
+      ),
+    },
+  }));
 };
 
-/** The restore data with one extra fact that invents a colour: the email
- *  side returns the online colour the claim never captured for it. */
-export const corruptRestoreColour = (): RestoreFact[] => [
-  ...restoreFacts(),
-  {
-    emailValue: PENDING_NOTIFICATION.online,
-    returnsEmail: true,
-    returnsWebhooks: true,
-    webhooksValue: REPRESENTATIVE.webhooks,
-  },
-];
+const restore = async (
+  before: Stored,
+  sides: readonly PendingNotificationSide[],
+  fault: Fault,
+): Promise<Move<State>[]> => {
+  const claimed: ClaimedNotificationSide[] = sides.map((side) => ({
+    previous: fault === "wrong colour" ? 1 : initial[side],
+    side,
+  }));
+  const { after } = await observeWrite(before, () =>
+    restoreClaimedNotificationFlags(1, claimed),
+  );
+  const holders = (holder: Worker | "none") =>
+    Object.fromEntries(sides.map((side) => [leaseOf(side), holder]));
+  return workers.map((worker) => ({
+    when: { ...before, ...holders(worker) },
+    write: { ...after, ...holders("none") },
+  }));
+};
 
-const moduleFor = tlaRecordModuleFor(
-  "NotificationFlagLeaseData",
-  ["ClaimFacts", claimFields],
-  ["RestoreFacts", restoreFields],
-  ["ClearFacts", clearFields],
-);
+/** A normal send clears a stored flag. An accepted recovery already holds zero. */
+const send = async (
+  before: Stored,
+  side: PendingNotificationSide,
+): Promise<Move<State>[]> => {
+  const lease = leaseOf(side);
+  if (before[side] === 0) {
+    return workers.map((worker) => ({
+      when: { ...before, [lease]: worker },
+      write: { [lease]: "sent" },
+    }));
+  }
+  const { after } = await observeWrite(before, () =>
+    execute(clearPendingFlagStatement(side, [1])),
+  );
+  return [{ when: before, write: { ...after, [lease]: "sent" } }];
+};
 
-/** The generated checker data. Every fact comes from the production flag
- *  functions; no stored move table supplies the proof. */
-/* jscpd:ignore-start -- thin ModelDataSource entry exports */
-export const notificationFlagLeaseModelData: ModelDataSource = modelDataFor(
-  () => moduleFor(claimFacts(), restoreFacts(), clearFacts()),
-);
+const observe = async (before: Stored, fault: Fault) => {
+  const zero = PENDING_NOTIFICATION_SIDES.filter((side) => before[side] === 0);
+  const subsets = zero.map((side) => [side]);
+  const returns = zero.length === 2 ? [...subsets, zero] : subsets;
+  return {
+    claim: await claim(before, fault),
+    restore: (
+      await mapSequential((sides: PendingNotificationSide[]) =>
+        restore(before, sides, fault),
+      )(returns)
+    ).flat(),
+    send: (
+      await mapSequential((side: PendingNotificationSide) =>
+        send(before, side),
+      )([...PENDING_NOTIFICATION_SIDES])
+    ).flat(),
+  };
+};
 
-/** The claim data with one claim that zeroes without capturing, which the
- *  checker must reject. */
-export const corruptClaimWithoutCaptureData: ModelDataSource = modelDataFor(
-  () => moduleFor(corruptClaimWithoutCapture(), restoreFacts(), clearFacts()),
-);
+/** A side is either stored at its original colour, held by one recovery, or sent. */
+export const notificationMachine = async (
+  fault: Fault,
+): Promise<FiniteMachine<State>> => {
+  await execute(
+    sql`INSERT INTO attendees (id, created) VALUES (1, ${MODEL_TIME})`,
+  );
+  const inputs = ([0, initial.email] as const).flatMap((email) =>
+    ([0, initial.webhooks] as const).map((webhooks) => ({ email, webhooks })),
+  );
+  const observations = await mapSequential((before: Stored) =>
+    observe(before, fault),
+  )(inputs);
+  return {
+    actions: {
+      Claim: observations.flatMap((row) => row.claim),
+      Restore: observations.flatMap((row) => row.restore),
+      Send: observations.flatMap((row) => row.send),
+    },
+    domains: {
+      email: [0, 1, 2],
+      emailLease: leases,
+      webhooks: [0, 1, 2],
+      webhooksLease: leases,
+    },
+    forbidden: PENDING_NOTIFICATION_SIDES.flatMap((side) => [
+      { [side]: 0, [leaseOf(side)]: "none" },
+      { [side]: side === "email" ? 1 : 2 },
+      ...[...workers, "sent"].map((holder) => ({
+        [side]: initial[side],
+        [leaseOf(side)]: holder,
+      })),
+    ]),
+    initial,
+  };
+};
 
-/** The restore data with one invented colour, which the checker must
- *  reject. */
-export const corruptRestoreColourData: ModelDataSource = modelDataFor(() =>
-  moduleFor(claimFacts(), corruptRestoreColour(), clearFacts()),
-);
-/* jscpd:ignore-end */
+const leaseData = (fault: Fault) => () =>
+  withSubscriptionDb(async () =>
+    finiteData("NotificationFlagLease", await notificationMachine(fault)),
+  );
+
+export const notificationFlagLeaseModelData = leaseData("none");
+export const corruptClaimWithoutCaptureData = leaseData("lost email");
+export const corruptRestoreColourData = leaseData("wrong colour");

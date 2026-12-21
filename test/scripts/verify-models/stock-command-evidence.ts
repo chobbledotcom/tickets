@@ -1,150 +1,115 @@
-import { expect } from "@std/expect";
-import { beforeAll, describe, it } from "@std/testing/bdd";
-import { once } from "#fp";
-import { requireValue } from "#shared/required-value.ts";
-import { records } from "#test-utils/tla-data.ts";
-import { cleanFacts, registeredModel } from "./registered-model.ts";
+import { assertEquals } from "@std/assert";
+import { itemAt } from "#shared/required-value.ts";
 
-const commands = (module: string) => records(module, "CommandFacts");
+type Step<State> = { before: State; after: State; outcome: string };
 
-/** One observed command of a stock model. */
-export type CommandFact = ReturnType<typeof commands>[number];
+/** Cancellation changes the claim revision, not the original item revision. */
+export const expectedClaim = (
+  booking: number,
+  quantity: number,
+  itemRevision: number,
+  cancelled = false,
+) => ({
+  booking,
+  itemRevision,
+  quantity,
+  revision: cancelled ? 2 : 1,
+  status: cancelled ? ("cancelled" as const) : ("reserved" as const),
+});
 
-type Values = Readonly<Record<string, unknown>>;
-
-/** Whether one fact holds each of the named values. */
-export const holds = (fact: CommandFact, values: Values) =>
-  Object.entries(values).every(([key, value]) => fact[key] === value);
-
-/** The tests that the command model of each stock record shares. `wanted`
- *  names each case that the facts must hold, and `caseOf` names the case of
- *  one fact. `outcomes` gives the count of facts for each verdict. `controls`
- *  gives each negative control: the fact that it changes, and the change.
- *  `more` adds the tests of one record. */
-export const describeCommandEvidence = (
-  what: string,
-  module: string,
-  spec: {
-    readonly caseOf: (fact: CommandFact) => string;
-    readonly controls: readonly (readonly [Values, Values])[];
-    readonly outcomes: Readonly<Record<string, number>>;
-    readonly wanted: readonly string[];
-  },
-  more: (clean: () => CommandFact[]) => void,
-): void => {
-  const { data, controls } = registeredModel(module);
-  const [clean, setClean] = cleanFacts<CommandFact[]>(what);
-
-  describe(`${what} command evidence`, () => {
-    beforeAll(async () => {
-      setClean(commands(await data()));
-    });
-
-    it("observes each command once against each case", () => {
-      expect(clean().map(spec.caseOf).toSorted()).toEqual(
-        spec.wanted.toSorted(),
-      );
-    });
-
-    it("observes each verdict that the model rules name", () => {
-      expect(
-        Object.fromEntries(
-          Object.keys(spec.outcomes).map((outcome) => [
-            outcome,
-            clean().filter((fact) => fact.outcome === outcome).length,
-          ]),
-        ),
-      ).toEqual(spec.outcomes);
-      expect(clean()).toHaveLength(spec.wanted.length);
-    });
-
-    it("changes exactly one fact in each negative control", async () => {
-      const changed = await Promise.all(
-        controls.map(async (control) =>
-          commands(await control.data()).filter(
-            (fact) => !clean().some((kept) => holds(kept, fact)),
-          ),
-        ),
-      );
-      expect(changed).toEqual(
-        spec.controls.map(([victim, change]) => [
-          { ...clean().find((fact) => holds(fact, victim)), ...change },
-        ]),
-      );
-    });
-
-    more(clean);
-  });
+/** Each patch names every permitted change. A refusal keeps the entire row set. */
+export const expectStockChanges = async <Command, State extends object>(
+  observe: (commands: readonly Command[]) => Promise<Step<State>[]>,
+  initial: NoInfer<State>,
+  steps: readonly (readonly [
+    NoInfer<Command>,
+    string,
+    Partial<NoInfer<State>>?,
+  ])[],
+) => {
+  const results = await observe(steps.map(([command]) => command));
+  assertEquals(results.length, steps.length);
+  for (const [index, [command, outcome, changes]] of steps.entries()) {
+    const before =
+      index === 0
+        ? initial
+        : itemAt(results, index - 1, `Missing result for step ${index}`).after;
+    const after = changes ? { ...before, ...changes } : before;
+    assertEquals(
+      results[index],
+      { after, before, outcome },
+      `Command ${index + 1}: ${JSON.stringify(command)}`,
+    );
+  }
 };
 
-/** Shared evidence assertions for stock relationship trail models
- *  (StockListingLinks and StockKitLinks). */
-export const describeLinkEvidence = (
-  what: string,
-  spec: {
-    readonly controls: readonly (readonly [Values, Values])[];
-    readonly examples: readonly Values[];
-    readonly factSet: string;
-    readonly initial: readonly unknown[];
-    readonly keys: readonly string[];
-    readonly module: string;
-    readonly outcomes: Readonly<Record<string, readonly string[]>>;
-  },
-  more?: () => void,
-): void => {
-  const model = registeredModel(spec.module);
-  const clean = once(async () => records(await model.data(), spec.factSet));
-  const stateOf = (fact: CommandFact, side: "before" | "after") =>
-    spec.keys.map((key) => fact[`${side}${key}`]);
+type Row = { status: string; revision: number };
+export type Attempt<State> = Step<State> & {
+  action: string;
+  name: string;
+  requestRevision: number;
+};
 
-  describe(`${what} evidence`, () => {
-    more?.();
+/** The first value is the target. The rest are the allowed source statuses. */
+type Moves = Readonly<Record<string, readonly [string, ...string[]]>>;
 
-    it("connects every sampled command to the stated initial graph", async () => {
-      const facts = await clean();
-      expect(facts.map((fact) => stateOf(fact, "before"))).toEqual([
-        spec.initial,
-        ...facts.slice(0, -1).map((fact) => stateOf(fact, "after")),
-      ]);
-    });
+const oldPage = ({ before, requestRevision }: Attempt<Row>) =>
+  before.status !== "absent" &&
+  requestRevision !== 0 &&
+  requestRevision !== before.revision;
 
-    it("exercises each verdict and keeps the whole graph on each refusal", async () => {
-      const facts = await clean();
-      const observed = new Set(facts.map((f) => `${f.action}:${f.outcome}`));
-      const expected = Object.entries(spec.outcomes).flatMap(
-        ([action, values]) => values.map((value) => `${action}:${value}`),
-      );
-      expect(observed).toEqual(new Set(expected));
-      const refused = facts.filter((f) => f.outcome !== "written");
-      expect(refused.map((f) => stateOf(f, "after"))).toEqual(
-        refused.map((f) => stateOf(f, "before")),
-      );
-      expect(facts).toEqual(
-        expect.arrayContaining(
-          spec.examples.map((row) => expect.objectContaining(row)),
-        ),
-      );
-    });
+export const commandCase = (attempt: Attempt<Row>, contents: string) =>
+  [
+    attempt.before.status,
+    contents,
+    attempt.action,
+    oldPage(attempt) ? "old" : "current",
+  ].join(" ");
 
-    it("changes only the named victim in each negative control", async () => {
-      const facts = await clean();
-      expect(model.controls).toHaveLength(spec.controls.length);
-      for (const [index, [sample, change]] of spec.controls.entries()) {
-        const control = requireValue(
-          model.controls[index],
-          `Missing ${what} control`,
-        );
-        const victim = requireValue(
-          facts.find((f) => holds(f, sample)),
-          `Missing clean victim of ${control.name}`,
-        );
-        const changed = records(await control.data(), spec.factSet);
-        expect(changed).toEqual(
-          facts.map((fact) =>
-            fact === victim ? { ...fact, ...change } : fact,
-          ),
-        );
-      }
-    });
-  });
+/** A stale page takes precedence even when the event itself is illegal. */
+const refusal = (attempt: Attempt<Row>, moves: Moves, own: string | null) => {
+  const { action, before } = attempt;
+  if (before.status === "absent") {
+    return action === "putaway" ? "location_missing" : "notFound";
+  }
+  if (oldPage(attempt)) return "stale";
+  const move = moves[action];
+  if (move && move.indexOf(before.status, 1) === -1) return "refused";
+  if (action === "delete" && before.status !== "retired") return "not_retired";
+  return own;
+};
+
+export const expectCommand = <State extends Row>(
+  attempt: Attempt<State>,
+  moves: Moves,
+  firstStatus: string,
+  own: string | null,
+  written: (target: string | undefined) => object,
+) => {
+  const { action, after, before, name, outcome } = attempt;
+  const reason = refusal(attempt, moves, own);
+  const target = moves[action]?.[0];
+  const revised =
+    target !== undefined || action === "save" || action === "move";
+  const page = before.status === firstStatus ? 1 : 2;
+  const revision =
+    before.status === "absent" ? 0 : page + Number(oldPage(attempt));
+  assertEquals(
+    [attempt.requestRevision, before.revision],
+    [revised ? page : 0, revision],
+    `${name}: ${action} from the wrong page`,
+  );
+  const saved = {
+    revision: before.revision + Number(revised),
+    status: target ?? before.status,
+  };
+  const row = action === "delete" ? { revision: 0, status: "absent" } : saved;
+  assertEquals(
+    { after, outcome },
+    {
+      after: reason ? before : { ...before, ...row, ...written(target) },
+      outcome: reason ?? "written",
+    },
+    `${name}: ${action} from ${before.status}`,
+  );
 };

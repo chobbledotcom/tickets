@@ -2,25 +2,23 @@ import { assertIsError } from "@std/assert";
 import { execute } from "#db/client.ts";
 import { readBatchPrimary } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
-import { tables } from "#db/select/tables.ts";
+import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { stockItemWrites, transitionStockItem } from "#db/stock/items.ts";
 import { BOOKING_STOCK_CONFLICT } from "#db/transaction-error.ts";
 import { insertInto, update } from "#db/write.ts";
-import { byId, requiredMapValue, sumOf } from "#fp";
+import { byId, mapFields, requiredMapValue } from "#fp";
 import {
   addItem,
   itemForm,
-  openStockSite,
-} from "#scripts/verify-models/stock-fixtures.ts";
-import {
-  beforeAfterFields,
-  linkTrailModel,
   observedSteps,
-  stockTrail,
-} from "#scripts/verify-models/stock-link-model.ts";
+  openStockSite,
+  withStockDb,
+  writeOutcome,
+} from "#scripts/verify-models/stock-fixtures.ts";
 import { newListing } from "#scripts/verify-models/stock-listing-observed.ts";
 import {
   cancel,
+  failTransferWrite,
   holdLamps,
   reservationVerdict,
   reserve,
@@ -30,78 +28,68 @@ import { seedBooking } from "#scripts/verify-models/subscriptions/environment.ts
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import { requireSuccess, tryResultAsync } from "#shared/result.ts";
 
-/* jscpd:ignore-start -- static data, not code */
-const fields = {
-  ...beforeAfterFields({
-    active: "Int",
-    cancelled: "Int",
-    owner: "Int",
-    quantity: "Int",
-    revision: "Int",
-    status: "Str",
-    tickets: "Int",
-  }),
-  action: "Str",
-  booking: "Int",
-  outcome: "Str",
-} as const;
-type Command = readonly [
-  "reserve" | "cancel" | "retry" | "checkout" | "zero",
-  1 | 2,
-];
-const first = ["reserve", 1] as const;
-const compete = ["reserve", 2] as const;
-const wrong = ["cancel", 2] as const;
-const zero = ["zero", 1] as const;
-const checkout = ["checkout", 1] as const;
-const release = ["cancel", 1] as const;
-const retry = ["retry", 1] as const;
-const trail: readonly Command[] = [
-  first,
-  compete,
-  wrong,
-  zero,
-  checkout,
-  release,
-  retry,
-  ["reserve", 2],
-  ["cancel", 2],
-  ["zero", 1],
-];
-/* jscpd:ignore-end */
+type Command =
+  | readonly ["reserve" | "cancel" | "otherCustomer", 1 | 2]
+  | readonly ["retry" | "checkout" | "zero", 1];
 
-const reservationRows = from(tables.stock_allocations).pick(
-  "id",
-  "listingAttendeeId",
-  "quantity",
-  "revision",
-  "status",
-  "stockItemId",
-);
+const reservationRows = from(tables.stock_allocations)
+  .sortedBy("id")
+  .pick(
+    "id",
+    "itemRevision",
+    "listingAttendeeId",
+    "quantity",
+    "revision",
+    "status",
+    "stockItemId",
+  );
 
-const units = sumOf((row: { quantity: number }) => row.quantity);
+type Claim = Pick<
+  DecodedRowOf<"stock_allocations">,
+  | "itemRevision"
+  | "listingAttendeeId"
+  | "quantity"
+  | "revision"
+  | "status"
+  | "stockItemId"
+>;
+
+/** Item revision identifies the original claim even after cancellation. */
+const history = (rows: readonly Claim[], id: number) =>
+  rows
+    .filter((row) => row.stockItemId === id)
+    .map((row) =>
+      mapFields(row, {
+        booking: "listingAttendeeId",
+        itemRevision: "itemRevision",
+        quantity: "quantity",
+        revision: "revision",
+        status: "status",
+      }),
+    );
 
 const stored = async () => {
   const [items, bookings, claims] = await readBatchPrimary([
-    from(tables.stock_items).pick("status", "quantity", "revision"),
-    from(tables.listing_attendees).where({ id: 1 }).pick("quantity"),
+    from(tables.stock_items).pick("id", "status", "quantity", "revision"),
+    from(tables.listing_attendees).sortedBy("id").pick("quantity"),
     reservationRows,
   ]);
-  const active = claims.filter((row) => row.status === "reserved");
+  const [unit] = firstOf(items, "Missing unit");
   return {
-    current: active[0],
+    current: claims.find((row) => row.status === "reserved"),
     state: {
-      ...firstOf(items, "Missing unit")[0],
-      active: units(active),
-      cancelled: claims.length - active.length,
-      owner: active[0]?.listingAttendeeId ?? 0,
-      tickets: firstOf(bookings, "Missing first booking")[0].quantity,
+      claims: history(claims, unit.id),
+      quantity: unit.quantity,
+      revision: unit.revision,
+      rows: claims.length,
+      status: unit.status,
+      tickets: bookings.map((row) => row.quantity),
     },
   };
 };
 
 const prepareBookings = async () => {
-  await newListing("model");
+  await newListing("camp");
   const site = await openStockSite();
   for (const id of [1, 2])
     await seedBooking({ attendeeId: id, id, listingId: 1, quantity: 1 });
@@ -114,13 +102,11 @@ const zeroTickets = async () => {
   });
   const result = await tryResultAsync(() => execute(change));
   if (!result.ok) assertIsError(result.error, Error, BOOKING_STOCK_CONFLICT);
-  return verdict(result.ok);
+  return result.ok ? "written" : "refused";
 };
 
-const verdict = (ok: boolean) => (ok ? "written" : "refused");
-
-const observe = stockTrail<Command, "wrongOwner">()(
-  async (commands, faultFor) => {
+export const observeAllocations = (commands: readonly Command[]) =>
+  withStockDb(async () => {
     const unit = await addItem("A", await prepareBookings());
     await execute(
       insertInto(tables.stock_item_listings, {
@@ -130,20 +116,18 @@ const observe = stockTrail<Command, "wrongOwner">()(
       }),
     );
     const original = reserve(1, unit, true);
-    const send = (
-      command: Command,
-      before: Awaited<ReturnType<typeof stored>>,
-    ) => {
-      const [action, booking] = command;
+    return observedSteps(stored, async ([action, booking]: Command, before) => {
       const { revision } = before.state;
       switch (action) {
         case "zero":
           return zeroTickets();
         case "checkout":
-          return transitionStockItem(unit.id, {
-            event: "check_out",
-            revision,
-          }).then((result) => verdict(result.ok));
+          return writeOutcome(
+            await transitionStockItem(unit.id, {
+              event: "check_out",
+              revision,
+            }),
+          );
         case "retry":
           return reservationVerdict(booking, original);
         case "reserve":
@@ -151,92 +135,25 @@ const observe = stockTrail<Command, "wrongOwner">()(
             booking,
             reserve(booking, { id: unit.id, revision }, true),
           );
+        case "otherCustomer":
         case "cancel": {
           const claim = requireValue(before.current, "No unit to cancel");
-          const bookingId = faultFor(command)
-            ? claim.listingAttendeeId
-            : booking;
-          return cancel(bookingId, claim);
+          const id =
+            action === "otherCustomer" ? claim.listingAttendeeId : booking;
+          return cancel(booking, claim, id);
         }
       }
-    };
-    return observedSteps(stored, async (command: Command, before) => ({
-      action: command[0],
-      booking: command[1],
-      outcome: await send(command, before),
-    }))(commands);
-  },
-);
+    })(commands);
+  });
 
-export const stockAllocationModel = linkTrailModel({
-  factSet: "CommandFacts",
-  fields,
-  initialFault: { beforeActive: 2 },
-  moduleName: "StockAllocationsData",
-  observe,
-  patches: {
-    debit: [first, { afterQuantity: 0 }],
-    double: [compete, { afterActive: 2, outcome: "written" }],
-    lost: [release, { afterCancelled: 0 }],
-    remove: [zero, { afterTickets: 0, outcome: "written" }],
-    stale: [retry, { afterActive: 1, afterOwner: 1, outcome: "written" }],
-    steal: [checkout, { afterStatus: "checked_out", outcome: "written" }],
-  },
-  trail,
-  victims: { wrongOwner: wrong },
-});
-
-/* jscpd:ignore-start -- static data, not code */
-const kitFields = {
-  ...beforeAfterFields({
-    available: "Bool",
-    cancelled: "Int",
-    held: "Int",
-    lampA: "Int",
-    lampB: "Int",
-    lampStock: "Int",
-    lampVersion: "Int",
-    leadA: "Int",
-    leadB: "Int",
-    leadStock: "Int",
-    leadVersion: "Int",
-    rows: "Int",
-  }),
-  action: "Str",
-  booking: "Int",
-  outcome: "Str",
-  requested: "Int",
-} as const;
-type KitRequest = readonly [
-  "kit" | "lamp" | "lead" | "cancelLamp" | "cancelLead" | "hold" | "transfer",
-  1 | 2,
-  number,
-];
-const short: KitRequest = ["kit", 1, 2];
-const fits: KitRequest = ["kit", 1, 2];
-const full: KitRequest = ["kit", 2, 1];
-const over: KitRequest = ["lamp", 2, 2];
-const releaseLamps: KitRequest = ["cancelLamp", 1, 2];
-const blocked: KitRequest = ["transfer", 1, 2];
-const moved: KitRequest = ["transfer", 1, 2];
-const requests: readonly KitRequest[] = [
-  ["lead", 2, 1],
-  short,
-  ["cancelLead", 2, 1],
-  fits,
-  full,
-  over,
-  ["lamp", 2, 1],
-  releaseLamps,
-  ["hold", 1, 2],
-  blocked,
-  ["cancelLead", 1, 4],
-  moved,
-  ["cancelLamp", 1, 2],
-  ["cancelLead", 1, 4],
-  ["kit", 1, 2],
-];
-/* jscpd:ignore-end */
+type KitRequest =
+  | readonly [
+      "kit" | "lamp" | "lead" | "transfer" | "failTransfer",
+      1 | 2,
+      number,
+    ]
+  | readonly ["hold", number]
+  | readonly ["cancelLamp" | "cancelLead", 1 | 2];
 
 const prepareKit = async () => {
   const site = await prepareBookings();
@@ -266,17 +183,25 @@ const kitSnapshot = async (lampId: number, leadId: number) => {
   const [items, rows, holds] = await readBatchPrimary([
     from(tables.stock_items).pick("id", "quantity", "revision", "status"),
     reservationRows,
-    from(tables.stock_holds)
-      .where({ outcome: "open", stockItemId: lampId })
-      .pick("id", "revision", "quantity"),
+    from(tables.stock_holds).pick(
+      "id",
+      "revision",
+      "quantity",
+      "stockItemId",
+      "heldFor",
+      "outcome",
+      "allocationId",
+    ),
   ]);
   const stock = byId(items);
   const lamp = requiredMapValue(stock, lampId);
   const lead = requiredMapValue(stock, leadId);
-  const active = rows.filter((row) => row.status === "reserved");
   const claims = (id: number, booking: number) =>
-    active.filter(
-      (row) => row.stockItemId === id && row.listingAttendeeId === booking,
+    rows.filter(
+      (row) =>
+        row.status === "reserved" &&
+        row.stockItemId === id &&
+        row.listingAttendeeId === booking,
     );
   return {
     claims,
@@ -285,15 +210,21 @@ const kitSnapshot = async (lampId: number, leadId: number) => {
     lead,
     state: {
       available: items.every((item) => item.status === "available"),
-      cancelled: units(rows.filter((row) => row.status === "cancelled")),
-      held: units(holds),
-      lampA: units(claims(lampId, 1)),
-      lampB: units(claims(lampId, 2)),
+      holds: holds.map((hold) => ({
+        heldFor: hold.heldFor,
+        lamp: hold.stockItemId === lampId,
+        outcome: hold.outcome,
+        quantity: hold.quantity,
+        revision: hold.revision,
+        transferredTo: rows.find(
+          (row) => row.id === hold.allocationId && row.stockItemId === lampId,
+        )?.itemRevision,
+      })),
       lampStock: lamp.quantity,
+      lamps: history(rows, lampId),
       lampVersion: lamp.revision,
-      leadA: units(claims(leadId, 1)),
-      leadB: units(claims(leadId, 2)),
       leadStock: lead.quantity,
+      leads: history(rows, leadId),
       leadVersion: lead.revision,
       rows: rows.length,
     },
@@ -301,16 +232,17 @@ const kitSnapshot = async (lampId: number, leadId: number) => {
 };
 
 const sendKit = (
-  [action, booking, requested]: KitRequest,
+  command: KitRequest,
   { lamp, lead, claims, holds }: Awaited<ReturnType<typeof kitSnapshot>>,
-  omitParts: boolean,
 ) => {
+  if (command[0] === "hold") return holdLamps(lamp, command[1]);
+  const [action, booking, requested] = command;
   switch (action) {
-    case "hold":
-      return holdLamps(lamp, requested);
+    case "failTransfer":
     case "transfer": {
       const [hold] = firstOf(holds, "Missing hold for the lamps");
-      return transferKit(booking, lamp.id, hold, requested);
+      const send = () => transferKit(booking, lamp.id, hold, requested);
+      return action === "failTransfer" ? failTransferWrite(send) : send();
     }
     case "cancelLamp":
     case "cancelLead": {
@@ -326,8 +258,7 @@ const sendKit = (
     case "kit":
     case "lamp": {
       const parts = [{ id: lead.id, quantity: 2, revision: lead.revision }];
-      // Both faults submit a real request for the lamp alone.
-      const kit = action === "kit" && !omitParts;
+      const kit = action === "kit";
       return reservationVerdict(
         booking,
         reserve(booking, lamp, false, requested, parts, kit),
@@ -336,42 +267,8 @@ const sendKit = (
   }
 };
 
-const observeKit = stockTrail<KitRequest, "omit" | "ignoreShortage">()(
-  async (commands, faultFor) => {
+export const observeKitReservations = (commands: readonly KitRequest[]) =>
+  withStockDb(async () => {
     const { lampId, leadId } = await prepareKit();
-    return observedSteps(
-      () => kitSnapshot(lampId, leadId),
-      async (command: KitRequest, before) => {
-        const [action, booking, requested] = command;
-        const outcome = await sendKit(
-          command,
-          before,
-          Boolean(faultFor(command)),
-        );
-        return { action, booking, outcome, requested };
-      },
-    )(commands);
-  },
-);
-
-export const stockKitReservationModel = linkTrailModel({
-  factSet: "CommandFacts",
-  fields: kitFields,
-  initialFault: { beforeLeadB: -1 },
-  moduleName: "StockKitReservationsData",
-  observe: observeKit,
-  patches: {
-    debit: [fits, { afterLampStock: 1 }],
-    doubleClaim: [moved, { afterHeld: 2 }],
-    droppedHold: [blocked, { afterHeld: 0 }],
-    lost: [releaseLamps, { afterLampB: 0 }],
-    overflow: [
-      over,
-      { afterLampB: 2, afterLampVersion: 3, afterRows: 4, outcome: "written" },
-    ],
-    partial: [full, { afterLampB: 1, afterLampVersion: 3, afterRows: 4 }],
-    unscaled: [fits, { afterLeadA: 2 }],
-  },
-  trail: requests,
-  victims: { ignoreShortage: short, omit: fits },
-});
+    return observedSteps(() => kitSnapshot(lampId, leadId), sendKit)(commands);
+  });

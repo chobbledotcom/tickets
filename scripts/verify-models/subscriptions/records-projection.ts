@@ -19,23 +19,19 @@ import {
   RecurringIntervalSchema,
   SubscriptionStatusSchema,
 } from "#shared/subscriptions/plan.ts";
-import { subscriptionPlanColumns } from "#shared/subscriptions/stored-plan-columns.ts";
 import { outcomeOf, seedBooking } from "./environment.ts";
-import { type RecordFacts, recordPlanObservation } from "./records-facts.ts";
+import { recordPlanObservation } from "./records-facts.ts";
 
 const projection = (
   row: SubscribedRow,
   slot: number,
   singleMatches: boolean,
-): RecordFacts["observed"][number] => ({
+) => ({
   ...recordPlanObservation(row),
-  attempt: 1,
   attendee: row.attendeeId,
   booking: row.id,
   listing: row.listingId,
-  pass: 1,
   quantity: row.quantity,
-  scenario: "subscriber-universe",
   singleMatches,
   slot,
   status: row.subscriptionStatus,
@@ -77,41 +73,33 @@ export const projectionFacts = async (beforeRead?: () => Promise<void>) => {
         };
       }),
   );
-  const universe = await mapSequential(
-    async ({
-      attendeeId,
-      id,
-      listingId,
-      plan,
-      quantity,
-    }: (typeof seededSpecs)[number]): Promise<SubscribedRow> => {
-      await seedBooking({ attendeeId, id, listingId, plan, quantity });
-      // Different dates give each stored row a distinct slot on the same listing.
-      await executeBatch([
-        sql`UPDATE listing_attendees SET start_at = ${`2026-03-${String(id).padStart(2, "0")}T00:00:00Z`} WHERE id = ${id}`,
-      ]);
-      const planColumns = requireValue(
-        subscriptionPlanColumns(plan),
-        "Missing plan columns for a seeded subscription",
-      );
-      return {
-        attendeeId,
-        id,
-        listingId,
-        quantity,
-        ...planColumns,
-      };
-    },
-  )(seededSpecs);
+  for (const seed of seededSpecs) {
+    await seedBooking(seed);
+    // Different dates give each stored row a distinct slot on the same listing.
+    const day = String(seed.id).padStart(2, "0");
+    await executeBatch([
+      sql`UPDATE listing_attendees SET start_at = ${`2026-03-${day}T00:00:00Z`} WHERE id = ${seed.id}`,
+    ]);
+  }
   for (const [id, attendeeId, listingId, quantity] of [
     [101, 1, 21, 0],
     [102, 2, 22, 3],
   ] as const)
     await seedBooking({ attendeeId, id, listingId, quantity });
   if (beforeRead) await beforeRead();
-  const expected = universe
-    .toSorted((left, right) => right.id - left.id)
-    .map((row, index) => projection(row, index + 1, true));
+  const expected = seededSpecs.toReversed().map((seed, index) => ({
+    attendee: seed.attendeeId,
+    booking: seed.id,
+    interval: seed.plan.interval,
+    listing: seed.listingId,
+    price: seed.plan.amount,
+    quantity: seed.quantity,
+    singleMatches: true,
+    slot: index + 1,
+    status: seed.plan.status,
+    subscription: seed.plan.id,
+    tax: seed.plan.tax,
+  }));
   const observed = await mapSequential(
     async ([index, row]: [number, SubscribedRow]) => {
       const single = await getSubscribedRowOrNull(row.id);
@@ -154,11 +142,9 @@ export const projectionFacts = async (beforeRead?: () => Promise<void>) => {
         sql`UPDATE listing_attendees SET recurring_interval = ${interval}, subscription_status = ${status} WHERE id = 999`,
       ]);
       return {
-        attempt: 1,
         listThrows: await rejectsInvalidPlan(() =>
           readPart(subscribedRowsPart()),
         ),
-        pass: 1,
         scenario,
         singleThrows: await rejectsInvalidPlan(() =>
           getSubscribedRowOrNull(999),

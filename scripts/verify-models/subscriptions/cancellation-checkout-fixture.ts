@@ -17,9 +17,11 @@ import type { ProviderRead } from "#payment/provider-read.ts";
 import { taggedPaymentReference } from "#payment/provider-reference.ts";
 import { findHeldAnchor } from "#routes/api/payment-processing/placeholder-resume.ts";
 import { type RecordCell, recordCell } from "#scripts/fp.ts";
-import type { CancellationFacts } from "#scripts/verify-models/subscriptions/cancellation-facts.ts";
+import type {
+  CancellationFacts,
+  CancellationProbe,
+} from "#scripts/verify-models/subscriptions/cancellation-facts.ts";
 import {
-  type CancellationProbe,
   type CancellationProvider,
   cancellationLedgerSummary,
   cancellationProbe,

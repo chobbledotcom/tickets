@@ -12,6 +12,7 @@ import { sql, sqlName } from "#db/sql.ts";
 import { CLAIM_MIRROR } from "#payment/admit-move.ts";
 import {
   armRefundSend,
+  rearmKeyedRefund,
   returnRefundToReady,
 } from "#payment/refund-authority.ts";
 import { returnedRefundMoney } from "#payment/resources.ts";
@@ -53,7 +54,7 @@ const expectClaimGuardFailure = async (
   await expect(verify()).rejects.toThrow("Payment claim guard failed");
 };
 
-describeWithEnv("payment proof boundary observer", { db: true }, () => {
+describeWithEnv("payment write guards", { db: true }, () => {
   it("records a changed refund generation even after the authority leaves its armed state", async () => {
     const verify = await observePaymentSeam();
     const reference = taggedPaymentReference("pi_changed_generation");
@@ -94,6 +95,48 @@ describeWithEnv("payment proof boundary observer", { db: true }, () => {
 
     await expect(verify()).rejects.toThrow("Payment send guard failed");
   });
+
+  for (const offset of [0, 1]) {
+    it(`checks a stored replay at the deadline plus ${offset} ms`, async () => {
+      const verify = await observePaymentSeam();
+      const reference = taggedPaymentReference("pi_replay_deadline");
+      const state = await initialRefundState(reference, 100);
+      if (state.request.capability !== "keyed") {
+        throw new Error("The replay needs a keyed charge");
+      }
+      const { identityIndex, replayUntil } = state.request;
+      const ready = await createOrLoadRefundAuthority({
+        captured: chargeMoney().captured,
+        now: 100,
+        reference,
+        state,
+      });
+      const armed = requireValue(
+        await transitionRefundAuthority(ready, 100, ready.refunded, (row) =>
+          armRefundSend(row, 100, 200),
+        ),
+        "The first send did not arm",
+      );
+      const at = replayUntil + offset;
+      // An incorrect write changes only the send time, not its request.
+      const replay = await transitionRefundAuthority(
+        armed,
+        at,
+        armed.refunded,
+        (row) => ({
+          ...rearmKeyedRefund(row, identityIndex, replayUntil, at + 100),
+          armedAt: at,
+        }),
+      );
+      expect(replay?.state).toMatchObject({
+        armedAt: at,
+        kind: "send_armed",
+        request: state.request,
+      });
+      if (offset === 0) await verify();
+      else await expect(verify()).rejects.toThrow("Payment send guard failed");
+    });
+  }
 
   it("records an unindexed claim even after its release", async () => {
     const verify = await observePaymentSeam();

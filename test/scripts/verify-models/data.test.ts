@@ -1,19 +1,25 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
+  corruptOneFact,
   tlaModule,
   tlaRecords,
-  tlaStringSet,
 } from "#scripts/verify-models/data.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import {
-  memberPages,
-  members,
-  recordPages,
-  records,
-} from "#test-utils/tla-data.ts";
+import { recordPages, records } from "#test-utils/tla-data.ts";
 
 const amountFields = { amount: "Int", held: "Bool", label: "Str" } as const;
+
+it("rejects a control that misses the intended delivery", () => {
+  expect(() =>
+    corruptOneFact(
+      [{ pass: 1, places: 1 }],
+      (row) => row.pass === 2,
+      "Missing replay.",
+      (row) => ({ ...row, places: 2 }),
+    ),
+  ).toThrow("Missing replay.");
+});
 
 describe("TLA integer facts", () => {
   it("rejects values that the integer model cannot represent exactly", () => {
@@ -42,20 +48,6 @@ describe("TLA integer facts", () => {
       tlaRecords("Amounts", amountFields, expected),
     ]);
     expect(records(data, "Amounts")).toEqual(expected);
-  });
-
-  it("preserves sequence order and duplicate rows but keeps set identity", () => {
-    const first = { amount: 3, held: false, label: "first" };
-    const second = { amount: 1, held: true, label: "second" };
-    const rows = [second, first, second];
-    for (const collection of ["Set", "Seq"] as const) {
-      const data = tlaModule("AmountsData", [
-        tlaRecords("Amounts", amountFields, rows, collection),
-      ]);
-      expect(records(data, "Amounts", collection)).toEqual(
-        collection === "Set" ? [second, first] : rows,
-      );
-    }
   });
 
   it("preserves empty sets, distinct identities and escaped field values", () => {
@@ -125,21 +117,5 @@ describe("TLA integer facts", () => {
     expect(data).toContain(
       "AmountsAt(index) == AmountsPages[((index - 1) \\div 32) + 1][((index - 1) % 32) + 1]",
     );
-  });
-
-  it("indexes independent expected identities without changing their string set", () => {
-    const identities = Array.from(
-      { length: 600 },
-      (_, index) => `row-${index}: << "quoted" >>\\nnext`,
-    );
-    const data = tlaModule("IdentitiesData", [
-      tlaStringSet("Identities", [...identities, identities[0]!]),
-      tlaStringSet("Empty", []),
-    ]);
-    expect([...new Set(members(data, "Identities"))]).toEqual(identities);
-    expect(memberPages(data, "Identities").flat()).toEqual(identities);
-    expect(data).toContain("IdentitiesCount == 600");
-    expect(memberPages(data, "Empty")).toEqual([]);
-    expect(data).toContain("EmptyIndices == 1..0");
   });
 });

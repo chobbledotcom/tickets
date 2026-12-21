@@ -1,24 +1,15 @@
+// test-groups: run-alone
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { observeItemCommands } from "#scripts/verify-models/stock-item-commands.ts";
 import {
-  type CommandFact,
-  describeCommandEvidence,
-  holds,
+  type Attempt,
+  commandCase,
+  expectCommand,
 } from "./stock-command-evidence.ts";
 
 /* jscpd:ignore-start -- static data, not code */
-const EVENTS = [
-  "check_out",
-  "check_in",
-  "dispatch_transfer",
-  "arrive",
-  "start_maintenance",
-  "finish_maintenance",
-  "report_damaged",
-  "report_missing",
-  "retire",
-];
-const STATUSES = [
+const statuses = [
   "available",
   "checked_out",
   "in_transit",
@@ -27,134 +18,35 @@ const STATUSES = [
   "missing",
   "retired",
 ];
-
-/** The count of facts for each outcome. Each outcome must have a fact. */
-const OUTCOMES = {
-  accessory_already_attached: 4,
-  has_kit_links: 4,
-  not_movable: 4,
-  not_retired: 6,
-  notFound: 13,
-  parent_retired: 1,
-  refused: 42,
-  stale: 77,
-  written: 42,
-};
-
-/** Each negative control, with the fact that it changes. */
-const CONTROLS = [
-  [
-    { action: "check_in", beforeStatus: "missing", outcome: "stale" },
-    {
-      afterNewestFrom: "missing",
-      afterNewestFromLocation: "none",
-      afterNewestKind: "status_change",
-      afterNewestTo: "available",
-      afterNewestToLocation: "none",
-      afterRevision: 4,
-      afterRows: 3,
-      afterStatus: "available",
-      outcome: "written",
-    },
+const moves = {
+  arrive: ["available", "in_transit"],
+  check_in: ["available", "checked_out", "missing"],
+  check_out: ["checked_out", "available"],
+  dispatch_transfer: ["in_transit", "available"],
+  finish_maintenance: ["available", "maintenance"],
+  report_damaged: [
+    "damaged",
+    "available",
+    "checked_out",
+    "in_transit",
+    "maintenance",
   ],
-  [
-    { action: "check_in", beforeStatus: "retired", outcome: "refused" },
-    {
-      afterNewestFrom: "retired",
-      afterNewestFromLocation: "none",
-      afterNewestKind: "status_change",
-      afterNewestTo: "available",
-      afterNewestToLocation: "none",
-      afterRevision: 3,
-      afterRows: 3,
-      afterStatus: "available",
-      outcome: "written",
-    },
+  report_missing: [
+    "missing",
+    "available",
+    "checked_out",
+    "in_transit",
+    "maintenance",
   ],
-  [
-    { action: "delete", beforeStatus: "available" },
-    {
-      afterLocation: "none",
-      afterNewestFrom: "none",
-      afterNewestFromLocation: "none",
-      afterNewestKind: "none",
-      afterNewestTo: "none",
-      afterNewestToLocation: "none",
-      afterRevision: 0,
-      afterRows: 0,
-      afterStatus: "absent",
-      outcome: "written",
-    },
-  ],
-  [
-    { action: "check_out", beforeStatus: "available", outcome: "written" },
-    { afterNewestFrom: "none", afterRows: 1 },
-  ],
-  [
-    { action: "move", beforeStatus: "checked_out", outcome: "not_movable" },
-    {
-      afterLocation: "elsewhere",
-      afterNewestFrom: "checked_out",
-      afterNewestFromLocation: "S43",
-      afterNewestKind: "move",
-      afterNewestTo: "checked_out",
-      afterNewestToLocation: "elsewhere",
-      afterRevision: 3,
-      afterRows: 3,
-      outcome: "written",
-    },
-  ],
-  [
-    { action: "move", beforeStatus: "available", outcome: "written" },
-    {
-      afterNewestFrom: "none",
-      afterNewestFromLocation: "none",
-      afterNewestKind: "receive",
-      afterNewestTo: "available",
-      afterNewestToLocation: "S20",
-      afterRows: 1,
-    },
-  ],
-  [
-    {
-      action: "retire",
-      beforeLinked: true,
-      beforeStatus: "available",
-      outcome: "has_kit_links",
-    },
-    {
-      afterNewestFrom: "available",
-      afterNewestFromLocation: "none",
-      afterNewestKind: "status_change",
-      afterNewestTo: "retired",
-      afterNewestToLocation: "none",
-      afterRevision: 2,
-      afterRows: 2,
-      afterStatus: "retired",
-      outcome: "written",
-    },
-  ],
-  [{ action: "delete", beforeStatus: "absent" }, { outcome: "failed" }],
-] as const;
+  retire: ["retired", "available", "maintenance", "damaged", "missing"],
+  start_maintenance: ["maintenance", "available", "checked_out", "damaged"],
+} as const;
 /* jscpd:ignore-end */
 
-/** The command of one fact and the item that it met. */
-const caseOf = (fact: CommandFact): string =>
-  [
-    fact.beforeStatus,
-    fact.beforeLinked === true ? "linked" : "free",
-    fact.action,
-    fact.requestRevision === fact.beforeRevision ||
-    fact.requestRevision === 0 ||
-    fact.beforeStatus === "absent"
-      ? "current"
-      : "old",
-  ].join(" ");
-
-/** Each case that the facts must hold. */
-const WANTED = [
-  ...STATUSES.flatMap((status) => [
-    ...[...EVENTS, "save", "move"].flatMap((action) =>
+const versioned = [...Object.keys(moves), "save", "move"];
+const wanted = [
+  ...statuses.flatMap((status) => [
+    ...versioned.flatMap((action) =>
       ["current", "old"].map((age) => `${status} free ${action} ${age}`),
     ),
     `${status} free delete current`,
@@ -165,54 +57,84 @@ const WANTED = [
       (action) => `${status} linked ${action} current`,
     ),
   ),
-  ...[...EVENTS, "save", "move", "delete", "attach"].map(
+  ...[...versioned, "delete", "attach"].map(
     (action) => `absent free ${action} current`,
   ),
 ];
 
-describeCommandEvidence(
-  "stock item",
-  "StockItemCommands",
-  { caseOf, controls: CONTROLS, outcomes: OUTCOMES, wanted: WANTED },
-  (clean) => {
-    it("keeps a Missing item when an old page sends Check in", () => {
-      expect(clean().filter((fact) => holds(fact, CONTROLS[0][0]))).toEqual([
-        {
-          action: "check_in",
-          afterLinked: false,
-          afterLocation: "S118",
-          afterNewestFrom: "available",
-          afterNewestFromLocation: "none",
-          afterNewestKind: "status_change",
-          afterNewestTo: "missing",
-          afterNewestToLocation: "none",
-          afterRevision: 3,
-          afterRows: 2,
-          afterStatus: "missing",
-          beforeLinked: false,
-          beforeLocation: "S118",
-          beforeNewestFrom: "available",
-          beforeNewestFromLocation: "none",
-          beforeNewestKind: "status_change",
-          beforeNewestTo: "missing",
-          beforeNewestToLocation: "none",
-          beforeRevision: 3,
-          beforeRows: 2,
-          beforeStatus: "missing",
-          outcome: "stale",
-          requestRevision: 2,
-        },
-      ]);
-    });
+type ItemAttempt = Attempt<{
+  history: readonly unknown[];
+  linked: boolean;
+  location: string;
+  status: string;
+}>;
 
-    it("removes the history with a retired item", () => {
-      expect(
-        clean()
-          .filter((fact) =>
-            holds(fact, { action: "delete", outcome: "written" }),
-          )
-          .map((fact) => [fact.beforeStatus, fact.beforeRows, fact.afterRows]),
-      ).toEqual([["retired", 2, 0]]);
-    });
-  },
-);
+const itemRefusal = ({ action, before: { linked, status } }: ItemAttempt) => {
+  if (
+    action === "move" &&
+    !["available", "maintenance", "damaged"].includes(status)
+  )
+    return "not_movable";
+  if (action === "retire" && linked) return "has_kit_links";
+  if (action === "attach" && status === "retired") return "parent_retired";
+  if (action === "attach" && linked) return "accessory_already_attached";
+  return null;
+};
+
+const statusChange = (from: string, to: string) => ({
+  from,
+  fromLocation: "none",
+  kind: "status_change",
+  to,
+  toLocation: "none",
+});
+
+const written = ({ action, before, name }: ItemAttempt, target?: string) => {
+  const { history, status } = before;
+  if (target) return { history: [statusChange(status, target), ...history] };
+  if (action === "move") {
+    const location = `M${name.slice(1)}`;
+    const movement = {
+      from: status,
+      fromLocation: before.location,
+      kind: "move",
+      to: status,
+      toLocation: location,
+    };
+    return { history: [movement, ...history], location };
+  }
+  if (action === "delete")
+    return { history: [], linked: false, location: "none" };
+  if (action === "attach" || action === "detach")
+    return { linked: action === "attach" };
+  return {};
+};
+
+it("checks each item command against its page, kit links and complete movement history", async () => {
+  const attempts = await observeItemCommands();
+  const cases = attempts.map((attempt) =>
+    commandCase(attempt, attempt.before.linked ? "linked" : "free"),
+  );
+  expect(cases.toSorted()).toEqual(wanted.toSorted());
+  for (const attempt of attempts) {
+    const { before, name } = attempt;
+    const home = `S${name.slice(1)}`;
+    const receipt = {
+      from: null,
+      fromLocation: "none",
+      kind: "receive",
+      to: "available",
+      toLocation: home,
+    };
+    const absent = before.status === "absent";
+    const history =
+      before.status === "available"
+        ? [receipt]
+        : [statusChange("available", before.status), receipt];
+    expect(before.history).toEqual(absent ? [] : history);
+    expect(before.location).toBe(absent ? "none" : home);
+    expectCommand(attempt, moves, "available", itemRefusal(attempt), (target) =>
+      written(attempt, target),
+    );
+  }
+});

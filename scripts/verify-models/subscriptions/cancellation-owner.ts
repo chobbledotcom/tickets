@@ -2,7 +2,7 @@
 import { execute, queryAll } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { getSubscribedRowOrNull, statusWrite } from "#db/subscriptions.ts";
-import { mapSequential, once } from "#fp";
+import { mapSequential } from "#fp";
 import type {
   CancellationFacts,
   CancellationFault,
@@ -157,7 +157,6 @@ const OWNER_FAULT_SCENARIO: Partial<Record<CancellationFault, string>> = {
 /* jscpd:ignore-end */
 
 export const ownerFacts = faultedScenarioFacts(
-  "owner",
   OWNER_CASES,
   OWNER_FAULT_SCENARIO,
   async (sample, fault) => [await ownerCase(sample, fault)],
@@ -201,12 +200,7 @@ const guardedWrite = async ({
     target,
   );
   const result = await execute(statement);
-  if (
-    fault === "stale-overwrite" &&
-    snapshot === "active" &&
-    before === "canceled" &&
-    target === "active"
-  )
+  if (fault === "stale-overwrite")
     await execute(
       sql`UPDATE listing_attendees SET subscription_status = ${target} WHERE id = ${id}`,
     );
@@ -217,9 +211,7 @@ const guardedWrite = async ({
   return {
     affected: result.rowsAffected,
     after: stored.subscriptionStatus,
-    attempt: 1,
     before,
-    scenario: `guard-${id}`,
     snapshot,
     target,
   };
@@ -233,21 +225,23 @@ const GUARD_CASES = lives
   )
   .map((entry, index) => ({ ...entry, id: index + 1 }));
 
-const runGuardedWriteFacts = (
-  fault: CancellationFault,
-): Promise<CancellationFacts["writes"]> =>
-  withSubscriptionDb(() =>
+/** Every live snapshot, concurrent stored status and target runs SQL. */
+export const guardedWriteFacts = async (fault: CancellationFault) => {
+  if (fault !== "none" && fault !== "stale-overwrite") return [];
+  const cases =
+    fault === "none"
+      ? GUARD_CASES
+      : [
+          {
+            before: "canceled",
+            id: 1,
+            snapshot: "active",
+            target: "active",
+          } as const,
+        ];
+  return withSubscriptionDb(() =>
     mapSequential((entry: (typeof GUARD_CASES)[number]) =>
       guardedWrite({ ...entry, fault }),
-    )(GUARD_CASES),
+    )(cases),
   );
-
-const cleanWriteFacts = once(() => runGuardedWriteFacts("none"));
-
-/** Every live snapshot, concurrent stored status, and requested status runs SQL. */
-export const guardedWriteFacts = async (
-  fault: CancellationFault,
-): Promise<CancellationFacts["writes"]> =>
-  fault === "stale-overwrite"
-    ? runGuardedWriteFacts(fault)
-    : structuredClone(await cleanWriteFacts());
+};

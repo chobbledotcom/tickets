@@ -15,10 +15,10 @@ import {
   addLocation,
   atBothAges,
   atCurrentAge,
-  commandModel,
+  commandRow,
   itemForm,
   locationForm,
-  movedTo,
+  observeCommands,
   sendInOrder,
 } from "#scripts/verify-models/stock-fixtures.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -31,20 +31,6 @@ import {
 } from "#shared/stock/machines.ts";
 
 /* jscpd:ignore-start -- static data, not code */
-const fields = {
-  action: "Str",
-  afterChild: "Bool",
-  afterRevision: "Int",
-  afterStatus: "Str",
-  afterStock: "Int",
-  beforeChild: "Bool",
-  beforeRevision: "Int",
-  beforeStatus: "Str",
-  beforeStock: "Int",
-  outcome: "Str",
-  requestRevision: "Int",
-} as const;
-
 /** The events that bring a new location to each status. A new status is a
  *  type error here until it has a route. */
 const ROUTES: Record<StockLocationStatus, readonly StockLocationEvent[]> = {
@@ -113,7 +99,7 @@ const CASES: readonly Case[] = [
       withoutChild(action, "active", stock),
     ),
   ),
-  ...(["active", "retired", "absent"] as const).map((status) =>
+  ...([...StockLocationStatusSchema.options, "absent"] as const).map((status) =>
     withoutChild("putaway", status),
   ),
   withoutChild("putaway", "active", 1),
@@ -127,10 +113,9 @@ const stored = async (id: number) => {
   ]);
   const row = rows.find((location) => location.id === id);
   return {
-    child: rows.find((location) => location.parentId === id),
+    children: rows.filter((location) => location.parentId === id),
     items: items.filter((item) => item.locationId === id),
-    revision: row?.revision ?? 0,
-    status: row?.status ?? ("absent" as const),
+    ...commandRow(row),
   };
 };
 
@@ -139,7 +124,7 @@ const retireAndDelete = async (id: number) => {
   const { revision } = await stored(id);
   requireSuccess(
     await transitionStockLocation(id, { event: "retire", revision }),
-    `The model cannot retire location ${id}`,
+    `Cannot retire location ${id}`,
   );
   return deleteStockLocation(id);
 };
@@ -157,7 +142,7 @@ const prepare = async (
   await mapSequential(async (index: number) =>
     requireSuccess(
       await stockItemWrites.create(itemForm(`${code}-${index}`, id, null)),
-      `The model cannot add stock to ${code}`,
+      `Cannot add stock to ${code}`,
     ),
   )(range(0, stock));
   await sendInOrder(ROUTES[status], code, async (event) =>
@@ -192,7 +177,8 @@ const send = async (
     }
     case "remove_child":
       return retireAndDelete(
-        requireValue((await stored(id)).child, `${code} holds no child`).id,
+        requireValue((await stored(id)).children[0], `${code} holds no child`)
+          .id,
       );
     case "putaway":
       return stockItemWrites.create(itemForm(`${code}-N`, id, null));
@@ -206,7 +192,7 @@ const send = async (
           event: "retire",
           revision: item.revision,
         }),
-        `The model cannot retire the item ${item.sku}`,
+        `Cannot retire the item ${item.sku}`,
       );
       return deleteStockItem(item.id);
     }
@@ -215,10 +201,14 @@ const send = async (
   }
 };
 
-/** The values of one location that a fact holds on each side. */
 const state = async (id: number) => {
-  const { child, items, revision, status } = await stored(id);
-  return { child: child !== undefined, revision, status, stock: items.length };
+  const { children, items, revision, status } = await stored(id);
+  return {
+    children: children.length,
+    revision,
+    status,
+    stock: items.length,
+  };
 };
 
 /** Build the location of one case. */
@@ -237,72 +227,9 @@ const prepareCase = async (at: number, kase: Case) => {
   };
 };
 
-const commands = commandModel("StockLocationCommands", fields, CASES, {
+export const observeLocationCommands = observeCommands(CASES, {
   carriesRevision: (action) => REVISION_ACTIONS.some((name) => name === action),
-  fact: (observed) => observed,
   prepare: prepareCase,
   read: state,
   remove: deleteStockLocation,
 });
-
-export const stockLocationCommandData = commands.data;
-
-/* jscpd:ignore-start -- static data, not code */
-/** A stale command commits, as it would without the revision check. */
-export const staleReopenData = commands.control(
-  {
-    action: "reopen",
-    beforeChild: false,
-    beforeStatus: "quarantine",
-    outcome: "stale",
-  },
-  movedTo<StockLocationStatus>("active"),
-);
-
-/** The second delete fails with a server error instead of not found. */
-export const failedSecondDeleteData = commands.control(
-  { action: "delete", beforeStatus: "absent" },
-  () => ({ outcome: "failed" }),
-);
-
-/** A location retires while it holds a child. */
-export const retiredWithChildData = commands.control(
-  {
-    action: "retire",
-    beforeChild: true,
-    beforeStatus: "active",
-    outcome: "not_empty",
-  },
-  movedTo<StockLocationStatus>("retired"),
-);
-
-/** A retired location takes a new child. */
-export const childOfRetiredData = commands.control(
-  { action: "add_child", beforeStatus: "retired" },
-  () => ({ afterChild: true, outcome: "written" }),
-);
-
-/** A retired location opens again. */
-export const reopenedRetiredData = commands.control(
-  { action: "reopen", beforeStatus: "retired", outcome: "refused" },
-  movedTo<StockLocationStatus>("active"),
-);
-
-/** A delete removes a location that is in use. */
-export const deletedInUseData = commands.control(
-  { action: "delete", beforeChild: false, beforeStatus: "active" },
-  () => ({ afterRevision: 0, afterStatus: "absent", outcome: "written" }),
-);
-
-/** A location retires while it still holds stock. */
-export const retiredWithStockData = commands.control(
-  { action: "retire", beforeStatus: "active", beforeStock: 1 },
-  movedTo<StockLocationStatus>("retired"),
-);
-
-/** Stock enters a retired location. */
-export const stockOfRetiredData = commands.control(
-  { action: "putaway", beforeStatus: "retired" },
-  () => ({ afterStock: 1, outcome: "written" }),
-);
-/* jscpd:ignore-end */

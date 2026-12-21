@@ -124,13 +124,7 @@ export const observeCheckoutCase = <Result>(
     await seedCheckoutDisposition(sample);
     const start = sample.observedStart ?? checkoutStart(sample.start);
     const rejection = checkoutRejection(sample, start);
-    const activeFault =
-      sample.scenario === "retry" ||
-      (sample.scenario === "read-ended" &&
-        fault === "wrong-checkout-subscription-read")
-        ? fault
-        : "none";
-    return withCheckoutProvider(start, activeFault, (probe) =>
+    return withCheckoutProvider(start, fault, (probe) =>
       deliverCheckoutAttempts(
         { fault, onAttempt, rejection, sample, start },
         probe,
@@ -232,7 +226,6 @@ const CHECKOUT_FAULT_SCENARIO: Partial<Record<CancellationFault, string>> = {
 /* jscpd:ignore-end */
 
 export const checkoutFacts = faultedScenarioFacts(
-  "checkout",
   CHECKOUT_CASES,
   CHECKOUT_FAULT_SCENARIO,
   async (sample, fault) =>

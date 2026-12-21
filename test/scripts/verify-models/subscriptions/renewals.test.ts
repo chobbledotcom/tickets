@@ -1,186 +1,146 @@
 // test-groups: run-alone
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { once } from "#fp";
+import { MODEL_TIME } from "#scripts/verify-models/subscriptions/environment.ts";
+import { failedJourneyFacts } from "#scripts/verify-models/subscriptions/journey.ts";
 import {
-  type RenewalFacts,
-  renderRenewals,
-} from "#scripts/verify-models/subscriptions/renewal-facts.ts";
+  arithmeticFacts,
+  RENEWAL_CASES,
+} from "#scripts/verify-models/subscriptions/renewal-cases.ts";
+import type { PassFacts } from "#scripts/verify-models/subscriptions/renewal-facts.ts";
 import { captureRead } from "#scripts/verify-models/subscriptions/renewal-observations.ts";
-import { renewalFacts } from "#scripts/verify-models/subscriptions/renewals.ts";
+import {
+  corruptRenewal,
+  renewalFacts,
+} from "#scripts/verify-models/subscriptions/renewals.ts";
 import { requireValue } from "#shared/required-value.ts";
-import { records } from "#test-utils/tla-data.ts";
+import { assertRenewals, taxShare } from "./renewal-laws.ts";
 
-const snapshot = (
-  facts: Awaited<ReturnType<typeof renewalFacts>>,
-  attempt: string,
-  when = "after",
-) =>
-  requireValue(
-    facts.snapshots.find((row) => row.attempt === attempt && row.when === when),
-    `Missing renewal snapshot ${attempt} ${when}`,
+const clean = once(renewalFacts);
+
+/** These two invoices come from one actual checkout and owner cancellation. */
+const joined = [
+  {
+    amount: 1202,
+    expectedAt: Date.parse("2024-02-29T10:15:00Z") / 1000,
+    invoice: "in_joined_a",
+  },
+  {
+    amount: 303,
+    expectedAt: Date.parse("2024-03-29T10:15:00Z") / 1000,
+    invoice: "in_joined_last",
+  },
+];
+
+it("records one result and one provider read per attempt, including refusals", async () => {
+  const { operations, invoices, reads } = await clean();
+  const expected = RENEWAL_CASES.flatMap(({ name, passes }) =>
+    passes.map((pass, index) => ({
+      attempt: `${name}:${index}`,
+      invoices: pass.invoices.map((input) => ({
+        amount: input.amount,
+        expectedAt: input.paidAt ?? Date.parse(MODEL_TIME) / 1000,
+        foreign: input.foreign ?? false,
+        invoice: `in_${name}_${input.id}`,
+        reason: input.reason,
+      })),
+      observed: pass.observed,
+      readStatus: pass.read,
+    })),
   );
-
-/** The cash, sale, and VAT amounts of one attempt's legs after its call. */
-const legAmounts = (
-  facts: Awaited<ReturnType<typeof renewalFacts>>,
-  attempt: string,
-) => {
-  const legs = snapshot(facts, attempt);
-  return [legs.cashAmount, legs.saleAmount, legs.vatAmount];
-};
-
-it("renewal facts preserve observed cash, independently rounded VAT, and account attribution", async () => {
-  const facts = await renewalFacts();
-  expect(snapshot(facts, "normal:0")).toMatchObject({
-    cashAmount: 600,
-    cashCount: 1,
-    cashDestination: "attendee:1",
-    cashSource: "external:world",
-    saleAmount: 500,
-    saleCount: 1,
-    saleDestination: "revenue:1",
-    saleSource: "attendee:1",
-    vatAmount: 100,
-    vatCount: 1,
-    vatDestination: "tax:vat",
-    vatSource: "attendee:1",
-  });
-  expect(snapshot(facts, "partial:0")).toMatchObject({
-    cashAmount: 303,
-    saleAmount: 252,
-    vatAmount: 51,
-  });
-  expect(snapshot(facts, "tax_only:0")).toMatchObject({
-    cashAmount: 1,
-    saleCount: 0,
-    vatAmount: 1,
-  });
-  const first = requireValue(
-    facts.operations.find((fact) => fact.attempt === "normal:0"),
-    "Missing first renewal attempt",
-  );
-  expect(
-    facts.reads.filter(
-      (fact) => fact.kind === "renewal" && fact.owner === "normal:0",
-    ),
-  ).toEqual([
+  const attempts = [
+    ...expected,
     {
-      kind: "renewal",
-      ordinal: 0,
-      owner: "normal:0",
-      target: first.snapshotSubscription,
+      attempt: "joined:0",
+      invoices: joined.slice(0, 1),
+      observed: "active",
+      readStatus: "found",
     },
-  ]);
-  expect(facts.reads.filter((fact) => fact.kind !== "renewal")).toEqual([]);
+    {
+      attempt: "joined:1",
+      invoices: joined,
+      observed: "canceled",
+      readStatus: "found",
+    },
+  ];
   expect(
-    facts.invoices
-      .filter((invoice) => invoice.attempt === "currencies:0")
-      .map(({ foreign, invoice }) => ({ foreign, invoice })),
-  ).toEqual([
-    { foreign: false, invoice: "in_currencies_home" },
-    { foreign: true, invoice: "in_currencies_away" },
-  ]);
-  expect(
-    facts.snapshots
-      .filter(
-        (item) => item.attempt === "currencies:0" && item.when === "after",
-      )
-      .map(({ cashCount, invoice }) => ({ cashCount, invoice })),
-  ).toEqual([
-    { cashCount: 1, invoice: "in_currencies_home" },
-    { cashCount: 0, invoice: "in_currencies_away" },
-  ]);
-});
-
-it("renewal facts observe exact replay and loud conflicting replay", async () => {
-  const facts = await renewalFacts();
-  const before = snapshot(facts, "normal:1", "before");
-  const after = snapshot(facts, "normal:1");
-  expect(after).toEqual({ ...before, when: "after" });
-  expect(
-    facts.operations
-      .filter((row) => row.scenario === "conflict")
-      .map((row) => ({
-        after: row.afterStatus,
-        before: row.beforeStatus,
-        outcome: row.outcome,
-      })),
-  ).toEqual([
-    { after: "active", before: "trialing", outcome: "returned" },
-    { after: "active", before: "active", outcome: "ledger_conflict" },
-  ]);
-});
-
-it("renewal facts observe all identity fences and preserve ended statuses with eligible money", async () => {
-  const facts = await renewalFacts();
-  expect(
-    facts.operations
-      .filter((row) => row.scenario.startsWith("identity_"))
-      .map((row) => [row.scenario, row.outcome]),
-  ).toEqual([
-    ["identity_id", "booking_fence"],
-    ["identity_attendee", "booking_fence"],
-    ["identity_listing", "booking_fence"],
-    ["identity_subscription", "booking_fence"],
-  ]);
-  expect(
-    requireValue(
-      facts.operations.find((row) => row.scenario === "stale_status"),
-      "Missing stale-status observation",
-    ),
-  ).toMatchObject({
-    afterStatus: "canceled",
-    beforeStatus: "canceled",
-    outcome: "returned",
-  });
-  expect(snapshot(facts, "stale_status:0")).toMatchObject({
-    cashAmount: 600,
-    cashCount: 1,
-  });
-});
-
-it("renewal faults roll back a prior status and cash write before a successful retry", async () => {
-  const facts = await renewalFacts();
-  expect(
-    facts.operations
-      .filter((row) => row.scenario === "rollback")
-      .map((row) => ({
-        after: row.afterStatus,
-        outcome: row.outcome,
-      })),
-  ).toEqual([
-    { after: "trialing", outcome: "write_fault" },
-    { after: "canceled", outcome: "returned" },
-  ]);
-  expect(snapshot(facts, "rollback:0")).toMatchObject({
-    cashAmount: 0,
-    cashCount: 0,
-    saleCount: 0,
-    vatCount: 0,
-  });
-  expect(legAmounts(facts, "rollback:1")).toEqual([600, 500, 100]);
-});
-
-it("renewal evidence preserves invoice identity at the full provider list limit", async () => {
-  const facts = await renewalFacts();
-  const after = facts.snapshots.filter(
-    (row) => row.attempt === "hundred:0" && row.when === "after",
+    operations.map(({ attempt, observed, readStatus }) => ({
+      attempt,
+      observed,
+      readStatus,
+    })),
+  ).toEqual(
+    attempts.map(({ attempt, observed, readStatus }) => ({
+      attempt,
+      observed,
+      readStatus,
+    })),
   );
-  expect(
-    after.map((row) => [
-      row.cashCount,
-      row.cashAmount,
-      row.saleAmount,
-      row.vatAmount,
-    ]),
-  ).toEqual(Array.from({ length: 100 }, () => [1, 600, 500, 100]));
-  for (const identity of ["invoice", "cashReference"] as const)
-    expect(new Set(after.map((row) => row[identity])).size).toBe(100);
+  expect(invoices).toEqual(
+    attempts.flatMap(({ attempt, invoices }) =>
+      invoices.map((invoice) =>
+        expect.objectContaining({ ...invoice, attempt }),
+      ),
+    ),
+  );
+  expect(reads).toEqual(
+    operations.map(({ attempt, snapshot }) => ({
+      ordinal: 0,
+      owner: attempt,
+      target: snapshot.subscriptionId,
+    })),
+  );
 });
 
-it("the exact arithmetic domain includes a real floating-point half-unit regression", async () => {
-  const facts = await renewalFacts();
-  expect(facts.arithmetic).toContainEqual({
+it("passes the original booking and frozen plan to each writer", async () => {
+  const { operations, invoices } = await clean();
+  const byAttempt = new Map(operations.map((op) => [op.attempt, op]));
+  for (const [index, sample] of RENEWAL_CASES.entries()) {
+    const id = index * 2 + 1;
+    const start = requireValue(
+      byAttempt.get(`${sample.name}:0`),
+      `Missing initial attempt for ${sample.name}`,
+    );
+    expect(start.snapshot).toMatchObject({
+      attendeeId: id,
+      id,
+      listingId: id,
+      quantity: 1,
+      recurringInterval: "month",
+      recurringPrice: sample.price,
+      recurringTax: sample.tax,
+      subscriptionId: `sub_${sample.name}`,
+      subscriptionStatus: "trialing",
+    });
+  }
+  for (const invoice of invoices)
+    if (invoice.attempt.endsWith(":0")) expect(invoice.before).toEqual([]);
+});
+
+it("rounds the original VAT share exactly at and around half units and the integer limit", () => {
+  const rows = arithmeticFacts();
+  expect(rows.map((row) => row.caseId).toSorted()).toEqual([
+    "above_plan",
+    "below_half",
+    "below_one",
+    "below_plan",
+    "excess",
+    "half_up",
+    "large",
+    "no_tax",
+    "planned",
+    "tax_only",
+    "zero",
+  ]);
+  for (const { amount, price, tax, observedTax } of rows) {
+    expect(price).toBeGreaterThan(0);
+    expect(amount).toBeGreaterThanOrEqual(0);
+    expect(tax).toBeGreaterThanOrEqual(0);
+    expect(tax).toBeLessThanOrEqual(price);
+    expect(observedTax).toBe(taxShare(amount, tax, price));
+  }
+  expect(rows).toContainEqual({
     amount: 200_000_004,
     caseId: "below_half",
     observedTax: 100_000_001,
@@ -189,172 +149,171 @@ it("the exact arithmetic domain includes a real floating-point half-unit regress
   });
 });
 
-it("a stored VAT defect reaches renewal facts through the real database boundary", async () => {
-  const facts = await renewalFacts("stored_vat");
-  expect(legAmounts(facts, "normal:0")).toEqual([600, 500, 101]);
+it("posts exact legs once, or keeps both the stored plan and the ledger on refusal", async () => {
+  assertRenewals(await clean());
 });
 
-it("one stored plan survives listing edits, renewals, and owner cancellation", async () => {
-  const facts = await renewalFacts();
-  const first = requireValue(
-    facts.journeys.find((fact) => fact.phase === "stored"),
-    "Missing joined stored plan",
+it("each replay sees the previous commit, even after rollback or a conflicting payment", async () => {
+  const { operations, invoices } = await clean();
+  for (const name of ["normal", "rollback", "conflict", "joined"]) {
+    const [first, replay] = operations.filter((op) =>
+      op.attempt.startsWith(`${name}:`),
+    );
+    const start = requireValue(first, `Missing ${name} attempt`);
+    const next = requireValue(replay, `Missing ${name} replay`);
+    expect(next.before).toEqual(start.after);
+    expect(next.snapshot).toEqual(start.after);
+    for (const original of invoices.filter(
+      (item) => item.attempt === start.attempt,
+    )) {
+      const repeated = invoices.filter(
+        (item) =>
+          item.attempt === next.attempt && item.invoice === original.invoice,
+      );
+      expect(repeated).toEqual([
+        expect.objectContaining({ before: original.after }),
+      ]);
+    }
+  }
+  expect(
+    operations
+      .filter((op) => op.outcome === "booking_fence")
+      .map((op) => op.attempt),
+  ).toEqual([
+    "identity_id:0",
+    "identity_attendee:0",
+    "identity_listing:0",
+    "identity_subscription:0",
+  ]);
+  expect(
+    operations.find((op) => op.attempt === "stale_status:0"),
+  ).toMatchObject({
+    after: { subscriptionStatus: "canceled" },
+    before: { subscriptionStatus: "canceled" },
+    outcome: "returned",
+  });
+});
+
+it("keeps equal payments distinct at the 100 invoice limit", async () => {
+  const { invoices } = await clean();
+  const hundred = invoices.filter((row) => row.attempt === "hundred:0");
+  expect(hundred.map((row) => row.invoice)).toEqual(
+    Array.from({ length: 100 }, (_, index) => `in_hundred_paid_${index}`),
   );
+  const posted = hundred.flatMap((row) => row.after);
+  expect(new Set(posted.map((leg) => leg.reference)).size).toBe(300);
+  expect(new Set(posted.map((leg) => leg.eventGroup)).size).toBe(100);
+});
+
+it("detects a stored VAT defect through the real database boundary", async () => {
+  const corrupted = await corruptRenewal();
+  const invoice = requireValue(
+    corrupted.invoices[0],
+    "Missing corrupted invoice",
+  );
+  expect(invoice.after.find((leg) => leg.kind === "vat")?.amount).toBe(101);
+  expect(() => assertRenewals(corrupted)).toThrow();
+});
+
+it("one plan survives listing edits, renewal, and owner cancellation", async () => {
+  const { journeys, operations } = await clean();
+  const first = requireValue(journeys[0], "Missing joined plan");
+  expect(first.booking).toBeGreaterThan(0);
   const plan = {
     attendee: 50000,
+    attendeeAccount: "attendee:50000",
     booking: first.booking,
     checkoutAt: Date.parse("2024-01-31T10:15:00Z") / 1000,
+    expectedAttendee: 50000,
+    expectedListing: 171,
     expectedTrialAt: Date.parse("2024-02-29T10:15:00Z") / 1000,
+    inputPrice: 501,
+    inputQuantity: 2,
     interval: "month",
     listing: 171,
+    listingAccount: "revenue:171",
     observedAmount: 1202,
+    observedInterval: "month",
+    observedListing: 171,
+    observedStatus: "active",
     observedSubscription: "sub_model_17",
     price: 1202,
     projectionCount: 1,
     quantity: 2,
+    rate: 2000,
     requestedAmount: 1202,
+    requestedInterval: "month",
+    requestedListing: 171,
     requestedSubscription: "sub_model_17",
     subscription: "sub_model_17",
     tax: 200,
     trialAt: Date.parse("2024-02-29T10:15:00Z") / 1000,
   };
-  expect(facts.journeys).toEqual(
-    ["stored", "edited", "renewed", "cancelled"].map((phase) =>
-      expect.objectContaining({
-        ...plan,
-        cancelReturned: phase === "cancelled",
-        phase,
-        status: phase === "cancelled" ? "canceled" : "active",
-      }),
-    ),
+  expect(journeys).toEqual(
+    ["stored", "edited", "renewed", "cancelled"].map((phase) => ({
+      ...plan,
+      cancelReturned: phase === "cancelled",
+      phase,
+      status: phase === "cancelled" ? "canceled" : "active",
+    })),
   );
-  expect(
-    facts.invoices
-      .filter((fact) => fact.attempt === "joined:1")
-      .map(
-        ({ amount, attendee, expectedAt, invoice, listing, price, tax }) => ({
-          amount,
-          attendee,
-          expectedAt,
-          invoice,
-          listing,
-          price,
-          tax,
-        }),
-      ),
-  ).toEqual([
-    {
-      amount: 1202,
-      attendee: "attendee:50000",
-      expectedAt: Date.parse("2024-02-29T10:15:00Z") / 1000,
-      invoice: "in_joined_a",
-      listing: "revenue:171",
-      price: 1202,
-      tax: 200,
-    },
-    {
-      amount: 303,
-      attendee: "attendee:50000",
-      expectedAt: Date.parse("2024-03-29T10:15:00Z") / 1000,
-      invoice: "in_joined_last",
-      listing: "revenue:171",
-      price: 1202,
-      tax: 200,
-    },
-  ]);
+  for (const row of operations.filter((op) =>
+    op.attempt.startsWith("joined:"),
+  )) {
+    expect(row.snapshot).toMatchObject({
+      attendeeId: plan.attendee,
+      id: plan.booking,
+      listingId: plan.listing,
+      recurringPrice: plan.price,
+      recurringTax: plan.tax,
+      subscriptionId: plan.subscription,
+    });
+  }
 });
 
-it("failed checkout retries keep the observed subscription and charge on one retained booking", async () => {
-  const { failedJoins } = await renewalFacts();
-  const first = requireValue(failedJoins[0], "Missing failed checkout join");
-  const refunded = {
-    authorityReturned: 600,
-    confirmed: true,
-    consumedReference: "pi_failed",
-    held: 0,
-    refundCash: 600,
-    refunds: 1,
-  };
-  expect(failedJoins).toEqual(
-    [
-      {
-        attempt: 1,
-        authorityReturned: 0,
-        confirmed: false,
-        consumedReference: "",
-        held: 1,
-        refundCash: 0,
-        refunds: 0,
-      },
-      { ...refunded, attempt: 2 },
-      { ...refunded, attempt: 3 },
-    ].map((attempt) =>
-      expect.objectContaining({
-        ...attempt,
-        amount: 600,
-        attendee: first.attendee,
-        booking: first.booking,
-        interval: "month",
-        listing: 1,
-        observedAmount: 600,
-        observedReference: "pi_failed",
-        observedSubscription: "sub_failed",
-        quantity: 0,
-        refundBeforeEnd: 0,
-        subscription: "sub_failed",
-        tax: 0,
-      }),
-    ),
+it("failed checkout retries keep the observed plan and first invoice on one retained booking", async () => {
+  const failed = await failedJourneyFacts();
+  const first = requireValue(failed[0], "Missing failed checkout join");
+  expect(first.attendee).toBeGreaterThan(0);
+  expect(first.booking).toBeGreaterThan(0);
+  expect(failed).toEqual(
+    [1, 2, 3].map((attempt) => ({
+      amount: 600,
+      attempt,
+      attendee: first.attendee,
+      authorityReturned: attempt === 1 ? 0 : 600,
+      booking: first.booking,
+      confirmed: attempt !== 1,
+      consumedReference: attempt === 1 ? "" : "pi_failed",
+      held: attempt === 1 ? 1 : 0,
+      interval: "month",
+      listing: 1,
+      observedAmount: 600,
+      observedInterval: "month",
+      observedListing: 1,
+      observedReference: "pi_failed",
+      observedStatus: "trialing",
+      observedSubscription: "sub_failed",
+      quantity: 0,
+      refundBeforeEnd: 0,
+      refundCash: attempt === 1 ? 0 : 600,
+      refunds: attempt === 1 ? 0 : 1,
+      status: "trialing",
+      subscription: "sub_failed",
+      tax: 0,
+    })),
   );
 });
 
-it("provider-read evidence retains wrong and repeated targets before a later correct read", async () => {
-  const reads: RenewalFacts["reads"] = [];
-  const observe = captureRead(reads, "renewal", "attempt", () =>
-    Promise.resolve([]),
-  );
+it("retains wrong and repeated provider targets before a later correct read", async () => {
+  const reads: PassFacts["reads"] = [];
+  const observe = captureRead(reads, "attempt", () => Promise.resolve([]));
   await observe("sub_other");
   await observe("sub_correct");
   await observe("sub_correct");
   expect(reads).toEqual([
-    { kind: "renewal", ordinal: 0, owner: "attempt", target: "sub_other" },
-    { kind: "renewal", ordinal: 1, owner: "attempt", target: "sub_correct" },
-    { kind: "renewal", ordinal: 2, owner: "attempt", target: "sub_correct" },
+    { ordinal: 0, owner: "attempt", target: "sub_other" },
+    { ordinal: 1, owner: "attempt", target: "sub_correct" },
+    { ordinal: 2, owner: "attempt", target: "sub_correct" },
   ]);
-});
-
-it("an invoice without both ledger snapshots cannot reach the checker", async () => {
-  const facts = await renewalFacts();
-  const [first, ...rest] = facts.snapshots;
-  const lost = requireValue(first, "Missing renewal snapshot");
-  expect(() => renderRenewals({ ...facts, snapshots: rest })).toThrow(
-    "A ledger snapshot has no invoice fact.",
-  );
-  expect(() =>
-    renderRenewals({
-      ...facts,
-      snapshots: [{ ...lost, when: "after" }, ...rest],
-    }),
-  ).toThrow(
-    `The invoice ${lost.invoice} of ${lost.attempt} has 0 ledger snapshots before the call.`,
-  );
-});
-
-it("each rendered invoice carries its legs before and after the call", async () => {
-  const facts = await renewalFacts();
-  const rows = records(renderRenewals(facts), "InvoiceFacts").filter(
-    (row) => row.attempt === "normal:1",
-  );
-  expect(rows).toEqual([
-    expect.objectContaining({
-      afterCashAmount: 600,
-      afterCashCount: 1,
-      beforeCashAmount: 600,
-      beforeCashCount: 1,
-      invoice: "in_normal_a",
-    }),
-  ]);
-  expect(Object.keys(requireValue(rows[0], "Missing joined invoice"))).toEqual(
-    expect.not.arrayContaining(["when", "afterAttempt", "beforeScenario"]),
-  );
 });

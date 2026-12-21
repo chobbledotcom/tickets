@@ -35,6 +35,7 @@ import {
   postBooking,
   sessionReference,
 } from "#test/shared/refund-ledger/helpers.ts";
+import { expectExactRefund } from "#test/shared/refund-ledger/inverses.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -164,14 +165,25 @@ describeWithEnv("refund ledger > tax assessment chains", { db: true }, () => {
       assessedLegs,
     );
     const reference = sessionReference("tax-chain");
+    const request = { attendeeId: ATTENDEE, references: [reference] };
+    const plan = await computeAttendeeRefund(request);
+    expect(plan.groups).toHaveLength(3);
+    await expectExactRefund(assessedLegs, plan.groups.flat());
     expect(await recordAttendeeRefund(ATTENDEE, [reference])).toEqual(
       refundLedgerResult([reference]),
     );
     await expectChainCleared();
     const before = await transfersByAccount(attendeeAccount(ATTENDEE));
-    expect(
-      before.filter((leg) => leg.kind === KIND.refundTaxSale),
-    ).toHaveLength(2);
+    const added = before.filter((leg) => leg.reversesGroup !== undefined);
+    await expectExactRefund(assessedLegs, added);
+    expect(before).toHaveLength(assessedLegs.length * 2);
+    expect(added.filter((leg) => leg.kind === KIND.refundTaxSale)).toHaveLength(
+      2,
+    );
+    const replay = await computeAttendeeRefund(request);
+    expect(replay.groups).toEqual([]);
+    expect(replay.statements).toEqual([]);
+    expect(replay.result).toEqual(refundLedgerResult([reference]));
     expect(await recordAttendeeRefund(ATTENDEE, [reference])).toEqual(
       refundLedgerResult([reference]),
     );

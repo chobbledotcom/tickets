@@ -4,20 +4,14 @@ import { describe, it } from "@std/testing/bdd";
 import { execute, executeBatch } from "#db/client.ts";
 import { type SqlStatement, sql, sqlName } from "#db/sql.ts";
 import { withSubscriptionDb } from "#scripts/verify-models/subscriptions/environment.ts";
+import type { Operation } from "#scripts/verify-models/subscriptions/records-observation.ts";
 import {
-  collectRecordFacts,
-  controls,
-} from "#scripts/verify-models/subscriptions/records.ts";
-import type { RecordFacts } from "#scripts/verify-models/subscriptions/records-facts.ts";
-import {
+  recordOperations,
   recordScenarios,
   runRecordScenario,
 } from "#scripts/verify-models/subscriptions/records-operations.ts";
 import { projectionFacts } from "#scripts/verify-models/subscriptions/records-projection.ts";
-import { requireValue } from "#shared/required-value.ts";
-import { registeredModel } from "#test/scripts/verify-models/registered-model.ts";
 import { withEnv } from "#test-utils/env.ts";
-import { records } from "#test-utils/tla-data.ts";
 
 const scenario = (operation: string, status = "active", quantity = 0) => {
   const found = recordScenarios().find(
@@ -36,9 +30,7 @@ const scenarioAfterWrite = (operation: string, statement: SqlStatement) =>
     await execute(statement);
   });
 
-type ParsedFact = Record<string, string | boolean | number>;
-
-const assertRefusedState = (fact: RecordFacts["operations"][number]) => {
+const assertRefusedState = (fact: Operation) => {
   if (fact.accepted) return;
   expect({
     money: fact.moneyUnchanged,
@@ -60,7 +52,7 @@ const PLAN_FIELDS = [
 ] as const;
 /* jscpd:ignore-end */
 
-const assertStoredPlan = (fact: RecordFacts["operations"][number]) => {
+const assertStoredPlan = (fact: Operation) => {
   expect({ present: fact.present, rows: fact.rowCount }).toEqual({
     present: fact.expectedPresent,
     rows: fact.expectedRowCount,
@@ -68,11 +60,11 @@ const assertStoredPlan = (fact: RecordFacts["operations"][number]) => {
   if (!fact.present) return;
   for (const [stored, expected] of PLAN_FIELDS)
     expect([stored, fact[stored]]).toEqual([stored, fact[expected]]);
-  if (fact.expectedBooking !== 0)
-    expect(fact.booking).toBe(fact.expectedBooking);
+  if (fact.expectedBooking === 0) expect(fact.booking).toBeGreaterThan(1);
+  else expect(fact.booking).toBe(fact.expectedBooking);
 };
 
-const assertMergeStages = (fact: RecordFacts["operations"][number]) => {
+const assertMergeStages = (fact: Operation) => {
   if (!fact.operation.startsWith("merge")) return;
   const validated = fact.expectedAccepted || fact.operation === "merge-fault";
   expect({
@@ -82,34 +74,41 @@ const assertMergeStages = (fact: RecordFacts["operations"][number]) => {
   }).toEqual({ applied: validated, validated, validationUnchanged: true });
 };
 
-const preservedPlanControls = [
-  ["lost-live-plan-remove", "edit-drop:active:0", "present", false],
-  ["lost-live-plan-delete", "delete:active:0", "present", false],
-  ["lost-live-plan-merge", "merge-drop-source:active:1", "present", false],
-  [
-    "wrong-preserved-plan-identity",
-    "merge-move:active:0",
-    "subscription",
-    "sub_wrong",
-  ],
-  ["wrong-preserved-plan-amount", "merge-move:active:0", "price", 732],
-  ["wrong-preserved-plan-tax", "merge-move:active:0", "tax", 114],
-  ["wrong-preserved-plan-interval", "merge-move:active:0", "interval", "year"],
-  [
-    "wrong-preserved-plan-status",
-    "merge-move:active:0",
-    "afterStatus",
-    "canceled",
-  ],
-] as const;
+const operationsByStatus = [
+  "edit-drop",
+  "edit-preserve",
+  "delete",
+  "merge-drop-source",
+  "merge-drop-target",
+  "merge-move",
+  "merge-take-source",
+  "merge-preserve-target",
+];
+const statuses = [
+  "active",
+  "canceled",
+  "incomplete",
+  "incomplete_expired",
+  "past_due",
+  "paused",
+  "trialing",
+  "unpaid",
+  "ordinary",
+];
 
-describe("subscription record production facts", () => {
+describe("subscription records", () => {
   it("refuses every live removal without changing records or money", async () => {
-    const { operations } = await collectRecordFacts();
-    expect(operations).toHaveLength(218);
-    expect(operations.map((fact) => fact.scenario)).toEqual(
-      recordScenarios().map((input) => input.scenario),
+    const operations = await recordOperations();
+    const expected = statuses.flatMap((status) =>
+      [0, 1, 3].flatMap((quantity) =>
+        operationsByStatus.map((name) => `${name}:${status}:${quantity}`),
+      ),
     );
+    expect(operations.map((fact) => fact.scenario)).toEqual([
+      ...expected,
+      "delete-race:active:0",
+      "merge-fault:active:1",
+    ]);
     for (const fact of operations) {
       expect({
         accepted: fact.accepted,
@@ -181,6 +180,12 @@ describe("subscription record production facts", () => {
   it("projects the independent booking universe without subscription deduplication", async () => {
     const facts = await withSubscriptionDb(() => projectionFacts());
     expect(facts.observed).toEqual(facts.expected);
+    expect(facts.observed.map((row) => [row.status, row.quantity])).toEqual(
+      statuses
+        .slice(0, -1)
+        .toReversed()
+        .flatMap((status) => [3, 1, 0].map((quantity) => [status, quantity])),
+    );
     expect(
       facts.observed
         .filter((row) => row.quantity === 0)
@@ -198,9 +203,7 @@ describe("subscription record production facts", () => {
         "missing-status",
         "invalid-status",
       ].map((scenario) => ({
-        attempt: 1,
         listThrows: true,
-        pass: 1,
         scenario,
         singleThrows: true,
       })),
@@ -324,93 +327,6 @@ describe("subscription record production facts", () => {
     expect((await runRecordScenario(scenario("delete"))).recordsUnchanged).toBe(
       true,
     );
-  });
-
-  it("exports effective named control data with separate phases", async () => {
-    const baseline = await collectRecordFacts();
-    expect(controls.map((control) => control.name)).toEqual([
-      ...preservedPlanControls.map(([name]) => name),
-      "partial-refusal",
-      "partial-refusal-money",
-      "delete-race-without-admitted-preview",
-      "misattributed-projected-booking",
-      "omitted-quantity-zero-booking",
-      "missing-required-record-domain",
-      "duplicate-projected-booking",
-    ]);
-    // The checker reads each control through the registry.
-    for (const control of registeredModel("SubscriptionRecords").controls) {
-      const corrupt = await control.data();
-      const operations = records(corrupt, "OperationFacts") as ParsedFact[];
-      const projected = records(corrupt, "ObservedProjection") as ParsedFact[];
-      const planControl = preservedPlanControls.find(
-        ([name]) => name === control.name,
-      );
-      if (planControl) {
-        const [, scenario, field, value] = planControl;
-        const before = baseline.operations.find(
-          (fact) => fact.scenario === scenario,
-        );
-        const after = operations.find((fact) => fact.scenario === scenario);
-        if (!before || !after) throw new Error("Missing preserved-plan event");
-        expect(control.phase).toBe("step");
-        const kept = await requireValue(control.scope, "No kept facts")();
-        expect(records(kept, "OperationFacts")).toEqual([before]);
-        expect(records(kept, "ObservedProjection")).toEqual([]);
-        expect(operations).toEqual([{ ...before, [field]: value }]);
-        expect(projected).toEqual([]);
-        expect(after.accepted).toBe(field !== "present");
-        expect(after.accepted).toBe(before.accepted);
-        expect(after.expectedPresent).toBe(true);
-        expect(() =>
-          assertStoredPlan(after as RecordFacts["operations"][number]),
-        ).toThrow();
-        continue;
-      }
-      switch (control.name) {
-        case "partial-refusal":
-          expect(
-            operations.find((fact) => fact.scenario === "delete:active:0"),
-          ).toMatchObject({ accepted: false, recordsUnchanged: false });
-          break;
-        case "partial-refusal-money":
-          expect(
-            operations.find((fact) => fact.scenario === "delete:active:0"),
-          ).toMatchObject({ accepted: false, moneyUnchanged: false });
-          break;
-        case "delete-race-without-admitted-preview":
-          expect(
-            operations.find((fact) => fact.operation === "delete-race"),
-          ).toMatchObject({
-            accepted: false,
-            deletePreview: "refused",
-            liveRead: true,
-            recordsUnchanged: true,
-          });
-          break;
-        case "omitted-quantity-zero-booking":
-          expect(projected.filter((fact) => fact.booking === 1)).toEqual([]);
-          break;
-        case "duplicate-projected-booking":
-          expect(
-            projected
-              .filter((fact) => fact.booking === 1)
-              .map((fact) => fact.slot),
-          ).toEqual([24, 999]);
-          break;
-        case "misattributed-projected-booking":
-          expect(projected.find((fact) => fact.booking === 1)?.attendee).toBe(
-            3,
-          );
-          break;
-        case "missing-required-record-domain":
-          expect(control.phase).toBe("initial");
-          expect(operations.filter((fact) => fact.status === "paused")).toEqual(
-            [],
-          );
-          break;
-      }
-    }
   });
 
   it("leaves the process database URL alone", async () => {

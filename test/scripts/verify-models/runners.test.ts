@@ -20,7 +20,7 @@ describe("model runners", () => {
 
   it("gives a model that is not named the default runner", () => {
     expect(DEFAULT_RUNNER).toBe("RUNNER_2");
-    expect(runnerFor("AttendeeCapacity")).toBe(DEFAULT_RUNNER);
+    expect(runnerFor("TwoWorkers")).toBe(DEFAULT_RUNNER);
   });
 
   it("gives a named model its own runner", () => {

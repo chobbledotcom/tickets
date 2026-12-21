@@ -23,7 +23,6 @@ import {
   checkoutPublicKey,
   checkoutReference,
   checkoutStart,
-  recordCheckoutBooking,
   seedHonouredCheckout,
 } from "#scripts/verify-models/subscriptions/cancellation-checkout-fixture.ts";
 import { outcomeOf } from "#scripts/verify-models/subscriptions/environment.ts";
@@ -104,12 +103,7 @@ const SETTLED_SCENARIOS: readonly SettledScenario[] = [
   // Fresh booking succeeds.
   { prepare: async () => {} },
   // Replay of a finalized row repairs a missing receipt.
-  {
-    prepare: async () => {
-      await seedRow("finalized", CHECKOUT_SESSION);
-      await recordCheckoutBooking();
-    },
-  },
+  { prepare: () => seedRow("finalized", CHECKOUT_SESSION) },
   // Deleted listing stores a refunded placeholder.
   {
     prepare: async () => {

@@ -1,116 +1,88 @@
-/** Observed rows keep a scenario and attempt so equal payments do not merge. */
-import type { FactsOf } from "./controls.ts";
+import type { OwnerCancel } from "#shared/subscriptions/cancellation.ts";
+import type { SubscriptionStatus } from "#shared/subscriptions/plan.ts";
 
-/* jscpd:ignore-start -- a list of strings, not code */
-export const CANCELLATION_TABLES = {
-  checkouts: [
-    "Checkouts",
-    {
-      after: "Str",
-      attempt: "Int",
-      attendeeId: "Int",
-      authorityLocal: "Str",
-      authorityReturned: "Int",
-      authorityRows: "Int",
-      bookingId: "Int",
-      cancels: "Int",
-      chargeNamed: "Bool",
-      confirmed: "Bool",
-      disposition: "Str",
-      durableRefunded: "Bool",
-      endOrder: "Int",
-      entrypoint: "Str",
-      failureStored: "Bool",
-      held: "Int",
-      heldAtCancel: "Int",
-      invoiceIdentityKept: "Bool",
-      invoiceReads: "Int",
-      invoiceRequestId: "Str",
-      listingId: "Int",
-      observed: "Str",
-      owned: "Bool",
-      paymentLegs: "Int",
-      paymentReference: "Str",
-      planAtCancel: "Int",
-      planKept: "Bool",
-      planRows: "Int",
-      quantity: "Int",
-      readIdentityKept: "Bool",
-      readRequestId: "Str",
-      reads: "Int",
-      refundBeforeEnd: "Int",
-      refundCash: "Int",
-      refunded: "Bool",
-      refundLegs: "Int",
-      refundOrder: "Int",
-      refundReference: "Str",
-      refunds: "Int",
-      requestId: "Str",
-      scenario: "Str",
-      sessionId: "Str",
-      signedOrder: "Bool",
-      start: "Str",
-      subscriptionId: "Str",
-      threw: "Bool",
-    },
-  ],
-  owners: [
-    "Owners",
-    {
-      after: "Str",
-      answer: "Str",
-      attempt: "Int",
-      attendeeId: "Int",
-      before: "Str",
-      bookingId: "Int",
-      cancels: "Int",
-      cash: "Int",
-      finalInvoices: "Int",
-      firstCash: "Int",
-      firstGroup: "Str",
-      firstInvoice: "Str",
-      firstLegs: "Int",
-      identityCurrent: "Bool",
-      invoiceIdentityKept: "Bool",
-      invoiceReads: "Int",
-      invoiceRequestId: "Str",
-      invoicesRead: "Bool",
-      legs: "Int",
-      listingId: "Int",
-      observed: "Str",
-      planKept: "Bool",
-      quantity: "Int",
-      readIdentityKept: "Bool",
-      readRequestId: "Str",
-      reads: "Int",
-      requestId: "Str",
-      scenario: "Str",
-      secondCash: "Int",
-      secondGroup: "Str",
-      secondInvoice: "Str",
-      secondLegs: "Int",
-      subscriptionId: "Str",
-      threw: "Bool",
-    },
-  ],
-  writes: [
-    "Writes",
-    {
-      affected: "Int",
-      after: "Str",
-      attempt: "Int",
-      before: "Str",
-      scenario: "Str",
-      snapshot: "Str",
-      target: "Str",
-    },
-  ],
-} as const;
-/* jscpd:ignore-end */
+export type CancellationProbe = {
+  cancels: number;
+  requestId: string;
+  reads: number;
+  readRequestId: string;
+  readIdentityKept: boolean;
+  invoiceReads: number;
+  invoiceRequestId: string;
+  invoiceIdentityKept: boolean;
+};
 
-export type CancellationFacts = FactsOf<typeof CANCELLATION_TABLES>;
+type Attempt = CancellationProbe & {
+  after: string;
+  attempt: number;
+  attendeeId: number;
+  bookingId: number;
+  listingId: number;
+  observed: string;
+  planKept: boolean;
+  quantity: number;
+  scenario: string;
+  subscriptionId: string;
+  threw: boolean;
+};
 
-/** These controls change a database write or provider request before readback. */
+export type CancellationFacts = {
+  checkouts: (Attempt & {
+    authorityLocal: string;
+    authorityReturned: number;
+    authorityRows: number;
+    chargeNamed: boolean;
+    confirmed: boolean;
+    disposition: string;
+    durableRefunded: boolean;
+    endOrder: number;
+    entrypoint: string;
+    failureStored: boolean;
+    held: number;
+    heldAtCancel: number;
+    owned: boolean;
+    paymentLegs: number;
+    paymentReference: string;
+    planAtCancel: number;
+    planRows: number;
+    refundBeforeEnd: number;
+    refundCash: number;
+    refunded: boolean;
+    refundLegs: number;
+    refundOrder: number;
+    refundReference: string;
+    refunds: number;
+    sessionId: string;
+    signedOrder: boolean;
+    start: SubscriptionStatus;
+  })[];
+  owners: (Attempt & {
+    answer: OwnerCancel | "threw";
+    before: SubscriptionStatus;
+    cash: number;
+    finalInvoices: number;
+    firstCash: number;
+    firstGroup: string;
+    firstInvoice: string;
+    firstLegs: number;
+    identityCurrent: boolean;
+    invoicesRead: boolean;
+    legs: number;
+    secondCash: number;
+    secondGroup: string;
+    secondInvoice: string;
+    secondLegs: number;
+  })[];
+  writes: {
+    affected: number;
+    after: SubscriptionStatus;
+    before: SubscriptionStatus;
+    snapshot: SubscriptionStatus;
+    target: SubscriptionStatus;
+  }[];
+};
+
+/** Each fault changes a database write or provider request before readback. */
 export type CancellationFault =
   | "none"
   | "local-end-without-money"

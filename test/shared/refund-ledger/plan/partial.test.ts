@@ -5,9 +5,10 @@ import {
   attendeeAccount,
   revenueAccount,
   WORLD,
+  WRITEOFF,
 } from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
-import { bookingEventGroup } from "#accounting/mappers.ts";
+import { bookingEventGroup, mapBooking } from "#accounting/mappers.ts";
 import { transfersByAccount } from "#accounting/queries.ts";
 import { legReference } from "#accounting/refs.ts";
 import { postTransfers } from "#accounting/store.ts";
@@ -16,6 +17,7 @@ import { recordAttendeeRefund } from "#shared/refund-ledger/record.ts";
 import {
   ATTENDEE,
   BOOKING_AT,
+  facts,
   postBooking,
   refundCashAmounts,
   refundLegsOf,
@@ -83,6 +85,41 @@ const expectOnlySafeGroupWasReversed = async (): Promise<void> => {
 
 describeWithEnv("refund ledger > partial returns", { db: true }, () => {
   const errors = setupErrorSpy();
+
+  for (const settled of [true, false]) {
+    it(`protects a ${settled ? "settled" : "part-paid"} order with operator money`, async () => {
+      const eventId = "operator";
+      const provider = sessionReference(eventId);
+      const missing = sessionReference("missing");
+      const account = attendeeAccount(ATTENDEE);
+      const original = await mapBooking(facts({ eventId }));
+      const adjustment = {
+        amount: 500,
+        eventGroup: await bookingEventGroup(eventId),
+        kind: KIND.adjustment,
+        occurredAt: BOOKING_AT,
+      };
+      const debit = {
+        ...adjustment,
+        destination: WRITEOFF,
+        reference: "operator-debit",
+        source: account,
+      };
+      const credit = {
+        ...adjustment,
+        destination: account,
+        reference: "operator-credit",
+        source: WRITEOFF,
+      };
+      await postTransfers([...original, debit, ...(settled ? [credit] : [])]);
+      const before = await transfersByAccount(account);
+      const references = [provider, missing];
+      expect(await recordAttendeeRefund(ATTENDEE, references)).toEqual(
+        refundLedgerResult([], references, settled ? [] : [provider]),
+      );
+      expect(await transfersByAccount(account)).toEqual(before);
+    });
+  }
 
   it("does not cancel an underfunded booking when only its deposit came back", async () => {
     await postBooking({

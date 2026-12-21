@@ -1,45 +1,45 @@
 import { mapValues } from "@std/collections/map-values";
-import { executeReturningRow } from "#db/client.ts";
-import { tables } from "#db/select/tables.ts";
 import {
   allKitLinksQuery,
   attachStockItemAccessory,
   kitLinkOps,
   updateStockItemAccessory,
 } from "#db/stock/accessories.ts";
-import { insertInto } from "#db/write.ts";
 import {
   findLinkPair,
   type ItemEndpointAction,
+  linkSnapshot,
   observeLinkTrail,
   prepareStockItems,
-  readItemsAnd,
+  type StockItems,
   sendItemEndpoint,
-} from "#scripts/verify-models/stock-link-model.ts";
-import { okResult } from "#shared/result.ts";
+} from "#scripts/verify-models/stock-links.ts";
 
 type Id = 1 | 2 | 3;
 
 /** Parent (or target item), accessory, quantity, and packed flag. Zero and
  *  false mark unused arguments. */
-export type KitCommand =
+type KitCommand =
   | readonly ["attach" | "update", Id, Id, 1 | 2, boolean]
   | readonly ["detach", Id, Id, 0, false]
   | readonly [ItemEndpointAction, Id, 0, 0, false];
-
-type Fixture = Awaited<ReturnType<typeof prepare>>;
 
 const SKU: readonly ["", "A", "B", "C"] = ["", "A", "B", "C"];
 
 const prepare = () => prepareStockItems(["bulk", "bulk", "unit"]);
 
-const edgeCode = (row?: {
+const edge = (row?: {
   readonly packedInsideParent: boolean;
   readonly quantityRequired: number;
-}): number =>
+  readonly requiredInKit: boolean;
+}) =>
   row === undefined
-    ? 0
-    : row.quantityRequired + (row.packedInsideParent ? 2 : 0);
+    ? null
+    : {
+        packed: row.packedInsideParent,
+        quantity: row.quantityRequired,
+        required: row.requiredInKit,
+      };
 
 /* jscpd:ignore-start -- static data, not code */
 const EDGE_PAIRS = {
@@ -54,60 +54,38 @@ const EDGE_PAIRS = {
 
 /** Read all three items and all six directed edges straight from the tables,
  *  so no join hides an orphan or an illegal cycle. */
-const stored = async (fixture: Fixture) => {
-  const {
-    revision,
-    rows: [links],
-    stateOf,
-  } = await readItemsAnd(fixture.items, [allKitLinksQuery()]);
-  const edges = mapValues(EDGE_PAIRS, ([parentId, accessoryId]) =>
-    edgeCode(
-      findLinkPair(
-        links,
-        "parentItemId",
-        "accessoryItemId",
-        fixture.itemId(parentId),
-        fixture.itemId(accessoryId),
+const stored = linkSnapshot(allKitLinksQuery())(
+  (fixture: StockItems, items) => {
+    const [links] = items.rows;
+    const edges = mapValues(EDGE_PAIRS, ([parentId, accessoryId]) =>
+      edge(
+        findLinkPair(
+          links,
+          "parentItemId",
+          "accessoryItemId",
+          fixture.itemId(parentId),
+          fixture.itemId(accessoryId),
+        ),
       ),
-    ),
-  );
-  return {
-    revision,
-    state: {
-      A: stateOf(1),
-      B: stateOf(2),
-      C: stateOf(3),
+    );
+    return {
+      C: items.stateOf(3),
+      count: links.length,
+      cRevision: items.revision(3),
       ...edges,
-    },
-  };
-};
-
-export type KitFault = "cycleLink" | "retiredLinked" | "wrongEdge";
+    };
+  },
+);
 
 const send = async (
-  fixture: Fixture,
+  fixture: StockItems,
   [action, parent, accessory, quantity, packed]: KitCommand,
   revision: (id: Id) => number,
-  fault?: KitFault,
 ) => {
   const parentId = fixture.itemId(parent);
   const accessoryId = fixture.itemId(accessory);
   switch (action) {
     case "attach":
-      if (fault === "cycleLink") {
-        // Bypass the recursive cycle guard on the isolated DB only.
-        return okResult(
-          await executeReturningRow(
-            insertInto(tables.stock_item_accessories, {
-              accessoryItemId: accessoryId,
-              packedInsideParent: Number(packed),
-              parentItemId: parentId,
-              quantityRequired: quantity,
-              requiredInKit: 1,
-            }).returning("parentItemId"),
-          ),
-        );
-      }
       return attachStockItemAccessory(parentId, {
         accessoryItemId: accessoryId,
         packedInsideParent: packed,
@@ -115,11 +93,10 @@ const send = async (
         requiredInKit: true,
       });
     case "update":
-      return updateStockItemAccessory(
-        fault === "wrongEdge" ? fixture.itemId(2) : parentId,
-        accessoryId,
-        { packedInsideParent: packed, quantityRequired: quantity },
-      );
+      return updateStockItemAccessory(parentId, accessoryId, {
+        packedInsideParent: packed,
+        quantityRequired: quantity,
+      });
     case "detach":
       return kitLinkOps.detach(parentId, accessoryId);
     default:
@@ -129,19 +106,11 @@ const send = async (
         SKU[parent],
         fixture.home,
         revision(parent),
-        fault === "retiredLinked",
       );
   }
 };
 
 export const observeKitLinks = observeLinkTrail({
-  fieldsOf: ([action, parent, accessory, quantity, packed]: KitCommand) => ({
-    accessory,
-    action,
-    packed,
-    parent,
-    quantity,
-  }),
   prepare,
   send,
   stored,

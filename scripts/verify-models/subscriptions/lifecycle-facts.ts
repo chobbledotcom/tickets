@@ -1,35 +1,30 @@
 /** The states that one subscribed row can hold, and the two commands that run
  * against each state. */
+import type { TlaFact } from "#scripts/verify-models/data.ts";
 import { SubscriptionStatusSchema } from "#shared/subscriptions/plan.ts";
-import type { FactsOf } from "./controls.ts";
 
 /* jscpd:ignore-start -- a list of strings, not code */
-export const LIFECYCLE_TABLES = {
-  moves: [
-    "Moves",
-    {
-      cancels: "Int",
-      command: "Str",
-      invoiceReads: "Int",
-      otherLegs: "Int",
-      outcome: "Str",
-      paid: "Int",
-      position: "Int",
-      provider: "Str",
-      providerAfter: "Str",
-      reads: "Int",
-      recorded: "Int",
-      recordedAfter: "Int",
-      reply: "Str",
-      scenario: "Str",
-      stored: "Str",
-      storedAfter: "Str",
-    },
-  ],
+export const MOVE_FIELDS = {
+  cancels: "Int",
+  command: "Str",
+  invoiceReads: "Int",
+  otherLegs: "Int",
+  outcome: "Str",
+  paid: "Int",
+  position: "Int",
+  provider: "Str",
+  providerAfter: "Str",
+  reads: "Int",
+  recorded: "Int",
+  recordedAfter: "Int",
+  reply: "Str",
+  scenario: "Str",
+  stored: "Str",
+  storedAfter: "Str",
 } as const;
 /* jscpd:ignore-end */
 
-export type LifecycleFacts = FactsOf<typeof LIFECYCLE_TABLES>;
+export type LifecycleFacts = { moves: readonly TlaFact<typeof MOVE_FIELDS>[] };
 
 export const LIFECYCLE_COMMANDS = ["check", "cancel"] as const;
 

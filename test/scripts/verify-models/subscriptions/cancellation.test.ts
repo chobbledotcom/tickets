@@ -6,7 +6,7 @@ import type { CancellationFacts } from "#scripts/verify-models/subscriptions/can
 import { requireValue } from "#shared/required-value.ts";
 import { SubscriptionStatusSchema } from "#shared/subscriptions/plan.ts";
 import { cleanFacts } from "#test/scripts/verify-models/registered-model.ts";
-import { activeOverEnded } from "./cancellation-fixture.ts";
+import { assertCancellation } from "./cancellation-fixture.ts";
 
 /** One clean producer run serves every test in this file. */
 const [clean, setClean] = cleanFacts<CancellationFacts>("cancellation");
@@ -23,20 +23,72 @@ const checkout = (scenario: string, attempt = 1) =>
     `Missing checkout evidence: ${scenario}/${attempt}`,
   );
 
-/** A read that ran must name the true subscription. No read leaves no id. */
-const expectReadTarget = (
-  reads: number,
-  requestId: string,
-  identityKept: boolean,
-  subscriptionId: string,
-) => {
-  expect(requestId).toBe(reads > 0 ? subscriptionId : "");
-  if (reads > 0) expect(identityKept).toBe(true);
-};
+const repeat = ["retry", "placeholder", "ledger-interrupted", "anchorless"];
+const fields = ["attendee", "listing", "subscription", "id"];
+const refusals = ["refused", "missing", "unavailable"];
 
-describe("SubscriptionCancellation production evidence", () => {
+describe("subscription cancellation", () => {
   beforeAll(async () => {
     setClean(await cancellationFacts());
+  });
+
+  it("checks each owner result, retained plan and refund at every delivery", () => {
+    const { owners, checkouts } = clean();
+    const statuses = SubscriptionStatusSchema.options;
+    const expectedOwners = [
+      "owner-final",
+      "owner-no-renewals",
+      "owner-read-ended",
+      "owner-ledger-fault",
+      "owner-stale-status",
+      ...fields.flatMap((field) => [
+        `owner-replaced-${field}`,
+        `owner-no-renewals-replaced-${field}`,
+      ]),
+      ...refusals.flatMap((reason) => [
+        `owner-both-${reason}`,
+        `owner-invoice-${reason}`,
+      ]),
+      ...statuses.map((status) => `owner-observed-${status}`),
+    ];
+    const expectedCheckouts = [
+      ...repeat,
+      "read-ended",
+      "already-ended",
+      "unreadable",
+      "foreign",
+      "unpaid-charge",
+      "booked",
+      "orphaned",
+      "occupied",
+      ...refusals.map((reason) => `both-${reason}`),
+      ...statuses.flatMap((status) => [
+        `failed-start-${status}`,
+        `failed-end-${status}`,
+      ]),
+    ];
+    expect(owners.map((row) => row.scenario).toSorted()).toEqual(
+      expectedOwners.toSorted(),
+    );
+    expect(
+      checkouts.map((row) => `${row.scenario}:${row.attempt}`).toSorted(),
+    ).toEqual(
+      expectedCheckouts
+        .flatMap((name) =>
+          (repeat.includes(name) ? [1, 2, 3] : [1]).map((n) => `${name}:${n}`),
+        )
+        .toSorted(),
+    );
+    for (const scenario of repeat) {
+      const { attendeeId, bookingId, subscriptionId } = checkout(scenario);
+      for (const attempt of [2, 3])
+        expect(checkout(scenario, attempt)).toMatchObject({
+          attendeeId,
+          bookingId,
+          subscriptionId,
+        });
+    }
+    assertCancellation(clean());
   });
 
   it("runs the complete guarded status domain and preserves an ended row", () => {
@@ -59,25 +111,6 @@ describe("SubscriptionCancellation production evidence", () => {
         .writes.map((fact) => `${fact.snapshot}/${fact.before}/${fact.target}`)
         .toSorted(),
     ).toEqual(expected.toSorted());
-    expect(activeOverEnded(clean().writes)).toEqual([
-      {
-        affected: 0,
-        after: "canceled",
-        before: "canceled",
-        snapshot: "active",
-        target: "active",
-      },
-    ]);
-    expect(
-      clean()
-        .writes.filter(
-          (fact) =>
-            fact.snapshot === "active" &&
-            fact.before === "active" &&
-            fact.target === "canceled",
-        )
-        .map(({ affected, after }) => ({ affected, after })),
-    ).toEqual([{ affected: 1, after: "canceled" }]);
   });
 
   it("records every observed status and each final invoice identity separately", () => {
@@ -113,36 +146,12 @@ describe("SubscriptionCancellation production evidence", () => {
   });
 
   it("captures the true subscription target at every provider read boundary", () => {
-    for (const fact of [...clean().owners, ...clean().checkouts]) {
-      expectReadTarget(
-        fact.reads,
-        fact.readRequestId,
-        fact.readIdentityKept,
-        fact.subscriptionId,
-      );
-      expectReadTarget(
-        fact.invoiceReads,
-        fact.invoiceRequestId,
-        fact.invoiceIdentityKept,
-        fact.subscriptionId,
-      );
-    }
     expect(owner("owner-read-ended")).toMatchObject({
       invoiceReads: 1,
       invoiceRequestId: "sub_owner",
       readRequestId: "sub_owner",
       requestId: "sub_owner",
     });
-    for (const scenario of [
-      "owner-invoice-refused",
-      "owner-invoice-missing",
-      "owner-invoice-unavailable",
-    ])
-      expect(owner(scenario)).toMatchObject({
-        invoiceReads: 1,
-        invoiceRequestId: "sub_owner",
-        invoicesRead: false,
-      });
     expect(checkout("read-ended")).toMatchObject({
       invoiceReads: 0,
       readRequestId: "sub_failed",
@@ -160,6 +169,8 @@ describe("SubscriptionCancellation production evidence", () => {
         after: "active",
         answer: "behind",
         cash: 0,
+        invoiceReads: 1,
+        invoiceRequestId: "sub_owner",
         invoicesRead: false,
         legs: 0,
         observed: "canceled",
@@ -197,7 +208,7 @@ describe("SubscriptionCancellation production evidence", () => {
       legs: 4,
       threw: false,
     });
-    for (const field of ["attendee", "listing", "subscription", "id"]) {
+    for (const field of fields) {
       expect(owner(`owner-replaced-${field}`)).toMatchObject({
         after: "active",
         answer: "threw",
@@ -219,7 +230,7 @@ describe("SubscriptionCancellation production evidence", () => {
       legs: 0,
       threw: false,
     });
-    for (const field of ["attendee", "listing", "subscription", "id"]) {
+    for (const field of fields) {
       expect(owner(`owner-no-renewals-replaced-${field}`)).toMatchObject({
         after: "active",
         answer: "threw",
@@ -234,11 +245,6 @@ describe("SubscriptionCancellation production evidence", () => {
   });
 
   it("resumes actual rejected and placeholder orchestration with one refund", () => {
-    expect(
-      clean()
-        .checkouts.filter((fact) => fact.scenario === "retry")
-        .map((fact) => fact.attempt),
-    ).toEqual([1, 2, 3]);
     expect(checkout("retry")).toMatchObject({
       after: "trialing",
       held: 1,

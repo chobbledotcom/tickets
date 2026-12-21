@@ -1,18 +1,10 @@
 import { execute, queryAll } from "#db/client.ts";
-import {
-  sql,
-  sqlCommas,
-  sqlJoin,
-  sqlLiteral,
-  sqlName,
-  sqlNames,
-} from "#db/sql.ts";
-import { paymentModel } from "#scripts/verify-models/model.ts";
+import { sql, sqlJoin, sqlLiteral, sqlName, sqlNames } from "#db/sql.ts";
+import { CLAIM_MIRROR } from "#payment/admit-move.ts";
 import { useEachCleanup } from "#test-utils/bdd.ts";
 
 /** Record guard facts at each real write. Later cleanup cannot erase a violation. */
 export const observePaymentSeam = async (): Promise<() => Promise<void>> => {
-  const model = await paymentModel();
   const sameRequest = sqlJoin(
     ["capability", "generation", "identityIndex", "replayUntil"].map(
       (field) => {
@@ -26,19 +18,36 @@ export const observePaymentSeam = async (): Promise<() => Promise<void>> => {
   const claimLegal = sql`NEW.payment_reference_index != ''`;
   const rules = [
     {
-      columns: ["refund_state"],
+      columns: ["reference_index", "refund_state"],
+      identity: sqlName("NEW.id"),
+      legal: {
+        INSERT: sql`NEW.reference_index != ''`,
+        UPDATE: sql`NEW.reference_index != '' AND NEW.reference_index = OLD.reference_index`,
+      },
+      name: "authority",
+      table: "payment_charges",
+      when: sql`1`,
+    },
+    {
+      columns: ["refund_state", "refund_state_name"],
       identity: sqlName("NEW.reference_index"),
       legal: {
         INSERT: sql`0`,
         UPDATE: sql`NEW.refund_state_name = 'send_armed'
-          AND NEW.reference_index != ''
-          AND NEW.reference_index = OLD.reference_index
+          AND json_extract(NEW.refund_state, '$.kind') = 'send_armed'
           AND NEW.refund_revision = OLD.refund_revision + 1
+          AND (OLD.refund_state_name = 'ready' OR (
+            OLD.refund_state_name IN ('send_armed', 'observing')
+            AND json_extract(OLD.refund_state, '$.request.capability') = 'keyed'
+            AND json_extract(NEW.refund_state, '$.armedAt') <=
+                json_extract(OLD.refund_state, '$.request.replayUntil')
+          ))
           AND ${sameRequest}`,
       },
       name: "send",
       table: "payment_charges",
-      when: sql`NEW.refund_state_name IN (${sqlCommas(model.sendAuthorityNames.map(sqlLiteral))})`,
+      when: sql`NEW.refund_state_name = 'send_armed'
+        OR json_extract(NEW.refund_state, '$.kind') = 'send_armed'`,
     },
     {
       columns: ["protected_state", "payment_reference_index"],
@@ -46,7 +55,7 @@ export const observePaymentSeam = async (): Promise<() => Promise<void>> => {
       legal: { INSERT: claimLegal, UPDATE: claimLegal },
       name: "claim",
       table: "processed_payments",
-      when: sql`NEW.protected_state = ${sqlLiteral(model.claimMirror)}`,
+      when: sql`NEW.protected_state = ${sqlLiteral(CLAIM_MIRROR)}`,
     },
   ];
   await execute(sql`CREATE TABLE test_payment_edges (

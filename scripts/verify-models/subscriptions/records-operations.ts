@@ -20,6 +20,7 @@ import {
 } from "#db/payment-admit-move.ts";
 import { CONFIG_KEYS, settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
+import { mapSequential } from "#fp";
 import { t } from "#i18n";
 import {
   applyAttendeeMerge,
@@ -35,7 +36,6 @@ import {
   SubscriptionStatusSchema,
 } from "#shared/subscriptions/plan.ts";
 import { outcomeOf, seedBooking, withSubscriptionDb } from "./environment.ts";
-import type { RecordFacts } from "./records-facts.ts";
 import {
   type RecordStageOutcome,
   readRecordBefore,
@@ -43,7 +43,7 @@ import {
   readRecordSnapshot,
 } from "./records-observation.ts";
 
-export const OPERATIONS = [
+const OPERATIONS = [
   "edit-drop",
   "edit-preserve",
   "delete",
@@ -311,7 +311,7 @@ export const runRecordScenario = async (
   input: RecordScenario,
   beforeExtract?: () => Promise<void>,
   suppliedKeys?: Keys,
-): Promise<RecordFacts["operations"][number]> => {
+) => {
   const keys = suppliedKeys ?? (await generateKeyPair());
   return withSubscriptionDb(async () => {
     const protectedAttendee = await seed(input, keys);
@@ -321,4 +321,12 @@ export const runRecordScenario = async (
     if (beforeExtract) await beforeExtract();
     return readRecordOutcome(input, before, stage, deletePreview);
   });
+};
+
+/** Every operation uses an isolated database and the same synthetic key. */
+export const recordOperations = async () => {
+  const keys = await generateKeyPair();
+  return mapSequential((sample: RecordScenario) =>
+    runRecordScenario(sample, undefined, keys),
+  )(recordScenarios());
 };

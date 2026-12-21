@@ -2,14 +2,14 @@ import type { StockItem } from "#db/stock/items.ts";
 import { t } from "#i18n";
 import { errorResult, okResult } from "#shared/result.ts";
 
-/** Only available items supply a tracking mode to the relationship model. */
+/** The fixture uses only available and retired items. */
 export const linkItemState = (
   row?: Pick<StockItem, "status" | "trackingMode">,
 ) => {
   if (!row) return "absent";
   if (row.status === "retired") return "retired";
   if (row.status !== "available") {
-    throw new Error(`Unexpected item status in the link model: ${row.status}`);
+    throw new Error(`Unexpected stock item status: ${row.status}`);
   }
   return row.trackingMode;
 };

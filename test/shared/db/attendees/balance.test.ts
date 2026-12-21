@@ -21,6 +21,7 @@ import { getDb } from "#db/client.ts";
 import {
   cancelInvoice,
   createInvoice,
+  markOpenInvoicesPaidStatement,
   nextInvoiceNumber,
 } from "#db/invoices.ts";
 import { balanceFinalizeStatements } from "#db/payment-finalize.ts";
@@ -28,6 +29,7 @@ import { reserveSession } from "#db/processed-payments.ts";
 import { enableQueryLog } from "#db/query-log.ts";
 import { getQueryLog } from "#db/query-log-read.ts";
 import { records } from "#db/record-table.ts";
+import { literal } from "#db/select/expression.ts";
 import { sql } from "#db/sql.ts";
 import { recordAttendeeRefund } from "#shared/refund-ledger/record.ts";
 import { getAttendeeActivityLog } from "#test-utils/activity-log.ts";
@@ -429,36 +431,60 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
     expect(multiple.queryCount).toBe(one.queryCount);
   });
 
-  it("marks the attendee's open invoice paid", async () => {
-    const { attendeeId } = await createReservedAttendee(1500);
-    const number = await nextInvoiceNumber();
-    await createInvoice({
-      attendeeId,
-      bodyHtml: "<p>Invoice</p>",
-      created: "2026-11-03T09:00:00.000Z",
-      id: number,
+  for (const first of [1, 2]) {
+    it(`settles only the open replacement after invoice ${first} closes`, async () => {
+      const { attendeeId } = await createReservedAttendee(1500);
+      const other = await createReservedAttendee(1500);
+      const issue = (id: number, customer = attendeeId) =>
+        createInvoice({
+          attendeeId: customer,
+          bodyHtml: "<p>Invoice</p>",
+          created: "2026-11-03T09:00:00.000Z",
+          id,
+        });
+      const second = 3 - first;
+      const { invoice: neighbour } = await issue(3, other.attendeeId);
+      const { invoice: original } = await issue(first);
+      await expect(issue(second)).rejects.toThrow(
+        "UNIQUE constraint failed: invoices.attendee_id",
+      );
+      expect(await records.invoices.find(second)).toBe(null);
+      expect(await records.invoices.find(first)).toEqual(original);
+      expect(await cancelInvoice(first)).toBe(true);
+      const cancelled = { ...original, status: "cancelled" };
+      const markPaid = async (expected: number) => {
+        const statement = markOpenInvoicesPaidStatement(
+          attendeeId,
+          literal(1500),
+          expected,
+        );
+        return (await getDb().execute(statement)).rowsAffected;
+      };
+      expect(await markPaid(1500)).toBe(0);
+      expect(await records.invoices.find(first)).toEqual(cancelled);
+      const { invoice: replacement } = await issue(second);
+      expect(await cancelInvoice(first)).toBe(false);
+      for (const stale of [1499, 1501]) {
+        expect(await markPaid(stale)).toBe(0);
+        expect(await records.invoices.find(second)).toEqual(replacement);
+      }
+
+      const result = await settleAttendeeBalance(attendeeId, 1500, settle());
+      expect(result).toEqual({ settled: true });
+      expect(await cancelInvoice(second)).toBe(false);
+      expect(await markPaid(1500)).toBe(0);
+      const paid = { ...replacement, status: "paid" };
+      expect(await records.invoices.find(second)).toEqual(paid);
+      const next = await nextInvoiceNumber();
+      const { invoice: latest } = await issue(next);
+      expect(await markPaid(1500)).toBe(1);
+      expect(await records.invoices.find(next)).toEqual({
+        ...latest,
+        status: "paid",
+      });
+      expect(await records.invoices.find(second)).toEqual(paid);
+      expect(await records.invoices.find(first)).toEqual(cancelled);
+      expect(await records.invoices.find(3)).toEqual(neighbour);
     });
-
-    const result = await settleAttendeeBalance(attendeeId, 1500, settle());
-
-    expect(result.settled).toBe(true);
-    expect((await records.invoices.find(number))?.status).toBe("paid");
-  });
-
-  it("leaves a cancelled invoice cancelled when the balance settles", async () => {
-    const { attendeeId } = await createReservedAttendee(1500);
-    const number = await nextInvoiceNumber();
-    await createInvoice({
-      attendeeId,
-      bodyHtml: "<p>Invoice</p>",
-      created: "2026-11-03T09:00:00.000Z",
-      id: number,
-    });
-    await cancelInvoice(number);
-
-    const result = await settleAttendeeBalance(attendeeId, 1500, settle());
-
-    expect(result.settled).toBe(true);
-    expect((await records.invoices.find(number))?.status).toBe("cancelled");
-  });
+  }
 });

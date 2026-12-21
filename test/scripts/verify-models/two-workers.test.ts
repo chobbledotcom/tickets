@@ -12,34 +12,47 @@ import {
   grantClaim,
   settledRowState,
 } from "#payment/row-transitions.ts";
-import { members, records } from "#test-utils/tla-data.ts";
 import { registeredModel } from "./registered-model.ts";
+import { allowed, initialState, successors } from "./successors.ts";
 
-const { data: twoWorkersModelData, controls } = registeredModel("TwoWorkers");
+const { data, controls } = registeredModel("TwoWorkers");
+const initial = { expired: false, owner: "none", w1: "ready", w2: "ready" };
+const first = { ...initial, owner: "w1", w1: "active" };
+const second = { ...initial, owner: "w2", w2: "active" };
+const replaced = { ...second, w1: "replaced" };
 
-it("the stale-worker control accepts a fence belonging to the replaced run", async () => {
-  const clean = records(await twoWorkersModelData(), "SettleFacts");
-  const corrupted = records(await controls[0].data(), "SettleFacts");
-  expect(
-    corrupted.find(
-      (fact) =>
-        fact.fenceCommandId === "refund-run-a" &&
-        fact.fencePhase === "checking" &&
-        fact.fenceWorker === "w1" &&
-        fact.fenceWrittenAt === W1_WRITTEN &&
-        fact.storedOwner === "w2",
-    ),
-  ).toMatchObject({
-    accepted: true,
-    fenceWorker: "w1",
-    storedCommandId: "refund-run-b",
+it("either worker can start, but a live claim refuses a second worker", async () => {
+  const model = await data();
+  expect(initialState(model)).toEqual(initial);
+  expect(successors(model, initial)).toEqual([first, second]);
+  for (const active of [first, second]) {
+    const completed = { ...initial, [active.owner]: "done" };
+    expect(successors(model, active)).toEqual([
+      { ...active, expired: true },
+      completed,
+      active,
+    ]);
+  }
+});
+
+it("expiry permits takeover but the old worker cannot release the new claim", async () => {
+  const model = await data();
+  expect(successors(model, { ...first, expired: true })).toContainEqual(
+    replaced,
+  );
+  expect(successors(model, replaced)).toEqual([
+    { ...replaced, expired: true },
+    replaced,
+    { ...replaced, owner: "none", w2: "done" },
+  ]);
+  const lost = { ...replaced, owner: "none", w1: "done" };
+  expect(allowed(model, replaced)).toBe(true);
+  expect(allowed(model, lost)).toBe(false);
+  expect(successors(await controls[0].data(), replaced)).toContainEqual(lost);
+  expect(successors(await controls[1]!.data(), first)).toContainEqual({
+    ...second,
+    w1: "active",
   });
-  expect(
-    corrupted.map((fact, index) => ({
-      ...fact,
-      accepted: clean[index]!.accepted,
-    })),
-  ).toEqual(clean);
 });
 
 const REQUEST: ClaimRequest = { attendeeIds: [7], scope: "attendee_set" };
@@ -53,161 +66,13 @@ const runClaim = (commandId: string, writtenAt: string): RefundClaim =>
 const w1Claim = runClaim("refund-run-a", W1_WRITTEN);
 const w2Claim = runClaim("refund-run-b", W2_WRITTEN);
 
-/** The claim one run writes, keyed by its worker id. */
-const newClaimOf = (worker: "w1" | "w2") =>
-  worker === "w1"
-    ? { newCommandId: "refund-run-a", newWrittenAt: W1_WRITTEN }
-    : { newCommandId: "refund-run-b", newWrittenAt: W2_WRITTEN };
-
 const w1Fence = {
   commandId: "refund-run-a",
   heldSince: W1_WRITTEN,
   phase: "checking" as RefundClaimPhase,
 };
 
-describe("two-worker claim ownership data", () => {
-  it("keeps command, time and phase as separate fence facts", async () => {
-    const data = await twoWorkersModelData();
-
-    expect(members(data, "Workers")).toEqual(
-      expect.arrayContaining(["w1", "w2"]),
-    );
-    expect(records(data, "WorkerFenceFacts")).toEqual(
-      expect.arrayContaining([
-        {
-          commandId: "refund-run-a",
-          phase: "checking",
-          worker: "w1",
-          writtenAt: W1_WRITTEN,
-        },
-        {
-          commandId: "refund-run-b",
-          phase: "checking",
-          worker: "w2",
-          writtenAt: W2_WRITTEN,
-        },
-      ]),
-    );
-  });
-
-  it("grants an absent row and resumes an expired claim", async () => {
-    const data = await twoWorkersModelData();
-    const takes = records(data, "TakeFacts");
-
-    for (const worker of ["w1", "w2"] as const) {
-      const claim = newClaimOf(worker);
-      expect(takes).toContainEqual({
-        ...claim,
-        admitted: true,
-        existingClaimStale: false,
-        existingOwner: "none",
-        newPhase: "checking",
-        worker,
-      });
-      expect(takes).toContainEqual({
-        ...claim,
-        admitted: true,
-        existingClaimStale: true,
-        existingOwner: "w2",
-        newPhase: "checking",
-        worker,
-      });
-    }
-  });
-
-  it("refuses a live claim another run holds", async () => {
-    const data = await twoWorkersModelData();
-    const takes = records(data, "TakeFacts");
-
-    for (const worker of ["w1", "w2"] as const) {
-      const claim = newClaimOf(worker);
-      for (const owner of ["w1", "w2"]) {
-        expect(takes).toContainEqual({
-          ...claim,
-          admitted: false,
-          existingClaimStale: false,
-          existingOwner: owner,
-          newPhase: "checking",
-          worker,
-        });
-      }
-    }
-  });
-
-  it("an exact fence releases the owner's claim", async () => {
-    const data = await twoWorkersModelData();
-    const settles = records(data, "SettleFacts");
-
-    expect(settles).toContainEqual({
-      accepted: true,
-      fenceCommandId: "refund-run-a",
-      fencePhase: "checking",
-      fenceWorker: "w1",
-      fenceWrittenAt: W1_WRITTEN,
-      storedCommandId: "refund-run-a",
-      storedOwner: "w1",
-      storedPhase: "checking",
-      storedWrittenAt: W1_WRITTEN,
-    });
-    expect(settles).toContainEqual({
-      accepted: true,
-      fenceCommandId: "refund-run-b",
-      fencePhase: "checking",
-      fenceWorker: "w2",
-      fenceWrittenAt: W2_WRITTEN,
-      storedCommandId: "refund-run-b",
-      storedOwner: "w2",
-      storedPhase: "checking",
-      storedWrittenAt: W2_WRITTEN,
-    });
-  });
-
-  it("a fence that omits any one comparison fact never settles", async () => {
-    const data = await twoWorkersModelData();
-    const settles = records(data, "SettleFacts");
-    const ownStored = {
-      storedCommandId: "refund-run-a",
-      storedOwner: "w1",
-      storedPhase: "checking",
-      storedWrittenAt: W1_WRITTEN,
-    };
-    const exactFence = {
-      fenceCommandId: "refund-run-a",
-      fencePhase: "checking",
-      fenceWorker: "w1",
-      fenceWrittenAt: W1_WRITTEN,
-    };
-    for (const changed of [
-      { fenceCommandId: "refund-run-b" },
-      { fenceWrittenAt: W2_WRITTEN },
-      { fencePhase: "other" },
-    ]) {
-      expect(settles).toContainEqual({
-        ...ownStored,
-        ...exactFence,
-        ...changed,
-        accepted: false,
-      });
-    }
-  });
-
-  it("a stale run cannot settle the replacement's claim", async () => {
-    const data = await twoWorkersModelData();
-    const settles = records(data, "SettleFacts");
-
-    expect(settles).toContainEqual({
-      accepted: false,
-      fenceCommandId: "refund-run-a",
-      fencePhase: "checking",
-      fenceWorker: "w1",
-      fenceWrittenAt: W1_WRITTEN,
-      storedCommandId: "refund-run-b",
-      storedOwner: "w2",
-      storedPhase: "checking",
-      storedWrittenAt: W2_WRITTEN,
-    });
-  });
-
+describe("refund worker fences", () => {
   it("the claim comparison refuses each omitted component on the real claim", () => {
     expect(claimHeldBy(w2Claim, w1Fence)).toBe(false);
     expect(

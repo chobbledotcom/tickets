@@ -1,5 +1,6 @@
 /** Run the real scheduled check and the real owner cancel against one stored
  * subscription state. Stripe replies are supplied assumptions. */
+import { assertEquals } from "@std/assert";
 import { stub } from "@std/testing/mock";
 import { eventGroup } from "#accounting/refs.ts";
 import { execute, queryOnePrimary } from "#db/client.ts";
@@ -10,10 +11,7 @@ import { type RecordCell, recordCell } from "#scripts/fp.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { stripeApi } from "#shared/stripe.ts";
 import { cancelOwnerSubscription } from "#shared/subscriptions/cancellation.ts";
-import {
-  SUBSCRIPTION_NODE_OF,
-  type SubscriptionStatus,
-} from "#shared/subscriptions/plan.ts";
+import type { SubscriptionStatus } from "#shared/subscriptions/plan.ts";
 import { recordObserved } from "#shared/subscriptions/record.ts";
 import { runSubscriptionCheck } from "#shared/subscriptions/status-check.ts";
 import {
@@ -66,7 +64,9 @@ const countCall = (
  * one, as the real service does. */
 const cancelAt = (id: string, ref: RecordCell<World>) => {
   const afterCount = countCall(ref, "cancels");
-  const ended = SUBSCRIPTION_NODE_OF[afterCount.provider] === "ended";
+  const ended =
+    afterCount.provider === "canceled" ||
+    afterCount.provider === "incomplete_expired";
   if (afterCount.reply === "subscription-refused" || ended) return REFUSAL;
   return foundSubscription(id, ref.patch({ provider: "canceled" }));
 };
@@ -131,16 +131,12 @@ const runCancel = async (row: number): Promise<string> =>
 
 const COMMAND_RUNNERS = { cancel: runCancel, check: runCheck };
 
-/** One step of a case, on the row that the case owns. */
-type CaseStep<Result> = (
+/** The real writer posts the renewal that the case already holds. */
+const seedState = async (
   world: RecordCell<World>,
   sample: LifecycleCase,
   row: number,
-) => Promise<Result>;
-
-/** Put the row and Stripe in the state of the case. The real writer posts
- * the renewal that the state already holds. */
-const seedState: CaseStep<void> = async (world, sample, row) => {
+) => {
   const id = subscriptionOf(row);
   await seedBooking({
     attendeeId: row,
@@ -165,85 +161,110 @@ const seedState: CaseStep<void> = async (world, sample, row) => {
   });
 };
 
-const observeCase: CaseStep<Move> = async (world, sample, row) => {
-  await seedState(world, sample, row);
+type Command = Pick<LifecycleCase, "command" | "reply">;
+
+/** Use the stored status and money, not the intended seed or the last reply. */
+const observeCommand = async (
+  world: RecordCell<World>,
+  { command, reply }: Command,
+): Promise<Move> => {
+  const { row, provider, paid } = world.get();
+  world.patch({ cancels: 0, invoiceReads: 0, reads: 0, reply });
+  const { subscriptionStatus: stored } = requireValue(
+    await getSubscribedRowOrNull(row),
+    "The subscription row is absent before its command",
+  );
   const before = await ledgerOf(row);
-  const outcome = await COMMAND_RUNNERS[sample.command](row);
+  const outcome = await COMMAND_RUNNERS[command](row);
   const after = await ledgerOf(row);
-  const stored = requireValue(
+  const result = requireValue(
     await getSubscribedRowOrNull(row),
     "The subscription row is absent after its command",
   );
   const finalWorld = world.get();
+  const start = {
+    command,
+    paid,
+    provider,
+    recorded: before.recorded,
+    reply,
+    stored,
+  };
   return {
+    ...start,
     cancels: finalWorld.cancels,
-    command: sample.command,
     invoiceReads: finalWorld.invoiceReads,
     otherLegs: after.other - before.other,
     outcome,
-    paid: sample.paid,
     position: row,
-    provider: sample.provider,
     providerAfter: finalWorld.provider,
     reads: finalWorld.reads,
-    recorded: before.recorded,
     recordedAfter: after.recorded,
-    reply: sample.reply,
-    scenario: lifecycleScenario(sample),
-    stored: sample.stored,
-    storedAfter: stored.subscriptionStatus,
+    scenario: lifecycleScenario(start),
+    storedAfter: result.subscriptionStatus,
   };
 };
 
 /** One request of a model subscription reaches its own Stripe state. A
  * request for another id fails. */
-const withLifecycleProvider = async (
-  worlds: ReadonlyMap<string, RecordCell<World>>,
-  run: () => Promise<Move[]>,
-): Promise<Move[]> => {
+const withLifecycleProvider = async <Result>(
+  sample: LifecycleCase,
+  row: number,
+  run: (world: RecordCell<World>) => Promise<Result>,
+): Promise<Result> => {
+  const world = recordCell<World>({
+    cancels: 0,
+    invoiceReads: 0,
+    paid: sample.recorded,
+    provider: "active",
+    reads: 0,
+    reply: "answers",
+    row,
+  });
   const answerWith =
     <Answer>(reply: (id: string, world: RecordCell<World>) => Answer) =>
-    (id: string): Promise<Answer> =>
-      Promise.resolve(
-        reply(
-          id,
-          requireValue(
-            worlds.get(id),
-            `No model subscription has the id ${id}`,
-          ),
-        ),
-      );
+    (id: string): Promise<Answer> => {
+      assertEquals(id, subscriptionOf(row));
+      return Promise.resolve(reply(id, world));
+    };
   using _cancel = stub(stripeApi, "cancelSubscription", answerWith(cancelAt));
   using _read = stub(stripeApi, "readSubscription", answerWith(readAt));
   using _invoices = stub(stripeApi, "readPaidInvoices", answerWith(invoicesAt));
-  return await run();
+  await seedState(world, sample, row);
+  return await run(world);
 };
 
-/** One database holds every case. Each case has a row of its own, and the
- * row id is the position of the case in the list. */
-export const lifecycleMoves = (
-  cases: readonly LifecycleCase[],
-): Promise<Move[]> =>
-  withSubscriptionDb(async () => {
-    const entries = cases.map((sample, index) => {
-      const row = index + 1;
-      const world = recordCell<World>({
-        cancels: 0,
-        invoiceReads: 0,
-        paid: sample.recorded,
-        provider: "active",
-        reads: 0,
-        reply: "answers",
-        row,
-      });
-      return { row, sample, world };
-    });
-    const worlds = new Map(
-      entries.map(({ row, world }) => [subscriptionOf(row), world]),
-    );
-    return await withLifecycleProvider(worlds, () =>
-      mapSequential(({ row, sample, world }: (typeof entries)[number]) =>
-        observeCase(world, sample, row),
-      )(entries),
-    );
-  });
+/** Each row id is the position of the case in the list. */
+export const lifecycleMoves = (cases: readonly LifecycleCase[]) =>
+  withSubscriptionDb(() =>
+    mapSequential(([index, sample]: [number, LifecycleCase]) =>
+      withLifecycleProvider(sample, index + 1, (world) =>
+        observeCommand(world, sample),
+      ),
+    )([...cases.entries()]),
+  );
+
+/** Run a path on one real row without a fresh seed between commands. */
+export const lifecycleTrace = (
+  initial: LifecycleCase,
+  later: readonly Command[],
+) =>
+  withSubscriptionDb(() =>
+    withLifecycleProvider(initial, 1, (world) =>
+      mapSequential((command: Command) => observeCommand(world, command))([
+        initial,
+        ...later,
+      ]),
+    ),
+  );
+
+export const lostCancelMove = (sample: LifecycleCase) =>
+  withSubscriptionDb(() =>
+    withLifecycleProvider(sample, 1, async (world) => {
+      await execute(sql`CREATE TRIGGER lose_cancel AFTER UPDATE OF subscription_status
+        ON listing_attendees WHEN NEW.subscription_status = 'canceled'
+        BEGIN UPDATE listing_attendees SET subscription_status = OLD.subscription_status
+        WHERE id = NEW.id; END`);
+      return observeCommand(world, sample);
+    }),
+  );

@@ -6,19 +6,10 @@ import {
   type StockLocationInput,
   stockLocationWrites,
 } from "#db/stock/locations.ts";
-import { mapSequential, once } from "#fp";
-import {
-  corruptOneFact,
-  type ModelDataSource,
-  type PrefixedFields,
-  prefixFields,
-  type TlaFact,
-  tlaModule,
-  tlaRecords,
-} from "#scripts/verify-models/data.ts";
+import { lazyRef, mapSequential, once } from "#fp";
 import {
   installPublicKey,
-  withSubscriptionDb,
+  withModelClock,
 } from "#scripts/verify-models/subscriptions/environment.ts";
 import { type Result, requireSuccess } from "#shared/result.ts";
 import type { LinkResult } from "#shared/stock/catalogue-impact.ts";
@@ -50,7 +41,7 @@ export const locationForm = (
 export const addLocation = async (code: string, parentPath: string) =>
   requireSuccess(
     await stockLocationWrites.create(locationForm(code, parentPath, null)),
-    `The model cannot add ${code}`,
+    `Cannot add ${code}`,
   );
 
 export const openStockSite = async () => {
@@ -80,109 +71,44 @@ export const itemForm = (
 export const addItem = async (sku: string, locationId: number) =>
   requireSuccess(
     await stockItemWrites.create(itemForm(sku, locationId, null)),
-    `The model cannot add the item ${sku}`,
+    `Cannot add the item ${sku}`,
   );
 
 const ownerKeyPair = once(generateKeyPair);
 
 /** Run stock writes on an isolated production schema with an owner key. */
-export const withStockDb: typeof withSubscriptionDb = (work) =>
-  withSubscriptionDb(async () => {
+export const withStockDb: typeof withModelClock = (work) =>
+  withModelClock(async (clock) => {
     const { publicKey } = await ownerKeyPair();
     await installPublicKey(publicKey);
-    return work();
+    return work(clock);
   });
 
-/** Send each event in turn to the row that the model calls `name`. */
+/** Send each event in turn to the same row. */
 export const sendInOrder = <Event extends string>(
   events: readonly Event[],
   name: string,
   send: (event: Event) => Promise<Result<unknown, string>>,
 ) =>
   mapSequential(async (event: Event) =>
-    requireSuccess(
-      await send(event),
-      `The model cannot send ${event} to ${name}`,
-    ),
+    requireSuccess(await send(event), `Cannot send ${event} to ${name}`),
   )(events);
 
-/** The stored values of one row on each side of a command, as flat fields:
- *  `status` gives `beforeStatus` and `afterStatus`. */
-type Sides<State extends Readonly<Record<string, unknown>>> = PrefixedFields<
-  "after",
-  State
-> &
-  PrefixedFields<"before", State>;
-
-type RevisionState = Readonly<Record<string, unknown>> & {
-  readonly revision: number;
-};
-
-/** What one command shows: the verdict, and the row on each side. */
-type Observed<State extends Readonly<Record<string, unknown>>, Action> = {
-  readonly action: Action;
-  readonly outcome: string;
-  readonly requestRevision: number;
-} & Sides<State>;
-
-export const commandSides = <State extends Readonly<Record<string, unknown>>>(
-  before: State,
-  after: State,
-): Sides<State> => ({
-  ...prefixFields("after", after),
-  ...prefixFields("before", before),
-});
-
-/** The read of the stored values of one row, and its delete. */
-type RowAccess<State> = {
-  read: (id: number) => Promise<State>;
-  remove: (id: number) => Promise<Result<unknown, string>>;
-};
-
-/** Send one command to a row that the model prepared, and read both sides
- *  of the real write. `absent` deletes the row first. `stale` saves the row
- *  after the page read its revision. An unexpected error does not become a
- *  refusal fact. */
-const observeCommand = async <
-  State extends RevisionState,
-  Action extends string,
->(
-  spec: {
-    absent: boolean;
-    action: Action;
-    carriesRevision: boolean;
-    id: number;
-    name: string;
-    send: (
-      action: Action | "save",
-      revision: number,
-    ) => Promise<LinkResult<unknown, string>>;
-    stale: boolean;
-  } & RowAccess<State>,
-): Promise<Observed<State, Action>> => {
-  // The revision that the page of the operator read.
-  const page = (await spec.read(spec.id)).revision;
-  if (spec.absent) {
-    requireSuccess(
-      await spec.remove(spec.id),
-      `The model cannot delete ${spec.name}`,
-    );
-  }
-  if (spec.stale) {
-    requireSuccess(
-      await spec.send("save", page),
-      `The model cannot save ${spec.name} before the old command`,
-    );
-  }
-  const before = await spec.read(spec.id);
-  const verdict = await spec.send(spec.action, page);
-  const after = await spec.read(spec.id);
-  return {
-    action: spec.action,
-    outcome: writeOutcome(verdict),
-    requestRevision: spec.carriesRevision ? page : 0,
-    ...commandSides(before, after),
-  };
+/** Every command sees the rows that its predecessor left, even after refusal. */
+export const observedSteps = <Snapshot extends { state: object }, Command>(
+  read: () => Promise<Snapshot>,
+  send: (command: Command, before: Snapshot) => Promise<string>,
+) => {
+  const [snapshot, save] = lazyRef(read);
+  return mapSequential(async (command: Command) => {
+    const before = await snapshot();
+    const outcome = await send(command, before);
+    const next = read();
+    save(next);
+    const after: Snapshot["state"] = (await next).state;
+    const previous: Snapshot["state"] = before.state;
+    return { after, before: previous, outcome };
+  });
 };
 
 /** Each action against one state, once for each age of the revision that
@@ -200,91 +126,57 @@ export const atBothAges = atAges([false, true]);
 /** Each action with the current revision. */
 export const atCurrentAge = atAges([false]);
 
-/** The facts of one command model, and its negative controls. Each case
- *  runs on the production schema. `prepare` builds the row of one case and
- *  says how to send a command to it. A case with the status `absent`
- *  deletes the row first, so `prepare` must build a row that can go. `fact`
- *  states that the observed values are the fields of a fact. One run of the
- *  cases serves the proof and each control. */
-export const commandModel = <
-  const Fields extends Readonly<Record<string, "Bool" | "Int" | "Str">>,
+/** A deleted row has no status or revision for a subsequent command. */
+export const commandRow = (row?: { revision: number; status: string }) => ({
+  revision: row?.revision ?? 0,
+  status: row?.status ?? "absent",
+});
+
+/** Read the page first. A concurrent save or delete precedes the command. */
+export const observeCommands = <
   Case extends {
     readonly action: string;
     readonly stale: boolean;
     readonly status: string;
   },
-  State extends RevisionState,
+  State extends { revision: number },
 >(
-  module: string,
-  fields: Fields,
   cases: readonly Case[],
   spec: {
     carriesRevision: (action: Case["action"]) => boolean;
-    fact: (observed: Observed<State, Case["action"]>) => TlaFact<Fields>;
     prepare: (
       at: number,
       kase: Case,
-    ) => Promise<
-      Pick<
-        Parameters<typeof observeCommand<State, Case["action"]>>[0],
-        "id" | "name" | "send"
-      >
-    >;
-  } & RowAccess<State>,
+    ) => Promise<{
+      id: number;
+      name: string;
+      send: (
+        action: Case["action"] | "save",
+        revision: number,
+      ) => Promise<LinkResult<unknown, string>>;
+    }>;
+    read: (id: number) => Promise<State>;
+    remove: (id: number) => Promise<Result<unknown, string>>;
+  },
 ) => {
-  type Fact = TlaFact<Fields>;
-  const observe = async ([at, kase]: [number, Case]): Promise<Fact> =>
-    spec.fact(
-      await observeCommand<State, Case["action"]>({
-        ...(await spec.prepare(at, kase)),
-        absent: kase.status === "absent",
-        action: kase.action,
-        carriesRevision: spec.carriesRevision(kase.action),
-        read: spec.read,
-        remove: spec.remove,
-        stale: kase.stale,
-      }),
-    );
-  const proofFacts = once(
-    (): Promise<Fact[]> =>
-      withStockDb(() => mapSequential(observe)([...cases.entries()])),
-  );
-  const commandData =
-    (change?: (facts: readonly Fact[]) => readonly Fact[]): ModelDataSource =>
-    async () => {
-      const facts = await proofFacts();
-      return tlaModule(`${module}Data`, [
-        tlaRecords("CommandFacts", fields, change ? change(facts) : facts),
-      ]);
+  const observe = async ([at, kase]: [number, Case]) => {
+    const { id, name, send } = await spec.prepare(at, kase);
+    const page = await spec.read(id);
+    const absent = kase.status === "absent";
+    if (absent) requireSuccess(await spec.remove(id), `Cannot delete ${name}`);
+    if (kase.stale) {
+      requireSuccess(await send("save", page.revision), `Cannot save ${name}`);
+    }
+    const before = absent || kase.stale ? await spec.read(id) : page;
+    const outcome = writeOutcome(await send(kase.action, page.revision));
+    return {
+      action: kase.action,
+      after: await spec.read(id),
+      before,
+      name,
+      outcome,
+      requestRevision: spec.carriesRevision(kase.action) ? page.revision : 0,
     };
-  return {
-    /** Change the one fact that holds every value of `victim`. */
-    control: (
-      victim: Partial<Fact>,
-      change: (fact: Fact) => Partial<Fact>,
-    ): ModelDataSource =>
-      commandData((facts) =>
-        corruptOneFact(
-          facts,
-          (fact) => {
-            const held: Readonly<Record<string, unknown>> = fact;
-            return Object.entries(victim).every(
-              ([key, value]) => held[key] === value,
-            );
-          },
-          `The model has no fact with ${JSON.stringify(victim)}`,
-          (fact) => ({ ...fact, ...change(fact) }),
-        ),
-      ),
-    data: commandData(),
   };
+  return () => withStockDb(() => mapSequential(observe)([...cases.entries()]));
 };
-
-/** The write of a status event that the command must refuse. */
-export const movedTo =
-  <Status extends string>(afterStatus: Status) =>
-  (fact: { readonly beforeRevision: number }) => ({
-    afterRevision: fact.beforeRevision + 1,
-    afterStatus,
-    outcome: "written",
-  });

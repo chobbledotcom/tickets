@@ -1,59 +1,15 @@
-import { associateWith } from "@std/collections/associate-with";
-import { mapKeys } from "@std/collections/map-keys";
-import { mapValues } from "@std/collections/map-values";
-import type * as v from "valibot";
 import { chunk, unique } from "#fp";
 
 type TlaAtom = string | boolean | number;
 
 export type TlaRecord = Readonly<Record<string, TlaAtom>>;
-export type TlaCollection = "Set" | "Seq";
 export type TlaRecordSchema = Readonly<Record<string, "Str" | "Bool" | "Int">>;
 type FieldValues = { Bool: boolean; Int: number; Str: string };
 export type TlaFact<Schema extends TlaRecordSchema> = {
   readonly [Field in keyof Schema]: FieldValues[Schema[Field]];
 };
 
-export const moveFields = {
-  eventId: "Str",
-  sourceState: "Str",
-  targetState: "Str",
-} as const;
-
-export const attemptFields = {
-  ...moveFields,
-  accepted: "Bool",
-  sampleTag: "Str",
-} as const;
-
 export type ModelDataSource = () => Promise<string>;
-
-/** A record schema whose fields are all integers. */
-export const integerFields = <const Names extends readonly string[]>(
-  names: Names,
-): Record<Names[number], "Int"> =>
-  associateWith(names, () => "Int") as Record<Names[number], "Int">;
-
-export type PrefixedFields<
-  Prefix extends string,
-  Fields extends Readonly<Record<string, unknown>>,
-> = {
-  readonly [Key in keyof Fields &
-    string as `${Prefix}${Capitalize<Key>}`]: Fields[Key];
-};
-
-/** Prefix each key of `fields` with `prefix`, capitalizing the first letter. */
-export const prefixFields = <
-  Prefix extends string,
-  const Fields extends Readonly<Record<string, unknown>>,
->(
-  prefix: Prefix,
-  fields: Fields,
-): PrefixedFields<Prefix, Fields> =>
-  mapKeys(
-    fields,
-    (key) => `${prefix}${key.charAt(0).toUpperCase()}${key.slice(1)}`,
-  ) as PrefixedFields<Prefix, Fields>;
 
 /** Concatenate each named fact list across groups into one record of lists. */
 export const concatFactTables = <
@@ -73,13 +29,6 @@ export const modelDataFor =
   async () =>
     moduleFor();
 
-/** A data source over rows with each one changed by `corrupt`. A negative
- *  control feeds it to the checker, and the checker must reject it. */
-export const corruptedDataFor =
-  <Row>(rows: readonly Row[], moduleFor: (rows: readonly Row[]) => string) =>
-  (corrupt: (row: Row) => Row): ModelDataSource =>
-    modelDataFor(() => moduleFor(rows.map(corrupt)));
-
 /** Change the one fact the predicate names, or throw when no fact does. A
  *  negative control corrupts one fact of the clean proof data; a changed
  *  shape fails here instead of corrupting nothing. */
@@ -95,7 +44,7 @@ export const corruptOneFact = <Fact>(
   return facts.map((fact) => (isVictim(fact) ? corrupt(fact) : fact));
 };
 
-const atom = (value: TlaAtom, field: string): string => {
+export const atom = (value: TlaAtom, field: string): string => {
   if (typeof value === "boolean") return value ? "TRUE" : "FALSE";
   if (typeof value === "number") {
     if (!Number.isSafeInteger(value)) {
@@ -180,17 +129,6 @@ const pagedSet: ListDefinitions = (name, type, values) => {
   ];
 };
 
-/** Preserve a semantic string set and index its distinct identities separately. */
-export const tlaStringSet = (name: string, values: readonly string[]): string =>
-  [
-    `${name} == ${tlaSet(values)}`,
-    ...indexedDefinitions(
-      name,
-      "Str",
-      unique([...values]).map((value) => atom(value, "set member")),
-    ),
-  ].join("\n");
-
 /** The type alias and one named definition for each record row. */
 const namedRecordDefinitions = (
   name: string,
@@ -215,7 +153,6 @@ export const tlaRecords = <const Schema extends TlaRecordSchema>(
   name: string,
   schema: Schema,
   values: readonly TlaFact<Schema>[],
-  collection: TlaCollection = "Set",
 ): string => {
   const fields = Object.entries(schema)
     .map(([field, type]) => `${field}: ${type}`)
@@ -224,16 +161,11 @@ export const tlaRecords = <const Schema extends TlaRecordSchema>(
   const rendered = values.map((value, index) =>
     record(value, `${name}[${index}]`),
   );
-  const rows = collection === "Seq" ? rendered : unique(rendered);
-  const named = namedRecordDefinitions(name, alias, fields, rows);
+  const named = namedRecordDefinitions(name, alias, fields, unique(rendered));
   return [
     ...named.definitions,
-    collection === "Seq"
-      ? `\\* @type: Seq($${alias});\n${name} == <<${named.names.join(", ")}>>`
-      : [
-          ...pagedSet(name, `$${alias}`, named.names),
-          ...indexedDefinitions(name, `$${alias}`, named.names),
-        ].join("\n"),
+    ...pagedSet(name, `$${alias}`, named.names),
+    ...indexedDefinitions(name, `$${alias}`, named.names),
   ].join("\n");
 };
 
@@ -242,51 +174,3 @@ export const tlaModule = (
   definitions: readonly string[],
 ): string =>
   `---- MODULE ${name} ----\nEXTENDS Integers\n${definitions.join("\n")}\n====\n`;
-
-/** Binds one module's name and the name and field schema of every record
- *  table in it. Each call supplies the rows and returns the module text. */
-export const tlaRecordModuleFor =
-  <const Schemas extends readonly TlaRecordSchema[]>(
-    name: string,
-    ...tables: {
-      readonly [Index in keyof Schemas]: readonly [
-        name: string,
-        schema: Schemas[Index],
-      ];
-    }
-  ) =>
-  (
-    ...rows: {
-      readonly [Index in keyof Schemas]: readonly TlaFact<Schemas[Index]>[];
-    }
-  ): string =>
-    tlaModule(
-      name,
-      tables.map(([table, schema], index) =>
-        tlaRecords(table, schema, rows[index]!),
-      ),
-    );
-
-/** The checker type note for one valibot field type. A field type outside the
- *  table has no checker note, so the generator stops instead of writing a
- *  wrong note. */
-const TLA_TYPE_OF: Record<string, "Int" | "Bool" | "Str"> = {
-  boolean: "Bool",
-  number: "Int",
-  picklist: "Str",
-  string: "Str",
-};
-
-/** The checker type note for one valibot object schema: each field becomes a
- *  TLA primitive type, so one declaration drives both the TS record and the
- *  checker set. */
-export const tlaSchemaOf = <T extends v.ObjectEntries>(
-  schema: v.ObjectSchema<T, undefined>,
-): Record<string, "Int" | "Bool" | "Str"> =>
-  mapValues(schema.entries, (field) => {
-    const tlaType = TLA_TYPE_OF[field.type];
-    if (tlaType === undefined) {
-      throw new Error(`No checker type note for field type ${field.type}.`);
-    }
-    return tlaType;
-  });

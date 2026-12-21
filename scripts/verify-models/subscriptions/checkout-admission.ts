@@ -5,7 +5,6 @@ import {
   subscriptionOrderError,
 } from "#shared/subscriptions/checkout-rules.ts";
 import { PaymentProviderSchema } from "#types";
-import type { CheckoutFacts } from "./checkout-facts.ts";
 
 export const item: CheckoutItem = {
   listingId: 71,
@@ -26,7 +25,7 @@ export const intentOf = (items: CheckoutItem[]): CheckoutIntent => ({
   taxPolicy: { mode: "none" },
 });
 
-export const admissionCases = () => {
+const admissionCases = () => {
   const { recurring: _, ...ordinary } = item;
   const withItem = (
     shape: string,
@@ -70,39 +69,15 @@ export const admissionCases = () => {
   ];
 };
 
-export const admissionFacts = (): {
-  facts: CheckoutFacts["admissions"];
-  universe: string[];
-} => {
+export const admissionFacts = () => {
   const cases = admissionCases();
-  const facts: CheckoutFacts["admissions"] = [
-    ...PaymentProviderSchema.options,
-    null,
-  ].flatMap((provider) =>
-    cases.map(({ shape, intent, total }) => {
-      const providerName = provider ?? "none";
-      const recurring = intent.items.filter(
-        (line) => line.recurring !== undefined,
-      );
-      return {
-        attempt: 1,
-        checkoutAccepted: subscriptionCheckoutError(provider, intent) === null,
-        deposit: intent.reservationAmount !== undefined,
-        orderAccepted: subscriptionOrderError(provider, intent, total) === null,
-        own: recurring.every(
-          (line) =>
-            line.packageGroupId === undefined &&
-            !(intent.allocations ?? []).some(
-              (allocation) => allocation.childId === line.listingId,
-            ),
-        ),
-        provider: providerName,
-        scenario: `${providerName}-${shape}`,
-        shape,
-        subscriptions: recurring.length,
-        total,
-      };
-    }),
+  return [...PaymentProviderSchema.options, null].flatMap((provider) =>
+    cases.map(({ shape, intent, total }) => ({
+      checkoutAccepted: subscriptionCheckoutError(provider, intent) === null,
+      orderAccepted: subscriptionOrderError(provider, intent, total) === null,
+      provider: provider ?? "none",
+      scenario: `${provider ?? "none"}-${shape}`,
+      shape,
+    })),
   );
-  return { facts, universe: facts.map((fact) => fact.scenario) };
 };

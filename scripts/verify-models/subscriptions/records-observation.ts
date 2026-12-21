@@ -9,11 +9,7 @@ import {
   liveListingRefusal,
 } from "#db/subscriptions.ts";
 import { readStoredBookings, type StoredBooking } from "./environment.ts";
-import {
-  liveStatus,
-  type RecordFacts,
-  recordPlanObservation,
-} from "./records-facts.ts";
+import { liveStatus, recordPlanObservation } from "./records-facts.ts";
 import type { RecordScenario } from "./records-operations.ts";
 
 export type RecordStageOutcome = {
@@ -22,6 +18,40 @@ export type RecordStageOutcome = {
   validationAccepted: boolean;
   validationUnchanged: boolean;
 };
+export type Operation = RecordStageOutcome &
+  RecordScenario & {
+    afterQuantity: number;
+    afterStatus: string;
+    attendee: number;
+    booking: number;
+    deletePreview: string;
+    expectedAccepted: boolean;
+    expectedAttendee: number;
+    expectedBooking: number;
+    expectedInterval: string;
+    expectedListing: number;
+    expectedPresent: boolean;
+    expectedPrice: number;
+    expectedQuantity: number;
+    expectedRowCount: number;
+    expectedStatus: string;
+    expectedSubscription: string;
+    expectedTax: number;
+    interval: string;
+    listing: number;
+    listingRefused: boolean;
+    live: boolean;
+    liveRead: boolean;
+    moneyCorrect: boolean;
+    moneyUnchanged: boolean;
+    present: boolean;
+    price: number;
+    recordsUnchanged: boolean;
+    rowCount: number;
+    subscription: string;
+    tax: number;
+  };
+
 type RecordBefore = {
   protectedAttendee: number;
   liveRead: boolean;
@@ -186,7 +216,7 @@ export const readRecordOutcome = async (
   before: RecordBefore,
   stage: RecordStageOutcome,
   deletePreview = "",
-): Promise<RecordFacts["operations"][number]> => {
+): Promise<Operation> => {
   const rows = await readStoredBookings();
   const expected = expectedShape(input, before.protectedAttendee);
   const observed = protectedRow(rows, input, expected.expectedAttendee);
@@ -199,14 +229,12 @@ export const readRecordOutcome = async (
     ...stage,
     ...expected,
     ...observedPlan(observed),
-    attempt: 1,
     deletePreview,
     listingRefused: before.listingRefused,
     liveRead: before.liveRead,
     moneyCorrect: JSON.stringify(afterMoney) === JSON.stringify(expectedMoney),
     moneyUnchanged: JSON.stringify(afterMoney) === JSON.stringify(before.money),
     operation: input.operation,
-    pass: 1,
     quantity: input.quantity,
     recordsUnchanged: before.snapshot === (await readRecordSnapshot()),
     rowCount: rows.length,

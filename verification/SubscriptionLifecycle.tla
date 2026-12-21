@@ -1,5 +1,5 @@
 ---------------------- MODULE SubscriptionLifecycle ----------------------
-EXTENDS Apalache, Integers, ModelRules, SubscriptionRules, SubscriptionLifecycleData
+EXTENDS Apalache, Integers, SubscriptionLifecycleData
 
 \* A booking row links an attendee (a buyer) to a listing (a ticket). The row
 \* keeps the status word that Stripe last reported for its subscription.
@@ -12,7 +12,11 @@ EXTENDS Apalache, Integers, ModelRules, SubscriptionRules, SubscriptionLifecycle
 \*
 \* This model holds the state of one row and of its Stripe subscription. The
 \* steps explore every order of Stripe changes, scheduled checks and owner
-\* cancel requests. The other subscription models check one result at a time.
+\* cancel requests. A cancel can end the Stripe subscription but fail to read
+\* invoices. The next check must still see a live row and the unpaid ledger gap.
+\* The handwritten rules join an indexed SQL result to four state fields.
+\* A worker's finite event table does not express that join or the independent
+\* choices of Stripe status and payment count.
 \*
 \* scripts/verify-models/subscriptions/lifecycle.ts supplies the facts.
 \* lifecycle-run.ts puts a row in each state. It runs runSubscriptionCheck or
@@ -22,6 +26,11 @@ EXTENDS Apalache, Integers, ModelRules, SubscriptionRules, SubscriptionLifecycle
 \*
 \* == defines a rule, not an assignment. A prime names the state after a step.
 \* A model permits steps; it does not execute this text from top to bottom.
+
+\* A live subscription can still charge the buyer. The groups below state
+\* the business rule independently of the application's status table.
+LiveStatuses == {"active", "incomplete", "past_due", "paused", "trialing", "unpaid"}
+EndedStatuses == {"canceled", "incomplete_expired"}
 
 VARIABLES
   \* The status word that the booking row holds.
@@ -42,8 +51,8 @@ VARIABLES
   movesSafe
 
 \* The producer lists each expected move before it runs that command, and
-\* each move keeps its position in that list. The count here and the position
-\* law in CommandStep mean that no move is absent and none has two results.
+\* each move keeps its position in that list. Direct tests compare each input
+\* with its stored start state and require one result for each combination.
 \* The witness lines require that the important results exist at all.
 Coverage ==
   /\ Statuses = LiveStatuses \cup EndedStatuses
@@ -75,35 +84,30 @@ TypeOK ==
 StateSafe ==
   /\ recorded <= paid
   /\ (stored \in EndedStatuses =>
-       (provider \in EndedStatuses /\ recorded = paid))
+       (provider = stored /\ recorded = paid))
 
-\* These laws read one command result. An ended row takes no command: no
-\* request reaches Stripe and nothing changes. No command removes a recorded
-\* renewal or posts a leg for another row. Only an accepted cancel request
-\* changes what Stripe holds, and only from live to ended.
-\* The owner reads "ended" for an ended row and no other row. "cancelled"
-\* needs an ended row. "behind" needs an ended Stripe subscription and an
-\* unchanged row.
+\* A refused read preserves the row and its ledger. The provider can still
+\* have accepted a cancel. A later check then reads the end and the invoice.
+\* A successful check records even a payment that leaves the status live.
 \* @type: ($movesFact) => Bool;
 MoveLaw(m) ==
+  LET live == stored \in LiveStatuses
+      cancel == m.command = "cancel"
+      replied == live /\ m.reply # "subscription-refused"
+      endedNow == cancel /\ replied /\ provider \in LiveStatuses
+      committed == replied /\ m.reply = "answers"
+  IN
   /\ m.otherLegs = 0
-  /\ m.recordedAfter >= m.recorded
-  /\ m.reads <= 1 /\ m.cancels <= 1 /\ m.invoiceReads <= 1
-  /\ (m.stored \in EndedStatuses =>
-       /\ m.storedAfter = m.stored /\ m.recordedAfter = m.recorded
-       /\ m.providerAfter = m.provider
-       /\ m.reads = 0 /\ m.cancels = 0 /\ m.invoiceReads = 0)
-  /\ (m.providerAfter # m.provider =>
-       /\ m.command = "cancel" /\ m.cancels = 1
-       /\ m.provider \in LiveStatuses /\ m.providerAfter \in EndedStatuses)
-  /\ (m.command = "check" => (m.cancels = 0 /\ m.outcome = "returned"))
-  /\ (m.command = "cancel" =>
-       /\ m.outcome \in {"cancelled", "behind", "not_cancelled", "ended"}
-       /\ (m.outcome = "ended") = (m.stored \in EndedStatuses)
-       /\ (m.outcome = "cancelled" => m.storedAfter \in EndedStatuses)
-       /\ (m.outcome = "behind" =>
-            (m.providerAfter \in EndedStatuses /\ m.storedAfter = m.stored))
-       /\ (m.outcome = "not_cancelled" => m.storedAfter \in LiveStatuses))
+  /\ m.cancels = (IF live /\ cancel THEN 1 ELSE 0)
+  /\ m.reads = (IF live /\ ~endedNow THEN 1 ELSE 0)
+  /\ m.invoiceReads = (IF replied THEN 1 ELSE 0)
+  /\ m.providerAfter = (IF endedNow THEN "canceled" ELSE provider)
+  /\ m.storedAfter = (IF committed THEN m.providerAfter ELSE stored)
+  /\ m.recordedAfter = (IF committed THEN paid ELSE recorded)
+  /\ m.outcome = (IF ~cancel THEN "returned"
+                  ELSE IF ~live THEN "ended"
+                  ELSE IF ~replied THEN "not_cancelled"
+                  ELSE IF committed THEN "cancelled" ELSE "behind")
 
 \* The checker first checks Init. It then takes one Next step from any state
 \* that satisfies Safety, not from a hand-picked reachable subset.
@@ -133,19 +137,17 @@ StartsHere(m) ==
   /\ m.stored = stored /\ m.provider = provider
   /\ m.paid = paid /\ m.recorded = recorded
 
-\* The checker reads one fact. Any fact can be read from any state, so no
-\* start state hides a bad result. The fact must sit at its own position in
-\* the expected list. When the fact starts from the current state, its real
-\* command runs: the stored result becomes the next state. The integer choice
-\* permits every fact. Paged row lookup bounds the symbolic choices.
+\* The existential choice permits any command and reply for the current
+\* row, Stripe status and money. The guard reads the previous step's results,
+\* never the verdict. Refusal is a real step and can leave Stripe ahead.
 CommandStep ==
   \E index \in MovesIndices :
     LET m == MovesAt(index) IN
-    /\ movesSafe' :=
-         ChecksStillPass(movesSafe, m.position = index /\ MoveLaw(m))
-    /\ stored' := (IF StartsHere(m) THEN m.storedAfter ELSE stored)
-    /\ provider' := (IF StartsHere(m) THEN m.providerAfter ELSE provider)
-    /\ recorded' := (IF StartsHere(m) THEN m.recordedAfter ELSE recorded)
+    /\ StartsHere(m)
+    /\ movesSafe' := (movesSafe /\ m.position = index /\ MoveLaw(m))
+    /\ stored' := m.storedAfter
+    /\ provider' := m.providerAfter
+    /\ recorded' := m.recordedAfter
     /\ UNCHANGED paid
 
 \* Next permits a Stripe change, a command, or a pause. No fairness rule
@@ -155,7 +157,7 @@ Next == ProviderStep \/ CommandStep \/
 
 \* Limits: one row, one month plan of 600 with no tax, at most one renewal,
 \* and all eight statuses. Commands run one after another on one site. A
-\* command that overlaps another is the guarded write evidence of
-\* SubscriptionCancellation, not this model. No provider network, scheduler
+\* command that overlaps another needs the separate guarded SQL tests.
+\* No provider network, scheduler
 \* liveness, or Stripe truth is proved. Stripe replies must be truthful.
 =============================================================================

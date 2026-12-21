@@ -15,13 +15,7 @@ import {
   stockLocationWrites,
   transitionStockLocation,
 } from "#db/stock/locations.ts";
-import { mapSequential, once } from "#fp";
-import {
-  corruptOneFact,
-  type TlaFact,
-  tlaModule,
-  tlaRecords,
-} from "#scripts/verify-models/data.ts";
+import { mapSequential } from "#fp";
 import {
   addItem,
   addLocation,
@@ -81,27 +75,10 @@ const commands = {
   },
 };
 
-/* jscpd:ignore-start -- static data, not code */
-const fields = {
-  changed: "Bool",
-  imagesAfterDelete: "Int",
-  kind: "Str",
-  laterImageUse: "Bool",
-  laterNote: "Bool",
-  notesAfterDelete: "Int",
-  optionsAfterDelete: "Int",
-  staleOutcome: "Str",
-} as const;
-/* jscpd:ignore-end */
-
-type Fact = TlaFact<typeof fields>;
-
-const facts = once(() =>
+export const observeRecordExtras = () =>
   withStockDb(() =>
     mapSequential(
-      async (
-        kind: (typeof StockTargetKindSchema.options)[number],
-      ): Promise<Fact> => {
+      async (kind: (typeof StockTargetKindSchema.options)[number]) => {
         const { id, remove, retire, revision, save } = await commands[kind]();
         const target = { id, kind };
         const attribute = await records.attributes.insert({
@@ -115,13 +92,13 @@ const facts = once(() =>
         });
         const saved = requireSuccess<{ revision: number }, string>(
           await save(revision, [option.id]),
-          `The model cannot save ${kind}`,
+          `Cannot save ${kind}`,
         );
         const old = await save(revision, []);
         const chosen = await ATTRIBUTE_OPTION_LINKS[kind].getIds(id);
         const retired = requireSuccess<{ id: number }, string>(
           await retire(saved.revision),
-          `The model cannot retire ${kind}`,
+          `Cannot retire ${kind}`,
         );
         const filename = v.parse(NonEmptyStringSchema, "example.png");
         const image = await insertImageRecord({
@@ -132,55 +109,35 @@ const facts = once(() =>
         await settings.loadKeys([CONFIG_KEYS.PUBLIC_KEY]);
         requireSuccess(
           await chooseItemImages(target, [image.id]),
-          `The model cannot add an image to ${kind}`,
+          `Cannot add an image to ${kind}`,
         );
-        requireValue(
+        const noteId = requireValue(
           await createOwnerNote(target, "Before delete"),
-          `The model cannot add a note to ${kind}`,
+          `Cannot add a note to ${kind}`,
         );
-        requireSuccess(
-          await remove(retired.id),
-          `The model cannot delete ${kind}`,
-        );
+        const attachments = async () => ({
+          images: (await getImagesForItem(kind, id)).map((row) => row.id),
+          notes: (await getNoteRows(kind, [id])).map((row) => row.id),
+          options: await ATTRIBUTE_OPTION_LINKS[kind].getIds(id),
+        });
+        const before = await attachments();
+        requireSuccess(await remove(retired.id), `Cannot delete ${kind}`);
+        const after = await attachments();
         const laterImage = await chooseItemImages(target, [image.id]);
         const laterNote = await createOwnerNote(target, "After delete");
         return {
-          changed: chosen.length !== 1 || chosen[0] !== option.id,
-          imagesAfterDelete: (await getImagesForItem(kind, id)).length,
+          after,
+          afterRetry: await attachments(),
+          before,
+          chosen,
+          imageId: image.id,
           kind,
-          laterImageUse: laterImage.ok,
-          laterNote: laterNote !== null,
-          notesAfterDelete: (await getNoteRows(kind, [id])).length,
-          optionsAfterDelete: (await ATTRIBUTE_OPTION_LINKS[kind].getIds(id))
-            .length,
+          laterImage: writeOutcome(laterImage),
+          laterNote,
+          noteId,
+          optionId: option.id,
           staleOutcome: writeOutcome(old),
         };
       },
     )(StockTargetKindSchema.options),
-  ),
-);
-
-const modelData = (change?: (rows: Fact[]) => readonly Fact[]) => async () => {
-  const rows = await facts();
-  return tlaModule("StockRecordExtrasData", [
-    tlaRecords("AttachmentFacts", fields, change ? change(rows) : rows),
-  ]);
-};
-
-const control = (replacement: Partial<Fact>) =>
-  modelData((rows) =>
-    corruptOneFact(
-      rows,
-      ({ kind }) => kind === "stock_item",
-      "The item fact is missing",
-      (row) => ({ ...row, ...replacement }),
-    ),
   );
-
-export const stockRecordExtrasData = modelData();
-export const staleChoiceData = control({
-  changed: true,
-  staleOutcome: "written",
-});
-export const leftoverImageData = control({ imagesAfterDelete: 1 });
-export const lateNoteData = control({ laterNote: true, notesAfterDelete: 1 });

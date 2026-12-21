@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
+import { FakeTime } from "@std/testing/time";
 import { hmacHash } from "#crypto/hashing.ts";
 import {
   linkCheckoutBundleToSession,
@@ -10,15 +11,26 @@ import {
 import { runDatabasePruning } from "#db/prune.ts";
 import { sql } from "#db/sql.ts";
 import {
+  applySquareLinkEndEvent,
+  claimSquareLinkEnd,
+  type DueSquareLinkEnd,
   forgetSquareLinkEnd,
   stageSquareLinkEnd,
 } from "#db/square-link-ends.ts";
 import {
+  CHECKOUT_WINDOW_MS,
   PRUNE_PAYMENTS_RETENTION_MS,
   WEBHOOK_RETRY_WINDOW_DAYS,
 } from "#shared/limits.ts";
 import { nowMs } from "#shared/now.ts";
+import { requireValue } from "#shared/required-value.ts";
+import {
+  SQUARE_LINK_LEASE_MS,
+  SQUARE_LINK_RETRY_MS,
+} from "#shared/square/limits.ts";
+import { squareLinkEndEventOf } from "#shared/square/link-end.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
+import { dueRows, theAnswer } from "#test/shared/square/link-end-helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   seedReleasedCheckoutText,
@@ -29,7 +41,27 @@ import { runWrite } from "#test-utils/raw-db.ts";
 
 /** Square keeps an unpaid link payable for 180 days, and the webhook retries
  * follow. */
-const requiredSquareRetentionMs = (180 + WEBHOOK_RETRY_WINDOW_DAYS) * DAY_MS;
+const nativeLifetime = 180 * DAY_MS;
+const retryWindow = WEBHOOK_RETRY_WINDOW_DAYS * DAY_MS;
+const requiredSquareRetentionMs = nativeLifetime + retryWindow;
+
+const paidReply = theAnswer(
+  409,
+  '{"errors":[{"code":"ORDER_NOT_OPEN","detail":"Order has a PAID payment"}]}',
+);
+
+const claimDueLink = async (): Promise<DueSquareLinkEnd> => {
+  const due = await dueRows();
+  expect(due).toHaveLength(1);
+  const row = requireValue(due[0], "No link is due");
+  expect(row.state).toBe("pending");
+  const lease = await claimSquareLinkEnd(row);
+  return {
+    ...row,
+    claimedAt: requireValue(lease, "The link claim failed"),
+    state: "ending",
+  };
+};
 
 const boundaries = [
   ["before", -1, true],
@@ -117,6 +149,95 @@ describeWithEnv(
         for (const { session, state, token } of samples) {
           await expectRetained(session, state, token, kept);
         }
+      });
+    }
+
+    for (const pruneFirst of [true, false]) {
+      const timing = pruneFirst ? "before" : "after";
+      it(`keeps the order when cleanup runs ${timing} the paid reply to a retried delete`, async () => {
+        using clock = new FakeTime("2026-04-01T00:00:00Z");
+        const session = "sq_paid_on_retry";
+        const token = await sealCheckoutBundle(order);
+        clock.tick(DAY_MS);
+        const linked = clock.now;
+        const due = new Date(linked + CHECKOUT_WINDOW_MS).toISOString();
+        await stageSquareLinkEnd(session, "link_paid_on_retry", due);
+        await linkCheckoutBundleToSession(token, session);
+
+        // A delayed task starts just early enough for one lease and one retry.
+        clock.tick(
+          nativeLifetime - SQUARE_LINK_LEASE_MS - SQUARE_LINK_RETRY_MS - 1,
+        );
+        const first = await claimDueLink();
+        clock.tick(SQUARE_LINK_LEASE_MS);
+        expect(await applySquareLinkEndEvent(first, "lease_expired")).toBe(
+          true,
+        );
+        const second = await claimDueLink();
+        const paid = squareLinkEndEventOf(paidReply);
+        expect(await applySquareLinkEndEvent(first, paid)).toBe(false);
+        const ambiguous = squareLinkEndEventOf(theAnswer(200, '{"id":"link"}'));
+        expect(await applySquareLinkEndEvent(second, ambiguous)).toBe(true);
+        await expectRetained(session, "pending", token, true);
+        clock.tick(SQUARE_LINK_RETRY_MS - 1);
+        expect(await dueRows()).toEqual([]);
+        clock.tick(1);
+        const retry = await claimDueLink();
+
+        if (pruneFirst) {
+          await runDatabasePruning();
+          await expectRetained(session, "ending", token, true);
+        }
+        expect(await applySquareLinkEndEvent(retry, paid)).toBe(true);
+        expect(await applySquareLinkEndEvent(retry, ambiguous)).toBe(false);
+        if (!pruneFirst) await runDatabasePruning();
+        await expectRetained(session, "gone", token, true);
+
+        // Both deadlines start at the link bind, not the earlier seal.
+        for (const age of [nativeLifetime, requiredSquareRetentionMs]) {
+          clock.tick(linked + age - clock.now);
+          await runDatabasePruning();
+          await expectRetained(session, "gone", token, true);
+        }
+        clock.tick(1);
+        await runDatabasePruning();
+        await expectRetained(session, "gone", token, false);
+      });
+    }
+
+    for (const delay of [CHECKOUT_WINDOW_MS, 100 * DAY_MS]) {
+      it(`keeps released text through both deadlines after a paid reply at ${delay} ms`, async () => {
+        using clock = new FakeTime("2026-04-01T00:00:00Z");
+        const session = "sq_delayed_paid";
+        const created = new Date(clock.now).toISOString();
+        const projected = new Date(
+          clock.now + CHECKOUT_WINDOW_MS,
+        ).toISOString();
+        await seedReleasedCheckoutText(
+          session,
+          { "7": "Bus" },
+          created,
+          projected,
+        );
+        await stageSquareLinkEnd(session, "link_delayed_paid", projected);
+        clock.tick(delay);
+        const held = await claimDueLink();
+        const paid = squareLinkEndEventOf(paidReply);
+        expect(await applySquareLinkEndEvent(held, paid)).toBe(true);
+        await expectQueryRows(sql`SELECT state FROM square_link_ends`, []);
+
+        const text = sql`SELECT link_ends_at FROM checkout_pending_answers`;
+        const end = new Date(clock.now).toISOString();
+        const hold = Math.max(PRUNE_PAYMENTS_RETENTION_MS - delay, retryWindow);
+        const endedAt = clock.now;
+        for (const elapsed of new Set([retryWindow, hold])) {
+          clock.tick(endedAt + elapsed - clock.now);
+          await runDatabasePruning();
+          await expectQueryRows(text, [{ link_ends_at: end }]);
+        }
+        clock.tick(1);
+        await runDatabasePruning();
+        await expectQueryRows(text, []);
       });
     }
 

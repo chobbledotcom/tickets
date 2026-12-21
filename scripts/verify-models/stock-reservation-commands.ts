@@ -1,3 +1,5 @@
+import { assertRejects } from "@std/assert";
+import { sql } from "#db/sql.ts";
 import { createStockHold } from "#db/stock/holds.ts";
 import {
   changeReservation,
@@ -6,6 +8,7 @@ import {
 } from "#db/stock/reservation-command.ts";
 import { requireSuccess } from "#shared/result.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
+import { withDbFault } from "#test-utils/db-fault.ts";
 
 type Version = { id: number; revision: number };
 
@@ -16,8 +19,12 @@ export const reservationVerdict = async (
   return typeof result === "string" ? result : "written";
 };
 
-export const cancel = (bookingId: number, claim: Version) =>
-  reservationVerdict(bookingId, {
+export const cancel = (
+  attendeeId: number,
+  claim: Version,
+  bookingId = attendeeId,
+) =>
+  reservationVerdict(attendeeId, {
     action: "cancel",
     bookingId,
     reservationId: claim.id,
@@ -27,7 +34,7 @@ export const cancel = (bookingId: number, claim: Version) =>
 export const holdLamps = async (lamp: Version, quantity: number) => {
   const result = await createStockHold({
     heldFor: "Stage",
-    idempotencyKey: "model-lamps",
+    idempotencyKey: "stage-lamps",
     lastDay: "2099-01-01",
     quantity,
     revision: lamp.revision,
@@ -40,10 +47,16 @@ export const holdLamps = async (lamp: Version, quantity: number) => {
 export const transferKit = async (
   bookingId: number,
   stockItemId: number,
-  hold: Version,
+  { id, revision }: Version,
   quantity: number,
 ) => {
-  const request = { bookingId, hold, includeKit: true, quantity, stockItemId };
+  const request = {
+    bookingId,
+    hold: { id, revision },
+    includeKit: true,
+    quantity,
+    stockItemId,
+  };
   const review = await reviewReservation(bookingId, request);
   if (typeof review === "string") return review;
   return reservationVerdict(bookingId, {
@@ -51,6 +64,22 @@ export const transferKit = async (
     action: "reserve",
     reviewKey: review.reviewKey,
   });
+};
+
+/** Fail the final write only after the transaction has both reservations. */
+export const failTransferWrite = async (send: () => Promise<string>) => {
+  await withDbFault(
+    sql`CREATE TRIGGER fail_stock_transfer BEFORE UPDATE OF outcome ON stock_holds
+        WHEN NEW.outcome = 'transferred' AND
+          (SELECT COUNT(*) FROM stock_allocations AS allocation
+           WHERE allocation.status = 'reserved' AND allocation.listing_attendee_id =
+             (SELECT root.listing_attendee_id FROM stock_allocations AS root
+              WHERE root.id = NEW.allocation_id)) = 2
+        BEGIN SELECT RAISE(ABORT, 'hold transfer failed'); END`,
+    "fail_stock_transfer",
+    () => assertRejects(send, Error, "hold transfer failed"),
+  );
+  return "aborted";
 };
 
 /** The key covers every required part even for a request for the item alone. */
@@ -62,7 +91,7 @@ export const reserve = (
   parts: Parameters<typeof reservationKey>[1] = [],
   kit = false,
 ) => {
-  const day = parseDateStringOrThrow("2027-01-01", "model day");
+  const day = parseDateStringOrThrow("2026-03-01", "reservation day");
   const reserveKey = reservationKey(
     {
       attendeeId: bookingId,

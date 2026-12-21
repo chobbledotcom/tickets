@@ -1,87 +1,50 @@
 // test-groups: run-alone
-import { describeLinkEvidence } from "#test/scripts/verify-models/stock-command-evidence.ts";
+import { it } from "@std/testing/bdd";
+import { observeAllocations } from "#scripts/verify-models/stock-allocations.ts";
+import {
+  expectedClaim,
+  expectStockChanges,
+} from "#test/scripts/verify-models/stock-command-evidence.ts";
 
-/* jscpd:ignore-start -- static data, not code */
-const initial = { action: "reserve", booking: 1 };
-const wrong = { action: "cancel", beforeOwner: 1, booking: 2 };
-const release = { action: "cancel", booking: 1 };
-const compete = { action: "reserve", beforeOwner: 1, booking: 2 };
-const zero = { action: "zero", beforeOwner: 1 };
-const onHand = { afterQuantity: 1, afterStatus: "available" };
-const spec = {
-  controls: [
-    [
-      wrong,
-      {
-        afterActive: 0,
-        afterCancelled: 1,
-        afterOwner: 0,
-        afterRevision: 3,
-        outcome: "written",
-      },
-    ],
-    [compete, { afterActive: 2, outcome: "written" }],
-    [zero, { afterTickets: 0, outcome: "written" }],
-    [
-      { action: "checkout" },
-      { afterStatus: "checked_out", outcome: "written" },
-    ],
-    [
-      { action: "retry" },
-      { afterActive: 1, afterOwner: 1, outcome: "written" },
-    ],
-    [release, { afterCancelled: 0 }],
-    [initial, { afterQuantity: 0 }],
-    [initial, { beforeActive: 2 }],
-  ],
-  examples: [
-    { ...initial, ...onHand, afterActive: 1, afterOwner: 1, afterRevision: 2 },
-    { ...wrong, outcome: "refused" },
-    { ...compete, outcome: "refused" },
-    { ...zero, outcome: "refused" },
-    {
-      ...release,
-      ...onHand,
-      afterActive: 0,
-      afterCancelled: 1,
-      afterRevision: 3,
-    },
-    {
-      ...onHand,
-      action: "reserve",
-      afterOwner: 2,
-      afterRevision: 4,
-      booking: 2,
-    },
-    {
-      ...onHand,
-      action: "cancel",
-      afterCancelled: 2,
-      afterRevision: 5,
-      booking: 2,
-    },
-    { ...onHand, action: "zero", afterOwner: 0, afterTickets: 0 },
-  ],
-  factSet: "CommandFacts",
-  initial: [0, 0, 0, 1, 1, "available", 1],
-  keys: [
-    "Active",
-    "Cancelled",
-    "Owner",
-    "Quantity",
-    "Revision",
-    "Status",
-    "Tickets",
-  ],
-  module: "StockAllocations",
-  outcomes: {
-    cancel: ["written", "refused"],
-    checkout: ["refused"],
-    reserve: ["written", "refused"],
-    retry: ["refused"],
-    zero: ["written", "refused"],
-  },
-} as const;
-/* jscpd:ignore-end */
+const initial = {
+  claims: [],
+  quantity: 1,
+  revision: 1,
+  rows: 0,
+  status: "available" as const,
+  tickets: [1, 1],
+};
 
-describeLinkEvidence("stock reservations", spec);
+it("protects a reserved unit and its ticket, rejects an old form after cancellation and keeps both bookings' history", async () => {
+  const first = expectedClaim(1, 1, 1);
+  const released = expectedClaim(1, 1, 1, true);
+  const second = expectedClaim(2, 1, 3);
+  const returned = expectedClaim(2, 1, 3, true);
+  await expectStockChanges(observeAllocations, initial, [
+    [["reserve", 1], "written", { claims: [first], revision: 2, rows: 1 }],
+    [["reserve", 2], "refused"],
+    [["cancel", 2], "refused"],
+    [["otherCustomer", 2], "refused"],
+    [["zero", 1], "refused"],
+    [["checkout", 1], "has_reservation"],
+    [["cancel", 1], "written", { claims: [released], revision: 3 }],
+    [["retry", 1], "refused"],
+    [
+      ["reserve", 2],
+      "written",
+      { claims: [released, second], revision: 4, rows: 2 },
+    ],
+    [["cancel", 2], "written", { claims: [released, returned], revision: 5 }],
+    [["zero", 1], "written", { tickets: [0, 1] }],
+  ]);
+});
+
+it("allows the first booking to change when only the second reserved the unit", async () => {
+  const claims = [expectedClaim(2, 1, 1)];
+  await expectStockChanges(observeAllocations, initial, [
+    [["reserve", 2], "written", { claims, revision: 2, rows: 1 }],
+    [["reserve", 1], "refused"],
+    [["cancel", 1], "refused"],
+    [["zero", 1], "written", { tickets: [0, 1] }],
+  ]);
+});

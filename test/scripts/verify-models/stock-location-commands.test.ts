@@ -1,97 +1,30 @@
+// test-groups: run-alone
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { observeLocationCommands } from "#scripts/verify-models/stock-location-commands.ts";
 import {
-  type CommandFact,
-  describeCommandEvidence,
-  holds,
+  type Attempt,
+  commandCase,
+  expectCommand,
 } from "./stock-command-evidence.ts";
 
 /* jscpd:ignore-start -- static data, not code */
-const EVENTS = [
-  "mark_full",
-  "reopen",
-  "quarantine",
-  "start_maintenance",
-  "retire",
-];
-const STATUSES = ["active", "full", "quarantine", "maintenance", "retired"];
-
-/** The count of facts for each outcome. Each outcome must have a fact. */
-const OUTCOMES = {
-  location_closed: 1,
-  location_missing: 1,
-  not_empty: 5,
-  not_retired: 8,
-  notFound: 7,
-  parent_closed: 2,
-  refused: 19,
-  stale: 54,
-  written: 57,
-};
-
-/** Each negative control, with the fact that it changes. */
-const CONTROLS = [
-  [
-    {
-      action: "reopen",
-      beforeChild: false,
-      beforeStatus: "quarantine",
-      outcome: "stale",
-    },
-    { afterRevision: 4, afterStatus: "active", outcome: "written" },
-  ],
-  [{ action: "delete", beforeStatus: "absent" }, { outcome: "failed" }],
-  [
-    {
-      action: "retire",
-      beforeChild: true,
-      beforeStatus: "active",
-      outcome: "not_empty",
-    },
-    { afterRevision: 2, afterStatus: "retired", outcome: "written" },
-  ],
-  [
-    { action: "add_child", beforeStatus: "retired" },
-    { afterChild: true, outcome: "written" },
-  ],
-  [
-    { action: "reopen", beforeStatus: "retired", outcome: "refused" },
-    { afterRevision: 3, afterStatus: "active", outcome: "written" },
-  ],
-  [
-    { action: "delete", beforeChild: false, beforeStatus: "active" },
-    { afterRevision: 0, afterStatus: "absent", outcome: "written" },
-  ],
-  [
-    { action: "retire", beforeStatus: "active", beforeStock: 1 },
-    { afterRevision: 2, afterStatus: "retired", outcome: "written" },
-  ],
-  [
-    { action: "putaway", beforeStatus: "retired" },
-    { afterStock: 1, outcome: "written" },
-  ],
-] as const;
+const statuses = ["active", "full", "quarantine", "maintenance", "retired"];
+const moves = {
+  mark_full: ["full", "active"],
+  quarantine: ["quarantine", "active", "full", "maintenance"],
+  reopen: ["active", "full", "quarantine", "maintenance"],
+  retire: ["retired", "active", "quarantine", "maintenance"],
+  start_maintenance: ["maintenance", "active", "full", "quarantine"],
+} as const;
 /* jscpd:ignore-end */
 
-/** The command of one fact and the location that it met. */
-const caseOf = (fact: CommandFact): string =>
-  [
-    fact.beforeStatus,
-    fact.beforeChild ? "child" : `stock-${fact.beforeStock}`,
-    fact.action,
-    fact.requestRevision === fact.beforeRevision ||
-    fact.requestRevision === 0 ||
-    fact.beforeStatus === "absent"
-      ? "current"
-      : "old",
-  ].join(" ");
-
-/** Each case that the facts must hold. A retired location holds no child. */
-const WANTED = [
-  ...STATUSES.flatMap((status) =>
+const versioned = [...Object.keys(moves), "save"];
+const wanted = [
+  ...statuses.flatMap((status) =>
     (status === "retired" ? ["stock-0"] : ["stock-0", "child"]).flatMap(
       (child) => [
-        ...[...EVENTS, "save"].flatMap((action) =>
+        ...versioned.flatMap((action) =>
           ["current", "old"].map(
             (age) => `${status} ${child} ${action} ${age}`,
           ),
@@ -103,56 +36,65 @@ const WANTED = [
       ],
     ),
   ),
-  ...[...EVENTS, "save", "delete"].map(
+  ...[...versioned, "delete"].map(
     (action) => `absent stock-0 ${action} current`,
   ),
-  "active stock-0 putaway current",
+  ...[...statuses, "absent"].map(
+    (status) => `${status} stock-0 putaway current`,
+  ),
   "active stock-1 putaway current",
   "active stock-1 retire current",
   "active stock-1 remove_item current",
   "active stock-2 retire current",
   "active stock-2 remove_item current",
-  "retired stock-0 putaway current",
-  "absent stock-0 putaway current",
 ];
 
-describeCommandEvidence(
-  "stock location",
-  "StockLocationCommands",
-  { caseOf, controls: CONTROLS, outcomes: OUTCOMES, wanted: WANTED },
-  (clean) => {
-    it("keeps a quarantine when an old page sends Open again", () => {
-      expect(clean().filter((fact) => holds(fact, CONTROLS[0][0]))).toEqual([
-        {
-          action: "reopen",
-          afterChild: false,
-          afterRevision: 3,
-          afterStatus: "quarantine",
-          afterStock: 0,
-          beforeChild: false,
-          beforeRevision: 3,
-          beforeStatus: "quarantine",
-          beforeStock: 0,
-          outcome: "stale",
-          requestRevision: 2,
-        },
-      ]);
-    });
+type LocationAttempt = Attempt<{
+  children: number;
+  status: string;
+  stock: number;
+}>;
 
-    it("keeps the second stock item after the first leaves", () => {
-      const afterRemove = clean().find(
-        (fact) => fact.action === "remove_item" && fact.beforeStock === 2,
-      );
-      const retire = clean().find(
-        (fact) =>
-          fact.action === "retire" &&
-          fact.beforeStock === afterRemove?.afterStock,
-      );
-      expect([
-        afterRemove?.afterStock,
-        retire?.outcome,
-        retire?.afterStatus,
-      ]).toEqual([1, "not_empty", "active"]);
-    });
-  },
-);
+const locationRefusal = ({ action, before }: LocationAttempt) => {
+  const { children, status, stock } = before;
+  if (action === "putaway" && status !== "active") return "location_closed";
+  if (action === "retire" && children + stock > 0) return "not_empty";
+  if (status === "retired" && ["add_child", "move_in"].includes(action))
+    return "parent_closed";
+  return null;
+};
+
+const written = ({ action, before: { children, stock } }: LocationAttempt) => {
+  switch (action) {
+    case "add_child":
+    case "move_in":
+      return { children: children + 1 };
+    case "remove_child":
+      return { children: children - 1 };
+    case "putaway":
+      return { stock: stock + 1 };
+    case "remove_item":
+      return { stock: stock - 1 };
+    default:
+      return {};
+  }
+};
+
+it("checks location revisions and all children and stock across each status and refusal", async () => {
+  const attempts = await observeLocationCommands();
+  const cases = attempts.map((attempt) => {
+    const { children, stock } = attempt.before;
+    return commandCase(attempt, children === 1 ? "child" : `stock-${stock}`);
+  });
+  expect(cases.toSorted()).toEqual(wanted.toSorted());
+  for (const attempt of attempts) {
+    expectCommand(attempt, moves, "active", locationRefusal(attempt), () =>
+      written(attempt),
+    );
+    for (const row of [attempt.before, attempt.after]) {
+      if (["absent", "retired"].includes(row.status)) {
+        expect([row.children, row.stock]).toEqual([0, 0]);
+      }
+    }
+  }
+});

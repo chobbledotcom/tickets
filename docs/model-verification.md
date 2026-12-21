@@ -4,6 +4,54 @@ Use this guide when you add or review a model under `verification/`.
 A model checks a stated abstract system. It does not prove the whole application.
 Keep the claim, the source evidence, and the limits together in the review.
 
+## Decide what needs a proof
+
+Start with a failure that a buyer or operator can suffer.
+Write the smallest sequence that exposes it.
+Name the production function that makes each decision and the write that makes it durable.
+Use [Formal Methods Theater](https://buttondown.com/hillelwayne/archive/formal-methods-theater/)
+as a review prompt.
+
+| Question | Evidence to prefer |
+| --- | --- |
+| Does one call give the correct result? | A TypeScript test of the call with an independent expectation. |
+| Does a calculation work across a range? | Deterministic property tests with exact arithmetic and boundary examples. |
+| Can a write leave partial state? | A database test that forces the later write to fail and reads the stored result. |
+| Can a replay, delay or different event order break a rule? | A state model with an invariant across steps, plus tests at the real boundary. |
+
+Reject a model that only visits prepared rows and remembers whether each row passed.
+A loop over test cases does not make a state machine.
+If direct tests answer the whole question, use them.
+Before you remove a model, match each useful claim to a test of the real operation.
+Remove the unused producer, controls and guide with the model.
+
+## Review the mechanics, not only the result
+
+Prefer a small, typed TypeScript declaration of the state, events and laws.
+Use the production machine declaration when one exists.
+Keep the expected law independent of the decision under test.
+The author must show which step reads a fact from the previous step.
+Name the fields that a refusal preserves.
+Explain why a handwritten rule needs a feature outside the shared translator.
+
+The translator must preserve every permitted choice, guard, update and refusal.
+Reject unsupported expressions. Do not accept arbitrary code as a rule.
+Check the initial state, successors and verdicts against small independent examples.
+Include an unsafe example and two events that can occur in either order.
+An output snapshot cannot establish that the translation preserves the meaning.
+Review a change to the translator against every model that uses the changed operation.
+
+For each claim, ask what happens if the production decision becomes wrong.
+Show a test that detects the fault through the production boundary.
+A change to a prepared record only tests the law that reads that record.
+It does not test the code that supplies the record.
+A value that the producer sets to the expected answer cannot prove that answer.
+
+A reviewer must be able to explain the bad outcome, the permitted steps and the assumptions without help from the author.
+Compare the readable rules with the checker input.
+A guide check verifies names and coverage, not agreement between prose and mathematics.
+Do not accept a proof on the strength of a green job or an assistant's report.
+
 ## Read a walkthrough before the formal model
 
 The generator writes one page for each maintained module.
@@ -254,8 +302,7 @@ Each model job reads its runner from the Actions variable that `scripts/verify-m
 When that variable is unset, the job runs on `ubuntu-latest`.
 A model that the file does not name uses `RUNNER_2`.
 A runner costs per minute in proportion to its cores. A larger runner pays only
-when the model finishes at least twice as fast. Timing runs showed that only
-`ModalFocus`, `SubscriptionRenewals`, and `SubscriptionLifecycle` pay.
+when the model finishes at least twice as fast. `SubscriptionLifecycle` uses that runner.
 A test fails when the file names a model that the registry does not hold.
 The model jobs do not use devenv. The `setup-model-tools` action runs
 `scripts/ci/setup-model-tools.sh`, which installs Deno, Java, and Apalache.
@@ -285,112 +332,79 @@ If a check fails, the runner stops new work and awaits the active processes.
 It propagates the failure and retains the input and checker artifacts.
 A successful run removes its temporary directories.
 
-## Focused exemplars
+## Where each claim belongs
 
-These examples show useful patterns. They are not endorsements of every claim
-or every possible input in their files.
+### Finite moves in TypeScript
 
-### TwoWorkers: production decisions, abstract interleavings
+Read `refundMachine` in `scripts/verify-models/two-workers.ts`.
+It uses the production claim decision, grant and settlement.
+The stored owner comes from the returned claim.
+Each run also has its own history.
+After a takeover, the old run can still return.
+If it can release the row, the new run stays active without a stored claim.
 
-Read `scripts/verify-models/two-workers.ts` and
-`verification/TwoWorkers.tla`. `takeFacts` calls `decideClaim` and `holdsTheRow`
-from `src/shared/payment/claim.ts`. `settleFacts` uses `settleAccepts`, which
-calls `settledRowState` for the checking phase and `claimHeldBy` for the changed
-phase probe. `fencesFor` changes command identity, write time, and phase
-separately. This keeps each fence comparison observable.
+`notificationMachine` in `scripts/verify-models/notification-flag-lease.ts`
+runs the claim, restore and clear operations against an isolated database.
+It reads both flags after each write.
+A worker can return just one side.
+The other worker can take that side but cannot return the first worker's other side.
 
-The model explores competing runs over one row using those decisions. The
-fixtures use two workers and selected timestamps. They do not execute a database
-race. SQL admission, atomic claim writes, provider requests, and stale-worker
-settlement still need database and concurrency tests.
+For these models, `scripts/verify-models/finite.ts` accepts only finite scalar domains.
+A move names the values it needs in `when` and the changes in `write`.
+Omit a field from `when` to permit any value.
+Omit it from `write` to preserve it. An empty write represents a refusal.
+Two moves with the same guard give the checker two choices.
+Each entry in `forbidden` names a combination that must never hold.
+For example, a stored owner of `none` must not coexist with an active worker.
 
-### AttendeeCapacity: run SQL and read stored results
+The translator writes the following operators into the data module:
 
-Read `scripts/verify-models/attendee-capacity.ts`,
-`attendee-capacity-seed.ts` in the same directory, and
-`verification/AttendeeCapacity.tla`. `fitsFor` executes the statement from
-`lineStatementFor`. `batchFactFor` runs `buildAttendeeEditBatch` in write mode
-and reads totals before and after the attempt through `storedTotals`.
-`attendee-capacity-service.ts` runs service edits against the production schema.
-It checks the saved date and holds after success, refusal or a concurrent delete.
+- `InitialValues` assigns every field its initial value.
+- `InDomain` bounds each field. `Allowed` excludes every forbidden combination.
+- `Advance` permits every declared move.
+- `State` lists the fields that a pause must preserve.
 
-The fixtures cover one attendee, two representative slots with caps three and
-two, null dates, and selected package paths. They do not establish every group
-capacity rule or dated-slot rule. Keep shared-group and date tests separate.
-Only the recognised capacity guard failure can become a refusal fact. Unexpected
-SQL, schema, connection, or extraction errors must propagate. A refusal fact is
-not by itself evidence that every earlier write rolled back: inspect stored
-state in rollback tests, including a fitting write followed by a refused write.
+The translator does not compute which states the model can reach.
+Apalache checks the initial assignment and preservation from any allowed state.
+The walkthrough includes the TypeScript declaration itself.
+The tests in `test/scripts/verify-models/` read the emitted choices independently.
+Keep a real database test for races. A worker label does not prove a lock.
+A successful release does not prove that the provider sent the money once.
 
-### DoorScan: exhaustive decision projection
+### Laws that need more than local field updates
 
-Read `scripts/verify-models/door-scan.ts` and `verification/DoorScan.tla`.
-`factsOf` calls `decideScan` from
-`src/features/admin/scan-decision.ts` and handles every decision kind. `admitFacts`
-selects representative rows, picks, and admission gates. For an admission,
-`heldBefore` sums the booking rows on the listing before adding the admitted
-count. This avoids treating the first row as the whole booking.
+`SealedOrder` combines payment callbacks, order loss, receipts, retention and refunds.
+It checks ticket counts across deliveries and compares times with retry deadlines.
+`SubscriptionLifecycle` combines Stripe changes, scheduled checks and owner cancellation.
+It compares paid renewals with recorded renewals across those events.
+These models use arithmetic, joins or indexed choices over observed records.
+The finite translator does not express those operations.
+Review these laws in the TLA source and the real calls in the producer.
+`ModelRules` supplies the rule that a later success cannot hide a failure.
 
-The facts check decision outcomes for the selected listings and rows. They do
-not execute the admission write, authenticate staff, or establish race safety.
-Keep write, permission, and concurrent-scan tests at those boundaries.
+### Direct TypeScript evidence
 
-### RefundReversal: post the plan before checking replay
+Use these tests instead of a model that inspects one result at a time.
 
-Read `scripts/verify-models/refund-reversal.ts` and
-`verification/RefundReversal.tla`. `planFor` calls `computeAttendeeRefunds`
-from `src/shared/refund-ledger/plan.ts`.
-`postThenPlan` posts the returned groups through `postTransferGroups`, then
-calls the planner again. `ledgerLegs` reads through `transfersByAccounts`.
-`deriveFacts` uses that grown ledger for replay facts. `pairedOriginal` fails
-if a posted leg has no recorded inverse partner. `planFacts` keeps round and
-group identities and derives reference outcomes against a separate universe.
+| Operation | Evidence |
+| --- | --- |
+| Replay after loss of a temporary payment row | `SealedOrder` observes callbacks. `test/integration/webhook-price-signature-trusted-and-mismatch.test.ts` changes the price or deletes the listing before replay. |
+| Checkout composition | `test/shared/checkout-pricing/composition.test.ts` checks the actual ticket prices, fees and balances. |
+| Largest remainder split | `test/shared/largest-remainder.test.ts` compares the allocator with exact arithmetic for selected inputs. |
+| Door scan | `test/features/admin/door-scan.test.ts` checks admissions, split rows and refusals. |
+| Modal focus and lifecycle | `test/ui/client/admin/modal-lifecycle.test.ts` explores reachable screens through the reducer. |
+| Hidden answers | `test/scripts/verify-models/hidden-answers.test.ts` checks stored answers and rollback. |
+| Payment review, SumUp recovery and joint payment state | The machine tests in `test/shared/payment/` check real transitions. `test/test-utils/payment-seam.test.ts` checks the write guards. |
+| Square link expiry | `test/shared/db/prune/square-retention.test.ts` checks both orders of cleanup and a paid reply. |
+| Subscription checkout, renewals, cancellation and records | `test/scripts/verify-models/subscriptions/` checks production commands, invoice amounts, record identities and stored results. |
+| Attendee and shared group capacity | `attendee-capacity.test.ts` and `shared-group-capacity.test.ts` under `test/scripts/verify-models/` check admission, stored totals, refused batches and rollback. |
+| VAT and refund reversals | `test/shared/tax/ledger.test.ts` and `test/shared/refund-ledger/plan/` check tax transitions, signed amounts, reversals and replay. |
+| Service costs and invoices | `test/shared/db/attendees/servicing/service-cost-history.test.ts` checks correction plans with synthetic transfer IDs. `test/shared/db/attendees/balance.test.ts` checks invoice writes. |
+| Stock allocations, supply, kit reservations and catalogue impact | Direct tests check the stored effects of command sequences, including refusals. |
+| Stock item and location commands, kit and listing links, record extras | Direct tests compare the complete affected records and their identities. |
 
-This pattern checks selected per-account refund groups and replay cases. It does
-not turn a group law into a whole-attendee or whole-order law. Review group
-merging, reference joins, operator-money classification, and original-leg
-identity. Provider refunds, concurrent plans, and crash windows between durable
-writes need their own tests.
-
-### ModelRules and record renderers: share plumbing, not the oracle
-
-`verification/ModelRules.tla` supplies `RefusedActionKeepsState`,
-`SampleMatchesDeclaredState`, `ChecksStillPass`, and `AttemptedEdge`.
-`ChecksStillPass` keeps an earlier failure visible after later successful steps.
-The caller still owns the attempted edges and the meaning of each verdict.
-
-In `scripts/verify-models/data.ts`, use `tlaRecords`, `tlaRecordModuleFor`, and
-`tlaSchemaOf` to bind field schemas, type notes, and record output. Integer facts
-must reject fractions, unsafe integers, NaN, and infinities with field context.
-Negative safe integers must render as valid TLA values. Schema and renderer
-checks are not business oracles. Do not share a business calculation between the
-implementation and its only expectation.
-
-### Arithmetic and checkout: limits that must remain visible
-
-In `scripts/verify-models/largest-remainder-split.ts`, `splitCases` selects the
-domain, `floorShares` derives floors, `owedUnits` derives outstanding units, and
-`eligibleFor` reads the configured guard. `verification/LargestRemainderSplit.tla`
-models an award loop over those facts. It does not execute and observe every
-result of the production allocator. In particular, the floating-point floor
-expression can lose precision even for safe integer operands. Non-negative
-outstanding accounting is necessary, but adding that invariant does not fix the
-production allocator or make the arithmetic unbounded. Use exact independent
-arithmetic and direct allocator tests for that boundary.
-
-In `scripts/verify-models/checkout-composition.ts`, `factsFor` calls
-`priceCheckout` and `ticketPaymentBreakdown`. `applyPass` reconstructs pass and
-unit facts. The producer also shares `allocateDiscount`, `modifierDelta`, and
-`modifierCoversListing` with production. Review that shared trust explicitly.
-Totals alone do not establish correct per-listing scope or per-unit attribution.
-
-The fee basis in `factsFor` is reconstructed from `feeSubtotalFor` and application
-deltas. It is not an observed argument to the fee calculation. The scenarios do
-not establish nonzero booking-fee calculation coverage. A corrupted fee-basis
-fact shows invariant sensitivity, not that the producer observes a stale fee basis
-from production. `CheckoutComposition` is not a full checkout or tax proof. A
-separate tax model does not close this gap without an explicit join of price,
-fee, tax policy, rounding, charge, and stored-ledger meanings.
+Do not infer a rule for every input or schedule from a set of direct examples.
+The stock command and link rules and the subscription rules belong with their callers.
 
 ## Join models at real boundaries
 

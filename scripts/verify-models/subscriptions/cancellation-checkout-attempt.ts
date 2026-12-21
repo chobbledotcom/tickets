@@ -192,7 +192,7 @@ export const executeCheckoutAttempt = (
     : run();
 };
 
-/** Simulate faulty persisted output before extraction, not edited TLA text. */
+/** Simulate a faulty write before the stored read. */
 export const tamperCheckoutReadback = async (
   sample: CheckoutCase,
   attempt: number,
