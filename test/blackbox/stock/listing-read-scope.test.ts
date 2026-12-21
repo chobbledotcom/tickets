@@ -53,6 +53,11 @@ describeWithEnv("blackbox > stock page reads", { db: true }, () => {
     }
     await placeHold(api, part, "Private recipient");
     const order = await addBooking(api, listing, { name: "Robin" });
+    const extra = await addListing(api, { max_attendees: 5, name: "Hall" });
+    const multiple = await createdId(api, "/api/admin/attendees", "attendee", {
+      lines: [listing, extra].map(({ id }) => ({ listingId: id, quantity: 1 })),
+      name: "Lee",
+    });
     const path = `/admin/attendees/${order}`;
     const stockReads = async (url: string, batches: number) => {
       using decoded = spy(TextDecoder.prototype, "decode");
