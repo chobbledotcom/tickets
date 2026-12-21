@@ -7,14 +7,14 @@ import {
   loadPaymentMoveSnapshot,
   PaymentRowsBusyError,
 } from "#db/payment-admit-move.ts";
-import { listProviderRefundCases } from "#db/provider-refund-cases.ts";
+import { providerRefundCasesPart } from "#db/provider-refund-cases.ts";
 import { sql } from "#db/sql.ts";
 import { processPaymentSession } from "#routes/api/payment-processing/index.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import { protectedStateOf } from "#test-utils/payment-claim.ts";
-import { wrapDbClient } from "#test-utils/record-queries.ts";
+import { readTestPart, wrapDbClient } from "#test-utils/record-queries.ts";
 import { withRefreshPaymentProbe } from "#test-utils/refund-routes.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import {
@@ -45,7 +45,7 @@ const expectPlaceholderRolledBack = async (
   placeholder: Awaited<ReturnType<typeof reservedPlaceholder>>,
 ): Promise<void> => {
   expect(await getAttendeesRaw(placeholder.listing.id)).toEqual([]);
-  expect((await listProviderRefundCases()).cases).toEqual([]);
+  expect((await readTestPart(providerRefundCasesPart())).cases).toEqual([]);
   expect(
     await queryOne<{ attendee_id: number | null; failure_data: string }>(
       sql`SELECT attendee_id, failure_data
@@ -125,7 +125,7 @@ describeWithEnv("terminal placeholder refund authority", { db: true }, () => {
       success: false,
     });
 
-    const cases = (await listProviderRefundCases()).cases;
+    const { cases } = await readTestPart(providerRefundCasesPart());
     expect(cases).toHaveLength(1);
     expect(cases[0]).toMatchObject({ provider: "stripe", state: "ready" });
 

@@ -15,8 +15,8 @@ import { execute, getDb, queryOne, requireOne } from "#db/client.ts";
 import { createSystemNote, getNoteRows } from "#db/notes/queries.ts";
 import { attendeeNotes } from "#db/notes/target.ts";
 import {
-  countPurgeableOrphanedAttendees,
-  getOrphanPaymentWorkPage,
+  orphanPaymentWorkPart,
+  purgeableOrphanCountPart,
   purgeOrphanedAttendees,
 } from "#db/orphan-attendees.ts";
 import { tables } from "#db/select/tables.ts";
@@ -40,6 +40,7 @@ import {
   addProviderRefundTestCase,
   readyRefundTestState,
 } from "#test-utils/provider-refund-cases.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { insertRefundConfirmationFixture } from "#test-utils/refund-confirmations.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -96,10 +97,10 @@ const childCount = async (
 };
 
 describeWithEnv("db > orphan-attendees", { db: true }, () => {
-  describe("countPurgeableOrphanedAttendees", () => {
+  describe("count of orphaned customers that cleanup can delete", () => {
     it("counts an attendee with no listing booking", async () => {
       await insertOrphan(daysAgoIso(365));
-      expect(await countPurgeableOrphanedAttendees(nowIso())).toBe(1);
+      expect(await readTestPart(purgeableOrphanCountPart(nowIso()))).toBe(1);
     });
 
     it("ignores an attendee that still has a booking", async () => {
@@ -109,13 +110,13 @@ describeWithEnv("db > orphan-attendees", { db: true }, () => {
         "Booked",
         "booked@example.com",
       );
-      expect(await countPurgeableOrphanedAttendees(nowIso())).toBe(0);
+      expect(await readTestPart(purgeableOrphanCountPart(nowIso()))).toBe(0);
     });
 
     it("ignores orphans newer than the cut-off", async () => {
       await insertOrphan(nowIso());
       const cutoff = new Date(nowMs() - 60_000).toISOString();
-      expect(await countPurgeableOrphanedAttendees(cutoff)).toBe(0);
+      expect(await readTestPart(purgeableOrphanCountPart(cutoff))).toBe(0);
     });
   });
 
@@ -251,11 +252,8 @@ describeWithEnv("db > orphan-attendees", { db: true }, () => {
       const unrecordedId = await insertOrphan(nowIso());
       await addPaymentWork(unrecordedId, UNRECORDED_MIRROR);
 
-      expect((await getOrphanPaymentWorkPage()).attendeeIds).toEqual([
-        claimId,
-        reviewId,
-        unrecordedId,
-      ]);
+      const { attendeeIds } = await readTestPart(orphanPaymentWorkPart({}));
+      expect(attendeeIds).toEqual([claimId, reviewId, unrecordedId]);
     });
 
     it("does not call a booked attendee or finished payment an orphan", async () => {
@@ -268,14 +266,16 @@ describeWithEnv("db > orphan-attendees", { db: true }, () => {
       );
       await addPaymentWork(attendee.id, CLAIM_MIRROR);
 
-      expect((await getOrphanPaymentWorkPage()).attendeeIds).toEqual([]);
+      expect(
+        (await readTestPart(orphanPaymentWorkPart({}))).attendeeIds,
+      ).toEqual([]);
     });
 
     it("is not offered up for purging", async () => {
       const id = await heldOrphan();
       // The count and the delete share one clause, so a page that offered to
       // remove this orphan would promise something the purge then refuses.
-      expect(await countPurgeableOrphanedAttendees(nowIso())).toBe(0);
+      expect(await readTestPart(purgeableOrphanCountPart(nowIso()))).toBe(0);
       expect(await attendeeExists(id)).toBe(true);
     });
 
@@ -303,8 +303,10 @@ describeWithEnv("db > orphan-attendees", { db: true }, () => {
         "stripe",
       );
 
-      expect(await countPurgeableOrphanedAttendees(nowIso())).toBe(0);
-      expect((await getOrphanPaymentWorkPage()).attendeeIds).toEqual([id]);
+      expect(await readTestPart(purgeableOrphanCountPart(nowIso()))).toBe(0);
+      expect(
+        (await readTestPart(orphanPaymentWorkPart({}))).attendeeIds,
+      ).toEqual([id]);
 
       expect(await purgeOrphanedAttendees(nowIso())).toBe(0);
       expect(await attendeeExists(id)).toBe(true);

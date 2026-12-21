@@ -13,6 +13,8 @@ import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
 import { nowMs } from "#shared/now.ts";
+import { checkAdminPage } from "#test/blackbox/admin-reads/shop.ts";
+import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { cachedAdminPage } from "#test-utils/assertions/html.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -29,7 +31,11 @@ import {
   putRowState,
 } from "#test-utils/payment-claim.ts";
 import { recordQueries } from "#test-utils/record-queries.ts";
-import { adminFormPost, adminGet } from "#test-utils/session.ts";
+import {
+  adminFormPost,
+  adminGet,
+  getTestSession,
+} from "#test-utils/session.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const oldIso = (): string => new Date(nowMs() - 365 * DAY_MS).toISOString();
@@ -110,19 +116,18 @@ describeWithEnv("server (admin privacy)", { db: true }, () => {
 
       await deleteListing(listing.id);
 
-      const response = await adminGet("/admin/privacy");
-      const html = await response.text();
-      expect(response.status).toBe(200);
-      assertStringIncludes(
-        html,
+      const { cookie } = await getTestSession();
+      const check = checkAdminPage(createApp(inProcess, cookie));
+      const html = await check(
+        "/admin/privacy",
+        2,
         "The normal cleanup queue is empty right now.",
-      );
-      assert(!html.includes("There are no orphaned records right now."));
-      expectIncludesAll(html, [
         "Outstanding payment work",
         `href="/admin/attendees/${attendee.id}"`,
         `Open customer ${attendee.id}`,
-      ]);
+      );
+      expect(html).not.toContain("There are no orphaned records right now.");
+      expect(html).not.toContain("refund-recovery@example.com");
       expect((await adminGet(`/admin/attendees/${attendee.id}`)).status).toBe(
         200,
       );
