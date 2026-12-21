@@ -332,7 +332,7 @@ describe("ICS and RSS formatting", () => {
   it("escapes all iCalendar reserved characters in formatVEvent (backslash first, every occurrence)", () => {
     const vevent = formatVEvent({
       date: "2026-06-15T14:00:00.000Z",
-      description: "Line 1\nLine 2; a\\;b",
+      description: "Line 1\r\nLine 2\rLine 3\nLine 4; a\\;b",
       dtstamp: "2026-05-01T10:00:00.000Z",
       location: "Hall, 1; Floor, 2",
       summary: "Rock\\Roll, Pop; Folk",
@@ -346,7 +346,7 @@ describe("ICS and RSS formatting", () => {
         "DTSTAMP:20260501T100000Z",
         "SUMMARY:Rock\\\\Roll\\, Pop\\; Folk",
         "URL:https://example.com/ticket/rock",
-        "DESCRIPTION:Line 1\\nLine 2\\; a\\\\\\;b",
+        "DESCRIPTION:Line 1\\nLine 2\\nLine 3\\nLine 4\\; a\\\\\\;b",
         "DTSTART:20260615T140000Z",
         "LOCATION:Hall\\, 1\\; Floor\\, 2",
         "END:VEVENT",

@@ -32,7 +32,7 @@ const escapeIcs = replacing(
   [/\\/g, "\\\\"],
   [/;/g, "\\;"],
   [/,/g, "\\,"],
-  [/\n/g, "\\n"],
+  [/\r\n?|\n/g, "\\n"],
 );
 
 /** Format a date string as an ICS UTC timestamp (`YYYYMMDDTHHMMSSZ`). */
