@@ -12,7 +12,6 @@ import {
   optionalDateString,
   parseApiBody,
   parseArray,
-  parseUpdateSlug,
   requireDateString,
   requireStrings,
   withApiEntity,
@@ -143,28 +142,6 @@ it("answerParsed runs the handler for ok input and answers 400 for a refusal", a
   );
   expect(refused.status).toBe(400);
   expect(await refused.json()).toEqual({ error: "That name is taken" });
-});
-
-it("parseUpdateSlug trims and lowercases the slug, deriving its index", async () => {
-  expect(
-    await parseUpdateSlug(
-      { slug: " New Slug " },
-      "old-slug",
-      (slug) => slug.trim().toLowerCase().replaceAll(" ", "-"),
-      (slug) => Promise.resolve(`index:${slug}`),
-    ),
-  ).toEqual({ slug: "new-slug", slugIndex: "index:new-slug" });
-});
-
-it("parseUpdateSlug keeps the existing slug when none is submitted", async () => {
-  expect(
-    await parseUpdateSlug(
-      {},
-      "old-slug",
-      (slug) => slug,
-      (slug) => Promise.resolve(`index:${slug}`),
-    ),
-  ).toEqual({ slug: "old-slug", slugIndex: "index:old-slug" });
 });
 
 describeWithEnv("withApiEntity", { db: true }, () => {

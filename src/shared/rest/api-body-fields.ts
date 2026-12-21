@@ -6,6 +6,7 @@
 
 import { mapValues } from "@std/collections/map-values";
 import * as v from "valibot";
+import { normalizeSlug, SlugSchema } from "#shared/slug.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
 import { positiveIntegerSchema } from "#shared/validation/number.ts";
 import { requiredTextSchema } from "#shared/validation/string.ts";
@@ -277,7 +278,11 @@ export const apiBodyPair = <
 
 /** The optional slug field accepted on an update when creates auto-generate one. */
 export const UPDATE_SLUG_FIELD = {
-  slug: v.string("slug must be a string"),
+  slug: v.pipe(
+    v.string("slug must be a string"),
+    v.transform(normalizeSlug),
+    SlugSchema,
+  ),
 } as const;
 
 /** One admin API row: the fields the client reads plus the server-owned id.

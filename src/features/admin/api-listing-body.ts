@@ -1,14 +1,17 @@
 /** JSON body → ListingInput conversion for the admin listing API routes.
  *  Extracted from `api.ts` so that route file stays focused. */
 
+import { hmacHash } from "#crypto/hashing.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getStoredListingWithCount } from "#db/listings/records.ts";
 import {
   generateUniqueListingSlug,
   keepDailyListingDate,
-  parseUpdatedListingSlug,
 } from "#shared/listings-actions.ts";
-import { ListingJoinIdsSchema } from "#shared/records/listing-body.ts";
+import {
+  ListingJoinIdsSchema,
+  type UpdateListingBody,
+} from "#shared/records/listing-body.ts";
 import {
   LISTING_FIELDS,
   LISTING_WRITE_KEYS,
@@ -95,7 +98,7 @@ type StoredRead = ApiFields & {
 
 /** Convert JSON body to ListingInput for update (merges with existing) */
 export const bodyToUpdateInput = async (
-  body: Record<string, unknown>,
+  body: Record<string, unknown> & Pick<UpdateListingBody, "slug">,
   resolved: ListingWithCount,
   session?: AdminSession,
 ): ListingWriteResult => {
@@ -107,15 +110,11 @@ export const bodyToUpdateInput = async (
     body,
     existing,
     async (fields) => {
-      const { slug, slugIndex } = await parseUpdatedListingSlug(
-        body,
-        existing.slug,
-      );
-
+      const { slug = existing.slug } = body;
       const input: ListingInput = {
         ...fields,
         slug,
-        slugIndex,
+        slugIndex: await hmacHash(slug),
         // The validators judge the membership as it will stand after the write:
         // the submitted set, or the stored set when the body omits group_ids.
         wouldBeGroupIds:

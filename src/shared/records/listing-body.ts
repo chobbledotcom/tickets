@@ -68,6 +68,6 @@ export const UpdateListingBodySchema = listingBodies.update;
 export type CreateListingBody = ApiBody<typeof CreateListingBodySchema>;
 /**
  * @unread-fields dynamic-read: withParsedJoinIds, readChildListingIds, readBody, and
- * parseUpdatedListingSlug read each field by key off the raw JSON body.
+ * bodyToUpdateInput read each field by key off the JSON body.
  */
 export type UpdateListingBody = ApiBody<typeof UpdateListingBodySchema>;

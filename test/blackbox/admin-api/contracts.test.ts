@@ -26,7 +26,14 @@ import {
   expectApiDeleteOk,
   expectJson,
 } from "#test/blackbox/api.ts";
-import { createdId, openShop, uploadImage } from "#test/blackbox/seed.ts";
+import { expectRefusedApiWrites } from "#test/blackbox/record-pages.ts";
+import {
+  addGroup,
+  addListing,
+  createdId,
+  openShop,
+  uploadImage,
+} from "#test/blackbox/seed.ts";
 import { openSessionApi } from "#test/blackbox/settings.ts";
 import { seedAllSubjects } from "#test/blackbox/shop-subjects.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -206,6 +213,45 @@ describeWithEnv(
       await expectListContracts(clients, "seeded");
       await expectSingleContracts(clients, seededIds);
       await expectUnservedVerbs(api);
+    });
+
+    it("keeps group and listing links usable after slug edits", async () => {
+      const { api, app } = await openShop();
+      const groupId = await addGroup(api, "Workshops");
+      const listing = await addListing(api, {
+        group_ids: [groupId],
+        max_attendees: 10,
+        name: "Pottery",
+      });
+
+      for (const [kind, id] of [
+        ["group", groupId],
+        ["listing", listing.id],
+      ] as const) {
+        const path = `/api/admin/${kind}s/${id}`;
+        const edited = await api.put(path, { slug: `  New  ${kind}  ` });
+        expect(edited.status).toBe(200);
+        const slug = `new-${kind}`;
+        expect(edited.body).toMatchObject({ [kind]: { slug } });
+        await expectRefusedApiWrites(
+          api,
+          "PUT",
+          path,
+          [
+            [{ slug: "  " }, "Slug is required"],
+            [{ slug: 42 }, "slug must be a string"],
+            [
+              { slug: "bad/slug" },
+              "Slug must be lowercase letters and numbers separated by single hyphens or underscores",
+            ],
+          ],
+          path,
+        );
+        const renamed = await api.put(path, { name: `New ${kind}` });
+        expect(renamed.status).toBe(200);
+        expect(renamed.body).toMatchObject({ [kind]: { slug } });
+        expect((await app.get(`/ticket/${slug}`)).status).toBe(200);
+      }
     });
 
     it("supports cookie+CSRF session writes and rejects bad CSRF tokens with 403", async () => {

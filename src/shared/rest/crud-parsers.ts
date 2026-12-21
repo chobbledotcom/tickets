@@ -2,7 +2,6 @@
 
 import { mapValues } from "@std/collections/map-values";
 import * as v from "valibot";
-import { isNotNullish } from "#fp";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { type AuthPolicy, type AuthSession, withAuth } from "#routes/auth.ts";
 import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
@@ -201,22 +200,6 @@ export const parseApiBody = <Schema extends v.GenericSchema>(
   return parsed.success
     ? okResult(parsed.output)
     : errorResult(parsed.issues[0].message);
-};
-
-/**
- * Parse an optional slug field from a JSON body for update operations.
- * Returns the normalized slug and computed index, falling back to the existing slug.
- */
-export const parseUpdateSlug = async <Index extends string>(
-  body: Record<string, unknown>,
-  existing: string,
-  normalize: (slug: string) => string,
-  computeIndex: (slug: string) => Promise<Index>,
-): Promise<{ slug: string; slugIndex: Index }> => {
-  const slug = isNotNullish(body.slug)
-    ? normalize(String(body.slug))
-    : existing;
-  return { slug, slugIndex: await computeIndex(slug) };
 };
 
 /** Callback receiving an entity row plus auth context */
