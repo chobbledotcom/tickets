@@ -64,7 +64,7 @@ const billedCustomers = from(tables.invoices).values(
   (invoice) => invoice.attendeeId,
 );
 
-/** Keep the list independent of the contact rows so a missing customer cannot hide an invoice. */
+/** A missing customer must not hide an invoice on the list. */
 export const getInvoices = () =>
   readPage({
     contacts: pageRows(sealedContactsOf(billedCustomers)),
