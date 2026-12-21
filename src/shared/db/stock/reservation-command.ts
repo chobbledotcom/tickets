@@ -171,7 +171,7 @@ const warehouseRow = async <Row>(tx: TxScope, read: RowsStatement<Row>) => {
   return row;
 };
 
-type ApiChoice = ReservationRequest & { includeKit: boolean };
+type ApiChoice = Extract<ReservationRequest, { includeKit: boolean }>;
 type Reserve =
   | Extract<ReservationCommand, { action: "reserve" }>
   | (ApiChoice & { action: "reserve"; reviewKey: string });

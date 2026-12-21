@@ -54,7 +54,7 @@ const warehouseDoc = customRouteDoc(WAREHOUSE_RESOURCE.path);
 const booking = { attendee_id: 9, listing_attendee_id: 14 };
 const item = { quantity: 2, stock_item_id: WAREHOUSE_DOC_FIXTURES.item.id };
 const request = { ...booking, ...item, include_kit: false };
-const dates = { first_day: "2099-06-12", last_day: "2099-06-14" };
+const dates = { first_day: "2099-06-12", last_day: "2099-06-12" };
 const review = {
   ...dates,
   booking_quantity: 1,
@@ -79,11 +79,11 @@ const reservationDocs = ({ custom }: typeof WAREHOUSE_RESOURCE) => [
       bookings: [
         {
           ...booking,
-          date: "",
-          end_at: "2099-06-15",
+          date: `${dates.first_day}T12:00:00.000Z`,
+          end_at: null,
           listing_id: review.listing_id,
           quantity: review.booking_quantity,
-          start_at: dates.first_day,
+          start_at: null,
         },
       ],
       reservations: [reservation],

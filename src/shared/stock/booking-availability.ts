@@ -183,12 +183,14 @@ type StockRow = ReservationStock &
     readonly reserveKey: string | null;
   };
 
-export type ReservationRequest = {
-  bookingId: number;
-  stockItemId: number;
-  quantity: number;
-  includeKit?: boolean | "1" | undefined;
-};
+export type ReservationRequest =
+  | Extract<ReservationCommand, { action: "reserve" }>
+  | {
+      bookingId: number;
+      stockItemId: number;
+      quantity: number;
+      includeKit: boolean;
+    };
 
 export const planReservation = (
   choice: StockRow,
