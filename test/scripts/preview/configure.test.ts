@@ -3,7 +3,13 @@ import { describe, it } from "@std/testing/bdd";
 import { configureSite, type SitePlan } from "#scripts/preview/configure.ts";
 import { createSiteClient } from "#scripts/preview/site-client.ts";
 import type { Pace } from "#scripts/preview/steps.ts";
-import { type FakeSiteOptions, fakeSite } from "./fake-site.ts";
+import { notActivatedPageMeta } from "#shared/update-page-markers.ts";
+import {
+  type FakeSiteOptions,
+  fakeSite,
+  htmlPage,
+  redirect,
+} from "./fake-site.ts";
 
 const PLAN: SitePlan = {
   owner: { password: "pw", username: "owner" },
@@ -13,7 +19,12 @@ const PLAN: SitePlan = {
   ],
 };
 
-const run = async (options: FakeSiteOptions) => {
+type SiteTestOptions = FakeSiteOptions & {
+  firstPages?: { path: string; replies: (() => Response)[] };
+  lostPost?: string;
+};
+
+const run = async ({ firstPages, lostPost, ...options }: SiteTestOptions) => {
   const site = fakeSite(options);
   const waits: number[] = [];
   const pace: Pace = {
@@ -24,11 +35,20 @@ const run = async (options: FakeSiteOptions) => {
       return Promise.resolve();
     },
   };
-  const result = await configureSite(
-    createSiteClient("https://site.example", site.send),
-    PLAN,
-    pace,
-  );
+  const replies = firstPages?.replies.values();
+  const client = createSiteClient("https://site.example", async (request) => {
+    const path = new URL(request.url).pathname;
+    if (request.method === "GET" && path === firstPages?.path) {
+      const reply = replies?.next().value;
+      if (reply) return reply();
+    }
+    const response = await site.send(request);
+    if (request.method === "POST" && path === lostPost) {
+      throw new TypeError("Connection lost after the write");
+    }
+    return response;
+  });
+  const result = await configureSite(client, PLAN, pace);
   return {
     posts: site.calls.filter((call) => call.startsWith("POST")),
     result,
@@ -47,7 +67,7 @@ type Outcome = {
 /** A run against a site in some state: its name, the state, and what comes
  * out. Every value is exact. */
 /* jscpd:ignore-start -- static data, not code */
-const OUTCOMES: [name: string, options: FakeSiteOptions, expected: Outcome][] =
+const OUTCOMES: [name: string, options: SiteTestOptions, expected: Outcome][] =
   [
     [
       "sets up a new site, signs in, and saves each provider in order",
@@ -85,8 +105,17 @@ const OUTCOMES: [name: string, options: FakeSiteOptions, expected: Outcome][] =
       },
     ],
     [
-      "waits while the site answers with a server error or a missing page",
-      { setupAnswers: [503, 404, 200] },
+      "waits through startup at both pages without a second setup or login",
+      {
+        firstPages: {
+          path: "/admin/",
+          replies: [
+            () => htmlPage(notActivatedPageMeta()),
+            () => htmlPage("Unavailable", 503),
+          ],
+        },
+        setupAnswers: [400, 404, 200],
+      },
       {
         posts: [
           "POST /setup/",
@@ -104,7 +133,7 @@ const OUTCOMES: [name: string, options: FakeSiteOptions, expected: Outcome][] =
             "square configured.",
           ],
         },
-        waits: [1000, 1000],
+        waits: [1000, 1000, 1000, 1000],
       },
     ],
     [
@@ -136,7 +165,8 @@ const OUTCOMES: [name: string, options: FakeSiteOptions, expected: Outcome][] =
       {
         posts: [],
         result: {
-          error: "The site gave no answer after 3 tries (status 503).",
+          error:
+            "GET /setup/ failed. The site answered 503. The check stopped after 3 attempts.",
           ok: false,
         },
         waits: [1000, 1000],
@@ -148,7 +178,8 @@ const OUTCOMES: [name: string, options: FakeSiteOptions, expected: Outcome][] =
       {
         posts: [],
         result: {
-          error: "The site gave no answer after 3 tries (fetch failed).",
+          error:
+            "GET /setup/ failed. The site gave no answer. The check stopped after 3 attempts.",
           ok: false,
         },
         waits: [1000, 1000],
@@ -160,7 +191,7 @@ const OUTCOMES: [name: string, options: FakeSiteOptions, expected: Outcome][] =
       {
         posts: [],
         result: {
-          error: "The setup page did not open. The site answered 418.",
+          error: "GET /setup/ failed. The site answered 418.",
           ok: false,
         },
         waits: [],
@@ -172,7 +203,7 @@ const OUTCOMES: [name: string, options: FakeSiteOptions, expected: Outcome][] =
       {
         posts: ["POST /setup/"],
         result: {
-          error: "Setup was refused. The site answered 302 to /setup/?flash=e.",
+          error: "Setup was refused. The site answered 302 to /setup/.",
           ok: false,
         },
         waits: [],
@@ -185,7 +216,7 @@ const OUTCOMES: [name: string, options: FakeSiteOptions, expected: Outcome][] =
         posts: ["POST /setup/", "POST /admin/login"],
         result: {
           error:
-            "The owner login was refused. The site answered 302 to /admin/login?flash=x.",
+            "Setup completed. No payment provider was configured. The owner login was refused. The site answered 302 to /admin/login.",
           ok: false,
         },
         waits: [],
@@ -197,7 +228,8 @@ const OUTCOMES: [name: string, options: FakeSiteOptions, expected: Outcome][] =
       {
         posts: ["POST /setup/", "POST /admin/login"],
         result: {
-          error: "The owner login was refused. The site answered 200.",
+          error:
+            "Setup completed. No payment provider was configured. The owner login was refused. The site answered 200.",
           ok: false,
         },
         waits: [],
@@ -232,7 +264,7 @@ const OUTCOMES: [name: string, options: FakeSiteOptions, expected: Outcome][] =
         ],
         result: {
           error:
-            "Choosing sumup was refused. The site answered 302 to /admin/settings/payment?flash=select: Choose the provider for existing payments.",
+            "Choosing sumup was refused. The site answered 302 to /admin/settings/payment: Choose the provider for existing payments.",
           ok: false,
         },
         waits: [],
@@ -252,7 +284,7 @@ const OUTCOMES: [name: string, options: FakeSiteOptions, expected: Outcome][] =
         ],
         result: {
           error:
-            "Saving square was refused. The site answered 302 to /admin/settings/payment?flash=save: Key rejected.",
+            "Saving square was refused. The site answered 302 to /admin/settings/payment: Key rejected.",
           ok: false,
         },
         waits: [],
@@ -270,7 +302,7 @@ const OUTCOMES: [name: string, options: FakeSiteOptions, expected: Outcome][] =
         ],
         result: {
           error:
-            "Saving sumup was refused. The site answered 302 to /admin/settings/payment?flash=saved.",
+            "Saving sumup was refused. The site answered 302 to /admin/settings/payment.",
           ok: false,
         },
         waits: [],
@@ -280,6 +312,83 @@ const OUTCOMES: [name: string, options: FakeSiteOptions, expected: Outcome][] =
 /* jscpd:ignore-end */
 
 describe("configureSite", () => {
+  it("does not create an owner if the setup redirect names another page", async () => {
+    const result = await run({
+      firstPages: {
+        path: "/setup/",
+        replies: [() => redirect("/read-only?token=private")],
+      },
+    });
+    expect(result).toEqual({
+      posts: [],
+      result: {
+        error: "GET /setup/ failed. The site answered 302 to /read-only.",
+        ok: false,
+      },
+      waits: [],
+    });
+  });
+
+  it("does not accept an unknown login page or expose its contents", async () => {
+    const result = await run({
+      firstPages: {
+        path: "/admin/",
+        replies: [() => htmlPage("<p>private</p>")],
+      },
+    });
+    expect(result).toEqual({
+      posts: ["POST /setup/"],
+      result: {
+        error:
+          "Setup completed. No payment provider was configured. GET /admin/ answered 200 without the form for /admin/login.",
+        ok: false,
+      },
+      waits: [],
+    });
+  });
+
+  it("reports a persistent startup error without a setup write", async () => {
+    expect(await run({ setupAnswers: [400] })).toEqual({
+      posts: [],
+      result: {
+        error:
+          "GET /setup/ failed. The site answered 400. The check stopped after 3 attempts.",
+        ok: false,
+      },
+      waits: [1000, 1000],
+    });
+  });
+
+  it("does not follow an external redirect or disclose its credentials", async () => {
+    const result = await run({
+      firstPages: {
+        path: "/admin/",
+        replies: [() => redirect("https://user:pass@example.org/private")],
+      },
+    });
+    expect(result).toEqual({
+      posts: ["POST /setup/"],
+      result: {
+        error:
+          "Setup completed. No payment provider was configured. GET /admin/ failed. The site answered 302 to [redacted].",
+        ok: false,
+      },
+      waits: [],
+    });
+  });
+
+  it("does not repeat a login if the reply is lost after the write", async () => {
+    expect(await run({ lostPost: "/admin/login" })).toEqual({
+      posts: ["POST /setup/", "POST /admin/login"],
+      result: {
+        error:
+          "Setup completed. No payment provider was configured. POST /admin/login failed. The site gave no answer.",
+        ok: false,
+      },
+      waits: [],
+    });
+  });
+
   for (const [name, options, expected] of OUTCOMES) {
     it(name, async () => {
       expect(await run(options)).toEqual(expected);

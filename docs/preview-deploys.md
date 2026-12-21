@@ -55,6 +55,19 @@ The workflow sets up a new preview through its own pages, as the owner does:
 Sign in to the preview with `PREVIEW_OWNER_USERNAME` and
 `PREVIEW_OWNER_PASSWORD`.
 
+The workflow waits for the setup and login forms. For each page it makes at
+most 18 requests, 10 seconds apart. It tries the page again after:
+
+- a network error
+- HTTP 400, 404 or a server error
+- the “Not Activated” page
+
+If another page answers HTTP 200 without the form, the workflow stops at
+once. It does not repeat a setup or login submission. If setup succeeds but
+login fails, the workflow does not save the payment keys. A new run on the
+same site skips that step. Use [Reset a broken preview](#reset-a-broken-preview)
+if you need a new site with the sandbox keys.
+
 The workflow saves the providers once, in the run that completes the setup.
 The app refuses to switch back to a provider that already holds keys, so a
 second pass cannot continue a half-made setup. A preview that is already set
