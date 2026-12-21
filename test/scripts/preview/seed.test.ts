@@ -300,11 +300,15 @@ describe("seedSite", () => {
     ]);
   });
 
+  it("waits for the login form before it adds records", () =>
+    expectWaitsThenSeeds({ loginAnswers: [400, 503] }, [7, 7]));
+
   it("stops when the site is not ready", async () => {
-    const { result, site } = await run({ setupAnswers: [503] });
+    const { result, site } = await run({ loginAnswers: [503] });
 
     expect(result).toEqual({
-      error: "The site gave no answer after 1 tries (status 503).",
+      error:
+        "GET /admin/ failed. The site answered 503. The check stopped after 1 attempt.",
       ok: false,
     });
     expect(site.features.size).toBe(0);
@@ -343,7 +347,7 @@ describe("seedSite", () => {
 
     expect(result).toEqual({
       error:
-        "The owner login was refused. The site answered 302 to /admin/login?flash=x.",
+        "The owner login was refused. The site answered 302 to /admin/login.",
       ok: false,
     });
     expect(site.features.size).toBe(0);

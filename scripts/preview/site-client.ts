@@ -41,6 +41,12 @@ export interface SiteClient {
   submit(path: string, fields: Fields, action?: string): Promise<Page>;
   /** Find the form with `action` in already-fetched `html`, and send it. */
   submitHtml(html: string, fields: Fields, action: string): Promise<Page>;
+  /** A preview can serve a different page at startup. A missing form makes no request. */
+  submitHtmlOrNull(
+    html: string,
+    fields: Fields,
+    action: string,
+  ): Promise<Page> | null;
 }
 
 /** The owner session sends the CSRF token only on writes. */
@@ -77,11 +83,7 @@ const formsIn = (html: string): string[] => html.match(FORM_PATTERN) ?? [];
 const findFormOrNull = (html: string, action: string): string | null =>
   formsIn(html).find((form) => actionOf(form) === action) ?? null;
 
-/** The form of the page that posts to `action`. A miss lists the actions that
- * the page does offer. */
-const formWithAction = (html: string, action: string): string => {
-  const found = findFormOrNull(html, action);
-  if (found !== null) return found;
+const missingForm = (html: string, action: string): never => {
   const offered = formsIn(html)
     .map((form) => actionOf(form) ?? "(none)")
     .join(", ");
@@ -134,8 +136,13 @@ export const createSiteClient = (origin: string, send: Send): SiteClient => {
     };
   };
 
-  const submitHtml: SiteClient["submitHtml"] = (html, fields, action) => {
-    const form = formWithAction(html, action);
+  const submitHtmlOrNull: SiteClient["submitHtmlOrNull"] = (
+    html,
+    fields,
+    action,
+  ) => {
+    const form = findFormOrNull(html, action);
+    if (form === null) return null;
     if (/<form\b[^>]*\senctype="multipart\/form-data"/i.test(form)) {
       throw new Error(`The form with action "${action}" needs multipart.`);
     }
@@ -147,6 +154,9 @@ export const createSiteClient = (origin: string, send: Send): SiteClient => {
       method: "POST",
     });
   };
+
+  const submitHtml: SiteClient["submitHtml"] = (html, fields, action) =>
+    submitHtmlOrNull(html, fields, action) ?? missingForm(html, action);
 
   return {
     csrfToken: async (path) => {
@@ -179,5 +189,6 @@ export const createSiteClient = (origin: string, send: Send): SiteClient => {
     submit: async (path, fields, action = path) =>
       submitHtml((await request(path, {})).html, fields, action),
     submitHtml,
+    submitHtmlOrNull,
   };
 };

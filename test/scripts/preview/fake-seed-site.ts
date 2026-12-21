@@ -23,8 +23,8 @@ import { FORM_TOKEN, htmlPage, loginPage, redirect } from "./fake-site.ts";
 
 export type FakeSeedOptions = FakeFormOptions &
   FakeCostOptions & {
-    /** The status of each setup page request, in order. The last one repeats. */
-    setupAnswers?: number[];
+    /** The login page returns these statuses before it offers the form. */
+    loginAnswers?: number[];
     loginRefused?: boolean;
     /** Answer this many feature saves with the update lock (503). */
     updateModeFirst?: number;
@@ -104,8 +104,8 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
   };
   const state = {
     homeContent: "",
+    loginRequests: 0,
     nextId: 1,
-    setupRequests: 0,
     updateMode: options.updateModeFirst ?? 0,
     updateText: options.updateTextFirst ?? 0,
   };
@@ -154,12 +154,11 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
         : `<form method="post" action="/admin/features/${slug}">${FORM_TOKEN}<input type="checkbox" name="enabled" value="true"${features.has(slug) ? " checked" : ""}></form>`,
     );
 
-  const setup = (): Response => {
-    const answers = options.setupAnswers ?? [302];
-    const status = answers[Math.min(state.setupRequests, answers.length - 1)];
-    // single-assignment-ignore: test fake counts setup answers
-    state.setupRequests += 1;
-    return status === 302 ? redirect("/admin") : htmlPage("not ready", status);
+  const login = (): Response => {
+    const status = options.loginAnswers?.[state.loginRequests];
+    // single-assignment-ignore: test fake counts login answers
+    state.loginRequests += 1;
+    return status === undefined ? loginPage() : htmlPage("not ready", status);
   };
 
   const saveFeature = async (
@@ -440,8 +439,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     const { pathname } = new URL(request.url);
     // single-assignment-ignore: test fake keeps its request log
     calls.push(`${request.method} ${pathname}`);
-    if (pathname === "/setup/") return setup();
-    if (pathname === "/admin/") return loginPage();
+    if (pathname === "/admin/") return login();
     if (pathname === "/admin/login") {
       return options.loginRefused
         ? redirect("/admin/login?flash=x")

@@ -10,13 +10,19 @@
 import type { Fields, Page, SiteClient } from "#scripts/preview/site-client.ts";
 import {
   andThen,
-  catchResult,
   eachInOrder,
   mapped,
   type Pace,
   poll,
 } from "#scripts/preview/steps.ts";
-import { errorResult, okResult, type Result } from "#shared/result.ts";
+import { redactPath } from "#shared/redact-path.ts";
+import {
+  errorResult,
+  okResult,
+  type Result,
+  tryResultAsync,
+} from "#shared/result.ts";
+import { isNotActivatedPage } from "#shared/update-page-markers.ts";
 
 export type Owner = { password: string; username: string };
 
@@ -54,91 +60,111 @@ const noticeTextOrNull = (html: string): string | null => {
 const landingOf = (client: SiteClient, sent: Page): Promise<Page> =>
   sent.location === null ? Promise.resolve(sent) : client.get(sent.location);
 
-const refusal = (what: string, sent: Page, notice: string | null): string =>
-  `${what} The site answered ${sent.status}${
-    sent.location === null ? "" : ` to ${sent.location}`
-  }${notice === null ? "." : `: ${notice}`}`;
-
-/** One readiness check against `/setup/`. A 404, 5xx, or network error means
- * the preview is still starting. */
-const probeSetup = (client: SiteClient): Promise<Result<Page>> =>
-  catchResult(
-    client
-      .get(SETUP_PATH)
-      .then((page) =>
-        page.status !== 404 && page.status < 500
-          ? okResult(page)
-          : errorResult(`status ${page.status}`),
-      ),
-  );
-
-/** Ask for the setup page until the site answers it. A new site needs a
- * moment to start, and a new hostname can fail to resolve for a short time. */
-const waitForSite = async (
-  client: SiteClient,
-  pace: Pace,
-): Promise<Result<Page>> => {
-  const answer = await poll(
-    pace,
-    () => probeSetup(client),
-    (result) => result.ok,
-  );
-  return answer.ok
-    ? answer
-    : errorResult(
-        `The site gave no answer after ${pace.attempts} tries (${answer.error}).`,
-      );
+const redirectPath = (location: string): string => {
+  const [path] = location.split(/[?#]/, 1);
+  return path && /^\/(?![\\/])/.test(path) ? redactPath(path) : "[redacted]";
 };
 
-/** Complete `/setup` when the site still offers it. The answer says whether
- * this run did it. */
-const completeSetup = async (
+const refusal = (what: string, sent: Page, notice: string | null): string =>
+  `${what} The site answered ${sent.status}${
+    sent.location === null ? "" : ` to ${redirectPath(sent.location)}`
+  }${notice === null ? "." : `: ${notice}`}`;
+
+/** A new preview can answer 400 before the setup page opens. */
+const readStartupPage = async (
   client: SiteClient,
-  owner: Owner,
-  setupPage: Page,
-): Promise<Result<boolean>> => {
-  if (setupPage.status === 302) return okResult(false);
-  if (setupPage.status !== 200) {
+  path: string,
+): Promise<Result<Page>> => {
+  const read = await tryResultAsync(() => client.get(path));
+  if (!read.ok)
+    return errorResult(`GET ${path} failed. The site gave no answer.`);
+  const page = read.value;
+  const { status } = page;
+  if (status === 400 || status === 404 || status >= 500) {
+    return errorResult(refusal(`GET ${path} failed.`, page, null));
+  }
+  if (status === 200 && isNotActivatedPage(page.html)) {
+    return errorResult(`GET ${path} answered 200. The site is not activated.`);
+  }
+  return okResult(page);
+};
+
+type StartupForm<Answer> = {
+  path: string;
+  action: string;
+  fields: Fields;
+  skipOnRedirect?: { location: string; value: Answer };
+  check: (sent: Page) => Result<Answer>;
+};
+
+/** Only the GET can repeat. The POST uses the form and cookies from that GET. */
+const submitWhenReady = async <Answer>(
+  client: SiteClient,
+  pace: Pace,
+  form: StartupForm<Answer>,
+): Promise<Result<Answer>> => {
+  const { path, action, fields, skipOnRedirect } = form;
+  const answer = await poll(
+    pace,
+    () => readStartupPage(client, path),
+    (read) => read.ok,
+  );
+  if (!answer.ok) {
+    const unit = pace.attempts === 1 ? "attempt" : "attempts";
     return errorResult(
-      refusal("The setup page did not open.", setupPage, null),
+      `${answer.error} The check stopped after ${pace.attempts} ${unit}.`,
     );
   }
-  const sent = await client.submitHtml(
-    setupPage.html,
-    {
+  const page = answer.value;
+  if (
+    skipOnRedirect &&
+    page.status === 302 &&
+    page.location === skipOnRedirect.location
+  ) {
+    return okResult(skipOnRedirect.value);
+  }
+  if (page.status !== 200)
+    return errorResult(refusal(`GET ${path} failed.`, page, null));
+  const sent = client.submitHtmlOrNull(page.html, fields, action);
+  if (sent === null) {
+    return errorResult(
+      `GET ${path} answered 200 without the form for ${action}.`,
+    );
+  }
+  const response = await tryResultAsync(() => sent);
+  return response.ok
+    ? form.check(response.value)
+    : errorResult(`POST ${action} failed. The site gave no answer.`);
+};
+
+const completeSetup: OwnerSiteStep<boolean> = (client, owner, pace) =>
+  submitWhenReady(client, pace, {
+    action: SETUP_PATH,
+    check: (sent) =>
+      sent.status === 302 && sent.location === "/setup/complete"
+        ? okResult(true)
+        : errorResult(refusal("Setup was refused.", sent, null)),
+    fields: {
       acceptAgreement: "yes",
       adminPassword: owner.password,
       adminPasswordConfirm: owner.password,
       adminUsername: owner.username,
       country: COUNTRY,
     },
-    SETUP_PATH,
-  );
-  return sent.status === 302 && sent.location === "/setup/complete"
-    ? okResult(true)
-    : errorResult(refusal("Setup was refused.", sent, null));
-};
+    path: SETUP_PATH,
+    skipOnRedirect: { location: "/", value: false },
+  });
 
-/** Sign in as the owner. A refused login goes back to the login page. */
-const logIn = async (
-  client: SiteClient,
-  owner: Owner,
-): Promise<Result<null>> => {
-  const sent = await client.submit(
-    "/admin/",
-    { password: owner.password, username: owner.username },
-    "/admin/login",
-  );
-  const address = sent.location ?? "";
-  const accepted = sent.status === 302 && !address.startsWith("/admin/login");
-  return accepted
-    ? okResult(null)
-    : errorResult(refusal("The owner login was refused.", sent, null));
-};
-
-/** Wait for the site to answer, then sign in as its owner. */
 export const loginWhenReady: OwnerSiteStep<null> = (client, owner, pace) =>
-  andThen(waitForSite(client, pace), () => logIn(client, owner));
+  submitWhenReady(client, pace, {
+    action: "/admin/login",
+    check: (sent) =>
+      sent.status === 302 && sent.location?.split("?", 1)[0] === "/admin"
+        ? okResult(null)
+        : errorResult(refusal("The owner login was refused.", sent, null)),
+    fields: owner,
+    path: "/admin/",
+  });
 
 /** A provider shows its test button once its key is saved. */
 const isConfigured = (html: string, id: string): boolean =>
@@ -188,23 +214,22 @@ export const configureSite = (
   plan: SitePlan,
   pace: Pace,
 ): Promise<Result<string[]>> =>
-  andThen(
-    andThen(waitForSite(client, pace), (setupPage) =>
-      completeSetup(client, plan.owner, setupPage),
-    ),
-    (didSetup) =>
-      didSetup
-        ? andThen(logIn(client, plan.owner), async () =>
-            mapped(
-              await eachInOrder(plan.providers, (provider) =>
-                configureProvider(client, provider),
-              ),
-              (lines) => ["Setup completed.", ...lines],
-            ),
-          )
-        : Promise.resolve(
-            okResult([
-              "Setup was already complete, so the site was left as it is.",
-            ]),
-          ),
-  );
+  andThen(completeSetup(client, plan.owner, pace), async (didSetup) => {
+    if (!didSetup) {
+      return okResult([
+        "Setup was already complete, so the site was left as it is.",
+      ]);
+    }
+    const login = await loginWhenReady(client, plan.owner, pace);
+    if (!login.ok) {
+      return errorResult(
+        `Setup completed. No payment provider was configured. ${login.error}`,
+      );
+    }
+    return mapped(
+      await eachInOrder(plan.providers, (provider) =>
+        configureProvider(client, provider),
+      ),
+      (lines) => ["Setup completed.", ...lines],
+    );
+  });
