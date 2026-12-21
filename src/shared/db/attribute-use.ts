@@ -2,7 +2,7 @@
  *  options of one attribute, for the attribute detail and option edit pages. */
 
 import type { AttributeTargetKind } from "#db/attributes/target.ts";
-import { queryAll } from "#db/client.ts";
+import { type PagePart, projectPageRows, readPage } from "#db/fill-together.ts";
 import type { ListingOption } from "#db/listings/catalog.ts";
 import { type Expr, equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -12,7 +12,7 @@ import {
   type TableWithId,
   tables,
 } from "#db/select/tables.ts";
-import { groupToMap, mapParallel, sort, uniqueBy } from "#fp";
+import { groupToMap, sort, uniqueBy } from "#fp";
 import {
   STOCK_ITEM_MACHINE,
   STOCK_LOCATION_MACHINE,
@@ -52,8 +52,25 @@ const attributeUseQuery = <Name extends TableWithId>(
     ])
     .orderBy((row) => [row.optionId, row.entityId]);
 
-const queryListingUse = (attributeId: number): Promise<AttributeUseRow[]> =>
-  queryAll(
+const usageByOption = (
+  kind: AttributeTargetKind,
+  rows: AttributeUseRow[],
+): AttributeKindUse => {
+  const records = sort((a: AttributeUseRow, b: AttributeUseRow) => a.id - b.id)(
+    uniqueBy((row: AttributeUseRow) => row.id)(rows),
+  ).map(({ active, id, name }) => ({ active, id, name }));
+  return {
+    idsByOption: groupToMap(
+      (row: AttributeUseRow) => row.optionId,
+      (row) => row.id,
+    )(rows),
+    kind,
+    records,
+  };
+};
+
+const queryListingUse = (attributeId: number) =>
+  projectPageRows(
     attributeUseQuery(attributeId, "listing", tables.listings).select(
       (row) => ({
         active: row.target.active,
@@ -62,6 +79,7 @@ const queryListingUse = (attributeId: number): Promise<AttributeUseRow[]> =>
         optionId: row.optionId,
       }),
     ),
+    (rows) => usageByOption("listing", rows),
   );
 
 type StockTableName = (typeof STOCK_TARGET_TABLES)[StockTargetKind];
@@ -74,32 +92,35 @@ const stockUseQuery =
     readonly deletable: (row: { readonly status: Status }) => boolean;
     readonly kind: Kind;
   }) =>
-  async (attributeId: number): Promise<AttributeUseRow[]> => {
+  (attributeId: number) => {
     const table = tables[STOCK_TARGETS[spec.kind].table] as TableHandle<
       (typeof STOCK_TARGETS)[Kind]["table"]
     >;
     const targetOf = (target: Node<(typeof STOCK_TARGETS)[Kind]["table"]>) =>
       target as Node<StockTableName>;
-    const rows = await queryAll(
-      attributeUseQuery(attributeId, spec.kind, table).select((row) => ({
+    const query = attributeUseQuery(attributeId, spec.kind, table).select(
+      (row) => ({
         code: spec.code(row.target),
         id: targetOf(row.target).id,
         name: targetOf(row.target).name,
         optionId: row.optionId,
         status: targetOf(row.target).status,
-      })),
+      }),
     );
-    return rows.map((row) => ({
-      active: !spec.deletable({ status: row.status as Status }),
-      id: row.id,
-      name: stockOptionLabel(row),
-      optionId: row.optionId,
-    }));
+    return projectPageRows(query, (rows) => {
+      const uses = rows.map((row) => ({
+        active: !spec.deletable({ status: row.status as Status }),
+        id: row.id,
+        name: stockOptionLabel(row),
+        optionId: row.optionId,
+      }));
+      return usageByOption(spec.kind, uses);
+    });
   };
 
 const QUERY_ATTRIBUTE_USE: Record<
   AttributeTargetKind,
-  (attributeId: number) => Promise<AttributeUseRow[]>
+  (attributeId: number) => PagePart<AttributeKindUse>
 > = {
   listing: queryListingUse,
   stock_item: stockUseQuery({
@@ -118,20 +139,11 @@ const QUERY_ATTRIBUTE_USE: Record<
 export const getAttributeUse = async (
   attributeId: number,
   kinds: readonly AttributeTargetKind[],
-): Promise<AttributeKindUse[]> =>
-  await mapParallel(async (kind: AttributeTargetKind) => {
-    const rows = await QUERY_ATTRIBUTE_USE[kind](attributeId);
-    const records = sort(
-      (a: AttributeUseRow, b: AttributeUseRow) => a.id - b.id,
-    )(uniqueBy((row: AttributeUseRow) => row.id)(rows)).map(
-      ({ active, id, name }) => ({ active, id, name }),
-    );
-    return {
-      idsByOption: groupToMap(
-        (row: AttributeUseRow) => row.optionId,
-        (row) => row.id,
-      )(rows),
-      kind,
-      records,
-    };
-  })(kinds);
+): Promise<AttributeKindUse[]> => {
+  const parts = Object.fromEntries(
+    kinds.map(
+      (kind) => [kind, QUERY_ATTRIBUTE_USE[kind](attributeId)] as const,
+    ),
+  );
+  return Object.values(await readPage(parts));
+};

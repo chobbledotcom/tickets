@@ -57,7 +57,7 @@ src/shared/db/contact-tokens.ts::findTokenLine~1lcv0oh  ?? → || audited:0h09om
 # from the routeAdmin run over the manifest + footer suites.
 
 # listing edit panel (features/admin/listing-page-management-panels.ts) — group-id fallback.
-src/features/admin/listing-page-management-panels.ts::loadListingEditPanel.selectedGroupIds~0pbud0y  ?? → || audited:199mx7j # `selectedGroupIds ?? ctxData.selectedGroupIds`: selectedGroupIds is number[]|undefined — a submitted array (even []) is always truthy, so both operators return it unchanged, and undefined maps to the stored ids under both. No input distinguishes them (same class as attributes.tsx:173:61)
+src/features/admin/listing-page-management-panels.ts::loadListingEditPanel.selectedGroupIds~0pbud0y  ?? → || audited:0ejz6v0 # Even an empty array of submitted ids is truthy. Both operators use the stored ids only for undefined.
 
 # Strict-null cleanup source files — values where `??` and `||` agree, plus
 # assignments and SQL aliases whose mutations cannot change an observable result.
@@ -121,12 +121,13 @@ src/features/auth-body.ts::parseCsrfBody.err~0lmzdfk   → "mutated" audited:0sz
 src/features/auth-body.ts::parseCsrfBody~091hnp4  ?? → || audited:0szx1ok # err is a Response object or null, and objects are always truthy
 src/features/auth-body.ts::parseCsrfBody.err~0z5gl2h →"mutated"  audited:0szx1ok   # the fallback is only reached when the field is absent, and every value that is not a signed token fails verification the same way
 src/features/auth-body.ts::parseCsrfBody~1gwik7o  ?? → || audited:0szx1ok # err is a Response object or null, and objects are always truthy
-src/features/admin/users.ts::toDisplayUser.inviteExpired~1fwmcbe  false → true audited:0ih6zwr # the flag has one reader, userStatus, which answers "Active" from the activated flag before it looks at this one, so the value it takes for an activated user is never read
+src/features/admin/users.ts::toDisplayUser.inviteExpired~1fwmcbe  false → true audited:1c5suur # For an active user, userStatus returns Active before it reads the expiry flag.
+src/features/admin/users.ts::userRecord.activityName~0yj4u4w  User → "" audited:1c5suur # Only the standard write handlers read activityName. Users has custom create and delete handlers and no standard edit handler.
 src/features/admin/route-tables.ts::idParamOf.name~0rg3o3r   → "mutated" audited:1wg5gnj # the stand-in name for a path with no "/:" is only ever fed to the guard below, which throws for every name that is not "id" and does not end with "Id", and the message it throws names the pattern rather than the name
 
 # Route ordering (router.ts) — two array fallbacks, and a replacement string
 # whose length cancels out of the only comparison that reads it.
-src/features/router.ts::routeSpecificity.literalLength~0au8fma   → "mutated" audited:0x4xesr # literal length is only ever compared between two routes with the SAME parameter count, so replacing each parameter with a fixed word adds the same amount to both sides and the comparison is unchanged
+src/features/router.ts::routeSpecificity.literalLength~023pmbk   → "mutated" audited:11zvgo6 # The router compares literal lengths only for equal parameter counts. A fixed word adds the same length to both paths.
 src/features/admin/settings/bulk-email.ts::getBulkAvailability.disabledReason~0ah9p7f   → "mutated" audited:0fx16ep # this reason belongs to the configured case, and both pages render disabledReason only when canBulkSend is false
 src/features/admin/settings/bulk-email.ts::previewGetRoute.providerLabel~0tea227    → "mutated" audited:0fx16ep # this label belongs to the unavailable case, and the preview page renders providerLabel only inside its canBulkSend branch
 
@@ -144,8 +145,6 @@ src/features/admin/api-site-pages.ts::hydrateParents.parent~1gj7tiu  ?? → || a
 src/features/public/ticket-routes.ts::getFromEmailIfConfigured.config~15giq6g  ?? → || audited:0e3zqxa # getEmailConfig answers a populated config object or null (email.ts returns null when apiKey or fromAddress is missing), so the || fallback is unreachable
 src/features/public/ticket-routes.ts::handleReservedGet.normalizedTokens~10w3ne2  → "mutated" audited:0e3zqxa # the fallback feeds only token splitting; "mutated" resolves to no verified token exactly like the empty string, and the page renders the same
 src/features/admin/booking-warnings.ts::bookingRangeFor.durationDays~0gz2j63  1 → 0 audited:0wzoevf # A standard line carries date null. The capacity check reads duration only for dated rows.
-src/features/admin/attendee-page-data.ts::assembleTemplateData.balanceNotice~0gnct02  ?? → || audited:1rvpn7i # the fallback is 0 and remaining balances are non-negative money, so 0 || 0 = 0 ?? 0
-src/features/admin/attendee-page-data.ts::assembleTemplateData.balanceNotice~0ec14e6  0 → 1 audited:1rvpn7i # the depositPaid fallback only feeds owed = max(fullPrice, listed) - paid on a path where orderSummary is absent, so fullPrice and listed are both 0 and owed stays ≤ 0 under either value
 
 # Success-redirect ticket URLs (payment-success.ts): the join separator never
 # appears because every producer of result.ticketTokens hands over at most one
@@ -162,16 +161,16 @@ src/features/admin/listing-qr.ts::createQrFormValidator.validate.error~1qpwuym  
 # app routes: the disabled-public-site gate is a short-circuit that saves a
 # lazy module load, not a behavior check — every handler behind it answers the
 # identical redirect itself through requirePublicSite.
-src/features/app/routes.ts::routeToPrefix~1y8hd7c  ??→|| audited:0o1mfi7 # route.handler answers a Response or null; a Response is always truthy, so a falsy-but-defined answer cannot exist
-src/features/app/routes.ts::routeMainApp~13u1mql  ??→|| audited:0o1mfi7 # the missing-page redirect answers a Response or null; a Response is always truthy, so ?? and || pick the same value
+src/features/app/routes.ts::routeToPrefix~1y8hd7c  ??→|| audited:19sdc1u # route.handler answers a Response or null. Every Response is truthy.
+src/features/app/routes.ts::routeMainApp~13u1mql  ??→|| audited:19sdc1u # The missing-page redirect returns a Response or null. Both operators keep every Response.
 
 # Restriction-refusals branch (restriction-refusals): mutants whose observable
 # behavior no reachable caller or input can separate from the original.
-src/features/admin/confirmation.ts::createConfirmedHandlers.post~0ilb5xo  ?? → || audited:1onj06u # onConfirm answers Promise<void> or Promise<Response|undefined>; a Response is never falsy, so the fallthrough runs only for nullish values and both operators redirect the same way
+src/features/admin/confirmation.ts::createConfirmedHandlers.post~0ilb5xo  ?? → || audited:173cb9j # onConfirm answers Promise<void> or Promise<Response|undefined>; a Response is never falsy, so the fallthrough runs only for nullish values and both operators redirect the same way
 src/features/admin/settings/statuses.ts::pages.deleteInput~1wh7t1g ??→||  audited:0m9bbbq   # getOptionalInt answers a non-negative integer or null; the only falsy-but-non-null value is 0, and a posted target of 0 misses the two-row target read exactly like an absent one, so both spellings refuse with status_in_use
 src/shared/db/groups/membership.ts::oneMembershipErrorTx.ownQuantity~00fsoji  ?? → || audited:1lqbo05 # groupStatesTx coalesces stored member quantities to one, so the default only runs for a fresh join; a stored quantity is never 0, so the || side cannot fire on a present value
 src/shared/package-membership.ts::packageMemberQuantityBroken.quantity~1p9t5cr  ?? → || audited:1agvoyd # the judge runs before any message builds, so the pick count is either undefined (both operators give one) or at least one (both give the count)
-src/shared/db/attendee-statuses.ts::reassignHeldAttendees~17u7hro  0 → 1 audited:1wpd1t9 # deleteStatus reads the moved count only through a null comparison; the empty status returns 0 or 1, both reading as not-null, and a held delete always returns a count of at least one, so no input separates the two returns
+src/shared/db/attendee-statuses.ts::reassignHeldAttendees~17u7hro  0 → 1 audited:1vaxsum # deleteStatus only compares the count with null. Both 0 and 1 pass this test.
 src/shared/db/groups/membership.ts::requireMembershipValidation~1ukeje0 catalog_transfer.member_missing→"" audited:1lqbo05 # the listingMissing arm can never fire: every caller revalidates a listing it just created or resolved in the same transaction (the duplicate afterWrite, both catalog import paths), so no input reaches the refusal message
 
 # The regex captures [^/+]+ (one or more characters), so the captured group
@@ -212,15 +211,14 @@ src/features/admin/api-attendees-parse.ts::parseLine.durationDays~1aetpe1  1 →
 # null to the 404 response and agree on every object.
 src/features/admin/record-notes.ts::recordNoteFeature.loadRecordOr404~0v35mfs  ?? → || audited:1sju0l0 # loadRecord answers Record | null; every Record is an object (truthy), null is not a value a 404-worthy call yields under ?? that || would not also send — both map null to notFoundResponse
 src/features/admin/attendees-csv.ts::formatPrice~1wguj7n  10 → 0 audited:0vatub4 # price_paid reaches the CSV only through String() of the ledger sale projection (a non-negative integer in minor units), a plain decimal string with no 0x/0o prefix, so parseInt with radix 0 reads it as base 10 exactly like radix 10
-src/features/admin/calendar.ts::buildAvailabilityRows.remaining~1dj41ac  1 → 0 audited:0i9w7f4 # the span reaches the capacity read only through expandDailyRange and daysOfSpan, which both pass it through clampDurationDays — clampInteger(1, 90) floors it at 1 — so 0 and 1 read the same single day for every input
-src/features/admin/calendar.ts::handleAdminCalendarGet.agentFilter~1oxpbil  all → "" audited:0i9w7f4 # this arm is taken only without a date filter, where attendees stays [] so filterAttendeesByAgent never runs and the agent bar never renders (agents is []); every link serializes the value through agentFilterParam, where "all" and "" both become "" and then an omitted param
+src/features/admin/calendar.ts::buildAvailabilityRows.remaining~1dj41ac  1 → 0 audited:0yupj9v # Both expandDailyRange and daysOfSpan apply clampDurationDays. The minimum is one day, so 0 and 1 select the same date.
 
 src/features/admin/listings-edit.ts::saveListingEdit.view~05pdzdo  ?? → || audited:0eba4ku # template?.id is a TemplateId or undefined, and a template id is never the empty string, so both operators give the same word
 src/features/admin/listings-edit.ts::saveListingEdit.view~05pdzdo  custom → "" audited:0eba4ku # listingCopyContext maps "custom" to the item vocabulary, and the empty word is no key, so it falls back to the same item vocabulary
 src/features/admin/item-images.ts::createItemImageHandlers.set~0y9fwa8  ?? → || audited:11ruv19 # config.auth?.form is a form guard object or undefined, and an object is never falsy, so both operators keep the same guard
 src/features/admin/item-images.ts::createItemImageHandlers.upload~0usvnng  ?? → || audited:11ruv19 # config.auth?.multipart is a guard object or undefined, and an object is never falsy, so both operators keep the same guard
-src/features/admin/attendees.ts::resendNotification.source~108rkxt  ?? → || audited:1sazive # storedBookingSource answers "admin", "public" or null, and neither word is falsy, so both operators give the same source
-src/features/admin/attendees.ts::buildCreateAttendeeInput.durationDays~06v02xo  Day count missing → "" audited:1sazive # a customisable daily listing always offers priced day counts, so the required day count field is always on the form and requireValue never throws
+src/features/admin/attendees.ts::resendNotification.source~108rkxt  ?? → || audited:0v4mt14 # storedBookingSource returns "admin", "public" or null. Only null selects the fallback.
+src/features/admin/attendees.ts::buildCreateAttendeeInput.durationDays~06v02xo  Day count missing → "" audited:0v4mt14 # A customisable daily listing always offers priced day counts. The required day count field supplies a positive number, so requireValue never throws.
 src/features/admin/invoices.ts::loadInvoiceDraft.state~1xnqqlx  An invoice attendee has no balance state → "" audited:0r0mp6t # the raw read already proved the row is an attendee kind, and getAttendeeBalanceState reads the same attendee kind by id, so it always finds the row
 src/features/admin/invoices.ts::withInvoiceForm.submitted~0wbopww   → "mutated" audited:0r0mp6t # the fallback applies only when the form has no body field, and then submitted feeds only the length check that a short word never trips; the template comes from missingText
 src/features/admin/settings/attributes.ts::renderAttributePage~1hfgugd  ?? → || audited:0oixrpq # submitted.error is a refused edit's message or undefined, and a refusal message is never the empty string, so both operators pick the same text
@@ -237,8 +235,8 @@ src/features/api/payment-processing/rejected-subscription.ts::resumeRejectedPlan
 src/features/api/payment-processing/rejected-subscription.ts::resumeRejectedPlan~0ni2jxd true→false  audited:0oju2lp   # the mutant marks a session refunded again when its stored failure already says refunded, and advanceSessionFailure returns at once when the stored outcome already equals its target, so nothing changes
 src/features/api/payment-processing/rejected-subscription.ts::settleOwnedRejection.work.occurredAt~1wpfuyp Stripe subscription checkout has no creation time→""  audited:0oju2lp   # a subscription checkout comes only from Stripe, and the Stripe adapter always sets createdAt from the session's required created time (stripe-provider.ts), so the throw cannot run
 src/features/api/payment-processing/rejected-subscription.ts::resumeRejectedPlan.refunded~0292hcl true→false  audited:0oju2lp   # placeholderFailure stores refunded only as true and leaves it out otherwise, so the mutant's `failure.refunded === false` never holds and it reads `completed` alone. That differs only for a stored refunded outcome with no completed row, and markRejectionRefunded writes refunded only after a completed refund (refundStoredRejection after the completed return, the resume only on a completed row)
-src/features/admin/group-actions.ts::handleDuplicateGroupPost.onValid~1jdx43y Group slug missing→"" audited:0tb6wp1 # freshSlugs returns one slug per member plus one for the group or throws. Index zero exists even for an empty group.
-src/features/admin/group-actions.ts::handleDuplicateGroupPost.onValid.cloneInputs.input~1pjg0lh Listing slug missing→"" audited:0tb6wp1 # Each member takes its index plus one from an array with one more slug than members. No member index falls outside the array.
-src/features/admin/group-actions.ts::handleDuplicateGroupPost.onValid.idMap~0xdsbxh Listing insert missing→"" audited:0tb6wp1 # The batch returns one result per statement or throws. The group insert precedes one insert per member in member order.
+src/features/admin/group-actions.ts::handleDuplicateGroupPost.onValid~1jdx43y Group slug missing→"" audited:1d46v9m # freshSlugs returns one slug per member plus one for the group or throws. Index zero exists even for an empty group.
+src/features/admin/group-actions.ts::handleDuplicateGroupPost.onValid.cloneInputs.input~1pjg0lh Listing slug missing→"" audited:1d46v9m # Each member takes its index plus one from an array with one more slug than members. No member index falls outside the array.
+src/features/admin/group-actions.ts::handleDuplicateGroupPost.onValid.idMap~0xdsbxh Listing insert missing→"" audited:1d46v9m # The batch returns one result per statement or throws. The group insert precedes one insert per member in member order.
 src/features/admin/listings-parents.ts::remapDuplicatedGroupEdges.outgoing.childId~1g52t6n ??→|| audited:12v1t5x # The copy maps source IDs to positive inserted listing IDs. A missing key gives undefined. Both operators keep every mapped ID and use the source ID for an absent key.
 src/features/admin/attendee-create-save.ts::saveAttendeeCreate.attendee~1ez6c7m Attendee create returned no rows→"" audited:0kh1q66 # saveAttendeeCreate returns early on empty bookings and prepareAttendeeWrite rejects empty bookings before finishAttendeeWrite maps bookings one-to-one into attendees, so a successful create always has attendees[0] and requireValue never throws

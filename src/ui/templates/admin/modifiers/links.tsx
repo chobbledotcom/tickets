@@ -26,10 +26,10 @@ export type ScopeLinkKind = keyof typeof SCOPE_LINK_KINDS;
 
 /** Candidate listings/groups and current links for the scope editor.
  * Listings carry their active flag (a deactivated one renders muted). Groups
- * have no deactivated state, so they arrive already active. */
+ * have no deactivated state. */
 export type ScopeLinks = {
   kind: ScopeLinkKind;
-  options: LinkableItem[];
+  options: (LinkableItem | NamedRecord)[];
   selected: number[];
 };
 
@@ -87,8 +87,7 @@ export const ScopeLinksForm = ({
 };
 
 /** The answer link editor shown on the edit page for an "answer"-triggered
- *  modifier: tick the question answers that apply this modifier. Answers have
- *  no deactivated state, so every option arrives active. */
+ *  modifier: tick the question answers that apply this modifier. */
 export const AnswerLinksForm = ({
   modifier,
   answerLinks,
@@ -110,10 +109,7 @@ export const AnswerLinksForm = ({
       <OneGroupCheckboxes
         label={t("terms.answers")}
         name="answerIds"
-        options={answerLinks.options.map((option) => ({
-          ...option,
-          active: true,
-        }))}
+        options={answerLinks.options}
         selected={answerLinks.selected}
       />
     )}

@@ -8,6 +8,7 @@ import { assignListingsToGroup } from "#db/groups/membership/package-writes.ts";
 import { account } from "#shared/ledger/account.ts";
 import {
   listingMoneyLegs,
+  saleActivity,
   seededSale,
 } from "#test/integration/server/ledger/helpers.ts";
 import { expectExcludesAll } from "#test-utils/assertions/absent.ts";
@@ -268,7 +269,7 @@ describeWithEnv("server (admin ledger filters and stats)", { db: true }, () => {
   });
 
   it("ignores malformed from/to/listing/month params", async () => {
-    await seededSale("Matinee", 2500);
+    const sale = await seededSale("Matinee", 2500);
     const response = await adminGet(
       "/admin/ledger?from=garbage&to=alsobad&listing=abc&fromCal=nope",
     );
@@ -276,7 +277,7 @@ describeWithEnv("server (admin ledger filters and stats)", { db: true }, () => {
     const html = await response.text();
     // Every bad param is dropped, so the unfiltered all-listings list still shows
     // the seeded sale in the default human view.
-    expectIncludesAll(html, ["Matinee", "booked"]);
+    assertStringIncludes(html, saleActivity(sale, "Matinee"));
     assert(!html.includes("<td>sale</td>"));
   });
 

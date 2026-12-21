@@ -6,6 +6,7 @@ import { stockHoldApi } from "#shared/admin-api-stock.ts";
 import { expectJson } from "#test/blackbox/api.ts";
 import { activityLog, followed } from "#test/blackbox/settings.ts";
 import {
+  disableBeforeWrite,
   HOLD_API,
   holdBody,
   placeHold,
@@ -26,15 +27,10 @@ import {
 } from "#test/blackbox/stock/items.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
-import { writeBeforeTransaction } from "#test-utils/db-helpers/stub-transaction.ts";
 import { rawDbClient } from "#test-utils/raw-db.ts";
 import { withSetting } from "#test-utils/settings.ts";
 
 const feature = "/admin/features/warehouse";
-const disableBeforeWrite = () =>
-  writeBeforeTransaction(
-    sql`UPDATE settings SET value = json_set(value, '$.warehouse', json('false')) WHERE key = 'enabled_features'`,
-  );
 const setup = async () => {
   const room = await stockRoom();
   const item = await addItem(room.api, itemBody(room));

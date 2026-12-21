@@ -11,7 +11,7 @@ export type LedgerScope =
   | ({ kind: "listing" } & NamedRecord)
   | ({ kind: "group" } & NamedRecord);
 
-/** The account scope accepted by `visibleTransfers`. */
+/** The accounts whose transfers the Ledger shows. */
 export type TransferListScope =
   | { kind: "all" }
   | { kind: "business_cost" }
@@ -22,15 +22,20 @@ export const BUSINESS_COST_LEDGER_SCOPE: LedgerScope = {
   kind: BUSINESS_COST,
 };
 
-const optionFromParam = (
+/** A valid id can select rows, but only a known option sets the scope. */
+export const ledgerFilterId = (
   params: URLSearchParams,
-  key: string,
-  options: NamedRecord[],
-): NamedRecord | undefined => {
+  key: "listing" | "group",
+): number | null => {
   const raw = params.get(key);
-  const id = raw === null ? null : parsePositiveInt(raw);
-  return id === null ? undefined : options.find((option) => option.id === id);
+  return raw === null ? null : parsePositiveInt(raw);
 };
+
+const optionFromParam = (
+  id: number | null,
+  options: NamedRecord[],
+): NamedRecord | undefined =>
+  id === null ? undefined : options.find((option) => option.id === id);
 
 /** Resolve valid URL params to one scope. A valid listing wins, then a valid
  * group, then `scope=business_cost`, otherwise everything. */
@@ -39,9 +44,9 @@ export const resolveLedgerScope = (
   listings: NamedRecord[],
   groups: NamedRecord[],
 ): LedgerScope => {
-  const listing = optionFromParam(params, "listing", listings);
+  const listing = optionFromParam(ledgerFilterId(params, "listing"), listings);
   if (listing) return { ...listing, kind: "listing" };
-  const group = optionFromParam(params, "group", groups);
+  const group = optionFromParam(ledgerFilterId(params, "group"), groups);
   if (group) return { ...group, kind: "group" };
   return params.get("scope") === BUSINESS_COST
     ? BUSINESS_COST_LEDGER_SCOPE

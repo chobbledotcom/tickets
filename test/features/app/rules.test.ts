@@ -6,9 +6,9 @@ import {
   bufferRequestIfNeeded,
   canCheckPublicMaintenance,
   ensureCustomCssResponse,
+  isAdminPageRequest,
   isSetupPath,
   runOrganicMaintenanceWhenDue,
-  shouldLogQueries,
   shouldPrefetchSettings,
   trackingRedirectLocation,
 } from "#routes/app/rules.ts";
@@ -43,10 +43,10 @@ describe("request rules", () => {
     expect(await bufferRequestIfNeeded(original)).toBe(original);
   });
 
-  it("logs queries only for admin GET requests", () => {
-    expect(shouldLogQueries("GET", "admin")).toBe(true);
-    expect(shouldLogQueries("POST", "admin")).toBe(false);
-    expect(shouldLogQueries("GET", "ticket")).toBe(false);
+  it("opens admin pages only for GET requests under the admin prefix", () => {
+    expect(isAdminPageRequest("GET", "admin")).toBe(true);
+    expect(isAdminPageRequest("POST", "admin")).toBe(false);
+    expect(isAdminPageRequest("GET", "ticket")).toBe(false);
   });
 
   it("runs organic maintenance only after safe successful reads", async () => {

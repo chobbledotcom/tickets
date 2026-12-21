@@ -7,6 +7,7 @@
 import * as v from "valibot";
 import { logActivity } from "#db/activity-log.ts";
 import { ATTRIBUTE_OPTION_LINKS } from "#db/attributes.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { settings } from "#db/settings.ts";
@@ -76,7 +77,11 @@ import {
 import { isStaffRole } from "#types";
 import { stockAttachmentApi } from "./api-stock-attachments.ts";
 import { stockHoldApiRoutes } from "./api-stock-holds.ts";
-import { stockItemLinkApi, stockRowBodyRoute } from "./api-stock-links.ts";
+import {
+  stockItemLinkApi,
+  stockPoolLinkApi,
+  stockRowBodyRoute,
+} from "./api-stock-links.ts";
 import {
   handleStockItemMove,
   handleWarehouseInspect,
@@ -107,9 +112,7 @@ const transitionRoute = <
           session: AuthSession,
         ) => string | null)
       | undefined;
-    hydrateAfterWrite?:
-      | ((rows: readonly Row[]) => Promise<HydratedRows>)
-      | undefined;
+    hydrate?: ((rows: readonly Row[]) => Promise<HydratedRows>) | undefined;
     move: StatusMove<v.InferOutput<Schema>, Row, Failure>;
     policy: ReturnType<typeof recordJsonPolicy>;
     refusals: RefusalWords<NoInfer<Failure>>;
@@ -137,9 +140,12 @@ const transitionRoute = <
         );
       }
       const { replayed, ...row } = moved.value;
-      const extra = (await spec.hydrateAfterWrite?.([moved.value]))?.get(
-        moved.value.id,
-      );
+      const { hydrate } = spec;
+      const extra = hydrate
+        ? (await runWithPrimaryReads(() => hydrate([moved.value]))).get(
+            moved.value.id,
+          )
+        : undefined;
       return jsonResponse({
         [responseKey]: {
           ...recordWireRow(row, spec.stripKeys),
@@ -177,7 +183,7 @@ const stockApiOptions = <
     readonly refusals: RefusalWords<NoInfer<Failure>>;
     readonly schema: Schema;
   },
-  hydrateAfterWrite?: (rows: readonly Row[]) => Promise<HydratedRows>,
+  hydrate?: (rows: readonly Row[]) => Promise<HydratedRows>,
 ) => {
   const meta = STOCK_SYSTEM.targets[kind];
   const exists = stockRowExistsPrimary(tables[meta.table]);
@@ -188,7 +194,7 @@ const stockApiOptions = <
       transition: transitionRoute(record, {
         exists,
         forbid: status.forbid,
-        hydrateAfterWrite,
+        hydrate,
         move: status.move,
         policy: status.policy ?? recordJsonPolicy(record.list),
         refusals: status.refusals,
@@ -200,9 +206,6 @@ const stockApiOptions = <
     stripKeys,
   };
 };
-
-const hydrateLocationRead = hydrateLocationCapacity(false);
-const hydrateLocationWrite = hydrateLocationCapacity(true);
 
 const stockLocationApiRoutes = recordApi(
   {
@@ -219,10 +222,9 @@ const stockLocationApiRoutes = recordApi(
         ...stockLocationStatus,
         schema: stockLocationStatus.machine.TransitionSchema,
       },
-      hydrateLocationWrite,
+      hydrateLocationCapacity,
     ),
-    hydrate: hydrateLocationRead,
-    hydrateAfterWrite: hydrateLocationWrite,
+    hydrate: hydrateLocationCapacity,
   },
 );
 
@@ -230,6 +232,7 @@ const stockPoolApiRoutes = recordApi(
   { ...stockPoolRecord, getAll: getAllStockPools },
   {
     ...bodyMappers(STOCK_SYSTEM.fields.pool),
+    ...stockPoolLinkApi,
     deleteInput: (body) => body.confirm_identifier,
     stripKeys: ["name_index"],
   },

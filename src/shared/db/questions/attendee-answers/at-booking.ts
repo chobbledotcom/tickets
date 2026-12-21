@@ -12,7 +12,7 @@ import {
   type AttendeeCreationWork,
   attendeeByToken,
 } from "#db/attendees/create-batch.ts";
-import { projectPageRows } from "#db/fill-together.ts";
+import { pageRows, projectPageRows } from "#db/fill-together.ts";
 import { pickedColumns } from "#db/picked-columns.ts";
 import {
   type AnswerBookingColumns,
@@ -280,7 +280,7 @@ export const changedAnswersPart = (attendeeIds: number[]) =>
     idSet<number>,
   );
 
-export type ComparedRow = {
+type ComparedRow = {
   question_id: number;
   question_text: string | null;
   booked_question_text: string | null;
@@ -338,11 +338,7 @@ const COMPARED_TEXTS = pickedColumns({
   booked_answer_text: tableNode(tables.answers_at_booking, "booked").answerText,
 });
 
-/** The typed statement for one attendee's booking-level answers, so a caller
- * can batch it with other reads in one round trip. */
-export const bookedAnswersStatement = (
-  attendeeId: number,
-): RowsStatement<ComparedRow> =>
+const bookedAnswersStatement = (attendeeId: number) =>
   typedSql<RowsStatement<ComparedRow>>(
     COMPARED_TEXTS.decoded(
       comparedAnswers(
@@ -367,20 +363,13 @@ const toBookedAnswer = async (
   };
 };
 
-/** Open already-fetched rows from {@link bookedAnswersStatement}. */
-export const openBookedAnswers = openOwnerAnswerRowsWith(toBookedAnswer);
+const openBookedAnswers = openOwnerAnswerRowsWith(toBookedAnswer);
 
-/** One attendee's answers now and at booking, in question order. */
-export function getBookedAnswers(
-  attendeeId: number,
-  privateKey: OwnerKeyReader,
-): Promise<BookedAnswer[]> {
-  return readOwnerAnswers(
-    bookedAnswersStatement(attendeeId),
-    privateKey,
-    toBookedAnswer,
+/** One customer's answers now and at booking, in question order. */
+export const bookedAnswersPart = (attendeeId: number, key: OwnerKeyReader) =>
+  projectPageRows(bookedAnswersStatement(attendeeId), (rows) =>
+    openBookedAnswers(rows, key),
   );
-}
 
 /** The current and original free-text answer for a line and unit. The
  * original still supplies the line and question when either is deleted. */
@@ -418,11 +407,10 @@ const LINE_SCOPE: Record<LineAnswerScope, SqlStatement> = {
   hidden: sql`pair.unit_index >= line.quantity AND ${HAS_TEXT}`,
 };
 
-/** The typed statement for one attendee's line answers, for batched reads. */
-export const comparedLineAnswersStatement = (
+const comparedLineAnswersStatement = (
   attendeeId: number,
   scope: LineAnswerScope,
-): RowsStatement<ComparedLineRow> =>
+) =>
   typedSql<RowsStatement<ComparedLineRow>>(
     COMPARED_LINE_TEXTS.decoded(sql`WITH pair AS (
       SELECT booking_row_id, question_id, unit_index FROM attendee_answers
@@ -474,7 +462,12 @@ const toBookedLineAnswer = async (
   unit: row.unit_index,
 });
 
-/** Open already-fetched rows from {@link comparedLineAnswersStatement}. */
+/** Keep the answer text sealed until the tab passes its access check. */
+export const sealedLineAnswersPart = (
+  attendeeId: number,
+  scope: LineAnswerScope,
+) => pageRows(comparedLineAnswersStatement(attendeeId, scope));
+
 export const openBookedLineAnswers =
   openOwnerAnswerRowsWith(toBookedLineAnswer);
 

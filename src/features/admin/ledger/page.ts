@@ -1,18 +1,24 @@
 import * as v from "valibot";
 import {
   type ListingMoneyTotals,
-  listingMoneyTotals,
+  listingMoneyTotalsPart,
 } from "#accounting/listing-money-totals.ts";
 import {
-  businessCostTotal,
-  ledgerTotals,
-  transferActivityBounds,
-  visibleTransfers,
+  businessCostTotalsPart,
+  ledgerTotalsPart,
+  transferActivityBoundsPart,
+  visibleTransfersPart,
 } from "#accounting/queries.ts";
 import type { LedgerRange } from "#accounting/range.ts";
+import { type PagePart, projectPart, readPage } from "#db/fill-together.ts";
 import { groupListings } from "#db/groups/table.ts";
+import {
+  listingOptionsPart,
+  readListingAndGroupChoices,
+} from "#db/listings/catalog.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
+import { withGroupMembers } from "#routes/admin/group-filter.ts";
 import { loadLedgerNames } from "#routes/admin/ledger/names.ts";
 import { pickerDatesFromBounds } from "#routes/admin/ledger/picker-dates.ts";
 import { pageGuardFor } from "#routes/auth.ts";
@@ -28,11 +34,9 @@ import {
   transferScopeForLedgerScope,
 } from "#shared/ledger-scope.ts";
 import { sortByName } from "#shared/name-order.ts";
-import { loadListingsAndGroupNames } from "#shared/sort-listings.ts";
 import { dayStartEpochMs, todayDateInTz } from "#shared/timezone.ts";
 import { isIsoMonth } from "#shared/validation/date.ts";
 import {
-  type DateString,
   isIsoDate,
   parseDateStringOrThrow,
 } from "#shared/validation/date-string.ts";
@@ -43,8 +47,6 @@ import {
   LedgerViewModeSchema,
 } from "#templates/admin/ledger/filter.tsx";
 import { adminLedgerPage } from "#templates/admin/ledger.tsx";
-import type { DatePickerDate } from "#templates/date-picker.tsx";
-import type { NamedRecord } from "#types";
 
 const LEDGER_DISPLAY_LIMIT = 500;
 
@@ -82,15 +84,6 @@ const filterRange = (
   };
 };
 
-const buildPickerDates = async (
-  tz: string,
-  today: DateString,
-): Promise<DatePickerDate[]> =>
-  pickerDatesFromBounds(await transferActivityBounds(), today, tz);
-
-const sortScopeOptions = (options: NamedRecord[]): NamedRecord[] =>
-  sortByName(options);
-
 const moneyRow = (key: string, amount: number, signed = false): DetailRow => ({
   key: t(key),
   value: formatSignedCurrency(amount, signed),
@@ -112,55 +105,60 @@ const listingMoneyRows = (money: ListingMoneyTotals): DetailRow[] => [
   ),
 ];
 
-const buildStats = async (
+const statsWith = <Totals>(
+  part: PagePart<Totals>,
+  heading: string | null,
+  rows: (totals: Totals) => DetailRow[],
+) =>
+  projectPart(part, (totals) => ({
+    heading,
+    rows: rows(totals),
+  }));
+
+const statsPart = (
   range: LedgerRange,
   scope: LedgerScope,
   groupListingIds: number[],
-): Promise<{ rows: DetailRow[]; heading: string | null }> => {
+) => {
   switch (scope.kind) {
-    case "all": {
-      const totals = await ledgerTotals(range);
-      return {
-        heading: null,
-        rows: [
-          moneyRow("admin.ledger.stats.income", totals.income, true),
+    case "all":
+      return statsWith(ledgerTotalsPart(range), null, (totals) => [
+        moneyRow("admin.ledger.stats.income", totals.income, true),
+        moneyRow(
+          "admin.ledger.stats.servicing_costs",
+          -totals.servicingCosts,
+          true,
+        ),
+        moneyRow(
+          "admin.ledger.stats.net_after_service_costs",
+          totals.income - totals.servicingCosts,
+        ),
+        moneyRow("admin.ledger.stats.due", totals.due),
+        moneyRow("admin.ledger.stats.refunded", -totals.refunded, true),
+        moneyRow("admin.ledger.stats.fees", totals.fees, true),
+      ]);
+    case "business_cost":
+      return statsWith(
+        businessCostTotalsPart(range),
+        t("admin.ledger.filter.other_business_costs"),
+        (totals) => [
           moneyRow(
             "admin.ledger.stats.servicing_costs",
             -totals.servicingCosts,
             true,
           ),
-          moneyRow(
-            "admin.ledger.stats.net_after_service_costs",
-            totals.income - totals.servicingCosts,
-          ),
-          moneyRow("admin.ledger.stats.due", totals.due),
-          moneyRow("admin.ledger.stats.refunded", -totals.refunded, true),
-          moneyRow("admin.ledger.stats.fees", totals.fees, true),
         ],
-      };
-    }
-    case "business_cost":
-      return {
-        heading: t("admin.ledger.filter.other_business_costs"),
-        rows: [
-          moneyRow(
-            "admin.ledger.stats.servicing_costs",
-            -(await businessCostTotal(range)),
-            true,
-          ),
-        ],
-      };
+      );
     case "listing":
     case "group":
-      return {
-        heading: scope.name,
-        rows: listingMoneyRows(
-          await listingMoneyTotals(
-            range,
-            scope.kind === "listing" ? [scope.id] : groupListingIds,
-          ),
+      return statsWith(
+        listingMoneyTotalsPart(
+          range,
+          scope.kind === "listing" ? [scope.id] : groupListingIds,
         ),
-      };
+        scope.name,
+        listingMoneyRows,
+      );
   }
 };
 
@@ -178,28 +176,29 @@ export const handleLedgerGet: TypedRouteHandler<"GET /admin/ledger"> = (
       const today = todayDateInTz(tz);
       const range = filterRange(from, to, tz);
 
-      const [listings, groupNames] = await loadListingsAndGroupNames();
-      const listingOptions = sortScopeOptions(
-        listings.map((listing) => ({ id: listing.id, name: listing.name })),
+      const { listings, groups } = await withGroupMembers(params, (links) =>
+        readListingAndGroupChoices(listingOptionsPart(), links),
       );
-      const groupOptions = groupScopeOptions(groupNames);
+      const listingOptions = sortByName(listings);
+      const groupOptions = groupScopeOptions(groups);
       const scope = resolveLedgerScope(params, listingOptions, groupOptions);
       const groupListingIds =
         scope.kind === "group" ? await groupListings.getIds(scope.id) : [];
-      const fetched = await visibleTransfers(
-        range,
-        transferScopeForLedgerScope(scope, groupListingIds),
-        LEDGER_DISPLAY_LIMIT + 1,
-      );
+      const { bounds, fetched, stats } = await readPage({
+        bounds: transferActivityBoundsPart(),
+        fetched: visibleTransfersPart(
+          range,
+          transferScopeForLedgerScope(scope, groupListingIds),
+          LEDGER_DISPLAY_LIMIT + 1,
+        ),
+        stats: statsPart(range, scope, groupListingIds),
+      });
       const truncated = fetched.length > LEDGER_DISPLAY_LIMIT;
       const transfers = truncated
         ? fetched.slice(0, LEDGER_DISPLAY_LIMIT)
         : fetched;
-      const [names, stats, dates] = await Promise.all([
-        loadLedgerNames(transfers),
-        buildStats(range, scope, groupListingIds),
-        buildPickerDates(tz, today),
-      ]);
+      const names = await loadLedgerNames(transfers);
+      const dates = pickerDatesFromBounds(bounds, today, tz);
       const filters: LedgerFilterState = {
         from,
         fromMonth: monthParam(params, "fromCal"),

@@ -10,20 +10,19 @@
 import { createPrimaryCacheRefill } from "#db/primary-reads.ts";
 import { publicPageCache, publicPageValue } from "#db/public-page-reads.ts";
 import { lazyRef, ttlCache, unique } from "#fp";
-import type { CacheInvalidation } from "#shared/cache-registry.ts";
+import type { CacheReadPolicy } from "#shared/cache-registry.ts";
 import { makeCounter } from "#shared/counter.ts";
 import { partitionCached } from "#shared/fp-records.ts";
 import { nowMs } from "#shared/now.ts";
 import { requestCache } from "#shared/request-cache.ts";
 
 /** Reads over a keyed entity cache. */
-export type KeyedCache<T> = {
+export type KeyedCache<T> = CacheReadPolicy & {
   getAll: () => Promise<T[]>;
   getById: (id: number) => Promise<T | null>;
   getByIds: (ids: number[]) => Promise<(T | null)[]>;
   getByKey: (key: string) => Promise<T | null>;
   getByKeys: (keys: string[]) => Promise<(T | null)[]>;
-  invalidate: (cause?: CacheInvalidation) => void;
   size: () => number;
 };
 
@@ -57,7 +56,7 @@ const keyedRows = <T>(
   config: KeyedCacheConfig<T>,
   now: () => number,
   primaryRefill: ReturnType<typeof createPrimaryCacheRefill>,
-): Omit<KeyedCache<T>, "getById" | "getByKey"> => {
+): Omit<KeyedCache<T>, "getById" | "getByKey" | "needsPrimary"> => {
   const { idOf, keyOf, fetchAll, fetchByIds, fetchByKeys } = config;
   const page = publicPageCache();
   const ttlMs = page ? Number.POSITIVE_INFINITY : config.ttlMs;
@@ -172,6 +171,7 @@ export const createKeyedCache = <T>(
       primaryRefill.afterInvalidation(cause === "write");
       rows.clearAll((entry) => entry.invalidate(cause));
     },
+    needsPrimary: primaryRefill.needsPrimary,
     size: () => rows.current().size(),
   };
 };

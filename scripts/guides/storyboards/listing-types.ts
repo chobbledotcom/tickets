@@ -11,8 +11,7 @@ import type {
   GuideAction,
   GuideStoryboard,
 } from "#scripts/guides/storyboard.ts";
-import { LISTING_GUIDE_SLUGS } from "#shared/listing-guide-video.ts";
-import type { TemplateId } from "#shared/listing-templates.ts";
+import { listingTemplate, type TemplateId } from "#shared/listing-templates.ts";
 
 const PUBLIC_SITE_SETUP: GuideAction[] = [
   { kind: "open", path: "/admin/features/site" },
@@ -230,7 +229,7 @@ export const LISTING_TYPE_GUIDES: readonly GuideStoryboard[] =
     actions: actionsFor(guide),
     fps: 30,
     setup: setupFor(guide),
-    slug: LISTING_GUIDE_SLUGS[guide.templateId],
+    slug: listingTemplate(guide.templateId).guideSlug,
     title: guide.title,
   }));
 /* jscpd:ignore-end */

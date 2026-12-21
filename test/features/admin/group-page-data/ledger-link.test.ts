@@ -1,13 +1,13 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { it } from "@std/testing/bdd";
-import { loadGroupOverviewPanel } from "#routes/admin/group-page-data.ts";
+import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { withTestSession } from "#test-utils/session.ts";
+import { adminGet, createTestManagerSession } from "#test-utils/session.ts";
 
 describeWithEnv("the group Overview tab's ledger link", { db: true }, () => {
-  it("stays off unless the caller says the viewer may open the ledger", async () => {
+  it("shows the ledger link to the owner but not to a manager", async () => {
     const group = await createTestGroup({ name: "Ledger Group" });
     // A paid member shows the money block the link sits in.
     await createTestListing({
@@ -17,14 +17,11 @@ describeWithEnv("the group Overview tab's ledger link", { db: true }, () => {
     });
     const ledgerHref = `/admin/ledger?group=${group.id}`;
 
-    // The ledger is owner-only, so the safe default hides its link.
-    const [withDefault, forOwner] = await withTestSession(() =>
-      Promise.all([
-        loadGroupOverviewPanel(group),
-        loadGroupOverviewPanel(group, true),
-      ]),
-    );
-    assert(!String(withDefault).includes(ledgerHref));
-    assertStringIncludes(String(forOwner), ledgerHref);
+    const path = `/admin/groups/${group.id}`;
+    const cookie = await createTestManagerSession();
+    const manager = await (await awaitTestRequest(path, { cookie })).text();
+    assertStringIncludes(manager, "Ledger Group");
+    assert(!manager.includes(ledgerHref));
+    assertStringIncludes(await (await adminGet(path)).text(), ledgerHref);
   });
 });

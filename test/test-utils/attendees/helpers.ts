@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import type { Answer, Question } from "#db/question-types.ts";
-import { getAttendeeAnswersBatch } from "#db/questions/attendee-answers/reads.ts";
+import { choiceAnswerIdsPrimary } from "#db/questions/attendee-answers/reads.ts";
 import {
   type AttendeeAnswerSet,
   attendeeAnswerSaveStatements,
@@ -177,9 +177,7 @@ export const setupListingWithQuestion = async (
 export const attendeeAnswerIds = async (
   attendeeId: number,
 ): Promise<number[]> => {
-  const answers = await getAttendeeAnswersBatch([attendeeId], {
-    texts: false,
-  });
+  const answers = await choiceAnswerIdsPrimary([attendeeId]);
   return answers.get(attendeeId) ?? [];
 };
 

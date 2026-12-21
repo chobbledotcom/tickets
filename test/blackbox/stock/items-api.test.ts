@@ -472,7 +472,7 @@ describeWithEnv("stock items over the admin API", { db: true }, () => {
       expect([refusalOf(held), free.status]).toEqual([
         [
           400,
-          "Stock items are still linked to this listing. Detach this listing from each stock item first.",
+          "This listing still needs stock. Detach all stock items and pools first.",
         ],
         200,
       ]);

@@ -4,9 +4,11 @@ import { execute } from "#db/client.ts";
 import { scanSchemaAnomalies } from "#db/schema-anomaly-scan.ts";
 import { sql } from "#db/sql.ts";
 import type { SchemaAnomalyKey } from "#shared/schema-atlas/types.ts";
+import { placeHold } from "#test/blackbox/stock/holds.ts";
 import { addItem, itemBody, stockRoom } from "#test/blackbox/stock/items.ts";
 import { addLocation } from "#test/blackbox/stock/locations.ts";
-import { addPool } from "#test/blackbox/stock/pools.ts";
+import { addPool, linkPoolListing } from "#test/blackbox/stock/pools.ts";
+import { unitBooking } from "#test/blackbox/stock/reservations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { plantSumupRecoveryRow } from "#test-utils/sumup.ts";
 
@@ -99,6 +101,81 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
       );
     });
   }
+
+  it("reports a missing pool and a missing listing with their own link ids", async () => {
+    const { api, listing } = await stockRoom();
+    const pool = await addPool(api, "Tent poles");
+    const link = await linkPoolListing(api, pool.id, listing.id);
+    expect(link.status).toBe(201);
+    expect((await scanSchemaAnomalies()).anomalies).toEqual([]);
+
+    await execute(sql`INSERT INTO stock_pool_listings (pool_id, listing_id)
+      VALUES (${pool.id}, 999), (888, ${listing.id})`);
+    expect((await scanSchemaAnomalies()).anomalies).toEqual([
+      {
+        key: "stock_dangling_link",
+        recordId: `stock_pool_listing:${pool.id}->999`,
+      },
+      {
+        key: "stock_dangling_link",
+        recordId: `stock_pool_listing:888->${listing.id}`,
+      },
+    ]);
+  });
+
+  it("reports missing reservation records, conflicts and items that cannot supply the booking", async () => {
+    const { api, id: attendee, unit: item } = await unitBooking();
+    await placeHold(api, item, "Private hold", "2099-01-01");
+    const plant = (id: number, first: string | null, last: string | null) =>
+      execute(sql`INSERT INTO stock_allocations
+        (id, created, updated_at, stock_item_id, item_revision, listing_attendee_id, first_day, last_day)
+        SELECT ${id}, '2099-01-01', '2099-01-01', ${item.id}, ${id}, id, ${first}, ${last}
+        FROM listing_attendees WHERE attendee_id = ${attendee}`);
+    await plant(1, "2099-02-01", "2099-02-02");
+    await plant(2, "2099-02-03", "2099-02-03");
+    const check = async (...ids: number[]) => {
+      expect((await scanSchemaAnomalies()).anomalies).toEqual(
+        ids.map((id) => ({
+          key: "stock_allocation_invalid",
+          recordId: `stock_allocation:${id}`,
+        })),
+      );
+    };
+    await check();
+    await plant(5, "2099-01-01", "2099-01-01");
+    await check(5);
+    await execute(
+      sql`UPDATE stock_allocations SET status = 'cancelled' WHERE id = 5`,
+    );
+    await plant(6, "2000-01-01", "2000-01-02");
+    await plant(3, "2099-02-02", "2099-02-02");
+    await check(1, 3);
+    await execute(
+      sql`UPDATE stock_allocations SET status = 'cancelled' WHERE id = 3`,
+    );
+    await check();
+    await plant(4, null, null);
+    await check(1, 2, 4);
+    await execute(
+      sql`UPDATE stock_allocations SET listing_attendee_id = 999 WHERE id = 3`,
+    );
+    await execute(
+      sql`UPDATE stock_allocations SET stock_item_id = 999 WHERE id = 4`,
+    );
+    await check(3, 4);
+    await execute(
+      sql`UPDATE stock_items SET status = 'checked_out' WHERE id = ${item.id}`,
+    );
+    await check(1, 2, 3, 4, 6);
+    await execute(
+      sql`UPDATE stock_items SET status = 'damaged' WHERE id = ${item.id}`,
+    );
+    await check(3, 4);
+    await execute(
+      sql`DELETE FROM stock_item_listings WHERE stock_item_id = ${item.id}`,
+    );
+    await check(1, 2, 3, 4, 6);
+  });
 
   it("reports every impossible warehouse state and passes clean warehouse rows", async () => {
     const room = await stockRoom();

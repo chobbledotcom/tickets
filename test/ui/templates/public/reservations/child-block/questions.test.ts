@@ -1,10 +1,10 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { getAttendeeAnswersBatch } from "#db/questions/attendee-answers/reads.ts";
 import { listingQuestions } from "#db/questions/queries.ts";
 import { assignQuestion } from "#test/shared/db/questions/helpers.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { attendeeAnswerIds } from "#test-utils/attendees/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { getAttendeesRaw } from "#test-utils/db-helpers/attendees.ts";
 import {
@@ -56,10 +56,7 @@ describeWithEnv(
       });
       expectReserved(res);
       const childRows = await getAttendeesRaw(child.id);
-      const batch = await getAttendeeAnswersBatch([childRows[0]!.id], {
-        texts: false,
-      });
-      expect(batch.get(childRows[0]!.id)).toEqual([answer.id]);
+      expect(await attendeeAnswerIds(childRows[0]!.id)).toEqual([answer.id]);
     });
 
     it("a required child question rejects a missing answer", async () => {

@@ -1,8 +1,6 @@
 // effects: pure
-/** The machines of a stock location and of a stock item. Each one holds the
- *  words of the `status` column, the start status, the events that an
- *  operator fires, and where each event moves each status. A cell that a
- *  table leaves out is a declared refusal. */
+/** Each stock machine declares its statuses and events. A missing move
+ *  means that the machine refuses the event in that status. */
 
 import type * as v from "valibot";
 import {
@@ -147,7 +145,22 @@ export const STOCK_ITEM_MACHINE = statusMachine({
   ],
   what: "stock item",
 });
+
+/** Only cancelled reservations can leave with the item or the booking. */
+export const STOCK_ALLOCATION_MACHINE = statusMachine({
+  atlasId: "stock_allocations",
+  eventIds: ["cancel"],
+  facts: { deletable: false },
+  moves: { cancelled: {}, reserved: { cancel: "cancelled" } },
+  start: "reserved",
+  statusFacts: { cancelled: { deletable: true } },
+  statusIds: ["reserved", "cancelled"],
+  what: "stock allocation",
+});
 /* jscpd:ignore-end */
+
+export const StockAllocationStatusSchema =
+  STOCK_ALLOCATION_MACHINE.StatusSchema;
 
 export const StockLocationStatusSchema = STOCK_LOCATION_MACHINE.StatusSchema;
 export type StockLocationStatus = v.InferOutput<

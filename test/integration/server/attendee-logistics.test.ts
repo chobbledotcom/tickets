@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { updateListing } from "#db/listings/records.ts";
-import { getLogisticsAssignments } from "#db/logistics.ts";
+import { logisticsAssignmentsPart } from "#db/logistics.ts";
 import { records } from "#db/record-table.ts";
 import { settings } from "#db/settings.ts";
 import { handleRequest } from "#routes";
@@ -25,6 +25,7 @@ import {
 } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { mockFormRequest } from "#test-utils/request.ts";
 import { adminGet, getTestSession } from "#test-utils/session.ts";
 import { featureSetting } from "#test-utils/settings.ts";
@@ -184,7 +185,9 @@ describeWithEnv("attendee form logistics (HTTP)", { db: true }, () => {
     );
     expect(response.status).toBe(302);
     const attendees = await getAttendeesRaw(listingId);
-    const assignments = await getLogisticsAssignments(attendees[0]!.id);
+    const assignments = await readTestPart(
+      logisticsAssignmentsPart(attendees[0]!.id),
+    );
     return assignments.get(listingId);
   };
 
@@ -274,7 +277,9 @@ describeWithEnv("attendee form logistics (HTTP)", { db: true }, () => {
     );
     expect(editResponse.status).toBe(302);
 
-    const assignments = await getLogisticsAssignments(attendeeId);
+    const assignments = await readTestPart(
+      logisticsAssignmentsPart(attendeeId),
+    );
     expect(assignments.get(listing.id)).toEqual({
       endAgentId: coll.id,
       endTime: "",

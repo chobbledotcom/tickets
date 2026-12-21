@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { KIND } from "#accounting/kinds.ts";
-import { listingMoneyTotals } from "#accounting/listing-money-totals.ts";
+import { listingMoneyTotalsPart } from "#accounting/listing-money-totals.ts";
 import {
   MANUAL_LISTING_COST,
   MANUAL_LISTING_INCOME,
@@ -10,6 +10,7 @@ import type { LedgerRange } from "#accounting/range.ts";
 import { postTransfers } from "#accounting/store.ts";
 import { account } from "#shared/ledger/account.ts";
 import { tx, useTransactionalDb } from "#test-utils/ledger.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 const world = account("external", "world");
 const writeoff = account("writeoff", "default");
@@ -18,11 +19,11 @@ const june: LedgerRange = {
   startMs: new Date("2026-06-01T00:00:00.000Z").getTime(),
 };
 
-describe("listingMoneyTotals", () => {
+describe("Listing money totals", () => {
   useTransactionalDb();
 
   it("returns zero totals for no listing ids", async () => {
-    expect(await listingMoneyTotals(june, [])).toEqual({
+    expect(await readTestPart(listingMoneyTotalsPart(june, []))).toEqual({
       externalCosts: 0,
       externalIncome: 0,
       grossSales: 0,
@@ -135,7 +136,7 @@ describe("listingMoneyTotals", () => {
 
     // Transfers between two selected accounts cancel from their combined
     // balance/cost, but each is still one matching transfer.
-    expect(await listingMoneyTotals(june, [1, 2])).toEqual({
+    expect(await readTestPart(listingMoneyTotalsPart(june, [1, 2]))).toEqual({
       externalCosts: 150,
       externalIncome: 300,
       grossSales: 1000,

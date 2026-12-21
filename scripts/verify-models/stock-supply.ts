@@ -1,5 +1,4 @@
 import { FakeTime } from "@std/testing/time";
-import { setAdminFeatureEnabled } from "#db/admin-features.ts";
 import { readBatchPrimary } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
@@ -9,8 +8,8 @@ import { createStockHold, releaseStockHold } from "#db/stock/holds.ts";
 import { stockItemWrites } from "#db/stock/items.ts";
 import { mapSequential, sumOf } from "#fp";
 import {
-  addLocation,
   itemForm,
+  openStockSite,
   writeOutcome,
 } from "#scripts/verify-models/stock-fixtures.ts";
 import {
@@ -154,8 +153,7 @@ const send = async (
 };
 
 const observe = stockTrail<Command, Fault>()(async (commands, faultFor) => {
-  await setAdminFeatureEnabled("warehouse", true);
-  const site = await addLocation("SITE", "");
+  const site = await openStockSite();
   using clock = new FakeTime(MODEL_TIME);
   const perItem = async ([capacity, attempts]: [number, Command[]]) => {
     const { id } = requireSuccess(

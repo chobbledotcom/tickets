@@ -4,7 +4,7 @@
  * this way. */
 
 import { ATTENDEE } from "#accounting/accounts.ts";
-import { readMeasuresByAccount } from "#accounting/measure-reads.ts";
+import { accountMeasuresPart } from "#accounting/measure-reads.ts";
 import {
   type AccountId,
   countOf,
@@ -34,18 +34,13 @@ const paymentMeasures = (id: AccountId) => {
 };
 
 /** The payment summary of each attendee in `attendeeIds`, keyed by id. */
-export const paymentSummaries = async (
-  attendeeIds: readonly number[],
-): Promise<Map<number, PaymentSummary>> => {
-  const read = await readMeasuresByAccount(attendeeIds, paymentMeasures);
-  return new Map(
-    [...read].map(([id, { count, lastPaidAt, total }]) => [
-      id,
-      {
-        count,
-        lastPaidAt: lastPaidAt === null ? null : epochMsToIso(lastPaidAt),
-        total,
-      },
-    ]),
+export const paymentSummariesPart = (attendeeIds: readonly number[]) =>
+  accountMeasuresPart(
+    attendeeIds,
+    paymentMeasures,
+    ({ count, lastPaidAt, total }): PaymentSummary => ({
+      count,
+      lastPaidAt: lastPaidAt === null ? null : epochMsToIso(lastPaidAt),
+      total,
+    }),
   );
-};

@@ -10,7 +10,7 @@
  */
 
 import { getAllCategories } from "#db/categories.ts";
-import { type PagePart, readPage } from "#db/fill-together.ts";
+import { cachedPart, type PagePart, readPart } from "#db/fill-together.ts";
 import { groups } from "#db/groups.ts";
 import { getListingsWithCountsByIds } from "#db/listings/records.ts";
 import { rootCategories, rootPages } from "#db/nav-roots.ts";
@@ -243,19 +243,6 @@ const categorySource = (
 
 type MenuSection = "news" | "reviews" | "page";
 
-/** A news or reviews page already knows that its section has content. */
-const pageMenuReads = (
-  current: TargetKey | null,
-  section: MenuSection | undefined,
-  showReviews: boolean,
-) => [
-  ...(section === "news" ? [] : [newsExistenceRead]),
-  ...(showReviews && section !== "reviews" ? [reviewsExistenceRead] : []),
-  ...(current === null
-    ? [rootPages.read]
-    : [sitePagesNavRead, allPageItemsRead]),
-];
-
 /** The menu supplies its own reads, even when the page needs nothing else. */
 export const publicMenu = (
   current: TargetKey | null,
@@ -275,13 +262,18 @@ export const publicMenu = (
   const fresh = publicPageCache() !== undefined;
   const source = categorySource(mode, activeCategoryId, fresh);
   const categories = source === "tree" ? getAllCategories() : undefined;
-  return {
-    alongside: categories,
-    reads: [
-      ...pageMenuReads(current, section, showReviews),
-      ...(source === "roots" ? [rootCategories.read] : []),
-    ],
-    rows: async () => ({
+  // A news or reviews page already knows that its section has content.
+  const reads = [
+    ...(section === "news" ? [] : [newsExistenceRead]),
+    ...(showReviews && section !== "reviews" ? [reviewsExistenceRead] : []),
+    ...(current === null
+      ? [rootPages.read]
+      : [sitePagesNavRead, allPageItemsRead]),
+    ...(source === "roots" ? [rootCategories.read] : []),
+  ];
+  return cachedPart(
+    reads,
+    async () => ({
       ...navFlags(),
       hasNews: section === "news" || (await hasNewsPosts()),
       hasReviews:
@@ -293,8 +285,9 @@ export const publicMenu = (
       ),
       pages: await publicNavModel(current),
     }),
-  };
+    categories,
+  );
 };
 
 export const publicNavProps = async (...args: Parameters<typeof publicMenu>) =>
-  (await readPage({ nav: publicMenu(...args) })).nav;
+  await readPart(publicMenu(...args));

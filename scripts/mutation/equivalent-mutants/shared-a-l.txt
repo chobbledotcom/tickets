@@ -10,7 +10,7 @@ src/shared/builder-dry-run.ts::CANNED_BODIES.replica_regions.id~10dvhh2  eu-west
 src/shared/forms/submitted-value.ts::readSubmittedFieldValue~012mra6  ??→|| audited:0mq4t9w # parseDateString answers null or a valid calendar date, and a valid date is never the empty string
 src/shared/free-reservation.ts::createFreeReservation.dayCount.dayCount~0fy6gm8  1 → 0 audited:11r5csl # bookingsForOrder normalizes either default day count to one, so the stored booking duration is identical
 src/shared/free-reservation.ts::createFreeReservation.result.pricedOrder~1mtrtps  ?? → || audited:11r5csl # ledgerOrder: PricedOrder|null — an object is always truthy, null→fallback either way
-src/features/admin/dashboard.ts::handleAdminLog.entries~1bmdvzm  1 → 2 audited:18dzm9u # The query needs any number above the 200-row display limit only to detect overflow; both limits produce the same truncated flag and the same first 200 displayed rows
+src/features/admin/dashboard.ts::handleAdminLog.entries~1bmdvzm  1 → 2 audited:03c0zhb # The first 200 entries and the overflow flag stay the same with one or two extra rows.
 src/shared/bearer.ts::bearerTokenOrNull~0zm5hxk  ?? → || audited:110btoy # the optional regex capture is non-empty because the capture uses +, so only undefined reaches the null fallback
 src/shared/uptime-kuma/socket.ts::createUptimeKumaSocket.changeListeners~1qjb4zy  0 → -1 audited:11vxh7r # the private map's missing set and retained empty set behave identically: once adds to either, while off and emit are no-ops for both
 
@@ -24,7 +24,7 @@ src/shared/site-assignment.ts::sendSiteAssignmentEmail.replyTo~0thivdi  ?? → |
 src/shared/accounting/mappers.ts::refundKind~1mw4vn3  ?? → || audited:15q6ts4 # REFUND_KIND[kind]: every value is non-empty and a miss is undefined — never "", so ?? and || coincide
 src/shared/accounting/store.ts::newLegConflict~1dordwu  ?? → || audited:1ekze5k # newLegConflict originalsById.get(id): Transfer|undefined — a Transfer object is always truthy
 src/shared/accounting/store.ts::eventGroupOf~004j2p7  Ledger event cannot be empty → "" audited:1ekze5k # every caller drops empty groups first (postTransfersTx returns early, assertUniqueGroups and loadBatchSnapshot take nonEmpty, planTransferBatch skips them), so requireValue never throws and no test can read its message
-src/shared/accounting/rows.ts::selectById~1wflyox  ?? → || audited:0ppimzx # selectById (await …)[0]: Transfer|undefined — a Transfer object is always truthy
+src/shared/accounting/rows.ts::selectById~1wflyox  ?? → || audited:07rj4pl # The first transfer is an object or undefined. Each object is truthy.
 src/features/settings-bundles.ts::settingsForPath~1at4rp9  ?? → || audited:08l3lg9 # bundle is a readonly string[] or undefined; every present array, including [], is truthy
 src/shared/maintenance/runner.ts::runMaintenance.combinedAllowance~1tymqvs  0 → 1 audited:0gach3i # every non-empty run needs at least two startup calls, so both allowances skip it; an empty run makes no calls
 src/shared/maintenance/runner.ts::runMaintenance.databaseAllowance~0tqknl5  0 → 1 audited:0gach3i # every non-empty run needs at least two database startup calls, so both allowances skip it; an empty run makes no calls
@@ -34,12 +34,12 @@ src/shared/builder.ts::getDbCredentials.provider~07qz5jj  ?? → || audited:1krg
 src/shared/builder.ts::buildSite~1ql9xrg  ?? → || audited:1krgpoc # hostingProvider is a non-empty provider value or undefined, so only undefined reaches the fallback
 src/shared/storage.ts::uploadRaw.contentType~1aiucvn  application/octet-stream → "" audited:04a0gwv # the pinned Bunny SDK normalizes an empty contentType to application/octet-stream, as the request-level upload test proves
 src/shared/deno-deploy-api.ts::revisionOutcome~0hg2lm6  ?? → || audited:0g9ve4i # failure_reason is null or a non-empty picklist value, so both use the status only for null
-src/shared/accounting/queries.ts::transferActivityBounds~0ioze8t  || → && audited:06nmrr5 # transferActivityBounds: MIN(occurred_at) and MAX(occurred_at) over one table are NULL together (both iff the table is empty), so either-null and both-null coincide
+src/shared/accounting/queries.ts::transferActivityBounds~0ioze8t  || → && audited:1kaa82p # MIN and MAX read the same column of the same rows. Both are null together.
 src/shared/admin-features.ts::featureBySlug~1rzgri8  ?? → || audited:0na2wcp # find(): AdminFeatureDefinition|undefined; a feature object is always truthy
-src/shared/admin-surface/definitions.ts::groupDestinations.audience~1c9r0s3  ?? → || audited:1n1qo4p # `object.audience ?? areaAudience`: a declared audience is a readonly array, and an array (even empty) is always truthy, so only undefined reaches the fallback
-src/shared/db/admin-features.ts::requireSettingCondition~0lymkcw  __required_setting_condition__ → "" audited:0l8xxu5 # the placeholder key is never stored: a failed condition always aborts on its NULL value
-src/shared/db/admin-features.ts::requireSettingCondition~0lymkcw  __required_setting_condition__ → "__required_setting_condition__ mutated" audited:0l8xxu5 # same as above; no successful statement exposes this key
-src/shared/db/admin-features.ts::usageJsonEntry~104o1bm  ?? → || audited:0l8xxu5 # The live hold query and each feature query are SQL objects. Only null selects the fallback with either operator.
+src/shared/admin-surface/definitions.ts::groupDestinations.audience~1c9r0s3  ?? → || audited:1o450ce # `object.audience ?? areaAudience`: a declared audience is a readonly array, and an array (even empty) is always truthy, so only undefined reaches the fallback
+src/shared/db/admin-features.ts::requireSettingCondition~0lymkcw  __required_setting_condition__ → "" audited:0uu5izj # A failed condition aborts on the NULL value. No statement stores the key.
+src/shared/db/admin-features.ts::requireSettingCondition~0lymkcw  __required_setting_condition__ → "__required_setting_condition__ mutated" audited:0uu5izj # A failed condition aborts on the NULL value. No statement stores the key.
+src/shared/db/admin-features.ts::usageJsonEntry~104o1bm  ?? → || audited:0uu5izj # The usage query is a SQL object or null. Both operators keep every SQL object.
 
 # largest-remainder: option hooks are functions when present, so they are
 # truthy; undefined falls through to the same default under `??` and `||`.
@@ -165,7 +165,7 @@ src/shared/listing-edge.ts::listingInputToEdge.listingType~1lqe3go ??→||  audi
 
 # db/listings/attendees.ts — fallbacks whose left side can never be a
 # falsy-but-present value that differs from the fallback itself.
-src/shared/db/listings/attendees.ts::listingAttendeeFilter.kindScope~0taxexu  ?? → || audited:1nsm91p # kindScope is one of two non-empty words or undefined, so it is never falsy-but-present
+src/shared/db/listings/attendees.ts::listingAttendeeFilter.kindScope~0taxexu  ?? → || audited:08yvh47 # Each kindScope is a non-empty word or undefined. Only undefined takes the default.
 
 # db/client.ts — fallbacks whose left side can never be a falsy-but-present
 # value, and a label no code ever reads.
@@ -222,7 +222,7 @@ src/shared/admin-pages.ts::adminLandingPath~150az1k  ?? → || audited:1ycor86 #
 # QR content id is always a file name ending in .png.
 src/shared/email/registration.ts::collapsedSvgTicketData.attendeeDate~0j1g127  ??→|| audited:01gumqg # buildInfoLines skips "" and null alike, so the ticket is the same
 src/shared/email/registration.ts::ticketsHtml~02amlqi  ??→|| audited:01gumqg # a present qr carries contentId "${name}.png", which is never ""
-src/shared/admin-surface.ts::adminDestinationAt.destination~15jix6l  ?? → || audited:0r8j6rj # byPattern holds destination objects and an absent route reads undefined, so an object is never falsy and both operators give the same value
+src/shared/admin-surface.ts::adminDestinationAt.destination~15jix6l  ?? → || audited:1ltgs1p # byPattern holds destination objects and an absent route reads undefined, so an object is never falsy and both operators give the same value
 src/shared/listings-actions.ts::validateListingGroup.siblingsByGroup~1yz6jzt  ?? → || audited:1w2on5n # preloaded?.siblingsByGroup is a Map or undefined, and a Map is never falsy, so both operators give the same value
 src/shared/listings-actions.ts::refuseUndatedListingSwitch~1lqe3go  ?? → || audited:1w2on5n # input.listingType is a non-empty picklist word when present, so the empty string never occurs
 src/shared/email/answers.ts::entryKey~0yhgzf9   → "mutated" audited:1jyir74 # the key is only compared with another key that the same function made, so the word that stands for a missing date cannot change a match

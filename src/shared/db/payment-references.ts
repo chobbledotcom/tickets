@@ -6,7 +6,7 @@
  * authenticated request.
  */
 
-import { projectPageRows, readPage } from "#db/fill-together.ts";
+import { projectPageRows, readPart } from "#db/fill-together.ts";
 import { isAnchorSession } from "#db/payment-anchor/session.ts";
 import {
   loadSelectedPaymentReferenceRows,
@@ -335,10 +335,9 @@ export const paymentReferenceIdsPart = (
   });
 };
 
-export const getAttendeeIdsWithPaymentReference = async (
+export const getAttendeeIdsWithPaymentReference = (
   attendees: readonly RefundPaymentReferenceSource[],
-): Promise<Set<number>> =>
-  (await readPage({ ids: paymentReferenceIdsPart(attendees) })).ids;
+): Promise<Set<number>> => readPart(paymentReferenceIdsPart(attendees));
 
 export const hasAnyPaymentReference = async (
   attendee: RefundPaymentReferenceSource,

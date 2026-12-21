@@ -1,7 +1,10 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { revenueAccount } from "#accounting/accounts.ts";
-import { listingMoneyTotals } from "#accounting/listing-money-totals.ts";
+import {
+  type ListingMoneyTotals,
+  listingMoneyTotalsPart,
+} from "#accounting/listing-money-totals.ts";
 import {
   MANUAL_LISTING_COST,
   MANUAL_LISTING_INCOME,
@@ -19,9 +22,13 @@ import {
   postListingSale,
   postWriteoffAdjustment,
 } from "#test-utils/ledger.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
+
+const totalsFor = (id: number, range = emptyRange) =>
+  readTestPart(listingMoneyTotalsPart(range, [id]));
 
 describeWithEnv("db > listings", { db: true, triggers: true }, () => {
-  describe("listingMoneyTotals for one listing", () => {
+  describe("Money totals for one listing", () => {
     /** Read the listing's income through the public listing projection. */
     const projectedIncome = async (listingId: number): Promise<number> => {
       const listing = await getListingWithCount(listingId);
@@ -33,7 +40,7 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
      * production projections they're supposed to mirror — the invariant every
      * scenario in this suite reconciles against. */
     const expectReconciles = async (
-      breakdown: Awaited<ReturnType<typeof listingMoneyTotals>>,
+      breakdown: ListingMoneyTotals,
       listingId: number,
     ): Promise<void> => {
       expect(breakdown.recognisedIncome).toBe(await projectedIncome(listingId));
@@ -73,7 +80,7 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
         listingId: listing.id,
       });
 
-      const breakdown = await listingMoneyTotals(emptyRange, [listing.id]);
+      const breakdown = await totalsFor(listing.id);
       // The refund also posts its own net-zero sale leg first, so gross is 10000.
       expect(breakdown.grossSales).toBe(10000);
       expect(breakdown.externalIncome).toBe(0);
@@ -116,7 +123,7 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
         listing.id,
       ]);
 
-      const breakdown = await listingMoneyTotals(emptyRange, [listing.id]);
+      const breakdown = await totalsFor(listing.id);
       expect(breakdown.grossSales).toBe(4000);
       expect(breakdown.manualAdjustments).toBe(1500);
       expect(breakdown.recognisedIncome).toBe(5500);
@@ -151,7 +158,7 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
         },
       ]);
 
-      const breakdown = await listingMoneyTotals(emptyRange, [listing.id]);
+      const breakdown = await totalsFor(listing.id);
       expect(breakdown.grossSales).toBe(0);
       expect(breakdown.externalIncome).toBe(600);
       expect(breakdown.manualAdjustments).toBe(0);
@@ -164,7 +171,7 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
 
     it("is all-zero for a listing with no ledger activity", async () => {
       const listing = await createTestListing({ maxAttendees: 50 });
-      const breakdown = await listingMoneyTotals(emptyRange, [listing.id]);
+      const breakdown = await totalsFor(listing.id);
       expect(breakdown).toEqual({
         externalCosts: 0,
         externalIncome: 0,
@@ -199,17 +206,12 @@ describeWithEnv("db > listings", { db: true, triggers: true }, () => {
       await sale("late-sale", 4000, "2026-06-22T12:00:00.000Z");
 
       // Unbounded: both sales count.
-      expect(
-        (await listingMoneyTotals(emptyRange, [listing.id])).grossSales,
-      ).toBe(5000);
+      expect((await totalsFor(listing.id)).grossSales).toBe(5000);
       // Windowed to [21st, 23rd): only the 22nd sale.
-      const windowed = await listingMoneyTotals(
-        {
-          endMs: new Date("2026-06-23T00:00:00.000Z").getTime(),
-          startMs: new Date("2026-06-21T00:00:00.000Z").getTime(),
-        },
-        [listing.id],
-      );
+      const windowed = await totalsFor(listing.id, {
+        endMs: new Date("2026-06-23T00:00:00.000Z").getTime(),
+        startMs: new Date("2026-06-21T00:00:00.000Z").getTime(),
+      });
       expect(windowed.grossSales).toBe(4000);
       expect(windowed.recognisedIncome).toBe(4000);
       expect(windowed.transferCount).toBe(1);

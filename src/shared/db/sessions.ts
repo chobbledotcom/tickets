@@ -6,12 +6,17 @@ import { pick } from "@std/collections/pick";
 import { hashSessionToken } from "#crypto/hashing.ts";
 import type { WrappedKey } from "#crypto/sealed.ts";
 import { execute, queryAll, queryOne } from "#db/client.ts";
+import {
+  type FillableRead,
+  projectPageRows,
+  readPart,
+} from "#db/fill-together.ts";
 import { pickedColumns } from "#db/picked-columns.ts";
 import { createPrimaryCacheRefill } from "#db/primary-reads.ts";
 import { notEqual } from "#db/select/expression.ts";
 import { tableNode } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { sql } from "#db/sql.ts";
+import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
 import type { UserAuthFields } from "#db/users.ts";
 import { deleteFrom, insertInto } from "#db/write.ts";
 import { ttlCache } from "#fp";
@@ -151,37 +156,37 @@ const joinedUser = (row: SessionUserRow): UserAuthFields | null =>
         id: row.userRowId,
       };
 
-/**
- * Read a session and the user it belongs to together.
- *
- * Auth needs both rows, and the user id comes from the session. Two separate
- * reads cannot overlap and take two sequential waits on cold edge servers. A
- * session with a deleted user still returns so the caller can tell it apart
- * from an unknown token and clear the stale row.
- *
- * Admin level controls viewer permissions, so it is read fresh every time
- * and never served from the session cache.
- */
-export const getSessionWithUser = async (
-  token: string,
-): Promise<SessionWithUser | null> => {
-  const tokenHash = await hashSessionToken(token);
-  const row = await primaryRefill.fetch(() =>
-    queryOne<SessionUserRow>(
-      sql`SELECT ${SESSION_COLUMNS},
-              adminUser.id AS userRowId, adminUser.admin_level AS adminLevel
-         FROM sessions AS session
-         LEFT JOIN users AS adminUser ON adminUser.id = session.user_id
-        WHERE session.token = ${tokenHash}`,
-    ),
-  );
-  if (row === null) {
+const joinedSessionOrNull = (
+  tokenHash: string,
+  row: SessionUserRow | undefined,
+): SessionWithUser | null => {
+  // An unknown token has no row. A deleted user still has a session to clear.
+  if (!row) {
     cacheSession(tokenHash, null);
     return null;
   }
   const { adminLevel: _level, userRowId: _userRowId, ...session } = row;
   cacheSession(tokenHash, session);
   return { session, user: joinedUser(row) };
+};
+
+/** Read the current role with the session. The session cache cannot grant access. */
+export const getSessionWithUser = async (
+  token: string,
+  ...prime: FillableRead[]
+): Promise<SessionWithUser | null> => {
+  const tokenHash = await hashSessionToken(token);
+  const statement = typedSql<RowsStatement<SessionUserRow>>(
+    sql`SELECT ${SESSION_COLUMNS},
+              adminUser.id AS userRowId, adminUser.admin_level AS adminLevel
+         FROM sessions AS session
+         LEFT JOIN users AS adminUser ON adminUser.id = session.user_id
+        WHERE session.token = ${tokenHash}`,
+  );
+  const lookup = projectPageRows(statement, ([row]) =>
+    joinedSessionOrNull(tokenHash, row),
+  );
+  return primaryRefill.fetch(() => readPart(lookup, prime));
 };
 
 /**

@@ -4,6 +4,8 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { executeBatch } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
+import { checkAdminPage } from "#test/blackbox/admin-reads/shop.ts";
+import { loggedIn } from "#test/blackbox/settings.ts";
 import { postAttendeePayment } from "#test/integration/server/ledger/helpers.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -73,10 +75,13 @@ const refundFive = (attendeeId: number) =>
 
 describeWithEnv("server (admin subscriptions)", { db: true }, () => {
   it("says nobody has subscribed yet", async () => {
-    expectIncludesAll(await pageHtml("/admin/subscriptions"), [
+    const html = await checkAdminPage(await loggedIn())(
+      "/admin/subscriptions",
+      2,
       "<title>Subscriptions",
       "Nobody has bought a subscription yet.",
-    ]);
+    );
+    expect(tableRows(html)).toEqual([]);
   });
 
   it("reads subscriptions in order without scanning ordinary bookings", async () => {
@@ -96,7 +101,13 @@ describeWithEnv("server (admin subscriptions)", { db: true }, () => {
       status: "past_due",
       tax: 0,
     });
-    const [first, second] = tableRows(await pageHtml("/admin/subscriptions"));
+    const html = await checkAdminPage(await loggedIn())(
+      "/admin/subscriptions",
+      3,
+      "sub_ada",
+      "sub_bob",
+    );
+    const [first, second] = tableRows(html);
     expectIncludesAll(first!, [
       `href="/admin/attendees/${bob}"`,
       ">Bob</a>",

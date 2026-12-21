@@ -11,6 +11,7 @@ import {
   type CartDemand,
 } from "#db/capacity-batch.ts";
 import { queryAll, requireOne } from "#db/client.ts";
+import { knownPart, projectPageRows, readPart } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
@@ -18,11 +19,13 @@ import { and, type Expr, type Operand, valued } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import {
+  type RowsStatement,
   type SqlStatement,
   sql,
   sqlCommas,
   sqlList,
   sqlName,
+  typedSql,
 } from "#db/sql.ts";
 import { insertInto } from "#db/write.ts";
 import { byId, keepAndTake, map, requiredMapValue, unique } from "#fp";
@@ -101,11 +104,11 @@ type LinesCheck<Answer> = (
 ) => Promise<Answer>;
 
 /** Check several capacity conditions in one query. */
-export const checkLinesCapacity: LinesCheck<boolean[]> = async (
-  bookings,
-  excludeAttendeeId,
+export const linesCapacityPart = (
+  bookings: LineBooking[],
+  excludeAttendeeId?: number,
 ) => {
-  if (bookings.length === 0) return [];
+  if (bookings.length === 0) return knownPart<boolean[]>([]);
   const conditions = bookings.map((booking) =>
     capacityConditionFor(booking, excludeAttendeeId),
   );
@@ -114,9 +117,17 @@ export const checkLinesCapacity: LinesCheck<boolean[]> = async (
       (condition, index) => sql`(${condition}) AS ${sqlName(`ok${index}`)}`,
     ),
   );
-  const row = await requireOne<Record<string, number>>(sql`SELECT ${columns}`);
-  return conditions.map((_, index) => row[`ok${index}`] === 1);
+  return projectPageRows(
+    typedSql<RowsStatement<Record<string, number>>>(sql`SELECT ${columns}`),
+    ([result]) => {
+      const row = requireValue(result, "Capacity query returned no row");
+      return conditions.map((_, index) => row[`ok${index}`] === 1);
+    },
+  );
 };
+
+export const checkLinesCapacity: LinesCheck<boolean[]> = (...args) =>
+  readPart(linesCapacityPart(...args));
 
 /** The listings whose lines do not fit right now, in one query. The
  * attendee-edit preflight names its culprit with this. */

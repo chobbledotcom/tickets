@@ -13,6 +13,7 @@ export type AtlasActor = "owner" | "provider" | "system";
 
 export type SchemaAnomalyKey =
   | "stock_accessory_cycle"
+  | "stock_allocation_invalid"
   | "stock_dangling_link"
   | "stock_item_missing_location"
   | "stock_item_missing_pool"

@@ -10,7 +10,8 @@ import { integerAtLeast, parseSignedInt } from "#shared/validation/number.ts";
 export const PositiveWholeNumber = integerAtLeast(1);
 
 export const MAX_STOCK_QUANTITY = 1_000_000;
-export const MAX_STOCK_LINK_QUANTITY = 10_000;
+export const MAX_STOCK_SKU_LENGTH = 64;
+export const MAX_STOCK_LINK_QUANTITY = 1_000;
 export const StockLinkQuantitySchema = v.pipe(
   PositiveWholeNumber,
   v.maxValue(MAX_STOCK_LINK_QUANTITY),

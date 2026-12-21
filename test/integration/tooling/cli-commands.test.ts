@@ -4,10 +4,10 @@ import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { bodySchemaFor, parseCommand } from "#cli/commands.ts";
 import { describeEntries } from "#cli/describe.ts";
+import { DeleteBodySchema } from "#shared/admin-api-delete.ts";
 import {
   ADMIN_API_RESOURCES,
   type AdminApiResource,
-  DeleteBodySchema,
 } from "#shared/admin-api-resources.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
@@ -121,14 +121,16 @@ describe("CLI describe", () => {
     expect(doc.resources.questions!.children.answers).toEqual(
       textChildDoc("answerId", "answers"),
     );
+    const confirmation = ["confirm_impact", "string", false] as const;
     const kitOptions = [
       ["packed_inside_parent", "boolean", false],
       ["quantity_required", "number", false],
       ["required_in_kit", "boolean", false],
+      confirmation,
     ] as const;
     expect(doc.resources["stock-items"]!.children.accessories!.verbs).toEqual({
       create: fieldsBody(["accessory_item_id", "number", true], ...kitOptions),
-      delete: fieldsBody(["confirm_identifier", "string", true]),
+      delete: fieldsBody(["confirm_identifier", "string", true], confirmation),
       update: fieldsBody(...kitOptions),
     });
     expect(doc.resources.listings!.customRoutes).toEqual({
@@ -136,6 +138,9 @@ describe("CLI describe", () => {
       deactivate: { method: "POST", subpath: ":listingId/deactivate" },
       reactivate: { method: "POST", subpath: ":listingId/reactivate" },
     });
+    expect(doc.resources.attendees!.idParam).toBe("attendeeId");
+    expect("idParam" in doc.resources["item-links"]!).toBe(false);
+    expect("idParam" in doc.resources.settings!).toBe(false);
   });
 
   it("derives requiredness from the schema the table declares", () => {

@@ -74,6 +74,7 @@ import { hiddenAnswerHandlers } from "./attendee-hidden-answers.ts";
 import { handleAttendeeLogisticsPost } from "./attendee-logistics-routes.ts";
 import { attendeePage } from "./attendee-page.ts";
 import { paymentReviewHandlers } from "./attendee-payment-review.ts";
+import { handleReservation } from "./attendee-reservations.ts";
 import {
   handleAttendeeCheckin,
   handleAttendeeCheckinGet,
@@ -470,6 +471,7 @@ export const adminHandlers = defineAdminRoutes({
       get: handleAdminResendNotificationGet,
       post: handleResendNotification,
     },
+    attendeeStock: { post: handleReservation },
     attendees: { get: handleAttendeesListGet },
     attendeesCsv: { get: handleAttendeesCsvExport },
     listingAttendeeAdd: { post: handleAddAttendee },

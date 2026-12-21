@@ -25,6 +25,8 @@ import {
 import { modelRules } from "#scripts/model-guides/guides/rules.ts";
 import { sealedOrder } from "#scripts/model-guides/guides/sealed-order.ts";
 import { serviceCostLifecycle } from "#scripts/model-guides/guides/service-cost.ts";
+import { stockAllocations } from "#scripts/model-guides/guides/stock-allocations.ts";
+import { stockCatalogueImpact } from "#scripts/model-guides/guides/stock-catalogue-impact.ts";
 import { stockRecordExtras } from "#scripts/model-guides/guides/stock-extras.ts";
 import {
   stockCommandRules,
@@ -68,6 +70,8 @@ const GUIDE_BY_MODULE = {
   ServiceCostLifecycle: serviceCostLifecycle,
   SharedGroupCapacity: sharedGroupCapacity,
   SquareLinkEnd: squareLinkEnd,
+  StockAllocations: stockAllocations,
+  StockCatalogueImpact: stockCatalogueImpact,
   StockCommandRules: stockCommandRules,
   StockItemCommands: stockItemCommands,
   StockKitLinks: stockKitLinks,

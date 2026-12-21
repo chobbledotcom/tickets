@@ -6,11 +6,16 @@
 
 import * as v from "valibot";
 import { byId, requiredMapValue } from "#fp";
-import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
+import {
+  ADMIN_API_RESOURCES,
+  type AdminApiChild,
+  type AdminApiResource,
+} from "#shared/admin-api-resources.ts";
 import type {
   StockImageRowSchema,
   StockNoteRowSchema,
 } from "#shared/admin-api-stock.ts";
+import { ATTRIBUTE_PREFIX } from "#shared/attribute-filter.ts";
 import type { ApiBody } from "#shared/rest/api-body-fields.ts";
 import { requireSuccess } from "#shared/result.ts";
 import type { StockItemAccessoryRowSchema } from "#shared/stock/accessories.ts";
@@ -19,8 +24,10 @@ import {
   type StockMeasureItem,
   summarizeStockCollection,
 } from "#shared/stock/calculators.ts";
-import type { StockItemListingRowSchema } from "#shared/stock/item-listings.ts";
+import { STOCK_FILTER_PARAM_NAMES } from "#shared/stock/filter-parse.ts";
+import { IMPACT_CODE } from "#shared/stock/impact-wire.ts";
 import { kitRollupFor } from "#shared/stock/kit-rollup.ts";
+import { MAX_STOCK_LINK_QUANTITY } from "#shared/stock/primitives.ts";
 import type { StatusPlanner } from "#shared/stock/status-machine.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import {
@@ -271,37 +278,50 @@ const baseStockItemDocs = stockDocs(
   "check_out",
 );
 
-const itemChildEndpoints = <Child extends keyof typeof ITEM_RESOURCE.children>(
+const withImpactRetry = (action: string) =>
+  `${action} On 409 ${IMPACT_CODE}, check before_required and after_required in affected_orders. To accept, repeat the same request with the returned confirm_impact. If the impact changes, check the new preview first.`;
+
+const stockChildEndpoints = <
+  Child extends string,
+  Parent extends AdminApiResource & {
+    children: Record<Child, Required<AdminApiChild>>;
+    custom: Record<Child, { responseSchema: v.GenericSchema }>;
+  },
+>(
+  parent: Parent,
   child: Child,
   spec: {
     readonly createBody: v.InferInput<
-      (typeof ITEM_RESOURCE.children)[Child]["createBodySchema"]
+      Parent["children"][Child]["createBodySchema"]
     >;
     readonly deleteName: string;
     readonly desc: readonly [string, string, string, string];
     readonly listResponse: v.InferInput<
-      (typeof ITEM_RESOURCE.custom)[Child]["responseSchema"]
+      Parent["custom"][Child]["responseSchema"]
     >;
     readonly responseKey: "accessory" | "listing";
     readonly row: object;
-    readonly updateBody: v.InferInput<
-      (typeof ITEM_RESOURCE.children)[Child]["updateBodySchema"]
-    >;
+    readonly updateBody: object &
+      v.InferInput<Parent["children"][Child]["updateBodySchema"]>;
   },
 ): EndpointDoc[] => [
   {
     description: spec.desc[0],
     method: "GET",
-    path: childDocBase(ITEM_RESOURCE, child),
+    path: childDocBase(parent, child),
     response: json(
-      v.parse(ITEM_RESOURCE.custom[child].responseSchema, spec.listResponse),
+      v.parse(parent.custom[child].responseSchema, spec.listResponse),
     ),
   },
-  ...childWriteDocs([ITEM_RESOURCE, child], {
+  ...childWriteDocs<Record<Child, Required<AdminApiChild>>>([parent, child], {
     createBody: spec.createBody,
     created: { [spec.responseKey]: spec.row },
     deleteBody: { confirm_identifier: spec.deleteName },
-    desc: [spec.desc[1], spec.desc[2], spec.desc[3]],
+    desc: [
+      withImpactRetry(spec.desc[1]),
+      withImpactRetry(spec.desc[2]),
+      withImpactRetry(spec.desc[3]),
+    ],
     updateBody: spec.updateBody,
     updated: { [spec.responseKey]: { ...spec.row, ...spec.updateBody } },
   }),
@@ -316,11 +336,7 @@ const ACCESSORY_ROW = {
   required_in_kit: true,
 } satisfies v.InferOutput<typeof StockItemAccessoryRowSchema>;
 
-const LISTING_ROW = {
-  listing_id: 3,
-  quantity_required: 1,
-  stock_item_id: ITEM_EXAMPLE.id,
-} satisfies v.InferOutput<typeof StockItemListingRowSchema>;
+const LISTING_CREATE_BODY = { listing_id: 3, quantity_required: 1 };
 
 const EXAMPLE_ACCESSORY_ITEM: StockMeasureItem = {
   ...MEASURE_DEFAULTS,
@@ -358,17 +374,49 @@ const EXAMPLE_ITEM_SUMMARY = wireStockSummary(
 
 const { parent_item_id: _parentItemId, ...ACCESSORY_CREATE_BODY } =
   ACCESSORY_ROW;
-const { stock_item_id: _stockItemId, ...LISTING_CREATE_BODY } = LISTING_ROW;
+
+const listingExample = <
+  Id extends { pool_id: number } | { stock_item_id: number },
+>(
+  id: Id,
+) => {
+  const row = { ...LISTING_CREATE_BODY, ...id };
+  return { listResponse: { listings: [row] }, row };
+};
+
+export const stockListingDocs = (
+  parent: typeof ITEM_RESOURCE | (typeof ADMIN_API_RESOURCES)["stock-pools"],
+  id: number,
+) => {
+  const example =
+    parent.label === "Pool"
+      ? listingExample({ pool_id: id })
+      : listingExample({ stock_item_id: id });
+  const noun = `a stock ${parent.label.toLowerCase()}`;
+  return stockChildEndpoints(parent, "listings", {
+    ...example,
+    createBody: LISTING_CREATE_BODY,
+    deleteName: "Weekend camping",
+    desc: [
+      `List the listings linked to ${noun}`,
+      `Link a listing to ${noun}. The default is 1 unit per booking.`,
+      `Change the units per booking. The limit is ${MAX_STOCK_LINK_QUANTITY} for a pool or batch and 1 for a single item.`,
+      "Detach the listing. Send its current name in confirm_identifier.",
+    ],
+    responseKey: "listing",
+    updateBody: { quantity_required: 2 },
+  });
+};
 
 const ITEM_CHILD_ENDPOINTS: EndpointDoc[] = [
-  ...itemChildEndpoints("accessories", {
+  ...stockChildEndpoints(ITEM_RESOURCE, "accessories", {
     createBody: ACCESSORY_CREATE_BODY,
     deleteName: "Tent pegs",
     desc: [
       "List accessories attached to a stock item, its parents, and its kit summary",
-      "Attach an accessory to a stock item",
-      "Update the options of an attached accessory link",
-      "Detach an accessory by confirming its current name",
+      "Attach an accessory to a stock item.",
+      "Update the options of an attached accessory link.",
+      "Detach an accessory. Send its current name in confirm_identifier.",
     ],
     listResponse: {
       accessories: [ACCESSORY_ROW],
@@ -379,20 +427,7 @@ const ITEM_CHILD_ENDPOINTS: EndpointDoc[] = [
     row: ACCESSORY_ROW,
     updateBody: { packed_inside_parent: false, quantity_required: 1 },
   }),
-  ...itemChildEndpoints("listings", {
-    createBody: LISTING_CREATE_BODY,
-    deleteName: "Weekend camping",
-    desc: [
-      "List listings linked to a stock item",
-      "Link a listing to a stock item",
-      "Update the required quantity of a listing link",
-      "Detach a listing link by confirming its current name",
-    ],
-    listResponse: { listings: [LISTING_ROW] },
-    responseKey: "listing",
-    row: LISTING_ROW,
-    updateBody: { quantity_required: 2 },
-  }),
+  ...stockListingDocs(ITEM_RESOURCE, ITEM_EXAMPLE.id),
 ];
 
 const ITEM_MOVE_DOC = customRouteDoc("stock-items")(
@@ -414,13 +449,17 @@ const ITEM_MOVE_DOC = customRouteDoc("stock-items")(
   },
 );
 
+const STOCK_FILTERS = STOCK_FILTER_PARAM_NAMES.join(", ");
+
 export const stockItemDocs = (view: DocsView): EndpointDoc[] => {
+  const attributes = view.access.features.attributes
+    ? `, ${ATTRIBUTE_PREFIX}<id>`
+    : "";
   const base = baseStockItemDocs(view).map((endpoint) =>
     endpoint.method === "GET" && endpoint.path === "/api/admin/stock-items"
       ? {
           ...endpoint,
-          description:
-            "List stock items and totals. Use quantity=on_hand for stock at its location. Combine it with location_id, include_sublocations, listing_id, status, item_kind, tracking_mode, kit_state, measured, min_weight_g, max_weight_g, q or attribute_<id>. An invalid filter or a repeated single value returns 400",
+          description: `List stock items and totals. Filters: ${STOCK_FILTERS}${attributes}. Use quantity=on_hand for stock at its location. Repeat status or separate its values with commas. An invalid filter or a repeated single value returns 400`,
           response: json(
             v.parse(ITEM_RESOURCE.listSchema, {
               "stock-items": [

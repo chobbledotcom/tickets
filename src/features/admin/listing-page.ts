@@ -10,32 +10,30 @@ import {
   type ActionDef,
   defineEntityPage,
   type EntityPage,
-  overviewTab,
   prepareOwnerFields,
-  type SlotLoader,
   type TabDef,
 } from "#routes/admin/entity-pages.ts";
-import { panelTab, writeFormTab } from "#routes/admin/entity-write-tab.ts";
+import { writeFormTab } from "#routes/admin/entity-write-tab.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
-import { ListingBanner } from "#templates/admin/listings/overview.tsx";
 import {
   CONTENT_ADMIN_LEVELS,
   isContentRole,
   isOwnerRole,
   isPaidListing,
-  isStaffRole,
 } from "#types";
 import { listingNoteFeature } from "./catalog-notes.ts";
+import { catalogTabs, staffOnly } from "./catalog-tabs.ts";
 import {
   type LoadedListing,
   listingHasEmailableAttendees,
   loadListingActivity,
+  loadListingBanner,
   loadListingForPage,
-  loadListingOverviewPanel,
-  loadListingRosterPanel,
+  loadListingOverview,
+  loadListingRoster,
 } from "./listing-page-data.ts";
 import {
   loadListingAttributesPanel,
@@ -45,11 +43,6 @@ import {
   loadListingQuestionsPanel,
   loadListingStockPanel,
 } from "./listing-page-management-panels.ts";
-
-/** Tab visibility for staff-only surfaces such as roster and money. Content
- * editors can use Edit, Images, and the safe entries on Actions. */
-const staffOnly = (_entity: unknown, session: AuthSession): boolean =>
-  isStaffRole(session.adminLevel);
 
 /** Staff-only, and only when the listing also passes an extra check: for
  * example it is still active, or its public page serves. */
@@ -116,19 +109,6 @@ const LISTING_ACTIONS: readonly ActionDef<LoadedListing>[] = [
   },
 ];
 
-/** The Overview tab: the listing record sheet (rail + details + money +
- * activity preview). Info + money: staff only. */
-const overview = {
-  ...overviewTab<LoadedListing>([
-    {
-      kind: "custom",
-      load: (entity, ctx) =>
-        loadListingOverviewPanel(entity, isOwnerRole(ctx.session.adminLevel)),
-    },
-  ]),
-  visible: staffOnly,
-};
-
 const ownerFeatureWriteTab = (
   feature: AdminFeatureKey,
   slug: string,
@@ -143,34 +123,20 @@ const ownerFeatureWriteTab = (
       isOwnerRole(session.adminLevel) && settingsRead.features[feature],
   );
 
-/** The listing's banner wiring comes from its note feature. The loader below
- * composes the deactivated alert above the shared notes section, so it cannot
- * use the feature's whole-banner helper. */
-const loadBanner: SlotLoader<LoadedListing> = async ({ listing, notes }, ctx) =>
-  ListingBanner({
-    active: listing.active,
-    deleteHref: listingNoteFeature.page.noteDeleteUrl,
-    isOwner: isOwnerRole(ctx.session.adminLevel),
-    notes,
-  });
-
 /** The tabbed listing page. */
 export const listingPage: EntityPage<LoadedListing> = defineEntityPage({
   audience: CONTENT_ADMIN_LEVELS,
-  banner: loadBanner,
+  banner: loadListingBanner,
   destination: "listing",
   load: loadListingForPage,
   proseExtra: listingNoteFeature.page.noteLinkFor(
     ({ listing }: LoadedListing) => listing,
   ),
   tabs: [
-    overview,
-    panelTab(
-      "attendees",
-      "entity.tab.attendees",
-      loadListingRosterPanel,
-      staffOnly,
-    ),
+    ...catalogTabs({
+      attendees: loadListingRoster,
+      overview: loadListingOverview,
+    }),
     {
       // The scanner is served by its own route (GET /admin/listing/:id/scanner,
       // scanner.ts) rather than this tab framework's section loaders. The

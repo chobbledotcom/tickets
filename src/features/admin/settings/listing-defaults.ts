@@ -20,12 +20,12 @@ import type { FormParams } from "#shared/form-data.ts";
 import { maxLengthError } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import {
-  LISTING_DEFAULT_FIELDS,
   type ListingDefaultField,
   type ListingDefaultKind,
   type ListingDefaults,
   listingDefaultInputName,
   listingDefaultLabelKey,
+  openListingDefaultFields,
 } from "#shared/listing-defaults.ts";
 import { validateSafeServerFetchUrl } from "#shared/url-safety.ts";
 import { parseNonNegativeInt } from "#shared/validation/number.ts";
@@ -73,10 +73,6 @@ const parseUrlField = (
   field: ListingDefaultField,
   form: FormParams,
 ): FieldParse => {
-  // Demo mode blanks per-listing webhook URLs so demo users cannot configure
-  // outbound callbacks. Refuse the webhook default the same way. Otherwise a
-  // Use-defaults listing can resolve it and fire registration webhooks.
-  if (field.field === "webhookUrl" && isDemoMode()) return {};
   const raw = submitted(field, form);
   if (raw === "") return {};
   const error = validateSafeServerFetchUrl(
@@ -150,12 +146,12 @@ export const parseListingDefaultsForm = (
   hasLogistics: boolean,
 ): ParseResult => {
   const bookNowText = parseBookNowText(form);
-  const parsedFields = LISTING_DEFAULT_FIELDS.filter(
-    (field) => field.field !== "usesLogistics" || hasLogistics,
-  ).map((field) => ({
-    key: field.key,
-    ...parseField(field, form),
-  }));
+  const parsedFields = openListingDefaultFields(hasLogistics, isDemoMode()).map(
+    (field) => ({
+      key: field.key,
+      ...parseField(field, form),
+    }),
+  );
   const firstErrorIndex = parsedFields.findIndex(
     (entry) => entry.error !== undefined,
   );

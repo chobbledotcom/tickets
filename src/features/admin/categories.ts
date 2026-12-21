@@ -5,22 +5,31 @@
  */
 
 import {
+  adminCategoryRowsPart,
   categoryGroupLinks,
   categoryHasChildren,
   categoryListingLinks,
-  getAdminCategories,
-  getCategoryLinkIds,
   isCategorySlugTaken,
   withCategoryOrder,
 } from "#db/categories.ts";
-import { readPage } from "#db/fill-together.ts";
-import { getGroupChoices, getGroupsInOrder } from "#db/groups.ts";
+import { choicePart } from "#db/choice-part.ts";
+import {
+  pageRows,
+  projectPageRows,
+  readPage,
+  readPart,
+} from "#db/fill-together.ts";
+import { groupChoicesPart } from "#db/groups.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
-import { getAllListings, listingNamesByIds } from "#db/listings/records.ts";
+import { listingOptionsPart } from "#db/listings/catalog.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
+import { nameRows, namesByIdsPart } from "#db/record-table.ts";
+import { equal, or } from "#db/select/expression.ts";
+import { from } from "#db/select/query.ts";
+import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { generateUniqueEntitySlug } from "#db/slug-registry.ts";
-import { requiredMapValue } from "#fp";
+import { byId, mapNotNullish, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import {
   customSection,
@@ -145,33 +154,39 @@ const toEditInput = (
     listingIds: form.getNumberArray("listingIds"),
   });
 
-const adminCategoryLinks = (categoryId: number) =>
-  runWithPrimaryReads(() => getCategoryLinkIds(categoryId));
-
 /** The Edit tab's panel, with the parents the loaded categories allow and the
  *  listings and groups the category can link. */
 const loadEditPanel = async (
   category: Category,
   rejected?: RejectedEdit,
 ): Promise<JSX.Element> => {
-  const [all, allListings, allGroups, { groupIds, listingIds }] =
-    await Promise.all([
-      getAdminCategories(),
-      getAllListings(),
-      getGroupChoices(),
-      adminCategoryLinks(category.id),
-    ]);
+  const { all, groups, listings } = await runWithPrimaryReads(() =>
+    readPage({
+      all: adminCategoryRowsPart(),
+      groups: choicePart({
+        options: groupChoicesPart(),
+        selected:
+          rejected?.form.getNumberArray("groupIds") ??
+          categoryGroupLinks.itemIdsPart(category.id),
+      }),
+      listings: choicePart({
+        options: listingOptionsPart(),
+        selected:
+          rejected?.form.getNumberArray("listingIds") ??
+          categoryListingLinks.itemIdsPart(category.id),
+      }),
+    }),
+  );
   const storedParent =
     category.parentCategoryId === null ? "" : String(category.parentCategoryId);
   return CategoryEditPanel({
     category,
     ...(rejected === undefined ? {} : { error: rejected.error }),
-    groups: allGroups,
-    listings: allListings,
+    groups: groups.options,
+    listings: listings.options,
     parentOptions: parentOptionsFor(all, category.id),
-    selectedGroupIds: rejected?.form.getNumberArray("groupIds") ?? groupIds,
-    selectedListingIds:
-      rejected?.form.getNumberArray("listingIds") ?? listingIds,
+    selectedGroupIds: groups.selected,
+    selectedListingIds: listings.selected,
     selectedParentValue:
       rejected === undefined
         ? storedParent
@@ -201,24 +216,42 @@ const linkedSummaryRow = (
       : t(emptyKey),
 });
 
-/** The read-only Overview summary rows for one category. */
-const loadOverviewRows = async (category: Category): Promise<SummaryRow[]> => {
-  const [all, { groupIds, listingIds }] = await Promise.all([
-    getAdminCategories(),
-    adminCategoryLinks(category.id),
-  ]);
-  const [names, linkedGroups] = await runWithPrimaryReads(() =>
-    Promise.all([listingNamesByIds(listingIds), getGroupsInOrder(groupIds)]),
+const overviewLinks = async ({ id, parentCategoryId }: Category) => {
+  const family = from(tables.categories).where((row) =>
+    or(
+      equal(row.parentCategoryId, id),
+      parentCategoryId !== null && equal(row.id, parentCategoryId),
+    ),
   );
+  const { relatives, groupIds, listingIds } = await readPage({
+    groupIds: categoryGroupLinks.itemIdsPart(id),
+    listingIds: categoryListingLinks.itemIdsPart(id),
+    relatives: pageRows(family.everyColumn()),
+  });
+  const { groups, names } = await readPage({
+    groups: projectPageRows(
+      groupIds.length ? nameRows(tables.groups, groupIds) : null,
+      (rows) => byId(rows),
+    ),
+    names: namesByIdsPart(tables.listings, listingIds),
+  });
+  const linkedGroups = mapNotNullish((id: number) => groups.get(id))(groupIds);
   const listings = listingIds.map((id) => ({
     id,
     name: requiredMapValue(names, id),
   }));
-  const parent =
-    category.parentCategoryId === null
-      ? undefined
-      : all.find((entry) => entry.id === category.parentCategoryId);
-  const children = categoryChildren(all, category.id);
+  return {
+    children: categoryChildren(relatives, id),
+    linkedGroups,
+    listings,
+    parent: relatives.find((entry) => entry.id === parentCategoryId),
+  };
+};
+
+/** The read-only Overview summary rows for one category. */
+const loadOverviewRows = async (category: Category): Promise<SummaryRow[]> => {
+  const { children, linkedGroups, listings, parent } =
+    await runWithPrimaryReads(() => overviewLinks(category));
   const publicPath = `/category/${category.slug}`;
   return [
     { labelKey: "common.name", value: category.name },
@@ -316,7 +349,9 @@ const pages = recordPages(categoryRecord, {
     return categoryListPage(counts)(rows, session, success, undefined);
   },
   renderNew: async (session, error) => {
-    const all = await getAdminCategories();
+    const all = await runWithPrimaryReads(() =>
+      readPart(adminCategoryRowsPart()),
+    );
     return categoryNewPage({
       ...(error === undefined ? {} : { error }),
       parentOptions: parentOptionsFor(all),

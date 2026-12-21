@@ -9,30 +9,21 @@ import { linePair, type TicketPair } from "#booking/ticket-moves.ts";
 import {
   type AttendeeCoreBundle,
   type AttendeeParentChildRow,
-  attendeeParentChildrenStatement,
   bookedListingNames,
 } from "#db/attendees/page-read.ts";
 import {
   type PlanSaleRow,
   planSaleRowsPart,
 } from "#db/attendees/plan-sale-rows.ts";
-import {
-  assignedBuiltSiteExistsStatement,
-  assignedSiteListingsPart,
-} from "#db/built-sites/claims.ts";
+import { assignedSiteListingsPart } from "#db/built-sites/claims.ts";
 import { readPage } from "#db/fill-together.ts";
 import { listingChildren } from "#db/listing-parents.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { attendeeNotesPart } from "#db/notes/queries.ts";
 import { paymentReferenceIdsPart } from "#db/payment-references.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
-import {
-  comparedLineAnswersStatement,
-  openBookedLineAnswers,
-} from "#db/questions/attendee-answers/at-booking.ts";
 import { countHiddenLineAnswers } from "#db/questions/attendee-answers/hidden.ts";
 import { questionDataPart } from "#db/questions/attendee-answers/reads.ts";
-import { readBatch } from "#db/read.ts";
 import {
   byId,
   fieldById,
@@ -43,12 +34,8 @@ import {
 } from "#fp";
 import { mapMapValues } from "#shared/fp-records.ts";
 import { isIncompletePayment } from "#shared/incomplete-payment.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { Attendee, Listing } from "#types";
-import {
-  buildLineAnswerRows,
-  type KeyedLineAnswerRow,
-} from "./attendee-line-answers.ts";
+import type { KeyedLineAnswerRow } from "./attendee-line-answers.ts";
 
 /** One warning about an attendee. */
 export type AttendeeWarning =
@@ -268,7 +255,6 @@ export const loadAttendeeListDetails = async (
     names: fieldById("name")(listings),
   });
   return {
-    attendeeIds,
     paymentReferenceAttendeeIds: facts.paymentReferenceAttendeeIds,
     questionData,
     systemNotes,
@@ -357,34 +343,4 @@ export const buildAttendeePageWarnings = (
     ...(planWarning === null ? [] : [planWarning]),
   ];
   return { hiddenAnswers: facts.hiddenAnswers, warnings };
-};
-
-/** Load warnings for one attendee on non-Overview tabs in a single batch,
- * reusing its already-loaded booking lines, listing metadata, and payment
- * reference state. */
-export const loadAttendeePageWarnings = async (
-  subject: SingleAttendeeWarningSubject,
-): Promise<AttendeePageWarnings> => {
-  const planIds = bookedPlanListingIds(subject);
-  const listingNames = bookedListingNames(subject.bookedListings);
-  const baseStatements = [
-    attendeeParentChildrenStatement(subject.attendee.id),
-    comparedLineAnswersStatement(subject.attendee.id, "hidden"),
-  ] as const;
-  const [parentChildren, hiddenRows, siteRows] =
-    planIds.length > 0
-      ? await readBatch([
-          ...baseStatements,
-          assignedBuiltSiteExistsStatement(subject.attendee.id, planIds),
-        ])
-      : [...(await readBatch(baseStatements)), []];
-  const hiddenAnswers = await buildLineAnswerRows(
-    await openBookedLineAnswers(hiddenRows, requireRequestPrivateKey),
-    listingNames,
-  );
-  return buildAttendeePageWarnings(subject, {
-    hasAssignedPlanSite: siteRows.length > 0,
-    hiddenAnswers,
-    parentChildren,
-  });
 };

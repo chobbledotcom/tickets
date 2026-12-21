@@ -1,8 +1,5 @@
 import type { QuestionWithAnswers } from "#db/question-types.ts";
-import {
-  getAnswerSelectionTotals,
-  getAnswerSelectionTotalsOnPrimary,
-} from "#db/questions/aggregates.ts";
+import { getAnswerSelectionTotals } from "#db/questions/aggregates.ts";
 import { getQuestionBookings } from "#db/questions/attendee-answers/bookings.ts";
 import { getQuestionWithAnswers } from "#db/questions/queries.ts";
 import { requiredMapValue } from "#fp";
@@ -29,35 +26,25 @@ import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
  *  "Times selected" count the question page shows. The JSON API sends each
  *  answer under its column names. One query covers the whole
  *  question list, so a list response costs no extra read per question. */
-const hydrateAnswerStatsWith =
-  (totals: (questionIds: number[]) => Promise<Map<number, number>>) =>
-  async (questions: QuestionWithAnswers[]): Promise<HydratedRows> => {
-    const answered = questions.filter(
-      (question) => question.answers.length > 0,
-    );
-    const byAnswer = await totals(answered.map((question) => question.id));
-    return new Map(
-      answered.map((question) => [
-        question.id,
-        {
-          answers: question.answers.map((answer) => ({
-            ...snakeCaseKeys(answer),
-            times_selected: requiredMapValue(byAnswer, answer.id),
-          })),
-        },
-      ]),
-    );
-  };
-
-/** The read routes' totals: the question row came from the replica, so the
- *  replica serves its answers' totals too. */
-const hydrateAnswerStats = hydrateAnswerStatsWith(getAnswerSelectionTotals);
-
-/** The write responses' totals, read from the primary: a replica can miss the
- *  answer the write just made, and a missing total throws. */
-const hydrateAnswerStatsAfterWrite = hydrateAnswerStatsWith(
-  getAnswerSelectionTotalsOnPrimary,
-);
+const hydrateAnswerStats = async (
+  questions: QuestionWithAnswers[],
+): Promise<HydratedRows> => {
+  const answered = questions.filter((question) => question.answers.length > 0);
+  const byAnswer = await getAnswerSelectionTotals(
+    answered.map((question) => question.id),
+  );
+  return new Map(
+    answered.map((question) => [
+      question.id,
+      {
+        answers: question.answers.map((answer) => ({
+          ...snakeCaseKeys(answer),
+          times_selected: requiredMapValue(byAnswer, answer.id),
+        })),
+      },
+    ]),
+  );
+};
 
 /** GET /api/admin/questions/:questionId/bookings — the bookings that answered
  *  the question, newest first. Owner-only, like the question pages. Free text
@@ -84,7 +71,6 @@ export const questionApiRoutes = recordApi(questionRecord, {
   },
   customHandlers: { bookings: handleQuestionBookings },
   hydrate: hydrateAnswerStats,
-  hydrateAfterWrite: hydrateAnswerStatsAfterWrite,
   // The record's rule applies the form's cap and refuses a type conversion
   // that can orphan existing answers.
   ...bodyMappers(QUESTION_FIELDS),

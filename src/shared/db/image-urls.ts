@@ -2,7 +2,7 @@
  * The id-to-URL lookup the markdown render resolves img#N references with.
  */
 
-import { type FillableRead, fillRows } from "#db/fill-together.ts";
+import { cachedPart, type FillableRead, fillRows } from "#db/fill-together.ts";
 import { createPrimaryCacheRefill } from "#db/primary-reads.ts";
 import { publicPageCache, publicPageRef } from "#db/public-page-reads.ts";
 import { readRows } from "#db/read.ts";
@@ -19,6 +19,7 @@ import { partitionCached } from "#shared/fp-records.ts";
 import { getImageProxyUrl } from "#shared/image-proxy-url.ts";
 import {
   currentRequestStore,
+  getPageImageUrls,
   storeSlot,
   updateRequestSlot,
 } from "#shared/request-context.ts";
@@ -126,12 +127,22 @@ export const addPageImageUrls = async (texts: ImageUrlTexts): Promise<void> => {
 };
 
 /** A fresh public render can load the image files with the menu. */
-export const pageImageReads = (texts: ImageUrlTexts): FillableRead[] => {
+const pageImageReads = (texts: ImageUrlTexts): FillableRead[] => {
   const ids = referencedImageIds(texts);
   if (ids.length === 0) return [];
   return [
     fillRows(imageFiles(ids), (rows) => mergePageImageUrls(imageUrlMap(rows))),
   ];
+};
+
+/** Only a fresh public render can bypass the versioned picture cache. */
+export const pageImageUrls = (texts: ImageUrlTexts) => {
+  const fresh = publicPageCache() !== undefined;
+  return cachedPart(
+    fresh ? pageImageReads(texts) : [],
+    getPageImageUrls,
+    fresh ? undefined : addPageImageUrls(texts),
+  );
 };
 
 /** Write the notes' img#N table into the request's page-image slot. The

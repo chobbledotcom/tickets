@@ -21,7 +21,11 @@ import type { DateString } from "#shared/validation/date-string.ts";
 import { RevisionInput } from "#templates/admin/stock/shared.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
-import { KeyValueList, Panel } from "#templates/components/dashboard.tsx";
+import {
+  KeyValueList,
+  Panel,
+  StatStrip,
+} from "#templates/components/dashboard.tsx";
 
 type HoldFormProps = { item: StockItem; today: DateString };
 
@@ -136,7 +140,9 @@ const HoldDetails = ({ hold }: { hold: StockHold }) => (
       >
         <RevisionInput revision={hold.revision} />
         <input name="holdId" type="hidden" value={hold.id} />
-        <SubmitButton icon="x">{t("stock.hold.release")}</SubmitButton>
+        <SubmitButton class="secondary" icon="x">
+          {t("stock.hold.release")}
+        </SubmitButton>
       </AdminPostForm>
     )}
   </article>
@@ -145,13 +151,30 @@ const HoldDetails = ({ hold }: { hold: StockHold }) => (
 export const StockHoldsPanel = ({
   item,
   holds,
+  reservedTodayFrom,
   today,
-}: HoldFormProps & { holds: readonly StockHold[] }) => {
+}: HoldFormProps & {
+  holds: readonly StockHold[];
+  reservedTodayFrom: DateString | null | undefined;
+}) => {
   if (!settingsRead.features.warehouse) return null;
-  const { available, conflictDay, held } = holdAvailability(item, holds, today);
+  const { available, conflictDay, held } = holdAvailability(
+    item,
+    holds,
+    today,
+    reservedTodayFrom,
+  );
   return (
-    <Panel title={t("stock.hold.heading")}>
-      <KeyValueList
+    <Panel
+      className="stock-holds"
+      footer={
+        available > 0 && !isReadOnly() ? (
+          <HoldForm available={available} item={item} today={today} />
+        ) : null
+      }
+      title={t("stock.hold.heading")}
+    >
+      <StatStrip
         items={[
           { label: t("stock.hold.held"), value: held },
           { label: t("stock.hold.free"), value: available },
@@ -161,9 +184,6 @@ export const StockHoldsPanel = ({
       {holds.map((hold) => (
         <HoldDetails hold={hold} />
       ))}
-      {available > 0 && !isReadOnly() && (
-        <HoldForm available={available} item={item} today={today} />
-      )}
     </Panel>
   );
 };

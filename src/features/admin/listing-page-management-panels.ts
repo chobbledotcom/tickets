@@ -1,11 +1,10 @@
-import {
-  listingAttributeOptions,
-  selectableAttributes,
-} from "#db/attributes.ts";
+import { attributeChoicesPart } from "#db/attributes.ts";
+import { choicePart } from "#db/choice-part.ts";
+import { type PagePart, readPart } from "#db/fill-together.ts";
 import { getImagesForItem } from "#db/images.ts";
 import {
-  getAllQuestionsWithAnswers,
-  getListingQuestionIds,
+  listingQuestionIdsPart,
+  questionOptionsPart,
 } from "#db/questions/queries.ts";
 import { listingStockData } from "#db/stock/item-listings.ts";
 import type { PageCtx } from "#routes/admin/entity-pages.ts";
@@ -19,7 +18,6 @@ import { ListingImagesPanel } from "#templates/admin/listings/listing-images.tsx
 import { ListingAttributesPanel } from "#templates/admin/settings/attributes.tsx";
 import { ListingQuestionsPanel } from "#templates/admin/settings/questions.tsx";
 import { ListingStockPanel } from "#templates/admin/stock/item-listings.tsx";
-import type { ListingWithCount } from "#types";
 import {
   getListingAndGroups,
   type LoadedListing,
@@ -81,50 +79,36 @@ export const loadListingImagesPanel: ListingPanelLoader = async ({
   });
 };
 
-/** A choose-from-a-site-wide-set panel (Questions, Attributes): load every
- *  available item and this listing's selected ids in parallel, then render. The
- *  tab is owner-only (matching the route's own gate). Save feedback arrives as
- *  a redirect flash rendered by the page frame, so the panel carries no error
- *  of its own. An extra loader parameter here reads the framework's
- *  page-context argument instead, never an error. */
-const listingChoicePanelLoader =
+const listingChoicePanel =
   <Item>(
-    loadItems: () => Promise<Item[]>,
-    loadSelectedIds: (listingId: number) => Promise<number[]>,
+    choices: (id: number) => PagePart<{ options: Item[]; selected: number[] }>,
     render: (
-      listing: ListingWithCount,
-      items: Item[],
-      selectedIds: Set<number>,
+      listing: LoadedListing["listing"],
+      options: Item[],
+      selected: Set<number>,
     ) => JSX.Element,
   ): ListingPanelLoader =>
-  async ({ listing }: LoadedListing): Promise<JSX.Element> => {
-    const [items, selectedIds] = await Promise.all([
-      loadItems(),
-      loadSelectedIds(listing.id),
-    ]);
-    return render(listing, items, new Set(selectedIds));
+  async ({ listing }) => {
+    const { options, selected } = await readPart(choices(listing.id));
+    return render(listing, options, new Set(selected));
   };
 
-/** Build the Questions tab: assign the site's questions to this listing. */
-export const loadListingQuestionsPanel: ListingPanelLoader =
-  listingChoicePanelLoader(
-    getAllQuestionsWithAnswers,
-    getListingQuestionIds,
-    (listing, allQuestions, assignedIds) =>
-      ListingQuestionsPanel({ allQuestions, assignedIds, listing }),
-  );
+export const loadListingQuestionsPanel = listingChoicePanel(
+  (id) =>
+    choicePart({
+      options: questionOptionsPart(),
+      selected: listingQuestionIdsPart(id),
+    }),
+  (listing, allQuestions, assignedIds) =>
+    ListingQuestionsPanel({ allQuestions, assignedIds, listing }),
+);
 
-/** Build the Attributes tab: choose the public attributes displayed for this
- *  listing. */
-export const loadListingAttributesPanel: ListingPanelLoader =
-  listingChoicePanelLoader(
-    selectableAttributes("listing"),
-    listingAttributeOptions.getIds,
-    (listing, attributes, selectedOptionIds) =>
-      ListingAttributesPanel({ attributes, listing, selectedOptionIds }),
-  );
+export const loadListingAttributesPanel = listingChoicePanel(
+  (id) => attributeChoicesPart("listing", id),
+  (listing, attributes, selectedOptionIds) =>
+    ListingAttributesPanel({ attributes, listing, selectedOptionIds }),
+);
 
-/** Build the Stock tab: stock items linked to this listing and an attach form. */
 export const loadListingStockPanel: ListingPanelLoader = async ({ listing }) =>
   ListingStockPanel({
     ...(await listingStockData(listing.id)),

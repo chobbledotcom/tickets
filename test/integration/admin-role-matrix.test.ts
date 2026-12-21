@@ -287,8 +287,17 @@ describeWithEnv("admin role matrix", { db: true }, () => {
     // that admits too much shows up as an answer that is not a refusal.
     // Every method the path serves is asked, so a DELETE beside a POST
     // cannot carry a gate the surface never saw.
+    const writes = writableRoutes();
+    for (const id of [
+      "listingStockPoolAttach",
+      "stockPoolListingAttach",
+      "stockPoolListingDetach",
+    ]) {
+      const route = writes.find((one) => one.id === id);
+      expect(route?.audience).toEqual(["owner", "manager"]);
+    }
     const wrong = await askOutsiders(
-      writableRoutes().filter((one) => !JSON_API_WRITE_IDS.has(one.id)),
+      writes.filter((one) => !JSON_API_WRITE_IDS.has(one.id)),
     );
     expect(wrong).toEqual([]);
   });

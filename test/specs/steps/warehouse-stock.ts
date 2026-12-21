@@ -264,26 +264,40 @@ Given(
   },
 );
 
+const linkListing = async (
+  browser: ReturnType<typeof scenarioBrowser>,
+  listingName: string,
+  quantityRequired: string,
+) => {
+  const selected = browser.selectForm("Link listing", ["listingId"]);
+  const choice = requireValue(
+    choicesOffered(selected.form, "listingId").find(
+      ({ label }) => label === listingName,
+    ),
+    `The form does not offer listing ${listingName}`,
+  );
+  await browser.sendSelectedForm(selected, {
+    listingId: choice.value,
+    quantityRequired,
+  });
+};
+
 When(
   "the owner links {string} to listing {string} with needed quantity {string}",
   async function (
     this: TicketsWorld,
-    itemName: string,
-    listingName: string,
-    quantityRequired: string,
+    item: string,
+    listing: string,
+    count: string,
   ) {
-    const browser = await openStockItem(this, itemName);
-    const selected = browser.selectForm("Link listing", ["listingId"]);
-    const choice = requireValue(
-      choicesOffered(selected.form, "listingId").find(
-        ({ label }) => label === listingName,
-      ),
-      `The form does not offer listing ${listingName}`,
-    );
-    await browser.sendSelectedForm(selected, {
-      listingId: choice.value,
-      quantityRequired,
-    });
+    await linkListing(await openStockItem(this, item), listing, count);
+  },
+);
+
+When(
+  "the owner links this pool to listing {string} with needed quantity {string}",
+  async function (this: TicketsWorld, listing: string, count: string) {
+    await linkListing(scenarioBrowser(this), listing, count);
   },
 );
 
@@ -311,7 +325,7 @@ Then(
     await browser.clickLink("Actions");
     await browser.clickLink("Delete");
     expect(browser.pageText).toContain(
-      "Stock items are still linked to this listing.",
+      "This listing still needs stock. Detach all stock items and pools first.",
     );
   },
 );

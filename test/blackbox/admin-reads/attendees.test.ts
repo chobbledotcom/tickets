@@ -1,29 +1,104 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { addBooking } from "#test/blackbox/seed.ts";
+import {
+  addPartyPack,
+  attendeeIds,
+  book,
+  fieldFor,
+  openDiscos,
+  withPupilName,
+} from "#test/blackbox/bookings/discos.ts";
+import { addBooking, addGroup } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { adminReadShop } from "./shop.ts";
+import { adminReadShop, checkAdminPage } from "./shop.ts";
 
 describeWithEnv("attendee browser reads", { db: true, triggers: true }, () => {
+  it("offers package paths and limits each answer to its booked listing on Edit", async () => {
+    const discos = await openDiscos();
+    const shop = await withPupilName(discos, discos.discoA);
+    const { api, discoA, discoB, owner, question } = shop;
+    const field = fieldFor(question, discoA);
+    await book(shop, [1, 1], { [field]: "Rory West" });
+    const [id] = await attendeeIds(api, discoA);
+    await addPartyPack(shop, [discoA, discoB]);
+    const check = checkAdminPage(owner);
+    await check("/admin/attendees/new", 3, "Party Pack", "Disco A", "Disco B");
+    const html = await check(
+      `/admin/attendees/${id}/edit`,
+      4,
+      "Party Pack",
+      "Rory West",
+      `${field}_at`,
+    );
+    expect(html).not.toContain(fieldFor(question, discoB));
+  });
+
+  it("shares the customer note with the overview and reads past orders only for a repeat buyer", async () => {
+    const { api, app, check, day, night } = await adminReadShop();
+    const email = "pat@example.com";
+    const previous = await addBooking(api, day, { email, name: "Pat Day" });
+    const root = `/admin/attendees/${previous}`;
+    const saved = await app.submit(`/admin/attendee/${previous}/note`, {
+      note: "Meet by the lift",
+    });
+    expect(saved.status).toBe(302);
+    await check(root, 3, "Pat Day", "Meet by the lift", "Day ticket");
+    const next = await addBooking(api, night, { email, name: "Pat Night" });
+    const html = await check(
+      `/admin/attendees/${next}`,
+      4,
+      "Pat Night",
+      "Night ticket",
+      "Day ticket",
+      root,
+    );
+    expect(html).not.toContain("Meet by the lift");
+  });
+
   it("keeps all page rows in one batch per stage and limits the group result", async () => {
     const { api, check, group, night } = await adminReadShop();
-    await check("/admin/attendees", 5, "Amy Visitor", "Day ticket");
+    await check("/admin/attendees", 4, "Amy Visitor", "Day ticket");
     await addBooking(api, night, {
       email: "buyer2@example.com",
       name: "Evening Buyer",
     });
     await check(
       "/admin/attendees",
-      5,
+      4,
       "Amy Visitor",
       "Evening Buyer",
       "Night ticket",
     );
+    await check(
+      "/admin/attendees?group=9999",
+      4,
+      "Amy Visitor",
+      "Evening Buyer",
+    );
     const groupPage = await check(
       `/admin/attendees?group=${group}`,
-      6,
+      4,
       "Amy Visitor",
     );
     expect(groupPage).not.toContain("Evening Buyer");
+    const csv = await check(
+      `/admin/attendees/csv?group=${group}`,
+      4,
+      "Amy Visitor",
+      "Day ticket",
+    );
+    expect(csv).not.toContain("Evening Buyer");
+    await check(
+      `/admin/attendees?group=${group}&listing=${night.id}`,
+      2,
+      "No customers yet",
+    );
+    const empty = await addGroup(api, "No members");
+    const customers = await check(
+      `/admin/attendees?group=${empty}`,
+      2,
+      "No customers yet",
+    );
+    expect(customers).not.toContain("Amy Visitor");
   });
 });

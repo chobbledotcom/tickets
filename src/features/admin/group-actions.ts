@@ -13,6 +13,7 @@ import type { TypedRouteHandler } from "#routes/router.ts";
 
 import { logActivity } from "#db/activity-log.ts";
 import { listingAttributeOptions } from "#db/attributes.ts";
+import { categoryGroupLinks, categoryListingLinks } from "#db/categories.ts";
 import {
   executeBatch,
   executeBatchWithResults,
@@ -291,6 +292,7 @@ const handleDuplicateGroupPost = createAuthedFormRoute({
       isPackage: group.isPackage,
       maxAttendees: group.maxAttendees,
       name: newName,
+      scanChecksInAllListings: group.scanChecksInAllListings,
       showHiddenListings: group.showHiddenListings,
       slug,
       slugIndex,
@@ -360,14 +362,16 @@ const handleDuplicateGroupPost = createAuthedFormRoute({
         })),
       ),
     ]);
-    await executeBatch(
-      cloneInputs.map(({ sourceId }) =>
-        listingAttributeOptions.copyLinksStatement(
-          sourceId,
-          requiredMapValue(idMap, sourceId),
-        ),
-      ),
-    );
+    await executeBatch([
+      categoryGroupLinks.copyItemCategoriesStatement(group.id, newGroupId),
+      ...cloneInputs.flatMap(({ sourceId }) => {
+        const cloneId = requiredMapValue(idMap, sourceId);
+        return [
+          categoryListingLinks.copyItemCategoriesStatement(sourceId, cloneId),
+          listingAttributeOptions.copyLinksStatement(sourceId, cloneId),
+        ];
+      }),
+    ]);
 
     // A cloned parent whose remapped edge set fails re-validation is left gateless
     // rather than written. Surface those as a warning flash (mirroring the

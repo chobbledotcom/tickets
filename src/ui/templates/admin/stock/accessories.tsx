@@ -12,9 +12,8 @@ import {
   stockLinkTable,
   stockMemberColumns,
 } from "#templates/admin/stock/link-section.tsx";
-import { KitSummaryPanel } from "#templates/admin/stock/metrics.tsx";
 import { Panel } from "#templates/components/dashboard.tsx";
-import { renderTable } from "#templates/components/table.tsx";
+import { renderStackedTable } from "#templates/components/table.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 
 const yesNoText = (flag: boolean): string =>
@@ -28,13 +27,14 @@ const KIT_LINK_LABELS: LinkSectionLabels = {
   choosePrompt: "stock.kit.choose_accessory",
   emptyKey: "stock.kit.none",
   heading: "stock.kit.accessories_heading",
+  quantityKey: "stock.kit.quantity_required",
 };
 /* jscpd:ignore-end */
 
 const kitMemberTable = (fromSide: "accessory" | "parent") =>
   stockLinkTable<StockItemKitMember>(
     [
-      ...stockMemberColumns<StockItemKitMember>(),
+      ...stockMemberColumns<StockItemKitMember>(KIT_LINK_LABELS.quantityKey),
       translatedTableColumn("stock.kit.required_in_kit", (row) =>
         yesNoText(row.requiredInKit),
       ),
@@ -60,12 +60,8 @@ export const StockItemKitPanel = ({
   accessories,
   attachableChoices,
   itemId,
-  kitRollup,
   parents,
-}: Pick<
-  StockItemOverview,
-  "accessories" | "attachableChoices" | "kitRollup" | "parents"
-> & {
+}: Pick<StockItemOverview, "accessories" | "attachableChoices" | "parents"> & {
   itemId: number;
 }): JSX.Element => (
   <>
@@ -88,12 +84,10 @@ export const StockItemKitPanel = ({
       labels={KIT_LINK_LABELS}
       rows={accessories}
       table={accessoriesTable()}
-    >
-      <KitSummaryPanel kitRollup={kitRollup} />
-    </LinkSection>
+    />
     {parents.length === 0 ? null : (
       <Panel title={t("stock.kit.parents_heading")}>
-        {renderTable(parentsTable(), parents)}
+        {renderStackedTable(parentsTable(), parents)}
       </Panel>
     )}
   </>

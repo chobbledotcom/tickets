@@ -17,7 +17,6 @@ import { LISTING_FIELDS } from "#shared/records/listing-fields.ts";
 import { closedFieldsFor } from "#shared/records/write-access.ts";
 import {
   type ClosedFields,
-  type FieldSpec,
   type FormField,
   fieldOfKey,
 } from "#shared/rest/field-specs.ts";
@@ -69,11 +68,8 @@ export const listingFormView = (
   storage: isStorageEnabled(),
 });
 
-type ListingKey = (typeof LISTING_FIELDS)[number]["key"];
-type ListingSpecExtra = Omit<
-  Partial<FieldSpec>,
-  "key" | "kind" | "section" | "visible"
->;
+type ListingField = (typeof LISTING_FIELDS)[number];
+type ListingKey = ListingField["key"];
 
 /** Build one `fields.listing.*` catalog key. */
 const listingKey = (suffix: string): string => `fields.listing.${suffix}`;
@@ -85,11 +81,15 @@ const listingCopyKeys = (copy: string) => ({
 });
 
 /** One declared listing field with its copy keys and section. */
-const boxedField = <const Key extends ListingKey, const Section extends string>(
+const boxedField = <
+  const Key extends ListingKey,
+  const Section extends string,
+  const Extra extends object = Record<never, never>,
+>(
   key: Key,
   copy: string,
   section: Section,
-  extra?: ListingSpecExtra,
+  extra?: Extra,
 ) => ({
   ...fieldOfKey(LISTING_FIELDS, key),
   ...listingCopyKeys(copy),
@@ -97,11 +97,10 @@ const boxedField = <const Key extends ListingKey, const Section extends string>(
   section,
 });
 
+type ToggleKey = Extract<ListingField, { readonly kind: "switch" }>["key"];
+
 /** One on/off listing toggle with its legend, hint, and option catalog keys. */
-const toggleField = <
-  const Key extends ListingKey,
-  const Section extends string,
->(
+const toggleField = <const Key extends ToggleKey, const Section extends string>(
   key: Key,
   copy: string,
   section: Section,
@@ -111,19 +110,28 @@ const toggleField = <
     optionLabel: listingKey(`${copy}_label`),
   });
 
+type MoneyExtra = {
+  copyParams?: { amount: string };
+  default?: string;
+  hint?: string;
+  label?: string;
+  required?: boolean;
+  requiredMessageKey?: string;
+};
+
 /** A money box in the tickets section with currency pattern and validation. */
 const moneyField = <
   const Key extends "maxPrice" | "recurringPrice" | "unitPrice",
 >(
   key: Key,
   copy: "max_price" | "price",
-  extra: ListingSpecExtra,
+  extra: MoneyExtra,
 ) => ({
   ...fieldOfKey(LISTING_FIELDS, key),
   label: listingKey(copy),
   pattern: moneyPattern(),
   placeholder: listingKey(`${copy}_placeholder`),
-  section: "tickets" as const,
+  section: "tickets",
   title: listingKey(`${copy}_title`),
   validate: validateNonNegativePrice,
   ...extra,
@@ -182,7 +190,7 @@ const listingFieldSpecs = (view: ListingFormView, words: ListingCopy) => {
       hint: listingKey("description_hint_field"),
       hintFirst: true as const,
       label: listingKey("description"),
-      max: MAX_TEXTAREA_LENGTH,
+      maxLength: MAX_TEXTAREA_LENGTH,
       placeholder: listingKey("description_placeholder"),
       section: "basics" as const,
       validate: validateDescription,

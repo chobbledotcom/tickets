@@ -291,6 +291,11 @@ export const AREAS_M_Z = {
     audience: STAFF_ADMIN_LEVELS,
     basePath: "/admin/stock/pools",
     deleteAudience: OWNER_AUDIENCE,
+    extraWrites: {
+      stockPoolListingAttach: "/admin/stock/pools/:id/listings",
+      stockPoolListingDetach:
+        "/admin/stock/pools/:id/listings/:listingId/detach",
+    },
     name: "stockPools",
     saveToRecord: true,
     singular: "stockPool",

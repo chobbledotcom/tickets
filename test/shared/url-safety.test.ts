@@ -2,6 +2,9 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
   isSafeServerFetchUrl,
+  localDestinationOr,
+  localDestinationPath,
+  localDestinationUrlOrNull,
   validateSafeServerFetchUrl,
 } from "#shared/url-safety.ts";
 
@@ -89,6 +92,36 @@ describe("url-safety", () => {
       expect(
         validateSafeServerFetchUrl("https://localhost/hook", MESSAGE),
       ).toBe(MESSAGE);
+    });
+  });
+
+  describe("localDestinationUrlOrNull and localDestinationOr", () => {
+    it("keeps local paths with query and hash", () => {
+      const parsed = localDestinationUrlOrNull("/admin/ledger?tab=1#top");
+      expect(parsed).not.toBeNull();
+      expect(localDestinationPath(parsed!)).toBe("/admin/ledger?tab=1#top");
+      expect(localDestinationOr("/admin/groups?a=1#b", "/admin")).toBe(
+        "/admin/groups?a=1#b",
+      );
+    });
+
+    it("rejects empty, foreign-origin, protocol-relative, backslash, and control-char inputs", () => {
+      for (const bad of [
+        null,
+        undefined,
+        "",
+        "http://[::1",
+        "https://evil.com/admin",
+        "//evil.com/admin",
+        "///evil.com/admin",
+        "/\\evil.com/admin",
+        "/admin\r\nSet-Cookie: a=1",
+      ]) {
+        expect(localDestinationUrlOrNull(bad), String(bad)).toBeNull();
+        expect(localDestinationOr(bad, "/fallback"), String(bad)).toBe(
+          "/fallback",
+        );
+      }
     });
   });
 });

@@ -11,6 +11,7 @@
  */
 
 import type { QueryLogState } from "#db/query-log-read.ts";
+import type { SessionWithUser } from "#db/sessions.ts";
 import type { AuditState } from "#db/settings-audit.ts";
 import type { FlashStore } from "#shared/flash-context.ts";
 import type { SavedFormState } from "#shared/forms/saved-data.ts";
@@ -18,6 +19,11 @@ import type { PublicPageClock } from "#shared/public-page-deadline.ts";
 import { redactPath } from "#shared/redact-path.ts";
 import { createScope, type PromiseTask } from "#shared/request-scoped.ts";
 import type { SessionState } from "#shared/session-context.ts";
+import {
+  hasControlCharacter,
+  localDestinationPath,
+  localDestinationUrlOrNull,
+} from "#shared/url-safety.ts";
 import type { AdminFooterState } from "#templates/admin/footer.tsx";
 
 /** The safe-to-report identity of one request. */
@@ -52,6 +58,12 @@ export type RequestStore = {
   /** The flash message, allocated when middleware populates it
    * (src/shared/flash-context.ts). */
   flash?: FlashStore;
+  /** An unverified lookup. The final domain selects the cookie for auth. */
+  adminSessionLookup?: {
+    cookieName: string;
+    token: string;
+    found: SessionWithUser | null;
+  };
   /** Session memoisation, allocated when the session resolves
    * (src/shared/session-context.ts). */
   session?: SessionState;
@@ -307,14 +319,15 @@ export const addEmbedFrameOrigin = (origin: string): void => {
 export const detectIframeMode = (url: URL): void =>
   writeRequestField("iframe", url.searchParams.get("iframe") === "true");
 
-/** Append iframe=true query param to a URL when in iframe mode */
+/** Append iframe=true query param to a site-local URL when in iframe mode.
+ *  Whole external URLs keep their host unchanged. */
 export const appendIframeParam = (url: string): string => {
   if (!getIframeMode()) return url;
-  if (!URL.canParse(url, "http://localhost")) {
-    throw new TypeError("Invalid iframe redirect URL");
+  const parsed = localDestinationUrlOrNull(url);
+  if (parsed) {
+    parsed.searchParams.set("iframe", "true");
+    return localDestinationPath(parsed);
   }
-
-  const parsed = new URL(url, "http://localhost");
-  parsed.searchParams.set("iframe", "true");
-  return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  if (!hasControlCharacter(url) && URL.canParse(url)) return url;
+  throw new TypeError("Invalid iframe redirect URL");
 };

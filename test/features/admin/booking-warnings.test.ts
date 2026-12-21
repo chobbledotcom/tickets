@@ -6,13 +6,14 @@ import {
   buildCreateForm,
   type PackagePath,
 } from "#routes/admin/attendee-page-data.ts";
-import { computeWarnings } from "#routes/admin/booking-warnings.ts";
+import { bookingWarningsPart } from "#routes/admin/booking-warnings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createDailyTestListing,
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { testListingWithCount } from "#test-utils/factories.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import type { ListingWithCount } from "#types";
 
 /** Book places on one listing through the same atomic create the ticket page
@@ -50,7 +51,7 @@ const warningsForBooking = async (
   );
   if (opts.dayCount !== undefined) parsed.dayCount = opts.dayCount;
   opts.edit?.(parsed);
-  return computeWarnings(parsed, undefined);
+  return readTestPart(bookingWarningsPart(parsed, undefined));
 };
 
 describeWithEnv("booking warnings", { db: true }, () => {

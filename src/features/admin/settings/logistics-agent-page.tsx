@@ -4,16 +4,18 @@
  * only when its tab is opened.
  */
 
+import { choicePart } from "#db/choice-part.ts";
+import { projectPart, readPart } from "#db/fill-together.ts";
 import { agentUsers } from "#db/user-agents.ts";
 import {
   decryptAdminLevel,
   decryptUsername,
-  getUserDisplayFields,
+  type UserDisplayFields,
+  userDisplayFieldsPart,
 } from "#db/users.ts";
 import type { EditEntityPage } from "#routes/admin/entity-write-tab.ts";
 import { recordEditPage } from "#routes/admin/record-edit-page.ts";
 import { logisticsAgentRecord } from "#shared/records/logistics-agents.ts";
-import { selectedIdsFromForm } from "#shared/selected-ids.ts";
 import {
   type AgentUserOption,
   LogisticsAgentEditPanel,
@@ -21,8 +23,9 @@ import {
 import { isDeliveryRole, type LogisticsAgent } from "#types";
 
 /** Users that can drive a logistics agent, decrypted as assignable options. */
-export const loadAgentUserOptions = async (): Promise<AgentUserOption[]> => {
-  const users = await getUserDisplayFields();
+const driverOptions = async (
+  users: UserDisplayFields[],
+): Promise<AgentUserOption[]> => {
   const options = await Promise.all(
     users.map(async (user) => ({
       adminLevel: await decryptAdminLevel(user),
@@ -33,14 +36,23 @@ export const loadAgentUserOptions = async (): Promise<AgentUserOption[]> => {
   return options.filter((option) => isDeliveryRole(option.adminLevel));
 };
 
+const driverOptionsPart = () =>
+  projectPart(userDisplayFieldsPart(), driverOptions);
+
+export const loadAgentUserOptions = () => readPart(driverOptionsPart());
+
 /** The tabbed logistics-agent page. */
 export const logisticsAgentPage: EditEntityPage<LogisticsAgent> =
   recordEditPage(logisticsAgentRecord, {
     edit: async (agent, _ctx, rejected) => {
-      const users = await loadAgentUserOptions();
-      const selectedIds = rejected
-        ? selectedIdsFromForm(rejected.form, "userIds", users)
-        : await agentUsers.getIds(agent.id);
+      const { options: users, selected: selectedIds } = await readPart(
+        choicePart({
+          options: driverOptionsPart(),
+          selected:
+            rejected?.form.getNumberArray("userIds") ??
+            agentUsers.idsPart(agent.id),
+        }),
+      );
       return LogisticsAgentEditPanel({
         agent,
         selectedUserIds: new Set(selectedIds),

@@ -5,7 +5,12 @@
 import * as v from "valibot";
 import type { BlindIndex } from "#crypto/sealed.ts";
 import { execute, executeBatch, queryAll, type TxScope } from "#db/client.ts";
-import { projectPageRows } from "#db/fill-together.ts";
+import {
+  combinePageParts,
+  pageRows,
+  projectPageRows,
+  readPart,
+} from "#db/fill-together.ts";
 import { validateListingGroupMembershipTx } from "#db/groups/membership.ts";
 import {
   clearMembersStatement,
@@ -26,7 +31,11 @@ import {
   removeGroupPricesStatement,
 } from "#db/listing-prices.ts";
 import { decryptListingWithCount } from "#db/listings/records.ts";
-import { type ListingRecordRow, listingReader } from "#db/listings/select.ts";
+import {
+  LISTING_ORDER_SQL,
+  type ListingRecordRow,
+  listingReader,
+} from "#db/listings/select.ts";
 import { executeOn } from "#db/on-tx.ts";
 import { readExists, readRows } from "#db/read.ts";
 import { allRowsById, type NewRecord, newRecordOf } from "#db/record-table.ts";
@@ -80,14 +89,13 @@ export const getGroupsById = async (): Promise<Map<number, Group>> =>
 
 /** The id and name that an admin form needs for each group. */
 const groupChoices = from(tables.groups).sortedBy("id").pick("id", "name");
-export const getGroupChoices = () => readRows(groupChoices);
+export const groupChoicesPart = () => pageRows(groupChoices);
 
 export const groupNamesPart = () =>
   projectPageRows(groupChoices, (rows) => fieldById("name")(rows));
 
 /** Narrow id to name map for every group without loading the full cache. */
-export const getAllGroupNames = async (): Promise<Map<number, string>> =>
-  fieldById("name")(await getGroupChoices());
+export const getAllGroupNames = () => readPart(groupNamesPart());
 
 /** Read groups by id straight from the table. */
 export const getGroupsByIds = (
@@ -315,14 +323,49 @@ export const loadPackageMemberPricingByGroupIds = async (
   );
 };
 
-export const groupPackagePriceRows = (groupIds: readonly number[]) =>
+const memberPrices = (scope: SqlStatement) =>
   typedSql<RowsStatement<GroupListing>>(
     sql`SELECT groupListing.group_id AS groupId, groupListing.listing_id AS listingId,
             ${groupFlatPriceSubquery(sql`groupListing.group_id`)},
             groupListing.quantity
-       FROM group_listings AS groupListing
-      WHERE groupListing.group_id IN (${sqlList(groupIds)})
-   ORDER BY groupListing.listing_id ASC`,
+       FROM group_listings AS groupListing ${scope}`,
+  );
+
+export const groupPackagePriceRows = (groupIds: readonly number[]) =>
+  memberPrices(sql`WHERE groupListing.group_id IN (${sqlList(groupIds)})
+   ORDER BY groupListing.listing_id ASC`);
+
+/** Keep empty packages for the labels of old lines. Members include inactive
+ * listings and follow the same order as the rest of the form. */
+export const packagePathsPart = () =>
+  combinePageParts(
+    {
+      members: pageRows(
+        memberPrices(sql`
+        JOIN groups AS groupRow ON groupRow.id = groupListing.group_id
+        JOIN listings AS listing ON listing.id = groupListing.listing_id
+       WHERE groupRow.is_package = 1
+       ORDER BY ${LISTING_ORDER_SQL.created_desc}`),
+      ),
+      packages: pageRows(
+        from(tables.groups)
+          .where({ isPackage: 1 })
+          .sortedBy("id")
+          .pick("id", "name"),
+      ),
+    },
+    ({ packages, members }) => {
+      const byGroup = Map.groupBy(members, (member) => member.groupId);
+      return packages.map(({ id, name }) => {
+        const rows = byGroup.get(id) ?? [];
+        return {
+          groupId: id,
+          memberListingIds: rows.map((row) => row.listingId),
+          memberPrices: packageMemberMaps(rows).prices,
+          packageName: name,
+        };
+      });
+    },
   );
 
 /** Load package membership rows for several groups in one query. */

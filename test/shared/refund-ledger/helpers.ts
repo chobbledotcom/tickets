@@ -3,14 +3,13 @@ import { attendeeAccount, revenueAccount } from "#accounting/accounts.ts";
 import { type BookingFacts, mapBooking } from "#accounting/mappers.ts";
 import { transfersByAccount } from "#accounting/queries.ts";
 import { postTransfers } from "#accounting/store.ts";
-import { getDb, setDb } from "#db/client.ts";
 import type { RefundPaymentReference } from "#db/payment-references.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import type { Transfer } from "#shared/ledger/types.ts";
-import { proxyMembers } from "#shared/proxy-members.ts";
 import { recordAttendeeRefund } from "#shared/refund-ledger/record.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
 import { refundReference } from "#test-utils/payment-state.ts";
+import { wrapDbClient } from "#test-utils/record-queries.ts";
 import { refundLedgerResult } from "#test-utils/refund-ledger.ts";
 
 export const ATTENDEE = 3;
@@ -91,26 +90,26 @@ export const readsTransfers = (sql: string): boolean =>
 export const writesTransfers = (sql: string): boolean =>
   sql.includes("INTO transfers");
 
-/** Run `work` with one kind of ledger statement broken. Reading and writing both
- *  travel as batches, so which one breaks is decided by the statement itself. */
+/** Fail the selected statement whether it runs alone or in a batch. */
 export const withBrokenLedger = async <T>(
   broken: (sql: string) => boolean,
   message: string,
   work: () => Promise<T>,
 ): Promise<T> => {
-  const real = getDb();
-  setDb(
-    proxyMembers(real, {
-      batch: (statements: SqlStatement[], mode?: "write" | "read") =>
-        statements.map((statement) => statement.sql).some(broken)
-          ? Promise.reject(new Error(message))
-          : real.batch(statements, mode),
-    }),
-  );
+  const check = ({ sql }: SqlStatement) => {
+    if (broken(sql)) throw new Error(message);
+    return null;
+  };
+  const restore = wrapDbClient({
+    batch: (statements) => {
+      for (const statement of statements) check(statement);
+    },
+    execute: check,
+  });
   try {
     return await work();
   } finally {
-    setDb(real);
+    restore();
   }
 };
 

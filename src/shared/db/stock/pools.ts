@@ -1,17 +1,26 @@
 /** Pool records and the stock that each member contributes. */
 
 import { saveWritePair } from "#db/blind-index-writes.ts";
-import { queryAllPrimary, type TxScope } from "#db/client.ts";
+import type { TxScope } from "#db/client.ts";
 import { readBatchOn, readBatchPrimary, readExists } from "#db/read.ts";
 import { allRowsById, recordsOf } from "#db/record-table.ts";
-import { notEqual } from "#db/select/expression.ts";
+import { or } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { stockHeld } from "#db/stock/attribute-snapshot.ts";
 import {
   itemAtLocation,
+  listingChoices,
+  listingChoicesQuery,
   type StockItemSummary,
 } from "#db/stock/item-choices.ts";
+import type { LinkOptionChoice } from "#db/stock/link-writes.ts";
+import {
+  poolListingsQuery,
+  poolSupplyQuery,
+  type StockPoolListingMember,
+  totalsByPool,
+} from "#db/stock/pool-listings.ts";
 import { keyedSave, writtenRowOn } from "#db/stock/revision-writes.ts";
 import { deleteFrom } from "#db/write.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
@@ -26,13 +35,20 @@ import { stockKeyText } from "#shared/stock/primitives.ts";
 
 const table = tables.stock_pools;
 const rows = recordsOf(table);
-const membersOf = (poolId: number) =>
-  from(tables.stock_items).where({ poolId });
+const usedPool = (poolId: number) =>
+  rows
+    .byId(poolId)
+    .where(() =>
+      or(
+        from(tables.stock_items).where({ poolId }).exists(),
+        from(tables.stock_pool_listings).where({ poolId }).exists(),
+      ),
+    );
 
 export type StockPool = DecodedRowOf<"stock_pools">;
 export const getAllStockPools = () => allRowsById(table);
 export const getStockPool = (id: number) => rows.find(id);
-export const hasPoolMembers = (id: number) => readExists(membersOf(id));
+export const poolInUse = (id: number) => readExists(usedPool(id));
 
 const saveByName = keyedSave(table, "nameIndex", "name_taken");
 
@@ -41,19 +57,19 @@ export const stockPoolWrites = saveWritePair(
     saveByName(id, { columns: { name }, key: stockKeyText(name) }, tx),
 );
 
-/** Compare the exact name and check every member under the same write lock. */
+/** Check the current name, members and links under the same write lock. */
 export const deleteStockPool = async (
   tx: TxScope,
   id: number,
   confirmedName: unknown,
 ): Promise<Result<StockPool, "name_mismatch" | "notFound" | "pool_in_use">> => {
-  const [[pool], members] = await readBatchOn(tx, [
+  const [[pool], usage] = await readBatchOn(tx, [
     rows.byId(id).everyColumn(),
-    membersOf(id).probe(),
+    usedPool(id).probe(),
   ]);
   if (!pool) return errorResult("notFound");
   if (pool.name !== confirmedName) return errorResult("name_mismatch");
-  if (members.length > 0) return errorResult("pool_in_use");
+  if (usage.length > 0) return errorResult("pool_in_use");
   await writtenRowOn(tx, deleteFrom(table).where({ id }).returning("id"), id);
   return okResult(pool);
 };
@@ -67,42 +83,43 @@ export type StockPoolListRow = StockPoolRow & StockPoolTotals;
 export const getStockPoolListRows = async (): Promise<StockPoolListRow[]> => {
   const [pools, items] = await readBatchPrimary([
     from(table).sortedBy("id").pick("id", "name"),
-    from(tables.stock_items)
-      .where((item) => notEqual(item.poolId, null))
-      .pick("poolId", "quantity", "status", "trackingMode"),
+    poolSupplyQuery(),
   ]);
-  const byPool = Map.groupBy(items, (item) => item.poolId);
-  return pools.map((pool) => {
-    const members = byPool.get(pool.id) ?? [];
-    return {
-      ...pool,
-      memberCount: members.length,
-      ...poolSupplyCounts(members),
-    };
-  });
+  const totals = totalsByPool(items);
+  return pools.map((pool) => ({ ...pool, ...totals(pool.id) }));
 };
 
 export type StockPoolOverview = PoolSupplyCounts & {
+  readonly attachableListings: readonly LinkOptionChoice[];
+  readonly linkedListings: readonly StockPoolListingMember[];
   readonly members: readonly StockItemSummary[];
 };
+
+const poolMembersQuery = (poolId: number) =>
+  from(tables.stock_items, { location: {} })
+    .where({ poolId })
+    .sortedBy("id")
+    .select((item) => ({
+      ...itemAtLocation(item),
+      held: stockHeld("stock_item", item.id),
+      quantity: item.quantity,
+      status: item.status,
+      trackingMode: item.trackingMode,
+    }));
 
 /** A hold affects the status label but does not remove supply from a pool. */
 export const stockPoolOverviewData = async (
   poolId: number,
+  writable: boolean,
 ): Promise<StockPoolOverview> => {
-  const items = await queryAllPrimary(
-    from(tables.stock_items, { location: {} })
-      .where({ poolId })
-      .sortedBy("id")
-      .select((item) => ({
-        ...itemAtLocation(item),
-        held: stockHeld("stock_item", item.id),
-        quantity: item.quantity,
-        status: item.status,
-        trackingMode: item.trackingMode,
-      })),
-  );
+  const [items, linkedListings, choices] = await readBatchPrimary([
+    poolMembersQuery(poolId),
+    poolListingsQuery(poolId),
+    ...(writable ? ([listingChoicesQuery()] as const) : ([] as const)),
+  ]);
   return {
+    attachableListings: listingChoices(choices, linkedListings),
+    linkedListings,
     members: items.map(({ held, status, ...item }) => ({
       ...item,
       status: effectiveStockStatus(status, Boolean(held)),

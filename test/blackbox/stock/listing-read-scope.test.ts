@@ -13,18 +13,26 @@ import {
   stockRoomWithListing,
 } from "#test/blackbox/stock/items.ts";
 import { addLocation } from "#test/blackbox/stock/locations.ts";
+import { addPool, linkPoolListing } from "#test/blackbox/stock/pools.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { recordQueries } from "#test-utils/record-queries.ts";
 
 describeWithEnv("blackbox > stock page reads", { db: true }, () => {
-  it("reads only the order kit labels in one batch, without hold names", async () => {
+  it("reads only the order kit and pool labels in one batch, without hold names", async () => {
     const room = await stockRoomWithListing("Other show");
     const { api, app, listing } = room;
-    const order = await addBooking(api, listing, { name: "Robin" });
+    const pool = await addPool(api, "Stage lights");
+    const unused = await addPool(api, "Curtains");
+    await linkPoolListing(api, pool.id, listing.id);
+    await linkPoolListing(api, unused.id, room.secondListing.id);
     const main = await addItem(api, itemBody(room));
     const part = await addBulkItem(room, { description: "Private cable note" });
-    const spare = await addBulkItem(room, { name: "Spare", sku: "SPARE" });
+    const spare = await addBulkItem(room, {
+      name: "Spare",
+      pool_id: pool.id,
+      sku: "SPARE",
+    });
     const other = await addBulkItem(room, { name: "Other kit", sku: "OTHER" });
     for (const [item, target] of [
       [main, listing],
@@ -43,6 +51,7 @@ describeWithEnv("blackbox > stock page reads", { db: true }, () => {
       expect(linked.status).toBe(201);
     }
     await placeHold(api, part, "Private recipient");
+    const order = await addBooking(api, listing, { name: "Robin" });
     const path = `/admin/attendees/${order}`;
     const stockReads = async (url: string) => {
       const queries: string[] = [];
@@ -50,7 +59,7 @@ describeWithEnv("blackbox > stock page reads", { db: true }, () => {
       try {
         const page = await app.get(url);
         expect(page.status).toBe(200);
-        return queries.filter((sql) => sql.includes("stock_item"));
+        return queries.filter((sql) => /stock_(item|pool)/.test(sql));
       } finally {
         restore();
       }
@@ -61,7 +70,9 @@ describeWithEnv("blackbox > stock page reads", { db: true }, () => {
     const opened = decoded.calls.map((call) => call.returned);
     expect(opened).toContain(main.sku);
     expect(opened).toContain(part.sku);
+    expect(opened).toContain(pool.name);
     for (const secret of [
+      unused.name,
       spare.sku,
       other.name,
       part.description,

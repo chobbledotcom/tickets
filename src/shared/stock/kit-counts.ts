@@ -11,6 +11,7 @@ import type {
   StockKitLink,
   StockMeasureItem,
 } from "#shared/stock/calculators.ts";
+import type { StockPoolRow } from "#shared/stock/pools.ts";
 
 type Part = Omit<StockKitLink, "packedInsideParent">;
 type Demand = {
@@ -95,33 +96,45 @@ type DirectLink = {
   readonly stockItemId: number;
   readonly quantityRequired: number;
 };
+type PoolLink = Pick<DirectLink, "listingId" | "quantityRequired"> & {
+  readonly poolId: number;
+  readonly poolName: string;
+};
 type Item = Pick<StockMeasureItem, "id" | "name" | "sku">;
 export type NeededItem = Item & { readonly quantity: number };
+export type NeededPool = StockPoolRow & { readonly quantity: number };
 export type BookingNeeds =
-  | { readonly kind: "items"; readonly items: readonly NeededItem[] }
+  | {
+      readonly kind: "items";
+      readonly items: readonly NeededItem[];
+      readonly pools: readonly NeededPool[];
+    }
   | { readonly kind: "broken" };
 const bySku = sortedByString((item: NeededItem) => item.sku);
+const byName = sortedByString((pool: PoolLink) => pool.poolName);
 const perListing = mapBy(
   "stockItemId",
   (link: DirectLink) => link.quantityRequired,
 );
 const BROKEN = { kind: "broken" } as const;
-const EMPTY = { items: [], kind: "items" } as const;
+const NO_POOLS: readonly PoolLink[] = [];
+
+const counted = <T extends object>(row: T | undefined, quantity: number) =>
+  row && Number.isSafeInteger(quantity)
+    ? okResult({ ...row, quantity })
+    : errorResult(BROKEN);
 
 const neededItems = (catalogue: ReadonlyMap<number, Item>, booked: number) =>
-  parseEach(({ id, required }: Demand) => {
-    const item = catalogue.get(id);
-    const quantity = required * booked;
-    return item && Number.isSafeInteger(quantity)
-      ? okResult({ ...item, quantity })
-      : errorResult(BROKEN);
-  });
+  parseEach(({ id, required }: Demand) =>
+    counted(catalogue.get(id), required * booked),
+  );
 
 /** Each listing has one kit, even when the order books it on several dates. */
 export const bookingNeedsFor = (
   items: readonly Item[],
   direct: readonly DirectLink[],
   links: readonly Part[],
+  pools: readonly PoolLink[],
 ) => {
   const catalogue = byId(items);
   const outgoing = linksByParent(links.filter((link) => link.requiredInKit));
@@ -129,13 +142,22 @@ export const bookingNeedsFor = (
   const kits = mapMapValues(groups, (rows) =>
     countParts(outgoing, perListing(rows)),
   );
+  const linkedPools = mapMapValues(
+    Map.groupBy(pools, (pool) => pool.listingId),
+    byName,
+  );
   return (listingId: number, booked: number): BookingNeeds => {
     const kit = kits.get(listingId);
-    if (!kit) return EMPTY;
-    if (kit.result !== null) return BROKEN;
-    const needs = neededItems(catalogue, booked)(kit.items);
-    return needs.ok
-      ? { items: bySku(needs.value), kind: "items" }
-      : needs.error;
+    if (kit && kit.result !== null) return BROKEN;
+    const needs = neededItems(catalogue, booked)(kit?.items ?? NO_PARTS);
+    if (!needs.ok) return needs.error;
+    const rows = bySku(needs.value);
+    const demand = parseEach(
+      ({ poolId, poolName, quantityRequired }: PoolLink) =>
+        counted({ id: poolId, name: poolName }, quantityRequired * booked),
+    )(linkedPools.get(listingId) ?? NO_POOLS);
+    return demand.ok
+      ? { items: rows, kind: "items", pools: demand.value }
+      : demand.error;
   };
 };

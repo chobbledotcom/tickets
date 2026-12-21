@@ -7,7 +7,7 @@ import {
   getSelectedAttributesForTargets,
   selectableAttributes,
 } from "#db/attributes.ts";
-import { readBatch, readBatchPrimary } from "#db/read.ts";
+import { readBatch } from "#db/read.ts";
 import {
   among,
   and,
@@ -112,18 +112,15 @@ export const getLocationCapacityMap = async (
   locationCapacities(...(await read(capacityReads())), targetIds);
 
 /** Hydrate snake_case `capacity` onto stock location JSON API rows. */
-export const hydrateLocationCapacity =
-  (primary = false) =>
-  async (rows: readonly { readonly id: number }[]): Promise<HydratedRows> => {
-    if (rows.length === 0) return new Map();
-    const capacities = await getLocationCapacityMap(
-      primary ? readBatchPrimary : readBatch,
-      idSet(rows),
-    );
-    return mapById((row: { readonly id: number }) => ({
-      capacity: wireLocationCapacity(requiredMapValue(capacities, row.id)),
-    }))(rows);
-  };
+export const hydrateLocationCapacity = async (
+  rows: readonly { readonly id: number }[],
+): Promise<HydratedRows> => {
+  if (rows.length === 0) return new Map();
+  const capacities = await getLocationCapacityMap(readBatch, idSet(rows));
+  return mapById((row: { readonly id: number }) => ({
+    capacity: wireLocationCapacity(requiredMapValue(capacities, row.id)),
+  }))(rows);
+};
 
 const measuredSqlConditions = (
   item: Node<"stock_items">,

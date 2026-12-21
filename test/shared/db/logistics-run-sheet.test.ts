@@ -8,10 +8,10 @@ import {
   setLogisticsAssignments,
 } from "#db/logistics.ts";
 import {
+  agentRunSheetDatesPart,
+  agentRunSheetPart,
   type DeliveryLegKind,
-  getAgentRunSheet,
   getAgentRunSheetBookings,
-  getAgentRunSheetDates,
   setLegDone,
 } from "#db/logistics-run-sheet.ts";
 import { records } from "#db/record-table.ts";
@@ -21,6 +21,13 @@ import { createListingWithAttendeeAndLogistics } from "#test-utils/db-helpers/at
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { runAndCountRoundTrips } from "#test-utils/query-log.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
+
+const getAgentRunSheet = (agentIds: number[], dates: string[]) =>
+  readTestPart(agentRunSheetPart(agentIds, dates));
+
+const getAgentRunSheetDates = (agentIds: number[]) =>
+  readTestPart(agentRunSheetDatesPart(agentIds));
 
 const D1 = "2026-06-16";
 const D2 = "2026-06-17";

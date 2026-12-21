@@ -6,7 +6,8 @@
  * Run-sheet reads live next door in `logistics-run-sheet.ts`.
  */
 
-import { executeBatch, queryAll } from "#db/client.ts";
+import { executeBatch } from "#db/client.ts";
+import { projectPageRows } from "#db/fill-together.ts";
 import { readRows } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
@@ -111,23 +112,15 @@ export const setLogisticsAssignments = async (
 };
 
 /** Read an attendee's per-listing logistics assignments (for the edit form). */
-export const getLogisticsAssignments = async (
-  attendeeId: number,
-): Promise<Map<number, LogisticsAssignment>> =>
-  new Map(
-    (
-      await queryAll(
-        from(tables.listing_attendees)
-          .where({ attendeeId })
-          .pick(
-            "listingId",
-            "startAgentId",
-            "endAgentId",
-            "startTime",
-            "endTime",
-          ),
-      )
-    ).map(({ listingId, ...assignment }) => [listingId, assignment]),
+export const logisticsAssignmentsPart = (attendeeId: number) =>
+  projectPageRows(
+    from(tables.listing_attendees)
+      .where({ attendeeId })
+      .pick("listingId", "startAgentId", "endAgentId", "startTime", "endTime"),
+    (rows) =>
+      new Map(
+        rows.map(({ listingId, ...assignment }) => [listingId, assignment]),
+      ),
   );
 
 /**

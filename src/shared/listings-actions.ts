@@ -29,6 +29,7 @@ import { isNameTakenAnywhere } from "#db/name-registry.ts";
 import { records } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
+import { sql } from "#db/sql.ts";
 import { liveListingRefusal } from "#db/subscriptions.ts";
 import { firstProblem, requiredMapValue } from "#fp";
 import { t } from "#i18n";
@@ -313,13 +314,16 @@ export const validateListingInput = async (
 
 /** The rules of a listing delete, in the order that they answer. A booking
  * whose subscription still charges refuses, because the bookings go with the
- * listing. A stock item that names the listing refuses. A deleted listing
- * serves no page, so the deactivation add-on rule applies too. */
+ * listing. A link from a stock item or pool also prevents deletion. A deleted
+ * listing serves no page, so the deactivation add-on rule applies too. */
 const LISTING_DELETE_CHECKS: readonly ListingCheck[] = [
   liveListingRefusal,
   refusalWhileRows(
-    (listingId) =>
-      from(tables.stock_item_listings).where({ listingId }).probe(),
+    (listingId) => {
+      const items = from(tables.stock_item_listings).where({ listingId });
+      const pools = from(tables.stock_pool_listings).where({ listingId });
+      return sql`SELECT 1 WHERE ${items.exists()} OR ${pools.exists()}`;
+    },
     () => t("error.listing_has_stock"),
   ),
   (listingId, tx) => deactivationOrphanedAddOnError(new Set([listingId]), tx),

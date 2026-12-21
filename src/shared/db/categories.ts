@@ -11,20 +11,19 @@ import {
   saveWritePair,
   unclaimedInTable,
 } from "#db/blind-index-writes.ts";
+import { choicePart } from "#db/choice-part.ts";
+import { resultRows, type TxScope, withTransaction } from "#db/client.ts";
 import {
-  queryAll,
-  queryBatch,
-  resultRows,
-  type TxScope,
-  withTransaction,
-} from "#db/client.ts";
-import { projectPageRows } from "#db/fill-together.ts";
+  pageRows,
+  projectPageRows,
+  readPage,
+  readPart,
+} from "#db/fill-together.ts";
 import { membershipDiff } from "#db/groups/statements.ts";
 import { defineOrderedCollection } from "#db/ordered-collection.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { readExists } from "#db/read.ts";
 import { allRowsById, existsOn, rowValuesOf } from "#db/record-table.ts";
-import { readForIds } from "#db/rows-for-ids.ts";
 import { equal, wholeCondition } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
@@ -92,15 +91,19 @@ export const withCategoryOrder = (
     );
   });
 
+const treeOrder = (rows: Category[]) =>
+  categoryTree(rows).map(({ category }) => category);
+
 /** Every category, in tree order (cached for public reads). */
 export const getAllCategories = async (): Promise<Category[]> =>
-  categoryTree(await categories.getAll()).map(({ category }) => category);
+  treeOrder(await categories.getAll());
 
-/** Every category, in tree order, read from the primary for admin surfaces. */
+/** Admin forms need the depth from categoryTree. Run the batch on the primary. */
+export const adminCategoryRowsPart = () =>
+  pageRows(from(tables.categories).everyColumn());
+
 export const getAdminCategories = async (): Promise<Category[]> =>
-  categoryTree(
-    await runWithPrimaryReads(() => allRowsById(tables.categories)),
-  ).map(({ category }) => category);
+  treeOrder(await runWithPrimaryReads(() => readPart(adminCategoryRowsPart())));
 
 /** Every category while the feature is on, else none. The public discovery
  *  pages use this so the feature switch also gates the read. */
@@ -188,14 +191,16 @@ const requireLinkedCategoriesTx = async (
   );
 };
 
+const linkIds = (rows: readonly CategoryItemLinkRow[], value: LinkSide) =>
+  rows.map((row) => Number(row[value]));
+
 const groupedLinkIds = (
   rows: readonly CategoryItemLinkRow[],
   key: LinkSide,
   value: LinkSide,
 ) => {
   const grouped = Map.groupBy(rows, (row) => Number(row[key]));
-  return (id: number) =>
-    (grouped.get(id) ?? []).map((row) => Number(row[value]));
+  return (id: number) => linkIds(grouped.get(id) ?? [], value);
 };
 
 /** Ordered many-to-many link operations shared by `category_listings` and
@@ -213,18 +218,24 @@ const defineCategoryLinkTable = (
     side === "categoryId" ? categorySql : itemSql;
 
   const selectByIds = (side: LinkSide, ids: readonly number[]) =>
-    sql`SELECT ${categorySql} AS categoryId, ${itemSql} AS itemId, ${orderSql} AS sortOrder
+    typedSql<RowsStatement<CategoryItemLinkRow>>(
+      sql`SELECT ${categorySql} AS categoryId, ${itemSql} AS itemId, ${orderSql} AS sortOrder
           FROM ${tableSql}
          WHERE ${sideSql(side)} IN (${sqlList(ids)})
-         ORDER BY ${orderSql} ASC, ${categorySql} ASC, ${itemSql} ASC`;
-
-  const categoryIdsByItems = async (ids: readonly number[]) => {
-    const rows = await readForIds(ids, () =>
-      queryAll<CategoryItemLinkRow>(selectByIds("itemId", ids)),
+         ORDER BY ${orderSql} ASC, ${categorySql} ASC, ${itemSql} ASC`,
     );
-    const categoriesOf = groupedLinkIds(rows, "itemId", "categoryId");
-    return new Map(ids.map((id) => [id, categoriesOf(id)]));
-  };
+
+  const idsPart = (key: LinkSide, value: LinkSide, id: number) =>
+    projectPageRows(selectByIds(key, [id]), (rows) => linkIds(rows, value));
+
+  const idsByKeyPart = (
+    key: LinkSide,
+    value: LinkSide,
+    ids: readonly number[],
+  ) =>
+    projectPageRows(ids.length ? selectByIds(key, ids) : null, (rows) =>
+      groupedLinkIds(rows, key, value),
+    );
 
   const counts = typedSql<
     RowsStatement<{ category_id: number; item_count: number }>
@@ -295,12 +306,32 @@ const defineCategoryLinkTable = (
     };
 
   return {
-    categoryIdsByItems,
-    categoryIdsForItem: async (id: number) =>
-      requiredMapValue(await categoryIdsByItems([id]), id),
+    categoryIdsByItems: async (ids: readonly number[]) => {
+      const categoriesOf = await readPart(
+        idsByKeyPart("itemId", "categoryId", ids),
+      );
+      return new Map(ids.map((id) => [id, categoriesOf(id)]));
+    },
+    choicesPart: (id: number) =>
+      choicePart({
+        options: adminCategoryRowsPart(),
+        selected: idsPart("itemId", "categoryId", id),
+      }),
+    copyItemCategoriesStatement: (sourceItemId: number, newItemId: number) =>
+      sql`INSERT INTO ${tableSql} (${categorySql}, ${itemSql}, ${orderSql})
+          SELECT src.${categorySql}, ${newItemId},
+            COALESCE((
+              SELECT MAX(existing.${orderSql})
+              FROM ${tableSql} AS existing
+              WHERE existing.${categorySql} = src.${categorySql}
+            ), -1) + 1
+          FROM ${tableSql} AS src
+          WHERE src.${itemSql} = ${sourceItemId}`,
     countsPart: () =>
       projectPageRows(counts, (rows) => numericPairs(rows, "item_count")),
-    itemsQuery: (ids: readonly number[]) => selectByIds("categoryId", ids),
+    itemIdsPart: (id: number) => idsPart("categoryId", "itemId", id),
+    itemsByCategoryPart: (ids: readonly number[]) =>
+      idsByKeyPart("categoryId", "itemId", ids),
     setCategoryItemsTx: sync(
       "categoryId",
       "itemId",
@@ -349,19 +380,10 @@ type CategoryLinks = { groupIds: number[]; listingIds: number[] };
 export const getCategoryLinksByCategories = async (
   categoryIds: readonly number[],
 ): Promise<Map<number, CategoryLinks>> => {
-  if (categoryIds.length === 0) return new Map();
-  const [groups, listings] = await queryBatch([
-    categoryGroupLinks.itemsQuery(categoryIds),
-    categoryListingLinks.itemsQuery(categoryIds),
-  ]);
-  const itemsOf = (result: typeof groups) =>
-    groupedLinkIds(
-      resultRows<CategoryItemLinkRow>(result),
-      "categoryId",
-      "itemId",
-    );
-  const groupsOf = itemsOf(groups);
-  const listingsOf = itemsOf(listings);
+  const { groupsOf, listingsOf } = await readPage({
+    groupsOf: categoryGroupLinks.itemsByCategoryPart(categoryIds),
+    listingsOf: categoryListingLinks.itemsByCategoryPart(categoryIds),
+  });
   return new Map(
     categoryIds.map((id) => [
       id,

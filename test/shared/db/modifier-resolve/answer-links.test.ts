@@ -4,7 +4,7 @@ import {
   answerModifierQuantities,
   oversubscribedAnswerTiers,
 } from "#db/modifier-resolve.ts";
-import { getModifierAnswerIds, setModifierAnswers } from "#db/modifiers.ts";
+import { modifierAnswerIdsPart, setModifierAnswers } from "#db/modifiers.ts";
 import { checkoutItem } from "#test-utils/checkout-items.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
@@ -13,6 +13,7 @@ import {
   linkModifierListing,
   patchModifier,
 } from "#test-utils/modifiers.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { createAnswers } from "./answer-setup.ts";
 
 /**
@@ -25,13 +26,14 @@ describeWithEnv("modifier-resolve answer links", { db: true }, () => {
       const [a1, a2] = await createAnswers(2);
       const m = await insertModifier({ name: "Tier" });
       await setModifierAnswers(m.id, [a1!, a2!]);
-      expect((await getModifierAnswerIds(m.id)).sort((a, b) => a - b)).toEqual(
-        [a1!, a2!].sort((a, b) => a - b),
+      const selected = await readTestPart(modifierAnswerIdsPart(m.id));
+      expect(selected.toSorted((a, b) => a - b)).toEqual(
+        [a1!, a2!].toSorted((a, b) => a - b),
       );
 
       // Re-saving replaces the whole set (the editor posts the full selection).
       await setModifierAnswers(m.id, [a2!]);
-      expect(await getModifierAnswerIds(m.id)).toEqual([a2!]);
+      expect(await readTestPart(modifierAnswerIdsPart(m.id))).toEqual([a2!]);
     });
   });
 

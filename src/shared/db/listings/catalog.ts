@@ -3,10 +3,12 @@
 import {
   type FillableRead,
   type PagePart,
+  pageRows,
   projectPageRows,
   readPage,
 } from "#db/fill-together.ts";
 import { groupNamesPart } from "#db/groups.ts";
+import { listingReadsNeedPrimary } from "#db/listings/records.ts";
 import { LISTING_ORDER_SQL, LISTING_ROW } from "#db/listings/select.ts";
 import { readOneRow, readRows } from "#db/read.ts";
 import {
@@ -84,6 +86,12 @@ const newestListings = from(tables.listings).orderBy(() => [
   LISTING_ORDER_SQL.created_desc,
 ]);
 
+export const listingOptionsPart = () =>
+  pageRows(
+    newestListings.pick("id", "name", "active"),
+    listingReadsNeedPrimary,
+  );
+
 /** Both pickers sort daily listings by their effective bookable dates. */
 const effectiveListingChoices = <Row extends ResolvableListing>(
   rows: Row[],
@@ -124,8 +132,9 @@ export const attendeeBrowserListingsPart = () =>
 const listingsInIdOrder = from(tables.listings).sortedBy("id");
 
 /** Read the choices and their sort fields for the admin item picker. */
-export const getAllListingLinkOptions = () =>
-  readRows(listingsInIdOrder.pick(...LISTING_CHOICE_COLUMNS));
+export const listingLinkRows = listingsInIdOrder.pick(
+  ...LISTING_CHOICE_COLUMNS,
+);
 
 /** Read the flags that decide whether one listing can be offered. */
 export const getListingOfferFlags = async (

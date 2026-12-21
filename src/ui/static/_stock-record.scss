@@ -1,0 +1,256 @@
+/* Keep stock counts beside their labels, even in the narrow column of a record. */
+.stock-record,
+.stock-work {
+  overflow-wrap: anywhere;
+
+  .panel-header {
+    flex-wrap: wrap;
+  }
+
+  .panel-body {
+    container: stock-panel / inline-size;
+  }
+
+  button[value="retire"] {
+    margin-inline-start: auto;
+  }
+
+  .panel-footer form.inline:not(.actions),
+  [data-stock-availability] form.inline {
+    margin: 0;
+    width: 100%;
+    align-items: end;
+    gap: 0.75rem;
+
+    > p {
+      margin: 0;
+      flex-basis: 100%;
+      font-size: 0.9rem;
+    }
+
+    label:has(select, input:not([type="checkbox"])) {
+      display: grid;
+      gap: 0.25rem;
+      min-width: 0;
+      max-width: 100%;
+      margin: 0;
+    }
+
+    label:has(select) {
+      flex: 1 1 12rem;
+    }
+
+    label:has(input[type="search"]) {
+      flex: 1 1 10rem;
+      max-width: min(100%, 24rem);
+    }
+
+    select, input[type="search"] {
+      width: 100%;
+      min-width: 0;
+    }
+
+    input, select, button {
+      margin: 0;
+    }
+  }
+
+  table {
+    white-space: normal;
+    line-height: 1.4;
+  }
+
+  th, button {
+    overflow-wrap: normal;
+  }
+
+  .stacked-table button {
+    white-space: nowrap;
+  }
+
+  td, th {
+    padding-inline: 0.45rem;
+  }
+}
+
+.stock-holds {
+  .stat-strip {
+    grid-template-columns: 1fr 1fr 3fr;
+  }
+
+  article {
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-s);
+    align-items: center;
+    border-top: 1px solid var(--color-bg-secondary);
+    padding-top: 0.75rem;
+  }
+
+  .kv-list {
+    flex: 1 1 22rem;
+  }
+}
+
+.stock-work {
+  .panel-subsection:not(:first-child) {
+    border-top: 1px solid var(--color-bg-secondary);
+    padding-top: 1rem;
+  }
+
+  .stock-booking-heading {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+
+    h4, h5, p {
+      margin: 0;
+    }
+
+    p {
+      font-size: 0.9rem;
+    }
+  }
+
+  [data-stock-availability] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-s);
+    margin-top: 0.5rem;
+
+    h5 {
+      font-size: 1rem;
+    }
+
+    p {
+      margin: 0;
+    }
+
+    th.col-quantity, td.col-quantity {
+      width: 1%;
+      white-space: nowrap;
+    }
+  }
+
+  th.col-quantity, td.col-quantity {
+    width: 7rem;
+    white-space: normal;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  td.col-quantity:last-child {
+    font-weight: bold;
+  }
+}
+
+/* The record rail can leave less space than a tablet in portrait mode. */
+@container stock-panel (max-width: 47rem) {
+  .stat-strip:has(> :nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container stock-panel (max-width: 38rem) {
+  .stock-holds .stat-strip {
+    grid-template-columns: 1fr 1fr;
+
+    .stat-item:last-child {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .stock-work th.col-quantity,
+  .stock-work td.col-quantity {
+    width: 4.5rem;
+  }
+}
+
+@container stock-panel (max-width: 45rem) {
+  .panel .stacked-table {
+    display: block;
+    thead {
+      position: absolute;
+      clip-path: inset(50%);
+      height: 1px;
+      width: 1px;
+      overflow: hidden;
+    }
+
+    tbody, tr {
+      display: grid;
+    }
+
+    tr {
+      grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr));
+      gap: 0.6rem 1rem;
+      padding: 0;
+    }
+
+    tr + tr {
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--color-bg-secondary);
+    }
+
+    tbody tr td {
+      padding: 0;
+      text-align: left;
+      border: 0;
+    }
+
+    td.col-quantity {
+      width: auto;
+    }
+
+    td::before {
+      content: attr(data-label);
+      display: block;
+      color: var(--color-text-secondary);
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+  }
+}
+
+@container stock-panel (max-width: 34rem) {
+  .stock-work .panel-subsection .stacked-table tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .panel-body .stat-item {
+    padding: 0.65rem;
+  }
+
+  .panel-body .stat-value {
+    font-size: 1rem;
+  }
+}
+
+/* Keep the three counts together below the item details. */
+@container stock-panel (max-width: 45rem) {
+  .stock-work [data-stock-availability] .stacked-table tr {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: 0.4rem;
+
+    td {
+      grid-column: span 3;
+    }
+
+    td.col-quantity {
+      grid-column: span 4;
+      width: auto;
+      white-space: normal;
+    }
+  }
+}
+
+@container stock-panel (max-width: 34rem) {
+  .stock-work [data-stock-availability] .stacked-table tr td {
+    grid-column: span 6;
+  }
+}

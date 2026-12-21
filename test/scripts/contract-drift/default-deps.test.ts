@@ -12,12 +12,9 @@ import type { CapturedOutput } from "#scripts/process.ts";
 import { projectRoot } from "#scripts/project-root.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 
-/** The machine ids one dump run printed, after the run held the dump's
- * shape. Sorted, so two runs compare as sets. */
-const dumpedMachines = (dump: CapturedOutput): string[] => {
+const readContracts = (dump: CapturedOutput) => {
   expect(dump.success).toBe(true);
-  const parsed = v.parse(ContractsSchema, JSON.parse(dump.stdout));
-  return Object.keys(parsed.machines).sort();
+  return v.parse(ContractsSchema, JSON.parse(dump.stdout));
 };
 
 const BASE_SHA = "0123456789abcdef0123456789abcdef01234567";
@@ -112,9 +109,10 @@ describe("contract drift default dependencies", () => {
     await expect(Deno.stat(dir)).rejects.toThrow();
   });
 
-  it("runs the real dump entry and prints contracts", async () => {
+  it("prints the same contracts as the in-process dump", async () => {
     const deps = defaultDriftDeps();
-    expect(dumpedMachines(await deps.runBaseDump(projectRoot))).toHaveLength(8);
+    const printed = readContracts(await deps.runBaseDump(projectRoot));
+    expect(printed).toEqual(await deps.headContracts());
   });
 
   it("runs the copied dump entry in a worktree at the merge base", async () => {
@@ -133,9 +131,9 @@ describe("contract drift default dependencies", () => {
     ]);
     expect(added.success).toBe(true);
     try {
-      const baseOwn = dumpedMachines(await deps.runBaseDump(worktree));
+      const baseOwn = readContracts(await deps.runBaseDump(worktree));
       await deps.copyDumpModule(worktree);
-      expect(dumpedMachines(await deps.runBaseDump(worktree))).toEqual(baseOwn);
+      expect(readContracts(await deps.runBaseDump(worktree))).toEqual(baseOwn);
     } finally {
       await deps.git(["worktree", "remove", "--force", worktree]);
       await deps.removeTree(dir);
@@ -270,11 +268,5 @@ describe("contract drift default dependencies", () => {
     });
     await assertBaseError(deps);
     expect(calls).toEqual(FULL_HISTORY_CALLS);
-  });
-
-  it("dumps the head's contracts in process", async () => {
-    const deps = defaultDriftDeps();
-    const head = await deps.headContracts();
-    expect(Object.keys(head.machines)).toHaveLength(8);
   });
 });

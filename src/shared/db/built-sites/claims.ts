@@ -52,7 +52,7 @@ export const buyerAssignmentStatementFor =
   (attendeeId, listingIds) =>
     buyerAssignmentStatement(parts, attendeeId, listingIds);
 
-export const assignedBuiltSiteExistsStatement: BuyerPlanStatement =
+const assignedBuiltSiteExistsStatement: BuyerPlanStatement =
   buyerAssignmentStatementFor({ select: sql`1`, tail: sql` LIMIT 1` });
 
 export const hasAssignedBuiltSite: BuyerPlanRead<Promise<boolean>> = async (

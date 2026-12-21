@@ -23,7 +23,7 @@ import { columnName } from "#shared/column-names.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { bindFirst, constant } from "#shared/fp-bind.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
-import { firstOf, requireValue } from "#shared/required-value.ts";
+import { firstOf } from "#shared/required-value.ts";
 import {
   dateField,
   optionalTextField,
@@ -33,7 +33,11 @@ import {
   textField,
   trimText,
 } from "#shared/rest/api-body-fields.ts";
-import type { FieldKind, FieldSpec } from "#shared/rest/field-specs.ts";
+import {
+  declaredDefault,
+  type FieldKind,
+  type FieldSpec,
+} from "#shared/rest/field-specs.ts";
 import { commaParts } from "#shared/split.ts";
 import {
   type RecurringIntervalChoice,
@@ -94,7 +98,7 @@ const noneOr = <Value>(
 /** The clean one text field takes. Markdown keeps the indentation of its
  *  first line, because four spaces start a code block. */
 export const textClean = (field: FieldSpec): ((text: string) => string) =>
-  field.markdown === true ? markdownSource : trimText;
+  "markdown" in field && field.markdown === true ? markdownSource : trimText;
 
 /** The reads that take a value from a JSON body. */
 export type BodyReadName = "checked" | "date" | "requiredText";
@@ -145,8 +149,15 @@ const stores = <Value>(): Value | undefined => undefined;
 
 const noValue = constant(undefined);
 
-/** The declared default of the field. */
-const declaredDefault = (field: FieldSpec): unknown => field.default;
+type FieldOf<Kind extends FieldKind> = Extract<
+  FieldSpec,
+  { readonly kind: Kind }
+>;
+
+const countBounds = (field: FieldSpec) => {
+  const { min = 0, max } = field as FieldOf<"count" | "optionalCount">;
+  return { max, min };
+};
 
 /** The value that the field keeps. */
 const keptAsIs = (kept: unknown): unknown => kept;
@@ -174,19 +185,17 @@ const questionDisplayTypeViews = (key: string) =>
 
 /** The values a select field offers. A select with no choices is a broken
  *  declaration, so it throws where the table loads. */
-const choiceValues = (field: FieldSpec): [string, ...string[]] => {
-  const message = `The select field ${field.key} declares no choices`;
-  return firstOf(
-    requireValue(field.choices, message).map(({ value }) => value),
-    message,
+const choiceValues = (field: FieldSpec): [string, ...string[]] =>
+  firstOf(
+    (field as FieldOf<"select">).choices.map(({ value }) => value),
+    `The select field ${field.key} declares no choices`,
   );
-};
 
 /** The form, API and field guide use the same count limits. */
-export const optionalCountRange = (field: FieldSpec) => ({
-  max: field.max ?? Number.MAX_SAFE_INTEGER,
-  min: field.min ?? 0,
-});
+export const optionalCountRange = (field: FieldSpec) => {
+  const { min, max } = countBounds(field);
+  return { max: max ?? Number.MAX_SAFE_INTEGER, min };
+};
 
 /** The refusal of a time that is not a UTC instant of a real day. */
 const utcInstantRefusal = (key: string) => `${key} ${UTC_INSTANT_MESSAGE}`;
@@ -290,11 +299,16 @@ export const FIELD_KINDS = {
   },
   count: {
     ...DECLARED_NUMBER,
-    docs: ({ min = 0, max }) =>
-      max === undefined
+    docs: (field) => {
+      const { min, max } = countBounds(field);
+      return max === undefined
         ? { form: "whole_number", min }
-        : { form: "whole_number_range", max, min },
-    value: (message, { min = 0, max }) => wholeCount(min, max, message),
+        : { form: "whole_number_range", max, min };
+    },
+    value: (message, field) => {
+      const { min, max } = countBounds(field);
+      return wholeCount(min, max, message);
+    },
   },
   date: {
     ...PLAIN_VALUE,
@@ -424,10 +438,10 @@ export const FIELD_KINDS = {
   },
   switch: {
     ...PLAIN_VALUE,
-    createValue: (field) => field.default ?? false,
+    createValue: (field) => declaredDefault(field) ?? false,
     docs: () => ({ form: "switch" }),
     formRead: "switch",
-    newRow: (field) => field.default === true,
+    newRow: (field) => declaredDefault(field) === true,
     stored: stores<boolean>(),
     value: (message) => v.boolean(message),
     view: atApiKey(switchField),
@@ -446,8 +460,10 @@ export const FIELD_KINDS = {
     }),
     formRead: "commaList",
     // A new list must not share the array of the declaration.
-    newRow: (field) =>
-      Array.isArray(field.default) ? [...field.default] : undefined,
+    newRow: (field) => {
+      const fallback = declaredDefault(field);
+      return Array.isArray(fallback) ? [...fallback] : undefined;
+    },
     stored: stores<string[]>(),
     value: (message) => v.array(v.picklist(VALID_DAY_NAMES, message), message),
   },

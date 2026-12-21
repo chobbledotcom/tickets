@@ -7,7 +7,7 @@ import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { getAttendeePiiBlobsForListings } from "#db/attendees/pii.ts";
-import { getGroupOverviewRows } from "#db/groups/candidates.ts";
+import { groupOverviewParts } from "#db/groups/candidates.ts";
 import {
   getAllListings,
   getListingWithCount,
@@ -39,6 +39,7 @@ import {
 } from "#test-utils/email.ts";
 import { makeTestAttendee } from "#test-utils/factories.ts";
 import { useFetchStub } from "#test-utils/fetch-stub.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { adminGet, apiRequest } from "#test-utils/session.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
 
@@ -240,7 +241,9 @@ describeWithEnv(
     it("the narrow group-candidate read empties the date", async () => {
       const listing = await dailyListingWithStoredDate();
       const group = await createTestGroup({ name: "Candidates" });
-      const { candidates } = await getGroupOverviewRows(group.id);
+      const candidates = await readTestPart(
+        groupOverviewParts(group.id, true).candidates,
+      );
       expect(candidates.find((row) => row.id === listing.id)!.date).toBe("");
     });
 

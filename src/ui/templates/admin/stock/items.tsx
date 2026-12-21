@@ -46,15 +46,19 @@ import {
   type StockFilterBarView,
 } from "#templates/admin/stock/filter-bar.tsx";
 import { StockHoldsPanel } from "#templates/admin/stock/holds.tsx";
-import { StockItemListingsPanel } from "#templates/admin/stock/item-listings.tsx";
+import { StockListingsPanel } from "#templates/admin/stock/item-listings.tsx";
 import { stockItemSummaryColumns } from "#templates/admin/stock/link-section.tsx";
-import { StockSummaryBanner } from "#templates/admin/stock/metrics.tsx";
+import {
+  KitSummaryPanel,
+  StockSummaryBanner,
+} from "#templates/admin/stock/metrics.tsx";
 import {
   revisionEditPanel,
   StatusPanel,
   StockRecordSheet,
   sectionedFields,
   sectionOf,
+  stockDetails,
   wordColumn,
 } from "#templates/admin/stock/shared.tsx";
 import { ActionButton } from "#templates/components/actions.tsx";
@@ -250,8 +254,9 @@ export const StockItemOverviewPanel = (
   holdError?: string,
 ): JSX.Element => (
   <StockRecordSheet
-    facts={[
-      { label: t("stock.item.sku"), value: item.sku },
+    details={stockDetails(
+      "item",
+      item.sku,
       {
         href: adminPath("stockLocation", { id: overview.location.id }),
         label: t("stock.item.location"),
@@ -264,6 +269,9 @@ export const StockItemOverviewPanel = (
         label: t("stock.item.pool"),
         value: overview.pool?.name ?? "—",
       },
+    )}
+    name={item.name}
+    stats={[
       {
         label: t("stock.item.status"),
         value: statusWord(
@@ -276,17 +284,27 @@ export const StockItemOverviewPanel = (
         value: isStockItemOnHand(item) ? item.quantity : 0,
       },
     ]}
-    name={item.name}
   >
     {errorFlash(holdError)}
-    <StatusPanel held={overview.holds.length > 0} kind="item" row={item} />
+    <KitSummaryPanel kitRollup={overview.kitRollup} />
     <StockHoldsPanel
       holds={overview.holds}
       item={item}
+      reservedTodayFrom={overview.reservedTodayFrom}
       today={overview.today}
     />
+    {overview.reserved && catalogParagraph("stock.item.reservation")}
+    <StatusPanel
+      held={overview.reserved || overview.holds.length > 0}
+      kind="item"
+      row={item}
+    />
     <StockItemKitPanel {...overview} itemId={item.id} />
-    <StockItemListingsPanel {...overview} itemId={item.id} />
+    <StockListingsPanel
+      attachAction={adminPath("stockItemListingAttach", { id: item.id })}
+      attachableListings={overview.attachableListings}
+      linkedListings={overview.linkedListings}
+    />
     <Panel title={t("stock.movement.heading")}>
       {renderTable(movementTable, overview.movements)}
     </Panel>

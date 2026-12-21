@@ -10,6 +10,7 @@ import {
   recordFacts,
   recordPanel,
   recordRows,
+  tableRows,
 } from "#test/blackbox/record-pages.ts";
 import { adminBrowser, scenarioBrowser } from "#test/specs/support/browser.ts";
 import { cookiesOf, sendDoorJson } from "#test/specs/support/door.ts";
@@ -20,11 +21,7 @@ import {
 import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { type DataTable, Given, Then, When } from "#test-utils/cucumber.ts";
 import { pageRoot } from "#test-utils/test-browser/page.ts";
-import {
-  cellText,
-  pageRegion,
-  pageText,
-} from "#test-utils/test-browser/parsing.ts";
+import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
 
 const openPools = async (world: TicketsWorld) => {
   const browser = await adminBrowser(world);
@@ -150,6 +147,103 @@ When(
   },
 );
 
+const bookingSection = (world: TicketsWorld, listing: string) => {
+  const page = scenarioBrowser(world).page;
+  const booking = pageRegion(page, "section[data-booking-id]", listing);
+  expect(pageText(booking)).toContain(`${listing} · Booking #`);
+  return booking;
+};
+
+const bookingRows = (world: TicketsWorld, listing: string) =>
+  tableRows(bookingSection(world, listing));
+
+When(
+  "the owner selects Check availability",
+  async function (this: TicketsWorld) {
+    await scenarioBrowser(this).clickLink("Check availability");
+  },
+);
+
+When(
+  "the owner selects {string} for the speaker",
+  async function (this: TicketsWorld, action: string) {
+    await scenarioBrowser(this).submitForm({}, action);
+  },
+);
+
+Then(
+  "the {string} booking has {string} with SKU {string} reserved",
+  function (this: TicketsWorld, listing: string, item: string, sku: string) {
+    expect(bookingRows(this, listing)).toEqual([
+      [item, sku, "1"],
+      [item, sku, "Cancel reservation"],
+    ]);
+  },
+);
+
+Then(
+  "the {string} booking offers {string} with SKU {string} again",
+  function (this: TicketsWorld, listing: string, item: string, sku: string) {
+    expect(bookingRows(this, listing)).toEqual([
+      [item, sku, "1"],
+      [item, sku, "B1", "Available", "1", "0", "1", "Reserve"],
+    ]);
+  },
+);
+
+Then(
+  "the {string} booking shows {int} held and {int} free today for {string}",
+  function (
+    this: TicketsWorld,
+    listing: string,
+    held: number,
+    free: number,
+    item: string,
+  ) {
+    const results = pageRegion(
+      bookingSection(this, listing),
+      "[data-stock-availability]",
+      "Available today",
+    );
+    expect(pageText(results)).toContain("Available today");
+    const counts = tableRows(results).map(([name, , , , , onHold, left]) => [
+      name,
+      onHold,
+      left,
+    ]);
+    expect(counts).toEqual([[item, String(held), String(free)]]);
+  },
+);
+
+Then(
+  "the owner sees that the {string} booking will need {int} of {string} instead of {int}",
+  function (
+    this: TicketsWorld,
+    listing: string,
+    after: number,
+    item: string,
+    before: number,
+  ) {
+    expect(bookingRows(this, listing)).toEqual([
+      ["Stock item", item, String(before), String(after)],
+    ]);
+  },
+);
+
+When(
+  "the owner confirms the stock change",
+  async function (this: TicketsWorld) {
+    await scenarioBrowser(this).submitForm({}, "Confirm change");
+  },
+);
+
+Then(
+  "the {string} booking needs {int} from the {string} pool",
+  function (this: TicketsWorld, listing: string, count: number, pool: string) {
+    expect(bookingRows(this, listing)).toEqual([[pool, String(count)]]);
+  },
+);
+
 Then(
   "the {string} booking needs {int} of {string} with SKU {string}",
   function (
@@ -159,10 +253,6 @@ Then(
     item: string,
     sku: string,
   ) {
-    const page = scenarioBrowser(this).page;
-    const booking = pageRegion(page, "section[data-booking-id]", listing);
-    expect(pageText(booking)).toContain(`${listing} · Booking #`);
-    const rows = recordRows(booking).map(({ cells }) => cells.map(cellText));
-    expect(rows).toEqual([[item, sku, String(quantity)]]);
+    expect(bookingRows(this, listing)).toEqual([[item, sku, String(quantity)]]);
   },
 );

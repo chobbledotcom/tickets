@@ -17,12 +17,21 @@ describeWithEnv("listing tab reads", { db: true, triggers: true }, () => {
   it("shows the listing and its group on the overview, edit form and roster", async () => {
     const { app, check, day } = await adminReadShop();
     const root = `/admin/listing/${day.id}`;
-    await check(root, 5, "Day ticket", "Exhibition");
-    await check(`${root}/edit`, 7, "Day ticket", "Exhibition", "Night ticket");
-    await check(`${root}/attendees`, 5, "Day ticket", "Amy Visitor");
-    await check(`${root}/questions`, 5, "Day ticket");
-    await check(`${root}/attributes`, 5, "Day ticket");
-    await check("/admin/calendar", 5, "Calendar", "Select a date");
+    const note = "Use the north gate";
+    expect((await app.submit(`${root}/note`, { note })).status).toBe(302);
+    await check(root, 4, "Day ticket", "Exhibition", note);
+    await check(
+      `${root}/edit`,
+      4,
+      "Day ticket",
+      "Exhibition",
+      "Night ticket",
+      note,
+    );
+    await check(`${root}/attendees`, 4, "Day ticket", "Amy Visitor", note);
+    await check(`${root}/questions`, 3, "Day ticket");
+    await check(`${root}/attributes`, 3, "Day ticket");
+    await check("/admin/calendar", 4, "Calendar", "Select a date");
     expect((await app.get("/admin/listing/999999/duplicate")).status).toBe(404);
   });
 
@@ -54,7 +63,7 @@ describeWithEnv("listing tab reads", { db: true, triggers: true }, () => {
     }
     const overview = await check(
       `/admin/listing/${day.id}`,
-      5,
+      4,
       "Sandwich (1)",
       "Access needs?",
       "Alex Guest",
@@ -62,7 +71,7 @@ describeWithEnv("listing tab reads", { db: true, triggers: true }, () => {
       "Bring a map",
     );
     expect(overview).not.toContain("Private access details");
-    const other = await check(`/admin/listing/${night.id}`, 5, "Sandwich (0)");
+    const other = await check(`/admin/listing/${night.id}`, 4, "Sandwich (0)");
     expect(other).not.toContain("Meet at the gate");
     expect(other).not.toContain("Alex Guest");
   });
@@ -74,16 +83,16 @@ describeWithEnv("listing tab reads", { db: true, triggers: true }, () => {
     );
     const path = `/admin/listing/${fair.id}/attendees`;
     const check = checkAdminPage(owner);
-    await check(path, 4, "Daily Fair");
+    await check(path, 3, "Daily Fair");
     const response = await api.post(
       "/api/admin/attendees",
       datedBuyer(question, fair),
     );
     expect(response.status).toBe(201);
-    await check(path, 5, "Dated Buyer", "Day 1", "Day 2");
+    await check(path, 4, "Dated Buyer", "Day 1", "Day 2");
     const first = await check(
       `${path}?date=${FAIR_DATES[0]}`,
-      5,
+      4,
       "Dated Buyer",
       "Day 1",
     );
@@ -91,15 +100,15 @@ describeWithEnv("listing tab reads", { db: true, triggers: true }, () => {
       /href="\/admin\/listing\/\d+\/attendee\/\d+\/checkin/,
     );
     expect(first).not.toContain("Day 2");
-    const empty = await check(`${path}?date=2027-01-03`, 4, "Daily Fair");
+    const empty = await check(`${path}?date=2027-01-03`, 3, "Daily Fair");
     expect(empty).not.toContain("Dated Buyer");
   });
 
   it("skips attendee lookups on an empty roster", async () => {
     const { check, night } = await adminReadShop();
     const root = `/admin/listing/${night.id}`;
-    await check(root, 5, "Night ticket");
-    const html = await check(`${root}/attendees`, 4, "Night ticket");
+    await check(root, 4, "Night ticket");
+    const html = await check(`${root}/attendees`, 3, "Night ticket");
     expect(html).not.toContain("Amy Visitor");
   });
 });

@@ -9,10 +9,16 @@
  */
 
 import {
-  getLogisticsAssignments,
+  combinePageParts,
+  knownPart,
+  type PagePart,
+  readPart,
+} from "#db/fill-together.ts";
+import {
   type LogisticsAssignment,
+  logisticsAssignmentsPart,
 } from "#db/logistics.ts";
-import { logisticsAgents } from "#db/logistics-agents.ts";
+import { logisticsAgentsPart } from "#db/logistics-agents.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { requiredMapValue, uniqueBy } from "#fp";
 import {
@@ -187,29 +193,40 @@ export const withSubmittedPlan = (
  * single-mode pair is seeded from the first logistics booked line's saved
  * assignment (they all share one pair when not split).
  */
-export const buildAttendeeLogisticsData = async (
+export const attendeeLogisticsPart = (
   lines: AttendeeFormLine[],
   attendee: Attendee | null,
-): Promise<AttendeeLogisticsData | undefined> => {
-  if (!settingsRead.features.logistics) return;
-  const delivered = deliveredBookedLines(lines);
-  if (delivered.length === 0) return;
-  const agents = await logisticsAgents.getAll();
-  if (agents.length === 0) return;
-
-  const existing = attendee
-    ? await getLogisticsAssignments(attendee.id)
-    : new Map<number, LogisticsAssignment>();
-  const logisticsLines: LogisticsLine[] = delivered.map((line) => ({
-    assignment: existing.get(line.listingId) ?? EMPTY_ASSIGNMENT,
-    listingId: line.listingId,
-    name: line.listing.name,
-  }));
-  return {
-    agents,
-    lines: logisticsLines,
-    single: requireValue(logisticsLines[0], "Logistics lines are non-empty")
-      .assignment,
-    split: attendee?.split_logistics_agents ?? false,
-  };
+): PagePart<AttendeeLogisticsData | undefined> => {
+  const delivered = settingsRead.features.logistics
+    ? deliveredBookedLines(lines)
+    : [];
+  if (!delivered.length) return knownPart(undefined);
+  return combinePageParts(
+    {
+      agents: logisticsAgentsPart,
+      existing: attendee
+        ? logisticsAssignmentsPart(attendee.id)
+        : knownPart(new Map<number, LogisticsAssignment>()),
+    },
+    ({ agents, existing }) => {
+      if (!agents.length) return;
+      const logisticsLines: LogisticsLine[] = delivered.map((line) => ({
+        assignment: existing.get(line.listingId) ?? EMPTY_ASSIGNMENT,
+        listingId: line.listingId,
+        name: line.listing.name,
+      }));
+      return {
+        agents,
+        lines: logisticsLines,
+        single: requireValue(logisticsLines[0], "Logistics lines are non-empty")
+          .assignment,
+        split: attendee?.split_logistics_agents ?? false,
+      };
+    },
+  );
 };
+
+export const buildAttendeeLogisticsData = (
+  lines: AttendeeFormLine[],
+  attendee: Attendee | null,
+) => readPart(attendeeLogisticsPart(lines, attendee));

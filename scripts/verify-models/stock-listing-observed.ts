@@ -5,11 +5,7 @@ import {
 } from "#db/listings/records.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import {
-  attachStockItemListing,
-  listingLinkOps,
-  updateStockItemListing,
-} from "#db/stock/item-listings.ts";
+import { itemListingLinks } from "#db/stock/item-listings.ts";
 import {
   findLinkPair,
   type ItemEndpointAction,
@@ -33,7 +29,7 @@ export type LinkCommand =
   | readonly [ItemEndpointAction, Id, 0, 0]
   | readonly ["deleteListing", 0, Id, 0];
 
-const newListing = async (slug: string) =>
+export const newListing = async (slug: string) =>
   createListing({
     ...testListingInput({ name: slug }),
     slug,
@@ -105,18 +101,20 @@ const send = async (
   const target = fixture.listings[listing];
   switch (action) {
     case "attach":
-      return attachStockItemListing(id, target, quantity);
+      return itemListingLinks.attach(id, target, quantity);
     case "update":
-      return updateStockItemListing(
+      return itemListingLinks.update(
         id,
         fault === "wrongPair" ? fixture.listings[1] : target,
         quantity,
       );
     case "detach":
       if (fault === "detachBoth") {
-        requireSuccess(await listingLinkOps.detach(fixture.itemId(2), target));
+        requireSuccess(
+          await itemListingLinks.ops.detach(fixture.itemId(2), target),
+        );
       }
-      return listingLinkOps.detach(id, target);
+      return itemListingLinks.ops.detach(id, target);
     case "deleteListing":
       return removeListing(target);
     default:

@@ -6,7 +6,7 @@ import {
   type AggregateValues,
   aggregateRepairs,
 } from "#db/common-schema.ts";
-import { projectPageRows, readPage } from "#db/fill-together.ts";
+import { projectPageRows, readPart } from "#db/fill-together.ts";
 import {
   ticketCountPredicateFor,
   ticketCountSumExpr,
@@ -56,12 +56,11 @@ export const compareListingAggregates = (
 /** Compare stored listing aggregates with the values rebuilt from bookings. */
 export const getListingAggregateRecalculation = async (
   listing: ListingWithCount,
-): Promise<ListingAggregateRecalculation> => {
-  const { totals } = await readPage({
-    totals: listingAggregatePart(listing.id),
-  });
-  return compareListingAggregates(listing, totals);
-};
+): Promise<ListingAggregateRecalculation> =>
+  compareListingAggregates(
+    listing,
+    await readPart(listingAggregatePart(listing.id)),
+  );
 
 /** Correct projected listing income to the requested amount. */
 export const adjustListingIncome = (

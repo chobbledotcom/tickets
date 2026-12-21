@@ -12,6 +12,7 @@
 import { associateBy } from "@std/collections/associate-by";
 import type { EnabledFeatures } from "#shared/admin-features.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
+import { routeParamNames } from "#shared/route-pattern.ts";
 import { firstDuplicateOrNull } from "#shared/seen-before.ts";
 import type { AdminLevel } from "#types";
 
@@ -169,7 +170,7 @@ const validateAfterSave = (
     }
     // One saved record fills one parameter. A landing that names two takes
     // the same id twice, and that path serves no page.
-    if ((landing.pattern.match(/:\w+/g) ?? []).length > 1) {
+    if (routeParamNames(landing.pattern).length > 1) {
       throw new Error(
         `Admin route "${id}" saves to "${landingId}", which names more ` +
           "than one record",

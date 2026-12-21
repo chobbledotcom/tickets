@@ -14,6 +14,7 @@ const model = {
     "src/shared/db/stock/item-listings.ts",
     "src/shared/db/stock/items.ts",
     "src/shared/db/stock/link-writes.ts",
+    "src/shared/db/stock/listing-links.ts",
     "src/shared/listings-actions.ts",
     "src/shared/stock/item-listings.ts",
     "src/shared/stock/items.ts",

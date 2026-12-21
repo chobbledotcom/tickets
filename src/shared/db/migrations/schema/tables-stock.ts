@@ -4,8 +4,10 @@
 import { sql, sqlLiteral, sqlName } from "#db/sql.ts";
 import { StockHoldOutcomeSchema } from "#shared/stock/holds.ts";
 import {
+  STOCK_ALLOCATION_MACHINE,
   STOCK_ITEM_MACHINE,
   STOCK_LOCATION_MACHINE,
+  StockAllocationStatusSchema,
   StockItemStatusSchema,
   StockLocationStatusSchema,
 } from "#shared/stock/machines.ts";
@@ -43,6 +45,34 @@ const optionalLimit = <const Name extends string>(name: Name) =>
     checked(sql`${sqlName(name)} IS NULL OR ${sqlName(name)} >= 0`)(
       wholeNumberStartingAtNull,
     ),
+  ] as const;
+
+const requiredQuantity = [
+  "quantity_required",
+  checked(sql`quantity_required >= 1`)(wholeNumberStartingAtOne),
+] as const;
+
+/** Each link states how many units one booking needs. */
+const listingLinks = <
+  Name extends "stock_item_listings" | "stock_pool_listings",
+  Owner extends "stock_item_id" | "pool_id",
+>(
+  name: Name,
+  owner: Owner,
+) =>
+  [
+    name,
+    {
+      columns: [
+        [owner, wholeNumber],
+        ["listing_id", wholeNumber],
+        requiredQuantity,
+      ],
+      indexes: [
+        uniqueIndex(`idx_${name}_pair`, owner, "listing_id"),
+        plainIndex(`idx_${name}_listing`, "listing_id"),
+      ],
+    },
   ] as const;
 
 /* jscpd:ignore-start -- static table schema data, not code */
@@ -219,10 +249,7 @@ export const stockTables = declaredTables([
           "accessory_item_id",
           checked(sql`accessory_item_id <> parent_item_id`)(wholeNumber),
         ],
-        [
-          "quantity_required",
-          checked(sql`quantity_required >= 1`)(wholeNumberStartingAtOne),
-        ],
+        requiredQuantity,
         [
           "packed_inside_parent",
           checked(sql`packed_inside_parent IN (0, 1)`)(
@@ -251,30 +278,8 @@ export const stockTables = declaredTables([
       ],
     },
   ],
-  [
-    // One link between a stock item and a listing that it fulfills. One item
-    // can fulfill many listings, and one listing can draw from many items.
-    // `quantity_required` is how many units one booking of the listing needs.
-    "stock_item_listings",
-    {
-      columns: [
-        ["stock_item_id", wholeNumber],
-        ["listing_id", wholeNumber],
-        [
-          "quantity_required",
-          checked(sql`quantity_required >= 1`)(wholeNumberStartingAtOne),
-        ],
-      ],
-      indexes: [
-        uniqueIndex(
-          "idx_stock_item_listings_pair",
-          "stock_item_id",
-          "listing_id",
-        ),
-        plainIndex("idx_stock_item_listings_listing", "listing_id"),
-      ],
-    },
-  ],
+  listingLinks("stock_item_listings", "stock_item_id"),
+  listingLinks("stock_pool_listings", "pool_id"),
   [
     // A retry must match the original item revision, even after a release
     // changes the hold revision.
@@ -305,6 +310,54 @@ export const stockTables = declaredTables([
           where: sql`outcome = 'open'`,
         },
         uniqueIndex("idx_stock_holds_idempotency", "idempotency_key"),
+      ],
+    },
+  ],
+  [
+    // A reservation without dates holds the unit until cancellation.
+    "stock_allocations",
+    {
+      columns: [
+        ...datedRowColumns,
+        ["updated_at", text],
+        ["stock_item_id", wholeNumber],
+        ["listing_attendee_id", wholeNumber],
+        ["item_revision", checked(sql`item_revision >= 1`)(wholeNumber)],
+        ["revision", checked(sql`revision >= 1`)(wholeNumberStartingAtOne)],
+        [
+          "status",
+          oneOf(
+            "status",
+            StockAllocationStatusSchema.options,
+          )(defaulted(text, STOCK_ALLOCATION_MACHINE.start)),
+        ],
+        ["first_day", textStartingAtNull],
+        [
+          "last_day",
+          checked(sql`(first_day IS NULL AND last_day IS NULL) OR
+            (first_day IS NOT NULL AND last_day IS NOT NULL AND last_day >= first_day
+             AND date(first_day, '+0 days') IS first_day
+             AND date(last_day, '+0 days') IS last_day)`)(textStartingAtNull),
+        ],
+      ],
+      indexes: [
+        plainIndex(
+          "idx_stock_allocations_item",
+          "stock_item_id",
+          "status",
+          "last_day",
+          "first_day",
+        ),
+        plainIndex(
+          "idx_stock_allocations_booking",
+          "listing_attendee_id",
+          "status",
+        ),
+        uniqueIndex(
+          "idx_stock_allocations_revision",
+          "stock_item_id",
+          "item_revision",
+        ),
       ],
     },
   ],

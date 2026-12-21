@@ -12,16 +12,24 @@
 import { maxBy } from "@std/collections/max-by";
 import { minBy } from "@std/collections/min-by";
 import {
-  getOverlappingBookings,
   type OverlappingBooking,
+  overlappingBookingsPart,
 } from "#db/attendees/overlap.ts";
-import { getAttendeeNamesByIds } from "#db/attendees/queries.ts";
+import { attendeeNamesPart } from "#db/attendees/queries.ts";
 import type { DayRange } from "#db/capacity.ts";
-import { listingNamesByIds } from "#db/listings/records.ts";
+import {
+  combinePageParts,
+  knownPart,
+  projectPart,
+  readPage,
+  readPart,
+} from "#db/fill-together.ts";
+import { namesByIdsPart } from "#db/record-table.ts";
+import { tables } from "#db/select/tables.ts";
 import { requiredMapValue, unique } from "#fp";
 import {
   type AttendeeLogisticsTabData,
-  buildAttendeeLogisticsData,
+  attendeeLogisticsPart,
   type LogisticsFormErrors,
   type LogisticsFormValues,
   parseLogisticsPlan,
@@ -35,7 +43,10 @@ import type { FormParams } from "#shared/form-data.ts";
 import { idSet } from "#shared/fp-records.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import { AttendeeLogisticsPanel } from "#templates/admin/attendee-logistics-tab.tsx";
+import {
+  attendeeBannerPart,
+  type CustomerRecord,
+} from "./attendee-overview-data.ts";
 
 /** The attendee's real dated booking windows (quantity > 0 only). */
 export const bookedIntervals = (entity: {
@@ -87,26 +98,36 @@ const intervalBounds = (intervals: DayRange[]) => {
  * bounded to the whole booked span, then filtered to the actual windows. An
  * attendee booked only in a gap between this attendee's bookings never
  * appears. */
-const loadOtherAttendees = async (
-  entity: LoadedAttendee,
-): Promise<AttendeeLogisticsTabData["others"]> => {
+const otherAttendeesPart = (entity: LoadedAttendee) => {
   const intervals = bookedIntervals(entity);
-  if (intervals.length === 0) return [];
+  if (!intervals.length)
+    return knownPart<AttendeeLogisticsTabData["others"]>([]);
   const { start, end } = intervalBounds(intervals);
-  const rows = (
-    await getOverlappingBookings(entity.attendee.id, start, end)
-  ).filter((row) => overlapsAnyInterval(intervals, row));
-  if (rows.length === 0) return [];
+  return projectPart(
+    overlappingBookingsPart(entity.attendee.id, start, end),
+    (bookings) =>
+      nameOverlaps(
+        entity,
+        bookings.filter((row) => overlapsAnyInterval(intervals, row)),
+      ),
+  );
+};
+
+const nameOverlaps = async (
+  entity: LoadedAttendee,
+  rows: OverlappingBooking[],
+) => {
+  if (!rows.length) return [];
   const missing = unique(rows.map((row) => row.listing_id)).filter(
     (id) => !entity.bookedListings.has(id),
   );
-  const [names, extraListings] = await Promise.all([
-    getAttendeeNamesByIds(
+  const { names, extraListings } = await readPage({
+    extraListings: namesByIdsPart(tables.listings, missing),
+    names: attendeeNamesPart(
       unique(rows.map((row) => row.attendee_id)),
       await requireRequestPrivateKey(),
     ),
-    missing.length > 0 ? listingNamesByIds(missing) : new Map<number, string>(),
-  ]);
+  });
   return rows.map((row: OverlappingBooking) => ({
     attendeeId: row.attendee_id,
     endAt: row.end_at,
@@ -121,42 +142,50 @@ const loadOtherAttendees = async (
   }));
 };
 
-const loadSelectors = async (entity: LoadedAttendee, form?: FormParams) => {
-  const lines = await storedFormLines(entity);
-  const data = await buildAttendeeLogisticsData(lines, entity.attendee);
-  if (!form || !data) return data;
-  return withSubmittedPlan(
-    data,
-    parseLogisticsPlan(form, lines, idSet(data.agents)),
-  );
-};
-
-/** Build the panel data from stored (GET) or submitted (failed POST) values. */
-export const buildLogisticsTabData = async (
+const logisticsTabPart = async (
   entity: LoadedAttendee,
   values: LogisticsFormValues,
   errors: LogisticsFormErrors,
   form?: FormParams,
-): Promise<AttendeeLogisticsTabData> => {
-  const [logistics, others] = await Promise.all([
-    loadSelectors(entity, form),
-    loadOtherAttendees(entity),
-  ]);
-  return { attendee: entity.attendee, logistics, others, values, ...errors };
+) => {
+  const lines = await storedFormLines(entity);
+  return combinePageParts(
+    {
+      logistics: attendeeLogisticsPart(lines, entity.attendee),
+      others: otherAttendeesPart(entity),
+    },
+    ({ logistics, others }): AttendeeLogisticsTabData => ({
+      attendee: entity.attendee,
+      logistics:
+        form && logistics
+          ? withSubmittedPlan(
+              logistics,
+              parseLogisticsPlan(form, lines, idSet(logistics.agents)),
+            )
+          : logistics,
+      others,
+      values,
+      ...errors,
+    }),
+  );
 };
 
-/** Build the Logistics tab's panel for the entity page (GET path). */
-export const loadLogisticsPanel = async (
+export const buildLogisticsTabData = async (
   entity: LoadedAttendee,
-): Promise<JSX.Element> =>
-  AttendeeLogisticsPanel({
-    data: await buildLogisticsTabData(
+  values: LogisticsFormValues,
+  errors: LogisticsFormErrors,
+  form: FormParams,
+) => readPart(await logisticsTabPart(entity, values, errors, form));
+
+export const loadAttendeeLogistics = async (entity: CustomerRecord) => {
+  const { address, lat, lng } = entity.attendee;
+  const { header, details } = await readPage({
+    details: await logisticsTabPart(
       entity,
-      {
-        address: entity.attendee.address,
-        lat: entity.attendee.lat,
-        lng: entity.attendee.lng,
-      },
+      { address, lat, lng },
       { addressError: null, locationError: null },
     ),
+    header: attendeeBannerPart(entity, await requireRequestPrivateKey()),
   });
+  return { banner: header.banner, details };
+};

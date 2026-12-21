@@ -16,6 +16,7 @@ import {
   QuestionAnswerLevelSchema,
   QuestionDisplayTypeSchema,
 } from "#db/question-types.ts";
+import type { DeleteBodySchema } from "#shared/admin-api-delete.ts";
 import {
   CreateExternalLinkBodySchema,
   ExternalSourceLinkRowSchema,
@@ -226,15 +227,6 @@ export type AdminApiCreateExternalSourceBody = ApiBody<
   typeof externalSourceApi.createBodySchema
 >;
 
-/* ===========================================================================
- * The delete contract — one shape for every confirmed delete, root or child.
- * =========================================================================== */
-
-/** The body every confirmed delete carries: the resource's current display
- *  name, so a delete cannot hit the wrong row. */
-export const DeleteBodySchema = v.object({
-  confirm_identifier: v.string(),
-});
 export type AdminApiDeleteBody = v.InferOutput<typeof DeleteBodySchema>;
 
 /** The answer every confirmed delete carries. */
@@ -250,6 +242,8 @@ export type AdminApiDeleteAnswer = v.InferOutput<typeof DeleteAnswerSchema>;
 export type AdminApiChild = {
   /** An absent body schema leaves validation to the server for that verb. */
   createBodySchema?: v.GenericSchema;
+  /** A child can require more than its current name to detach it. */
+  deleteBodySchema?: v.GenericSchema;
   /** The child's own id param in its update and delete routes: "optionId". */
   idParam: string;
   /** The child's URL segment under the parent's id segment: "options". */

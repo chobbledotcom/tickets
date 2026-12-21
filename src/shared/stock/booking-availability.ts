@@ -1,0 +1,173 @@
+// effects: pure
+import * as v from "valibot";
+import type { BookingPeriod } from "#shared/booking-timing.ts";
+import { dailyBookingSpan } from "#shared/dates.ts";
+import { itemAt } from "#shared/required-value.ts";
+import type { StockMeasureItem } from "#shared/stock/calculators.ts";
+import {
+  effectiveStockStatus,
+  freeStockQuantity,
+} from "#shared/stock/holds.ts";
+import { MAX_STOCK_SKU_LENGTH } from "#shared/stock/primitives.ts";
+import { utcToLocalInput } from "#shared/timezone.ts";
+import {
+  type DateString,
+  parseDateStringOrThrow,
+} from "#shared/validation/date-string.ts";
+import { PositiveIntSchema } from "#shared/validation/number.ts";
+
+export const fixedDay = (date: string, timezone: string) =>
+  parseDateStringOrThrow(
+    date.length === 10 ? date : utcToLocalInput(date, timezone).slice(0, 10),
+    "the listing date",
+  );
+
+export type StockWindow = {
+  day: DateString;
+  firstDay: DateString | null;
+  lastDay: DateString | null;
+};
+
+/** Do not backdate a promise or reserve a booking that has already ended. */
+export const stockWindowOrNull =
+  (today: DateString, timezone: string) =>
+  ({ date, startAt, endAt }: BookingPeriod): StockWindow | null => {
+    if (!startAt && !date) return { day: today, firstDay: null, lastDay: null };
+    const span = startAt
+      ? dailyBookingSpan(startAt, endAt)
+      : { lastDay: null, start: fixedDay(date, timezone) };
+    const lastDay = span.lastDay ?? span.start;
+    const day = span.start > today ? span.start : today;
+    return lastDay < day ? null : { day, firstDay: day, lastDay };
+  };
+
+export const RESERVE_ACTION = "reserve";
+const bookingFields = { bookingId: PositiveIntSchema, csrfToken: v.string() };
+export const ReservationForm = v.pipe(
+  v.variant("action", [
+    v.strictObject({
+      ...bookingFields,
+      action: v.literal(RESERVE_ACTION),
+      reserveKey: v.pipe(v.string(), v.minLength(1), v.maxLength(256)),
+      stockItemId: PositiveIntSchema,
+    }),
+    v.strictObject({
+      ...bookingFields,
+      action: v.literal("cancel"),
+      reservationId: PositiveIntSchema,
+      revision: PositiveIntSchema,
+    }),
+  ]),
+  v.transform(({ csrfToken: _, ...command }) => command),
+);
+export type ReservationCommand = v.InferOutput<typeof ReservationForm>;
+
+const SearchFields = v.object({
+  after: v.optional(PositiveIntSchema),
+  all: v.optional(v.literal("1")),
+  booking: PositiveIntSchema,
+  sku: v.optional(
+    v.pipe(v.string(), v.trim(), v.maxLength(MAX_STOCK_SKU_LENGTH)),
+  ),
+});
+const searchKeys = Object.keys(SearchFields.entries);
+const Search = v.pipe(
+  SearchFields,
+  v.check(
+    ({ sku, after, all }) =>
+      sku === undefined || (after === undefined && all === undefined),
+  ),
+);
+
+const INVALID = { kind: "invalid" } as const;
+type Selection = {
+  readonly bookingId: number;
+  readonly mode: "needed" | "all" | "sku";
+  readonly sku: string;
+  readonly after: number;
+};
+export type ReservationLine = BookingPeriod & {
+  attendeeId: number;
+  bookingId: number;
+  listingId: number;
+  quantity: number;
+};
+export type StockCheck = ReservationLine & {
+  kind: "check";
+  selection: Selection;
+  window: StockWindow;
+};
+type NoCheck = { kind: "idle" } | typeof INVALID;
+
+/** Only a booking from this customer's current lines can select a listing or date. */
+export const stockCheck = (
+  query: URLSearchParams,
+  lines: readonly (ReservationLine & { window: StockWindow | null })[],
+): StockCheck | NoCheck => {
+  if (!searchKeys.some((key) => query.has(key))) return { kind: "idle" };
+  if (searchKeys.some((key) => query.getAll(key).length > 1)) return INVALID;
+  const parsed = v.safeParse(Search, Object.fromEntries(query));
+  if (!parsed.success) return INVALID;
+  const { booking, sku, all, after } = parsed.output;
+  const line = lines.find((line) => line.bookingId === booking);
+  if (!line?.window) return INVALID;
+  return {
+    ...line,
+    kind: "check",
+    selection: {
+      after: after ?? 0,
+      bookingId: booking,
+      mode: sku ? "sku" : all || sku === "" ? "all" : "needed",
+      sku: sku ?? "",
+    },
+    window: line.window,
+  };
+};
+
+export const STOCK_PAGE_SIZE = 20;
+
+type StockRow = Pick<
+  StockMeasureItem,
+  "id" | "name" | "quantity" | "sku" | "status"
+> & {
+  readonly locationPath: string;
+  readonly held: number | bigint;
+  readonly reserved: boolean;
+  readonly reserveKey: string | null;
+};
+
+const availableItem = (item: StockRow) => {
+  const held = Number(item.held);
+  return {
+    ...item,
+    free: item.reserved ? 0 : Math.max(0, freeStockQuantity(item, held)),
+    held,
+    status: effectiveStockStatus(item.status, item.reserved || held > 0),
+  };
+};
+
+export type BookingAvailability =
+  | NoCheck
+  | (Selection & {
+      readonly kind: "results";
+      readonly items: readonly ReturnType<typeof availableItem>[];
+      readonly next: number | undefined;
+    });
+
+export const availabilityPage = (
+  selection: Selection,
+  rows: readonly StockRow[],
+): BookingAvailability => {
+  const more = rows.length > STOCK_PAGE_SIZE;
+  const items = (more ? rows.slice(0, STOCK_PAGE_SIZE) : rows).map(
+    availableItem,
+  );
+  return {
+    ...selection,
+    items,
+    kind: "results",
+    next: more
+      ? itemAt(items, STOCK_PAGE_SIZE - 1, "Missing last stock item").id
+      : undefined,
+  };
+};

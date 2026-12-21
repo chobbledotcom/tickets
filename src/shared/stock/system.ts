@@ -9,6 +9,7 @@ import {
   STOCK_POOL_FIELDS,
 } from "#shared/stock/fields.ts";
 import {
+  STOCK_ALLOCATION_MACHINE,
   STOCK_ITEM_MACHINE,
   STOCK_LOCATION_MACHINE,
 } from "#shared/stock/machines.ts";
@@ -29,6 +30,7 @@ export const STOCK_SYSTEM = {
   locationKinds: STOCK_LOCATION_KINDS,
   locationRank: STOCK_LOCATION_RANK,
   machines: {
+    allocation: STOCK_ALLOCATION_MACHINE,
     item: STOCK_ITEM_MACHINE,
     location: STOCK_LOCATION_MACHINE,
   },

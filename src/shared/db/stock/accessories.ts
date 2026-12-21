@@ -22,12 +22,14 @@ import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { sql } from "#db/sql.ts";
 import { activeHoldsQuery } from "#db/stock/hold-reads.ts";
+import { kitIds } from "#db/stock/kit-reads.ts";
 import {
   commitLinkWrite,
   hasLinksFor,
   itemSummaryQuery,
   type LocationPathRow,
   multiUnitLinkCheck,
+  neededUnits,
   pairLinkOps,
   requireAttachPair,
   type StockChoiceItem,
@@ -37,13 +39,13 @@ import {
 import { firstRowOn } from "#db/stock/revision-writes.ts";
 import { insertInto } from "#db/write.ts";
 import { byId } from "#fp";
-import type { Result } from "#shared/result.ts";
 import {
   attachAccessoryRefusalOrNull,
   type KitLinkOptions,
   type StockAccessoryFailure,
   updateAccessoryRefusalOrNull,
 } from "#shared/stock/accessories.ts";
+import type { LinkResult } from "#shared/stock/catalogue-impact.ts";
 import {
   type KitRollup,
   kitAvailability,
@@ -109,23 +111,6 @@ export const kitItemChoicesQuery = () =>
   from(itemsTable)
     .sortedBy("id")
     .pick(...STOCK_MEASURE_COLUMNS);
-
-/** The roots and every item that their kits reach in one direction. */
-export const kitIds = (
-  roots: number | ValuesStatement<number>,
-  direction: "parents" | "accessories" | "required",
-) => {
-  const parent = sql`link.parent_item_id`;
-  const accessory = sql`link.accessory_item_id`;
-  const up = direction === "parents";
-  return sql`WITH RECURSIVE kit(id) AS (
-    ${typeof roots === "number" ? sql`VALUES (${roots})` : roots}
-    UNION
-    SELECT ${up ? parent : accessory} FROM stock_item_accessories AS link
-    JOIN kit ON ${up ? accessory : parent} = kit.id
-    ${direction === "required" ? sql`WHERE link.required_in_kit = 1` : sql``}
-  ) SELECT id FROM kit`;
-};
 
 export const kitHoldsQuery = (
   today: DateString,
@@ -238,12 +223,14 @@ const plannedLink = (
   parentName: string,
   accessoryName: string,
   options: KitLinkOptions,
+  previous: number,
   check: (packedParentId: number | null) => StockAccessoryFailure | null,
 ): PlannedKitLink => ({
   accessoryName,
   check,
   options,
   parentName,
+  previous,
 });
 
 const readPackedParentIdOn = async (
@@ -275,6 +262,7 @@ type PlannedKitLink =
         packedParentId: number | null,
       ) => StockAccessoryFailure | null;
       readonly options: KitLinkOptions;
+      readonly previous: number;
       readonly parentName: string;
     };
 
@@ -284,9 +272,12 @@ const saveKitLink = (
   verb: "attached" | "updated",
   prepare: (tx: TxScope) => Promise<PlannedKitLink>,
   write: (encoded: EncodedLinkOptions) => Parameters<TxScope["execute"]>[0],
-): Promise<Result<StockItemAccessory, StockAccessoryFailure>> =>
+  confirmImpact?: string,
+): Promise<LinkResult<StockItemAccessory, StockAccessoryFailure>> =>
   commitLinkWrite({
-    kind: "accessory",
+    childId: accessoryItemId,
+    confirmImpact,
+    parentId: parentItemId,
     run: async (tx) => {
       const planned = await prepare(tx);
       if ("refusal" in planned) return planned;
@@ -297,11 +288,14 @@ const saveKitLink = (
       if (refusal !== null) return { refusal };
       return {
         itemName: planned.parentName,
+        previous: planned.previous,
+        quantityRequired: neededUnits(planned.options),
         row: { accessoryItemId, parentItemId, ...planned.options },
         targetName: planned.accessoryName,
         write: write(encodedOptions(planned.options)),
       };
     },
+    table: linksTable.name,
     verb,
   });
 
@@ -309,7 +303,8 @@ const saveKitLink = (
 export const attachStockItemAccessory = (
   parentId: number,
   input: KitLinkOptions & { readonly accessoryItemId: number },
-): Promise<Result<StockItemAccessory, StockAccessoryFailure>> =>
+  confirmImpact?: string,
+) =>
   saveKitLink(
     parentId,
     input.accessoryItemId,
@@ -341,6 +336,7 @@ export const attachStockItemAccessory = (
         parent.name,
         accessory.name,
         options,
+        0,
         (packedParentId) =>
           attachAccessoryRefusalOrNull({
             accessory,
@@ -358,6 +354,7 @@ export const attachStockItemAccessory = (
         parentItemId: parentId,
         ...encoded,
       }),
+    confirmImpact,
   );
 
 /** The fields that an update of one kit link can change. */
@@ -368,15 +365,18 @@ export type KitLinkPatch = {
 };
 
 /** Transactional reader, updater, and detachers for `stock_item_accessories`. */
-export const kitLinkOps = pairLinkOps(linksTable, "accessory", (scoped) =>
-  scoped.select((link) => ({
+export const kitLinkOps = pairLinkOps(
+  linksTable,
+  { accessoryItem: {}, parentItem: {} },
+  (parentItemId, accessoryItemId) => ({ accessoryItemId, parentItemId }),
+  (link) => ({
     accessoryTrackingMode: link.accessoryItem.trackingMode,
     itemName: link.parentItem.name,
     packedInsideParent: link.packedInsideParent,
     quantityRequired: link.quantityRequired,
     requiredInKit: link.requiredInKit,
     targetName: link.accessoryItem.name,
-  })),
+  }),
 );
 
 /** Update the options of an existing kit link inside a write transaction. */
@@ -384,7 +384,8 @@ export const updateStockItemAccessory = (
   parentId: number,
   accessoryId: number,
   patch: KitLinkPatch,
-): Promise<Result<StockItemAccessory, StockAccessoryFailure>> =>
+  confirmImpact?: string,
+) =>
   saveKitLink(
     parentId,
     accessoryId,
@@ -402,6 +403,7 @@ export const updateStockItemAccessory = (
         stored.itemName,
         stored.targetName,
         options,
+        neededUnits(stored),
         (packedParentId) =>
           updateAccessoryRefusalOrNull({
             accessory: { trackingMode: stored.accessoryTrackingMode },
@@ -412,4 +414,5 @@ export const updateStockItemAccessory = (
       );
     },
     (encoded) => kitLinkOps.update(parentId, accessoryId, encoded),
+    confirmImpact,
   );

@@ -8,6 +8,11 @@ import {
   savedItem,
   stockRoom,
 } from "#test/blackbox/stock/items.ts";
+import {
+  addPool,
+  linkPoolListing,
+  POOLS_PATH,
+} from "#test/blackbox/stock/pools.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
 const setup = async () => {
@@ -56,6 +61,53 @@ describeWithEnv("competing stock listing writes", { db: true }, () => {
       listings: linked ? [{ ...pair, quantity_required: 1 }] : [],
     });
   });
+
+  it("keeps the quantity from the first of two competing pool links", async () => {
+    const { api, listing } = await stockRoom();
+    const pool = await addPool(api, "Tents");
+    const answers = await Promise.all(
+      [2, 5].map((qty) => linkPoolListing(api, pool.id, listing.id, qty)),
+    );
+    expect(answers.map(({ status }) => status).toSorted()).toEqual([201, 409]);
+    const saved = await api.get(`${POOLS_PATH}/${pool.id}/listings`);
+    expect(saved.body).toEqual({
+      listings: [
+        {
+          listing_id: listing.id,
+          pool_id: pool.id,
+          quantity_required: answers[0]?.status === 201 ? 2 : 5,
+        },
+      ],
+    });
+  });
+
+  for (const target of ["pool", "listing"]) {
+    it(`cannot delete a ${target} and link it at the same time`, async () => {
+      const { api, listing } = await stockRoom();
+      const pool = await addPool(api, "Bell tents");
+      const path = `${POOLS_PATH}/${pool.id}`;
+      const [url, name, refused, missing] =
+        target === "pool"
+          ? ([path, pool.name, 409, 404] as const)
+          : ([`/api/admin/listings/${listing.id}`, "Tent", 400, 400] as const);
+      const [link, deletion] = await Promise.all([
+        linkPoolListing(api, pool.id, listing.id),
+        api.del(url, { confirm_identifier: name }),
+      ]);
+      const attached = link.status === 201;
+      expect([link.status, deletion.status]).toEqual(
+        attached ? [201, refused] : [missing, 200],
+      );
+      expect((await api.get(url)).status).toBe(attached ? 200 : 404);
+      if (attached) {
+        expect((await api.get(`${path}/listings`)).body).toEqual({
+          listings: [
+            { listing_id: listing.id, pool_id: pool.id, quantity_required: 1 },
+          ],
+        });
+      }
+    });
+  }
 
   it("keeps unit tracking and a multi-unit requirement mutually exclusive", async () => {
     const { api, attach, item, links, listing, pair, readLinks, url } =

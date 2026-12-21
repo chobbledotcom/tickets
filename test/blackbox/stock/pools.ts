@@ -10,3 +10,14 @@ export const addPool = async (api: Api, name: string) =>
     201,
     stockPoolApi.singleSchema,
   ).pool;
+
+export const linkPoolListing = (
+  api: Api,
+  poolId: number,
+  listingId: number,
+  quantityRequired = 1,
+) =>
+  api.post(`${POOLS_PATH}/${poolId}/listings`, {
+    listing_id: listingId,
+    quantity_required: quantityRequired,
+  });

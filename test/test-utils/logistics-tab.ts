@@ -14,6 +14,14 @@ import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { getTestSession } from "#test-utils/session.ts";
 import { featureSetting } from "#test-utils/settings.ts";
 
+/** A saved delivery window without an assigned van. */
+export const unassignedWindow = {
+  endAgentId: null,
+  endTime: "16:00",
+  startAgentId: null,
+  startTime: "08:00",
+};
+
 /** Create an attendee with the given bookings, returning their id. */
 export const makeAttendee = async (
   name: string,

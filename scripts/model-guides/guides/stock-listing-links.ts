@@ -65,9 +65,11 @@ export const stockListingLinks: ModelGuide = {
     },
     {
       code: [
-        { path: itemLinks, symbol: "attachStockItemListing" },
-        { path: itemLinks, symbol: "updateStockItemListing" },
-        { path: itemLinks, symbol: "listingLinkOps" },
+        { path: itemLinks, symbol: "itemListingLinks" },
+        {
+          path: "src/shared/db/stock/listing-links.ts",
+          symbol: "listingLinkCommands",
+        },
       ],
       rules: ["Row", "Units", "LinkVerdict", "WrittenUnits"],
       title: "Change one pair",

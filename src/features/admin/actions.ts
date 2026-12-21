@@ -5,11 +5,10 @@
 import { logActivity } from "#db/activity-log.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { attendeeLinksPart } from "#db/attendees/queries.ts";
-import { projectPageRows, readPage } from "#db/fill-together.ts";
 import { getListingWithAttendeesRaw } from "#db/listings/attendees.ts";
-import { nameRows } from "#db/record-table.ts";
+import { getAllListings } from "#db/listings/records.ts";
+import { namesByIdsPart } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
-import { fieldById } from "#fp";
 import {
   type AuthPolicy,
   type AuthSession,
@@ -24,7 +23,6 @@ import {
   redirect,
 } from "#routes/response.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
-import type { AttendeeLinkRefs } from "#shared/attendee-links.ts";
 import { errorMessage } from "#shared/error-message.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
@@ -56,20 +54,16 @@ export const csvResponse = (csv: string, filename: string): Response =>
   downloadResponse(encodeBody(csv), filename, "text/csv; charset=utf-8");
 
 /** The activity log and ledger link only to records that still exist. */
-export const loadAttendeeAndListingRefs = (
+export const attendeeAndListingParts = (
   attendeeIds: number[],
   listingIds: number[],
-): Promise<{
-  attendees: AttendeeLinkRefs;
-  listings: Map<number, string>;
-}> =>
-  readPage({
-    attendees: attendeeLinksPart(attendeeIds, requireRequestPrivateKey),
-    listings: projectPageRows(
-      listingIds.length ? nameRows(tables.listings, listingIds) : null,
-      (rows) => fieldById("name")(rows),
-    ),
-  });
+) => ({
+  attendees: attendeeLinksPart(attendeeIds, requireRequestPrivateKey),
+  listings: namesByIdsPart(tables.listings, listingIds),
+});
+
+export const listingsAndPrivateKey = () =>
+  Promise.all([getAllListings(), requireRequestPrivateKey()]);
 
 /** Handler that receives a decrypted listing with its attendees */
 export type ListingAttendeesHandler = ResponseHandler<

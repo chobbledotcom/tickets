@@ -1,6 +1,7 @@
 /** Listing reads batched with attendee data and daily attendee queries. */
 
 import type { ResultSet } from "@libsql/client";
+import { rosterBookedLines } from "#db/attendees/booked-lines.ts";
 import {
   BROWSING_FIELDS,
   type BrowsingAttendee,
@@ -10,14 +11,18 @@ import {
   ATTENDEE_FIELDS,
   type AttendeeField,
   type AttendeeOrder,
-  type AttendeeRowFor,
   type AttendeeWhere,
   attendeeBatchStatement,
-  getAttendees,
 } from "#db/attendees/select.ts";
 import { dateToRange } from "#db/capacity.ts";
 import { queryBatch, resultRows } from "#db/client.ts";
-import { projectPageRows } from "#db/fill-together.ts";
+import {
+  knownPart,
+  pageRows,
+  projectPageRows,
+  readPart,
+} from "#db/fill-together.ts";
+import { readRows } from "#db/read.ts";
 import {
   type RowsStatement,
   type SqlStatement,
@@ -50,10 +55,7 @@ export type ListingWithAttendees = {
 };
 
 /** All roster lines, or one attendee's lines on this listing. */
-export const listingAttendeesStatement = (
-  listingId: number,
-  attendeeId?: number,
-) =>
+const listingAttendeesStatement = (listingId: number, attendeeId?: number) =>
   attendeeBatchStatement({
     fields: ATTENDEE_FIELDS,
     owedScope: "booking",
@@ -64,6 +66,12 @@ export const listingAttendeesStatement = (
           where: { attendeeIds: [attendeeId], listingIds: [listingId] },
         }),
   });
+
+/** The filtered roster still needs each customer's complete order for warnings. */
+export const rosterCustomerParts = (listingId: number) => ({
+  orders: pageRows(rosterBookedLines(listingId)),
+  raw: pageRows(listingAttendeesStatement(listingId)),
+});
 
 /** Read one listing and a matching attendee batch in one round-trip. */
 const queryListingAttendeeBatch = (listingId: number, attendeeId?: number) =>
@@ -107,27 +115,23 @@ export const dailyAttendeeDatesPart = () =>
 /** Booking rows with the chosen fields, in the given order — newest-first
  * unless the caller names another. The daily-range, the listing-filtered,
  * and the door roster reads share the shape. */
-const bookingScopedRows =
+const bookingScopedStatement =
   <F extends AttendeeField>(fields: readonly F[]) =>
-  (
-    where: AttendeeWhere,
-    order: AttendeeOrder = "created_desc",
-  ): Promise<AttendeeRowFor<F>[]> =>
-    getAttendees({ fields, order, owedScope: "booking", where });
+  (where: AttendeeWhere, order: AttendeeOrder = "created_desc") =>
+    attendeeBatchStatement({ fields, order, owedScope: "booking", where });
 
-const bookingScopedAttendeeRows = bookingScopedRows(ATTENDEE_FIELDS);
+const bookingAttendees = bookingScopedStatement(ATTENDEE_FIELDS);
 
 /** Read daily-listing attendees whose booking overlaps one date. */
-export const getDailyListingAttendeesByDate = (
-  date: string,
-): Promise<Attendee[]> => {
+export const dailyAttendeesPart = (date: string) => {
   const { startAt, endAt } = dateToRange(date);
   // Servicing holds occupy dates too. `realLinesOnly` drops no-quantity rows.
-  return bookingScopedAttendeeRows({
+  const statement = bookingAttendees({
     dailyRange: { after: startAt, before: endAt },
     kind: "attendee-or-servicing",
     realLinesOnly: true,
   });
+  return pageRows(statement);
 };
 
 type ListingAttendeeKindScope = "attendees" | "attendees-and-servicing";
@@ -155,14 +159,14 @@ const attendeeKindFilter = (
     : "attendee";
 
 /** Read raw attendees attached to any requested listing. */
-export const getAttendeesByListingIds = (
+export const attendeesByListingIdsPart = (
   listingIds: number[],
   filter: boolean | ListingAttendeeFilter = false,
   order: AttendeeOrder = "created_desc",
-): Promise<Attendee[]> => {
-  if (listingIds.length === 0) return Promise.resolve([]);
+) => {
+  if (listingIds.length === 0) return knownPart<Attendee[]>([]);
   const { activeOnly, kindScope } = listingAttendeeFilter(filter);
-  return bookingScopedAttendeeRows(
+  const statement = bookingAttendees(
     {
       kind: attendeeKindFilter(kindScope),
       listingIds,
@@ -170,7 +174,12 @@ export const getAttendeesByListingIds = (
     },
     order,
   );
+  return pageRows(statement);
 };
+
+export const getAttendeesByListingIds = (
+  ...args: Parameters<typeof attendeesByListingIdsPart>
+): Promise<Attendee[]> => readPart(attendeesByListingIdsPart(...args));
 
 /** The door roster's booking rows on the listings: every core column plus
  * `refunded`. A name search and a digest lookup read no money projection,
@@ -182,9 +191,11 @@ export const getRosterAttendeesByListingIds = (
 ): Promise<BrowsingAttendee[]> =>
   listingIds.length === 0
     ? Promise.resolve([])
-    : bookingScopedRows(BROWSING_FIELDS)(
-        { kind: "attendee", listingIds },
-        "start_then_listing",
+    : readRows(
+        bookingScopedStatement(BROWSING_FIELDS)(
+          { kind: "attendee", listingIds },
+          "start_then_listing",
+        ),
       );
 
 /** One page of the people who hold lines on some listings, in attendee id
@@ -251,9 +262,11 @@ export const getAttendeesPageByListingIds = async (
   const attendees =
     pageIds.length === 0
       ? []
-      : await bookingScopedAttendeeRows(
-          { attendeeIds: pageIds, kind: "attendee", listingIds },
-          order,
+      : await readRows(
+          bookingAttendees(
+            { attendeeIds: pageIds, kind: "attendee", listingIds },
+            order,
+          ),
         );
   return {
     attendees,

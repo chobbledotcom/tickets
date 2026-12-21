@@ -4,6 +4,7 @@ import {
   linePair,
   movesThatMoved,
   pairBookingsOf,
+  rosterBookings,
   type StoredTicketLine,
   spreadTicketMoves,
   ticketCount,
@@ -136,6 +137,19 @@ describe("booking > ticket moves", () => {
 });
 
 describe("booking > pair bookings", () => {
+  it("keeps zero counts for rows with no live tickets", () => {
+    const rows = [
+      { checked_in: 0, id: 1, listing_id: 10, quantity: 0, refunded: false },
+      { checked_in: 1, id: 1, listing_id: 11, quantity: 2, refunded: true },
+    ];
+    expect(rosterBookings(rows)).toEqual(
+      new Map([
+        [pairKey(1, 10), { checked_in: 0, quantity: 0 }],
+        [pairKey(1, 11), { checked_in: 0, quantity: 0 }],
+      ]),
+    );
+  });
+
   it("adds up each asked pair's lines, and only that pair's", () => {
     const bookings = pairBookingsOf(
       [

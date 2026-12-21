@@ -132,6 +132,65 @@ Feature: The owner keeps stock in the warehouse
       When the owner opens Stock on the customer record
       Then the "Stage" booking needs 2 of "XLR Cables" with SKU "CBL-01"
 
+    @case:warehouse.customer-needs-empty-pool
+    Scenario: The owner sees what the booking needs before any microphones arrive
+      Given the site sells a Stage
+      And the owner creates a stock pool named "Stage Microphones"
+      And the owner links this pool to listing "Stage" with needed quantity "2"
+      And the organiser adds "Alice Hart" as a customer for the Stage
+      When the owner opens Stock on the customer record
+      Then the "Stage" booking needs 2 from the "Stage Microphones" pool
+
+  @rule:warehouse.booking-stock-availability
+  @surface:admin
+  Rule: A booking without dates shows how much stock is free today
+    Units on hold for another customer are not free for this booking.
+
+    @case:warehouse.check-partly-held-batch
+    Scenario: The owner checks whether enough cables are free for the stage
+      Given the site sells a Stage
+      And the owner adds bulk stock named "XLR Cables" with SKU "CBL-01" and quantity "5" to "B1"
+      And the owner links "XLR Cables" to listing "Stage" with needed quantity "4"
+      And the owner holds 3 of "XLR Cables" for "Ben"
+      And the organiser adds "Alice Hart" as a customer for the Stage
+      And the owner opens Stock on the customer record
+      When the owner selects Check availability
+      Then the "Stage" booking shows 3 held and 2 free today for "XLR Cables"
+
+  @rule:warehouse.reserve-unit
+  @surface:admin
+  Rule: The owner can reserve a single item for a booking
+    A reservation sets that item aside. The owner can cancel it on the same booking.
+
+    @case:warehouse.reserve-and-release-speaker
+    Scenario: The owner changes plans and frees the speaker
+      Given the site sells a Stage
+      And the owner adds stock named "Speaker" with SKU "SPK" to "B1"
+      And the owner links "Speaker" to listing "Stage" with needed quantity "1"
+      And the organiser adds "Alice Hart" as a customer for the Stage
+      And the owner opens Stock on the customer record
+      And the owner selects Check availability
+      When the owner selects "Reserve" for the speaker
+      Then the "Stage" booking has "Speaker" with SKU "SPK" reserved
+      When the owner selects "Cancel reservation" for the speaker
+      And the owner selects Check availability
+      Then the "Stage" booking offers "Speaker" with SKU "SPK" again
+
+  @rule:warehouse.review-stock-changes
+  @surface:admin
+  Rule: The owner must confirm a change to the stock that a booking needs
+    The owner sees how much stock each booking needs before and after the change.
+
+    @case:warehouse.link-stock-after-booking
+    Scenario: The owner adds cables to a listing after a customer books it
+      Given the site sells a Stage
+      And the owner adds bulk stock named "XLR Cables" with SKU "CBL-01" and quantity "5" to "B1"
+      And the organiser adds "Alice Hart" as a customer for the Stage
+      When the owner links "XLR Cables" to listing "Stage" with needed quantity "2"
+      Then the owner sees that the "Stage" booking will need 2 of "CBL-01 — XLR Cables" instead of 0
+      When the owner confirms the stock change
+      Then the stock list shows "XLR Cables" linked to "Stage"
+
   @rule:warehouse.notes-match-api
   @surface:admin
   Rule: The warehouse and the admin API share private notes

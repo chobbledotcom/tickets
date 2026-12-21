@@ -4,7 +4,7 @@ import { describe, it } from "@std/testing/bdd";
 import { hmacHash } from "#crypto/hashing.ts";
 import {
   getAllModifiers,
-  getModifierAnswerIds,
+  modifierAnswerIdsPart,
   modifierGroups,
   modifierListings,
 } from "#db/modifiers.ts";
@@ -15,6 +15,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { seedQuestion } from "#test-utils/db-helpers/question-seeds.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import {
   createAcceptanceTests,
@@ -166,7 +167,7 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
         "Answers updated",
         true,
       )(response);
-      expect(await getModifierAnswerIds(id)).toEqual([answerId]);
+      expect(await readTestPart(modifierAnswerIdsPart(id))).toEqual([answerId]);
     });
 
     it("the edit page omits the answer editor for a non-answer modifier", async () => {

@@ -28,9 +28,11 @@ import { settings } from "#db/settings.ts";
 import { compact, mapNotNullish, unique } from "#fp";
 import { t } from "#i18n";
 import {
+  attendeeAndListingParts,
   csvResponse,
-  loadAttendeeAndListingRefs,
+  listingsAndPrivateKey,
 } from "#routes/admin/actions.ts";
+import { withGroupMembers } from "#routes/admin/group-filter.ts";
 import { generateListingsCsv } from "#routes/admin/listings-csv.ts";
 import { returnPathFromQuery } from "#routes/admin/login-return.ts";
 import {
@@ -56,7 +58,6 @@ import {
   groupIdFromRequest,
   listingTypeFromRequest,
 } from "#shared/listing-filter.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { groupMemberIds, sortListings } from "#shared/sort-listings.ts";
 import { todayInTz } from "#shared/timezone.ts";
 import {
@@ -113,10 +114,7 @@ const fullDashboard = async (
   request: Request,
 ): Promise<Response> => {
   const { error: imageError, success: successMessage } = getFlash();
-  const [listings, privateKey] = await Promise.all([
-    getAllListings(),
-    requireRequestPrivateKey(),
-  ]);
+  const [listings, privateKey] = await listingsAndPrivateKey();
   const activeIds = mapNotNullish((listing: ListingWithCount) =>
     listing.active ? listing.id : null,
   )(listings);
@@ -170,12 +168,16 @@ const handleAdminGet = (request: Request): Promise<Response> =>
 const listingIndex = async (request: Request, forPage: boolean) => {
   const all = await getAllListings();
   const ids = all.map((listing) => listing.id);
-  const { attributes, holidays, names, unbookableIds } = await readPage({
+  const parts = {
     attributes: listingAttributes(ids),
     holidays: activeHolidaysPart(),
     names: groupNamesPart(),
     unbookableIds: nonStandaloneChildIdsPart(forPage ? ids : []),
-  });
+  };
+  const { attributes, holidays, names, unbookableIds } = await withGroupMembers(
+    new URL(request.url).searchParams,
+    (links) => readPage(parts, links),
+  );
   const groups = groupScopeOptions(names);
   const groupId = groupIdFromRequest(request, groups);
   const listings = sortListings(all, holidays);
@@ -260,9 +262,11 @@ const idsOf = (
 const loadActivityLogRefs = (
   entries: ActivityLogEntry[],
 ): Promise<ActivityLogRefs> =>
-  loadAttendeeAndListingRefs(
-    idsOf(entries, (entry) => entry.attendeeId),
-    idsOf(entries, (entry) => entry.listingId),
+  readPage(
+    attendeeAndListingParts(
+      idsOf(entries, (entry) => entry.attendeeId),
+      idsOf(entries, (entry) => entry.listingId),
+    ),
   );
 
 const handleAdminLog: TypedRouteHandler<"GET /admin/log"> = authPageAt(

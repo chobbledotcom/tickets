@@ -1,21 +1,28 @@
 import { modifierAccount } from "#accounting/accounts.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import { logActivity } from "#db/activity-log.ts";
-import { groups } from "#db/groups.ts";
-import { getAllListings } from "#db/listings/records.ts";
+import { choicePart } from "#db/choice-part.ts";
+import {
+  knownPart,
+  type PagePart,
+  projectPart,
+  readPage,
+} from "#db/fill-together.ts";
+import { groupChoicesPart } from "#db/groups.ts";
+import { listingOptionsPart } from "#db/listings/catalog.ts";
 import {
   adjustModifierRevenue,
   getModifier,
   getModifierAggregateRecalculation,
-  getModifierAnswerIds,
   MODIFIER_AGGREGATE_FIELDS,
   type ModifierAggregateValues,
   type ModifierInput,
   modifierAggregates,
+  modifierAnswerIdsPart,
+  modifierAnswerOptionsPart,
   modifierGroups,
   modifierListings,
 } from "#db/modifiers.ts";
-import { getAllQuestionsWithAnswers } from "#db/questions/queries.ts";
 import { t } from "#i18n";
 import {
   createRecalculateHandlers,
@@ -42,10 +49,7 @@ import { recordPages } from "#shared/rest/record-pages.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import { exceedsCurrencyPrecision } from "#shared/validation/money.ts";
 import { aggregateRecalculatePage } from "#templates/admin/aggregate-owners.tsx";
-import type {
-  AnswerLinks,
-  ScopeLinks,
-} from "#templates/admin/modifiers/links.tsx";
+import type { ScopeLinks } from "#templates/admin/modifiers/links.tsx";
 import {
   adminModifierDeletePage,
   ModifierEditPanel,
@@ -115,47 +119,22 @@ const modifierValuesError = (values: ModifierFormValues): string | null => {
     : null;
 };
 
-const scopeLinksFor = async (
-  modifier: Modifier,
-): Promise<ScopeLinks | null> => {
-  if (modifier.scope === "listings") {
-    const listings = await getAllListings();
-    return {
-      kind: "listings",
-      options: listings.map((l) => ({
-        active: l.active,
-        id: l.id,
-        name: l.name,
-      })),
-      selected: await modifierListings.getIds(modifier.id),
-    };
-  }
-  if (modifier.scope === "groups") {
-    const allGroups = await groups.getAll();
-    // Groups have no deactivated state, so every group option is active.
-    return {
-      kind: "groups",
-      options: allGroups.map((g) => ({ active: true, id: g.id, name: g.name })),
-      selected: await modifierGroups.getIds(modifier.id),
-    };
-  }
-  return null;
-};
-
-const answerLinksFor = async (
-  modifier: Modifier,
-): Promise<AnswerLinks | null> => {
-  if (modifier.trigger !== "answer") return null;
-  const [questions, selected] = await Promise.all([
-    getAllQuestionsWithAnswers(),
-    getModifierAnswerIds(modifier.id),
-  ]);
-  return {
-    options: questions.flatMap((q) =>
-      q.answers.map((a) => ({ id: a.id, name: `${q.text} — ${a.text}` })),
-    ),
-    selected,
-  };
+const scopeLinksFor = ({
+  id,
+  scope,
+}: Modifier): PagePart<ScopeLinks | null> => {
+  if (scope === "all") return knownPart(null);
+  const choices =
+    scope === "listings"
+      ? choicePart({
+          options: listingOptionsPart(),
+          selected: modifierListings.idsPart(id),
+        })
+      : choicePart({
+          options: groupChoicesPart(),
+          selected: modifierGroups.idsPart(id),
+        });
+  return projectPart(choices, (links) => ({ kind: scope, ...links }));
 };
 
 const loadModifierLedgerForSession = (
@@ -172,9 +151,17 @@ const loadModifierEditPanel = async (
   error?: string,
   values?: Record<string, string | number | null>,
 ): Promise<JSX.Element> => {
-  const [links, answerLinks, ledger] = await Promise.all([
-    scopeLinksFor(modifier),
-    answerLinksFor(modifier),
+  const [{ answerLinks, links }, ledger] = await Promise.all([
+    readPage({
+      answerLinks:
+        modifier.trigger === "answer"
+          ? choicePart({
+              options: modifierAnswerOptionsPart(),
+              selected: modifierAnswerIdsPart(modifier.id),
+            })
+          : knownPart(null),
+      links: scopeLinksFor(modifier),
+    }),
     loadModifierLedgerForSession(session, modifier),
   ]);
   return ModifierEditPanel({

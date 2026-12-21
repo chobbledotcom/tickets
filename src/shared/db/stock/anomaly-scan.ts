@@ -20,7 +20,9 @@ import {
   type TableWithId,
   tables,
 } from "#db/select/tables.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import type { RowsStatement } from "#db/sql.ts";
+import { invalidAllocations } from "#db/stock/allocation-checks.ts";
 import type {
   SchemaAnomaly,
   SchemaAnomalyKey,
@@ -36,6 +38,7 @@ import {
   STOCK_LOCATION_EMPTY_STATUSES,
 } from "#shared/stock/machines.ts";
 import { UNIT_QUANTITY, UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
+import { todayDateInTz } from "#shared/timezone.ts";
 
 type IdStatusRow = { readonly id: number; readonly status: string };
 type EdgeIdsRow = { readonly left: number; readonly right: number };
@@ -214,8 +217,25 @@ const danglingEdgeQuery = <Name extends TableName>(
     .limit(limit)
     .select((row) => ({ left: spec.left(row), right: spec.right(row) }));
 
+const danglingListing = <
+  Name extends "stock_item_listings" | "stock_pool_listings",
+>(
+  limit: number,
+  table: TableHandle<Name>,
+  leftTable: TableHandle<TableWithId>,
+  left: (row: Node<Name>) => Expr<number>,
+  right: (row: Node<Name>) => Expr<number>,
+) =>
+  danglingEdgeQuery(limit, {
+    left,
+    leftTable,
+    right,
+    rightTable: tables.listings,
+    table,
+  });
+
 const formatEdges = (
-  prefix: "stock_accessory" | "stock_listing",
+  prefix: "stock_accessory" | "stock_listing" | "stock_pool_listing",
   rows: readonly EdgeIdsRow[],
 ): string[] => rows.map(({ left, right }) => `${prefix}:${left}->${right}`);
 
@@ -223,6 +243,7 @@ const formatEdges = (
 export const scanStockAnomalies = async (
   limit: number,
 ): Promise<SchemaScanReport> => {
+  const listingId = (link: { listingId: Expr<number> }) => link.listingId;
   const [
     locationRows,
     kitRows,
@@ -233,8 +254,10 @@ export const scanStockAnomalies = async (
     unitQtyRows,
     danglingAccRows,
     danglingListRows,
+    danglingPoolListRows,
     missingLocTokenRows,
     missingItemTokenRows,
+    invalidReservations,
   ] = await readBatchPrimary([
     from(tables.stock_locations)
       .sortedBy("id")
@@ -256,15 +279,23 @@ export const scanStockAnomalies = async (
       rightTable: tables.stock_items,
       table: tables.stock_item_accessories,
     }),
-    danglingEdgeQuery(limit, {
-      left: (link) => link.stockItemId,
-      leftTable: tables.stock_items,
-      right: (link) => link.listingId,
-      rightTable: tables.listings,
-      table: tables.stock_item_listings,
-    }),
+    danglingListing(
+      limit,
+      tables.stock_item_listings,
+      tables.stock_items,
+      (link) => link.stockItemId,
+      listingId,
+    ),
+    danglingListing(
+      limit,
+      tables.stock_pool_listings,
+      tables.stock_pools,
+      (link) => link.poolId,
+      listingId,
+    ),
     tableSpecQuery(limit, LOCATION_MISSING_SCAN_TOKEN_SPEC),
     tableSpecQuery(limit, ITEM_MISSING_SCAN_TOKEN_SPEC),
+    invalidAllocations(limit, todayDateInTz(settingsRead.timezone)),
   ]);
 
   const locations = boundedGraphReport(
@@ -282,6 +313,7 @@ export const scanStockAnomalies = async (
   const dangling: SchemaAnomaly[] = [
     ...formatEdges("stock_accessory", danglingAccRows),
     ...formatEdges("stock_listing", danglingListRows),
+    ...formatEdges("stock_pool_listing", danglingPoolListRows),
   ]
     .toSorted()
     .slice(0, limit)
@@ -302,6 +334,12 @@ export const scanStockAnomalies = async (
         missingLocTokenRows,
       ),
       ...tableSpecAnomalies(ITEM_MISSING_SCAN_TOKEN_SPEC, missingItemTokenRows),
+      ...invalidReservations.map(
+        ({ id }): SchemaAnomaly => ({
+          key: "stock_allocation_invalid",
+          recordId: `stock_allocation:${id}`,
+        }),
+      ),
     ],
     incomplete: [...locations.incomplete, ...kits.incomplete],
   };

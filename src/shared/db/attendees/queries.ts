@@ -23,11 +23,10 @@ import {
   refundedRowOf,
 } from "#db/attendees/select.ts";
 import { queryOne } from "#db/client.ts";
-import { pageRows, projectPageRows } from "#db/fill-together.ts";
+import { pageRows, projectPageRows, readPart } from "#db/fill-together.ts";
 import { columnFrom } from "#db/query.ts";
-import { readExists, readRows } from "#db/read.ts";
+import { readExists } from "#db/read.ts";
 import { records } from "#db/record-table.ts";
-import { readForIds } from "#db/rows-for-ids.ts";
 import { greaterThan } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
@@ -305,7 +304,7 @@ export const hasPaidLine: LineTest<number[]> = (attendeeId, listingIds) =>
  * The read omits owedScope, so it keeps the default attendee-wide rule:
  * email_owed asks about every booking the attendee holds. That matches the
  * merge target and the attendee page. getAttendeeBookingRowsRaw and
- * getAttendeesByIds opt in with `booking` for one row per booking.
+ * attendeesByIdsPart opt in with `booking` for one row per booking.
  */
 export const getAttendeeRaw = async (id: number): Promise<Attendee | null> =>
   (await loadAttendeeRows({ join: "left", where: { attendeeIds: [id] } }))[0] ??
@@ -341,16 +340,16 @@ export const getAttendeeRawByToken = async (
  * Returns an empty array for no ids. Decrypt with decryptAttendees before
  * display.
  */
-export const getAttendeesByIds = (
-  ids: number[],
-  kind?: AttendeeKindFilter,
-): Promise<Attendee[]> =>
-  readForIds(ids, () =>
-    loadAttendeeRows({
-      join: "left",
-      owedScope: "booking",
-      where: { attendeeIds: ids, ...(kind === undefined ? {} : { kind }) },
-    }),
+export const attendeesByIdsPart = (ids: number[], kind?: AttendeeKindFilter) =>
+  pageRows<Attendee>(
+    ids.length
+      ? attendeeBatchStatement({
+          fields: ATTENDEE_FIELDS,
+          join: "left",
+          owedScope: "booking",
+          where: { attendeeIds: ids, ...(kind === undefined ? {} : { kind }) },
+        })
+      : null,
   );
 
 export const attendeeNames = async (
@@ -369,10 +368,13 @@ export const attendeeNames = async (
     )(rows),
   );
 
-export const getAttendeeNamesByIds = async (
-  ids: number[],
-  privateKey: CryptoKey,
-) => attendeeNames(await readRows(sealedContactsOf(ids)), privateKey);
+export const attendeeNamesPart = (ids: number[], privateKey: CryptoKey) =>
+  projectPageRows(ids.length ? sealedContactsOf(ids) : null, (rows) =>
+    attendeeNames(rows, privateKey),
+  );
+
+export const getAttendeeNamesByIds = (ids: number[], privateKey: CryptoKey) =>
+  readPart(attendeeNamesPart(ids, privateKey));
 
 /** The name and the link target must come from the same row. */
 export const attendeeLinksPart = (

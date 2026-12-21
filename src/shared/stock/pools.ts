@@ -22,6 +22,14 @@ export const STOCK_POOL_FAILURE_STATUS = {
   pool_in_use: 409,
 } as const;
 
+export const STOCK_POOL_LISTING_FAILURE_STATUS = {
+  listing_already_attached: 409,
+  listing_missing: 400,
+  notFound: 404,
+} as const;
+export type StockPoolListingFailure =
+  keyof typeof STOCK_POOL_LISTING_FAILURE_STATUS;
+
 type PoolSupplyItem = Pick<
   StockMeasureItem,
   "quantity" | "status" | "trackingMode"

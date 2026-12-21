@@ -7,15 +7,14 @@
  * config.
  */
 
-import { type PagePart, projectPageRows, readPage } from "#db/fill-together.ts";
-import { addNoteImageUrls, addPageImageUrls } from "#db/image-urls.ts";
+import { type PagePart, readPart } from "#db/fill-together.ts";
+import { addPageImageUrls } from "#db/image-urls.ts";
 import {
   createOwnerNote,
   deleteNotes,
   getNote,
-  noteRowsStatement,
+  recordNotesPart,
 } from "#db/notes/queries.ts";
-import { openNotes } from "#db/notes/sealing.ts";
 import { type NoteEntity, noteTargets } from "#db/notes/target.ts";
 import type { SystemNote } from "#db/notes/types.ts";
 import { t } from "#i18n";
@@ -143,8 +142,12 @@ export interface RecordNoteFeature<Record extends { id: number }> {
   page: {
     /** The notes section as the record page's whole banner, or null for a
      * session that cannot decrypt notes (a content-only editor). A page whose
-     * banner carries more composes its own from notesFor and noteDeleteUrl. */
-    banner: SlotLoader<Record>;
+     * banner carries more can use notesPartFor and noteDeleteUrl. */
+    banner: (
+      entity: Record,
+      ctx: PageCtx,
+      loadedNotes?: SystemNote[],
+    ) => Promise<JSX.Element | null>;
     noteDeleteUrl: (note: SystemNote) => string;
     /** The staff note link for a page that holds the record. */
     noteLinkFor: <Loaded>(
@@ -152,11 +155,10 @@ export interface RecordNoteFeature<Record extends { id: number }> {
     ) => SlotLoader<Loaded>;
     /** One record's notes, decrypted, with image references resolved. Empty
      * for a session that cannot derive the owner key. */
-    notesFor: (entity: Record, session: AuthSession) => Promise<SystemNote[]>;
     notesPartFor: (
       entity: Record,
-      session: AuthSession,
-    ) => Promise<PagePart<SystemNote[]>>;
+      key: CryptoKey | null,
+    ) => PagePart<SystemNote[]>;
   };
   routes: RecordNoteHandlers;
 }
@@ -291,29 +293,11 @@ export const recordNoteFeature = <Record extends { id: number }>(
       config.recordPagePath(note.entityId),
     );
 
-  /** One record's notes, decrypted, with image references resolved. A session
-   * that cannot derive the owner key reads none: a content-only editor, or a
-   * session whose wrapped key is unavailable. The banner is decoration, and
-   * must never break the page under it. */
-  const notesPartFor = async (entity: Record, session: AuthSession) => {
-    const key = await getSessionPrivateKey(session);
-    return projectPageRows(
-      key ? noteRowsStatement(entityKind, [entity.id]) : null,
-      async (rows) => {
-        if (!key) return [];
-        const loaded = await openNotes(rows, key);
-        await addNoteImageUrls(loaded);
-        return loaded;
-      },
-    );
-  };
+  const notesPartFor = (entity: Record, key: CryptoKey | null) =>
+    recordNotesPart(entityKind, entity.id, key);
 
-  const notesFor = async (entity: Record, session: AuthSession) => {
-    const { notes } = await readPage({
-      notes: await notesPartFor(entity, session),
-    });
-    return notes;
-  };
+  const notesFor = async (entity: Record, session: AuthSession) =>
+    readPart(notesPartFor(entity, await getSessionPrivateKey(session)));
 
   /** Whether the session can read owner-key-encrypted notes at all: the staff
    * floor. A content-only editor cannot decrypt them. */
@@ -335,7 +319,7 @@ export const recordNoteFeature = <Record extends { id: number }>(
 
   return {
     page: {
-      banner: async (entity, ctx) => {
+      banner: async (entity, ctx, loadedNotes) => {
         if (!staffSession(ctx)) return null;
         const isOwner = isOwnerRole(ctx.session.adminLevel);
         return NotesSection({
@@ -343,13 +327,12 @@ export const recordNoteFeature = <Record extends { id: number }>(
             ? noteDeleteUrl
             : undefined,
           isOwner,
-          notes: await notesFor(entity, ctx.session),
+          notes: loadedNotes ?? (await notesFor(entity, ctx.session)),
         });
       },
       noteDeleteUrl,
       noteLinkFor: (recordOf) => (loaded, ctx) =>
         proseExtra(recordOf(loaded), ctx),
-      notesFor,
       notesPartFor,
     },
     routes: { addGet, addPost, deleteGet, deletePost },

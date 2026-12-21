@@ -11,6 +11,7 @@
  */
 
 import type { BookedAnswer } from "#db/question-types.ts";
+import type { BookingStock } from "#db/stock/booking-stock.ts";
 import { compact, groupToMap, sumOf } from "#fp";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
@@ -90,6 +91,40 @@ export const bookingDateLabelOrNull = (
     return formatRecordBookingRange(booking.startAt, booking.endAt);
   }
   return booking.date ? formatRecordDate(booking.date) : null;
+};
+
+export const StockBookingSection = ({
+  booking,
+  bookingId,
+  attendeeId,
+  children,
+}: {
+  booking: BookingPeriod & Pick<BookingStock, "listingName" | "quantity">;
+  bookingId: number;
+  attendeeId?: number;
+  children: Child;
+}) => {
+  const title = t("stock.booking.title", {
+    id: String(bookingId),
+    listing: booking.listingName,
+  });
+  const details = t("stock.booking.details", {
+    count: booking.quantity,
+    date: bookingDateLabelOrNull(booking) ?? t("stock.booking.no_date"),
+  });
+  return (
+    <section class="panel-subsection" data-booking-id={bookingId}>
+      <div class="stock-booking-heading">
+        <h4>{title}</h4>
+        <p>
+          {attendeeId === undefined
+            ? details
+            : t("stock.impact.attendee", { details, id: String(attendeeId) })}
+        </p>
+      </div>
+      {children}
+    </section>
+  );
 };
 
 type BookingTableContext = {

@@ -200,14 +200,14 @@ describe("stock item kit accessory rules", () => {
   ] as const) {
     it(`limits quantities independently of ${key}`, () => {
       const target = { [key]: Number.MAX_SAFE_INTEGER };
-      const limit = { quantity_required: 10_000 };
+      const limit = { quantity_required: 1_000 };
       const body = { ...target, ...limit };
       expect(v.parse(attach, body)).toMatchObject(body);
       expect(v.parse(update, limit)).toEqual(limit);
       for (const id of [-1, 0, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
         expect(v.is(attach, { [key]: id })).toBe(false);
       }
-      for (const quantity_required of [-1, 0, 1.5, 10_001]) {
+      for (const quantity_required of [-1, 0, 1.5, 1_001]) {
         expect(v.is(attach, { ...target, quantity_required })).toBe(false);
         expect(v.is(update, { quantity_required })).toBe(false);
       }

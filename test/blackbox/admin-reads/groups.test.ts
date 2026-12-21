@@ -1,48 +1,209 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { createQuestionApi } from "#test/blackbox/questions/support.ts";
+import {
+  addQuestion,
+  datedBuyer,
+  openDailyFair,
+} from "#test/blackbox/bookings/discos.ts";
+import {
+  addAnswerApi,
+  createQuestionApi,
+} from "#test/blackbox/questions/support.ts";
+import {
+  addGroup,
+  addListing,
+  createdId,
+  openShop,
+} from "#test/blackbox/seed.ts";
+import { bookRefundedSibling } from "#test-utils/attendees/refunded-sibling.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { adminReadShop } from "./shop.ts";
+import { adminReadShop, checkAdminPage } from "./shop.ts";
 
 describeWithEnv("group page reads", { db: true, triggers: true }, () => {
   it("shows a free-text question without a call for choice totals", async () => {
     const { api, check, group } = await adminReadShop();
+    const empty = await addGroup(api, "Empty group");
     await createQuestionApi(api, {
       assign_all: true,
       display_type: "free_text",
       text: "Dietary needs?",
     });
+    const withoutBookings = await check(
+      `/admin/groups/${empty}`,
+      4,
+      "Empty group",
+    );
+    expect(withoutBookings).not.toContain("Dietary needs?");
+    const roster = await check(
+      `/admin/groups/${empty}/attendees`,
+      3,
+      "No customers yet",
+    );
+    expect(roster).not.toContain("<th>Answers</th>");
     const overview = await check(
       `/admin/groups/${group}`,
-      7,
+      4,
       "<th>Dietary needs?</th>",
       "Day ticket",
     );
     expect(overview).not.toContain("Amy Visitor");
   });
 
+  it("shows group notes and counts a choice once across two member listings", async () => {
+    const { api, app, check, day, group, night } = await adminReadShop();
+    const second = await addListing(api, {
+      group_ids: [group],
+      max_attendees: 10,
+      name: "Afternoon ticket",
+    });
+    const members = [day.id, second.id];
+    const { id } = await createQuestionApi(api, {
+      display_type: "radio",
+      text: "Transport?",
+    });
+    const { answers } = await addAnswerApi(api, id, "Coach");
+    const path = `/admin/questions/${id}`;
+    await app.submit(
+      path,
+      { listingIds: members.map(String) },
+      `${path}/listings`,
+    );
+    await addQuestion(app, "Night only?", "booking", night);
+    const buyer = await createdId(api, "/api/admin/attendees", "attendee", {
+      answers: [{ answerId: answers[0]!.id, questionId: id }],
+      email: "chris@example.com",
+      lines: members.map((listingId) => ({ listingId, quantity: 1 })),
+      name: "Chris Visitor",
+    });
+    const root = `/admin/groups/${group}`;
+    await app.submit(`${root}/note`, { note: "Use the side entrance" });
+    const overview = await check(
+      root,
+      4,
+      "Use the side entrance",
+      "<th>Transport?</th>",
+      "Coach (1)",
+      "Afternoon ticket",
+    );
+    expect(overview).not.toContain("Night only?");
+    expect(overview).not.toContain("Chris Visitor");
+    expect(overview.match(/<th>Transport\?<\/th>/g)).toEqual([
+      "<th>Transport?</th>",
+    ]);
+    const roster = await check(
+      `${root}/attendees`,
+      4,
+      "Use the side entrance",
+      "Chris Visitor",
+      "Transport?: Coach",
+      ...members.map(
+        (id) => `action="/admin/listing/${id}/attendee/${buyer}/checkin"`,
+      ),
+    );
+    expect(roster).not.toContain("Night only?");
+  });
+
+  it("shows each day's answer but checks in both dates as one booking", async () => {
+    const { api, fair, owner, question } = await openDailyFair(
+      "Visitor name",
+      "listing",
+    );
+    const group = await addGroup(api, "Fair days");
+    const saved = await api.put(`/api/admin/listings/${fair.id}`, {
+      group_ids: [group],
+    });
+    expect(saved.status).toBe(200);
+    const buyer = await createdId(
+      api,
+      "/api/admin/attendees",
+      "attendee",
+      datedBuyer(question, fair),
+    );
+    const action = `/admin/listing/${fair.id}/attendee/${buyer}/checkin`;
+    const admitted = await owner.submit(action, { quantity: "1" });
+    expect(admitted.status).toBe(302);
+    const path = `/admin/groups/${group}/attendees`;
+    const roster = await checkAdminPage(owner)(
+      path,
+      4,
+      "Dated Buyer",
+      `href="${action}?return_url=${encodeURIComponent(path)}"`,
+    );
+    expect(roster.match(/Visitor name: Day \d/g)).toEqual([
+      "Visitor name: Day 1",
+      "Visitor name: Day 2",
+    ]);
+    expect(roster.match(/Check in\/out/g)).toEqual([
+      "Check in/out",
+      "Check in/out",
+    ]);
+  });
+
+  it("keeps a single live ticket beside a refunded package line", async () => {
+    const { api, app } = await openShop();
+    const group = await createdId(api, "/api/admin/groups", "group", {
+      is_package: true,
+      name: "Weekend pass",
+    });
+    const member = await addListing(api, {
+      group_ids: [group],
+      max_attendees: 10,
+      max_quantity: 5,
+      name: "Workshop",
+    });
+    const path = `/admin/groups/${group}/attendees`;
+    const check = checkAdminPage(app);
+    await check(path, 3, "No customers yet");
+    const buyer = await bookRefundedSibling(
+      member.id,
+      group,
+      "Sam Visitor",
+      "sam@example.com",
+    );
+    const action = `/admin/listing/${member.id}/attendee/${buyer.id}/checkin`;
+    const overrides = [{ price: 1 }, { day_prices: { 2: 1 }, price: null }];
+    for (const override of overrides) {
+      if (override.day_prices) {
+        await addQuestion(app, "Access needs?", "booking", member);
+      }
+      const saved = await api.put(`/api/admin/groups/${group}`, {
+        package_members: [{ listing_id: member.id, ...override }],
+      });
+      expect(saved.status).toBe(200);
+      const roster = await check(
+        path,
+        4,
+        "Sam Visitor",
+        "Refunded",
+        `action="${action}"`,
+      );
+      expect(roster).not.toContain(`href="${action}?`);
+    }
+  });
+
   it("shows the members, available choices and roster for this group", async () => {
-    const { check, group } = await adminReadShop();
+    const { app, check, group } = await adminReadShop();
+    expect((await app.get("/admin/groups/999999")).status).toBe(404);
     const root = `/admin/groups/${group}`;
     const overview = await check(
       root,
-      7,
+      4,
       "Exhibition",
       "Day ticket",
       "Night ticket",
     );
     expect(overview).not.toContain("Amy Visitor");
-    await check(`${root}/edit`, 7, "Exhibition", "Day ticket");
+    await check(`${root}/edit`, 4, "Exhibition", "Day ticket");
     const roster = await check(
       `${root}/attendees`,
-      8,
+      3,
       "Exhibition",
       "Amy Visitor",
     );
     expect(roster).not.toContain("Night ticket");
     await check(
       "/admin/scanner",
-      3,
+      2,
       "Day ticket",
       "Night ticket",
       "Exhibition",

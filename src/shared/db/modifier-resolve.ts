@@ -6,7 +6,7 @@
 import { hmacHash } from "#crypto/hashing.ts";
 import type { TxScope } from "#db/client.ts";
 import { getVisits, hashEmail, hashPhone } from "#db/contact-preferences.ts";
-import { pageRows, readPage } from "#db/fill-together.ts";
+import { readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { modifierUsedQuantities } from "#db/modifier-usage.ts";
 import {
@@ -16,10 +16,7 @@ import {
   modifierIdsByAnswerId,
   modifierListings,
 } from "#db/modifiers.ts";
-import {
-  assignedQuestionRows,
-  questionsWithAssignments,
-} from "#db/questions/queries.ts";
+import { assignedQuestionsPart } from "#db/questions/queries.ts";
 import { addToTotal, byId, requiredMapValue, unique } from "#fp";
 import { t } from "#i18n";
 import { itemsSubtotal } from "#shared/booking-fee.ts";
@@ -375,7 +372,7 @@ export const getBookingFields = async (
     childIds.length === 0 ? pageListingIds : [...pageListingIds, ...childIds];
   const { active, questions } = await readPage({
     active: bookingModifierRows(),
-    questions: pageRows(assignedQuestionRows(questionListingIds)),
+    questions: assignedQuestionsPart(questionListingIds),
   });
   const { optional, scopes } = await scopeAddOns(active);
   const pageIds = new Set(pageListingIds);
@@ -399,7 +396,7 @@ export const getBookingFields = async (
       requiresPayment: addOnCanRequirePayment(modifier),
     }));
   return {
-    ...questionsWithAssignments(questions),
+    ...questions,
     addOns,
     promoCodesEnabled: active.some((m) => m.trigger === "code"),
   };

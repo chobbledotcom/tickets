@@ -12,8 +12,8 @@ import {
   type AggregateValues,
   aggregateRepairs,
 } from "#db/common-schema.ts";
+import { projectPageRows, readPart } from "#db/fill-together.ts";
 import { records } from "#db/record-table.ts";
-import { onReplicaAndPrimary } from "#db/replica-or-primary.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
@@ -29,22 +29,28 @@ export type AnswerAggregateValues = AggregateValues<AnswerAggregateField>;
 export type AnswerAggregateRecalculation =
   AggregateRecalculation<AnswerAggregateField>;
 
+/** Write the operator's typed selection total, or rebuild it from the actual
+ * attendee_answers rows. */
+export const answerAggregates = aggregateRepairs(tables.answers, {
+  timesSelected: sql`COALESCE((SELECT COUNT(*) FROM attendee_answers WHERE answer_id = answers.id), 0)`,
+});
+
 /** The stored selection total (times_selected) for every answer of the given
  * questions, keyed by answer id. Reads the trigger-maintained column directly
  * rather than scanning attendee_answers. One query covers a question list, so
- * the admin API answers each answer's total without a read per question. The
- * primary version serves the answer a write just made: a lagging replica does
- * not hold that row, so its total has no value. */
-export const {
-  onPrimary: getAnswerSelectionTotalsOnPrimary,
-  onReplica: getAnswerSelectionTotals,
-} = onReplicaAndPrimary(
-  (questionIds: number[]) =>
-    from(tables.answers)
-      .where({ questionId: questionIds })
-      .pick("id", "timesSelected"),
-  fieldById("timesSelected"),
-);
+ * the admin API answers each answer's total without a read per question. */
+export const answerSelectionTotalsPart = (questionIds: number[]) =>
+  projectPageRows(
+    questionIds.length
+      ? from(tables.answers)
+          .where({ questionId: questionIds })
+          .pick("id", "timesSelected")
+      : null,
+    (rows) => fieldById("timesSelected")(rows),
+  );
+
+export const getAnswerSelectionTotals = (questionIds: number[]) =>
+  readPart(answerSelectionTotalsPart(questionIds));
 
 /** Return the stored `times_selected` alongside the value rebuilt from
  * `attendee_answers`. The edit page flags any drift, and the recalculate flow
@@ -62,12 +68,6 @@ export const getAnswerAggregateRecalculation = async (
     timesSelected: { current: row.current, recalculated: row.recalculated },
   };
 };
-
-/** Write the operator's typed selection total, or rebuild it from the actual
- * attendee_answers rows. */
-export const answerAggregates = aggregateRepairs(tables.answers, {
-  timesSelected: sql`COALESCE((SELECT COUNT(*) FROM attendee_answers WHERE answer_id = answers.id), 0)`,
-});
 
 /** Get the price-modifier id a single answer triggers, or null when it has
  * none. The modifier_id column is not part of the decrypted Answer shape, so

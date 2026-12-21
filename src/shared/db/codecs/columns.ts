@@ -197,6 +197,10 @@ export const CODECS = {
   },
   site_page_items: { item_type: typed<SitePageItemType>() },
   site_pages: { ...SEALED_PAGE_TEXT, hidden: yesNo },
+  stock_allocations: {
+    first_day: typed<DateString | null>(),
+    last_day: typed<DateString | null>(),
+  },
   stock_holds: {
     first_day: typed<DateString>(),
     held_for: sealed,

@@ -10,8 +10,9 @@
 // ---------------------------------------------------------------------------
 
 // One field's wrapper: its <label>, or the <fieldset> that holds a checkbox
-// group (the group's options sit in a .checkboxes row inside it).
-$field-wrapper: "label, fieldset:has(> .checkboxes)";
+// group (the group's options sit in a .checkboxes row inside it). A form
+// section can hold a .checkboxes row directly, so exclude section fieldsets.
+$field-wrapper: "label, fieldset:not(.admin-form-section):has(> .checkboxes)";
 
 // Core: hide $target inside any form whose state matches $when — a chain of
 // :has()/:not() pseudo-classes appended directly to `form`.

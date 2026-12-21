@@ -10,9 +10,11 @@
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { listingAttributeOptions } from "#db/attributes.ts";
 import { categoryListingLinks } from "#db/categories.ts";
+import { readPart } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { getListingWithAttendeesRaw } from "#db/listings/attendees.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { mapById, requiredMapValue } from "#fp";
 import { attendeeStatusApiRoutes } from "#routes/admin/api-attendee-statuses.ts";
@@ -35,7 +37,7 @@ import { jsonResponse } from "#routes/response.ts";
 import type { RouteHandlerFn, RouteParams } from "#routes/router.ts";
 import { snakeCaseKeys } from "#shared/column-names.ts";
 import { withoutKey } from "#shared/fp-records.ts";
-import { itemLinkOptions } from "#shared/item-links/options.ts";
+import { itemLinkOptionsPart } from "#shared/item-links/options.ts";
 import { toggleListingActive } from "#shared/listings-actions.ts";
 import type {
   CreateListingBody,
@@ -102,7 +104,9 @@ const handleToggleActive = (
       );
     }
     if ("error" in result) return apiErrorResponse(result.error);
-    return jsonResponse({ listing: await toApiListing(result.updated) });
+    return jsonResponse({
+      listing: await runWithPrimaryReads(() => toApiListing(result.updated)),
+    });
   });
 
 /** Strip the slug index from a listing row, producing the admin listing shape */
@@ -240,7 +244,7 @@ const listingApiRoutes = recordApi(listingRecord, {
 const handleItemLinks: RouteHandlerFn = (request) =>
   withAuth(request, ADMIN_API_MOUNT, async (session) =>
     jsonResponse({
-      "item-links": await itemLinkOptions(session.adminLevel),
+      "item-links": await readPart(itemLinkOptionsPart(session.adminLevel)),
     }),
   );
 

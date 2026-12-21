@@ -11,13 +11,13 @@ import { t } from "#i18n";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import {
-  LISTING_DEFAULT_FIELDS,
   type ListingDefaultField,
   type ListingDefaultKind,
   type ListingDefaults,
   listingDefaultHintKey,
   listingDefaultInputName,
   listingDefaultLabelKey,
+  openListingDefaultFields,
 } from "#shared/listing-defaults.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
@@ -228,9 +228,7 @@ export const adminListingDefaultsPage = (
   error?: string,
   success?: string,
 ): string => {
-  const fields = LISTING_DEFAULT_FIELDS.filter(
-    (field) => field.field !== "usesLogistics" || hasLogistics,
-  );
+  const fields = openListingDefaultFields(hasLogistics);
   const renderField = (field: ListingDefaultField) => (
     <DefaultControl defaults={defaults} field={field} />
   );

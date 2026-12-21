@@ -9,7 +9,8 @@
 import * as v from "valibot";
 import { hmacHash } from "#crypto/hashing.ts";
 import { resultRows, type TxScope } from "#db/client.ts";
-import { readBatch, readBatchPrimary, readRows } from "#db/read.ts";
+import { projectPageRows } from "#db/fill-together.ts";
+import { readBatch, readBatchPrimary } from "#db/read.ts";
 import { existsOn, recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
@@ -136,13 +137,10 @@ export const getStockLocationSnapshots = async (id?: number) =>
   );
 
 /** Narrow location fields in tree order, for image link pickers. */
-export const getStockLocationLinkOptions = async (): Promise<
-  Pick<StockLocation, "id" | "name" | "path" | "status">[]
-> =>
-  inTreeOrder(
-    await readRows(
-      from(table).sortedBy("id").pick("id", "name", "path", "status"),
-    ),
+export const stockLocationLinkPart = () =>
+  projectPageRows(
+    from(table).sortedBy("id").pick("id", "name", "path", "status"),
+    (rows) => inTreeOrder(rows),
   );
 
 /** One location by id, or null when it is gone. */

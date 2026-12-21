@@ -1,4 +1,4 @@
-import { fieldById } from "#fp";
+import { fieldById, keepAndTake, requiredMapValue } from "#fp";
 import {
   defineAdminRoutes,
   entityTabHandler,
@@ -14,7 +14,8 @@ import { unwrapKeyWithToken, wrapKeyWithToken } from "#crypto/keys.ts";
 import type { WrappedKey } from "#crypto/sealed.ts";
 import { generateSecureToken } from "#crypto/utils.ts";
 import { logActivity } from "#db/activity-log.ts";
-import { logisticsAgents } from "#db/logistics-agents.ts";
+import { readPart } from "#db/fill-together.ts";
+import { logisticsAgents, logisticsAgentsPart } from "#db/logistics-agents.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { userAgents } from "#db/user-agents.ts";
 import {
@@ -47,6 +48,7 @@ import { getEffectiveDomain } from "#shared/config.ts";
 import { getFlash } from "#shared/flash-context.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { nowMs } from "#shared/now.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { defineRecord, type RecordShapeOf } from "#shared/rest/record.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { selectedIdsFromForm } from "#shared/selected-ids.ts";
@@ -94,13 +96,6 @@ const wrapInviteDataKey = async (
   return wrapKeyWithToken(dataKey, inviteCode);
 };
 
-/** Map of assignable logistics-agent id → name, for resolving agent users'
- * assignments to display names. */
-const loadAgentNameById = async (): Promise<Map<number, string>> => {
-  const agents = await loadAssignableAgents();
-  return fieldById("name")(agents);
-};
-
 /** Resolve the chosen `agentIds` from a form down to the ids that are real
  * logistics agents, dropping anything unknown. */
 const parseAssignedAgentIds = (
@@ -118,21 +113,7 @@ const saveAgentSelection = async (
   await userAgents.setIds(userId, agentIds);
 };
 
-/**
- * Decrypt user data for display. When an agent-name lookup is supplied, agent
- * users also get the names of their assigned logistics agents.
- */
-const toDisplayUser = async (
-  user: User,
-  agentNameById?: Map<number, string>,
-): Promise<DisplayUser> => {
-  const adminLevel = await decryptAdminLevel(user);
-  const agentNames =
-    adminLevel === "agent" && agentNameById
-      ? (await userAgents.getIds(user.id))
-          .map((id) => agentNameById.get(id))
-          .filter((name): name is string => name !== undefined)
-      : undefined;
+const toDisplayUser = async (user: User): Promise<DisplayUser> => {
   // A user is activated once they have set a password (buildUserInsert stores a
   // literal empty string until then). This is the universal activation signal.
   // It holds for keyed roles (owner/manager/agent, who also gain a data key)
@@ -141,8 +122,7 @@ const toDisplayUser = async (
   const activated = user.passwordHash !== "";
   return {
     activated,
-    adminLevel,
-    agentNames,
+    adminLevel: await decryptAdminLevel(user),
     id: user.id,
     // Only un-activated invites can expire.
     inviteExpired: activated ? false : await isInviteExpired(user),
@@ -150,14 +130,31 @@ const toDisplayUser = async (
   };
 };
 
-/** Every user, decrypted for the list page and the record read. */
-const loadDisplayUsers = async (): Promise<DisplayUser[]> => {
-  const [users, agentNameById] = await Promise.all([
-    getAllUsers(),
-    loadAgentNameById(),
-  ]);
-  return Promise.all(users.map((user) => toDisplayUser(user, agentNameById)));
+/** Only drivers need assignment names. The Agents tab reuses both reads. */
+const displayUsers = async (rows: User[]): Promise<DisplayUser[]> => {
+  const users = await Promise.all(rows.map(toDisplayUser));
+  if (!settingsRead.features.logistics) return users;
+  const drivers = keepAndTake(
+    (user: DisplayUser) => user.adminLevel === "agent",
+    (user) => user.id,
+  )(users);
+  if (!drivers.length) return users;
+  const agents = await userAgents.withLinks(drivers, (reads) =>
+    readPart(logisticsAgentsPart, reads),
+  );
+  const names = fieldById("name")(agents);
+  const assignments = await userAgents.getIdsByKeys(drivers);
+  return users.map((user) => {
+    if (user.adminLevel !== "agent") return user;
+    const ids = requiredMapValue(assignments, user.id);
+    return {
+      ...user,
+      agentNames: ids.map((id) => requiredMapValue(names, id)),
+    };
+  });
 };
+
+const loadDisplayUsers = async () => displayUsers(await getAllUsers());
 
 /** Render users page with an error message and return an HTML response */
 const usersErrorResponse = async (
@@ -182,7 +179,9 @@ const userPageOpts = (): { error?: string; success?: string } => {
 /** Load and decrypt one user, including assignment names for agent users. */
 const loadDisplayUser = async (id: number): Promise<DisplayUser | null> => {
   const user = await getUserById(id);
-  return user ? toDisplayUser(user, await loadAgentNameById()) : null;
+  if (!user) return null;
+  const [record] = await displayUsers([user]);
+  return requireValue(record, `Missing user ${id}`);
 };
 
 const userOverviewTab: TabDef<DisplayUser> = overviewTab([

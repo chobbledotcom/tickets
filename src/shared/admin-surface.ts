@@ -22,6 +22,7 @@ import { ADMIN_SECTIONS } from "#shared/admin-surface/sections.ts";
 import {
   fillRoutePattern,
   isNumericRouteParam,
+  routeParamNames,
 } from "#shared/route-pattern.ts";
 import type { AdminLevel } from "#types";
 
@@ -119,11 +120,10 @@ const recordPath = (
   { id, pattern }: AdminDestinationDef,
   record: string | number,
 ): string => {
-  const [only, ...rest] = pattern.match(/:\w+/g) ?? [];
-  if (only === undefined || rest.length > 0) {
+  if (routeParamNames(pattern).length !== 1) {
     throw new Error(`Admin route "${id}" does not address one record`);
   }
-  return pattern.replace(only, String(record));
+  return fillRoutePattern(pattern, () => record);
 };
 
 /** The path to one record, whatever the route calls its parameter. */

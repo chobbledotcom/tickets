@@ -107,14 +107,16 @@ describeWithEnv("blackbox > listing Stock tab", { db: true }, () => {
     );
 
     // Invalid quantity redirects back with quantity error.
-    const badQty = await room.app.submitPage(initial, stockTabUrl, {
-      quantityRequired: "0",
-      stockItemId: String(cables.id),
-    });
-    expect(badQty.status).toBe(302);
-    expect((await room.app.get(badQty.location ?? "")).html).toContain(
-      t("stock.kit.quantity_invalid"),
-    );
+    for (const quantityRequired of ["0", "1001"]) {
+      const badQty = await room.app.submitPage(initial, stockTabUrl, {
+        quantityRequired,
+        stockItemId: String(cables.id),
+      });
+      expect(badQty.status).toBe(302);
+      expect((await room.app.get(badQty.location ?? "")).html).toContain(
+        t("stock.kit.quantity_invalid"),
+      );
+    }
 
     // Unit item with quantity > 1 is refused and returns to the Stock tab.
     const unitQty = await room.app.submitPage(initial, stockTabUrl, {
@@ -130,7 +132,7 @@ describeWithEnv("blackbox > listing Stock tab", { db: true }, () => {
     // Link both items from the listing Stock tab; once all non-retired items
     // are linked, the attach form hides.
     const linkedFirst = await room.app.submitPage(initial, stockTabUrl, {
-      quantityRequired: "10000",
+      quantityRequired: "1000",
       stockItemId: String(cables.id),
     });
     expect(linkedFirst.status).toBe(302);
@@ -153,7 +155,7 @@ describeWithEnv("blackbox > listing Stock tab", { db: true }, () => {
     const rows = await listRows(room.app, stockTabUrl);
     expect(rows.map((row) => row.slice(0, 5))).toEqual([
       ["TENT-01", "Bell Tent", "Available", "B1", "1"],
-      ["CBL-01", "Stage Cables", "Reserved", "B1", "10000"],
+      ["CBL-01", "Stage Cables", "Reserved", "B1", "1000"],
     ]);
     expect(afterSecond.html).not.toContain(`action="${stockTabUrl}"`);
 

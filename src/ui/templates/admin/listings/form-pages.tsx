@@ -13,7 +13,7 @@ import {
   inferTemplate,
   LISTING_TEMPLATES,
   type ListingTemplate,
-  type TemplateId,
+  listingTemplateOrNull,
   type TemplateRequirement,
 } from "#shared/listing-templates.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
@@ -30,7 +30,6 @@ import type { AdminSession, Category, Group, ListingWithCount } from "#types";
 import {
   advancedSectionHasValues,
   listingFormState,
-  TEMPLATE_SEEDS,
 } from "./form-sections.tsx";
 import {
   defaultsToFieldValues,
@@ -108,35 +107,8 @@ type PickerCard = {
   label: string;
 };
 
-/** Each card's icon, keyed by the template it stands for. The custom card
- *  has no template, so it carries its own. */
-const PICKER_ICONS: Record<TemplateId, PickerIconName> = {
-  "day-pass": "calendar-days",
-  donation: "heart",
-  "hireable-item": "key-round",
-  "one-off-event": "party-popper",
-  "online-digital": "ticket",
-  "physical-product": "package",
-  subscription: "repeat",
-  "weekly-event": "calendar-check",
-};
-
-/** The storefront-first order an ecommerce operator reads: what they sell,
- *  then how it is booked. LISTING_TEMPLATES order pins inference precedence
- *  instead. The custom card comes last. */
-const PICKER_ORDER: readonly TemplateId[] = [
-  "physical-product",
-  "online-digital",
-  "one-off-event",
-  "weekly-event",
-  "day-pass",
-  "hireable-item",
-  "subscription",
-  "donation",
-];
-
 const byPickerPlace = sort<ListingTemplate>(
-  (a, b) => PICKER_ORDER.indexOf(a.id) - PICKER_ORDER.indexOf(b.id),
+  (a, b) => a.pickerOrder - b.pickerOrder,
 );
 
 /** What a disabled card says in place of its description. */
@@ -188,7 +160,7 @@ const templateCard = (tmpl: ListingTemplate): PickerCard => {
     `/admin/listing/new?template=${tmpl.id}`,
     tmpl.label,
     unmet === null ? tmpl.description : REQUIREMENT_HINTS[unmet],
-    PICKER_ICONS[tmpl.id],
+    tmpl.icon,
     unmet !== null,
   );
 };
@@ -282,9 +254,8 @@ export const adminListingNewPage = (
     selectedCategoryIds = [],
     selectedGroupIds = [],
   } = opts ?? {};
-  const template =
-    LISTING_TEMPLATES.find((tmpl) => tmpl.id === templateId) ?? null;
-  const seeds = templateId ? (TEMPLATE_SEEDS[templateId] ?? {}) : {};
+  const template = listingTemplateOrNull(templateId);
+  const seeds = template?.seed ?? {};
   const form = listingFormState(
     session,
     groups,

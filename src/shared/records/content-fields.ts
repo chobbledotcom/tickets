@@ -14,7 +14,7 @@ const SEO_META_FIELDS = [
     key: "metaTitle",
     kind: "text",
     label: "fields.meta_title",
-    max: 64,
+    maxLength: 64,
     required: false,
   },
   {
@@ -22,7 +22,7 @@ const SEO_META_FIELDS = [
     key: "metaDescription",
     kind: "text",
     label: "fields.meta_description",
-    max: 160,
+    maxLength: 160,
     required: false,
   },
 ] as const satisfies readonly FormField[];
@@ -34,7 +34,7 @@ export const CONTENT_BODY_FIELD = {
   kind: "text",
   label: "fields.content",
   markdown: true,
-  max: MAX_TEXTAREA_LENGTH,
+  maxLength: MAX_TEXTAREA_LENGTH,
   required: false,
 } as const satisfies FormField;
 
@@ -48,7 +48,7 @@ const seoRecordFields = <const Extra extends FormField>(
     ...SEO_META_FIELDS,
     extra,
     CONTENT_BODY_FIELD,
-  ] as const satisfies readonly FormField[];
+  ] as const;
 
 /** Site-page fields without `slug` (placed after `name` on create and edit). */
 export const SITE_PAGE_FIELDS = seoRecordFields("site.pages.field.name", {
@@ -57,7 +57,7 @@ export const SITE_PAGE_FIELDS = seoRecordFields("site.pages.field.name", {
   kind: "switch",
   label: "site.pages.field.hidden_label",
   legendLabel: "site.pages.field.hidden",
-});
+}) satisfies readonly FormField[];
 
 /** All site-page fields including `slug`, for record write cap checks. */
 export const SITE_PAGE_RECORD_FIELDS = [
@@ -73,7 +73,7 @@ export const NEWS_FIELDS = seoRecordFields("news.field.name", {
   key: "snippet",
   kind: "text",
   label: "news.field.snippet",
-  max: MAX_SNIPPET,
+  maxLength: MAX_SNIPPET,
   multiline: true,
   required: false,
-});
+}) satisfies readonly FormField[];

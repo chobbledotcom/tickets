@@ -1,10 +1,8 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { base64ToBase64Url } from "#crypto/utils.ts";
-import { queryAll } from "#db/client.ts";
 import {
-  type ContactPreferenceRow,
-  contactPreferencesStatement,
+  contactPreferencesPart,
   hashEmail,
   hashPhone,
   saveContactRecord,
@@ -17,6 +15,7 @@ import {
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { testAttendee } from "#test-utils/factories.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 const SAVED_RECORD = {
   adminBookingCount: 2,
@@ -34,13 +33,7 @@ const readContactRecords = async (
 ) => {
   const hashes = await contactHashesForAttendee(attendee);
   const present = presentContactHashes(hashes);
-  const rows =
-    present.length === 0
-      ? []
-      : await queryAll<ContactPreferenceRow>(
-          contactPreferencesStatement(present),
-        );
-  const rowsByHash = new Map(rows.map((row) => [row.contactHash, row]));
+  const rowsByHash = await readTestPart(contactPreferencesPart(present));
   return decodeContactRecordsFromRows(
     hashes,
     rowsByHash,

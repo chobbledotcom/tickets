@@ -105,9 +105,9 @@ the status controls in the warehouse.
 A retired record has no status control. Delete the retired record in the
 warehouse, and the next deploy creates it again.
 
-A status difference alone does not fail the deploy. The seed still adds
-missing links. If the site refuses a link, the job fails. A later run
-retries the missing link without a second status move.
+The seed still adds missing links. If a link changes what a booking needs, the
+seed warns staff and leaves the link out. Review the change in the warehouse.
+Other refusals stop the job. A later run retries the link without a second status move.
 
 The seed code lives in `scripts/preview/`. No seed page or seed code lives in
 `src/`.

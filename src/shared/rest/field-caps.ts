@@ -2,8 +2,9 @@
 /**
  * The length cap of each declared field, and the one check that refuses a
  * write past it. A name, a sealed text, and a web address take the input
- * limit from their kind. A field can declare its own `max` in place of the
- * kind cap. Both doors of a record run the check, and the form box uses it too.
+ * limit from their kind. A text field can declare its own `maxLength` in place
+ * of the kind cap. Both doors of a record run the check, and the form box uses
+ * it too.
  */
 
 import { t } from "#i18n";
@@ -14,9 +15,9 @@ import type { FieldSpec, FieldSpecs } from "#shared/rest/field-specs.ts";
 
 /** The length cap of one field. Null means the field has no cap. */
 export const fieldCapOrNull = (field: FieldSpec): number | null => {
-  // The `max` of a count limits its value, not its length.
-  if (field.kind === "count" || field.kind === "optionalCount") return null;
-  if (field.max !== undefined) return field.max;
+  if ("maxLength" in field && field.maxLength !== undefined) {
+    return field.maxLength;
+  }
   return FIELD_KINDS[field.kind].capped ? MAX_INPUT_LENGTH : null;
 };
 

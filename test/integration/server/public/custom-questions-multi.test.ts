@@ -1,11 +1,11 @@
 import { assertArrayIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { getAttendeeAnswersBatch } from "#db/questions/attendee-answers/reads.ts";
 import { listingQuestions } from "#db/questions/queries.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { expectAttendeeCounts } from "#test-utils/assertions/requests.ts";
 import { expectReservedRedirectWithTokens } from "#test-utils/assertions.ts";
+import { attendeeAnswerIds } from "#test-utils/attendees/helpers.ts";
 import { submitMultiTicketForm } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createNamedListingPair } from "#test-utils/db-helpers/listing-pair.ts";
@@ -22,9 +22,7 @@ const getSharedAttendeeAnswers = async (
     "#test-utils/db-helpers/attendees.ts"
   );
   const attendees = await getAttendeesRaw(listingId);
-  const attendeeId = attendees[0]!.id;
-  const batch = await getAttendeeAnswersBatch([attendeeId], { texts: false });
-  return batch.get(attendeeId) ?? [];
+  return attendeeAnswerIds(attendees[0]!.id);
 };
 
 describeWithEnv(

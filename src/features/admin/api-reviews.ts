@@ -2,10 +2,7 @@
  *  form. This module translates the wire body's item links into the record's
  *  input and hydrates the links on every answer. */
 
-import {
-  getItemTargetsForReviews,
-  getItemTargetsForReviewsOnPrimary,
-} from "#db/reviews.ts";
+import { getItemTargetsForReviews } from "#db/reviews.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { externalLinkReference } from "#shared/admin-api-external-sources.ts";
 import {
@@ -32,11 +29,8 @@ import type { AdminSession } from "#types";
 const targetsOf = (items: readonly WireItem[] | undefined): ItemLinkTarget[] =>
   (items ?? []).map(itemTargetOf);
 
-const reviewExtras = (
-  rows: readonly Review[],
-  load = getItemTargetsForReviews,
-): Promise<HydratedRows> =>
-  hydrateById(rows, load, (_row, targets) => ({
+const reviewExtras = (rows: readonly Review[]): Promise<HydratedRows> =>
+  hydrateById(rows, getItemTargetsForReviews, (_row, targets) => ({
     items: wireItemTargets(targets ?? []),
   }));
 
@@ -74,8 +68,6 @@ const inputForCreate = (
 
 export const reviewApiRoutes = recordApi(reviewRecord, {
   hydrate: reviewExtras,
-  hydrateAfterWrite: (rows) =>
-    reviewExtras(rows, getItemTargetsForReviewsOnPrimary),
   listExtras: ({ adminLevel }) =>
     adminLevel === "owner" && settingsRead.features.externalSources
       ? { external_ids_enabled: true }

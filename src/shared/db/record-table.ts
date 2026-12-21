@@ -14,6 +14,7 @@ import {
   type TxScope,
 } from "#db/client.ts";
 import { encoded } from "#db/codecs/decode.ts";
+import { projectPageRows, readPart } from "#db/fill-together.ts";
 import { readExists, readOneRow, readRows } from "#db/read.ts";
 import {
   among,
@@ -139,12 +140,17 @@ export const nameRows = (
   ids: readonly number[],
 ) => rowsById(table, ids).pick("id", "name");
 
+export const namesByIdsPart = (...[table, ids]: Parameters<typeof nameRows>) =>
+  projectPageRows(ids.length ? nameRows(table, ids) : null, (rows) =>
+    fieldById("name")(rows),
+  );
+
 /** The name of each row with one of these ids, by id. The read opens only the
  *  name, so a label never loads the whole row. */
 export const namesByIds =
   (table: TableHandle<TableWithColumn<"name", TableWithId>>) =>
-  async (ids: readonly number[]): Promise<Map<number, string>> =>
-    fieldById("name")(await readRows(nameRows(table, ids)));
+  (ids: readonly number[]): Promise<Map<number, string>> =>
+    readPart(namesByIdsPart(table, ids));
 
 /** Every whole row of the table, in id order. */
 export const allRowsById = <Name extends TableWithId>(

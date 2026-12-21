@@ -15,11 +15,19 @@ import { defineNamedRowRecord } from "#shared/rest/named-record.ts";
 import type { DeleteVerdict, RecordShapeOf } from "#shared/rest/record.ts";
 import { refusalVerdict, resultWrites } from "#shared/rest/record-command.ts";
 import type { StockPoolFieldsInput } from "#shared/stock/fields.ts";
-import { STOCK_POOL_FAILURE_STATUS } from "#shared/stock/pools.ts";
+import {
+  STOCK_POOL_FAILURE_STATUS,
+  STOCK_POOL_LISTING_FAILURE_STATUS,
+  type StockPoolListingFailure,
+} from "#shared/stock/pools.ts";
 import { STOCK_POOL_ACTIVITY_NAME } from "#shared/stock/primitives.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 
 const refusals = stockRefusals("stock.pool.error", STOCK_POOL_FAILURE_STATUS);
+export const stockPoolListingRefusals = stockRefusals<StockPoolListingFailure>(
+  "stock.pool.error",
+  STOCK_POOL_LISTING_FAILURE_STATUS,
+);
 
 export const stockPoolRecord = defineNamedRowRecord<
   RecordShapeOf<

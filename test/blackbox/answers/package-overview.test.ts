@@ -36,6 +36,7 @@ describeWithEnv("package answers on Overview", { db: true }, () => {
     const read = () => tabText(booked);
     const before = await measureWarmRequest(read, read);
     expect(before.result).not.toContain(hidden(1));
+    expect(before.calls).toBeLessThanOrEqual(3);
 
     expect((await setQuantity(booked, 1)).status).toBe(302);
     const after = await measureWarmRequest(read, read);

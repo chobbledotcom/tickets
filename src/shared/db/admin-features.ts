@@ -11,6 +11,7 @@ import {
 import { abortUnless } from "#db/guarded-writes.ts";
 import { invalidateListingsCache } from "#db/listings/records.ts";
 import { notNullGuardFailure } from "#db/query.ts";
+import { or } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsVersionIncrement } from "#db/settings/cache.ts";
 import {
@@ -26,6 +27,7 @@ import { settingsRead } from "#db/settings/read.ts";
 import { setSnapshotField } from "#db/settings/snapshot.ts";
 import { type SqlStatement, sql, sqlCommas, sqlLiteral } from "#db/sql.ts";
 import { liveHoldRows } from "#db/stock/hold-reads.ts";
+import { reservedUnits } from "#db/stock/reservations.ts";
 import { update } from "#db/write.ts";
 import { range } from "#fp";
 import {
@@ -72,7 +74,10 @@ const featureField = (
 /** A hold can end at midnight without a write to the database. */
 const usageSql = (feature: AdminFeatureDefinition) =>
   feature.key === "warehouse"
-    ? liveHoldRows(todayDateInTz(settingsRead.timezone)).exists()
+    ? or(
+        liveHoldRows(todayDateInTz(settingsRead.timezone)).exists(),
+        reservedUnits().exists(),
+      )
     : feature.inUseSql;
 
 const usageJsonEntry = (feature: AdminFeatureDefinition): SqlStatement =>

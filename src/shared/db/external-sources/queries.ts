@@ -11,6 +11,7 @@ import type { BlindIndex } from "#crypto/sealed.ts";
 import { inOneBatch, removalWithChildren } from "#db/child-rows.ts";
 import { resultRows, type TxScope, withTransaction } from "#db/client.ts";
 import { encoded } from "#db/codecs/decode.ts";
+import { pageRows, readPage } from "#db/fill-together.ts";
 import { readRows } from "#db/read.ts";
 import { records } from "#db/record-table.ts";
 import { among, equal, notEqual } from "#db/select/expression.ts";
@@ -43,9 +44,27 @@ export const externalLinkIndex = (
   externalId: string,
 ): Promise<BlindIndex> => linkIndexFor(String(sourceId), externalId);
 
-/** Every source, in the order they were added. */
+const sourcesInOrder = from(tables.external_sources)
+  .sortedBy("id")
+  .everyColumn();
+
 export const getAllExternalSources = (): Promise<ExternalSource[]> =>
-  readRows(from(tables.external_sources).sortedBy("id").everyColumn());
+  readRows(sourcesInOrder);
+
+/** The directory shows every source, even one without links. */
+export const externalSourceDirectory = async () => {
+  const { sources, links } = await readPage({
+    links: pageRows(
+      from(tables.external_source_links).sortedBy("id").everyColumn(),
+    ),
+    sources: pageRows(sourcesInOrder),
+  });
+  const bySource = Map.groupBy(links, (link) => link.sourceId);
+  return sources.map((source) => ({
+    links: bySource.get(source.id) ?? [],
+    source,
+  }));
+};
 
 /** Delete one source and its links in one batch, so no link outlives the
  *  source that names its place. */

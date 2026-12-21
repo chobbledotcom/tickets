@@ -1,7 +1,9 @@
+import * as v from "valibot";
 import {
   AdminApiError,
   AdminApiSchemaError,
 } from "#shared/admin-api-client.ts";
+import { ImpactConflictSchema } from "#shared/stock/impact-wire.ts";
 
 /** The failure kinds the CLI reports. Each kind maps to one exit code. */
 export type CliErrorKind =
@@ -34,6 +36,7 @@ export class CliError extends Error {
     message: string,
     readonly fields: FieldProblem[] | null = null,
     readonly status?: number,
+    readonly impact?: v.InferOutput<typeof ImpactConflictSchema>,
   ) {
     super(message);
   }
@@ -44,6 +47,7 @@ export class CliError extends Error {
 export const errorJson = (error: CliError): unknown => ({
   error: {
     fields: error.fields,
+    impact: error.impact,
     kind: error.kind,
     message: error.message,
     status: error.status ?? null,
@@ -98,11 +102,13 @@ export const cliErrorFromUnknown = (
 ): CliError => {
   if (error instanceof CliError) return error;
   if (error instanceof AdminApiError) {
+    const impact = v.safeParse(ImpactConflictSchema, error.data);
     return new CliError(
       kindForStatus(error.status),
       serverMessage(error),
       null,
       error.status,
+      impact.success ? impact.output : undefined,
     );
   }
   if (error instanceof AdminApiSchemaError) {

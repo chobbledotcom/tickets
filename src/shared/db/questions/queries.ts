@@ -6,8 +6,7 @@
  * always comes from the question's own sort_order.
  */
 
-import { queryAll } from "#db/client.ts";
-import { projectPageRows } from "#db/fill-together.ts";
+import { pageIds, projectPageRows, readPart } from "#db/fill-together.ts";
 import { linkTableSide } from "#db/link-table.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
 import { readRows } from "#db/read.ts";
@@ -21,10 +20,11 @@ import {
   literal,
   notEqual,
   or,
+  type ValuesStatement,
   valued,
 } from "#db/select/expression.ts";
 import { from, via } from "#db/select/query.ts";
-import type { NodeOf, Out } from "#db/select/shape.ts";
+import type { Node, NodeOf, Out, Query } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { filter, map } from "#fp";
@@ -80,7 +80,7 @@ const joinedColumns = (question: QuestionNode) => ({
 type JoinedRow = Out<ReturnType<typeof joinedColumns>>;
 
 /** The question asks every listing. */
-const asksEveryListing = (question: QuestionNode): Expr<boolean> =>
+const asksEveryListing = (question: Node<"questions">): Expr<boolean> =>
   equal(question.assignAll, literal(1));
 
 const joinedRowsOf = (read: QuestionRead) =>
@@ -127,13 +127,11 @@ const withAnswers = filter(
     q.displayType === "free_text" || q.answers.length > 0,
 );
 
-/** Get all questions with their answers, sorted by sort_order. */
-export const getAllQuestionsWithAnswers = async (): Promise<
-  QuestionWithAnswers[]
-> => {
-  const rows = await readRows(joinedRowsOf(questionsWithAnswers()));
-  return groupJoinedRows(rows);
-};
+/** Include questions that have no answers yet. */
+export const questionOptionsPart = () =>
+  projectPageRows(joinedRowsOf(questionsWithAnswers()), groupJoinedRows);
+
+export const getAllQuestionsWithAnswers = () => readPart(questionOptionsPart());
 
 const questionsOnListing = (listingId: number) =>
   questionsWithAnswers()
@@ -169,44 +167,55 @@ export const getQuestionsForListing = async (
 ): Promise<QuestionWithAnswers[]> =>
   assignedQuestions(await readRows(listingQuestionRows(listingId)));
 
-/** Get the assigned question IDs for a listing, in the global question order. */
-export const getListingQuestionIds = async (
-  listingId: number,
-): Promise<number[]> =>
-  map((r: { question_id: number }) => r.question_id)(
-    await queryAll<{ question_id: number }>(
-      sql`SELECT question.id AS question_id
-       FROM questions AS question
-       LEFT JOIN listing_questions AS listingQuestion ON question.id = listingQuestion.question_id AND listingQuestion.listing_id = ${listingId}
-       WHERE question.assign_all = 1 OR listingQuestion.listing_id IS NOT NULL
-       ORDER BY question.sort_order, question.id`,
-    ),
-  );
-
 /** Map from question ID to the set of listing IDs that use it */
 export type QuestionListingMap = Map<number, number[]>;
 
-/** Keep one row per answer, even when several listings ask the question. */
-export const assignedQuestionRows = (listingIds: number[]) => {
-  if (listingIds.length === 0) return null;
-
-  const assignments = () =>
-    from(tables.listing_questions).where((assigned) =>
-      among(assigned.listingId, listingIds),
-    );
-  return questionsWithAnswers()
-    .where((question) =>
-      or(
-        asksEveryListing(question),
-        inQuery(
-          question.id,
-          assignments().values((assigned) => assigned.questionId),
-        ),
+const assignedBy =
+  (assignments: Query<Node<"listing_questions">>) =>
+  (question: Node<"questions">) =>
+    or(
+      asksEveryListing(question),
+      inQuery(
+        question.id,
+        assignments.values((assigned) => assigned.questionId),
       ),
-    )
+    );
+
+/** A site-wide question has no need for a direct link. */
+export const listingQuestionIdsPart = (listingId: number) =>
+  pageIds(
+    from(tables.questions)
+      .where(assignedBy(from(tables.listing_questions).where({ listingId })))
+      .sortedBy("sortOrder", "id")
+      .pick("id"),
+  );
+
+/** Keep one row per answer, even when several listings ask the question. */
+const questionsForAssignments = (
+  assignments: Query<Node<"listing_questions">>,
+) => questionsWithAnswers().where(assignedBy(assignments));
+
+/** An empty roster has no answer summary, even for a site-wide question. */
+export const groupQuestionsPart = (
+  memberIds: ValuesStatement<number>,
+  hasAttendees: Expr<boolean>,
+) => {
+  const assignments = from(tables.listing_questions).where((assigned) =>
+    inQuery(assigned.listingId, memberIds),
+  );
+  const read = questionsForAssignments(assignments).where(() => hasAttendees);
+  return projectPageRows(joinedRowsOf(read), assignedQuestions);
+};
+
+const assignedQuestionRows = (listingIds: number[]) => {
+  if (listingIds.length === 0) return null;
+  const assignments = from(tables.listing_questions).where((assigned) =>
+    among(assigned.listingId, listingIds),
+  );
+  return questionsForAssignments(assignments)
     .orderBy(inQuestionOrder)
     .select((question) => {
-      const listings = assignments()
+      const listings = assignments
         .where((assigned) => equal(assigned.questionId, question.id))
         .scalar((assigned) =>
           valued<string>(sql`GROUP_CONCAT(${assigned.listingId})`),
@@ -220,7 +229,7 @@ export const assignedQuestionRows = (listingIds: number[]) => {
     });
 };
 
-export const questionsWithAssignments = (
+const questionsWithAssignments = (
   rows: (JoinedRow & { listing_ids: string | null })[],
 ) => {
   const listingEntries = mapGroupedRows(
@@ -239,10 +248,11 @@ export const questionsWithAssignments = (
   return { questionListingMap, questions };
 };
 
-export const getQuestionsWithListingIds = async (listingIds: number[]) => {
-  const read = assignedQuestionRows(listingIds);
-  return questionsWithAssignments(read ? await queryAll(read) : []);
-};
+export const assignedQuestionsPart = (listingIds: number[]) =>
+  projectPageRows(assignedQuestionRows(listingIds), questionsWithAssignments);
+
+export const getQuestionsWithListingIds = (listingIds: number[]) =>
+  readPart(assignedQuestionsPart(listingIds));
 
 /** Get question with answers by ID. A write sequence creates a question and
  *  then its first answer. The primary version cannot miss the row that the

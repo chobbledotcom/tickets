@@ -6,6 +6,7 @@ import { account } from "#shared/ledger/account.ts";
 import type { TransferInput } from "#shared/ledger/types.ts";
 import {
   ledgerPageHtml,
+  saleActivity,
   seededSale,
 } from "#test/integration/server/ledger/helpers.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -50,14 +51,13 @@ describeWithEnv("server (admin ledger list views)", { db: true }, () => {
   });
 
   it("defaults the bare ledger page to the human view", async () => {
-    await seededSale("Gala", 2500);
+    const sale = await seededSale("Gala", 2500);
     const response = await adminGet("/admin/ledger");
     const html = await response.text();
     expectIncludesAll(html, [
       "<th>Activity</th>",
       "<strong>Simple view</strong>",
-      "booked",
-      "Gala",
+      saleActivity(sale, "Gala"),
     ]);
     assert(!html.includes("<th>Event</th>"));
     assert(!html.includes("<td>sale</td>"));

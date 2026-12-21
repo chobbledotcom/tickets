@@ -19,18 +19,18 @@ import {
   getAllUsers,
   getUserById,
   getUserByUsername,
-  getUserDisplayFields,
   hashInviteCode,
   invalidateUsersCache,
   isInviteExpired,
   isInviteValid,
   isUsernameTaken,
+  userDisplayFieldsPart,
   verifyUserPassword,
 } from "#db/users.ts";
 import { getAllCacheStats } from "#shared/cache-registry.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { TEST_ADMIN_USERNAME } from "#test-utils/internal.ts";
-import { recordQueries } from "#test-utils/record-queries.ts";
+import { readTestPart, recordQueries } from "#test-utils/record-queries.ts";
 import {
   addUserOwnedAccessRecords,
   getUserOwnedRowSources,
@@ -45,7 +45,7 @@ describeWithEnv("db > users contracts", { db: true }, () => {
       "2099-01-01T00:00:00.000Z",
     );
 
-    const fields = await getUserDisplayFields();
+    const fields = await readTestPart(userDisplayFieldsPart());
 
     expect(fields.map(({ id }) => id)).toEqual([1, invited.id]);
     expect(await Promise.all(fields.map(decryptUsername))).toEqual([

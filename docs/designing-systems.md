@@ -126,6 +126,19 @@ These checks serve different purposes.
   (`src/shared/db/schema-anomaly-scan.ts`, the `/admin/schema` "Live check").
   A proof over valid transitions does not detect corrupt stored records.
 
+## Quantity limits
+
+Set a maximum that covers real use with room to spare. Use the same limit for
+the form, API and CLI. Keep older records readable if the limit falls.
+
+Check the largest expected sum or product, not only each input. For example,
+four stock links of 1,000 units each and 1,000 booked places give a total of
+10¹⁵ units. A deeper kit can exceed the safe integer limit.
+
+If a total exceeds that limit, report an error and stop the write. Do not
+round the total, substitute zero or add a separate repair path. Test the
+maximum, the next value and overflow in both the old and proposed totals.
+
 ## Pure, functional
 
 Write the core of a feature as pure data-in/data-out functions and keep IO (DB

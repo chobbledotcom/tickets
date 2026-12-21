@@ -1,6 +1,4 @@
 import { dateToStartEnd } from "#db/attendees/capacity/range.ts";
-import { getGroupNamesByIds } from "#db/groups/names.ts";
-import { listingNamesByIds } from "#db/listings/records.ts";
 import type { LineSlot, Question } from "#db/question-types.ts";
 import {
   asksEachLine,
@@ -9,7 +7,6 @@ import {
   lineAnswerName,
   lineLabel,
   lineSlotOf,
-  namesWithMissing,
 } from "#db/questions/line-answers.ts";
 import {
   getQuestionsWithListingIds,
@@ -44,38 +41,6 @@ export const questionsForAnswerSlots = (
   slots: readonly Pick<AnswerSlot, "listingId">[],
 ) =>
   getQuestionsWithListingIds(unique(slots.map(({ listingId }) => listingId)));
-
-/** Names of the listings, parents and packages that an answer refers to.
- * Reuses already-loaded listing names and queries only missing ids. */
-export const loadAnswerLineNames = async (
-  slots: readonly LineSlot[],
-  knownListingNames: ReadonlyMap<number, string> = new Map(),
-): Promise<LineNames> => {
-  const packageIds = unique(
-    slots.map(({ packageGroupId }) => packageGroupId).filter((id) => id !== 0),
-  );
-  const referencedListingIds = unique(
-    slots
-      .flatMap(({ listingId, parentListingId }) => [listingId, parentListingId])
-      .filter((id) => id !== 0),
-  );
-  const missingListingIds = referencedListingIds.filter(
-    (id) => !knownListingNames.has(id),
-  );
-  const [fetchedListings, packages] = await Promise.all([
-    missingListingIds.length > 0
-      ? listingNamesByIds(missingListingIds)
-      : Promise.resolve(new Map<number, string>()),
-    packageIds.length > 0
-      ? getGroupNamesByIds(packageIds)
-      : Promise.resolve(new Map<number, string>()),
-  ]);
-  const allListingNames = new Map([...knownListingNames, ...fetchedListings]);
-  return {
-    listings: namesWithMissing(allListingNames, referencedListingIds),
-    packages: namesWithMissing(packages, packageIds),
-  };
-};
 
 /** A line answer names a question assigned to that row's listing. */
 export const asksOnSlot = (

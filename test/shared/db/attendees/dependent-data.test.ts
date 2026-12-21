@@ -1,10 +1,11 @@
-import { assertStringIncludes } from "@std/assert";
+import { assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { attendeeRemovalStatements } from "#db/attendees/delete.ts";
 import { ATTENDEE_DATA_RULES } from "#db/attendees/dependent-data.ts";
 import { APP_SCHEMA } from "#db/migrations/schema/index.ts";
 import { paymentTables } from "#db/migrations/schema/payments/index.ts";
+import { REFERENCES } from "#db/migrations/schema/references.ts";
 import { sql } from "#db/sql.ts";
 
 const tableColumns = new Map(
@@ -22,15 +23,31 @@ const requireColumns = (table: string): Set<string> => {
   return columns;
 };
 
-const directAttendeeFields = APP_SCHEMA.flatMap(([table, definition]) =>
+const attendeeNamedFields = APP_SCHEMA.flatMap(([table, definition]) =>
   definition.columns
     .map(([field]) => field)
     .filter((field) => /attendee_id$/.test(field))
     .map((field) => `${table}.${field}`),
-).sort();
+);
+
+const references = Object.entries(REFERENCES).flatMap(([table, targets]) =>
+  Object.entries(targets).map(([column, target]) => ({
+    field: `${table}.${column}`,
+    target,
+  })),
+);
 
 describe("attendee dependent data", () => {
   it("classifies every schema column that names an attendee", () => {
+    // A listing_attendee_id names a booking, not the customer.
+    assertArrayIncludes(
+      references.map(({ field }) => field),
+      attendeeNamedFields,
+    );
+    const directAttendeeFields = references
+      .filter(({ target }) => target === "attendees")
+      .map(({ field }) => field)
+      .sort();
     const classified = ATTENDEE_DATA_RULES.flatMap((rule) =>
       rule.kind === "direct" ? [`${rule.table}.${rule.field}`] : [],
     ).sort();

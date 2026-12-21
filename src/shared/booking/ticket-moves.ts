@@ -7,6 +7,7 @@ import { remainingTickets } from "#booking/remaining-tickets.ts";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import { byId, filter, requiredMapValue, sumOf } from "#fp";
 import { mapWithState } from "#shared/fp-cells.ts";
+import { mapMapValues } from "#shared/fp-records.ts";
 import { pairKey } from "#shared/keys.ts";
 import { safeIntegerAtLeast } from "#shared/validation/number.ts";
 import type { Attendee } from "#types";
@@ -45,43 +46,34 @@ export type StoredTicketLine = Pick<
 const linePairKey = (line: StoredTicketLine): string =>
   pairKey(line.attendee_id, line.listing_id);
 
+const bookingCounts = (lines: readonly PairBooking[]): PairBooking => ({
+  checked_in: sumOf((line: PairBooking) => line.checked_in)(lines),
+  quantity: sumOf((line: PairBooking) => line.quantity)(lines),
+});
+
 /** Add up each pair's tickets, with zero for a pair with no live lines. */
-const bookingCounts = <Line extends PairBooking>(
+export const pairBookingsOf = (
   pairs: readonly TicketPair[],
-  lines: readonly Line[],
-  keyOf: (line: Line) => string,
+  lines: readonly StoredTicketLine[],
 ): Map<string, PairBooking> => {
-  const linesByPair = Map.groupBy(lines, (line) => keyOf(line));
+  const linesByPair = Map.groupBy(lines, (line) => linePairKey(line));
   return new Map(
     pairs.map(({ attendeeId, listingId }) => {
       const key = pairKey(attendeeId, listingId);
-      const pairLines = linesByPair.get(key) ?? [];
-      return [
-        key,
-        {
-          checked_in: sumOf((line: Line) => line.checked_in)(pairLines),
-          quantity: sumOf((line: Line) => line.quantity)(pairLines),
-        },
-      ];
+      return [key, bookingCounts(linesByPair.get(key) ?? [])];
     }),
   );
 };
 
-export const pairBookingsOf = (
-  pairs: readonly TicketPair[],
-  lines: readonly StoredTicketLine[],
-): Map<string, PairBooking> => bookingCounts(pairs, lines, linePairKey);
+type RosterLine = PairBooking &
+  Pick<Attendee, "id" | "listing_id" | "refunded">;
 
-/** Check-in covers all dates, even when the roster shows only one day. */
-export const rosterBookings = (
-  listingId: number,
-  attendeeIds: readonly number[],
-  lines: readonly Attendee[],
-): PairBookings =>
-  bookingCounts(
-    attendeeIds.map((attendeeId) => ({ attendeeId, listingId })),
-    lines.filter((line) => line.quantity > 0 && !line.refunded),
-    (line) => pairKey(line.id, line.listing_id),
+/** Check-in covers all dates. Keep a zero count even for a full refund. */
+export const rosterBookings = (lines: readonly RosterLine[]): PairBookings =>
+  mapMapValues(
+    Map.groupBy(lines, (line) => pairKey(line.id, line.listing_id)),
+    (rows) =>
+      bookingCounts(rows.filter((line) => line.quantity > 0 && !line.refunded)),
   );
 
 /** A line's new admitted count. */

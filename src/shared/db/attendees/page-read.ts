@@ -21,6 +21,11 @@ import {
   remainingBalanceFromLedger,
 } from "#db/attendees/select.ts";
 import {
+  combinePageParts,
+  type PagePart,
+  pageRows,
+} from "#db/fill-together.ts";
+import {
   attendeeInvoicesStatement,
   type InvoiceSummary,
 } from "#db/invoices.ts";
@@ -30,7 +35,6 @@ import {
   resolveRefundPaymentReferences,
 } from "#db/payment-references.ts";
 import { pickedColumns } from "#db/picked-columns.ts";
-import { readBatch } from "#db/read.ts";
 import { tableNode } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import {
@@ -104,11 +108,7 @@ export type AttendeeParentChildRow = {
   parent_id: number;
 };
 
-/** Typed statement reading every child listing of this attendee's booked
- * listings in one indexed query, with decoded child names. */
-export const attendeeParentChildrenStatement = (
-  attendeeId: number,
-): RowsStatement<AttendeeParentChildRow> =>
+const attendeeParentChildren = (attendeeId: number) =>
   typedSql<RowsStatement<AttendeeParentChildRow>>(
     CHILD_LISTING_NAME.decoded(
       sql`SELECT edge.parent_listing_id AS parent_id,
@@ -124,6 +124,10 @@ export const attendeeParentChildrenStatement = (
           ORDER BY edge.parent_listing_id, edge.child_listing_id`,
     ),
   );
+
+/** The warnings need the children of every parent that this customer booked. */
+export const attendeeParentChildrenPart = (attendeeId: number) =>
+  pageRows(attendeeParentChildren(attendeeId));
 
 /** The core attendee record plus its booking lines, booked listing metadata,
  * payment references, and invoices — loaded in one round trip. */
@@ -191,20 +195,17 @@ const synthesizeRawAttendee = (
   };
 };
 
-/** Load one attendee's core row, booking lines (with listing metadata),
- * payment references, and invoices in a single database batch. Returns null
- * when no attendee with this id exists. */
-export const loadAttendeeCoreBatch = async (
-  attendeeId: number,
-  privateKey: CryptoKey,
-): Promise<AttendeeCoreBundle | null> => {
-  const [coreRows, lineRows, paymentRows, invoices] = await readBatch([
+const attendeeRecordParts = (attendeeId: number) => ({
+  coreRows: pageRows(
     typedSql<RowsStatement<CoreAttendeeRow>>(
       sql`SELECT ${CORE_ATTENDEE_COLS}
            FROM attendees AS attendee
           WHERE attendee.id = ${attendeeId}
             AND attendee.kind = ${sqlLiteral(ATTENDEE_KIND)}`,
     ),
+  ),
+  invoices: pageRows(attendeeInvoicesStatement(attendeeId)),
+  lineRows: pageRows(
     typedSql<RowsStatement<ExistingLineWithListingRow>>(
       BOOKED_LISTING_META.decoded(
         sql`SELECT listingAttendee.id, ${listingAttendeeRowColumnsFrom("listingAttendee")},
@@ -217,33 +218,43 @@ export const loadAttendeeCoreBatch = async (
             ORDER BY listingAttendee.start_at, listingAttendee.listing_id`,
       ),
     ),
-    selectedPaymentReferenceRowsStatement([attendeeId]),
-    attendeeInvoicesStatement(attendeeId),
-  ]);
-  const core = coreRows[0];
-  if (core === undefined) return null;
+  ),
+  paymentRows: pageRows(selectedPaymentReferenceRowsStatement([attendeeId])),
+});
 
-  const existing: ExistingLine[] = lineRows.map((row) => {
-    const booking = bookingRowOf(row);
-    return { booking, key: lineKeyFromBooking(booking) };
-  });
-  const attendee = (await decryptAttendeeFields(
-    synthesizeRawAttendee(core, existing),
-    privateKey,
-  )) as Attendee;
-  const referenceMap = await resolveRefundPaymentReferences(
-    [{ currentPaymentId: attendee.payment_id, id: attendee.id }],
-    paymentRows,
-    privateKey,
+/** A missing customer or a service event has no customer page. */
+export const attendeeCorePart = (
+  attendeeId: number,
+  privateKey: CryptoKey,
+): PagePart<AttendeeCoreBundle | null> =>
+  combinePageParts(
+    attendeeRecordParts(attendeeId),
+    async ({ coreRows, lineRows, paymentRows, invoices }) => {
+      const core = coreRows[0];
+      if (core === undefined) return null;
+
+      const existing: ExistingLine[] = lineRows.map((row) => {
+        const booking = bookingRowOf(row);
+        return { booking, key: lineKeyFromBooking(booking) };
+      });
+      const attendee = (await decryptAttendeeFields(
+        synthesizeRawAttendee(core, existing),
+        privateKey,
+      )) as Attendee;
+      const referenceMap = await resolveRefundPaymentReferences(
+        [{ currentPaymentId: attendee.payment_id, id: attendee.id }],
+        paymentRows,
+        privateKey,
+      );
+      return {
+        attendee,
+        bookedListings: bookedListingsMapOf(lineRows),
+        existing,
+        hasPaymentReference:
+          attendee.payment_id !== "" ||
+          paymentRows.some((row) => row.payment_reference_index !== ""),
+        invoices,
+        paymentReferences: requiredMapValue(referenceMap, attendee.id),
+      };
+    },
   );
-  return {
-    attendee,
-    bookedListings: bookedListingsMapOf(lineRows),
-    existing,
-    hasPaymentReference:
-      attendee.payment_id !== "" ||
-      paymentRows.some((row) => row.payment_reference_index !== ""),
-    invoices,
-    paymentReferences: requiredMapValue(referenceMap, attendee.id),
-  };
-};

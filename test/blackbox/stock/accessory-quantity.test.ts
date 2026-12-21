@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
+import { tableRows } from "#test/blackbox/record-pages.ts";
 import { placeHold } from "#test/blackbox/stock/holds.ts";
 import {
   addBulkItem,
@@ -188,12 +189,12 @@ describeWithEnv("stock accessory quantities", { db: true }, () => {
     });
   });
 
-  it("accepts 10,000 per link and keeps the saved count after a larger edit", async () => {
+  it("accepts 1,000 per link and keeps the saved count after a larger edit", async () => {
     const room = await stockRoom();
     const parent = await addItem(room.api, itemBody(room));
     const cables = await addBulkItem(room);
     const path = `${PATH}/${parent.id}/accessories`;
-    const limit = 10_000;
+    const limit = 1_000;
     const attach = (quantity: number) =>
       room.api.post(path, {
         accessory_item_id: cables.id,
@@ -234,9 +235,9 @@ describeWithEnv("stock accessory quantities", { db: true }, () => {
     });
     const page = await room.app.get(`${LIST}/${parent.id}`);
     expect(page.status).toBe(200);
-    expectIncludesAll(page.html, [
-      `<td>${limit}</td>`,
+    expect(tableRows(page)[0]?.[4]).toBe(String(limit));
+    expect(page.html).toContain(
       "(0/0 required ready) · 1 optional, not counted",
-    ]);
+    );
   });
 });

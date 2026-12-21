@@ -9,13 +9,8 @@ import {
   measureOf,
   some,
 } from "#accounting/projection-sql.ts";
-import {
-  emptyRange,
-  type LedgerRange,
-  occurredAtRange,
-} from "#accounting/range.ts";
-import { queryAll, requireOne } from "#db/client.ts";
-import { projectPageRows } from "#db/fill-together.ts";
+import { type LedgerRange, occurredAtRange } from "#accounting/range.ts";
+import { projectPageRows, readPart } from "#db/fill-together.ts";
 import { type Counted, valued } from "#db/select/expression.ts";
 import {
   type RowsStatement,
@@ -23,7 +18,9 @@ import {
   sqlCommas,
   sqlName,
   sqlRows,
+  typedSql,
 } from "#db/sql.ts";
+import { identity } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 
 /** Named measures, read together. */
@@ -68,14 +65,6 @@ const asNumbers = <Set extends Measures>(row: StoredRow): MeasuresRow<Set> =>
     ]),
   ) as MeasuresRow<Set>;
 
-/** Every measure of `set` over the rows inside `range`, by default the whole
- * ledger. An aggregate read always gives one row. */
-export const readMeasures = async <Set extends Measures>(
-  set: Set,
-  range: LedgerRange = emptyRange,
-): Promise<MeasuresRow<Set>> =>
-  asNumbers<Set>(await requireOne(measuresStatement(set, range)));
-
 export const measuresPart = <Set extends Measures>(
   set: Set,
   range: LedgerRange,
@@ -89,19 +78,37 @@ const ACCOUNT_ID = valued<string>(sql`account.id`);
 
 /** The measures of each of `ids`, keyed by id, in one statement. Each measure
  * reads only the rows of its own account, so an index backs it. */
-export const readMeasuresByAccount = async <Set extends Measures>(
+const accountMeasuresStatement = (
   ids: readonly number[],
-  measuresFor: (id: AccountId) => Set,
-): Promise<Map<number, MeasuresRow<Set>>> => {
-  if (ids.length === 0) return new Map();
+  measuresFor: (id: AccountId) => Measures,
+) => {
   const measures = Object.entries(measuresFor(ACCOUNT_ID)).map(
     ([name, measure]) => sql`${measureOf(measure)} AS ${sqlName(name)}`,
   );
-  const rows = await queryAll<StoredRow & { id: string }>(
+  return typedSql<RowsStatement<StoredRow & { id: string }>>(
     sql`WITH account(id) AS (VALUES ${sqlRows(ids.map((id) => [String(id)]))})
      SELECT account.id AS id, ${sqlCommas(measures)} FROM account`,
   );
-  return new Map(
-    rows.map(({ id, ...row }) => [Number(id), asNumbers<Set>(row)]),
-  );
 };
+
+export const accountMeasuresPart = <Set extends Measures, Value>(
+  ids: readonly number[],
+  measuresFor: (id: AccountId) => Set,
+  project: (row: MeasuresRow<Set>) => Value,
+) =>
+  projectPageRows(
+    accountMeasuresStatement(ids, measuresFor),
+    (rows) =>
+      new Map(
+        rows.map(({ id, ...row }) => [
+          Number(id),
+          project(asNumbers<Set>(row)),
+        ]),
+      ),
+  );
+
+export const readMeasuresByAccount = <Set extends Measures>(
+  ids: readonly number[],
+  measuresFor: (id: AccountId) => Set,
+) =>
+  readPart(accountMeasuresPart(ids, measuresFor, identity<MeasuresRow<Set>>));
