@@ -120,6 +120,45 @@ const cancelTable = defineTable<SubscriberRow>([
   ),
 ]);
 
+const renderSubscribers = <Row extends SubscriberRow>(
+  session: AuthSession,
+  flash: FlashFields,
+  subscribers: Row[],
+  paymentColumns: readonly TableColumn<Row>[],
+): string => {
+  const canCancel = adminDestinationAllowed(
+    "subscriptionCancel",
+    session.adminLevel,
+    isReadOnly(),
+  );
+  const columns = [
+    ...subscriberTable.columns,
+    ...paymentColumns,
+    ...(canCancel ? cancelTable.columns : []),
+  ];
+  return renderAdminPageSpec<Row>({
+    flash,
+    list: {
+      columns,
+      empty: t("subscriptions.empty"),
+      intro: (
+        <>
+          <p class="prose">{t("subscriptions.intro")}</p>
+          {canCancel ? (
+            <p class="prose">{t("subscriptions.cancel.warning")}</p>
+          ) : (
+            ""
+          )}
+        </>
+      ),
+      items: subscribers,
+    },
+    route: "subscriptions",
+    session,
+    title: t("subscriptions.title"),
+  });
+};
+
 export const adminSubscriptionsPage = ({
   flash,
   session,
@@ -128,42 +167,7 @@ export const adminSubscriptionsPage = ({
   flash: FlashFields;
   session: AuthSession;
   subscribers: Subscribers;
-}): string => {
-  const canCancel = adminDestinationAllowed(
-    "subscriptionCancel",
-    session.adminLevel,
-    isReadOnly(),
-  );
-  const render = <Row extends SubscriberRow>(
-    items: Row[],
-    payments: readonly TableColumn<Row>[],
-  ) =>
-    renderAdminPageSpec<Row>({
-      flash,
-      list: {
-        columns: [
-          ...subscriberTable.columns,
-          ...payments,
-          ...(canCancel ? cancelTable.columns : []),
-        ],
-        empty: t("subscriptions.empty"),
-        intro: (
-          <>
-            <p class="prose">{t("subscriptions.intro")}</p>
-            {canCancel ? (
-              <p class="prose">{t("subscriptions.cancel.warning")}</p>
-            ) : (
-              ""
-            )}
-          </>
-        ),
-        items,
-      },
-      route: "subscriptions",
-      session,
-      title: t("subscriptions.title"),
-    });
-  return subscribers.withPayments
-    ? render(subscribers.rows, paymentTable.columns)
-    : render(subscribers.rows, []);
-};
+}): string =>
+  subscribers.withPayments
+    ? renderSubscribers(session, flash, subscribers.rows, paymentTable.columns)
+    : renderSubscribers(session, flash, subscribers.rows, []);
