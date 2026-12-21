@@ -18,6 +18,7 @@ import { projectPageRows, readPart } from "#db/fill-together.ts";
 import { readExists, readOneRow, readRows } from "#db/read.ts";
 import {
   type Condition,
+  type Expr,
   hasIdsToRead,
   idAmong,
   lessThan,
@@ -124,6 +125,14 @@ const findRow = findRowWith(readOneRow);
 /** The row with this id, read on the primary. A write that reads its own
  *  row back uses this, because a replica can lag behind the write. */
 const findRowPrimary = findRowWith(queryOnePrimary);
+
+/** Only the choices that the query permits, in id order. */
+export const orderedNameRows = <
+  Row extends { id: Expr<number>; name: Expr<string> },
+  First,
+>(
+  query: Query<Row, First>,
+) => query.orderBy((row) => [row.id]).select(({ id, name }) => ({ id, name }));
 
 export const nameRows = (
   table: TableHandle<TableWithColumn<"name", TableWithId>>,

@@ -2,6 +2,7 @@
 
 import { pick } from "@std/collections/pick";
 import * as v from "valibot";
+import { readPart } from "#db/fill-together.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { attachStockItemAccessory, kitLinkOps } from "#db/stock/accessories.ts";
@@ -10,8 +11,8 @@ import {
   releaseStockHold,
   reviewStockHold,
 } from "#db/stock/holds.ts";
-import { stockItemChoices } from "#db/stock/item-choices.ts";
-import { type StockItem, stockItemOverviewData } from "#db/stock/items.ts";
+import { stockItemChoicesPart } from "#db/stock/item-choices.ts";
+import { stockItemOverviewPart } from "#db/stock/item-overview.ts";
 import {
   getStockFilterChoices,
   listedStockItems,
@@ -71,21 +72,20 @@ import { stockRecordRoutes } from "./stock-status.ts";
 
 const itemExtras = stockRecordExtras("stock_item", stockItemRecord.load);
 
-const overviewPanel = (error?: string) => async (item: StockItem) =>
-  StockItemOverviewPanel(
-    item,
-    await stockItemOverviewData(item, !isReadOnly()),
-    error,
+const overviewPanel = (error?: string) =>
+  itemExtras.withNotes(
+    (item) => stockItemOverviewPart(item, !isReadOnly()),
+    (overview, item) => StockItemOverviewPanel(item, overview, error),
   );
 
 const stockItemPage = recordEditPage(stockItemRecord, {
   ...itemExtras.pageConfig,
-  edit: async (item, _ctx, rejected) =>
-    StockItemEditPanel({
-      choices: await stockItemChoices(),
-      item,
-      ...submittedValueProps(rejected),
-    }),
+  edit: {
+    withBanner: (rejected) =>
+      itemExtras.withNotes(stockItemChoicesPart, (choices, item) =>
+        StockItemEditPanel({ choices, item, ...submittedValueProps(rejected) }),
+      ),
+  },
   overview: overviewPanel(),
 });
 
@@ -255,7 +255,7 @@ const pages = recordPages(stockItemRecord, {
   renderDelete: stockItemDeletePage,
   renderEditError: stockItemPage.renderEditError,
   renderNew: async (...args) =>
-    stockItemNewPage(await stockItemChoices())(...args),
+    stockItemNewPage(await readPart(stockItemChoicesPart()))(...args),
 });
 
 const accessoryHandlers = stockLinkHandlers("stockItem", "accessoryId", {

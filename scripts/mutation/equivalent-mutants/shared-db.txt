@@ -63,8 +63,8 @@ src/shared/db/images.ts::imageUseOrder.key~0srejmf  image_id → "" audited:1xm7
 
 # Group readers return truthy records and arrays. Their batch methods also make
 # an entry for each requested key before they read rows.
-src/shared/db/groups.ts::getGroupById~1ydaoy4  ?? → || audited:0yhcrm6 # Map.get returns a Group object or undefined, and each Group object is truthy
-src/shared/db/groups.ts::packageMembersError~17n4dy8  ?? → || audited:0yhcrm6 # blocked contains non-empty translated error strings, so both operators return the first error or null
+src/shared/db/groups.ts::getGroupById~1ydaoy4  ?? → || audited:0u3awgh # Map.get returns a Group object or undefined, and each Group object is truthy
+src/shared/db/groups.ts::packageMembersError~17n4dy8  ?? → || audited:0u3awgh # blocked contains non-empty translated error strings, so both operators return the first error or null
 src/shared/db/groups/membership/package-writes.ts::packageGroupMembersErrorTx~1ngldaa  ?? → || audited:1211t0x # both guards return a non-empty translated error string or null, so either operator returns the first error or null
 
 # Accounting batch reads return arrays. An empty listing filter skips its SQL

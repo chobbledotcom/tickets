@@ -42,7 +42,12 @@ import {
 } from "#db/listings/select.ts";
 import { executeOn } from "#db/on-tx.ts";
 import { readExists, readRows } from "#db/read.ts";
-import { allRowsById, type NewRecord, newRecordOf } from "#db/record-table.ts";
+import {
+  allRowsById,
+  type NewRecord,
+  newRecordOf,
+  orderedNameRows,
+} from "#db/record-table.ts";
 import { among, equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
@@ -92,7 +97,7 @@ export const getGroupsById = async (): Promise<Map<number, Group>> =>
   byId(await groups.getAll());
 
 /** The id and name that an admin form needs for each group. */
-const groupChoices = from(tables.groups).sortedBy("id").pick("id", "name");
+const groupChoices = orderedNameRows(from(tables.groups));
 export const groupChoicesPart = () =>
   pageRows(groupChoices, groups.needsPrimary);
 
@@ -354,10 +359,7 @@ export const packagePathsPart = () =>
        ORDER BY ${LISTING_ORDER_SQL.created_desc}`),
       ),
       packages: pageRows(
-        from(tables.groups)
-          .where({ isPackage: 1 })
-          .sortedBy("id")
-          .pick("id", "name"),
+        orderedNameRows(from(tables.groups).where({ isPackage: 1 })),
       ),
     },
     ({ packages, members }) => {

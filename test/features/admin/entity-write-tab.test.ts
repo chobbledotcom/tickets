@@ -82,7 +82,7 @@ describe("the tab kinds", () => {
 
     expect(tab.slug).toBe("edit");
     expect(tab.labelKey).toBe("entity.tab.edit");
-    expect(tab.sections).toHaveLength(1);
+    expect(tab).toMatchObject({ sections: [{ kind: "custom" }] });
   });
 
   it("takes a visibility rule only when one is given", () => {

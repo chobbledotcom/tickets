@@ -3,42 +3,25 @@
 
 import { resultRows, type TxScope } from "#db/client.ts";
 import { columnsNamed } from "#db/picked-columns.ts";
-import { readBatchOn, readBatchPrimary } from "#db/read.ts";
+import { readBatchOn } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
-import { desc, inQuery } from "#db/select/expression.ts";
+import { desc } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import { settingsRead } from "#db/settings/read.ts";
 import {
   hasKitLinks,
   hasMultiUnitAccessoryLink,
-  itemKitReads,
-  kitMembersOf,
-  type StockItemKitMember,
 } from "#db/stock/accessories.ts";
 import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
-import { liveHoldsQuery } from "#db/stock/hold-reads.ts";
 import { checkExistingClaims, stockUseRefusalOn } from "#db/stock/holds.ts";
-import { listingChoices, listingChoicesQuery } from "#db/stock/item-choices.ts";
 import {
   hasListingLinks,
   hasMultiUnitListingLink,
-  itemListingsQuery,
-  type StockItemListingMember,
 } from "#db/stock/item-listings.ts";
-import type {
-  LinkOptionChoice,
-  LocationPathRow,
-} from "#db/stock/link-writes.ts";
 import {
   findMovementByIdempotencyKey,
   recordMovement,
 } from "#db/stock/movement-writes.ts";
-import {
-  itemReservations,
-  readPeak,
-  stockPeak,
-} from "#db/stock/reservations.ts";
 import {
   clearStockRecordLinks,
   deleteStoredRow,
@@ -54,12 +37,9 @@ import {
 } from "#db/stock/revision-writes.ts";
 import { requestCachedTable } from "#db/table-cache.ts";
 import { deleteFrom } from "#db/write.ts";
-import { byId, requiredMapValue } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import { attachableAccessoryChoices } from "#shared/stock/accessories.ts";
 import type { StockItemFieldsInput } from "#shared/stock/fields.ts";
-import type { StockHold } from "#shared/stock/holds.ts";
 import {
   type MovementPlace,
   movementPlace,
@@ -73,11 +53,6 @@ import {
   stockItemValues,
 } from "#shared/stock/items.ts";
 import {
-  type KitRollup,
-  kitAvailability,
-  kitRollupFor,
-} from "#shared/stock/kit-rollup.ts";
-import {
   itemEventBlockedByHold,
   STOCK_ITEM_MACHINE,
   type StockItemStatus,
@@ -87,8 +62,6 @@ import {
   type StockMovementKind,
   stockKeyText,
 } from "#shared/stock/primitives.ts";
-import { todayDateInTz } from "#shared/timezone.ts";
-import type { DateString } from "#shared/validation/date-string.ts";
 
 const table = tables.stock_items;
 
@@ -263,87 +236,6 @@ export const shownMovement = ({
         kind,
       }
     : { ...shown, fromStatus, kind };
-};
-
-/** The identity and task data shown beside an item. */
-export type StockItemOverview = {
-  readonly accessories: readonly StockItemKitMember[];
-  readonly attachableChoices: readonly Pick<StockItem, "id" | "name" | "sku">[];
-  readonly attachableListings: readonly LinkOptionChoice[];
-  readonly holds: readonly StockHold[];
-  readonly kitRollup: KitRollup;
-  readonly linkedListings: readonly StockItemListingMember[];
-  readonly location: LocationPathRow;
-  readonly movements: readonly StockMovement[];
-  readonly parents: readonly StockItemKitMember[];
-  readonly pool: LinkOptionChoice | null;
-  readonly reserved: boolean;
-  readonly occupiedToday: number;
-  readonly today: DateString;
-};
-
-/** Only a writable, non-retired item offers new kit and listing links. */
-export const stockItemOverviewData = async (
-  item: StockItem,
-  writable: boolean,
-): Promise<StockItemOverview> => {
-  const canAttach = writable && !STOCK_ITEM_MACHINE.deletable(item);
-  const today = todayDateInTz(settingsRead.timezone);
-  const poolIds = recordsOf(table)
-    .byId(item.id)
-    .values((row) => row.poolId);
-  const choiceReads = canAttach
-    ? ([listingChoicesQuery(), stockItemLinkRows] as const)
-    : ([] as const);
-  const [
-    physicalItems,
-    links,
-    locations,
-    kitHolds,
-    holds,
-    reserved,
-    peaks,
-    linkedListings,
-    movements,
-    [pool],
-    listings,
-    choices,
-  ] = await readBatchPrimary([
-    ...itemKitReads(item.id, canAttach, today),
-    liveHoldsQuery(today, settingsRead.features.warehouse ? [item.id] : []),
-    itemReservations(item.id).probe(),
-    stockPeak(item.id, today, today),
-    itemListingsQuery(item.id),
-    itemMovementsQuery(item.id),
-    from(tables.stock_pools)
-      .where((row) => inQuery<number | null>(row.id, poolIds))
-      .pick("id", "name"),
-    ...choiceReads,
-  ]);
-  const items = kitAvailability(physicalItems, kitHolds);
-  const itemById = byId(items);
-  const locationId = requiredMapValue(itemById, item.id).locationId;
-  return {
-    ...kitMembersOf(links, items, locations, item.id),
-    attachableChoices: choices
-      ? attachableAccessoryChoices(item.id, choices, links)
-      : [],
-    attachableListings: listingChoices(listings, linkedListings),
-    holds,
-    kitRollup: kitRollupFor(
-      item.id,
-      itemById,
-      links,
-      settingsRead.warehouseReservedReady,
-    ),
-    linkedListings,
-    location: requiredMapValue(byId(locations), locationId),
-    movements: movements.map(shownMovement),
-    occupiedToday: Number(readPeak(peaks).quantity),
-    pool: pool ?? null,
-    reserved: reserved.length > 0,
-    today,
-  };
 };
 
 /** The create and the update of an item. Each one checks the rules and then

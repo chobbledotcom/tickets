@@ -9,8 +9,12 @@
 import * as v from "valibot";
 import { hmacHash } from "#crypto/hashing.ts";
 import { resultRows, type TxScope } from "#db/client.ts";
-import { projectPageRows } from "#db/fill-together.ts";
-import { readBatch, readBatchPrimary } from "#db/read.ts";
+import {
+  combinePageParts,
+  primaryPageRows,
+  projectPageRows,
+} from "#db/fill-together.ts";
+import { readBatch } from "#db/read.ts";
 import { existsOn, recordsOf } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
@@ -20,7 +24,7 @@ import {
 } from "#db/stock/attribute-snapshot.ts";
 import {
   capacityItemReads,
-  getLocationCapacityMap,
+  capacityReads,
   LOCATION_CAPACITY_COLUMNS,
 } from "#db/stock/query.ts";
 import {
@@ -121,14 +125,22 @@ export const getAllStockLocations = async (): Promise<
   );
 };
 
-/** Live subtree capacity for one location on the Edit tab. */
-export const getStockLocationCapacity = async (
-  id: number,
-): Promise<LocationCapacity> =>
-  requiredMapValue(
-    await getLocationCapacityMap(readBatchPrimary, new Set([id])),
-    id,
+/** Live subtree capacity on the location Overview. */
+export const stockLocationCapacityPart = (id: number) => {
+  const [tree, contents, packed] = capacityReads();
+  return combinePageParts(
+    {
+      items: primaryPageRows(contents),
+      links: primaryPageRows(packed),
+      locations: primaryPageRows(tree),
+    },
+    ({ locations, items, links }) =>
+      requiredMapValue(
+        locationCapacities(locations, items, links, new Set([id])),
+        id,
+      ),
   );
+};
 
 /** The JSON list includes the choices stored with each location revision. */
 export const getStockLocationSnapshots = async (id?: number) =>

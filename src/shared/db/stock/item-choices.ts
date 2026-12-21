@@ -1,5 +1,10 @@
 /** Stock item choices and the details that identify an item. */
-import { readBatchPrimary } from "#db/read.ts";
+import {
+  combinePageParts,
+  type PagePart,
+  primaryPageRows,
+} from "#db/fill-together.ts";
+import { orderedNameRows } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
@@ -35,16 +40,18 @@ export type StockItemChoices = {
   readonly pools: readonly LinkOptionChoice[];
 };
 
-export const stockItemChoices = async (): Promise<StockItemChoices> => {
-  const [locations, pools] = await readBatchPrimary([
-    from(tables.stock_locations).pick("id", "path"),
-    from(tables.stock_pools).sortedBy("id").pick("id", "name"),
-  ]);
-  return { locations: inTreeOrder(locations), pools };
-};
+export const stockItemChoicesPart = (): PagePart<StockItemChoices> =>
+  combinePageParts(
+    {
+      locations: primaryPageRows(
+        from(tables.stock_locations).pick("id", "path"),
+      ),
+      pools: primaryPageRows(orderedNameRows(from(tables.stock_pools))),
+    },
+    ({ locations, pools }) => ({ locations: inTreeOrder(locations), pools }),
+  );
 
-export const listingChoicesQuery = () =>
-  from(tables.listings).sortedBy("id").pick("id", "name");
+export const listingChoicesQuery = () => orderedNameRows(from(tables.listings));
 
 export const listingChoices = (
   choices: readonly LinkOptionChoice[] | undefined,

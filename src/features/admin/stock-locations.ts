@@ -4,8 +4,8 @@
  */
 
 import {
-  getStockLocationCapacity,
   type StockLocation,
+  stockLocationCapacityPart,
 } from "#db/stock/locations.ts";
 import type { EditEntityPage } from "#routes/admin/entity-write-tab.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
@@ -38,11 +38,10 @@ const stockLocationPage: EditEntityPage<StockLocation> = recordPanelPage(
   stockLocationEditPanel,
   {
     ...locationExtras.pageConfig,
-    overview: async (location) =>
-      StockLocationOverview({
-        capacity: await getStockLocationCapacity(location.id),
-        location,
-      }),
+    overview: locationExtras.withNotes(
+      (location) => stockLocationCapacityPart(location.id),
+      (capacity, location) => StockLocationOverview({ capacity, location }),
+    ),
   },
 );
 

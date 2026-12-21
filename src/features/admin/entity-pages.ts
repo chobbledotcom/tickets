@@ -162,18 +162,11 @@ export const panelWithBanner =
     };
   };
 
-export interface SectionTab<E> extends AdminGatedItem<E> {
-  sections: readonly Section<E>[];
-  slug: string;
-}
-
 /** A hidden tab has no link and returns 404 before its loader runs. */
-export type TabDef<E> =
-  | SectionTab<E>
-  | (AdminGatedItem<E> & {
-      slug: string;
-      loadPanel: PanelLoader<E>;
-    });
+export type TabDef<E> = AdminGatedItem<E> & { slug: string } & (
+    | { sections: readonly Section<E>[] }
+    | { loadPanel: PanelLoader<E> }
+  );
 
 export const overviewTab = <E>(
   content: readonly Section<E>[] | PanelLoader<E>,
@@ -292,12 +285,18 @@ const loadSection = async <E>(
   }
 };
 
+/** A single panel can keep the page banner or supply its own. */
+export type PanelContent<E> = SlotLoader<E> | { loadPanel: PanelLoader<E> };
+
+export const panelSections = <E>(panel: PanelContent<E>) =>
+  typeof panel === "function" ? { sections: [customSection(panel)] } : panel;
+
 /** Options for {@link EntityPage.renderPage}: an HTTP status (400 for
  * failure re-renders). It also takes an optional replacement panel for the
  * active tab (the failing form, submitted values and errors intact). */
 export interface RenderPageOpts<E> {
   baseUrl?: string;
-  panel?: SlotLoader<E>;
+  panel?: PanelContent<E>;
   query?: URLSearchParams;
   status?: number;
 }
@@ -331,12 +330,10 @@ const loadTab = async <E>(
   active: TabDef<E>,
   view: RecordView<E>,
   banner: SlotLoader<E> | undefined,
-  replacement: SlotLoader<E> | undefined,
+  replacement: PanelContent<E> | undefined,
 ) => {
   const { entity, ctx } = view;
-  const content = replacement
-    ? { sections: [customSection(replacement)] }
-    : active;
+  const content = replacement ? panelSections(replacement) : active;
   if ("loadPanel" in content) {
     const loaded = await content.loadPanel(entity, ctx);
     const sections: LoadedSection[] = [{ html: loaded.panel, kind: "custom" }];
