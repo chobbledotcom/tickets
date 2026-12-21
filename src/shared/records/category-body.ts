@@ -52,6 +52,5 @@ export const categoryApi = {
 } as const;
 
 export type CreateCategoryBody = ApiBody<typeof categoryBodies.create>;
-/** @unread-fields dynamic-read: sluggedBodyMappers reads slug from the body. */
 export type UpdateCategoryBody = ApiBody<typeof categoryBodies.update>;
 export type AdminApiCategory = v.InferOutput<typeof CategoryRowSchema>;

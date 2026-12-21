@@ -37,7 +37,6 @@ import {
   parseEach,
   type Result,
 } from "#shared/result.ts";
-import { normalizeSlug } from "#shared/slug.ts";
 import { commaParts } from "#shared/split.ts";
 import { parseDateStringOrThrow } from "#shared/validation/date-string.ts";
 import { parseOptionalMinorUnits } from "#shared/validation/money.ts";
@@ -258,9 +257,7 @@ export const sluggedBodyMappers = <
     const slug =
       existing === null
         ? (await generateSlug()).slug
-        : body.slug !== undefined
-          ? normalizeSlug(body.slug)
-          : existing.slug;
+        : (body.slug ?? existing.slug);
     return build({ ...read.value, slug }, body, existing);
   };
   return {

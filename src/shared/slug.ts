@@ -64,7 +64,7 @@ export const slugify = (text: string): string =>
  * single hyphens or underscores (valibot's canonical slug form). The same
  * shape gates URL routing (router.ts) and embeddable paths (middleware.ts).
  */
-const SlugSchema = v.pipe(
+export const SlugSchema = v.pipe(
   v.string(),
   v.nonEmpty("Slug is required"),
   v.slug(
