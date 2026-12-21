@@ -81,10 +81,42 @@ describeWithEnv("Ledger reads", { db: true, triggers: true }, () => {
         "Balance outstanding:</strong> £16",
         "<th>Other side</th>",
       );
+    const issueInvoice = async () => {
+      const preview = await app.submit(invoice, {}, "/admin/invoices/preview");
+      const created = await app.submitPage(preview, "/admin/invoices/new", {});
+      expect(created.status).toBe(302);
+    };
     expect(await statement()).toContain(invoice);
-    const preview = await app.submit(invoice, {}, "/admin/invoices/preview");
-    const created = await app.submitPage(preview, "/admin/invoices/new", {});
-    expect(created.status).toBe(302);
+    await issueInvoice();
     expect(await statement()).not.toContain(invoice);
+
+    const detail = "/admin/invoices/1";
+    await check(
+      detail,
+      2,
+      "Bill Potter (buyer@example.com)",
+      "£16",
+      "Cancel invoice",
+    );
+    expect((await app.submit(detail, {}, `${detail}/cancel`)).status).toBe(302);
+    await issueInvoice();
+
+    const list = await check(
+      "/admin/invoices",
+      2,
+      "Cancelled",
+      'href="/admin/invoices/2"',
+      `href="${detail}"`,
+    );
+    expect(list.match(/Bill Potter/g)).toHaveLength(2);
+    expect(list).not.toContain("buyer@example.com");
+    expect(list).not.toContain("/invoice/");
+    const cancelled = await check(
+      detail,
+      2,
+      "Cancelled",
+      "Bill Potter (buyer@example.com)",
+    );
+    expect(cancelled).not.toContain("Cancel invoice");
   });
 });

@@ -7,6 +7,7 @@
 
 import { attendeeIdsOnListing } from "#db/attendees/booked-lines.ts";
 import { attendeeNames } from "#db/attendees/queries.ts";
+import { sealedContactsOf } from "#db/attendees/reads.ts";
 import { execute, executeBatchWithResults, type TxScope } from "#db/client.ts";
 import {
   combinePageParts,
@@ -16,11 +17,7 @@ import {
 } from "#db/fill-together.ts";
 import { addNoteImageUrls } from "#db/image-urls.ts";
 import { readOneRow, readRows } from "#db/read.ts";
-import {
-  type Condition,
-  inQuery,
-  wholeCondition,
-} from "#db/select/expression.ts";
+import { type Condition, wholeCondition } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { type RowsStatement, type SqlStatement, typedSql } from "#db/sql.ts";
@@ -199,11 +196,7 @@ export const listingNotesPart = (
   const ids = notes()
     .where(() => where)
     .values((note) => note.entityId);
-  const contacts = pageRows(
-    from(tables.attendees)
-      .where((attendee) => inQuery(attendee.id, ids))
-      .pick("id", "piiBlob"),
-  );
+  const contacts = pageRows(sealedContactsOf(ids));
   return combinePageParts({ contacts, sealed }, async (data) => {
     if (!data.sealed.length)
       return { noteNames: new Map<number, string>(), systemNotes: [] };

@@ -9,27 +9,27 @@ import {
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import { decryptAttendeeFields } from "#db/attendees/pii.ts";
 import {
-  getAttendeeNamesByIds,
+  attendeeNames,
   getAttendeeRaw,
+  openStoredContact,
 } from "#db/attendees/queries.ts";
 import {
   cancelInvoice,
   createInvoice,
+  getAdminInvoiceOrNull,
   getInvoices,
   getOpenInvoice,
   type InvoiceRow,
-  type InvoiceSummary,
   nextInvoiceNumber,
 } from "#db/invoices.ts";
 import { records } from "#db/record-table.ts";
 import { settings } from "#db/settings.ts";
-import { map, unique } from "#fp";
 import { t } from "#i18n";
 import { escapeHtml } from "#jsx/escape-html.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { withAuth } from "#routes/auth.ts";
 import { applyFlash } from "#routes/csrf.ts";
-import { createIdEntityHandler, orNotFound } from "#routes/entity.ts";
+import { createIdEntityHandler } from "#routes/entity.ts";
 import {
   adminRedirect,
   errorRedirect,
@@ -105,12 +105,13 @@ const createdMessage = (number: number, delivered: boolean): string =>
 const handleInvoicesGet = authPageAt("invoices")(
   async (session, _request, flash) => {
     const privateKey = await requireRequestPrivateKey();
-    const invoices = await getInvoices();
-    const attendeeNames = await getAttendeeNamesByIds(
-      unique(map((invoice: InvoiceSummary) => invoice.attendeeId)(invoices)),
-      privateKey,
-    );
-    return adminInvoicesPage({ attendeeNames, flash, invoices, session });
+    const { contacts, invoices } = await getInvoices();
+    return adminInvoicesPage({
+      attendeeNames: await attendeeNames(contacts, privateKey),
+      flash,
+      invoices,
+      session,
+    });
   },
 );
 
@@ -289,35 +290,31 @@ const handleInvoiceNewPost: TypedRouteHandler<"POST /admin/invoices/new"> = (
   );
 
 /** One invoice page, loaded and gated by the shared record-page factory. */
-const invoicePageFor = createIdEntityHandler(records.invoices.find)(
+const invoicePageFor = createIdEntityHandler(getAdminInvoiceOrNull)(
   pageGuardAt("invoice"),
 );
 
 const handleInvoiceGet: TypedRouteHandler<"GET /admin/invoices/:id"> =
-  invoicePageFor(async (invoice, session, request) => {
-    const privateKey = await requireRequestPrivateKey();
-    const shareToken = await decryptWithOwnerKey(
-      invoice.shareToken,
-      privateKey,
-    );
-    return orNotFound(getAttendeeRaw(invoice.attendeeId), async (raw) => {
-      const [attendee, bodyHtml] = await Promise.all([
-        decryptAttendeeFields(raw, privateKey),
-        openInvoiceBody(invoice.body, shareToken),
+  invoicePageFor(
+    async ({ body, piiBlob, shareToken, ...invoice }, session, request) => {
+      const privateKey = await requireRequestPrivateKey();
+      const [attendee, token] = await Promise.all([
+        openStoredContact(piiBlob, privateKey),
+        decryptWithOwnerKey(shareToken, privateKey),
       ]);
       return htmlResponse(
         adminInvoicePage({
           attendeeEmail: attendee.email,
           attendeeName: attendee.name,
-          bodyHtml,
+          bodyHtml: await openInvoiceBody(body, token),
           flash: applyFlash(request),
           invoice,
           session,
-          shareUrl: invoiceShareUrl(shareToken),
+          shareUrl: invoiceShareUrl(token),
         }),
       );
-    });
-  });
+    },
+  );
 
 /** A command route on one stored invoice, gated by its route declaration. */
 const invoiceCommand = (pattern: AdminDestinationId) =>

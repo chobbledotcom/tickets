@@ -23,7 +23,7 @@ import {
   refundedRowOf,
 } from "#db/attendees/select.ts";
 import { queryOne } from "#db/client.ts";
-import { pageRows, projectPageRows, readPart } from "#db/fill-together.ts";
+import { pageRows, projectPageRows } from "#db/fill-together.ts";
 import { columnFrom } from "#db/query.ts";
 import { readExists } from "#db/read.ts";
 import { records } from "#db/record-table.ts";
@@ -352,19 +352,23 @@ export const attendeesByIdsPart = (ids: number[], kind?: AttendeeKindFilter) =>
       : null,
   );
 
+type StoredContact = { id: number; piiBlob: OwnerKeyEncrypted | "" };
+
+/** Only an in-memory attendee can have an empty blob. */
+export const openStoredContact = (
+  piiBlob: StoredContact["piiBlob"],
+  privateKey: CryptoKey,
+) => decryptPiiBlob(piiBlob as OwnerKeyEncrypted, privateKey);
+
 export const attendeeNames = async (
-  rows: { id: number; piiBlob: string }[],
+  rows: StoredContact[],
   privateKey: CryptoKey,
 ): Promise<Map<number, string>> =>
   new Map(
     await mapConcurrent(
       CRYPTO_CONCURRENCY,
-      async ({ id, piiBlob }: { id: number; piiBlob: string }) =>
-        [
-          id,
-          // A stored attendee always holds owner-key ciphertext.
-          (await decryptPiiBlob(piiBlob as OwnerKeyEncrypted, privateKey)).name,
-        ] as const,
+      async ({ id, piiBlob }: StoredContact) =>
+        [id, (await openStoredContact(piiBlob, privateKey)).name] as const,
     )(rows),
   );
 
@@ -372,9 +376,6 @@ export const attendeeNamesPart = (ids: number[], privateKey: CryptoKey) =>
   projectPageRows(ids.length ? sealedContactsOf(ids) : null, (rows) =>
     attendeeNames(rows, privateKey),
   );
-
-export const getAttendeeNamesByIds = (ids: number[], privateKey: CryptoKey) =>
-  readPart(attendeeNamesPart(ids, privateKey));
 
 /** The name and the link target must come from the same row. */
 export const attendeeLinksPart = (

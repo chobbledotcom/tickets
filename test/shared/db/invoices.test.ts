@@ -78,9 +78,24 @@ describeWithEnv("db > invoices", { db: true }, () => {
     await storeInvoice(first.attendeeId, 1);
     await storeInvoice(second.attendeeId, 2);
 
-    const invoices = await getInvoices();
+    const { invoices, contacts } = await getInvoices();
     expect(invoices.map((invoice) => invoice.id)).toEqual([2, 1]);
     expect(Object.hasOwn(invoices[0]!, "body")).toBe(false);
+    expect(Object.hasOwn(invoices[0]!, "shareToken")).toBe(false);
+    expect(new Set(contacts.map(({ id }) => id))).toEqual(
+      new Set([first.attendeeId, second.attendeeId]),
+    );
+  });
+
+  it("reads one contact per billed customer, even after a replacement invoice", async () => {
+    const { attendeeId } = await createReservedAttendee(1500);
+    await createReservedAttendee(500);
+    await storeInvoice(attendeeId, 1);
+    await cancelInvoice(1);
+    await storeInvoice(attendeeId, 2);
+    const { contacts, invoices } = await getInvoices();
+    expect(contacts.map(({ id }) => id)).toEqual([attendeeId]);
+    expect(invoices.map(({ status }) => status)).toEqual(["new", "cancelled"]);
   });
 
   it("the next number follows the highest stored number", async () => {
@@ -102,7 +117,7 @@ describeWithEnv("db > invoices", { db: true }, () => {
 
     expect(invoice.id).toBe(2);
     expect((await records.invoices.find(2))?.id).toBe(2);
-    expect((await getInvoices()).map((row) => row.id)).toEqual([7, 2]);
+    expect((await getInvoices()).invoices.map((row) => row.id)).toEqual([7, 2]);
   });
 
   it("the open invoice is the new one, and cancelling closes it", async () => {
@@ -127,7 +142,9 @@ describeWithEnv("db > invoices", { db: true }, () => {
       Error,
       "UNIQUE constraint failed",
     );
-    expect((await getInvoices()).map((invoice) => invoice.id)).toEqual([1]);
+    expect((await getInvoices()).invoices.map((invoice) => invoice.id)).toEqual(
+      [1],
+    );
   });
 
   it("deletes one invoice", async () => {
@@ -136,6 +153,6 @@ describeWithEnv("db > invoices", { db: true }, () => {
 
     await records.invoices.remove(3);
     expect(await records.invoices.find(3)).toBe(null);
-    expect(await getInvoices()).toEqual([]);
+    expect(await getInvoices()).toEqual({ contacts: [], invoices: [] });
   });
 });

@@ -220,7 +220,7 @@ export const adminInvoicePage = ({
   attendeeName: string;
   bodyHtml: string;
   flash: FlashFields;
-  invoice: InvoiceRow;
+  invoice: Pick<InvoiceRow, "created" | "id" | "status">;
   session: AuthSession;
   shareUrl: string;
 }): string =>

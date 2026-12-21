@@ -1,13 +1,16 @@
 /** Invoice storage: the frozen body, the status, and the share token. */
 
+import { pick } from "@std/collections/pick";
 import { encryptWithKey } from "#crypto/encryption.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import { encryptWithOwnerKey } from "#crypto/hybrid.ts";
 import { generateSecureToken } from "#crypto/utils.ts";
+import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
+import { sealedContactsOf } from "#db/attendees/reads.ts";
 import { execute } from "#db/client.ts";
+import { pageRows, readPage } from "#db/fill-together.ts";
 import { executeChangedRow } from "#db/guarded-writes.ts";
-import { readRows } from "#db/read.ts";
-
+import { readOneRow } from "#db/read.ts";
 import { records } from "#db/record-table.ts";
 import { type Counted, desc, type Expr, equal } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -42,8 +45,6 @@ export type NewInvoice = {
   id: number;
 };
 
-/** One row by its invoice number, or null. */
-
 const summariesStatement = (
   where: Matching<Node<"invoices">>,
 ): RowsStatement<InvoiceSummary> =>
@@ -54,19 +55,37 @@ const summariesStatement = (
       .pick("attendeeId", "created", "id", "status"),
   );
 
-/** Every invoice the filter keeps, newest first, without its sealed body. */
-const summariesNewestFirst = (
-  where: Matching<Node<"invoices">>,
-): Promise<InvoiceSummary[]> => readRows(summariesStatement(where));
-
 /** Typed statement for one attendee's invoices, newest first. */
 export const attendeeInvoicesStatement = (
   attendeeId: number,
 ): RowsStatement<InvoiceSummary> => summariesStatement({ attendeeId });
 
-/** Every invoice, newest first, without its sealed body. */
-export const getInvoices = (): Promise<InvoiceSummary[]> =>
-  summariesNewestFirst({});
+const billedCustomers = from(tables.invoices).values(
+  (invoice) => invoice.attendeeId,
+);
+
+/** Keep the list independent of the contact rows so a missing customer cannot hide an invoice. */
+export const getInvoices = () =>
+  readPage({
+    contacts: pageRows(sealedContactsOf(billedCustomers)),
+    invoices: pageRows(summariesStatement({})),
+  });
+
+/** The detail page needs both the invoice and its customer. */
+export const getAdminInvoiceOrNull = (id: number) => {
+  const invoice = from(tables.invoices)
+    .where({ id })
+    .join("attendee", tables.attendees, (row) =>
+      equal(row.attendee.id, row.attendeeId),
+    )
+    .where((row) => equal(row.attendee.kind, ATTENDEE_KIND));
+  return readOneRow(
+    invoice.select((row) => ({
+      ...pick(row, ["body", "created", "id", "shareToken", "status"]),
+      piiBlob: row.attendee.piiBlob,
+    })),
+  );
+};
 
 /** The open (new) invoice for one attendee, or null. */
 export const getOpenInvoice = (
