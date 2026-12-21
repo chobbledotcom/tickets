@@ -174,12 +174,12 @@ const renderSubmittedForm = (
 
 type ShowSubmitErrors = (
   errors: Parameters<typeof buildTemplateData>[3],
+  status?: 409 | 422,
   override?: {
     readonly assigned: EditQuestions["assigned"];
     readonly hasMixedTimings: boolean;
     readonly parsed: ParsedAttendeeForm;
     readonly paths: PackagePath[];
-    readonly status: number;
   },
 ) => Promise<Response>;
 
@@ -200,16 +200,12 @@ const renderBookingConflict = async (
     renderListings,
     packagePaths,
   );
-  return showErrors(
-    { saveError: t("error.booking_changed") },
-    {
-      assigned,
-      hasMixedTimings: fresh.hasMixedTimings,
-      parsed: buildConflictEditForm(parsed, fresh.parsed),
-      paths: packagePaths,
-      status: 409,
-    },
-  );
+  return showErrors({ saveError: t("error.booking_changed") }, 409, {
+    assigned,
+    hasMixedTimings: fresh.hasMixedTimings,
+    parsed: buildConflictEditForm(parsed, fresh.parsed),
+    paths: packagePaths,
+  });
 };
 
 const replyToSave = (outcome: SaveOutcome, showErrors: ShowSubmitErrors) =>
@@ -217,7 +213,7 @@ const replyToSave = (outcome: SaveOutcome, showErrors: ShowSubmitErrors) =>
     ? outcome.response
     : showErrors(
         { saveError: outcome.saveError },
-        { status: outcome.reason === "no_lines" ? 422 : 409 },
+        outcome.reason === "no_lines" ? 422 : 409,
       );
 
 /** Validate the booking and scoped answers against the same rows the edit saves. */
@@ -265,10 +261,7 @@ const submitEdit = async (
     form.getString("taxPreview"),
   );
   if (taxPlan === null) {
-    return showErrors(
-      { saveError: t("attendee_form.tax_changed") },
-      { status: 409 },
-    );
+    return showErrors({ saveError: t("attendee_form.tax_changed") }, 409);
   }
   const outcome = await applyEdit(
     attendee.id,
@@ -357,7 +350,7 @@ const handleSubmitInner = async (
   const result = validateParsedForm(parsed);
   // Re-render the submitted form in place with the given errors merged onto
   // the render options — the validation and save failure paths share this.
-  const showErrors: ShowSubmitErrors = async (errors, override) =>
+  const showErrors: ShowSubmitErrors = async (errors, status, override) =>
     renderSubmittedForm(
       session,
       await buildTemplateData(
@@ -371,7 +364,7 @@ const handleSubmitInner = async (
           ...errors,
         },
       ),
-      override?.status,
+      status,
     );
   if (
     attendee !== null &&
@@ -386,7 +379,7 @@ const handleSubmitInner = async (
         dateError: result.dateError,
         formError: result.formError,
       },
-      { status: result.formError ? 409 : 422 },
+      result.formError ? 409 : 422,
     );
   }
 

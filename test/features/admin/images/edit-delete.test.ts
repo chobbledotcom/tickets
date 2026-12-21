@@ -208,7 +208,7 @@ describeWithEnv(
         });
       });
 
-      it("redirects a delete-pending image straight to the library when storage is disabled", async () => {
+      it("reports unavailable storage before it offers a pending delete retry", async () => {
         const image = await makeImage("Pending disabled");
         const { request } = await deleteRequest(image);
         await withCdnRejecting(new Error("delete down"), async () => {
@@ -217,11 +217,11 @@ describeWithEnv(
 
         await withStorageDisabled(async () => {
           const response = await adminGet(`/admin/images/${image.id}/edit`);
-          await expectFlashRedirect(
-            "/admin/images",
+          await expectFormError(
+            response,
             "File storage is not configured.",
-            false,
-          )(response);
+            503,
+          );
         });
       });
     });

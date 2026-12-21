@@ -203,12 +203,13 @@ const listingForms = <Failure extends string>(
   );
   return {
     fromListing,
-    ...stockLinkHandlers(parent, "listingId", {
-      attach: (
-        parentId,
-        input: { id: number; quantityRequired: number },
-        token,
-      ) => links.attach(parentId, input.id, input.quantityRequired, token),
+    ...stockLinkHandlers<
+      "listingId",
+      { id: number; quantityRequired: number },
+      Failure | "listing_missing" | "notFound"
+    >(parent, "listingId", {
+      attach: (parentId, input, token) =>
+        links.attach(parentId, input.id, input.quantityRequired, token),
       attachDestination: `${parent}ListingAttach`,
       detach: links.ops.detach,
       detachDestination: `${parent}ListingDetach`,
