@@ -95,6 +95,10 @@ describeWithEnv("db > invoices", { db: true }, () => {
     const { contacts, invoices } = await getInvoices();
     expect(contacts.map(({ id }) => id)).toEqual([attendeeId]);
     expect(invoices.map(({ status }) => status)).toEqual(["new", "cancelled"]);
+    const closed = await records.invoices.find(1);
+    expect(await cancelInvoice(2)).toBe(true);
+    expect((await records.invoices.find(2))?.status).toBe("cancelled");
+    expect(await records.invoices.find(1)).toEqual(closed);
   });
 
   it("the next number follows the highest stored number", async () => {

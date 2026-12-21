@@ -118,6 +118,7 @@ describeWithEnv("refund ledger > partial returns", { db: true }, () => {
         refundLedgerResult([], references, settled ? [] : [provider]),
       );
       expect(await transfersByAccount(account)).toEqual(before);
+      expect(errors.calls).toEqual([]);
     });
   }
 

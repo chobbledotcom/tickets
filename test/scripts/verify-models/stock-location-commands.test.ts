@@ -20,9 +20,10 @@ const moves = {
 /* jscpd:ignore-end */
 
 const versioned = [...Object.keys(moves), "save"];
+const withChild = "child-1-stock-0";
 const wanted = [
   ...statuses.flatMap((status) =>
-    (status === "retired" ? ["stock-0"] : ["stock-0", "child"]).flatMap(
+    (status === "retired" ? ["stock-0"] : ["stock-0", withChild]).flatMap(
       (child) => [
         ...versioned.flatMap((action) =>
           ["current", "old"].map(
@@ -32,7 +33,9 @@ const wanted = [
         ...["delete", "add_child", "move_in"].map(
           (action) => `${status} ${child} ${action} current`,
         ),
-        ...(child === "child" ? [`${status} child remove_child current`] : []),
+        ...(child === withChild
+          ? [`${status} ${child} remove_child current`]
+          : []),
       ],
     ),
   ),
@@ -84,7 +87,8 @@ it("checks location revisions and all children and stock across each status and 
   const attempts = await observeLocationCommands();
   const cases = attempts.map((attempt) => {
     const { children, stock } = attempt.before;
-    return commandCase(attempt, children === 1 ? "child" : `stock-${stock}`);
+    const prefix = children === 0 ? "" : `child-${children}-`;
+    return commandCase(attempt, `${prefix}stock-${stock}`);
   });
   expect(cases.toSorted()).toEqual(wanted.toSorted());
   for (const attempt of attempts) {

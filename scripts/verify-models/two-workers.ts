@@ -104,6 +104,12 @@ export const refundMachine = (
       when: { expired: false, owner },
       write: { expired: true },
     })),
+    // Only a completed slot can represent a new invocation. A displaced
+    // invocation still has its old fence and can return after another cycle.
+    Restart: workers.map((worker) => ({
+      when: { [worker]: "done" },
+      write: { [worker]: "ready" },
+    })),
     Settle: workers.flatMap((worker) =>
       workers.map((owner) => settle(worker, owner, fault === "borrow fence")),
     ),

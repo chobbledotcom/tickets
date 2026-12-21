@@ -31,6 +31,8 @@ import {
   refundFields,
 } from "#scripts/verify-models/sealed-order-replay.ts";
 
+import { orderRules } from "./sealed-order-rules.ts";
+
 type Change<Row> = (facts: readonly Row[]) => readonly Row[];
 
 type ModuleChanges = {
@@ -70,6 +72,7 @@ const moduleFor = async (changes: ModuleChanges = {}): Promise<string> => {
       refundFields,
       changes.refunds?.(refunds) ?? refunds,
     ),
+    ...orderRules,
   ]);
 };
 

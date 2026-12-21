@@ -37,7 +37,6 @@ import {
   seedReleasedSquareHandle,
 } from "#test-utils/kek.ts";
 import { expectQueryRows } from "#test-utils/query-rows.ts";
-import { runWrite } from "#test-utils/raw-db.ts";
 
 /** Square keeps an unpaid link payable for 180 days, and the webhook retries
  * follow. */
@@ -64,9 +63,12 @@ const claimDueLink = async (): Promise<DueSquareLinkEnd> => {
 };
 
 const boundaries = [
-  ["before", -1, true],
-  ["at", 0, true],
-  ["after", 1, false],
+  ["just before native expiry", nativeLifetime - 1, true],
+  ["at native expiry", nativeLifetime, true],
+  ["just after native expiry", nativeLifetime + 1, true],
+  ["just before the retry deadline", requiredSquareRetentionMs - 1, true],
+  ["at the retry deadline", requiredSquareRetentionMs, true],
+  ["just after the retry deadline", requiredSquareRetentionMs + 1, false],
 ] as const;
 
 const order = {
@@ -78,26 +80,16 @@ const order = {
 
 const states = ["pending", "ending", "gone"] as const;
 
-/** Seal an order for a Square checkout as old as `createdAt`. A state other
- * than `gone` also stages its handle row at that age. */
-const stageAtAge = async (
-  session: string,
+/** Each checkout starts with a live link. Only one receives a payment. */
+const stageCheckout = async (
   state: (typeof states)[number],
-  createdAt: string,
   linkEndsAt: string,
-): Promise<string> => {
+) => {
+  const session = `sq_boundary_${state}`;
   const token = await sealCheckoutBundle(order);
   await linkCheckoutBundleToSession(token, session);
-  const index = await hmacHash(session);
-  await runWrite(
-    sql`UPDATE checkout_bundles SET created_at = ${createdAt} WHERE session_index = ${index}`,
-  );
-  if (state === "gone") return token;
   await stageSquareLinkEnd(session, `link_${session}`, linkEndsAt);
-  await runWrite(
-    sql`UPDATE square_link_ends SET created_at = ${createdAt}, state = ${state} WHERE session_index = ${index}`,
-  );
-  return token;
+  return { session, state, token };
 };
 
 /** What the prune kept of one staged checkout: its handle row and its sealed
@@ -107,12 +99,13 @@ const expectRetained = async (
   state: (typeof states)[number],
   token: string,
   kept: boolean,
+  position?: string,
 ) => {
   await expectQueryRows(
     sql`SELECT state FROM square_link_ends WHERE session_index = ${await hmacHash(session)}`,
     kept && state !== "gone" ? [{ state }] : [],
   );
-  expect(await openCheckoutBundle(token)).toEqual(
+  expect(await openCheckoutBundle(token), position).toEqual(
     kept ? { record: order, status: "opened" } : { status: "missing" },
   );
 };
@@ -121,36 +114,42 @@ describeWithEnv(
   "Square retention at the database boundary",
   { db: true },
   () => {
-    for (const [position, ageOffset, kept] of boundaries) {
-      it(`handles and sealed orders respect the Square retention cutoff ${position} its boundary, even after the handle is gone`, async () => {
-        const clock = nowMs();
-        using _clock = stub(Date, "now", () => clock);
-        const createdAt = new Date(
-          clock - requiredSquareRetentionMs - ageOffset,
-        ).toISOString();
-        const linkEndsAt = new Date(
-          clock - requiredSquareRetentionMs,
-        ).toISOString();
-        const samples = await Promise.all(
-          states.map(async (state) => {
-            const session = `sq_boundary_${position}_${state}`;
-            const token = await stageAtAge(
-              session,
-              state,
-              createdAt,
-              linkEndsAt,
-            );
-            return { session, state, token };
-          }),
-        );
+    it("keeps live and leased handles and all sealed orders through the last retry", async () => {
+      using clock = new FakeTime("2026-04-01T00:00:00Z");
+      const start = clock.now;
+      const due = new Date(start + CHECKOUT_WINDOW_MS).toISOString();
+      const samples = await Promise.all(
+        states.map((state) => stageCheckout(state, due)),
+      );
+      await runDatabasePruning();
+      for (const { session, token } of samples) {
+        await expectRetained(session, "pending", token, true);
+      }
 
+      const [, leased, paid] = samples;
+      await forgetSquareLinkEnd(requireValue(paid, "No paid checkout").session);
+      clock.tick(CHECKOUT_WINDOW_MS);
+      const index = await hmacHash(
+        requireValue(leased, "No leased checkout").session,
+      );
+      const row = (await dueRows()).find(
+        (entry) => entry.sessionIndex === index,
+      );
+      const lease = await claimSquareLinkEnd(
+        requireValue(row, "The link is not due"),
+      );
+      expect(lease).toBe(
+        new Date(clock.now + SQUARE_LINK_LEASE_MS).toISOString(),
+      );
+
+      for (const [position, age, kept] of boundaries) {
+        clock.tick(start + age - clock.now);
         await runDatabasePruning();
-
         for (const { session, state, token } of samples) {
-          await expectRetained(session, state, token, kept);
+          await expectRetained(session, state, token, kept, position);
         }
-      });
-    }
+      }
+    });
 
     for (const pruneFirst of [true, false]) {
       const timing = pruneFirst ? "before" : "after";

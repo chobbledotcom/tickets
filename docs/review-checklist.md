@@ -184,6 +184,8 @@ Apply the [model verification standard](model-verification.md) to each changed c
 - Which real defect breaks the check before a fact reaches the model?
 - Can each important action occur? Can a refusal lose state?
 - Does the translation preserve the choices and results of the readable rules?
+- Does an independent test compare the emitted relation with expected starts, successors and unsafe states?
+- If a model goes, where does each law, event order and negative control now have evidence?
 - Which input bounds, identities, clock assumptions and atomic writes limit the claim?
 - Which tests cover the omitted cases and the joins between models?
 

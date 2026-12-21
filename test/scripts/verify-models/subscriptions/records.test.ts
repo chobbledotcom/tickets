@@ -30,6 +30,50 @@ const scenarioAfterWrite = (operation: string, statement: SqlStatement) =>
     await execute(statement);
   });
 
+const expectedRecordShape = (operation: string, accepted: boolean) => {
+  const merge = operation.startsWith("merge");
+  const target = operation.endsWith("target");
+  const copy = operation === "merge-move" || operation === "merge-take-source";
+  const conflict = target || operation.endsWith("source");
+  const removed =
+    operation === "delete" ? 2 : Number(operation === "edit-drop");
+  return {
+    expectedAttendee: target || (merge && accepted) ? 2 : 1,
+    expectedBooking: copy ? 0 : 1,
+    expectedRowCount: accepted ? 3 - removed : 3 + Number(conflict),
+  };
+};
+
+/** Derive the permitted result from the case, not the stored row or the decision. */
+const assertScenario = (fact: Operation) => {
+  const { operation, quantity, status } = fact;
+  const subscribed = status !== "";
+  const live =
+    subscribed && !["canceled", "incomplete_expired"].includes(status);
+  const drop = operation.includes("drop") || operation.startsWith("delete");
+  const accepted = operation !== "merge-fault" && !(drop && live);
+  expect(fact).toMatchObject({
+    ...expectedRecordShape(operation, accepted),
+    accepted,
+    deletePreview: operation === "delete-race" ? "available" : "",
+    expectedAccepted: accepted,
+    expectedInterval: subscribed ? "month" : "",
+    expectedListing: 11,
+    expectedPresent: !(drop && accepted),
+    expectedPrice: subscribed ? 731 : 0,
+    expectedQuantity: quantity + Number(operation === "edit-preserve"),
+    expectedStatus: status,
+    expectedSubscription: subscribed ? "sub_protected" : "",
+    expectedTax: subscribed ? 113 : 0,
+    listingRefused: live,
+    live,
+    liveRead: live,
+    moneyCorrect: true,
+    scenario: `${operation}:${status || "ordinary"}:${quantity}`,
+    validationUnchanged: true,
+  });
+};
+
 const assertRefusedState = (fact: Operation) => {
   if (fact.accepted) return;
   expect({
@@ -70,8 +114,7 @@ const assertMergeStages = (fact: Operation) => {
   expect({
     applied: fact.applyRan,
     validated: fact.validationAccepted,
-    validationUnchanged: fact.validationUnchanged,
-  }).toEqual({ applied: validated, validated, validationUnchanged: true });
+  }).toEqual({ applied: validated, validated });
 };
 
 const operationsByStatus = [
@@ -110,17 +153,7 @@ describe("subscription records", () => {
       "merge-fault:active:1",
     ]);
     for (const fact of operations) {
-      expect({
-        accepted: fact.accepted,
-        listingRefused: fact.listingRefused,
-        liveRead: fact.liveRead,
-        moneyCorrect: fact.moneyCorrect,
-      }).toEqual({
-        accepted: fact.expectedAccepted,
-        listingRefused: fact.live,
-        liveRead: fact.live,
-        moneyCorrect: true,
-      });
+      assertScenario(fact);
       assertRefusedState(fact);
       assertStoredPlan(fact);
       assertMergeStages(fact);
@@ -210,17 +243,6 @@ describe("subscription records", () => {
     );
   });
 
-  it("exposes wrong persisted identity and amount before extraction", async () => {
-    const fact = await scenarioAfterWrite(
-      "merge-move",
-      sql`UPDATE listing_attendees SET subscription_id = 'sub_wrong', recurring_price = 999 WHERE listing_id = 11`,
-    );
-    expect(fact.subscription).toBe("sub_wrong");
-    expect(fact.price).toBe(999);
-    expect(fact.expectedSubscription).toBe("sub_protected");
-    expect(fact.expectedPrice).toBe(731);
-  });
-
   for (const [title, statement, expected] of [
     [
       "retains actual partial refusal rather than an expected safe state",
@@ -236,6 +258,7 @@ describe("subscription records", () => {
     it(title, async () => {
       const fact = await scenarioAfterWrite("delete", statement);
       expect(fact).toMatchObject({ accepted: false, ...expected });
+      expect(() => assertRefusedState(fact)).toThrow();
     });
   }
 
@@ -279,6 +302,8 @@ describe("subscription records", () => {
 
   it("exposes each corrupted frozen merge-plan column independently", async () => {
     for (const [column, value, observed] of [
+      ["subscription_id", "sub_wrong", "subscription"],
+      ["recurring_price", 999, "price"],
       ["recurring_tax", 114, "tax"],
       ["recurring_interval", "year", "interval"],
       ["subscription_status", "canceled", "afterStatus"],
@@ -290,11 +315,7 @@ describe("subscription records", () => {
       expect(fact.accepted).toBe(true);
       expect(fact.present).toBe(true);
       expect(fact[observed]).toBe(value);
-      expect({
-        interval: fact.expectedInterval,
-        status: fact.expectedStatus,
-        tax: fact.expectedTax,
-      }).toEqual({ interval: "month", status: "active", tax: 113 });
+      assertScenario(fact);
       expect(() => assertStoredPlan(fact)).toThrow();
     }
   });

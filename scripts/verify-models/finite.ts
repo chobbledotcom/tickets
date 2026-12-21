@@ -1,5 +1,6 @@
 import { assert } from "@std/assert";
 import { atom, type TlaRecord } from "#scripts/verify-models/data.ts";
+import { identifier } from "./symbolic.ts";
 
 /** A guard reads only the named fields. The other fields can have any value. */
 export type Move<State extends TlaRecord> = {
@@ -16,11 +17,6 @@ export type FiniteMachine<State extends TlaRecord> = {
 };
 
 type Domains = FiniteMachine<TlaRecord>["domains"];
-
-const identifier = (name: string): string => {
-  assert(/^[A-Za-z][A-Za-z0-9_]*$/.test(name), `Invalid identifier: ${name}`);
-  return name;
-};
 
 const declaration = (domains: Domains, field: string): string => {
   const values = domains[field]!;

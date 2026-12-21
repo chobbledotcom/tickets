@@ -25,14 +25,21 @@ If direct tests answer the whole question, use them.
 Before you remove a model, match each useful claim to a test of the real operation.
 Remove the unused producer, controls and guide with the model.
 
+Account for each invariant, action, input domain, order, assumption and negative control.
+Name the replacement assertion and its limits.
+Classify each claim as preserved, strengthened, redundant or theatrical.
+If a useful claim has no replacement, restore it or get explicit approval for the loss.
+The [proof preservation audit](proof-preservation.md) gives the evidence for the 30 retired models.
+
 ## Review the mechanics, not only the result
 
-Prefer a small, typed TypeScript declaration of the state, events and laws.
+Declare the state, events and laws in TypeScript.
 Use the production machine declaration when one exists.
 Keep the expected law independent of the decision under test.
 The author must show which step reads a fact from the previous step.
 Name the fields that a refusal preserves.
-Explain why a handwritten rule needs a feature outside the shared translator.
+Keep business decisions out of handwritten TLA.
+If a rule needs a new operation, add that operation to the translator and test its meaning first.
 
 The translator must preserve every permitted choice, guard, update and refusal.
 Reject unsupported expressions. Do not accept arbitrary code as a rule.
@@ -104,7 +111,8 @@ review. It does not prove that a model matches that source.
 
 ## Explain the model beside its code
 
-A newcomer must understand a maintained TLA module without a separate guide.
+A newcomer must understand the TypeScript specification without a separate guide.
+The TLA entry point must name that specification.
 Put each explanation on or directly above the code that it explains.
 Use Simplified Technical English. Explain domain words before formal notation.
 Define the application nouns before you use them in a rule.
@@ -158,10 +166,11 @@ Generated decision facts do not establish database atomicity, provider truth, or
 
 ## Write assignments and actions clearly
 
-Extend `Apalache`. Write each deterministic state update as `x' := e`.
+The generated module must extend `Apalache` directly or through `ModelRules`.
+Translate each deterministic state update as `x' := e`.
 For a nondeterministic update, write `\E v \in S: x' := v`.
 Keep every permitted choice in `S`. Write `x := e` in `Init`.
-Use `UNCHANGED` for a value that does not change.
+Use `x' := x` for an omitted field. Use `UNCHANGED State` for a pause.
 
 Prefer separate actions to an `IF-THEN-ELSE` that selects an action.
 Keep each branch condition as an explicit guard.
@@ -371,16 +380,37 @@ The tests in `test/scripts/verify-models/` read the emitted choices independentl
 Keep a real database test for races. A worker label does not prove a lock.
 A successful release does not prove that the provider sent the money once.
 
-### Laws that need more than local field updates
+### Symbolic moves in TypeScript
 
-`SealedOrder` combines payment callbacks, order loss, receipts, retention and refunds.
-It checks ticket counts across deliveries and compares times with retry deadlines.
-`SubscriptionLifecycle` combines Stripe changes, scheduled checks and owner cancellation.
-It compares paid renewals with recorded renewals across those events.
-These models use arithmetic, joins or indexed choices over observed records.
-The finite translator does not express those operations.
-Review these laws in the TLA source and the real calls in the producer.
-`ModelRules` supplies the rule that a later success cannot hide a failure.
+Read `scripts/verify-models/sealed-order-rules.ts` and
+`scripts/verify-models/subscriptions/lifecycle-rules.ts`.
+The producers supply observations, not an order of execution.
+The declarations in `scripts/verify-models/symbolic.ts` translate the laws into the same data module as the observations.
+The TLA entry points connect `Init`, `Safety` and `Next` to these rules.
+
+- `machine` declares the state fields and their types. `start` needs a value for every field.
+- `step` takes a guard and the fields to change. Each expression reads the state before the step.
+- `choose` permits any member of a domain. Nested choices have separate names.
+- `facts` describes an observation table. `indexed` selects a row by its position in the table.
+- `every` requires all members to pass. `some` needs at least one witness.
+- `matchingValues` extracts a field from the rows that meet a condition.
+- `select` gives a symbolic choice between two values. Do not use a JavaScript conditional on a symbolic value.
+- `stillPass` uses `ModelRules` to retain an earlier failure.
+
+For example, `SealedOrder` joins a callback to the bundle, row and ledger that the previous step left.
+It adds the observed ticket change to the cumulative count.
+A duplicate ticket must reach the safety check. Do not exclude it with a guard.
+A separate provider clock permits either cleanup job at the same age.
+`SubscriptionLifecycle` joins a command to both status words and both renewal counts.
+A failed invoice read can leave Stripe ahead of the local row.
+A later check must see that gap.
+
+`test/scripts/verify-models/symbolic.test.ts` compares a small independent state table with the emitted predicates.
+The reader in `symbolic-reader.ts` treats an assignment as a comparison against a candidate successor.
+It does not call the translator to calculate the answer.
+`model-histories.test.ts` also checks real joins and deadlines in the generated relations.
+These checks cover selected expressions and histories. They do not prove that the translator preserves all specifications.
+Run Apalache on the actual output, with the negative controls, after each translator change.
 
 ### Direct TypeScript evidence
 

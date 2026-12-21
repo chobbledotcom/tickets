@@ -68,6 +68,23 @@ it("changes only the selected item and listing pair and protects both ends until
   ]);
 });
 
+it("keeps X on the first item after the second detaches and Y goes", async () => {
+  await expectStockChanges(observeLinks, initial, [
+    [["attach", 2, 1, 1], "written", { BX: 1, count: 1 }],
+    [["attach", 1, 2, 1], "written", { AY: 1, count: 2 }],
+    [["attach", 1, 1, 1], "written", { AX: 1, count: 3 }],
+    [["update", 1, 1, 2], "written", { AX: 2 }],
+    [["detach", 2, 1, 0], "written", { BX: 0, count: 2 }],
+    [["deleteListing", 0, 1, 0], "has_stock"],
+    [["detach", 1, 2, 0], "written", { AY: 0, count: 1 }],
+    [["deleteListing", 0, 2, 0], "written", { Y: false }],
+    [["setUnit", 1, 0, 0], "listing_quantity_unit"],
+    [["retire", 2, 0, 0], "written", { B: "retired", bRevision: 2 }],
+    [["setBulk", 2, 0, 0], "written", { bRevision: 3 }],
+    [["attach", 2, 1, 1], "item_retired"],
+  ]);
+});
+
 it("rejects a reserved item instead of counting it as an available unit", () => {
   expect(() =>
     linkItemState({ status: "reserved", trackingMode: "unit" }),

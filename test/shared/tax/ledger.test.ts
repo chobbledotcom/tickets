@@ -85,13 +85,13 @@ const checkEvent = (state: TaxMachineState, event: TaxMachineEvent) => {
       : "A refunded booking keeps its tax.";
     assertThrows(() => event.run(input), Error, reason);
     assertEquals(input, state);
-    return;
+    return state;
   }
   const after = event.run(input);
   assertEquals(after.setting, action === "setting" ? event.policy : setting);
   if (kind === "refunded" || action === "setting") {
     assertEquals(after.booking, booking);
-    return;
+    return after;
   }
   if (action === "refund") {
     assertEquals(after.booking, {
@@ -99,7 +99,7 @@ const checkEvent = (state: TaxMachineState, event: TaxMachineEvent) => {
       kind: "refunded",
       revision: revision + 1,
     });
-    return;
+    return after;
   }
   const charges = {
     charge: [{ gross: REVISED_CHARGE_GROSS }, ...basis.charges.slice(1)],
@@ -111,6 +111,7 @@ const checkEvent = (state: TaxMachineState, event: TaxMachineEvent) => {
   assertEquals(after.booking.kind, "active");
   assertEquals(after.booking.revision, revision + Number(changed));
   assertAssessment(after.booking.assessment, { ...basis, charges }, saved);
+  return after;
 };
 
 describe("VAT on the original ticket, charge and modifier amounts", () => {
@@ -143,6 +144,50 @@ describe("VAT on the original ticket, charge and modifier amounts", () => {
       const basis = { lines: [{ gross, listingId: 1 }], modifiers: [] };
       assertThrows(() => assessTax(basis, policy), v.ValiError);
     }
+  });
+
+  it("keeps both charges through a policy change, repeated save and refund", () => {
+    const basis = {
+      charges: [{ gross: 333 }],
+      lines: [{ gross: 1000, listingId: 1 }],
+      modifiers: [],
+    };
+    const policy = { mode: "none" } as const;
+    const initial: TaxMachineState = {
+      booking: {
+        assessment: assessTax(basis, policy),
+        kind: "active",
+        revision: 0,
+      },
+      setting: policy,
+    };
+    const sequence = [
+      "setting_included",
+      "charge_add",
+      "charge",
+      "charge",
+      "save_stale",
+      "save",
+      "save",
+      "setting_add",
+      "refund",
+      "charge",
+      "charge_add",
+      "save",
+      "refund",
+    ] as const;
+    const final = sequence.reduce((state, id) => {
+      const event = TAX_EVENTS.find((candidate) => candidate.id === id);
+      if (!event) throw new Error(`No tax event has id ${id}.`);
+      return checkEvent(state, event);
+    }, initial);
+    assertEquals(final.booking.revision, 4);
+    assertEquals(final.booking.kind, "refunded");
+    assertAssessment(
+      final.booking.assessment,
+      { ...basis, charges: [{ gross: 7 }, { gross: 11 }] },
+      { mode: "calculate_from_total", rateBasisPoints: 2000 },
+    );
   });
 
   for (const event of TAX_EVENTS) {

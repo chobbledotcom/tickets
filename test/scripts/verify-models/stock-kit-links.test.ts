@@ -75,7 +75,15 @@ it("lets either parent pack the accessory first but never both", async () => {
     [["attach", 2, 3, 1, true], "already_packed"],
     [["attach", 2, 3, 1, false], "written", { BC: loose, count: 2 }],
     [["update", 2, 3, 1, true], "already_packed"],
+    [["update", 2, 3, 2, true], "accessory_quantity_unit"],
     [["detach", 1, 3, 0, false], "written", { AC: null, count: 1 }],
     [["update", 2, 3, 1, true], "written", { BC: packed }],
+    [["attach", 1, 3, 1, false], "written", { AC: loose, count: 2 }],
+    [["setBulk", 3, 0, 0, false], "written", { C: "bulk", cRevision: 2 }],
+    [["update", 2, 3, 2, false], "written", { BC: two }],
+    [["setUnit", 3, 0, 0, false], "accessory_quantity_unit"],
+    [["detach", 1, 3, 0, false], "written", { AC: null, count: 1 }],
+    [["attach", 3, 1, 1, false], "written", { CA: loose, count: 2 }],
+    [["attach", 1, 2, 1, false], "kit_cycle"],
   ]);
 });

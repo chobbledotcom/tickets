@@ -2,12 +2,9 @@
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { lifecycleFacts } from "#scripts/verify-models/subscriptions/lifecycle.ts";
-import {
-  type LifecycleFacts,
-  lifecycleCases,
-  lifecycleScenario,
-} from "#scripts/verify-models/subscriptions/lifecycle-facts.ts";
+import type { LifecycleFacts } from "#scripts/verify-models/subscriptions/lifecycle-facts.ts";
 import { lifecycleTrace } from "#scripts/verify-models/subscriptions/lifecycle-run.ts";
+import { liveStatus } from "#scripts/verify-models/subscriptions/records-facts.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   cleanFacts,
@@ -137,7 +134,17 @@ const CONTROL_CASES: readonly (readonly [
 ];
 /* jscpd:ignore-end */
 
-const successfulRead = (fact: LifecycleFacts["moves"][number]) => {
+const expectedOutcome = (
+  { command, reply }: LifecycleFacts["moves"][number],
+  live: boolean,
+) => {
+  if (command === "check") return "returned";
+  if (!live) return "ended";
+  if (reply === "subscription-refused") return "not_cancelled";
+  return reply === "answers" ? "cancelled" : "behind";
+};
+
+const expectedMove = (fact: LifecycleFacts["moves"][number]) => {
   const ended = ["canceled", "incomplete_expired"];
   const live = !ended.includes(fact.stored);
   const cancel = fact.command === "cancel";
@@ -148,6 +155,7 @@ const successfulRead = (fact: LifecycleFacts["moves"][number]) => {
     committed: live && fact.reply === "answers",
     invoiceReads: Number(answered),
     otherLegs: 0,
+    outcome: expectedOutcome(fact, live),
     providerAfter: accepted ? "canceled" : fact.provider,
     reads: Number(live && !accepted),
   };
@@ -159,7 +167,21 @@ describe("SubscriptionLifecycle production evidence", () => {
   });
 
   it("runs every command against every state and reply, in the expected order", () => {
-    const expected = lifecycleCases().map(lifecycleScenario);
+    const statuses = Object.keys(liveStatus);
+    const ledgers = ["0/0", "1/0", "1/1"];
+    const replies = ["answers", "subscription-refused", "invoices-refused"];
+    const pairs = statuses.flatMap((stored) =>
+      statuses.map((provider) => `${stored}/${provider}`),
+    );
+    const states = pairs.flatMap((pair) =>
+      ledgers.map((ledger) => `${pair}/${ledger}`),
+    );
+    const commands = ["check", "cancel"].flatMap((command) =>
+      replies.map((reply) => `${command}/${reply}`),
+    );
+    const expected = commands.flatMap((command) =>
+      states.map((state) => `${command}/${state}`),
+    );
     expect(expected.length).toBe(1152);
     expect(new Set(expected).size).toBe(1152);
     expect(clean().moves.map((fact) => fact.scenario)).toEqual(expected);
@@ -183,9 +205,9 @@ describe("SubscriptionLifecycle production evidence", () => {
     }
   });
 
-  it("retains the row and its ledger on refusal and records all money on success", () => {
+  it("checks each reply, row and ledger even when the initial states disagree", () => {
     for (const fact of clean().moves) {
-      const { committed, ...expected } = successfulRead(fact);
+      const { committed, ...expected } = expectedMove(fact);
       expect(fact).toMatchObject({
         ...expected,
         recordedAfter: committed ? fact.paid : fact.recorded,

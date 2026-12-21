@@ -93,6 +93,81 @@ it("records one result and one provider read per attempt, including refusals", a
   );
 });
 
+it("keeps the exact split and excludes the first, empty and foreign charges", async () => {
+  const { invoices } = await clean();
+  const kinds = ["payment", "sale", "vat"];
+  /* jscpd:ignore-start -- static data, not code */
+  const expected = [
+    ["in_normal_a", "subscription_cycle", false, [600], [500], [100]],
+    ["in_partial_a", "subscription_cycle", false, [303], [252], [51]],
+    ["in_tax_only_a", "subscription_cycle", false, [1], [], [1]],
+    ["in_no_tax_a", "subscription_cycle", false, [600], [600], []],
+    ["in_excess_a", "subscription_cycle", false, [900], [750], [150]],
+    ["in_non_renewals_zero", "subscription_cycle", false, [], [], []],
+    ["in_non_renewals_first", "subscription_create", false, [], [], []],
+    [
+      "in_other_reasons_changed",
+      "subscription_update",
+      false,
+      [600],
+      [500],
+      [100],
+    ],
+    ["in_other_reasons_manual", "manual", false, [600], [500], [100]],
+    [
+      "in_other_reasons_threshold",
+      "subscription_threshold",
+      false,
+      [600],
+      [500],
+      [100],
+    ],
+    ["in_other_reasons_unknown", null, false, [600], [500], [100]],
+    ["in_currencies_home", "subscription_cycle", false, [600], [500], [100]],
+    ["in_currencies_away", "subscription_cycle", true, [], [], []],
+    ["in_stale_status_a", "subscription_cycle", false, [600], [500], [100]],
+  ] as const;
+  /* jscpd:ignore-end */
+  const ids = new Set<string>(expected.map(([id]) => id));
+  const selected = invoices.filter(
+    (row) => row.attempt.endsWith(":0") && ids.has(row.invoice),
+  );
+  expect(
+    selected.map(({ invoice, reason, foreign, after }) => [
+      invoice,
+      reason,
+      foreign,
+      ...kinds.map((kind) =>
+        after.filter((leg) => leg.kind === kind).map((leg) => leg.amount),
+      ),
+    ]),
+  ).toEqual(expected);
+});
+
+it("keeps a refused or failed pass distinct from an empty invoice list", async () => {
+  const { operations } = await clean();
+  const results = operations.filter(({ attempt }) =>
+    /^(empty|conflict|rollback|read_)/.test(attempt),
+  );
+  expect(
+    results.map(({ attempt, outcome, report, after }) => [
+      attempt,
+      outcome,
+      report,
+      after.subscriptionStatus,
+    ]),
+  ).toEqual([
+    ["empty:0", "returned", "recorded", "canceled"],
+    ["conflict:0", "returned", "recorded", "active"],
+    ["conflict:1", "ledger_conflict", undefined, "active"],
+    ["rollback:0", "write_fault", undefined, "trialing"],
+    ["rollback:1", "returned", "recorded", "canceled"],
+    ["read_missing:0", "returned", "refused", "trialing"],
+    ["read_invalid:0", "returned", "refused", "trialing"],
+    ["read_unavailable:0", "returned", "unavailable", "trialing"],
+  ]);
+});
+
 it("passes the original booking and frozen plan to each writer", async () => {
   const { operations, invoices } = await clean();
   const byAttempt = new Map(operations.map((op) => [op.attempt, op]));

@@ -1,5 +1,7 @@
 import type { ModelGuide } from "#scripts/model-guides/types.ts";
 
+const RULES = "scripts/verify-models/subscriptions/lifecycle-rules.ts";
+
 /** The everyday story of one subscription row across the scheduled check and
  * the owner cancel. */
 /* jscpd:ignore-start -- static data, not code */
@@ -65,8 +67,10 @@ export const subscriptionLifecycle: ModelGuide = {
           path: "scripts/verify-models/subscriptions/lifecycle-facts.ts",
           symbol: "lifecycleCases",
         },
+        { detail: "declaration", path: RULES, symbol: "subscriptionRules" },
+        { detail: "declaration", path: RULES, symbol: "coverage" },
       ],
-      rules: ["Init", "TypeOK", "Coverage"],
+      rules: ["Init"],
       title: "Start at the first checkout",
       values: [
         { name: "stored", value: "active" },
@@ -88,8 +92,9 @@ export const subscriptionLifecycle: ModelGuide = {
           path: "src/shared/subscriptions/plan.ts",
           symbol: "SUBSCRIPTION_NODE_OF",
         },
+        { detail: "declaration", path: RULES, symbol: "providerStep" },
       ],
-      rules: ["LiveStatuses", "EndedStatuses", "ProviderStep"],
+      rules: ["Next"],
       title: "Stripe moves on its own",
       values: [
         { name: "provider", value: "active, then canceled" },
@@ -109,8 +114,9 @@ export const subscriptionLifecycle: ModelGuide = {
           path: "scripts/verify-models/subscriptions/lifecycle-facts.ts",
           symbol: "lifecycleScenario",
         },
+        { detail: "declaration", path: RULES, symbol: "commandStep" },
       ],
-      rules: ["StartsHere", "CommandStep"],
+      rules: ["Next"],
       title: "One move runs at its own position",
       values: [
         { name: "move position", value: "1" },
@@ -132,8 +138,9 @@ export const subscriptionLifecycle: ModelGuide = {
           path: "src/shared/subscriptions/record.ts",
           symbol: "recordObserved",
         },
+        { detail: "declaration", path: RULES, symbol: "commandLaw" },
       ],
-      rules: ["CommandStep", "MoveLaw"],
+      rules: ["Next"],
       title: "The check records the last renewal with the end",
       values: [
         { name: "command", value: "check" },
@@ -157,7 +164,7 @@ export const subscriptionLifecycle: ModelGuide = {
           symbol: "adminHandlers",
         },
       ],
-      rules: ["MoveLaw"],
+      rules: ["Next"],
       title: "The owner cancels from the Subscriptions page",
       values: [
         { name: "command", value: "cancel" },
@@ -185,8 +192,9 @@ export const subscriptionLifecycle: ModelGuide = {
           path: "src/shared/db/subscriptions.ts",
           symbol: "getCheckedRows",
         },
+        { detail: "declaration", path: RULES, symbol: "subscriptionSafety" },
       ],
-      rules: ["MoveLaw", "StateSafe"],
+      rules: ["Safety"],
       title: "An ended row holds all its money",
       values: [
         { name: "stored", value: "canceled" },

@@ -24,14 +24,14 @@ type Effect = {
 type Charge = {
   balance: number;
   effects: Effect[];
-  extras: ExtraLine[];
   subtotal: number;
   units: number[][];
 };
 
 const expectCharge = (
   intent: CheckoutIntent,
-  { balance, effects, extras, subtotal, units }: Charge,
+  { balance, effects, subtotal, units }: Charge,
+  fee = Number((BigInt(subtotal) + 10n) / 20n),
 ): void => {
   const order = priceCheckout(intent);
   const { paidByItem, remainingBalance } = ticketPaymentBreakdown(intent);
@@ -60,7 +60,16 @@ const expectCharge = (
       scopedSubtotal: basis,
     })),
   );
-  const fee = Number((BigInt(subtotal) + 10n) / 20n);
+  const extras: ExtraLine[] = intent.reservationAmount
+    ? []
+    : effects
+        .filter((effect) => effect.delta > 0)
+        .map(({ delta, spec }) => ({
+          amount: delta / spec.quantity,
+          key: `mod:${spec.id}`,
+          name: spec.name,
+          quantity: spec.quantity,
+        }));
   const feeLine = { amount: fee, key: "fee", name: "Order fee", quantity: 1 };
   expect(order.extras).toEqual(fee > 0 ? [...extras, feeLine] : extras);
   expect(order.tax.total).toBe(subtotal);
@@ -101,7 +110,6 @@ const expectScopedDiscount = (
   expectCharge(intent, {
     balance: 0,
     effects: [{ basis: 1024, delta: -removed, spec }],
-    extras: [],
     subtotal: 1024 + 2 * unitPrice - removed,
     units: [
       after.slice(0, quantity),
@@ -189,18 +197,9 @@ const expectComposition = (length: number): void => {
     modifiers: effects.map((effect) => effect.spec),
     taxPolicy: NO_TAX,
   });
-  const extras = effects
-    .filter((effect) => effect.delta > 0)
-    .map(({ delta, spec }) => ({
-      amount: delta / spec.quantity,
-      key: `mod:${spec.id}`,
-      name: spec.name,
-      quantity: spec.quantity,
-    }));
   expectCharge(intent, {
     balance: 0,
     effects,
-    extras,
     subtotal,
     units: [[first, first], [second], [first]],
   });
@@ -218,7 +217,6 @@ const expectComposition = (length: number): void => {
       {
         balance: subtotal - deposit,
         effects,
-        extras: [],
         subtotal,
         units: [shares.slice(0, 2), [shares[2]!], [shares[3]!]],
       },
@@ -227,6 +225,90 @@ const expectComposition = (length: number): void => {
 };
 
 describe("checkout composition", () => {
+  testWithSetting(
+    "keeps ticket prices, extras and deposits separate without an order fee",
+    { booking_fee: "0", currency: "GBP" },
+    () => {
+      const single = [item()];
+      const pair = [item({ quantity: 2 })];
+      const mixed = [...pair, item({ listingId: 2 })];
+      const effect = (
+        spec: Partial<ModifierSpec>,
+        delta: number,
+        basis = 2000,
+      ): Effect => ({ basis, delta, spec: modifier(spec) });
+      const discount = effect({ value: -200 }, -200);
+      const check = (
+        items: CheckoutIntent["items"],
+        effects: Effect[],
+        units: number[][],
+        subtotal: number,
+        balance = 0,
+      ) => {
+        const intent = checkoutIntent({
+          items,
+          modifiers: effects.map(({ spec }) => spec),
+          ...(balance > 0 && { reservationAmount: "10%" }),
+          taxPolicy: NO_TAX,
+        });
+        expectCharge(intent, { balance, effects, subtotal, units }, 0);
+      };
+      check(single, [], [[1000]], 1000);
+      check(
+        single,
+        [effect({ kind: "percent", value: 0 }, 0, 1000)],
+        [[1000]],
+        1000,
+      );
+      check(
+        [item({ unitPrice: 500 })],
+        [effect({ value: -1000 }, -500, 500)],
+        [[0]],
+        0,
+      );
+      check(pair, [effect({ value: 500 }, 500)], [[1000, 1000]], 2500);
+      check(pair, [discount], [[900, 900]], 1800);
+      check(
+        pair,
+        [discount, effect({ id: 2, value: -100 }, -100)],
+        [[850, 850]],
+        1700,
+      );
+      check(
+        pair,
+        [effect({ kind: "percent", value: -10 }, -200)],
+        [[900, 900]],
+        1800,
+      );
+      check(
+        pair,
+        [effect({ kind: "multiply", value: 0.8 }, -400)],
+        [[800, 800]],
+        1600,
+      );
+      check(
+        pair,
+        [effect({ quantity: 2, value: -200 }, -400)],
+        [[800, 800]],
+        1600,
+      );
+      check(pair, [], [[100, 100]], 2000, 1800);
+      check(pair, [discount], [[90, 90]], 1800, 1620);
+      check(
+        mixed,
+        [effect({ listingIds: [1], value: -100 }, -100)],
+        [[950, 950], [1000]],
+        2900,
+      );
+      check(
+        mixed,
+        [effect({ listingIds: [1], value: 300 }, 300)],
+        [[1000, 1000], [1000]],
+        3300,
+      );
+    },
+  );
+
   testWithSetting(
     "discounts each eligible ticket, not another path with the same price",
     settings,

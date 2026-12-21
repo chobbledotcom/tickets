@@ -14,6 +14,7 @@ import {
   lifecycleScenario,
   MOVE_FIELDS,
 } from "./lifecycle-facts.ts";
+import { subscriptionRules } from "./lifecycle-rules.ts";
 import { lifecycleMoves, lostCancelMove } from "./lifecycle-run.ts";
 
 const cases = lifecycleCases();
@@ -26,8 +27,8 @@ type Move = LifecycleFacts["moves"][number];
 const moduleFor = (moves: readonly Move[]): string =>
   tlaModule("SubscriptionLifecycleData", [
     `Statuses == ${tlaSet(SubscriptionStatusSchema.options)}`,
-    `ExpectedMovesCount == ${cases.length}`,
     tlaRecords("Moves", MOVE_FIELDS, moves),
+    ...subscriptionRules(cases.length),
   ]);
 
 export const modelData = async () => moduleFor((await lifecycleFacts()).moves);

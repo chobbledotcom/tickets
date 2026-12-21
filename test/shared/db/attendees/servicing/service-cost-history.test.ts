@@ -162,6 +162,7 @@ for (const { account, costId, listingId, occurredAt } of costs) {
       assertHistory([0, 25]);
       assertHistory([40, 0, 25]);
       assertHistory([40, 25, 0, 25]);
+      assertHistory([40, 25, 40, 0, 25]);
     });
 
     it("keeps the exact cost at one unit and at the largest whole amount", () => {

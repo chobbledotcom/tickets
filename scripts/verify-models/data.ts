@@ -173,4 +173,4 @@ export const tlaModule = (
   name: string,
   definitions: readonly string[],
 ): string =>
-  `---- MODULE ${name} ----\nEXTENDS Integers\n${definitions.join("\n")}\n====\n`;
+  `---- MODULE ${name} ----\nEXTENDS ModelRules\n${definitions.join("\n")}\n====\n`;

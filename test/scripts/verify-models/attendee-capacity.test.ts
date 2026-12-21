@@ -15,7 +15,8 @@ import {
   takePlaces,
 } from "#scripts/verify-models/attendee-capacity-seed.ts";
 import {
-  customerWithoutLines,
+  releaseWithDetachedGuard,
+  removeCustomerLines,
   serviceEdit,
 } from "#scripts/verify-models/attendee-capacity-service.ts";
 import { withSubscriptionDb } from "#scripts/verify-models/subscriptions/environment.ts";
@@ -69,114 +70,78 @@ const samePath = (line: Hold) => (row: Hold) =>
   row.listingId === line.listingId &&
   row.packageGroupId === line.packageGroupId;
 
-type Edit = {
-  name: string;
-  existing: Hold[];
-  desired: Hold[];
-  affected: number[];
-  commits: boolean;
-  other?: number;
-  inactive?: boolean;
-};
+/** Every line in these successful edits also fits alone. A refused batch can
+ * contain two lines that each fit alone, so give those counts explicitly. */
+const ticketEdit = (
+  name: string,
+  existing: Hold[],
+  desired: Hold[],
+  options: { inactive?: boolean; other?: number; refused?: number[] } = {},
+) => ({
+  affected: options.refused ?? desired.map(() => 1),
+  commits: options.refused === undefined,
+  desired,
+  existing,
+  inactive: options.inactive ?? false,
+  name,
+  other: options.other ?? 0,
+});
 
-const edits: Edit[] = [
-  {
-    affected: [1],
-    commits: true,
-    desired: [hold(1, 2)],
-    existing: [],
-    name: "adds a new ticket below the limit",
-  },
-  {
-    affected: [1],
-    commits: true,
-    desired: [first],
-    existing: [first],
-    name: "preserves the last place on a full listing",
+const increase = [hold(1, 2)];
+const edits = [
+  ticketEdit("adds a new ticket below the limit", [], increase),
+  ticketEdit("preserves a hold with room to spare", [first], [first]),
+  ticketEdit("increases a hold below the limit", [first], increase),
+  ticketEdit("preserves the last place on a full listing", [first], [first], {
     other: 2,
-  },
-  {
-    affected: [1],
-    commits: true,
-    desired: [first],
-    existing: [first],
+  }),
+  ticketEdit("preserves a hold on an inactive listing", [first], [first], {
     inactive: true,
-    name: "preserves a hold on an inactive listing",
-  },
-  {
-    affected: [0],
-    commits: false,
-    desired: [hold(1, 2)],
-    existing: [first],
+  }),
+  ticketEdit("refuses an increase on an inactive listing", [first], increase, {
     inactive: true,
-    name: "refuses an increase on an inactive listing",
-  },
-  {
-    affected: [1],
-    commits: true,
-    desired: [hold(1, 2)],
-    existing: [first],
-    name: "credits the old hold when an increase fills the listing",
+    refused: [0],
+  }),
+  ticketEdit("credits the old hold at the limit", [first], increase, {
     other: 1,
-  },
-  {
-    affected: [0],
-    commits: false,
-    desired: [hold(1, 3)],
-    existing: [first],
-    name: "does not credit another ticket's places to an increase",
+  }),
+  ticketEdit("never credits another ticket's places", [first], [hold(1, 3)], {
     other: 2,
-  },
-  {
-    affected: [1, 0],
-    commits: false,
-    desired: [first, hold(1, 3, 1)],
-    existing: [first],
-    name: "counts the preserved hold against a new package line",
-  },
-  {
-    affected: [1, 0],
-    commits: false,
-    desired: additions,
-    existing: [],
-    name: "undoes an earlier insert when the next listing lacks one place",
-    other: 2,
-  },
-  {
-    affected: [1, 1],
-    commits: false,
-    desired: [hold(1, 2), hold(1, 2, 1)],
-    existing: both,
-    name: "undoes a deletion and an increase when the new package line fails",
-  },
-  {
-    affected: [1, 1, 1],
-    commits: true,
-    desired: [bundled, hold(2, 2), first],
-    existing: [bundled, second],
-    name: "keeps both package paths when it also increases the second hold",
-  },
-  {
-    affected: [1],
-    commits: true,
-    desired: [first],
-    existing: both,
-    name: "releases only the omitted hold",
-  },
-  {
-    affected: [1],
-    commits: true,
-    desired: [hold(1, 0)],
-    existing: [],
-    name: "stores a zero-place row on a full listing",
+    refused: [0],
+  }),
+  ticketEdit(
+    "counts the preserved hold against a new package line",
+    [first],
+    [first, hold(1, 3, 1)],
+    { refused: [1, 0] },
+  ),
+  ticketEdit(
+    "undoes an earlier insert when the next listing lacks one place",
+    [],
+    additions,
+    { other: 2, refused: [1, 0] },
+  ),
+  ticketEdit(
+    "undoes a deletion and an increase when the new package line fails",
+    both,
+    [hold(1, 2), hold(1, 2, 1)],
+    { refused: [1, 1] },
+  ),
+  ticketEdit(
+    "keeps both package paths when it also increases the second hold",
+    [bundled, second],
+    [bundled, hold(2, 2), first],
+  ),
+  ticketEdit("releases only the omitted hold", both, [first]),
+  ticketEdit("stores a zero-place row on a full listing", [], [hold(1, 0)], {
     other: 3,
-  },
+  }),
 ];
 
 describe("ticket edits on listings with limits three and two", () => {
   for (const edit of edits) {
     it(edit.name, async () => {
-      const { existing, desired, other = 0, inactive = false } = edit;
+      const { existing, desired, other, inactive } = edit;
       const { after, before, committed, lines } = await withSubscriptionDb(
         async () => {
           await seedSlots(existing, false, inactive);
@@ -236,7 +201,7 @@ describe("ticket edits on listings with limits three and two", () => {
   });
 
   it("refuses to remove the last customer line and keeps the ticket", async () => {
-    const { after, before, result } = await customerWithoutLines([first]);
+    const { after, before, result } = await removeCustomerLines([first], false);
     expect(result).toEqual({
       listingIds: [],
       reason: "no_lines",
@@ -244,6 +209,13 @@ describe("ticket edits on listings with limits three and two", () => {
     });
     expect(before.capacity).toEqual(capacity([first]));
     expect(after).toEqual(before);
+  });
+
+  it("control: the service exception lets a customer lose the last line", async () => {
+    const { after, before, result } = await removeCustomerLines([first], true);
+    expect(before.capacity).toEqual(capacity([first]));
+    expect(result).toEqual({ success: true });
+    expect(after.capacity).toEqual(capacity([]));
   });
 });
 
@@ -306,6 +278,7 @@ describe("service event saves after the first read", () => {
       );
       expect(outcome).toBe("saved");
       expect(before).toEqual(original);
+      expect(before.details?.date).toBe("2026-04-01");
       expect(before.capacity).toEqual(capacity(existing, 0, true));
       expect(after.capacity).toEqual(capacity(desired, 0, true));
       expect(after.details?.blob).not.toBe(before.details?.blob);
@@ -353,6 +326,17 @@ describe("service event saves after the first read", () => {
       expect(after).toEqual(before);
     });
   }
+
+  it("control: a separate revision check lets a stale tab erase both holds", async () => {
+    const { after, before, original, outcome } =
+      await releaseWithDetachedGuard(both);
+    expect(before.event).toEqual(original.event);
+    expect(before.details?.blob).not.toBe(original.details?.blob);
+    expect(before.capacity).toEqual(capacity(both, 0, true));
+    expect(outcome).toBe("saved");
+    expect(after.event?.name).toBe("Draft");
+    expect(after.capacity).toEqual(capacity([]));
+  });
 
   it("guards a new hold that no original line write can detect", async () => {
     const { after, before, original, outcome } = await serviceEdit(

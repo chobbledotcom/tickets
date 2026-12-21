@@ -4,6 +4,13 @@ import { describe, it } from "@std/testing/bdd";
 import { executeBatch } from "#db/client.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { checkoutFacts } from "#scripts/verify-models/subscriptions/checkout.ts";
+import {
+  checkoutCases,
+  observeCheckout,
+} from "#scripts/verify-models/subscriptions/checkout-provider.ts";
+import { observePlans } from "#scripts/verify-models/subscriptions/checkout-storage.ts";
+import { withSubscriptionDb } from "#scripts/verify-models/subscriptions/environment.ts";
+import { requireValue } from "#shared/required-value.ts";
 
 const requestScenarios = Array.from(
   { length: 40 },
@@ -31,6 +38,98 @@ const expectExcess = <Fact extends { scenario: string }>(
   ).toEqual(scenarios.map((scenario) => ({ excess: amount, scenario })));
 
 describe("subscription checkout boundary faults", () => {
+  it("exposes a lost VAT line, duplicate renewal and wrong invoice at the client", async () => {
+    const sample = requireValue(checkoutCases()[1], "Missing VAT checkout");
+    const { request } = await withSubscriptionDb(() =>
+      observeCheckout(sample, {
+        request: (params) => {
+          const [club, ordinary] = params.line_items;
+          const renewal = params.line_items.find(
+            (line) => line.price_data.recurring,
+          );
+          if (!club || !ordinary || !renewal || !params.subscription_data)
+            throw new Error("Incomplete subscription request");
+          return {
+            ...params,
+            line_items: [
+              { ...club, quantity: 2 },
+              { ...ordinary, quantity: 2 },
+              {
+                ...renewal,
+                price_data: {
+                  ...renewal.price_data,
+                  recurring: { interval: "year" },
+                },
+                quantity: 2,
+              },
+              renewal,
+            ],
+            subscription_data: {
+              ...params.subscription_data,
+              metadata: { listing_id: "999" },
+            },
+          };
+        },
+        session: (session) => ({ ...session, invoice: "in_later" }),
+      }),
+    );
+    expect(request).toMatchObject({
+      expectedInitial: 1364,
+      expectedInterval: "week",
+      expectedOneTimeLines: 3,
+      expectedOrdinaryInitial: 137,
+      expectedQuantity: 1,
+      expectedSubscribedInitial: 1000,
+      firstInvoice: "in_first_2",
+      initialQuantity: 2,
+      interval: "year",
+      invoiceRead: "in_later",
+      listing: 21,
+      metadataListing: 999,
+      oneTimeAmount: 2274,
+      oneTimeLines: 2,
+      ordinaryInitial: 274,
+      recurringLines: 2,
+      recurringQuantity: 2,
+      subscribedInitial: 2000,
+    });
+  });
+
+  it("exposes a rewrite of the frozen plan after the tax and listing edits", async () => {
+    const sample = requireValue(checkoutCases()[0], "Missing first checkout");
+    const plans = await withSubscriptionDb(() =>
+      observePlans(
+        sample,
+        sample.start,
+        storedWrite(
+          sql`UPDATE listing_attendees SET subscription_id = 'sub_replaced',
+              recurring_tax = 7, recurring_interval = 'year',
+              subscription_status = 'paused' WHERE id = 105`,
+        ),
+      ),
+    );
+    expect(plans.filter((row) => row.owned)).toEqual([
+      expect.objectContaining({
+        interval: "week",
+        stage: "stored",
+        status: "active",
+        subscription: "sub_model_1",
+        tax: 0,
+      }),
+      expect.objectContaining({
+        expectedInterval: "week",
+        expectedStatus: "active",
+        expectedSubscription: "sub_model_1",
+        expectedTax: 0,
+        interval: "year",
+        stage: "edited",
+        status: "paused",
+        subscription: "sub_replaced",
+        tax: 7,
+      }),
+    ]);
+  });
+
   it("a changed recurring request amount reaches every extracted request", async () => {
     const facts = await checkoutFacts({
       request: (params) => ({

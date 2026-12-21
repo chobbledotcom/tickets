@@ -179,6 +179,8 @@ Database tests install the isolated client through the existing `setDb` seam and
 The lifecycle producer runs the owner cancel below its route. The route needs the built stylesheet, and the model job does not build it. The function gives each answer that the route turns into a message.
 
 The lifecycle model has one registry entry. Direct tests share the fixtures.
+`scripts/verify-models/subscriptions/lifecycle-rules.ts` declares the ledger law and command choices.
+The direct tests also check every command result outside the induction premise.
 Keep each file near 400 lines and below the enforced 500-line limit.
 Renewal VAT uses exact integer arithmetic.
 Every subscription status write checks the original booking identity.

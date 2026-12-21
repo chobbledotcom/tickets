@@ -252,7 +252,7 @@ export const observeReceipts = once(async (): Promise<ObservedReceipts> => {
   };
 });
 
-const receiptFields = { rowBefore: "Str" } as const;
+export const receiptFields = { rowBefore: "Str" } as const;
 
 const receiptTable = (
   name: string,

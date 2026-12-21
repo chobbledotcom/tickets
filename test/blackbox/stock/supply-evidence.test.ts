@@ -50,6 +50,20 @@ it("keeps the other person's exact quantity when a partial hold ends", async () 
   ]);
 });
 
+it("fills the last free unit and releases it without a change to the larger hold", async () => {
+  const ada = { heldFor: "Ada", quantity: 999_999, revision: 1 };
+  const ben = { heldFor: "Ben", quantity: 1, revision: 1 };
+  const partial = { free: 1, live: [ada] };
+  await expectStockChanges(observeSupply(1_000_000), available(1_000_000), [
+    [["claim", "Ada", 999_999, "a"], "written", partial],
+    [["claim", "Ben", 2, "b"], "hold_unavailable"],
+    [["claim", "Ben", 1, "b"], "written", { free: 0, live: [ada, ben] }],
+    [["release", "Ben"], "written", partial],
+    [["nextDay", "Ada"], "open"],
+    [["nextDay", "Ada"], "expired", { free: 1_000_000, live: [] }],
+  ]);
+});
+
 it("refuses the first unit of an empty batch", async () => {
   await expectStockChanges(observeSupply(0), available(0), [
     [["claim", "Ada", 1, "a"], "hold_unavailable"],

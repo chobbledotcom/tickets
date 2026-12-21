@@ -460,10 +460,14 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
         );
         return (await getDb().execute(statement)).rowsAffected;
       };
+      expect(await markPaid(1499)).toBe(0);
       expect(await markPaid(1500)).toBe(0);
       expect(await records.invoices.find(first)).toEqual(cancelled);
       const { invoice: replacement } = await issue(second);
       expect(await cancelInvoice(first)).toBe(false);
+      expect(await records.invoices.find(first)).toEqual(cancelled);
+      const mismatch = await settleAttendeeBalance(attendeeId, 1499, settle());
+      expect(mismatch).toEqual({ reason: "amount_mismatch", settled: false });
       for (const stale of [1499, 1501]) {
         expect(await markPaid(stale)).toBe(0);
         expect(await records.invoices.find(second)).toEqual(replacement);
@@ -472,6 +476,7 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
       const result = await settleAttendeeBalance(attendeeId, 1500, settle());
       expect(result).toEqual({ settled: true });
       expect(await cancelInvoice(second)).toBe(false);
+      expect(await markPaid(1501)).toBe(0);
       expect(await markPaid(1500)).toBe(0);
       const paid = { ...replacement, status: "paid" };
       expect(await records.invoices.find(second)).toEqual(paid);

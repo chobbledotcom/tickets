@@ -1,6 +1,7 @@
 import type { ModelGuide } from "#scripts/model-guides/types.ts";
 
 const PRODUCER = "scripts/verify-models/sealed-order.ts";
+const RULES = "scripts/verify-models/sealed-order-rules.ts";
 const DELIVERIES = "scripts/verify-models/sealed-order-deliveries.ts";
 const PAYMENT = "src/features/api/payment-processing/index.ts";
 const RECEIPT = "src/features/api/payment-processing/settled-order.ts";
@@ -53,7 +54,7 @@ export const sealedOrder: ModelGuide = {
   claim:
     "A paid checkout grants at most one place. After the temporary row goes, a replay respects the original sale. A refund claim survives loss of the order in the selected retry sequence.",
   limits: [
-    "The handwritten rules join stored observations across two clocks, row loss and cumulative counts. The shared worker rules do not express those joins.",
+    "The TypeScript rules join observations on one checkout. Time advances only to the ages that the producer tested.",
     "Only the cleanup observations use Square. Stripe callbacks use supplied provider answers. The model does not cover SumUp or the buyer's return page.",
     "The model assumes an atomic sale. It permits a gap before the receipt write but does not prove SQL race safety.",
     "Legacy row loss is an input. The cleanup test does not say that a live payment reference can expire.",
@@ -72,15 +73,10 @@ export const sealedOrder: ModelGuide = {
         },
         { path: PRODUCER, symbol: "sealedOrderModelData" },
         { path: PRODUCER, symbol: "missingReplayData" },
+        { detail: "declaration", path: RULES, symbol: "orderCoverage" },
+        { detail: "declaration", path: RULES, symbol: "deliveryCoverage" },
       ],
-      rules: [
-        "Init",
-        "TypeOK",
-        "Compatible",
-        "Coverage",
-        "DeliveryCoverage",
-        "RefundCoverage",
-      ],
+      rules: ["Init"],
       title: "Start with the order and no payment row",
       values: [
         { name: "bundle", value: "order" },
@@ -98,13 +94,7 @@ export const sealedOrder: ModelGuide = {
         },
         { path: PAYMENT, symbol: "processPaymentSession" },
       ],
-      rules: [
-        "ReserveStep",
-        "ReleaseReserved",
-        "SetRow",
-        "SettleBooked",
-        "SettleFailed",
-      ],
+      rules: ["Next"],
       title: "Allow another message before settlement",
       values: [
         { name: "at the limit", value: "held" },
@@ -125,14 +115,11 @@ export const sealedOrder: ModelGuide = {
         },
         { path: PRODUCER, symbol: "duplicateTicketData" },
         { path: PRODUCER, symbol: "liveRefundData" },
+        { detail: "declaration", path: RULES, symbol: "deliveryStep" },
+        { detail: "declaration", path: RULES, symbol: "deliveryLaw" },
+        { detail: "declaration", path: RULES, symbol: "wholeOrder" },
       ],
-      rules: [
-        "DeliveryStep",
-        "DeliverySafe",
-        "WholeOrder",
-        "NoWrite",
-        "LedgerMatchesHistory",
-      ],
+      rules: ["Next"],
       title: "Book once and recover the same owner",
       values: [
         { name: "first sale", value: "1 place, 600 pence" },
@@ -152,7 +139,7 @@ export const sealedOrder: ModelGuide = {
         { path: PRODUCER, symbol: "racingRejectedReceiptData" },
         { path: PRODUCER, symbol: "receiptBooksData" },
       ],
-      rules: ["KeepReceipt", "SetBundle", "Compatible"],
+      rules: ["Next", "Safety"],
       title: "Keep the buyer details until the holder finishes",
       what: "The receipt write is separate from the sale. A rejected order with unreadable items can leave a receipt and no payment row. A holder that still needs the buyer details must keep the whole order. The controls permit a premature receipt and a sale from a receipt.",
     },
@@ -165,17 +152,9 @@ export const sealedOrder: ModelGuide = {
           symbol: "observeSealedOrder",
         },
         { path: PRODUCER, symbol: "earlyBundlePruneData" },
+        { detail: "declaration", path: RULES, symbol: "orderRules" },
       ],
-      rules: [
-        "ProviderTimes",
-        "CurrentRetention",
-        "AdvanceTime",
-        "PruneBundle",
-        "PruneFailure",
-        "LoseBookingRow",
-        "DeleteAttendee",
-        "RetentionSafe",
-      ],
+      rules: ["Next"],
       title: "Lose the order or the row in either order",
       what: "The clock starts at checkout or when Square creates the link. Cleanup must keep the order through the payment window and the webhook retries. A separate observation checks an old, unprotected refusal. Loss of a legacy payment row leaves the ticket owner intact. An attendee delete removes the owner but not the sale or the count of places already granted.",
     },
@@ -194,8 +173,10 @@ export const sealedOrder: ModelGuide = {
         { path: PRODUCER, symbol: "lostOrderAckData" },
         { path: PRODUCER, symbol: "lostOrderRefundData" },
         { path: PRODUCER, symbol: "recordedOrderRefundData" },
+        { detail: "declaration", path: RULES, symbol: "missingAnswer" },
+        { detail: "declaration", path: RULES, symbol: "noWrite" },
       ],
-      rules: ["MissingAnswer", "NoWrite"],
+      rules: ["Next"],
       title: "Check the alarm when the order is gone",
       what: "The producer reads the stored note and counts provider requests. An earlier settlement takes priority over a reservation. Without a settlement, a live hold waits. A stale hold or no row needs an alarm and a retry. Neither answer permits a refund on its own.",
     },
@@ -210,8 +191,10 @@ export const sealedOrder: ModelGuide = {
           symbol: "replayHandledSession",
         },
         { path: PRODUCER, symbol: "pendingRefundAckData" },
+        { detail: "declaration", path: RULES, symbol: "refundStep" },
+        { detail: "declaration", path: RULES, symbol: "refundLaw" },
       ],
-      rules: ["RefundStep", "RefundSafe"],
+      rules: ["Next"],
       title: "Finish a saved refund after cleanup",
       values: [
         { name: "first two attempts", value: "claim held, no refund" },
@@ -223,7 +206,7 @@ export const sealedOrder: ModelGuide = {
       what: "A deleted listing leaves a subscription that must end before the refund. The provider refuses cancellation twice. Cleanup removes the order between those refusals. A later delivery finishes the refund. A replay must find the completed row and the same count of provider requests.",
     },
     {
-      code: [{ path: PRODUCER, symbol: "sealedOrderModelData" }],
+      code: [{ detail: "declaration", path: RULES, symbol: "orderSafety" }],
       rules: ["Safety", "Next"],
       title: "Keep the history across steps",
       what: "A step reads the previous order, payment row and sale. Each change must preserve both counts and all earlier verdicts. Time can pass without a delivery. The checker tests the start and then a step from any safe state.",

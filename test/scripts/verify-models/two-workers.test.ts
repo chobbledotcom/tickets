@@ -55,6 +55,15 @@ it("expiry permits takeover but the old worker cannot release the new claim", as
   });
 });
 
+it("lets a fresh run take the row repeatedly while the displaced run can still return", async () => {
+  const model = await data();
+  const afterSettle = { ...replaced, owner: "none", w2: "done" };
+  const nextRun = { ...afterSettle, w2: "ready" };
+  expect(successors(model, afterSettle)).toEqual([nextRun]);
+  expect(successors(model, nextRun)).toEqual([replaced]);
+  expect(successors(model, replaced)).toContainEqual(replaced);
+});
+
 const REQUEST: ClaimRequest = { attendeeIds: [7], scope: "attendee_set" };
 const W1_WRITTEN = "2026-01-01T00:00:00.000Z";
 const W2_WRITTEN = "2026-01-02T00:00:00.000Z";

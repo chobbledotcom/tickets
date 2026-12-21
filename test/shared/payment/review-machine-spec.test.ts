@@ -104,8 +104,13 @@ describe("the payment review table", () => {
       for (const slot of [open, seen]) {
         const before = structuredClone(slot);
         expect(() => runReview(`retire_${other}`, slot)).toThrow(other);
-        expect(() => runReview(`open_${other}`, slot)).toThrow("cannot open");
         expect(slot).toEqual(before);
+        for (const reason of REVIEW_REASONS) {
+          expect(() => runReview(`open_${reason}`, slot)).toThrow(
+            "cannot open",
+          );
+          expect(slot).toEqual(before);
+        }
       }
       expect(() => runReview("acknowledge", seen)).toThrow("unseen");
       expect(seen).toEqual(acknowledged);

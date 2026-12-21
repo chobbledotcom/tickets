@@ -3,6 +3,9 @@ import { modelFrom } from "#scripts/verify-models/spec.ts";
 /* jscpd:ignore-start -- static data, not code */
 const lifecycle = {
   context: [
+    "verification/ModelRules.tla",
+    "scripts/verify-models/symbolic.ts",
+    "scripts/verify-models/subscriptions/lifecycle-rules.ts",
     "scripts/verify-models/subscriptions/environment.ts",
     "scripts/verify-models/subscriptions/lifecycle.ts",
     "scripts/verify-models/subscriptions/lifecycle-facts.ts",

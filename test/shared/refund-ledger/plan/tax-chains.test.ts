@@ -160,7 +160,15 @@ describeWithEnv("refund ledger > tax assessment chains", { db: true }, () => {
   it("reverses every physical correction exactly, closes the assessment, and replays without more rows", async () => {
     await postChain();
     const assessedLegs = await transfersByAccount(attendeeAccount(ATTENDEE));
+    const history = () =>
+      queryAll<{ revision: number; state: string; assessment: string }>(
+        sql`SELECT revision, state, assessment FROM booking_tax_assessments
+            WHERE attendee_id = ${ATTENDEE} ORDER BY revision`,
+      );
+    const previous = await history();
+    expect(previous.map((row) => row.revision)).toEqual([0, 1, 2]);
     await updateTaxPolicy({ mode: "add_to_total", rateBasisPoints: 10000 });
+    expect(await history()).toEqual(previous);
     expect(await transfersByAccount(attendeeAccount(ATTENDEE))).toEqual(
       assessedLegs,
     );
@@ -168,11 +176,17 @@ describeWithEnv("refund ledger > tax assessment chains", { db: true }, () => {
     const request = { attendeeId: ATTENDEE, references: [reference] };
     const plan = await computeAttendeeRefund(request);
     expect(plan.groups).toHaveLength(3);
+    expect(plan.result).toEqual(refundLedgerResult([reference]));
     await expectExactRefund(assessedLegs, plan.groups.flat());
     expect(await recordAttendeeRefund(ATTENDEE, [reference])).toEqual(
       refundLedgerResult([reference]),
     );
     await expectChainCleared();
+    const closed = [
+      ...previous,
+      { ...previous[2]!, revision: 3, state: "refunded" },
+    ];
+    expect(await history()).toEqual(closed);
     const before = await transfersByAccount(attendeeAccount(ATTENDEE));
     const added = before.filter((leg) => leg.reversesGroup !== undefined);
     await expectExactRefund(assessedLegs, added);
@@ -188,6 +202,7 @@ describeWithEnv("refund ledger > tax assessment chains", { db: true }, () => {
       refundLedgerResult([reference]),
     );
     expect(await transfersByAccount(attendeeAccount(ATTENDEE))).toEqual(before);
+    expect(await history()).toEqual(closed);
   });
 
   it("repairs an original-only reversal instead of reporting the tax chain recorded", async () => {

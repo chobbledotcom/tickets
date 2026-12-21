@@ -8,6 +8,9 @@ import { SUBSCRIPTION_MODULES } from "#scripts/verify-models/subscriptions/regis
 const sealedOrder = {
   context: [
     "verification/ModelRules.tla",
+    "scripts/verify-models/data.ts",
+    "scripts/verify-models/symbolic.ts",
+    "scripts/verify-models/sealed-order-rules.ts",
     "scripts/verify-models/sealed-order.ts",
     "scripts/verify-models/sealed-order-deliveries.ts",
     "scripts/verify-models/sealed-order-observed.ts",
@@ -72,7 +75,9 @@ const sealedOrder = {
 const twoWorkers = {
   context: [
     "scripts/verify-models/finite.ts",
+    "scripts/verify-models/symbolic.ts",
     "scripts/verify-models/two-workers.ts",
+    "src/shared/db/payment-claim/take.ts",
     "src/shared/payment/claim.ts",
     "src/shared/payment/row-transitions.ts",
   ],
@@ -90,6 +95,7 @@ const twoWorkers = {
 const notificationFlagLease = {
   context: [
     "scripts/verify-models/finite.ts",
+    "scripts/verify-models/symbolic.ts",
     "scripts/verify-models/notification-flag-lease.ts",
     "scripts/verify-models/subscriptions/environment.ts",
     "src/shared/attendees/notification-flags.ts",

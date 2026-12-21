@@ -39,7 +39,7 @@ import {
   withSubscriptionDb,
 } from "#scripts/verify-models/subscriptions/environment.ts";
 import { proxyMembers } from "#shared/proxy-members.ts";
-import { requireValue } from "#shared/required-value.ts";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 import { setCachedSession } from "#shared/session-context.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 
@@ -76,11 +76,19 @@ const snapshot = async () => ({
   ),
 });
 
-export const customerWithoutLines = (existing: Hold[]) =>
+export const removeCustomerLines = (
+  existing: Hold[],
+  useServiceRule: boolean,
+) =>
   withSubscriptionDb(async () => {
     const { pii } = await seedEdit(existing, false);
     const before = await snapshot();
-    const result = await applyAttendeeAtomicEdit(ATTENDEE_ID, pii, []);
+    const result = await applyAttendeeAtomicEdit(
+      ATTENDEE_ID,
+      pii,
+      [],
+      useServiceRule ? { allowEmptyLines: true } : undefined,
+    );
     return { after: await snapshot(), before, result };
   });
 
@@ -141,10 +149,21 @@ const competingWrites = (
 
 type Outcome = "saved" | "stale" | "deleted" | "capacity";
 
-export const serviceEdit = (
+/** The faulty batch lets another writer act between the guard and the writes. */
+const afterEarlyGuard = async (
+  client: StatementClient,
+  statements: Parameters<StatementClient["batch"]>[0],
+) => {
+  const [guard] = firstOf(statements, "The edit has no guard.");
+  await client.execute(guard);
+  return statements.slice(1);
+};
+
+const saveService = (
   existing: Hold[],
   bookings: Hold[],
-  overlap?: Overlap,
+  overlap: Overlap | undefined,
+  detachGuard: boolean,
 ) =>
   withSubscriptionDb(async () => {
     const { keys } = await seedEdit(existing, true);
@@ -166,9 +185,12 @@ export const serviceEdit = (
       const batch: StatementClient["batch"] = async (statements, mode) => {
         if (!statements.some(writesRows)) return client.batch(statements, mode);
         setDb(client);
+        const pending = detachGuard
+          ? await afterEarlyGuard(client, statements)
+          : statements;
         if (overlap) await competingWrites(event)[overlap]();
         before.write(await readEvent());
-        return client.batch(statements, mode);
+        return client.batch(pending, mode);
       };
       setDb(proxyMembers(client, { batch }));
       const draft = { bookings, date: "2026-04-03", name: "Draft" };
@@ -196,3 +218,12 @@ export const serviceEdit = (
       };
     });
   });
+
+export const serviceEdit = (
+  existing: Hold[],
+  bookings: Hold[],
+  overlap?: Overlap,
+) => saveService(existing, bookings, overlap, false);
+
+export const releaseWithDetachedGuard = (existing: Hold[]) =>
+  saveService(existing, [], "aba", true);

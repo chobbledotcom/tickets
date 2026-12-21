@@ -133,6 +133,14 @@ describe("subscription cancellation", () => {
         threw: false,
       });
     }
+    expect(owner("owner-final")).toMatchObject({
+      after: "canceled",
+      answer: "cancelled",
+      cash: 1200,
+      finalInvoices: 2,
+      invoiceReads: 1,
+      reads: 0,
+    });
     expect(owner("owner-final").firstGroup).not.toEqual(
       owner("owner-final").secondGroup,
     );

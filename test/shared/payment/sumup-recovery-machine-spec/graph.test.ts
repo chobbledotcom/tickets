@@ -123,18 +123,18 @@ describe("recoveryNodeOf", () => {
         state,
       );
     });
+
+    it(`refuses a ${state} row with no checkout id`, () => {
+      expect(() =>
+        recoveryNodeOf({ recoveryState: state, sumupId: "" }),
+      ).toThrow(`cannot be ${state} with no checkout id`);
+    });
   }
 
   it("refuses a staged row that already has a checkout id", () => {
     expect(() =>
       recoveryNodeOf({ recoveryState: "staged", sumupId: "chk_1" }),
     ).toThrow("cannot be staged with a checkout id");
-  });
-
-  it("refuses a checked row that has no checkout id", () => {
-    expect(() =>
-      recoveryNodeOf({ recoveryState: "owed", sumupId: "" }),
-    ).toThrow("cannot be owed with no checkout id");
   });
 });
 

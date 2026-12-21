@@ -22,7 +22,8 @@ export const twoWorkers: ModelGuide = {
   claim:
     "The stored claim must agree with the active refund run, even if the first run pauses and returns after takeover.",
   limits: [
-    "Two runs each have one identity and request attendee 7. A refused run can retry. Time can only change a live claim to an expired one.",
+    "Two slots represent distinct runs for attendee 7. Only a completed slot can start afresh. A displaced run can still return with its old claim.",
+    "The model assumes distinct command ids. It uses an expiry event, not a lease duration.",
     "The model tests the claim decisions. It assumes atomic writes. It does not establish SQL isolation, a lease duration, eventual progress or a single provider payout.",
   ],
   module: "TwoWorkers",
