@@ -1,18 +1,24 @@
 import { hmacHashSync } from "#crypto/hashing.ts";
 import { logActivities } from "#db/activity-log.ts";
-import { type TxScope, withTransaction } from "#db/client.ts";
+import {
+  queryAllPrimary,
+  queryOnePrimary,
+  type TxScope,
+  withTransaction,
+} from "#db/client.ts";
 import { hasRefundWork } from "#db/payment-admit-move.ts";
 import { columnsNamed } from "#db/picked-columns.ts";
-import { readBatchOn } from "#db/read.ts";
+import { readBatchOn, readBatchPrimary } from "#db/read.ts";
 import { equal, not, plus } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
+import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import type { RowsStatement, SqlStatement } from "#db/sql.ts";
+import type { RowsStatement } from "#db/sql.ts";
 import { reservationReads } from "#db/stock/booking-availability.ts";
 import { warehouseReads } from "#db/stock/holds.ts";
 import { activeStockOrders } from "#db/stock/reservations.ts";
-import { insertInto, update } from "#db/write.ts";
+import { insertInto, update, type Write } from "#db/write.ts";
 import { nowIso } from "#shared/now.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { nameActivity } from "#shared/rest/record.ts";
@@ -21,7 +27,9 @@ import {
   RESERVE_ACTION,
   type ReservationCommand,
   type ReservationLine,
+  type ReservationRequest,
   reservationChoiceFor,
+  reservationRows,
   type StockWindow,
   stockWindowOrNull,
 } from "#shared/stock/booking-availability.ts";
@@ -89,23 +97,70 @@ const liveBooking = (attendeeId: number, id: number) =>
     }));
 
 const allocations = tables.stock_allocations;
+const reservationFields = [
+  "id",
+  "listingAttendeeId",
+  "stockItemId",
+  "quantity",
+  "firstDay",
+  "lastDay",
+  "revision",
+  "status",
+] as const;
+
+const forCustomer =
+  (attendeeId: number) =>
+  ({ listingAttendee }: { listingAttendee: Node<"listing_attendees"> }) =>
+    equal(listingAttendee.attendeeId, attendeeId);
+
+const history = (attendeeId: number) =>
+  from(allocations, { listingAttendee: {} })
+    .where(forCustomer(attendeeId))
+    .sortedBy("id");
+
+export const currentReservations = (attendeeId: number, bookingId: number) =>
+  queryAllPrimary(
+    history(attendeeId)
+      .where({ listingAttendeeId: bookingId })
+      .pick(...reservationFields),
+  );
+
+/** A refund can remove a line from the choices but not its cancelled rows. */
+export const listReservations = async (attendeeId: number) => {
+  const lines = activeStockOrders()
+    .where({ attendeeId })
+    .sortedBy("id")
+    .select((line) => ({
+      ...bookingFields(line),
+      date: line.listing.date,
+      listingAttendeeId: line.id,
+    }));
+  const [bookings, reservations] = await readBatchPrimary([
+    lines,
+    history(attendeeId).pick(...reservationFields),
+  ]);
+  return { bookings, reservations };
+};
 
 /** A reservation changes the item revision, not its physical status. */
 const recordChange = async (
   tx: TxScope,
   items: readonly { id: number; name: string }[],
-  write: SqlStatement,
+  write: Write<"stock_allocations">,
   verb: string,
 ) => {
   const bump = update(tables.stock_items, (row) => ({
     revision: plus(row.revision, 1),
   }));
-  await tx.batch([write, bump.where({ id: items.map((item) => item.id) })]);
+  const [rows] = await readBatchOn(tx, [
+    write.returning(...reservationFields),
+    bump.where({ id: items.map((item) => item.id) }),
+  ]);
   const activities = items.map(({ name }) => ({
     message: nameActivity(STOCK_ITEM_ACTIVITY_NAME, name, verb),
   }));
   await logActivities(activities, tx);
-  return "written" as const;
+  return rows;
 };
 
 /** A disabled warehouse cannot render the Stock tab for a retry. */
@@ -116,45 +171,94 @@ const warehouseRow = async <Row>(tx: TxScope, read: RowsStatement<Row>) => {
   return row;
 };
 
-type ReservationWrite<Action extends ReservationCommand["action"]> = (
-  tx: TxScope,
-  attendeeId: number,
-  command: Extract<ReservationCommand, { action: Action }>,
-) => Promise<"written" | "refused" | "warehouse_disabled">;
+type ApiChoice = Extract<ReservationRequest, { includeKit: boolean }>;
+type Reserve =
+  | Extract<ReservationCommand, { action: "reserve" }>
+  | (ApiChoice & { action: "reserve"; reviewKey: string });
 
-const reserve: ReservationWrite<"reserve"> = async (
-  tx,
-  attendeeId,
-  command,
+const prepare = async (
+  tx: TxScope | undefined,
+  attendeeId: number,
+  command: ReservationRequest,
 ) => {
   const { bookingId, stockItemId } = command;
-  const line = await warehouseRow(tx, liveBooking(attendeeId, bookingId));
+  const read = liveBooking(attendeeId, bookingId);
+  const line = tx ? await warehouseRow(tx, read) : await queryOnePrimary(read);
+  if (!line) return "refused";
   if (typeof line === "string") return line;
   const timezone = settingsRead.timezone;
   const window = stockWindowOrNull(todayDateInTz(timezone), timezone)(line);
   if (!window) return "refused";
   const slot = { ...line, window };
-  const [items, links] = await readBatchOn(
-    tx,
-    reservationReads(line.listingId, window, stockItemId),
-  );
+  const reads = reservationReads(line.listingId, window, stockItemId);
+  const [items, links] = tx
+    ? await readBatchOn(tx, reads)
+    : await readBatchPrimary(reads);
   const [choice] = reviewedChoices(slot, items, links);
-  const plan = planReservation(choice, command, window, nowIso());
-  if (!plan) return "refused";
-  const rows = firstOf(plan.rows, "Missing reservation item");
-  const write = insertInto(allocations, rows);
-  const verb = `reserved for booking #${bookingId}`;
+  if (!choice?.reserveKey) return "refused";
+  const targets = planReservation(choice, command);
+  return targets ? { reserveKey: choice.reserveKey, slot, targets } : "refused";
+};
+
+/** A form lets staff choose the quantity. The API reviews an exact request. */
+const reviewKey = (key: string, { includeKit, quantity }: ApiChoice) =>
+  hmacHashSync(JSON.stringify(["reserve-api", key, quantity, includeKit]));
+
+export const reviewReservation = async (
+  attendeeId: number,
+  request: ApiChoice,
+) => {
+  const plan = await prepare(undefined, attendeeId, request);
+  if (typeof plan === "string") return plan;
+  const { slot, targets, reserveKey } = plan;
+  return {
+    bookingQuantity: slot.quantity,
+    firstDay: slot.window.firstDay,
+    items: targets.map(({ id, quantity, sku }) => ({
+      quantity,
+      sku,
+      stockItemId: id,
+    })),
+    lastDay: slot.window.lastDay,
+    listingId: slot.listingId,
+    reviewKey: reviewKey(reserveKey, request),
+  };
+};
+
+const reserve = async (tx: TxScope, attendeeId: number, command: Reserve) => {
+  const plan = await prepare(tx, attendeeId, command);
+  if (typeof plan === "string") return plan;
+  const matches =
+    "reviewKey" in command
+      ? command.reviewKey === reviewKey(plan.reserveKey, command)
+      : command.reserveKey === plan.reserveKey;
+  if (!matches) return "refused";
+  const rows = reservationRows(
+    plan.targets,
+    command.bookingId,
+    plan.slot.window,
+    nowIso(),
+  );
+  const write = insertInto(
+    allocations,
+    firstOf(rows, "Missing reservation item"),
+  );
+  const verb = `reserved for booking #${command.bookingId}`;
   return recordChange(tx, plan.targets, write, verb);
 };
 
-const cancel: ReservationWrite<"cancel"> = async (
-  tx,
-  attendeeId,
-  { bookingId, reservationId, revision },
+const cancel = async (
+  tx: TxScope,
+  attendeeId: number,
+  {
+    bookingId,
+    reservationId,
+    revision,
+  }: Extract<ReservationCommand, { action: "cancel" }>,
 ) => {
   const read = from(allocations, { listingAttendee: {}, stockItem: {} })
     .where({ id: reservationId, listingAttendeeId: bookingId })
-    .where((row) => equal(row.listingAttendee.attendeeId, attendeeId))
+    .where(forCustomer(attendeeId))
     .select((row) => ({
       id: row.stockItemId,
       name: row.stockItem.name,
@@ -182,7 +286,7 @@ const cancel: ReservationWrite<"cancel"> = async (
 
 export const changeReservation = (
   attendeeId: number,
-  command: ReservationCommand,
+  command: ReservationCommand | Reserve,
 ) =>
   withTransaction((tx) =>
     command.action === RESERVE_ACTION

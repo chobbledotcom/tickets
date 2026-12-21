@@ -51,9 +51,71 @@ const EXAMPLE_ITEM_SCAN_BASE = {
 };
 
 const warehouseDoc = customRouteDoc(WAREHOUSE_RESOURCE.path);
+const booking = { attendee_id: 9, listing_attendee_id: 14 };
+const item = { quantity: 2, stock_item_id: WAREHOUSE_DOC_FIXTURES.item.id };
+const request = { ...booking, ...item, include_kit: false };
+const dates = { first_day: "2099-06-12", last_day: "2099-06-12" };
+const review = {
+  ...dates,
+  booking_quantity: 1,
+  items: [{ ...item, sku: WAREHOUSE_DOC_FIXTURES.item.sku }],
+  listing_id: 22,
+  review_key: "vGl8yyfYgX3DSv69jIQFQ/6mGAvE50i00UaypYZn0rA=",
+};
+const reservation = {
+  ...dates,
+  ...item,
+  id: 15,
+  listing_attendee_id: booking.listing_attendee_id,
+  revision: 1,
+  status: "reserved",
+} as const;
+
+const reservationDocs = ({ custom }: typeof WAREHOUSE_RESOURCE) => [
+  warehouseDoc(
+    custom.reservations,
+    "Use ?attendee_id=9 to list current booking lines and all saved reservations for one customer. Keep the listing_attendee_id of the line you want.",
+    {
+      bookings: [
+        {
+          ...booking,
+          date: `${dates.first_day}T12:00:00.000Z`,
+          end_at: null,
+          listing_id: review.listing_id,
+          quantity: review.booking_quantity,
+          start_at: null,
+        },
+      ],
+      reservations: [reservation],
+    },
+  ),
+  warehouseDoc(
+    custom.reviewReservation,
+    "Check the quantity and dates without a hold. Set include_kit to true for all required parts. Check each total in items. Both days are inclusive. Two null dates mean until cancellation.",
+    review,
+    request,
+  ),
+  warehouseDoc(
+    custom.reserve,
+    "Send the same request with its review_key. A 201 response lists the new rows. A conflict or retry returns 409 with current reservations for that line, including cancelled rows. Check those rows before you request another review.",
+    { reservations: [reservation] },
+    { ...request, review_key: review.review_key },
+  ),
+  warehouseDoc(
+    custom.cancelReservation,
+    "Cancel the whole quantity on one row. Use its revision, not the item revision. Cancel each kit part separately. A stale revision or retry returns 409 with current rows.",
+    { reservations: [{ ...reservation, revision: 2, status: "cancelled" }] },
+    {
+      ...booking,
+      reservation_id: reservation.id,
+      revision: reservation.revision,
+    },
+  ),
+];
 
 const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] =>
   shownFor(view)(WAREHOUSE_RESOURCE, [
+    ...reservationDocs(WAREHOUSE_RESOURCE),
     warehouseDoc(
       WAREHOUSE_RESOURCE.custom.scan,
       "Resolve a QR scan URL, compact token (whi:/whl:), SKU, or location path passed in ?q=. A plain code that names an item and a location answers 409 with both in matches",
