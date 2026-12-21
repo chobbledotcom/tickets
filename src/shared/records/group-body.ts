@@ -100,8 +100,4 @@ export const groupApi = {
 } as const;
 
 export type CreateGroupBody = ApiBody<typeof groupBodies.create>;
-/**
- * @unread-fields dynamic-read: toGroupInput reads slug by key off the raw JSON
- * body record.
- */
 export type UpdateGroupBody = ApiBody<typeof groupBodies.update>;
