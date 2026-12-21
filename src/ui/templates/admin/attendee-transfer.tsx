@@ -46,8 +46,11 @@ export const transferInputs = ({
     ["stockItemId", String(stockItemId)],
   ]);
 
+export const stockViewField = (view: string) =>
+  view ? <input name="view" type="hidden" value={view} /> : null;
+
 export const transferReview = (
-  path: string,
+  { path, back, view }: { path: string; back: string; view: string },
   customer: string,
   listing: string,
   command: Review,
@@ -87,6 +90,7 @@ export const transferReview = (
       </p>
       <AdminPostForm action={path} layout="inline">
         {transferInputs(command)}
+        {stockViewField(view)}
         <input name="action" type="hidden" value="transfer" />
         <input name="reviewKey" type="hidden" value={reviewKey} />
         {command.includeKit && (
@@ -95,7 +99,7 @@ export const transferReview = (
         <SubmitButton icon="arrow-right">
           {t("stock.transfer.confirm")}
         </SubmitButton>
-        <a href={path}>{t("common.cancel")}</a>
+        <a href={back}>{t("common.cancel")}</a>
       </AdminPostForm>
     </Panel>
   );

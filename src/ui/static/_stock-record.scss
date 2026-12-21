@@ -95,6 +95,67 @@
 }
 
 .stock-work {
+  .panel {
+    overflow: clip;
+  }
+
+  .stock-context {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--color-bg);
+    padding-block: 0.4rem;
+
+    [role="alert"] {
+      margin: 0.5rem 0 0;
+      padding: 0.5rem 0.75rem;
+    }
+  }
+
+  .stock-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem 1rem;
+
+    h5 {
+      margin: 0 auto 0 0;
+    }
+
+    .stock-search[open] {
+      flex-basis: 100%;
+    }
+  }
+
+  .stock-pool {
+    display: block;
+  }
+
+  [data-stock-availability] :is(.small, small, th),
+  [data-stock-availability] .stacked-table td::before {
+    color: color-mix(in srgb, var(--color-text) 75%, var(--color-bg));
+  }
+
+  .panel-subsection > details {
+    margin-top: 0.75rem;
+    border-top: 1px solid var(--color-bg-secondary);
+    padding-top: 0.75rem;
+  }
+
+  summary {
+    cursor: pointer;
+    color: var(--color-link);
+    font-weight: 600;
+  }
+
+  details[open] > summary {
+    margin-bottom: 0.5rem;
+  }
+
+  td:target {
+    scroll-margin-top: 9rem;
+  }
+
   .panel-subsection:not(:first-child) {
     border-top: 1px solid var(--color-bg-secondary);
     padding-top: 1rem;
@@ -112,6 +173,8 @@
     }
 
     p {
+      width: auto;
+      margin-inline-end: auto;
       font-size: 0.9rem;
     }
   }
@@ -120,7 +183,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-s);
-    margin-top: 0.5rem;
+    min-width: 0;
 
     h5 {
       font-size: 1rem;
@@ -131,8 +194,18 @@
     }
 
     td form.inline {
-      max-width: 16rem;
-      align-items: start;
+      max-width: 19rem;
+      align-items: end;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+
+      input[type="number"] {
+        width: 7rem;
+      }
+
+      > div {
+        flex-basis: 100%;
+      }
     }
 
     th.col-quantity, td.col-quantity {
@@ -236,7 +309,7 @@
   }
 }
 
-/* Keep the three counts together below the item details. */
+/* Keep the counts together and the action beside the quantity field. */
 @container stock-panel (max-width: 45rem) {
   .stock-work [data-stock-availability] .stacked-table tr {
     grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -252,14 +325,29 @@
       white-space: normal;
     }
 
-    td:has(form) {
+    td:empty {
+      display: none;
+    }
+
+    td:last-child:has(form) {
       grid-column: 1 / -1;
+
+      form.inline {
+        max-width: 100%;
+      }
+      &::before {
+        display: none;
+      }
     }
   }
 }
 
 @container stock-panel (max-width: 34rem) {
-  .stock-work [data-stock-availability] .stacked-table tr td {
-    grid-column: span 6;
+  .stock-work [data-stock-availability] .stacked-table tr {
+    gap: 0.4rem;
+
+    td {
+      grid-column: span 6;
+    }
   }
 }

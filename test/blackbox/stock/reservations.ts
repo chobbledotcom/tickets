@@ -1,17 +1,18 @@
 import { expect } from "@std/expect";
 import { requireValue } from "#shared/required-value.ts";
-import type { App } from "#test/blackbox/driver.ts";
-import { recordRows } from "#test/blackbox/record-pages.ts";
+import type { App, Page } from "#test/blackbox/driver.ts";
+import { recordRows, tableRows } from "#test/blackbox/record-pages.ts";
 import { addBooking } from "#test/blackbox/seed.ts";
-import { redirectOf } from "#test/blackbox/settings.ts";
+import { followed, redirectOf } from "#test/blackbox/settings.ts";
 import {
   addItem,
   itemBody,
   link,
   stockRoom,
 } from "#test/blackbox/stock/items.ts";
-import { pageRoot } from "#test-utils/test-browser/page.ts";
+import { type PageScope, pageRoot } from "#test-utils/test-browser/page.ts";
 import {
+  cellText,
   findLinkByText,
   pageRegion,
   pageText,
@@ -43,7 +44,6 @@ export const stockRoot = (page: Parameters<typeof pageRoot>[0]) => {
 export const stockBooking = async (app: App, attendee: number, label = "") => {
   const base = `/admin/attendees/${attendee}/stock`;
   const root = stockRoot(await app.get(base));
-  expect(root.querySelector(RESULTS)).toBeNull();
   const sections = root.querySelectorAll("section[data-booking-id]");
   const section = requireValue(
     [...sections].find((part) => pageText(part).includes(label)),
@@ -53,15 +53,29 @@ export const stockBooking = async (app: App, attendee: number, label = "") => {
   return { base, booking, section };
 };
 
+export const skus = (panel: Element) => tableRows(panel).map(([, sku]) => sku);
+
 export const checkLink = async (app: App, attendee: number, label = "") => {
   const { base, booking, section } = await stockBooking(app, attendee, label);
   const path = `${base}?booking=${booking}`;
-  expect(findLinkByText(section, "Check availability")?.href).toBe(path);
+  const panel = section.querySelector(RESULTS);
+  if (panel) {
+    expect(findLinkByText(panel, "Browse all stock")?.href).toBe(
+      `${path}&all=1`,
+    );
+  } else {
+    const button = pageRegion(
+      section,
+      ".stock-booking-heading a.btn",
+      "Booking action",
+    );
+    expect(pageText(button)).toBe("Check availability");
+    expect(button.getAttribute("href")).toBe(path);
+  }
   return { base, booking, path };
 };
 
-export const results = async (app: App, path: string) => {
-  const page = await app.get(path);
+const selectedPanel = (page: Page, path: string) => {
   expect(page.status).toBe(200);
   const root = stockRoot(page);
   expect(root.querySelectorAll(RESULTS)).toHaveLength(1);
@@ -69,6 +83,14 @@ export const results = async (app: App, path: string) => {
   const selector = `section[data-booking-id="${booking}"] ${RESULTS}`;
   return pageRegion(root, selector, "availability for the selected booking");
 };
+
+export const results = async (app: App, path: string) =>
+  selectedPanel(await app.get(path), path);
+
+export const detailRows = (scope: PageScope) =>
+  recordRows(scope)
+    .filter(({ row }) => !row.closest(RESULTS))
+    .map(({ cells }) => cells.map(cellText));
 
 /** Separate the labels and buttons in the same cell. */
 export const offerRows = (panel: Element) =>
@@ -80,7 +102,7 @@ export interface ReservationForm {
 }
 
 const itemForm = (
-  scope: Element,
+  scope: PageScope,
   sku: string,
   button: string,
   path: string,
@@ -95,6 +117,49 @@ const itemForm = (
   const form = selectForm(row, button);
   expect([form.method, form.action]).toEqual(["post", path]);
   return { fields: Object.fromEntries(selectedEntries(form)), path };
+};
+
+export const savedStock = async (
+  app: App,
+  sent: Page,
+  address: string,
+  message: string,
+) => {
+  const to = new URL(redirectOf(sent), "http://localhost");
+  const expected = new URL(address, "http://localhost");
+  expect(to.pathname).toBe(expected.pathname);
+  const view = [...to.searchParams].filter(
+    ([key]) => key !== "form" && key !== "flash",
+  );
+  expect(view).toEqual([...expected.searchParams]);
+  expect(to.searchParams.getAll("form")).toEqual([to.hash.slice(1)]);
+  const page = await followed(app, sent);
+  const panel = selectedPanel(page, address);
+  const target = pageRegion(
+    page,
+    `[id="${to.hash.slice(1)}"]`,
+    "Stock message",
+  );
+  expect(target.closest(RESULTS)).toBe(panel);
+  expect(pageText(panel)).toContain(message);
+  expect(pageText(page).split(message)).toHaveLength(2);
+  return { page, panel };
+};
+
+export const pressStock = async (
+  app: App,
+  scope: PageScope,
+  sku: string,
+  button: "Reserve" | "Cancel reservation",
+  address: string,
+) => {
+  const base = new URL(address, "http://localhost").pathname;
+  const { fields } = itemForm(scope, sku, button, base);
+  const [, ...view] = address.split("&");
+  expect(fields.view).toBe(view.length ? view.join("&") : undefined);
+  const message =
+    button === "Reserve" ? "Stock reserved." : "Reservation cancelled.";
+  return savedStock(app, await app.postRaw(base, fields), address, message);
 };
 
 export const reserveForm = async (

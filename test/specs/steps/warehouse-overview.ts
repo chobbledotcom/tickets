@@ -12,6 +12,11 @@ import {
   recordRows,
   tableRows,
 } from "#test/blackbox/record-pages.ts";
+import {
+  detailRows,
+  offerRows,
+  RESULTS,
+} from "#test/blackbox/stock/reservations.ts";
 import { adminBrowser, scenarioBrowser } from "#test/specs/support/browser.ts";
 import { cookiesOf, sendDoorJson } from "#test/specs/support/door.ts";
 import {
@@ -22,7 +27,11 @@ import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { type DataTable, Given, Then, When } from "#test-utils/cucumber.ts";
 import { pageRoot } from "#test-utils/test-browser/page.ts";
 import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
-import { ALL_CHECKBOXES } from "#test-utils/test-browser/pressing.ts";
+import {
+  ALL_CHECKBOXES,
+  selectedEntries,
+  selectForm,
+} from "#test-utils/test-browser/pressing.ts";
 
 const openPools = async (world: TicketsWorld) => {
   const browser = await adminBrowser(world);
@@ -156,14 +165,31 @@ const bookingSection = (world: TicketsWorld, listing: string) => {
 };
 
 const bookingRows = (world: TicketsWorld, listing: string) =>
-  tableRows(bookingSection(world, listing));
+  detailRows(bookingSection(world, listing));
 
-When(
-  "the owner selects Check availability",
-  async function (this: TicketsWorld) {
-    await scenarioBrowser(this).clickLink("Check availability");
+const onStock = (world: TicketsWorld) =>
+  pageRegion(scenarioBrowser(world).page, RESULTS, "Stock availability");
+
+Then(
+  "{int} of {string} are still needed and only {int} are free",
+  function (this: TicketsWorld, gap: number, item: string, free: number) {
+    const panel = onStock(this);
+    const counts = offerRows(panel).map(([name, , , , needed, left]) => [
+      name,
+      needed,
+      left,
+    ]);
+    expect(counts).toEqual([[item, String(gap), String(free)]]);
+    const choice = selectForm(panel, "Reserve");
+    expect(Object.fromEntries(selectedEntries(choice)).quantity).toBe(
+      String(free),
+    );
   },
 );
+
+When("the owner selects Browse all stock", async function (this: TicketsWorld) {
+  await scenarioBrowser(this).clickLink("Browse all stock");
+});
 
 When(
   "the owner reviews the hold for {string} on SKU {string}",
@@ -194,30 +220,60 @@ Then(
 );
 
 Then(
-  "the {string} booking offers {string} with SKU {string} again",
-  function (this: TicketsWorld, listing: string, item: string, sku: string) {
-    expect(bookingRows(this, listing)).toEqual([
-      [item, sku, "1", "0", "1"],
-      [item, sku, "B1", "Available", "1", "0", "1", "Reserve"],
+  "the {string} {word} offers {string} with SKU {string} again",
+  function (
+    this: TicketsWorld,
+    listing: string,
+    view: string,
+    item: string,
+    sku: string,
+  ) {
+    expect(bookingRows(this, listing)).toEqual([[item, sku, "1", "0", "1"]]);
+    const counts = view === "search" ? ["1", "0", "1"] : ["1", "1"];
+    const panel = onStock(this);
+    expect(offerRows(panel)).toEqual([
+      [item, sku, "B1", "Available", ...counts, "Reserve"],
     ]);
+    expect(pageText(panel)).toContain("Reservation cancelled.");
   },
 );
+
+const reserveKit = async (
+  world: TicketsWorld,
+  item: string,
+  fields: Record<string, string>,
+) => {
+  const browser = scenarioBrowser(world);
+  const choice = browser.selectForm("Reserve", ["quantity", "includeKit"]);
+  expect(choice.form.closest("tr")?.querySelector("td")?.textContent).toBe(
+    item,
+  );
+  expect(pageText(choice.form)).toContain("Include required parts");
+  await browser.sendSelectedForm(choice, {
+    includeKit: ALL_CHECKBOXES,
+    ...fields,
+  });
+};
 
 When(
   "the owner reserves {int} of {string} with their required parts",
   async function (this: TicketsWorld, count: number, item: string) {
-    const browser = scenarioBrowser(this);
-    const choice = browser.selectForm("Reserve", ["quantity", "includeKit"]);
-    expect(choice.form.closest("tr")?.querySelector("td")?.textContent).toBe(
-      item,
-    );
-    expect(pageText(choice.form)).toContain("Include required parts");
-    await browser.sendSelectedForm(choice, {
-      includeKit: ALL_CHECKBOXES,
-      quantity: String(count),
-    });
+    await reserveKit(this, item, { quantity: String(count) });
   },
 );
+
+When(
+  "the owner reserves the suggested quantity of {string} with their required parts",
+  async function (this: TicketsWorld, item: string) {
+    await reserveKit(this, item, {});
+  },
+);
+
+Then("Stock says {string}", function (this: TicketsWorld, message: string) {
+  const panel = onStock(this);
+  expect(pageText(panel)).toContain(message);
+  expect(offerRows(panel)).toEqual([]);
+});
 
 Then(
   "the {string} booking has {int} of {string} with SKU {string} assigned and still needs {int}",
@@ -237,13 +293,14 @@ Then(
       String(assigned),
       String(gap),
     ]);
-    expect(rows).toContainEqual([
-      item,
-      sku,
-      String(assigned),
-      "0",
-      "Cancel reservation",
-    ]);
+    const reservations = rows.filter(
+      ([, code, , , action]) => code === sku && action === "Cancel reservation",
+    );
+    for (const [name, , , extra] of reservations) {
+      expect([name, extra]).toEqual([item, "0"]);
+    }
+    const total = reservations.reduce((sum, row) => sum + Number(row[2]), 0);
+    expect(total).toBe(assigned);
   },
 );
 
@@ -258,7 +315,7 @@ Then(
   ) {
     const results = pageRegion(
       bookingSection(this, listing),
-      "[data-stock-availability]",
+      RESULTS,
       "Available today",
     );
     expect(pageText(results)).toContain("Available today");

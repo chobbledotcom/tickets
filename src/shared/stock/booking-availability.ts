@@ -3,6 +3,7 @@ import * as v from "valibot";
 import { byId, requiredMapValue } from "#fp";
 import type { BookingPeriod } from "#shared/booking-timing.ts";
 import { dailyBookingSpan } from "#shared/dates.ts";
+import { mapDefinedBy } from "#shared/fp-records.ts";
 import { itemAt } from "#shared/required-value.ts";
 import type { StockMeasureItem } from "#shared/stock/calculators.ts";
 import {
@@ -10,7 +11,13 @@ import {
   freeStockQuantity,
   type StockHold,
 } from "#shared/stock/holds.ts";
-import { kitPartsFor, requiredLinks } from "#shared/stock/kit-counts.ts";
+import {
+  type BookingNeeds,
+  kitPartsFor,
+  type NeededItem,
+  type NeededPool,
+  requiredLinks,
+} from "#shared/stock/kit-counts.ts";
 import { STOCK_ALLOCATION_MACHINE } from "#shared/stock/machines.ts";
 import {
   MAX_STOCK_QUANTITY,
@@ -95,21 +102,25 @@ export type ReservationCommand = Extract<
   { action: "reserve" | "cancel" }
 >;
 
-const SearchFields = v.object({
+const ViewFields = v.object({
   after: v.optional(PositiveIntSchema),
   all: v.optional(v.literal("1")),
-  booking: PositiveIntSchema,
   sku: v.optional(
     v.pipe(v.string(), v.trim(), v.maxLength(MAX_STOCK_SKU_LENGTH)),
   ),
 });
+const viewKeys = Object.keys(ViewFields.entries);
+const SearchFields = v.object({
+  ...ViewFields.entries,
+  booking: PositiveIntSchema,
+});
 const searchKeys = Object.keys(SearchFields.entries);
+type View = v.InferOutput<typeof ViewFields>;
+const validSearch = ({ sku, after, all }: View) =>
+  sku === undefined || (after === undefined && all === undefined);
 const Search = v.pipe(
   SearchFields,
-  v.check(
-    ({ sku, after, all }) =>
-      sku === undefined || (after === undefined && all === undefined),
-  ),
+  v.check((request) => validSearch(request)),
 );
 
 const INVALID = { kind: "invalid" } as const;
@@ -119,6 +130,40 @@ type Selection = {
   readonly sku: string;
   readonly after: number;
 };
+
+const viewFor = ({ sku, after, all }: View): Omit<Selection, "bookingId"> => ({
+  after: after ?? 0,
+  mode: sku ? "sku" : all || sku === "" ? "all" : "needed",
+  sku: sku ?? "",
+});
+
+export const stockView = ({
+  mode,
+  sku,
+  after,
+}: Omit<Selection, "bookingId">): string =>
+  new URLSearchParams({
+    ...(mode === "sku" && { sku }),
+    ...(mode === "all" && { all: "1" }),
+    ...(after && { after: String(after) }),
+  }).toString();
+
+/** Each key can occur once. Only the command can select the booking. */
+export const StockView = v.pipe(
+  v.string(),
+  v.transform((value) => new URLSearchParams(value)),
+  v.check(
+    (query) => query.size === viewKeys.filter((key) => query.has(key)).length,
+  ),
+  v.transform(
+    (query): Record<string, string | undefined> => Object.fromEntries(query),
+  ),
+  ViewFields,
+  v.check(validSearch),
+  v.transform(viewFor),
+  v.transform(stockView),
+);
+
 export type ReservationLine = BookingPeriod & {
   attendeeId: number;
   bookingId: number;
@@ -131,28 +176,34 @@ export type StockCheck = ReservationLine & {
   window: StockWindow;
 };
 type NoCheck = { kind: "idle" } | typeof INVALID;
+type StockLine = ReservationLine & { window: StockWindow | null };
+
+const requestedStock = (
+  query: URLSearchParams,
+  lines: readonly StockLine[],
+): v.InferOutput<typeof Search> | NoCheck => {
+  if (!searchKeys.some((key) => query.has(key))) {
+    const [only, other] = lines.filter((line) => line.window !== null);
+    return only && !other ? { booking: only.bookingId } : { kind: "idle" };
+  }
+  if (searchKeys.some((key) => query.getAll(key).length > 1)) return INVALID;
+  const parsed = v.safeParse(Search, Object.fromEntries(query));
+  return parsed.success ? parsed.output : INVALID;
+};
 
 /** Only a booking from this customer's current lines can select a listing or date. */
 export const stockCheck = (
   query: URLSearchParams,
-  lines: readonly (ReservationLine & { window: StockWindow | null })[],
+  lines: readonly StockLine[],
 ): StockCheck | NoCheck => {
-  if (!searchKeys.some((key) => query.has(key))) return { kind: "idle" };
-  if (searchKeys.some((key) => query.getAll(key).length > 1)) return INVALID;
-  const parsed = v.safeParse(Search, Object.fromEntries(query));
-  if (!parsed.success) return INVALID;
-  const { booking, sku, all, after } = parsed.output;
-  const line = lines.find((line) => line.bookingId === booking);
+  const request = requestedStock(query, lines);
+  if ("kind" in request) return request;
+  const line = lines.find((line) => line.bookingId === request.booking);
   if (!line?.window) return INVALID;
   return {
     ...line,
     kind: "check",
-    selection: {
-      after: after ?? 0,
-      bookingId: booking,
-      mode: sku ? "sku" : all || sku === "" ? "all" : "needed",
-      sku: sku ?? "",
-    },
+    selection: { ...viewFor(request), bookingId: request.booking },
     window: line.window,
   };
 };
@@ -167,6 +218,7 @@ type ReservationStock = Pick<
   readonly held: number | bigint;
   readonly occupied: number | bigint;
   readonly peak: number | bigint;
+  readonly poolId: number | null;
   readonly revision: number;
   readonly root: boolean;
   readonly needed: boolean;
@@ -252,12 +304,35 @@ export const reservationRows = (
     updatedAt: created,
   }));
 
-const availableItem = (item: StockRow) => {
+type StockGap = { readonly gap: number; readonly name: string };
+export type StockGaps = {
+  readonly items: ReadonlyMap<number, StockGap>;
+  readonly pools: ReadonlyMap<number, StockGap>;
+};
+
+const outstanding = (rows: readonly (NeededItem | NeededPool)[]) =>
+  mapDefinedBy(
+    rows,
+    (row) => row.id,
+    ({ assigned, quantity, name }) =>
+      quantity > assigned ? { gap: quantity - assigned, name } : undefined,
+  );
+
+export const stockGaps = (needs: BookingNeeds): StockGaps => {
+  const { items, pools } =
+    needs.kind === "items" ? needs : { items: [], pools: [] };
+  return { items: outstanding(items), pools: outstanding(pools) };
+};
+
+const availableItem = (item: StockRow, gaps: StockGaps) => {
+  const pool = item.poolId === null ? null : gaps.pools.get(item.poolId);
   const held = Number(item.held);
   return {
     ...item,
     free: Math.max(0, freeStockQuantity(item, Number(item.occupied))),
+    gap: (gaps.items.get(item.id)?.gap ?? 0) + (pool?.gap ?? 0),
     held,
+    poolName: pool?.name ?? null,
     status: effectiveStockStatus(item.status, Boolean(item.occupied)),
   };
 };
@@ -275,11 +350,11 @@ export const availabilityPage = (
   selection: Selection,
   rows: readonly StockRow[],
   holds: readonly StockHold[],
-): BookingAvailability => {
+  gaps: StockGaps,
+): Extract<BookingAvailability, { kind: "results" }> => {
   const more = rows.length > STOCK_PAGE_SIZE;
-  const items = (more ? rows.slice(0, STOCK_PAGE_SIZE) : rows).map(
-    availableItem,
-  );
+  const page = more ? rows.slice(0, STOCK_PAGE_SIZE) : rows;
+  const items = page.map((item) => availableItem(item, gaps));
   return {
     ...selection,
     holds,

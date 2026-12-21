@@ -343,6 +343,7 @@ describeWithEnv(
       ).toEqual([
         ["MIC-02", "available"],
         ["MIC-03", "damaged"],
+        ["MIC-04", "available"],
       ]);
       expect(
         after["stock-items"].filter((row) => row.status === "reserved"),

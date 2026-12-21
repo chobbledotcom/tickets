@@ -162,7 +162,13 @@ const recordChange = async (
     message: nameActivity(STOCK_ITEM_ACTIVITY_NAME, name, describe(id)),
   }));
   await logActivities(activities, tx);
-  return rows;
+  const [item] = firstOf(items, "Missing stock item");
+  // RETURNING does not guarantee that the root comes before its parts.
+  const root = requireValue(
+    rows.find((row) => row.stockItemId === item.id),
+    "Missing reservation for the stock item",
+  );
+  return { name: item.name, root, rows };
 };
 
 /** A disabled warehouse cannot render the Stock tab for a retry. */
@@ -294,13 +300,8 @@ const reserve = async (tx: TxScope, attendeeId: number, command: Reserve) => {
     return `${action} booking #${command.bookingId}`;
   });
   if (hold) {
-    // RETURNING does not guarantee that the root comes before its parts.
-    const root = requireValue(
-      saved.find((row) => row.stockItemId === command.stockItemId),
-      "Missing reservation for the held item",
-    );
     const transfer = update(tables.stock_holds, {
-      allocationId: root.id,
+      allocationId: saved.root.id,
       outcome: "transferred",
       revision: hold.revision + 1,
     }).where({ id: hold.id, outcome: "open", revision: hold.revision });

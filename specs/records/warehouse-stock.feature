@@ -153,8 +153,9 @@ Feature: The owner keeps stock in the warehouse
       And the owner links "XLR Cables" to listing "Stage" with needed quantity "4"
       And the owner holds 3 of "XLR Cables" for "Ben"
       And the organiser adds "Alice Hart" as a customer for the Stage
-      And the owner opens Stock on the customer record
-      When the owner selects Check availability
+      When the owner opens Stock on the customer record
+      Then 4 of "XLR Cables" are still needed and only 2 are free
+      When the owner selects Browse all stock
       Then the "Stage" booking shows 3 held and 2 free today for "XLR Cables"
 
   @rule:warehouse.reserve-unit
@@ -169,11 +170,9 @@ Feature: The owner keeps stock in the warehouse
       And the owner links "Speaker" to listing "Stage" with needed quantity "1"
       And the organiser adds "Alice Hart" as a customer for the Stage
       And the owner opens Stock on the customer record
-      And the owner selects Check availability
       When the owner selects "Reserve" for the speaker
       Then the "Stage" booking has "Speaker" with SKU "SPK" reserved
       When the owner selects "Cancel reservation" for the speaker
-      And the owner selects Check availability
       Then the "Stage" booking offers "Speaker" with SKU "SPK" again
 
   @rule:warehouse.reserve-batch-with-parts
@@ -182,7 +181,7 @@ Feature: The owner keeps stock in the warehouse
     Each item takes its own set of parts. The booking shows what is still needed.
 
     @case:warehouse.reserve-two-microphones-with-clips
-    Scenario: The owner sets aside two of the three microphones and their clips
+    Scenario: The owner reserves two microphones and then the last one with their clips
       Given the site sells a Stage
       And the owner adds bulk stock named "Microphones" with SKU "MIC" and quantity "5" to "B1"
       And the owner adds bulk stock named "Clips" with SKU "CLIP" and quantity "4" to "B1"
@@ -190,10 +189,13 @@ Feature: The owner keeps stock in the warehouse
       And the owner links "Microphones" to listing "Stage" with needed quantity "3"
       And the organiser adds "Alice Hart" as a customer for the Stage
       And the owner opens Stock on the customer record
-      And the owner selects Check availability
       When the owner reserves 2 of "Microphones" with their required parts
       Then the "Stage" booking has 2 of "Microphones" with SKU "MIC" assigned and still needs 1
       And the "Stage" booking has 2 of "Clips" with SKU "CLIP" assigned and still needs 1
+      When the owner reserves the suggested quantity of "Microphones" with their required parts
+      Then the "Stage" booking has 3 of "Microphones" with SKU "MIC" assigned and still needs 0
+      And the "Stage" booking has 3 of "Clips" with SKU "CLIP" assigned and still needs 0
+      And Stock says "All stock reserved."
 
   @rule:warehouse.manual-hold-transfer
   @surface:admin
@@ -209,13 +211,11 @@ Feature: The owner keeps stock in the warehouse
       And the owner places a hold on "Speaker" for "Stage crew"
       And the organiser adds "Alice Hart" as a customer for the Stage
       And the owner opens Stock on the customer record
-      And the owner selects Check availability
       When the owner reviews the hold for "Stage crew" on SKU "SPK"
       And the owner selects "Transfer hold" for the speaker
       Then the "Stage" booking has "Speaker" with SKU "SPK" reserved
       When the owner selects "Cancel reservation" for the speaker
-      And the owner selects Check availability
-      Then the "Stage" booking offers "Speaker" with SKU "SPK" again
+      Then the "Stage" search offers "Speaker" with SKU "SPK" again
 
   @rule:warehouse.review-stock-changes
   @surface:admin

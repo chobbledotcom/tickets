@@ -19,7 +19,11 @@ import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { App } from "#test/blackbox/driver.ts";
 import { listRows, tableRows } from "#test/blackbox/record-pages.ts";
 import { LIST } from "#test/blackbox/stock/items.ts";
-import { offerRows } from "#test/blackbox/stock/reservations.ts";
+import {
+  detailRows,
+  offerRows,
+  RESULTS,
+} from "#test/blackbox/stock/reservations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
   findAllLinks,
@@ -160,7 +164,7 @@ export const expectPreviewStock = async (owner: App) => {
   const stock = await owner.get(stockPath);
   const booking = pageRegion(stock, "section[data-booking-id]", "Booking");
   expect(pageText(booking)).toContain(PREVIEW_LISTING.name);
-  expect(tableRows(booking).toSorted()).toEqual([
+  expect(detailRows(booking).toSorted()).toEqual([
     ["Microphone Clips", "MIC-CLIP", "2", "0", "2"],
     ["PA Speaker", "PA-01", "1", "0", "1"],
     ["Stage Microphone", "MIC-01", "1", "0", "1"],
@@ -169,27 +173,27 @@ export const expectPreviewStock = async (owner: App) => {
     ["XLR Cable Pack", "CBL-XLR", "13", "0", "13"],
   ]);
 
-  const check = requireValue(
-    findLinkByText(booking, "Check availability"),
-    "Missing availability link for the Big Show booking",
-  );
-  const results = pageRegion(
-    await owner.get(check.href),
-    "[data-stock-availability]",
+  const results = pageRegion(booking, RESULTS, "Available today");
+  expectIncludesAll(pageText(results), [
     "Available today",
+    PREVIEW_STOCK_POOL.name,
+  ]);
+  const bookingId = requireValue(
+    booking.getAttribute("data-booking-id"),
+    "Big Show",
   );
-  expect(pageText(results)).toContain("Available today");
   const [unitHold] = PREVIEW_HOLDS;
-  const transfer = await owner.get(`${check.href}&sku=${unitHold.sku}`);
+  const transfer = await owner.get(
+    `${stockPath}?booking=${bookingId}&sku=${unitHold.sku}`,
+  );
   expectIncludesAll(transfer.html, [unitHold.heldFor, "Review transfer"]);
   const offers = offerRows(results);
   expect(offers).toContainEqual([
-    "Vocal Microphone",
+    `Vocal Microphone ${PREVIEW_STOCK_POOL.name}`,
     "MIC-02",
     "WH1/A/S01",
     "Available",
-    "1",
-    "0",
+    "3",
     "1",
     "MIC-CLIP: 1 per item, 2 free. Include required parts (max 1) Reserve",
   ]);
@@ -198,19 +202,19 @@ export const expectPreviewStock = async (owner: App) => {
     "CBL-XLR",
     "WH1/A/B01",
     "Available",
-    "12",
-    "0",
+    "13",
     "12",
     "Quantity (max 12) Reserve",
   ]);
   expect(
-    offers.map(([, sku, , status, , held, free]) => [sku, status, held, free]),
+    offers.map(([, sku, , status, gap, free]) => [sku, status, gap, free]),
   ).toEqual([
-    ["PA-01", "Checked out", "0", "0"],
+    ["PA-01", "Checked out", "1", "0"],
     ["MIC-01", "Reserved", "1", "0"],
-    ["CBL-XLR", "Available", "0", "12"],
-    ["MIC-CLIP", "Reserved", "3", "2"],
-    ["MIC-02", "Available", "0", "1"],
-    ["MIC-03", "Damaged", "0", "0"],
+    ["CBL-XLR", "Available", "13", "12"],
+    ["MIC-CLIP", "Reserved", "2", "2"],
+    ["MIC-02", "Available", "3", "1"],
+    ["MIC-03", "Damaged", "2", "0"],
+    ["MIC-04", "Available", "2", "1"],
   ]);
 };

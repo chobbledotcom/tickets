@@ -90,7 +90,7 @@ const change = async (
   if (result === "warehouse_disabled") return featureOffResponse("warehouse");
   if (result === "refused") return conflict(attendeeId, request.bookingId);
   const status = create ? 201 : 200;
-  return jsonResponse(wireChange({ reservations: result }), status);
+  return jsonResponse(wireChange({ reservations: result.rows }), status);
 };
 
 export const reservationHandlers = {

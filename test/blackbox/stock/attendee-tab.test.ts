@@ -45,7 +45,12 @@ import {
   linkPoolListing,
   POOLS_LIST,
 } from "#test/blackbox/stock/pools.ts";
-import { stockRoot } from "#test/blackbox/stock/reservations.ts";
+import {
+  detailRows,
+  RESULTS,
+  results,
+  stockRoot,
+} from "#test/blackbox/stock/reservations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -55,7 +60,7 @@ import {
   createTestEditorSession,
   createTestManagerSession,
 } from "#test-utils/session.ts";
-import { pageText } from "#test-utils/test-browser/parsing.ts";
+import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
 
 const attendeePath = (id: number) => `/admin/attendees/${id}`;
 
@@ -134,7 +139,7 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
     using _readOnly = withEnv(READ_ONLY_ENV);
     expect((await manager.get(path)).html).toContain(`href="${path}/stock`);
     const { bookings } = await stockTab(manager, id);
-    expect(tableRows(bookingFor(bookings, "Tent"))).toEqual([
+    expect(detailRows(bookingFor(bookings, "Tent"))).toEqual([
       ["XLR Cables", "CBL-XLR", "3", "0", "3"],
     ]);
   });
@@ -173,9 +178,9 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
     const { bookings, html } = await stockTab(app, id);
     expect(bookings).toHaveLength(1);
     const booking = bookingFor(bookings, "Concert");
-    const details = pageText(booking);
-    expect(details).toContain("12 Jan 27, 09:30 · Booked: 2");
-    expect(Array.from(booking.querySelectorAll("th"), pageText)).toEqual([
+    expect(pageText(booking)).toContain("12 Jan 27, 09:30 · Booked: 2");
+    const details = pageRegion(booking, "details table", "Stock needed");
+    expect(Array.from(details.querySelectorAll("th"), pageText)).toEqual([
       "Stock item",
       "SKU",
       "Quantity needed",
@@ -183,21 +188,23 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
       "Still needed",
     ]);
     // Each place needs three bags and one loose cable. Each bag needs three cables.
-    expect(tableRows(booking).toSorted()).toEqual([
+    expect(tableRows(details).toSorted()).toEqual([
       ["Amp", "AMP", "2", "0", "2"],
       ["Bag", "BAG", "6", "0", "6"],
       ["Cable ties", "TIE", "40", "0", "40"],
       ["XLR Cables", "CBL-XLR", "20", "0", "20"],
     ]);
-    expect(booking.querySelector("form")).toBeNull();
-    expect(booking.innerHTML).toContain(`href="${LIST}/${cables.id}`);
+    expect(details.querySelector("form")).toBeNull();
+    expect(details.innerHTML).toContain(`href="${LIST}/${cables.id}`);
     expectAbsentAll(html, [
       spare.name,
       "Private repair",
       hold.held_for,
       cables.scan_token,
     ]);
-    expect(details).not.toMatch(/available|ready|reserved|held|free/i);
+    expect(pageText(details)).not.toMatch(
+      /available|ready|reserved|held|free/i,
+    );
     expect(await listedItems(api)).toEqual(before);
     expect(await api.get(`${PATH}/${cables.id}/holds`)).toEqual({
       body: { holds: [hold] },
@@ -217,7 +224,8 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
     const id = await addBooking(api, listing, { name: "Ellis" });
 
     const { bookings } = await stockTab(app, id);
-    const booking = bookingFor(bookings, "Tent");
+    const section = bookingFor(bookings, "Tent");
+    const booking = pageRegion(section, "details table", "Pool");
     expect(Array.from(booking.querySelectorAll("th"), pageText)).toEqual([
       "Pool",
       "Quantity needed",
@@ -250,6 +258,9 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
     expect(bookings).toHaveLength(2);
     const first = bookingFor(bookings, "2 Jan 27 – 3 Jan 27");
     const next = bookingFor(bookings, "4 Jan 27");
+    for (const booking of bookings) {
+      expect(booking.querySelector(RESULTS)).toBeNull();
+    }
     expectIncludesAll(pageText(first), ["Stage", "Booked: 2"]);
     expectIncludesAll(pageText(next), ["Stage", "Booked: 3"]);
     expect(tableRows(first)).toEqual([
@@ -295,6 +306,11 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
     );
     expect(pageText(broken)).not.toContain("No stock needed.");
     expect(tableRows(broken)).toEqual([]);
+    const check = pageRegion(broken, "a.btn", "Check availability");
+    const href = requireValue(check.getAttribute("href"), "Availability");
+    const panel = await results(app, href);
+    expect(pageText(panel)).not.toContain("All stock reserved.");
+    expect(tableRows(panel)).toEqual([]);
     const other = bookingFor(bookings, "Lights");
     expect(tableRows(other)).toEqual([["Pins", "PIN", "2", "0", "2"]]);
     expect(pageText(other)).not.toContain("Check the kit links");
@@ -361,7 +377,7 @@ describeWithEnv("the customer Stock tab", { db: true }, () => {
     const [buyer] = await attendeeIds(api, listing);
     const id = requireValue(buyer, "Missing paid booking");
     const { bookings } = await stockTab(owner, id);
-    expect(tableRows(bookingFor(bookings, "Quiz Night"))).toEqual([
+    expect(detailRows(bookingFor(bookings, "Quiz Night"))).toEqual([
       ["XLR Cables", "CBL-XLR", "4", "0", "4"],
       [pool.name, "2", "0", "2"],
     ]);

@@ -230,6 +230,7 @@ export const PREVIEW_STOCK_ITEMS = [
     ...stageMicrophone("MIC-03", "Spare Microphone", ["report_damaged"]),
     inPool: true,
   },
+  { ...stageMicrophone("MIC-04", "Handheld Microphone"), inPool: true },
 ] as const satisfies readonly PreviewStockItem[];
 
 export type PreviewItemSku =

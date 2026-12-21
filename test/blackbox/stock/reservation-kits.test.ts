@@ -1,6 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { activityLogEntries, tableRows } from "#test/blackbox/record-pages.ts";
+import { activityLogEntries } from "#test/blackbox/record-pages.ts";
 import { addBooking } from "#test/blackbox/seed.ts";
 import { placeHold } from "#test/blackbox/stock/holds.ts";
 import {
@@ -23,11 +23,16 @@ import {
 } from "#test/blackbox/stock/pools.ts";
 import {
   cancelReservation,
+  detailRows,
+  offerRows,
+  pressStock,
+  RESULTS,
   reserve,
   reserveForm,
   stockBooking,
 } from "#test/blackbox/stock/reservations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { pageRegion } from "#test-utils/test-browser/parsing.ts";
 
 const rig = async () => {
   const room = await stockRoom();
@@ -51,7 +56,7 @@ const rig = async () => {
     return (quantity: string, includeKit = "1") =>
       app.postRaw(path, { ...fields, includeKit, quantity });
   };
-  const rows = async () => tableRows((await stockBooking(app, id)).section);
+  const rows = async () => detailRows((await stockBooking(app, id)).section);
   return { ...room, id, lamp, lead, request, rows, stand };
 };
 
@@ -145,7 +150,8 @@ describeWithEnv("reserve the required parts of a kit", { db: true }, () => {
     const id = await addBooking(api, listing, { name: "Sam" });
     await reserve(app, id, pa.sku);
     await reserve(app, id, extra.sku);
-    const rows = tableRows((await stockBooking(app, id)).section);
+    const { base, booking, section } = await stockBooking(app, id);
+    const rows = detailRows(section);
     expect(rows).toContainEqual(["Sound", "2", "1", "1"]);
     expect(rows).toContainEqual([leads.name, leads.sku, "2", "0", "2"]);
     expect(rows).toContainEqual([
@@ -154,6 +160,36 @@ describeWithEnv("reserve the required parts of a kit", { db: true }, () => {
       "1",
       "1",
       "Cancel reservation",
+    ]);
+    const panel = pageRegion(section, RESULTS, "Sound");
+    expect(offerRows(panel)).toEqual([
+      [`${pa.name} ${pool.name}`, pa.sku, "B1", "Reserved", "1", "0", ""],
+      [
+        leads.name,
+        leads.sku,
+        "B1",
+        "Available",
+        "2",
+        "12",
+        "Quantity (max 12) Reserve",
+      ],
+    ]);
+    const saved = await pressStock(
+      app,
+      panel,
+      leads.sku,
+      "Reserve",
+      `${base}?booking=${booking}`,
+    );
+    expect(detailRows(saved.page)).toContainEqual([
+      leads.name,
+      leads.sku,
+      "2",
+      "2",
+      "0",
+    ]);
+    expect(offerRows(saved.panel)).toEqual([
+      [`${pa.name} ${pool.name}`, pa.sku, "B1", "Reserved", "1", "0"],
     ]);
     const removed = await api.del(
       `${POOLS_PATH}/${pool.id}/listings/${listing.id}`,
