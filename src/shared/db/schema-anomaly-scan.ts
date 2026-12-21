@@ -1,9 +1,9 @@
 /** Find stored rows that do not fit their declared machine rules. */
 
 import * as v from "valibot";
-import { queryAllPrimary } from "#db/client.ts";
-import { sql, sqlList } from "#db/sql.ts";
-import { scanStockAnomalies } from "#db/stock/anomaly-scan.ts";
+import { combinePageParts, pageRows } from "#db/fill-together.ts";
+import { type RowsStatement, sql, sqlList, typedSql } from "#db/sql.ts";
+import { stockAnomaliesPart } from "#db/stock/anomaly-scan.ts";
 import {
   RECOVERY_CHECKABLE_NODES,
   RECOVERY_STATE_WITHOUT_CHECKOUT_ID,
@@ -69,13 +69,14 @@ const SUMUP_SCAN = sql`SELECT reference_index AS record_id, recovery_state, sumu
          LIMIT ${SCAN_LIMIT}`;
 
 /** Scan the stored rows for every declared impossible state. */
-export const scanSchemaAnomalies = async (): Promise<SchemaScanReport> => {
-  const [sumupRows, stock] = await Promise.all([
-    queryAllPrimary<SumupScanRow>(SUMUP_SCAN),
-    scanStockAnomalies(SCAN_LIMIT),
-  ]);
-  return {
-    anomalies: [...sumupRows.map(sumupAnomaly), ...stock.anomalies],
-    incomplete: stock.incomplete,
-  };
-};
+export const schemaAnomaliesPart = () =>
+  combinePageParts(
+    {
+      stock: stockAnomaliesPart(SCAN_LIMIT),
+      sumup: pageRows(typedSql<RowsStatement<SumupScanRow>>(SUMUP_SCAN)),
+    },
+    ({ stock, sumup }): SchemaScanReport => ({
+      anomalies: [...sumup.map(sumupAnomaly), ...stock.anomalies],
+      incomplete: stock.incomplete,
+    }),
+  );

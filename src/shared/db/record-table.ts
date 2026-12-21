@@ -17,11 +17,13 @@ import { encoded } from "#db/codecs/decode.ts";
 import { projectPageRows, readPart } from "#db/fill-together.ts";
 import { readExists, readOneRow, readRows } from "#db/read.ts";
 import {
-  among,
   type Condition,
   equal,
+  hasIdsToRead,
+  idAmong,
   lessThan,
   named,
+  type SelectedIds,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Node, Query, Where } from "#db/select/shape.ts";
@@ -73,8 +75,8 @@ const givingRow = <Name extends TableName>(
     ]),
   ) as RowsStatement<DecodedRowOf<Name>>;
 
-/** One id, or a list of ids. */
-type Ids = number | readonly number[];
+/** One id or a selection of ids. */
+type Ids = number | SelectedIds;
 
 /** The condition that keeps the row with this id, or with one of these ids. A
  *  type parameter cannot name the `id` column of its node, so the condition
@@ -82,7 +84,7 @@ type Ids = number | readonly number[];
 const idCondition = (word: string, ids: Ids): Condition =>
   typeof ids === "number"
     ? equal(named<number>(`${word}.id`), ids)
-    : among(named<number>(`${word}.id`), [...ids]);
+    : idAmong(named<number>(`${word}.id`), ids);
 
 /** The read of every column of each row that `query` keeps. A type parameter
  *  hides the camelCase fields of the table, so the row type comes from its
@@ -128,11 +130,11 @@ const findRowPrimary = findRowWith(queryOnePrimary);
 
 export const nameRows = (
   table: TableHandle<TableWithColumn<"name", TableWithId>>,
-  ids: readonly number[],
+  ids: SelectedIds,
 ) => rowsById(table, ids).pick("id", "name");
 
 export const namesByIdsPart = (...[table, ids]: Parameters<typeof nameRows>) =>
-  projectPageRows(ids.length ? nameRows(table, ids) : null, (rows) =>
+  projectPageRows(hasIdsToRead(ids) ? nameRows(table, ids) : null, (rows) =>
     fieldById("name")(rows),
   );
 

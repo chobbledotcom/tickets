@@ -9,10 +9,11 @@ import { namesByIdsPart } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import {
   getSubscribedRowOrNull,
-  getSubscribedRows,
-  type SubscribedRow,
+  subscribedListingIds,
+  subscribedRowsPart,
+  subscriberIds,
 } from "#db/subscriptions.ts";
-import { map, requiredMapValue, unique } from "#fp";
+import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { createIdEntityHandler } from "#routes/entity.ts";
@@ -29,26 +30,15 @@ import {
   type SubscriberRow,
 } from "#templates/admin/subscriptions.tsx";
 
-const idsOf = (
-  rows: SubscribedRow[],
-  pick: (row: SubscribedRow) => number,
-): number[] => unique(map(pick)(rows));
-
 /** Pair each row with its subscriber and ticket names, and what the
  * subscriber paid. A failed checkout can retain a zero-quantity row after the
  * ticket was removed. */
-const subscriberRows = async (
-  rows: SubscribedRow[],
-): Promise<SubscriberRow[]> => {
-  if (rows.length === 0) return [];
-  const attendeeIds = idsOf(rows, (row) => row.attendeeId);
-  const { names, tickets, payments } = await readPage({
-    names: attendeeNamesPart(attendeeIds, await requireRequestPrivateKey()),
-    payments: paymentSummariesPart(attendeeIds),
-    tickets: namesByIdsPart(
-      tables.listings,
-      idsOf(rows, (row) => row.listingId),
-    ),
+const subscriberRows = async (): Promise<SubscriberRow[]> => {
+  const { rows, names, tickets, payments } = await readPage({
+    names: attendeeNamesPart(subscriberIds, await requireRequestPrivateKey()),
+    payments: paymentSummariesPart(subscriberIds),
+    rows: subscribedRowsPart(),
+    tickets: namesByIdsPart(tables.listings, subscribedListingIds),
   });
   return rows.map((row) => ({
     attendeeId: row.attendeeId,
@@ -72,7 +62,7 @@ const handleSubscriptionsGet = authPageAt("subscriptions")(
     adminSubscriptionsPage({
       flash,
       session,
-      subscribers: await subscriberRows(await getSubscribedRows()),
+      subscribers: await subscriberRows(),
     }),
 );
 

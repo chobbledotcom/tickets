@@ -11,7 +11,11 @@ import {
 } from "#accounting/projection-sql.ts";
 import { type LedgerRange, occurredAtRange } from "#accounting/range.ts";
 import { projectPageRows, readPart } from "#db/fill-together.ts";
-import { type Counted, valued } from "#db/select/expression.ts";
+import {
+  type Counted,
+  type SelectedIds,
+  valued,
+} from "#db/select/expression.ts";
 import {
   type RowsStatement,
   sql,
@@ -74,25 +78,27 @@ export const measuresPart = <Set extends Measures>(
   );
 
 /** The account id of each row of {@link readMeasuresByAccount}. */
-const ACCOUNT_ID = valued<string>(sql`account.id`);
+const ACCOUNT_ID = valued<number | string>(sql`account.id`);
 
 /** The measures of each of `ids`, keyed by id, in one statement. Each measure
  * reads only the rows of its own account, so an index backs it. */
 const accountMeasuresStatement = (
-  ids: readonly number[],
+  ids: SelectedIds,
   measuresFor: (id: AccountId) => Measures,
 ) => {
+  const accounts =
+    "sql" in ids ? ids : sql`VALUES ${sqlRows(ids.map((id) => [String(id)]))}`;
   const measures = Object.entries(measuresFor(ACCOUNT_ID)).map(
     ([name, measure]) => sql`${measureOf(measure)} AS ${sqlName(name)}`,
   );
-  return typedSql<RowsStatement<StoredRow & { id: string }>>(
-    sql`WITH account(id) AS (VALUES ${sqlRows(ids.map((id) => [String(id)]))})
+  return typedSql<RowsStatement<StoredRow & { id: string | number }>>(
+    sql`WITH account(id) AS (${accounts})
      SELECT account.id AS id, ${sqlCommas(measures)} FROM account`,
   );
 };
 
 export const accountMeasuresPart = <Set extends Measures, Value>(
-  ids: readonly number[],
+  ids: SelectedIds,
   measuresFor: (id: AccountId) => Set,
   project: (row: MeasuresRow<Set>) => Value,
 ) =>

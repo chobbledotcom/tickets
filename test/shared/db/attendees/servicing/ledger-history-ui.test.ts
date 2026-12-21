@@ -9,6 +9,8 @@ import { queryAll } from "#db/client.ts";
 import { deleteListing } from "#db/listings/delete.ts";
 import { sql, sqlLiteral } from "#db/sql.ts";
 import { formatCurrency } from "#shared/currency.ts";
+import { checkAdminPage } from "#test/blackbox/admin-reads/shop.ts";
+import { loggedIn } from "#test/blackbox/settings.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -73,6 +75,32 @@ describeWithEnv("servicing §22 - cost history and pages", { db: true }, () => {
       "View money changes",
       `/admin/servicing/${id}/cost/`,
     ]);
+  });
+
+  it("keeps listing costs separate from the event's other business costs", async () => {
+    const { id, listing } = await createServicingHold();
+    const check = checkAdminPage(await loggedIn());
+    const path = `/admin/servicing/${id}`;
+    const empty = await check(path, 2, listing.name);
+    expect(empty).not.toContain(`${path}/cost/`);
+    const part = await recordBoilerCost(id, listing.id);
+    const travel = await recordServiceCost({
+      amount: 1234,
+      listingId: null,
+      memo: "Return train",
+      occurredAt: SERVICE_DATE,
+      servicingId: id,
+    });
+    await check(
+      path,
+      2,
+      `${path}/cost/${part}`,
+      `${path}/cost/${travel.id}`,
+      "Return train",
+      "Other business cost",
+      formatCurrency(1234),
+      formatCurrency(9000),
+    );
   });
 
   it("shows managers the outgoing without a forbidden ledger link", async () => {

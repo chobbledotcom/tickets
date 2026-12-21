@@ -90,6 +90,9 @@ describeWithEnv("server (admin subscriptions)", { db: true }, () => {
       () => pageHtml("/admin/subscriptions"),
     );
     expect(plan).toContain("USING INDEX idx_listing_attendees_subscribed_id");
+    expect(plan).not.toMatch(
+      /SCAN listingAttendee(?! USING INDEX idx_listing_attendees_subscribed_id)/,
+    );
     expect(plan).not.toContain("TEMP B-TREE");
   });
 
@@ -103,7 +106,7 @@ describeWithEnv("server (admin subscriptions)", { db: true }, () => {
     });
     const html = await checkAdminPage(await loggedIn())(
       "/admin/subscriptions",
-      3,
+      2,
       "sub_ada",
       "sub_bob",
     );
@@ -212,7 +215,13 @@ describeWithEnv("server (admin subscriptions)", { db: true }, () => {
     const ada = await subscribe("Ada", MONTHLY);
     const bob = await subscribe("Bob", MONTHLY);
     await postAttendeePayment(ada.attendeeId);
-    const [bobRow, adaRow] = tableRows(await pageHtml("/admin/subscriptions"));
+    const html = await checkAdminPage(await loggedIn())(
+      "/admin/subscriptions",
+      2,
+      "Ada Club",
+      "Bob Club",
+    );
+    const [bobRow, adaRow] = tableRows(html);
     expect(adaRow).toContain(
       `<a href="/admin/ledger/attendee/${ada.attendeeId}">1</a>`,
     );

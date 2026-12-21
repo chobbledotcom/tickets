@@ -1,6 +1,10 @@
 /** Admin servicing-event route shell. */
 
-import { getServicingCosts } from "#db/attendees/service-cost-legs.ts";
+import {
+  getServicingCosts,
+  type ServicingCostRecord,
+  servicingCostsPart,
+} from "#db/attendees/service-cost-legs.ts";
 import {
   type CostEditResult,
   isServiceCostRefusal,
@@ -14,6 +18,7 @@ import {
   getServicingEvent,
   reverseServiceCost,
   type ServicingEvent,
+  servicingEventPart,
   updateServicingEvent,
 } from "#db/attendees/servicing.ts";
 import {
@@ -21,6 +26,7 @@ import {
   ServicingNotFoundError,
 } from "#db/attendees/servicing-errors.ts";
 import { StaleServicingEditError } from "#db/attendees/servicing-rules.ts";
+import { readPage } from "#db/fill-together.ts";
 import { getAllListings, listingNamesByIds } from "#db/listings/records.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { fieldById } from "#fp";
@@ -95,12 +101,10 @@ const renderCreate = async (
 const renderEdit = async (
   event: ServicingEvent,
   session: AuthSession,
+  costs: ServicingCostRecord[],
   guardConflict = false,
 ): Promise<string> => {
-  const [allListings, costs] = await Promise.all([
-    getAllListings(),
-    getServicingCosts(event.id),
-  ]);
+  const allListings = await getAllListings();
   const listings = listingsForServicingEdit(allListings, event);
   return renderServicingPage({
     costListingNames: costs.some((cost) => cost.listingId !== null)
@@ -134,9 +138,12 @@ const handleServicingGet: TypedRouteHandler<"GET /admin/servicing/:id"> = (
 ) =>
   pageGuardAt("/admin/servicing/:id")(request, async (session) => {
     applyFlash(request);
-    const event = await getServicingEvent(id);
+    const { costs, event } = await readPage({
+      costs: servicingCostsPart(id),
+      event: servicingEventPart(id),
+    });
     return event
-      ? htmlResponse(await renderEdit(event, session))
+      ? htmlResponse(await renderEdit(event, session, costs))
       : notFoundResponse();
   });
 
@@ -149,7 +156,11 @@ const refusedEdit = async (
 ): Promise<Response> => {
   setFlashContext({ error });
   const conflict = status === SERVICING_REFUSED_STATUS.conflict;
-  return htmlResponse(await renderEdit(event, session, conflict), status);
+  const costs = await getServicingCosts(event.id);
+  return htmlResponse(
+    await renderEdit(event, session, costs, conflict),
+    status,
+  );
 };
 
 const costDestinationName = async (

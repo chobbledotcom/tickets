@@ -9,19 +9,18 @@ import { decrypt } from "#crypto/encryption.ts";
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import {
   ADJ_MEMO_PREFIX,
-  serviceCostAccount,
   serviceCostBalance,
 } from "#db/attendees/service-cost-rules.ts";
-import { queryAll, resultRows, type TxScope } from "#db/client.ts";
+import { resultRows, type TxScope } from "#db/client.ts";
+import { combinePageParts, pageRows, readPart } from "#db/fill-together.ts";
 import {
+  type RowsStatement,
   type SqlStatement,
   sql,
-  sqlJoin,
-  sqlList,
   sqlLiteral,
+  typedSql,
 } from "#db/sql.ts";
-import { requiredMapValue, uniqueBy } from "#fp";
-import { accountKey } from "#shared/ledger/account.ts";
+import { requiredMapValue } from "#fp";
 import type { AccountRef } from "#shared/ledger/types.ts";
 
 /** One service cost in the cost list of `/admin/servicing/:id`. The id is the
@@ -57,60 +56,39 @@ const costChange = async (leg: CostLeg) => {
   };
 };
 
-const accountScopeSql = (
-  type: string,
-  group: readonly AccountRef[],
-): SqlStatement => {
-  const inIds = sqlList(group.map((account) => account.id));
-  return sql`((source_type = ${type} AND source_id IN (${inIds})) OR (dest_type = ${type} AND dest_id IN (${inIds})))`;
-};
-
-/** The latest transfer id distinguishes two visits to the same amount.
- * The cost list and the write transaction must use the same revision. */
-export const loadCostAmounts = async (
-  accounts: readonly AccountRef[],
-  tx?: TxScope,
-) => {
-  const byType = Map.groupBy(accounts, (account) => account.type);
-  const clauses = [...byType.entries()].map(([type, group]) =>
-    accountScopeSql(type, group),
+/** A correction can reverse the direction of the original transfer. */
+const costLegs = (accounts: SqlStatement) =>
+  typedSql<RowsStatement<CostLeg>>(
+    sql`WITH cost_account(type, id) AS (${accounts})
+        SELECT id, source_type, amount, memo FROM transfers
+         WHERE kind = ${sqlLiteral(KIND.serviceCost)}
+           AND ((source_type, source_id) IN cost_account
+             OR (dest_type, dest_id) IN cost_account)
+         ORDER BY id DESC`,
   );
-  const scope = sqlJoin(clauses, sql` OR `);
-  const statement = sql`SELECT id, source_type, amount, memo FROM transfers
-      WHERE kind = ${sqlLiteral(KIND.serviceCost)}
-        AND (${scope})
-      ORDER BY id DESC`;
-  const legs = tx
-    ? resultRows<CostLeg>(await tx.execute(statement))
-    : await queryAll<CostLeg>(statement);
+
+/** The newest transfer id is the revision on the form and in the write guard. */
+const costAmounts = async (legs: CostLeg[]) => {
   const changes = await Promise.all(legs.map(costChange));
   const byCost = Map.groupBy(changes, (change) => change.costId);
   return (id: number) => serviceCostBalance(requiredMapValue(byCost, id));
 };
 
-export const getServicingCosts = async (
-  servicingId: number,
-  transferId?: number,
-): Promise<ServicingCostRecord[]> => {
-  const cost =
-    transferId === undefined ? sql`` : sql` AND transfer_id = ${transferId}`;
-  const records = await queryAll<{
-    transfer_id: number;
-    listing_id: number | null;
-    occurred_at: string;
-    memo: EnvKeyEncrypted;
-  }>(
-    sql`SELECT transfer_id, listing_id, occurred_at, memo FROM service_costs
-        WHERE servicing_attendee_id = ${servicingId}${cost}
-        ORDER BY occurred_at, transfer_id`,
-  );
+export const loadCostAmounts = async (account: AccountRef, tx: TxScope) => {
+  const statement = costLegs(sql`VALUES (${account.type}, ${account.id})`);
+  return costAmounts(resultRows(await tx.execute(statement)));
+};
+
+type CostRow = {
+  transfer_id: number;
+  listing_id: number | null;
+  occurred_at: string;
+  memo: EnvKeyEncrypted;
+};
+
+const costRecords = async (records: CostRow[], legs: CostLeg[]) => {
   if (records.length === 0) return [];
-  const accounts = records.map(({ listing_id }) =>
-    serviceCostAccount({ listingId: listing_id, servicingId }),
-  );
-  const amountFor = await loadCostAmounts(uniqueBy(accountKey)(accounts));
-  // The records come in date order. Promise.all keeps that order, so the
-  // list does not move while the memos open.
+  const amountFor = await costAmounts(legs);
   return Promise.all(
     records.map(
       async (r): Promise<ServicingCostRecord> => ({
@@ -123,3 +101,28 @@ export const getServicingCosts = async (
     ),
   );
 };
+
+export const servicingCostsPart = (
+  servicingId: number,
+  transferId?: number,
+) => {
+  const selected = sql`cost.servicing_attendee_id = ${servicingId}
+    ${transferId === undefined ? sql`` : sql`AND cost.transfer_id = ${transferId}`}`;
+  const records = typedSql<RowsStatement<CostRow>>(
+    sql`SELECT transfer_id, listing_id, occurred_at, memo FROM service_costs AS cost
+         WHERE ${selected}
+         ORDER BY occurred_at, transfer_id`,
+  );
+  // The original transfer names the account even after the listing or hold goes.
+  const accounts = sql`SELECT original.source_type, original.source_id
+    FROM service_costs AS cost
+    JOIN transfers AS original ON original.id = cost.transfer_id
+    WHERE ${selected}`;
+  return combinePageParts(
+    { legs: pageRows(costLegs(accounts)), records: pageRows(records) },
+    (data) => costRecords(data.records, data.legs),
+  );
+};
+
+export const getServicingCosts = (servicingId: number, transferId?: number) =>
+  readPart(servicingCostsPart(servicingId, transferId));

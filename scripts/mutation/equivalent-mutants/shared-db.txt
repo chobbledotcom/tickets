@@ -158,13 +158,6 @@ src/shared/db/attendees/create.ts::capacityFailure.listingIds.date~1ifkn3h  ?? �
 src/shared/db/attendees/create.ts::capacityFailure.listingIds.durationDays~04izj82  ?? → || audited:052sxay # a 0 duration clamps to 1 day, the same as the default
 src/shared/db/attendees/create.ts::capacityFailure.listingIds.durationDays~04izj82  1→0 audited:052sxay # a 0 default clamps to 1 day inside expandDailyRange
 
-# sumup-recovery.ts: libsql's batch returns exactly one ResultSet per
-# statement, and COUNT(*) always returns one row, so these requireValue
-# messages name states only the index types demand handling. The text is
-# diagnostic and the paths are unreachable.
-src/shared/db/sumup-recovery.ts::listUnansweredSumupMoney.counted~06tpdj3  The unanswered SumUp count returned no result→ "" audited:0i8easa # unreachable: one ResultSet per batch statement
-src/shared/db/sumup-recovery.ts::listUnansweredSumupMoney.total~06i495w  The unanswered SumUp count returned no row→ "" audited:0i8easa # unreachable: COUNT(*) always returns one row
-src/shared/db/sumup-recovery.ts::listUnansweredSumupMoney.listed~1ympdrn  The unanswered SumUp listing returned no result→ "" audited:0i8easa # unreachable: one ResultSet per batch statement
 src/shared/db/listings/records.ts::withDayPrices~12esd4i  ?? → || audited:111fbze # DayPrices is a record. Only undefined selects the fetch.
 src/shared/db/listings/records.ts::withDayPrices~0jasiuh  ?? → || audited:111fbze # An image projection is an object. Only undefined selects the fetch.
 src/shared/db/listings/records.ts::getStoredListingWithCount~0s7oh7g  ?? → || audited:111fbze # The array element is a listing object or undefined. Every listing object is truthy.

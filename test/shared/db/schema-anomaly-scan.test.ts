@@ -1,9 +1,10 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { execute } from "#db/client.ts";
-import { scanSchemaAnomalies } from "#db/schema-anomaly-scan.ts";
+import { schemaAnomaliesPart } from "#db/schema-anomaly-scan.ts";
 import { sql } from "#db/sql.ts";
 import type { SchemaAnomalyKey } from "#shared/schema-atlas/types.ts";
+import { checkAdminPage } from "#test/blackbox/admin-reads/shop.ts";
 import { placeHold } from "#test/blackbox/stock/holds.ts";
 import {
   addBulkItem,
@@ -15,7 +16,10 @@ import { addLocation } from "#test/blackbox/stock/locations.ts";
 import { addPool, linkPoolListing } from "#test/blackbox/stock/pools.ts";
 import { unitBooking } from "#test/blackbox/stock/reservations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { plantSumupRecoveryRow } from "#test-utils/sumup.ts";
+
+const scanSchemaAnomalies = () => readTestPart(schemaAnomaliesPart());
 
 /** The case name, the rule its scan must report, and the planted row. The
  *  anomaly names the row it came from, so the rule plus the row give the
@@ -350,12 +354,19 @@ describeWithEnv("schema anomaly scan", { db: true }, () => {
         recordId: `stock_item:${missingLocItem.id}`,
       },
     ]);
-    // Verify /admin/schema renders the live check messages cleanly.
-    const schemaHtml = (await room.app.get("/admin/schema")).html;
-    expect(schemaHtml).toContain(`stock_location:${orphanLoc.id}`);
-    expect(schemaHtml).toContain(`stock_item:${cables.id}`);
-    expect(schemaHtml).toContain(`stock_accessory:${pa.id}-&gt;${cables.id}`);
-    expect(schemaHtml).toContain(`stock_item:${retiredLinked.id}`);
+    await plantSumupRecoveryRow("co_unknown", "abandoned", null);
+    await plantSumupRecoveryRow("co_owed", "owed", "2999-01-01T00:00:00.000Z");
+    await checkAdminPage(room.app)(
+      "/admin/schema",
+      2,
+      `stock_location:${orphanLoc.id}`,
+      `stock_item:${cables.id}`,
+      `stock_accessory:${pa.id}-&gt;${cables.id}`,
+      `stock_item:${retiredLinked.id}`,
+      "<code>idx_co_unknown</code>",
+      "1 checkout needs an answer.",
+      "<code>idx_co_owed</code>",
+    );
     // Keep site referenced to avoid unused variable warning.
     expect(site.id).toBeGreaterThan(0);
   });

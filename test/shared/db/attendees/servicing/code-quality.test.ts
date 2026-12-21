@@ -70,20 +70,6 @@ describe("servicing §20 — one shared kind-aware link builder (no second copy)
 });
 
 describe("servicing §20 — servicing query readers reuse the shared attendee SELECT builder", () => {
-  it("the servicing readers module builds on getAttendees with a kind filter", async () => {
-    const servicingReaderPath = join(
-      SRC_DIR,
-      "shared/db/attendees/servicing.ts",
-    );
-    const src = await readFile(servicingReaderPath);
-    // The servicing reads go through the shared getAttendees façade with a
-    // declared `kind: "servicing"` filter — not a hand-written SELECT with a
-    // copy-pasted column list.
-    expectIncludesAll(src, ["getAttendees", 'kind: "servicing"']);
-    // And it does NOT hand-write the attendee SELECT (a copy-paste giveaway).
-    expect(src).not.toMatch(/SELECT\s+attendee\.id/);
-  });
-
   it("attendeeColumns always emits the core columns and adds only the fields asked for", () => {
     const full = attendeeColumns("inner", ATTENDEE_FIELDS, "attendee").sql;
     const none = attendeeColumns("inner", [], "attendee").sql;

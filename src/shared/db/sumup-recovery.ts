@@ -8,9 +8,16 @@
  * matches. This module holds only the SQL that carries it out.
  */
 
-import { queryAll, queryBatch, resultRows } from "#db/client.ts";
+import { queryAll } from "#db/client.ts";
+import { projectPageRows } from "#db/fill-together.ts";
 import { SCAN_LIMIT } from "#db/schema-anomaly-scan.ts";
-import { type SqlStatement, sql, sqlList } from "#db/sql.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  sqlList,
+  typedSql,
+} from "#db/sql.ts";
 import { changeSumupCheckouts } from "#db/sumup-checkouts.ts";
 import {
   parseSumupRecoveryState,
@@ -28,7 +35,6 @@ import {
   SUMUP_UNANSWERED_AFTER_MS,
 } from "#shared/limits.ts";
 import { isoAfter, isoBefore, nowIso } from "#shared/now.ts";
-import { requireValue } from "#shared/required-value.ts";
 
 /** One checkout the recovery task is about to ask SumUp about. The metadata
  * stays sealed: this is the queue, not the opening of a row. */
@@ -152,49 +158,29 @@ const unansweredWhere = (): SqlStatement =>
     OR (recovery_state IN (${sqlList(RECOVERY_UNANSWERED_WHEN_OLD_NODES)})
         AND created_at < ${isoBefore(SUMUP_UNANSWERED_AFTER_MS)}))`;
 
-interface UnansweredCountRow {
-  readonly total: number;
-}
-
 interface UnansweredListRow {
   readonly created_at: string;
   readonly recovery_state: string;
   readonly reference_index: string;
+  readonly total: number;
 }
 
-/**
- * Count and sample the checkouts nobody answered for, for the system map.
- * Bounded: the count is exact, and the rows stop at the shared listing limit
- * so one bad week cannot make the page unreadable.
- */
-export const listUnansweredSumupMoney =
-  async (): Promise<UnansweredSumupMoney> => {
-    const unanswered = unansweredWhere();
-    const [countResult, listResult] = await queryBatch([
-      sql`SELECT COUNT(*) AS total FROM sumup_checkouts
-         WHERE ${unanswered}`,
-      sql`SELECT reference_index, recovery_state, created_at
+/** Count all matches before the limit keeps only the oldest checkouts. */
+export const unansweredSumupMoneyPart = () =>
+  projectPageRows(
+    typedSql<RowsStatement<UnansweredListRow>>(
+      sql`SELECT reference_index, recovery_state, created_at, COUNT(*) OVER () AS total
           FROM sumup_checkouts
-         WHERE ${unanswered}
+         WHERE ${unansweredWhere()}
          ORDER BY created_at
          LIMIT ${SCAN_LIMIT}`,
-    ]);
-    const counted = requireValue(
-      countResult,
-      "The unanswered SumUp count returned no result",
-    );
-    const total = requireValue(
-      resultRows<UnansweredCountRow>(counted)[0],
-      "The unanswered SumUp count returned no row",
-    ).total;
-    const listed = requireValue(
-      listResult,
-      "The unanswered SumUp listing returned no result",
-    );
-    const rows = resultRows<UnansweredListRow>(listed).map((row) => ({
-      createdAt: row.created_at,
-      referenceIndex: row.reference_index,
-      state: parseSumupRecoveryState(row.recovery_state),
-    }));
-    return { rows, total };
-  };
+    ),
+    (rows): UnansweredSumupMoney => ({
+      rows: rows.map((row) => ({
+        createdAt: row.created_at,
+        referenceIndex: row.reference_index,
+        state: parseSumupRecoveryState(row.recovery_state),
+      })),
+      total: rows[0]?.total ?? 0,
+    }),
+  );

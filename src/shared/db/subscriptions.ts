@@ -2,6 +2,7 @@
 
 import * as v from "valibot";
 import { queryOnePrimary } from "#db/client.ts";
+import { projectPageRows, readPart } from "#db/fill-together.ts";
 import { abortUnless } from "#db/guarded-writes.ts";
 import {
   type ListingCheck,
@@ -94,14 +95,24 @@ const subscribedBookings = () =>
   bookings().where((booking) => notEqual(booking.subscriptionId, literal("")));
 
 /** Every subscribed booking row, newest first. */
-export const getSubscribedRows = async (): Promise<SubscribedRow[]> =>
-  (
-    await readRows(
-      subscribedBookings()
-        .orderBy((booking) => [desc(booking.id)])
-        .pick(...SUBSCRIBED_COLUMNS),
-    )
-  ).map(provedBy(SubscribedWordsSchema));
+export const subscribedRowsPart = () =>
+  projectPageRows(
+    subscribedBookings()
+      .orderBy((booking) => [desc(booking.id)])
+      .pick(...SUBSCRIBED_COLUMNS),
+    (rows): SubscribedRow[] => rows.map(provedBy(SubscribedWordsSchema)),
+  );
+
+export const getSubscribedRows = (): Promise<SubscribedRow[]> =>
+  readPart(subscribedRowsPart());
+
+export const subscriberIds = subscribedBookings().values(
+  (booking) => booking.attendeeId,
+);
+
+export const subscribedListingIds = subscribedBookings().values(
+  (booking) => booking.listingId,
+);
 
 /** The subscribed booking row `id`, or null when no such row started a
  * subscription. A cancel form can name a row that is gone. The read uses the
