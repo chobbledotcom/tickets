@@ -3,15 +3,10 @@ import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { hmacHashSync } from "#crypto/hashing.ts";
 import { sql, sqlName } from "#db/sql.ts";
-import { StockHoldRowSchema } from "#shared/stock/hold-wire.ts";
 import { unzipSync } from "#shared/zip.ts";
-import { expectJson } from "#test/blackbox/api.ts";
 import { addBooking, addListing } from "#test/blackbox/seed.ts";
-import {
-  holdBody,
-  placeHold,
-  releaseHold,
-} from "#test/blackbox/stock/holds.ts";
+import { holdBackupCases } from "#test/blackbox/stock/hold-backup.ts";
+import { placeHold } from "#test/blackbox/stock/holds.ts";
 import {
   addBulkItem,
   link,
@@ -59,10 +54,7 @@ const reservationHistory = async () => {
 };
 
 /** The backup suite supplies the ZIP operations. The operator uses the admin API. */
-export const stockBackupCases = (
-  backup: () => Promise<Uint8Array>,
-  restore: (zip: Uint8Array) => Promise<void>,
-) => {
+export const stockBackupCases: typeof holdBackupCases = (backup, restore) => {
   it("upgrades a booking with no reservations both in place and from a backup", async () => {
     const { app, id, unit } = await unitBooking();
     const triggers = await rawDbClient().execute(sql`
@@ -356,43 +348,5 @@ export const stockBackupCases = (
     expect((await placeHold(room.api, item)).quantity).toBe(item.quantity);
   });
 
-  it("restores open and released holds with the original seals, ids, revisions and retry keys", async () => {
-    const room = await stockRoom();
-    const { api } = room;
-    const item = await addBulkItem(room);
-    const old = await placeHold(api, item, "Previous customer");
-    expect((await releaseHold(api, old)).status).toBe(200);
-    const body = holdBody(item, "Private customer");
-    const path = "/api/admin/stock-holds";
-    const { hold } = expectJson(
-      await api.post(path, body),
-      201,
-      v.object({ hold: StockHoldRowSchema }),
-    );
-    const stored = async () => {
-      const result = await rawDbClient().execute(sql`
-        SELECT id, stock_item_id, item_revision, held_for, quantity, first_day,
-               last_day, revision, idempotency_key, outcome
-        FROM stock_holds ORDER BY id`);
-      return result.rows;
-    };
-    const before = await stored();
-    expect(before.map(({ outcome }) => outcome)).toEqual(["released", "open"]);
-    const zip = await backup();
-    const dump = new TextDecoder().decode(unzipSync(zip)["stock_holds.sql"]);
-    expect(dump).not.toContain(old.held_for);
-    expect(dump).not.toContain(body.held_for);
-    expect(dump).toContain(body.idempotency_key);
-    await runWrite(sql`DELETE FROM stock_holds`);
-    await restore(zip);
-    expect(await stored()).toEqual(before);
-    expect(await api.get(`${PATH}/${item.id}/holds`)).toEqual({
-      body: { holds: [hold] },
-      status: 200,
-    });
-    expect(await api.post(path, body)).toEqual({
-      body: { hold, replayed: true },
-      status: 200,
-    });
-  });
+  holdBackupCases(backup, restore);
 };

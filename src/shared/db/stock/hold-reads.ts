@@ -25,6 +25,7 @@ export const HOLD_COLUMNS = [
   "lastDay",
   "heldFor",
   "outcome",
+  "allocationId",
 ] as const;
 
 /** The last day is inclusive. The partial index names the same open outcome. */

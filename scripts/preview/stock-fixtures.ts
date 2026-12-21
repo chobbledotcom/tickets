@@ -1,5 +1,8 @@
 import type * as v from "valibot";
-import type { PreviewListingName } from "#scripts/preview/fixtures.ts";
+import {
+  PREVIEW_ATTENDEES,
+  type PreviewListingName,
+} from "#scripts/preview/fixtures.ts";
 import type {
   stockItemApi,
   stockLocationApi,
@@ -233,7 +236,7 @@ export type PreviewItemSku =
   (typeof PREVIEW_STOCK_ITEMS)[number]["body"]["sku"];
 
 export const PREVIEW_HOLDS = [
-  { heldFor: "Choir rehearsal", quantity: 1, sku: "MIC-01" },
+  { heldFor: PREVIEW_ATTENDEES[0].name, quantity: 1, sku: "MIC-01" },
   { heldFor: "Choir rehearsal", quantity: 2, sku: "MIC-CLIP" },
   { heldFor: "Brass band", quantity: 1, sku: "MIC-CLIP" },
 ] as const satisfies readonly {

@@ -82,7 +82,7 @@ export const loadBookingStock = async (
   const bookingIds = lines.map((line) => line.bookingId);
   const extra =
     check.kind === "check" ? await availabilityReads(check) : ([] as const);
-  const [items, direct, parts, pools, claims, page, links] =
+  const [items, direct, parts, pools, claims, page, links, holds] =
     await readBatchPrimary([
       ...bookingItemReads(listingIds, undefined, bookingIds),
       poolsForListings(listingIds),
@@ -101,6 +101,7 @@ export const loadBookingStock = async (
               requireValue(page, "Missing stock page"),
               requireValue(links, "Missing kit links"),
             ),
+            holds ?? [],
           )
         : check,
     bookings: lines.map(({ listingId, window, ...booking }) => {

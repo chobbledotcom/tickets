@@ -7,7 +7,11 @@ import type { StockItemStatus } from "#shared/stock/machines.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
 /* jscpd:ignore-start -- static data, not code */
-export const StockHoldOutcomeSchema = v.picklist(["open", "released"]);
+export const StockHoldOutcomeSchema = v.picklist([
+  "open",
+  "released",
+  "transferred",
+]);
 export const StockHoldRefusalSchema = v.picklist([
   "hold_invalid",
   "hold_missing",
@@ -40,6 +44,7 @@ export type StockHold = {
   readonly lastDay: DateString;
   readonly revision: number;
   readonly outcome: v.InferOutput<typeof StockHoldOutcomeSchema>;
+  readonly allocationId: number | null;
 };
 
 export const holdState = (

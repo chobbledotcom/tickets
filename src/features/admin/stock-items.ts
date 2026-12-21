@@ -158,7 +158,10 @@ const placeHold = holdAction(formGuardAt("stockItemHold"))(
     const state = holdState(hold, todayDateInTz(settingsRead.timezone));
     return infoRedirect(
       target,
-      t(`stock.hold.replay.${state}`, { id: hold.id }),
+      t(`stock.hold.replay.${state}`, {
+        id: hold.id,
+        reservation: String(hold.allocationId),
+      }),
     );
   },
 );

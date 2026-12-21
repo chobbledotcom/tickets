@@ -20,8 +20,19 @@ const days = {
   first_day: v.nullable(IsoDateSchema),
   last_day: v.nullable(IsoDateSchema),
 };
-const request = v.strictObject({ ...owner, ...item, include_kit: v.boolean() });
-const reviewKey = v.pipe(v.string(), v.length(44), v.base64());
+const request = v.strictObject({
+  ...owner,
+  ...item,
+  hold: v.optional(
+    v.strictObject({ id: PositiveWholeNumber, revision: RevisionSchema }),
+  ),
+  include_kit: v.boolean(),
+});
+export const ReservationReviewKey = v.pipe(
+  v.string(),
+  v.length(44),
+  v.base64(),
+);
 const booking = v.strictObject({
   ...owner,
   date: v.string(),
@@ -65,7 +76,10 @@ export const reservationApi = {
   },
   reserve: {
     ...command,
-    bodySchema: v.strictObject({ ...request.entries, review_key: reviewKey }),
+    bodySchema: v.strictObject({
+      ...request.entries,
+      review_key: ReservationReviewKey,
+    }),
     responseSchema: changed,
     subpath: "reservations",
   },
@@ -80,7 +94,7 @@ export const reservationApi = {
         v.nonEmpty(),
       ),
       listing_id: PositiveWholeNumber,
-      review_key: reviewKey,
+      review_key: ReservationReviewKey,
     }),
     subpath: "reservations/review",
   },

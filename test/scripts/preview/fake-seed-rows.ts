@@ -114,6 +114,7 @@ export const previewHoldAnswer = (id: number, body: unknown) => {
   );
   return {
     hold: {
+      allocation_id: null,
       first_day: "2026-01-01",
       held_for,
       id,

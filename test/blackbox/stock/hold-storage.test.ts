@@ -35,6 +35,8 @@ describeWithEnv("stock hold storage", { db: true }, () => {
       sql`UPDATE stock_holds SET quantity = 0 WHERE id = ${hold.id}`,
       sql`UPDATE stock_holds SET last_day = '0001-01-01' WHERE id = ${hold.id}`,
       sql`UPDATE stock_holds SET outcome = 'expired' WHERE id = ${hold.id}`,
+      sql`UPDATE stock_holds SET outcome = 'transferred' WHERE id = ${hold.id}`,
+      sql`UPDATE stock_holds SET allocation_id = 1 WHERE id = ${hold.id}`,
     ]) {
       await expect(runWrite(statement)).rejects.toThrow(
         "CHECK constraint failed",

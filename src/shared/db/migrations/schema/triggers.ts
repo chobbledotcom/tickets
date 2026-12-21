@@ -3,7 +3,10 @@
 
 import { type SqlStatement, sql, sqlName, sqlNames } from "#db/sql.ts";
 import { ADMIN_FEATURE_TRIGGERS } from "./admin-feature-triggers.ts";
-import { BOOKING_STOCK_TRIGGERS } from "./booking-stock-triggers.ts";
+import {
+  BOOKING_STOCK_TRIGGERS,
+  TRANSFERRED_HOLD_DELETE,
+} from "./booking-stock-triggers.ts";
 import {
   LISTING_AGGREGATE_WRITE_COLUMNS,
   ticketCountPredicateFor,
@@ -354,6 +357,7 @@ END`,
 export const TRIGGERS: Trigger[] = [
   ...ADMIN_FEATURE_TRIGGERS,
   ...BOOKING_STOCK_TRIGGERS,
+  TRANSFERRED_HOLD_DELETE,
   ...LISTING_AGGREGATE_TRIGGERS,
   ...MODIFIER_AGGREGATE_TRIGGERS,
   ...ANSWER_AGGREGATE_TRIGGERS,

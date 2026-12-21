@@ -45,6 +45,7 @@ import {
   linkPoolListing,
   POOLS_LIST,
 } from "#test/blackbox/stock/pools.ts";
+import { stockRoot } from "#test/blackbox/stock/reservations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -54,7 +55,6 @@ import {
   createTestEditorSession,
   createTestManagerSession,
 } from "#test-utils/session.ts";
-import { pageRoot } from "#test-utils/test-browser/page.ts";
 import { pageText } from "#test-utils/test-browser/parsing.ts";
 
 const attendeePath = (id: number) => `/admin/attendees/${id}`;
@@ -62,10 +62,7 @@ const attendeePath = (id: number) => `/admin/attendees/${id}`;
 const stockTab = async (app: App, id: number) => {
   const page = await app.get(`${attendeePath(id)}/stock`);
   expect(page.status).toBe(200);
-  const root = pageRoot(page);
-  expect(
-    root.querySelector('.entity-tabs [aria-current="page"]')?.textContent,
-  ).toBe("Stock");
+  const root = stockRoot(page);
   const text = pageText(root);
   expect(text).toContain("Stock needed");
   const bookings = [...root.querySelectorAll("section[data-booking-id]")];

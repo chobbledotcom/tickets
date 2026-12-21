@@ -195,6 +195,28 @@ Feature: The owner keeps stock in the warehouse
       Then the "Stage" booking has 2 of "Microphones" with SKU "MIC" assigned and still needs 1
       And the "Stage" booking has 2 of "Clips" with SKU "CLIP" assigned and still needs 1
 
+  @rule:warehouse.manual-hold-transfer
+  @surface:admin
+  Rule: A booking takes the whole hold and cancellation does not put it back
+    The owner checks the name on the hold and the booking before the transfer.
+    If the owner cancels the reservation, the stock becomes free again.
+
+    @case:warehouse.transfer-manual-hold-to-order
+    Scenario: The owner transfers a held speaker to Alice and then cancels
+      Given the site sells a Stage
+      And the owner adds stock named "Speaker" with SKU "SPK" to "B1"
+      And the owner links "Speaker" to listing "Stage" with needed quantity "1"
+      And the owner places a hold on "Speaker" for "Stage crew"
+      And the organiser adds "Alice Hart" as a customer for the Stage
+      And the owner opens Stock on the customer record
+      And the owner selects Check availability
+      When the owner reviews the hold for "Stage crew" on SKU "SPK"
+      And the owner selects "Transfer hold" for the speaker
+      Then the "Stage" booking has "Speaker" with SKU "SPK" reserved
+      When the owner selects "Cancel reservation" for the speaker
+      And the owner selects Check availability
+      Then the "Stage" booking offers "Speaker" with SKU "SPK" again
+
   @rule:warehouse.review-stock-changes
   @surface:admin
   Rule: The owner must confirm a change to the stock that a booking needs

@@ -16,11 +16,13 @@ import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import type { RowsStatement } from "#db/sql.ts";
 import { reservationReads } from "#db/stock/booking-availability.ts";
+import { liveHoldRows } from "#db/stock/hold-reads.ts";
 import { warehouseReads } from "#db/stock/holds.ts";
 import { activeStockOrders } from "#db/stock/reservations.ts";
+import { writtenRowOn } from "#db/stock/revision-writes.ts";
 import { insertInto, update, type Write } from "#db/write.ts";
 import { nowIso } from "#shared/now.ts";
-import { firstOf } from "#shared/required-value.ts";
+import { firstOf, requireValue } from "#shared/required-value.ts";
 import { nameActivity } from "#shared/rest/record.ts";
 import {
   planReservation,
@@ -147,7 +149,7 @@ const recordChange = async (
   tx: TxScope,
   items: readonly { id: number; name: string }[],
   write: Write<"stock_allocations">,
-  verb: string,
+  describe: (id: number) => string,
 ) => {
   const bump = update(tables.stock_items, (row) => ({
     revision: plus(row.revision, 1),
@@ -156,8 +158,8 @@ const recordChange = async (
     write.returning(...reservationFields),
     bump.where({ id: items.map((item) => item.id) }),
   ]);
-  const activities = items.map(({ name }) => ({
-    message: nameActivity(STOCK_ITEM_ACTIVITY_NAME, name, verb),
+  const activities = items.map(({ id, name }) => ({
+    message: nameActivity(STOCK_ITEM_ACTIVITY_NAME, name, describe(id)),
   }));
   await logActivities(activities, tx);
   return rows;
@@ -176,44 +178,79 @@ type Reserve =
   | Extract<ReservationCommand, { action: "reserve" }>
   | (ApiChoice & { action: "reserve"; reviewKey: string });
 
+const choiceReads = (
+  { listingId, window }: Slot,
+  today: StockWindow["day"],
+  { stockItemId, quantity }: ReservationRequest,
+  hold: ApiChoice["hold"],
+  showRecipient: boolean,
+) => {
+  const reads = reservationReads(listingId, window, stockItemId, hold?.id);
+  if (!hold) return reads;
+  const selected = liveHoldRows(today).where({
+    ...hold,
+    quantity,
+    stockItemId,
+  });
+  const check = showRecipient
+    ? selected.pick("heldFor", "lastDay")
+    : selected.pick("id");
+  return [...reads, check] as const;
+};
+
 const prepare = async (
   tx: TxScope | undefined,
   attendeeId: number,
   command: ReservationRequest,
+  showRecipient = false,
 ) => {
-  const { bookingId, stockItemId } = command;
-  const read = liveBooking(attendeeId, bookingId);
+  const read = liveBooking(attendeeId, command.bookingId);
   const line = tx ? await warehouseRow(tx, read) : await queryOnePrimary(read);
   if (!line) return "refused";
   if (typeof line === "string") return line;
   const timezone = settingsRead.timezone;
-  const window = stockWindowOrNull(todayDateInTz(timezone), timezone)(line);
+  const today = todayDateInTz(timezone);
+  const window = stockWindowOrNull(today, timezone)(line);
   if (!window) return "refused";
   const slot = { ...line, window };
-  const reads = reservationReads(line.listingId, window, stockItemId);
-  const [items, links] = tx
+  const hold = "hold" in command ? command.hold : undefined;
+  const reads = choiceReads(slot, today, command, hold, showRecipient);
+  const [items, links, matches] = tx
     ? await readBatchOn(tx, reads)
     : await readBatchPrimary(reads);
+  const match = matches?.[0];
+  if (hold && !match) return "refused";
+  const recipient = match && "heldFor" in match ? match : undefined;
   const [choice] = reviewedChoices(slot, items, links);
   if (!choice?.reserveKey) return "refused";
   const targets = planReservation(choice, command);
-  return targets ? { reserveKey: choice.reserveKey, slot, targets } : "refused";
+  return targets
+    ? { hold, recipient, reserveKey: choice.reserveKey, slot, targets }
+    : "refused";
 };
 
-/** A form lets staff choose the quantity. The API reviews an exact request. */
-const reviewKey = (key: string, { includeKit, quantity }: ApiChoice) =>
-  hmacHashSync(JSON.stringify(["reserve-api", key, quantity, includeKit]));
+/** A transfer key cannot reserve free stock or replace a different hold. */
+const reviewKey = (key: string, { includeKit, quantity, hold }: ApiChoice) =>
+  hmacHashSync(
+    JSON.stringify(
+      hold
+        ? ["transfer", key, quantity, includeKit, hold.id, hold.revision]
+        : ["reserve-api", key, quantity, includeKit],
+    ),
+  );
 
 export const reviewReservation = async (
   attendeeId: number,
   request: ApiChoice,
+  showRecipient = false,
 ) => {
-  const plan = await prepare(undefined, attendeeId, request);
+  const plan = await prepare(undefined, attendeeId, request, showRecipient);
   if (typeof plan === "string") return plan;
   const { slot, targets, reserveKey } = plan;
   return {
     bookingQuantity: slot.quantity,
     firstDay: slot.window.firstDay,
+    hold: plan.recipient,
     items: targets.map(({ id, quantity, sku }) => ({
       quantity,
       sku,
@@ -224,6 +261,11 @@ export const reviewReservation = async (
     reviewKey: reviewKey(reserveKey, request),
   };
 };
+
+export type ReservationReview = Exclude<
+  Awaited<ReturnType<typeof reviewReservation>>,
+  string
+>;
 
 const reserve = async (tx: TxScope, attendeeId: number, command: Reserve) => {
   const plan = await prepare(tx, attendeeId, command);
@@ -243,8 +285,28 @@ const reserve = async (tx: TxScope, attendeeId: number, command: Reserve) => {
     allocations,
     firstOf(rows, "Missing reservation item"),
   );
-  const verb = `reserved for booking #${command.bookingId}`;
-  return recordChange(tx, plan.targets, write, verb);
+  const { hold } = plan;
+  const saved = await recordChange(tx, plan.targets, write, (id) => {
+    const action =
+      hold && id === command.stockItemId
+        ? `hold #${hold.id} transferred to`
+        : "reserved for";
+    return `${action} booking #${command.bookingId}`;
+  });
+  if (hold) {
+    // RETURNING does not guarantee that the root comes before its parts.
+    const root = requireValue(
+      saved.find((row) => row.stockItemId === command.stockItemId),
+      "Missing reservation for the held item",
+    );
+    const transfer = update(tables.stock_holds, {
+      allocationId: root.id,
+      outcome: "transferred",
+      revision: hold.revision + 1,
+    }).where({ id: hold.id, outcome: "open", revision: hold.revision });
+    await writtenRowOn(tx, transfer.returning("id"), hold.id);
+  }
+  return saved;
 };
 
 const cancel = async (
@@ -280,7 +342,7 @@ const cancel = async (
     tx,
     [claim],
     write,
-    `reservation cancelled for booking #${bookingId}`,
+    () => `reservation cancelled for booking #${bookingId}`,
   );
 };
 

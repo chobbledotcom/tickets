@@ -52,6 +52,7 @@ export const CreateStockHoldBodySchema = v.strictObject({
 
 export const StockHoldRowSchema = v.object({
   ...details,
+  allocation_id: v.nullable(PositiveWholeNumber),
   first_day: IsoDateSchema,
   id: PositiveWholeNumber,
   outcome: StockHoldOutcomeSchema,

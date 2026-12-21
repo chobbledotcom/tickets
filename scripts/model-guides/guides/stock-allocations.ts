@@ -85,7 +85,7 @@ export const stockKitReservations: ModelGuide = {
   claim:
     "A kit request reserves all the lamps and leads that it needs or none of them.",
   limits: [
-    "The example has two batches and one required part. It has no holds, nested kits or dates.",
+    "The example has one hold, two batches and one required part. It has no nested kits or dates.",
     "The model checks how many units each booking has. It does not check each row ID.",
     "Commands run one at a time. The model does not prove database locks or recovery after a crash.",
   ],
@@ -119,14 +119,17 @@ export const stockKitReservations: ModelGuide = {
       what: "The request fails. Staff cancel the lead for B. Now A can reserve both kits. B can reserve the last lamp alone.",
     },
     {
-      code: [{ path: writes, symbol: "changeReservation" }],
+      code: [
+        { path: writes, symbol: "changeReservation" },
+        { path: writes, symbol: "reviewReservation" },
+      ],
       rules: ["AllOrNone", "Observe", "Next", "Safety"],
-      title: "Cancel one reservation at a time",
+      title: "Replace a hold with a reservation",
       values: [
         { name: "lamps for B", value: "1" },
         { name: "leads for A", value: "4" },
       ],
-      what: "Staff cancel the two lamps for A. The leads for A and the lamp for B stay reserved. All units stay on hand.",
+      what: "Staff cancel the lamps for A and hold them for the stage. The transfer fails until staff free the leads. A then gets both kits instead of the hold. Cancellation does not restore the hold.",
     },
   ],
   title: "Reserve a whole kit or one item",
