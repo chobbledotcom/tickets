@@ -97,11 +97,15 @@ export const StockBookingSection = ({
   booking,
   bookingId,
   attendeeId,
+  action,
+  availability,
   children,
 }: {
   booking: BookingPeriod & Pick<BookingStock, "listingName" | "quantity">;
   bookingId: number;
   attendeeId?: number;
+  action?: Child;
+  availability?: ((heading: Child) => Child) | undefined;
   children: Child;
 }) => {
   const title = t("stock.booking.title", {
@@ -112,16 +116,20 @@ export const StockBookingSection = ({
     count: booking.quantity,
     date: bookingDateLabelOrNull(booking) ?? t("stock.booking.no_date"),
   });
+  const heading = (
+    <div class="stock-booking-heading">
+      <h4>{title}</h4>
+      <p>
+        {attendeeId === undefined
+          ? details
+          : t("stock.impact.attendee", { details, id: String(attendeeId) })}
+      </p>
+      {action}
+    </div>
+  );
   return (
     <section class="panel-subsection" data-booking-id={bookingId}>
-      <div class="stock-booking-heading">
-        <h4>{title}</h4>
-        <p>
-          {attendeeId === undefined
-            ? details
-            : t("stock.impact.attendee", { details, id: String(attendeeId) })}
-        </p>
-      </div>
+      {availability ? availability(heading) : heading}
       {children}
     </section>
   );

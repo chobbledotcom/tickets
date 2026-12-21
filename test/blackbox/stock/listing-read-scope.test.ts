@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { spy } from "@std/testing/mock";
-import { addBooking } from "#test/blackbox/seed.ts";
+import { addBooking, addListing, createdId } from "#test/blackbox/seed.ts";
 import { placeHold } from "#test/blackbox/stock/holds.ts";
 import {
   addBulkItem,
@@ -19,7 +19,7 @@ import { withEnv } from "#test-utils/env.ts";
 import { recordQueries } from "#test-utils/record-queries.ts";
 
 describeWithEnv("blackbox > stock page reads", { db: true }, () => {
-  it("reads only the order kit and pool labels in one batch, without hold names", async () => {
+  it("reads pool members only for an open work list and never opens hold names", async () => {
     const room = await stockRoomWithListing("Other show");
     const { api, app, listing } = room;
     const pool = await addPool(api, "Stage lights");
@@ -33,6 +33,7 @@ describeWithEnv("blackbox > stock page reads", { db: true }, () => {
       pool_id: pool.id,
       sku: "SPARE",
     });
+    const optional = await addBulkItem(room, { name: "Case", sku: "CASE" });
     const other = await addBulkItem(room, { name: "Other kit", sku: "OTHER" });
     for (const [item, target] of [
       [main, listing],
@@ -43,7 +44,7 @@ describeWithEnv("blackbox > stock page reads", { db: true }, () => {
       });
       expect(linked.status).toBe(201);
     }
-    for (const accessory of [part, spare]) {
+    for (const accessory of [part, spare, optional]) {
       const linked = await api.post(`${PATH}/${main.id}/accessories`, {
         accessory_item_id: accessory.id,
         required_in_kit: accessory === part,
@@ -52,33 +53,44 @@ describeWithEnv("blackbox > stock page reads", { db: true }, () => {
     }
     await placeHold(api, part, "Private recipient");
     const order = await addBooking(api, listing, { name: "Robin" });
+    const extra = await addListing(api, { max_attendees: 5, name: "Hall" });
+    const multiple = await createdId(api, "/api/admin/attendees", "attendee", {
+      lines: [listing, extra].map(({ id }) => ({ listingId: id, quantity: 1 })),
+      name: "Lee",
+    });
     const path = `/admin/attendees/${order}`;
-    const stockReads = async (url: string) => {
+    const stockReads = async (url: string, batches: number) => {
+      using decoded = spy(TextDecoder.prototype, "decode");
       const queries: string[] = [];
       const restore = recordQueries(queries);
       try {
         const page = await app.get(url);
         expect(page.status).toBe(200);
-        return queries.filter((sql) => /stock_(item|pool)/.test(sql));
+        const reads = queries.filter((sql) => /stock_(item|pool)/.test(sql));
+        expect(reads).toHaveLength(batches);
+        return decoded.calls.map((call) => call.returned);
       } finally {
         restore();
       }
     };
-    expect(await stockReads(path)).toEqual([]);
-    using decoded = spy(TextDecoder.prototype, "decode");
-    expect(await stockReads(`${path}/stock`)).toHaveLength(1);
-    const opened = decoded.calls.map((call) => call.returned);
-    expect(opened).toContain(main.sku);
-    expect(opened).toContain(part.sku);
-    expect(opened).toContain(pool.name);
-    for (const secret of [
-      unused.name,
-      spare.sku,
-      other.name,
-      part.description,
-      "Private recipient",
-    ]) {
-      expect(opened).not.toContain(secret);
+    await stockReads(path, 0);
+    const chooser = await stockReads(`/admin/attendees/${multiple}/stock`, 1);
+    const workList = await stockReads(`${path}/stock`, 2);
+    expect(chooser).not.toContain(spare.sku);
+    expect(workList).toContain(spare.sku);
+    for (const opened of [chooser, workList]) {
+      expect(opened).toContain(main.sku);
+      expect(opened).toContain(part.sku);
+      expect(opened).toContain(pool.name);
+      for (const secret of [
+        unused.name,
+        optional.sku,
+        other.name,
+        part.description,
+        "Private recipient",
+      ]) {
+        expect(opened).not.toContain(secret);
+      }
     }
   });
 

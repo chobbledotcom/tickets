@@ -25,7 +25,6 @@ import { placeHold } from "#test/blackbox/stock/holds.ts";
 import {
   addBulkItem,
   addItem,
-  addRetiredItem,
   attach,
   bookTwoDates,
   itemBody,
@@ -37,13 +36,14 @@ import {
   stockRoom,
   stockRoomWithListing,
 } from "#test/blackbox/stock/items.ts";
-import { addLocation, inTurn } from "#test/blackbox/stock/locations.ts";
+import { addLocation } from "#test/blackbox/stock/locations.ts";
 import { addPool, linkPoolListing } from "#test/blackbox/stock/pools.ts";
 import {
   checkLink,
   offerRows,
   RESULTS,
   results,
+  skus,
 } from "#test/blackbox/stock/reservations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -55,11 +55,12 @@ import {
 } from "#test-utils/session.ts";
 import { testWithSetting } from "#test-utils/settings.ts";
 import { pageRoot } from "#test-utils/test-browser/page.ts";
-import { findLinkByText, pageText } from "#test-utils/test-browser/parsing.ts";
 import {
-  selectedEntries,
-  selectForm,
-} from "#test-utils/test-browser/pressing.ts";
+  findLinkByText,
+  pageRegion,
+  pageText,
+} from "#test-utils/test-browser/parsing.ts";
+import { selectForm } from "#test-utils/test-browser/pressing.ts";
 
 const invalid = async (app: App, path: string) => {
   const page = await app.get(path);
@@ -71,30 +72,17 @@ const invalid = async (app: App, path: string) => {
   return page;
 };
 
-const skus = (panel: Element) => tableRows(panel).map(([, sku]) => sku);
-
-const cableOffer = (status: string, held: string, free: string) => [
+const cableOffer = (status: string, gap: string, free: string) => [
   [
     "XLR Cables",
     "CBL-XLR",
     "B1",
     status,
-    "12",
-    held,
+    gap,
     free,
     `Quantity (max ${free}) Reserve`,
   ],
 ];
-
-const search = (app: App, panel: Element, sku: string) => {
-  const form = selectForm(panel, "Search", ["sku"]);
-  expect(form.method).toBe("get");
-  const query = selectedEntries(form).map(([key, value]) => [
-    key,
-    key === "sku" ? sku : value,
-  ]);
-  return results(app, `${form.action}?${new URLSearchParams(query)}`);
-};
 
 describeWithEnv("stock availability for a booking", { db: true }, () => {
   const { checkedOut } = useCardShop();
@@ -123,26 +111,16 @@ describeWithEnv("stock availability for a booking", { db: true }, () => {
     const panel = await results(app, path);
     expect(offerRows(panel)).toEqual([
       [
-        "Tent one",
+        "Tent one Shelters",
         "TENT-01",
         "B1",
         "Available",
-        "1",
-        "0",
+        "2",
         "1",
         "ROPE: 2 per item, 7 free. Include required parts (max 1) Reserve",
       ],
-      [
-        "Ropes",
-        "ROPE",
-        "B1",
-        "Reserved",
-        "12",
-        "5",
-        "7",
-        "Quantity (max 7) Reserve",
-      ],
-      ["Spare", "TENT-02", "B1", "Damaged", "1", "0", "0", ""],
+      ["Ropes", "ROPE", "B1", "Reserved", "2", "7", "Quantity (max 7) Reserve"],
+      ["Spare Shelters", "TENT-02", "B1", "Damaged", "1", "0", ""],
     ]);
     const quantity = panel.querySelector(
       'input[type="number"][name="quantity"]',
@@ -181,54 +159,6 @@ describeWithEnv("stock availability for a booking", { db: true }, () => {
     );
   });
 
-  it("pages both lists by item id and finds an exact SKU outside the first page and the booking", async () => {
-    const room = await stockRoom();
-    const { api, app, listing } = room;
-    const pool = await addPool(api, "Stage lights");
-    const numbers = Array.from({ length: 21 }, (_, i) => 31 - i);
-    const items = await inTurn(numbers, (n) =>
-      addItem(
-        api,
-        itemBody(room, { name: `Light ${n}`, pool_id: pool.id, sku: `L-${n}` }),
-      ),
-    );
-    const extra = await addRetiredItem(api, itemBody(room));
-    await linkPoolListing(api, pool.id, listing.id);
-    const id = await addBooking(api, listing, { name: "Stage crew" });
-    const { path } = await checkLink(app, id);
-    const all = `${path}&all=1`;
-    const first = items.slice(0, 20).map((item) => item.sku);
-    const last = requireValue(items[19], "Missing page boundary");
-    for (const address of [path, all]) {
-      const panel = await results(app, address);
-      expect(skus(panel)).toEqual(first);
-      const next = `${address}&after=${last.id}`;
-      expect(findLinkByText(panel, "Next page")?.href).toBe(next);
-      const tail = await results(app, next);
-      expect(skus(tail)).toEqual(
-        address === all ? ["L-11", extra.sku] : ["L-11"],
-      );
-      expect(findLinkByText(tail, "Next page")).toBeNull();
-      expect(findLinkByText(tail, "First page")?.href).toBe(address);
-      if (address === all) continue;
-      expect(findLinkByText(panel, "Browse all stock")?.href).toBe(all);
-      const match = await search(app, panel, "  tEnT-01  ");
-      expect(tableRows(match)).toEqual([
-        ["Tent one", "TENT-01", "B1", "Retired", "1", "0", "0"],
-      ]);
-      expect(findLinkByText(match, "Clear search")?.href).toBe(all);
-      expect(findLinkByText(match, "Show needed items")?.href).toBe(path);
-      const partial = await search(app, match, "TENT-0");
-      expect(pageText(partial)).toContain("No stock matches this SKU.");
-      expect(skus(partial)).toEqual([]);
-      const blank = await search(app, tail, "  ");
-      expect(skus(blank)).toEqual(first);
-      expect(findLinkByText(blank, "Next page")?.href).toBe(
-        `${all}&after=${last.id}`,
-      );
-    }
-  });
-
   testWithSetting(
     "uses the site day for an evening show and rolls an undated check forward at midnight",
     { timezone: "America/New_York" },
@@ -253,10 +183,10 @@ describeWithEnv("stock availability for a booking", { db: true }, () => {
       await placeHold(api, cables, "Stage", "2027-01-03", 6);
       const today = await results(app, undated);
       expect(pageText(today)).toContain("Available today");
-      expect(offerRows(today)).toEqual(cableOffer("Reserved", "8", "4"));
+      expect(offerRows(today)).toEqual(cableOffer("Reserved", "3", "4"));
       const tomorrow = await results(app, dated);
       expect(pageText(tomorrow)).toContain("Available for this booking");
-      const remaining = cableOffer("Reserved", "6", "6");
+      const remaining = cableOffer("Reserved", "3", "6");
       expect(offerRows(tomorrow)).toEqual(remaining);
       clock.tick(1);
       expect(offerRows(await results(app, undated))).toEqual(remaining);
@@ -277,15 +207,17 @@ describeWithEnv("stock availability for a booking", { db: true }, () => {
     const owner = await loggedIn();
     await placeHold(api, cables, "Crew", "2027-01-03", 9);
     expect(offerRows(await results(owner, first.path))).toEqual(
-      cableOffer("Reserved", "9", "3"),
+      cableOffer("Reserved", "2", "3"),
     );
     expect(offerRows(await results(owner, next.path))).toEqual(
-      cableOffer("Available", "0", "12"),
+      cableOffer("Available", "3", "12"),
     );
     clock.tick(1);
     const stale = await invalid(owner, first.path);
     expect(findLinkByText(stale, "Check availability")?.href).toBe(next.path);
     expect(stale.html).not.toContain(`href="${first.path}"`);
+    const current = pageRegion(await owner.get(next.base), RESULTS, "4 Jan 27");
+    expect(offerRows(current)).toEqual(cableOffer("Available", "3", "12"));
   });
 
   it("keeps a future check at zero until check-in and reads custody again on replay", async () => {
@@ -305,11 +237,11 @@ describeWithEnv("stock availability for a booking", { db: true }, () => {
       await moveItem(api, tent.id, "check_out", tent.revision),
     );
     expect(tableRows(await results(app, path))).toEqual([
-      ["Tent one", "TENT-01", "B1", "Checked out", "1", "0", "0"],
+      ["Tent one", "TENT-01", "B1", "Checked out", "1", "0"],
     ]);
     await moveItem(api, tent.id, "check_in", out.revision);
     expect(tableRows(await results(app, path))).toEqual([
-      ["Tent one", "TENT-01", "B1", "Available", "1", "0", "1", "Reserve"],
+      ["Tent one", "TENT-01", "B1", "Available", "1", "1", "Reserve"],
     ]);
   });
 
@@ -323,9 +255,7 @@ describeWithEnv("stock availability for a booking", { db: true }, () => {
     const { base, booking, path } = await checkLink(app, sam);
     const foreign = await checkLink(app, other);
     expect(skus(await results(app, foreign.path))).toEqual([item.sku]);
-    expect(pageText(await results(app, path))).toContain(
-      "No stock matches this booking.",
-    );
+    expect(pageText(await results(app, path))).toContain("No stock needed.");
     for (const query of [
       `booking=${foreign.booking}&all=1`,
       "booking=999999",

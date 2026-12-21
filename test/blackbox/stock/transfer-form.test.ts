@@ -10,7 +10,7 @@ import {
   tableRows,
 } from "#test/blackbox/record-pages.ts";
 import { addBooking } from "#test/blackbox/seed.ts";
-import { followed, followTo, READ_ONLY_ENV } from "#test/blackbox/settings.ts";
+import { followed, READ_ONLY_ENV } from "#test/blackbox/settings.ts";
 import { placeHold, releaseHold } from "#test/blackbox/stock/holds.ts";
 import {
   addBulkItem,
@@ -23,7 +23,10 @@ import {
 import {
   cancelReservation,
   checkLink,
+  detailRows,
+  pressStock,
   results,
+  savedStock,
   stockBooking,
   stockRoot,
   unitBooking,
@@ -92,7 +95,7 @@ describeWithEnv("hold transfers on the Stock tab", { db: true }, () => {
         "Sam",
       ]);
     }
-    const sku = `${path}&sku=lamp`;
+    const sku = `${path}&sku=LAMP`;
     const panel = await results(app, sku);
     expect(pageText(panel)).toContain(other.held_for);
     const row = pageRegion(panel, `[data-stock-hold="${hold.id}"]`, "Sam & Jo");
@@ -111,6 +114,7 @@ describeWithEnv("hold transfers on the Stock tab", { db: true }, () => {
       holdRevision: String(hold.revision),
       quantity: "2",
       stockItemId: String(lamp.id),
+      view: "sku=LAMP",
     });
     const request = { ...fields, includeKit: "1" };
     const page = await app.postRaw(base, request);
@@ -127,7 +131,7 @@ describeWithEnv("hold transfers on the Stock tab", { db: true }, () => {
       "Warning: If you cancel the reservation, the hold will not reopen.",
     ]);
     expect(pageText(summary)).not.toContain(other.held_for);
-    expect(findLinkByText(summary, "Cancel")?.href).toBe(base);
+    expect(findLinkByText(summary, "Cancel")?.href).toBe(sku);
     const save = confirmation(summary, base, request);
     expect(pageText(await results(app, sku))).toContain(source);
     const later = await checkLink(app, id, "4 Jan 27");
@@ -141,19 +145,28 @@ describeWithEnv("hold transfers on the Stock tab", { db: true }, () => {
         409,
       );
     }
-    const saved = await followTo(
+    const saved = await savedStock(
       app,
       await app.postRaw(base, save),
-      base,
-      "Hold transferred to booking.",
+      sku,
+      "Hold transferred to booking. Lamps × 2.",
     );
-    const rows = tableRows(saved);
+    const rows = detailRows(saved.page);
     expect(rows).toContainEqual(["Lamps", "LAMP", "2", "2", "0"]);
     expect(rows).toContainEqual(["XLR Cables", "CBL-XLR", "4", "4", "0"]);
-    const remaining = pageText(await results(app, sku));
+    const remaining = pageText(saved.panel);
     expect(remaining).toContain(other.held_for);
     expect(remaining).not.toContain(hold.held_for);
     expect((await app.postRaw(base, save)).status).toBe(409);
+    const cancelled = await pressStock(
+      app,
+      saved.page,
+      lamp.sku,
+      "Cancel reservation",
+      sku,
+    );
+    expect(pageText(cancelled.panel)).toContain(other.held_for);
+    expect(pageText(cancelled.panel)).not.toContain(hold.held_for);
   });
 
   it("offers the item alone for all dates when there are too few parts and never reopens the hold", async () => {

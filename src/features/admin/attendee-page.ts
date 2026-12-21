@@ -330,6 +330,7 @@ export const stockPanel =
     AttendeeStockPanel({
       ...(await loadBookingStock(entity, query)),
       error,
+      focus: query.has("booking"),
       stockPath: tabHref("stock"),
     });
 

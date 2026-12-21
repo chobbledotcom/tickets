@@ -13,7 +13,10 @@ import { requireValue } from "#shared/required-value.ts";
 import {
   availabilityPage,
   type BookingAvailability,
+  type StockCheck,
+  type StockGaps,
   stockCheck,
+  stockGaps,
   stockWindowOrNull,
 } from "#shared/stock/booking-availability.ts";
 import {
@@ -66,7 +69,12 @@ export type BookingStock = BookingPeriod & {
   }[];
 };
 
-/** Read the needs and the requested page of choices in the same stock snapshot. */
+const neededRows = async (check: StockCheck, gaps: StockGaps) => {
+  if (!gaps.items.size && !gaps.pools.size) return [[], []] as const;
+  return readBatchPrimary(await availabilityReads(check, gaps));
+};
+
+/** Only the needed page has to wait for the counts from the first batch. */
 export const loadBookingStock = async (
   order: Order,
   query: URLSearchParams,
@@ -81,8 +89,10 @@ export const loadBookingStock = async (
   const listingIds = uniqueListingIds(lines);
   const bookingIds = lines.map((line) => line.bookingId);
   const extra =
-    check.kind === "check" ? await availabilityReads(check) : ([] as const);
-  const [items, direct, parts, pools, claims, page, links, holds] =
+    check.kind === "check" && check.selection.mode !== "needed"
+      ? await availabilityReads(check, null)
+      : ([] as const);
+  const [items, direct, parts, pools, claims, ...choices] =
     await readBatchPrimary([
       ...bookingItemReads(listingIds, undefined, bookingIds),
       poolsForListings(listingIds),
@@ -91,31 +101,34 @@ export const loadBookingStock = async (
     ]);
   const reservations = Map.groupBy(claims, (row) => row.bookingId);
   const coverageFor = bookingCoverageFor(items, direct, parts, pools);
+  const bookings = lines.map(({ listingId, window, ...booking }) => {
+    const rows = reservations.get(booking.bookingId) ?? [];
+    const { needs, extras } = coverageFor(listingId, booking.quantity, rows);
+    return {
+      ...booking,
+      checkDay: window?.day ?? null,
+      needs,
+      reservations: rows.map((row) => ({
+        ...row,
+        extra: extras.get(row.id) ?? 0,
+      })),
+    };
+  });
+  if (check.kind !== "check") return { availability: check, bookings };
+  const selected = requireValue(
+    bookings.find((booking) => booking.bookingId === check.bookingId),
+    "Missing stock booking",
+  );
+  const gaps = stockGaps(selected.needs);
+  const [page, links, holds] =
+    choices.length === 0 ? await neededRows(check, gaps) : choices;
   return {
-    availability:
-      check.kind === "check"
-        ? availabilityPage(
-            check.selection,
-            reviewedChoices(
-              check,
-              requireValue(page, "Missing stock page"),
-              requireValue(links, "Missing kit links"),
-            ),
-            holds ?? [],
-          )
-        : check,
-    bookings: lines.map(({ listingId, window, ...booking }) => {
-      const rows = reservations.get(booking.bookingId) ?? [];
-      const { needs, extras } = coverageFor(listingId, booking.quantity, rows);
-      return {
-        ...booking,
-        checkDay: window?.day ?? null,
-        needs,
-        reservations: rows.map((row) => ({
-          ...row,
-          extra: extras.get(row.id) ?? 0,
-        })),
-      };
-    }),
+    availability: availabilityPage(
+      check.selection,
+      reviewedChoices(check, page, links),
+      holds ?? [],
+      gaps,
+    ),
+    bookings,
   };
 };

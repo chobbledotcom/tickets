@@ -13,6 +13,7 @@ import {
   errorOf,
   itemRefusal,
   LIST,
+  link,
   PATH,
   savedItem,
   stockRoom,
@@ -32,6 +33,7 @@ const setup = async () => {
   const room = await stockRoom();
   const { api, app } = room;
   const item = await addBulkItem(room);
+  await link(api, room.listing.id, item, 7);
   const daily = await addDailyRig(api, "Concerts");
   const dates = await bookTwoDates(api, daily.id);
   const current = async () => savedItem(await api.get(`${PATH}/${item.id}`));
@@ -89,9 +91,9 @@ describeWithEnv("batch reservation capacity", { db: true }, () => {
     const { path } = await checkLink(app, open);
     const panel = await results(app, `${path}&sku=${item.sku}`);
     expect(tableRows(panel)[0]?.slice(4, 7)).toEqual(["12", "3", "9"]);
-    expect(
-      panel.querySelector('input[name="quantity"]')?.getAttribute("max"),
-    ).toBe("5");
+    const quantity = panel.querySelector('input[name="quantity"]');
+    expect(quantity?.getAttribute("max")).toBe("5");
+    expect(quantity?.getAttribute("value")).toBe("5");
     expect(await reserve(open, 6)).toBe(409);
     const weekend = await createdId(api, "/api/admin/attendees", "attendee", {
       lines: [
