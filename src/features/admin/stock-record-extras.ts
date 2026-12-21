@@ -4,10 +4,8 @@
  */
 
 import { attributeChoicesPart } from "#db/attributes.ts";
-import { type PagePart, readPage } from "#db/fill-together.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
-import { type PageCtx, panelWithBanner } from "#routes/admin/entity-pages.ts";
 import { panelTab, writeFormTab } from "#routes/admin/entity-write-tab.ts";
 import { destinationRoutes } from "#routes/admin/route-tables.ts";
 import { STAFF_FORM, STAFF_MULTIPART } from "#routes/auth.ts";
@@ -15,7 +13,6 @@ import { createIdEntityHandler, type EntityLoader } from "#routes/entity.ts";
 import { notFoundResponse, redirect } from "#routes/response.ts";
 import { formGuardAt } from "#routes/route-gates.ts";
 import { pageFailureResponse } from "#shared/rest/record-failure.ts";
-import { getSessionPrivateKey } from "#shared/session-private-key.ts";
 import { formRevisionOrNull } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
@@ -25,7 +22,11 @@ import { RecordAttributesPanel } from "#templates/admin/settings/attributes.tsx"
 import { StockLabelPanel } from "#templates/admin/stock/labels.tsx";
 import { isOwnerRole } from "#types";
 import { imagePanelRoutes, itemImagesPart } from "./item-images.ts";
-import { bindNoteRoutes, recordNoteFeature } from "./record-notes.ts";
+import {
+  bindNoteRoutes,
+  panelsWithNotes,
+  recordNoteFeature,
+} from "./record-notes.ts";
 
 import { STOCK_EDITS } from "./stock-edit.ts";
 
@@ -61,26 +62,7 @@ export const stockRecordExtras = <
     ),
   );
 
-  const withNotes = <Data>(
-    part: (row: Row) => PagePart<Data>,
-    render: (data: Data, row: Row, ctx: PageCtx) => JSX.Element,
-  ) => {
-    const loadDetails = async (row: Row, { session }: PageCtx) =>
-      readPage({
-        details: part(row),
-        notes: notes.page.notesPartFor(
-          row,
-          await getSessionPrivateKey(session),
-        ),
-      });
-    return {
-      loadPanel: panelWithBanner({
-        banner: (row, ctx, data) => notes.page.banner(row, ctx, data.notes),
-        load: loadDetails,
-        render: (row, ctx, data) => render(data.details, row, ctx),
-      }),
-    };
-  };
+  const withNotes = panelsWithNotes(notes.page);
 
   const imagesTab = writeFormTab<Row>(
     "images",

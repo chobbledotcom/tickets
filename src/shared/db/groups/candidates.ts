@@ -25,9 +25,9 @@ import {
   type ListingWithCount,
 } from "#types";
 
-export const groupPriceParts = (id: number) => ({
+export const groupPriceParts = (id: number, prices = pageRows) => ({
   dayPrices: groupDayPricesPart(id),
-  rows: pageRows(groupPackagePriceRows([id])),
+  rows: prices(groupPackagePriceRows([id])),
 });
 
 export type GroupPricing = {

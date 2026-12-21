@@ -6,38 +6,38 @@
  * group-actions.ts, so this file owns only the GET surface.
  */
 
+import { knownPart } from "#db/fill-together.ts";
 import {
   type GroupSaleState,
-  getGroupSaleState,
+  groupSaleStatePart,
 } from "#db/groups/sale-state.ts";
 import { getGroupById } from "#db/groups.ts";
 import {
   type ActionDef,
+  actionSection,
   defineEntityPage,
   type EntityPage,
-  type TabDef,
+  type PageCtx,
 } from "#routes/admin/entity-pages.ts";
-import { writeFormTab } from "#routes/admin/entity-write-tab.ts";
+import { panelTab, writeFormTab } from "#routes/admin/entity-write-tab.ts";
 import { adminDestinationAllowed } from "#shared/admin-surface.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
+import { renderSection } from "#templates/admin/entity-pages.tsx";
 import { CONTENT_ADMIN_LEVELS, type Group, isContentRole } from "#types";
 import { groupNoteFeature } from "./catalog-notes.ts";
 import { catalogTabs, staffOnly } from "./catalog-tabs.ts";
 import {
-  loadGroupEditPanel,
-  loadGroupImagesPanel,
+  groupEditPanel,
+  groupImagesPanel,
   loadGroupOverview,
   loadGroupRoster,
+  withGroupNotes,
 } from "./group-page-data.ts";
 
-type LoadedGroup = Group & {
-  readonly saleState?: GroupSaleState;
-};
-
-const saleStateOf = (group: LoadedGroup) =>
-  requireValue(group.saleState, "Group actions need the member sale state");
+const saleStateOf = (state: GroupSaleState | null) =>
+  requireValue(state, "Group actions need the member sale state");
 
 /** The Actions tab entries. Each destination's declaration gives the action
  * its audience and its address. A route that narrows also hides its link.
@@ -45,7 +45,7 @@ const saleStateOf = (group: LoadedGroup) =>
  * use, because the group-wide actions and delete keep staff audiences.
  * `visible` keeps only the data-dependent gates the declaration cannot
  * express. */
-const GROUP_ACTIONS: readonly ActionDef<LoadedGroup>[] = [
+const GROUP_ACTIONS: readonly ActionDef<GroupSaleState | null>[] = [
   {
     // A JSON export download (see catalog-transfer). A read, so — unlike the
     // group-wide actions and delete — it stays available in read-only mode.
@@ -67,7 +67,7 @@ const GROUP_ACTIONS: readonly ActionDef<LoadedGroup>[] = [
     destination: "groupDeactivate",
     icon: "x",
     labelKey: "group_actions.action_deactivate_group",
-    visible: (group) => saleStateOf(group).activeCount > 0,
+    visible: (state) => saleStateOf(state).activeCount > 0,
   },
   {
     descriptionKey: "group_actions.action_reactivate_group_desc",
@@ -76,8 +76,8 @@ const GROUP_ACTIONS: readonly ActionDef<LoadedGroup>[] = [
     destination: "groupReactivate",
     icon: "rotate-ccw",
     labelKey: "group_actions.action_reactivate_group",
-    visible: (group) => {
-      const { activeCount, listingCount } = saleStateOf(group);
+    visible: (state) => {
+      const { activeCount, listingCount } = saleStateOf(state);
       return activeCount === 0 && listingCount > 0;
     },
   },
@@ -89,71 +89,50 @@ const GROUP_ACTIONS: readonly ActionDef<LoadedGroup>[] = [
   },
 ];
 
-/** The Edit tab is content-gated but hidden in read-only mode. The global
- * guard redirects the edit route to /read-only. Rather than render a link
- * that immediately bounces, hide the tab: an editor's bare-URL default then
- * cannot resolve onto an un-editable form. */
-const editVisible = (): boolean => true;
-const imagesVisible = (): boolean => isStorageEnabled();
+/** Editors and staff in read-only mode only need the export. */
+const actionData = (group: Group, { session }: PageCtx) =>
+  adminDestinationAllowed("groupDeactivate", session.adminLevel, isReadOnly())
+    ? groupSaleStatePart(group.id)
+    : knownPart(null);
 
-/** The Actions tab: the export and group-wide links plus the delete danger
- * zone. Open to editors too — they can only use Export, since the group-wide
- * actions and Delete each carry their own `staffOnly` check. */
-const actionsTab = (): TabDef<LoadedGroup> => ({
-  labelKey: "entity.tab.actions",
-  sections: [
-    {
-      actions: GROUP_ACTIONS,
-      kind: "actions",
-      prepare: async (group, { session }) =>
-        adminDestinationAllowed(
-          "groupDeactivate",
-          session.adminLevel,
-          isReadOnly(),
-        )
-          ? { ...group, saleState: await getGroupSaleState(group.id) }
-          : group,
-      titleKey: "entity.tab.actions",
-    },
-  ],
-  slug: "actions",
-  visible: (_group, session) => isContentRole(session.adminLevel),
-});
+const groupActionsPanel = withGroupNotes(actionData, (state, group, ctx) =>
+  renderSection(
+    actionSection(GROUP_ACTIONS, "entity.tab.actions", {
+      ctx,
+      entity: state,
+      recordId: group.id,
+    }),
+  ),
+);
 
 /** The tabbed group page. */
-export const groupPage: EntityPage<LoadedGroup> = defineEntityPage<LoadedGroup>(
-  {
-    audience: CONTENT_ADMIN_LEVELS,
-    banner: groupNoteFeature.page.banner,
-    destination: "group",
-    load: getGroupById,
-    proseExtra: groupNoteFeature.page.noteLinkFor((group) => group),
-    tabs: [
-      ...catalogTabs({
-        attendees: loadGroupRoster,
-        overview: loadGroupOverview,
-      }),
-      {
-        // The scanner route owns the panel. Only its link belongs here.
-        labelKey: "groups.detail.scanner",
-        sections: [],
-        slug: "scanner",
-        visible: staffOnly,
-      },
-      writeFormTab<LoadedGroup>(
-        "edit",
-        "entity.tab.edit",
-        loadGroupEditPanel,
-        editVisible,
-      ),
-      writeFormTab<LoadedGroup>(
-        "images",
-        "entity.tab.images",
-        loadGroupImagesPanel,
-        imagesVisible,
-      ),
-      actionsTab(),
-    ],
-    titleOf: (group) => group.name,
-  },
-);
+export const groupPage: EntityPage<Group> = defineEntityPage<Group>({
+  audience: CONTENT_ADMIN_LEVELS,
+  destination: "group",
+  load: getGroupById,
+  proseExtra: groupNoteFeature.page.noteLinkFor((group) => group),
+  tabs: [
+    ...catalogTabs({
+      attendees: loadGroupRoster,
+      overview: loadGroupOverview,
+    }),
+    {
+      // The scanner route owns the panel. Only its link belongs here.
+      labelKey: "groups.detail.scanner",
+      sections: [],
+      slug: "scanner",
+      visible: staffOnly,
+    },
+    writeFormTab("edit", "entity.tab.edit", groupEditPanel),
+    writeFormTab("images", "entity.tab.images", groupImagesPanel, () =>
+      isStorageEnabled(),
+    ),
+    panelTab(
+      "actions",
+      "entity.tab.actions",
+      groupActionsPanel,
+      (_group, session) => isContentRole(session.adminLevel),
+    ),
+  ],
+  titleOf: (group) => group.name,
+});
