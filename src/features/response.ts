@@ -16,7 +16,6 @@ import { stashForm } from "#shared/form-stash.ts";
 import { getSavedFormData } from "#shared/forms/saved-data.ts";
 import { appendIframeParam, getRequestId } from "#shared/request-context.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
-import { validateSquareLocationId } from "#shared/square-validation.ts";
 import {
   localDestinationPath,
   localDestinationUrlOrNull,
@@ -206,10 +205,9 @@ type AdminRedirect = <Id extends AdminDestinationId>(
  */
 const SENSITIVE_STASH_KEY = /(?:^|_)(?:password|secret|token|key)(?:_|$)/i;
 
-/** A misplaced credential must not return in the plain text Location ID box. */
-const isSecretField = (key: string, value: string): boolean =>
-  (key === "squareLocationId" &&
-    validateSquareLocationId(value.trim()) !== null) ||
+const isSecretField = (key: string): boolean =>
+  // An owner can paste a token into the plain text Location ID box.
+  key === "squareLocationId" ||
   SENSITIVE_STASH_KEY.test(key) ||
   SENSITIVE_STASH_KEY.test(columnName(key));
 
@@ -226,7 +224,7 @@ const maybeStashForm = (explicit?: URLSearchParams): string | null => {
   if (!source) return null;
   const safe = new URLSearchParams();
   for (const [key, value] of source) {
-    if (!isSecretField(key, value)) safe.append(key, value);
+    if (!isSecretField(key)) safe.append(key, value);
   }
   const serialized = safe.toString();
   return serialized ? stashForm(serialized) : null;

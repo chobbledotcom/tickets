@@ -262,18 +262,16 @@ describeWithEnv("route responses", { db: true }, () => {
 
     it("stashes the submitted form without secret fields after an error", () =>
       withRequestContext(() => {
-        const form = new URLSearchParams([
-          ["apiKey", "abc"],
-          ["name", "Bob"],
-          ["squareLocationId", "L_valid"],
-          ["squareLocationId", " EAAA_misplaced "],
-          ["squareLocationId", "sq0csp-misplaced"],
-        ]);
+        const form = new URLSearchParams({
+          apiKey: "abc",
+          name: "Bob",
+          squareLocationId: "L_valid",
+        });
         const response = redirect("/admin/x", "Bad", false, { form });
         const { error, formToken } = parseFlashCookie(response);
         expect(error).toBe("Bad");
         if (formToken === undefined) throw new Error("Expected a stash token");
-        expect(takeForm(formToken)).toBe("name=Bob&squareLocationId=L_valid");
+        expect(takeForm(formToken)).toBe("name=Bob");
       }));
 
     it("stashes nothing after an error when no form was submitted", () =>
