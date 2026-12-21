@@ -33,7 +33,10 @@ import { ImpactConflictSchema } from "#shared/stock/impact-wire.ts";
 import { expectJson } from "#test/blackbox/api.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { listRows } from "#test/blackbox/record-pages.ts";
-import { expectPreviewStock } from "#test/blackbox/site/preview-stock.ts";
+import {
+  cancelPreviewReservation,
+  expectPreviewStock,
+} from "#test/blackbox/site/preview-stock.ts";
 import { seedLines } from "#test/scripts/preview/seed-lines.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { createTestDb, describeWithEnv, resetDb } from "#test-utils/db.ts";
@@ -170,6 +173,8 @@ describeWithEnv(
         await seedSite(createSiteClient(ORIGIN, inProcess), PLAN.owner, PACE),
       ).toEqual({ ok: true, value: seedLines("kept") });
 
+      const expectCancelled = await cancelPreviewReservation(owner);
+
       // Deleting an example service event and reseeding creates a fresh event
       // and records its cost without colliding on the deleted transfer key.
       const listHtml = (await owner.get("/admin/servicing")).html;
@@ -186,6 +191,7 @@ describeWithEnv(
         PACE,
       );
       expect(thirdPass.ok).toBe(true);
+      await expectCancelled();
       const thirdLines = thirdPass.ok ? thirdPass.value : [];
       expect(thirdLines).toContain("Service event Venue insurance created.");
       expect(thirdLines).toContain(

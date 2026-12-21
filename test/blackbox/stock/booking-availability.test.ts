@@ -37,7 +37,7 @@ import {
   stockRoomWithListing,
 } from "#test/blackbox/stock/items.ts";
 import { addLocation } from "#test/blackbox/stock/locations.ts";
-import { addPool, linkPoolListing } from "#test/blackbox/stock/pools.ts";
+import { linkPoolListing, tentInPool } from "#test/blackbox/stock/pools.ts";
 import {
   checkLink,
   offerRows,
@@ -88,12 +88,9 @@ describeWithEnv("stock availability for a booking", { db: true }, () => {
   const { checkedOut } = useCardShop();
 
   it("shows each direct item, required part and pool member once without a hold or a claim of readiness", async () => {
-    const room = await stockRoom();
+    const { room, pool, tent, pegs } = await tentInPool();
     const { api, app, listing } = room;
-    const pool = await addPool(api, "Shelters");
-    const tent = await addItem(api, itemBody(room, { pool_id: pool.id }));
     const ropes = await addBulkItem(room, { name: "Ropes", sku: "ROPE" });
-    const pegs = await addBulkItem(room, { name: "Pegs", sku: "PEG" });
     const spare = await addItem(
       api,
       itemBody(room, { name: "Spare", pool_id: pool.id, sku: "TENT-02" }),

@@ -172,6 +172,8 @@ Feature: The owner keeps stock in the warehouse
       And the owner opens Stock on the customer record
       When the owner selects "Reserve" for the speaker
       Then the "Stage" booking has "Speaker" with SKU "SPK" reserved
+      When the owner opens "Speaker" from the customer's Overview
+      Then the owner can return to the "Stage" booking for "Alice Hart" from Stock reservations
       When the owner selects "Cancel reservation" for the speaker
       Then the "Stage" booking offers "Speaker" with SKU "SPK" again
 

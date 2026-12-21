@@ -38,11 +38,14 @@ const order = (
   id: number,
   quantity: number,
   beforeRequired = quantity,
+  assigned = 0,
 ): ImpactOrder => ({
   attendeeId: id,
   changes: [
     {
+      afterAssigned: assigned,
       afterRequired: quantity * 2,
+      beforeAssigned: assigned,
       beforeRequired,
       resourceId: 2,
       resourceKind: "item",
@@ -73,6 +76,7 @@ type Request = {
 };
 
 const requests = {
+  changedAssignment: { ...reviewed, orders: [order(7, 1, 1, 1), second] },
   changedNeed: { ...reviewed, orders: [order(7, 1, 0), second] },
   cleared: { ...reviewed, orders: [] },
   empty: { ...reviewed, confirmation: "missing", orders: [] },

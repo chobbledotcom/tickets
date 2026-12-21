@@ -26,6 +26,7 @@ import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { type AnswerRow, answerRows } from "#templates/admin/answer-rows.ts";
 import type { PreviousBooking } from "#templates/admin/attendee-page.tsx";
+import { stockBookingId } from "#templates/admin/stock/booking-link.ts";
 import { noQuantityIndicator } from "#templates/attendee-table/status.tsx";
 import { Badge } from "#templates/components/badge.tsx";
 import { KeyValueList, Panel } from "#templates/components/dashboard.tsx";
@@ -128,7 +129,11 @@ export const StockBookingSection = ({
     </div>
   );
   return (
-    <section class="panel-subsection" data-booking-id={bookingId}>
+    <section
+      class="panel-subsection"
+      data-booking-id={bookingId}
+      id={stockBookingId(bookingId)}
+    >
       {availability ? availability(heading) : heading}
       {children}
     </section>

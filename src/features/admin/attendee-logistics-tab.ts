@@ -22,7 +22,6 @@ import {
   knownPart,
   projectPart,
   readPage,
-  readPart,
 } from "#db/fill-together.ts";
 import { namesByIdsPart } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
@@ -47,6 +46,7 @@ import {
   type CustomerRecord,
   readWithBanner,
 } from "./attendee-overview-data.ts";
+import { customerReservationsPart } from "./attendee-reservation-data.ts";
 
 /** The attendee's real dated booking windows (quantity > 0 only). */
 export const bookedIntervals = (entity: {
@@ -153,8 +153,9 @@ const logisticsTabPart = async (
     {
       logistics: attendeeLogisticsPart(lines, entity.attendee),
       others: otherAttendeesPart(entity),
+      reservations: customerReservationsPart(entity),
     },
-    ({ logistics, others }): AttendeeLogisticsTabData => ({
+    ({ logistics, others, reservations }): AttendeeLogisticsTabData => ({
       attendee: entity.attendee,
       logistics:
         form && logistics
@@ -164,25 +165,29 @@ const logisticsTabPart = async (
             )
           : logistics,
       others,
+      reservations,
       values,
       ...errors,
     }),
   );
 };
 
-export const buildLogisticsTabData = async (
-  entity: LoadedAttendee,
-  values: LogisticsFormValues,
-  errors: LogisticsFormErrors,
-  form: FormParams,
-) => readPart(await logisticsTabPart(entity, values, errors, form));
+export type SubmittedLogistics = {
+  errors: LogisticsFormErrors;
+  form: FormParams;
+  values: LogisticsFormValues;
+};
 
-export const loadAttendeeLogistics = async (entity: CustomerRecord) => {
+export const loadAttendeeLogistics = async (
+  entity: CustomerRecord,
+  submitted?: SubmittedLogistics,
+) => {
   const { address, lat, lng } = entity.attendee;
   const details = await logisticsTabPart(
     entity,
-    { address, lat, lng },
-    { addressError: null, locationError: null },
+    submitted?.values ?? { address, lat, lng },
+    submitted?.errors ?? { addressError: null, locationError: null },
+    submitted?.form,
   );
   return readWithBanner(entity, details);
 };

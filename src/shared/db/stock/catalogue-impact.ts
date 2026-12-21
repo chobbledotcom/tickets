@@ -6,14 +6,17 @@ import { existsOn } from "#db/record-table.ts";
 import { equal, inQuery, inStatement } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { bookingItemReads, kitIds } from "#db/stock/kit-reads.ts";
-import { activeStockOrders, reservedUnits } from "#db/stock/reservations.ts";
+import { bookingCoverageReads, kitIds } from "#db/stock/kit-reads.ts";
+import {
+  activeStockOrders,
+  bookingClaims,
+  reservedUnits,
+} from "#db/stock/reservations.ts";
 import {
   affectedBookings,
   type CatalogueEdit,
   type ImpactBlock,
   type ImpactRefusal,
-  itemChangesFor,
   reviewImpact,
 } from "#shared/stock/catalogue-impact.ts";
 
@@ -82,30 +85,17 @@ export const checkImpactOn = async (
   const bookings = await queryAllOn(ordersFor(edit), tx);
   if (!bookings.length) return null;
   const listingIds = uniqueListingIds(bookings);
-  const changes =
-    edit.table === "stock_pool_listings"
-      ? () => [
-          {
-            afterRequired: edit.quantityRequired,
-            beforeRequired: previous,
-            resourceId: edit.parentId,
-            resourceKind: "pool" as const,
-            resourceName: itemName,
-          },
-        ]
-      : itemChangesFor(
-          edit,
-          await readBatchOn(
-            tx,
-            bookingItemReads(
-              listingIds,
-              edit.table === "stock_item_listings"
-                ? edit.parentId
-                : edit.childId,
-            ),
-          ),
-        );
-  const orders = affectedBookings(bookings, listingIds, changes);
+  const bookingIds = bookings.map((row) => row.listingAttendeeId);
+  const proposed = {
+    stock_item_accessories: edit.childId,
+    stock_item_listings: edit.parentId,
+    stock_pool_listings: undefined,
+  }[edit.table];
+  const [claims, ...catalogue] = await readBatchOn(tx, [
+    bookingClaims(bookingIds),
+    ...bookingCoverageReads(listingIds, bookingIds, proposed),
+  ]);
+  const orders = affectedBookings(edit, itemName, catalogue, bookings, claims);
   return orders === "count_overflow"
     ? orders
     : reviewImpact(edit, orders, confirmation);

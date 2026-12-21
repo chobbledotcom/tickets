@@ -16,7 +16,9 @@ export const stockLinkBody = <Entries extends v.ObjectEntries>(
   });
 
 const change = v.object({
+  after_assigned: integerAtLeast(0),
   after_required: integerAtLeast(0),
+  before_assigned: integerAtLeast(0),
   before_required: integerAtLeast(0),
   resource_id: PositiveWholeNumber,
   resource_kind: v.picklist(["item", "pool"]),

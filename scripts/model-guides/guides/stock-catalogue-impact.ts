@@ -15,7 +15,7 @@ export const stockCatalogueImpact: ModelGuide = {
     },
     {
       meaning:
-        "The stock needs of each affected booking before and after an edit.",
+        "The stock that each booking needs and the units that count towards it before and after an edit.",
       term: "preview",
     },
     {
@@ -25,7 +25,7 @@ export const stockCatalogueImpact: ModelGuide = {
     },
   ],
   claim:
-    "A stock link edit needs confirmation only if it changes the stock needs of a booking.",
+    "A stock link edit needs confirmation only if it changes what a booking needs or which quantities count towards those needs.",
   limits: [
     "These examples use one accessory and selected bookings. They assume that the app supplies the correct rows in a stable order.",
     "The check covers the decision, not the database query, locks, writes or HTTP. A code does not prove that a person read the preview.",
@@ -45,7 +45,7 @@ export const stockCatalogueImpact: ModelGuide = {
         { name: "Booking 7", value: "1 lamp to 2 lamps" },
         { name: "Booking 8", value: "2 lamps to 4 lamps" },
       ],
-      what: "The first request supplies no code. The app returns a preview. The examples include a different kit with the same effects and different bookings with the same totals.",
+      what: "The first request supplies no code. The app returns a preview. One example adds a reserved lamp without a change to demand. Others change the kit or the bookings but keep the same totals.",
     },
     {
       code: [

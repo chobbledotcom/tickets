@@ -1,6 +1,5 @@
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import { refundedForBooking, refundedRowOf } from "#db/attendees/select.ts";
-import { columnsNamed } from "#db/picked-columns.ts";
 import {
   and,
   atMost,
@@ -12,7 +11,7 @@ import {
   valued,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
-import type { Node } from "#db/select/shape.ts";
+import type { Node, Selection } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { type RowsStatement, sql, typedSql } from "#db/sql.ts";
 import { heldUnits, liveHoldRows } from "#db/stock/hold-reads.ts";
@@ -32,7 +31,10 @@ export const activeStockOrders = () =>
     .where(activeStockBooking)
     .where((line) => equal(line.attendee.kind, ATTENDEE_KIND));
 
-const reserved = { status: STOCK_ALLOCATION_MACHINE.start };
+export const reserved = { status: STOCK_ALLOCATION_MACHINE.start };
+export const allocationOwners = {
+  listingAttendee: { attendee: {}, listing: {} },
+};
 export const reservedUnits = () =>
   from(tables.stock_allocations).where(reserved);
 export const itemReservations = (stockItemId: number | Expr<number>) =>
@@ -71,21 +73,44 @@ export const readPeak = (rows: readonly StockPeak[]) =>
 export const peakQuantity = (...args: Parameters<typeof stockPeak>) =>
   valued<Counted>(sql`(SELECT quantity FROM (${stockPeak(...args)}))`);
 
-const claims = () =>
-  from(tables.stock_allocations, { stockItem: {} }).where(reserved);
-const claimFields = columnsNamed(["id", "revision", "stockItemId", "quantity"]);
-export const bookingReservations = (listingAttendeeId: number[]) =>
-  claims()
-    .where({ listingAttendeeId })
-    .sortedBy("id")
-    .select((row) => ({
-      ...claimFields(row),
-      bookingId: row.listingAttendeeId,
-      itemStatus: row.stockItem.status,
-      name: row.stockItem.name,
-      poolId: row.stockItem.poolId,
-      sku: row.stockItem.sku,
-    }));
+type Reservation = Node<"stock_allocations", { stockItem: object }>;
+const claims =
+  <Fields extends Selection>(fields: (row: Reservation) => Fields) =>
+  (listingAttendeeId: number[]) =>
+    from(tables.stock_allocations, { stockItem: {} })
+      .where(reserved)
+      .where({ listingAttendeeId })
+      .sortedBy("id")
+      .select((row) => ({
+        bookingId: row.listingAttendeeId,
+        quantity: row.quantity,
+        stockItemId: row.stockItemId,
+        ...fields(row),
+      }));
+
+const labelledClaims = <Fields extends Selection>(
+  fields: (row: Reservation) => Fields,
+) =>
+  claims((row) => ({
+    name: row.stockItem.name,
+    sku: row.stockItem.sku,
+    ...fields(row),
+  }));
+
+const coverageFields = (row: Reservation) => ({
+  id: row.id,
+  itemStatus: row.stockItem.status,
+  poolId: row.stockItem.poolId,
+});
+
+export const bookingClaims = claims(coverageFields);
+export const bookingReservations = labelledClaims((row) => ({
+  ...coverageFields(row),
+  revision: row.revision,
+}));
+export const customerReservations = labelledClaims((row) => ({
+  lastDay: row.lastDay,
+}));
 
 /** An undated check shows today. A reservation needs all future days free. */
 export const reservationFacts = (

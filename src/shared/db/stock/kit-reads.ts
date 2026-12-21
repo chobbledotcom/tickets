@@ -61,14 +61,30 @@ export const kitLinks = (ids: SqlStatement) =>
       "requiredInKit",
     );
 
+export const poolsForListings = (listingId: number | number[]) =>
+  from(tables.stock_pool_listings, { pool: {} })
+    .where({ listingId })
+    .sortedBy("poolId")
+    .select((link) => ({
+      listingId: link.listingId,
+      poolId: link.poolId,
+      poolName: link.pool.name,
+      quantityRequired: link.quantityRequired,
+    }));
+
 /** An item that staff want to add can itself require a kit. */
-export const bookingItemReads = (...inputs: Parameters<typeof listingKit>) => {
-  const { ids, links } = listingKit(...inputs);
+export const bookingCoverageReads = (
+  listingIds: number[],
+  bookingIds: number[],
+  proposedItem?: number,
+) => {
+  const { ids, links } = listingKit(listingIds, proposedItem, bookingIds);
   return [
     from(tables.stock_items)
       .where((item) => inStatement(item.id, ids))
       .pick("id", "name", "sku"),
     links.pick("listingId", "stockItemId", "quantityRequired"),
     kitLinks(ids),
+    poolsForListings(listingIds),
   ] as const;
 };

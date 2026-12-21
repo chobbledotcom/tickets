@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { t } from "#i18n";
+import { expectApiError } from "#test/blackbox/api.ts";
 import { addDailyRig } from "#test/blackbox/bookings/edit-lines.ts";
 import type { App, Fields, Page } from "#test/blackbox/driver.ts";
 import {
@@ -8,11 +9,12 @@ import {
   expectAbsentAll,
   tableRows,
 } from "#test/blackbox/record-pages.ts";
-import { addBooking } from "#test/blackbox/seed.ts";
-import { boxText } from "#test/blackbox/settings.ts";
+import { addBooking, addListing } from "#test/blackbox/seed.ts";
+import { boxText, followTo } from "#test/blackbox/settings.ts";
 import {
   addBulkItem,
   addItem,
+  attach,
   bookTwoDates,
   itemBody,
   LIST,
@@ -21,16 +23,28 @@ import {
   type StockRoom,
   stockRoom,
 } from "#test/blackbox/stock/items.ts";
-import { addPool, POOLS_LIST, POOLS_PATH } from "#test/blackbox/stock/pools.ts";
+import {
+  addPool,
+  linkPoolListing,
+  POOLS_LIST,
+  POOLS_PATH,
+  tentInPool,
+} from "#test/blackbox/stock/pools.ts";
+import {
+  cancelReservation,
+  detailRows,
+  reserve,
+  stockBooking,
+} from "#test/blackbox/stock/reservations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { pageRoot } from "#test-utils/test-browser/page.ts";
 import { pageText } from "#test-utils/test-browser/parsing.ts";
 
-const review = (page: Page, row: string[], attendees: number[]) => {
+const review = (page: Page, rows: string[][], attendees: number[]) => {
   expect(page.status).toBe(409);
   expectAbsentAll(page.html, ["Private buyer", "buyer@example.com"]);
   const sections = pageRoot(page).querySelectorAll("section[data-booking-id]");
-  expect(Array.from(sections, tableRows)).toEqual(attendees.map(() => [row]));
+  expect(Array.from(sections, tableRows)).toEqual(attendees.map(() => rows));
   const details = pageRoot(page).querySelectorAll("section[data-booking-id] p");
   expect(Array.from(details, pageText)).toEqual(
     attendees.map((id) => `Customer #${id} · No date · Booked: 1`),
@@ -101,7 +115,7 @@ describeWithEnv("the warehouse stock review", { db: true }, () => {
           { ...fields, quantityRequired: "3" },
           action,
         );
-        review(added, [...resource, "0", "3"], [id]);
+        review(added, [[...resource, "0", "3", "0", "0"]], [id]);
         expect(pageText(pageRoot(added))).toContain(
           `Link the ${kind} “${record.name}” to “Tent”. Needed per ticket: 3.`,
         );
@@ -119,7 +133,7 @@ describeWithEnv("the warehouse stock review", { db: true }, () => {
         };
         expect((await api.get(path)).body).toEqual(linked);
         const removed = await app.submit(from, {}, detach);
-        review(removed, [...resource, "3", "0"], [id]);
+        review(removed, [[...resource, "3", "0", "0", "0"]], [id]);
         expect(pageText(pageRoot(removed))).toContain(
           `Detach the ${kind} “${record.name}” from “Tent”.`,
         );
@@ -129,6 +143,112 @@ describeWithEnv("the warehouse stock review", { db: true }, () => {
       }
     });
   }
+
+  it("reviews the assigned parts of a new pool link again after a cancellation", async () => {
+    const { room, pool, tent, pegs } = await tentInPool();
+    const { api, app, listing } = room;
+    await attach(api, tent, pegs, 4);
+    const id = await addBooking(api, listing, { name: "Private buyer" });
+    await reserve(app, id, tent.sku);
+    await reserve(app, id, pegs.sku);
+    const from = `${POOLS_LIST}/${pool.id}`;
+    const action = `${from}/listings`;
+    const fields = { listingId: String(listing.id), quantityRequired: "2" };
+    const page = await app.submit(from, fields, action);
+    const headers = pageRoot(page).querySelectorAll(
+      "section[data-booking-id] thead th",
+    );
+    expect(Array.from(headers, pageText)).toEqual([
+      "Kind",
+      "Name",
+      "Needed before",
+      "Needed after",
+      "Assigned before",
+      "Assigned after",
+    ]);
+    const rows = (assigned: string) => [
+      ["Stock item", "PEG — Pegs", "0", "4", "0", assigned],
+      ["Pool", pool.name, "0", "2", "0", "1"],
+    ];
+    const token = review(page, rows("1"), [id]);
+    await cancelReservation(app, id, pegs.sku);
+    const stale = await app.submitPage(page, action);
+    expect(review(stale, rows("0"), [id])).not.toBe(token);
+    expect(stale.html).toContain(t("stock.impact.changed"));
+    const path = `${POOLS_PATH}/${pool.id}/listings`;
+    expect((await api.get(path)).body).toEqual({ listings: [] });
+    await confirm(app, stale, action, from);
+    expect((await api.get(path)).body).toEqual({
+      listings: [
+        { listing_id: listing.id, pool_id: pool.id, quantity_required: 2 },
+      ],
+    });
+  });
+
+  it("refuses unsafe kit counts both per ticket and for the whole booking", async () => {
+    const room = await stockRoom();
+    const { api, app } = room;
+    const listing = await addListing(api, {
+      max_attendees: 2,
+      max_quantity: 2,
+      name: "Boxes",
+    });
+    const batch = (sku: string) => addBulkItem(room, { name: sku, sku });
+    const root = await batch("BOX");
+    const bag = await batch("BAG");
+    const pack = await batch("PACK");
+    const reel = await batch("REEL");
+    const roll = await batch("ROLL");
+    const tag = await batch("TAG");
+    for (const [parent, child] of [
+      [root, bag],
+      [bag, pack],
+      [pack, reel],
+      [reel, roll],
+    ] as const) {
+      await attach(api, parent, child, 1_000);
+    }
+    await attach(api, roll, tag, 10);
+    await addBooking(api, listing, { name: "Alex", quantity: 2 });
+    const path = `${PATH}/${root.id}/listings`;
+    const problem = t("stock.impact.overflow");
+    const nested = await api.post(path, {
+      listing_id: listing.id,
+      quantity_required: 1_000,
+    });
+    expectApiError(nested, 400, problem);
+    const from = `${LIST}/${root.id}`;
+    const fields = { listingId: String(listing.id), quantityRequired: "500" };
+    const scaled = await app.submit(from, fields, `${from}/listings`);
+    await followTo(app, scaled, from, problem, "error");
+    expect((await api.get(path)).body).toEqual({ listings: [] });
+  });
+
+  it("shows that a direct link takes a reserved unit out of its pool", async () => {
+    const room = await stockRoom();
+    const { api, app, listing } = room;
+    const pool = await addPool(api, "Sound");
+    const item = await addBulkItem(room, { pool_id: pool.id });
+    await linkPoolListing(api, pool.id, listing.id);
+    const id = await addBooking(api, listing, { name: "Crew" });
+    await reserve(app, id, item.sku);
+    const from = `${LIST}/${item.id}`;
+    const action = `${from}/listings`;
+    const fields = { listingId: String(listing.id), quantityRequired: "3" };
+    const page = await app.submit(from, fields, action);
+    const rows = [
+      ["Stock item", `${item.sku} — ${item.name}`, "0", "3", "0", "1"],
+      ["Pool", pool.name, "1", "1", "1", "0"],
+    ];
+    review(page, rows, [id]);
+    await confirm(app, page, action, from);
+    const { section } = await stockBooking(app, id);
+    expect(detailRows(section)).toEqual([
+      [item.name, item.sku, "3", "1", "2"],
+      [pool.name, "1", "0", "1"],
+      [item.name, item.sku, "1", "0", "Cancel reservation"],
+    ]);
+  });
 
   it("shows the date range of each booking beside its quantity", async () => {
     const room = await stockRoom();
@@ -173,7 +293,7 @@ describeWithEnv("the warehouse stock review", { db: true }, () => {
       action,
     );
     const label = `${part.sku} — ${part.name}`;
-    const increase = ["Stock item", label, "0", "4"];
+    const increase = [["Stock item", label, "0", "4", "0", "0"]];
     expect(initial.html).toContain(t("stock.impact.required"));
     const token = review(initial, increase, [first]);
     const second = await addBooking(api, listing, { name: "Morgan" });
@@ -201,7 +321,8 @@ describeWithEnv("the warehouse stock review", { db: true }, () => {
     const accessory = `${LIST}/${part.id}`;
     const detach = `${action}/${part.id}/detach`;
     const removed = await app.submit(accessory, {}, detach);
-    review(removed, ["Stock item", label, "4", "0"], [first, second]);
+    const decrease = [["Stock item", label, "4", "0", "0", "0"]];
+    review(removed, decrease, [first, second]);
     expect(pageText(pageRoot(removed))).toContain(
       "Remove “XLR Cables” from the kit “Tent one”.",
     );

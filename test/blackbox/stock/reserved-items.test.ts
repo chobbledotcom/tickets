@@ -91,12 +91,14 @@ describeWithEnv("items reserved for a booking", { db: true }, () => {
     const { revision } = unit;
     const details = await app.get(page);
     expect(details.html).toContain("This item is reserved for a booking.");
+    expect(pageText(recordPanel(details, "Stock reservations"))).toContain(
+      "Ali Khan",
+    );
     expectAbsentAll(details.html, [
       'value="check_out"',
       'value="dispatch_transfer"',
       'value="retire"',
       "Review hold",
-      "Ali Khan",
     ]);
     expect(pageText(recordPanel(details, "Holds"))).toContain("Free 0");
     const inspect = `/api/admin/warehouse/inspect?kind=stock_item&id=${item.id}`;

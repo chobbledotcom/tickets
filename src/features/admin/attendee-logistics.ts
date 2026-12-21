@@ -27,6 +27,7 @@ import {
   isNoQuantityLine,
   type ResolvedFormLine,
 } from "#routes/admin/attendee-form-model.ts";
+import type { CustomerReservation } from "#routes/admin/attendee-reservation-data.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { boxNameOfKind } from "#shared/forms/prefixed-name.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -76,6 +77,7 @@ export type AttendeeLogisticsTabData = LogisticsFormErrors & {
   logistics: AttendeeLogisticsData | undefined;
   /** Other attendees booked on overlapping dates (empty ⇒ section hidden). */
   others: OtherAttendeeLine[];
+  reservations: readonly CustomerReservation[];
 };
 
 /** Start-agent select field name. With a listing id it is the split

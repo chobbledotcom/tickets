@@ -4,6 +4,7 @@ import {
   setAdminFeatureEnabled,
 } from "#db/admin-features.ts";
 import { settingsRead } from "#db/settings/read.ts";
+import { warehouseBlockingOrders } from "#db/stock/reservation-orders.ts";
 import { t } from "#i18n";
 import { pageGuardFor, withAuth } from "#routes/auth.ts";
 import { applyFlash } from "#routes/csrf.ts";
@@ -77,6 +78,12 @@ export const handleFeatureGet: TypedRouteHandler<
             session,
             success: flash.success,
             theme: settingsRead.theme,
+            warehouse:
+              feature.key === "warehouse" &&
+              settingsRead.features.warehouse &&
+              usage.warehouse
+                ? await warehouseBlockingOrders()
+                : null,
           }),
         );
       }),

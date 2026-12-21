@@ -30,7 +30,10 @@ import {
   type AvailabilityResults,
   bookingChoices,
 } from "#templates/admin/stock/booking-choices.tsx";
-import type { StockItemChoice } from "#templates/admin/stock/link-section.tsx";
+import {
+  itemColumns,
+  reservedItemColumns,
+} from "#templates/admin/stock/booking-columns.ts";
 import {
   StockQuantity,
   stockCountColumn,
@@ -65,22 +68,12 @@ const poolTable = defineTable<NeededPool>([
 type Reservation = BookingStock["reservations"][number];
 type Choice = AvailabilityResults["items"][number];
 
-const itemLink: TableColumn<StockItemChoice | Reservation> = recordLinkColumn(
-  "stock.listing_stock.item",
-  "stockItem",
-  (item) => ("stockItemId" in item ? item.stockItemId : item.id),
-  (item) => item.name,
-);
-const itemColumns: readonly TableColumn<StockItemChoice | Reservation>[] = [
-  itemLink,
-  translatedTableColumn("stock.item.sku", (item) => item.sku),
-];
+const [itemLink, itemSku] = itemColumns;
 
 const stockTable = defineTable<NeededItem>([...itemColumns, ...needColumns]);
 
 const reservationColumns: readonly TableColumn<Reservation>[] = [
-  ...itemColumns,
-  quantityColumn("stock.item.quantity", (row) => row.quantity),
+  ...reservedItemColumns,
   stockCountColumn("stock.booking.extra", "extra"),
 ];
 
@@ -101,7 +94,7 @@ const availabilityColumns = (
     cellAttrs: (item) =>
       item === target ? { id: "stock-result", tabindex: -1 } : {},
   },
-  translatedTableColumn("stock.item.sku", (item) => item.sku),
+  itemSku,
   translatedTableColumn("stock.item.location", (item) => item.locationPath),
   wordColumn("stock.item.status", "stock.item_status", "status"),
   ...(needed

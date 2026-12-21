@@ -44,6 +44,7 @@ import {
 } from "#templates/admin/stock/filter-bar.tsx";
 import { StockHoldsPanel } from "#templates/admin/stock/holds.tsx";
 import { StockListingsPanel } from "#templates/admin/stock/item-listings.tsx";
+import { ItemReservationsPanel } from "#templates/admin/stock/item-reservations.tsx";
 import { stockItemSummaryColumns } from "#templates/admin/stock/link-section.tsx";
 import {
   KitSummaryPanel,
@@ -290,9 +291,14 @@ export const StockItemOverviewPanel = (
       occupiedToday={overview.occupiedToday}
       today={overview.today}
     />
-    {overview.reserved && catalogParagraph("stock.item.reservation")}
+    {overview.reservations.length > 0 && (
+      <ItemReservationsPanel
+        rows={overview.reservations}
+        today={overview.today}
+      />
+    )}
     <StatusPanel
-      held={overview.reserved || overview.holds.length > 0}
+      held={overview.reservations.length > 0 || overview.holds.length > 0}
       kind="item"
       row={item}
     />

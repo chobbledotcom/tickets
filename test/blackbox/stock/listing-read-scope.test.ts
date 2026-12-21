@@ -14,9 +14,17 @@ import {
 } from "#test/blackbox/stock/items.ts";
 import { addLocation } from "#test/blackbox/stock/locations.ts";
 import { addPool, linkPoolListing } from "#test/blackbox/stock/pools.ts";
+import { reserve } from "#test/blackbox/stock/reservations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { recordQueries } from "#test-utils/record-queries.ts";
+
+const expectUnopened = (
+  opened: readonly (string | undefined)[],
+  secrets: string[],
+) => {
+  expect(secrets.filter((secret) => opened.includes(secret))).toEqual([]);
+};
 
 describeWithEnv("blackbox > stock page reads", { db: true }, () => {
   it("reads pool members only for an open work list and never opens hold names", async () => {
@@ -26,7 +34,10 @@ describeWithEnv("blackbox > stock page reads", { db: true }, () => {
     const unused = await addPool(api, "Curtains");
     await linkPoolListing(api, pool.id, listing.id);
     await linkPoolListing(api, unused.id, room.secondListing.id);
-    const main = await addItem(api, itemBody(room));
+    const main = await addItem(
+      api,
+      itemBody(room, { description: "Private tent note" }),
+    );
     const part = await addBulkItem(room, { description: "Private cable note" });
     const spare = await addBulkItem(room, {
       name: "Spare",
@@ -73,7 +84,29 @@ describeWithEnv("blackbox > stock page reads", { db: true }, () => {
         restore();
       }
     };
-    await stockReads(path, 0);
+    const overview = await stockReads(path, 1);
+    for (const item of [main, part, spare, optional, other]) {
+      expect(overview).not.toContain(item.sku);
+      expect(overview).not.toContain(item.name);
+    }
+    await reserve(app, order, main.sku);
+    for (const tab of [path, `${path}/logistics`]) {
+      const opened = await stockReads(tab, 1);
+      expect(opened).toContain(main.sku);
+      expect(opened).toContain(main.name);
+      expectUnopened(opened, [
+        main.description,
+        room.bin.path,
+        part.sku,
+        part.name,
+        part.description,
+        pool.name,
+        spare.sku,
+        optional.sku,
+        other.name,
+        "Private recipient",
+      ]);
+    }
     const chooser = await stockReads(`/admin/attendees/${multiple}/stock`, 1);
     const workList = await stockReads(`${path}/stock`, 2);
     expect(chooser).not.toContain(spare.sku);
@@ -82,15 +115,13 @@ describeWithEnv("blackbox > stock page reads", { db: true }, () => {
       expect(opened).toContain(main.sku);
       expect(opened).toContain(part.sku);
       expect(opened).toContain(pool.name);
-      for (const secret of [
+      expectUnopened(opened, [
         unused.name,
         optional.sku,
         other.name,
         part.description,
         "Private recipient",
-      ]) {
-        expect(opened).not.toContain(secret);
-      }
+      ]);
     }
   });
 

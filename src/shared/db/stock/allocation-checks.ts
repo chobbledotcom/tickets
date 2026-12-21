@@ -13,7 +13,11 @@ import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
-import { activeStockBooking, peakQuantity } from "#db/stock/reservations.ts";
+import {
+  activeStockBooking,
+  allocationOwners,
+  peakQuantity,
+} from "#db/stock/reservations.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
 type Allocation = Node<"stock_allocations">;
@@ -25,7 +29,7 @@ const hasValidOwners = (allocation: Allocation, today: DateString) => {
   );
   const peak = peakQuantity(allocation.stockItemId, day, allocation.lastDay);
   return from(tables.stock_allocations, {
-    listingAttendee: { attendee: {}, listing: {} },
+    ...allocationOwners,
     stockItem: {},
   })
     .as("linkedReservation")

@@ -4,8 +4,7 @@ import { knownPart, type PagePart, projectPart } from "#db/fill-together.ts";
 import { primaryBatchPart, readBatchPrimary } from "#db/read.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { availabilityReads } from "#db/stock/booking-availability.ts";
-import { bookingItemReads } from "#db/stock/kit-reads.ts";
-import { poolsForListings } from "#db/stock/pool-listings.ts";
+import { bookingCoverageReads } from "#db/stock/kit-reads.ts";
 import { reviewedChoices } from "#db/stock/reservation-command.ts";
 import { bookingReservations } from "#db/stock/reservations.ts";
 import { mapNotNullish, requiredMapValue } from "#fp";
@@ -96,8 +95,7 @@ export const bookingStockPart = async (
       ? await availabilityReads(check, null)
       : ([] as const);
   const stock = primaryBatchPart([
-    ...bookingItemReads(listingIds, undefined, bookingIds),
-    poolsForListings(listingIds),
+    ...bookingCoverageReads(listingIds, bookingIds),
     bookingReservations(bookingIds),
     ...extra,
   ]);

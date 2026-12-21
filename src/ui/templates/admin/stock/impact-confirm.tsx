@@ -35,6 +35,8 @@ const changesTable = defineTable<ImpactOrder["changes"][number]>([
   translatedTableColumn("common.name", (row) => row.resourceName),
   stockCountColumn("stock.impact.before", "beforeRequired"),
   stockCountColumn("stock.impact.after", "afterRequired"),
+  stockCountColumn("stock.impact.assigned_before", "beforeAssigned"),
+  stockCountColumn("stock.impact.assigned_after", "afterAssigned"),
 ]);
 
 const bookingChanges = (order: ImpactOrder) => (

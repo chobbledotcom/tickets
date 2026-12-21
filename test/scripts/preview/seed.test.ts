@@ -16,6 +16,7 @@ import {
 import { seedSite } from "#scripts/preview/seed.ts";
 import { createSiteClient } from "#scripts/preview/site-client.ts";
 import {
+  PREVIEW_RESERVATION,
   PREVIEW_STOCK_ACCESSORIES,
   PREVIEW_STOCK_ITEMS,
   PREVIEW_STOCK_LISTINGS,
@@ -220,6 +221,16 @@ describe("seedSite", () => {
     });
     const secondRunCalls = site.calls.slice(callsAfterFirst);
     expect(secondRunCalls).not.toContain("POST /api/admin/stock-holds");
+    const clips = site.items.find(({ sku }) => sku === PREVIEW_RESERVATION.sku);
+    const order = itemAt(site.attendees, 1, PREVIEW_RESERVATION.customer.name);
+    expect(site.reservations).toEqual([
+      expect.objectContaining({
+        listing_attendee_id: order.id + 100,
+        quantity: 1,
+        status: "reserved",
+        stock_item_id: clips?.id,
+      }),
+    ]);
     expect(
       secondRunCalls.filter((call) => call.startsWith("POST /admin/features/")),
     ).toEqual([]);

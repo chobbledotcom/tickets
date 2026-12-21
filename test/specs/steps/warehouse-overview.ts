@@ -157,6 +157,29 @@ When(
   },
 );
 
+When(
+  "the owner opens {string} from the customer's Overview",
+  async function (this: TicketsWorld, item: string) {
+    const browser = scenarioBrowser(this);
+    await browser.clickLink("Overview");
+    const panel = recordPanel(browser.page, "Stock reservations");
+    expect(pageText(panel)).toContain(item);
+    await browser.clickLink(item);
+  },
+);
+
+Then(
+  "the owner can return to the {string} booking for {string} from Stock reservations",
+  async function (this: TicketsWorld, listing: string, name: string) {
+    const browser = scenarioBrowser(this);
+    const panel = recordPanel(browser.page, "Stock reservations");
+    expect(pageText(panel)).toContain(name);
+    const booking = pageText(pageRegion(panel, "a", listing));
+    expect(booking).toContain(`${listing} · Booking #`);
+    await browser.clickLink(booking);
+  },
+);
+
 const bookingSection = (world: TicketsWorld, listing: string) => {
   const page = scenarioBrowser(world).page;
   const booking = pageRegion(page, "section[data-booking-id]", listing);
@@ -338,7 +361,7 @@ Then(
     before: number,
   ) {
     expect(bookingRows(this, listing)).toEqual([
-      ["Stock item", item, String(before), String(after)],
+      ["Stock item", item, String(before), String(after), "0", "0"],
     ]);
   },
 );

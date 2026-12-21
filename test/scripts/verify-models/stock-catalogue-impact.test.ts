@@ -30,6 +30,7 @@ const wanted = [
   "exact",
   "otherKit",
   "changedNeed",
+  "changedAssignment",
   "otherBooking",
   "redistributed",
   "quantity",
@@ -45,7 +46,7 @@ describeCommandEvidence(
   {
     caseOf: (fact) => String(fact.sample),
     controls,
-    outcomes: { allowed: 3, refused: 8 },
+    outcomes: { allowed: 3, refused: 9 },
     wanted,
   },
   (clean) => {
@@ -78,6 +79,7 @@ describeCommandEvidence(
           { ...reviewed, ...allowed, sample: "exact" },
           { ...reviewed, ...refused, sameEdit: false, sample: "otherKit" },
           { ...changed, beforeUnits: 2, sample: "changedNeed" },
+          { ...changed, sample: "changedAssignment" },
           { ...changed, sample: "otherBooking" },
           { ...changed, sample: "redistributed" },
           { ...changed, sample: "quantity" },
