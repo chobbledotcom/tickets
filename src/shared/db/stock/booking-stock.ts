@@ -5,6 +5,8 @@ import { settingsRead } from "#db/settings/read.ts";
 import { availabilityQuery } from "#db/stock/booking-availability.ts";
 import { bookingItemReads } from "#db/stock/kit-reads.ts";
 import { poolsForListings } from "#db/stock/pool-listings.ts";
+import { reviewedUnit } from "#db/stock/reservation-command.ts";
+import { bookingReservations } from "#db/stock/reservations.ts";
 import { mapNotNullish, requiredMapValue } from "#fp";
 import type { BookingPeriod } from "#shared/booking-timing.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -12,7 +14,7 @@ import {
   availabilityPage,
   type BookingAvailability,
   stockCheck,
-  stockCheckDayOrNull,
+  stockWindowOrNull,
 } from "#shared/stock/booking-availability.ts";
 import {
   type BookingNeeds,
@@ -21,12 +23,15 @@ import {
 import { todayDateInTz } from "#shared/timezone.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
-type Order = Pick<AttendeeCoreBundle, "existing" | "bookedListings">;
+type Order = Pick<
+  AttendeeCoreBundle,
+  "attendee" | "existing" | "bookedListings"
+>;
 
 /** The attendee page already has the booking dates and the refund decision. */
-const stockLines = ({ existing, bookedListings }: Order) => {
+const stockLines = ({ attendee, existing, bookedListings }: Order) => {
   const timezone = settingsRead.timezone;
-  const checkDay = stockCheckDayOrNull(todayDateInTz(timezone), timezone);
+  const windowFor = stockWindowOrNull(todayDateInTz(timezone), timezone);
   return mapNotNullish(({ booking }: Order["existing"][number]) => {
     if (booking.quantity <= 0 || booking.refunded) return null;
     const listingId = booking.listing_id;
@@ -34,11 +39,12 @@ const stockLines = ({ existing, bookedListings }: Order) => {
     const period = { date, endAt: booking.end_at, startAt: booking.start_at };
     return {
       ...period,
+      attendeeId: attendee.id,
       bookingId: booking.id,
-      checkDay: checkDay(period),
       listingId,
       listingName: name,
       quantity: booking.quantity,
+      window: windowFor(period),
     };
   })(existing);
 };
@@ -49,6 +55,13 @@ export type BookingStock = BookingPeriod & {
   readonly listingName: string;
   readonly quantity: number;
   readonly needs: BookingNeeds;
+  readonly reservations: readonly {
+    id: number;
+    stockItemId: number;
+    revision: number;
+    name: string;
+    sku: string;
+  }[];
 };
 
 /** Read the needs and the requested page of choices in the same stock snapshot. */
@@ -65,23 +78,27 @@ export const loadBookingStock = async (
     return { availability: check, bookings: [] };
   const listingIds = uniqueListingIds(lines);
   const extra = check.kind === "check" ? [await availabilityQuery(check)] : [];
-  const [items, direct, parts, pools, page] = await readBatchPrimary([
+  const [items, direct, parts, pools, claims, page] = await readBatchPrimary([
     ...bookingItemReads(listingIds),
     poolsForListings(listingIds),
+    bookingReservations(lines.map((line) => line.bookingId)),
     ...extra,
   ]);
+  const reservations = Map.groupBy(claims, (row) => row.bookingId);
   const needsFor = bookingNeedsFor(items, direct, parts, pools);
   return {
     availability:
       check.kind === "check"
         ? availabilityPage(
             check.selection,
-            requireValue(page, "Missing stock page"),
+            requireValue(page, "Missing stock page").map(reviewedUnit(check)),
           )
         : check,
-    bookings: lines.map(({ listingId, ...booking }) => ({
+    bookings: lines.map(({ listingId, window, ...booking }) => ({
       ...booking,
+      checkDay: window?.day ?? null,
       needs: needsFor(listingId, booking.quantity),
+      reservations: reservations.get(booking.bookingId) ?? [],
     })),
   };
 };

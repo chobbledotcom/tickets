@@ -29,7 +29,7 @@ export type LinkCommand =
   | readonly [ItemEndpointAction, Id, 0, 0]
   | readonly ["deleteListing", 0, Id, 0];
 
-const newListing = async (slug: string) =>
+export const newListing = async (slug: string) =>
   createListing({
     ...testListingInput({ name: slug }),
     slug,

@@ -174,6 +174,7 @@ const STATUSES = {
   has_hold: 409,
   has_kit_links: 409,
   has_listing_links: 409,
+  has_reservation: 409,
   idempotency_conflict: 409,
   listing_quantity_unit: 400,
   location_closed: 409,

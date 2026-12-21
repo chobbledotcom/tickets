@@ -40,6 +40,7 @@ export type StockItemRuleFailure =
 export type StockItemSaveFailure =
   | StockItemRuleFailure
   | "has_hold"
+  | "has_reservation"
   | "notFound"
   | "sku_taken"
   | "stale";
@@ -50,6 +51,7 @@ export type StockItemTransitionFailure =
   | "has_hold"
   | "has_kit_links"
   | "has_listing_links"
+  | "has_reservation"
   | "idempotency_conflict";
 
 /** The body of a status command of an item. */
@@ -74,6 +76,7 @@ export const STOCK_ITEM_FAILURE_STATUS = {
   has_hold: 409,
   has_kit_links: 409,
   has_listing_links: 409,
+  has_reservation: 409,
   idempotency_conflict: 409,
   listing_quantity_unit: 400,
   location_closed: 409,

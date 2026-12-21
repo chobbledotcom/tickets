@@ -164,6 +164,7 @@ export const expectPreviewStock = async (owner: App) => {
     ["PA Speaker", "PA-01", "1"],
     ["Stage Microphone", "MIC-01", "1"],
     [PREVIEW_STOCK_POOL.name, "2"],
+    ["Vocal Microphone", "MIC-02", "1"],
     ["XLR Cable Pack", "CBL-XLR", "13"],
   ]);
 
@@ -177,6 +178,16 @@ export const expectPreviewStock = async (owner: App) => {
     "Available today",
   );
   expect(pageText(results)).toContain("Available today");
+  expect(tableRows(results)).toContainEqual([
+    "Vocal Microphone",
+    "MIC-02",
+    "WH1/A/S01",
+    "Available",
+    "1",
+    "0",
+    "1",
+    "Reserve",
+  ]);
   expect(
     tableRows(results).map(([, sku, , status, , held, free]) => [
       sku,

@@ -51,6 +51,7 @@ import {
   overviewTab,
   type PageCtx,
   panelWithBanner,
+  type SlotLoader,
 } from "#routes/admin/entity-pages.ts";
 import { panelTab } from "#routes/admin/entity-write-tab.ts";
 import { refundReferenceProblemMessage } from "#routes/admin/refunds/readiness-problem.ts";
@@ -323,6 +324,15 @@ const loadOverview = customerPanel(
   },
 );
 
+export const stockPanel =
+  (error?: string): SlotLoader<AttendeePageEntity> =>
+  async (entity, { query, tabHref }) =>
+    AttendeeStockPanel({
+      ...(await loadBookingStock(entity, query)),
+      error,
+      stockPath: tabHref("stock"),
+    });
+
 /** The tabbed attendee page. */
 export const attendeePage: EntityPage<AttendeePageEntity> = defineEntityPage({
   banner: async (entity, ctx) =>
@@ -353,11 +363,7 @@ export const attendeePage: EntityPage<AttendeePageEntity> = defineEntityPage({
     panelTab<AttendeePageEntity>(
       "stock",
       "entity.tab.stock",
-      async (entity, { query, tabHref }) =>
-        AttendeeStockPanel({
-          ...(await loadBookingStock(entity, query)),
-          stockPath: tabHref("stock"),
-        }),
+      stockPanel(),
       () => settingsRead.features.warehouse,
     ),
     {

@@ -23,6 +23,7 @@ import {
 import { liveHoldRows } from "#db/stock/hold-reads.ts";
 import type { StockItem } from "#db/stock/items.ts";
 import { capacityReads, onHandStock } from "#db/stock/query.ts";
+import { itemReservations } from "#db/stock/reservations.ts";
 import { byId, requiredMapValue } from "#fp";
 import {
   type LocationCapacity,
@@ -96,14 +97,16 @@ const NO_ATTRIBUTES: ListingAttributesById = new Map();
 const inspectStockItem = async (
   id: number,
 ): Promise<InspectedStockItem | null> => {
-  const [itemRows, locations, links, physicalItems, holds] = await readBatch([
-    itemRecords.byId(id).everyColumn(),
-    from(tables.stock_locations).pick("id", "name", "path", "status"),
-    allKitLinksQuery(),
-    kitItemChoicesQuery(),
-    kitHoldsQuery(todayDateInTz(settingsRead.timezone), id),
-  ]);
-  const stored = itemRows[0];
+  const [rows, locations, links, physicalItems, holds, reserved] =
+    await readBatch([
+      itemRecords.byId(id).everyColumn(),
+      from(tables.stock_locations).pick("id", "name", "path", "status"),
+      allKitLinksQuery(),
+      kitItemChoicesQuery(),
+      kitHoldsQuery(todayDateInTz(settingsRead.timezone), id),
+      itemReservations(id).probe(),
+    ]);
+  const stored = rows[0];
   if (stored === undefined) return null;
   const selectedByItem = settingsRead.features.attributes
     ? await getSelectedAttributesForTargets("stock_item", [id])
@@ -132,7 +135,10 @@ const inspectStockItem = async (
         "status",
       ]),
     ),
-    allowedEvents: allowedItemEvents(stored.status, heldQuantity !== undefined),
+    allowedEvents: allowedItemEvents(
+      stored.status,
+      heldQuantity !== undefined || reserved.length > 0,
+    ),
     attributes: options.map((option) =>
       pick(option, ["attributeName", "optionText"]),
     ),

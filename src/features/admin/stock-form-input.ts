@@ -5,6 +5,12 @@ import { formFieldsInput, shownFieldKeys } from "#shared/rest/field-reads.ts";
 import type { FieldSpecs, FieldsInput } from "#shared/rest/field-specs.ts";
 import { formRevisionOrNull } from "#shared/stock/revision.ts";
 
+/** A stock command never accepts two values for the same field. */
+export const singleFields = (form: FormParams) => {
+  const fields = Object.fromEntries(form);
+  return form.size === Object.keys(fields).length ? fields : null;
+};
+
 /** The input of one save: the fields that the form shows, and the revision
  *  that the edit page read. A create sends no revision. */
 const revisionFormInput =

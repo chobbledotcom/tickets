@@ -151,10 +151,19 @@ const HoldDetails = ({ hold }: { hold: StockHold }) => (
 export const StockHoldsPanel = ({
   item,
   holds,
+  reservedTodayFrom,
   today,
-}: HoldFormProps & { holds: readonly StockHold[] }) => {
+}: HoldFormProps & {
+  holds: readonly StockHold[];
+  reservedTodayFrom: DateString | null | undefined;
+}) => {
   if (!settingsRead.features.warehouse) return null;
-  const { available, conflictDay, held } = holdAvailability(item, holds, today);
+  const { available, conflictDay, held } = holdAvailability(
+    item,
+    holds,
+    today,
+    reservedTodayFrom,
+  );
   return (
     <Panel
       className="stock-holds"

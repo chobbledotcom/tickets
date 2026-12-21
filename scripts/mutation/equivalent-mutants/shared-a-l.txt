@@ -37,9 +37,9 @@ src/shared/deno-deploy-api.ts::revisionOutcome~0hg2lm6  ?? → || audited:0g9ve4
 src/shared/accounting/queries.ts::transferActivityBounds~0ioze8t  || → && audited:1kaa82p # MIN and MAX read the same column of the same rows. Both are null together.
 src/shared/admin-features.ts::featureBySlug~1rzgri8  ?? → || audited:0na2wcp # find(): AdminFeatureDefinition|undefined; a feature object is always truthy
 src/shared/admin-surface/definitions.ts::groupDestinations.audience~1c9r0s3  ?? → || audited:1o450ce # `object.audience ?? areaAudience`: a declared audience is a readonly array, and an array (even empty) is always truthy, so only undefined reaches the fallback
-src/shared/db/admin-features.ts::requireSettingCondition~0lymkcw  __required_setting_condition__ → "" audited:0l8xxu5 # the placeholder key is never stored: a failed condition always aborts on its NULL value
-src/shared/db/admin-features.ts::requireSettingCondition~0lymkcw  __required_setting_condition__ → "__required_setting_condition__ mutated" audited:0l8xxu5 # same as above; no successful statement exposes this key
-src/shared/db/admin-features.ts::usageJsonEntry~104o1bm  ?? → || audited:0l8xxu5 # The live hold query and each feature query are SQL objects. Only null selects the fallback with either operator.
+src/shared/db/admin-features.ts::requireSettingCondition~0lymkcw  __required_setting_condition__ → "" audited:0uu5izj # A failed condition aborts on the NULL value. No statement stores the key.
+src/shared/db/admin-features.ts::requireSettingCondition~0lymkcw  __required_setting_condition__ → "__required_setting_condition__ mutated" audited:0uu5izj # A failed condition aborts on the NULL value. No statement stores the key.
+src/shared/db/admin-features.ts::usageJsonEntry~104o1bm  ?? → || audited:0uu5izj # The usage query is a SQL object or null. Both operators keep every SQL object.
 
 # largest-remainder: option hooks are functions when present, so they are
 # truthy; undefined falls through to the same default under `??` and `||`.

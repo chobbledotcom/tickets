@@ -9,6 +9,7 @@ import {
   sharedResultWrites,
 } from "#shared/rest/record-command.ts";
 import type { Result } from "#shared/result.ts";
+import type { ImpactBlock } from "#shared/stock/catalogue-impact.ts";
 import {
   STOCK_ITEM_ACTIVITY_NAME,
   STOCK_LOCATION_ACTIVITY_NAME,
@@ -21,11 +22,18 @@ const NOT_FOUND = "notFound";
 
 export const stockLinkVerdict = <Failure extends string>(
   words: RefusalWords<Failure>,
-  error: Failure | "count_overflow",
-) =>
-  error === "count_overflow"
+  error: Failure | ImpactBlock,
+) => {
+  if (error === "has_reservation")
+    return {
+      kind: "refused" as const,
+      message: t("stock.item.error.has_reservation"),
+      status: 409,
+    };
+  return error === "count_overflow"
     ? { kind: "refused" as const, message: t("stock.impact.overflow") }
     : refusalVerdict(words, error);
+};
 
 /** The answer of each reason that a command of one stock record writes
  *  nothing, at the pages and at the JSON API. `stem` is the catalog key

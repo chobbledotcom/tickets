@@ -7,6 +7,9 @@
 
 import { namedError } from "#shared/named-error.ts";
 
+/** The database and the request handler share the exact trigger refusal. */
+export const BOOKING_STOCK_CONFLICT = "The booking has reserved stock";
+
 /** An expected validation failure found after a write transaction starts. */
 export class TransactionValidationError extends namedError(
   "TransactionValidationError",

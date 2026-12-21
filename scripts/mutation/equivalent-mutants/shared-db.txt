@@ -165,9 +165,9 @@ src/shared/db/attendees/create.ts::capacityFailure.listingIds.durationDays~04izj
 src/shared/db/sumup-recovery.ts::listUnansweredSumupMoney.counted~06tpdj3  The unanswered SumUp count returned no result→ "" audited:0i8easa # unreachable: one ResultSet per batch statement
 src/shared/db/sumup-recovery.ts::listUnansweredSumupMoney.total~06i495w  The unanswered SumUp count returned no row→ "" audited:0i8easa # unreachable: COUNT(*) always returns one row
 src/shared/db/sumup-recovery.ts::listUnansweredSumupMoney.listed~1ympdrn  The unanswered SumUp listing returned no result→ "" audited:0i8easa # unreachable: one ResultSet per batch statement
-src/shared/db/listings/records.ts::withDayPrices~12esd4i  ?? → || audited:0y8a5j4 # a provided DayPrices is a Record object (always truthy), and undefined takes the fetch under either operator
-src/shared/db/listings/records.ts::withDayPrices~0jasiuh  ?? → || audited:0y8a5j4 # a projected image column set is an object (always truthy), so the fetch fallback runs only when it is undefined
-src/shared/db/listings/records.ts::getStoredListingWithCount~0s7oh7g  ?? → || audited:0y8a5j4 # Each listing object is truthy. Only undefined takes the default.
+src/shared/db/listings/records.ts::withDayPrices~12esd4i  ?? → || audited:111fbze # DayPrices is a record. Only undefined selects the fetch.
+src/shared/db/listings/records.ts::withDayPrices~0jasiuh  ?? → || audited:111fbze # An image projection is an object. Only undefined selects the fetch.
+src/shared/db/listings/records.ts::getStoredListingWithCount~0s7oh7g  ?? → || audited:111fbze # The array element is a listing object or undefined. Every listing object is truthy.
 
 src/shared/db/listings/catalog.ts::getListingOfferFlags~1u79xgr  ?? → || audited:0o3esml # readOneRow returns a row object or null. Each row object is truthy.
 

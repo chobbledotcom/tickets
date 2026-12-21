@@ -16,32 +16,51 @@ import {
 } from "#shared/validation/date-string.ts";
 import { PositiveIntSchema } from "#shared/validation/number.ts";
 
-const fixedDay = (date: string, timezone: string) =>
+export const fixedDay = (date: string, timezone: string) =>
   parseDateStringOrThrow(
     date.length === 10 ? date : utcToLocalInput(date, timezone).slice(0, 10),
     "the listing date",
   );
 
-const firstDayLeftOrNull = (
-  today: DateString,
-  start: DateString,
-  lastDay: DateString | null = null,
-) => {
-  if ((lastDay ?? start) < today) return null;
-  return start > today ? start : today;
+export type StockWindow = {
+  day: DateString;
+  firstDay: DateString | null;
+  lastDay: DateString | null;
 };
 
-/** All live holds started by today. The first remaining day has the least free stock.
- * A past booking has no day to check. */
-export const stockCheckDayOrNull =
+/** Do not backdate a promise or reserve a booking that has already ended. */
+export const stockWindowOrNull =
   (today: DateString, timezone: string) =>
-  ({ date, startAt, endAt }: BookingPeriod): DateString | null => {
-    if (startAt) {
-      const { start, lastDay } = dailyBookingSpan(startAt, endAt);
-      return firstDayLeftOrNull(today, start, lastDay);
-    }
-    return date ? firstDayLeftOrNull(today, fixedDay(date, timezone)) : today;
+  ({ date, startAt, endAt }: BookingPeriod): StockWindow | null => {
+    if (!startAt && !date) return { day: today, firstDay: null, lastDay: null };
+    const span = startAt
+      ? dailyBookingSpan(startAt, endAt)
+      : { lastDay: null, start: fixedDay(date, timezone) };
+    const lastDay = span.lastDay ?? span.start;
+    const day = span.start > today ? span.start : today;
+    return lastDay < day ? null : { day, firstDay: day, lastDay };
   };
+
+export const RESERVE_ACTION = "reserve";
+const bookingFields = { bookingId: PositiveIntSchema, csrfToken: v.string() };
+export const ReservationForm = v.pipe(
+  v.variant("action", [
+    v.strictObject({
+      ...bookingFields,
+      action: v.literal(RESERVE_ACTION),
+      reserveKey: v.pipe(v.string(), v.minLength(1), v.maxLength(256)),
+      stockItemId: PositiveIntSchema,
+    }),
+    v.strictObject({
+      ...bookingFields,
+      action: v.literal("cancel"),
+      reservationId: PositiveIntSchema,
+      revision: PositiveIntSchema,
+    }),
+  ]),
+  v.transform(({ csrfToken: _, ...command }) => command),
+);
+export type ReservationCommand = v.InferOutput<typeof ReservationForm>;
 
 const SearchFields = v.object({
   after: v.optional(PositiveIntSchema),
@@ -67,23 +86,23 @@ type Selection = {
   readonly sku: string;
   readonly after: number;
 };
-type Line = {
+export type ReservationLine = BookingPeriod & {
+  attendeeId: number;
   bookingId: number;
   listingId: number;
-  checkDay: DateString | null;
+  quantity: number;
 };
-export type StockCheck = {
+export type StockCheck = ReservationLine & {
   kind: "check";
   selection: Selection;
-  listingId: number;
-  day: DateString;
+  window: StockWindow;
 };
 type NoCheck = { kind: "idle" } | typeof INVALID;
 
 /** Only a booking from this customer's current lines can select a listing or date. */
 export const stockCheck = (
   query: URLSearchParams,
-  lines: readonly Line[],
+  lines: readonly (ReservationLine & { window: StockWindow | null })[],
 ): StockCheck | NoCheck => {
   if (!searchKeys.some((key) => query.has(key))) return { kind: "idle" };
   if (searchKeys.some((key) => query.getAll(key).length > 1)) return INVALID;
@@ -91,17 +110,17 @@ export const stockCheck = (
   if (!parsed.success) return INVALID;
   const { booking, sku, all, after } = parsed.output;
   const line = lines.find((line) => line.bookingId === booking);
-  if (!line?.checkDay) return INVALID;
+  if (!line?.window) return INVALID;
   return {
-    day: line.checkDay,
+    ...line,
     kind: "check",
-    listingId: line.listingId,
     selection: {
       after: after ?? 0,
       bookingId: booking,
       mode: sku ? "sku" : all || sku === "" ? "all" : "needed",
       sku: sku ?? "",
     },
+    window: line.window,
   };
 };
 
@@ -113,15 +132,17 @@ type StockRow = Pick<
 > & {
   readonly locationPath: string;
   readonly held: number | bigint;
+  readonly reserved: boolean;
+  readonly reserveKey: string | null;
 };
 
 const availableItem = (item: StockRow) => {
   const held = Number(item.held);
   return {
     ...item,
-    free: Math.max(0, freeStockQuantity(item, held)),
+    free: item.reserved ? 0 : Math.max(0, freeStockQuantity(item, held)),
     held,
-    status: effectiveStockStatus(item.status, held > 0),
+    status: effectiveStockStatus(item.status, item.reserved || held > 0),
   };
 };
 

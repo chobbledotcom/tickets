@@ -157,6 +157,25 @@ Feature: The owner keeps stock in the warehouse
       When the owner selects Check availability
       Then the "Stage" booking shows 3 held and 2 free today for "XLR Cables"
 
+  @rule:warehouse.reserve-unit
+  @surface:admin
+  Rule: The owner can reserve a single item for a booking
+    A reservation sets that item aside. The owner can cancel it on the same booking.
+
+    @case:warehouse.reserve-and-release-speaker
+    Scenario: The owner changes plans and frees the speaker
+      Given the site sells a Stage
+      And the owner adds stock named "Speaker" with SKU "SPK" to "B1"
+      And the owner links "Speaker" to listing "Stage" with needed quantity "1"
+      And the organiser adds "Alice Hart" as a customer for the Stage
+      And the owner opens Stock on the customer record
+      And the owner selects Check availability
+      When the owner selects "Reserve" for the speaker
+      Then the "Stage" booking has "Speaker" with SKU "SPK" reserved
+      When the owner selects "Cancel reservation" for the speaker
+      And the owner selects Check availability
+      Then the "Stage" booking offers "Speaker" with SKU "SPK" again
+
   @rule:warehouse.review-stock-changes
   @surface:admin
   Rule: The owner must confirm a change to the stock that a booking needs

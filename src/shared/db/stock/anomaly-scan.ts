@@ -20,7 +20,9 @@ import {
   type TableWithId,
   tables,
 } from "#db/select/tables.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import type { RowsStatement } from "#db/sql.ts";
+import { invalidAllocations } from "#db/stock/allocation-checks.ts";
 import type {
   SchemaAnomaly,
   SchemaAnomalyKey,
@@ -36,6 +38,7 @@ import {
   STOCK_LOCATION_EMPTY_STATUSES,
 } from "#shared/stock/machines.ts";
 import { UNIT_QUANTITY, UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
+import { todayDateInTz } from "#shared/timezone.ts";
 
 type IdStatusRow = { readonly id: number; readonly status: string };
 type EdgeIdsRow = { readonly left: number; readonly right: number };
@@ -254,6 +257,7 @@ export const scanStockAnomalies = async (
     danglingPoolListRows,
     missingLocTokenRows,
     missingItemTokenRows,
+    invalidReservations,
   ] = await readBatchPrimary([
     from(tables.stock_locations)
       .sortedBy("id")
@@ -291,6 +295,7 @@ export const scanStockAnomalies = async (
     ),
     tableSpecQuery(limit, LOCATION_MISSING_SCAN_TOKEN_SPEC),
     tableSpecQuery(limit, ITEM_MISSING_SCAN_TOKEN_SPEC),
+    invalidAllocations(limit, todayDateInTz(settingsRead.timezone)),
   ]);
 
   const locations = boundedGraphReport(
@@ -329,6 +334,12 @@ export const scanStockAnomalies = async (
         missingLocTokenRows,
       ),
       ...tableSpecAnomalies(ITEM_MISSING_SCAN_TOKEN_SPEC, missingItemTokenRows),
+      ...invalidReservations.map(
+        ({ id }): SchemaAnomaly => ({
+          key: "stock_allocation_invalid",
+          recordId: `stock_allocation:${id}`,
+        }),
+      ),
     ],
     incomplete: [...locations.incomplete, ...kits.incomplete],
   };

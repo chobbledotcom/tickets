@@ -1,5 +1,6 @@
 import * as v from "valibot";
 import { generateKeyPair } from "#crypto/hybrid.ts";
+import { setAdminFeatureEnabled } from "#db/admin-features.ts";
 import { type StockItemInput, stockItemWrites } from "#db/stock/items.ts";
 import {
   type StockLocationInput,
@@ -51,6 +52,11 @@ export const addLocation = async (code: string, parentPath: string) =>
     await stockLocationWrites.create(locationForm(code, parentPath, null)),
     `The model cannot add ${code}`,
   );
+
+export const openStockSite = async () => {
+  await setAdminFeatureEnabled("warehouse", true);
+  return addLocation("SITE", "");
+};
 
 /** The form of one single item with no listing and no measure. */
 export const itemForm = (
