@@ -16,16 +16,16 @@ const outcome = (schema: v.GenericSchema, value: unknown): unknown => {
 
 /** A value each rule takes, then the values it refuses. */
 const SAMPLES: Record<FieldKind, [good: unknown, ...bad: unknown[]]> = {
-  contactFields: [" email , phone ", "email,fax"],
+  contactFields: [" email , phone ", "email,fax", 42],
   count: [1, 0],
   date: ["2026-02-28", "2026-02-30"],
-  datetime: ["", "2026-02-30T10:00:00.000Z"],
+  datetime: ["", "2026-02-30T10:00:00.000Z", 42],
   dayPrices: [{ 1: 0, 2: 1800 }, { 0: 100 }, { [MAX_DURATION_DAYS + 1]: 100 }],
   durationDays: [MAX_DURATION_DAYS, 0, MAX_DURATION_DAYS + 1],
   listingType: ["daily", "weekly"],
   name: [" Hall ", "  "],
   optionalCount: [null, -1, 0, 0.5],
-  optionalDatetime: [null, ""],
+  optionalDatetime: [null, "", 42],
   optionalUrl: ["https://example.com", "ftp://example.com"],
   price: [0, -1],
   privateText: ["", 4],
@@ -74,10 +74,20 @@ const viewAnswers = ([kind, entry]: [FieldKind, Entry]) => {
 describe("FIELD_KINDS rules", () => {
   it("each rule takes its good value and refuses its bad ones", () => {
     expect(Object.fromEntries(ENTRIES.map(ruleAnswers))).toEqual({
-      contactFields: ["email,phone", "must be a known contact field", true],
+      contactFields: [
+        "email,phone",
+        "must be a known contact field",
+        "must be a known contact field",
+        true,
+      ],
       count: [1, "Invalid value: Expected >=1 but received 0", true],
       date: ["2026-02-28", "Date is not a real calendar day", false],
-      datetime: ["", "must be a UTC instant of a real calendar day", true],
+      datetime: [
+        "",
+        "must be a UTC instant of a real calendar day",
+        "must be a UTC instant of a real calendar day",
+        true,
+      ],
       dayPrices: [
         { "1": 0, "2": 1800 },
         "day count must be a positive whole number",
@@ -106,6 +116,7 @@ describe("FIELD_KINDS rules", () => {
       optionalDatetime: [
         null,
         "must be a UTC instant of a real calendar day",
+        "must be a UTC instant of a real calendar day",
         true,
       ],
       optionalUrl: [
@@ -129,7 +140,7 @@ describe("FIELD_KINDS rules", () => {
       recurringInterval: [
         "",
         'Invalid type: Expected ("" | ("week" | "month" | "year")) but received "fortnight"',
-        false,
+        true,
       ],
       sealedText: [
         "Secret",
@@ -231,8 +242,8 @@ describe("FIELD_KINDS rules", () => {
       ],
       recurringInterval: [
         undefined,
-        'Invalid type: Expected ("" | ("week" | "month" | "year")) but received "fortnight"',
-        'Invalid type: Expected ("" | ("week" | "month" | "year")) but received "fortnight"',
+        "box_name has an invalid value",
+        "box_name has an invalid value",
       ],
       sealedText: ["box_name is required", "box_name is required", ""],
       select: [

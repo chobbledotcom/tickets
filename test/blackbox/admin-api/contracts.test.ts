@@ -215,6 +215,34 @@ describeWithEnv(
       await expectUnservedVerbs(api);
     });
 
+    it("names invalid listing fields on create and update", async () => {
+      const { api } = await openShop();
+      const path = "/api/admin/listings";
+      const body = { max_attendees: 10, name: "Workshop" };
+      const cases = [
+        [{ fields: ["email"] }, "fields has an invalid value"],
+        [{ date: 123 }, "date must be a UTC instant of a real calendar day"],
+        [
+          { closes_at: false },
+          "closes_at must be a UTC instant of a real calendar day",
+        ],
+        [
+          { recurring_interval: "fortnight" },
+          "recurring_interval has an invalid value",
+        ],
+      ] as const;
+      await expectRefusedApiWrites(
+        api,
+        "POST",
+        path,
+        cases.map(([fields, error]) => [{ ...body, ...fields }, error]),
+        path,
+      );
+      const listing = await addListing(api, body);
+      const edit = `${path}/${listing.id}`;
+      await expectRefusedApiWrites(api, "PUT", edit, cases, edit);
+    });
+
     it("keeps group and listing links usable after slug edits", async () => {
       const { api, app } = await openShop();
       const groupId = await addGroup(api, "Workshops");
