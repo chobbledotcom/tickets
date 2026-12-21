@@ -65,25 +65,19 @@ import {
 /** The `fields` column: a comma-separated list of valid contact-field names,
  * so a typo ("fax") is a field error rather than a silently-dropped entry.
  * The parse matches the booking form's own read of the same string. */
+const ContactFieldsSchema = v.pipe(
+  v.string(),
+  v.transform(commaParts),
+  v.array(v.custom<string>(isContactField)),
+  v.transform((parts) => parts.join(",")),
+);
+
 const contactFieldsSchema = (
   message = "must be a known contact field",
-): v.GenericSchema<string> =>
-  v.pipe(
-    v.string(),
-    v.transform(commaParts),
-    v.array(
-      v.custom<string>(
-        (value) => typeof value === "string" && isContactField(value),
-        message,
-      ),
-    ),
-    v.transform((parts) => parts.join(",")),
-  );
-
-const fieldsSchema = contactFieldsSchema();
+): v.GenericSchema<string> => v.message(ContactFieldsSchema, message);
 
 /** The same rule for an update, where the caller can leave the column alone. */
-export const optionalFieldsSchema = v.optional(fieldsSchema);
+export const optionalFieldsSchema = v.optional(contactFieldsSchema());
 
 const UTC_INSTANT_MESSAGE = "must be a UTC instant of a real calendar day";
 
@@ -326,12 +320,12 @@ export const FIELD_KINDS = {
     refusal: utcInstantRefusal,
     stored: stores<string>(),
     // An undated listing stores "".
-    value: (message) =>
+    value: (message = UTC_INSTANT_MESSAGE) =>
       v.pipe(
-        v.string(),
+        v.string(message),
         v.check(
           (value) => value === "" || isUtcInstantOfRealDay(value),
-          message ?? UTC_INSTANT_MESSAGE,
+          message,
         ),
       ),
   },
@@ -381,8 +375,8 @@ export const FIELD_KINDS = {
     docs: () => ({ form: "or_null", of: TIME }),
     formRead: "optionalLocalTime",
     refusal: utcInstantRefusal,
-    value: (message) =>
-      noneOr(v.string(), isUtcInstantOfRealDay, message ?? UTC_INSTANT_MESSAGE),
+    value: (message = UTC_INSTANT_MESSAGE) =>
+      noneOr(v.string(message), isUtcInstantOfRealDay, message),
   },
   optionalUrl: {
     ...ABSENT_OR_VALUE,
@@ -427,7 +421,7 @@ export const FIELD_KINDS = {
       of: { form: "one_of", names: RecurringIntervalSchema.options },
     }),
     stored: stores<RecurringIntervalChoice>(),
-    value: () => RecurringIntervalChoiceSchema,
+    value: (message) => v.union(RecurringIntervalChoiceSchema.options, message),
   },
   sealedText: REQUIRED_TEXT,
   select: {
