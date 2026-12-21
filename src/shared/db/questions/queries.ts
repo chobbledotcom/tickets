@@ -6,28 +6,40 @@
  * always comes from the question's own sort_order.
  */
 
-import { pageIds, projectPageRows, readPart } from "#db/fill-together.ts";
+import {
+  pageIds,
+  pageRows,
+  projectPageRows,
+  readPage,
+  readPart,
+} from "#db/fill-together.ts";
 import { linkTableSide } from "#db/link-table.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
 import { readRows } from "#db/read.ts";
+import { namesByIdsPart } from "#db/record-table.ts";
 import { onReplicaAndPrimary } from "#db/replica-or-primary.ts";
 import {
   among,
   and,
+  type Counted,
+  countAll,
   type Expr,
   equal,
   inQuery,
   literal,
+  not,
   notEqual,
   or,
   type ValuesStatement,
   valued,
+  when,
 } from "#db/select/expression.ts";
 import { from, via } from "#db/select/query.ts";
 import type { Node, NodeOf, Out, Query } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
-import { filter, map } from "#fp";
+import { filter, map, mapNotNullish } from "#fp";
 import { mapGroupedRows } from "#shared/fp-records.ts";
 import { requireValue } from "#shared/required-value.ts";
 
@@ -82,6 +94,55 @@ type JoinedRow = Out<ReturnType<typeof joinedColumns>>;
 /** The question asks every listing. */
 const asksEveryListing = (question: Node<"questions">): Expr<boolean> =>
   equal(question.assignAll, literal(1));
+
+/** Count answers apart from assignments so neither count multiplies the other. */
+const questionListRows = () => {
+  const total = from(tables.listings).aggregate(countAll);
+  return from(tables.questions)
+    .sortedBy("sortOrder", "id")
+    .select((question) => ({
+      allListings: when<Counted | null>(
+        [[asksEveryListing(question), total]],
+        null,
+      ),
+      answerCount: from(tables.answers)
+        .where((answer) => equal(answer.questionId, question.id))
+        .aggregate(countAll),
+      id: question.id,
+      text: question.text,
+    }));
+};
+
+/** A site-wide question needs only the total. Open each linked name once. */
+export const loadQuestionList = async () => {
+  const direct = from(tables.listing_questions, { question: {} }).where(
+    (link) => not(asksEveryListing(link.question)),
+  );
+  const { questions, links, names } = await runWithPrimaryReads(() =>
+    readPage({
+      links: pageRows(
+        direct.sortedBy("listingId").pick("questionId", "listingId"),
+      ),
+      names: namesByIdsPart(
+        tables.listings,
+        direct.values((link) => link.listingId),
+      ),
+      questions: pageRows(questionListRows()),
+    }),
+  );
+  const byQuestion = Map.groupBy(links, (link) => link.questionId);
+  const linkedNames = mapNotNullish((link: (typeof links)[number]) =>
+    names.get(link.listingId),
+  );
+  return questions.map(({ allListings, answerCount, id, text }) => {
+    const row = { answerCount: Number(answerCount), id, text };
+    if (allListings !== null) {
+      return { ...row, listingCount: Number(allListings), listingNames: null };
+    }
+    const listingNames = linkedNames(byQuestion.get(id) ?? []);
+    return { ...row, listingCount: listingNames.length, listingNames };
+  });
+};
 
 const joinedRowsOf = (read: QuestionRead) =>
   read.orderBy(inQuestionOrder).select(joinedColumns);

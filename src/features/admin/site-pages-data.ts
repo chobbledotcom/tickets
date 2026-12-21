@@ -12,13 +12,13 @@ import {
   listingPickerNamesPart,
   readListingAndGroupChoices,
 } from "#db/listings/catalog.ts";
-import { allPageItemsRead, getAllPageItems } from "#db/site-page-items.ts";
-import { sitePages, sitePagesNavRead } from "#db/site-pages.ts";
+import { allPageItemsRead } from "#db/site-page-items.ts";
+import { sitePagesNavRead } from "#db/site-pages.ts";
 import { fieldById, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import type { SelectOption } from "#shared/forms/rendering.tsx";
 import { isQualifyingTierListing } from "#shared/renewal-tier.ts";
-import { buildForest, eligibleChildPages } from "#shared/site-pages/core.ts";
+import { eligibleChildPages } from "#shared/site-pages/core.ts";
 import { loadPageForest } from "#shared/site-pages/load.ts";
 import {
   sitePageItemTargets,
@@ -29,7 +29,7 @@ import type {
   ListModel,
   ResolvedItem,
 } from "#templates/admin/site-pages.tsx";
-import type { SitePage, SitePageItemType, SitePageNavRow } from "#types";
+import type { SitePage, SitePageItemType } from "#types";
 
 /** Can this listing be placed on a page? Active (its public page must not
  * 404), not a renewal tier, and not a child listing. A renewal tier needs a
@@ -44,17 +44,10 @@ export const offerableListing = (
 
 const pageTreeReads = [sitePagesNavRead, allPageItemsRead];
 
-export const loadPageList = async () => {
+/** The list shows root pages in order and nested pages beside their parent. */
+export const loadPageList = async (): Promise<ListModel> => {
   await readPage({}, pageTreeReads);
-  return sitePages.getAll();
-};
-
-/** Build the list-page model: root pages (reorderable) and nested pages (shown
- * with their parent, edited through the item manager). */
-export const buildListModel = async (
-  navRows: SitePageNavRow[],
-): Promise<ListModel> => {
-  const forest = buildForest(navRows, await getAllPageItems());
+  const { forest, navRows } = await loadPageForest();
   const roots = forest.rootIds.map((id) => requiredMapValue(forest.byId, id));
   const nested = navRows
     .filter((p) => forest.parentByChild.has(p.id))

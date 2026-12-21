@@ -1,14 +1,18 @@
 /** Category admin pages: the list, the create form, the edit panel, and the
  *  delete page. The parent select sits outside the shared form. */
 
+import type { Counted } from "#db/select/expression.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { adminPath } from "#shared/admin-surface.ts";
-import { categoriesByParent, categoryLabel } from "#shared/category-tree.ts";
+import {
+  type CategoryTreeRow,
+  categoriesByParent,
+  categoryLabel,
+} from "#shared/category-tree.ts";
 import type { FormRenderValuesFor } from "#shared/forms/definition.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
-import { categoryRecord } from "#shared/records/categories.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { errorFlash } from "#templates/admin/admin-page.tsx";
@@ -16,7 +20,6 @@ import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { recordDeletePage, recordName } from "#templates/admin/delete-page.tsx";
 import {
   catalogParagraph,
-  defineRecordPages,
   deleteLinkColumn,
   recordLinkColumn,
 } from "#templates/admin/resource-pages.tsx";
@@ -162,25 +165,24 @@ const CategoryLinkFields = ({
   );
 };
 
-/** Linked listing and group counts per category id. */
-type CategoryCounts = {
-  readonly groups: ReadonlyMap<number, number>;
-  readonly listings: ReadonlyMap<number, number>;
+type CategoryListRow = CategoryTreeRow & {
+  readonly groupCount: Counted;
+  readonly listingCount: Counted;
 };
 
 /** The list columns. The name always links to the read-only Overview tab. */
-const categoryColumns = (counts: CategoryCounts): TableColumn<Category>[] => [
+const categoryColumns = (): TableColumn<CategoryListRow>[] => [
   recordLinkColumn(
     "common.name",
     "category",
     (category) => category.id,
     (category) => category.name,
   ),
-  translatedTableColumn<Category>("categories.list.listings", (category) =>
-    String(counts.listings.get(category.id) ?? 0),
+  translatedTableColumn("categories.list.listings", (category) =>
+    String(category.listingCount),
   ),
-  translatedTableColumn<Category>("categories.list.groups", (category) =>
-    String(counts.groups.get(category.id) ?? 0),
+  translatedTableColumn("categories.list.groups", (category) =>
+    String(category.groupCount),
   ),
   deleteLinkColumn((category) =>
     adminPath("categoryDelete", { id: category.id }),
@@ -189,11 +191,8 @@ const categoryColumns = (counts: CategoryCounts): TableColumn<Category>[] => [
 
 /** Top-level categories in one reorderable table, followed by a separate
  *  reorderable table for each parent category that has subcategories. */
-const categoryTables = (
-  rows: readonly Category[],
-  counts: CategoryCounts,
-): JSX.Element => {
-  const table = defineTable(categoryColumns(counts));
+const categoryTables = (rows: readonly CategoryListRow[]): JSX.Element => {
+  const table = defineTable(categoryColumns());
   const reorder = ORDERED_LISTS.category.column();
   const byParent = categoriesByParent(rows);
   return (
@@ -215,14 +214,23 @@ const categoryTables = (
 };
 
 /** The list page, with drag-and-drop sibling tables and item counts. */
-export const categoryListPage = (counts: CategoryCounts) =>
-  defineRecordPages(categoryRecord, {
+export const categoryListPage = (
+  rows: CategoryListRow[],
+  session: AdminSession,
+  success?: string,
+): string =>
+  renderAdminPageSpec({
+    flash: { success },
+    guide: true,
     list: {
       empty: catalogParagraph("categories.no_categories"),
-      guide: true,
-      render: (rows) => categoryTables(rows, counts),
+      items: rows,
+      render: categoryTables,
     },
-  }).listPage;
+    route: "categories",
+    session,
+    title: t("terms.categories"),
+  });
 
 /** The create page, with the parent options the loaded category set gives. */
 export const categoryNewPage = ({

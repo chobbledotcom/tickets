@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { addAttribute, reselect } from "#test/blackbox/attributes/support.ts";
 import {
+  ADMIN_QUESTIONS,
   addAnswerApi,
   createQuestionApi,
 } from "#test/blackbox/questions/support.ts";
@@ -27,9 +28,18 @@ describeWithEnv("assignment reads", { db: true, triggers: true }, () => {
       display_type: "radio",
       text: "Choose a meal",
     });
+    await check(ADMIN_QUESTIONS, 2, 'title="">0</td>', 'title="All">2</td>');
     await addAnswerApi(api, meal.id, "Pasta");
-    const path = `/admin/questions/${meal.id}`;
+    await addAnswerApi(api, meal.id, "Soup");
+    const path = `${ADMIN_QUESTIONS}/${meal.id}`;
     await app.submit(path, { listingIds: String(day.id) }, `${path}/listings`);
+    await check(
+      ADMIN_QUESTIONS,
+      2,
+      'title="All">2</td>',
+      'title="Day ticket">1</td>',
+      '<td class="col-quantity">2</td>',
+    );
     const tab = await check(
       `/admin/listing/${day.id}/questions`,
       3,

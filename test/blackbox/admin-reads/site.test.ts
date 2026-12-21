@@ -26,6 +26,6 @@ describeWithEnv("site management reads", { db: true, triggers: true }, () => {
       "Exhibition",
     );
     await seedCategory(api, "Seasonal tickets");
-    await check("/admin/categories", 3, "Seasonal tickets");
+    await check("/admin/categories", 2, "Seasonal tickets");
   });
 });

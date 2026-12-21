@@ -5,9 +5,7 @@
  */
 
 import { logActivity } from "#db/activity-log.ts";
-import { getAllListings } from "#db/listings/records.ts";
 import {
-  type QuestionWithAnswers,
   requireQuestionAnswerLevel,
   requireQuestionDisplayType,
 } from "#db/question-types.ts";
@@ -15,12 +13,12 @@ import {
   getAllQuestionsWithAnswers,
   getQuestionWithAnswers,
   listingQuestions,
+  loadQuestionList,
   questionListings,
 } from "#db/questions/queries.ts";
 import { questionsOrder } from "#db/questions/tables.ts";
 import { records } from "#db/record-table.ts";
 import { writeRowInTransaction } from "#db/row-write.ts";
-import { fieldById, mapNotNullish } from "#fp";
 import { t } from "#i18n";
 import { createListingChoicePost } from "#routes/admin/listing-choice-post.ts";
 import { defineAdminRoutes, recordRoutes } from "#routes/admin/route-tables.ts";
@@ -31,6 +29,7 @@ import { flatField } from "#shared/flat-text.ts";
 import { orderedListRoutes } from "#shared/ordered-list-routes.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { questionRecord } from "#shared/records/questions.ts";
+import { listWith } from "#shared/rest/record-list.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import {
   defineRecordPages,
@@ -40,45 +39,18 @@ import {
   adminQuestionDeletePage,
   adminQuestionsPage,
 } from "#templates/admin/settings/questions.tsx";
-import type { AdminSession } from "#types";
 import { questionPage, renderQuestionEditError } from "./question-page.tsx";
 import { answerRoutes } from "./questions/answers.ts";
 import { getQuestionTextForm } from "./questions/forms.ts";
-
-/** The list renderer also resolves each question's listing ids to their
- * decrypted names. Ids whose listing has since been deleted are dropped:
- * listing_questions rows are not pruned on listing deletion, so orphans can
- * linger. */
-const renderList = async (
-  questions: QuestionWithAnswers[],
-  session: AdminSession,
-): Promise<string> => {
-  const allListings = await getAllListings();
-  const questionListingIds = await questionListings.getIdsByKeys(
-    questions.map((question) => question.id),
-  );
-  const nameById = fieldById("name")(allListings);
-  const listingNames = new Map(
-    [...questionListingIds].map(([questionId, ids]) => [
-      questionId,
-      mapNotNullish((id: number) => nameById.get(id))(ids),
-    ]),
-  );
-  return adminQuestionsPage(
-    questions,
-    session,
-    getFlash().error,
-    listingNames,
-    allListings.length,
-  );
-};
 
 const pages = recordPages(questionRecord, {
   form: getQuestionTextForm(),
   identifier: flatField("text"),
   renderDelete: adminQuestionDeletePage,
   renderEditError: renderQuestionEditError,
-  renderList,
+  renderList: listWith(loadQuestionList, (rows, session) =>
+    adminQuestionsPage(rows, session, getFlash().error),
+  ),
   renderNew: defineRecordPages(questionRecord, {
     renderFields: formFields(getQuestionTextForm),
   }).newPage,

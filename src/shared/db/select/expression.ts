@@ -276,6 +276,9 @@ export const literal = <Value extends string | number>(
 /** A whole number that SQLite counted or added. */
 export type Counted = number | bigint;
 
+/** Count every row that the read keeps. */
+export const countAll = (): Expr<Counted> => valued(sql`COUNT(*)`);
+
 /** The total of the value over the rows the read keeps. Null with no row. */
 export const sum = (value: Expr<number | null>): Expr<Counted | null> =>
   valued(sql`SUM(${value})`);

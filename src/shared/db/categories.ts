@@ -24,7 +24,12 @@ import { defineOrderedCollection } from "#db/ordered-collection.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { readExists } from "#db/read.ts";
 import { allRowsById, existsOn, rowValuesOf } from "#db/record-table.ts";
-import { equal, wholeCondition } from "#db/select/expression.ts";
+import {
+  countAll,
+  type Expr,
+  equal,
+  wholeCondition,
+} from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import {
@@ -41,8 +46,8 @@ import { deleteFrom } from "#db/write.ts";
 import { mapById, requiredMapValue } from "#fp";
 import {
   categoryParentError,
-  categoryTree,
   compareCategories,
+  inCategoryOrder,
 } from "#shared/category-tree.ts";
 import type { CategoryInput } from "#shared/records/category-fields.ts";
 import type { ChangeOrder, MoveOutcome } from "#shared/reorder.ts";
@@ -91,19 +96,18 @@ export const withCategoryOrder = (
     );
   });
 
-const treeOrder = (rows: Category[]) =>
-  categoryTree(rows).map(({ category }) => category);
-
 /** Every category, in tree order (cached for public reads). */
 export const getAllCategories = async (): Promise<Category[]> =>
-  treeOrder(await categories.getAll());
+  inCategoryOrder(await categories.getAll());
 
 /** Admin forms need the depth from categoryTree. Run the batch on the primary. */
 export const adminCategoryRowsPart = () =>
   pageRows(from(tables.categories).everyColumn());
 
 export const getAdminCategories = async (): Promise<Category[]> =>
-  treeOrder(await runWithPrimaryReads(() => readPart(adminCategoryRowsPart())));
+  inCategoryOrder(
+    await runWithPrimaryReads(() => readPart(adminCategoryRowsPart())),
+  );
 
 /** Every category while the feature is on, else none. The public discovery
  *  pages use this so the feature switch also gates the read. */
@@ -175,12 +179,6 @@ const whenNonEmpty = <T, R>(
   build: (nonEmpty: readonly T[]) => R,
 ): R[] => (items.length === 0 ? [] : [build(items)]);
 
-const numericPairs = (
-  rows: readonly Record<string, unknown>[],
-  valueKey: string,
-): Map<number, number> =>
-  new Map(rows.map((row) => [Number(row.category_id), Number(row[valueKey])]));
-
 const requireLinkedCategoriesTx = async (
   tx: TxScope,
   ids: readonly number[],
@@ -204,7 +202,7 @@ const groupedLinkIds = (
 };
 
 /** Ordered many-to-many link operations shared by `category_listings` and
- *  `category_groups`: batched reads, counts, and transactional sync from either
+ *  `category_groups`: batched reads and transactional sync from either
  *  the category side or the item side. */
 const defineCategoryLinkTable = (
   tableName: "category_groups" | "category_listings",
@@ -237,28 +235,20 @@ const defineCategoryLinkTable = (
       groupedLinkIds(rows, key, value),
     );
 
-  const counts = typedSql<
-    RowsStatement<{ category_id: number; item_count: number }>
-  >(
-    sql`SELECT ${categorySql} AS category_id, COUNT(*) AS item_count
-          FROM ${tableSql} GROUP BY ${categorySql}`,
-  );
-
   const maxSortOrderByCategoryTx = async (
     tx: TxScope,
     categoryIds: readonly number[],
-  ): Promise<Map<number, number>> =>
-    numericPairs(
-      (
-        await tx.execute(
-          sql`SELECT ${categorySql} AS category_id, MAX(${orderSql}) AS max_order
-                FROM ${tableSql}
-               WHERE ${categorySql} IN (${sqlList(categoryIds)})
-               GROUP BY ${categorySql}`,
-        )
-      ).rows,
-      "max_order",
+  ): Promise<Map<number, number>> => {
+    const { rows } = await tx.execute(
+      sql`SELECT ${categorySql} AS category_id, MAX(${orderSql}) AS max_order
+            FROM ${tableSql}
+           WHERE ${categorySql} IN (${sqlList(categoryIds)})
+           GROUP BY ${categorySql}`,
     );
+    return new Map(
+      rows.map((row) => [Number(row.category_id), Number(row.max_order)]),
+    );
+  };
 
   const sync =
     (
@@ -327,8 +317,10 @@ const defineCategoryLinkTable = (
             ), -1) + 1
           FROM ${tableSql} AS src
           WHERE src.${itemSql} = ${sourceItemId}`,
-    countsPart: () =>
-      projectPageRows(counts, (rows) => numericPairs(rows, "item_count")),
+    countFor: (categoryId: Expr<number>) =>
+      from(tables[tableName])
+        .where((link) => equal(link.categoryId, categoryId))
+        .aggregate(countAll),
     itemIdsPart: (id: number) => idsPart("categoryId", "itemId", id),
     itemsByCategoryPart: (ids: readonly number[]) =>
       idsByKeyPart("categoryId", "itemId", ids),
