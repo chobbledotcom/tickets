@@ -5,7 +5,7 @@
 
 import type { Answer, QuestionWithAnswers } from "#db/question-types.ts";
 import type { AnswerAggregateRecalculation } from "#db/questions/aggregates.ts";
-import { map, requiredMapValue } from "#fp";
+import { map } from "#fp";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import { answerTextForm } from "#routes/admin/settings/questions/forms.ts";
@@ -34,55 +34,38 @@ import { SelectField } from "#templates/components/select-field.tsx";
 import type { AdminSession, NamedRecord } from "#types";
 
 /** A question's text on one line: the name its pages show. */
-const questionName: (question: QuestionWithAnswers) => string =
-  flatField("text");
+type QuestionLabel = Pick<QuestionWithAnswers, "id" | "text">;
 
-const questionListings = ({
-  question,
-  listingNames,
-  totalListings,
-}: {
-  question: QuestionWithAnswers;
-  listingNames: string[];
-  totalListings: number;
-}): { count: number; title: string } => {
-  const all = question.assignAll === true;
-  const count = all ? totalListings : listingNames.length;
-  const title = all ? t("questions.all_listings") : listingNames.join(", ");
-  return { count, title };
+const questionName: (question: QuestionLabel) => string = flatField("text");
+
+type QuestionListRow = QuestionLabel & {
+  answerCount: number;
+  listingCount: number;
+  /** A site-wide question shows "All" instead of individual names. */
+  listingNames: string[] | null;
 };
 
-const questionListingsFor =
-  (listingNames: Map<number, string[]>, totalListings: number) =>
-  (question: QuestionWithAnswers): { count: number; title: string } =>
-    questionListings({
-      listingNames: requiredMapValue(listingNames, question.id),
-      question,
-      totalListings,
-    });
-
 export const adminQuestionsPage = (
-  questions: QuestionWithAnswers[],
+  questions: QuestionListRow[],
   session: AdminSession,
   error: string | undefined,
-  listingNames: Map<number, string[]>,
-  totalListings: number,
 ): string =>
-  reorderableListPage({
+  reorderableListPage<QuestionListRow>({
     columns: [
-      ...parentCountColumns({
-        childCount: (question) => question.answers.length,
+      ...parentCountColumns<QuestionListRow>({
+        childCount: (question) => question.answerCount,
         childHeader: t("questions.answers_column"),
         detailHref: (question) => adminPath("question", { id: question.id }),
         label: questionName,
         labelHeader: t("questions.question_column"),
       }),
       {
-        cell: (question) =>
-          questionListingsFor(listingNames, totalListings)(question).count,
-        cellAttrs: (question) => ({
-          title: questionListingsFor(listingNames, totalListings)(question)
-            .title,
+        cell: (question) => question.listingCount,
+        cellAttrs: ({ listingNames }) => ({
+          title:
+            listingNames === null
+              ? t("questions.all_listings")
+              : listingNames.join(", "),
         }),
         class: "quantity",
         header: t("questions.listings_column"),

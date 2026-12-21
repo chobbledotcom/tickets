@@ -36,7 +36,6 @@ import type {
   DeleteVerdict,
   FullRowOf,
   InputOf,
-  ListRowOf,
   LoadCommand,
   RecordShape,
   RecordSurface,
@@ -45,6 +44,10 @@ import type {
   WriteVerdict,
 } from "#shared/rest/record.ts";
 import { pageFailureResponse } from "#shared/rest/record-failure.ts";
+import {
+  listRouteFor,
+  type RecordListConfig,
+} from "#shared/rest/record-list.ts";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
 import type { AdminSession } from "#types";
 
@@ -81,14 +84,6 @@ type RenderDelete<Shape extends RecordShape> = (
   blocked?: boolean,
 ) => string | Promise<string>;
 
-/** One record's list-page render. */
-type RenderList<Shape extends RecordShape, Extra extends unknown[] = []> = (
-  rows: ListRowOf<Shape>[],
-  session: AdminSession,
-  successMessage?: string,
-  ...extra: Extra
-) => string | Promise<string>;
-
 /** The override for the page where a save lands. */
 type PagePathConfig = {
   /** The page a save lands on, when the destination table cannot name it (a
@@ -105,11 +100,9 @@ export type RecordPagesConfig<
   EditValues = CreateValues,
   DeleteInput = undefined,
 > = FormInputConfig<CreateValues, EditValues, InputOf<Shape>> &
+  RecordListConfig<Shape> &
   PagePathConfig & {
     renderDelete?: RenderDelete<Shape>;
-    renderList?: RenderList<Shape>;
-    /** List-page render when the page also reads the incoming request. */
-    renderListRequest?: RenderList<Shape, [request: Request]>;
     renderNew?: (
       session: AdminSession,
       error?: string,
@@ -277,31 +270,6 @@ export const loadWithSession =
   (id: number, session: AuthSession): Promise<FullRow | null> =>
     load(id, { session });
 
-/** Build the list GET handler when a page config supplies a list renderer. */
-const listRouteFor = <Shape extends RecordShape>(
-  record: AdminRecord<Shape>,
-  guard: SessionGuard<AuthSession>,
-  renderList?: RenderList<Shape>,
-  renderListRequest?: RenderList<Shape, [request: Request]>,
-): ((request: Request) => Promise<Response>) | null => {
-  if (renderListRequest) {
-    return authPage(guard)(async (session, request) =>
-      renderListRequest(
-        await record.getAll({ session }),
-        session,
-        getFlash().success,
-        request,
-      ),
-    );
-  }
-  if (renderList) {
-    return authPage(guard)(async (session) =>
-      renderList(await record.getAll({ session }), session, getFlash().success),
-    );
-  }
-  return null;
-};
-
 /** The delete-page options `deleteHandlersFor` reads from a page config. */
 type DeletePageConfig<Shape extends RecordShape, DeleteInput> = Pick<
   RecordPagesConfig<Shape, never, never, DeleteInput>,
@@ -386,12 +354,7 @@ export const recordPages = <
     paths;
   const auth = recordGates(listPath, newPath, editPath, deletePath);
 
-  const listGet = listRouteFor(
-    record,
-    auth.list,
-    config.renderList,
-    config.renderListRequest,
-  );
+  const listGet = listRouteFor(record, auth.list, config);
 
   const { renderNew } = config;
   const newGet =

@@ -21,6 +21,8 @@ export const categoryLabel = (depth: number, name: string): string =>
   `${categoryIndent(depth)}${name}`;
 
 type CategoryPosition = Pick<Category, "id" | "name" | "sortOrder">;
+export type CategoryTreeRow = CategoryPosition &
+  Pick<Category, "parentCategoryId">;
 
 export const compareCategories = (
   a: CategoryPosition,
@@ -29,31 +31,35 @@ export const compareCategories = (
 
 /** The child categories of `parentId`, by their order and name. `null` gives
  *  the top level. */
-export function categoryChildren(
-  all: readonly Category[],
+export function categoryChildren<Row extends CategoryTreeRow>(
+  all: readonly Row[],
   parentId: number | null,
-): Category[] {
+): Row[] {
   return all
     .filter((category) => category.parentCategoryId === parentId)
     .toSorted(compareCategories);
 }
 
-export const categoriesByParent = (
-  all: readonly Category[],
-): Map<number | null, Category[]> =>
+export const categoriesByParent = <Row extends CategoryTreeRow>(
+  all: readonly Row[],
+): Map<number | null, Row[]> =>
   Map.groupBy(all, (category) => category.parentCategoryId);
 
 /** Every category in depth-first order, with its depth. */
-export const categoryTree = (
-  all: readonly Category[],
-): readonly { category: Category; depth: number }[] => {
+export const categoryTree = <Row extends CategoryTreeRow>(
+  all: readonly Row[],
+): readonly { category: Row; depth: number }[] => {
   const byParent = categoriesByParent(all);
-  const orderedChildren = (parentId: number | null): Category[] =>
+  const orderedChildren = (parentId: number | null): Row[] =>
     (byParent.get(parentId) ?? []).toSorted(compareCategories);
   return depthFirst(orderedChildren(null), (category) =>
     orderedChildren(category.id),
   ).map(({ node, depth }) => ({ category: node, depth }));
 };
+
+export const inCategoryOrder = <Row extends CategoryTreeRow>(
+  rows: readonly Row[],
+) => categoryTree(rows).map(({ category }) => category);
 
 /** One direction of category ids from a stored category set. */
 type CategoryIdLookup = (

@@ -36,6 +36,7 @@ import { idRows, orderedListRoutes } from "#shared/ordered-list-routes.ts";
 import { ORDERED_LISTS } from "#shared/ordered-lists.ts";
 import { SITE_PAGE_FIELDS } from "#shared/records/content-fields.ts";
 import { sitePageRecord } from "#shared/records/site-pages.ts";
+import { listWith } from "#shared/rest/record-list.ts";
 import { recordPages } from "#shared/rest/record-pages.ts";
 import { eligibleChildPages } from "#shared/site-pages/core.ts";
 import { loadPageForest } from "#shared/site-pages/load.ts";
@@ -56,11 +57,7 @@ import {
   contentSlugInput,
   saveContent,
 } from "./content-save.ts";
-import {
-  buildListModel,
-  loadPageList,
-  offerableListing,
-} from "./site-pages-data.ts";
+import { loadPageList, offerableListing } from "./site-pages-data.ts";
 import { getSitePageEditForm, getSitePageForm } from "./site-pages-form.ts";
 import { sitePageEntityPage } from "./site-pages-page.ts";
 
@@ -70,25 +67,17 @@ const LIST_PATH = adminPattern("sitePages");
 
 const pageSlugInput = contentSlugInput(SITE_PAGE_FIELDS);
 
-const pages = recordPages(
-  { ...sitePageRecord, getAll: loadPageList },
-  {
-    ...contentPagePaths(sitePageRecord),
-    editForm: getSitePageEditForm(),
-    form: getSitePageForm(),
-    renderDelete: adminSitePageDeletePage,
-    renderEditError: sitePageEntityPage.renderEditError,
-    renderList: async (navRows, session, successMessage) =>
-      adminSitePagesListPage(
-        await buildListModel(navRows),
-        session,
-        successMessage,
-      ),
-    renderNew: adminSitePageNewPage,
-    toEditInput: pageSlugInput,
-    toInput: pageSlugInput,
-  },
-);
+const pages = recordPages(sitePageRecord, {
+  ...contentPagePaths(sitePageRecord),
+  editForm: getSitePageEditForm(),
+  form: getSitePageForm(),
+  renderDelete: adminSitePageDeletePage,
+  renderEditError: sitePageEntityPage.renderEditError,
+  renderList: listWith(loadPageList, adminSitePagesListPage),
+  renderNew: adminSitePageNewPage,
+  toEditInput: pageSlugInput,
+  toInput: pageSlugInput,
+});
 
 /** The Items and Images tabs live under the entity page. Their POST
  * sub-actions bounce back to the relevant tab, not the Edit form. */

@@ -17,6 +17,7 @@ import { runningReduce } from "@std/collections/running-reduce";
 import {
   and,
   type Condition,
+  countAll,
   type Expr,
   matchesNothing,
   matching,
@@ -333,7 +334,7 @@ const query = <Root, First>(
     as: (alias) => next({ alias }),
     columns: statement,
     count: () =>
-      statement(() => sql`COUNT(*) AS count`) as RowsStatement<CountRow>,
+      statement(() => sql`${countAll()} AS count`) as RowsStatement<CountRow>,
     everyColumn: () =>
       pickColumns(
         table.columns.map(([name]) => fieldName(name)),

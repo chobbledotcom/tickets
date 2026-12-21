@@ -13,23 +13,18 @@ import {
   withCategoryOrder,
 } from "#db/categories.ts";
 import { choicePart } from "#db/choice-part.ts";
-import {
-  pageRows,
-  projectPageRows,
-  readPage,
-  readPart,
-} from "#db/fill-together.ts";
+import { pageRows, readPage, readPart } from "#db/fill-together.ts";
 import { groupChoicesPart } from "#db/groups.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import { listingOptionsPart } from "#db/listings/catalog.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
-import { nameRows, namesByIdsPart } from "#db/record-table.ts";
-import { equal, or } from "#db/select/expression.ts";
+import { readRows } from "#db/read.ts";
+import { type Expr, equal, or } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
+import type { Node, Query } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { generateUniqueEntitySlug } from "#db/slug-registry.ts";
-import { byId, mapNotNullish, requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import {
   customSection,
@@ -49,6 +44,7 @@ import {
   categoryChildren,
   categoryDescendantIds,
   categoryTree,
+  inCategoryOrder,
 } from "#shared/category-tree.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import type { FormValues } from "#shared/forms/definition.ts";
@@ -62,6 +58,7 @@ import {
 import { requireValue } from "#shared/required-value.ts";
 import { formInput } from "#shared/rest/field-reads.ts";
 import { recordPageIds } from "#shared/rest/record.ts";
+import { listWith } from "#shared/rest/record-list.ts";
 import { loadWithSession, recordPages } from "#shared/rest/record-pages.ts";
 import { normalizeSlug } from "#shared/slug.ts";
 import { parsePositiveInt } from "#shared/validation/number.ts";
@@ -216,6 +213,19 @@ const linkedSummaryRow = (
       : t(emptyKey),
 });
 
+const linkedNames = <Link extends { sortOrder: Expr<number> }, First>(
+  links: Query<Link, First>,
+  target: (link: Link) => Pick<Node<"groups" | "listings">, "id" | "name">,
+) => {
+  const ordered = links.orderBy((link) => [link.sortOrder, target(link).id]);
+  return pageRows(
+    ordered.select((link) => {
+      const { id, name } = target(link);
+      return { id, name };
+    }),
+  );
+};
+
 const overviewLinks = async ({ id, parentCategoryId }: Category) => {
   const family = from(tables.categories).where((row) =>
     or(
@@ -223,23 +233,19 @@ const overviewLinks = async ({ id, parentCategoryId }: Category) => {
       parentCategoryId !== null && equal(row.id, parentCategoryId),
     ),
   );
-  const { relatives, groupIds, listingIds } = await readPage({
-    groupIds: categoryGroupLinks.itemIdsPart(id),
-    listingIds: categoryListingLinks.itemIdsPart(id),
-    relatives: pageRows(family.everyColumn()),
+  const groups = from(tables.category_groups, { group: {} }).where({
+    categoryId: id,
   });
-  const { groups, names } = await readPage({
-    groups: projectPageRows(
-      groupIds.length ? nameRows(tables.groups, groupIds) : null,
-      (rows) => byId(rows),
+  const tickets = from(tables.category_listings, { listing: {} }).where({
+    categoryId: id,
+  });
+  const { relatives, linkedGroups, listings } = await readPage({
+    linkedGroups: linkedNames(groups, (link) => link.group),
+    listings: linkedNames(tickets, (link) => link.listing),
+    relatives: pageRows(
+      family.pick("id", "name", "sortOrder", "parentCategoryId"),
     ),
-    names: namesByIdsPart(tables.listings, listingIds),
   });
-  const linkedGroups = mapNotNullish((id: number) => groups.get(id))(groupIds);
-  const listings = listingIds.map((id) => ({
-    id,
-    name: requiredMapValue(names, id),
-  }));
   return {
     children: categoryChildren(relatives, id),
     linkedGroups,
@@ -325,6 +331,19 @@ const categoryOrderRoutes = orderedListRoutes(ORDERED_LISTS.category, {
   withOrder: withCategoryOrder,
 });
 
+/** Count each set apart. A join of both sets multiplies the totals. */
+const loadCategoryList = async () => {
+  const statement = from(tables.categories).select((category) => ({
+    groupCount: categoryGroupLinks.countFor(category.id),
+    id: category.id,
+    listingCount: categoryListingLinks.countFor(category.id),
+    name: category.name,
+    parentCategoryId: category.parentCategoryId,
+    sortOrder: category.sortOrder,
+  }));
+  return inCategoryOrder(await runWithPrimaryReads(() => readRows(statement)));
+};
+
 const pages = recordPages(categoryRecord, {
   deleteGuard: async (category) =>
     (await categoryHasChildren(category.id))
@@ -339,15 +358,7 @@ const pages = recordPages(categoryRecord, {
     "edit",
     (category, _ctx, rejected) => loadEditPanel(category, rejected),
   ),
-  renderList: async (rows, session, success) => {
-    const counts = await runWithPrimaryReads(() =>
-      readPage({
-        groups: categoryGroupLinks.countsPart(),
-        listings: categoryListingLinks.countsPart(),
-      }),
-    );
-    return categoryListPage(counts)(rows, session, success, undefined);
-  },
+  renderList: listWith(loadCategoryList, categoryListPage),
   renderNew: async (session, error) => {
     const all = await runWithPrimaryReads(() =>
       readPart(adminCategoryRowsPart()),
