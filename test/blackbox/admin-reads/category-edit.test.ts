@@ -63,7 +63,7 @@ describeWithEnv("category page reads", { db: true, triggers: true }, () => {
     expect(overview).not.toContain("Day ticket");
     const listing = await check(
       `/admin/listing/${night.id}/edit`,
-      4,
+      3,
       "After dark",
     );
     expect(checkboxValues(listing, "categoryIds").checked).toEqual([

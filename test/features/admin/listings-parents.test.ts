@@ -7,7 +7,7 @@ import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
 import {
   copyDuplicatedChildEdges,
-  loadListingParentsSection,
+  loadListingEditData,
   remapDuplicatedGroupEdges,
   validateChildEdges,
 } from "#routes/admin/listings-parents.ts";
@@ -78,7 +78,7 @@ describeWithEnv("duplicated listing child edges", { db: true }, () => {
   it("loads an empty offered-under list and allows an ordinary candidate", async () => {
     const { child: candidate, parent } = await parentAndChild();
 
-    const section = await loadListingParentsSection(parent);
+    const { parents: section } = await loadListingEditData(parent.id);
 
     expect(section.offeredUnder).toEqual([]);
     expect(section.childIds).toEqual(new Set());
@@ -92,7 +92,7 @@ describeWithEnv("duplicated listing child edges", { db: true }, () => {
     const { child: candidate, parent } = await parentAndChild();
     await listingChildren.setIds(grandparent.id, [parent.id]);
 
-    const section = await loadListingParentsSection(parent);
+    const { parents: section } = await loadListingEditData(parent.id);
 
     const reason = t("listings_table.children_err_parent_is_child", {
       name: parent.name,
@@ -117,7 +117,7 @@ describeWithEnv("duplicated listing child edges", { db: true }, () => {
     );
     await listingChildren.setIds(candidate.id, [grandchild.id]);
 
-    const section = await loadListingParentsSection(parent);
+    const { parents: section } = await loadListingEditData(parent.id);
 
     expect(
       section.candidates.find(({ listing }) => listing.id === candidate.id),

@@ -25,7 +25,7 @@ import {
   hasListingRecipientEmail,
 } from "#db/attendees/pii.ts";
 import { categoryListingLinks } from "#db/categories.ts";
-import { readPage } from "#db/fill-together.ts";
+import { type FillableRead, readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { groups } from "#db/groups.ts";
 import { listingOverviewStatsPart } from "#db/listing-overview-stats.ts";
@@ -91,6 +91,7 @@ import { loadListingOr } from "./load-listing.ts";
 /** Listing + its groups + aggregate recalculation, loaded for the edit pages. */
 export const getListingAndGroups = async (
   listingId: number,
+  prime?: readonly FillableRead[],
 ): Promise<{
   aggregateRecalculation: ListingAggregateRecalculation;
   categories: Category[];
@@ -102,12 +103,15 @@ export const getListingAndGroups = async (
   const [{ categories, selectedGroupIds, stored, totals }, allGroups] =
     await Promise.all([
       runWithPrimaryReads(() =>
-        readPage({
-          categories: categoryListingLinks.choicesPart(listingId),
-          selectedGroupIds: listingGroups.idsPart(listingId),
-          stored: storedListingPart(listingId),
-          totals: listingAggregatePart(listingId),
-        }),
+        readPage(
+          {
+            categories: categoryListingLinks.choicesPart(listingId),
+            selectedGroupIds: listingGroups.idsPart(listingId),
+            stored: storedListingPart(listingId),
+            totals: listingAggregatePart(listingId),
+          },
+          prime,
+        ),
       ),
       groups.getAll(),
     ]);

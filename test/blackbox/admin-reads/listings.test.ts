@@ -1,14 +1,17 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import {
+  addGlowPack,
   datedBuyer,
   FAIR_DATES,
   openDailyFair,
+  openDiscos,
 } from "#test/blackbox/bookings/discos.ts";
 import {
   addAnswerApi,
   createQuestionApi,
 } from "#test/blackbox/questions/support.ts";
+import { checkboxValues } from "#test/blackbox/record-pages.ts";
 import { createdId } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminReadShop, checkAdminPage } from "./shop.ts";
@@ -22,7 +25,7 @@ describeWithEnv("listing tab reads", { db: true, triggers: true }, () => {
     await check(root, 4, "Day ticket", "Exhibition", note);
     await check(
       `${root}/edit`,
-      4,
+      3,
       "Day ticket",
       "Exhibition",
       "Night ticket",
@@ -33,6 +36,25 @@ describeWithEnv("listing tab reads", { db: true, triggers: true }, () => {
     await check(`${root}/attributes`, 3, "Day ticket");
     await check("/admin/calendar", 4, "Calendar", "Select a date");
     expect((await app.get("/admin/listing/999999/duplicate")).status).toBe(404);
+  });
+
+  it("shows the selected child and both listings that offer it", async () => {
+    const shop = await openDiscos();
+    const child = await addGlowPack(shop, [shop.discoA, shop.discoB]);
+    const check = checkAdminPage(shop.owner);
+    const parent = await check(
+      `/admin/listing/${shop.discoA.id}/edit`,
+      3,
+      "Glow Pack",
+    );
+    expect(checkboxValues(parent, "childListingIds").checked).toEqual([
+      String(child.id),
+    ]);
+    await check(
+      `/admin/listing/${child.id}/edit`,
+      3,
+      "This listing is itself offered under: Disco A, Disco B.",
+    );
   });
 
   it("shows notes and choice totals without the buyer's private answers", async () => {
