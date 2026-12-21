@@ -7,7 +7,7 @@
  * config.
  */
 
-import { type PagePart, readPart } from "#db/fill-together.ts";
+import { type PagePart, readPage, readPart } from "#db/fill-together.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
 import {
   createOwnerNote,
@@ -18,7 +18,11 @@ import {
 import { type NoteEntity, noteTargets } from "#db/notes/target.ts";
 import type { SystemNote } from "#db/notes/types.ts";
 import { t } from "#i18n";
-import type { PageCtx, SlotLoader } from "#routes/admin/entity-pages.ts";
+import {
+  type PageCtx,
+  panelWithBanner,
+  type SlotLoader,
+} from "#routes/admin/entity-pages.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import { applyFlash } from "#routes/csrf.ts";
 import { createEntityHandler } from "#routes/entity.ts";
@@ -162,6 +166,27 @@ export interface RecordNoteFeature<Record extends { id: number }> {
   };
   routes: RecordNoteHandlers;
 }
+
+/** Read the active panel and the notes that its viewer can open together. */
+export const panelsWithNotes =
+  <Row extends { id: number }>(page: RecordNoteFeature<Row>["page"]) =>
+  <Data>(
+    part: (row: Row, ctx: PageCtx) => PagePart<Data>,
+    render: (data: Data, row: Row, ctx: PageCtx) => JSX.Element | null,
+  ) => {
+    const load = async (row: Row, ctx: PageCtx) =>
+      readPage({
+        details: part(row, ctx),
+        notes: page.notesPartFor(row, await getSessionPrivateKey(ctx.session)),
+      });
+    return {
+      loadPanel: panelWithBanner({
+        banner: (row, ctx, data) => page.banner(row, ctx, data.notes),
+        load,
+        render: (row, ctx, data) => render(data.details, row, ctx),
+      }),
+    };
+  };
 
 export const recordNoteFeature = <Record extends { id: number }>(
   config: RecordNoteRoutesConfig<Record>,

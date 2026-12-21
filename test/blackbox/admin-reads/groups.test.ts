@@ -5,19 +5,77 @@ import {
   datedBuyer,
   openDailyFair,
 } from "#test/blackbox/bookings/discos.ts";
+import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import {
   addAnswerApi,
   createQuestionApi,
 } from "#test/blackbox/questions/support.ts";
+import { checkboxValues } from "#test/blackbox/record-pages.ts";
 import {
   addGroup,
+  addImage,
   addListing,
   createdId,
   openShop,
 } from "#test/blackbox/seed.ts";
 import { bookRefundedSibling } from "#test-utils/attendees/refunded-sibling.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { createTestEditorSession } from "#test-utils/session.ts";
 import { adminReadShop, checkAdminPage } from "./shop.ts";
+
+describeWithEnv(
+  "group management tabs",
+  { db: true, storage: "local", triggers: true },
+  () => {
+    it("keeps the group note beside the form, image selection and active sale switch", async () => {
+      const { api, app, check, group } = await adminReadShop();
+      const root = `/admin/groups/${group}`;
+      const note = "Staff enter by the north gate";
+      expect((await app.submit(`${root}/note`, { note })).status).toBe(302);
+      const id = await addImage(api, "Exhibition hall", {
+        item_id: group,
+        item_type: "group",
+      });
+      await check(`${root}/edit`, 3, note, "Day ticket");
+      const images = await check(`${root}/images`, 3, note);
+      expect(checkboxValues(images, "imageIds").checked).toEqual([String(id)]);
+      const actions = await check(
+        `${root}/actions`,
+        3,
+        note,
+        `href="${root}/deactivate"`,
+      );
+      expect(actions).not.toContain(`href="${root}/reactivate"`);
+    });
+
+    it("keeps staff notes and sale controls off the editor's tabs", async () => {
+      const { app, group } = await adminReadShop();
+      const root = `/admin/groups/${group}`;
+      const note = "Keep the spare key at reception";
+      expect((await app.submit(`${root}/note`, { note })).status).toBe(302);
+      const editor = createApp(
+        inProcess,
+        (await createTestEditorSession()).cookie,
+      );
+      const check = checkAdminPage(editor);
+      const edit = await check(`${root}/edit`, 3, "Day ticket");
+      const images = await check(
+        `${root}/images`,
+        3,
+        `action="${root}/images"`,
+      );
+      const actions = await check(
+        `${root}/actions`,
+        2,
+        `href="${root}/export.json"`,
+      );
+      for (const html of [edit, images, actions]) {
+        expect(html).not.toContain(note);
+        expect(html).not.toContain(`href="${root}/deactivate"`);
+      }
+    });
+  },
+);
 
 describeWithEnv("group page reads", { db: true, triggers: true }, () => {
   it("shows a free-text question without a call for choice totals", async () => {
@@ -193,7 +251,7 @@ describeWithEnv("group page reads", { db: true, triggers: true }, () => {
       "Night ticket",
     );
     expect(overview).not.toContain("Amy Visitor");
-    await check(`${root}/edit`, 4, "Exhibition", "Day ticket");
+    await check(`${root}/edit`, 3, "Exhibition", "Day ticket");
     const roster = await check(
       `${root}/attendees`,
       3,

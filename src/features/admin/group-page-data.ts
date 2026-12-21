@@ -5,7 +5,12 @@ import { emptyRange } from "#accounting/range.ts";
 import { rosterBookings } from "#booking/ticket-moves.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { categoryGroupLinks } from "#db/categories.ts";
-import { knownPart, readPage } from "#db/fill-together.ts";
+import {
+  combinePageParts,
+  knownPart,
+  primaryPageRows,
+  readPage,
+} from "#db/fill-together.ts";
 import {
   type GroupPricing,
   groupOverviewParts,
@@ -15,7 +20,6 @@ import {
 } from "#db/groups/candidates.ts";
 import { groupListingsPart } from "#db/groups.ts";
 import type { SystemNote } from "#db/notes/types.ts";
-import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import {
   choiceAnswersPart,
   questionDataPart,
@@ -37,9 +41,11 @@ import {
   type PackageMemberValues,
 } from "#templates/admin/groups/form.tsx";
 import { GroupOverviewPanel } from "#templates/admin/groups/overview.tsx";
+import { ItemImagesPanel } from "#templates/admin/images.tsx";
 import { type Group, isOwnerRole, type ListingWithCount } from "#types";
 import { groupNoteFeature } from "./catalog-notes.ts";
-import { loadItemImagesPanel } from "./item-images.ts";
+import { itemImagesPart } from "./item-images.ts";
+import { panelsWithNotes } from "./record-notes.ts";
 
 /** One customer can hold tickets for several members. */
 const customerIds = (lines: readonly { id: number }[]) =>
@@ -155,39 +161,43 @@ export const loadGroupRoster = groupPanel({
   render: GroupAttendeesPanel,
 });
 
-/** A null price leaves the box blank. Zero means free in this package. */
-export const loadGroupEditPanel = async (
-  group: Group,
-): Promise<JSX.Element> => {
-  const { listings, rows, dayPrices, categories } = await runWithPrimaryReads(
-    () =>
-      readPage({
-        ...groupPriceParts(group.id),
-        categories: settingsRead.features.categories
-          ? categoryGroupLinks.choicesPart(group.id)
-          : knownPart(null),
-        listings: groupListingsPart(group.id),
-      }),
-  );
-  const members: PackageMemberValues = new Map(
-    rows.map((row) => [
-      row.listingId,
-      {
-        dayPrices: dayPrices.get(row.listingId) ?? new Map(),
-        price: row.packagePrice,
-        quantity: row.quantity,
-      },
-    ]),
-  );
-  return GroupEditPanel({
-    categories: categories?.options,
-    group,
-    listings,
-    members,
-    selectedCategoryIds: categories?.selected,
-  });
-};
+export const withGroupNotes = panelsWithNotes(groupNoteFeature.page);
 
-/** Build the Images tab: current linked images plus upload/existing selection. */
-export const loadGroupImagesPanel = (group: Group): Promise<JSX.Element> =>
-  loadItemImagesPanel("group", group.id, `/admin/groups/${group.id}`);
+/** The prices keep the whole edit form on the primary. */
+const groupEditPart = (group: Group) =>
+  combinePageParts(
+    {
+      ...groupPriceParts(group.id, primaryPageRows),
+      categories: settingsRead.features.categories
+        ? categoryGroupLinks.choicesPart(group.id)
+        : knownPart(null),
+      listings: groupListingsPart(group.id),
+    },
+    ({ categories, dayPrices, listings, rows }) => {
+      // A null price leaves the box blank. Zero means free in this package.
+      const members: PackageMemberValues = new Map(
+        rows.map((row) => [
+          row.listingId,
+          {
+            dayPrices: dayPrices.get(row.listingId) ?? new Map(),
+            price: row.packagePrice,
+            quantity: row.quantity,
+          },
+        ]),
+      );
+      return {
+        categories: categories?.options,
+        group,
+        listings,
+        members,
+        selectedCategoryIds: categories?.selected,
+      };
+    },
+  );
+
+export const groupEditPanel = withGroupNotes(groupEditPart, GroupEditPanel);
+
+export const groupImagesPanel = withGroupNotes(
+  (group) => itemImagesPart("group", group.id, `/admin/groups/${group.id}`),
+  ItemImagesPanel,
+);

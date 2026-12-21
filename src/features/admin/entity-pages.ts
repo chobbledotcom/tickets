@@ -137,7 +137,7 @@ export type Section<E> =
 export type PanelLoader<E> = (
   entity: E,
   ctx: PageCtx,
-) => Promise<{ banner: JSX.Element | null; panel: JSX.Element }>;
+) => Promise<{ banner: JSX.Element | null; panel: JSX.Element | null }>;
 
 /** Share one authorised read between the two views. */
 export const panelWithBanner =
@@ -152,7 +152,7 @@ export const panelWithBanner =
       ctx: PageCtx,
       data: Data,
     ) => JSX.Element | null | Promise<JSX.Element | null>;
-    render: (entity: E, ctx: PageCtx, data: Data) => JSX.Element;
+    render: (entity: E, ctx: PageCtx, data: Data) => JSX.Element | null;
   }): PanelLoader<E> =>
   async (entity, ctx) => {
     const data = await load(entity, ctx);
@@ -250,6 +250,21 @@ const resolveActions = <E>(
       labelKey: action.labelKey,
     }));
 
+/** A panel that already has its action data uses the same link checks. */
+export const actionSection = <E>(
+  actions: readonly ActionDef<E>[],
+  titleKey: string,
+  view: RecordView<E>,
+): LoadedSection => {
+  const { plain, danger } = splitActions(actions);
+  return {
+    danger: resolveActions(danger, view),
+    kind: "actions",
+    plain: resolveActions(plain, view),
+    titleKey,
+  };
+};
+
 /** Run one section's IO, producing the renderer's plain view model. The
  * switch is exhaustive: without a `default`, a new kind fails to compile
  * until it returns here. */
@@ -273,14 +288,11 @@ const loadSection = async <E>(
       const prepared = section.prepare
         ? await section.prepare(entity, ctx)
         : entity;
-      const view = { ctx, entity: prepared, recordId };
-      const { plain, danger } = splitActions(section.actions);
-      return {
-        danger: resolveActions(danger, view),
-        kind: "actions",
-        plain: resolveActions(plain, view),
-        titleKey: section.titleKey,
-      };
+      return actionSection(section.actions, section.titleKey, {
+        ctx,
+        entity: prepared,
+        recordId,
+      });
     }
     case "custom":
       return { html: await section.load(entity, ctx), kind: "custom" };
