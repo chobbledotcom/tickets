@@ -11,19 +11,15 @@ import type { PageCtx } from "#routes/admin/entity-pages.ts";
 import type { AssignPageContext } from "#routes/admin/listings-switch.ts";
 import { imageChoicesOf } from "#shared/images/picker.ts";
 import { IMAGE_ORDERS } from "#shared/ordered-lists.ts";
-import { requireValue } from "#shared/required-value.ts";
 import { ListingQrPanel } from "#templates/admin/listing-qr.tsx";
 import { ListingEditPanel } from "#templates/admin/listings/edit-panel.tsx";
 import { ListingImagesPanel } from "#templates/admin/listings/listing-images.tsx";
 import { ListingAttributesPanel } from "#templates/admin/settings/attributes.tsx";
 import { ListingQuestionsPanel } from "#templates/admin/settings/questions.tsx";
 import { ListingStockPanel } from "#templates/admin/stock/item-listings.tsx";
-import {
-  getListingAndGroups,
-  type LoadedListing,
-} from "./listing-page-data.ts";
+import type { LoadedListing } from "./listing-page-data.ts";
 import { EMPTY_QR_VALUES, loadQrFormContext } from "./listing-qr.ts";
-import { loadListingParentsSection } from "./listings-parents.ts";
+import { loadListingEditData } from "./listings-parents.ts";
 
 /**
  * Build the Edit tab: the multipart edit form and its side panels. Reloads via
@@ -39,21 +35,11 @@ export const loadListingEditPanel = async (
   assignUndatedDay?: AssignPageContext,
   selectedCategoryIds?: readonly number[],
 ): Promise<JSX.Element> => {
-  // The framework resolved (and 404'd) the listing before this tab loads, so
-  // the stored re-fetch the edit form needs always finds the row.
-  const ctxData = requireValue(
-    await getListingAndGroups(listing.id),
-    `Missing listing ${listing.id}`,
-  );
-  const parents = await loadListingParentsSection(ctxData.listing);
+  const ctxData = await loadListingEditData(listing.id);
   return ListingEditPanel({
-    aggregateRecalculation: ctxData.aggregateRecalculation,
+    ...ctxData,
     assignUndatedDay,
-    categories: ctxData.categories,
     error,
-    groups: ctxData.groups,
-    listing: ctxData.listing,
-    parents,
     // On a rejected save re-render the checkboxes the operator submitted, not
     // the stored set, so their group changes are not silently dropped.
     selectedCategoryIds: selectedCategoryIds ?? ctxData.selectedCategoryIds,

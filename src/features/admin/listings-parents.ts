@@ -48,21 +48,36 @@ import {
   packageChildEdgeError,
   packageChildEdgeErrorOrNull,
 } from "#shared/package-membership.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { transactionValidationMessageOrRethrow } from "#shared/rest/write-error.ts";
 import type { ListingParentsSection } from "#templates/admin/listings/types.ts";
 import type { ListingWithCount } from "#types";
 import { listingWithCountHandler } from "./listing-entity.ts";
+import { getListingAndGroups } from "./listing-page-data.ts";
 
-export const loadListingParentsSection = async (
-  listing: ListingWithCount,
-): Promise<ListingParentsSection> => {
-  const others = (await getAllListings()).filter(
-    (other) => other.id !== listing.id,
+/** Both directions of each link share the read for the stored form values. */
+export const loadListingEditData = async (listingId: number) => {
+  const others = (await getAllListings()).filter(({ id }) => id !== listingId);
+  const ids = [listingId, ...others.map(({ id }) => id)];
+  const form = requireValue(
+    await listingChildren.withLinks(ids, (links) =>
+      getListingAndGroups(listingId, links),
+    ),
+    `Missing listing ${listingId}`,
   );
-  const { childIdsByParent, parentIdsByChild } = await linkIdsOf([
-    listing.id,
-    ...others.map((other) => other.id),
-  ]);
+  const parents = await listingParentsSection(
+    form.listing,
+    others,
+    await linkIdsOf(ids),
+  );
+  return { ...form, parents };
+};
+
+const listingParentsSection = async (
+  listing: ListingWithCount,
+  others: ListingWithCount[],
+  { childIdsByParent, parentIdsByChild }: Awaited<ReturnType<typeof linkIdsOf>>,
+): Promise<ListingParentsSection> => {
   const childIds = requiredMapValue(childIdsByParent, listing.id);
   const offeredUnder = await requireListingsWithCountsByIds(
     requiredMapValue(parentIdsByChild, listing.id),
