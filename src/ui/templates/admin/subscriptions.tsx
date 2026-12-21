@@ -7,7 +7,6 @@ import { t } from "#i18n";
 import { isCancellable } from "#payment/subscription-machine-spec.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import {
-  type AdminDestinationId,
   adminDestinationAllowed,
   adminPath,
   adminRecordPath,
@@ -24,6 +23,7 @@ import type {
   RecurringInterval,
   SubscriptionStatus,
 } from "#shared/subscriptions/plan.ts";
+import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { InlineFormButton } from "#templates/components/inline-form-button.tsx";
@@ -39,13 +39,17 @@ export type SubscriberRow = {
   bookingId: number;
   interval: RecurringInterval;
   name: string;
-  payments: PaymentSummary;
   price: number;
   status: SubscriptionStatus;
   stripeId: string;
   tax: number;
   ticket: string;
 };
+
+type SubscriberWithPayments = SubscriberRow & { payments: PaymentSummary };
+export type Subscribers =
+  | { withPayments: true; rows: SubscriberWithPayments[] }
+  | { withPayments: false; rows: SubscriberRow[] };
 
 const subscriberTable = defineTable<SubscriberRow>([
   translatedTableColumn(
@@ -77,7 +81,7 @@ const subscriberTable = defineTable<SubscriberRow>([
 
 /** What each subscriber paid. Only an owner sees money from the ledger, so the
  * count links to the subscriber's ledger statement. */
-const paymentTable = defineTable<SubscriberRow>([
+const paymentTable = defineTable<SubscriberWithPayments>([
   translatedTableColumn(
     "subscriptions.column.payments",
     linkCell(
@@ -123,35 +127,43 @@ export const adminSubscriptionsPage = ({
 }: {
   flash: FlashFields;
   session: AuthSession;
-  subscribers: SubscriberRow[];
+  subscribers: Subscribers;
 }): string => {
-  const allowed = (destination: AdminDestinationId) =>
-    adminDestinationAllowed(destination, session.adminLevel, isReadOnly());
-  const canCancel = allowed("subscriptionCancel");
-  const columns = [
-    ...subscriberTable.columns,
-    ...(allowed("ledgerAccount") ? paymentTable.columns : []),
-    ...(canCancel ? cancelTable.columns : []),
-  ];
-  return renderAdminPageSpec({
-    flash,
-    list: {
-      columns,
-      empty: t("subscriptions.empty"),
-      intro: (
-        <>
-          <p class="prose">{t("subscriptions.intro")}</p>
-          {canCancel ? (
-            <p class="prose">{t("subscriptions.cancel.warning")}</p>
-          ) : (
-            ""
-          )}
-        </>
-      ),
-      items: subscribers,
-    },
-    route: "subscriptions",
-    session,
-    title: t("subscriptions.title"),
-  });
+  const canCancel = adminDestinationAllowed(
+    "subscriptionCancel",
+    session.adminLevel,
+    isReadOnly(),
+  );
+  const render = <Row extends SubscriberRow>(
+    items: Row[],
+    payments: readonly TableColumn<Row>[],
+  ) =>
+    renderAdminPageSpec<Row>({
+      flash,
+      list: {
+        columns: [
+          ...subscriberTable.columns,
+          ...payments,
+          ...(canCancel ? cancelTable.columns : []),
+        ],
+        empty: t("subscriptions.empty"),
+        intro: (
+          <>
+            <p class="prose">{t("subscriptions.intro")}</p>
+            {canCancel ? (
+              <p class="prose">{t("subscriptions.cancel.warning")}</p>
+            ) : (
+              ""
+            )}
+          </>
+        ),
+        items,
+      },
+      route: "subscriptions",
+      session,
+      title: t("subscriptions.title"),
+    });
+  return subscribers.withPayments
+    ? render(subscribers.rows, paymentTable.columns)
+    : render(subscribers.rows, []);
 };

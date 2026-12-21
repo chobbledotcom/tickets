@@ -170,9 +170,19 @@ describeWithEnv("public page revalidation", { db: true }, () => {
       "SELECT next_run_at FROM maintenance_tasks WHERE name = 'database_pruning'",
     );
     expect(Number(result.rows[0]?.next_run_at)).toBeGreaterThan(0);
+    await rawDbClient().execute(
+      "UPDATE maintenance_tasks SET next_run_at = 9999999999999",
+    );
     const tag = getHeader(await browse(path), "etag");
     time.tick(61_000);
-    expect(await revalidate(path, tag)).toHaveLength(1);
+    const idle = await revalidate(path, tag);
+    expect(idle).toHaveLength(1);
+    expect(idle[0]).toContain("maintenance_tasks");
+    const throttled = await revalidate(path, tag);
+    expect(throttled).toHaveLength(1);
+    expect(throttled[0]).not.toContain("maintenance_tasks");
+    time.tick(61_000);
+    expect((await revalidate(path, tag))[0]).toContain("maintenance_tasks");
   });
 
   it("checks the route before the site has the current maintenance schema", async () => {

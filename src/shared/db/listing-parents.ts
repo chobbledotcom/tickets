@@ -13,7 +13,10 @@ import { listingGroups } from "#db/groups/table.ts";
 import { type LinkTableSide, selfLinkTableSides } from "#db/link-table.ts";
 import { guardEdgeWriteTx } from "#db/listing-edge-write.ts";
 import { requireCurrentRelationshipRules } from "#db/listing-relationship-validation.ts";
-import { requireListingsWithCountsByIds } from "#db/listings/records.ts";
+import {
+  listingReadsNeedPrimary,
+  requireListingsWithCountsByIds,
+} from "#db/listings/records.ts";
 import { tables } from "#db/select/tables.ts";
 import { type RowsStatement, sql, sqlList, typedSql } from "#db/sql.ts";
 import { TransactionValidationError } from "#db/transaction.ts";
@@ -117,6 +120,7 @@ export const nonStandaloneChildIdsPart = (ids: readonly number[]) =>
   projectPageRows(
     ids.length ? nonStandaloneChildren(ids) : null,
     idSet<number>,
+    listingReadsNeedPrimary,
   );
 
 /** Read the live sale rule with the links for child choices and group limits.

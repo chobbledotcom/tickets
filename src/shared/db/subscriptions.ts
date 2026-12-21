@@ -2,7 +2,7 @@
 
 import * as v from "valibot";
 import { queryOnePrimary } from "#db/client.ts";
-import { projectPageRows, readPart } from "#db/fill-together.ts";
+import { projectPageRows } from "#db/fill-together.ts";
 import { abortUnless } from "#db/guarded-writes.ts";
 import {
   type ListingCheck,
@@ -102,9 +102,6 @@ export const subscribedRowsPart = () =>
       .pick(...SUBSCRIBED_COLUMNS),
     (rows): SubscribedRow[] => rows.map(provedBy(SubscribedWordsSchema)),
   );
-
-export const getSubscribedRows = (): Promise<SubscribedRow[]> =>
-  readPart(subscribedRowsPart());
 
 export const subscriberIds = subscribedBookings().values(
   (booking) => booking.attendeeId,

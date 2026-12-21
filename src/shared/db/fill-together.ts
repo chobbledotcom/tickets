@@ -6,6 +6,7 @@ import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import type { Read, RowsStatement, SqlStatement } from "#db/sql.ts";
 import { identity, mapNotNullish, mapParallel } from "#fp";
 import { stateCell } from "#shared/fp-cells.ts";
+import type { RequestCollectionCache } from "#shared/request-cache.ts";
 import { requireValue } from "#shared/required-value.ts";
 
 /** One cached read that can take its answer from a shared batch. */
@@ -29,6 +30,12 @@ export const fillRows = <Row>(
   run: async () => prime(await queryAll<Row>(statement)),
   statement,
 });
+
+/** A batch must honour the same post-write window as a direct cache read. */
+export const fillCache = <Row>(
+  statement: Read<Row>,
+  cache: Pick<RequestCollectionCache<Row>, "prime" | "needsPrimary">,
+) => fillRows(statement, cache.prime, cache.needsPrimary);
 
 /** Apply the projection after the whole batch has its answers. */
 export const projectPageRows = <Row, Value>(

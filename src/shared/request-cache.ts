@@ -24,7 +24,7 @@ type CacheMap = Map<symbol, unknown>;
 const cacheMap = (): CacheMap | undefined =>
   publicPageCache() ?? currentRequestStore()?.cache;
 
-type RequestCollectionCache<T> = CollectionCache<T> &
+export type RequestCollectionCache<T> = CollectionCache<T> &
   CacheReadPolicy & {
     /** Hand this request's cache an answer already read by a batched query, so
      * `getAll` serves it instead of querying. Outside a request there is nowhere

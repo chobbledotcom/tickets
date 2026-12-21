@@ -6,7 +6,7 @@ import { execute, queryAll } from "#db/client.ts";
 import { enableQueryLog } from "#db/query-log.ts";
 import { getQueryLog } from "#db/query-log-read.ts";
 import { sql } from "#db/sql.ts";
-import { getSubscribedRows } from "#db/subscriptions.ts";
+import { subscribedRowsPart } from "#db/subscriptions.ts";
 import type { StripePaidInvoice } from "#shared/stripe/schemas.ts";
 import { stripeApi } from "#shared/stripe.ts";
 import {
@@ -16,12 +16,15 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 import { MONTHLY, subscribe } from "#test-utils/db-helpers/subscriptions.ts";
 import { withMocks } from "#test-utils/mocks.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import {
   stripePaidInvoice,
   stripeSubscription,
 } from "#test-utils/stripe/payloads.ts";
 import { stubSubscriptionRead } from "#test-utils/stripe/subscription-checkout.ts";
+
+const getSubscribedRows = () => readTestPart(subscribedRowsPart());
 
 const withoutRenewals: readonly (readonly [string, StripePaidInvoice[]])[] = [
   ["no paid invoices", []],

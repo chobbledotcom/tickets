@@ -255,8 +255,10 @@ export const inQuery: RowsTest = inStatement;
 /** Ids that the caller has, or a query that selects them in the same batch. */
 export type SelectedIds = readonly number[] | ValuesStatement<number>;
 
-export const idAmong = (column: Expr<number>, ids: SelectedIds) =>
-  "sql" in ids ? inQuery(column, ids) : among(column, ids);
+export const idAmong = (column: Expr<number>, ids: number | SelectedIds) => {
+  if (typeof ids === "number") return equal(column, ids);
+  return "sql" in ids ? inQuery(column, ids) : among(column, ids);
+};
 
 export const hasIdsToRead = (ids: SelectedIds) =>
   "sql" in ids || ids.length > 0;

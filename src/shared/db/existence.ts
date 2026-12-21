@@ -1,5 +1,5 @@
 import { queryAll } from "#db/client.ts";
-import { type FillableRead, fillRows } from "#db/fill-together.ts";
+import { type FillableRead, fillCache } from "#db/fill-together.ts";
 import type { TableName } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { registerTableInvalidation } from "#shared/cache-registry.ts";
@@ -20,6 +20,6 @@ export const existenceProbe = (
   registerTableInvalidation([table], cache.invalidate);
   return {
     exists: async () => (await cache.getAll()).length > 0,
-    read: fillRows(statement, cache.prime),
+    read: fillCache(statement, cache),
   };
 };

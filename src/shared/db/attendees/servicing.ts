@@ -197,7 +197,9 @@ const servicingSnapshotOrNull = async (
 };
 
 export const servicingEventPart = (id: number) =>
-  projectPart(servicingSnapshotPart(id), (snapshot) => snapshot?.event ?? null);
+  projectPart(servicingSnapshotPart(id), (snapshot) =>
+    snapshot === null ? null : snapshot.event,
+  );
 
 export const getServicingEvent = (id: number): Promise<ServicingEvent | null> =>
   readPart(servicingEventPart(id));

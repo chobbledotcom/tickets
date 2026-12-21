@@ -376,9 +376,18 @@ export const attendeeNames = async (
     )(rows),
   );
 
-export const attendeeNamesPart = (ids: SelectedIds, privateKey: CryptoKey) =>
+const namesWithKey = async (
+  rows: StoredContact[],
+  key: () => Promise<CryptoKey>,
+) =>
+  rows.length ? attendeeNames(rows, await key()) : new Map<number, string>();
+
+export const attendeeNamesPart = (
+  ids: SelectedIds,
+  key: () => Promise<CryptoKey>,
+) =>
   projectPageRows(hasIdsToRead(ids) ? sealedContactsOf(ids) : null, (rows) =>
-    attendeeNames(rows, privateKey),
+    namesWithKey(rows, key),
   );
 
 /** The name and the link target must come from the same row. */
@@ -392,9 +401,7 @@ export const attendeeLinksPart = (
       : null,
     async (rows) => ({
       kinds: fieldById("kind")(rows),
-      names: rows.length
-        ? await attendeeNames(rows, await key())
-        : new Map<number, string>(),
+      names: await namesWithKey(rows, key),
     }),
   );
 

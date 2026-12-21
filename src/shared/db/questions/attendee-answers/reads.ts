@@ -62,26 +62,35 @@ const choiceAnswerMapFromRows = groupToMap(
  * free-text) share this one query. */
 const selectAttendeeAnswerRows = <R>(
   attendeeIds: number[],
-  column: string,
+  column: "answer_id" | "question_id",
+  allowedIds: number[] | undefined,
   selectColumns: SqlStatement,
   join: SqlStatement = sql``,
-) =>
-  attendeeIds.length
-    ? typedSql<RowsStatement<R>>(
-        sql`SELECT ${selectColumns}
+) => {
+  if (!attendeeIds.length || allowedIds?.length === 0) return null;
+  const field = sqlName(`attendee_answer.${column}`);
+  const selected = allowedIds
+    ? sql`${field} IN (${sqlList(allowedIds)})`
+    : sql`${field} IS NOT NULL`;
+  return typedSql<RowsStatement<R>>(
+    sql`SELECT ${selectColumns}
        FROM attendee_answers AS attendee_answer
        ${join}
-      WHERE ${sqlName(`attendee_answer.${column}`)} IS NOT NULL
+      WHERE ${selected}
         AND attendee_answer.booking_row_id IS NULL
         AND attendee_answer.attendee_id IN (${sqlList(attendeeIds)})`,
-      )
-    : null;
+  );
+};
 
-export const choiceAnswersPart = (attendeeIds: number[]) =>
+export const choiceAnswersPart = (
+  attendeeIds: number[],
+  questions?: QuestionWithAnswers[],
+) =>
   projectPageRows(
     selectAttendeeAnswerRows<{ attendee_id: number; answer_id: number }>(
       attendeeIds,
       "answer_id",
+      questions?.flatMap(({ answers }) => answers.map(({ id }) => id)),
       sql`attendee_answer.attendee_id, attendee_answer.answer_id`,
     ),
     choiceAnswerMapFromRows,
@@ -112,11 +121,16 @@ type TextAnswerRow = {
 
 /** Decrypted free-text answers for several attendees: attendeeId → (questionId
  * → text). Needs the owner private key, so callers must opt in deliberately. */
-export const textAnswersPart = (attendeeIds: number[], privateKey: CryptoKey) =>
+export const textAnswersPart = (
+  attendeeIds: number[],
+  privateKey: CryptoKey,
+  questionIds?: number[],
+) =>
   projectPageRows(
     selectAttendeeAnswerRows<TextAnswerRow>(
       attendeeIds,
       "question_id",
+      questionIds,
       sql`attendee_answer.attendee_id, attendee_answer.question_id, string.encrypted_text`,
       sql`JOIN strings AS string ON string.id = attendee_answer.string_id`,
     ),
@@ -180,18 +194,26 @@ type QuestionRead<Result> = (
 export const questionDataPart: QuestionRead<
   PagePart<AttendeeQuestionData | undefined>
 > = (assigned, listingIds, attendeeIds, privateKey) => {
-  if (!assigned.questions.length) return knownPart(undefined);
+  const { questions } = assigned;
+  if (!questions.length) return knownPart(undefined);
   const parts = {
-    attendeeAnswerMap: choiceAnswersPart(attendeeIds),
+    attendeeAnswerMap: choiceAnswersPart(attendeeIds, questions),
     changedAttendeeIds: changedAnswersPart(attendeeIds),
     ...(privateKey
       ? {
           lineAnswerMap: lineAnswersPart(
-            assigned.questions.some(asksEachLine) ? attendeeIds : [],
+            attendeeIds,
             listingIds,
+            questions.filter(asksEachLine).map(({ id }) => id),
             privateKey,
           ),
-          textAnswerMap: textAnswersPart(attendeeIds, privateKey),
+          textAnswerMap: textAnswersPart(
+            attendeeIds,
+            privateKey,
+            questions.flatMap((q) =>
+              q.displayType === "free_text" && !asksEachLine(q) ? [q.id] : [],
+            ),
+          ),
         }
       : {}),
   };
@@ -294,12 +316,14 @@ export const getAttendeeLineAnswers = (
 const lineAnswersPart = (
   attendeeIds: number[],
   listingIds: number[],
+  questionIds: number[],
   privateKey: CryptoKey,
 ) =>
   projectPageRows(
-    attendeeIds.length
+    attendeeIds.length && questionIds.length
       ? lineAnswersStatement(
           sql`attendee_answer.attendee_id IN (${sqlList(attendeeIds)})
+           AND attendee_answer.question_id IN (${sqlList(questionIds)})
            AND line.listing_id IN (${sqlList(listingIds)})`,
         )
       : null,

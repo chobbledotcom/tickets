@@ -1,11 +1,10 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { stub } from "@std/testing/mock";
+import { FakeTime } from "@std/testing/time";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { loggedIn } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import { withEnv } from "#test-utils/env.ts";
-import { rawDbClient } from "#test-utils/raw-db.ts";
+import { laggingReplica, rawDbClient } from "#test-utils/raw-db.ts";
 import {
   createKeyedRoleSession,
   createTestScannerSession,
@@ -53,22 +52,19 @@ describeWithEnv("access to admin pages", { db: true }, () => {
 
   it("refuses a revoked session even when the replica still has it", async () => {
     const app = await loggedIn();
-    using _remote = withEnv({ DB_URL: "libsql://replica.test" });
-    const db = rawDbClient();
-    const batch = db.batch.bind(db);
-    const replica = new Map<string, ReturnType<typeof batch>>();
-    using _lag = stub(db, "batch", (statements, mode) => {
-      const key = JSON.stringify(statements);
-      const stale = replica.get(key);
-      if (mode === "read" && stale) return stale;
-      const result = batch(statements, mode);
-      // single-assignment-ignore: Keep each reply for the stale replica.
-      replica.set(key, result);
-      return result;
+    using clock = new FakeTime();
+    clock.tick(60_000);
+    using _lag = laggingReplica();
+    const path = "/admin/settings/terms";
+    const form = await app.get(path);
+    expect(form.html).toContain("termsAndConditions");
+    const cookie = app.cookieHeader();
+    await rawDbClient().execute("DELETE FROM sessions");
+    const sent = await app.submitPage(form, path, {
+      termsAndConditions: "After revocation",
     });
-    expect((await app.get("/admin")).html).toContain("Listings");
-    await db.execute("DELETE FROM sessions");
-    const page = await app.get("/admin");
+    expect(sent.location).toBe("/admin");
+    const page = await createApp(inProcess, cookie).get("/admin");
     expect(page.html).toContain('action="/admin/login"');
   });
 });

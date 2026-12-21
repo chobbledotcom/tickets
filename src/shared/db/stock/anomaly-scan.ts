@@ -1,12 +1,7 @@
 /** Bounded live-database scans for impossible warehouse states on `/admin/schema`. */
 
-import { mapValues } from "@std/collections/map-values";
 import type { BlindIndex } from "#crypto/sealed.ts";
-import {
-  combinePageParts,
-  pageRows,
-  projectPageRows,
-} from "#db/fill-together.ts";
+import { combinePageParts, projectPageRows } from "#db/fill-together.ts";
 import {
   among,
   type Condition,
@@ -95,6 +90,11 @@ type StockTableSpec<Name extends "stock_items" | "stock_locations"> = {
   readonly withStatus?: boolean;
 };
 
+const completeReport = (anomalies: SchemaAnomaly[]): SchemaScanReport => ({
+  anomalies,
+  incomplete: [],
+});
+
 const tableCheck = <Name extends "stock_items" | "stock_locations">(
   spec: StockTableSpec<Name>,
 ) => {
@@ -111,7 +111,9 @@ const tableCheck = <Name extends "stock_items" | "stock_locations">(
       .orderBy((row) => [rowOf(row).id])
       .limit(limit)
       .select((row) => ({ id: rowOf(row).id, status: rowOf(row).status }));
-    return projectPageRows(statement, (rows) => rows.map(anomaly));
+    return projectPageRows(statement, (rows) =>
+      completeReport(rows.map(anomaly)),
+    );
   };
 };
 
@@ -281,78 +283,72 @@ const danglingParts = (limit: number) => ({
 });
 
 const danglingAnomalies = (limit: number) =>
-  combinePageParts(danglingParts(limit), ({ accessories, items, pools }) =>
-    [...accessories, ...items, ...pools]
+  combinePageParts(danglingParts(limit), ({ accessories, items, pools }) => {
+    const links = [...accessories, ...items, ...pools]
       .toSorted()
-      .slice(0, limit)
-      .map(
-        (recordId): SchemaAnomaly => ({ key: "stock_dangling_link", recordId }),
-      ),
-  );
+      .slice(0, limit);
+    return completeReport(
+      links.map((recordId) => ({ key: "stock_dangling_link", recordId })),
+    );
+  });
 
-const tableChecks = {
-  missingItemToken: ITEM_MISSING_SCAN_TOKEN_SPEC,
-  missingLocation: ITEM_MISSING_LOCATION_SPEC,
-  missingLocationToken: LOCATION_MISSING_SCAN_TOKEN_SPEC,
-  missingPool: ITEM_MISSING_POOL_SPEC,
-  nonEmpty: LOCATION_NON_EMPTY_SPEC,
-  retiredLinks: ITEM_RETIRED_LINKS_SPEC,
-  unitQuantity: ITEM_UNIT_QUANTITY_SPEC,
-};
-
-const stockChecks = (limit: number) => ({
-  dangling: danglingAnomalies(limit),
-  invalidReservations: pageRows(
-    invalidAllocations(limit, todayDateInTz(settingsRead.timezone)),
-  ),
-  kits: pageRows(
-    from(tables.stock_item_accessories)
-      .sortedBy("parentItemId", "accessoryItemId")
-      .limit(STOCK_SCAN_BUDGET + 1)
-      .pick("parentItemId", "accessoryItemId"),
-  ),
-  locations: pageRows(
+const locationsPart = (limit: number) =>
+  projectPageRows(
     from(tables.stock_locations)
       .sortedBy("id")
       .limit(STOCK_SCAN_BUDGET + 1)
       .pick("id", "kind", "parentId", "path"),
-  ),
-  ...mapValues(tableChecks, (check) => check(limit)),
-});
+    (rows) =>
+      boundedGraphReport(rows, limit, STOCK_SCAN_BUDGET, LOCATION_PARENT_RULE),
+  );
 
-export const stockAnomaliesPart = (limit: number) =>
-  combinePageParts(stockChecks(limit), (checks): SchemaScanReport => {
-    const locations = boundedGraphReport(
-      checks.locations,
-      limit,
-      STOCK_SCAN_BUDGET,
-      LOCATION_PARENT_RULE,
-    );
-    const kits = boundedGraphReport(
-      checks.kits,
-      limit,
-      STOCK_SCAN_BUDGET,
-      ACCESSORY_CYCLE_RULE,
-    );
-    return {
-      anomalies: [
-        ...locations.anomalies,
-        ...checks.nonEmpty,
-        ...checks.missingLocation,
-        ...checks.missingPool,
-        ...checks.retiredLinks,
-        ...kits.anomalies,
-        ...checks.unitQuantity,
-        ...checks.dangling,
-        ...checks.missingLocationToken,
-        ...checks.missingItemToken,
-        ...checks.invalidReservations.map(
-          ({ id }): SchemaAnomaly => ({
-            key: "stock_allocation_invalid",
-            recordId: `stock_allocation:${id}`,
-          }),
-        ),
-      ],
-      incomplete: [...locations.incomplete, ...kits.incomplete],
-    };
-  });
+const kitsPart = (limit: number) =>
+  projectPageRows(
+    from(tables.stock_item_accessories)
+      .sortedBy("parentItemId", "accessoryItemId")
+      .limit(STOCK_SCAN_BUDGET + 1)
+      .pick("parentItemId", "accessoryItemId"),
+    (rows) =>
+      boundedGraphReport(rows, limit, STOCK_SCAN_BUDGET, ACCESSORY_CYCLE_RULE),
+  );
+
+const invalidReservationsPart = (limit: number) =>
+  projectPageRows(
+    invalidAllocations(limit, todayDateInTz(settingsRead.timezone)),
+    (rows) =>
+      completeReport(
+        rows.map(({ id }) => ({
+          key: "stock_allocation_invalid",
+          recordId: `stock_allocation:${id}`,
+        })),
+      ),
+  );
+
+/** The order here is the order on the System map. */
+const STOCK_CHECKS = [
+  locationsPart,
+  LOCATION_NON_EMPTY_SPEC,
+  ITEM_MISSING_LOCATION_SPEC,
+  ITEM_MISSING_POOL_SPEC,
+  ITEM_RETIRED_LINKS_SPEC,
+  kitsPart,
+  ITEM_UNIT_QUANTITY_SPEC,
+  danglingAnomalies,
+  LOCATION_MISSING_SCAN_TOKEN_SPEC,
+  ITEM_MISSING_SCAN_TOKEN_SPEC,
+  invalidReservationsPart,
+];
+
+export const stockAnomaliesPart = (limit: number) => {
+  const parts = STOCK_CHECKS.map((check) => check(limit));
+  return combinePageParts(
+    Object.fromEntries(parts.entries()),
+    (results): SchemaScanReport => {
+      const checks = Object.values(results);
+      return {
+        anomalies: checks.flatMap((check) => check.anomalies),
+        incomplete: checks.flatMap((check) => check.incomplete),
+      };
+    },
+  );
+};

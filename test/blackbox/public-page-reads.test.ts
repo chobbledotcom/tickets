@@ -6,7 +6,9 @@ import { stub } from "@std/testing/mock";
 import { FakeTime } from "@std/testing/time";
 import { topLevel } from "#test/blackbox/categories/support.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
-import { loggedIn } from "#test/blackbox/settings.ts";
+import { createNewsPostForm } from "#test/blackbox/news/support.ts";
+import { loggedIn, openSessionApi } from "#test/blackbox/settings.ts";
+import { seedSitePage } from "#test/blackbox/shop-subjects.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   emptyResultSet,
@@ -14,7 +16,7 @@ import {
 } from "#test-utils/db-helpers/result-set.ts";
 import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
 import { withEnv } from "#test-utils/env.ts";
-import { rawDbClient } from "#test-utils/raw-db.ts";
+import { laggingReplica, rawDbClient } from "#test-utils/raw-db.ts";
 import { enableFeature, enablePublicSite } from "#test-utils/settings.ts";
 
 const categoryForPage = async (name: string) => {
@@ -25,6 +27,23 @@ const categoryForPage = async (name: string) => {
 
 describeWithEnv("public page reads", { db: true }, () => {
   beforeEach(enablePublicSite);
+
+  it("shows new menu links to the signed-in publisher before replication", async () => {
+    const app = await loggedIn();
+    const api = await openSessionApi(app);
+    using clock = new FakeTime();
+    using _lag = laggingReplica();
+    const visit = async () => (await app.get("/")).html;
+    const before = await visit();
+    const link = 'href="/page/visit-us"';
+    expect(before).not.toContain(link);
+    expect(before).not.toContain('href="/news"');
+    await seedSitePage(api, "Visit us", "visit-us");
+    expect(await visit()).toContain(link);
+    clock.tick(60_000);
+    await createNewsPostForm(app, { name: "Opening night" });
+    expect(await visit()).toContain('href="/news"');
+  });
 
   it("uses the current category, terms, and setup flag after a peer write", async () => {
     const { app, category } = await categoryForPage("Summer shows");

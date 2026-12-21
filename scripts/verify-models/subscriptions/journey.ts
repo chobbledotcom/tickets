@@ -5,9 +5,10 @@ import { pick } from "@std/collections/pick";
 import { stub } from "@std/testing/mock";
 import { buildCapacityCheckedInsert } from "#db/attendees/capacity/checks.ts";
 import { execute, executeBatch } from "#db/client.ts";
+import { readPart } from "#db/fill-together.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
-import { getSubscribedRows, type SubscribedRow } from "#db/subscriptions.ts";
+import { type SubscribedRow, subscribedRowsPart } from "#db/subscriptions.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { subscriptionStartOf } from "#shared/stripe/subscription.ts";
 import { stripeApi } from "#shared/stripe.ts";
@@ -36,7 +37,7 @@ const subscribedRowOf = async (
   subscriptionId: string,
   absent: string,
 ): Promise<{ row: SubscribedRow; rows: SubscribedRow[] }> => {
-  const rows = (await getSubscribedRows()).filter(
+  const rows = (await readPart(subscribedRowsPart())).filter(
     (row) => row.subscriptionId === subscriptionId,
   );
   return { row: requireValue(rows[0], absent), rows };

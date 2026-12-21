@@ -15,7 +15,7 @@ EXTENDS Apalache, Integers, FiniteSets, ModelRules, SubscriptionRules, Subscript
 \* Merge validation is a separate read-only stage. Apply alone has no plan-loss
 \* guard. The model does not infer delete race safety from a pure merge check.
 \* liveBookingOfAttendees and liveListingRefusal are observed beside each write.
-\* records-projection.ts runs getSubscribedRows and getSubscribedRowOrNull.
+\* records-projection.ts runs subscribedRowsPart and getSubscribedRowOrNull.
 \* Its expected rows come from independent seed inputs, not returned rows.
 \* A slot is one result position, so two equal provider ids do not collapse.
 \* Scenario plus attempt identifies each operation. All attempts here are pass 1.

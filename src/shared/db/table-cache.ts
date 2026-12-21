@@ -5,7 +5,7 @@
  */
 
 import { hmacHash } from "#crypto/hashing.ts";
-import { cachedPart, fillRows } from "#db/fill-together.ts";
+import { cachedPart, fillCache } from "#db/fill-together.ts";
 import { createKeyedCache, type KeyedCache } from "#db/keyed-cache.ts";
 import { readRows } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
@@ -83,6 +83,6 @@ export const requestCachedTable = <Name extends TableName>(
     .sortedBy(...columns)
     .everyColumn();
   const cache = requestCachedRows(table, () => rows);
-  const read = fillRows(rows, cache.prime, cache.needsPrimary);
+  const read = fillCache(rows, cache);
   return { cache, part: cachedPart([read], cache.getAll), read };
 };

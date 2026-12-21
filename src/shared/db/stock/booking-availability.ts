@@ -1,7 +1,7 @@
 import { hmacHash } from "#crypto/hashing.ts";
 import {
-  equal,
   greaterThan,
+  idAmong,
   inQuery,
   inStatement,
   or,
@@ -55,10 +55,7 @@ export const reservationReads = (
         ...itemAtLocation(item),
         ...facts(item),
         needed: needed(item),
-        root:
-          typeof roots === "number"
-            ? equal(item.id, roots)
-            : inQuery(item.id, roots),
+        root: idAmong(item.id, roots),
       })),
     kitLinks(ids),
   ] as const;

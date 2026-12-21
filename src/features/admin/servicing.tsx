@@ -101,10 +101,10 @@ const renderCreate = async (
 const renderEdit = async (
   event: ServicingEvent,
   session: AuthSession,
-  costs: ServicingCostRecord[],
+  costRows: ServicingCostRecord[] | Promise<ServicingCostRecord[]>,
   guardConflict = false,
 ): Promise<string> => {
-  const allListings = await getAllListings();
+  const [allListings, costs] = await Promise.all([getAllListings(), costRows]);
   const listings = listingsForServicingEdit(allListings, event);
   return renderServicingPage({
     costListingNames: costs.some((cost) => cost.listingId !== null)
@@ -156,9 +156,8 @@ const refusedEdit = async (
 ): Promise<Response> => {
   setFlashContext({ error });
   const conflict = status === SERVICING_REFUSED_STATUS.conflict;
-  const costs = await getServicingCosts(event.id);
   return htmlResponse(
-    await renderEdit(event, session, costs, conflict),
+    await renderEdit(event, session, getServicingCosts(event.id), conflict),
     status,
   );
 };
@@ -182,7 +181,14 @@ const handleCostPost = async (
   const target = parseCostTarget(
     form.getString(SERVICING_FIELDS.targetListingId),
   );
-  if (amount === null || target === null) {
+  if (amount === null) {
+    return refusedEdit(
+      event,
+      session,
+      t("servicing.error.invalid_cost_amount"),
+    );
+  }
+  if (target === null) {
     return refusedEdit(event, session, t("servicing.error.invalid_cost"));
   }
   const listingId = target.kind === "listing" ? target.listingId : null;

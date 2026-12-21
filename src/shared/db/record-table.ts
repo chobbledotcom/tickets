@@ -18,7 +18,6 @@ import { projectPageRows, readPart } from "#db/fill-together.ts";
 import { readExists, readOneRow, readRows } from "#db/read.ts";
 import {
   type Condition,
-  equal,
   hasIdsToRead,
   idAmong,
   lessThan,
@@ -82,9 +81,7 @@ type Ids = number | SelectedIds;
  *  type parameter cannot name the `id` column of its node, so the condition
  *  names it by text. */
 const idCondition = (word: string, ids: Ids): Condition =>
-  typeof ids === "number"
-    ? equal(named<number>(`${word}.id`), ids)
-    : idAmong(named<number>(`${word}.id`), ids);
+  idAmong(named<number>(`${word}.id`), ids);
 
 /** The read of every column of each row that `query` keeps. A type parameter
  *  hides the camelCase fields of the table, so the row type comes from its

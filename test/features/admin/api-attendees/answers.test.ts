@@ -78,6 +78,37 @@ describeWithEnv(
       );
     });
 
+    it("opens only the answers for the requested listing of a shared booking", async () => {
+      const day = await seedAnsweringListing("Day");
+      const night = await seedAnsweringListing("Night");
+      const created = await assertJson(
+        createBooking(day.listing.id, {
+          answers: [day, night].flatMap(
+            ({ meal, veggie, allergies, listing }) => [
+              { answerId: veggie.id, questionId: meal.id },
+              { freeText: listing.name, questionId: allergies.id },
+            ],
+          ),
+          lines: [day, night].map(({ listing }) => ({
+            listingId: listing.id,
+            quantity: 1,
+          })),
+        }),
+        201,
+      );
+      const id: number = created.attendee.id;
+      const key = await getTestPrivateKey();
+      for (const { listing, allergies, veggie } of [day, night]) {
+        const data = await readTestPart(
+          attendeeQuestionDataPart([listing.id], [id], key),
+        );
+        expect(data?.attendeeAnswerMap.get(id)).toEqual([veggie.id]);
+        expect(data?.textAnswerMap?.get(id)).toEqual(
+          new Map([[allergies.id, listing.name]]),
+        );
+      }
+    });
+
     it("the answers_at_booking snapshot matches the written answers", async () => {
       const { allergies, attendeeId, meal, veggie } =
         await seedBookedAnswers("Snapshot Fair");

@@ -90,6 +90,7 @@ describeWithEnv("server (admin subscriptions)", { db: true }, () => {
       () => pageHtml("/admin/subscriptions"),
     );
     expect(plan).toContain("USING INDEX idx_listing_attendees_subscribed_id");
+    expect(plan).toContain("idx_transfers_");
     expect(plan).not.toMatch(
       /SCAN listingAttendee(?! USING INDEX idx_listing_attendees_subscribed_id)/,
     );
@@ -251,16 +252,22 @@ describeWithEnv("server (admin subscriptions)", { db: true }, () => {
     ]);
   });
 
-  it("shows a manager no payments and no ledger link", async () => {
+  it("leaves the ledger out of the manager's query and page", async () => {
     const { attendeeId } = await subscribe("Ada", MONTHLY);
     await postAttendeePayment(attendeeId);
-    const html = await pageHtml(
-      "/admin/subscriptions",
-      await createTestManagerSession(),
+    const cookie = await createTestManagerSession();
+    const plan = await queryPlanOfSent(
+      "WHERE listingAttendee.subscription_id",
+      async () => {
+        const html = await pageHtml("/admin/subscriptions", cookie);
+        expect(html).toContain(">Ada</a>");
+        expect(html).not.toContain("<th>Payments</th>");
+        expect(html).not.toContain("/admin/ledger/");
+        expect(html).not.toContain("£12.34");
+      },
     );
-    expect(html).not.toContain("<th>Payments</th>");
-    expect(html).not.toContain("/admin/ledger/");
-    expect(html).not.toContain("£12.34");
+    expect(plan).toContain("idx_listing_attendees_subscribed_id");
+    expect(plan).not.toContain("idx_transfers_");
   });
 
   it("the menu links to the page only while the feature is on", async () => {

@@ -10,6 +10,7 @@ import {
 } from "#test/blackbox/bookings/discos.ts";
 import { addBooking, addGroup } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { laggingReplica } from "#test-utils/raw-db.ts";
 import { adminReadShop, checkAdminPage } from "./shop.ts";
 
 describeWithEnv("attendee browser reads", { db: true, triggers: true }, () => {
@@ -53,6 +54,20 @@ describeWithEnv("attendee browser reads", { db: true, triggers: true }, () => {
       root,
     );
     expect(html).not.toContain("Meet by the lift");
+  });
+
+  it("shows a renamed listing while the replica still has the old name", async () => {
+    const { api, app, day } = await adminReadShop();
+    using _lag = laggingReplica();
+    const path = "/admin/attendees";
+    expect((await app.get(path)).html).toContain("Day ticket");
+    const saved = await api.put(`/api/admin/listings/${day.id}`, {
+      name: "Morning ticket",
+    });
+    expect(saved.status).toBe(200);
+    const page = await app.get(path);
+    expect(page.html).toContain("Morning ticket");
+    expect(page.html).not.toContain("Day ticket");
   });
 
   it("keeps all page rows in one batch per stage and limits the group result", async () => {
