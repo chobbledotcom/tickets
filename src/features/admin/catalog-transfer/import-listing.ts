@@ -131,7 +131,6 @@ export const listingDataToInput = (
 ): ListingInput => {
   const {
     bookableDays,
-    closesAt,
     dayPrices,
     description,
     location,
@@ -147,7 +146,6 @@ export const listingDataToInput = (
     attachmentName: "",
     attachmentUrl: "",
     bookableDays,
-    closesAt: closesAt === null ? undefined : closesAt,
     dayPrices: dayPrices === undefined ? undefined : parseDayPrices(dayPrices),
     description,
     groupIds,

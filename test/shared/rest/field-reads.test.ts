@@ -310,7 +310,7 @@ describe("field reads", () => {
     ]);
   });
 
-  it("an API null empties a listing's times and day prices", () => {
+  it("an API null clears the deadline to null and the listing date to empty text", () => {
     const read = listingCreate({
       closes_at: null,
       date: null,
@@ -318,7 +318,7 @@ describe("field reads", () => {
       listing_type: "daily",
     });
     expect(read.ok && read.value).toMatchObject({
-      closesAt: "",
+      closesAt: null,
       date: "",
       dayPrices: {},
       listingType: "daily",

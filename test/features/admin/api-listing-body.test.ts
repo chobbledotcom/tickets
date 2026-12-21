@@ -147,7 +147,7 @@ describeWithEnv("Admin API - Listings", { db: true }, () => {
         ["bookable_alone", true],
         ["bookable_days", []],
         ["can_pay_more", false],
-        ["closes_at", null, ""],
+        ["closes_at", null],
         ["customisable_days", true],
         ["date", null, ""],
         ["day_prices", { 1: 0, 2: 2500 }],

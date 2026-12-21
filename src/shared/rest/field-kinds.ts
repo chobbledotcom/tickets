@@ -370,7 +370,7 @@ export const FIELD_KINDS = {
     },
   },
   optionalDatetime: {
-    ...EMPTIED_BY_NULL,
+    ...ABSENT_OR_VALUE,
     ...TEXT_OR_NONE,
     docs: () => ({ form: "or_null", of: TIME }),
     formRead: "optionalLocalTime",
