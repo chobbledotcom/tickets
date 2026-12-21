@@ -44,6 +44,7 @@ export const stockPeak = (
   stockItemId: number | Expr<number>,
   day: DateString | Expr<string>,
   lastDay: DateString | Expr<string | null> | null,
+  replacedHoldId?: number,
 ): RowsStatement<StockPeak> =>
   typedSql(sql`WITH claims(first_day, last_day, quantity) AS (
     SELECT first_day, last_day, quantity FROM stock_allocations AS reservation
@@ -54,6 +55,7 @@ export const stockPeak = (
     UNION ALL
     SELECT first_day, last_day, quantity FROM stock_holds AS hold
     WHERE hold.stock_item_id = ${stockItemId} AND hold.outcome = 'open'
+      ${replacedHoldId === undefined ? sql`` : sql`AND hold.id <> ${replacedHoldId}`}
       AND last_day >= ${day} AND (${lastDay} IS NULL OR first_day <= ${lastDay})
   ), changes(day, phase, delta) AS (
     SELECT ${day}, 0, 0
@@ -86,10 +88,13 @@ export const bookingReservations = (listingAttendeeId: number[]) =>
     }));
 
 /** An undated check shows today. A reservation needs all future days free. */
-export const reservationFacts = ({ day, lastDay }: StockWindow) => {
+export const reservationFacts = (
+  { day, lastDay }: StockWindow,
+  replacedHoldId?: number,
+) => {
   const holds = liveHoldRows(day).where((row) => atMost(row.firstDay, day));
   return (item: Node<"stock_items">) => {
-    const peak = peakQuantity(item.id, day, lastDay);
+    const peak = peakQuantity(item.id, day, lastDay, replacedHoldId);
     return {
       held: holds.where({ stockItemId: item.id }).aggregate(heldUnits),
       occupied: lastDay === null ? peakQuantity(item.id, day, day) : peak,

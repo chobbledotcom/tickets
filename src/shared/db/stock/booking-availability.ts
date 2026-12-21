@@ -10,7 +10,9 @@ import {
 import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { sql, typedSql } from "#db/sql.ts";
+import { HOLD_COLUMNS, liveHoldRows } from "#db/stock/hold-reads.ts";
 import { itemAtLocation, locatedItems } from "#db/stock/item-choices.ts";
 import { kitIds, kitLinks, listingKit } from "#db/stock/kit-reads.ts";
 import { linkedPoolIds } from "#db/stock/pool-listings.ts";
@@ -21,6 +23,7 @@ import {
   type StockWindow,
 } from "#shared/stock/booking-availability.ts";
 import { stockKeyText } from "#shared/stock/primitives.ts";
+import { todayDateInTz } from "#shared/timezone.ts";
 
 const neededFor = (listingId: number) => (item: Node<"stock_items">) =>
   or(
@@ -44,9 +47,10 @@ export const reservationReads = (
   listingId: number,
   window: StockWindow,
   roots: number | ValuesStatement<number>,
+  replacedHoldId?: number,
 ) => {
   const ids = kitIds(roots, "required");
-  const facts = reservationFacts(window);
+  const facts = reservationFacts(window, replacedHoldId);
   const needed = neededFor(listingId);
   return [
     locatedItems
@@ -71,9 +75,14 @@ export const availabilityReads = async (check: StockCheck) => {
     .limit(STOCK_PAGE_SIZE + 1)
     .pick("id");
   // The page limit belongs to the roots, not the recursive kit query.
-  return reservationReads(
-    check.listingId,
-    check.window,
-    typedSql<ValuesStatement<number>>(sql`SELECT id FROM (${page})`),
+  const roots = typedSql<ValuesStatement<number>>(
+    sql`SELECT id FROM (${page})`,
   );
+  const reads = reservationReads(check.listingId, check.window, roots);
+  if (check.selection.mode !== "sku") return reads;
+  const today = todayDateInTz(settingsRead.timezone);
+  const holds = liveHoldRows(today, roots)
+    .sortedBy("id")
+    .pick(...HOLD_COLUMNS);
+  return [...reads, holds] as const;
 };

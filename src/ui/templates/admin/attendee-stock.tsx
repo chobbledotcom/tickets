@@ -3,6 +3,7 @@ import type { BookingStock } from "#db/stock/booking-stock.ts";
 import { t } from "#i18n";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { isReadOnly } from "#shared/read-only-mode.ts";
+import { itemAt } from "#shared/required-value.ts";
 import type {
   BookingAvailability,
   ReservationCommand,
@@ -16,6 +17,10 @@ import { MAX_STOCK_SKU_LENGTH } from "#shared/stock/primitives.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { StockBookingSection } from "#templates/admin/attendee-detail.tsx";
+import {
+  holdSummary,
+  transferInputs,
+} from "#templates/admin/attendee-transfer.tsx";
 import { recordLinkColumn } from "#templates/admin/resource-pages.tsx";
 import type { StockItemChoice } from "#templates/admin/stock/link-section.tsx";
 import {
@@ -84,8 +89,12 @@ const availabilityColumns: readonly TableColumn<Choice>[] = [
   stockCountColumn("stock.hold.free", "free"),
 ];
 
-const kitOption = ({ kit, kitLimit }: Choice) => {
+const kitOption = ({ kit, kitLimit }: Choice, held?: number) => {
   if (!kit.length) return null;
+  const enough =
+    held === undefined
+      ? kitLimit > 0
+      : kit.every((part) => part.free >= part.quantity * held);
   return (
     <div>
       {kit.map(({ sku, quantity, free }) => (
@@ -97,14 +106,51 @@ const kitOption = ({ kit, kitLimit }: Choice) => {
           })}
         </div>
       ))}
-      {kitLimit > 0 ? (
+      {enough ? (
         <label>
           <input name="includeKit" type="checkbox" value="1" />
-          {t("stock.booking.include_kit", { count: String(kitLimit) })}
+          {held === undefined
+            ? t("stock.booking.include_kit", { count: String(kitLimit) })
+            : t("stock.transfer.include_kit")}
         </label>
       ) : (
         <p class="small">{t("stock.booking.short")}</p>
       )}
+    </div>
+  );
+};
+
+const liveHolds = (
+  path: string,
+  { bookingId, holds, items }: AvailabilityResults,
+) => {
+  if (!holds.length) return null;
+  const item = itemAt(items, 0, "Missing item for hold");
+  const writable = !isReadOnly();
+  return (
+    <div class="stock-holds">
+      <h5>{t("stock.hold.heading")}</h5>
+      {holds.map((hold) => (
+        <article data-stock-hold={hold.id}>
+          {holdSummary(hold.id, hold.quantity, hold)}
+          {writable && (
+            <AdminPostForm action={path} layout="inline">
+              {transferInputs({
+                bookingId,
+                holdId: hold.id,
+                holdRevision: hold.revision,
+                quantity: hold.quantity,
+                stockItemId: hold.stockItemId,
+              })}
+              <input name="action" type="hidden" value="reviewHold" />
+              {kitOption(item, hold.quantity)}
+              <SubmitButton icon="arrow-right">
+                {t("stock.transfer.review")}
+              </SubmitButton>
+            </AdminPostForm>
+          )}
+        </article>
+      ))}
     </div>
   );
 };
@@ -233,8 +279,9 @@ const availabilityResults = (
   stockPath: string,
   neededPath: string,
   booking: BookingStock,
-  { after, bookingId, items, mode, next, sku }: AvailabilityResults,
+  results: AvailabilityResults,
 ): JSX.Element => {
+  const { after, bookingId, items, mode, next, sku } = results;
   const allPath = `${neededPath}&all=1`;
   const firstPage = mode === "all" ? allPath : neededPath;
   const { emptyKey, scopeKey } = viewKeys[mode];
@@ -287,6 +334,7 @@ const availabilityResults = (
       ) : (
         reservationRows(availabilityColumns, items, stockPath, bookingId)
       )}
+      {liveHolds(stockPath, results)}
       {next !== undefined && (
         <a href={`${firstPage}&after=${next}`}>{t("stock.labels.next")}</a>
       )}

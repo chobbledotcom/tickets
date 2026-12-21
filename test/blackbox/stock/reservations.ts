@@ -32,9 +32,17 @@ export const unitBooking = async () => {
 
 export const RESULTS = "[data-stock-availability]";
 
+export const stockRoot = (page: Parameters<typeof pageRoot>[0]) => {
+  const root = pageRoot(page);
+  expect(
+    root.querySelector('.entity-tabs [aria-current="page"]')?.textContent,
+  ).toBe("Stock");
+  return root;
+};
+
 export const stockBooking = async (app: App, attendee: number, label = "") => {
   const base = `/admin/attendees/${attendee}/stock`;
-  const root = pageRoot(await app.get(base));
+  const root = stockRoot(await app.get(base));
   expect(root.querySelector(RESULTS)).toBeNull();
   const sections = root.querySelectorAll("section[data-booking-id]");
   const section = requireValue(
@@ -55,7 +63,7 @@ export const checkLink = async (app: App, attendee: number, label = "") => {
 export const results = async (app: App, path: string) => {
   const page = await app.get(path);
   expect(page.status).toBe(200);
-  const root = pageRoot(page);
+  const root = stockRoot(page);
   expect(root.querySelectorAll(RESULTS)).toHaveLength(1);
   const booking = new URL(path, "http://localhost").searchParams.get("booking");
   const selector = `section[data-booking-id="${booking}"] ${RESULTS}`;

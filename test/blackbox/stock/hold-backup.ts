@@ -1,0 +1,184 @@
+import { expect } from "@std/expect";
+import { it } from "@std/testing/bdd";
+import type * as v from "valibot";
+import { sql } from "#db/sql.ts";
+import { stockHoldApi } from "#shared/admin-api-stock.ts";
+import { firstOf } from "#shared/required-value.ts";
+import type { StockHoldRowSchema } from "#shared/stock/hold-wire.ts";
+import { unzipSync } from "#shared/zip.ts";
+import {
+  bookingRequest,
+  holdRef,
+  path,
+  reviewed,
+  saved,
+} from "#test/blackbox/admin-api/stock-reservations.ts";
+import { type Api, expectJson } from "#test/blackbox/api.ts";
+import {
+  HOLD_API,
+  holdBody,
+  placeHold,
+  releaseHold,
+} from "#test/blackbox/stock/holds.ts";
+import { addBulkItem, PATH, type Row } from "#test/blackbox/stock/items.ts";
+import {
+  cancelReservation,
+  unitBooking,
+} from "#test/blackbox/stock/reservations.ts";
+import {
+  appliedMigrationIds,
+  runUpgradeFromRelease,
+  simulateUpgradeFromRelease,
+} from "#test-utils/migrations.ts";
+import { rawDbClient, runWrite, runWriteBatch } from "#test-utils/raw-db.ts";
+
+const PREVIOUS = "Store the quantity of each stock reservation.";
+const TRANSFER = "2026-12-26_named_hold_transfer";
+const columns = sql`id, stock_item_id, item_revision, held_for, quantity,
+  first_day, last_day, revision, idempotency_key, outcome`;
+const stored = async () => {
+  const result = await rawDbClient().execute(
+    sql`SELECT ${columns} FROM stock_holds ORDER BY id`,
+  );
+  return result.rows;
+};
+
+/** The previous outcome check rejects a transfer even if the column exists. */
+const beforeTransfer = async () => {
+  await runWriteBatch([
+    sql`DROP TRIGGER trg_stock_allocations_hold_delete`,
+    sql`CREATE TABLE stock_holds_old (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      stock_item_id INTEGER NOT NULL, item_revision INTEGER NOT NULL,
+      held_for TEXT NOT NULL, quantity INTEGER NOT NULL CHECK (quantity >= 1),
+      first_day TEXT NOT NULL, last_day TEXT NOT NULL CHECK (last_day >= first_day),
+      revision INTEGER NOT NULL DEFAULT 1, idempotency_key TEXT NOT NULL,
+      outcome TEXT NOT NULL CHECK (outcome IN ('open', 'released'))
+    )`,
+    sql`INSERT INTO stock_holds_old (${columns}) SELECT ${columns} FROM stock_holds`,
+    sql`DROP TABLE stock_holds`,
+    sql`ALTER TABLE stock_holds_old RENAME TO stock_holds`,
+    sql`CREATE INDEX idx_stock_holds_item_days ON stock_holds(stock_item_id, outcome, last_day, first_day)`,
+    sql`CREATE INDEX idx_stock_holds_open ON stock_holds(last_day) WHERE outcome = 'open'`,
+    sql`CREATE UNIQUE INDEX idx_stock_holds_idempotency ON stock_holds(idempotency_key)`,
+  ]);
+  await simulateUpgradeFromRelease(PREVIOUS, TRANSFER);
+};
+
+const claim = async (api: Api, item: Row, quantity: number) => {
+  const body = holdBody(item, "Private customer", "2099-01-01", quantity);
+  const { hold } = expectJson(
+    await api.post(HOLD_API, body),
+    201,
+    stockHoldApi.createResponseSchema,
+  );
+  return { body, hold };
+};
+
+const transfer = async (
+  api: Api,
+  attendee: number,
+  hold: v.InferOutput<typeof StockHoldRowSchema>,
+) => {
+  const request = await bookingRequest(
+    api,
+    attendee,
+    hold.stock_item_id,
+    hold.quantity,
+  );
+  const command = await reviewed(api, { ...request, hold: holdRef(hold) });
+  const [allocation] = firstOf(
+    saved(await api.post(path, command)),
+    "Expected a reservation for the hold",
+  );
+  return allocation;
+};
+
+export const holdBackupCases = (
+  backup: () => Promise<Uint8Array>,
+  restore: (zip: Uint8Array) => Promise<void>,
+) => {
+  it("keeps open, expired and released holds with the original seals, ids, revisions and retry keys on upgrade and restore", async () => {
+    const room = await unitBooking();
+    const { api, id } = room;
+    const item = await addBulkItem(room);
+    const old = await placeHold(api, item, "Previous customer");
+    expect((await releaseHold(api, old)).status).toBe(200);
+    const expired = await placeHold(api, item, "Past customer");
+    await runWrite(sql`UPDATE stock_holds SET id = id + 100,
+      first_day = '2000-01-01', last_day = '2000-01-02' WHERE id = ${expired.id}`);
+    const { body, hold } = await claim(api, item, 3);
+    const before = await stored();
+    expect(before.map(({ outcome }) => outcome)).toEqual([
+      "released",
+      "open",
+      "open",
+    ]);
+    await beforeTransfer();
+    const zip = await backup();
+    const dump = new TextDecoder().decode(unzipSync(zip)["stock_holds.sql"]);
+    expect(dump).not.toContain(old.held_for);
+    expect(dump).not.toContain(body.held_for);
+    expect(dump).toContain(body.idempotency_key);
+    const check = async () => {
+      expect(await api.get(`${PATH}/${item.id}/holds`)).toEqual({
+        body: { holds: [hold] },
+        status: 200,
+      });
+      expect(await appliedMigrationIds()).toContain(TRANSFER);
+      expect(await stored()).toEqual(before);
+      expect(await api.post(HOLD_API, body)).toEqual({
+        body: { hold, replayed: true },
+        status: 200,
+      });
+      expect((await transfer(api, id, hold)).quantity).toBe(3);
+    };
+    await check();
+    await runWrite(sql`DELETE FROM stock_holds`);
+    await restore(zip);
+    await check();
+  });
+
+  it("keeps the transfer across restore, repeat upgrade and cancellation until the booking goes", async () => {
+    const room = await unitBooking();
+    const { api, app, id } = room;
+    const item = await addBulkItem(room);
+    const other = await placeHold(
+      api,
+      item,
+      "Another customer",
+      "2099-01-01",
+      1,
+    );
+    const { body, hold } = await claim(api, item, 2);
+    const allocation = await transfer(api, id, hold);
+    const before = await stored();
+    const zip = await backup();
+    await runWrite(sql`DELETE FROM stock_allocations`);
+    await restore(zip);
+    await runUpgradeFromRelease(PREVIOUS, TRANSFER);
+    expect(await stored()).toEqual(before);
+    await expect(
+      runWrite(sql`UPDATE stock_holds SET outcome = 'transferred',
+        allocation_id = ${allocation.id} WHERE id = ${other.id}`),
+    ).rejects.toThrow("UNIQUE constraint failed: stock_holds.allocation_id");
+    await cancelReservation(app, id, item.sku);
+    expect(await api.post(HOLD_API, body)).toEqual({
+      body: {
+        hold: {
+          ...hold,
+          allocation_id: allocation.id,
+          outcome: "transferred",
+          revision: hold.revision + 1,
+        },
+        replayed: true,
+      },
+      status: 200,
+    });
+    await runWrite(
+      sql`DELETE FROM listing_attendees WHERE attendee_id = ${id}`,
+    );
+    expect(await stored()).toEqual(before.filter((row) => row.id === other.id));
+    expect((await api.post(HOLD_API, body)).status).toBe(409);
+  });
+};

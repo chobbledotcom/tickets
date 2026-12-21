@@ -179,6 +179,9 @@ export const expectPreviewStock = async (owner: App) => {
     "Available today",
   );
   expect(pageText(results)).toContain("Available today");
+  const [unitHold] = PREVIEW_HOLDS;
+  const transfer = await owner.get(`${check.href}&sku=${unitHold.sku}`);
+  expectIncludesAll(transfer.html, [unitHold.heldFor, "Review transfer"]);
   const offers = offerRows(results);
   expect(offers).toContainEqual([
     "Vocal Microphone",

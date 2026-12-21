@@ -8,6 +8,12 @@ const fits = { ...kit, beforeLampVersion: 1, beforeLeadVersion: 3 };
 const full = { action: "kit", booking: 2, requested: 1 };
 const over = { action: "lamp", booking: 2, requested: 2 };
 const cancel = { action: "cancelLamp", booking: 1, requested: 2 };
+const transfer = {
+  action: "transfer",
+  beforeHeld: 2,
+  booking: 1,
+  requested: 2,
+};
 const spec = {
   controls: [
     [fits, { afterLeadA: 0, afterLeadVersion: 3, afterRows: 2 }],
@@ -23,6 +29,8 @@ const spec = {
     ],
     [fits, { afterLampStock: 1 }],
     [cancel, { afterLampB: 0 }],
+    [{ ...transfer, outcome: "refused" }, { afterHeld: 0 }],
+    [{ ...transfer, outcome: "written" }, { afterHeld: 2 }],
     [{ action: "lead" }, { beforeLeadB: -1 }],
   ],
   examples: [
@@ -47,13 +55,30 @@ const spec = {
       afterLeadA: 4,
     },
     { action: "cancelLead", afterCancelled: 7, afterLeadA: 0, booking: 1 },
-    { ...kit, afterLampA: 2, afterLampB: 1, afterLeadA: 4, afterRows: 6 },
+    { action: "hold", afterHeld: 2, afterLampB: 1 },
+    {
+      ...transfer,
+      afterHeld: 2,
+      afterLampA: 0,
+      beforeLeadA: 4,
+      outcome: "refused",
+    },
+    {
+      ...transfer,
+      afterHeld: 0,
+      afterLampA: 2,
+      afterLeadA: 4,
+      outcome: "written",
+    },
+    { ...cancel, afterCancelled: 9, afterHeld: 0 },
+    { ...kit, afterLampA: 2, afterLampB: 1, afterLeadA: 4, afterRows: 8 },
   ],
   factSet: "CommandFacts",
-  initial: [true, 0, 0, 0, 3, 1, 0, 0, 4, 1, 0],
+  initial: [true, 0, 0, 0, 0, 3, 1, 0, 0, 4, 1, 0],
   keys: [
     "Available",
     "Cancelled",
+    "Held",
     "LampA",
     "LampB",
     "LampStock",
@@ -68,9 +93,11 @@ const spec = {
   outcomes: {
     cancelLamp: ["written"],
     cancelLead: ["written"],
+    hold: ["written"],
     kit: ["written", "refused"],
     lamp: ["written", "refused"],
     lead: ["written"],
+    transfer: ["refused", "written"],
   },
 } as const;
 /* jscpd:ignore-end */

@@ -166,6 +166,17 @@ When(
 );
 
 When(
+  "the owner reviews the hold for {string} on SKU {string}",
+  async function (this: TicketsWorld, recipient: string, sku: string) {
+    const browser = scenarioBrowser(this);
+    await browser.submitForm({ sku }, "Search");
+    await browser.submitForm({}, "Review transfer");
+    expect(browser.pageText).toContain(recipient);
+    expect(browser.pageText).toContain(sku);
+  },
+);
+
+When(
   "the owner selects {string} for the speaker",
   async function (this: TicketsWorld, action: string) {
     await scenarioBrowser(this).submitForm({}, action);

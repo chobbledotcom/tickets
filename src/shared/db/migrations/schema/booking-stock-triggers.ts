@@ -110,3 +110,13 @@ WHEN (NEW.kind = ${sqlLiteral(KIND.refundCash)} AND NEW.source_type = ${sqlLiter
     sql`CASE WHEN NEW.source_type = ${sqlLiteral(ATTENDEE)} THEN NEW.source_id ELSE NEW.dest_id END`,
   ),
 ];
+
+/** Cancellation keeps both records. Only deletion removes the link. */
+export const TRANSFERRED_HOLD_DELETE: Trigger = {
+  name: "trg_stock_allocations_hold_delete",
+  sql: sql`CREATE TRIGGER IF NOT EXISTS trg_stock_allocations_hold_delete
+AFTER DELETE ON stock_allocations
+BEGIN DELETE FROM stock_holds WHERE allocation_id = OLD.id; END`,
+  table: "stock_allocations",
+  uses: { stock_allocations: ["id"], stock_holds: ["allocation_id"] },
+};

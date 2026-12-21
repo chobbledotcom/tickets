@@ -8,6 +8,7 @@ import type { StockMeasureItem } from "#shared/stock/calculators.ts";
 import {
   effectiveStockStatus,
   freeStockQuantity,
+  type StockHold,
 } from "#shared/stock/holds.ts";
 import { kitPartsFor, requiredLinks } from "#shared/stock/kit-counts.ts";
 import { STOCK_ALLOCATION_MACHINE } from "#shared/stock/machines.ts";
@@ -15,6 +16,7 @@ import {
   MAX_STOCK_QUANTITY,
   MAX_STOCK_SKU_LENGTH,
 } from "#shared/stock/primitives.ts";
+import { ReservationReviewKey } from "#shared/stock/reservation-wire.ts";
 import { utcToLocalInput } from "#shared/timezone.ts";
 import {
   type DateString,
@@ -49,15 +51,31 @@ export const stockWindowOrNull =
 
 export const RESERVE_ACTION = "reserve";
 const bookingFields = { bookingId: PositiveIntSchema, csrfToken: v.string() };
+const stockFields = {
+  ...bookingFields,
+  quantity: v.pipe(PositiveIntSchema, v.maxValue(MAX_STOCK_QUANTITY)),
+  stockItemId: PositiveIntSchema,
+};
+const kitField = v.optional(v.literal("1"));
+const transferFields = {
+  ...stockFields,
+  holdId: PositiveIntSchema,
+  holdRevision: PositiveIntSchema,
+  includeKit: kitField,
+};
 export const ReservationForm = v.pipe(
   v.variant("action", [
     v.strictObject({
-      ...bookingFields,
+      ...stockFields,
       action: v.literal(RESERVE_ACTION),
-      includeKit: v.optional(v.literal("1")),
-      quantity: v.pipe(PositiveIntSchema, v.maxValue(MAX_STOCK_QUANTITY)),
+      includeKit: kitField,
       reserveKey: v.pipe(v.string(), v.minLength(1), v.maxLength(256)),
-      stockItemId: PositiveIntSchema,
+    }),
+    v.strictObject({ ...transferFields, action: v.literal("reviewHold") }),
+    v.strictObject({
+      ...transferFields,
+      action: v.literal("transfer"),
+      reviewKey: ReservationReviewKey,
     }),
     v.strictObject({
       ...bookingFields,
@@ -66,9 +84,16 @@ export const ReservationForm = v.pipe(
       revision: PositiveIntSchema,
     }),
   ]),
-  v.transform(({ csrfToken: _, ...command }) => command),
+  v.transform(({ csrfToken: _, ...command }) =>
+    "holdId" in command
+      ? { ...command, includeKit: Boolean(command.includeKit) }
+      : command,
+  ),
 );
-export type ReservationCommand = v.InferOutput<typeof ReservationForm>;
+export type ReservationCommand = Extract<
+  v.InferOutput<typeof ReservationForm>,
+  { action: "reserve" | "cancel" }
+>;
 
 const SearchFields = v.object({
   after: v.optional(PositiveIntSchema),
@@ -187,6 +212,7 @@ export type ReservationRequest =
   | Extract<ReservationCommand, { action: "reserve" }>
   | {
       bookingId: number;
+      hold?: Pick<StockHold, "id" | "revision"> | undefined;
       stockItemId: number;
       quantity: number;
       includeKit: boolean;
@@ -240,6 +266,7 @@ export type BookingAvailability =
   | NoCheck
   | (Selection & {
       readonly kind: "results";
+      readonly holds: readonly StockHold[];
       readonly items: readonly ReturnType<typeof availableItem>[];
       readonly next: number | undefined;
     });
@@ -247,6 +274,7 @@ export type BookingAvailability =
 export const availabilityPage = (
   selection: Selection,
   rows: readonly StockRow[],
+  holds: readonly StockHold[],
 ): BookingAvailability => {
   const more = rows.length > STOCK_PAGE_SIZE;
   const items = (more ? rows.slice(0, STOCK_PAGE_SIZE) : rows).map(
@@ -254,6 +282,7 @@ export const availabilityPage = (
   );
   return {
     ...selection,
+    holds,
     items,
     kind: "results",
     next: more

@@ -3,11 +3,19 @@ import { it } from "@std/testing/bdd";
 import { FakeTime } from "@std/testing/time";
 import { reservationApi } from "#shared/stock/reservation-wire.ts";
 import {
-  type Answer,
-  type Api,
-  expectApiError,
-  expectJson,
-} from "#test/blackbox/api.ts";
+  bookingRequest,
+  cancelPath,
+  conflict,
+  deskBooking,
+  list,
+  path,
+  preview,
+  refused,
+  reviewed,
+  reviewPath,
+  saved,
+} from "#test/blackbox/admin-api/stock-reservations.ts";
+import { expectApiError, expectJson } from "#test/blackbox/api.ts";
 import { addDailyRig } from "#test/blackbox/bookings/edit-lines.ts";
 import { addBooking } from "#test/blackbox/seed.ts";
 import { disableBeforeWrite, placeHold } from "#test/blackbox/stock/holds.ts";
@@ -21,48 +29,11 @@ import { raced } from "#test/blackbox/stock/locations.ts";
 import { reserveForm, unitBooking } from "#test/blackbox/stock/reservations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
-const path = "/api/admin/warehouse/reservations";
-const reviewPath = `${path}/review`;
-const cancelPath = `${path}/cancel`;
-const refused =
-  "We could not change the reservation. Check availability again.";
-const list = async (api: Api, attendee: number) =>
-  expectJson(
-    await api.get(`${path}?attendee_id=${attendee}`),
-    200,
-    reservationApi.reservations.responseSchema,
-  );
-const preview = async (api: Api, body: object) =>
-  expectJson(
-    await api.post(reviewPath, body),
-    200,
-    reservationApi.reviewReservation.responseSchema,
-  );
-const saved = (answer: Answer) =>
-  expectJson(answer, 201, reservationApi.reserve.responseSchema).reservations;
-const conflict = (answer: Answer) => {
-  const { error, reservations } = expectJson(
-    answer,
-    409,
-    reservationApi.reserve.conflictSchema,
-  );
-  expect(error).toBe(refused);
-  return reservations;
-};
-
 const choice = async () => {
   const room = await unitBooking();
   const { api, id, unit } = room;
-  const { bookings } = await list(api, id);
-  const body = {
-    attendee_id: id,
-    include_kit: false,
-    listing_attendee_id: bookings[0]!.listing_attendee_id,
-    quantity: 1,
-    stock_item_id: unit.id,
-  };
-  const { review_key } = await preview(api, body);
-  return { ...room, body, request: { ...body, review_key } };
+  const body = await bookingRequest(api, id, unit.id);
+  return { ...room, body, request: await reviewed(api, body) };
 };
 
 describeWithEnv("Warehouse reservation API", { db: true }, () => {
@@ -229,20 +200,7 @@ describeWithEnv("Warehouse reservation API", { db: true }, () => {
   });
 
   it("leaves the whole kit free when a hold takes the last required part", async () => {
-    const room = await stockRoom();
-    const { api, listing } = room;
-    const parent = await addBulkItem(room, { name: "Desk", sku: "DESK" });
-    const part = await addBulkItem(room, { quantity: 2 });
-    await attach(api, parent, part, 2);
-    const id = await addBooking(api, listing, { name: "Crew" });
-    const { bookings } = await list(api, id);
-    const body = {
-      attendee_id: id,
-      include_kit: true,
-      listing_attendee_id: bookings[0]!.listing_attendee_id,
-      quantity: 1,
-      stock_item_id: parent.id,
-    };
+    const { api, id, body, parent, part } = await deskBooking();
     const { review_key } = await preview(api, body);
     await placeHold(api, part);
     expect(conflict(await api.post(path, { ...body, review_key }))).toEqual([]);

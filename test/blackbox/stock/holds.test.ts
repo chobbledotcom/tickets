@@ -52,6 +52,7 @@ describeWithEnv("named stock holds", { db: true }, () => {
     const { hold } = expectJson(first!, 201, stockHoldApi.createResponseSchema);
     expect(first!.body).toEqual({ hold, replayed: false });
     expect(hold).toMatchObject({
+      allocation_id: null,
       held_for: "Ada Moss",
       last_day: body.last_day,
       outcome: "open",

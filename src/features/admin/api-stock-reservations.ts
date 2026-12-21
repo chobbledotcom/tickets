@@ -98,8 +98,9 @@ export const reservationHandlers = {
   reserve: command(reserve.bodySchema, change),
   reviewReservation: command(review.bodySchema, async (attendee, request) => {
     const result = await reviewReservation(attendee, request);
-    return typeof result === "string"
-      ? conflict(attendee, request.bookingId)
-      : jsonResponse(wireReview(result));
+    if (typeof result === "string")
+      return conflict(attendee, request.bookingId);
+    const { hold: _, ...response } = result;
+    return jsonResponse(wireReview(response));
   }),
 };

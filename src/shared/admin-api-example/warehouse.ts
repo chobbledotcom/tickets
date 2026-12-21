@@ -51,9 +51,25 @@ const EXAMPLE_ITEM_SCAN_BASE = {
 };
 
 const warehouseDoc = customRouteDoc(WAREHOUSE_RESOURCE.path);
+const hold = {
+  allocation_id: null,
+  first_day: "2099-06-12",
+  held_for: "Alice",
+  id: 7,
+  last_day: "2099-06-14",
+  outcome: "open",
+  quantity: 1,
+  revision: 1,
+  stock_item_id: WAREHOUSE_DOC_FIXTURES.item.id,
+} as const;
 const booking = { attendee_id: 9, listing_attendee_id: 14 };
-const item = { quantity: 2, stock_item_id: WAREHOUSE_DOC_FIXTURES.item.id };
-const request = { ...booking, ...item, include_kit: false };
+const item = { quantity: hold.quantity, stock_item_id: hold.stock_item_id };
+const request = {
+  ...booking,
+  ...item,
+  hold: { id: hold.id, revision: hold.revision },
+  include_kit: false,
+};
 const dates = { first_day: "2099-06-12", last_day: "2099-06-12" };
 const review = {
   ...dates,
@@ -91,19 +107,19 @@ const reservationDocs = ({ custom }: typeof WAREHOUSE_RESOURCE) => [
   ),
   warehouseDoc(
     custom.reviewReservation,
-    "Check the quantity and dates without a hold. Set include_kit to true for all required parts. Check each total in items. Both days are inclusive. Two null dates mean until cancellation.",
+    "Review the dates and quantity without a write. To transfer a live hold, send its id, revision and full quantity as shown. For free stock, omit hold. Set include_kit to true for all required parts. Check each total in items. Both days are inclusive. Two null dates mean until cancellation.",
     review,
     request,
   ),
   warehouseDoc(
     custom.reserve,
-    "Send the same request with its review_key. A 201 response lists the new rows. A conflict or retry returns 409 with current reservations for that line, including cancelled rows. Check those rows before you request another review.",
+    "Send the same request with its review_key. A 201 response lists the new rows. If you send a hold, the reservation replaces it in the same step. A conflict or retry returns 409 with current reservations for that line, including cancelled rows. Check those rows before another review.",
     { reservations: [reservation] },
     { ...request, review_key: review.review_key },
   ),
   warehouseDoc(
     custom.cancelReservation,
-    "Cancel the whole quantity on one row. Use its revision, not the item revision. Cancel each kit part separately. A stale revision or retry returns 409 with current rows.",
+    "Cancel the whole quantity on one row. Use its revision, not the item revision. Cancel each kit part separately. Cancellation does not reopen a hold. A stale revision or retry returns 409 with current rows.",
     { reservations: [{ ...reservation, revision: 2, status: "cancelled" }] },
     {
       ...booking,
@@ -175,17 +191,6 @@ const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] =>
     ),
   ]);
 
-const hold = {
-  first_day: "2099-06-12",
-  held_for: "Alice",
-  id: 7,
-  last_day: "2099-06-14",
-  outcome: "open",
-  quantity: 1,
-  revision: 1,
-  stock_item_id: WAREHOUSE_DOC_FIXTURES.item.id,
-} as const;
-
 const holdDoc = customRouteDoc(stockHoldApi.path);
 const holdDocs = (view: DocsView) =>
   shownFor(view)(stockHoldApi, [
@@ -196,7 +201,7 @@ const holdDocs = (view: DocsView) =>
         responseSchema: stockHoldApi.createResponseSchema,
         subpath: "",
       },
-      "Hold a quantity from today through last_day (YYYY-MM-DD) in the site time zone. Send the item revision and quantity. Use 1 for a unit. A new hold returns 201. An exact retry returns 200 with the saved hold. The outcome stays open after last_day unless you released the hold. Use the live holds list to check availability. A different request with the same key returns 409. If the quantity exceeds free stock, 409 gives available and conflict_day, the first day with that minimum.",
+      "Hold a quantity from today through last_day (YYYY-MM-DD) in the site time zone. Send the item revision and quantity. Use 1 for a unit. A new hold returns 201. An exact retry returns 200 with the saved hold. After transfer, the outcome is transferred and allocation_id identifies the reservation. Expiry alone does not change the outcome. Use the live holds list to check availability. A different request with the same key returns 409. If the quantity exceeds free stock, 409 gives available and conflict_day, the first day with that minimum.",
       { hold, replayed: false },
       {
         held_for: hold.held_for,
