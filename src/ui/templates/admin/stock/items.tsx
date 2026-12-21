@@ -290,7 +290,7 @@ export const StockItemOverviewPanel = (
     <StockHoldsPanel
       holds={overview.holds}
       item={item}
-      reservedTodayFrom={overview.reservedTodayFrom}
+      occupiedToday={overview.occupiedToday}
       today={overview.today}
     />
     {overview.reserved && catalogParagraph("stock.item.reservation")}

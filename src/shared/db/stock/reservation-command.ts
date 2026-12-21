@@ -1,22 +1,27 @@
 import { hmacHashSync } from "#crypto/hashing.ts";
+import { logActivities } from "#db/activity-log.ts";
 import { type TxScope, withTransaction } from "#db/client.ts";
 import { hasRefundWork } from "#db/payment-admit-move.ts";
 import { columnsNamed } from "#db/picked-columns.ts";
+import { readBatchOn } from "#db/read.ts";
 import { equal, not, plus } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import type { RowsStatement, SqlStatement } from "#db/sql.ts";
+import { reservationReads } from "#db/stock/booking-availability.ts";
 import { warehouseReads } from "#db/stock/holds.ts";
-import { activeStockOrders, reservationFacts } from "#db/stock/reservations.ts";
-import { firstRowOn } from "#db/stock/revision-writes.ts";
+import { activeStockOrders } from "#db/stock/reservations.ts";
 import { insertInto, update } from "#db/write.ts";
 import { nowIso } from "#shared/now.ts";
-import { logNameActivity } from "#shared/rest/record.ts";
+import { firstOf } from "#shared/required-value.ts";
+import { nameActivity } from "#shared/rest/record.ts";
 import {
+  planReservation,
   RESERVE_ACTION,
   type ReservationCommand,
   type ReservationLine,
+  reservationChoiceFor,
   type StockWindow,
   stockWindowOrNull,
 } from "#shared/stock/booking-availability.ts";
@@ -24,41 +29,47 @@ import { STOCK_ALLOCATION_MACHINE } from "#shared/stock/machines.ts";
 import { STOCK_ITEM_ACTIVITY_NAME } from "#shared/stock/primitives.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 
-type Unit = {
-  id: number;
-  revision: number;
-  eligible: boolean;
-  status: string;
-  held: number | bigint;
-  reserved: boolean;
-};
+type Slot = ReservationLine & { window: StockWindow };
+type Target = { id: number; revision: number; quantity: number };
 
-/** Bind the reviewed choice to the live slot and item. */
-export const reviewedUnit =
-  (line: ReservationLine & { window: StockWindow }) =>
-  <Row extends Unit>(item: Row) => ({
-    ...item,
-    reserveKey:
-      item.eligible &&
-      item.status === "available" &&
-      !item.held &&
-      !item.reserved
-        ? hmacHashSync(
-            JSON.stringify([
-              RESERVE_ACTION,
-              line.attendeeId,
-              line.bookingId,
-              line.listingId,
-              line.quantity,
-              line.startAt,
-              line.window.firstDay,
-              line.window.lastDay,
-              item.id,
-              item.revision,
-            ]),
-          )
-        : null,
-  });
+/** The key includes the parts even when staff can choose the item alone. */
+export const reservationKey = (
+  line: Slot,
+  targets: readonly Target[],
+  needed: boolean,
+) =>
+  hmacHashSync(
+    JSON.stringify([
+      RESERVE_ACTION,
+      line.attendeeId,
+      line.bookingId,
+      line.listingId,
+      line.quantity,
+      line.startAt,
+      line.endAt,
+      line.window.firstDay,
+      line.window.lastDay,
+      needed,
+      targets.map(({ id, revision, quantity }) => [id, revision, quantity]),
+    ]),
+  );
+
+export const reviewedChoices = (
+  line: Slot,
+  ...[items, links]: Parameters<typeof reservationChoiceFor>
+) => {
+  const choiceFor = reservationChoiceFor(items, links);
+  return items
+    .filter((item) => item.root)
+    .map((item) => {
+      const choice = choiceFor(item);
+      const reserveKey =
+        choice.limit > 0
+          ? reservationKey(line, choice.targets, Boolean(item.needed))
+          : null;
+      return { ...item, ...choice, reserveKey };
+    });
+};
 
 const bookingFields = columnsNamed([
   "attendeeId",
@@ -78,20 +89,22 @@ const liveBooking = (attendeeId: number, id: number) =>
     }));
 
 const allocations = tables.stock_allocations;
-const logItem = logNameActivity(STOCK_ITEM_ACTIVITY_NAME);
 
 /** A reservation changes the item revision, not its physical status. */
 const recordChange = async (
   tx: TxScope,
-  item: { id: number; name: string },
+  items: readonly { id: number; name: string }[],
   write: SqlStatement,
   verb: string,
 ) => {
   const bump = update(tables.stock_items, (row) => ({
     revision: plus(row.revision, 1),
   }));
-  await tx.batch([write, bump.where({ id: item.id })]);
-  await logItem(item.name, verb, tx);
+  await tx.batch([write, bump.where({ id: items.map((item) => item.id) })]);
+  const activities = items.map(({ name }) => ({
+    message: nameActivity(STOCK_ITEM_ACTIVITY_NAME, name, verb),
+  }));
+  await logActivities(activities, tx);
   return "written" as const;
 };
 
@@ -112,38 +125,26 @@ type ReservationWrite<Action extends ReservationCommand["action"]> = (
 const reserve: ReservationWrite<"reserve"> = async (
   tx,
   attendeeId,
-  { bookingId, stockItemId, reserveKey },
+  command,
 ) => {
+  const { bookingId, stockItemId } = command;
   const line = await warehouseRow(tx, liveBooking(attendeeId, bookingId));
   if (typeof line === "string") return line;
   const timezone = settingsRead.timezone;
   const window = stockWindowOrNull(todayDateInTz(timezone), timezone)(line);
   if (!window) return "refused";
-  const facts = reservationFacts(line.listingId, window);
-  const read = from(tables.stock_items)
-    .where({ id: stockItemId })
-    .select((item) => ({ id: item.id, name: item.name, ...facts(item) }));
-  const item = await firstRowOn(tx, read);
-  if (
-    !item ||
-    reviewedUnit({ ...line, window })(item).reserveKey !== reserveKey
-  )
-    return "refused";
-  const created = nowIso();
-  const write = insertInto(allocations, [
-    {
-      created,
-      firstDay: window.firstDay,
-      itemRevision: item.revision,
-      lastDay: window.lastDay,
-      listingAttendeeId: bookingId,
-      revision: 1,
-      status: STOCK_ALLOCATION_MACHINE.start,
-      stockItemId,
-      updatedAt: created,
-    },
-  ]);
-  return recordChange(tx, item, write, `reserved for booking #${bookingId}`);
+  const slot = { ...line, window };
+  const [items, links] = await readBatchOn(
+    tx,
+    reservationReads(line.listingId, window, stockItemId),
+  );
+  const [choice] = reviewedChoices(slot, items, links);
+  const plan = planReservation(choice, command, window, nowIso());
+  if (!plan) return "refused";
+  const rows = firstOf(plan.rows, "Missing reservation item");
+  const write = insertInto(allocations, rows);
+  const verb = `reserved for booking #${bookingId}`;
+  return recordChange(tx, plan.targets, write, verb);
 };
 
 const cancel: ReservationWrite<"cancel"> = async (
@@ -173,7 +174,7 @@ const cancel: ReservationWrite<"cancel"> = async (
   }).where({ id: reservationId, revision });
   return recordChange(
     tx,
-    claim,
+    [claim],
     write,
     `reservation cancelled for booking #${bookingId}`,
   );

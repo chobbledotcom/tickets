@@ -2,10 +2,10 @@ import { uniqueListingIds } from "#booking/listing-ids.ts";
 import type { AttendeeCoreBundle } from "#db/attendees/page-read.ts";
 import { readBatchPrimary } from "#db/read.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { availabilityQuery } from "#db/stock/booking-availability.ts";
+import { availabilityReads } from "#db/stock/booking-availability.ts";
 import { bookingItemReads } from "#db/stock/kit-reads.ts";
 import { poolsForListings } from "#db/stock/pool-listings.ts";
-import { reviewedUnit } from "#db/stock/reservation-command.ts";
+import { reviewedChoices } from "#db/stock/reservation-command.ts";
 import { bookingReservations } from "#db/stock/reservations.ts";
 import { mapNotNullish, requiredMapValue } from "#fp";
 import type { BookingPeriod } from "#shared/booking-timing.ts";
@@ -18,7 +18,7 @@ import {
 } from "#shared/stock/booking-availability.ts";
 import {
   type BookingNeeds,
-  bookingNeedsFor,
+  bookingCoverageFor,
 } from "#shared/stock/kit-counts.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
@@ -61,6 +61,8 @@ export type BookingStock = BookingPeriod & {
     revision: number;
     name: string;
     sku: string;
+    quantity: number;
+    extra: number;
   }[];
 };
 
@@ -77,28 +79,42 @@ export const loadBookingStock = async (
   if (check.kind !== "check" && !lines.length)
     return { availability: check, bookings: [] };
   const listingIds = uniqueListingIds(lines);
-  const extra = check.kind === "check" ? [await availabilityQuery(check)] : [];
-  const [items, direct, parts, pools, claims, page] = await readBatchPrimary([
-    ...bookingItemReads(listingIds),
-    poolsForListings(listingIds),
-    bookingReservations(lines.map((line) => line.bookingId)),
-    ...extra,
-  ]);
+  const bookingIds = lines.map((line) => line.bookingId);
+  const extra =
+    check.kind === "check" ? await availabilityReads(check) : ([] as const);
+  const [items, direct, parts, pools, claims, page, links] =
+    await readBatchPrimary([
+      ...bookingItemReads(listingIds, undefined, bookingIds),
+      poolsForListings(listingIds),
+      bookingReservations(bookingIds),
+      ...extra,
+    ]);
   const reservations = Map.groupBy(claims, (row) => row.bookingId);
-  const needsFor = bookingNeedsFor(items, direct, parts, pools);
+  const coverageFor = bookingCoverageFor(items, direct, parts, pools);
   return {
     availability:
       check.kind === "check"
         ? availabilityPage(
             check.selection,
-            requireValue(page, "Missing stock page").map(reviewedUnit(check)),
+            reviewedChoices(
+              check,
+              requireValue(page, "Missing stock page"),
+              requireValue(links, "Missing kit links"),
+            ),
           )
         : check,
-    bookings: lines.map(({ listingId, window, ...booking }) => ({
-      ...booking,
-      checkDay: window?.day ?? null,
-      needs: needsFor(listingId, booking.quantity),
-      reservations: reservations.get(booking.bookingId) ?? [],
-    })),
+    bookings: lines.map(({ listingId, window, ...booking }) => {
+      const rows = reservations.get(booking.bookingId) ?? [];
+      const { needs, extras } = coverageFor(listingId, booking.quantity, rows);
+      return {
+        ...booking,
+        checkDay: window?.day ?? null,
+        needs,
+        reservations: rows.map((row) => ({
+          ...row,
+          extra: extras.get(row.id) ?? 0,
+        })),
+      };
+    }),
   };
 };

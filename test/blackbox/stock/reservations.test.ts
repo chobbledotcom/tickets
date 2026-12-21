@@ -9,7 +9,11 @@ import {
   type Fields,
   inProcess,
 } from "#test/blackbox/driver.ts";
-import { expectAbsentAll, tableRows } from "#test/blackbox/record-pages.ts";
+import {
+  expectAbsentAll,
+  recordRows,
+  tableRows,
+} from "#test/blackbox/record-pages.ts";
 import { addBooking, addListing } from "#test/blackbox/seed.ts";
 import {
   followTo,
@@ -18,6 +22,7 @@ import {
   READ_ONLY_ENV,
   toggleFeature,
 } from "#test/blackbox/settings.ts";
+import { placeHold } from "#test/blackbox/stock/holds.ts";
 import {
   addBulkItem,
   addItem,
@@ -34,6 +39,7 @@ import {
   cancelForm,
   cancelReservation,
   checkLink,
+  offerRows,
   type ReservationForm,
   reserve,
   reserveForm,
@@ -49,12 +55,12 @@ import {
   createTestEditorSession,
   createTestManagerSession,
 } from "#test-utils/session.ts";
-import { pageText } from "#test-utils/test-browser/parsing.ts";
+import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
 
 const reserved = ["Tent one", "TENT-01", "B1", "Reserved", "1", "0", "0"];
 const free = ["Tent one", "TENT-01", "B1", "Available", "1", "0", "1"];
-const assigned = ["Tent one", "TENT-01", "Cancel reservation"];
-const needed = ["Tent one", "TENT-01", "1"];
+const assigned = ["Tent one", "TENT-01", "1", "0", "Cancel reservation"];
+const needed = ["Tent one", "TENT-01", "1", "0", "1"];
 
 const send = (
   app: App,
@@ -63,7 +69,7 @@ const send = (
 ) => app.postRaw(path, { ...fields, ...changes });
 
 describeWithEnv("reservations on the Stock tab", { db: true }, () => {
-  it("shows only the directly linked single item without required parts as a choice", async () => {
+  it("offers every free item but only adds required parts when the owner asks for them", async () => {
     const room = await stockRoom();
     const { api, app, listing } = room;
     const pool = await addPool(api, "Shelters");
@@ -83,20 +89,73 @@ describeWithEnv("reservations on the Stock tab", { db: true }, () => {
     const { path } = await checkLink(app, id);
     const all = await results(app, `${path}&all=1`);
     expect(
-      tableRows(all).map(([, sku, , , , , , action]) => [sku, action]),
+      recordRows(all).map(({ cells, row }) => [
+        cells[1]?.textContent,
+        row.querySelector("button")?.textContent,
+      ]),
     ).toEqual([
       ["TENT", "Reserve"],
-      ["KIT", ""],
-      ["PART", ""],
-      ["CBL-XLR", ""],
-      ["OTHER", ""],
-      ["POOL", ""],
+      ["KIT", "Reserve"],
+      ["PART", "Reserve"],
+      ["CBL-XLR", "Reserve"],
+      ["OTHER", "Reserve"],
+      ["POOL", "Reserve"],
     ]);
+    const quantity = pageRegion(all, 'input[type="number"]', "Batch quantity");
+    expect(
+      ["name", "min", "max", "value"].map((key) => quantity.getAttribute(key)),
+    ).toEqual(["quantity", "1", "1", "1"]);
+    expect(quantity.hasAttribute("required")).toBe(true);
+    expect(
+      all.querySelectorAll('input[name="quantity"][type="hidden"][value="1"]'),
+    ).toHaveLength(5);
+    expect(all.querySelectorAll('input[name="includeKit"]')).toHaveLength(1);
     const form = await reserveForm(app, id, tent.sku);
     const swap = await send(app, form, { stockItemId: String(kit.id) });
     expect(swap.status).toBe(409);
-    expect(tableRows(await results(app, `${path}&sku=KIT`))).toEqual([
-      ["KIT", "KIT", "B1", "Available", "1", "0", "1"],
+    await reserve(app, id, "OTHER");
+    const spare = await stockBooking(app, id);
+    expect(tableRows(spare.section)).toContainEqual([
+      "OTHER",
+      "OTHER",
+      "1",
+      "1",
+      "Cancel reservation",
+    ]);
+    expect(pageText(spare.section)).toContain(
+      "Extra units do not count towards what this booking needs.",
+    );
+    const available = await results(app, `${path}&sku=KIT`);
+    expect(offerRows(available)).toEqual([
+      [
+        "KIT",
+        "KIT",
+        "B1",
+        "Available",
+        "1",
+        "0",
+        "1",
+        "PART: 1 per item, 1 free. Include required parts (max 1) Reserve",
+      ],
+    ]);
+    const kitForm = await reserveForm(app, id, kit.sku);
+    const { quantity: defaultQuantity, includeKit } = kitForm.fields;
+    expect([defaultQuantity, includeKit]).toEqual(["1", undefined]);
+    await placeHold(api, part);
+    const short = await results(app, `${path}&sku=KIT`);
+    expect(pageText(short)).toContain(
+      "PART: 1 per item, 0 free. Not enough parts. You can reserve this item on its own.",
+    );
+    expect(short.querySelector('[name="includeKit"]')).toBeNull();
+    await reserve(app, id, kit.sku);
+    const { section } = await stockBooking(app, id);
+    expect(tableRows(section)).toContainEqual(["PART", "PART", "1", "0", "1"]);
+    expect(tableRows(section)).toContainEqual([
+      "KIT",
+      "KIT",
+      "1",
+      "0",
+      "Cancel reservation",
     ]);
   });
 
@@ -110,6 +169,12 @@ describeWithEnv("reservations on the Stock tab", { db: true }, () => {
       { action: ["reserve", "reserve"] },
       { bookingId: "0" },
       { stockItemId: "1.5" },
+      { quantity: null },
+      { quantity: "0" },
+      { quantity: "1.5" },
+      { quantity: ["1", "1"] },
+      { includeKit: "true" },
+      { includeKit: ["1", "1"] },
       { reserveKey: "" },
       { reserveKey: "a".repeat(257) },
       { reserveKey: null },
@@ -142,7 +207,13 @@ describeWithEnv("reservations on the Stock tab", { db: true }, () => {
     const stale = await send(app, form);
     expect(stale.status).toBe(409);
     expect(pageText(stale)).toContain("Check availability again.");
-    expect(tableRows(stale)).toContainEqual(["Tent one", "REPLACED", "1"]);
+    expect(tableRows(stale)).toContainEqual([
+      "Tent one",
+      "REPLACED",
+      "1",
+      "0",
+      "1",
+    ]);
     await reserve(app, id, "REPLACED");
   });
 
@@ -167,6 +238,8 @@ describeWithEnv("reservations on the Stock tab", { db: true }, () => {
       { reservationId: "0" },
       { revision: "-1" },
       { stockItemId: "1" },
+      { quantity: "1" },
+      { includeKit: "1" },
     ]) {
       expect((await send(app, cancel, change)).status).toBe(400);
     }
@@ -208,7 +281,7 @@ describeWithEnv("reservations on the Stock tab", { db: true }, () => {
       "No conflict",
     );
     expect(tableRows((await stockBooking(app, winner)).section)).toEqual([
-      needed,
+      ["Tent one", "TENT-01", "1", "1", "0"],
       assigned,
     ]);
     expect(tableRows((await stockBooking(app, loser)).section)).toEqual([

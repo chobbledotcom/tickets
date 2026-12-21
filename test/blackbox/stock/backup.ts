@@ -27,6 +27,7 @@ import {
 import {
   cancelReservation,
   reserve,
+  reserveForm,
   stockBooking,
   unitBooking,
 } from "#test/blackbox/stock/reservations.ts";
@@ -46,11 +47,13 @@ const LINK_MIGRATION = "2026-12-22_stock_pool_listings";
 const BEFORE_RESERVATIONS =
   "Link stock pools to listings with a quantity per booking.";
 const RESERVATIONS = "2026-12-24_booking_stock";
+const BEFORE_QUANTITY = "Reserve stock items for bookings.";
+const QUANTITY = "2026-12-25_stock_allocation_quantity";
 
 const reservationHistory = async () => {
   const result = await rawDbClient().execute(sql`
     SELECT id, stock_item_id, listing_attendee_id, item_revision, revision,
-           status, first_day, last_day, created, updated_at
+           status, first_day, last_day, created, updated_at, quantity
     FROM stock_allocations ORDER BY id`);
   return result.rows;
 };
@@ -91,7 +94,7 @@ export const stockBackupCases = (
     await check();
   });
 
-  it("keeps cancelled and reserved units with their retry keys through restore and the next upgrade", async () => {
+  it("gives old reserved and cancelled items quantity one on upgrade and restore and keeps their retry keys", async () => {
     const { api, app, id, unit } = await unitBooking();
     const { booking } = await stockBooking(app, id);
     await reserve(app, id, unit.sku);
@@ -111,6 +114,7 @@ export const stockBackupCases = (
         first_day: null,
         last_day: null,
         listing_attendee_id: Number(booking),
+        quantity: 1,
         revision: 2,
         status: "cancelled",
         stock_item_id: unit.id,
@@ -119,17 +123,23 @@ export const stockBackupCases = (
         first_day: "2099-03-02",
         last_day: "2099-03-02",
         listing_attendee_id: Number(dated.booking),
+        quantity: 1,
         revision: 1,
         status: "reserved",
         stock_item_id: unit.id,
       },
     ]);
+    await runWrite(sql`ALTER TABLE stock_allocations DROP COLUMN quantity`);
+    await simulateUpgradeFromRelease(BEFORE_QUANTITY, QUANTITY);
     const zip = await backup();
     const dump = new TextDecoder().decode(
       unzipSync(zip)["stock_allocations.sql"],
     );
     expect(dump).not.toContain("Private guest");
     expect(dump).not.toContain(unit.sku);
+    await stockBooking(app, guest);
+    expect(await appliedMigrationIds()).toContain(QUANTITY);
+    expect(await reservationHistory()).toEqual(rows);
     await runWrite(sql`DELETE FROM stock_allocations`);
     await restore(zip);
     await runUpgradeFromRelease(BEFORE_RESERVATIONS, RESERVATIONS);
@@ -146,7 +156,31 @@ export const stockBackupCases = (
     expect(after.map((row) => row.status)).toEqual(["cancelled", "cancelled"]);
   });
 
-  it("refuses partial, reversed and invalid dates and unknown reservation states", async () => {
+  it("keeps exact batch quantities on restore and repeat upgrade", async () => {
+    const room = await unitBooking();
+    const { app, id } = room;
+    const { sku } = await addBulkItem(room);
+    const reserveBatch = async (quantity: string) => {
+      const { fields, path } = await reserveForm(app, id, sku);
+      const response = await app.postRaw(path, { ...fields, quantity });
+      expect(response.status).toBe(302);
+    };
+    await reserveBatch("3");
+    await cancelReservation(app, id, sku);
+    await reserveBatch("7");
+    const rows = await reservationHistory();
+    expect(rows).toMatchObject([
+      { quantity: 3, status: "cancelled" },
+      { quantity: 7, status: "reserved" },
+    ]);
+    const zip = await backup();
+    await runWrite(sql`DELETE FROM stock_allocations`);
+    await restore(zip);
+    await runUpgradeFromRelease(BEFORE_QUANTITY, QUANTITY);
+    expect(await reservationHistory()).toEqual(rows);
+  });
+
+  it("refuses invalid reservation dates, states, quantities and revisions", async () => {
     const { app, id, unit } = await unitBooking();
     await reserve(app, id, unit.sku);
     for (const statement of [
@@ -156,6 +190,10 @@ export const stockBackupCases = (
       sql`UPDATE stock_allocations SET first_day = '2099-02-29', last_day = '2099-03-01'`,
       sql`UPDATE stock_allocations SET first_day = '2099-02-01', last_day = '2099-02-29'`,
       sql`UPDATE stock_allocations SET status = 'released'`,
+      sql`UPDATE stock_allocations SET quantity = 0`,
+      sql`UPDATE stock_allocations SET quantity = -1`,
+      sql`UPDATE stock_allocations SET quantity = 1.5`,
+      sql`UPDATE stock_allocations SET quantity = 'many'`,
       sql`UPDATE stock_allocations SET item_revision = 0`,
       sql`UPDATE stock_allocations SET revision = 0`,
     ]) {

@@ -176,6 +176,25 @@ Feature: The owner keeps stock in the warehouse
       And the owner selects Check availability
       Then the "Stage" booking offers "Speaker" with SKU "SPK" again
 
+  @rule:warehouse.reserve-batch-with-parts
+  @surface:admin
+  Rule: The owner can reserve part of a batch with its required parts
+    Each item takes its own set of parts. The booking shows what is still needed.
+
+    @case:warehouse.reserve-two-microphones-with-clips
+    Scenario: The owner sets aside two of the three microphones and their clips
+      Given the site sells a Stage
+      And the owner adds bulk stock named "Microphones" with SKU "MIC" and quantity "5" to "B1"
+      And the owner adds bulk stock named "Clips" with SKU "CLIP" and quantity "4" to "B1"
+      And the owner attaches "Clips" as required to "Microphones"
+      And the owner links "Microphones" to listing "Stage" with needed quantity "3"
+      And the organiser adds "Alice Hart" as a customer for the Stage
+      And the owner opens Stock on the customer record
+      And the owner selects Check availability
+      When the owner reserves 2 of "Microphones" with their required parts
+      Then the "Stage" booking has 2 of "Microphones" with SKU "MIC" assigned and still needs 1
+      And the "Stage" booking has 2 of "Clips" with SKU "CLIP" assigned and still needs 1
+
   @rule:warehouse.review-stock-changes
   @surface:admin
   Rule: The owner must confirm a change to the stock that a booking needs

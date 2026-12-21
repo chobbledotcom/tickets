@@ -61,29 +61,17 @@ export type HeldStock = Pick<StockHold, "stockItemId"> & {
 };
 
 export const holdQuantity = (hold: HeldStock) => Number(hold.quantity);
-const heldUnits = sumOf(holdQuantity);
+export const heldUnits = sumOf(holdQuantity);
 
-type HoldCalendar = [
-  live: readonly HeldStock[],
-  today: DateString,
-  reservedFrom: DateString | null | undefined,
-];
+export type StockPeak = {
+  readonly day: DateString;
+  readonly quantity: number | bigint;
+};
 
-/** Holds start today. Their total can only fall. A booking can take the
- * full unit on a later day. Null means all dates, undefined means no booking. */
-export const holdAvailability = (
-  item: Supply,
-  ...[live, today, reservedFrom]: HoldCalendar
-) => {
-  const held = heldUnits(live);
-  const free = freeStockQuantity(item, held);
-  const conflictDay =
-    free && reservedFrom && reservedFrom > today ? reservedFrom : today;
-  return {
-    available: reservedFrom === undefined ? free : 0,
-    conflictDay,
-    held,
-  };
+export type HoldReview = {
+  readonly available: number;
+  readonly conflictDay: DateString;
+  readonly firstDay: DateString;
 };
 
 export type HoldRequest = {
@@ -97,21 +85,21 @@ export type HoldRequest = {
 export const checkStockHold = (
   request: HoldRequest,
   item: Supply & { readonly revision: number },
-  ...calendar: HoldCalendar
-): Result<ReturnType<typeof holdAvailability>, StockHoldFailure> => {
+  firstDay: DateString,
+  peak: StockPeak,
+): Result<HoldReview, StockHoldFailure> => {
   if (item.revision !== request.revision) return errorResult("stale");
-  const [, today] = calendar;
-  if (request.lastDay < today) return errorResult("hold_invalid");
-  const supply = holdAvailability(item, ...calendar);
-  if (request.quantity > supply.available) {
-    const { available, conflictDay } = supply;
+  if (request.lastDay < firstDay) return errorResult("hold_invalid");
+  const available = freeStockQuantity(item, Number(peak.quantity));
+  const conflictDay = freeStockQuantity(item, 0) ? peak.day : firstDay;
+  if (request.quantity > available) {
     return errorResult({
       available,
       code: "hold_unavailable",
       conflictDay,
     } as const);
   }
-  return okResult(supply);
+  return okResult({ available, conflictDay, firstDay });
 };
 
 /** A hold must not hide damage, loss or repair. */

@@ -19,6 +19,7 @@ import { StockBookingSection } from "#templates/admin/attendee-detail.tsx";
 import { recordLinkColumn } from "#templates/admin/resource-pages.tsx";
 import type { StockItemChoice } from "#templates/admin/stock/link-section.tsx";
 import {
+  StockQuantity,
   stockCountColumn,
   wordColumn,
 } from "#templates/admin/stock/shared.tsx";
@@ -29,10 +30,7 @@ import {
 } from "#templates/components/admin-form.tsx";
 import { Panel } from "#templates/components/dashboard.tsx";
 import { ErrorAlert, ErrorNote } from "#templates/components/error.tsx";
-import {
-  renderStackedTable,
-  renderTable,
-} from "#templates/components/table.tsx";
+import { renderStackedTable } from "#templates/components/table.tsx";
 import {
   quantityColumn,
   translatedTableColumn,
@@ -40,10 +38,11 @@ import {
 
 type AvailabilityResults = Extract<BookingAvailability, { kind: "results" }>;
 
-const quantityNeeded = quantityColumn(
-  "stock.booking.quantity",
-  (row: NeededItem | NeededPool) => row.quantity,
-);
+const needColumns: readonly TableColumn<NeededItem | NeededPool>[] = [
+  stockCountColumn("stock.booking.quantity", "quantity"),
+  stockCountColumn("stock.booking.assigned", "assigned"),
+  quantityColumn("stock.booking.gap", (row) => row.quantity - row.assigned),
+];
 
 const poolTable = defineTable<NeededPool>([
   recordLinkColumn(
@@ -52,7 +51,7 @@ const poolTable = defineTable<NeededPool>([
     (pool) => pool.id,
     (pool) => pool.name,
   ),
-  quantityNeeded,
+  ...needColumns,
 ]);
 
 type Reservation = BookingStock["reservations"][number];
@@ -68,7 +67,13 @@ const itemColumns: readonly TableColumn<StockItemChoice | Reservation>[] = [
   translatedTableColumn("stock.item.sku", (item) => item.sku),
 ];
 
-const stockTable = defineTable<NeededItem>([...itemColumns, quantityNeeded]);
+const stockTable = defineTable<NeededItem>([...itemColumns, ...needColumns]);
+
+const reservationColumns: readonly TableColumn<Reservation>[] = [
+  ...itemColumns,
+  quantityColumn("stock.item.quantity", (row) => row.quantity),
+  stockCountColumn("stock.booking.extra", "extra"),
+];
 
 const availabilityColumns: readonly TableColumn<Choice>[] = [
   ...itemColumns,
@@ -79,13 +84,57 @@ const availabilityColumns: readonly TableColumn<Choice>[] = [
   stockCountColumn("stock.hold.free", "free"),
 ];
 
-const reservationForm = (path: string, command: ReservationCommand) => (
+const kitOption = ({ kit, kitLimit }: Choice) => {
+  if (!kit.length) return null;
+  return (
+    <div>
+      {kit.map(({ sku, quantity, free }) => (
+        <div class="small">
+          {t("stock.booking.part", {
+            free: String(free),
+            quantity: String(quantity),
+            sku,
+          })}
+        </div>
+      ))}
+      {kitLimit > 0 ? (
+        <label>
+          <input name="includeKit" type="checkbox" value="1" />
+          {t("stock.booking.include_kit", { count: String(kitLimit) })}
+        </label>
+      ) : (
+        <p class="small">{t("stock.booking.short")}</p>
+      )}
+    </div>
+  );
+};
+
+type FixedFields =
+  | Extract<ReservationCommand, { action: "cancel" }>
+  | Omit<
+      Extract<ReservationCommand, { action: "reserve" }>,
+      "quantity" | "includeKit"
+    >;
+
+const reservationForm = (
+  path: string,
+  command: FixedFields,
+  choice?: Choice,
+) => (
   <AdminPostForm action={path} layout="inline">
     {hiddenInputs(
       Object.entries(command).map(([key, value]) => [key, String(value)]),
     )}
-    {command.action === "reserve" ? (
-      <SubmitButton icon="plus">{t("stock.booking.reserve")}</SubmitButton>
+    {choice ? (
+      <>
+        <StockQuantity
+          label={t("stock.booking.batch", { count: String(choice.limit) })}
+          limit={choice.limit}
+          trackingMode={choice.trackingMode}
+        />
+        {kitOption(choice)}
+        <SubmitButton icon="plus">{t("stock.booking.reserve")}</SubmitButton>
+      </>
     ) : (
       <SubmitButton class="secondary" icon="x">
         {t("stock.booking.cancel")}
@@ -111,12 +160,16 @@ const reservationRows = <Row extends Reservation | Choice>(
     }
     return row.reserveKey === null
       ? null
-      : reservationForm(stockPath, {
-          action: "reserve",
-          bookingId,
-          reserveKey: row.reserveKey,
-          stockItemId: row.id,
-        });
+      : reservationForm(
+          stockPath,
+          {
+            action: "reserve",
+            bookingId,
+            reserveKey: row.reserveKey,
+            stockItemId: row.id,
+          },
+          row,
+        );
   };
   const writable =
     !isReadOnly() &&
@@ -134,12 +187,10 @@ const reservations = (
   reservations.length > 0 && (
     <>
       <h5>{t("stock.booking.assignments")}</h5>
-      {reservationRows<Reservation>(
-        itemColumns,
-        reservations,
-        stockPath,
-        bookingId,
+      {reservations.some((row) => row.extra > 0) && (
+        <p class="small">{t("stock.booking.extra_hint")}</p>
       )}
+      {reservationRows(reservationColumns, reservations, stockPath, bookingId)}
     </>
   );
 
@@ -150,8 +201,8 @@ const stockTableOrNote = (needs?: BookingNeeds): JSX.Element => {
   if (needs && (needs.items.length > 0 || needs.pools.length > 0)) {
     return (
       <>
-        {needs.items.length > 0 && renderTable(stockTable, needs.items)}
-        {needs.pools.length > 0 && renderTable(poolTable, needs.pools)}
+        {needs.items.length > 0 && renderStackedTable(stockTable, needs.items)}
+        {needs.pools.length > 0 && renderStackedTable(poolTable, needs.pools)}
       </>
     );
   }

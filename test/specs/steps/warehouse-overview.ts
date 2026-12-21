@@ -22,6 +22,7 @@ import type { TicketsWorld } from "#test/specs/support/world.ts";
 import { type DataTable, Given, Then, When } from "#test-utils/cucumber.ts";
 import { pageRoot } from "#test-utils/test-browser/page.ts";
 import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
+import { ALL_CHECKBOXES } from "#test-utils/test-browser/pressing.ts";
 
 const openPools = async (world: TicketsWorld) => {
   const browser = await adminBrowser(world);
@@ -175,8 +176,8 @@ Then(
   "the {string} booking has {string} with SKU {string} reserved",
   function (this: TicketsWorld, listing: string, item: string, sku: string) {
     expect(bookingRows(this, listing)).toEqual([
-      [item, sku, "1"],
-      [item, sku, "Cancel reservation"],
+      [item, sku, "1", "1", "0"],
+      [item, sku, "1", "0", "Cancel reservation"],
     ]);
   },
 );
@@ -185,8 +186,52 @@ Then(
   "the {string} booking offers {string} with SKU {string} again",
   function (this: TicketsWorld, listing: string, item: string, sku: string) {
     expect(bookingRows(this, listing)).toEqual([
-      [item, sku, "1"],
+      [item, sku, "1", "0", "1"],
       [item, sku, "B1", "Available", "1", "0", "1", "Reserve"],
+    ]);
+  },
+);
+
+When(
+  "the owner reserves {int} of {string} with their required parts",
+  async function (this: TicketsWorld, count: number, item: string) {
+    const browser = scenarioBrowser(this);
+    const choice = browser.selectForm("Reserve", ["quantity", "includeKit"]);
+    expect(choice.form.closest("tr")?.querySelector("td")?.textContent).toBe(
+      item,
+    );
+    expect(pageText(choice.form)).toContain("Include required parts");
+    await browser.sendSelectedForm(choice, {
+      includeKit: ALL_CHECKBOXES,
+      quantity: String(count),
+    });
+  },
+);
+
+Then(
+  "the {string} booking has {int} of {string} with SKU {string} assigned and still needs {int}",
+  function (
+    this: TicketsWorld,
+    listing: string,
+    assigned: number,
+    item: string,
+    sku: string,
+    gap: number,
+  ) {
+    const rows = bookingRows(this, listing);
+    expect(rows).toContainEqual([
+      item,
+      sku,
+      String(assigned + gap),
+      String(assigned),
+      String(gap),
+    ]);
+    expect(rows).toContainEqual([
+      item,
+      sku,
+      String(assigned),
+      "0",
+      "Cancel reservation",
     ]);
   },
 );
@@ -240,7 +285,9 @@ When(
 Then(
   "the {string} booking needs {int} from the {string} pool",
   function (this: TicketsWorld, listing: string, count: number, pool: string) {
-    expect(bookingRows(this, listing)).toEqual([[pool, String(count)]]);
+    expect(bookingRows(this, listing)).toEqual([
+      [pool, String(count), "0", String(count)],
+    ]);
   },
 );
 
@@ -253,6 +300,8 @@ Then(
     item: string,
     sku: string,
   ) {
-    expect(bookingRows(this, listing)).toEqual([[item, sku, String(quantity)]]);
+    expect(bookingRows(this, listing)).toEqual([
+      [item, sku, String(quantity), "0", String(quantity)],
+    ]);
   },
 );

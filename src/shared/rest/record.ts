@@ -63,12 +63,17 @@ const defaultLoad =
       id,
     )) as FullRow | null;
 
-/** The activity line for one named row change. */
+export const nameActivity = (
+  activityName: string,
+  name: string,
+  verb: string,
+) => `${activityName} '${name}' ${verb}`;
+
 export const logNameActivity =
   (activityName: string) =>
   (name: string, verb: string, transaction?: TxScope): Promise<unknown> =>
     logActivity(
-      `${activityName} '${name}' ${verb}`,
+      nameActivity(activityName, name, verb),
       undefined,
       undefined,
       transaction,

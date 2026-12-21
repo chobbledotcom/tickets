@@ -7,6 +7,7 @@ const wrong = { action: "cancel", beforeOwner: 1, booking: 2 };
 const release = { action: "cancel", booking: 1 };
 const compete = { action: "reserve", beforeOwner: 1, booking: 2 };
 const zero = { action: "zero", beforeOwner: 1 };
+const onHand = { afterQuantity: 1, afterStatus: "available" };
 const spec = {
   controls: [
     [
@@ -34,14 +35,32 @@ const spec = {
     [initial, { beforeActive: 2 }],
   ],
   examples: [
-    { ...initial, afterActive: 1, afterOwner: 1, afterRevision: 2 },
+    { ...initial, ...onHand, afterActive: 1, afterOwner: 1, afterRevision: 2 },
     { ...wrong, outcome: "refused" },
     { ...compete, outcome: "refused" },
     { ...zero, outcome: "refused" },
-    { ...release, afterActive: 0, afterCancelled: 1, afterRevision: 3 },
-    { action: "reserve", afterOwner: 2, afterRevision: 4, booking: 2 },
-    { action: "cancel", afterCancelled: 2, afterRevision: 5, booking: 2 },
-    { action: "zero", afterOwner: 0, afterQuantity: 1, afterTickets: 0 },
+    {
+      ...release,
+      ...onHand,
+      afterActive: 0,
+      afterCancelled: 1,
+      afterRevision: 3,
+    },
+    {
+      ...onHand,
+      action: "reserve",
+      afterOwner: 2,
+      afterRevision: 4,
+      booking: 2,
+    },
+    {
+      ...onHand,
+      action: "cancel",
+      afterCancelled: 2,
+      afterRevision: 5,
+      booking: 2,
+    },
+    { ...onHand, action: "zero", afterOwner: 0, afterTickets: 0 },
   ],
   factSet: "CommandFacts",
   initial: [0, 0, 0, 1, 1, "available", 1],

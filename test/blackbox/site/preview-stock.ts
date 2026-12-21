@@ -19,6 +19,7 @@ import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { App } from "#test/blackbox/driver.ts";
 import { listRows, tableRows } from "#test/blackbox/record-pages.ts";
 import { LIST } from "#test/blackbox/stock/items.ts";
+import { offerRows } from "#test/blackbox/stock/reservations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
   findAllLinks,
@@ -160,12 +161,12 @@ export const expectPreviewStock = async (owner: App) => {
   const booking = pageRegion(stock, "section[data-booking-id]", "Booking");
   expect(pageText(booking)).toContain(PREVIEW_LISTING.name);
   expect(tableRows(booking).toSorted()).toEqual([
-    ["Microphone Clips", "MIC-CLIP", "1"],
-    ["PA Speaker", "PA-01", "1"],
-    ["Stage Microphone", "MIC-01", "1"],
-    [PREVIEW_STOCK_POOL.name, "2"],
-    ["Vocal Microphone", "MIC-02", "1"],
-    ["XLR Cable Pack", "CBL-XLR", "13"],
+    ["Microphone Clips", "MIC-CLIP", "2", "0", "2"],
+    ["PA Speaker", "PA-01", "1", "0", "1"],
+    ["Stage Microphone", "MIC-01", "1", "0", "1"],
+    [PREVIEW_STOCK_POOL.name, "2", "0", "2"],
+    ["Vocal Microphone", "MIC-02", "1", "0", "1"],
+    ["XLR Cable Pack", "CBL-XLR", "13", "0", "13"],
   ]);
 
   const check = requireValue(
@@ -178,7 +179,8 @@ export const expectPreviewStock = async (owner: App) => {
     "Available today",
   );
   expect(pageText(results)).toContain("Available today");
-  expect(tableRows(results)).toContainEqual([
+  const offers = offerRows(results);
+  expect(offers).toContainEqual([
     "Vocal Microphone",
     "MIC-02",
     "WH1/A/S01",
@@ -186,15 +188,20 @@ export const expectPreviewStock = async (owner: App) => {
     "1",
     "0",
     "1",
-    "Reserve",
+    "MIC-CLIP: 1 per item, 2 free. Include required parts (max 1) Reserve",
+  ]);
+  expect(offers).toContainEqual([
+    "XLR Cable Pack",
+    "CBL-XLR",
+    "WH1/A/B01",
+    "Available",
+    "12",
+    "0",
+    "12",
+    "Quantity (max 12) Reserve",
   ]);
   expect(
-    tableRows(results).map(([, sku, , status, , held, free]) => [
-      sku,
-      status,
-      held,
-      free,
-    ]),
+    offers.map(([, sku, , status, , held, free]) => [sku, status, held, free]),
   ).toEqual([
     ["PA-01", "Checked out", "0", "0"],
     ["MIC-01", "Reserved", "1", "0"],

@@ -44,6 +44,12 @@ ChecksStillPass(previousChecksPassed, currentCheckPassed) ==
   THEN currentCheckPassed
   ELSE FALSE
 
+\* The stock samples use two bookings. Every command must identify one of them.
+\* @type: (Set({ booking: Int, a })) => Bool;
+TwoBookingSample(facts) ==
+  /\ facts /= {}
+  /\ \A f \in facts : f.booking \in {1, 2}
+
 \* Record one attempted move and retain its safety verdict.
 \* An edge is one attempted change from a source state to a target state.
 \* targetState is its observed result label, even if that result breaks a rule.

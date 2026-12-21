@@ -41,6 +41,7 @@ import { addLocation, inTurn } from "#test/blackbox/stock/locations.ts";
 import { addPool, linkPoolListing } from "#test/blackbox/stock/pools.ts";
 import {
   checkLink,
+  offerRows,
   RESULTS,
   results,
 } from "#test/blackbox/stock/reservations.ts";
@@ -72,6 +73,19 @@ const invalid = async (app: App, path: string) => {
 
 const skus = (panel: Element) => tableRows(panel).map(([, sku]) => sku);
 
+const cableOffer = (status: string, held: string, free: string) => [
+  [
+    "XLR Cables",
+    "CBL-XLR",
+    "B1",
+    status,
+    "12",
+    held,
+    free,
+    `Quantity (max ${free}) Reserve`,
+  ],
+];
+
 const search = (app: App, panel: Element, sku: string) => {
   const form = selectForm(panel, "Search", ["sku"]);
   expect(form.method).toBe("get");
@@ -85,7 +99,7 @@ const search = (app: App, panel: Element, sku: string) => {
 describeWithEnv("stock availability for a booking", { db: true }, () => {
   const { checkedOut } = useCardShop();
 
-  it("shows each direct item, required part and pool member once without a hold or a kit decision", async () => {
+  it("shows each direct item, required part and pool member once without a hold or a claim of readiness", async () => {
     const room = await stockRoom();
     const { api, app, listing } = room;
     const pool = await addPool(api, "Shelters");
@@ -107,11 +121,37 @@ describeWithEnv("stock availability for a booking", { db: true }, () => {
     const log = await activityLogEntries(app);
     const { path } = await checkLink(app, id);
     const panel = await results(app, path);
-    expect(tableRows(panel)).toEqual([
-      ["Tent one", "TENT-01", "B1", "Available", "1", "0", "1"],
-      ["Ropes", "ROPE", "B1", "Reserved", "12", "5", "7"],
-      ["Spare", "TENT-02", "B1", "Damaged", "1", "0", "0"],
+    expect(offerRows(panel)).toEqual([
+      [
+        "Tent one",
+        "TENT-01",
+        "B1",
+        "Available",
+        "1",
+        "0",
+        "1",
+        "ROPE: 2 per item, 7 free. Include required parts (max 1) Reserve",
+      ],
+      [
+        "Ropes",
+        "ROPE",
+        "B1",
+        "Reserved",
+        "12",
+        "5",
+        "7",
+        "Quantity (max 7) Reserve",
+      ],
+      ["Spare", "TENT-02", "B1", "Damaged", "1", "0", "0", ""],
     ]);
+    const quantity = panel.querySelector(
+      'input[type="number"][name="quantity"]',
+    );
+    const kit = panel.querySelector(
+      'input[type="checkbox"][name="includeKit"]',
+    );
+    expect(quantity?.getAttribute("max")).toBe("7");
+    expect(kit?.getAttribute("value")).toBe("1");
     expect(pageText(panel)).not.toMatch(/ready|complete kit/i);
     expectAbsentAll(panel.outerHTML, [hold.held_for, spare.scan_token]);
     expect(await listedItems(api)).toEqual(before);
@@ -119,6 +159,26 @@ describeWithEnv("stock availability for a booking", { db: true }, () => {
       holds: [hold],
     });
     expect(await activityLogEntries(app)).toEqual(log);
+  });
+
+  it("limits the number of kits by whole sets of parts, not by the batch size", async () => {
+    const room = await stockRoom();
+    const { api, app, listing } = room;
+    const kits = await addBulkItem(room, {
+      name: "Lights",
+      quantity: 5,
+      sku: "LIGHT",
+    });
+    const leads = await addBulkItem(room, { quantity: 8 });
+    await attach(api, kits, leads, 3);
+    await link(api, listing.id, kits, 1);
+    const id = await addBooking(api, listing, { name: "Nico" });
+    const { path } = await checkLink(app, id);
+    const panel = await results(app, `${path}&sku=LIGHT`);
+    const choice = selectForm(panel, "Reserve", ["quantity", "includeKit"]);
+    expect(pageText(choice.form)).toBe(
+      "Quantity (max 5) CBL-XLR: 3 per item, 8 free. Include required parts (max 2) Reserve",
+    );
   });
 
   it("pages both lists by item id and finds an exact SKU outside the first page and the booking", async () => {
@@ -193,17 +253,13 @@ describeWithEnv("stock availability for a booking", { db: true }, () => {
       await placeHold(api, cables, "Stage", "2027-01-03", 6);
       const today = await results(app, undated);
       expect(pageText(today)).toContain("Available today");
-      expect(tableRows(today)).toEqual([
-        ["XLR Cables", "CBL-XLR", "B1", "Reserved", "12", "8", "4"],
-      ]);
+      expect(offerRows(today)).toEqual(cableOffer("Reserved", "8", "4"));
       const tomorrow = await results(app, dated);
       expect(pageText(tomorrow)).toContain("Available for this booking");
-      const remaining = [
-        ["XLR Cables", "CBL-XLR", "B1", "Reserved", "12", "6", "6"],
-      ];
-      expect(tableRows(tomorrow)).toEqual(remaining);
+      const remaining = cableOffer("Reserved", "6", "6");
+      expect(offerRows(tomorrow)).toEqual(remaining);
       clock.tick(1);
-      expect(tableRows(await results(app, undated))).toEqual(remaining);
+      expect(offerRows(await results(app, undated))).toEqual(remaining);
     },
   );
 
@@ -220,12 +276,12 @@ describeWithEnv("stock availability for a booking", { db: true }, () => {
     clock.tick(48 * 3_600_000);
     const owner = await loggedIn();
     await placeHold(api, cables, "Crew", "2027-01-03", 9);
-    expect(tableRows(await results(owner, first.path))).toEqual([
-      ["XLR Cables", "CBL-XLR", "B1", "Reserved", "12", "9", "3"],
-    ]);
-    expect(tableRows(await results(owner, next.path))).toEqual([
-      ["XLR Cables", "CBL-XLR", "B1", "Available", "12", "0", "12"],
-    ]);
+    expect(offerRows(await results(owner, first.path))).toEqual(
+      cableOffer("Reserved", "9", "3"),
+    );
+    expect(offerRows(await results(owner, next.path))).toEqual(
+      cableOffer("Available", "0", "12"),
+    );
     clock.tick(1);
     const stale = await invalid(owner, first.path);
     expect(findLinkByText(stale, "Check availability")?.href).toBe(next.path);
@@ -330,7 +386,9 @@ describeWithEnv("stock availability for a booking", { db: true }, () => {
     {
       using _readOnly = withEnv(READ_ONLY_ENV);
       for (const viewer of [app, manager]) {
-        expect(skus(await results(viewer, address))).toEqual([cables.sku]);
+        const panel = await results(viewer, address);
+        expect(skus(panel)).toEqual([cables.sku]);
+        expect(panel.querySelector('form[method="post"]')).toBeNull();
       }
       for (const { cookie } of blocked) {
         const denied = await createApp(inProcess, cookie).get(address);

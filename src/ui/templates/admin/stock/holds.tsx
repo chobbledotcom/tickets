@@ -12,13 +12,17 @@ import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { LAST_HOLD_DAY } from "#shared/stock/hold-wire.ts";
 import {
+  freeStockQuantity,
   type HoldRequest,
-  holdAvailability,
+  type HoldReview,
+  heldUnits,
   type StockHold,
 } from "#shared/stock/holds.ts";
-import { UNIT_QUANTITY, UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
-import { RevisionInput } from "#templates/admin/stock/shared.tsx";
+import {
+  RevisionInput,
+  StockQuantity,
+} from "#templates/admin/stock/shared.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import {
@@ -52,21 +56,12 @@ const HoldForm = ({
         value={savedFormValue("heldFor")}
       />
     </label>
-    {item.trackingMode === UNIT_TRACKING_MODE ? (
-      <input name="quantity" type="hidden" value={UNIT_QUANTITY} />
-    ) : (
-      <label>
-        {t("stock.item.quantity")}
-        <input
-          max={available}
-          min={UNIT_QUANTITY}
-          name="quantity"
-          required
-          type="number"
-          value={savedFormValueOrNull("quantity") ?? UNIT_QUANTITY}
-        />
-      </label>
-    )}
+    <StockQuantity
+      label={t("stock.item.quantity")}
+      limit={available}
+      trackingMode={item.trackingMode}
+      value={savedFormValueOrNull("quantity")}
+    />
     <label>
       {t("stock.hold.last_day")}
       <input
@@ -99,12 +94,12 @@ const minimumDay = (day: DateString) => ({
 
 export const stockHoldReview = (
   claim: HoldRequest & { readonly idempotencyKey: string },
-  { available, conflictDay }: { available: number; conflictDay: DateString },
+  { available, conflictDay, firstDay }: HoldReview,
 ) => (
   <Panel title={t("stock.hold.review")}>
     <KeyValueList
       items={[
-        ...holdFacts(claim, conflictDay),
+        ...holdFacts(claim, firstDay),
         { label: t("stock.hold.before"), value: available },
         { label: t("stock.hold.after"), value: available - claim.quantity },
         minimumDay(conflictDay),
@@ -151,19 +146,14 @@ const HoldDetails = ({ hold }: { hold: StockHold }) => (
 export const StockHoldsPanel = ({
   item,
   holds,
-  reservedTodayFrom,
+  occupiedToday,
   today,
 }: HoldFormProps & {
   holds: readonly StockHold[];
-  reservedTodayFrom: DateString | null | undefined;
+  occupiedToday: number;
 }) => {
   if (!settingsRead.features.warehouse) return null;
-  const { available, conflictDay, held } = holdAvailability(
-    item,
-    holds,
-    today,
-    reservedTodayFrom,
-  );
+  const available = freeStockQuantity(item, occupiedToday);
   return (
     <Panel
       className="stock-holds"
@@ -176,9 +166,9 @@ export const StockHoldsPanel = ({
     >
       <StatStrip
         items={[
-          { label: t("stock.hold.held"), value: held },
+          { label: t("stock.hold.held"), value: heldUnits(holds) },
           { label: t("stock.hold.free"), value: available },
-          minimumDay(conflictDay),
+          minimumDay(today),
         ]}
       />
       {holds.map((hold) => (
