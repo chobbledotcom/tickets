@@ -9,11 +9,37 @@ import {
   withPupilName,
 } from "#test/blackbox/bookings/discos.ts";
 import { addBooking, addGroup } from "#test/blackbox/seed.ts";
+import {
+  checkLink,
+  reserve,
+  unitBooking,
+} from "#test/blackbox/stock/reservations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { laggingReplica } from "#test-utils/raw-db.ts";
 import { adminReadShop, checkAdminPage } from "./shop.ts";
 
 describeWithEnv("attendee browser reads", { db: true, triggers: true }, () => {
+  it("shares one note with the log, permitted actions and the stock still needed", async () => {
+    const { app, id, unit } = await unitBooking();
+    const root = `/admin/attendees/${id}`;
+    const note = "Collect the tent at reception";
+    expect(
+      (await app.submit(`/admin/attendee/${id}/note`, { note })).status,
+    ).toBe(302);
+    const check = checkAdminPage(app);
+    const actions = `${root}/actions`;
+    const remove = `${root}/delete`;
+    await check(actions, 3, note, remove);
+    const { path, base } = await checkLink(app, id);
+    await check(base, 4, note, unit.sku, "Browse all stock");
+    await check(`${path}&all=1`, 3, note, unit.sku);
+    await check(`${path}&sku=${unit.sku}`, 3, note, unit.sku);
+    await reserve(app, id, unit.sku);
+    await check(path, 3, note, "All stock reserved.");
+    expect(await check(actions, 3, note)).not.toContain(remove);
+    await check(`${root}/activity`, 3, note, "Ali Khan");
+  });
+
   it("offers package paths and limits each answer to its booked listing on Edit", async () => {
     const discos = await openDiscos();
     const shop = await withPupilName(discos, discos.discoA);

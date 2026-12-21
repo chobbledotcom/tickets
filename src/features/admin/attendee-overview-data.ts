@@ -9,7 +9,12 @@ import {
 } from "#db/attendees/page-read.ts";
 import { assignedSiteListingsPart } from "#db/built-sites/claims.ts";
 import { contactPreferencesPart } from "#db/contact-preferences.ts";
-import { combinePageParts, readPage, readPart } from "#db/fill-together.ts";
+import {
+  combinePageParts,
+  type PagePart,
+  readPage,
+  readPart,
+} from "#db/fill-together.ts";
 import {
   bookedAnswersPart,
   sealedLineAnswersPart,
@@ -87,6 +92,18 @@ export const attendeeBannerPart = (record: CustomerRecord, key: CryptoKey) => {
 export const loadAttendeeBannerData = async (record: CustomerRecord) => {
   const key = await requireRequestPrivateKey();
   return readPart(attendeeBannerPart(record, key));
+};
+
+/** Read a tab and its warnings together once the record supplies their ids. */
+export const readWithBanner = async <Data>(
+  entity: CustomerRecord,
+  part: PagePart<Data>,
+) => {
+  const { header, details } = await readPage({
+    details: part,
+    header: attendeeBannerPart(entity, await requireRequestPrivateKey()),
+  });
+  return { banner: header.banner, details };
 };
 
 export const loadAttendeeOverview = async (record: CustomerRecord) => {

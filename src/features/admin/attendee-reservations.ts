@@ -6,7 +6,8 @@ import {
 } from "#db/stock/reservation-command.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
-import { attendeePage, stockPanel } from "#routes/admin/attendee-page.ts";
+import { attendeePage } from "#routes/admin/attendee-page.ts";
+import { stockPanel } from "#routes/admin/attendee-panels.ts";
 import { attendeeFormPost } from "#routes/admin/attendees-route-helpers.ts";
 import { singleFields } from "#routes/admin/stock-form-input.ts";
 import { notFoundResponse, plainResponse, redirect } from "#routes/response.ts";

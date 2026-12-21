@@ -6,7 +6,6 @@
  * them, so neither imports the other.
  */
 
-import { getAttendeeActivityLog } from "#db/activity-log.ts";
 import { attendeeStatusesPart } from "#db/attendee-statuses.ts";
 import {
   answeredListingsPart,
@@ -298,15 +297,8 @@ export const buildEditFormFromAttendee = (
   };
 };
 
-/** How many activity-log entries the full Activity tab shows. */
-const ATTENDEE_LOG_LIMIT = 1000;
-
 /** How many entries the Overview preview shows before "view all". */
 export const ATTENDEE_LOG_PREVIEW = 3;
-
-/** Load the full activity log for the Activity tab. */
-export const loadAttendeeActivity = (attendeeId: number) =>
-  getAttendeeActivityLog(attendeeId, ATTENDEE_LOG_LIMIT);
 
 interface BuildTemplateDataOpts {
   atBooking?: BookedAnswer[] | undefined;
