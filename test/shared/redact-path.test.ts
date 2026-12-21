@@ -65,6 +65,12 @@ describe("redactPath", () => {
     expect(redactPath("/checkin/abc123")).toBe("/checkin/[redacted]");
   });
 
+  it("removes the invite code from join paths", () => {
+    expect(redactPath("/join/abc123_-")).toBe("/join/[redacted]");
+    expect(redactPath("/join/abc123_-/")).toBe("/join/[redacted]/");
+    expect(redactPath("/join")).toBe("/join");
+  });
+
   it("handles trailing slashes with IDs", () => {
     expect(redactPath("/admin/listings/123/")).toBe("/admin/listings/[id]/");
   });
