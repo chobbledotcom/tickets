@@ -20,7 +20,8 @@ import { isSupportEnabled } from "#shared/admin-email.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { getSupportForm } from "#shared/forms/contact.ts";
-import { MESSAGE_SEND_FAILED } from "#shared/inbound-message.ts";
+import { messageFailure } from "#shared/inbound-message.ts";
+import { bestEffort } from "#shared/logger.ts";
 import {
   getSupportPageText,
   isSupportFormActive,
@@ -63,11 +64,12 @@ const handleSupportPost = createAuthedFormRoute({
   onValid: async ({ values: { message } }) => {
     const result = await sendSupportMessage(message);
     if (result !== "sent") {
-      return adminRedirect("support", {}, MESSAGE_SEND_FAILED, false, {
-        status: result === "unavailable" ? 503 : 502,
+      const failure = messageFailure(result);
+      return adminRedirect("support", {}, failure.message, false, {
+        status: failure.status,
       });
     }
-    await recordSupportSubmission();
+    await bestEffort("Record support message time", recordSupportSubmission);
     return adminRedirect("support", {}, t("support.message_sent"), true);
   },
 });

@@ -222,10 +222,8 @@ describe("sendSupportMessage", () => {
     assertStringIncludes(String(captured.body.html), "owner@example.com");
   });
 
-  it("reports a failed delivery when the email provider responds with an error", async () => {
-    sandbox.stubFetch(() =>
-      Promise.resolve(new Response("nope", { status: 500 })),
-    );
-    expect(await sendSupportMessage("Help")).toBe("failed");
+  it("does not assume that a server error means refusal", async () => {
+    sandbox.captureFetchCall(500);
+    expect(await sendSupportMessage("Help")).toBe("unknown");
   });
 });

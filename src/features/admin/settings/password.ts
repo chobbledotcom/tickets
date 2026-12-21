@@ -3,7 +3,6 @@
  * Owner-only access enforced via createAuthedFormRoute.
  */
 
-import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
 import { getUserById, verifyUserPassword } from "#db/users.ts";
 import { t } from "#i18n";
@@ -63,7 +62,6 @@ const changePasswordRoute = createAuthedFormRoute({
       );
     }
 
-    await logActivity("Password changed");
     return ok("/admin", t("success.password_changed"), {
       cookie: clearSessionCookie(),
     });

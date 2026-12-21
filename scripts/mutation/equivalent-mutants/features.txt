@@ -70,7 +70,7 @@ src/features/api/payment-processing/package-pricing.ts::orderEdgeDriftedFromFact
 
 # Payment success replay only loads a listing fallback while thankYouUrl is the
 # empty string, so assignment and append produce the same string for every path.
-src/features/admin/settings/page.ts::shownPaymentProvider.provider~15an4ge  ?? → || audited:0h2mych # both operands are PaymentProviderType|null; every provider id is non-empty and truthy, while null selects the same fallback under either operator
+src/features/admin/settings/page.ts::getSettingsPageState.shownPaymentProvider~0s7249o  ?? → || audited:0vgmb8x # Each provider id is non-empty. Both operators use the existing provider only for null.
 
 # Folded API booking: equivalents for schema-validated inputs and unused paths.
 src/features/api/folded-booking.ts::processParentApiBooking.built.dayCount~1moogp1  1 → 0 audited:01s82ug # base.dayCount is read only by parentResolvedDuration → childDaysFromParent(parent, dayCount, 1), which uses its first argument (dayCount) only in the parent.customisable_days branch; processParentApiBooking rejects customisable parents before reaching the fold, so that branch is unreachable. For daily parents the function returns clampDurationDays(parent.duration_days), and for standard parents it returns 1 (the standardValue) — neither reads dayCount, so 1 and 0 produce the same duration and thus the same fold output for every reachable input.
@@ -185,7 +185,7 @@ src/features/admin/scan-answer.ts::listingScope.checkInEveryListing~0fgw13m  fal
 src/features/admin/scan-answer.ts::personLoader.token~15m14rg  ?? → || audited:1j7uytl # the token lookup's array index answers an AttendeeWithBookings object or undefined, and an object is always truthy
 src/features/admin/scan-answer.ts::personLoader.attendee_id~0idmeoo  ?? → || audited:1j7uytl # the id lookup's Map.get answers an AttendeeWithBookings object or undefined, and an object is always truthy
 src/features/admin/scan-decision.ts::decideScan.share~1r19kyt  ?? → || audited:0wj9zfs # count reaches decideScan only through isAdmitCount, a positive safe integer or undefined; the falsy 0 never occurs, so ?? and || agree
-src/features/admin/auth.ts::createLoginSession~11fciup  ?? → || audited:1k77c4b # returnPath answers null or a target whose decoded path starts with "/admin/", and that prefix makes every target truthy
+src/features/admin/auth.ts::handleAdminLogin.completeLogin~11fciup  ?? → || audited:15ieal3 # returnPath answers null or a target whose decoded path starts with "/admin/", and that prefix makes every target truthy
 
 # Contact history editor (features/admin/contact-history.ts): the counter
 # fallback runs on a strict non-negative integer or null.

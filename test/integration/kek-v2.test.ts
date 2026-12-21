@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { stub } from "@std/testing/mock";
 import { encrypt } from "#crypto/encryption.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import {
@@ -11,8 +12,9 @@ import {
 import { getDb } from "#db/client.ts";
 import { runDatabasePruning } from "#db/prune.ts";
 import { tables } from "#db/select/tables.ts";
-import { createSession } from "#db/sessions.ts";
+import { createSession, getAllSessions } from "#db/sessions.ts";
 import { settings } from "#db/settings.ts";
+import type { SqlStatement } from "#db/sql.ts";
 import { acceptInvite, migrateUserToV2Kek } from "#db/user-activation.ts";
 import {
   createInvitedUser,
@@ -25,7 +27,9 @@ import { insertInto } from "#db/write.ts";
 import { handleRequest } from "#routes";
 import { getSessionCookieName } from "#shared/cookies.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
-import { submitJoinForm } from "#test-utils/csrf.ts";
+import { expectFormError } from "#test-utils/assertions/redirect.ts";
+import { expectAdminLoginSuccess } from "#test-utils/assertions/requests.ts";
+import { extractCsrfToken, submitJoinForm } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestInvite } from "#test-utils/db-helpers/misc.ts";
 import {
@@ -117,7 +121,7 @@ describeWithEnv("KEK v2 (password-bound DATA_KEY)", { db: true }, () => {
         "csrf-nokey",
         Date.now() + 60_000,
         null,
-        owner.id,
+        owner,
       );
       const csrfToken = await signCsrfToken("no-key-token");
 
@@ -245,6 +249,54 @@ describeWithEnv("KEK v2 (password-bound DATA_KEY)", { db: true }, () => {
   });
 
   describe("password change", () => {
+    for (const legacy of [false, true]) {
+      it(`refuses a v${legacy ? 1 : 2} login if the password changes after verification`, async () => {
+        const username = legacy ? "legacy-race" : TEST_ADMIN_USERNAME;
+        const user = legacy
+          ? await seedV1User(username, TEST_ADMIN_PASSWORD)
+          : (await getUserByUsername(username))!;
+        const oldPasswordHash = await verifyUserPassword(
+          user,
+          TEST_ADMIN_PASSWORD,
+        );
+        const newPassword = "new-login-pass-123";
+        const login = async (password: string, csrf?: string) =>
+          handleRequest(
+            await mockAdminLoginRequest({ password, username }, csrf),
+          );
+
+        const db = getDb();
+        const execute = db.execute.bind(db);
+        const response = await (async () => {
+          // Let the other request commit just before the upgrade or session insert.
+          const write = legacy ? /^UPDATE users / : /^INSERT INTO sessions /;
+          using _race = stub(db, "execute", async (statement: SqlStatement) => {
+            if (write.test(statement.sql)) {
+              expect(
+                await settings.updateUserPassword(user, {
+                  newPassword,
+                  oldPassword: TEST_ADMIN_PASSWORD,
+                  oldPasswordHash: oldPasswordHash!,
+                }),
+              ).toBe("changed");
+            }
+            return execute(statement);
+          });
+          return await login(TEST_ADMIN_PASSWORD);
+        })();
+
+        const html = await expectFormError(
+          response,
+          "Username or password was wrong",
+        );
+        expect(html).not.toContain(TEST_ADMIN_PASSWORD);
+        expect(response.headers.getSetCookie()).toEqual([]);
+        expect(await getAllSessions()).toEqual([]);
+        const retry = await login(newPassword, extractCsrfToken(html) ?? "");
+        await expectAdminLoginSuccess(retry);
+      });
+    }
+
     it("changing a legacy v1 user's password re-wraps at v2", async () => {
       const user = await seedV1User("v1-pwchange", "v1pass12345");
       const oldHash = await verifyUserPassword(user, "v1pass12345");

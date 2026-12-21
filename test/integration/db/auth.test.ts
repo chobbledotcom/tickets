@@ -10,7 +10,7 @@ import { getAttendeeOrNull } from "#db/attendees/queries.ts";
 import { getDb } from "#db/client.ts";
 import { clearLoginAttempts, loginLimiter } from "#db/login-attempts.ts";
 import { tables } from "#db/select/tables.ts";
-import { getSession } from "#db/sessions.ts";
+import { createSession, getSession } from "#db/sessions.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { getUserByUsername, verifyUserPassword } from "#db/users.ts";
@@ -23,6 +23,7 @@ import { expectAdminLoginSuccess } from "#test-utils/assertions/requests.ts";
 import { expectHtml } from "#test-utils/assertions.ts";
 import { extractCsrfToken } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withDbFault } from "#test-utils/db-fault.ts";
 import {
   bookAttendee,
   bookedAttendee,
@@ -197,6 +198,29 @@ describeWithEnv("db > auth", { db: true }, () => {
   });
 
   describe("updateUserPassword invalidates sessions", () => {
+    it("keeps the password and sessions if the activity write fails", async () => {
+      await createLiveSessions(["existing-session"]);
+      const db = getDb();
+      const readState = async () =>
+        (
+          await db.execute(sql`SELECT user.password_hash, session.token
+          FROM users AS user JOIN sessions AS session ON session.user_id = user.id
+          WHERE user.id = 1 ORDER BY session.token`)
+        ).rows;
+      const before = await readState();
+      await withDbFault(
+        sql`CREATE TRIGGER reject_password_activity BEFORE INSERT ON activity_log
+            BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END`,
+        "reject_password_activity",
+        async () => {
+          await expect(changeAdminPassword("not-saved-456")).rejects.toThrow(
+            "audit unavailable",
+          );
+        },
+      );
+      expect(await readState()).toEqual(before);
+    });
+
     it("refuses a stale password change without ending the new session", async () => {
       const winner = "first-change-123";
       const stale = "second-change-456";
@@ -260,8 +284,17 @@ describeWithEnv("db > auth", { db: true }, () => {
     it("updates password and invalidates all sessions", async () => {
       await createLiveSessions(["session1", "session2"]);
 
-      const { after: updatedUser } =
+      const { after: updatedUser, before } =
         await changeAdminPassword("new-password-123");
+      const created = await createSession(
+        "stale",
+        "stale-csrf",
+        Date.now() + 60_000,
+        null,
+        before,
+      );
+      expect(created).toBe(false);
+      expect(await getSession("stale")).toBeNull();
 
       expect(await verifyUserPassword(updatedUser, "new-password-123")).toMatch(
         /^pbkdf2:/,

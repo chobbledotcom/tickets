@@ -12,21 +12,14 @@ import { defineProviderCredentialsRoute } from "#routes/admin/settings/provider-
 import { isDemoMode } from "#shared/demo/mode.ts";
 import { squareApi } from "#shared/square/api.ts";
 import {
+  squareFields,
   validateSquareAccessToken,
   validateSquareLocationId,
   validateSquareWebhookSignatureKey,
 } from "#shared/square-validation.ts";
 
-type SquareFields = {
-  locationId: string;
-  sandbox: boolean;
-};
-
-export const squareRoutes = defineProviderCredentialsRoute<SquareFields>({
-  extraFields: (form) => ({
-    locationId: form.getString("squareLocationId"),
-    sandbox: form.get("squareSandbox") === "on",
-  }),
+export const squareRoutes = defineProviderCredentialsRoute({
+  extraFields: squareFields,
   logMessage: "Square credentials updated",
   provider: "square",
   saveFields: async ({ locationId, sandbox }) => {
@@ -40,7 +33,7 @@ export const squareRoutes = defineProviderCredentialsRoute<SquareFields>({
   // load, and resolving the member per call keeps test stubs live.
   testFn: async () =>
     squareConnectionAnswer(await squareApi.testSquareConnection()),
-  validate: ({ locationId }, secret) => {
+  validate: ({ locationId, sandbox }, secret) => {
     if (isDemoMode()) return t("error.square_demo_mode");
     if (!locationId) return t("error.square_location_required");
     const locationError = validateSquareLocationId(locationId);
@@ -48,7 +41,10 @@ export const squareRoutes = defineProviderCredentialsRoute<SquareFields>({
     if (secret.action === "provided") {
       return validateSquareAccessToken(secret.value);
     }
-    return null;
+    if (!settings.square.hasToken) return t("error.square_token_required");
+    return sandbox === settings.square.sandbox
+      ? null
+      : t("error.square_mode_token");
   },
 });
 

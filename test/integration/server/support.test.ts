@@ -13,11 +13,16 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
+import { sql } from "#db/sql.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { expectFormError } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFormError,
+  expectRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withDbFault } from "#test-utils/db-fault.ts";
 import { withEnv } from "#test-utils/env.ts";
-import { installRecordingFetch } from "#test-utils/mocks.ts";
+import { installRecordingFetch, withMocks } from "#test-utils/mocks.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import { connectResendProvider } from "#test-utils/settings.ts";
 
@@ -62,6 +67,26 @@ describeWithEnv(
         } finally {
           mock.restore();
         }
+      });
+
+      it("keeps a successful send when the reminder timestamp fails", async () => {
+        await configureEmail();
+        await withMocks(installSupportFetch, async (mock) => {
+          const { response } = await withDbFault(
+            sql`CREATE TRIGGER refuse_reminder BEFORE INSERT ON settings
+              WHEN NEW.key = 'support_form_last_submitted'
+              BEGIN SELECT RAISE(ABORT, 'timestamp unavailable'); END`,
+            "refuse_reminder",
+            () => adminFormPost("/admin/support", { message: "Help" }),
+          );
+          expectRedirectWithFlash(
+            "/admin/support",
+            "Your message has been sent",
+          )(response);
+          expect(
+            mock.calls.filter(({ url }) => url.includes("api.resend.com")),
+          ).toHaveLength(1);
+        });
       });
 
       it("refuses an oversized message before delivery to the host", async () => {

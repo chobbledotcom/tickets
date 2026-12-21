@@ -5,8 +5,7 @@
  *
  * Square used several access-token formats and advises against validation by
  * format, so the prefix allowlist is deliberately permissive and sets no length
- * bound. Location ids and signature keys are opaque, so they are checked only
- * against the application id namespace they can never occupy.
+ * bound. Location IDs must not expose a credential in a plain text field.
  */
 
 /**
@@ -30,6 +29,13 @@ const APP_CREDENTIAL_PREFIXES = [
  */
 
 import { startsWithAny } from "#fp-strings";
+import { t } from "#i18n";
+import type { FormParams } from "#shared/form-data.ts";
+
+export const squareFields = (form: FormParams) => ({
+  locationId: form.getString("squareLocationId"),
+  sandbox: form.get("squareSandbox") === "on",
+});
 
 const ACCESS_TOKEN_PATTERN =
   /^(EAAA|sq0atp-|sandbox-sq0atp-|eyJ)[0-9A-Za-z._-]+$/;
@@ -55,12 +61,11 @@ export const validateSquareAccessToken = (token: string): string | null => {
   return null;
 };
 
-/**
- * Validate a Square Location ID's format.
- * Location IDs are opaque short codes like LH182V1KBR6V2, so we only reject a
- * pasted application ID/secret rather than asserting an exact shape.
- */
+/** Reject known credentials without a fixed format for opaque Location IDs. */
 export const validateSquareLocationId = (locationId: string): string | null => {
+  if (ACCESS_TOKEN_PATTERN.test(locationId)) {
+    return t("error.square_location_token");
+  }
   if (looksLikeAppCredential(locationId)) {
     return `That looks like a Square application ID or secret, not a Location ID. The Location ID is a short code like "${EXAMPLE_LOCATION_ID}" found under Locations in your Square Dashboard.`;
   }

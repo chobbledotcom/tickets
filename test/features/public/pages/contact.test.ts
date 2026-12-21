@@ -2,7 +2,6 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { signCsrfToken } from "#shared/csrf.ts";
-import { MESSAGE_SEND_FAILED } from "#shared/inbound-message.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { makeImage } from "#test-utils/admin-images.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
@@ -27,6 +26,13 @@ const submitContact = async (
 ): Promise<Response> =>
   awaitTestRequest("/contact", {
     data: { ...fields, csrfToken: await signCsrfToken() },
+  });
+
+const submitSolvedContact = () =>
+  submitContact({
+    _botpoison: "solved",
+    email: "visitor@example.com",
+    message: "Hello!",
   });
 
 const withContactProvider = (
@@ -68,29 +74,39 @@ describeWithEnv(
       });
     });
 
-    it("returns a delivery failure to the contact page", async () => {
+    it("keeps a refused message for correction", async () => {
       await activateContactForm();
-      await withContactProvider(true, 500, async () => {
-        const response = await submitContact({
-          _botpoison: "solved",
-          email: "visitor@example.com",
-          message: "Hello!",
-        });
+      await withContactProvider(true, 422, async () => {
+        const response = await submitSolvedContact();
 
-        const html = await expectFormError(response, MESSAGE_SEND_FAILED, 502);
+        const html = await expectFormError(
+          response,
+          "Please try again later.",
+          502,
+        );
         expect(html).toContain('value="visitor@example.com"');
         expect(html).toContain("Hello!</textarea>");
+      });
+    });
+
+    it("warns against sending again if the email company might have accepted it", async () => {
+      await activateContactForm();
+      await withContactProvider(true, 500, async () => {
+        const response = await submitSolvedContact();
+        const html = await expectFormError(
+          response,
+          "Do not send it again.",
+          502,
+        );
+        expect(html).not.toContain("Please try again later.");
+        expect(html).not.toContain("Message sent");
       });
     });
 
     it("returns a successful submission to the contact page", async () => {
       await activateContactForm();
       await withContactProvider(true, 200, async () => {
-        const response = await submitContact({
-          _botpoison: "solved",
-          email: "visitor@example.com",
-          message: "Hello!",
-        });
+        const response = await submitSolvedContact();
 
         expectRedirectWithFlash("/contact", "Message sent")(response);
       });
