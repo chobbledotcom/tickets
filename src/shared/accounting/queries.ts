@@ -47,10 +47,7 @@ import {
   type LedgerRange,
   occurredAtRange,
 } from "#accounting/range.ts";
-import {
-  selectTransfers,
-  transfersPart,
-} from "#accounting/rows.ts";
+import { selectTransfers, transfersPart } from "#accounting/rows.ts";
 import { queryAll, queryBatch, resultRows, type TxScope } from "#db/client.ts";
 import { type PagePart, projectPageRows, readPart } from "#db/fill-together.ts";
 import {

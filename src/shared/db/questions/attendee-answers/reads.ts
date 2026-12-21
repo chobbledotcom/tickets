@@ -36,7 +36,6 @@ import {
   assignedQuestionsPart,
   listingChoiceIds,
 } from "#db/questions/queries.ts";
-import { readRows } from "#db/read.ts";
 import {
   type RowsStatement,
   type SqlStatement,

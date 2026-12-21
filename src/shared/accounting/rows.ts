@@ -277,7 +277,6 @@ export const selectTransfers = async (
   return rows;
 };
 
-
 /** The stored transfer with this id, or null when none exists. */
 export const selectById = async (
   read: BatchExecutor,
