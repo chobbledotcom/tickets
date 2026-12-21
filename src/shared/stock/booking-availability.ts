@@ -1,5 +1,6 @@
 // effects: pure
 import * as v from "valibot";
+import { byId, requiredMapValue } from "#fp";
 import type { BookingPeriod } from "#shared/booking-timing.ts";
 import { dailyBookingSpan } from "#shared/dates.ts";
 import { itemAt } from "#shared/required-value.ts";
@@ -8,6 +9,8 @@ import {
   effectiveStockStatus,
   freeStockQuantity,
 } from "#shared/stock/holds.ts";
+import { kitPartsFor, requiredLinks } from "#shared/stock/kit-counts.ts";
+import { STOCK_ALLOCATION_MACHINE } from "#shared/stock/machines.ts";
 import {
   MAX_STOCK_QUANTITY,
   MAX_STOCK_SKU_LENGTH,
@@ -131,7 +134,7 @@ export const stockCheck = (
 
 export const STOCK_PAGE_SIZE = 20;
 
-export type ReservationStock = Pick<
+type ReservationStock = Pick<
   StockMeasureItem,
   "id" | "name" | "quantity" | "sku" | "status" | "trackingMode"
 > & {
@@ -144,10 +147,65 @@ export type ReservationStock = Pick<
   readonly needed: boolean;
 };
 
-type StockRow = ReservationStock & {
-  readonly limit: number;
-  readonly kit: readonly { sku: string; quantity: number; free: number }[];
-  readonly reserveKey: string | null;
+const target = (item: ReservationStock, quantity: number) => ({
+  free: freeStockQuantity(item, Number(item.peak)),
+  id: item.id,
+  name: item.name,
+  quantity,
+  revision: item.revision,
+  sku: item.sku,
+});
+
+export const reservationChoiceFor = (
+  items: readonly ReservationStock[],
+  links: Parameters<typeof kitPartsFor>[0],
+) => {
+  const catalogue = byId(items);
+  const partsFor = kitPartsFor(requiredLinks(links));
+  return (item: ReservationStock) => {
+    const root = target(item, 1);
+    const kit = partsFor(item.id)
+      .map(({ id, required }) =>
+        target(requiredMapValue(catalogue, id), required),
+      )
+      .toSorted((a, b) => a.id - b.id);
+    const kitLimit = kit.reduce(
+      (max, part) => Math.min(max, Math.floor(part.free / part.quantity)),
+      root.free,
+    );
+    const targets = [root, ...kit] as const;
+    return { kit, kitLimit, limit: root.free, targets };
+  };
+};
+
+type StockRow = ReservationStock &
+  ReturnType<ReturnType<typeof reservationChoiceFor>> & {
+    readonly reserveKey: string | null;
+  };
+
+export const planReservation = (
+  choice: StockRow | undefined,
+  command: Extract<ReservationCommand, { action: "reserve" }>,
+  { firstDay, lastDay }: StockWindow,
+  created: string,
+) => {
+  const { bookingId, includeKit, quantity, reserveKey } = command;
+  if (!choice || choice.reserveKey !== reserveKey) return null;
+  if (quantity > (includeKit ? choice.kitLimit : choice.limit)) return null;
+  const targets = includeKit ? choice.targets : [choice.targets[0]];
+  const rows = targets.map((item) => ({
+    created,
+    firstDay,
+    itemRevision: item.revision,
+    lastDay,
+    listingAttendeeId: bookingId,
+    quantity: item.quantity * quantity,
+    revision: 1,
+    status: STOCK_ALLOCATION_MACHINE.start,
+    stockItemId: item.id,
+    updatedAt: created,
+  }));
+  return { rows, targets };
 };
 
 const availableItem = (item: StockRow) => {

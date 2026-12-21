@@ -23,7 +23,11 @@ const link = (
 });
 const part = (parent: number, child: number, quantityRequired: number) =>
   stockKitLink(parent, child, { quantityRequired });
-const needed = (id: number, quantity: number) => ({ ...item(id), quantity });
+const needed = (id: number, quantity: number, assigned = 0) => ({
+  ...item(id),
+  assigned,
+  quantity,
+});
 const items = [4, 2, 3, 1].map(item);
 
 describe("Shared kit parts", () => {
@@ -177,12 +181,12 @@ describe("Stock needed for a booking", () => {
     expect(needs(10, 1)).toEqual({
       items: [needed(1, 3), needed(2, 6)],
       kind: "items",
-      pools: [{ ...pool, quantity: quantityRequired }],
+      pools: [{ ...pool, assigned: 0, quantity: quantityRequired }],
     });
     expect(needs(11, 3)).toEqual({
       items: [],
       kind: "items",
-      pools: [{ ...pool, quantity: 12 }],
+      pools: [{ ...pool, assigned: 0, quantity: 12 }],
     });
   });
 
@@ -214,10 +218,6 @@ const claim = (
   quantity: number,
   poolId: number | null = pool.poolId,
 ) => ({ id, itemStatus: "available", poolId, quantity, stockItemId });
-const assigned = (id: number, quantity: number, count: number) => ({
-  ...needed(id, quantity),
-  assigned: count,
-});
 const lights = (quantity: number, assigned: number) => ({
   assigned,
   id: pool.poolId,
@@ -231,7 +231,7 @@ describe("Stock assigned to a booking", () => {
     expect(cover(10, 1, [claim(7, 1, 2, 99)])).toEqual({
       extras: new Map([[7, 1]]),
       needs: {
-        items: [assigned(1, 1, 1)],
+        items: [needed(1, 1, 1)],
         kind: "items",
         pools: [lights(1, 0)],
       },
@@ -259,14 +259,14 @@ describe("Stock assigned to a booking", () => {
           [2, 1],
         ]),
         needs: {
-          items: [assigned(1, 4, 4)],
+          items: [needed(1, 4, 4)],
           kind: "items",
           pools: [lights(2, 2)],
         },
       });
     }
     expect(cover(10, 2, [last]).needs).toEqual({
-      items: [assigned(1, 4, 4)],
+      items: [needed(1, 4, 4)],
       kind: "items",
       pools: [lights(2, 1)],
     });
@@ -285,7 +285,7 @@ describe("Stock assigned to a booking", () => {
     expect(cover(10, 1, [claim(1, 1, 2), claim(2, 3, 1)])).toEqual({
       extras: new Map(),
       needs: {
-        items: [assigned(1, 2, 2), assigned(2, 2, 0), assigned(4, 6, 0)],
+        items: [needed(1, 2, 2), needed(2, 2), needed(4, 6)],
         kind: "items",
         pools: [lights(2, 1)],
       },
@@ -300,7 +300,7 @@ describe("Stock assigned to a booking", () => {
     expect(cover(10, 2, claims)).toEqual({
       extras: new Map(),
       needs: {
-        items: [assigned(1, 2, 2), assigned(3, 7, 2), assigned(4, 14, 0)],
+        items: [needed(1, 2, 2), needed(3, 7, 2), needed(4, 14)],
         kind: "items",
         pools: [lights(2, 2)],
       },
@@ -326,7 +326,7 @@ describe("Stock assigned to a booking", () => {
         [9, 4],
       ]),
       needs: {
-        items: [assigned(1, 1, 0)],
+        items: [needed(1, 1)],
         kind: "items",
         pools: [lights(1, 0)],
       },

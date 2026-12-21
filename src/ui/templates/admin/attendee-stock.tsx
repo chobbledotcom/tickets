@@ -3,7 +3,6 @@ import type { BookingStock } from "#db/stock/booking-stock.ts";
 import { t } from "#i18n";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { isReadOnly } from "#shared/read-only-mode.ts";
-import { requireValue } from "#shared/required-value.ts";
 import type {
   BookingAvailability,
   ReservationCommand,
@@ -39,13 +38,10 @@ import {
 
 type AvailabilityResults = Extract<BookingAvailability, { kind: "results" }>;
 
-const assigned = (row: NeededItem | NeededPool) =>
-  requireValue(row.assigned, "Missing assigned stock quantity");
-
 const needColumns: readonly TableColumn<NeededItem | NeededPool>[] = [
   stockCountColumn("stock.booking.quantity", "quantity"),
-  quantityColumn("stock.booking.assigned", assigned),
-  quantityColumn("stock.booking.gap", (row) => row.quantity - assigned(row)),
+  stockCountColumn("stock.booking.assigned", "assigned"),
+  quantityColumn("stock.booking.gap", (row) => row.quantity - row.assigned),
 ];
 
 const poolTable = defineTable<NeededPool>([
@@ -88,12 +84,8 @@ const availabilityColumns: readonly TableColumn<Choice>[] = [
   stockCountColumn("stock.hold.free", "free"),
 ];
 
-const kitOption = ({ kit, limit }: Choice) => {
+const kitOption = ({ kit, kitLimit }: Choice) => {
   if (!kit.length) return null;
-  const count = kit.reduce(
-    (max, part) => Math.min(max, Math.floor(part.free / part.quantity)),
-    limit,
-  );
   return (
     <div>
       {kit.map(({ sku, quantity, free }) => (
@@ -105,10 +97,10 @@ const kitOption = ({ kit, limit }: Choice) => {
           })}
         </div>
       ))}
-      {count > 0 ? (
+      {kitLimit > 0 ? (
         <label>
           <input name="includeKit" type="checkbox" value="1" />
-          {t("stock.booking.include_kit", { count: String(count) })}
+          {t("stock.booking.include_kit", { count: String(kitLimit) })}
         </label>
       ) : (
         <p class="small">{t("stock.booking.short")}</p>

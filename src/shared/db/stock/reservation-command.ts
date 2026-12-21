@@ -13,20 +13,18 @@ import { reservationReads } from "#db/stock/booking-availability.ts";
 import { warehouseReads } from "#db/stock/holds.ts";
 import { activeStockOrders } from "#db/stock/reservations.ts";
 import { insertInto, update } from "#db/write.ts";
-import { byId, requiredMapValue } from "#fp";
 import { nowIso } from "#shared/now.ts";
 import { firstOf } from "#shared/required-value.ts";
 import { nameActivity } from "#shared/rest/record.ts";
 import {
+  planReservation,
   RESERVE_ACTION,
   type ReservationCommand,
   type ReservationLine,
-  type ReservationStock,
+  reservationChoiceFor,
   type StockWindow,
   stockWindowOrNull,
 } from "#shared/stock/booking-availability.ts";
-import { freeStockQuantity } from "#shared/stock/holds.ts";
-import { kitPartsFor } from "#shared/stock/kit-counts.ts";
 import { STOCK_ALLOCATION_MACHINE } from "#shared/stock/machines.ts";
 import { STOCK_ITEM_ACTIVITY_NAME } from "#shared/stock/primitives.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
@@ -56,36 +54,20 @@ export const reservationKey = (
     ]),
   );
 
-const target = (item: ReservationStock, quantity: number) => ({
-  free: freeStockQuantity(item, Number(item.peak)),
-  id: item.id,
-  name: item.name,
-  quantity,
-  revision: item.revision,
-  sku: item.sku,
-});
-
 export const reviewedChoices = (
   line: Slot,
-  items: readonly ReservationStock[],
-  links: Parameters<typeof kitPartsFor>[0],
+  ...[items, links]: Parameters<typeof reservationChoiceFor>
 ) => {
-  const catalogue = byId(items);
-  const partsFor = kitPartsFor(links.filter((part) => part.requiredInKit));
+  const choiceFor = reservationChoiceFor(items, links);
   return items
     .filter((item) => item.root)
     .map((item) => {
-      const root = target(item, 1);
-      const kit = partsFor(item.id)
-        .map(({ id, required }) =>
-          target(requiredMapValue(catalogue, id), required),
-        )
-        .toSorted((a, b) => a.id - b.id);
+      const choice = choiceFor(item);
       const reserveKey =
-        root.free > 0
-          ? reservationKey(line, [root, ...kit], Boolean(item.needed))
+        choice.limit > 0
+          ? reservationKey(line, choice.targets, Boolean(item.needed))
           : null;
-      return { ...item, kit, limit: root.free, reserveKey, rootTarget: root };
+      return { ...item, ...choice, reserveKey };
     });
 };
 
@@ -143,8 +125,9 @@ type ReservationWrite<Action extends ReservationCommand["action"]> = (
 const reserve: ReservationWrite<"reserve"> = async (
   tx,
   attendeeId,
-  { bookingId, stockItemId, reserveKey, quantity, includeKit },
+  command,
 ) => {
+  const { bookingId, stockItemId } = command;
   const line = await warehouseRow(tx, liveBooking(attendeeId, bookingId));
   if (typeof line === "string") return line;
   const timezone = settingsRead.timezone;
@@ -156,30 +139,12 @@ const reserve: ReservationWrite<"reserve"> = async (
     reservationReads(line.listingId, window, stockItemId),
   );
   const [choice] = reviewedChoices(slot, items, links);
-  if (!choice || choice.reserveKey !== reserveKey) return "refused";
-  const targets = includeKit
-    ? [choice.rootTarget, ...choice.kit]
-    : [choice.rootTarget];
-  if (targets.some((part) => quantity > Math.floor(part.free / part.quantity)))
-    return "refused";
-  const created = nowIso();
-  const rows = targets.map((item) => ({
-    created,
-    firstDay: window.firstDay,
-    itemRevision: item.revision,
-    lastDay: window.lastDay,
-    listingAttendeeId: bookingId,
-    quantity: item.quantity * quantity,
-    revision: 1,
-    status: STOCK_ALLOCATION_MACHINE.start,
-    stockItemId: item.id,
-    updatedAt: created,
-  }));
-  const write = insertInto(
-    allocations,
-    firstOf(rows, "Missing reservation item"),
-  );
-  return recordChange(tx, targets, write, `reserved for booking #${bookingId}`);
+  const plan = planReservation(choice, command, window, nowIso());
+  if (!plan) return "refused";
+  const rows = firstOf(plan.rows, "Missing reservation item");
+  const write = insertInto(allocations, rows);
+  const verb = `reserved for booking #${bookingId}`;
+  return recordChange(tx, plan.targets, write, verb);
 };
 
 const cancel: ReservationWrite<"cancel"> = async (

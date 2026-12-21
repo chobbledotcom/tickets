@@ -316,5 +316,5 @@ src/features/admin/images.ts::handleImageEditGet~07bwflp  ! → ∅ audited:0qhp
 src/shared/receipt-replay.ts::newReceiptLegs.legs~0bk9mk3  api-receipt → "" audited:1ed3via # The label only feeds the digest that names a receipt's event. The code reads that digest for equality alone, and no other event group starts with an empty label, so each receipt still gets its own event.
 src/shared/rest/field-reads.ts::unshownFieldOrNull~1fs2egm  ??→|| audited:1lkgmcb # find answers a declared field key or undefined, and a declared key is a field name that is never the empty string, so ?? and || fall back on exactly the same values
 src/shared/timezone.ts::todayDateInTz~15vaeki  the configured timezone's clock → "" audited:01q7i1y # The label appears only on a parse failure. The site clock and its request cache both supply a Temporal calendar date in YYYY-MM-DD format.
-src/shared/stock/kit-counts.ts::poolsFor~0qq5hwj  ??→|| audited:0ixyr8a # Each pool group is an array. Every array is truthy. Only an absent group uses NO_POOLS.
-src/shared/stock/kit-counts.ts::bookingNeedsFor.needs~0ws9q6q  ??→|| audited:0ixyr8a # The kit items are an array, even for an empty kit. Only a missing kit gives undefined.
+src/shared/stock/kit-counts.ts::bookingCoverageFor.demand~13kb48u  ??→|| audited:0blnj8w # Each pool group is an array. Every array is truthy. Only an absent group uses NO_POOLS.
+src/shared/stock/kit-counts.ts::bookingCoverageFor.needs~0ws9q6q  ??→|| audited:0blnj8w # The kit items are an array, even for an empty kit. Only a missing kit gives undefined.

@@ -1,6 +1,6 @@
 // effects: pure
 /** Count each part after all the kits that need it. */
-import { byId, fieldById, filter, mapBy, requiredMapValue } from "#fp";
+import { byId, fieldById, filter, mapBy, once, requiredMapValue } from "#fp";
 import { sortedByString } from "#fp-strings";
 import { collectItemsWith } from "#shared/fp-cells.ts";
 import { mapDefinedBy, mapMapValues } from "#shared/fp-records.ts";
@@ -107,7 +107,7 @@ type PoolLink = Pick<DirectLink, "listingId" | "quantityRequired"> & {
   readonly poolName: string;
 };
 type Item = Pick<StockMeasureItem, "id" | "name" | "sku">;
-type Requirement = { readonly quantity: number; readonly assigned?: number };
+type Requirement = { readonly quantity: number; readonly assigned: number };
 export type NeededItem = Item & Requirement;
 export type NeededPool = StockPoolRow & Requirement;
 export type BookingNeeds =
@@ -126,69 +126,16 @@ const perListing = mapBy(
 const BROKEN = { kind: "broken" } as const;
 const NO_POOLS: readonly PoolLink[] = [];
 
-const counted = <T extends object>(row: T | undefined, quantity: number) =>
+const counted = <T extends object>(
+  row: T | undefined,
+  quantity: number,
+  assigned = 0,
+) =>
   row && Number.isSafeInteger(quantity)
-    ? okResult({ ...row, quantity })
+    ? okResult({ ...row, assigned, quantity })
     : errorResult(BROKEN);
 
-const neededItems = (catalogue: ReadonlyMap<number, Item>, booked: number) =>
-  parseEach(({ id, required }: Demand) =>
-    counted(catalogue.get(id), required * booked),
-  );
-
-const poolsFor = (pools: readonly PoolLink[]) => {
-  const linked = mapMapValues(
-    Map.groupBy(pools, (pool) => pool.listingId),
-    byName,
-  );
-  return (listingId: number, booked: number) =>
-    parseEach(({ poolId, poolName, quantityRequired }: PoolLink) =>
-      counted({ id: poolId, name: poolName }, quantityRequired * booked),
-    )(linked.get(listingId) ?? NO_POOLS);
-};
-
-const requiredLinks = filter((link: Part) => link.requiredInKit);
-
-const bookingCatalogue = (
-  items: readonly Item[],
-  direct: readonly DirectLink[],
-  links: readonly Part[],
-  pools: readonly PoolLink[],
-) => ({
-  catalogue: byId(items),
-  groups: Map.groupBy(direct, (link) => link.listingId),
-  outgoing: linksByParent(
-    requiredLinks(links).toSorted(
-      (a, b) => a.accessoryItemId - b.accessoryItemId,
-    ),
-  ),
-  poolNeeds: poolsFor(pools),
-});
-
-const withCatalogue =
-  <T>(calculate: (data: ReturnType<typeof bookingCatalogue>) => T) =>
-  (...inputs: Parameters<typeof bookingCatalogue>) =>
-    calculate(bookingCatalogue(...inputs));
-
-/** Each listing has one kit, even when the order books it on several dates. */
-export const bookingNeedsFor = withCatalogue(
-  ({ catalogue, groups, outgoing, poolNeeds }) => {
-    const kits = mapMapValues(groups, (rows) =>
-      countParts(outgoing, perListing(rows)),
-    );
-    return (listingId: number, booked: number): BookingNeeds => {
-      const kit = kits.get(listingId);
-      if (kit && kit.result !== null) return BROKEN;
-      const needs = neededItems(catalogue, booked)(kit?.items ?? NO_PARTS);
-      if (!needs.ok) return needs.error;
-      const rows = bySku(needs.value);
-      const demand = poolNeeds(listingId, booked);
-      return demand.ok
-        ? { items: rows, kind: "items", pools: demand.value }
-        : demand.error;
-    };
-  },
-);
+export const requiredLinks = filter((link: Part) => link.requiredInKit);
 
 type Claim = {
   readonly id: number;
@@ -199,12 +146,16 @@ type Claim = {
 };
 
 type Coverage = { needs: BookingNeeds; extras: ReadonlyMap<number, number> };
+const noClaims: readonly Claim[] = [];
 const noCredit: Coverage = { extras: new Map(), needs: BROKEN };
 
 /** Reserve the named units first. Only the balance can fill a pool slot. */
-const bookingCredits = (
+const assignKit = (
   claims: readonly Claim[],
   pools: readonly NeededPool[],
+  direct: readonly DirectLink[],
+  booked: number,
+  outgoing: ReturnType<typeof linksByParent>,
 ) => {
   const remaining = fieldById("quantity")(pools);
   const assigned = new Map<number, number>();
@@ -231,49 +182,89 @@ const bookingCredits = (
       return pooled + slots;
     }, 0);
   };
-  const extras = () =>
-    mapDefinedBy(
-      claims,
-      (row) => row.id,
-      (row) => {
-        const extra = row.quantity - (used.get(row.id) ?? 0);
-        return extra > 0 ? extra : undefined;
-      },
-    );
-  return { assigned, credit, extras, members, remaining };
+  const roots = mapBy("stockItemId", (_row: Claim) => 0)(members);
+  for (const row of direct) {
+    addToTotal(roots, row.stockItemId, row.quantityRequired * booked);
+  }
+  const kit = countParts(outgoing, roots, credit);
+  const extras = mapDefinedBy(
+    claims,
+    (row) => row.id,
+    ({ id, quantity }) => {
+      const extra = quantity - (used.get(id) ?? 0);
+      return extra > 0 ? extra : undefined;
+    },
+  );
+  return {
+    assigned: (id: number) => assigned.get(id) ?? 0,
+    extras,
+    kit,
+    pools: pools.map((row) => ({
+      ...row,
+      assigned: row.quantity - requiredMapValue(remaining, row.id),
+    })),
+    scale: 1,
+  };
 };
 
-/** Visit pool parents before their parts. Stock outside a slot adds no kit. */
-export const bookingCoverageFor = withCatalogue(
-  ({ catalogue, groups, outgoing, poolNeeds }) =>
-    (listingId: number, booked: number, claims: readonly Claim[]): Coverage => {
-      const demand = poolNeeds(listingId, booked);
-      if (!demand.ok) return noCredit;
-      const { assigned, credit, extras, members, remaining } = bookingCredits(
-        claims,
-        demand.value,
-      );
-      const roots = mapBy("stockItemId", (_row: Claim) => 0)(members);
-      for (const row of groups.get(listingId) ?? []) {
-        addToTotal(roots, row.stockItemId, row.quantityRequired * booked);
-      }
-      const kit = countParts(outgoing, roots, credit);
-      if (kit.result !== null) return noCredit;
-      const needs = neededItems(catalogue, 1)(kit.items);
-      if (!needs.ok) return noCredit;
-      return {
-        extras: extras(),
-        needs: {
-          items: bySku(needs.value).map((row) => ({
-            ...row,
-            assigned: assigned.get(row.id) ?? 0,
-          })),
-          kind: "items",
-          pools: demand.value.map((row) => ({
-            ...row,
-            assigned: row.quantity - requiredMapValue(remaining, row.id),
-          })),
-        },
-      };
-    },
-);
+/** A booking without reservations can reuse the kit for one ticket. */
+export const bookingCoverageFor = (
+  items: readonly Item[],
+  direct: readonly DirectLink[],
+  links: readonly Part[],
+  pools: readonly PoolLink[],
+) => {
+  const catalogue = byId(items);
+  const outgoing = linksByParent(
+    requiredLinks(links).toSorted(
+      (a, b) => a.accessoryItemId - b.accessoryItemId,
+    ),
+  );
+  const groups = Map.groupBy(direct, (link) => link.listingId);
+  const kits = mapMapValues(groups, (rows) =>
+    once(() => countParts(outgoing, perListing(rows))),
+  );
+  const linkedPools = mapMapValues(
+    Map.groupBy(pools, (pool) => pool.listingId),
+    byName,
+  );
+  return (
+    listingId: number,
+    booked: number,
+    claims: readonly Claim[],
+  ): Coverage => {
+    const demand = parseEach(
+      ({ poolId, poolName, quantityRequired }: PoolLink) =>
+        counted({ id: poolId, name: poolName }, quantityRequired * booked),
+    )(linkedPools.get(listingId) ?? NO_POOLS);
+    if (!demand.ok) return noCredit;
+    const rows = groups.get(listingId) ?? [];
+    const plan = claims.length
+      ? assignKit(claims, demand.value, rows, booked, outgoing)
+      : {
+          assigned: () => 0,
+          extras: noCredit.extras,
+          kit: kits.get(listingId)?.(),
+          pools: demand.value,
+          scale: booked,
+        };
+    const { kit, scale, assigned } = plan;
+    if (kit && kit.result !== null) return noCredit;
+    const needs = parseEach(({ id, required }: Demand) =>
+      counted(catalogue.get(id), required * scale, assigned(id)),
+    )(kit?.items ?? NO_PARTS);
+    if (!needs.ok) return noCredit;
+    return {
+      extras: plan.extras,
+      needs: { items: bySku(needs.value), kind: "items", pools: plan.pools },
+    };
+  };
+};
+
+export const bookingNeedsFor = (
+  ...inputs: Parameters<typeof bookingCoverageFor>
+) => {
+  const coverage = bookingCoverageFor(...inputs);
+  return (listingId: number, booked: number) =>
+    coverage(listingId, booked, noClaims).needs;
+};
