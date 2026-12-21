@@ -13,6 +13,7 @@
   "group_actions.form_new_group_name": "New group name",
   "group_actions.form_find_in_names": "Find in listing names",
   "group_actions.form_find_placeholder": "(leave blank to keep names unchanged)",
+  "group_actions.blank_copy_name": "The copy of \"{name}\" would have a blank name. Change \"Find in listing names\" or \"Replace with\".",
   "group_actions.form_replace_with": "Replace with",
   "group_actions.form_date_shift_help": "Enter a reference date that appears in the current listings and the date you want it to become. All listing dates (and closing times) will be shifted by the same number of days.",
   "group_actions.form_reference_date": "Reference date",
