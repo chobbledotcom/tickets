@@ -54,7 +54,7 @@ export interface PaymentMoveSnapshot {
   readonly work: PaymentWork;
 }
 
-/** A page reads these facts on the primary. A writer reads them inside its transaction. */
+/** Pages read the primary. Writers check again inside their transaction. */
 const moveReads = (attendeeIds: readonly number[]) => {
   const lines = from(tables.listing_attendees)
     .where({ attendeeId: attendeeIds })
