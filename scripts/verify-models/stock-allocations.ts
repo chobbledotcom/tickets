@@ -140,8 +140,15 @@ const reserve = (
   } as const;
 };
 
+const reservationVerdict = async (
+  ...args: Parameters<typeof changeReservation>
+) => {
+  const result = await changeReservation(...args);
+  return typeof result === "string" ? result : "written";
+};
+
 const cancel = (bookingId: number, claim: { id: number; revision: number }) =>
-  changeReservation(bookingId, {
+  reservationVerdict(bookingId, {
     action: "cancel",
     bookingId,
     reservationId: claim.id,
@@ -185,9 +192,9 @@ const observe = stockTrail<Command, "wrongOwner">()(
             revision,
           }).then((result) => verdict(result.ok));
         case "retry":
-          return changeReservation(booking, original);
+          return reservationVerdict(booking, original);
         case "reserve":
-          return changeReservation(
+          return reservationVerdict(
             booking,
             reserve(booking, { id: unit.id, revision }, true),
           );
@@ -349,7 +356,7 @@ const observeKit = stockTrail<KitRequest, "omit" | "ignoreShortage">()(
             : [{ id: lead.id, quantity: 2, revision: lead.revision }];
           // Both faults submit a real request for the lamp alone.
           const kit = action === "kit" && !faultFor(command);
-          return changeReservation(
+          return reservationVerdict(
             booking,
             reserve(booking, item, false, requested, parts, kit),
           );

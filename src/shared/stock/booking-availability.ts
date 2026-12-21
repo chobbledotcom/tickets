@@ -183,30 +183,46 @@ type StockRow = ReservationStock &
     readonly reserveKey: string | null;
   };
 
+export type ReservationRequest = {
+  bookingId: number;
+  stockItemId: number;
+  quantity: number;
+  includeKit?: boolean | "1" | undefined;
+};
+
 export const planReservation = (
-  choice: StockRow | undefined,
-  command: Extract<ReservationCommand, { action: "reserve" }>,
-  { firstDay, lastDay }: StockWindow,
-  created: string,
+  choice: StockRow,
+  { quantity, includeKit }: ReservationRequest,
 ) => {
-  const { bookingId, includeKit, quantity, reserveKey } = command;
-  if (!choice || choice.reserveKey !== reserveKey) return null;
   if (quantity > (includeKit ? choice.kitLimit : choice.limit)) return null;
   const targets = includeKit ? choice.targets : [choice.targets[0]];
-  const rows = targets.map((item) => ({
+  return targets.map(({ id, name, quantity: perItem, revision, sku }) => ({
+    id,
+    name,
+    quantity: perItem * quantity,
+    revision,
+    sku,
+  }));
+};
+
+export const reservationRows = (
+  targets: NonNullable<ReturnType<typeof planReservation>>,
+  bookingId: number,
+  { firstDay, lastDay }: StockWindow,
+  created: string,
+) =>
+  targets.map((item) => ({
     created,
     firstDay,
     itemRevision: item.revision,
     lastDay,
     listingAttendeeId: bookingId,
-    quantity: item.quantity * quantity,
+    quantity: item.quantity,
     revision: 1,
     status: STOCK_ALLOCATION_MACHINE.start,
     stockItemId: item.id,
     updatedAt: created,
   }));
-  return { rows, targets };
-};
 
 const availableItem = (item: StockRow) => {
   const held = Number(item.held);

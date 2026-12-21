@@ -46,6 +46,7 @@ import {
   PositiveWholeNumber,
   StockScanTokenSchema,
 } from "#shared/stock/primitives.ts";
+import { reservationApi } from "#shared/stock/reservation-wire.ts";
 import { REVISION_FIELD, RevisionSchema } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import {
@@ -453,6 +454,7 @@ export const stockApiResources = {
   "stock-pools": stockPoolApi,
   warehouse: {
     custom: {
+      ...reservationApi,
       inspect: warehouseGetRoute("inspect", WarehouseInspectResponseSchema),
       labels: warehouseGetRoute("labels", WarehouseLabelsResponseSchema),
       scan: {

@@ -83,6 +83,10 @@ import {
   stockRowBodyRoute,
 } from "./api-stock-links.ts";
 import {
+  listBookingReservations,
+  reservationHandlers,
+} from "./api-stock-reservations.ts";
+import {
   handleStockItemMove,
   handleWarehouseInspect,
   STOCK_PRIVATE_KEYS,
@@ -322,6 +326,7 @@ const warehouseSettingsPayload = () =>
 
 const warehouseHandlers: Record<keyof typeof WAREHOUSE_CUSTOM, RouteHandlerFn> =
   {
+    ...reservationHandlers,
     inspect: handleWarehouseInspect,
     labels: warehouseReadRoute(async (request) => {
       const loaded = await loadStockLabelsForParams(
@@ -333,6 +338,7 @@ const warehouseHandlers: Record<keyof typeof WAREHOUSE_CUSTOM, RouteHandlerFn> =
       }
       return jsonResponse(wireWarehouseLabels(loaded.value));
     }),
+    reservations: warehouseReadRoute(listBookingReservations, "attendeeStock"),
     scan: warehouseReadRoute(async (request) => {
       const query = readParam(
         new URL(request.url).searchParams,
