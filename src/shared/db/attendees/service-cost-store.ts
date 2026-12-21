@@ -163,7 +163,7 @@ const costReplayOrNull = async (
   if (!matchesStoredCostReplay(replay, input)) {
     throw new CostReplayMismatchError(COST_REPLAY_MISMATCH);
   }
-  const amountFor = await loadCostAmounts([transfer.source], tx);
+  const amountFor = await loadCostAmounts(transfer.source, tx);
   return serviceCostReplayReceipt(replay, amountFor);
 };
 
@@ -223,7 +223,7 @@ export const postServiceCostAdjustment = (
       listingId: record.listing_id,
       servicingId,
     });
-    const amountFor = await loadCostAmounts([account], tx);
+    const amountFor = await loadCostAmounts(account, tx);
     const plan = planServiceCostAdjustment(
       { account, costId, occurredAt: record.occurred_at, ...amountFor(costId) },
       targetAmount,

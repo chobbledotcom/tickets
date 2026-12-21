@@ -1,4 +1,4 @@
-import { assert, assertStringIncludes } from "@std/assert";
+import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { costAccount } from "#accounting/accounts.ts";
@@ -6,13 +6,14 @@ import { KIND } from "#accounting/kinds.ts";
 import { transfersByAccount } from "#accounting/queries.ts";
 import { getServicingCosts } from "#db/attendees/service-cost-legs.ts";
 import { formatCurrency } from "#shared/currency.ts";
+import { checkAdminPage } from "#test/blackbox/admin-reads/shop.ts";
+import { loggedIn } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createServicingHold,
   editServiceCost,
   listingCostOf,
   recordServiceCost,
-  renderAdminPage,
 } from "#test-utils/servicing.ts";
 import {
   recordBoilerCost,
@@ -111,9 +112,15 @@ describeWithEnv("servicing §22 - editing costs", { db: true }, () => {
     expect(costs[0]!.amount).toBe(6000);
     expect(costs[0]!.id).toBe(costId);
     expect(costs[0]!.memo).toBe("Boiler part");
-    const body = await renderAdminPage(`/admin/servicing/${id}`);
-    assertStringIncludes(body, formatCurrency(6000));
-    assert(!body.includes(formatCurrency(9000)));
+    const body = await checkAdminPage(await loggedIn())(
+      `/admin/servicing/${id}`,
+      2,
+      listing.name,
+      "Boiler part",
+      formatCurrency(6000),
+      `/admin/servicing/${id}/cost/${costId}`,
+    );
+    expect(body).not.toContain(formatCurrency(9000));
   });
 
   it("a second sequential edit uses the current adjusted amount, not the original", async () => {

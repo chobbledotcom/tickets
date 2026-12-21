@@ -7,6 +7,7 @@ import {
 } from "#test-utils/assertions/html.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { laggingReplica } from "#test-utils/raw-db.ts";
 import { plantSumupRecoveryRow } from "#test-utils/sumup.ts";
 
 /** What each section of the page shows on a new site. */
@@ -74,6 +75,11 @@ describeWithEnv("server (admin schema map)", { db: true }, () => {
     });
 
     it("counts and lists a SumUp row that still owes money", async () => {
+      using _lag = laggingReplica();
+      await assertAdminHtml(
+        "/admin/schema",
+        "No SumUp checkout needs your attention.",
+      );
       await plantSumupRecoveryRow(
         "co_atlas_owed",
         "owed",

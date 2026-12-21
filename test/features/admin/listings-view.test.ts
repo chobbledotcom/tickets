@@ -12,9 +12,9 @@ import { listingQuestions } from "#db/questions/queries.ts";
 import {
   dateOptionsFor,
   filterByDate,
-  filteredAttendeesHandler,
   loadListingQuestionData,
   rosterListSetup,
+  rosterSelection,
 } from "#routes/admin/listings-view.ts";
 import { createQuestionWithAnswers } from "#test/shared/db/questions/helpers.ts";
 import { testDate } from "#test-utils/dates.ts";
@@ -26,8 +26,7 @@ import {
   updateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { readTestPart } from "#test-utils/record-queries.ts";
-import { mockRequest } from "#test-utils/request.ts";
-import { getTestAuthSession, withTestSession } from "#test-utils/session.ts";
+import { withTestSession } from "#test-utils/session.ts";
 import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
 import type { Attendee, ListingWithCount } from "#types";
 
@@ -140,39 +139,18 @@ describeWithEnv("listing detail attendee filtering", { db: true }, () => {
     expect(dateOptionsFor(listing, attendees)).toEqual([]);
   });
 
-  it("narrows the handler's attendees to the chosen date", async () => {
-    const { attendees, listing } = await bookedOnTwoDates("Daily");
-    const session = await getTestAuthSession();
-
-    const handler = filteredAttendeesHandler(
-      mockRequest(`/admin/listings/${listing.id}?date=2026-08-01&filter=in`),
-      (ctx) => {
-        expect(ctx.dateFilter).toBe("2026-08-01");
-        expect(ctx.checkin).toBe("in");
-        expect(ctx.filteredByDate.map((a) => a.id)).toEqual([attendees[1]?.id]);
-        return new Response("ok");
-      },
+  it("honours the check-in filter and accepts dates only for daily listings", async () => {
+    const { listing } = await bookedOnTwoDates("Daily");
+    const query = new URLSearchParams("date=2026-08-01&filter=in");
+    const daily = rosterSelection(listing, query);
+    expect(daily.state.date).toBe("2026-08-01");
+    expect(daily.state.checkin).toBe("in");
+    const standard = rosterSelection(
+      { ...listing, listingType: "standard" },
+      query,
     );
-    await handler(listing, attendees, session);
-  });
-
-  it("ignores a date on a standard listing rather than emptying the list", async () => {
-    const { attendees } = await bookedOnTwoDates("Standard");
-    const listing = await createTestListing({
-      name: "Standard detail listing",
-    });
-    const session = await getTestAuthSession();
-
-    const handler = filteredAttendeesHandler(
-      mockRequest(`/admin/listings/${listing.id}?date=2026-08-01`),
-      (ctx) => {
-        expect(ctx.dateFilter).toBeNull();
-        expect(ctx.checkin).toBe("all");
-        expect(ctx.filteredByDate).toEqual(attendees);
-        return new Response("ok");
-      },
-    );
-    await handler(listing, attendees, session);
+    expect(standard.state.date).toBeNull();
+    expect(standard.state.checkin).toBe("in");
   });
 
   it("describes the roster's controls from the listing", () => {

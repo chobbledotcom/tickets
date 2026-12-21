@@ -125,7 +125,7 @@ const nameOverlaps = async (
     extraListings: namesByIdsPart(tables.listings, missing),
     names: attendeeNamesPart(
       unique(rows.map((row) => row.attendee_id)),
-      await requireRequestPrivateKey(),
+      requireRequestPrivateKey,
     ),
   });
   return rows.map((row: OverlappingBooking) => ({

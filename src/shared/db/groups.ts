@@ -9,6 +9,7 @@ import {
   combinePageParts,
   pageRows,
   projectPageRows,
+  projectPart,
   readPart,
 } from "#db/fill-together.ts";
 import { validateListingGroupMembershipTx } from "#db/groups/membership.ts";
@@ -30,7 +31,10 @@ import {
   groupFlatPriceStatements,
   removeGroupPricesStatement,
 } from "#db/listing-prices.ts";
-import { decryptListingWithCount } from "#db/listings/records.ts";
+import {
+  decryptListingWithCount,
+  listingReadsNeedPrimary,
+} from "#db/listings/records.ts";
 import {
   LISTING_ORDER_SQL,
   type ListingRecordRow,
@@ -89,10 +93,11 @@ export const getGroupsById = async (): Promise<Map<number, Group>> =>
 
 /** The id and name that an admin form needs for each group. */
 const groupChoices = from(tables.groups).sortedBy("id").pick("id", "name");
-export const groupChoicesPart = () => pageRows(groupChoices);
+export const groupChoicesPart = () =>
+  pageRows(groupChoices, groups.needsPrimary);
 
 export const groupNamesPart = () =>
-  projectPageRows(groupChoices, (rows) => fieldById("name")(rows));
+  projectPart(groupChoicesPart(), (rows) => fieldById("name")(rows));
 
 /** Narrow id to name map for every group without loading the full cache. */
 export const getAllGroupNames = () => readPart(groupNamesPart());
@@ -147,6 +152,7 @@ export const groupListingsPart = (groupId: number) =>
   projectPageRows(
     groupListingRows([groupId], false),
     mapParallel(decryptListingWithCount),
+    listingReadsNeedPrimary,
   );
 
 /** Load members of several groups in one batched query, keyed by group id. */

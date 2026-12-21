@@ -20,10 +20,7 @@ import {
   listingActivityPart,
 } from "#db/activity-log.ts";
 import { listingGroupPart } from "#db/attendees/capacity/groups.ts";
-import {
-  decryptAttendees,
-  hasListingRecipientEmail,
-} from "#db/attendees/pii.ts";
+import { hasListingRecipientEmail } from "#db/attendees/pii.ts";
 import { categoryListingLinks } from "#db/categories.ts";
 import { type FillableRead, readPage } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
@@ -59,7 +56,6 @@ import {
   type ListingPublicPageState,
   listingPublicPageState,
 } from "#routes/public/page-listings.ts";
-import { readAttendeeListState } from "#shared/attendee-list-controls.ts";
 import { getEffectiveDomain } from "#shared/config.ts";
 import { listingLedgerHref } from "#shared/ledger-links.ts";
 import { resolveListingDate } from "#shared/listing-defaults.ts";
@@ -83,8 +79,8 @@ import {
 import { listingNoteFeature } from "./catalog-notes.ts";
 import {
   dateOptionsFor,
-  filterByDate,
-  rosterListSetup,
+  openRosterDay,
+  rosterSelection,
 } from "./listings-view.ts";
 import { loadListingOr } from "./load-listing.ts";
 
@@ -253,8 +249,7 @@ const listingRosterData = async (
 ) => {
   const privateKey = await requireRequestPrivateKey();
   const ids = [listing.id];
-  const controls = rosterListSetup(listing, []);
-  const state = readAttendeeListState(controls, query);
+  const { controls, state } = rosterSelection(listing, query);
   const { groupContext, orders, questions, raw } =
     await listingChildren.withLinks(ids, (children) =>
       readPage(
@@ -266,9 +261,8 @@ const listingRosterData = async (
         children,
       ),
     );
-  const attendees = await decryptAttendees(raw, privateKey);
-  const setup = { ...controls, dates: dateOptionsFor(listing, attendees) };
-  const filteredByDate = filterByDate(attendees, state.date);
+  const setup = { ...controls, dates: dateOptionsFor(listing, raw) };
+  const filteredByDate = await openRosterDay(raw, state.date, privateKey);
   // The warning and notes summaries include Failed Payments and ignore check-in.
   const [childrenLinks, details] = await Promise.all([
     hydrateListingLinks(listingChildren, ids),
@@ -287,7 +281,7 @@ const listingRosterData = async (
     ),
     groupContext,
     list: { setup, state },
-    pairBookings: rosterBookings(attendees),
+    pairBookings: rosterBookings(raw),
   };
 };
 

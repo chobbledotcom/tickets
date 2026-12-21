@@ -6,6 +6,7 @@ import {
   pageRows,
   projectPageRows,
   readPage,
+  readPart,
 } from "#db/fill-together.ts";
 import { groupNamesPart } from "#db/groups.ts";
 import { listingReadsNeedPrimary } from "#db/listings/records.ts";
@@ -113,6 +114,7 @@ export const listingChoicesPart = (where: Where<Node<"listings">>) =>
   projectPageRows(
     newestListings.where(where).pick(...LISTING_CHOICE_COLUMNS, "useDefaults"),
     effectiveListingChoices,
+    listingReadsNeedPrimary,
   );
 
 /** Each picker needs all group names but a different set of listing fields. */
@@ -126,15 +128,16 @@ export const attendeeBrowserListingsPart = () =>
   projectPageRows(
     newestListings.pick(...ATTENDEE_LISTING_COLUMNS, "useDefaults"),
     effectiveListingChoices,
+    listingReadsNeedPrimary,
   );
 
 /** Every listing in id order. */
 const listingsInIdOrder = from(tables.listings).sortedBy("id");
 
 /** Read the choices and their sort fields for the admin item picker. */
-export const listingLinkRows = listingsInIdOrder.pick(
-  ...LISTING_CHOICE_COLUMNS,
-);
+const listingLinkRows = listingsInIdOrder.pick(...LISTING_CHOICE_COLUMNS);
+export const listingLinkPart = () =>
+  pageRows(listingLinkRows, listingReadsNeedPrimary);
 
 /** Read the flags that decide whether one listing can be offered. */
 export const getListingOfferFlags = async (
@@ -154,10 +157,9 @@ const pickerNames = (rows: (ListingPickerRow & { id: number })[]) =>
   new Map(rows.map(({ id, ...listing }) => [id, listing] as const));
 
 export const listingPickerNamesPart = () =>
-  projectPageRows(pickerRows, pickerNames);
+  projectPageRows(pickerRows, pickerNames, listingReadsNeedPrimary);
 
-export const getListingPickerNames = async () =>
-  pickerNames(await readRows(pickerRows));
+export const getListingPickerNames = () => readPart(listingPickerNamesPart());
 
 const catalogVisible = (hiddenDefault: boolean | undefined): Expr<boolean> => {
   const shown = equal(LISTING_ROW.hidden, literal(0));

@@ -13,6 +13,8 @@ import {
   oneAccount,
   paidIn,
 } from "#accounting/projection-sql.ts";
+import { attendeesWithIds } from "#db/attendees/reads.ts";
+import type { ValuesStatement } from "#db/select/expression.ts";
 import { epochMsToIso } from "#shared/validation/timestamp.ts";
 
 /** How many payments reached one attendee, the total less refunds, and the
@@ -33,10 +35,10 @@ const paymentMeasures = (id: AccountId) => {
   };
 };
 
-/** The payment summary of each attendee in `attendeeIds`, keyed by id. */
-export const paymentSummariesPart = (attendeeIds: readonly number[]) =>
+/** One payment summary for each selected attendee. */
+export const paymentSummariesPart = (attendeeIds: ValuesStatement<number>) =>
   accountMeasuresPart(
-    attendeeIds,
+    attendeesWithIds(attendeeIds).values((attendee) => attendee.id),
     paymentMeasures,
     ({ count, lastPaidAt, total }): PaymentSummary => ({
       count,

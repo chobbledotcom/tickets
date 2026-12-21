@@ -13,14 +13,14 @@ export const kitIds = (
   const parent = sql`link.parent_item_id`;
   const accessory = sql`link.accessory_item_id`;
   const up = direction === "parents" || direction === "requiredParents";
-  return sql`WITH RECURSIVE kit(id) AS (
+  return typedSql<ValuesStatement<number>>(sql`WITH RECURSIVE kit(id) AS (
     ${typeof roots === "number" ? sql`VALUES (${roots})` : roots}
     ${proposedItem === undefined ? sql`` : sql`UNION SELECT ${proposedItem}`}
     UNION
     SELECT ${up ? parent : accessory} FROM stock_item_accessories AS link
     JOIN kit ON ${up ? accessory : parent} = kit.id
     ${direction === "required" || direction === "requiredParents" ? sql`WHERE link.required_in_kit = 1` : sql``}
-  ) SELECT id FROM kit`;
+  ) SELECT id FROM kit`);
 };
 
 const bookingRoots = (

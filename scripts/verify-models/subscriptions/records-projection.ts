@@ -6,11 +6,12 @@
 import { assert } from "@std/assert";
 import * as v from "valibot";
 import { executeBatch } from "#db/client.ts";
+import { readPart } from "#db/fill-together.ts";
 import { sql } from "#db/sql.ts";
 import {
   getSubscribedRowOrNull,
-  getSubscribedRows,
   type SubscribedRow,
+  subscribedRowsPart,
 } from "#db/subscriptions.ts";
 import { mapSequential } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
@@ -120,7 +121,7 @@ export const projectionFacts = async (beforeRead?: () => Promise<void>) => {
         JSON.stringify(single) === JSON.stringify(row),
       );
     },
-  )([...(await getSubscribedRows()).entries()]);
+  )([...(await readPart(subscribedRowsPart())).entries()]);
   // Ordinary and absent single reads must not invent a subscription.
   for (const id of [101, 102, 987654]) {
     assert(
@@ -154,7 +155,9 @@ export const projectionFacts = async (beforeRead?: () => Promise<void>) => {
       ]);
       return {
         attempt: 1,
-        listThrows: await rejectsInvalidPlan(getSubscribedRows),
+        listThrows: await rejectsInvalidPlan(() =>
+          readPart(subscribedRowsPart()),
+        ),
         pass: 1,
         scenario,
         singleThrows: await rejectsInvalidPlan(() =>

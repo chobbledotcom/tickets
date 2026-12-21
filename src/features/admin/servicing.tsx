@@ -1,6 +1,10 @@
 /** Admin servicing-event route shell. */
 
-import { getServicingCosts } from "#db/attendees/service-cost-legs.ts";
+import {
+  getServicingCosts,
+  type ServicingCostRecord,
+  servicingCostsPart,
+} from "#db/attendees/service-cost-legs.ts";
 import {
   type CostEditResult,
   isServiceCostRefusal,
@@ -14,6 +18,7 @@ import {
   getServicingEvent,
   reverseServiceCost,
   type ServicingEvent,
+  servicingEventPart,
   updateServicingEvent,
 } from "#db/attendees/servicing.ts";
 import {
@@ -21,6 +26,7 @@ import {
   ServicingNotFoundError,
 } from "#db/attendees/servicing-errors.ts";
 import { StaleServicingEditError } from "#db/attendees/servicing-rules.ts";
+import { readPage } from "#db/fill-together.ts";
 import { getAllListings, listingNamesByIds } from "#db/listings/records.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { fieldById } from "#fp";
@@ -95,12 +101,10 @@ const renderCreate = async (
 const renderEdit = async (
   event: ServicingEvent,
   session: AuthSession,
+  costRows: ServicingCostRecord[] | Promise<ServicingCostRecord[]>,
   guardConflict = false,
 ): Promise<string> => {
-  const [allListings, costs] = await Promise.all([
-    getAllListings(),
-    getServicingCosts(event.id),
-  ]);
+  const [allListings, costs] = await Promise.all([getAllListings(), costRows]);
   const listings = listingsForServicingEdit(allListings, event);
   return renderServicingPage({
     costListingNames: costs.some((cost) => cost.listingId !== null)
@@ -134,9 +138,12 @@ const handleServicingGet: TypedRouteHandler<"GET /admin/servicing/:id"> = (
 ) =>
   pageGuardAt("/admin/servicing/:id")(request, async (session) => {
     applyFlash(request);
-    const event = await getServicingEvent(id);
+    const { costs, event } = await readPage({
+      costs: servicingCostsPart(id),
+      event: servicingEventPart(id),
+    });
     return event
-      ? htmlResponse(await renderEdit(event, session))
+      ? htmlResponse(await renderEdit(event, session, costs))
       : notFoundResponse();
   });
 
@@ -149,7 +156,10 @@ const refusedEdit = async (
 ): Promise<Response> => {
   setFlashContext({ error });
   const conflict = status === SERVICING_REFUSED_STATUS.conflict;
-  return htmlResponse(await renderEdit(event, session, conflict), status);
+  return htmlResponse(
+    await renderEdit(event, session, getServicingCosts(event.id), conflict),
+    status,
+  );
 };
 
 const costDestinationName = async (
@@ -171,7 +181,14 @@ const handleCostPost = async (
   const target = parseCostTarget(
     form.getString(SERVICING_FIELDS.targetListingId),
   );
-  if (amount === null || target === null) {
+  if (amount === null) {
+    return refusedEdit(
+      event,
+      session,
+      t("servicing.error.invalid_cost_amount"),
+    );
+  }
+  if (target === null) {
     return refusedEdit(event, session, t("servicing.error.invalid_cost"));
   }
   const listingId = target.kind === "listing" ? target.listingId : null;

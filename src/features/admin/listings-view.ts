@@ -1,30 +1,23 @@
 /**
  * Listing detail page (attendee list with optional date / check-in filters).
  *
- * Also owns the attendee helpers shared with the CSV export route: the
- * date-filtered attendee handler and the question-answer loader. The export
- * mirrors the on-screen attendee table.
+ * The roster and CSV share date selection and the rules for attendee data.
  */
 
+import { decryptAttendees } from "#db/attendees/pii.ts";
 import {
   type AttendeeQuestionData,
   answeredQuestionData,
 } from "#db/questions/attendee-answers/reads.ts";
 import { getQuestionsForListing } from "#db/questions/queries.ts";
 import { compact, filter, map, pipe, sort, unique } from "#fp";
-import type { ListingAttendeesHandler } from "#routes/admin/actions.ts";
-import type { AuthSession } from "#routes/auth.ts";
 import {
-  type AttendeeFilter,
   type AttendeeListSetup,
-  type AttendeeListState,
-  type AttendeeSort,
   type DateOption,
   readAttendeeListState,
 } from "#shared/attendee-list-controls.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { coveredDays } from "#shared/dates.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 import type { Attendee, ListingWithCount } from "#types";
@@ -78,47 +71,21 @@ export const rosterListSetup = (
   withTypes: false,
 });
 
-/** Context handed to a date-filtered attendee handler. */
-type FilteredAttendees = {
-  listing: ListingWithCount;
-  session: AuthSession;
-  /** Every attendee across all dates (before the date filter is applied). */
-  attendees: Attendee[];
-  dateFilter: string | null;
-  checkin: AttendeeFilter;
-  filteredByDate: Attendee[];
-  /** The sort chosen in the address bar, or null for the table's own order. */
-  sort: AttendeeSort | null;
+/** The page and its CSV accept the same dates and check-in filters. */
+export const rosterSelection = (
+  listing: ListingWithCount,
+  query: URLSearchParams,
+) => {
+  const controls = rosterListSetup(listing, []);
+  return { controls, state: readAttendeeListState(controls, query) };
 };
 
-/**
- * Adapt the {@link listingAttendeesLoader} callback (listing, attendees,
- * session) into a handler that receives the listing pre-filtered by the
- * request's date filter, plus its check-in filter. Reads the request the same
- * way the roster page does, so the CSV export mirrors the on-screen table. The
- * full attendee list is still passed through for actions (for example, emailing)
- * that target every date, not just the filtered view.
- */
-export const filteredAttendeesHandler =
-  (
-    request: Request,
-    inner: ResponseHandler<[ctx: FilteredAttendees]>,
-  ): ListingAttendeesHandler =>
-  (listing, attendees, session) => {
-    const state: AttendeeListState<null> = readAttendeeListState(
-      rosterListSetup(listing, []),
-      new URL(request.url).searchParams,
-    );
-    return inner({
-      attendees,
-      checkin: state.checkin,
-      dateFilter: state.date,
-      filteredByDate: filterByDate(attendees, state.date),
-      listing,
-      session,
-      sort: state.sort,
-    });
-  };
+/** Booked dates are plaintext. Only open the selected people's details. */
+export const openRosterDay = (
+  raw: Attendee[],
+  date: DateString | null,
+  key: CryptoKey,
+) => decryptAttendees(filterByDate(raw, date), key);
 
 /**
  * Load the questions for a listing together with each attendee's answers

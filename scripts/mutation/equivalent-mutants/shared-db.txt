@@ -63,8 +63,8 @@ src/shared/db/images.ts::imageUseOrder.key~0srejmf  image_id → "" audited:1xm7
 
 # Group readers return truthy records and arrays. Their batch methods also make
 # an entry for each requested key before they read rows.
-src/shared/db/groups.ts::getGroupById~1ydaoy4  ?? → || audited:1ph51t0 # Map.get returns a Group object or undefined, and each Group object is truthy
-src/shared/db/groups.ts::packageMembersError~17n4dy8  ?? → || audited:1ph51t0 # blocked contains non-empty translated error strings, so both operators return the first error or null
+src/shared/db/groups.ts::getGroupById~1ydaoy4  ?? → || audited:0yhcrm6 # Map.get returns a Group object or undefined, and each Group object is truthy
+src/shared/db/groups.ts::packageMembersError~17n4dy8  ?? → || audited:0yhcrm6 # blocked contains non-empty translated error strings, so both operators return the first error or null
 src/shared/db/groups/membership/package-writes.ts::packageGroupMembersErrorTx~1ngldaa  ?? → || audited:1211t0x # both guards return a non-empty translated error string or null, so either operator returns the first error or null
 
 # Accounting batch reads return arrays. An empty listing filter skips its SQL
@@ -158,20 +158,13 @@ src/shared/db/attendees/create.ts::capacityFailure.listingIds.date~1ifkn3h  ?? �
 src/shared/db/attendees/create.ts::capacityFailure.listingIds.durationDays~04izj82  ?? → || audited:052sxay # a 0 duration clamps to 1 day, the same as the default
 src/shared/db/attendees/create.ts::capacityFailure.listingIds.durationDays~04izj82  1→0 audited:052sxay # a 0 default clamps to 1 day inside expandDailyRange
 
-# sumup-recovery.ts: libsql's batch returns exactly one ResultSet per
-# statement, and COUNT(*) always returns one row, so these requireValue
-# messages name states only the index types demand handling. The text is
-# diagnostic and the paths are unreachable.
-src/shared/db/sumup-recovery.ts::listUnansweredSumupMoney.counted~06tpdj3  The unanswered SumUp count returned no result→ "" audited:0i8easa # unreachable: one ResultSet per batch statement
-src/shared/db/sumup-recovery.ts::listUnansweredSumupMoney.total~06i495w  The unanswered SumUp count returned no row→ "" audited:0i8easa # unreachable: COUNT(*) always returns one row
-src/shared/db/sumup-recovery.ts::listUnansweredSumupMoney.listed~1ympdrn  The unanswered SumUp listing returned no result→ "" audited:0i8easa # unreachable: one ResultSet per batch statement
 src/shared/db/listings/records.ts::withDayPrices~12esd4i  ?? → || audited:111fbze # DayPrices is a record. Only undefined selects the fetch.
 src/shared/db/listings/records.ts::withDayPrices~0jasiuh  ?? → || audited:111fbze # An image projection is an object. Only undefined selects the fetch.
 src/shared/db/listings/records.ts::getStoredListingWithCount~0s7oh7g  ?? → || audited:111fbze # The array element is a listing object or undefined. Every listing object is truthy.
 
-src/shared/db/listings/catalog.ts::getListingOfferFlags~1u79xgr  ?? → || audited:0o3esml # readOneRow returns a row object or null. Each row object is truthy.
+src/shared/db/listings/catalog.ts::getListingOfferFlags~1u79xgr  ?? → || audited:1gyw88m # readOneRow returns a row object or null. Each row object is truthy.
 
-src/shared/db/attendees/queries.ts::getAttendeeRaw~10a7m9s  ?? → || audited:0k9zk9p # loadAttendeeRows answers an Attendee row object or undefined, and a row object is always truthy
+src/shared/db/attendees/queries.ts::getAttendeeRaw~10a7m9s  ?? → || audited:1nq8jrv # loadAttendeeRows answers an Attendee row object or undefined, and a row object is always truthy
 
 # A booking event posts its legs once, together: the store rejects adding a
 # leg to an already-posted group (replay conflict), and mapBooking always
@@ -208,8 +201,8 @@ src/shared/db/capacity.ts::buildCapacityCondition.conditionFor.excludeAttendeeId
 src/shared/db/groups/statements.ts::memberQuantityStatement.quantity~0ajbifl ??→||  audited:1qszyws   # validated package quantities are positive integers, so zero never reaches this default
 src/shared/db/prune.ts::paymentStatement~1oy3usg  charge.→ "" audited:09a3gem # Both fragment columns belong to the inner charge table. SQLite resolves the unqualified names in that table.
 src/shared/db/prune.ts::paymentStatement~0tukn2g  charge.→ "" audited:09a3gem # Both fragment columns belong to the inner charge table. SQLite resolves the unqualified names in that table.
-src/shared/db/attendees/queries.ts::getAttendeeRawByToken~101nq7k  ?? → || audited:0k9zk9p # loadAttendeeRows answers an Attendee row object or undefined, and a row object is always truthy
-src/shared/db/select/expression.ts::and.tagged~0es27cz  1 → 0 audited:0ldiljv # With one needed condition, joinedBy returns that condition itself. The mutant records it as a list of itself, and the flatMap gives the same list for an unrecorded condition.
+src/shared/db/attendees/queries.ts::getAttendeeRawByToken~101nq7k  ?? → || audited:1nq8jrv # loadAttendeeRows answers an Attendee row object or undefined, and a row object is always truthy
+src/shared/db/select/expression.ts::and.tagged~0es27cz  1 → 0 audited:0fti76b # With one needed condition, joinedBy returns that condition itself. The mutant records it as a list of itself, and the flatMap gives the same list for an unrecorded condition.
 src/shared/db/attributes.ts::attributeFromRows~0ce2746  ?? → || audited:0cgmug1 # the first grouped attribute is an object or undefined, and an object is never falsy
 src/shared/db/attendee-statuses.ts::writtenStatus~18ifnw3  The status write gave back no row → "" audited:1vaxsum # The insert and the update of an existing row both return the row in the same transaction.
 src/shared/db/notes/queries.ts::createSystemNote~09ifz39  ?? → || audited:0vku3hx # name: SystemNoteName|undefined — a SystemNoteName is an object, always truthy, so only undefined reaches null either way

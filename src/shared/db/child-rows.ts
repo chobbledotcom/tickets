@@ -6,13 +6,7 @@
 
 import { executeBatch } from "#db/client.ts";
 import type { RecordTarget, RecordTargets } from "#db/record-target.ts";
-import {
-  type Condition,
-  equal,
-  inQuery,
-  named,
-  type ValuesStatement,
-} from "#db/select/expression.ts";
+import { idAmong, named, type ValuesStatement } from "#db/select/expression.ts";
 import type { TableHandle, TableWithId } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { deleteWhere } from "#db/write.ts";
@@ -22,13 +16,7 @@ import { deleteWhere } from "#db/write.ts";
 export type ChildRows = readonly [table: TableHandle, column: string];
 
 /** The rows to remove: one id, or the ids that a read gives. */
-export type RemovedIds = number | ValuesStatement<number>;
-
-/** The test that keeps a row whose column holds one of the ids. */
-const holdsOneOf = (column: string, ids: RemovedIds): Condition =>
-  typeof ids === "number"
-    ? equal(named<number>(column), ids)
-    : inQuery(named<number>(column), ids);
+type RemovedIds = number | ValuesStatement<number>;
 
 /** The deletes that remove the rows of `table` with these ids, after the
  *  child rows of each table in `children`. */
@@ -36,7 +24,7 @@ export const removalWithChildren =
   (table: TableHandle<TableWithId>, children: readonly ChildRows[]) =>
   (ids: RemovedIds): SqlStatement[] =>
     [...children, [table, "id"] as const].map(([rows, column]) =>
-      deleteWhere(rows, holdsOneOf(`${rows.name}.${column}`, ids)),
+      deleteWhere(rows, idAmong(named<number>(`${rows.name}.${column}`), ids)),
     );
 
 /** Run the deletes of one row and its child rows as one batch. */

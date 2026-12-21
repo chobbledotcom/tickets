@@ -18,7 +18,7 @@ import {
   type TxScope,
   useTransaction,
 } from "#db/client.ts";
-import { fillRows } from "#db/fill-together.ts";
+import { fillCache } from "#db/fill-together.ts";
 import { clearItemLinkStatements } from "#db/item-link-cleanup.ts";
 import { defineOrderedCollection } from "#db/ordered-collection.ts";
 import { type Condition, whereTail } from "#db/select/expression.ts";
@@ -75,11 +75,7 @@ export const getAllPageItems = (): Promise<SitePageItem[]> =>
   itemsCache.getAll();
 
 /** The same read, as one the nav can batch with its other small ones. */
-export const allPageItemsRead = fillRows(
-  allItemsStatement,
-  itemsCache.prime,
-  itemsCache.needsPrimary,
-);
+export const allPageItemsRead = fillCache(allItemsStatement, itemsCache);
 
 /** Invalidate the edge cache (writes do this automatically). */
 export const invalidatePageItemsCache = (): void => itemsCache.invalidate();

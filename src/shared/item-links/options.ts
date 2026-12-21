@@ -11,7 +11,7 @@ import {
 } from "#db/fill-together.ts";
 import { groupChoicesPart } from "#db/groups.ts";
 import { activeHolidaysPart } from "#db/holidays.ts";
-import { listingLinkRows } from "#db/listings/catalog.ts";
+import { listingLinkPart } from "#db/listings/catalog.ts";
 import { newsLinkRows } from "#db/news-posts.ts";
 import { pageLinkRows } from "#db/site-pages.ts";
 import { stockItemLinkRows } from "#db/stock/items.ts";
@@ -57,7 +57,7 @@ const optionParts: Record<ItemLinkType, () => PagePart<ItemLinkOption[]>> = {
   ),
   listing: () =>
     combinePageParts(
-      { holidays: activeHolidaysPart(), listings: pageRows(listingLinkRows) },
+      { holidays: activeHolidaysPart(), listings: listingLinkPart() },
       ({ holidays, listings }) =>
         sortListings(listings, holidays).map(({ active, id, name }) => ({
           active,

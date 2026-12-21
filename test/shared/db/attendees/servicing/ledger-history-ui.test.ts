@@ -9,9 +9,15 @@ import { queryAll } from "#db/client.ts";
 import { deleteListing } from "#db/listings/delete.ts";
 import { sql, sqlLiteral } from "#db/sql.ts";
 import { formatCurrency } from "#shared/currency.ts";
+import { checkAdminPage } from "#test/blackbox/admin-reads/shop.ts";
+import { loggedIn } from "#test/blackbox/settings.ts";
 import { awaitTestRequest } from "#test-utils/app-request.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
+import {
+  expectIncludesAll,
+  tableRowContaining,
+} from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { queryPlanOfSent } from "#test-utils/db-helpers/subscriptions.ts";
 import {
   createServicingHold,
   deleteServicingEvent,
@@ -73,6 +79,42 @@ describeWithEnv("servicing §22 - cost history and pages", { db: true }, () => {
       "View money changes",
       `/admin/servicing/${id}/cost/`,
     ]);
+  });
+
+  it("keeps listing costs separate from the event's other business costs", async () => {
+    const { id, listing } = await createServicingHold();
+    const check = checkAdminPage(await loggedIn());
+    const path = `/admin/servicing/${id}`;
+    const empty = await check(path, 2, listing.name);
+    expect(empty).not.toContain(`${path}/cost/`);
+    const part = await recordBoilerCost(id, listing.id);
+    const travel = await recordServiceCost({
+      amount: 1234,
+      listingId: null,
+      memo: "Return train",
+      occurredAt: SERVICE_DATE,
+      servicingId: id,
+    });
+    const page = await check(path, 2, "Service event costs");
+    expectIncludesAll(tableRowContaining(page, `${path}/cost/${part}"`), [
+      "Boiler part",
+      listing.name,
+      formatCurrency(9000),
+    ]);
+    expectIncludesAll(tableRowContaining(page, `${path}/cost/${travel.id}"`), [
+      "Return train",
+      "Other business cost",
+      formatCurrency(1234),
+    ]);
+  });
+
+  it("looks up both sides of cost transfers by account even for an empty event", async () => {
+    const { id } = await createServicingHold();
+    const plan = await queryPlanOfSent("cost_account", () =>
+      getServicingCosts(id),
+    );
+    expectIncludesAll(plan, ["idx_transfers_source", "idx_transfers_dest"]);
+    expect(plan).not.toMatch(/SCAN transfers\b/);
   });
 
   it("shows managers the outgoing without a forbidden ledger link", async () => {

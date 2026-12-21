@@ -116,26 +116,30 @@ export const bookingIdOf = async (booking: TestBooking): Promise<number> =>
     `Booking ${booking.attendeeId} has no row`,
   ).id;
 
-const sentStatement = async (needle: string, run: () => Promise<unknown>) => {
+const sentStatements = async (needle: string, run: () => Promise<unknown>) => {
   const client = getDb();
   using executes = spy(client, "execute");
+  using batches = spy(client, "batch");
   await run();
-  return requireValue(
-    executes.calls
-      .map((call) => call.args[0])
-      .find((item) => item.sql.includes(needle)),
-    `No statement holds ${needle}`,
-  );
+  const sent = [
+    ...executes.calls.map((call) => call.args[0]),
+    ...batches.calls.flatMap((call) => call.args[0]),
+  ];
+  const matches = sent.filter((item) => item.sql.includes(needle));
+  requireValue(matches[0], `No statement holds ${needle}`);
+  return matches;
 };
 
-/** How SQLite plans the first matching statement that `run` sends. */
+/** Include each use of the same selector, even in a subquery. */
 export const queryPlanOfSent = async (
   needle: string,
   run: () => Promise<unknown>,
 ): Promise<string> => {
-  const statement = await sentStatement(needle, run);
-  const plan = await queryAll<{ detail: string }>(
-    sql`EXPLAIN QUERY PLAN ${statement}`,
+  const statements = await sentStatements(needle, run);
+  const plans = await Promise.all(
+    statements.map((statement) =>
+      queryAll<{ detail: string }>(sql`EXPLAIN QUERY PLAN ${statement}`),
+    ),
   );
-  return plan.map((row) => row.detail).join("\n");
+  return plans.flatMap((plan) => plan.map((row) => row.detail)).join("\n");
 };

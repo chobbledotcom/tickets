@@ -23,9 +23,7 @@ describeWithEnv(
     });
 
     describe("GET /admin/groups/:id — revenue & roster", () => {
-      it("decrypts the roster for a package whose member is paid only via its override", async () => {
-        // A package member can be free on its own (unit_price 0) yet paid through
-        // its package_price override; the roster must still decrypt payment data.
+      it("shows income when only the package override sets a price", async () => {
         const group = await createTestGroup({
           isPackage: true,
           name: "Override Paid",
@@ -169,7 +167,6 @@ describeWithEnv(
         return response.text();
       };
 
-      // The roster moved to the Attendees tab; attendee-row assertions read it.
       const getGroupAttendeesHtml = async (
         groupId: number,
       ): Promise<string> => {

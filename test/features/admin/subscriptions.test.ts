@@ -90,6 +90,10 @@ describeWithEnv("server (admin subscriptions)", { db: true }, () => {
       () => pageHtml("/admin/subscriptions"),
     );
     expect(plan).toContain("USING INDEX idx_listing_attendees_subscribed_id");
+    expect(plan).toContain("idx_transfers_");
+    expect(plan).not.toMatch(
+      /SCAN listingAttendee(?! USING INDEX idx_listing_attendees_subscribed_id)/,
+    );
     expect(plan).not.toContain("TEMP B-TREE");
   });
 
@@ -103,7 +107,7 @@ describeWithEnv("server (admin subscriptions)", { db: true }, () => {
     });
     const html = await checkAdminPage(await loggedIn())(
       "/admin/subscriptions",
-      3,
+      2,
       "sub_ada",
       "sub_bob",
     );
@@ -212,7 +216,13 @@ describeWithEnv("server (admin subscriptions)", { db: true }, () => {
     const ada = await subscribe("Ada", MONTHLY);
     const bob = await subscribe("Bob", MONTHLY);
     await postAttendeePayment(ada.attendeeId);
-    const [bobRow, adaRow] = tableRows(await pageHtml("/admin/subscriptions"));
+    const html = await checkAdminPage(await loggedIn())(
+      "/admin/subscriptions",
+      2,
+      "Ada Club",
+      "Bob Club",
+    );
+    const [bobRow, adaRow] = tableRows(html);
     expect(adaRow).toContain(
       `<a href="/admin/ledger/attendee/${ada.attendeeId}">1</a>`,
     );
@@ -242,16 +252,22 @@ describeWithEnv("server (admin subscriptions)", { db: true }, () => {
     ]);
   });
 
-  it("shows a manager no payments and no ledger link", async () => {
+  it("leaves the ledger out of the manager's query and page", async () => {
     const { attendeeId } = await subscribe("Ada", MONTHLY);
     await postAttendeePayment(attendeeId);
-    const html = await pageHtml(
-      "/admin/subscriptions",
-      await createTestManagerSession(),
+    const cookie = await createTestManagerSession();
+    const plan = await queryPlanOfSent(
+      "WHERE listingAttendee.subscription_id",
+      async () => {
+        const html = await pageHtml("/admin/subscriptions", cookie);
+        expect(html).toContain(">Ada</a>");
+        expect(html).not.toContain("<th>Payments</th>");
+        expect(html).not.toContain("/admin/ledger/");
+        expect(html).not.toContain("£12.34");
+      },
     );
-    expect(html).not.toContain("<th>Payments</th>");
-    expect(html).not.toContain("/admin/ledger/");
-    expect(html).not.toContain("£12.34");
+    expect(plan).toContain("idx_listing_attendees_subscribed_id");
+    expect(plan).not.toContain("idx_transfers_");
   });
 
   it("the menu links to the page only while the feature is on", async () => {

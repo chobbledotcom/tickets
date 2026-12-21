@@ -12,6 +12,7 @@ import {
   expectHtmlResponse,
   expectIncludesAll,
 } from "#test-utils/assertions.ts";
+import { withRsaDecryptCount } from "#test-utils/crypto.ts";
 import { submitTicketForm } from "#test-utils/csrf.ts";
 import { testDate } from "#test-utils/dates.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -149,17 +150,19 @@ describeWithEnv(
         assert(!html.includes("User C"));
       });
 
-      it("filters attendees by ?date= showing other date", async () => {
-        const listing = await createDailyListingWithAttendees();
-
-        // Filter to date2 — should show 1 attendee (User C)
-        const response = await adminGet(
-          `/admin/listing/${listing.id}/attendees?date=${validDate2}`,
-        );
-        const html = await response.text();
-        assertStringIncludes(html, "User C");
-        assert(!html.includes("User A"));
-      });
+      for (const route of ["attendees", "export"]) {
+        it(`opens only the selected day's personal data for ${route}`, async () => {
+          const listing = await createDailyListingWithAttendees();
+          const path = `/admin/listing/${listing.id}/${route}`;
+          const { result, rsaDecryptCount } = await withRsaDecryptCount(() =>
+            adminGet(`${path}?date=${validDate2}`),
+          );
+          const html = await result.text();
+          assertStringIncludes(html, "User C");
+          assert(!html.includes("User A"));
+          expect(rsaDecryptCount).toBe(1);
+        });
+      }
 
       it("scopes the roster to the active date on the Attendees tab", async () => {
         const listing = await createDailyListingWithAttendees();

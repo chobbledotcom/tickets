@@ -7,8 +7,19 @@
  */
 
 import { assert } from "@std/assert";
+import { spy } from "@std/testing/mock";
 import type { SigningCredentials } from "#shared/apple-wallet.ts";
 import type { GoogleWalletCredentials } from "#shared/google-wallet.ts";
+
+/** Count only private-key operations, not symmetric decryption. */
+export const withRsaDecryptCount = async <T>(run: () => Promise<T>) => {
+  using decrypt = spy(crypto.subtle, "decrypt");
+  const result = await run();
+  const rsaDecryptCount = decrypt.calls.filter(
+    ({ args }) => args[1].algorithm.name === "RSA-OAEP",
+  ).length;
+  return { result, rsaDecryptCount };
+};
 
 const fixture = (filename: string): string =>
   Deno.readTextFileSync(

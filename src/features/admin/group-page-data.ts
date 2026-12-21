@@ -94,11 +94,8 @@ const groupOverviewData = async (group: Group, ctx: PageCtx) => {
       notes: groupNoteFeature.page.notesPartFor(group, key),
     });
   const listingIds = listings.map((listing) => listing.id);
-  const hasChoices = questions.some((question) => question.answers.length > 0);
   const { attendeeAnswerMap, money, pricing } = await readPage({
-    attendeeAnswerMap: choiceAnswersPart(
-      hasChoices ? customerIds(attendees) : [],
-    ),
+    attendeeAnswerMap: choiceAnswersPart(customerIds(attendees), questions),
     money: listingMoneyTotalsPart(emptyRange, listingIds),
     pricing: groupPricingPart(group, listings),
   });

@@ -12,7 +12,10 @@ import {
   readPart,
 } from "#db/fill-together.ts";
 import { pickedColumns } from "#db/picked-columns.ts";
-import { createPrimaryCacheRefill } from "#db/primary-reads.ts";
+import {
+  createPrimaryCacheRefill,
+  runWithPrimaryReads,
+} from "#db/primary-reads.ts";
 import { notEqual } from "#db/select/expression.ts";
 import { tableNode } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
@@ -186,7 +189,8 @@ export const getSessionWithUser = async (
   const lookup = projectPageRows(statement, ([row]) =>
     joinedSessionOrNull(tokenHash, row),
   );
-  return primaryRefill.fetch(() => readPart(lookup, prime));
+  // Revocation on another server does not invalidate this server's cache.
+  return runWithPrimaryReads(() => readPart(lookup, prime));
 };
 
 /**

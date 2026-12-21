@@ -252,6 +252,17 @@ type RowsTest = <Value>(
 /** The value is one that the read gives. */
 export const inQuery: RowsTest = inStatement;
 
+/** Ids that the caller has, or a query that selects them in the same batch. */
+export type SelectedIds = readonly number[] | ValuesStatement<number>;
+
+export const idAmong = (column: Expr<number>, ids: number | SelectedIds) => {
+  if (typeof ids === "number") return equal(column, ids);
+  return "sql" in ids ? inQuery(column, ids) : among(column, ids);
+};
+
+export const hasIdsToRead = (ids: SelectedIds) =>
+  "sql" in ids || ids.length > 0;
+
 /** The value is none that the read gives. */
 export const notInQuery: RowsTest = (value, rows) =>
   not(inStatement(value, rows));

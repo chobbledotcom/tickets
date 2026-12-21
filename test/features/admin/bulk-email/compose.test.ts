@@ -1,8 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { stub } from "@std/testing/mock";
-import { makeCounter } from "#shared/counter.ts";
 import {
   seedDailyListingBookedOnOneDay,
   seedListingWithAttendees,
@@ -13,27 +11,10 @@ import {
   expectHtmlResponse,
   expectIncludesAll,
 } from "#test-utils/assertions.ts";
+import { withRsaDecryptCount } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import { testStatus } from "#test-utils/status-tests.ts";
-
-const withRsaDecryptCount = async <T>(
-  run: () => Promise<T>,
-): Promise<{ result: T; rsaDecryptCount: number }> => {
-  const realDecrypt = crypto.subtle.decrypt.bind(crypto.subtle);
-  const rsaDecrypts = makeCounter();
-  using _decryptStub = stub(
-    crypto.subtle,
-    "decrypt",
-    (...args: Parameters<typeof crypto.subtle.decrypt>) => {
-      const [algorithm] = args;
-      const name = typeof algorithm === "string" ? algorithm : algorithm.name;
-      if (name === "RSA-OAEP") rsaDecrypts.next();
-      return realDecrypt(...args);
-    },
-  );
-  return { result: await run(), rsaDecryptCount: rsaDecrypts.current() };
-};
 
 describeWithEnv("server bulk email > compose", { db: true }, () => {
   describe("GET /admin/emails", () => {

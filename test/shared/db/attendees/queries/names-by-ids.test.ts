@@ -17,17 +17,19 @@ describeWithEnv("db > attendee names", { db: true }, () => {
       "grace@example.com",
     );
 
-    const privateKey = await getTestPrivateKey();
     const names = await readTestPart(
-      attendeeNamesPart([attendee.id], privateKey),
+      attendeeNamesPart([attendee.id], getTestPrivateKey),
     );
 
     expect(names.get(attendee.id)).toBe("Grace Hopper");
   });
 
   it("returns an empty map for no ids", async () => {
-    const privateKey = await getTestPrivateKey();
-    const names = await readTestPart(attendeeNamesPart([], privateKey));
-    expect(names.size).toBe(0);
+    const names = await readTestPart(
+      attendeeNamesPart([], () => {
+        throw new Error("An empty list must not open the private key");
+      }),
+    );
+    expect(names).toEqual(new Map());
   });
 });

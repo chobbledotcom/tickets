@@ -7,7 +7,6 @@ import { t } from "#i18n";
 import { isCancellable } from "#payment/subscription-machine-spec.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import {
-  type AdminDestinationId,
   adminDestinationAllowed,
   adminPath,
   adminRecordPath,
@@ -24,6 +23,7 @@ import type {
   RecurringInterval,
   SubscriptionStatus,
 } from "#shared/subscriptions/plan.ts";
+import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import { InlineFormButton } from "#templates/components/inline-form-button.tsx";
@@ -39,13 +39,17 @@ export type SubscriberRow = {
   bookingId: number;
   interval: RecurringInterval;
   name: string;
-  payments: PaymentSummary;
   price: number;
   status: SubscriptionStatus;
   stripeId: string;
   tax: number;
   ticket: string;
 };
+
+type SubscriberWithPayments = SubscriberRow & { payments: PaymentSummary };
+export type Subscribers =
+  | { withPayments: true; rows: SubscriberWithPayments[] }
+  | { withPayments: false; rows: SubscriberRow[] };
 
 const subscriberTable = defineTable<SubscriberRow>([
   translatedTableColumn(
@@ -77,7 +81,7 @@ const subscriberTable = defineTable<SubscriberRow>([
 
 /** What each subscriber paid. Only an owner sees money from the ledger, so the
  * count links to the subscriber's ledger statement. */
-const paymentTable = defineTable<SubscriberRow>([
+const paymentTable = defineTable<SubscriberWithPayments>([
   translatedTableColumn(
     "subscriptions.column.payments",
     linkCell(
@@ -116,24 +120,23 @@ const cancelTable = defineTable<SubscriberRow>([
   ),
 ]);
 
-export const adminSubscriptionsPage = ({
-  flash,
-  session,
-  subscribers,
-}: {
-  flash: FlashFields;
-  session: AuthSession;
-  subscribers: SubscriberRow[];
-}): string => {
-  const allowed = (destination: AdminDestinationId) =>
-    adminDestinationAllowed(destination, session.adminLevel, isReadOnly());
-  const canCancel = allowed("subscriptionCancel");
+const renderSubscribers = <Row extends SubscriberRow>(
+  session: AuthSession,
+  flash: FlashFields,
+  subscribers: Row[],
+  paymentColumns: readonly TableColumn<Row>[],
+): string => {
+  const canCancel = adminDestinationAllowed(
+    "subscriptionCancel",
+    session.adminLevel,
+    isReadOnly(),
+  );
   const columns = [
     ...subscriberTable.columns,
-    ...(allowed("ledgerAccount") ? paymentTable.columns : []),
+    ...paymentColumns,
     ...(canCancel ? cancelTable.columns : []),
   ];
-  return renderAdminPageSpec({
+  return renderAdminPageSpec<Row>({
     flash,
     list: {
       columns,
@@ -155,3 +158,16 @@ export const adminSubscriptionsPage = ({
     title: t("subscriptions.title"),
   });
 };
+
+export const adminSubscriptionsPage = ({
+  flash,
+  session,
+  subscribers,
+}: {
+  flash: FlashFields;
+  session: AuthSession;
+  subscribers: Subscribers;
+}): string =>
+  subscribers.withPayments
+    ? renderSubscribers(session, flash, subscribers.rows, paymentTable.columns)
+    : renderSubscribers(session, flash, subscribers.rows, []);

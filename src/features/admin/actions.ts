@@ -3,33 +3,23 @@
  */
 
 import { logActivity } from "#db/activity-log.ts";
-import { decryptAttendees } from "#db/attendees/pii.ts";
 import { attendeeLinksPart } from "#db/attendees/queries.ts";
-import { getListingWithAttendeesRaw } from "#db/listings/attendees.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { namesByIdsPart } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
-import {
-  type AuthPolicy,
-  type AuthSession,
-  pageGuardFor,
-  withAuth,
-} from "#routes/auth.ts";
+import { type AuthPolicy, type AuthSession, withAuth } from "#routes/auth.ts";
 import {
   downloadResponse,
   encodeBody,
   errorRedirect,
-  notFoundResponse,
   redirect,
 } from "#routes/response.ts";
 import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { errorMessage } from "#shared/error-message.ts";
 import type { FormParams } from "#shared/form-data.ts";
-import type { ResponseHandler } from "#shared/response-steps.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { isIsoMonth } from "#shared/validation/date.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
-import type { Attendee, ListingWithCount } from "#types";
 
 /** Read one query parameter. Keep it only when it reads as a real date.
  *  Anything else is treated as absent, so a typed URL cannot filter by junk. */
@@ -64,45 +54,6 @@ export const attendeeAndListingParts = (
 
 export const listingsAndPrivateKey = () =>
   Promise.all([getAllListings(), requireRequestPrivateKey()]);
-
-/** Handler that receives a decrypted listing with its attendees */
-export type ListingAttendeesHandler = ResponseHandler<
-  [listing: ListingWithCount, attendees: Attendee[], session: AuthSession]
->;
-
-/**
- * Load listing with decrypted attendees, returning 404 if not found.
- */
-export const withDecryptedAttendees = async (
-  session: AuthSession,
-  listingId: number,
-  handler: ListingAttendeesHandler,
-): Promise<Response> => {
-  const pk = await requireRequestPrivateKey();
-  const result = await getListingWithAttendeesRaw(listingId);
-  if (!result) return notFoundResponse();
-  const attendees = await decryptAttendees(result.attendeesRaw, pk);
-  return handler(result.listing, attendees, session);
-};
-
-/** Require auth then load listing with decrypted attendees. The gate comes
- * from the route the handler serves, so the audience is written once, in the
- * admin surface. */
-export const withListingAttendeesAuth = (
-  pattern: string,
-  request: Request,
-  listingId: number,
-  handler: ListingAttendeesHandler,
-): Promise<Response> =>
-  pageGuardFor(adminDestinationAt(pattern))(request, (session) =>
-    withDecryptedAttendees(session, listingId, handler),
-  );
-
-/** Curried: require auth then load listing with decrypted attendees */
-export const listingAttendeesLoader =
-  (pattern: string, request: Request, listingId: number) =>
-  (handler: ListingAttendeesHandler): Promise<Response> =>
-    withListingAttendeesAuth(pattern, request, listingId, handler);
 
 /** Error mapping: convert an Error into a redirect response */
 export type ErrorMapper = (error: Error) => Response;

@@ -14,7 +14,6 @@ import { decryptAttendeeFields } from "#db/attendees/pii.ts";
 import {
   type AttendeeRowFor,
   attendeeBatchStatement,
-  getAttendees,
 } from "#db/attendees/select.ts";
 import {
   assertPositiveCostAmount,
@@ -46,7 +45,7 @@ import {
   servicingRevisionGuardSql,
   servicingStateRevision,
 } from "#db/attendees/servicing-rules.ts";
-import { projectPageRows } from "#db/fill-together.ts";
+import { projectPageRows, projectPart, readPart } from "#db/fill-together.ts";
 import { listingNamesByIds } from "#db/listings/records.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import {
@@ -158,13 +157,20 @@ const SERVICING_SNAPSHOT_FIELDS = [
 
 /** The form revision and the write guard must use the same rows.
  * A concurrent delete can leave no event. */
-const servicingSnapshotOrNull = async (id: number) => {
-  const rows = await getAttendees({
-    fields: SERVICING_SNAPSHOT_FIELDS,
-    join: "left",
-    order: "start_then_listing",
-    where: { attendeeIds: [id], kind: "servicing" },
-  });
+const servicingSnapshotPart = (id: number) =>
+  projectPageRows(
+    attendeeBatchStatement({
+      fields: SERVICING_SNAPSHOT_FIELDS,
+      join: "left",
+      order: "start_then_listing",
+      where: { attendeeIds: [id], kind: "servicing" },
+    }),
+    servicingSnapshotOrNull,
+  );
+
+const servicingSnapshotOrNull = async (
+  rows: AttendeeRowFor<(typeof SERVICING_SNAPSHOT_FIELDS)[number]>[],
+) => {
   const first = rows[0];
   if (!first) return null;
   const attendee = await decryptAttendeeFields(first, await requestKey());
@@ -190,13 +196,16 @@ const servicingSnapshotOrNull = async (id: number) => {
   };
 };
 
-export const getServicingEvent = async (
-  id: number,
-): Promise<ServicingEvent | null> =>
-  (await servicingSnapshotOrNull(id))?.event ?? null;
+export const servicingEventPart = (id: number) =>
+  projectPart(servicingSnapshotPart(id), (snapshot) =>
+    snapshot === null ? null : snapshot.event,
+  );
+
+export const getServicingEvent = (id: number): Promise<ServicingEvent | null> =>
+  readPart(servicingEventPart(id));
 
 const requireServicingSnapshot = async (id: number) => {
-  const snapshot = await servicingSnapshotOrNull(id);
+  const snapshot = await readPart(servicingSnapshotPart(id));
   if (!snapshot) throw new ServicingNotFoundError(SERVICING_NOT_FOUND);
   return snapshot;
 };

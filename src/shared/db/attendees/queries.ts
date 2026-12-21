@@ -27,7 +27,11 @@ import { pageRows, projectPageRows } from "#db/fill-together.ts";
 import { columnFrom } from "#db/query.ts";
 import { readExists } from "#db/read.ts";
 import { records } from "#db/record-table.ts";
-import { greaterThan } from "#db/select/expression.ts";
+import {
+  greaterThan,
+  hasIdsToRead,
+  type SelectedIds,
+} from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import {
@@ -372,9 +376,18 @@ export const attendeeNames = async (
     )(rows),
   );
 
-export const attendeeNamesPart = (ids: number[], privateKey: CryptoKey) =>
-  projectPageRows(ids.length ? sealedContactsOf(ids) : null, (rows) =>
-    attendeeNames(rows, privateKey),
+const namesWithKey = async (
+  rows: StoredContact[],
+  key: () => Promise<CryptoKey>,
+) =>
+  rows.length ? attendeeNames(rows, await key()) : new Map<number, string>();
+
+export const attendeeNamesPart = (
+  ids: SelectedIds,
+  key: () => Promise<CryptoKey>,
+) =>
+  projectPageRows(hasIdsToRead(ids) ? sealedContactsOf(ids) : null, (rows) =>
+    namesWithKey(rows, key),
   );
 
 /** The name and the link target must come from the same row. */
@@ -388,9 +401,7 @@ export const attendeeLinksPart = (
       : null,
     async (rows) => ({
       kinds: fieldById("kind")(rows),
-      names: rows.length
-        ? await attendeeNames(rows, await key())
-        : new Map<number, string>(),
+      names: await namesWithKey(rows, key),
     }),
   );
 

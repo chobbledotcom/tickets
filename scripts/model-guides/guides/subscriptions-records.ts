@@ -227,7 +227,7 @@ export const subscriptionRecords: ModelGuide = {
       code: [
         {
           path: "src/shared/db/subscriptions.ts",
-          symbol: "getSubscribedRows",
+          symbol: "subscribedRowsPart",
         },
         {
           path: "src/shared/db/subscriptions.ts",
