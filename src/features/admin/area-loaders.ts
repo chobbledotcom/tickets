@@ -282,7 +282,7 @@ export const ADMIN_AREA_LOADERS: Record<AdminAreaId, AdminAreaLoader> = {
   ),
   privacy: area(
     () => import("#routes/admin/settings/privacy.ts"),
-    ["attendees", "privacy"],
+    ["attendees", "privacy", "validation"],
   ),
   questions: area(
     () => import("#routes/admin/settings/questions.ts"),

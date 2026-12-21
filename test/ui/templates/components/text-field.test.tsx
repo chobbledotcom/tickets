@@ -65,10 +65,9 @@ describe("TextField", () => {
     );
   });
 
-  it("marks duplicate-preview fields and carries numeric bounds", () => {
+  it("carries numeric bounds", () => {
     const html = String(
       TextField({
-        duplicate: true,
         label: "Price",
         max: "10",
         min: "0",
@@ -79,7 +78,7 @@ describe("TextField", () => {
     );
 
     expect(html).toBe(
-      `<label>Price<input autocomplete="off" data-duplicate-field="price" max="10" maxlength="${MAX_INPUT_LENGTH}" min="0" name="price" step="0.1" type="number"></label>`,
+      `<label>Price<input autocomplete="off" max="10" maxlength="${MAX_INPUT_LENGTH}" min="0" name="price" step="0.1" type="number"></label>`,
     );
   });
 

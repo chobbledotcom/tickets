@@ -17,16 +17,21 @@ describe("site editor forms", () => {
     const html = siteHomeForm.render();
     expectIncludesAll(html, [
       "Website title",
+      `Used in browser tab titles and feeds (max ${MAX_INPUT_LENGTH} characters).`,
       // The id ties the label to the box, and the browser must not offer
       // saved site-login values for a page title.
       'id="website_title"',
       'autocomplete="off"',
+      "Homepage text",
+      'placeholder="Welcome to our site..."',
+      "data-markdown-preview",
     ]);
   });
 
   it("the contact, listings, news, order, and reviews forms each offer their one markdown text box", () => {
     const { contact, listings, news, order, reviews } = SITE_PAGE_FORMS;
     expect(fieldNames(contact.text.form)).toEqual(["contactPageText"]);
+    assertStringIncludes(contact.text.form.render(), "Contact page text");
     expect(fieldNames(listings.text.form)).toEqual(["listingsIntroText"]);
     expect(fieldNames(news.text.form)).toEqual(["newsIntroText"]);
     expect(fieldNames(order.text.form)).toEqual(["orderIntroText"]);

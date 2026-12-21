@@ -150,18 +150,17 @@ const UsernameSchema = v.pipe(
 export const validateUsername = validatorFor(UsernameSchema);
 
 /** Base username field shared across login and invite forms */
-export const getUsernameFieldBase = (): InputField<"username"> & {
-  required: true;
-} => ({
-  label: t("common.username"),
-  maxlength: MAX_INPUT_LENGTH,
-  minlength: 1,
-  name: "username",
-  pattern: "[a-zA-Z0-9][a-zA-Z0-9_\\-]*",
-  required: true,
-  title: t("fields.login.username_title"),
-  type: "text",
-});
+export const getUsernameFieldBase = () =>
+  ({
+    label: t("common.username"),
+    maxlength: MAX_INPUT_LENGTH,
+    minlength: 1,
+    name: "username",
+    pattern: "[a-zA-Z0-9][a-zA-Z0-9_\\-]*",
+    required: true,
+    title: t("fields.login.username_title"),
+    type: "text",
+  }) as const satisfies InputField<"username">;
 
 /** Validate listing fields setting (comma-separated contact field names) */
 export const validateListingFields = (value: string): string | null => {
@@ -223,7 +222,7 @@ export const slugFieldBase = () =>
   }) as const satisfies Field;
 
 /** Slug field for listing/group edit pages */
-export const getSlugField = (): InputField<"slug"> => ({
+export const getSlugField = () => ({
   ...slugFieldBase(),
   hint: t("fields.listing.slug_hint_field"),
 });

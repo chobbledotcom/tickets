@@ -32,13 +32,7 @@ const JSON_IDS = new Set([
 
 /** Forms that check their fields before they look up the record, so an empty
  * form goes back to the page with the field errors. */
-const FIELDS_FIRST_IDS = new Set([
-  "answerAdd",
-  "attributeOptionAdd",
-  "groupEdit",
-  "privacyRefund",
-  "reviewEdit",
-]);
+const FIELDS_FIRST_IDS = new Set(["groupEdit", "privacyRefund", "reviewEdit"]);
 
 const recordRoutes = Object.values(ADMIN_SURFACE.destinations).filter(
   (destination) =>

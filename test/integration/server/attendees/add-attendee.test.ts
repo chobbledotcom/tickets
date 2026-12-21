@@ -10,7 +10,6 @@ import {
 import { assertAdminHtml } from "#test-utils/assertions/html.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { expectHtmlResponse, expectRedirect } from "#test-utils/assertions.ts";
-import { expectAttendeeLineCount } from "#test-utils/attendee-form/helpers.ts";
 import {
   expectAttendeeAdded,
   expectFlashPage,
@@ -21,7 +20,10 @@ import {
   createTestAttendee,
   getAttendeesRaw,
 } from "#test-utils/db-helpers/attendees.ts";
-import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import {
+  createDailyTestListing,
+  createTestListing,
+} from "#test-utils/db-helpers/listings.ts";
 import {
   adminFormPost,
   adminGet,
@@ -30,24 +32,6 @@ import {
 
 describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
   describe("POST /admin/listing/:listingId/attendee (add attendee)", () => {
-    it("rejects invalid CSRF token", async () => {
-      const { listing, cookie } = await setupListingAndLogin({
-        maxAttendees: 100,
-      });
-
-      const response = await submitAddAttendee(
-        listing.id,
-        cookie,
-        "invalid-token",
-        {
-          email: "jane@example.com",
-          name: "Jane Doe",
-          quantity: "1",
-        },
-      );
-      expect(response.status).toBe(403);
-    });
-
     it("adds attendee to email listing", async () => {
       const { listing, cookie, csrfToken } = await setupListingAndLogin({
         fields: "email",
@@ -87,7 +71,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
 
       const response = await submitAddAttendee(listing.id, cookie, csrfToken, {
         address: "9 Persistence Way",
-        email: "persist@example.com",
+        email: "Jamie.Sales@example.com",
         name: "Persist Person",
         phone: "555-7777",
         quantity: "1",
@@ -103,7 +87,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
         edit,
         200,
         "Persist Person",
-        "persist@example.com",
+        "Jamie.Sales@example.com",
         "555-7777",
         "9 Persistence Way",
         "Aisle seat",
@@ -190,54 +174,6 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
       });
       const added = await expectAttendeeAdded(response, listing.id);
       expect(added.quantity).toBe(2);
-    });
-
-    it("redirects with error on validation failure", async () => {
-      const { listing, cookie, csrfToken } = await setupListingAndLogin({
-        maxAttendees: 100,
-      });
-
-      const response = await submitAddAttendee(listing.id, cookie, csrfToken, {
-        email: "",
-        name: "",
-        quantity: "1",
-      });
-      expect(response.status).toBe(302);
-      // Empty name is the first required field to fail, so the flash names it.
-      expectFlash(response, "Your Name is required", false);
-    });
-
-    it("refuses the quantity-0 quick-add POST from #2559", async () => {
-      // The form declares quantity min 1, and validateForm enforces the
-      // declared minimum on the server, so a hand-built POST cannot save a
-      // quantity-0 ghost line.
-      const { listing, cookie, csrfToken } = await setupListingAndLogin({
-        maxAttendees: 100,
-      });
-
-      const response = await submitAddAttendee(listing.id, cookie, csrfToken, {
-        email: "ghost@example.com",
-        name: "Quick Add Ghost",
-        quantity: "0",
-      });
-      expectRedirect(response, `/admin/listing/${listing.id}/attendees`);
-      expectFlash(response, "Quantity must be 1 or greater", false);
-      const attendees = await getAttendeesRaw(listing.id);
-      expect(attendees.length).toBe(0);
-    });
-
-    it("books an attendee at the declared minimum quantity", async () => {
-      const { listing, cookie, csrfToken } = await setupListingAndLogin({
-        maxAttendees: 100,
-      });
-
-      const response = await submitAddAttendee(listing.id, cookie, csrfToken, {
-        email: "at-min@example.com",
-        name: "Quick Add At Minimum",
-        quantity: "1",
-      });
-      const added = await expectAttendeeAdded(response, listing.id);
-      expect(added.quantity).toBe(1);
     });
 
     it("redirects with error when capacity exceeded", async () => {
@@ -361,9 +297,7 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
         });
       });
 
-      it("a quantity-0 create books nothing, so it fires no webhook", async () => {
-        // The declared quantity minimum refuses the POST before the route
-        // books anything, so no webhook fires for a no-quantity row.
+      it("refuses quantity 0 with no attendee created and no webhook fired", async () => {
         const { listing, cookie, csrfToken } = await setupListingAndLogin({
           fields: "email",
           maxAttendees: 100,
@@ -375,14 +309,70 @@ describeWithEnv("server (admin attendees) > add attendee", { db: true }, () => {
           cookie,
           csrfToken,
           {
-            email: "ghost-quick@example.com",
+            email: "ghost@example.com",
             name: "Quick Add Ghost",
             quantity: "0",
           },
         );
         expectRedirect(response, `/admin/listing/${listing.id}/attendees`);
-        await expectAttendeeLineCount(listing.id, 0);
-        expect(fetchSpy.calls.length).toBe(0);
+        expectFlash(response, "Quantity must be 1 or greater", false);
+        expect(await getAttendeesRaw(listing.id)).toHaveLength(0);
+        expect(fetchSpy.calls).toHaveLength(0);
+      });
+    });
+
+    describe("daily stay date refusals", () => {
+      it("refuses a daily stay with no date and writes no booking", async () => {
+        const listing = await createDailyTestListing({
+          bookableDays: ["Tuesday"],
+          maxAttendees: 10,
+          minimumDaysBefore: 0,
+          name: "Needs A Day",
+        });
+        const { cookie, csrfToken } = await setupListingAndLogin({
+          maxAttendees: 1,
+        });
+        const response = await submitAddAttendee(
+          listing.id,
+          cookie,
+          csrfToken,
+          {
+            email: "vague@example.com",
+            name: "No Day Given",
+            quantity: "1",
+          },
+        );
+        expect(response.status).toBe(302);
+        expect(await getAttendeesRaw(listing.id)).toHaveLength(0);
+      });
+
+      it("refuses an unoffered stay length and writes no booking", async () => {
+        const listing = await createDailyTestListing({
+          bookableDays: ["Tuesday"],
+          customisableDays: true,
+          dayPrices: { 1: 1000, 2: 1800 },
+          durationDays: 2,
+          maxAttendees: 10,
+          minimumDaysBefore: 0,
+          name: "Only Two",
+        });
+        const { cookie, csrfToken } = await setupListingAndLogin({
+          maxAttendees: 1,
+        });
+        const response = await submitAddAttendee(
+          listing.id,
+          cookie,
+          csrfToken,
+          {
+            date: "2026-09-01",
+            dayCount: "5",
+            email: "toolong@example.com",
+            name: "Five Nights",
+            quantity: "1",
+          },
+        );
+        expect(response.status).toBe(302);
+        expect(await getAttendeesRaw(listing.id)).toHaveLength(0);
       });
     });
   });

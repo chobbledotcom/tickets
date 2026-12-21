@@ -6,8 +6,12 @@ import { describe, it } from "@std/testing/bdd";
 import {
   definedProperties,
   effectiveMaxLength,
+  hiddenField,
   requireCheckboxOptions,
   requireChoiceOptions,
+  requiredPositiveIntField,
+  requiredTextField,
+  valueOptions,
 } from "#shared/forms/field.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 
@@ -156,5 +160,40 @@ describe("definedProperties", () => {
     expect(
       definedProperties({ max: undefined, min: 0, required: false }),
     ).toEqual({ min: 0, required: false });
+  });
+});
+
+describe("field builders", () => {
+  it("builds hidden and required text fields", () => {
+    expect(hiddenField("action")).toEqual({
+      label: "",
+      name: "action",
+      type: "hidden",
+    });
+    expect(hiddenField("id", { required: true })).toEqual({
+      label: "",
+      name: "id",
+      required: true,
+      type: "hidden",
+    });
+    expect(requiredTextField("title", "Title", "Title required")).toEqual({
+      label: "Title",
+      name: "title",
+      required: true,
+      requiredMessage: "Title required",
+      type: "text",
+    });
+    expect(valueOptions(["a", "b"])).toEqual([
+      { label: "a", value: "a" },
+      { label: "b", value: "b" },
+    ]);
+    const idField = requiredPositiveIntField("listing", "Invalid id");
+    expect(idField.name).toBe("listing");
+    expect(idField.type).toBe("hidden");
+    expect(idField.required).toBe(true);
+    expect(idField.invalidMessage).toBe("Invalid id");
+    expect(idField.requiredMessage).toBe("Invalid id");
+    expect(idField.parse("42")).toBe(42);
+    expect(idField.parse("0")).toBe(null);
   });
 });

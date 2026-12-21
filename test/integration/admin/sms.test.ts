@@ -6,10 +6,9 @@
  * replace the compose form, sending a text and being told, the history, and
  * the refusals a real send can reach.
  *
- * These own what a browser cannot reach: a target that does not exist, target
- * ids the page would never build, messages past the browser-enforced limit,
- * the gateway id recorded so an inbound reply can find its way back, and the
- * contact-history write failing after the text has already gone.
+ * These tests cover malformed targets, oversized messages, and the gateway id
+ * that links an inbound reply to its recipient. They also cover a failure to
+ * record contact history after the gateway accepts the text.
  */
 
 import { assert, assertStringIncludes } from "@std/assert";
@@ -20,13 +19,18 @@ import { hashPhone } from "#db/contact-preferences.ts";
 import { settings } from "#db/settings.ts";
 import { getSmsMessageByProviderId } from "#db/sms-messages.ts";
 import { sql } from "#db/sql.ts";
-import { SMS_MESSAGE_MAX_LENGTH } from "#shared/sms/message-limit.ts";
+import { inProcess } from "#test/blackbox/driver.ts";
 import { getAttendeeActivityLog } from "#test-utils/activity-log.ts";
+import {
+  expectErrorFlash,
+  followRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestAttendeeDirect } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
+import { pageRoot } from "#test-utils/test-browser/page.ts";
 
 const PHONE = "+447700900123";
 
@@ -67,6 +71,17 @@ const expectNothingSent = async (attendeeId: number): Promise<void> => {
   expect(await queuedLog(attendeeId)).toBe(false);
 };
 
+const expectDraft = async (
+  { cookie, response }: { cookie: string; response: Response },
+  message: string,
+) => {
+  const page = await followRedirectWithFlash(response, inProcess, cookie);
+  const root = pageRoot(await page.text());
+  expect(root.querySelector('textarea[name="message"]')?.textContent).toBe(
+    message,
+  );
+};
+
 describeWithEnv("admin sms", { db: true }, () => {
   it("GET returns 404 for an unknown attendee", async () => {
     const response = await adminGet("/admin/sms?listing=1&attendee=999");
@@ -84,32 +99,33 @@ describeWithEnv("admin sms", { db: true }, () => {
     assert(!html.includes("Send a text message"));
   });
 
-  it("POST rejects a message past the composed limit", async () => {
-    // The compose box caps at SMS_MESSAGE_MAX_LENGTH, so a longer send is one
-    // no browser could have made; the route must refuse it unread.
-    await configureGateway();
-    const { attendee, form } = await setup();
-    using fetchStub = stubFetch(new Response('{"id":"msg-9"}'));
-    const { response } = await adminFormPost("/admin/sms", {
-      ...form,
-      message: "x".repeat(SMS_MESSAGE_MAX_LENGTH + 1),
-    });
-    expect(response.status).toBe(302);
-    expect(fetchStub.calls).toHaveLength(0);
-    await expectNothingSent(attendee.id);
-  });
-
-  it("POST records the gateway id against the attendee", async () => {
+  it("POST records the gateway id for a 1000-character message", async () => {
     // The webhook that reports delivery or carries a reply knows only the
     // gateway's own id, so this row is the only way back to the person.
     await configureGateway();
     const { attendee, form } = await setup();
     using _fetch = stubFetch(new Response('{"id":"msg-9"}'));
-    await adminFormPost("/admin/sms", { ...form, message: "Hello Jane" });
+    const sent = await adminFormPost("/admin/sms", {
+      ...form,
+      message: "x".repeat(1000),
+    });
+    await expectDraft(sent, "");
 
     const row = await getSmsMessageByProviderId("msg-9");
     expect(row).not.toBeNull();
     expect(row?.attendee_id).toBe(attendee.id);
+  });
+
+  it("restores the draft when the gateway refuses the message", async () => {
+    await configureGateway();
+    const { attendee, form } = await setup();
+    using gateway = stubFetch(new Response("Denied", { status: 403 }));
+    const message = "Jane & Joe\nMeet at <Gate A>";
+    const post = await adminFormPost("/admin/sms", { ...form, message });
+    expectErrorFlash(post.response, "Message could not be queued");
+    await expectDraft(post, message);
+    expect(gateway.calls).toHaveLength(1);
+    await expectNothingSent(attendee.id);
   });
 
   it("POST still succeeds when the contact-history write throws", async () => {
@@ -144,35 +160,80 @@ describeWithEnv("admin sms", { db: true }, () => {
     // The page offers no compose form without a gateway, so this send is one
     // no browser could have made. The story owns what that page shows.
     const { attendee, form } = await setup();
-    await adminFormPost("/admin/sms", { ...form, message: "Hi" });
+    const { response } = await adminFormPost("/admin/sms", {
+      ...form,
+      message: "Hi",
+    });
+    expectErrorFlash(response, "SMS gateway is not configured");
     await expectNothingSent(attendee.id);
   });
 
-  it("POST refuses when the attendee has no phone number", async () => {
+  it("POST refuses a malformed target before it contacts the gateway", async () => {
+    await configureGateway();
+    const { attendee, form } = await setup();
+    using gateway = stubFetch(new Response('{"id":"msg-9"}'));
+    const { response } = await adminFormPost("/admin/sms", {
+      ...form,
+      listing: `${form.listing}x`,
+      message: "Hi",
+    });
+    expectErrorFlash(response, "Invalid SMS target");
+    expect(gateway.calls).toHaveLength(0);
+    await expectNothingSent(attendee.id);
+  });
+
+  for (const [reason, message, error] of [
+    ["a blank message", "   ", "Message cannot be empty"],
+    [
+      "a 1001-character message",
+      "x".repeat(1001),
+      "Message must be 1000 characters or fewer",
+    ],
+  ] as const) {
+    it(`POST returns to the recipient without a send for ${reason}`, async () => {
+      await configureGateway();
+      const { attendee, form } = await setup();
+      using gateway = stubFetch(new Response('{"id":"msg-9"}'));
+      const post = await adminFormPost("/admin/sms", { ...form, message });
+      expect(post.response.headers.get("location")).toContain(
+        `/admin/sms?listing=${form.listing}&attendee=${form.attendee}`,
+      );
+      expectErrorFlash(post.response, error);
+      await expectDraft(post, message.trim());
+      expect(gateway.calls).toHaveLength(0);
+      await expectNothingSent(attendee.id);
+    });
+  }
+
+  it("POST reports a missing phone number before it checks the message", async () => {
     await configureGateway();
     const { attendee, form } = await setup("");
-    await adminFormPost("/admin/sms", { ...form, message: "Hi" });
-    await expectNothingSent(attendee.id);
+    for (const message of ["Hi", "   "]) {
+      const { response } = await adminFormPost("/admin/sms", {
+        ...form,
+        message,
+      });
+      expectErrorFlash(response, "Customer has no phone number on file");
+      await expectNothingSent(attendee.id);
+    }
   });
 
-  it("POST 404s for an unknown attendee", async () => {
+  it("POST 404s for an unknown attendee even with a blank message", async () => {
     const { response } = await adminFormPost("/admin/sms", {
       attendee: "999",
       listing: "1",
-      message: "Hi",
+      message: "   ",
     });
     expect(response.status).toBe(404);
   });
 
-  it("POST rejects malformed target ids before sending", async () => {
-    await configureGateway();
-    using fetchStub = stubFetch(new Response('{"id":"msg-9"}'));
+  it("POST reports unconfigured gateway before validating a blank message", async () => {
+    const { attendee, form } = await setup("+447700900123");
     const { response } = await adminFormPost("/admin/sms", {
-      attendee: "1",
-      listing: "1x",
-      message: "Hi",
+      ...form,
+      message: "   ",
     });
-    expect(response.status).toBe(302);
-    expect(fetchStub.calls).toHaveLength(0);
+    expectErrorFlash(response, "SMS gateway is not configured");
+    await expectNothingSent(attendee.id);
   });
 });

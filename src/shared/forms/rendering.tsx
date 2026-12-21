@@ -8,9 +8,7 @@ import {
   type ChoiceField,
   effectiveMaxLength,
   type Field,
-  type InputField,
   requireCheckboxOptions,
-  type TextareaField,
 } from "#shared/forms/field.ts";
 import { getSavedFieldValue } from "#shared/forms/saved-data.ts";
 import type { FieldValues } from "#shared/forms/values.ts";
@@ -95,7 +93,7 @@ const splitDatetime = (value: string): { date: string; time: string } => {
 const rawField = (html: string): JSX.Element => <Raw html={html} />;
 
 const renderTextareaInput = (
-  field: TextareaField,
+  field: Extract<Field, { type: "textarea" }>,
   value: string,
 ): JSX.Element => (
   <textarea
@@ -141,7 +139,7 @@ const renderChoiceFieldInput = (
 };
 
 const renderSpecialFieldInput = (
-  field: InputField,
+  field: Field,
   value: string,
 ): JSX.Element | null => {
   if (field.type === "datetime") {

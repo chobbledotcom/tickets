@@ -79,9 +79,8 @@ type TicketFieldSpec = {
   name: string;
   pattern?: string;
   titleKey?: string;
-  type: "email" | "text" | "textarea";
   validate: NonNullable<Field["validate"]>;
-};
+} & ({ type: "email" | "text" } | { type: "textarea" });
 
 const TICKET_FIELD_SPECS: Record<TicketFieldKey, TicketFieldSpec> = {
   address: {
@@ -124,13 +123,12 @@ const TICKET_FIELD_SPECS: Record<TicketFieldKey, TicketFieldSpec> = {
 
 const buildTicketField = (key: TicketFieldKey): Field => {
   const { titleKey, ...rest } = TICKET_FIELD_SPECS[key];
-  const base: Field = {
+  return {
     ...rest,
     label: t(`fields.ticket.${key}`),
     required: true,
     ...(titleKey ? { title: t(titleKey) } : {}),
   };
-  return base;
 };
 
 /** Stubbable API for testing */

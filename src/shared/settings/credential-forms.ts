@@ -31,36 +31,36 @@ const secretPassword = <
   const Configured extends string,
 >(
   name: Name,
-  configuredStateField: Configured,
+  stateField: Configured,
   labelKey: string,
   placeholderKey: string,
 ) =>
   ({
     autocomplete: "off",
-    configuredStateField,
     label: t(labelKey),
     maxlength: MAX_INPUT_LENGTH,
     name,
     placeholder: t(placeholderKey),
     secret: true,
+    stateField,
     type: "password",
   }) as const;
 
 const pemSecret =
-  <const Configured extends string>(configuredStateField: Configured) =>
+  <const Configured extends string>(stateField: Configured) =>
   <const Name extends string>(
     name: Name,
     labelKey: string,
     placeholder: string,
   ) =>
     ({
-      configuredStateField,
       label: t(labelKey),
       maxlength: MAX_TEXTAREA_LENGTH,
       name,
       placeholder,
       rows: 4,
       secret: true,
+      stateField,
       type: "textarea",
     }) as const;
 
@@ -99,7 +99,6 @@ export const CREDENTIAL_FORM_DEFINITIONS = [
       configuredStateField: "googleWalletConfigured",
       labelStateField: "hostGoogleWalletLabel",
     },
-    kind: "fields",
     name: "googleWallet",
     routeLabel: "Google Wallet",
   },
@@ -144,7 +143,6 @@ export const CREDENTIAL_FORM_DEFINITIONS = [
       configuredStateField: "appleWalletConfigured",
       labelStateField: "hostAppleWalletLabel",
     },
-    kind: "fields",
     name: "appleWallet",
     routeLabel: "Apple Wallet",
   },
@@ -193,7 +191,6 @@ export const CREDENTIAL_FORM_DEFINITIONS = [
           "sms.settings.webhook_secret_placeholder",
         ),
       ] as const,
-    kind: "fields",
     name: "smsGateway",
     routeLabel: "SMS gateway settings",
   },

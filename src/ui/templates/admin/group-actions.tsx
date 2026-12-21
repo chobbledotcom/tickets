@@ -6,7 +6,9 @@
  * to recompute the preview as the user types.
  */
 
+import { mapValues } from "@std/collections/map-values";
 import { settingsRead } from "#db/settings/read.ts";
+import { partition } from "#fp";
 import { t } from "#i18n";
 import type { AdminDestinationId } from "#shared/admin-surface/ids.ts";
 import { adminPath } from "#shared/admin-surface.ts";
@@ -15,7 +17,9 @@ import {
   type DuplicatePreviewRow,
   formatIsoForPreview,
   type PreviewableListing,
+  REPLACEMENT_FIELDS,
 } from "#shared/bulk-replace.ts";
+import { effectiveMaxLength } from "#shared/forms/field.ts";
 import { savedFormValueOrNull } from "#shared/forms/saved-data.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
@@ -30,6 +34,7 @@ import { ProseIntro } from "#templates/components/prose-intro.tsx";
 import { renderTable } from "#templates/components/table.tsx";
 import { TextField } from "#templates/components/text-field.tsx";
 import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
+import { getDuplicateGroupForm } from "#templates/fields/group.ts";
 import type { AdminSession, Group, ListingWithCount } from "#types";
 
 /** A group action page: rendered from the group, its listings, the signed-in
@@ -114,29 +119,6 @@ const previewColumns: readonly TableColumn<DuplicatePreviewRow, string>[] = [
 
 const duplicatePreviewTable = defineTable(previewColumns);
 
-const DuplicateTextField = ({
-  label,
-  name,
-  placeholder,
-  type = "text",
-  value,
-}: {
-  label: string;
-  name: string;
-  placeholder?: string;
-  type?: "text" | "date";
-  value: string;
-}): JSX.Element => (
-  <TextField
-    duplicate
-    label={label}
-    name={name}
-    placeholder={placeholder}
-    type={type}
-    value={value}
-  />
-);
-
 /**
  * Admin duplicate-group page: form with live preview.
  * The form submits to POST /admin/groups/:id/duplicate.
@@ -148,25 +130,32 @@ export const adminDuplicateGroupPage: GroupActionPage = (
   error,
 ) => {
   const tz = settingsRead.timezone;
-  // A failed duplicate restores the submitted replacements into the form.
-  // The preview must open on those same values, not on empty ones.
-  const restored = {
-    dateFind: savedFormValueOrNull("dateFind") ?? "",
-    dateReplace: savedFormValueOrNull("dateReplace") ?? "",
-    nameFind: savedFormValueOrNull("nameFind") ?? "",
-    nameReplace: savedFormValueOrNull("nameReplace") ?? "",
-  };
-  const initialRows = buildDuplicatePreview(
-    listings.map(
-      (e): PreviewableListing => ({ date: e.date, id: e.id, name: e.name }),
-    ),
-    restored,
+  const { fields } = getDuplicateGroupForm();
+  const [groupName] = fields;
+  type Control = (typeof fields)[number];
+  const [names, dates] = partition((field: Control) => field.type === "text")(
+    fields,
   );
-  const listingsData = listings.map((e) => ({
-    date: e.date,
-    id: e.id,
-    name: e.name,
-  }));
+  const restored = {
+    ...mapValues(
+      REPLACEMENT_FIELDS,
+      (_field, name) => savedFormValueOrNull(name) ?? "",
+    ),
+    [groupName.name]:
+      savedFormValueOrNull(groupName.name) ?? `${group.name} (copy)`,
+  };
+  const control = (field: Control) => (
+    <TextField
+      {...field}
+      max={field.type === "date" ? field.dateMax : undefined}
+      maxlength={effectiveMaxLength(field)}
+      value={restored[field.name]}
+    />
+  );
+  const listingsData = listings.map(
+    ({ date, id, name }): PreviewableListing => ({ date, id, name }),
+  );
+  const initialRows = buildDuplicatePreview(listingsData, restored);
 
   return renderAdminPageSpec({
     body: (
@@ -189,43 +178,13 @@ export const adminDuplicateGroupPage: GroupActionPage = (
           submitLabel={t("group_actions.submit_duplicate")}
         >
           <AdminFieldset legend={t("common.name")}>
-            <TextField
-              autofocus
-              duplicate
-              label={t("group_actions.form_new_group_name")}
-              name="newName"
-              required
-              type="text"
-              value={savedFormValueOrNull("newName") ?? `${group.name} (copy)`}
-            />
-            <DuplicateTextField
-              label={t("group_actions.form_find_in_names")}
-              name="nameFind"
-              placeholder={t("group_actions.form_find_placeholder")}
-              value={restored.nameFind}
-            />
-            <DuplicateTextField
-              label={t("group_actions.form_replace_with")}
-              name="nameReplace"
-              value={restored.nameReplace}
-            />
+            {names.map(control)}
           </AdminFieldset>
           <AdminFieldset legend={t("common.date")}>
             <p>
               <small>{t("group_actions.form_date_shift_help")}</small>
             </p>
-            <DuplicateTextField
-              label={t("group_actions.form_reference_date")}
-              name="dateFind"
-              type="date"
-              value={restored.dateFind}
-            />
-            <DuplicateTextField
-              label={t("group_actions.form_target_date")}
-              name="dateReplace"
-              type="date"
-              value={restored.dateReplace}
-            />
+            {dates.map(control)}
           </AdminFieldset>
 
           <h2>{t("group_actions.preview_heading")}</h2>

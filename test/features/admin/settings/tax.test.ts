@@ -205,21 +205,6 @@ describeWithEnv("server (settings form) — tax save", { db: true }, () => {
     expect(inputTagWithValue(html, "20.00", "taxRate")).not.toBe("");
   });
 
-  it("refuses a mode that the form does not offer", async () => {
-    await settings.update.tax({ mode: "none" });
-    const { response } = await adminFormPost("/admin/settings/tax", {
-      expectedTax: JSON.stringify({ mode: "none" }),
-      taxMode: "wat",
-      taxRate: "20",
-    });
-    expectFlash(
-      response,
-      "Tax settings are invalid. Reload the page and try again.",
-      false,
-    );
-    expect(settings.tax).toEqual({ mode: "none" });
-  });
-
   it("treats a missing rate box as blank", async () => {
     await settings.update.tax({ mode: "none" });
     const { response } = await adminFormPost("/admin/settings/tax", {

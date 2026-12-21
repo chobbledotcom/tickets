@@ -338,7 +338,7 @@ export const fieldsForm = <const Fields extends readonly FormField[]>(
 export const fieldsFormWithSlug = <
   const First extends FormField,
   const Rest extends readonly FormField[],
-  const Slug extends InputField<"slug"> = InputField<"slug">,
+  const Slug extends InputField<"slug"> = Omit<InputField<"slug">, "visible">,
 >(
   fields: readonly [First, ...Rest],
   slugField: () => Slug = getSlugField as () => Slug,

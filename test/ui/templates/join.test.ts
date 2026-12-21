@@ -9,19 +9,17 @@ describe("join templates", () => {
   registerPublicTemplateHooks();
 
   it("renders the password form for the invited user", () => {
-    const html = joinPage(
-      "invite-code",
-      "New <User>",
-      "<password-fields/>",
-      "Try again",
-    );
+    const html = joinPage("invite-code", "New <User>", "Try again");
 
     expectIncludesAll(html, [
       "<title>Set your password</title>",
       "Welcome, New &lt;User&gt;",
       'action="/join/invite-code"',
       "Set your password to complete your account setup.",
-      "<password-fields/>",
+      'name="password"',
+      "Minimum 8 characters",
+      "Confirm password",
+      'name="passwordConfirm"',
       "Try again",
       ">Set password</button>",
     ]);

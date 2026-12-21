@@ -9,11 +9,13 @@ import { nonEmptyString } from "#shared/validation/string.ts";
 import {
   expectDatabaseResetRedirect,
   expectFlash,
+  followRedirectWithFlash,
 } from "#test-utils/assertions/redirect.ts";
 import { assertFormRedirect } from "#test-utils/assertions/requests.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
+  inputNamed,
   redirectFormId,
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -33,18 +35,6 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
   });
 
   describe("POST /admin/settings/reset-database", () => {
-    it("reset database POST without confirmPhrase field uses empty fallback", async () => {
-      const { response } = await adminFormPost(
-        "/admin/settings/reset-database",
-      );
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("Confirmation phrase does not match"),
-        false,
-      );
-    });
-
     it("deletes storage files for all listings during admin reset", async () => {
       const listing = await createTestListing({ maxAttendees: 10 });
       await updateListing(listing.id, {
@@ -81,8 +71,8 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       invalidateTestDbCache();
     });
 
-    it("rejects wrong confirmation phrase", async () => {
-      const { response } = await adminFormPost(
+    it("leaves the confirmation box empty after a wrong phrase", async () => {
+      const { response, cookie } = await adminFormPost(
         "/admin/settings/reset-database",
         { confirmPhrase: "wrong phrase" },
       );
@@ -93,6 +83,24 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         false,
       );
       expect(redirectFormId(response)).toBe("settings-reset-database");
+      const page = await followRedirectWithFlash(
+        response,
+        handleRequest,
+        cookie,
+      );
+      const html = await expectHtmlResponse(
+        page,
+        200,
+        '<label for="confirm_phrase">Confirmation phrase</label>',
+      );
+      const input = inputNamed(html, "confirmPhrase");
+      expectIncludesAll(input, [
+        'autocomplete="off"',
+        'id="confirm_phrase"',
+        " required",
+        'type="text"',
+      ]);
+      expect(input).not.toContain("wrong phrase");
     });
 
     it("resets database and redirects to setup on correct phrase", async () => {
@@ -161,21 +169,6 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
         "The site will be fully reset and all data will be lost.",
         "confirmPhrase",
       ]);
-    });
-  });
-
-  describe("POST /admin/settings/reset-database (confirm phrase)", () => {
-    it("rejects empty confirm phrase", async () => {
-      const { response } = await adminFormPost(
-        "/admin/settings/reset-database",
-        { confirmPhrase: "" },
-      );
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("Confirmation phrase does not match"),
-        false,
-      );
     });
   });
 });

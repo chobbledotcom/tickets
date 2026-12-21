@@ -3,11 +3,16 @@ import { isMaskSentinel } from "#db/settings/mask.ts";
 import { t } from "#i18n";
 import type { FormParams } from "#shared/form-data.ts";
 import { effectiveMaxLength, type Field } from "#shared/forms/field.ts";
+import { stripSensitiveSavedFields } from "#shared/forms/saved-data.ts";
+import { readSubmittedText } from "#shared/forms/submitted-value.ts";
+import { maxLengthError } from "#shared/forms/text-cap.ts";
 
-/** The range refusal for a parsed number, from the field's declared min/max.
- *  The browser applies the same attributes. The server answers with the
- *  field's label. */
-export const outOfRangeError = (field: Field, value: number): string | null => {
+/** The refusal for a value the declared field type turns down. */
+export const invalidFieldMessage = (field: Field): string =>
+  field.invalidMessage ?? t("error.field_invalid", { label: field.label });
+
+export const numberError = (field: Field, value: number): string | null => {
+  if (!Number.isFinite(value)) return invalidFieldMessage(field);
   if (field.min !== undefined && value < field.min) {
     return t("fields.validation.min_value", {
       label: field.label,
@@ -23,41 +28,61 @@ export const outOfRangeError = (field: Field, value: number): string | null => {
   return null;
 };
 
-/** The refusal for a value the field's declared type turns down. */
-export const invalidFieldMessage = (field: Field): string =>
-  field.invalidMessage ?? t("error.field_invalid", { label: field.label });
+/** Cross-field validator ensuring two named fields carry the same value. */
+export const fieldsMatch =
+  <TKey extends string>(first: TKey, second: TKey, messageKey: string) =>
+  (values: Record<TKey, unknown>): string | null =>
+    values[first] !== values[second] ? t(messageKey) : null;
 
-/** One field's submitted value against one constraint: the refusal, or null. */
-type FieldValueCheck = (field: Field, value: string) => string | null;
+/** The refusal for a value shorter than the field's declared minlength. */
+export const minLengthError = (field: Field, value: string): string | null =>
+  field.minlength !== undefined && value.length < field.minlength
+    ? t("fields.validation.min_length", {
+        label: field.label,
+        min: field.minlength,
+      })
+    : null;
 
-/** The numeric refusal for one submitted value, or null: a non-number field,
- *  a blank, and the handler's requiredness all stay outside this check. */
-const numberError: FieldValueCheck = (field, value) => {
-  if (field.type !== "number" || !value) return null;
-  const number = Number(value);
-  if (!Number.isFinite(number)) return invalidFieldMessage(field);
-  return outOfRangeError(field, number);
-};
-
-/** The settings POST guard. It refuses the first submitted value a field
- *  constraint turns down. The refusal covers a length past the field's cap
- *  and a number its declared type or range turns down. The message is the
- *  one a submitted form gets. A masked secret means "unchanged". A blank's
- *  requiredness is the caller's decision. Neither reaches the numeric
- *  check. */
-export const formFieldError = (
-  form: FormParams,
-  fields: readonly Field[],
-): string | null => {
-  for (const field of fields) {
-    const value = form.getString(field.name);
-    if (isMaskSentinel(value)) continue;
-    const max = effectiveMaxLength(field);
-    if (max !== undefined && value.length > max) {
-      return t("fields.validation.max_length", { label: field.label, max });
+const fieldChecks =
+  (check: (form: FormParams, field: Field) => string | null) =>
+  (form: FormParams, fields: readonly Field[]): string | null => {
+    stripSensitiveSavedFields(fields);
+    for (const field of fields) {
+      const error = check(form, field);
+      if (error !== null) return error;
     }
-    const numeric = numberError(field, value);
-    if (numeric !== null) return numeric;
-  }
-  return null;
-};
+    return null;
+  };
+
+const checkCap = (
+  field: Field,
+  max: number | undefined,
+  value: string,
+  masked: boolean,
+): string | null =>
+  masked && isMaskSentinel(value)
+    ? null
+    : maxLengthError(field.label, max, value);
+
+/** The settings forms with their own parsers also mask password boxes. */
+export const formFieldError = fieldChecks((form, field) =>
+  checkCap(
+    field,
+    effectiveMaxLength(field),
+    form.getString(field.name),
+    field.type === "password" || field.secret === true,
+  ),
+);
+
+/** A custom rule runs before the length check on its own box. */
+export const formCapError = fieldChecks((form, field) => {
+  if (field.validate || field.visible === false) return null;
+  const max = effectiveMaxLength(field);
+  if (max === undefined) return null;
+  return checkCap(
+    field,
+    max,
+    readSubmittedText(form, field),
+    field.secret === true,
+  );
+});

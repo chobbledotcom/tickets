@@ -1,21 +1,21 @@
 // effects: pure
-import { requiredMapValue } from "#fp";
 import type { FormParams } from "#shared/form-data.ts";
 import {
   type Field,
   requireCheckboxOptions,
   requireChoiceOptions,
 } from "#shared/forms/field.ts";
-import { renderField, renderFields } from "#shared/forms/rendering.tsx";
+import { renderFields } from "#shared/forms/rendering.tsx";
 import type { SecretFieldResult } from "#shared/forms/secret.ts";
 import {
   type ValidationResult,
   validateForm,
 } from "#shared/forms/validation.ts";
 import type { FieldValues } from "#shared/forms/values.ts";
+import type { ValidEmail } from "#shared/validation/email.ts";
 
-export type FormFieldDefinition = Readonly<Field>;
-export type FormFieldDefinitions = readonly FormFieldDefinition[];
+type FormFieldDefinition = Readonly<Field>;
+type FormFieldDefinitions = readonly FormFieldDefinition[];
 
 export type FormRenderValuesFor<TFields extends FormFieldDefinitions> = Partial<
   Record<TFields[number]["name"], string | number | null>
@@ -28,21 +28,19 @@ type ChoiceOptionValue<F extends FormFieldDefinition> = F extends {
   ? Exclude<TValue, "">
   : never;
 
-type ChoiceFieldValue<F extends FormFieldDefinition> = F extends {
-  allowUnknown: true;
-}
-  ? string
-  : ChoiceOptionValue<F> | null;
-
 type ScalarFieldValue<F extends FormFieldDefinition> = F["type"] extends
   | "radio"
   | "select"
-  ? ChoiceFieldValue<F>
-  : F["type"] extends "number"
-    ? number | null
-    : F["type"] extends "file"
-      ? null
-      : string;
+  ? ChoiceOptionValue<F> | null
+  : F extends { type: "email"; validate?: never }
+    ? F extends { required: true }
+      ? ValidEmail
+      : ValidEmail | ""
+    : F["type"] extends "number"
+      ? number | null
+      : F["type"] extends "file"
+        ? null
+        : string;
 
 type ParsedFieldValue<F extends FormFieldDefinition> = F extends {
   type: "checkbox";
@@ -54,21 +52,32 @@ type ParsedFieldValue<F extends FormFieldDefinition> = F extends {
       ? T
       : ScalarFieldValue<F>;
 
-export type FormFieldValue<F extends FormFieldDefinition> = F extends {
+type FormFieldValue<F extends FormFieldDefinition> = F extends {
   required: true;
 }
   ? Exclude<ParsedFieldValue<F>, null>
-  : F extends { defaultValue: string }
-    ? Exclude<ParsedFieldValue<F>, null>
-    : ParsedFieldValue<F>;
+  : ParsedFieldValue<F>;
+
+/** Only a box that can disappear at request time has an optional key. */
+type Visibility<F> = F extends { visible: infer V extends boolean }
+  ? V
+  : F extends { visible?: infer V }
+    ? true | V
+    : true;
 
 export type FormValuesFor<TFields extends FormFieldDefinitions> = {
-  [F in TFields[number] as F["name"]]: FormFieldValue<F>;
+  [F in TFields[number] as Visibility<F> extends true
+    ? F["name"]
+    : never]: FormFieldValue<F>;
+} & {
+  [F in TFields[number] as boolean extends Visibility<F>
+    ? F["name"]
+    : never]?: FormFieldValue<F>;
 };
 
 export type FormValues<TForm> = TForm extends
-  | FormDefinition<infer TFields, infer _TContext>
-  | ((...args: never[]) => FormDefinition<infer TFields, infer _TContext>)
+  | FormDefinition<infer TFields>
+  | ((...args: never[]) => FormDefinition<infer TFields>)
   ? FormValuesFor<TFields>
   : never;
 
@@ -80,39 +89,25 @@ type FormSectionId<TFields extends FormFieldDefinitions> =
     : never;
 
 export interface FormSchema<TValues> {
-  /** @unread-fields schema-driven: render and validate read declared fields. */
   fields: readonly Field[];
   validate: (form: FormParams) => ValidationResult<TValues>;
 }
 
-export type FormDefinition<
-  TFields extends FormFieldDefinitions,
-  TContext = undefined,
-> = {
+export type FormDefinition<TFields extends FormFieldDefinitions> = {
   fields: TFields;
   render: (values?: FormRenderValuesFor<TFields>) => string;
-  renderField: (name: TFields[number]["name"], value?: string) => string;
   section: (
     id: FormSectionId<TFields>,
     values?: FormRenderValuesFor<TFields>,
   ) => string;
-  validate: (
-    form: FormParams,
-    context?: TContext,
-  ) => ValidationResult<FormValuesFor<TFields>>;
+  validate: (form: FormParams) => ValidationResult<FormValuesFor<TFields>>;
 };
 
 /** Define a typed form schema that can render and validate from one source. */
-export const defineForm = <
-  TFields extends FormFieldDefinitions,
-  TContext = undefined,
->(config: {
+export const defineForm = <TFields extends FormFieldDefinitions>(config: {
   fields: TFields;
-  validate?: (
-    values: FormValuesFor<TFields>,
-    context: TContext,
-  ) => string | null;
-}): FormDefinition<TFields, TContext> => {
+  validate?: (values: FormValuesFor<TFields>) => string | null;
+}): FormDefinition<TFields> => {
   const fields = config.fields;
   for (const field of fields) {
     if (field.type === "select") {
@@ -121,31 +116,14 @@ export const defineForm = <
       requireCheckboxOptions(field.label, field.options);
     }
   }
-  const fieldMap = new Map(fields.map((field) => [field.name, field]));
-  const sectionIds = [
-    ...new Set(
-      fields.flatMap((field) =>
-        field.section === undefined ? [] : [field.section],
-      ),
-    ),
-  ] as FormSectionId<TFields>[];
-
-  const fieldByName = (name: TFields[number]["name"]): Field =>
-    requiredMapValue(fieldMap, name);
 
   const validate = (
     form: FormParams,
-    context?: TContext,
   ): ValidationResult<FormValuesFor<TFields>> => {
     const base = validateForm<FormValuesFor<TFields>>(form, fields);
     if (!base.valid) return base;
-    const values = base.values;
-
-    if (config.validate) {
-      const error = config.validate(values, context as TContext);
-      if (error) return { error, valid: false };
-    }
-    return { valid: true, values };
+    const error = config.validate?.(base.values);
+    return error ? { error, valid: false } : base;
   };
 
   const render = (values: FormRenderValuesFor<TFields> = {}): string =>
@@ -155,20 +133,12 @@ export const defineForm = <
     id: FormSectionId<TFields>,
     values: FormRenderValuesFor<TFields> = {},
   ): string => {
-    if (!sectionIds.includes(id)) throw new Error(`Unknown section: ${id}`);
-    return renderFields(
-      fields.filter((field) => field.section === id),
-      values as FieldValues,
-    );
+    const boxes = fields.filter((field) => field.section === id);
+    if (boxes.length === 0) throw new Error(`Unknown section: ${id}`);
+    return renderFields(boxes, values as FieldValues);
   };
 
-  return {
-    fields: config.fields,
-    render,
-    renderField: (name, value = "") => renderField(fieldByName(name), value),
-    section,
-    validate,
-  };
+  return { fields, render, section, validate };
 };
 
 /** Wrap a per-request fields builder in the per-request form getter a fields
@@ -178,9 +148,13 @@ export const defineForm = <
 export const defineFieldsForm =
   <TArgs extends readonly unknown[], TFields extends FormFieldDefinitions>(
     getFields: (...args: TArgs) => TFields,
+    validate?: (values: FormValuesFor<TFields>) => string | null,
   ): ((...args: TArgs) => FormDefinition<TFields>) =>
   (...args) =>
-    defineForm({ fields: getFields(...args) });
+    defineForm({
+      fields: getFields(...args),
+      ...(validate ? { validate } : {}),
+    });
 
 /** The field shape `defineTextForm` builds: one required text box. */
 type SingleTextField<TName extends string> = {

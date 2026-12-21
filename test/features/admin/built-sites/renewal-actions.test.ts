@@ -217,9 +217,6 @@ describeWithEnv(
 
       it("rejects an invalid date without pushing", () =>
         expectOverrideRejected("6023", "Override Invalid", "2027-02-31"));
-
-      it("rejects a non-date-format string without pushing", () =>
-        expectOverrideRejected("6024", "Override Not Date", "hello"));
     });
 
     describe("POST /admin/built-sites/:id/provision-renewal", () => {

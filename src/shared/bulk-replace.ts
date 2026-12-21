@@ -8,18 +8,27 @@
  */
 
 import { DAY_MS } from "#shared/time-constants.ts";
+import { parseDateString } from "#shared/validation/date-string.ts";
 
-/** Inputs describing a single find/replace pass over a group's listings */
-export interface DuplicateReplacements {
-  /** Reference date (YYYY-MM-DD). Empty → no date shift. */
-  dateFind: string;
-  /** Target date (YYYY-MM-DD). Empty → no date shift. */
-  dateReplace: string;
-  /** Substring to find inside listing names (empty → no name change) */
-  nameFind: string;
-  /** Substring to substitute for `nameFind` */
-  nameReplace: string;
-}
+/** The preview reads these keys. Only the server needs the message catalog. */
+/* jscpd:ignore-start -- static data, not code */
+const NAME_FIELDS = {
+  nameFind: {
+    label: "group_actions.form_find_in_names",
+    placeholder: "group_actions.form_find_placeholder",
+    type: "text",
+  },
+  nameReplace: { label: "group_actions.form_replace_with", type: "text" },
+} as const;
+
+export const REPLACEMENT_FIELDS = {
+  ...NAME_FIELDS,
+  dateFind: { label: "group_actions.form_reference_date", type: "date" },
+  dateReplace: { label: "group_actions.form_target_date", type: "date" },
+} as const;
+/* jscpd:ignore-end */
+
+type DuplicateReplacements = Record<keyof typeof REPLACEMENT_FIELDS, string>;
 
 /** Preview of what a single listing becomes after replacements are applied */
 export interface DuplicatePreviewRow {
@@ -52,12 +61,15 @@ export const applyNameReplacement = (
 
 /**
  * Compute the day offset between `find` and `replace` dates (replace - find).
- * Both must be YYYY-MM-DD strings from a `<input type="date">`. Empty values
- * short-circuit to 0 (no shift).
+ * Both must be YYYY-MM-DD strings from a `<input type="date">`. Empty or
+ * malformed values return 0 (no shift).
  */
 export const computeDayOffset = (find: string, replace: string): number => {
-  if (!find || !replace) return 0;
-  return Math.round((Date.parse(replace) - Date.parse(find)) / DAY_MS);
+  const from = parseDateString(find);
+  if (from === null) return 0;
+  const to = parseDateString(replace);
+  if (to === null) return 0;
+  return (Date.parse(to) - Date.parse(from)) / DAY_MS;
 };
 
 /**

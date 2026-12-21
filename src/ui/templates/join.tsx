@@ -6,6 +6,7 @@
 import { t } from "#i18n";
 import { Flash } from "#shared/forms/flash.tsx";
 import { SuccessCompletePage } from "#templates/components/success-complete-page.tsx";
+import { getJoinForm } from "#templates/fields/admin.ts";
 import { simplePublicPage } from "#templates/public/prose-page.tsx";
 import { AuthFormPage } from "#templates/setup.tsx";
 
@@ -15,14 +16,13 @@ import { AuthFormPage } from "#templates/setup.tsx";
 export const joinPage = (
   code: string,
   username: string,
-  formHtml: string,
   error?: string,
 ): string =>
   AuthFormPage({
     action: `/join/${code}`,
     children: [<button type="submit">{t("join.set_password.submit")}</button>],
     error,
-    formHtml,
+    formHtml: getJoinForm().render(),
     /* jscpd:ignore-start -- declarative SuccessCompletePage call matching setup.tsx */
     heading: t("join.set_password.welcome", { username }),
     intro: t("join.set_password.instructions"),

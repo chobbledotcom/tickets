@@ -18,7 +18,10 @@ import { DAY_MS } from "#shared/time-constants.ts";
  * orphan immediately).
  */
 /* jscpd:ignore-start -- a list of strings, not code */
-export const ORPHAN_RETENTION_OPTIONS: readonly ChoiceOption[] = [
+export const ORPHAN_RETENTION_OPTIONS: readonly [
+  ChoiceOption,
+  ...ChoiceOption[],
+] = [
   { labelKey: "privacy.retention.immediately", value: "0" },
   { labelKey: "privacy.retention.6_months", value: "182" },
   { labelKey: "privacy.retention.1_year", value: "365" },

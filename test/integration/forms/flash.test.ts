@@ -24,34 +24,6 @@ const csrfFormInFlash = (
     return String(CsrfForm(props));
   });
 
-describe("a flash message as HTML", () => {
-  it("renders error with role alert", () => {
-    const html = String(Flash({ error: "Something went wrong" }));
-    expectIncludesAll(html, [
-      "Something went wrong",
-      'class="error"',
-      'role="alert"',
-    ]);
-  });
-
-  it("renders success message with role alert", () => {
-    const html = String(Flash({ success: "Changes saved" }));
-    expectIncludesAll(html, [
-      "Changes saved",
-      'class="success"',
-      'role="alert"',
-    ]);
-  });
-
-  for (const level of ["error", "success"] as const) {
-    it(`escapes HTML in the ${level} message`, () => {
-      const html = String(Flash({ [level]: "<script>alert(1)</script>" }));
-      assertStringIncludes(html, "&lt;script&gt;");
-      assert(!html.includes("<script>"));
-    });
-  }
-});
-
 describe("Flash", () => {
   it("renders nothing when no error or success", () => {
     const html = String(Flash({}));

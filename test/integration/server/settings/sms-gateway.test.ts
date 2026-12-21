@@ -2,24 +2,57 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { settings } from "#db/settings.ts";
-import { SMS_PASSPHRASE_MIN_LENGTH } from "#shared/sms/e2e.ts";
 import { getSmsGatewayConfig } from "#shared/sms/gateway.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectErrorFlash,
+  expectFlash,
+} from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
 const post = (data: Record<string, string>) =>
   adminFormPost("/admin/settings/sms-gateway", data);
 
+const credentials = {
+  smsGatewayBaseUrl: "https://sms.example.com",
+  smsGatewayPassphrase: "a".repeat(12),
+  smsGatewayPassword: "pw",
+  smsGatewayUsername: "user",
+  smsGatewayWebhookSecret: "whsec_1",
+};
+
+const expectStoredCredentials = (username = credentials.smsGatewayUsername) => {
+  expect(getSmsGatewayConfig()).toEqual({
+    baseUrl: credentials.smsGatewayBaseUrl,
+    passphrase: credentials.smsGatewayPassphrase,
+    password: credentials.smsGatewayPassword,
+    username,
+  });
+  expect(settings.smsGatewayWebhookSecret).toBe(
+    credentials.smsGatewayWebhookSecret,
+  );
+};
+
+const expectRefusal = async (
+  changes: Partial<typeof credentials>,
+  error: string,
+) => {
+  const { response } = await post({
+    smsGatewayBaseUrl: "https://other.example.com",
+    smsGatewayPassphrase: "another passphrase",
+    smsGatewayPassword: "new-password",
+    smsGatewayUsername: "other",
+    smsGatewayWebhookSecret: "whsec_2",
+    ...changes,
+  });
+  expectErrorFlash(response, error);
+  expectStoredCredentials();
+};
+
 describeWithEnv("server (admin settings: sms gateway)", { db: true }, () => {
   describe("POST /admin/settings/sms-gateway", () => {
-    it("saves credentials, passphrase and base URL", async () => {
-      const { response } = await post({
-        smsGatewayBaseUrl: "https://sms.example.com",
-        smsGatewayPassphrase: "long-enough-passphrase",
-        smsGatewayPassword: "pw",
-        smsGatewayUsername: "user",
-      });
+    it("saves all credentials with a 12-character passphrase", async () => {
+      const { response } = await post(credentials);
 
       expect(response.status).toBe(302);
       expectFlash(
@@ -27,181 +60,83 @@ describeWithEnv("server (admin settings: sms gateway)", { db: true }, () => {
         expect.stringContaining("SMS gateway settings updated"),
       );
 
-      const cfg = getSmsGatewayConfig();
-      expect(cfg).not.toBeNull();
-      expect(cfg!.username).toBe("user");
-      expect(cfg!.password).toBe("pw");
-      expect(cfg!.passphrase).toBe("long-enough-passphrase");
-      expect(cfg!.baseUrl).toBe("https://sms.example.com");
+      expectStoredCredentials();
     });
 
-    it("rejects a passphrase shorter than the minimum length", async () => {
-      const { response } = await post({
-        smsGatewayPassphrase: "a".repeat(SMS_PASSPHRASE_MIN_LENGTH - 1),
-        smsGatewayPassword: "pw",
-        smsGatewayUsername: "user",
-      });
-
-      expect(response.status).toBe(302);
-      expectFlash(response, expect.stringContaining("at least"), false);
-      // Nothing persisted on a validation failure
-      expect(settings.smsGatewayUsername).toBe("");
-      expect(settings.smsGatewayPassphrase).toBe("");
+    it("refuses an 11-character passphrase without a partial save", async () => {
+      await post(credentials);
+      await expectRefusal(
+        { smsGatewayPassphrase: "a".repeat(11) },
+        "End-to-end key (passphrase) must be at least 12 characters",
+      );
     });
 
-    it("rejects any field past the input length", async () => {
-      // The browser maxlength on each control is skipped by a crafted POST,
-      // so the server carries the cap for every single-line value, including
-      // newly chosen secrets (these choose a secret, they never re-enter one
-      // an older site stored). The URL stays structurally valid so the
-      // length refusal, not the format refusal, is what answers. The guard
-      // checks the boxes in page order, so the password answers first.
-      const { response } = await post({
-        // 251 characters in all: the 24-character start pushes it over.
-        smsGatewayBaseUrl: `https://sms.example.com/${"u".repeat(227)}`,
-        smsGatewayPassphrase: "p".repeat(251),
-        smsGatewayPassword: "w".repeat(251),
-        smsGatewayUsername: "user",
-      });
-
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
+    it("reports the first oversized field without a partial save", async () => {
+      await post(credentials);
+      const smsGatewayBaseUrl = `${credentials.smsGatewayBaseUrl}/${"u".repeat(227)}`;
+      await expectRefusal(
+        {
+          smsGatewayBaseUrl,
+          smsGatewayPassphrase: "p".repeat(251),
+          smsGatewayPassword: "w".repeat(251),
+        },
         "Phone app password must be 250 characters or fewer",
-        false,
       );
-      expect(settings.smsGatewayUsername).toBe("");
-      expect(settings.smsGatewayPassphrase).toBe("");
-
-      const urlOnly = await post({
-        smsGatewayBaseUrl: `https://sms.example.com/${"u".repeat(227)}`,
-        smsGatewayUsername: "user",
-      });
-      expectFlash(
-        urlOnly.response,
+      await expectRefusal(
+        { smsGatewayBaseUrl },
         "Server URL must be 250 characters or fewer",
-        false,
       );
-    });
-
-    it("rejects a newly chosen secret past the input length", async () => {
-      const { response } = await post({
-        smsGatewayBaseUrl: "https://sms.example.com",
-        smsGatewayUsername: "user",
-        smsGatewayWebhookSecret: "s".repeat(251),
-      });
-
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
+      await expectRefusal(
+        { smsGatewayWebhookSecret: "s".repeat(251) },
         "Webhook signing secret must be 250 characters or fewer",
-        false,
-      );
-      expect(settings.smsGatewayUsername).toBe("");
-      expect(settings.smsGatewayWebhookSecret).toBe("");
-    });
-
-    it("accepts a passphrase exactly at the minimum length", async () => {
-      const { response } = await post({
-        smsGatewayPassphrase: "a".repeat(SMS_PASSPHRASE_MIN_LENGTH),
-        smsGatewayPassword: "pw",
-        smsGatewayUsername: "user",
-      });
-
-      expect(response.status).toBe(302);
-      expect(getSmsGatewayConfig()!.passphrase).toBe(
-        "a".repeat(SMS_PASSPHRASE_MIN_LENGTH),
       );
     });
 
     it("masked secrets leave the stored values unchanged", async () => {
-      await post({
-        smsGatewayPassphrase: "first-passphrase",
-        smsGatewayPassword: "pw1",
-        smsGatewayUsername: "user",
-      });
+      await post(credentials);
 
       await post({
+        ...credentials,
         smsGatewayPassphrase: MASK_SENTINEL,
         smsGatewayPassword: MASK_SENTINEL,
         smsGatewayUsername: "renamed",
+        smsGatewayWebhookSecret: MASK_SENTINEL,
       });
 
-      const cfg = getSmsGatewayConfig();
-      expect(cfg!.username).toBe("renamed");
-      expect(cfg!.password).toBe("pw1");
-      expect(cfg!.passphrase).toBe("first-passphrase");
+      expectStoredCredentials("renamed");
     });
 
     it("empty secrets clear the stored values", async () => {
-      await post({
-        smsGatewayPassphrase: "first-passphrase",
-        smsGatewayPassword: "pw1",
-        smsGatewayUsername: "user",
-      });
+      await post(credentials);
 
       await post({
         smsGatewayPassphrase: "",
         smsGatewayPassword: "",
         smsGatewayUsername: "user",
+        smsGatewayWebhookSecret: "",
       });
 
-      // Cleared password/passphrase → no longer fully configured
       expect(getSmsGatewayConfig()).toBeNull();
       expect(settings.smsGatewayPassword).toBe("");
       expect(settings.smsGatewayPassphrase).toBe("");
+      expect(settings.smsGatewayWebhookSecret).toBe("");
     });
 
-    it("rejects an invalid server URL", async () => {
-      const { response } = await post({
-        smsGatewayBaseUrl: "not a url",
-        smsGatewayUsername: "user",
-      });
-
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("Invalid server URL"),
-        false,
-      );
-      // Nothing persisted on a validation failure
-      expect(settings.smsGatewayUsername).toBe("");
-    });
-
-    it("rejects a plaintext http URL", async () => {
-      const { response } = await post({
-        smsGatewayBaseUrl: "http://sms.example.com",
-        smsGatewayUsername: "user",
-      });
-
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("Invalid server URL"),
-        false,
-      );
-    });
-
-    it("rejects localhost, internal hosts and IP addresses", async () => {
-      for (const url of [
+    it("refuses malformed, HTTP, local and IP addresses without a partial save", async () => {
+      await post(credentials);
+      for (const smsGatewayBaseUrl of [
+        "not a url",
+        "http://sms.example.com",
         "https://localhost",
         "https://api.localhost",
         "https://example.local",
+        "https://sms.internal",
+        "https://10.0.0.1",
         "https://1.1.1.1",
         "https://[::1]/",
         "https://[::ffff:10.0.0.1]/",
       ]) {
-        const { response } = await post({
-          smsGatewayBaseUrl: url,
-          smsGatewayUsername: "user",
-        });
-
-        expect(response.status).toBe(302);
-        expectFlash(
-          response,
-          expect.stringContaining("Invalid server URL"),
-          false,
-        );
+        await expectRefusal({ smsGatewayBaseUrl }, "Invalid server URL");
       }
     });
   });

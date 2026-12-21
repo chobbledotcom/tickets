@@ -4,7 +4,10 @@ import { describe, it } from "@std/testing/bdd";
 import { getDb } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
 import { getListingActivityLog } from "#test-utils/activity-log.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
+import {
+  expectFlash,
+  expectRedirectWithFlash,
+} from "#test-utils/assertions/redirect.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
@@ -193,39 +196,25 @@ describeWithEnv("server (admin attendees) > checkin", { db: true }, () => {
       ]);
     });
 
-    it("refuses a count that is not a positive whole number", async () => {
-      const { attendee, listing } = await threePlaceAttendee();
-
-      const { response } = await adminFormPost(
-        `/admin/listing/${listing.id}/attendee/${attendee.id}/checkin`,
-        { checkIn: "true", quantity: "two" },
-      );
-      expectFlash(response, "Invalid ticket count", false);
-      expect(await storedCount(listing.id, attendee.id)).toBe(0);
-    });
-
-    it("refuses a count with anything after its digits", async () => {
-      const { attendee, listing } = await threePlaceAttendee();
-
-      for (const quantity of ["2tickets", "1.5", "1e2"]) {
-        const { response } = await adminFormPost(
-          `/admin/listing/${listing.id}/attendee/${attendee.id}/checkin`,
-          { checkIn: "true", quantity },
+    for (const quantity of [undefined, "two", "2tickets", "1.5", "1e2"]) {
+      it(`admits no tickets when the count is ${quantity ?? "missing"}`, async () => {
+        const { attendee, listing } = await threePlaceAttendee();
+        const path = `/admin/listing/${listing.id}/attendee/${attendee.id}/checkin`;
+        const { response } = await adminFormPost(path, {
+          checkIn: "true",
+          quantity,
+        });
+        expectRedirectWithFlash(
+          `/admin/listing/${listing.id}/attendees`,
+          "Invalid ticket count",
+          false,
+        )(response);
+        await expectHtmlResponse(
+          await adminGet(path),
+          200,
+          "0 of 3 tickets checked in",
         );
-        expectFlash(response, "Invalid ticket count", false);
-      }
-      expect(await storedCount(listing.id, attendee.id)).toBe(0);
-    });
-
-    it("refuses a post that names no count", async () => {
-      const { attendee, listing } = await threePlaceAttendee();
-
-      const { response } = await adminFormPost(
-        `/admin/listing/${listing.id}/attendee/${attendee.id}/checkin`,
-        { checkIn: "true" },
-      );
-      expectFlash(response, "Invalid ticket count", false);
-      expect(await storedCount(listing.id, attendee.id)).toBe(0);
-    });
+      });
+    }
   });
 });

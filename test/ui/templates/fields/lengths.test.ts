@@ -98,33 +98,6 @@ describe("form length boundaries", () => {
     });
   }
 
-  for (const maximum of [10_240, 51_200]) {
-    const field: Field = {
-      label: "Body",
-      ...(maximum === 51_200 && { maxlength: maximum }),
-      name: "body",
-      type: "textarea",
-    };
-    it(`textarea accepts its ${maximum}-character boundary`, () => {
-      const value = "x".repeat(maximum);
-      expect(validateForm(new FormParams({ body: value }), [field])).toEqual({
-        valid: true,
-        values: { body: value },
-      });
-      assertStringIncludes(renderField(field, ""), `maxlength="${maximum}"`);
-    });
-    it(`textarea rejects one character beyond ${maximum}`, () => {
-      expect(
-        validateForm(new FormParams({ body: "x".repeat(maximum + 1) }), [
-          field,
-        ]),
-      ).toEqual({
-        error: `Body must be ${maximum} characters or fewer`,
-        valid: false,
-      });
-    });
-  }
-
   // The db_token is the one password-type field that declares its own cap:
   // it chooses a pasted machine credential (a libsql auth token), not a
   // login check, and a real token runs past the single-line limit.

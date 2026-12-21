@@ -6,7 +6,7 @@ import {
   parseEmailTarget,
   resolveEmailLeg,
 } from "#scripts/email-sandbox-e2e/legs.ts";
-import { VALID_EMAIL_PROVIDERS } from "#shared/email.ts";
+import { VALID_EMAIL_PROVIDERS } from "#shared/email-providers.ts";
 import { withEnv } from "#test-utils/env.ts";
 
 describe("resolveEmailLeg", () => {

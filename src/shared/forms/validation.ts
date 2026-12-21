@@ -1,13 +1,15 @@
 // effects: pure
-import { isMaskSentinel } from "#db/settings/mask.ts";
+import { t } from "#i18n";
 import type { FormParams } from "#shared/form-data.ts";
 import {
+  formCapError,
   invalidFieldMessage,
-  outOfRangeError,
+  minLengthError,
+  numberError,
 } from "#shared/forms/constraints.ts";
 import {
   type ChoiceField,
-  cappedBoxText,
+  effectiveMaxLength,
   type Field,
 } from "#shared/forms/field.ts";
 import {
@@ -17,9 +19,8 @@ import {
 import {
   DATETIME_PARTIAL_ERROR,
   readSubmittedFieldValue,
-  readSubmittedText,
 } from "#shared/forms/submitted-value.ts";
-import { type CappedText, tooLongErrorOrNull } from "#shared/forms/text-cap.ts";
+import { maxLengthError } from "#shared/forms/text-cap.ts";
 import type { FieldValues } from "#shared/forms/values.ts";
 import {
   errorResult,
@@ -27,6 +28,7 @@ import {
   parseEach,
   type Result,
 } from "#shared/result.ts";
+import { parseEmail } from "#shared/validation/email.ts";
 
 export type ValidationResult<T = FieldValues> =
   | { valid: true; values: T }
@@ -37,7 +39,7 @@ type ValidatedFieldValue = string | number | boolean | SecretFieldResult | null;
 const isStrictChoiceField = (
   field: Field,
 ): field is ChoiceField<"select" | "radio"> =>
-  field.type === "radio" || (field.type === "select" && !field.allowUnknown);
+  field.type === "radio" || (field.type === "select" && !field.parse);
 
 const parseFieldValue = (
   field: Field,
@@ -58,14 +60,13 @@ const hasInvalidChoice = (
   value: string,
 ): boolean => !field.options.some((option) => option.value === value);
 
-const requiredFieldError = (field: Field): Result<ValidatedFieldValue> =>
-  errorResult(field.requiredMessage ?? `${field.label} is required`);
+const requiredFieldError = (field: Field): string | null =>
+  field.required
+    ? (field.requiredMessage ?? `${field.label} is required`)
+    : null;
 
 const invalidFieldError = (field: Field): Result<ValidatedFieldValue> =>
   errorResult(invalidFieldMessage(field));
-
-const isUnusableParsedValue = (value: string | number | null): boolean =>
-  value === null || (typeof value === "number" && !Number.isFinite(value));
 
 const collectFieldValue = (
   form: FormParams,
@@ -87,25 +88,26 @@ const collectFieldValue = (
   return raw;
 };
 
-const cappedTextFor = (
-  form: FormParams,
-  field: Field,
-): readonly CappedText[] => {
-  if (field.validate !== undefined) return [];
-  const text = readSubmittedText(form, field);
-  return field.secret && isMaskSentinel(text) ? [] : cappedBoxText(field, text);
-};
-
 const validateFieldText = (field: Field, value: string): string | null => {
-  if (field.validate && value) {
+  if (!value) return requiredFieldError(field);
+  if (field.validate) {
     const error = field.validate(value);
     if (error) return error;
   }
-  if (value && isStrictChoiceField(field) && hasInvalidChoice(field, value)) {
+  if (isStrictChoiceField(field) && hasInvalidChoice(field, value)) {
     return invalidFieldMessage(field);
   }
-  return tooLongErrorOrNull(cappedBoxText(field, value));
+  const short = minLengthError(field, value);
+  if (short !== null) return short;
+  // The first pass cannot check a value that combines several controls.
+  return field.validate ||
+    field.type === "checkbox-group" ||
+    field.type === "datetime"
+    ? maxLengthError(field.label, effectiveMaxLength(field), value)
+    : null;
 };
+
+const CHECKED_VALUES: readonly string[] = ["true"];
 
 const directFieldResult = (
   form: FormParams,
@@ -113,12 +115,16 @@ const directFieldResult = (
 ): Result<ValidatedFieldValue> | null => {
   if (field.type === "file") return okResult(null);
   if (field.type === "checkbox") {
-    return okResult(form.get(field.name) === "true");
+    const value = form.get(field.name);
+    const checked = field.checkedValues ?? CHECKED_VALUES;
+    return okResult(value !== null && checked.includes(value));
   }
-  if (field.secret) {
-    return okResult(processSecretField(form, field.name));
-  }
-  return null;
+  if (!field.secret) return null;
+  const secret = processSecretField(form, field.name);
+  if (secret.action === "unchanged") return okResult(secret);
+  const value = secret.action === "provided" ? secret.value : "";
+  const error = validateFieldText(field, value);
+  return error === null ? okResult(secret) : errorResult(error);
 };
 
 const validateSingleField = (
@@ -131,18 +137,26 @@ const validateSingleField = (
   const collected = collectFieldValue(form, field);
   if (typeof collected !== "string") return collected;
 
-  const trimmed = collected;
-  if (field.required && !trimmed) return requiredFieldError(field);
-
-  const textError = validateFieldText(field, trimmed);
+  const textError = validateFieldText(field, collected);
   if (textError !== null) return errorResult(textError);
+  return parseCheckedField(field, collected);
+};
 
-  const value = parseFieldValue(field, trimmed);
-  if (trimmed && isUnusableParsedValue(value)) {
-    return invalidFieldError(field);
-  }
+const parseCheckedField = (
+  field: Field,
+  submitted: string,
+): Result<ValidatedFieldValue> => {
+  // Ticket fields check the address as typed and keep the customer's case.
+  const text =
+    field.type === "email" && !field.validate && submitted
+      ? parseEmail(submitted)
+      : submitted;
+  if (text === null) return errorResult(t("fields.validation.email"));
+
+  const value = parseFieldValue(field, text);
+  if (text && value === null) return invalidFieldError(field);
   if (typeof value === "number") {
-    const rangeError = outOfRangeError(field, value);
+    const rangeError = numberError(field, value);
     if (rangeError !== null) return errorResult(rangeError);
   }
   return okResult(value);
@@ -152,13 +166,9 @@ export const validateForm = <T = FieldValues>(
   form: FormParams,
   fields: readonly Field[],
 ): ValidationResult<T> => {
-  // A box the page does not draw holds no value to check. Its key stays out
-  // of the values, and the read that builds the input drops it too.
-  const visible = fields.filter((field) => field.visible !== false);
-  const capError = tooLongErrorOrNull(
-    visible.flatMap((field) => cappedTextFor(form, field)),
-  );
+  const capError = formCapError(form, fields);
   if (capError !== null) return { error: capError, valid: false };
+  const visible = fields.filter((field) => field.visible !== false);
 
   const parsed = parseEach(
     (field: Field): Result<readonly [string, ValidatedFieldValue]> => {
@@ -176,7 +186,7 @@ export const validateForm = <T = FieldValues>(
 export const checkedValues = <Values>(
   validation: ValidationResult<Values>,
   validateValues?: (values: Values) => string | null,
-): { ok: true; value: Values } | { error: string; ok: false } => {
+): Result<Values> => {
   if (!validation.valid) return { error: validation.error, ok: false };
   const valuesError = validateValues?.(validation.values);
   return valuesError === null || valuesError === undefined

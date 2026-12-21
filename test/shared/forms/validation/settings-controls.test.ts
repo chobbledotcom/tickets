@@ -67,18 +67,18 @@ describe("validateForm settings controls", () => {
 
     const lenient: readonly Field[] = [
       {
-        allowUnknown: true,
         label: "Group",
         name: "g",
         options: [{ label: "A", value: "a" }],
+        parse: () => "a",
         type: "select",
       },
     ];
     expect(check(lenient, { g: "bogus" })).toEqual({
       valid: true,
-      values: { g: "bogus" },
+      values: { g: "a" },
     });
-    expect(check(lenient, {})).toEqual({ valid: true, values: { g: "" } });
+    expect(check(lenient, {})).toEqual({ valid: true, values: { g: "a" } });
   });
 
   it("classifies secrets, reads raw and hidden fields, and orders cap checks", () => {
@@ -152,6 +152,141 @@ describe("validateForm settings controls", () => {
     expect(check(custom, { code: "ok1234" })).toEqual({
       error: "Code must be 5 characters or fewer",
       valid: false,
+    });
+  });
+
+  it("checks new secret values and refuses to clear a required secret", () => {
+    const fields: readonly Field[] = [
+      {
+        label: "Key",
+        maxlength: 5,
+        name: "key",
+        required: true,
+        requiredMessage: "Keep or replace the key.",
+        secret: true,
+        type: "password",
+        validate: (value) => (value.startsWith("K-") ? null : "Use a K- key."),
+      },
+    ];
+    const clear: Record<string, string>[] = [{}, { key: "  " }];
+    for (const data of clear) {
+      expect(check(fields, data)).toEqual({
+        error: "Keep or replace the key.",
+        valid: false,
+      });
+    }
+    expect(check(fields, { key: MASK_SENTINEL })).toEqual({
+      valid: true,
+      values: { key: { action: "unchanged" } },
+    });
+    expect(check(fields, { key: "other" })).toEqual({
+      error: "Use a K- key.",
+      valid: false,
+    });
+    expect(check(fields, { key: "K-1234" })).toEqual({
+      error: "Key must be 5 characters or fewer",
+      valid: false,
+    });
+    expect(check(fields, { key: "K-123" })).toEqual({
+      valid: true,
+      values: { key: { action: "provided", value: "K-123" } },
+    });
+  });
+
+  it("enforces minlength on text, password, and provided secrets", () => {
+    const fields: readonly Field[] = [
+      { label: "Code", minlength: 4, name: "code", type: "text" },
+      { label: "Pass", minlength: 4, name: "pass", type: "password" },
+      {
+        label: "Secret",
+        minlength: 4,
+        name: "secret",
+        secret: true,
+        type: "password",
+      },
+    ];
+    expect(check(fields, { code: "abc" })).toEqual({
+      error: "Code must be at least 4 characters",
+      valid: false,
+    });
+    expect(check(fields, { pass: "abc" })).toEqual({
+      error: "Pass must be at least 4 characters",
+      valid: false,
+    });
+    expect(check(fields, { secret: "abc" })).toEqual({
+      error: "Secret must be at least 4 characters",
+      valid: false,
+    });
+    expect(
+      check(fields, { code: "", pass: "abcd", secret: MASK_SENTINEL }),
+    ).toEqual({
+      valid: true,
+      values: { code: "", pass: "abcd", secret: { action: "unchanged" } },
+    });
+    expect(check(fields, { secret: "" })).toEqual({
+      valid: true,
+      values: { code: "", pass: "", secret: { action: "cleared" } },
+    });
+    expect(check(fields, { secret: "abcd" })).toEqual({
+      valid: true,
+      values: {
+        code: "",
+        pass: "",
+        secret: { action: "provided", value: "abcd" },
+      },
+    });
+  });
+
+  it("checks a password as text unless it represents a stored secret", () => {
+    const field = { label: "New password", maxlength: 4, name: "password" };
+    expect(
+      check([{ ...field, type: "password" }], { password: MASK_SENTINEL }),
+    ).toEqual({
+      error: "New password must be 4 characters or fewer",
+      valid: false,
+    });
+  });
+
+  it("checks the length of composed values, not just their first part", () => {
+    const fields: readonly Field[] = [
+      {
+        label: "Days",
+        maxlength: 4,
+        name: "days",
+        options: [
+          { label: "Monday", value: "Mon" },
+          { label: "Tuesday", value: "Tue" },
+        ],
+        type: "checkbox-group",
+      },
+      { label: "End", maxlength: 10, name: "end", type: "datetime" },
+    ];
+    const form = new FormParams("days=Mon&days=Tue&endDate=2027-01-01");
+    expect(validateForm(form, fields)).toEqual({
+      error: "Days must be 4 characters or fewer",
+      valid: false,
+    });
+    expect(check(fields, { endDate: "2027-01-01" })).toEqual({
+      error: "End must be 10 characters or fewer",
+      valid: false,
+    });
+  });
+
+  it("enforces email format on non-blank email fields", () => {
+    const email: readonly Field[] = [
+      { label: "Email", name: "email", type: "email" },
+    ];
+    expect(check(email, { email: "" })).toEqual({
+      valid: true,
+      values: { email: "" },
+    });
+    expect(check(email, { email: "bad" })).toEqual({
+      error: "Please enter a valid email address",
+      valid: false,
+    });
+    expect(check(email, { email: "A@B.test" })).toEqual({
+      valid: true,
+      values: { email: "a@b.test" },
     });
   });
 });

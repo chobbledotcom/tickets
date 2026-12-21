@@ -9,7 +9,7 @@ import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import {
   deleteStorageAndResetDatabase,
-  demoResetForm,
+  getResetDatabaseForm,
 } from "#routes/admin/settings/database-reset.ts";
 import {
   formTask,
@@ -90,7 +90,7 @@ export const handlePaymentProviderRecoveryPost: RequestRoute =
  */
 export const handleResetDatabasePost = settingsPageRoute("advanced")(
   async (form, errorPage) => {
-    const phraseResult = demoResetForm.validate(form);
+    const phraseResult = getResetDatabaseForm().validate(form);
     if (!phraseResult.valid) {
       return errorPage(phraseResult.error, "settings-reset-database");
     }

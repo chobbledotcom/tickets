@@ -1,13 +1,11 @@
 /**
  * Tests for the owner password change route
- * POST /admin/settings (current_password / new_password / new_password_confirm)
+ * POST /admin/settings (currentPassword / newPassword / newPasswordConfirm)
  *
- * Sits beside the story `@story:access.changing-the-owners-password`: the
- * story owns the journey through the rendered settings form, so these own
- * the branch cover and the requests only a crafted POST can make — a CSRF
- * token attack, missing fields a browser would refuse to send, a too-short
- * password the browser's own minlength rule blocks, and a corrupted data key
- * forcing the update itself to fail.
+ * Sits beside the story `@story:access.changing-the-owners-password` and the
+ * declarative form contracts (required, length, and mismatch rules). These own
+ * credential verification, session cookie clearing, activity logging, and
+ * corrupted data-key failure handling.
  */
 
 import { assertStringIncludes } from "@std/assert";
@@ -30,91 +28,17 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
   });
 
   describe("POST /admin/settings", () => {
-    it("rejects missing required fields", async () => {
-      const { response } = await adminFormPost("/admin/settings", {
-        currentPassword: "",
-        newPassword: "",
-        newPasswordConfirm: "",
+    for (const currentPassword of ["wrongpassword", "x".repeat(501)]) {
+      it(`verifies a ${currentPassword.length}-character current password before it refuses the change`, async () => {
+        const { response } = await adminFormPost("/admin/settings", {
+          currentPassword,
+          newPassword: "newpassword123",
+          newPasswordConfirm: "newpassword123",
+        });
+        expect(response.status).toBe(302);
+        expectFlash(response, "Current password is incorrect", false);
       });
-      expect(response.status).toBe(302);
-      expectFlash(response, expect.stringContaining("required"), false);
-    });
-
-    it("rejects password shorter than 8 characters", async () => {
-      // The browser's own minlength rule blocks this send; only a crafted
-      // POST can reach the server-side length check.
-      const { response } = await adminFormPost("/admin/settings", {
-        currentPassword: TEST_ADMIN_PASSWORD,
-        newPassword: "short",
-        newPasswordConfirm: "short",
-      });
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("at least 8 characters"),
-        false,
-      );
-    });
-
-    it("rejects a new password past the input length", async () => {
-      // The chosen credential is capped at the input length server-side, the
-      // same limit the browser's maxlength rule offers.
-      const { response } = await adminFormPost("/admin/settings", {
-        currentPassword: TEST_ADMIN_PASSWORD,
-        newPassword: "p".repeat(251),
-        newPasswordConfirm: "p".repeat(251),
-      });
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("250 characters or fewer"),
-        false,
-      );
-    });
-
-    it("checks an over-long current password instead of refusing it by length", async () => {
-      // Regression: when the free-text default capped password inputs, a
-      // current password longer than 250 characters failed FIELD validation
-      // with the length message, so an owner whose existing credential ran
-      // long could never reach the real check — locking the account out of
-      // the change form. The credential being CHECKED stays uncapped, so the
-      // wrong-password refusal (not a length message) is what surfaces here.
-      const { response } = await adminFormPost("/admin/settings", {
-        currentPassword: "x".repeat(501),
-        newPassword: "newpassword123",
-        newPasswordConfirm: "newpassword123",
-      });
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("Current password is incorrect"),
-        false,
-      );
-    });
-
-    it("rejects incorrect current password", async () => {
-      const { response } = await adminFormPost("/admin/settings", {
-        currentPassword: "wrongpassword",
-        newPassword: "newpassword123",
-        newPasswordConfirm: "newpassword123",
-      });
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("Current password is incorrect"),
-        false,
-      );
-    });
-
-    it("rejects mismatched passwords", async () => {
-      const { response } = await adminFormPost("/admin/settings", {
-        currentPassword: TEST_ADMIN_PASSWORD,
-        newPassword: "newpassword123",
-        newPasswordConfirm: "differentpassword",
-      });
-      expect(response.status).toBe(302);
-      expectFlash(response, expect.stringContaining("do not match"), false);
-    });
+    }
 
     it("clears the session and records the change in the activity log", async () => {
       const { response } = await adminFormPost("/admin/settings", {

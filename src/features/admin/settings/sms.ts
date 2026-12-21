@@ -13,7 +13,6 @@ import type {
 } from "#routes/admin/settings/form-handler.ts";
 import { saveSecret } from "#routes/admin/settings/helpers.ts";
 import type { SETTINGS_FORMS } from "#shared/settings/forms.ts";
-import { SMS_PASSPHRASE_MIN_LENGTH } from "#shared/sms/e2e.ts";
 import { validateSafeServerFetchUrl } from "#shared/url-safety.ts";
 
 export const smsGatewaySaver: SettingsFormSaver<
@@ -39,18 +38,6 @@ export const smsGatewaySaver: SettingsFormSaver<
       clearable,
     );
   },
-  validate: ({ smsGatewayBaseUrl, smsGatewayPassphrase }) => {
-    const baseUrlError = validateSafeServerFetchUrl(
-      smsGatewayBaseUrl,
-      "Invalid server URL",
-    );
-    if (baseUrlError) return baseUrlError;
-    if (
-      smsGatewayPassphrase.action === "provided" &&
-      smsGatewayPassphrase.value.length < SMS_PASSPHRASE_MIN_LENGTH
-    ) {
-      return `End-to-end passphrase must be at least ${SMS_PASSPHRASE_MIN_LENGTH} characters`;
-    }
-    return null;
-  },
+  validate: ({ smsGatewayBaseUrl }) =>
+    validateSafeServerFetchUrl(smsGatewayBaseUrl, "Invalid server URL"),
 };

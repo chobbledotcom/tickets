@@ -22,9 +22,12 @@ export const expectDatabaseResetRedirect = (response: Response): Response => {
 };
 
 /** Parse the `flash_*` cookie off a redirect response into its message fields. */
-export const parseFlashCookie = (response: Response): Flash => {
+export const parseFlashCookie = (
+  response: Pick<Response, "headers">,
+): Flash => {
   const cookies = response.headers.getSetCookie();
-  const flash = cookies.find((c) => c.startsWith("flash_"))!;
+  const flash = cookies.find((c) => c.startsWith("flash_"));
+  assertExists(flash, "Expected a flash cookie");
   const cookiePart = flash.split(";")[0]!;
   const value = cookiePart.split("=").slice(1).join("=");
   return parseFlashValue(value);

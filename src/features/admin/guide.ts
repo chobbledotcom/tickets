@@ -8,7 +8,8 @@ import { settingsRead } from "#db/settings/read.ts";
 import { contentPage } from "#routes/auth.ts";
 import { authPageAt } from "#routes/route-gates.ts";
 import { isBuilderEnabled } from "#shared/config.ts";
-import { EMAIL_PROVIDER_LABELS, hostEmail } from "#shared/email.ts";
+import { hostEmail } from "#shared/email.ts";
+import { EMAIL_PROVIDER_LABELS } from "#shared/email-providers.ts";
 import {
   adminFormattingHelpPage,
   adminGuidePage,

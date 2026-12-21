@@ -56,7 +56,7 @@ describe("defineFieldsForm", () => {
     if (result.valid) expect(readAge(result.values)).toBe(25);
   });
 
-  it("infers checkbox, secret, radio, and allowUnknown select values in FormValues", () => {
+  it("infers checkbox, secret, radio, and parsed select values in FormValues", () => {
     const getControlForm = defineFieldsForm(
       () =>
         [
@@ -78,10 +78,10 @@ describe("defineFieldsForm", () => {
             type: "radio",
           },
           {
-            allowUnknown: true,
             label: "Group by",
             name: "groupBy",
             options: [{ label: "Listings", value: "listings" }],
+            parse: () => "listings" as const,
             type: "select",
           },
         ] as const,
@@ -107,9 +107,55 @@ describe("defineFieldsForm", () => {
       expect(summarise(result.values)).toEqual({
         apiKeyAction: "provided",
         enabled: true,
-        groupBy: "other",
+        groupBy: "listings",
         theme: "dark",
       });
     }
+  });
+
+  it("keeps optional numbers and choices nullable despite display defaults", () => {
+    const choice = {
+      defaultValue: "pay",
+      label: "Action",
+      options: [{ label: "Pay", value: "pay" }],
+    } as const;
+    const getForm = defineFieldsForm(
+      () =>
+        [
+          { ...choice, name: "action", type: "select" },
+          { ...choice, name: "method", type: "radio" },
+          { defaultValue: "2", label: "Count", name: "count", type: "number" },
+        ] as const,
+    );
+    const values: FormValues<typeof getForm> = {
+      action: null,
+      count: null,
+      method: null,
+    };
+    const blank = { action: "", count: "", method: "" };
+    for (const data of [{}, blank]) {
+      expect(getForm().validate(new FormParams(data))).toEqual({
+        valid: true,
+        values,
+      });
+    }
+  });
+
+  it("runs a cross-field validator when supplied", () => {
+    const getMatchForm = defineFieldsForm(
+      () =>
+        [
+          { label: "A", name: "a", required: true, type: "text" },
+          { label: "B", name: "b", required: true, type: "text" },
+        ] as const,
+      ({ a, b }) => (a === b ? null : "Must match"),
+    );
+
+    expect(getMatchForm().validate(new FormParams({ a: "x", b: "y" }))).toEqual(
+      { error: "Must match", valid: false },
+    );
+    expect(getMatchForm().validate(new FormParams({ a: "x", b: "x" }))).toEqual(
+      { valid: true, values: { a: "x", b: "x" } },
+    );
   });
 });

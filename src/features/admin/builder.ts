@@ -14,7 +14,7 @@ import { t } from "#i18n";
 import { formPolicyFor } from "#routes/auth.ts";
 import { adminRedirect, notFoundResponse } from "#routes/response.ts";
 import { authPageAt } from "#routes/route-gates.ts";
-import { adminDestinationAt } from "#shared/admin-surface.ts";
+import { adminDestinationAt, adminPattern } from "#shared/admin-surface.ts";
 import { createAuthedFormRoute } from "#shared/app-forms.ts";
 import { builderApi } from "#shared/builder.ts";
 import {
@@ -76,8 +76,8 @@ const dbProviderConfigError = (
 
 const builderPost = createAuthedFormRoute({
   auth: formPolicyFor(adminDestinationAt("/admin/builder")),
+  errorRedirect: adminPattern("builder"),
   form: builderForm,
-  onInvalid: ({ error }) => adminRedirect("builder", {}, error, false),
   onValid: async ({ form, values }) => {
     if (values.dbUrl) {
       const dbTest = await builderApi.testDbConnection(

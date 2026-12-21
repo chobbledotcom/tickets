@@ -19,7 +19,7 @@ import {
   OWNER_SESSION,
   setupAdminPageTest,
 } from "#test-utils/admin-page-test.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { expectIncludesAll, inputNamed } from "#test-utils/assertions.ts";
 import { testAttendee, testListingWithCount } from "#test-utils/factories.ts";
 
 const PHONE = "+447700900123";
@@ -84,21 +84,23 @@ describe("admin sms page", () => {
       COMPOSE_FORM,
       "Send a text message",
     ]);
-    // The box's own limit: the route refuses the same count, so a send past
-    // it fails even from a crafted POST.
-    expect(html).toMatch(
-      new RegExp(
-        `name="message"[^>]*maxlength="${SMS_MESSAGE_MAX_LENGTH}"|maxlength="${SMS_MESSAGE_MAX_LENGTH}"[^>]*name="message"`,
-      ),
-    );
-    // Each hidden value bound to its own field: two loose values would pass
-    // just as well with the listing and the attendee swapped.
-    expect(html).toMatch(
-      /name="listing"[^>]*value="7"|value="7"[^>]*name="listing"/,
-    );
-    expect(html).toMatch(
-      /name="attendee"[^>]*value="3"|value="3"[^>]*name="attendee"/,
-    );
+    expectIncludesAll(inputNamed(html, "message"), [
+      "<textarea",
+      'id="sms-message"',
+      `maxlength="${SMS_MESSAGE_MAX_LENGTH}"`,
+      " required",
+      'rows="4"',
+    ]);
+    expectIncludesAll(inputNamed(html, "listing"), [
+      'id="sms-listing"',
+      'type="hidden"',
+      'value="7"',
+    ]);
+    expectIncludesAll(inputNamed(html, "attendee"), [
+      'id="sms-attendee"',
+      'type="hidden"',
+      'value="3"',
+    ]);
   });
 
   it("shows a message's markup as text, never as markup", () => {

@@ -11,6 +11,7 @@ import {
   listingAttributeOptions,
   splitOptionIds,
 } from "#db/attributes.ts";
+import { primaryFieldsByIdOrNull } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { createListingChoicePost } from "#routes/admin/listing-choice-post.ts";
@@ -117,26 +118,23 @@ const handleAttributeGet = entityPageById(
 
 /** Add, rename, and delete one attribute option with activity logs. Shared by
  *  the HTML routes and the JSON API routes. */
-export const attributeOptionWrites = orderedTextChildWrites<
-  "attribute_options",
-  AttributeWithOptions,
-  AttributeOption
->({
+const attributeOptionWrites = orderedTextChildWrites({
   deleteRow: deleteAttributeOption,
+  loadForAdd: primaryFieldsByIdOrNull(tables.attributes, "id", "name"),
   noun: "Attribute option",
   order: attributeOptionsOrder,
-  parentRef: (attribute) => flatText(attribute.name),
+  parentRef: (attribute: Pick<AttributeWithOptions, "id" | "name">) =>
+    flatText(attribute.name),
   scopeColumn: "attributeId",
   table: tables.attribute_options,
 });
 
-const optionCrud = orderedTextChildRoutes({
+export const optionCrud = orderedTextChildRoutes({
   childrenOf: (attribute) => attribute.options,
   form: attributeOptionForm,
   list: ORDERED_LISTS.attributeOption,
   loadParent: getAttributeWithOptions,
   messagePrefix: "attributes.option",
-  order: attributeOptionsOrder,
   renderDelete: adminAttributeOptionDeletePage,
   renderEdit: async (attribute, option, session, error) => {
     const { groupsFor } = await loadAttributeUse(attribute);

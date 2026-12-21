@@ -228,38 +228,6 @@ describeWithEnv("server (admin ledger add entry)", { db: true }, () => {
     expect(await allTransfers()).toEqual([]);
   });
 
-  it("rejects invalid add-entry forms without posting a transfer", async () => {
-    const { attendeeId } = await seededAttendee();
-    const path = `/admin/ledger/attendee/${attendeeId}/add`;
-    const valid = {
-      amount: "12.34",
-      entryType: MANUAL_ATTENDEE_PAYMENT,
-      occurredAt: "2026-06-22T09:30",
-      returnUrl: `/admin/attendees/${attendeeId}`,
-    };
-    const invalidCases = [
-      { amount: "" },
-      { amount: "not-money" },
-      { amount: "0" },
-      { amount: "12abc" },
-      { amount: "1,000" },
-      { amount: "1e2" },
-      { amount: "12.345" },
-      { occurredAt: "" },
-      { occurredAt: "not-a-date" },
-    ];
-
-    for (const override of invalidCases) {
-      const { response } = await adminFormPost(path, {
-        ...valid,
-        ...override,
-      });
-      expect(response.status).toBe(302);
-      assertStringIncludes(response.headers.get("location") ?? "", path);
-    }
-    expect(await allTransfers()).toEqual([]);
-  });
-
   it("validates add-entry amounts with the configured currency precision", async () => {
     const { attendeeId } = await seededAttendee();
     const path = `/admin/ledger/attendee/${attendeeId}/add`;

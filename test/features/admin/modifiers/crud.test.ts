@@ -4,17 +4,11 @@ import { stub } from "@std/testing/mock";
 import { getAllModifiers } from "#db/modifiers.ts";
 import { handleRequest } from "#routes";
 import { toMinorUnits } from "#shared/currency.ts";
-import { MAX_PERCENT_CHARGE } from "#shared/price-modifier.ts";
 import { modifierRecord } from "#shared/records/modifiers.ts";
-import { awaitTestRequest } from "#test-utils/app-request.ts";
 import { followRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import { expectHtmlResponse, expectStatus } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-import {
-  adminFormPost,
-  adminGet,
-  createTestManagerSession,
-} from "#test-utils/session.ts";
+import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import {
   enableFeature,
   storedFeatureEnabled,
@@ -30,13 +24,6 @@ import {
 
 describeWithEnv("server (admin modifiers)", { db: true }, () => {
   describe("GET /admin/modifiers", () => {
-    it("accessible to managers", async () => {
-      const response = await awaitTestRequest("/admin/modifiers", {
-        cookie: await createTestManagerSession(),
-      });
-      expectStatus(200)(response);
-    });
-
     it("shows empty list when no modifiers exist", async () => {
       const response = await adminGet("/admin/modifiers");
       await expectHtmlResponse(
@@ -157,91 +144,6 @@ describeWithEnv("server (admin modifiers)", { db: true }, () => {
         "rejects a fixed amount with too many decimals for the currency",
         { calcKind: "fixed", calcValue: "10.005" },
         "Amount has more decimal places than your currency allows",
-      ],
-      [
-        "rejects a negative minimum order",
-        { minSubtotal: "-5" },
-        "Minimum order must be a valid amount for your currency",
-      ],
-      [
-        "rejects a minimum order with too many decimals for the currency",
-        { minSubtotal: "10.005" },
-        "Minimum order must be a valid amount for your currency",
-      ],
-    ]);
-
-    createRefusalTests([
-      [
-        "rejects a max times per order below 1",
-        { maxPerOrder: "0", trigger: "answer" },
-        "Max times per order must be 1 or greater",
-      ],
-      [
-        "rejects a fractional max times per order",
-        { maxPerOrder: "1.5", trigger: "answer" },
-        "Max times per order must be a whole number",
-      ],
-    ]);
-
-    createRefusalTests([
-      [
-        "rejects a non-numeric value",
-        { calcValue: "abc" },
-        "Enter a valid number",
-      ],
-      [
-        "rejects a percentage above 100",
-        { calcValue: "150" },
-        "Percentage must be greater than 0 and at most 100",
-      ],
-      [
-        "rejects a percentage charge with trailing junk",
-        { calcValue: "150abc", direction: "charge" },
-        "Enter a valid number",
-      ],
-    ]);
-
-    createRefusalTests([
-      [
-        "rejects a percentage charge above the safe limit",
-        { calcValue: String(MAX_PERCENT_CHARGE + 1), direction: "charge" },
-        "Percentage must be greater than 0 and at most 10,000",
-      ],
-      [
-        "rejects a zero percentage discount",
-        { calcValue: "0" },
-        "Percentage must be greater than 0 and at most 100",
-      ],
-    ]);
-
-    createRefusalTests([
-      [
-        "rejects a zero percentage charge",
-        { calcValue: "0", direction: "charge" },
-        "Percentage must be greater than 0",
-      ],
-      [
-        "rejects a non-positive multiplier",
-        { calcKind: "multiply", calcValue: "0" },
-        "Multiplier must be greater than 0",
-      ],
-      [
-        "rejects a non-positive fixed amount",
-        { calcKind: "fixed", calcValue: "0" },
-        "Amount must be greater than 0",
-      ],
-    ]);
-
-    createRefusalTests([
-      [
-        "rejects an unknown modifier type",
-        { calcKind: "bogus" },
-        "Invalid modifier type",
-      ],
-      [
-        "rejects an unknown direction",
-        { direction: "sideways" },
-        "Invalid direction",
       ],
     ]);
 

@@ -17,6 +17,7 @@ import type { TypedRouteHandler } from "#routes/router.ts";
 import { VALID_DAY_NAMES } from "#shared/day-names.ts";
 import { isDemoMode } from "#shared/demo/mode.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import { maxLengthError } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import {
   type ListingDefaultField,
@@ -124,15 +125,13 @@ const parseField = (field: ListingDefaultField, form: FormParams): FieldParse =>
 const parseBookNowText = (
   form: FormParams,
 ): { error: string | null; value: string } => {
-  const value = form.getString(BOOK_NOW_TEXT_FIELD).trim();
+  const value = form.getString(BOOK_NOW_TEXT_FIELD);
   return {
-    error:
-      value.length > MAX_INPUT_LENGTH
-        ? t("fields.validation.max_length", {
-            label: t("listing_defaults.book_now_text.label"),
-            max: MAX_INPUT_LENGTH,
-          })
-        : null,
+    error: maxLengthError(
+      t("listing_defaults.book_now_text.label"),
+      MAX_INPUT_LENGTH,
+      value,
+    ),
     value,
   };
 };

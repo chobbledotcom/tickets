@@ -35,6 +35,7 @@ export const listingsSections = (): GuideSection[] => [
       "watch_guide_video",
       "standard_vs_daily_listings",
       "what_are_groups",
+      "duplicate_group",
       "listing_in_multiple_groups",
       "what_are_add_ons",
       "bookable_alone",

@@ -43,7 +43,7 @@ import {
   type BulkRecipient,
 } from "#shared/email/bulk.ts";
 import { cappedReply } from "#shared/email.ts";
-import { tooLongErrorOrNull } from "#shared/forms/text-cap.ts";
+import { maxLengthError } from "#shared/forms/text-cap.ts";
 import { MAX_INPUT_LENGTH, MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
 import { nowMs } from "#shared/now.ts";
@@ -122,7 +122,7 @@ const checkedText = (
 ): { ok: true; text: string } | { ok: false; error: string } => {
   const text = clean(raw);
   if (!text) return { error: `${field} is required`, ok: false };
-  const tooLong = tooLongErrorOrNull([{ label: field, max, text }]);
+  const tooLong = maxLengthError(field, max, text);
   if (tooLong !== null) return { error: tooLong, ok: false };
   return { ok: true, text };
 };

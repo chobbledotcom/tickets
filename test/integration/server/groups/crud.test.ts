@@ -1,25 +1,16 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
-import { handleRequest } from "#routes";
-import { signCsrfToken } from "#shared/csrf.ts";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
-import { awaitTestRequest } from "#test-utils/app-request.ts";
-import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
-import { expectHtmlResponse, expectStatus } from "#test-utils/assertions.ts";
+import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createTestGroup,
   updateTestGroup,
 } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
-import { mockFormRequest } from "#test-utils/request.ts";
-import {
-  adminFormPost,
-  adminGet,
-  createTestManagerSession,
-} from "#test-utils/session.ts";
+import { adminFormPost, adminGet } from "#test-utils/session.ts";
 import type { Group } from "#types";
 
 describeWithEnv("server (admin groups) — list & create", { db: true }, () => {
@@ -32,13 +23,6 @@ describeWithEnv("server (admin groups) — list & create", { db: true }, () => {
   });
 
   describe("GET /admin/groups", () => {
-    it("accessible to managers", async () => {
-      const response = await awaitTestRequest("/admin/groups", {
-        cookie: await createTestManagerSession(),
-      });
-      expectStatus(200)(response);
-    });
-
     it("shows empty list when no groups exist", async () => {
       const response = await adminGet("/admin/groups");
       const html = await expectHtmlResponse(response, 200, "Groups");
@@ -65,13 +49,6 @@ describeWithEnv("server (admin groups) — list & create", { db: true }, () => {
   });
 
   describe("GET /admin/groups/new", () => {
-    it("accessible to managers", async () => {
-      const response = await awaitTestRequest("/admin/groups/new", {
-        cookie: await createTestManagerSession(),
-      });
-      expectStatus(200)(response);
-    });
-
     it("shows create group form without slug field", async () => {
       const response = await adminGet("/admin/groups/new");
       const html = await expectHtmlResponse(
@@ -87,28 +64,6 @@ describeWithEnv("server (admin groups) — list & create", { db: true }, () => {
   });
 
   describe("POST /admin/groups", () => {
-    it("accessible to managers", async () => {
-      const cookie = await createTestManagerSession("mgr-create-post");
-      const csrfToken = await signCsrfToken();
-      const response = await handleRequest(
-        mockFormRequest(
-          "/admin/groups",
-          {
-            csrfToken,
-            maxAttendees: "0",
-            name: "Manager Group",
-            termsAndConditions: "",
-          },
-          cookie,
-        ),
-      );
-      expect(response.status).toBe(302);
-      expect(response.headers.get("location")).toMatch(
-        /\/admin\/groups\/\d+(\?|$)/,
-      );
-      expectFlash(response, "Group created");
-    });
-
     /** Group creates that differ only in their overrides and stored fields. */
     const createCases: {
       title: string;

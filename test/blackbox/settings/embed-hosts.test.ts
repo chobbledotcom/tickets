@@ -11,7 +11,6 @@ import {
   redirectOf,
   type SettingsForm,
   send,
-  testFormGuards,
 } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
@@ -97,8 +96,6 @@ describeWithEnv("the setting /admin/settings/embed-hosts", { db: true }, () => {
       expect(await hostsNow(app)).toBe("example.com");
     });
   }
-
-  testFormGuards(EMBED_HOSTS, "example.com", hostsNow, "");
 
   describe("the pages that another site can frame", () => {
     it("with no hosts saved, the booking page names no framing sites", async () => {

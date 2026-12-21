@@ -9,10 +9,7 @@ import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
-/** POST a duplicate that must be rejected on name uniqueness: assert it
- * redirects back to the form with the cause-specific refusal, and creates no
- * new group or listing rows (a regression that wrote an orphan before
- * rejecting would pass a group-count-only check). */
+/** Check both counts. A group count alone misses a stray listing. */
 const expectDuplicateRejected = async (
   groupId: number,
   body: Record<string, string>,
@@ -49,6 +46,20 @@ describeWithEnv(
   "Group actions — duplicate name invariant",
   { db: true },
   () => {
+    it("names the source of a blank name and refuses the whole copy", async () => {
+      const group = await createTestGroup({ name: "Empty Clone Source" });
+      await createTestListing({ groupId: group.id, name: "A Summer Show" });
+      await createTestListing({ groupId: group.id, name: "Summer" });
+
+      for (const nameReplace of ["", "   "]) {
+        await expectDuplicateRejected(
+          group.id,
+          duplicateForm({ nameFind: "Summer", nameReplace }),
+          'The copy of "Summer" would have a blank name. Change "Find in listing names" or "Replace with".',
+        );
+      }
+    });
+
     it("rejects a new group name already used by another entity", async () => {
       // Sits beside the Cucumber story `catalogue.copy-a-group-of-listings`
       // (case `catalogue.copy-refuses-a-clashing-name`), which proves the
@@ -90,35 +101,6 @@ describeWithEnv(
         }),
         'would be named "Shared Name"',
       );
-    });
-
-    it("rejects an empty new group name with an error flash", async () => {
-      // Sits beside the Cucumber story `catalogue.copy-a-group-of-listings`.
-      // The story refuses a name clash through the real rendered form, but the
-      // `newName` field is `required` on that form, so the form-controls net
-      // (and a real browser's own validation) blocks an empty value before it
-      // is sent. This server-side guard catches a form-bypassing POST that
-      // submits an empty `newName` directly — a branch the rendered form
-      // cannot reach, so it stays as a direct technical contract.
-      const group = await createTestGroup({ name: "Needs Name" });
-      await createTestListing({ groupId: group.id, name: "E" });
-
-      const groupCountBefore = (await groups.getAll()).length;
-
-      const { response } = await adminFormPost(
-        `/admin/groups/${group.id}/duplicate`,
-        duplicateForm({ newName: "" }),
-      );
-
-      expect(response.status).toBe(302);
-      // Redirect back to the form, not on to a new group page
-      assertStringIncludes(
-        response.headers.get("location") ?? "",
-        `/admin/groups/${group.id}/duplicate`,
-      );
-      // The refusal names the missing field.
-      expectErrorFlash(response, "New group name is required");
-      expect((await groups.getAll()).length).toBe(groupCountBefore);
     });
   },
 );

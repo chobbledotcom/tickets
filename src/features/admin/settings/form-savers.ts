@@ -2,10 +2,10 @@
  * How each settings form stores its values. The keys are the form names in
  * `SETTINGS_FORM_DEFINITIONS`, so a new form fails to compile until it has a
  * saver here. The definition supplies the reads, the choice checks, and the
- * redirect (see `settings-form-handler.ts`).
+ * redirect (see `form-handler.ts`).
  */
 
-import { updateBusinessEmail } from "#db/settings/business-email.ts";
+import { generatedUpdaters } from "#db/settings/accessors.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
@@ -15,6 +15,7 @@ import {
   type SettingsFormSaver,
   type SettingsFormValues,
 } from "#routes/admin/settings/form-handler.ts";
+import { toggleMessage } from "#routes/admin/settings/helpers.ts";
 import { smsGatewaySaver } from "#routes/admin/settings/sms.ts";
 import { saveTaxSettings } from "#routes/admin/settings/tax.ts";
 import {
@@ -32,7 +33,6 @@ import {
   type SettingsFormName,
 } from "#shared/settings/forms.ts";
 import { configurableTableLayouts } from "#shared/tables/configurable.ts";
-import { isValidEmail } from "#shared/validation/email.ts";
 
 type SettingsForms = typeof SETTINGS_FORMS;
 
@@ -45,28 +45,50 @@ type SettingsFormSavers = {
 /** A settings save log line: the removed message when the value is empty,
  * the updated message otherwise. */
 const removedOrUpdated =
-  (removedKey: string, updatedKey: string) =>
-  (value: string): string =>
-    value === "" ? t(removedKey) : t(updatedKey);
+  <Key extends string>(key: Key, removedKey: string, updatedKey: string) =>
+  (values: Record<Key, string>): string =>
+    values[key] === "" ? t(removedKey) : t(updatedKey);
+
+const textSetting = <Key extends "businessEmail" | "customCss">(
+  key: Key,
+  empty: string,
+): SettingsFormSaver<Record<Key, string>> => ({
+  log: (values, label) => `${label} ${values[key] === "" ? empty : "updated"}`,
+  save: (values) => settings.update[key](values[key]),
+});
 
 /** The saver of the listing or attendee column-order form. */
 const columnOrderSaver = (
   kind: keyof typeof configurableTableLayouts,
   update: (value: string) => Promise<void>,
   updatedKey: string,
-): SettingsFormSaver<string> => {
+): SettingsFormSaver<{ columnOrder: string }> => {
   const layout = configurableTableLayouts[kind];
   return {
     log: () => t(updatedKey),
-    save: update,
-    validate: (value) =>
-      layout.validate(value) === null
+    save: ({ columnOrder }) => update(columnOrder),
+    validate: ({ columnOrder }) =>
+      layout.validate(columnOrder) === null
         ? null
         : t("settings.column_order.invalid", {
             columns: layout.keys.join(", "),
           }),
   };
 };
+
+type SettingWrites<Values> = {
+  [K in keyof Values]: (value: Values[K]) => Promise<void>;
+};
+
+/** Each write updates the same settings snapshot. Keep them in form order. */
+const saveInOrder =
+  <Values>(writes: SettingWrites<Values>) =>
+  <Key extends keyof Values>(...keys: Key[]) =>
+  async (values: Pick<Values, Key>): Promise<void> => {
+    for (const key of keys) await writes[key](values[key]);
+  };
+
+const saveSettings = saveInOrder(generatedUpdaters);
 
 const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
   addressLookup: addressLookupSaver,
@@ -77,45 +99,34 @@ const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
     "settings.column_order.attendee_updated",
   ),
   bookingFee: {
-    log: (value) => `Order fee set to ${value}%`,
-    save: (value) => settings.update.bookingFee(String(value)),
+    log: ({ bookingFee }) => `Order fee set to ${bookingFee}%`,
+    save: ({ bookingFee }) => settings.update.bookingFee(String(bookingFee)),
   },
-  businessEmail: {
-    save: updateBusinessEmail,
-    validate: (value) =>
-      value === "" || isValidEmail(value) ? null : t("error.email_format"),
-  },
+  businessEmail: textSetting("businessEmail", "cleared"),
   calendarFeeds: {
     log: ({ calendarFeedsEnabled, calendarFeedsGroupBy }) =>
       calendarFeedsEnabled
         ? `Calendar feeds enabled (${calendarFeedsGroupBy})`
         : "Calendar feeds disabled",
-    save: async ({ calendarFeedsEnabled, calendarFeedsGroupBy }) => {
-      await settings.update.calendarFeedsEnabled(calendarFeedsEnabled);
-      // The select has no invalidKey: a value it does not offer saves as
-      // attendees.
-      await settings.update.calendarFeedsGroupBy(
-        calendarFeedsGroupBy === "listings" ? "listings" : "attendees",
-      );
-    },
+    save: saveSettings("calendarFeedsEnabled", "calendarFeedsGroupBy"),
   },
-  customCss: {
-    log: (value) =>
-      value === "" ? "Custom CSS removed" : "Custom CSS updated",
-    // Stored verbatim and served as a public stylesheet from /custom.css.
-    save: settings.update.customCss,
-  },
+  customCss: textSetting("customCss", "removed"),
   embedHosts: {
     log: removedOrUpdated(
+      "embedHosts",
       "success.embed_hosts_removed",
       "success.embed_hosts_updated",
     ),
     // An empty list parses to "" and validates fine, so clearing needs no case.
-    save: (value) =>
-      settings.update.embedHosts(parseEmbedHosts(value).join(", ")),
-    validate: validateEmbedHosts,
+    save: ({ embedHosts }) =>
+      settings.update.embedHosts(parseEmbedHosts(embedHosts).join(", ")),
+    validate: ({ embedHosts }) => validateEmbedHosts(embedHosts),
   },
-  externalOrder: { save: settings.update.externalOrderEnabled },
+  externalOrder: {
+    log: ({ externalOrderEnabled }, label) =>
+      toggleMessage(label, externalOrderEnabled),
+    save: saveSettings("externalOrderEnabled"),
+  },
   googleWallet: googleWalletSaver,
   listingColumnOrder: columnOrderSaver(
     "listing",
@@ -126,14 +137,18 @@ const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
     save: settings.update.promoteChobbleTickets,
     taskName: "promote-chobble-tickets",
   },
-  showPublicApi: { save: settings.update.showPublicApi },
+  showPublicApi: {
+    log: ({ showPublicApi }, label) => toggleMessage(label, showPublicApi),
+    save: saveSettings("showPublicApi"),
+  },
   siteFooter: {
     demoFields: FOOTER_DEMO_FIELDS,
     log: removedOrUpdated(
+      "siteFooter",
       "success.site_footer_removed",
       "success.site_footer_updated",
     ),
-    save: settings.update.siteFooter,
+    save: saveSettings("siteFooter"),
   },
   smsGateway: smsGatewaySaver,
   tax: {
@@ -142,21 +157,21 @@ const SETTINGS_FORM_SAVERS: SettingsFormSavers = {
   },
   terms: {
     demoFields: TERMS_DEMO_FIELDS,
-    log: removedOrUpdated("success.terms_removed", "success.terms_updated"),
-    save: settings.update.terms,
+    log: removedOrUpdated(
+      "termsAndConditions",
+      "success.terms_removed",
+      "success.terms_updated",
+    ),
+    save: ({ termsAndConditions }) => settings.update.terms(termsAndConditions),
   },
   // The Site theme form also carries the "Underline links" box. An absent
   // box saves as off.
   theme: {
     log: ({ theme }) => `Theme set to ${theme}`,
-    save: async ({ theme, underlineLinks }) => {
-      await settings.update.theme(theme);
-      await settings.update.underlineLinks(underlineLinks);
-    },
+    save: saveSettings("theme", "underlineLinks"),
   },
   warehouse: {
-    save: ({ warehouseReservedReady }) =>
-      settings.update.warehouseReservedReady(warehouseReservedReady),
+    save: saveSettings("warehouseReservedReady"),
     validate: () =>
       settingsRead.features.warehouse
         ? null

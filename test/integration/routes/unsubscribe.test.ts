@@ -1,12 +1,11 @@
-import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { hashEmail, isHashUnsubscribed } from "#db/contact-preferences.ts";
+import { hashEmail } from "#db/contact-preferences.ts";
 import { settings } from "#db/settings.ts";
-import { resetI18nForTest, t } from "#i18n";
+import { resetI18nForTest } from "#i18n";
 import { handleRequest } from "#routes";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { followRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
-import { expectHtmlResponse, expectRedirect } from "#test-utils/assertions.ts";
+import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
 import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
@@ -16,17 +15,17 @@ const getUnsubscribe = (query = ""): Promise<Response> =>
 
 const postUnsubscribe = async (
   data: Record<string, string>,
-  csrf?: string,
-): Promise<Response> => {
-  const token = csrf ?? (await signCsrfToken());
-  return handleRequest(
-    mockFormRequest("/unsubscribe", { csrfToken: token, ...data }),
+): Promise<Response> =>
+  handleRequest(
+    mockFormRequest("/unsubscribe", {
+      csrfToken: await signCsrfToken(),
+      ...data,
+    }),
   );
-};
 
-// Sits beside `@story:attendees.asking-to-be-left-alone`, which owns the
-// customer's GET renders and POST actions; these own the website-title render,
-// I18N_REPLACEMENTS rebrand, and crafted POST guards.
+// Sits beside `@story:attendees.asking-to-be-left-alone` and the declarative
+// form contracts; these own the website-title render and I18N_REPLACEMENTS
+// rebrand copy.
 describeWithEnv("routes (unsubscribe)", { db: true }, () => {
   describe("GET /unsubscribe", () => {
     it("includes the website title when one is set", async () => {
@@ -41,19 +40,6 @@ describeWithEnv("routes (unsubscribe)", { db: true }, () => {
   });
 
   describe("POST /unsubscribe", () => {
-    it("explains a POST with no hash instead of acting", async () => {
-      // Unreachable through the rendered page (its forms always carry the
-      // hash), so this stays a direct contract with no story scenario.
-      const response = await postUnsubscribe({ action: "unsubscribe" });
-      expectRedirect(response, "/unsubscribe");
-      const followed = await followRedirectWithFlash(response, handleRequest);
-      await expectHtmlResponse(
-        followed,
-        200,
-        t("unsubscribe.invalid_link_flash"),
-      );
-    });
-
     it("an operator rebrand changes the route flash copy", async () => {
       const hash = await hashEmail("rebrand@example.com");
       using _env = withEnv({ I18N_REPLACEMENTS: "marketing|newsletter" });
@@ -72,16 +58,6 @@ describeWithEnv("routes (unsubscribe)", { db: true }, () => {
       } finally {
         resetI18nForTest();
       }
-    });
-
-    it("rejects an invalid CSRF token", async () => {
-      const hash = await hashEmail("nope@example.com");
-      const response = await postUnsubscribe(
-        { action: "unsubscribe", email: hash },
-        "bad-token",
-      );
-      expect(response.status).toBe(403);
-      expect(await isHashUnsubscribed(hash)).toBe(false);
     });
   });
 });

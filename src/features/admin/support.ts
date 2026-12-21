@@ -10,8 +10,6 @@ import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 
 import { addPageImageUrls } from "#db/image-urls.ts";
 import { t } from "#i18n";
-import { formPost } from "#routes/auth.ts";
-import { requireMessageField } from "#routes/csrf.ts";
 import {
   adminRedirect,
   htmlResponse,
@@ -20,7 +18,8 @@ import {
 import { authResponsePageRoute, formPolicyAt } from "#routes/route-gates.ts";
 import { isSupportEnabled } from "#shared/admin-email.ts";
 import { adminPattern } from "#shared/admin-surface.ts";
-import type { FormParams } from "#shared/form-data.ts";
+import { createAuthedFormRoute } from "#shared/app-forms.ts";
+import { getSupportForm } from "#shared/forms/contact.ts";
 import { MESSAGE_SEND_FAILED } from "#shared/inbound-message.ts";
 import {
   getSupportPageText,
@@ -52,24 +51,22 @@ const supportGetRoute = authResponsePageRoute(SUPPORT_PATH)(
   },
 );
 
-/** Validate the message, deliver to the host (from the site's business email),
- * then record the submission for the nag. The endpoint 404s when the form is
- * not active, so it only exists when configured. Support always comes from
- * the site's own business email. The submitter's address is not read. */
-const submitSupportMessage = async (form: FormParams): Promise<Response> => {
-  if (!isSupportFormActive()) return notFoundResponse();
-  const message = requireMessageField(form, SUPPORT_PATH);
-  if (message instanceof Response) return message;
-  const sent = await sendSupportMessage(message);
-  if (!sent) return adminRedirect("support", {}, MESSAGE_SEND_FAILED, false);
-  await recordSupportSubmission();
-  return adminRedirect("support", {}, t("support.message_sent"), true);
-};
-
-/** POST /admin/support — owner-only, CSRF-checked support message. */
-const handleSupportPost = formPost(formPolicyAt(SUPPORT_PATH))(
-  submitSupportMessage,
-);
+/** POST /admin/support — owner-only, CSRF-checked support message. The endpoint
+ * 404s when the form is not active, so it only exists when configured. Support
+ * always comes from the site's own business email. The submitter's address is
+ * not read. */
+const handleSupportPost = createAuthedFormRoute({
+  auth: formPolicyAt(SUPPORT_PATH),
+  errorRedirect: SUPPORT_PATH,
+  form: getSupportForm,
+  loadContext: () => Promise.resolve(isSupportFormActive() ? true : null),
+  onValid: async ({ values: { message } }) => {
+    const sent = await sendSupportMessage(message);
+    if (!sent) return adminRedirect("support", {}, MESSAGE_SEND_FAILED, false);
+    await recordSupportSubmission();
+    return adminRedirect("support", {}, t("support.message_sent"), true);
+  },
+});
 
 /** Support routes */
 export const adminHandlers = defineAdminRoutes({

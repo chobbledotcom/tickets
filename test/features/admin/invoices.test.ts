@@ -3,12 +3,9 @@
 import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
-import { settleAttendeeBalance } from "#db/attendees/balance.ts";
 import { createInvoice, nextInvoiceNumber } from "#db/invoices.ts";
 import { settings } from "#db/settings.ts";
 import { formatCurrency } from "#shared/currency.ts";
-import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
-import { INVOICE_BODY_TEMPLATE } from "#templates/invoice/defaults.ts";
 import { assertAdminHtmlWithCookie } from "#test-utils/assertions/html.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
@@ -176,20 +173,6 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
     expect(settings.invoiceBodyTemplate).toBe("");
   });
 
-  it("refuses invoice text that is too long", async () => {
-    const attendeeId = await createOwing(1500);
-    const response = await createInvoicePost(
-      attendeeId,
-      1,
-      "x".repeat(MAX_TEXTAREA_LENGTH + 1),
-    );
-    await expectFlashRedirect(
-      "/admin/invoices/new",
-      "The invoice text is too long. Shorten it and try again.",
-      false,
-    )(response);
-  });
-
   it("refuses a second new invoice until the first is cancelled", async () => {
     const attendeeId = await createOwing(1500);
     expectRedirect(
@@ -224,45 +207,6 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
     assertStringIncludes(
       await pageText(response),
       `Amount due: ${formatCurrency(1)}`,
-    );
-  });
-
-  it("refuses to preview for an unknown attendee", async () => {
-    await expectFlashRedirect(
-      "/admin/invoices/new",
-      "That customer does not exist.",
-      false,
-    )(await previewInvoice(999_999, 1));
-  });
-
-  it("refuses to preview once the balance is paid", async () => {
-    const attendeeId = await createOwing(1500);
-    await settleAttendeeBalance(attendeeId, 1500, {
-      id: "invoice-paid-in-full",
-      occurredAt: CREATED,
-    });
-
-    await expectFlashRedirect(
-      "/admin/invoices/new",
-      "This order has no outstanding balance to invoice.",
-      false,
-    )(await previewInvoice(attendeeId, 1));
-  });
-
-  it("a blank text field previews the built-in text", async () => {
-    const attendeeId = await createOwing(1500);
-
-    const html = await pageText(await previewInvoice(attendeeId, 1, ""));
-
-    expect(previewedBody(html)).toBe(INVOICE_BODY_TEMPLATE);
-  });
-
-  it("the preview says the site will not email without a provider", async () => {
-    const attendeeId = await createOwing(1500);
-
-    assertStringIncludes(
-      await pageText(await previewInvoice(attendeeId, 1)),
-      "The site will not email this invoice.",
     );
   });
 

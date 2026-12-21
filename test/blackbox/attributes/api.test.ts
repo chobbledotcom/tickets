@@ -74,6 +74,14 @@ describeWithEnv("blackbox > attributes api", { db: true }, () => {
       ATTRIBUTES,
     );
 
+    const invalidOptions = [
+      [{}, "text is required"],
+      [{ text: "   " }, "text is required"],
+      [
+        { text: "x".repeat(251) },
+        "Option text must be 250 characters or fewer",
+      ],
+    ] as const;
     // Option create appends in order with exact snake-cased option shape; blank/missing refused.
     const afterOpt1 = expectJson(
       await api.post(`${ATTRIBUTES}/${first.id}/options`, { text: "Easy" }),
@@ -100,8 +108,11 @@ describeWithEnv("blackbox > attributes api", { db: true }, () => {
     ]);
     const [easy, hard] = [afterOpt2.options[0]!, afterOpt2.options[1]!];
 
+    const longOption = "x".repeat(250);
     const otherOpt = expectJson(
-      await api.post(`${ATTRIBUTES}/${second.id}/options`, { text: "Online" }),
+      await api.post(`${ATTRIBUTES}/${second.id}/options`, {
+        text: longOption,
+      }),
       201,
       AttributeEnvelope,
     ).attribute.options[0]!;
@@ -110,10 +121,7 @@ describeWithEnv("blackbox > attributes api", { db: true }, () => {
       api,
       "POST",
       `${ATTRIBUTES}/${first.id}/options`,
-      [
-        [{}, "text is required"],
-        [{ text: "   " }, "text is required"],
-      ],
+      invalidOptions,
       `${ATTRIBUTES}/${first.id}`,
     );
 
@@ -126,7 +134,7 @@ describeWithEnv("blackbox > attributes api", { db: true }, () => {
       ).attributes.map((a) => [a.name, a.options.map((o) => o.text)]),
     ).toEqual([
       ["Difficulty", ["Easy", "Hard"]],
-      ["Format", ["Online"]],
+      ["Format", [longOption]],
     ]);
     expect(
       expectJson(
@@ -190,10 +198,7 @@ describeWithEnv("blackbox > attributes api", { db: true }, () => {
       api,
       "PUT",
       `${ATTRIBUTES}/${first.id}/options/${easy.id}`,
-      [
-        [{}, "text is required"],
-        [{ text: "   " }, "text is required"],
-      ],
+      invalidOptions,
       `${ATTRIBUTES}/${first.id}`,
     );
 

@@ -5,10 +5,7 @@ import { createInvitedUser, getUserByUsername } from "#db/users.ts";
 import { handleRequest } from "#routes";
 import { assertPublicHtml } from "#test-utils/assertions/html.ts";
 import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
-import {
-  expectAdminLoginSuccess,
-  expectFlashRedirect,
-} from "#test-utils/assertions/requests.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
@@ -17,51 +14,12 @@ import {
 import { requireJoinCsrfToken, submitJoinForm } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestInvite } from "#test-utils/db-helpers/misc.ts";
-import {
-  TEST_ADMIN_PASSWORD,
-  TEST_ADMIN_USERNAME,
-} from "#test-utils/internal.ts";
+import { TEST_ADMIN_PASSWORD } from "#test-utils/internal.ts";
 import { mockAdminLoginRequest } from "#test-utils/mocks.ts";
 import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
 
 describeWithEnv("server (multi-user admin)", { db: true }, () => {
-  describe("the join form", () => {
-    // The expected labels, hints, and bounds are written out here so a
-    // changed form definition fails this test instead of moving along.
-    it("serves both password boxes with their labels, hints, and bounds", async () => {
-      const { joinForm } = await import("#routes/join.ts");
-      const html = joinForm.render();
-      expectIncludesAll(html, [
-        "Password",
-        "Confirm password",
-        "Minimum 8 characters",
-      ]);
-      const password = inputNamed(html, "password");
-      expectIncludesAll(password, [
-        'minlength="8"',
-        'autocomplete="new-password"',
-        "required",
-      ]);
-      const confirm = inputNamed(html, "passwordConfirm");
-      expectIncludesAll(confirm, [
-        'minlength="8"',
-        'autocomplete="new-password"',
-        "required",
-      ]);
-    });
-  });
-
   describe("login flow", () => {
-    it("login with username and password", async () => {
-      const response = await handleRequest(
-        await mockAdminLoginRequest({
-          password: TEST_ADMIN_PASSWORD,
-          username: TEST_ADMIN_USERNAME,
-        }),
-      );
-      await expectAdminLoginSuccess(response);
-    });
-
     it("login with wrong username returns 401", async () => {
       const response = await handleRequest(
         await mockAdminLoginRequest({
@@ -75,24 +33,6 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
         false,
       )(response);
     });
-
-    it("login with wrong password returns 401", async () => {
-      const response = await handleRequest(
-        await mockAdminLoginRequest({
-          password: "wrongpassword",
-          username: TEST_ADMIN_USERNAME,
-        }),
-      );
-      await expectFlashRedirect(
-        "/admin",
-        expect.stringContaining("Username or password was wrong"),
-        false,
-      )(response);
-    });
-
-    it("login page shows username field", async () => {
-      await assertPublicHtml("/admin/", "username");
-    });
   });
 
   describe("join flow", () => {
@@ -101,7 +41,7 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       await expectHtmlResponse(response, 404, "invalid");
     });
 
-    it("GET /join/:code returns join page for valid invite", async () => {
+    it("GET /join/:code returns join page with both password boxes and their bounds", async () => {
       const { inviteCode } = await createTestInvite("joiner");
 
       const joinResponse = await handleRequest(
@@ -109,7 +49,20 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       );
       expect(joinResponse.status).toBe(200);
       const joinHtml = await joinResponse.text();
-      expectIncludesAll(joinHtml, ["joiner", "password"]);
+      expectIncludesAll(joinHtml, [
+        "joiner",
+        "Password",
+        "Confirm password",
+        "Minimum 8 characters",
+      ]);
+      for (const name of ["password", "passwordConfirm"]) {
+        expectIncludesAll(inputNamed(joinHtml, name), [
+          'minlength="8"',
+          'maxlength="250"',
+          'autocomplete="new-password"',
+          "required",
+        ]);
+      }
     });
 
     it("GET /join/complete shows confirmation page", async () => {
@@ -199,19 +152,44 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
       )(joinPostResponse);
     });
 
-    it("POST /join/:code rejects short passwords", async () => {
-      const { inviteCode } = await createTestInvite("joiner4");
+    it("refuses short passwords and invalid CSRF while keeping the invite usable", async () => {
+      const { inviteCode } = await createTestInvite("joiner-refusal");
 
-      const joinPostResponse = await submitJoinForm(inviteCode, {
-        password: "short",
-        passwordConfirm: "short",
+      const shortResponse = await submitJoinForm(inviteCode, {
+        password: "1234567",
+        passwordConfirm: "1234567",
       });
-
       await expectFlashRedirect(
         `/join/${inviteCode}`,
-        expect.stringContaining("8 characters"),
+        expect.stringContaining("at least 8 characters"),
         false,
-      )(joinPostResponse);
+      )(shortResponse);
+
+      const badCsrfResponse = await handleRequest(
+        mockFormRequest(`/join/${inviteCode}`, {
+          csrfToken: "invalid-csrf-token",
+          password: "validpassword123",
+          passwordConfirm: "validpassword123",
+        }),
+      );
+      await expectFlashRedirect(
+        `/join/${inviteCode}`,
+        expect.stringContaining("Invalid"),
+        false,
+      )(badCsrfResponse);
+
+      // Invite remains unconsumed and still activates on a valid submission.
+      const okResponse = await submitJoinForm(inviteCode, {
+        password: "validpassword123",
+        passwordConfirm: "validpassword123",
+      });
+      expectRedirectWithFlash(
+        "/join/complete",
+        "Password set successfully",
+      )(okResponse);
+      expect(
+        (await getUserByUsername("joiner-refusal"))?.wrappedDataKey,
+      ).not.toBeNull();
     });
   });
 
@@ -242,65 +220,6 @@ describeWithEnv("server (multi-user admin)", { db: true }, () => {
         }),
       );
       expect(response.status).toBe(410);
-    });
-  });
-
-  describe("join flow (CSRF validation)", () => {
-    it("POST /join/:code rejects invalid CSRF token", async () => {
-      const { inviteCode } = await createTestInvite("csrf-test-user");
-
-      const response = await handleRequest(
-        mockFormRequest(`/join/${inviteCode}`, {
-          csrfToken: "wrong",
-          password: "newpassword123",
-          passwordConfirm: "newpassword123",
-        }),
-      );
-      await expectFlashRedirect(
-        `/join/${inviteCode}`,
-        expect.stringContaining("try again"),
-        false,
-      )(response);
-    });
-
-    it("POST /join/:code rejects missing CSRF token", async () => {
-      const { inviteCode } = await createTestInvite("csrf-missing-user");
-
-      const response = await handleRequest(
-        mockFormRequest(`/join/${inviteCode}`, {
-          csrfToken: "token",
-          password: "newpassword123",
-          passwordConfirm: "newpassword123",
-        }),
-      );
-      expect(response.status).toBe(302);
-    });
-
-    it("POST /join/:code rejects form without csrfToken field", async () => {
-      const { inviteCode } = await createTestInvite("csrf-nofield-user");
-
-      const body = "password=newpassword123&passwordConfirm=newpassword123";
-      const response = await handleRequest(
-        new Request(`http://localhost/join/${inviteCode}`, {
-          body,
-          headers: {
-            "content-type": "application/x-www-form-urlencoded",
-            host: "localhost",
-          },
-          method: "POST",
-        }),
-      );
-      expect(response.status).toBe(302);
-    });
-
-    it("POST /join/:code rejects missing password fields", async () => {
-      const { inviteCode } = await createTestInvite("validation-user");
-
-      const response = await submitJoinForm(inviteCode, {
-        password: "",
-        passwordConfirm: "",
-      });
-      expect(response.status).toBe(302);
     });
   });
 

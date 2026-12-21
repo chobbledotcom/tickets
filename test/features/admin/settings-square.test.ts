@@ -41,15 +41,6 @@ describeAdminSettings(() => {
       expect(settings.square.locationId).toBe("");
     });
 
-    it("rejects missing square access token", async () => {
-      const { response } = await adminFormPost("/admin/settings/square", {
-        squareAccessToken: "",
-        squareLocationId: "L_test_123",
-      });
-      expect(response.status).toBe(302);
-      expectFlash(response, expect.stringContaining("required"), false);
-    });
-
     it("rejects missing location ID", async () => {
       const { response } = await adminFormPost("/admin/settings/square", {
         squareAccessToken: "EAAAl_test_123",
@@ -141,15 +132,6 @@ describeAdminSettings(() => {
   });
 
   describe("POST /admin/settings/square-webhook", () => {
-    it("rejects missing webhook signature key", async () => {
-      const { response } = await adminFormPost(
-        "/admin/settings/square-webhook",
-        { squareWebhookSignatureKey: "" },
-      );
-      expect(response.status).toBe(302);
-      expectFlash(response, expect.stringContaining("required"), false);
-    });
-
     it("updates Square webhook key successfully", async () => {
       const { response } = await adminFormPost(
         "/admin/settings/square-webhook",

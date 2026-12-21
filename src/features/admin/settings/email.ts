@@ -1,66 +1,46 @@
 /**
  * Admin email settings routes - provider configuration and test send.
- * Owner-only access enforced via settingsHandler / settingsPageRoute.
+ * Owner-only access enforced via settingsFormRouteHandler / settingsPageRoute.
  */
 
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import {
   saveSecret,
-  settingsHandler,
+  settingsFormRouteHandler,
   settingsPageRoute,
 } from "#routes/admin/settings/helpers.ts";
-import {
-  getEmailConfig,
-  isEmailProvider,
-  sendTestEmail,
-} from "#shared/email.ts";
-import {
-  processSecretField,
-  type SecretFieldResult,
-} from "#shared/forms/secret.ts";
+import { getEmailConfig, sendTestEmail } from "#shared/email.ts";
+import type { FormValues } from "#shared/forms/definition.ts";
 import { ok } from "#shared/response.ts";
+import { getEmailSettingsForm } from "#shared/settings/fields.ts";
 import { settingsPagePath } from "#shared/settings/pages.ts";
-import { isValidEmail, parseEmail } from "#shared/validation/email.ts";
+import { parseEmail } from "#shared/validation/email.ts";
 
 const EMAILS_PATH = settingsPagePath("emails");
 
 /** Handle POST /admin/settings/email - owner only */
-type EmailFormData = {
-  provider: string;
-  apiKey: SecretFieldResult;
-  fromAddress: string;
-};
-
-export const handleEmailPost = settingsHandler<EmailFormData>({
+export const handleEmailPost = settingsFormRouteHandler<
+  FormValues<typeof getEmailSettingsForm>
+>({
   endpoint: "email",
-  extract: (form) => ({
-    apiKey: processSecretField(form, "emailApiKey"),
-    fromAddress: form.getString("emailFromAddress"),
-    provider: form.getString("emailProvider"),
-  }),
-  log: ({ provider }) =>
-    provider === ""
+  log: ({ emailProvider }) =>
+    emailProvider === null
       ? t("success.email_provider_disabled")
       : t("success.email_settings_updated"),
-  save: async ({ provider, apiKey, fromAddress }) => {
-    if (provider === "") {
+  parse: (form) => getEmailSettingsForm().validate(form),
+  save: async ({ emailProvider, emailApiKey, emailFromAddress }) => {
+    if (emailProvider === null) {
       await settings.update.email.provider("");
       await settings.update.email.apiKey("");
       await settings.update.email.fromAddress("");
       return;
     }
-    await settings.update.email.provider(provider);
-    await saveSecret(apiKey, settings.update.email.apiKey);
-    if (fromAddress) await settings.update.email.fromAddress(fromAddress);
-  },
-  validate: ({ provider, fromAddress }) => {
-    if (provider === "") return null;
-    if (!isEmailProvider(provider)) return t("error.invalid_email_provider");
-    if (fromAddress && !isValidEmail(fromAddress)) {
-      return t("error.from_address_format");
+    await settings.update.email.provider(emailProvider);
+    await saveSecret(emailApiKey, settings.update.email.apiKey);
+    if (emailFromAddress) {
+      await settings.update.email.fromAddress(emailFromAddress);
     }
-    return null;
   },
 });
 

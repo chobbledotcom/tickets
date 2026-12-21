@@ -10,6 +10,9 @@ import {
   type AdminApiResource,
   adminApiIdParam,
 } from "#shared/admin-api-resources.ts";
+import type { defineTextForm } from "#shared/forms/definition.ts";
+import { effectiveMaxLength } from "#shared/forms/field.ts";
+import { maxLengthError } from "#shared/forms/text-cap.ts";
 import type {
   CrudChildHandlers,
   ParentRowResponder,
@@ -45,6 +48,9 @@ type RecordWithChildren<
   readonly loadAfterWrite: LoadAfterWriteCommand<Parent>;
 };
 
+const childNotFound = (label: string) =>
+  apiErrorResponse(`${label} not found`, 404);
+
 /** Build a child surface's JSON API handlers (create, update, delete) from its
  *  parent record, ready to pass to `recordApi`'s `childHandlers`. Parent auth,
  *  primary-pinned parent lookup, child lookup with 404, schema body parsing,
@@ -52,8 +58,9 @@ type RecordWithChildren<
 export const recordChild = <
   ChildKey extends string,
   ChildSpec extends SchemaChild,
-  Parent extends { id: number },
+  Parent extends AddParent,
   Child,
+  AddParent extends { id: number } = Parent,
 >(
   record: RecordWithChildren<Parent, ChildKey, ChildSpec>,
   childKey: ChildKey,
@@ -62,7 +69,7 @@ export const recordChild = <
     confirmLabel: string;
     confirmText: (child: Child) => string;
     create: (
-      parent: Parent,
+      parent: AddParent,
       body: v.InferOutput<ChildSpec["createBodySchema"]>,
       session: AuthSession,
       respond: ParentRowResponder,
@@ -71,6 +78,7 @@ export const recordChild = <
       parent: Parent,
       childId: number,
     ) => Child | null | undefined | Promise<Child | null | undefined>;
+    loadForAdd?: LoadAfterWriteCommand<AddParent>;
     remove: (parent: Parent, child: Child) => Promise<unknown>;
     update: (
       parent: Parent,
@@ -85,15 +93,17 @@ export const recordChild = <
   const childSpec = record.api.children[childKey];
   const childParam = childSpec.idParam;
   const policy = recordJsonPolicy(record.list);
+  const { loadForAdd = record.loadAfterWrite } = config;
 
-  const withParent = (
+  const withParent = <Row>(
     request: Request,
     params: RouteParams,
-    run: EntityHandler<Parent>,
+    load: LoadAfterWriteCommand<Row>,
+    run: EntityHandler<Row>,
   ) =>
     withApiEntity(
       request,
-      record.loadAfterWrite,
+      load,
       params[parentParam] as number,
       record.api.label,
       run,
@@ -108,19 +118,24 @@ export const recordChild = <
       ) => Promise<Response>,
     ): RouteHandlerFn =>
     (request, params) =>
-      withParent(request, params, async (parent, session, body) => {
-        const child = await config.loadChild(
-          parent,
-          params[childParam] as number,
-        );
-        return child
-          ? run(parent, child, session, body)
-          : apiErrorResponse(`${config.childLabel} not found`, 404);
-      });
+      withParent(
+        request,
+        params,
+        record.loadAfterWrite,
+        async (parent, session, body) => {
+          const child = await config.loadChild(
+            parent,
+            params[childParam] as number,
+          );
+          return child
+            ? run(parent, child, session, body)
+            : childNotFound(config.childLabel);
+        },
+      );
 
   return (respond) => ({
     create: (request, params) =>
-      withParent(request, params, (parent, session, rawBody) =>
+      withParent(request, params, loadForAdd, (parent, session, rawBody) =>
         answerParsed(
           parseApiBody(childSpec.createBodySchema, rawBody),
           (body) => config.create(parent, body, session, respond),
@@ -155,45 +170,46 @@ type TextOptionChild = AdminApiChild & {
 export const recordTextChild = <
   ChildKey extends string,
   Child extends { id: number; text: string },
-  Parent extends { id: number } & Record<ChildKey, readonly Child[]>,
+  ParentFacts extends { id: number },
+  Parent extends ParentFacts & Record<ChildKey, readonly Child[]>,
 >(
   record: RecordWithChildren<Parent, ChildKey, TextOptionChild>,
   childKey: ChildKey,
-  config: {
-    childLabel: string;
-    confirmLabel: string;
-    refuseAdd?: (parent: Parent) => Response | null;
-    validateText?: (text: string) => string | null;
-    writes: TextChildMutations<Parent, Child>;
+  editor: {
+    form: ReturnType<typeof defineTextForm<"text">>;
+    writes: TextChildMutations<ParentFacts, Child>;
   },
 ): ((respond: ParentRowResponder) => CrudChildHandlers) => {
-  const { add, remove, rename } = config.writes;
-  const withCheckedText = async (
-    text: string,
-    run: () => Promise<Response>,
+  const { add, loadForAdd, noun, remove, rename } = editor.writes;
+  const [field] = editor.form.fields;
+  const limit = effectiveMaxLength(field);
+  const saveText = async (
+    parent: ParentFacts,
+    child: Child | null,
+    { text }: { text: string },
+    session: AuthSession,
+    respond: ParentRowResponder,
   ): Promise<Response> => {
-    const error = config.validateText?.(text);
+    const error = maxLengthError(field.label, limit, text);
     if (error) return apiErrorResponse(error);
-    return run();
+    if (child) {
+      const saved = await rename(parent, child, text);
+      return saved ? respond(parent.id, session) : childNotFound(noun);
+    }
+    const refusal = await add(parent, text);
+    if (refusal) return apiErrorResponse(refusal);
+    return respond(parent.id, session, 201);
   };
   return recordChild(record, childKey, {
-    childLabel: config.childLabel,
-    confirmLabel: config.confirmLabel,
+    childLabel: noun,
+    confirmLabel: field.label,
     confirmText: (child) => child.text,
-    create: (parent, { text }, session, respond) =>
-      withCheckedText(text, async () => {
-        const refusal = config.refuseAdd?.(parent);
-        if (refusal) return refusal;
-        await add(parent, text);
-        return respond(parent.id, session, 201);
-      }),
+    create: (parent, body, session, respond) =>
+      saveText(parent, null, body, session, respond),
     loadChild: (parent, childId) =>
       parent[childKey].find((row) => row.id === childId),
+    loadForAdd,
     remove,
-    update: (parent, child, { text }, session, respond) =>
-      withCheckedText(text, async () => {
-        await rename(parent, child, text);
-        return respond(parent.id, session);
-      }),
+    update: saveText,
   });
 };

@@ -10,20 +10,11 @@
 import { escapeHtml } from "#jsx/escape-html.ts";
 import type { EmailConfig } from "#shared/email.ts";
 import { sendEmailOk } from "#shared/email-ok.ts";
-import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import type { ValidEmail } from "#shared/validation/email.ts";
 
 export const MESSAGE_SEND_FAILED =
   "Sorry, your message could not be sent. Please try again later.";
-
-export const validateMessageText = (message: string): string | null => {
-  if (!message) return "Please enter a message.";
-  if (message.length > MAX_TEXTAREA_LENGTH) {
-    return `Message must be ${MAX_TEXTAREA_LENGTH} characters or fewer.`;
-  }
-  return null;
-};
 
 /** Body content for a notification email: sender label shown to the reader,
  * the message itself, and an optional bold warning prepended to both bodies. */

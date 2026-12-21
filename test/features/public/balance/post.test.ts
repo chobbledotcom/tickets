@@ -35,15 +35,6 @@ describeWithEnv("server (public balance page) > POST", { db: true }, () => {
     assertStringIncludes(await response.text(), "no items to pay for");
   });
 
-  it("POST rejects an invalid csrf token", async () => {
-    const attendeeId = await createReserved(1500);
-    const token = await signBalanceToken(attendeeId);
-    const response = await handleRequest(
-      mockFormRequest(`/pay/${token}`, { csrfToken: "invalid" }, ""),
-    );
-    assertStringIncludes(await response.text(), "not valid");
-  });
-
   it("POST starts a checkout for the balance", async () => {
     await setupStripe();
     const attendeeId = await createReserved(1500);
@@ -110,29 +101,26 @@ describeWithEnv("server (public balance page) > POST", { db: true }, () => {
   });
 
   it("POST rejects an invalid CSRF token before checkout", async () => {
+    await setupStripe();
     const attendeeId = await createReserved(1500);
     const token = await signBalanceToken(attendeeId);
+    using checkoutStub = stub(
+      stripePaymentProvider,
+      "createCheckoutSession",
+      () => Promise.resolve({ error: "unexpected checkout" }),
+    );
     const response = await handleRequest(
       mockFormRequest(`/pay/${token}`, { csrfToken: "wrong-token" }, ""),
     );
     expect(response.status).toBe(200);
     assertStringIncludes(await response.text(), "not valid");
+    expect(checkoutStub.calls).toHaveLength(0);
   });
 
   it("POST shows an error when no payment provider is configured", async () => {
     const attendeeId = await createReserved(1500);
     const token = await signBalanceToken(attendeeId);
     const response = await postPay(token);
-    assertStringIncludes(await response.text(), "not valid");
-  });
-
-  it("POST rejects an invalid CSRF token before checking the balance", async () => {
-    await setupStripe();
-    const attendeeId = await createReserved(1500);
-    const token = await signBalanceToken(attendeeId);
-    const response = await handleRequest(
-      mockFormRequest(`/pay/${token}`, { csrfToken: "bad-token" }, ""),
-    );
     assertStringIncludes(await response.text(), "not valid");
   });
 

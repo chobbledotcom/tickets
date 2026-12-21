@@ -9,7 +9,6 @@ import {
   redirectOf,
   type SettingsForm,
   send,
-  testFormGuards,
 } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
@@ -107,13 +106,5 @@ describeWithEnv(
       await save(app, { body: null, heading: null });
       expect(await templatesNow(app)).toEqual(NOTHING_KEPT);
     });
-
-    testFormGuards(
-      RUN_SHEET,
-      "{{ date }}",
-      templatesNow,
-      NOTHING_KEPT,
-      withLogistics,
-    );
   },
 );

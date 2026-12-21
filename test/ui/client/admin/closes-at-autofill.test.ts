@@ -77,7 +77,7 @@ describe("closes-at autofill", () => {
   });
 
   it("wires nothing when the page shows no closing time parts", () => {
-    const window = dom.installDom(getListingForm().renderField("date"));
+    const window = dom.installDom(getListingForm().section("basics"));
 
     expect(() => initClosesAtAutofill()).not.toThrow();
     expect(

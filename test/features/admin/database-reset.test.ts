@@ -3,8 +3,10 @@ import { expect } from "@std/expect";
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd";
 import { insertImageRecord } from "#db/images.ts";
 import { updateListing } from "#db/listings/records.ts";
+import { resetI18nForTest } from "#i18n";
 import { handleRequest } from "#routes";
 import { setDemoModeForTest } from "#shared/demo/mode.ts";
+import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import { runWithStorageConfig } from "#shared/storage.ts";
 import { nonEmptyString } from "#shared/validation/string.ts";
 import {
@@ -17,6 +19,7 @@ import {
   expectFlash,
   expectRedirectWithFlash,
 } from "#test-utils/assertions/redirect.ts";
+import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
@@ -24,6 +27,7 @@ import {
 import { extractCsrfToken } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { withEnv } from "#test-utils/env.ts";
 import { TEST_STORAGE_ZONE } from "#test-utils/internal.ts";
 import { installUrlHandler, withFetchMock } from "#test-utils/mocks.ts";
 import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
@@ -99,62 +103,59 @@ describeWithEnv("server (demo reset)", { db: true }, () => {
       expect(response.status).toBe(404);
     });
 
-    it("rejects missing CSRF token in demo mode", async () => {
+    it("names the confirmation box in the site's words on refusal", async () => {
       setDemoModeForTest(true);
+      using _env = withEnv({ I18N_REPLACEMENTS: "phrase|code" });
+      resetI18nForTest();
+      try {
+        const response = await submitDemoResetForm({
+          confirmPhrase: "x".repeat(MAX_INPUT_LENGTH + 1),
+        });
+        expectFlash(
+          response,
+          `Confirmation code must be ${MAX_INPUT_LENGTH} characters or fewer`,
+          false,
+        );
+      } finally {
+        resetI18nForTest();
+      }
+    });
+
+    it("rejects a missing, blank or wrong confirmation phrase", async () => {
+      setDemoModeForTest(true);
+      for (const confirmPhrase of [undefined, "", "wrong phrase"]) {
+        const response = await submitDemoResetForm(
+          confirmPhrase === undefined ? {} : { confirmPhrase },
+        );
+        await expectFlashRedirect(
+          "/demo/reset",
+          RESET_PHRASE_MISMATCH_ERROR,
+          false,
+          "",
+        )(response);
+      }
+    });
+
+    it("rejects an invalid CSRF token and preserves seeded records", async () => {
+      setDemoModeForTest(true);
+      const listing = await createTestListing({ maxAttendees: 10 });
+
       const response = await handleRequest(
         mockFormRequest("/demo/reset", {
           confirmPhrase: RESET_DATABASE_PHRASE,
+          csrfToken: "invalid-csrf-token",
         }),
       );
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("Invalid or expired form"),
-        false,
-      );
-    });
 
-    it("rejects invalid CSRF token in demo mode", async () => {
-      setDemoModeForTest(true);
-      const response = await handleRequest(
-        mockFormRequest("/demo/reset", {
-          confirmPhrase: RESET_DATABASE_PHRASE,
-          csrfToken: "invalid-token",
-        }),
-      );
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("Invalid or expired form"),
-        false,
-      );
-    });
-
-    it("rejects wrong confirmation phrase", async () => {
-      setDemoModeForTest(true);
-      const response = await submitDemoResetForm({
-        confirmPhrase: "wrong phrase",
-      });
-      // Back to the reset page itself, with the mismatch error.
       expect(response.status).toBe(302);
       expect(
         new URL(response.headers.get("location")!, "http://localhost").pathname,
       ).toBe("/demo/reset");
-      expectFlash(
-        response,
-        expect.stringContaining(RESET_PHRASE_MISMATCH_ERROR),
-        false,
-      );
-    });
-
-    it("rejects empty confirmation phrase", async () => {
-      setDemoModeForTest(true);
-      const response = await submitDemoResetForm({ confirmPhrase: "" });
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining(RESET_PHRASE_MISMATCH_ERROR),
-        false,
+      expectFlash(response, expect.stringContaining("Invalid"), false);
+      const listingsResponse = await adminGet("/admin/listings");
+      expect(listingsResponse.status).toBe(200);
+      expect(await listingsResponse.text()).toContain(
+        `/admin/listing/${listing.id}`,
       );
     });
 
@@ -238,16 +239,6 @@ describeWithEnv("server (demo reset)", { db: true }, () => {
       const response = await adminGet("/admin/settings/advanced");
       const html = await expectHtmlResponse(response, 200, "Reset Database");
       expectIncludesAll(html, [RESET_DATABASE_PHRASE, "confirmPhrase"]);
-    });
-
-    it("demo reset page uses shared reset form", async () => {
-      setDemoModeForTest(true);
-      await assertPublicHtml(
-        "/demo/reset",
-        "Reset Database",
-        RESET_DATABASE_PHRASE,
-        "confirmPhrase",
-      );
     });
   });
 });

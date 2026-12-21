@@ -11,11 +11,11 @@ import {
   answerAggregates,
   getAnswerAggregateRecalculation,
   getAnswerModifierId,
-  setAnswerModifier,
 } from "#db/questions/aggregates.ts";
 import { deleteAnswer } from "#db/questions/delete.ts";
 import { getQuestionWithAnswers } from "#db/questions/queries.ts";
 import { answersOrder } from "#db/questions/tables.ts";
+import { primaryFieldsByIdOrNull } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { t } from "#i18n";
 import {
@@ -44,15 +44,16 @@ import { answerTextForm } from "./forms.ts";
 
 /** Add, update/rename, and delete one answer with activity logs. Shared by
  *  the HTML routes and the JSON API routes. */
-export const answerWrites = orderedTextChildWrites<
-  "answers",
-  QuestionWithAnswers,
-  Answer
->({
+const answerWrites = orderedTextChildWrites({
   deleteRow: deleteAnswer,
+  loadForAdd: primaryFieldsByIdOrNull(tables.questions, "id", "displayType"),
   noun: "Answer",
   order: answersOrder,
   parentRef: (question) => `question ${question.id}`,
+  refuseAdd: (question: Pick<QuestionWithAnswers, "displayType" | "id">) =>
+    question.displayType === "free_text"
+      ? t("questions.answers.free_text_no_options")
+      : null,
   scopeColumn: "questionId",
   table: tables.answers,
 });
@@ -65,7 +66,7 @@ const answerTriggerModifiers = async (): Promise<NamedRecord[]> =>
     .filter((m) => m.trigger === "answer")
     .map((m) => ({ id: m.id, name: m.name }));
 
-const answerCrud = orderedTextChildRoutes({
+export const answerCrud = orderedTextChildRoutes({
   childrenOf: (question) => question.answers,
   form: answerTextForm,
   list: ORDERED_LISTS.answer,
@@ -90,24 +91,13 @@ const answerCrud = orderedTextChildRoutes({
     if (!aggregates.ok) {
       return errorRedirect(editPath, aggregates.error);
     }
-    await answerWrites.update(question, answer, {
+    return answerWrites.update(question, answer, {
+      ...aggregates.input,
       active: form.get("active") === "on",
+      modifierId,
       text,
     });
-    await setAnswerModifier(answer.id, modifierId);
-    if (aggregates.input) {
-      await answerAggregates.update(answer.id, aggregates.input);
-    }
-    return;
   },
-  order: answersOrder,
-  // Free-text questions collect a typed value, never an answer id, so the
-  // request is refused with an error, and any answer-triggered modifiers
-  // never run.
-  refuseAdd: (question) =>
-    question.displayType === "free_text"
-      ? t("questions.answers.free_text_no_options")
-      : null,
   renderDelete: adminAnswerDeletePage,
   renderEdit: async (question, answer, session, error) => {
     const [aggregateRecalculation, modifiers, modifierId] = await Promise.all([

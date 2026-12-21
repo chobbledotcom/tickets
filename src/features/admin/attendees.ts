@@ -174,6 +174,8 @@ const handleAddAttendee: TypedRouteHandler<"POST /admin/listing/:listingId/atten
     auth: formPolicyFor(
       adminDestinationAt("/admin/listing/:listingId/attendee"),
     ),
+    errorRedirect: ({ params }) =>
+      `/admin/listing/${params.listingId}/attendees`,
     form: (listing) => ({
       validate: (form) =>
         validateForm<AddAttendeeFormValues>(
@@ -188,8 +190,6 @@ const handleAddAttendee: TypedRouteHandler<"POST /admin/listing/:listingId/atten
         ),
     }),
     loadContext: ({ listingId }) => getListingWithCount(listingId),
-    onInvalid: ({ error, params }) =>
-      redirect(`/admin/listing/${params.listingId}/attendees`, error, false),
     onValid: async ({ context: listing, params, values }) => {
       const createResult = await attendeesApi.createAttendeeAtomic(
         buildCreateAttendeeInput(values, listing),

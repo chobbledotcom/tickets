@@ -1,22 +1,17 @@
 // effects: pure
 import { t } from "#i18n";
-import type { Child } from "#jsx/jsx-runtime.ts";
-import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
+import { type Child, Raw } from "#jsx/jsx-runtime.ts";
+import { getSupportForm } from "#shared/forms/contact.ts";
 
 export const MessageFields = ({
   children,
+  fieldsHtml = getSupportForm().render(),
 }: {
   children?: Child;
+  fieldsHtml?: string;
 }): JSX.Element => (
   <>
-    <label>
-      {t("common.message")}
-      <textarea
-        maxlength={MAX_TEXTAREA_LENGTH}
-        name="message"
-        required
-      ></textarea>
-    </label>
+    <Raw html={fieldsHtml} />
     {children}
     <button type="submit">{t("common.send_message")}</button>
   </>

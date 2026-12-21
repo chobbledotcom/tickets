@@ -74,10 +74,7 @@ export const siteAlreadySendsThrough = async (
 
 /** The owner's own address on file, which is where a test email goes. */
 export const ownerHasABusinessEmail = async (): Promise<void> => {
-  const { updateBusinessEmail } = await import(
-    "#db/settings/business-email.ts"
-  );
-  await updateBusinessEmail(BUSINESS_EMAIL);
+  await settings.update.businessEmail(BUSINESS_EMAIL);
   settings.invalidateCache();
 };
 

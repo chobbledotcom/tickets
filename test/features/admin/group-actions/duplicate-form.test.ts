@@ -9,7 +9,11 @@ import {
   expectFlash,
   followRedirectWithFlash,
 } from "#test-utils/assertions/redirect.ts";
-import { expectIncludesAll } from "#test-utils/assertions.ts";
+import {
+  expectIncludesAll,
+  expectRedirect,
+  inputNamed,
+} from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   createGroupWithListings,
@@ -20,6 +24,7 @@ import { withEnv } from "#test-utils/env.ts";
 import type { TestFormValues } from "#test-utils/form-values.ts";
 import {
   adminFormPost,
+  adminGet,
   getGroupActionForm,
   testCookie,
 } from "#test-utils/session.ts";
@@ -50,6 +55,26 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
       const html = await getDuplicateForm(group.id);
 
       expectIncludesAll(html, ["Spring Workshop", "Original (copy)"]);
+      expectIncludesAll(inputNamed(html, "newName"), [
+        "autofocus",
+        'maxlength="250"',
+        "required",
+      ]);
+      expect(inputNamed(html, "nameFind")).toContain(
+        'placeholder="Type text that each name shares"',
+      );
+      for (const name of ["nameFind", "nameReplace"]) {
+        expectIncludesAll(inputNamed(html, name), [
+          'type="text"',
+          'maxlength="250"',
+        ]);
+      }
+      for (const name of ["dateFind", "dateReplace"]) {
+        expectIncludesAll(inputNamed(html, name), [
+          'type="date"',
+          'max="9999-12-31"',
+        ]);
+      }
     });
   });
 
@@ -65,36 +90,27 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
         name: "Lengthy Member",
       });
 
-      const overLongGroup = await adminFormPost(
-        `/admin/groups/${group.id}/duplicate`,
+      for (const { label, nameReplace, newName } of [
         {
-          nameFind: "Lengthy",
+          label: "New group name",
           nameReplace: "Long",
           newName: "N".repeat(251),
         },
-      );
-      expectFlash(
-        overLongGroup.response,
-        "Name must be 250 characters or fewer",
-        false,
-      );
-
-      const overLongClone = await adminFormPost(
-        `/admin/groups/${group.id}/duplicate`,
-        {
-          nameFind: "Lengthy",
-          nameReplace: "L".repeat(251),
-          newName: "Short Copy",
-        },
-      );
-      expectFlash(
-        overLongClone.response,
-        "Name must be 250 characters or fewer",
-        false,
-      );
-      expect((await groups.getAll()).some((g) => g.name === "Short Copy")).toBe(
-        false,
-      );
+        { label: "Name", nameReplace: "L".repeat(245), newName: "Short Copy" },
+      ]) {
+        const { response } = await adminFormPost(
+          `/admin/groups/${group.id}/duplicate`,
+          { nameFind: "Lengthy", nameReplace, newName },
+        );
+        expectFlash(
+          response,
+          `${label} must be 250 characters or fewer`,
+          false,
+        );
+        expect((await groups.getAll()).map((g) => g.name)).not.toContain(
+          newName,
+        );
+      }
     });
 
     it("refuses to duplicate a group that contains a built-site plan", async () => {
@@ -196,6 +212,70 @@ describeWithEnv("Group actions — duplicate", { db: true }, () => {
       expect(html).toMatch(
         /data-preview-original-date[^>]*>2026-03-02 18:00<\/td>/,
       );
+    });
+
+    it("keeps the original date in the preview after a date refusal", async () => {
+      const group = await createTestGroup({ name: "Date Guard Source" });
+      await createTestListing({
+        date: "2026-03-02T18:00",
+        groupId: group.id,
+        name: "Dated Night",
+      });
+
+      for (const dates of [
+        { dateFind: "not-a-date", dateReplace: "2026-03-09" },
+        { dateFind: "2026-02-30", dateReplace: "2026-03-09" },
+        { dateFind: "2026-03-09", dateReplace: "2026-03" },
+        { dateFind: "10000-01-01", dateReplace: "2026-03-09" },
+        { dateFind: "2026-03-09", dateReplace: "10000-01-01" },
+      ]) {
+        const { response } = await adminFormPost(
+          `/admin/groups/${group.id}/duplicate`,
+          {
+            ...dates,
+            nameFind: "Night",
+            nameReplace: "Day",
+            newName: "Date Guard Copy",
+          },
+        );
+        expectErrorFlash(response, "valid date");
+        const redirected = await followRedirectWithFlash(
+          response,
+          handleRequest,
+          await testCookie(),
+        );
+        expect(redirected.status).toBe(200);
+        const html = await redirected.text();
+        expect(html).toContain("Dated Day");
+        expect(html).toMatch(
+          /data-preview-new-date[^>]*>2026-03-02 18:00<\/td>/,
+        );
+      }
+      expect((await groups.getAll()).map((g) => g.name)).not.toContain(
+        "Date Guard Copy",
+      );
+    });
+
+    it("keeps spaces in both replacement fields in the saved copy", async () => {
+      const group = await createTestGroup({ name: "Space Source" });
+      await createTestListing({ groupId: group.id, name: "Summer - Fair" });
+
+      const { response } = await adminFormPost(
+        `/admin/groups/${group.id}/duplicate`,
+        {
+          nameFind: " - ",
+          nameReplace: ":  ",
+          newName: "Space Copy",
+        },
+      );
+      const location = expectRedirect(response, /^\/admin\/groups\/\d+(\?|$)/);
+      const copy = new URL(location, "http://localhost").pathname;
+      const saved = await adminGet(`${copy}/duplicate`);
+      expect(saved.status).toBe(200);
+      expectIncludesAll(await saved.text(), [
+        "Space Copy (copy)",
+        "<td data-preview-original-name>Summer:  Fair</td>",
+      ]);
     });
   });
 });

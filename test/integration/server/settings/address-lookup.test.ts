@@ -31,21 +31,6 @@ describeWithEnv("server (admin settings: address lookup)", { db: true }, () => {
       expect(settings.addressLookup.apiKey).toBe("epc-key-1");
     });
 
-    it("rejects a provider outside the picklist", async () => {
-      const { response } = await post({
-        addressLookupApiKey: "k",
-        addressLookupProvider: "surprise-provider",
-      });
-
-      expect(response.status).toBe(302);
-      expectFlash(
-        response,
-        expect.stringContaining("Unknown address lookup provider"),
-        false,
-      );
-      expect(settings.addressLookup.provider).toBe("none");
-    });
-
     it("rejects enabling a provider with no API key", async () => {
       const { response } = await post({
         addressLookupApiKey: "",

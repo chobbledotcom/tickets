@@ -20,7 +20,7 @@ import {
   appendStepSummary,
   publishExecutedResult,
 } from "#scripts/github-actions.ts";
-import type { EmailProvider } from "#shared/email.ts";
+import type { EmailProvider } from "#shared/email-providers.ts";
 import { parseEmailTarget } from "./legs.ts";
 import {
   emailSummaryMarkdown,

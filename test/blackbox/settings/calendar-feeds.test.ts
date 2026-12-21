@@ -8,7 +8,6 @@ import {
   redirectOf,
   type SettingsForm,
   send,
-  testFormGuards,
 } from "#test/blackbox/settings.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 
@@ -81,16 +80,18 @@ describeWithEnv(
       expect(await shownNow(app)).toEqual(START);
     });
 
-    it("a grouping that the form does not offer saves as attendees", async () => {
-      const app = await loggedIn();
-      await save(app, true, "listings");
-      await save(app, true, "nonsense");
-      expect(await shownNow(app)).toEqual({
-        enabled: true,
-        groupBy: "attendees",
+    for (const value of ["nonsense", ""]) {
+      it(`saves and reports attendees for ${JSON.stringify(value)}`, async () => {
+        const app = await loggedIn();
+        await save(app, true, "listings");
+        expect(await save(app, true, value)).toContain(
+          "Calendar feeds enabled (attendees)",
+        );
+        expect(await shownNow(app)).toEqual({
+          enabled: true,
+          groupBy: "attendees",
+        });
       });
-    });
-
-    testFormGuards(CALENDAR_FEEDS, "true", shownNow, START);
+    }
   },
 );

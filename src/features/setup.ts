@@ -44,11 +44,8 @@ const validateSetupForm = (form: FormParams): SetupValidation => {
     return validation;
   }
 
-  const {
-    adminUsername: username,
-    adminPassword: password,
-    adminPasswordConfirm: passwordConfirm,
-  } = validation.values;
+  const { adminUsername: username, adminPassword: password } =
+    validation.values;
   const country = (form.get("country") || "GB").trim().toUpperCase();
 
   // Check Data Controller Agreement acceptance
@@ -61,14 +58,6 @@ const validateSetupForm = (form: FormParams): SetupValidation => {
     };
   }
 
-  if (password.length < 8) {
-    logDebug("Setup", `Password too short: ${password.length}`);
-    return { error: t("error.password_min"), valid: false };
-  }
-  if (password !== passwordConfirm) {
-    logDebug("Setup", "Passwords do not match");
-    return { error: t("error.passwords_mismatch"), valid: false };
-  }
   if (!isValidCountry(country)) {
     logDebug("Setup", `Invalid country code: ${country}`);
     return { error: t("error.country_invalid"), valid: false };

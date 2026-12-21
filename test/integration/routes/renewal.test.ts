@@ -8,6 +8,7 @@ import { handleRequest } from "#routes";
 import { bunnyCdnApi } from "#shared/bunny-cdn.ts";
 import { addMonthsIso } from "#shared/dates.ts";
 import { postExpectingNoCheckout } from "#test/integration/routes/_shared-checkout.ts";
+import { expectRedirectWithFlash } from "#test-utils/assertions/redirect.ts";
 import {
   expectHtmlResponse,
   expectIncludesAll,
@@ -363,6 +364,7 @@ describeWithEnv("routes > renewal", { db: true }, () => {
     });
 
     it("redirects (no checkout) when CSRF token is missing", async () => {
+      await setupStripe();
       const tier = await createTestListing({
         hidden: true,
         maxAttendees: 100,
@@ -372,16 +374,19 @@ describeWithEnv("routes > renewal", { db: true }, () => {
       });
       const { token } = await setupRenewalSite();
 
+      const path = `/renew/?t=${encodeURIComponent(token)}`;
       const { response, checkoutCalls } = await postExpectingNoCheckout(
-        mockFormRequest(`/renew/?t=${encodeURIComponent(token)}`, {
+        mockFormRequest(path, {
           email: "renew@example.com",
           name: "Renewer",
           [`quantity${tier.id}`]: "1",
         }),
       );
-      // Standard ticket-form behavior: missing CSRF → redirect back to the
-      // form (no payment session created).
-      expect(response.status).toBe(302);
+      expectRedirectWithFlash(
+        path,
+        "Invalid or expired form. Please try again.",
+        false,
+      )(response);
       expect(checkoutCalls).toBe(0);
     });
   });

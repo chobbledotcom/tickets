@@ -60,7 +60,7 @@ src/shared/payment/admit-move.ts::WORST_FIRST~1pf7lh6  - → / audited:0638s1z #
 # decimal digit strings ("0","182","365",...) that never start with "0x"/"0o"/
 # "0b". Radix 0 (auto-detect) and radix 10 agree on every value in that set
 # (confirmed directly), so no input safeValue can ever take distinguishes them.
-src/shared/orphan-retention.ts::orphanRetentionCutoffIso.days~0npvuhc  10 → 0 audited:1sk2j91 # safeValue is a closed set of plain decimal strings; radix 0 and 10 agree on all of them
+src/shared/orphan-retention.ts::orphanRetentionCutoffIso.days~0npvuhc  10 → 0 audited:1oko2ga # safeValue is a closed set of plain decimal strings; radix 0 and 10 agree on all of them
 
 # renewal-helpers.ts's formatDeadlineLabel: `diffMs < 0` is only reached when
 # diffDays !== 0 (the line above already returns "today" otherwise), and
@@ -308,7 +308,7 @@ src/shared/rest/record-pages.ts::recordPages.editVerdict~199e4ug  ??→|| audite
 # svg-ticket.ts: an empty match group and a missing one both become "".
 
 # field-specs.ts: the two lookups of the access rule.
-src/shared/rest/field-specs.ts::closedReasonOrNull~1mg5p9w  ??→|| audited:0sul1e0 # find returns a lock name or undefined, and every lock name is a non-empty string
+src/shared/rest/field-specs.ts::closedReasonOrNull~1mg5p9w  ??→|| audited:0duo27d # find returns a lock name or undefined, and every lock name is a non-empty string
 
 # validation/string.ts: the brand label exists only in the type system.
 src/shared/validation/string.ts::NonEmptyStringSchema~19qgdi8  NonEmptyString→"" audited:00j0158 # valibot stores the brand label on the schema and no validation reads it, so no input behaves differently

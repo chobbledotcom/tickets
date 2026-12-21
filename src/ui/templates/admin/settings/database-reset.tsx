@@ -5,7 +5,7 @@
  */
 
 import { t } from "#i18n";
-import { Flash } from "#shared/forms/flash.tsx";
+import { requiredTextField } from "#shared/forms/field.ts";
 import { SettingsAside } from "#templates/admin/settings/page-shell.tsx";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { SaveForm } from "#templates/components/save-form.tsx";
@@ -19,25 +19,31 @@ export const RESET_DATABASE_PHRASE =
 export const RESET_PHRASE_MISMATCH_ERROR =
   "Confirmation phrase does not match. Please type the exact phrase to confirm reset.";
 
-const ResetFields = (): JSX.Element => (
-  <>
-    <SettingsAside messageKey="settings.advanced.database_reset.warning" />
-    <p>{t("settings.advanced.database_reset.confirm_intro")}</p>
-    <p>
-      <strong>"{RESET_DATABASE_PHRASE}"</strong>
-    </p>
-    <label for="confirm_phrase">
-      {t("settings.advanced.database_reset.confirm_label")}
-    </label>
-    <input
-      autocomplete="off"
-      id="confirm_phrase"
-      name="confirmPhrase"
-      required
-      type="text"
-    />
-  </>
-);
+export const resetConfirmationField = () => ({
+  autocomplete: "off",
+  id: "confirm_phrase",
+  ...requiredTextField(
+    "confirmPhrase",
+    t("settings.advanced.database_reset.confirm_label"),
+    RESET_PHRASE_MISMATCH_ERROR,
+  ),
+});
+
+const ResetFields = (): JSX.Element => {
+  // Never refill the confirmation box from a refused submission.
+  const { label, requiredMessage: _, ...input } = resetConfirmationField();
+  return (
+    <>
+      <SettingsAside messageKey="settings.advanced.database_reset.warning" />
+      <p>{t("settings.advanced.database_reset.confirm_intro")}</p>
+      <p>
+        <strong>"{RESET_DATABASE_PHRASE}"</strong>
+      </p>
+      <label for={input.id}>{label}</label>
+      <input {...input} />
+    </>
+  );
+};
 
 const resetButton = () => ({
   submitClass: "danger",
@@ -61,14 +67,11 @@ export const ResetDatabaseForm = (target: {
 /**
  * Demo reset standalone page - accessible without login when DEMO_MODE is enabled
  */
-export const demoResetPage = (error?: string): string =>
+export const demoResetPage = (): string =>
   layoutPage(
     t("settings.advanced.database_reset.heading"),
-    <>
-      <Flash error={error} />
-      <SaveForm action="/demo/reset" {...resetButton()}>
-        <h2>{t("settings.advanced.database_reset.heading")}</h2>
-        <ResetFields />
-      </SaveForm>
-    </>,
+    <SaveForm action="/demo/reset" {...resetButton()}>
+      <h2>{t("settings.advanced.database_reset.heading")}</h2>
+      <ResetFields />
+    </SaveForm>,
   );

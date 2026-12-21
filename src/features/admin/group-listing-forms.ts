@@ -13,7 +13,10 @@ import { compact, mapNotNullish, unique } from "#fp";
 import { t } from "#i18n";
 import { createVerifiedFormRoute } from "#routes/admin/confirmation.ts";
 import { contentRecordPage } from "#routes/admin/content-record.ts";
-import { groupFormPost } from "#routes/admin/group-form-post.ts";
+import {
+  groupFormPost,
+  loadGroupContext,
+} from "#routes/admin/group-form-post.ts";
 import { CONTENT_FORM } from "#routes/auth.ts";
 import {
   errorRedirect,
@@ -37,7 +40,7 @@ export const groupConfirmBase = (
 ) => ({
   identifier: (group: Group) => group.name,
   identifierLabel: t("groups.name_label"),
-  loadContext: ({ id }: { id: number }) => getGroupById(id),
+  loadContext: loadGroupContext,
   mismatchRedirect,
 });
 
