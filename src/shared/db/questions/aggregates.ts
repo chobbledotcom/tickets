@@ -6,7 +6,7 @@
  * The `modifier_id` column links an answer to the price modifier it triggers.
  */
 
-import { execute, queryOne, requireOne } from "#db/client.ts";
+import { execute, requireOne } from "#db/client.ts";
 import {
   type AggregateRecalculation,
   type AggregateValues,
@@ -14,11 +14,14 @@ import {
 } from "#db/common-schema.ts";
 import { projectPageRows, readPart } from "#db/fill-together.ts";
 import { records } from "#db/record-table.ts";
+import { valued } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
+import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
-import { sql } from "#db/sql.ts";
+import { type SqlStatement, sql } from "#db/sql.ts";
 import { update } from "#db/write.ts";
 import { fieldById } from "#fp";
+import { requireValue } from "#shared/required-value.ts";
 
 /** The owner-editable, trigger-maintained aggregate columns on an answer. */
 export const ANSWER_AGGREGATE_FIELDS = ["timesSelected"] as const;
@@ -30,10 +33,14 @@ export type AnswerAggregateValues = AggregateValues<AnswerAggregateField>;
 export type AnswerAggregateRecalculation =
   AggregateRecalculation<AnswerAggregateField>;
 
-/** Write the operator's typed selection total, or rebuild it from the actual
- * attendee_answers rows. */
+const selectionCount = (answerId: SqlStatement) =>
+  valued<number>(
+    sql`(SELECT COUNT(*) FROM attendee_answers AS attendee_answer
+         WHERE attendee_answer.answer_id = ${answerId})`,
+  );
+
 export const answerAggregates = aggregateRepairs(tables.answers, {
-  timesSelected: sql`COALESCE((SELECT COUNT(*) FROM attendee_answers WHERE answer_id = answers.id), 0)`,
+  timesSelected: selectionCount(sql`answers.id`),
 });
 
 /** The stored selection total (times_selected) for every answer of the given
@@ -53,32 +60,34 @@ export const answerSelectionTotalsPart = (questionIds: number[]) =>
 export const getAnswerSelectionTotals = (questionIds: number[]) =>
   readPart(answerSelectionTotalsPart(questionIds));
 
-/** Return the stored `times_selected` alongside the value rebuilt from
- * `attendee_answers`. The edit page flags any drift, and the recalculate flow
- * repairs it. */
+const selectionTotals = (answer: Node<"answers">) => ({
+  current: answer.timesSelected,
+  recalculated: selectionCount(answer.id),
+});
+
 export const getAnswerAggregateRecalculation = async (
   answerId: number,
-): Promise<AnswerAggregateRecalculation> => {
-  const row = await requireOne<{ current: number; recalculated: number }>(
-    sql`SELECT times_selected AS current,
-            (SELECT COUNT(*) FROM attendee_answers WHERE answer_id = answers.id)
-              AS recalculated
-     FROM answers WHERE id = ${answerId}`,
-  );
-  return {
-    timesSelected: { current: row.current, recalculated: row.recalculated },
-  };
-};
+): Promise<AnswerAggregateRecalculation> => ({
+  timesSelected: await requireOne(
+    records.answers.byId(answerId).select(selectionTotals),
+  ),
+});
 
-/** Get the price-modifier id a single answer triggers, or null when it has
- * none. The modifier_id column is not part of the decrypted Answer shape, so
- * the answer edit page reads it directly to pre-select the modifier dropdown. */
-export const getAnswerModifierId = async (
-  answerId: number,
-): Promise<number | null> => {
-  const row = await queryOne(records.answers.byId(answerId).pick("modifierId"));
-  return row?.modifierId ?? null;
-};
+/** The selected modifier and the stored total belong to the same answer. */
+export const answerEditPart = (answerId: number) =>
+  projectPageRows(
+    records.answers.byId(answerId).select((answer) => ({
+      ...selectionTotals(answer),
+      modifierId: answer.modifierId,
+    })),
+    ([row]) => {
+      const { modifierId, ...timesSelected } = requireValue(
+        row,
+        "Missing answer",
+      );
+      return { modifierId, timesSelected };
+    },
+  );
 
 /** Point a single answer at an "answer"-trigger modifier, or clear the link
  * (null). The inverse of setModifierAnswers, driven from the answer's own edit
