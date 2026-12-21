@@ -25,12 +25,18 @@ import { unsubscribePage } from "#templates/public/unsubscribe.tsx";
 
 const pagePath = encodedAfter("/unsubscribe?email=");
 
+/** A contact hash has 32 bytes. Its last base64 digit has two zero pad bits. */
+const contactHashOrNull = (params: URLSearchParams): string | null => {
+  const hash = params.get("email") ?? "";
+  return /^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$/.test(hash) ? hash : null;
+};
+
 /** GET /unsubscribe?email=<hash> — show current status and the toggle form. */
 export const handleUnsubscribeGet = async (
   request: Request,
 ): Promise<Response> => {
   const flash = await flashForPage(request);
-  const hash = new URL(request.url).searchParams.get("email");
+  const hash = contactHashOrNull(new URL(request.url).searchParams);
   const unsubscribed = hash ? await isHashUnsubscribed(hash) : false;
   return publicPageResponse(() =>
     unsubscribePage({
@@ -58,7 +64,7 @@ export const handleUnsubscribePost = (request: Request): Promise<Response> =>
         status,
       ),
     async (form) => {
-      const hash = form.getString("email");
+      const hash = contactHashOrNull(form);
       if (!hash) {
         return redirect(
           "/unsubscribe",
