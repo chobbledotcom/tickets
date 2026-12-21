@@ -17,6 +17,7 @@ import { deleteAnswer } from "#db/questions/delete.ts";
 import { getQuestionWithAnswers } from "#db/questions/queries.ts";
 import { answersOrder } from "#db/questions/tables.ts";
 import { readExists } from "#db/read.ts";
+import { orderedNameRows } from "#db/record-table.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { t } from "#i18n";
@@ -59,7 +60,7 @@ export const answerWrites = orderedTextChildWrites<
 });
 
 const answerModifiers = from(tables.modifiers).where({ trigger: "answer" });
-const modifierOptions = answerModifiers.sortedBy("id").pick("id", "name");
+const modifierOptions = orderedNameRows(answerModifiers);
 const canLinkModifier = (id: number) =>
   readExists(answerModifiers.where({ id }));
 

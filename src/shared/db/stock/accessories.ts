@@ -8,6 +8,7 @@
  */
 
 import type { TxScope } from "#db/client.ts";
+import { primaryPageRows } from "#db/fill-together.ts";
 import { readBatchOn, readBatchPrimary } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
 import {
@@ -145,15 +146,17 @@ export const itemKitReads = (
       related.values((item) => item.locationId),
     ),
   );
-  return [
-    related.pick(...STOCK_MEASURE_COLUMNS),
-    links.everyColumn(),
-    locations.pick("id", "path"),
-    activeHoldsQuery(
-      today,
-      related.values((item) => item.id),
+  return {
+    kitHolds: primaryPageRows(
+      activeHoldsQuery(
+        today,
+        related.values((item) => item.id),
+      ),
     ),
-  ] as const;
+    links: primaryPageRows(links.everyColumn()),
+    locations: primaryPageRows(locations.pick("id", "path")),
+    physicalItems: primaryPageRows(related.pick(...STOCK_MEASURE_COLUMNS)),
+  };
 };
 
 export const allKitLinksQuery = () => from(linksTable).everyColumn();

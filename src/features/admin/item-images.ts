@@ -3,7 +3,7 @@
  */
 
 import { logActivity } from "#db/activity-log.ts";
-import { readPart } from "#db/fill-together.ts";
+import { projectPart, readPart } from "#db/fill-together.ts";
 import { chooseItemImages } from "#db/image-selection.ts";
 import { imageChoicesPart, moveItemImage } from "#db/images.ts";
 import { byId, requiredMapValue } from "#fp";
@@ -71,21 +71,26 @@ const imagesInOrder = (options: Image[], selected: number[]): Image[] => {
   return selected.map((id) => requiredMapValue(images, id));
 };
 
-export const loadItemImagesPanel = async (
+export const itemImagesPart = (
   itemType: ItemLinkType,
   itemId: number,
   path: string,
-): Promise<JSX.Element> => {
+) => {
   const target = itemLinkTargets.of(itemType)(itemId);
-  const { options, selected } = await readPart(imageChoicesPart(target));
-  return ItemImagesPanel({
+  return projectPart(imageChoicesPart(target), ({ options, selected }) => ({
     action: `${path}/images`,
     allImages: options,
     linkedImages: imagesInOrder(options, selected),
     reorder: IMAGE_ORDERS[itemType].column(itemId),
     uploadAction: `${path}/images/upload`,
-  });
+  }));
 };
+
+export const loadItemImagesPanel = async (
+  itemType: ItemLinkType,
+  itemId: number,
+  path: string,
+) => ItemImagesPanel(await readPart(itemImagesPart(itemType, itemId, path)));
 
 const storageDisabledResponse = <T>(
   config: ItemImageConfig<T>,

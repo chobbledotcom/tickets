@@ -1,4 +1,4 @@
-import { recordsOf } from "#db/record-table.ts";
+import { orderedNameRows, recordsOf } from "#db/record-table.ts";
 import { inQuery, notEqual, notInQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
@@ -93,9 +93,10 @@ export const poolsForListings = (listingId: number | number[]) =>
 export const listingPoolReads = (listingId: number) =>
   [
     poolsForListings(listingId),
-    from(tables.stock_pools)
-      .where((pool) => notInQuery(pool.id, linkedPoolIds(listingId)))
-      .sortedBy("id")
-      .pick("id", "name"),
+    orderedNameRows(
+      from(tables.stock_pools).where((pool) =>
+        notInQuery(pool.id, linkedPoolIds(listingId)),
+      ),
+    ),
     poolSupplyQuery(listingId),
   ] as const;

@@ -62,6 +62,12 @@ export const pageRows = <Row>(
   needsPrimary?: () => boolean,
 ) => projectPageRows(statement, identity<Row[]>, needsPrimary);
 
+const requirePrimary = () => true;
+
+/** Keep the whole batch on the primary when a panel needs current rows. */
+export const primaryPageRows = <Row>(statement: RowsStatement<Row> | null) =>
+  pageRows(statement, requirePrimary);
+
 /** Each part owns its statements and the value it supplies to the page.
  * Independent work such as a cached category lookup can run beside the batch. */
 export type PagePart<Value> = {

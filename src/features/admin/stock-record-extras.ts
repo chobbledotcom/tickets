@@ -4,14 +4,10 @@
  */
 
 import { attributeChoicesPart } from "#db/attributes.ts";
-import { readPage } from "#db/fill-together.ts";
+import { type PagePart, readPage } from "#db/fill-together.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
-import {
-  type PageCtx,
-  panelWithBanner,
-  type TabDef,
-} from "#routes/admin/entity-pages.ts";
+import { type PageCtx, panelWithBanner } from "#routes/admin/entity-pages.ts";
 import { panelTab, writeFormTab } from "#routes/admin/entity-write-tab.ts";
 import { destinationRoutes } from "#routes/admin/route-tables.ts";
 import { STAFF_FORM, STAFF_MULTIPART } from "#routes/auth.ts";
@@ -24,10 +20,11 @@ import { formRevisionOrNull } from "#shared/stock/revision.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { StockTargetKind } from "#shared/stock/targets.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
+import { ItemImagesPanel } from "#templates/admin/images.tsx";
 import { RecordAttributesPanel } from "#templates/admin/settings/attributes.tsx";
 import { StockLabelPanel } from "#templates/admin/stock/labels.tsx";
 import { isOwnerRole } from "#types";
-import { imagePanelRoutes, loadItemImagesPanel } from "./item-images.ts";
+import { imagePanelRoutes, itemImagesPart } from "./item-images.ts";
 import { bindNoteRoutes, recordNoteFeature } from "./record-notes.ts";
 
 import { STOCK_EDITS } from "./stock-edit.ts";
@@ -64,38 +61,54 @@ export const stockRecordExtras = <
     ),
   );
 
+  const withNotes = <Data>(
+    part: (row: Row) => PagePart<Data>,
+    render: (data: Data, row: Row, ctx: PageCtx) => JSX.Element,
+  ) => {
+    const loadDetails = async (row: Row, { session }: PageCtx) =>
+      readPage({
+        details: part(row),
+        notes: notes.page.notesPartFor(
+          row,
+          await getSessionPrivateKey(session),
+        ),
+      });
+    return {
+      loadPanel: panelWithBanner({
+        banner: (row, ctx, data) => notes.page.banner(row, ctx, data.notes),
+        load: loadDetails,
+        render: (row, ctx, data) => render(data.details, row, ctx),
+      }),
+    };
+  };
+
   const imagesTab = writeFormTab<Row>(
     "images",
     "entity.tab.images",
-    (row) => loadItemImagesPanel(kind, row.id, `${meta.basePath}/${row.id}`),
+    withNotes(
+      (row) => itemImagesPart(kind, row.id, `${meta.basePath}/${row.id}`),
+      ItemImagesPanel,
+    ),
     () => isStorageEnabled(),
   );
 
-  const attributeData = async (row: Row, { session }: PageCtx) =>
-    readPage({
-      choices: attributeChoicesPart(kind, row.id),
-      notes: notes.page.notesPartFor(row, await getSessionPrivateKey(session)),
-    });
-
-  const attributesTab: TabDef<Row> = {
-    intent: "write-form",
-    labelKey: "entity.tab.attributes",
-    loadPanel: panelWithBanner({
-      banner: (row, ctx, data) => notes.page.banner(row, ctx, data.notes),
-      load: attributeData,
-      render: (row, ctx, { choices }) =>
+  const attributesTab = writeFormTab<Row>(
+    "attributes",
+    "entity.tab.attributes",
+    withNotes(
+      (row) => attributeChoicesPart(kind, row.id),
+      ({ options, selected }, row, { session }) =>
         RecordAttributesPanel({
           action: `${meta.basePath}/${row.id}/attributes`,
-          attributes: choices.options,
-          canManageAttributes: isOwnerRole(ctx.session.adminLevel),
+          attributes: options,
+          canManageAttributes: isOwnerRole(session.adminLevel),
           recordName: row.name,
           revision: row.revision,
-          selectedOptionIds: new Set(choices.selected),
+          selectedOptionIds: new Set(selected),
         }),
-    }),
-    slug: "attributes",
-    visible: () => settingsRead.features.attributes,
-  };
+    ),
+    () => settingsRead.features.attributes,
+  );
 
   const attributesPost = createIdEntityHandler(load)(
     formGuardAt(attributeDestination),
@@ -135,5 +148,6 @@ export const stockRecordExtras = <
       proseExtra: notes.page.noteLinkFor((row: Row) => row),
     },
     routes,
+    withNotes,
   };
 };

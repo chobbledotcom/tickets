@@ -6,6 +6,7 @@
  */
 
 import {
+  type BannerPanel,
   customSection,
   defineEntityPage,
   deleteActionTab,
@@ -13,7 +14,8 @@ import {
   type EntityPageDef,
   overviewTab,
   type PageCtx,
-  type SectionTab,
+  type PanelContent,
+  panelSections,
   type SlotLoader,
   type TabDef,
 } from "#routes/admin/entity-pages.ts";
@@ -54,6 +56,10 @@ type RejectedEditPanelLoader<Entity> = EditPanelLoaderWith<
   [rejected: RejectedEdit]
 >;
 
+type EditWithBanner<Entity> = {
+  withBanner: (rejected?: RejectedEdit) => BannerPanel<Entity>;
+};
+
 export type EditErrorRenderer<Id = number> = (
   id: Id,
   session: AuthSession,
@@ -70,27 +76,32 @@ export const editErrorRenderer =
   <Entity>(
     getEntityPage: () => EntityPage<Entity>,
     editSlug: string,
-    edit: RejectedEditPanelLoader<Entity>,
+    edit: RejectedEditPanelLoader<Entity> | EditWithBanner<Entity>,
   ): EditErrorRenderer =>
-  (id, session, form, error) =>
-    getEntityPage().renderPage(session, id, editSlug, {
-      panel: (entity, ctx) => edit(entity, ctx, { error, form }),
+  (id, session, form, error) => {
+    const rejected = { error, form };
+    return getEntityPage().renderPage(session, id, editSlug, {
+      panel:
+        typeof edit === "function"
+          ? (entity, ctx) => edit(entity, ctx, rejected)
+          : edit.withBanner(rejected),
       status: 400,
     });
+  };
 
-export type PanelTab = <Entity>(
+type PanelTab = <Entity>(
   slug: string,
   labelKey: string,
-  load: SlotLoader<Entity>,
+  load: PanelContent<Entity>,
   visible?: (entity: Entity, session: AuthSession) => boolean,
-) => SectionTab<Entity>;
+) => TabDef<Entity>;
 
 const panelTabWithIntent =
   (intent?: "view" | "write-form"): PanelTab =>
   (slug, labelKey, load, visible) => ({
     ...(intent ? { intent } : {}),
     labelKey,
-    sections: [customSection(load)],
+    ...panelSections(load),
     slug,
     ...(visible ? { visible } : {}),
   });
@@ -98,7 +109,7 @@ const panelTabWithIntent =
 /** A tab with one custom-rendered panel, optionally gated. */
 export const panelTab: PanelTab = panelTabWithIntent();
 
-/** A write-form tab with a single custom section, optionally gated. */
+/** A write-form tab can supply its own banner. */
 export const writeFormTab: PanelTab = panelTabWithIntent("write-form");
 
 /** A record can open on an Overview before its Edit and Actions tabs. */
@@ -108,10 +119,10 @@ export interface EditEntityPageDef<Entity extends { id: number; name: string }>
   deleteDestination: AdminDestinationId;
   deleteLabelKey: string;
   deleteVisible?: (row: Entity, session: AuthSession) => boolean;
-  edit: EditPanelLoader<Entity>;
+  edit: EditPanelLoader<Entity> | EditWithBanner<Entity>;
   editSlug?: string;
   extraTabs?: readonly TabDef<Entity>[];
-  overview?: SlotLoader<Entity>;
+  overview?: PanelContent<Entity>;
 }
 
 export const defineEditEntityPage = <
@@ -130,11 +141,19 @@ export const defineEditEntityPage = <
     ...page
   } = config;
   const extraTabs: readonly TabDef<Entity>[] = configuredExtraTabs ?? [];
+  const first =
+    typeof overview === "function"
+      ? [customSection(overview)]
+      : overview?.loadPanel;
   const entityPage = defineEntityPage({
     ...page,
     tabs: [
-      ...(overview ? [overviewTab([customSection(overview)])] : []),
-      writeFormTab(editSlug, "entity.tab.edit", edit),
+      ...(first ? [overviewTab(first)] : []),
+      writeFormTab(
+        editSlug,
+        "entity.tab.edit",
+        typeof edit === "function" ? edit : edit.withBanner(),
+      ),
       ...extraTabs,
       {
         ...deleteActionTab<Entity>(deleteLabelKey, deleteDestination),
@@ -145,10 +164,6 @@ export const defineEditEntityPage = <
   });
   return {
     ...entityPage,
-    renderEditError: editErrorRenderer(
-      () => entityPage,
-      editSlug,
-      (entity, ctx, rejected) => edit(entity, ctx, rejected),
-    ),
+    renderEditError: editErrorRenderer(() => entityPage, editSlug, edit),
   };
 };

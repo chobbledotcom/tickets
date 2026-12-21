@@ -5,11 +5,8 @@ import type {
   StockItemChoices,
   StockItemSummary,
 } from "#db/stock/item-choices.ts";
-import type {
-  StockItem,
-  StockItemOverview,
-  StockMovement,
-} from "#db/stock/items.ts";
+import type { StockItemOverview } from "#db/stock/item-overview.ts";
+import type { StockItem, StockMovement } from "#db/stock/items.ts";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
 import type { SubmittedValueProps } from "#shared/form-data.ts";

@@ -3,7 +3,7 @@
 import { saveWritePair } from "#db/blind-index-writes.ts";
 import type { TxScope } from "#db/client.ts";
 import { readBatchOn, readBatchPrimary, readExists } from "#db/read.ts";
-import { allRowsById, recordsOf } from "#db/record-table.ts";
+import { allRowsById, orderedNameRows, recordsOf } from "#db/record-table.ts";
 import { or } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
@@ -83,7 +83,7 @@ export type StockPoolListRow = StockPoolRow & StockPoolTotals;
 /** The list needs no item names, codes or locations. */
 export const getStockPoolListRows = async (): Promise<StockPoolListRow[]> => {
   const [pools, items] = await readBatchPrimary([
-    from(table).sortedBy("id").pick("id", "name"),
+    orderedNameRows(from(table)),
     poolSupplyQuery(),
   ]);
   const totals = totalsByPool(items);
