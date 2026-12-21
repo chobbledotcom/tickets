@@ -169,6 +169,17 @@ describeWithEnv("route responses", { db: true }, () => {
         )(response);
       }));
 
+    it("uses a single hash when the form target already starts with one", () =>
+      withRequestContext(() => {
+        const response = redirect("/admin/settings", "Updated", true, {
+          formId: "#settings-square",
+        });
+        expectRedirectWithFlash(
+          "/admin/settings?form=%23settings-square#settings-square",
+          "Updated",
+        )(response);
+      }));
+
     it("preserves an existing query and fragment", () =>
       withRequestContext(() => {
         const response = redirect(
