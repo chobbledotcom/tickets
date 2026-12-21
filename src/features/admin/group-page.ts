@@ -24,7 +24,6 @@ import { adminDestinationAllowed } from "#shared/admin-surface.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
-import { renderSection } from "#templates/admin/entity-pages.tsx";
 import { CONTENT_ADMIN_LEVELS, type Group, isContentRole } from "#types";
 import { groupNoteFeature } from "./catalog-notes.ts";
 import { catalogTabs, staffOnly } from "./catalog-tabs.ts";
@@ -95,15 +94,13 @@ const actionData = (group: Group, { session }: PageCtx) =>
     ? groupSaleStatePart(group.id)
     : knownPart(null);
 
-const groupActionsPanel = withGroupNotes(actionData, (state, group, ctx) =>
-  renderSection(
-    actionSection(GROUP_ACTIONS, "entity.tab.actions", {
-      ctx,
-      entity: state,
-      recordId: group.id,
-    }),
-  ),
-);
+const groupActionsPanel = withGroupNotes(actionData, (state, group, ctx) => [
+  actionSection(GROUP_ACTIONS, "entity.tab.actions", {
+    ctx,
+    entity: state,
+    recordId: group.id,
+  }),
+]);
 
 /** The tabbed group page. */
 export const groupPage: EntityPage<Group> = defineEntityPage<Group>({

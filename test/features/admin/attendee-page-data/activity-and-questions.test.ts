@@ -7,11 +7,11 @@ import { execute } from "#db/client.ts";
 import { bookedAnswersTail } from "#db/questions/attendee-answers/at-booking.ts";
 import { prepareAttendeeAnswerSave } from "#db/questions/attendee-answers/save.ts";
 import { deleteQuestion } from "#db/questions/delete.ts";
-import { loadAttendeeActivity } from "#routes/admin/attendee-page-data.ts";
 import {
   emptySelectedQuestionAnswers,
   loadQuestionsForExisting,
 } from "#routes/admin/attendee-questions.ts";
+import { tableRows } from "#test/blackbox/record-pages.ts";
 import { assignQuestion } from "#test/shared/db/questions/helpers.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
@@ -36,7 +36,9 @@ describeWithEnv("attendee page activity and questions", { db: true }, () => {
     const overviewHtml = await (
       await adminGet(`/admin/attendees/${attendee.id}`)
     ).text();
-    const full = await withTestSession(() => loadAttendeeActivity(attendee.id));
+    const full = await (
+      await adminGet(`/admin/attendees/${attendee.id}/activity`)
+    ).text();
 
     expectIncludesAll(overviewHtml, [
       "Fourth activity",
@@ -44,7 +46,7 @@ describeWithEnv("attendee page activity and questions", { db: true }, () => {
       "Second activity",
     ]);
     assert(!overviewHtml.includes("First activity"));
-    expect(full.map((entry) => entry.message)).toEqual([
+    expect(tableRows(full).map(([, message]) => message)).toEqual([
       "Fourth activity",
       "Third activity",
       "Second activity",

@@ -133,11 +133,14 @@ export type Section<E> =
       load: SlotLoader<E>;
     };
 
+/** A tab can supply one custom panel or several standard sections. */
+export type PanelBody = JSX.Element | null | LoadedSection[];
+
 /** A tab that reads its banner and body together. */
 export type PanelLoader<E> = (
   entity: E,
   ctx: PageCtx,
-) => Promise<{ banner: JSX.Element | null; panel: JSX.Element | null }>;
+) => Promise<{ banner: JSX.Element | null; sections: LoadedSection[] }>;
 
 /** Share one authorised read between the two views. */
 export const panelWithBanner =
@@ -152,13 +155,15 @@ export const panelWithBanner =
       ctx: PageCtx,
       data: Data,
     ) => JSX.Element | null | Promise<JSX.Element | null>;
-    render: (entity: E, ctx: PageCtx, data: Data) => JSX.Element | null;
+    render: (entity: E, ctx: PageCtx, data: Data) => PanelBody;
   }): PanelLoader<E> =>
   async (entity, ctx) => {
     const data = await load(entity, ctx);
+    const heading = await banner(entity, ctx, data);
+    const body = render(entity, ctx, data);
     return {
-      banner: await banner(entity, ctx, data),
-      panel: render(entity, ctx, data),
+      banner: heading,
+      sections: Array.isArray(body) ? body : [{ html: body, kind: "custom" }],
     };
   };
 
@@ -348,11 +353,7 @@ const loadTab = async <E>(
 ) => {
   const { entity, ctx } = view;
   const content = replacement ? panelSections(replacement) : active;
-  if ("loadPanel" in content) {
-    const loaded = await content.loadPanel(entity, ctx);
-    const sections: LoadedSection[] = [{ html: loaded.panel, kind: "custom" }];
-    return { banner: loaded.banner, sections };
-  }
+  if ("loadPanel" in content) return content.loadPanel(entity, ctx);
   const [sections, heading] = await Promise.all([
     Promise.all(content.sections.map((section) => loadSection(section, view))),
     resolveSlot(banner, entity, ctx),

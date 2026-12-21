@@ -20,6 +20,7 @@ import type { SystemNote } from "#db/notes/types.ts";
 import { t } from "#i18n";
 import {
   type PageCtx,
+  type PanelBody,
   panelWithBanner,
   type SlotLoader,
 } from "#routes/admin/entity-pages.ts";
@@ -172,7 +173,7 @@ export const panelsWithNotes =
   <Row extends { id: number }>(page: RecordNoteFeature<Row>["page"]) =>
   <Data>(
     part: (row: Row, ctx: PageCtx) => PagePart<Data>,
-    render: (data: Data, row: Row, ctx: PageCtx) => JSX.Element | null,
+    render: (data: Data, row: Row, ctx: PageCtx) => PanelBody,
   ) => {
     const load = async (row: Row, ctx: PageCtx) =>
       readPage({

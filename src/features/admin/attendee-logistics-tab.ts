@@ -44,8 +44,8 @@ import { idSet } from "#shared/fp-records.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {
-  attendeeBannerPart,
   type CustomerRecord,
+  readWithBanner,
 } from "./attendee-overview-data.ts";
 
 /** The attendee's real dated booking windows (quantity > 0 only). */
@@ -179,13 +179,10 @@ export const buildLogisticsTabData = async (
 
 export const loadAttendeeLogistics = async (entity: CustomerRecord) => {
   const { address, lat, lng } = entity.attendee;
-  const { header, details } = await readPage({
-    details: await logisticsTabPart(
-      entity,
-      { address, lat, lng },
-      { addressError: null, locationError: null },
-    ),
-    header: attendeeBannerPart(entity, await requireRequestPrivateKey()),
-  });
-  return { banner: header.banner, details };
+  const details = await logisticsTabPart(
+    entity,
+    { address, lat, lng },
+    { addressError: null, locationError: null },
+  );
+  return readWithBanner(entity, details);
 };

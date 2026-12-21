@@ -5,18 +5,15 @@
  * attendee-page-data.ts.
  */
 
-import type { AttendeeStatus } from "#db/attendee-statuses.ts";
 import { balanceStateOf } from "#db/attendees/balance.ts";
 import { readPage } from "#db/fill-together.ts";
 import { packagePathsPart } from "#db/groups.ts";
-import type { SystemNote } from "#db/notes/types.ts";
 import {
-  loadPaymentMoveSnapshot,
   type PaymentMoveSnapshot,
+  paymentMovePart,
 } from "#db/payment-admit-move.ts";
 import type { RefundPaymentReferenceSet } from "#db/payment-references.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { loadBookingStock } from "#db/stock/booking-stock.ts";
 import type { PaymentWorkStatus } from "#payment/admit-move.ts";
 import { bookingsFromExisting } from "#routes/admin/attendee-form-dates.ts";
 import {
@@ -27,18 +24,22 @@ import { loadAttendeeLogistics } from "#routes/admin/attendee-logistics-tab.ts";
 import {
   attendeeBannerPart,
   type CustomerRecord,
-  loadAttendeeBannerData,
   loadAttendeeOverview,
   loadAttendeeRecord,
+  readWithBanner,
 } from "#routes/admin/attendee-overview-data.ts";
 import {
   buildEditFormFromAttendee,
   buildTemplateData,
   getRenderListings,
-  loadAttendeeActivity,
 } from "#routes/admin/attendee-page-data.ts";
+import {
+  activityPanel,
+  customerBanner,
+  customerPanel,
+  stockPanel,
+} from "#routes/admin/attendee-panels.ts";
 import { questionsForExistingPart } from "#routes/admin/attendee-questions.ts";
-import type { AttendeePageWarnings } from "#routes/admin/attendee-warnings.ts";
 import { loadMergePanel } from "#routes/admin/attendees-merge.ts";
 import {
   attendeeActions,
@@ -46,12 +47,11 @@ import {
 } from "#routes/admin/attendees-route-helpers.ts";
 import {
   type ActionDef,
+  actionSection,
   defineEntityPage,
   type EntityPage,
   overviewTab,
   type PageCtx,
-  panelWithBanner,
-  type SlotLoader,
 } from "#routes/admin/entity-pages.ts";
 import { panelTab } from "#routes/admin/entity-write-tab.ts";
 import { refundReferenceProblemMessage } from "#routes/admin/refunds/readiness-problem.ts";
@@ -65,11 +65,7 @@ import { AttendeeFormPanel } from "#templates/admin/attendee-form.tsx";
 import { AttendeeLedgerPanel } from "#templates/admin/attendee-ledger-panel.tsx";
 import { AttendeeLogisticsPanel } from "#templates/admin/attendee-logistics-tab.tsx";
 import { AttendeeOverviewRecordSheet } from "#templates/admin/attendee-overview.tsx";
-import {
-  attendeeBanner,
-  attendeeSummaryRows,
-} from "#templates/admin/attendee-page.tsx";
-import { AttendeeStockPanel } from "#templates/admin/attendee-stock.tsx";
+import { attendeeSummaryRows } from "#templates/admin/attendee-page.tsx";
 import type { PaymentRefreshControl } from "#templates/admin/attendees.tsx";
 import { isOwnerRole } from "#types";
 import {
@@ -78,8 +74,8 @@ import {
 } from "./attendee-invoice-link.ts";
 import { attendeeNoteFeature } from "./attendee-notes.ts";
 
-type AttendeePageEntity = CustomerMoneyRecord & {
-  readonly paymentMove: PaymentMoveSnapshot | "not_loaded";
+type ActionCustomer = CustomerMoneyRecord & {
+  readonly paymentMove: PaymentMoveSnapshot;
 };
 
 const refreshPaymentAction = paymentRecoveryAction("refresh-payment");
@@ -106,7 +102,7 @@ const loadAttendeePageEntity = async (
   id: number,
   _session: AuthSession,
   requestedTab: string,
-): Promise<AttendeePageEntity | null> => {
+): Promise<CustomerMoneyRecord | null> => {
   const entity = await loadAttendeeRecord(id, requestedTab);
   if (entity === null) return null;
   const balance = balanceStateOf(entity.attendee);
@@ -119,16 +115,15 @@ const loadAttendeePageEntity = async (
         (invoice) => invoice.status === "new",
       ),
     }),
-    paymentMove: "not_loaded",
   };
 };
 
 type AttendeeActionName = keyof typeof attendeeActions;
-type ActionVisibility = NonNullable<ActionDef<AttendeePageEntity>["visible"]>;
+type ActionVisibility = NonNullable<ActionDef<ActionCustomer>["visible"]>;
 const alwaysAllow: ActionVisibility = (): boolean => true;
 
 /** Whether this attendee still has a real booking target. */
-const hasBooking = ({ existing }: AttendeePageEntity): boolean =>
+const hasBooking = ({ existing }: CustomerMoneyRecord): boolean =>
   existing.some(({ booking }) => booking.quantity > 0);
 
 /** Gate a rendered link with the same scope schema as its target route. */
@@ -146,9 +141,7 @@ const actionWhen =
 const ownerPaymentStatusWhen =
   (status: PaymentWorkStatus, allowed: ActionVisibility): ActionVisibility =>
   (entity, _session) =>
-    entity.paymentMove !== "not_loaded" &&
-    entity.paymentMove.work.status === status &&
-    allowed(entity, _session);
+    entity.paymentMove.work.status === status && allowed(entity, _session);
 
 /** Gate an attendee route on its action scope and durable payment state. */
 const ownerPaymentWhen = (
@@ -162,8 +155,8 @@ const ownerPaymentWhen = (
  * destination's declaration over the attendee. */
 const attendeeAction = (
   destination: AdminDestinationId,
-  config: Omit<ActionDef<AttendeePageEntity>, "destination" | "href">,
-): ActionDef<AttendeePageEntity> => ({
+  config: Omit<ActionDef<ActionCustomer>, "destination" | "href">,
+): ActionDef<ActionCustomer> => ({
   ...config,
   destination,
   href: (entity, ctx) =>
@@ -176,7 +169,7 @@ const attendeeAction = (
 /** The Actions tab entries. Each destination's declaration gives the action
  * its audience and its address. `visible` keeps only the data-dependent
  * gates the declaration cannot express. */
-const ATTENDEE_ACTIONS: readonly ActionDef<AttendeePageEntity>[] = [
+const ATTENDEE_ACTIONS: readonly ActionDef<ActionCustomer>[] = [
   attendeeAction("attendeeRefund", {
     icon: "credit-card",
     labelKey: "attendee_form.action_refund",
@@ -224,9 +217,7 @@ const ATTENDEE_ACTIONS: readonly ActionDef<AttendeePageEntity>[] = [
     labelKey: "attendee_form.action_delete",
     visible: actionWhen(
       "delete",
-      ({ paymentMove }) =>
-        paymentMove !== "not_loaded" &&
-        paymentMove.admission.delete.kind === "available",
+      ({ paymentMove }) => paymentMove.admission.delete.kind === "available",
     ),
   },
 ];
@@ -265,43 +256,6 @@ const loadEditPanel = async (entity: CustomerRecord, ctx: PageCtx) => {
   return { banner: header.banner, details };
 };
 
-type CustomerPanel = {
-  banner: {
-    notes: SystemNote[];
-    statuses: AttendeeStatus[];
-    warnings: AttendeePageWarnings;
-  };
-};
-
-const bannerFor = (
-  entity: AttendeePageEntity,
-  ctx: PageCtx,
-  { banner }: CustomerPanel,
-) =>
-  attendeeBanner({
-    attendee: entity.attendee,
-    isOwner: isOwnerRole(ctx.session.adminLevel),
-    returnUrl: ctx.returnUrl,
-    ...banner,
-  });
-
-const customerPanel = <Details>(
-  load: (
-    entity: AttendeePageEntity,
-    ctx: PageCtx,
-  ) => Promise<CustomerPanel & { details: Details }>,
-  render: (
-    details: Details,
-    entity: AttendeePageEntity,
-    ctx: PageCtx,
-  ) => JSX.Element,
-) =>
-  panelWithBanner({
-    banner: bannerFor,
-    load,
-    render: (entity, ctx, { details }) => render(details, entity, ctx),
-  });
-
 const loadOverview = customerPanel(
   loadAttendeeOverview,
   (details, entity, ctx) => {
@@ -324,24 +278,34 @@ const loadOverview = customerPanel(
   },
 );
 
-export const stockPanel =
-  (error?: string): SlotLoader<AttendeePageEntity> =>
-  async (entity, { query, tabHref }) =>
-    AttendeeStockPanel({
-      ...(await loadBookingStock(entity, query)),
-      error,
-      focus: query.has("booking"),
-      stockPath: tabHref("stock"),
-    });
+const loadActions = async (entity: CustomerMoneyRecord, ctx: PageCtx) => {
+  const { attendee } = entity;
+  const [{ banner, details: paymentMove }, merge] = await Promise.all([
+    readWithBanner(entity, paymentMovePart([attendee.id])),
+    loadMergePanel(attendee, ctx.query.get("token") ?? ""),
+  ]);
+  return { banner, details: { merge, paymentMove } };
+};
+
+const actionsPanel = customerPanel(
+  loadActions,
+  ({ merge, paymentMove }, entity, ctx) => [
+    actionSection(ATTENDEE_ACTIONS, "entity.tab.actions", {
+      ctx,
+      entity: { ...entity, paymentMove },
+      recordId: entity.attendee.id,
+    }),
+    { html: merge, kind: "custom" },
+  ],
+);
 
 /** The tabbed attendee page. */
-export const attendeePage: EntityPage<AttendeePageEntity> = defineEntityPage({
-  banner: async (entity, ctx) =>
-    bannerFor(entity, ctx, await loadAttendeeBannerData(entity)),
+export const attendeePage: EntityPage<CustomerMoneyRecord> = defineEntityPage({
+  banner: customerBanner,
   destination: "attendee",
   load: loadAttendeePageEntity,
   proseExtra: attendeeNoteFeature.page.noteLinkFor(
-    ({ attendee }: AttendeePageEntity) => attendee,
+    ({ attendee }: CustomerMoneyRecord) => attendee,
   ),
   tabs: [
     overviewTab(loadOverview),
@@ -361,7 +325,7 @@ export const attendeePage: EntityPage<AttendeePageEntity> = defineEntityPage({
       ),
       slug: "logistics",
     },
-    panelTab<AttendeePageEntity>(
+    panelTab<CustomerMoneyRecord>(
       "stock",
       "entity.tab.stock",
       stockPanel(),
@@ -375,33 +339,13 @@ export const attendeePage: EntityPage<AttendeePageEntity> = defineEntityPage({
     },
     {
       labelKey: "entity.tab.activity",
-      sections: [
-        {
-          kind: "activity",
-          load: ({ attendee }) => loadAttendeeActivity(attendee.id),
-        },
-      ],
+      loadPanel: activityPanel,
       slug: "activity",
     },
     {
       intent: "write-form",
       labelKey: "entity.tab.actions",
-      sections: [
-        {
-          actions: ATTENDEE_ACTIONS,
-          kind: "actions",
-          prepare: async (entity) => ({
-            ...entity,
-            paymentMove: await loadPaymentMoveSnapshot([entity.attendee.id]),
-          }),
-          titleKey: "entity.tab.actions",
-        },
-        {
-          kind: "custom",
-          load: ({ attendee }, ctx) =>
-            loadMergePanel(attendee, ctx.query.get("token") ?? ""),
-        },
-      ],
+      loadPanel: actionsPanel,
       slug: "actions",
     },
   ],
