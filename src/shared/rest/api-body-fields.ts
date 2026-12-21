@@ -236,6 +236,9 @@ type ObjectBodySchema<
   readonly entries: Readonly<Record<string, v.GenericSchema>>;
 };
 
+const optionalUpdateField = (schema: v.GenericSchema): v.GenericSchema =>
+  schema.type === "optional" ? schema : v.optional(schema);
+
 /** One resource's create and update bodies, from one field declaration. The
  *  update view makes every field optional, so an absent key keeps the stored
  *  value. A field only one verb carries goes in `createOnly` or `updateOnly`. */
@@ -269,9 +272,7 @@ export const apiBodyPair = <
       ViewEntries<Fields, "create", CreateOnly>
     >,
     update: v.object(
-      // Each update field is optional, so an absent key keeps the stored
-      // value.
-      mapValues(updateEntries, (schema) => v.optional(schema)),
+      mapValues(updateEntries, optionalUpdateField),
     ) as ObjectBodySchema<ViewEntries<Fields, "update", UpdateOnly>, "partial">,
   };
 };

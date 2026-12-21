@@ -7,6 +7,18 @@ import { describeEntries } from "#cli/describe.ts";
 import { fieldsBody, testTable } from "#test-utils/cli-table.ts";
 
 describe("CLI describe body fields", () => {
+  it("omits listing_id from both stock item write bodies", () => {
+    const doc = describeEntries(Object.entries(testTable));
+    const verbs = doc.resources["stock-items"]?.verbs;
+    for (const verb of ["create", "update"] as const) {
+      const body = verbs?.[verb]?.body;
+      if (body?.kind !== "fields") throw new Error(`No fields for ${verb}`);
+      const names = body.fields.map(({ name }) => name);
+      expect(names).toContain("location_id");
+      expect(names).not.toContain("listing_id");
+    }
+  });
+
   it("describes the group and listing write bodies from their field lists", () => {
     const doc = describeEntries(Object.entries(testTable));
 

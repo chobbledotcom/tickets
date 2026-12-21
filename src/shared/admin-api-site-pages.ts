@@ -93,14 +93,14 @@ export const UpdateSitePageBodySchema = sitePageBodies.update;
 
 /** The body a fixed-page update accepts: the content, which a silent body
  *  leaves as stored. A fixed page has no other writable field. */
-export const FixedPageBodySchema = apiBodyPair({
-  content: sitePageFields.content,
-}).update;
+export const FixedPageBodySchema = v.object({
+  content: sitePageFields.content.update,
+});
 
 /** The body `PUT /api/admin/site-pages/listings` accepts: intro content,
  *  listing card mode, and (when Categories is on) category menu links. */
 export const ListingsPageBodySchema = v.object({
-  content: v.optional(sitePageFields.content.update),
+  ...FixedPageBodySchema.entries,
   listing_mode: v.optional(
     v.picklist(
       choiceValues(CONFIG_KEYS.LISTING_MODE),

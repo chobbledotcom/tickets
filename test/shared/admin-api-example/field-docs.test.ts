@@ -88,6 +88,13 @@ describe("documented request fields", () => {
     );
   });
 
+  it("omits listing_id from stock item writes", () => {
+    const path = "/api/admin/stock-items";
+    const create = rowsOf("POST", path);
+    const update = rowsOf("PUT", `${path}/:itemId`);
+    expect(keysOf([...create, ...update])).not.toContain("listing_id");
+  });
+
   it("a listing update also takes the slug", () => {
     expect(keysOf(listingUpdate())).toEqual(
       sorted([...keysOf(listingCreate()), "slug"]),
