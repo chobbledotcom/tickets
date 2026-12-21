@@ -3,8 +3,8 @@ import { describe, it } from "@std/testing/bdd";
 import { queryOne } from "#db/client.ts";
 import {
   answerAggregates,
+  answerEditPart,
   getAnswerAggregateRecalculation,
-  getAnswerModifierId,
   getAnswerSelectionTotals,
   setAnswerModifier,
 } from "#db/questions/aggregates.ts";
@@ -17,6 +17,7 @@ import {
 import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 /** A question with two answers, the first picked once, then that answer's
  * stored total pushed off the truth so every check starts from real drift. */
@@ -114,21 +115,29 @@ describeWithEnv("db > answer aggregates", { db: true }, () => {
   describe("the modifier an answer triggers", () => {
     it("is null until one is set", async () => {
       const { small } = await questionWithADriftedTotal();
-      expect(await getAnswerModifierId(small.id)).toBeNull();
+      expect(await readTestPart(answerEditPart(small.id))).toEqual({
+        modifierId: null,
+        timesSelected: { current: 42, recalculated: 1 },
+      });
     });
 
     it("is read back after it is set, and cleared by null", async () => {
       const { small } = await questionWithADriftedTotal();
       await setAnswerModifier(small.id, 3);
-      expect(await getAnswerModifierId(small.id)).toBe(3);
+      expect((await readTestPart(answerEditPart(small.id))).modifierId).toBe(3);
       await setAnswerModifier(small.id, null);
-      expect(await getAnswerModifierId(small.id)).toBeNull();
+      expect(
+        (await readTestPart(answerEditPart(small.id))).modifierId,
+      ).toBeNull();
     });
 
     it("is set for the named answer alone", async () => {
       const { small, large } = await questionWithADriftedTotal();
       await setAnswerModifier(small.id, 3);
-      expect(await getAnswerModifierId(large.id)).toBeNull();
+      expect(await readTestPart(answerEditPart(large.id))).toEqual({
+        modifierId: null,
+        timesSelected: { current: 0, recalculated: 0 },
+      });
     });
   });
 });

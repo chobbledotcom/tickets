@@ -3,19 +3,21 @@
  */
 
 import { logActivity } from "#db/activity-log.ts";
-import { getAllModifiers } from "#db/modifiers.ts";
+import { pageRows, readPage } from "#db/fill-together.ts";
 import type { Answer, QuestionWithAnswers } from "#db/question-types.ts";
 import {
   ANSWER_AGGREGATE_FIELDS,
   type AnswerAggregateValues,
   answerAggregates,
+  answerEditPart,
   getAnswerAggregateRecalculation,
-  getAnswerModifierId,
   setAnswerModifier,
 } from "#db/questions/aggregates.ts";
 import { deleteAnswer } from "#db/questions/delete.ts";
 import { getQuestionWithAnswers } from "#db/questions/queries.ts";
 import { answersOrder } from "#db/questions/tables.ts";
+import { readExists } from "#db/read.ts";
+import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { t } from "#i18n";
 import {
@@ -39,7 +41,6 @@ import {
   adminAnswerEditPage,
 } from "#templates/admin/settings/questions.tsx";
 import { getAnswerAggregateFields } from "#templates/fields/aggregate.ts";
-import type { NamedRecord } from "#types";
 import { answerTextForm } from "./forms.ts";
 
 /** Add, update/rename, and delete one answer with activity logs. Shared by
@@ -57,13 +58,10 @@ export const answerWrites = orderedTextChildWrites<
   table: tables.answers,
 });
 
-/** The "answer"-trigger modifiers an answer can be linked to, as the lightweight
- * {id, name} options the edit page's selector renders. Only "answer"-triggered
- * modifiers apply when a buyer picks an answer, so the others are filtered out. */
-const answerTriggerModifiers = async (): Promise<NamedRecord[]> =>
-  (await getAllModifiers())
-    .filter((m) => m.trigger === "answer")
-    .map((m) => ({ id: m.id, name: m.name }));
+const answerModifiers = from(tables.modifiers).where({ trigger: "answer" });
+const modifierOptions = answerModifiers.sortedBy("id").pick("id", "name");
+const canLinkModifier = (id: number) =>
+  readExists(answerModifiers.where({ id }));
 
 const answerCrud = orderedTextChildRoutes({
   childrenOf: (question) => question.answers,
@@ -78,8 +76,7 @@ const answerCrud = orderedTextChildRoutes({
     // that cannot trigger this answer, is refused, never cleared.
     const modifierRefused =
       (rawModifierId !== "" && modifierId === null) ||
-      (modifierId !== null &&
-        !(await answerTriggerModifiers()).some((m) => m.id === modifierId));
+      (modifierId !== null && !(await canLinkModifier(modifierId)));
     if (modifierRefused) {
       return errorRedirect(editPath, t("questions.invalid_modifier"));
     }
@@ -110,19 +107,18 @@ const answerCrud = orderedTextChildRoutes({
       : null,
   renderDelete: adminAnswerDeletePage,
   renderEdit: async (question, answer, session, error) => {
-    const [aggregateRecalculation, modifiers, modifierId] = await Promise.all([
-      getAnswerAggregateRecalculation(answer.id),
-      answerTriggerModifiers(),
-      getAnswerModifierId(answer.id),
-    ]);
+    const { details, modifiers } = await readPage({
+      details: answerEditPart(answer.id),
+      modifiers: pageRows(modifierOptions),
+    });
     return adminAnswerEditPage(
       question,
       answer,
       session,
       error,
-      aggregateRecalculation,
+      { timesSelected: details.timesSelected },
       modifiers,
-      modifierId,
+      details.modifierId,
     );
   },
   writes: answerWrites,

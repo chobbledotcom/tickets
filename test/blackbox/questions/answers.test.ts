@@ -7,6 +7,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
+import { checkAdminPage } from "#test/blackbox/admin-reads/shop.ts";
 import { expectApiDeleteOk } from "#test/blackbox/api.ts";
 import {
   ADMIN_QUESTIONS,
@@ -218,11 +219,15 @@ describeWithEnv("blackbox > admin question answers", { db: true }, () => {
     });
     expect(redirectOf(linked)).toContain(`${detailUrl}?`);
     expect((await followed(app, linked)).html).toContain("Answer updated");
-    const afterLink = (await app.get(editUrl)).html;
-    expectIncludesAll(afterLink, [
+    const afterLink = await checkAdminPage(app)(
+      editUrl,
+      3,
       'value="Extra large"',
       `<option selected value="${surchargeId}">`,
-    ]);
+      "Tiny discount",
+      "expected-actual-notice",
+    );
+    expect(afterLink).not.toContain("Automatic fee");
     expect(boxText(afterLink, "timesSelected")).toBe("15");
     expect(afterLink).not.toContain('<input checked name="active"');
     expect((await app.get(detailUrl)).html).toContain(
