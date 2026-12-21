@@ -341,27 +341,29 @@ describe("listingsWithQuantity", () => {
 
 describe("resolvePageDate", () => {
   it("a dateless page has no date to choose", () => {
-    expect(resolvePageDate([], null)).toEqual({ date: null, ok: true });
+    expect(resolvePageDate([], null, [])).toEqual({ date: null, ok: true });
   });
 
   it("keeps a submitted date the page offers", () => {
-    expect(resolvePageDate(["2026-05-01", "2026-05-02"], "2026-05-02")).toEqual(
-      { date: "2026-05-02", ok: true },
-    );
+    expect(
+      resolvePageDate(["2026-05-01", "2026-05-02"], "2026-05-02", []),
+    ).toEqual({ date: "2026-05-02", ok: true });
   });
 
   it("refuses a page with dates when nothing was submitted", () => {
     // One offered date: a length check off by one would treat this as chosen.
-    expect(resolvePageDate(["2026-05-01"], null)).toEqual({
+    expect(resolvePageDate(["2026-05-01"], null, [])).toEqual({
       error: "Please select a valid date",
       ok: false,
+      status: 422,
     });
   });
 
   it("refuses a submitted date the page does not offer", () => {
-    expect(resolvePageDate(["2026-05-01"], "2026-05-09")).toEqual({
+    expect(resolvePageDate(["2026-05-01"], "2026-05-09", [])).toEqual({
       error: "Please select a valid date",
       ok: false,
+      status: 422,
     });
   });
 });

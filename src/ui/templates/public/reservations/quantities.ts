@@ -44,7 +44,7 @@ export const monthLabelsForListing = (
  *  `0..max` list. `labelFor` names what each count buys (default: the count). */
 export const quantityOptions = (
   max: number,
-  selected: number,
+  selected: number | null,
   labelFor: (count: number) => string = String,
   minimum = 1,
 ): string =>
@@ -63,75 +63,74 @@ export const quantityOptions = (
     )
     .join("");
 
-/** The pre-filled quantity, clamped to the allowed range. */
-const resolveQuantity = (
-  prefill: TicketPrefill | undefined,
-  maxPurchasable: number,
-): number => {
-  if (!prefill?.quantity) return 0;
-  return Math.max(0, Math.min(prefill.quantity, maxPurchasable));
+/** A stale choice needs a new decision, not a smaller order. */
+export const quantitySelect = (
+  field: string,
+  max: number,
+  choice: QuantityChoice,
+  attributes = "",
+  minimum = 1,
+  labelFor?: (count: number) => string,
+): string => {
+  const selected = needsChoice(choice) ? null : choice;
+  const prompt =
+    selected === null
+      ? `<option value="" selected>${t("public.ticket.choose_quantity_again")}</option>`
+      : "";
+  return `<select name="${field}"${attributes}${prompt ? " required" : ""}>${prompt}${quantityOptions(max, selected, labelFor, minimum)}</select>`;
 };
 
-/** Clamp a just-submitted numeric form value to `[0, max]`, falling back to
- * `fallback` when the field was absent (`""`). Any other value that is not a
- * plain whole number means none chosen, which restores to 0, the option every
- * quantity select offers. Shared by the per-listing and package-count restores
- * so the two cannot drift. */
-const clampSavedQuantity = (
-  saved: string,
+/** A stale order keeps answers for tickets that the buyer can still choose. */
+type QuantityChoice = number | { keepAnswers: number };
+
+const needsChoice = (choice: QuantityChoice) => typeof choice !== "number";
+
+export const answerCount = (choice: QuantityChoice): number =>
+  needsChoice(choice) ? choice.keepAnswers : choice;
+
+const savedQuantity = (
+  field: string,
   max: number,
   fallback: number,
-): number =>
-  saved === ""
-    ? fallback
-    : Math.max(0, Math.min(parseNonNegativeInt(saved) ?? 0, max));
+  minimum = 1,
+): QuantityChoice => {
+  const saved = savedFormValue(field);
+  const count = saved === "" ? fallback : (parseNonNegativeInt(saved) ?? 0);
+  return count > max || quantityBelowMin(count, minimum)
+    ? { keepAnswers: saved === "" ? 0 : Math.min(count, max) }
+    : count;
+};
 
-/** The quantity to pre-select for a row. Restores the visitor's submitted
- * value on validation re-renders, else uses the QR or order pre-fill, clamped
- * to the available range. Any non-zero count below the minimum snaps to 0 so
- * a re-render or stale pre-fill never selects an unoffered option. */
 export const restoredQuantity = (
   listingId: number,
   prefill: TicketPrefill | undefined,
   maxPurchasable: number,
   minQuantity: number,
-): number => {
-  const restored = clampSavedQuantity(
-    savedFormValue(quantityFieldName(listingId)),
+): QuantityChoice => {
+  const count = Math.max(0, prefill?.quantity ?? 0);
+  return savedQuantity(
+    quantityFieldName(listingId),
     maxPurchasable,
-    resolveQuantity(prefill, maxPurchasable),
+    prefill?.exactQuantity ? count : Math.min(count, maxPurchasable),
+    minQuantity,
   );
-  return quantityBelowMin(restored, minQuantity) ? 0 : restored;
 };
 
-/** The bundle count to pre-select for a package. Restores the buyer's
- *  submitted value clamped to the limit, else uses the joint bundle floor
- *  (or 0 when nothing is bookable). The select offers 0 and the floor upward,
- *  so the default must match an offered option. A restored count below a
- *  newly raised floor snaps to 0, matching listing minimums. */
 export const restoredPackageQuantity = (
   groupId: number,
   limit: number,
   bundleMinimum = 1,
-): number => {
-  const restored = clampSavedQuantity(
-    savedFormValue(packageQuantityFieldName(groupId)),
+): QuantityChoice =>
+  savedQuantity(
+    packageQuantityFieldName(groupId),
     limit,
-    Math.min(bundleMinimum, limit),
+    limit < bundleMinimum ? 0 : bundleMinimum,
+    bundleMinimum,
   );
-  return quantityBelowMin(restored, bundleMinimum) ? 0 : restored;
-};
 
-/** The per-unit quantity restored for a child select after a validation
- * re-render: the buyer's submitted `childQty<parentId>_<childId>`, clamped to
- * `0..max`, else 0. */
 export const restoredChildQty = (
   parentId: number,
   childId: number,
   max: number,
-): number =>
-  clampSavedQuantity(
-    savedFormValue(childQuantityFieldName(parentId, childId)),
-    max,
-    0,
-  );
+): QuantityChoice =>
+  savedQuantity(childQuantityFieldName(parentId, childId), max, 0);

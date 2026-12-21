@@ -16,6 +16,8 @@ import type { Image, ItemImageColumns } from "#types";
 /** Per-listing pre-fill applied when scanning a signed QR link */
 export type TicketPrefill = {
   quantity?: number;
+  /** A signed count is not a suggestion that the page can reduce. */
+  exactQuantity?: boolean;
   /** Pre-fill the custom price input for pay-more listings (minor units) */
   customPriceMinor?: number;
 };

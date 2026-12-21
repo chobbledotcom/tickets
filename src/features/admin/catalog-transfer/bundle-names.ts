@@ -6,7 +6,6 @@
 
 import {
   type CatalogNameIndex,
-  isNameTakenAnywhere,
   loadCatalogNameIndex,
 } from "#db/name-registry.ts";
 import { lazyRef, mapNotNullish } from "#fp";
@@ -93,8 +92,9 @@ export const checkItemNames = async (
   const siteIndex = await loadCatalogNameIndex();
   // The bundle inserts its rows directly, so the record's length check never
   // runs. The name phase reports a taken name before its length.
-  const checkName = async (name: string): Promise<void> => {
-    if (await isNameTakenAnywhere(name)) {
+  const checkName = (name: string): void => {
+    const key = matchKey(name);
+    if (siteIndex.listing.has(key) || siteIndex.group.has(key)) {
       fail.failItem(name, nameTakenError(name), 409);
     } else {
       fail.failIf(name, fieldsTooLongErrorOrNull([NAME_FIELD], { name }));
@@ -111,10 +111,10 @@ export const checkItemNames = async (
           })
         : null,
     );
-    await checkName(body.listing.name);
+    checkName(body.listing.name);
   }
   for (const body of bundle.groups) {
-    await checkName(body.group.name);
+    checkName(body.group.name);
   }
   return { groupIndexByName, listingIndexByName, siteIndex };
 };

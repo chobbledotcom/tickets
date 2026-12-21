@@ -6,7 +6,7 @@ import { expectBothReservedAtTwoAndOne } from "#test/integration/server/public/_
 import { expectFormError } from "#test-utils/assertions/redirect.ts";
 import { expectAttendeeCounts } from "#test-utils/assertions/requests.ts";
 import { expectReservedRedirectWithTokens } from "#test-utils/assertions.ts";
-import { extractCsrfToken } from "#test-utils/csrf.ts";
+import { extractCsrfToken, submitTicketForm } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { mockFormRequest, mockRequest } from "#test-utils/request.ts";
@@ -138,6 +138,30 @@ describeWithEnv(
         ]);
       });
 
+      it("asks for a new choice when only one ticket remains", async () => {
+        const listing = await createTestListing({
+          maxAttendees: 1,
+          maxQuantity: 5,
+        });
+        const response = await submitTicketForm(listing.slug, {
+          email: "john@example.com",
+          name: "John Doe",
+          quantity: "3",
+        });
+        const html = await expectFormError(
+          response,
+          bookingError.maximum(listing.name, 1),
+        );
+        expect(html).toContain(
+          `<select name="quantity${listing.id}" required>`,
+        );
+        expect(html).toContain(
+          '<option value="" selected>That quantity is not available. Choose another quantity.</option>',
+        );
+        expect(html).not.toContain('<option value="1" selected>');
+        await expectAttendeeCounts([{ count: 0, listingId: listing.id }]);
+      });
+
       it("refuses a quantity above max purchasable and books nothing", async () => {
         const listing1 = await createTestListing({
           maxAttendees: 3,
@@ -158,10 +182,14 @@ describeWithEnv(
             [`quantity${listing2.id}`]: "0",
           },
         );
-        await expectFormError(
+        const html = await expectFormError(
           response,
           bookingError.maximum("Post Multi Cap 1", 2),
         );
+        expect(html).toContain(
+          `<select name="quantity${listing1.id}" required>`,
+        );
+        expect(html).not.toContain('<option value="2" selected>');
 
         // A refusal books nothing, not a clamped count.
         await expectAttendeeCounts([

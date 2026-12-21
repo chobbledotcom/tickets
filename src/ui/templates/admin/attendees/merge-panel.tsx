@@ -1,7 +1,9 @@
-import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import { t } from "#i18n";
 import { Flash } from "#shared/forms/flash.tsx";
-import type { AttendeeMergeDiff } from "#shared/merge/attendee-merge-types.ts";
+import type {
+  AttendeeMergeDecisionInput,
+  AttendeeMergeDiff,
+} from "#shared/merge/attendee-merge-types.ts";
 import { pendingNotificationBadges } from "#templates/admin/attendee-notification-badges.tsx";
 import { MergeDecisionTables } from "#templates/admin/attendees/merge-tables.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
@@ -19,7 +21,6 @@ type MergeSourceInfo = {
   address: string;
   special_instructions: string;
   ticket_token: string;
-  bookings: ListingAttendeeRow[];
   email_owed?: number;
   email_pending?: number;
   webhooks_pending: number;
@@ -32,6 +33,7 @@ export const AttendeeMergePanel = (
   searchToken: string | null,
   error?: string,
   mergeDiff?: AttendeeMergeDiff,
+  choices?: AttendeeMergeDecisionInput,
 ): JSX.Element => (
   <article>
     <Flash error={error} />
@@ -88,6 +90,7 @@ export const AttendeeMergePanel = (
           <input name="mergeVersion" type="hidden" value={mergeDiff.version} />
 
           <MergeDecisionTables
+            choices={choices}
             diff={mergeDiff}
             sourceName={source.name}
             targetName={target.name}

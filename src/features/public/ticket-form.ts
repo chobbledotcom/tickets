@@ -13,6 +13,7 @@ import type {
 } from "#db/question-types.ts";
 import type { QuestionListingMap } from "#db/questions/queries.ts";
 import { filter, groupToMap, map } from "#fp";
+import { t } from "#i18n";
 import { errorRedirect, htmlResponse } from "#routes/response.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -101,16 +102,21 @@ export const listingAnswerMaps = (
 
 export type PageDateResolution =
   | { ok: true; date: string | null }
-  | { ok: false; error: string };
+  | { ok: false; error: string; status: 409 | 422 };
 
 export const resolvePageDate = (
   dates: string[],
   submitted: string | null,
+  selected: ListingQty[],
 ): PageDateResolution => {
-  if (dates.length === 0) return { date: null, ok: true };
+  if (dates.length === 0) {
+    return selected.some(({ listing }) => listing.listingType === "daily")
+      ? { error: t("public.ticket.no_dates_available"), ok: false, status: 409 }
+      : { date: null, ok: true };
+  }
   return submitted && dates.includes(submitted)
     ? { date: submitted, ok: true }
-    : { error: bookingError.invalidDate, ok: false };
+    : { error: bookingError.invalidDate, ok: false, status: 422 };
 };
 
 /** Render ticket HTML (CSRF token auto-embedded by CsrfForm) */

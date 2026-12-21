@@ -10,7 +10,7 @@
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import type { TxScope } from "#db/client.ts";
 import type { ContactInfoKey } from "#shared/contact-info.ts";
-import type { ContactInfo } from "#types";
+import type { Attendee, ContactInfo } from "#types";
 
 // ---------------------------------------------------------------------------
 // Choice enums
@@ -150,21 +150,22 @@ export type AttendeeMergeApplySummary = {
 };
 
 /** Result of applying a merge */
-export type AttendeeMergeApplyResult = {
-  summary: AttendeeMergeApplySummary;
-};
+export type AttendeeMergeApplyResult =
+  | { summary: AttendeeMergeApplySummary }
+  | { refusal: "changed" | "missing" };
 
 // ---------------------------------------------------------------------------
 // Service function input types
 // ---------------------------------------------------------------------------
 
+export type ReviewedCustomer = Pick<
+  Attendee,
+  "id" | "pii_blob" | "status_id" | "email_pending" | "webhooks_pending"
+>;
+
 export type BuildAttendeeMergeDiffInput = {
-  targetId: number;
-  sourceId: number;
-  targetPii: ContactInfo;
-  sourcePii: ContactInfo;
-  targetBookings: ListingAttendeeRow[];
-  sourceBookings: ListingAttendeeRow[];
+  targetPii: ContactInfo & ReviewedCustomer;
+  sourcePii: ContactInfo & ReviewedCustomer;
 };
 
 export type ApplyAttendeeMergeInput = {

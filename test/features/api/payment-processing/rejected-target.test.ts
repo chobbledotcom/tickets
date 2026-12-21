@@ -14,7 +14,6 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import { bookingEventGroup, refundEventGroup } from "#accounting/mappers.ts";
-import { transfersByEventGroup } from "#accounting/queries.ts";
 import { attendeesApi } from "#db/attendees/api.ts";
 import { queryAll, queryOne } from "#db/client.ts";
 import {
@@ -38,6 +37,7 @@ import { bookAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { setupTestEncryptionKey } from "#test-utils/env.ts";
 import { singleItem, webhookMeta } from "#test-utils/factories.ts";
+import { transfersByEventGroup } from "#test-utils/ledger.ts";
 import { getProcessedPayment } from "#test-utils/processed-payments.ts";
 import { withRefundLedgerFault } from "#test-utils/refund-ledger-fault.ts";
 import {

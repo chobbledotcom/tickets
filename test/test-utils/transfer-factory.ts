@@ -6,12 +6,17 @@
  * two can never drift on what a default transfer looks like.
  */
 
+import { sumOf } from "#fp";
 import { account } from "#shared/ledger/account.ts";
 import {
   minorUnits,
   type Transfer,
   type TransferInput,
 } from "#shared/ledger/types.ts";
+
+/** Compare ledger projections with the matching legs from the test order. */
+export const sumLegs = (matches: (leg: Transfer) => boolean) =>
+  sumOf((leg: Transfer) => (matches(leg) ? leg.amount : 0));
 
 /** A {@link TransferInput} with sensible defaults; override any field. */
 export const tx = (overrides: Partial<TransferInput> = {}): TransferInput => ({

@@ -36,10 +36,6 @@ import {
   assignedQuestionsPart,
   listingChoiceIds,
 } from "#db/questions/queries.ts";
-import { readRows } from "#db/read.ts";
-import { equal } from "#db/select/expression.ts";
-import { from } from "#db/select/query.ts";
-import { tables } from "#db/select/tables.ts";
 import {
   type RowsStatement,
   type SqlStatement,
@@ -309,28 +305,3 @@ const lineAnswersPart = (
         ({ attendeeId }) => attendeeId,
       ),
   );
-
-/** Get attendee answers mapped by question ID.
- * Returns Map<questionId, { answerId, answerText }> for a single attendee. */
-export const getAttendeeAnswersByQuestion = async (
-  attendeeId: number,
-): Promise<Map<number, { answerId: number; answerText: string }>> => {
-  const rows = await readRows(
-    from(tables.attendee_answers)
-      .join("choice", tables.answers, (given) =>
-        equal(given.choice.id, given.answerId),
-      )
-      .where({ attendeeId })
-      .select((given) => ({
-        answerId: given.choice.id,
-        answerText: given.choice.text,
-        questionId: given.choice.questionId,
-      })),
-  );
-  return new Map(
-    rows.map(({ answerId, answerText, questionId }) => [
-      questionId,
-      { answerId, answerText },
-    ]),
-  );
-};

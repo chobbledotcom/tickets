@@ -239,7 +239,9 @@ describeWithEnv("declarative form route contracts", { db: true }, () => {
     });
     expect(refusedPage(retry).html).toContain("valid email address");
 
-    const unsubToken = await formToken(visitor, "/unsubscribe?email=hash1");
+    const hash = btoa("x".repeat(32));
+    const link = `/unsubscribe?email=${encodeURIComponent(hash)}`;
+    const unsubToken = await formToken(visitor, link);
     const unsubMissing = await visitor.postRaw("/unsubscribe", {
       action: "unsubscribe",
       csrfToken: unsubToken,
@@ -252,14 +254,14 @@ describeWithEnv("declarative form route contracts", { db: true }, () => {
     const unsubBadCsrf = await createApp(inProcess).postRaw("/unsubscribe", {
       action: "unsubscribe",
       csrfToken: "bad-token",
-      email: "hash1",
+      email: hash,
     });
     expect(refusedPage(unsubBadCsrf, 403).html).toContain(
       "Invalid or expired form. Please try again.",
     );
-    expect(unsubBadCsrf.html).not.toContain("hash1");
+    expect(unsubBadCsrf.html).not.toContain(hash);
     // Reopening the recipient link proves the invalid CSRF left them subscribed.
-    const stillSubscribed = await visitor.get("/unsubscribe?email=hash1");
+    const stillSubscribed = await visitor.get(link);
     expect(stillSubscribed.html).toContain('value="unsubscribe"');
     expect(stillSubscribed.html).not.toContain('value="resubscribe"');
   });

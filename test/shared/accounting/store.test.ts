@@ -2,11 +2,7 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { LedgerConflictError } from "#accounting/conflicts.ts";
-import {
-  allTransfers,
-  transfersByAccount,
-  transfersByEventGroup,
-} from "#accounting/queries.ts";
+import { allTransfers, transfersByAccount } from "#accounting/queries.ts";
 import {
   postTransferGroupBatches,
   postTransferGroups,
@@ -18,7 +14,12 @@ import { account } from "#shared/ledger/account.ts";
 import { balanceOf } from "#shared/ledger/project.ts";
 import type { TransferInput } from "#shared/ledger/types.ts";
 import { rejectedError } from "#test-utils/errors.ts";
-import { saleAndPayment, tx, useTransactionalDb } from "#test-utils/ledger.ts";
+import {
+  saleAndPayment,
+  transfersByEventGroup,
+  tx,
+  useTransactionalDb,
+} from "#test-utils/ledger.ts";
 
 describe("db > accounting > store", () => {
   useTransactionalDb();

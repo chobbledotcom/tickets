@@ -7,9 +7,35 @@ import {
   customisablePackage,
   describePackageBooking,
 } from "#test/features/api/packages/helpers.ts";
+import { createTestGroup } from "#test-utils/db-helpers/groups.ts";
+import { createDailyTestListing } from "#test-utils/db-helpers/listings.ts";
 import { apiGet } from "#test-utils/parents.ts";
 
 describePackageBooking(() => {
+  it("refuses a daily package with no common date instead of booking it without a date", async () => {
+    const group = await createTestGroup({
+      isPackage: true,
+      name: "Day trips",
+      slug: "day-trips",
+    });
+    const near = await createDailyTestListing({
+      groupId: group.id,
+      maximumDaysAfter: 2,
+    });
+    const far = await createDailyTestListing({
+      groupId: group.id,
+      maximumDaysAfter: 8,
+      minimumDaysBefore: 6,
+    });
+    const { body, response } = await apiBookPackage(group.slug);
+    expect(response.status).toBe(409);
+    expect(body.error).toContain(
+      "No dates are currently available for booking",
+    );
+    expect(await bookingRows(near.id)).toEqual([]);
+    expect(await bookingRows(far.id)).toEqual([]);
+  });
+
   it("POST requires a valid date for a dated bundle and a day count for a customisable one", async () => {
     const { group } = await customisablePackage("Gate Kit", "gate-kit");
     const noDate = await apiBookPackage(group.slug, {

@@ -175,15 +175,6 @@ export const validateTicketFields = (
     requiresPayment,
   );
 
-/** The page's listings that match the pay-more flag. */
-const listingsByPayMore = (
-  ctx: TicketCtx,
-  canPayMore: boolean,
-): ListingWithCount[] =>
-  ctx.listings
-    .filter(({ listing }) => listing.canPayMore === canPayMore)
-    .map(({ listing }) => listing);
-
 /** Parse custom prices for selected pay-more listings, returning the first
  * validation error or the price map. */
 const collectCustomPrices = (
@@ -231,34 +222,35 @@ export const parseCustomPrices = (
 ): string | Map<number, number> =>
   collectCustomPrices(
     form,
-    listingsByPayMore(ctx, true).filter(
-      (listing) => (quantities.get(listing.id) ?? 0) > 0,
-    ),
+    ctx.listings
+      .filter(({ listing }) => listing.canPayMore && quantities.has(listing.id))
+      .map(({ listing }) => listing),
   );
 
-/**
- * Apply signed QR-token price overrides to the custom prices map.
- *
- * QR tokens can pre-set a price for a specific listing. For can_pay_more listings
- * the user-submitted customPrice{id} already populated the map in
- * parseCustomPrices and wins. For fixed-price listings the signed value
- * overrides listing.unit_price so admins can generate one-off bookings at any
- * price. Tokens are re-verified here to prevent tampering of the hidden field.
- */
-export const applyQrTokenOverride = async (
+export type QrPriceOverride = {
+  listingId: number;
+  price: number;
+  token: string;
+};
+
+/** Only a signed price for this one fixed-price listing can replace its price.
+ * A pay-more listing uses the price that the buyer entered. */
+export const verifiedQrOverrideOrNull = async (
   form: FormParams,
   ctx: TicketCtx,
-  customPrices: Map<number, number>,
-): Promise<void> => {
+): Promise<QrPriceOverride | null> => {
   const token = form.getString("qrToken");
-  if (!token || ctx.slugs.length !== 1) return;
-  const slug = requireValue(ctx.slugs[0], "Single booking slug missing");
-  const payload = await verifyQrBookToken(slug, token);
-  if (!payload || payload.v < 0) return;
-  for (const listing of listingsByPayMore(ctx, false)) {
-    // single-assignment-ignore: callers pass the map to update in place
-    customPrices.set(listing.id, payload.v);
-  }
+  if (!token || ctx.slugs.length !== 1 || ctx.listings.length !== 1)
+    return null;
+  const { listing } = requireValue(
+    ctx.listings[0],
+    "Single booking listing missing",
+  );
+  if (listing.canPayMore || listing.slug !== ctx.slugs[0]) return null;
+  const payload = await verifyQrBookToken(listing.slug, token);
+  return payload && payload.v >= 0
+    ? { listingId: listing.id, price: payload.v, token }
+    : null;
 };
 
 export const computeListingAnswerMap = (

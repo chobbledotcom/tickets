@@ -13,10 +13,12 @@ import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectHtmlResponse } from "#test-utils/assertions.ts";
 import { setupListingAndDirectAttendee } from "#test-utils/attendees/helpers.ts";
 import {
+  assignMergeAnswers,
   getMergeVersion,
   mergePair,
   submitMerge,
 } from "#test-utils/attendees/merge.ts";
+import { hasCheckedInput } from "#test-utils/csrf.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createPaidTestAttendee } from "#test-utils/db-helpers/attendee-payments.ts";
 import {
@@ -25,6 +27,7 @@ import {
 } from "#test-utils/db-helpers/attendees.ts";
 import { createNamedListingPair } from "#test-utils/db-helpers/listing-pair.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { seedQuestion } from "#test-utils/db-helpers/question-seeds.ts";
 import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 /** Merge a paid source into a target on the same listing with its booking
@@ -335,14 +338,29 @@ describeWithEnv("server (admin attendees) > merge post", { db: true }, () => {
         listingId: listing2.id,
       });
 
+      const {
+        question,
+        answers: [red, blue],
+      } = await seedQuestion({
+        answers: ["Red", "Blue"],
+        listingIds: [listing1.id],
+        text: "Colour?",
+      });
+      await assignMergeAnswers(target.id, source.ticket_token, {
+        source: [red.id],
+        target: [blue.id],
+      });
       const mergeVersion = await getMergeVersion(
         target.id,
         source.ticket_token,
       );
-      const { response } = await adminFormPost(
-        `/admin/attendees/${target.id}/merge`,
-        { mergeVersion, sourceToken: source.ticket_token },
-      );
+      const post = (choices: Record<string, string>) =>
+        adminFormPost(`/admin/attendees/${target.id}/merge`, {
+          mergeVersion,
+          sourceToken: source.ticket_token,
+          ...choices,
+        });
+      const { response } = await post({});
       await expectFormError(
         response,
         [
@@ -350,6 +368,23 @@ describeWithEnv("server (admin attendees) > merge post", { db: true }, () => {
           `Missing money decision for booking: Listing #${listing2.id}`,
         ].join("; "),
       );
+      const booking = `booking${listing1.id}:null:0:0`;
+      const money = `money${listing1.id}:null:0:0`;
+      const retry = await post({
+        [`answer${question.id}`]: "clear",
+        piiName: "source",
+        [booking]: "skip_source",
+        [money]: "writeoff",
+      });
+      const html = await expectFormError(
+        retry.response,
+        `Missing money decision for booking: Listing #${listing2.id}`,
+      );
+      expect(hasCheckedInput(html, "piiName", "source")).toBe(true);
+      expect(hasCheckedInput(html, `answer${question.id}`, "clear")).toBe(true);
+      expect(hasCheckedInput(html, booking, "skip_source")).toBe(true);
+      expect(hasCheckedInput(html, money, "writeoff")).toBe(true);
+      expect(hasCheckedInput(html, money, "credit")).toBe(false);
     });
   });
 });

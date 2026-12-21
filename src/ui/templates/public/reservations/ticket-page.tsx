@@ -15,12 +15,13 @@ import {
   explicitStandaloneIds,
   type PagePackage,
 } from "#booking/page-packages.ts";
-import { shownListingIds } from "#booking/tree.ts";
+import { quantityFieldName, shownListingIds } from "#booking/tree.ts";
 import { once } from "#fp";
 import { t } from "#i18n";
 import { daysAgo } from "#shared/dates.ts";
 import type { Field } from "#shared/forms/field.ts";
 import { Flash } from "#shared/forms/flash.tsx";
+import { savedFormValueOrNull } from "#shared/forms/saved-data.ts";
 import { ctxStandInNames } from "#shared/package-privacy.ts";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { getIframeMode } from "#shared/request-context.ts";
@@ -228,10 +229,14 @@ export const ticketPage = ({
   );
 
   const availableListings = listings.filter((e) => !e.isSoldOut && !e.isClosed);
+  const [available] = availableListings;
   const hideQuantity =
     packages.length === 0 &&
     availableListings.length === 1 &&
-    availableListings[0]?.maxPurchasable === 1;
+    available?.maxPurchasable === 1 &&
+    (savedFormValueOrNull(quantityFieldName(available.listing.id)) ??
+      String(prefill?.listings.get(available.listing.id)?.quantity ?? 1)) ===
+      "1";
 
   const { pageQuestions, childCtx } = splitChildQuestions(
     listings,

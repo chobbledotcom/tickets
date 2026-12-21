@@ -3,10 +3,14 @@
 
 import { placeOrder, withPaidBookingMetadata } from "#booking/place-order.ts";
 import { withCsrfForm } from "#routes/csrf.ts";
-import { ticketFormErrorResponse } from "#routes/public/ticket-form.ts";
+import { renderCtx } from "#routes/public/render-context.ts";
+import {
+  ticketFormErrorResponse,
+  ticketResponse,
+} from "#routes/public/ticket-form.ts";
 import { checkAvailability } from "#routes/public/ticket-payment.ts";
 import type { TicketCtx } from "#routes/public/types.ts";
-import { htmlResponse } from "#routes/response.ts";
+import { FormRefusal, htmlResponse } from "#routes/response.ts";
 import { isPaymentsEnabled } from "#shared/config.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import {
@@ -18,7 +22,7 @@ import {
   orderSummary,
   orderSummaryMessage,
 } from "#templates/public/order-summary.tsx";
-import { validateTicketFields } from "./parse.ts";
+import { validateTicketFields, verifiedQrOverrideOrNull } from "./parse.ts";
 import {
   reserveTicketOrder,
   startTicketCheckout,
@@ -38,18 +42,6 @@ import {
 
 /** A parsed-and-priced order (the ok branch of {@link prepareOrder}). */
 type PreparedOrder = Extract<PrepareResult, { ok: true }>;
-
-/** A refusal needs a full page for a booking and a fragment for a quote. */
-type RefusalResponse = (message: string, status: number) => Response;
-
-const preparedOrderOr = async (
-  ctx: TicketCtx,
-  form: FormParams,
-  onError: RefusalResponse,
-): Promise<PreparedOrder | Response> => {
-  const prepared = await prepareOrder(ctx, form);
-  return prepared.ok ? prepared : onError(prepared.error, prepared.status);
-};
 
 /** Validate contact fields, price with the buyer's real visit count, and
  * re-validate when repricing turns a free order into a paid one. */
@@ -90,11 +82,9 @@ const processSubmission = async (
   request: Request,
   ctx: TicketCtx,
   form: FormParams,
+  prepared: PreparedOrder,
 ): Promise<Response> => {
   const errorResponse = ticketFormErrorResponse(ctx);
-
-  const prepared = await preparedOrderOr(ctx, form, errorResponse);
-  if (prepared instanceof Response) return prepared;
   const { allocations, pricingParams, pricedOrder } = prepared;
   const { date, dayCount, hasCustomisable, info, quantities } = pricingParams;
   // The folded ctx carries the page listings plus the selected children, so it
@@ -153,31 +143,7 @@ const processSubmission = async (
   return ticketPlacementResponse({ errorResponse, thankYouUrl }, placement);
 };
 
-/** Only a verified form can reach the price calculation or the order checks. */
-const ticketFormRoute =
-  (
-    onCsrfError: (ctx: TicketCtx) => RefusalResponse,
-    handle: (
-      request: Request,
-      ctx: TicketCtx,
-      form: FormParams,
-    ) => Promise<Response>,
-  ) =>
-  (request: Request, ctx: TicketCtx): Promise<Response> =>
-    withCsrfForm(request, onCsrfError(ctx), (form) =>
-      handle(request, ctx, form),
-    );
-
-/** Handle POST for ticket registration */
-export const submitTicket = ticketFormRoute(
-  ticketFormErrorResponse,
-  (request, ctx, form) => {
-    applyDemoOverrides(form, ATTENDEE_DEMO_FIELDS);
-    return processSubmission(request, ctx, form);
-  },
-);
-
-const quoteError: RefusalResponse = (message, status) =>
+const quoteError = (message: string, status: number) =>
   htmlResponse(orderSummaryMessage(message), status);
 
 /**
@@ -189,12 +155,7 @@ const quoteError: RefusalResponse = (message, status) =>
  * order still owes its full value. The quote surfaces the amount owed and
  * never implies that the order is free.
  */
-const renderQuote = async (
-  ctx: TicketCtx,
-  form: FormParams,
-): Promise<Response> => {
-  const prepared = await preparedOrderOr(ctx, form, quoteError);
-  if (prepared instanceof Response) return prepared;
+const renderQuote = async (prepared: PreparedOrder): Promise<Response> => {
   const { pricingParams, pricedOrder } = prepared;
   const soldOut = await checkSoldOutTiers(pricingParams, 0);
   if (soldOut) return quoteError(soldOut, 409);
@@ -230,15 +191,48 @@ const renderQuote = async (
   );
 };
 
-/**
- * Handle POST for the `/calculate` running total. The route runs the same
- * parse-and-price path as a real submission. It stops before contact
- * validation or any database write and returns the priced order as an HTML
- * fragment. The route never reads PII fields: a quote prices the cart with an
- * empty contact. The client strips them before it sends, and the server
- * ignores any that arrive.
- */
-export const calculateTicket = ticketFormRoute(
-  () => quoteError,
-  (_request, ctx, form) => renderQuote(ctx, form),
-);
+const renderRefusal = async (
+  ctx: TicketCtx,
+  error: string,
+  status: number,
+  token?: string,
+) => {
+  const page = await renderCtx(ctx);
+  const draft = token
+    ? {
+        ...page,
+        prefill: { ...(page.prefill ?? { listings: new Map() }), token },
+      }
+    : page;
+  return ticketResponse(draft)(error, status);
+};
+
+/** Quotes stop before contact validation. Only a verified QR price can
+ * return to the form, outside the ordinary draft fields. */
+export const submitTicket = (
+  request: Request,
+  ctx: TicketCtx,
+  mode?: "calculate",
+): Promise<Response> =>
+  withCsrfForm(
+    request,
+    mode === "calculate"
+      ? quoteError
+      : (message, status) => renderRefusal(ctx, message, status),
+    async (form) => {
+      if (mode !== "calculate") applyDemoOverrides(form, ATTENDEE_DEMO_FIELDS);
+      const qr = await verifiedQrOverrideOrNull(form, ctx);
+      const prepared = await prepareOrder(ctx, form, qr);
+      if (mode === "calculate") {
+        return prepared.ok
+          ? renderQuote(prepared)
+          : quoteError(prepared.error, prepared.status);
+      }
+      if (!prepared.ok)
+        return renderRefusal(ctx, prepared.error, prepared.status, qr?.token);
+      const response = await processSubmission(request, ctx, form, prepared);
+      return response instanceof FormRefusal
+        ? renderRefusal(ctx, response.message, response.status, qr?.token)
+        : response;
+    },
+  );

@@ -5,7 +5,7 @@
 
 import type { TicketListing } from "#booking/model.ts";
 import { applyFlash } from "#routes/csrf.ts";
-import { FormRefusal, notFoundResponse } from "#routes/response.ts";
+import { notFoundResponse } from "#routes/response.ts";
 import { getBaseUrl } from "#routes/url.ts";
 import { signCsrfToken } from "#shared/csrf.ts";
 import { parseIsoDateParam } from "#shared/dates.ts";
@@ -21,7 +21,7 @@ import { renderCtx } from "./render-context.ts";
 import { ticketResponse } from "./ticket-form.ts";
 import { buildTicketListingsWithGroupCapacity } from "./ticket-listings.ts";
 import { getTicketContext } from "./ticket-payment.ts";
-import { calculateTicket, submitTicket } from "./ticket-submit/submit.ts";
+import { submitTicket } from "./ticket-submit/submit.ts";
 import {
   applyHiddenNoindex,
   type TicketContextProvider,
@@ -71,14 +71,8 @@ export const handleTicket = async (args: BookingRequest): Promise<Response> => {
   const response =
     request.method === "GET"
       ? ticketResponse(await renderCtx(ctx))(applyFlash(request).error)
-      : mode === "calculate"
-        ? await calculateTicket(request, ctx)
-        : await submitTicket(request, ctx);
-  const page =
-    response instanceof FormRefusal
-      ? ticketResponse(await renderCtx(ctx))(response.message, response.status)
-      : response;
-  return applyHiddenNoindex(page, ctx.pageHidden);
+      : await submitTicket(request, ctx, mode);
+  return applyHiddenNoindex(response, ctx.pageHidden);
 };
 
 /**

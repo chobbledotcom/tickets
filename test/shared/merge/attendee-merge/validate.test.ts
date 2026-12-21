@@ -97,7 +97,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       );
       expectInvalid(
         result,
-        "The merge preview is out of date. Please reload and try again.",
+        "The merge preview is out of date. We did not merge these customers. Check the latest version and try again.",
         true,
       );
     });
