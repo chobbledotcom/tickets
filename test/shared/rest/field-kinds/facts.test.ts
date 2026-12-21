@@ -118,7 +118,12 @@ describe("FIELD_KINDS", () => {
       }),
       optionalDatetime: plain(
         { form: "or_null", of: TIME },
-        { formRead: "optionalLocalTime", nullValue: "", refusal: UTC },
+        {
+          formRead: "optionalLocalTime",
+          newRow: [null, null, null],
+          nullValue: null,
+          refusal: UTC,
+        },
       ),
       optionalUrl: plain(
         { form: "or_null", of: TEXT },
