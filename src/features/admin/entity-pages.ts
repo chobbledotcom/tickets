@@ -162,10 +162,12 @@ export const panelWithBanner =
     };
   };
 
+export type BannerPanel<E> = { loadPanel: PanelLoader<E> };
+
 /** A hidden tab has no link and returns 404 before its loader runs. */
 export type TabDef<E> = AdminGatedItem<E> & { slug: string } & (
     | { sections: readonly Section<E>[] }
-    | { loadPanel: PanelLoader<E> }
+    | BannerPanel<E>
   );
 
 export const overviewTab = <E>(
@@ -286,7 +288,7 @@ const loadSection = async <E>(
 };
 
 /** A single panel can keep the page banner or supply its own. */
-export type PanelContent<E> = SlotLoader<E> | { loadPanel: PanelLoader<E> };
+export type PanelContent<E> = SlotLoader<E> | BannerPanel<E>;
 
 export const panelSections = <E>(panel: PanelContent<E>) =>
   typeof panel === "function" ? { sections: [customSection(panel)] } : panel;
@@ -325,7 +327,7 @@ const resolveSlot = <E>(
 ): Promise<JSX.Element | null> =>
   loader ? loader(entity, ctx) : Promise.resolve(null);
 
-/** A submitted panel replaces the tab but keeps the record banner. */
+/** A replacement panel can supply the banner after a refused save. */
 const loadTab = async <E>(
   active: TabDef<E>,
   view: RecordView<E>,

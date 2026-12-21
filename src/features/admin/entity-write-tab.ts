@@ -6,6 +6,7 @@
  */
 
 import {
+  type BannerPanel,
   customSection,
   defineEntityPage,
   deleteActionTab,
@@ -14,7 +15,6 @@ import {
   overviewTab,
   type PageCtx,
   type PanelContent,
-  type PanelLoader,
   panelSections,
   type SlotLoader,
   type TabDef,
@@ -57,7 +57,7 @@ type RejectedEditPanelLoader<Entity> = EditPanelLoaderWith<
 >;
 
 type EditWithBanner<Entity> = {
-  withBanner: (rejected?: RejectedEdit) => { loadPanel: PanelLoader<Entity> };
+  withBanner: (rejected?: RejectedEdit) => BannerPanel<Entity>;
 };
 
 export type EditErrorRenderer<Id = number> = (
