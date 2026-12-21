@@ -143,7 +143,7 @@ const PAGE_ORDER: Record<PaymentWorkPageDirection["kind"], SqlStatement> = {
   forward: sql`ASC`,
 };
 
-/** Protected work has no age limit. Read only ids and payment states, never contact details. */
+/** Protected work has no age limit. The queue must not read contact details. */
 const paymentWorkRows = (direction: PaymentWorkPageDirection) =>
   typedSql<RowsStatement<{ id: number }>>(
     sql`SELECT DISTINCT payment.attendee_id AS id
