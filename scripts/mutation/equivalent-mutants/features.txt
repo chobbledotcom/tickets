@@ -157,7 +157,7 @@ src/features/admin/booking-warnings.ts::bookingRangeFor.durationDays~0gz2j63  1 
 src/features/api/payment-success.ts::bookedResponse~1llgzg4@1  + → "" audited:1h5c2af # ["tok"].join("+") === ["tok"].join(""): the array holds at most one token (proof above), so the separator never renders
 src/features/api/payment-success.ts::bookedResponse~1llgzg4@2  + → "" audited:1h5c2af # same single-token producer for the redirect URL's encoded token list
 
-src/features/admin/listing-qr.ts::createQrFormValidator.validate.error~1qpwuym  ?? → || audited:03s00pn # checkUnlessBlank answers null for a blank price, or the non-empty price error string; the empty string never reaches this operand
+src/features/admin/listing-qr.ts::createQrFormValidator.validate.error~1qpwuym  ?? → || audited:0zv8d38 # checkUnlessBlank gives null for a blank price or a non-empty error string. Only null selects the fallback.
 
 # app routes: the disabled-public-site gate is a short-circuit that saves a
 # lazy module load, not a behavior check — every handler behind it answers the
@@ -182,7 +182,7 @@ src/features/admin/guide.ts::handleAdminGuideGet.hostAppleWalletPassTypeId~1jqz9
 src/features/admin/guide.ts::handleAdminGuideGet.hostGoogleWalletIssuerId~0kjd7we  ?? → || audited:1i9ggd2 # the env builder gates every field truthy, and even a setHostConfigForTest override cannot reach the render: the sole consumer (WalletSetup in guide/tickets.tsx) gates its paragraph on `{configuredValue && …}`, so "" and null render identically
 src/features/admin/guide.ts::handleAdminGuideGet.hostEmailFromAddress~1owtz5h  ?? → || audited:0vr6gxg # getHostEmailConfigFromEnv gates on parseEmail-valid fields, and the sole guide consumer renders the value inside <code>: renderChild returns "" for null and for the empty string alike, so no override makes the two operators observable
 src/features/admin/attendee-form-model.ts::resolveStatusId~11ecdpr  ?? → || audited:0pict2t # the two operators differ only at statusId 0, and the sole production caller (parseAttendeeForm) maps a non-positive raw to null before calling, so 0 never reaches the function
-src/features/admin/attendees-route-helpers.ts::loadPaymentReviewActionData.listingId~1glbb8m  ?? → || audited:0pcme77 # getFirstBooking returns a listing_attendees row, whose listingId comes from an AUTOINCREMENT key that starts at 1, so 0 never occurs and the nullish and falsy arms agree on every reachable value
+src/features/admin/attendee-payment-review.ts::handlePaymentReviewPost.result.listingId~0htaejp  ?? → || audited:11tzsn3 # A listing id starts at 1. Only an absent booking selects the fallback.
 # Door-safe check-in projection: the fields it blanks are contact columns the
 # fixed DOOR_SAFE_COLUMNS layout never renders, so no rendered page can carry
 # the value and every value renders identically.
@@ -190,9 +190,9 @@ src/features/checkin.ts::doorSafeEntries.attendee.address~0l1hej5  → "mutated"
 src/features/checkin.ts::doorSafeEntries.attendee.email~12hbckl  → "mutated" audited:0opaomw # same: email is absent from DOOR_SAFE_COLUMNS, so the blanked value is unobservable
 src/features/checkin.ts::doorSafeEntries.attendee.phone~0opqph9  → "mutated" audited:0opaomw # same: phone is absent from DOOR_SAFE_COLUMNS, so the blanked value is unobservable
 src/features/checkin.ts::doorSafeEntries.attendee.special_instructions~169zrbe  → "mutated" audited:0opaomw # same: special instructions are absent from DOOR_SAFE_COLUMNS, so the blanked value is unobservable
-src/features/admin/scan-answer.ts::listingScope.checkInEveryListing~0fgw13m  false → true audited:1j7uytl # a one-listing scope holds exactly one listing id, so the warning reader's size>1 guard stays false and the owed pool holds one listing's rows, which "every group" and "the first group" answer the same
-src/features/admin/scan-answer.ts::personLoader.token~15m14rg  ?? → || audited:1j7uytl # the token lookup's array index answers an AttendeeWithBookings object or undefined, and an object is always truthy
-src/features/admin/scan-answer.ts::personLoader.attendee_id~0idmeoo  ?? → || audited:1j7uytl # the id lookup's Map.get answers an AttendeeWithBookings object or undefined, and an object is always truthy
+src/features/admin/scan-answer.ts::listingScope.checkInEveryListing~0fgw13m  false → true audited:1rb0zgh # With one listing, the first listing is the entire set. The warning needs more than one listing.
+src/features/admin/scan-answer.ts::personLoader.token~15m14rg  ?? → || audited:1rb0zgh # The token lookup gives an AttendeeWithBookings object or undefined. Only undefined selects the fallback.
+src/features/admin/scan-answer.ts::personLoader.attendee_id~0idmeoo  ?? → || audited:1rb0zgh # The id lookup gives an AttendeeWithBookings object or undefined. Only undefined selects the fallback.
 src/features/admin/scan-decision.ts::decideScan.share~1r19kyt  ?? → || audited:0wj9zfs # count reaches decideScan only through isAdmitCount, a positive safe integer or undefined; the falsy 0 never occurs, so ?? and || agree
 src/features/admin/auth.ts::createLoginSession~11fciup  ?? → || audited:1k77c4b # returnPath answers null or a target whose decoded path starts with "/admin/", and that prefix makes every target truthy
 
@@ -218,8 +218,8 @@ src/features/admin/listings-edit.ts::saveListingEdit.view~05pdzdo  ?? → || aud
 src/features/admin/listings-edit.ts::saveListingEdit.view~05pdzdo  custom → "" audited:0eba4ku # listingCopyContext maps "custom" to the item vocabulary, and the empty word is no key, so it falls back to the same item vocabulary
 src/features/admin/item-images.ts::createItemImageHandlers.set~0y9fwa8  ?? → || audited:0owbjts # config.auth?.form is a form guard object or undefined, and an object is never falsy, so both operators keep the same guard
 src/features/admin/item-images.ts::createItemImageHandlers.upload~0usvnng  ?? → || audited:0owbjts # config.auth?.multipart is a guard object or undefined, and an object is never falsy, so both operators keep the same guard
-src/features/admin/attendees.ts::resendNotification.source~108rkxt  ?? → || audited:1cfacww # storedBookingSource returns "admin", "public" or null. Only null selects the fallback.
-src/features/admin/attendees.ts::buildCreateAttendeeInput.durationDays~06v02xo  Day count missing → "" audited:1cfacww # A customisable daily listing always offers priced day counts. The required day count field supplies a positive number, so requireValue never throws.
+src/features/admin/attendees.ts::resendNotification.source~108rkxt  ?? → || audited:0mhtwwt # storedBookingSource returns "admin", "public" or null. Only null selects the fallback.
+src/features/admin/attendees.ts::buildCreateAttendeeInput.durationDays~06v02xo  Day count missing → "" audited:0mhtwwt # A customisable daily listing always offers priced day counts. The required day count field supplies a positive number, so requireValue never throws.
 src/features/admin/invoices.ts::withInvoiceForm.submitted~0wbopww   → "mutated" audited:1vvjrw9 # The fallback applies only without a body field. Then only the length check uses submitted. The template comes from missingText.
 src/features/admin/settings/attributes.ts::renderAttributePage~1hfgugd  ?? → || audited:143b7rb # submitted.error is a refused edit's message or undefined, and a refusal message is never the empty string, so both operators pick the same text
 src/features/admin/built-sites.ts::extractBuiltSiteInput~027ez9p  && → || audited:052km2h # values.updates is null when the select is omitted and a tier otherwise, because validateUpdateTier refuses every other word, so both operators carry the key for the same inputs

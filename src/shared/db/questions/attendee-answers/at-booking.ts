@@ -27,7 +27,6 @@ import {
   type OwnerKeyReader,
   openOwnerAnswerRowsWith,
   type ownerAnswerText,
-  readOwnerAnswers,
 } from "#db/questions/attendee-answers/owner-text.ts";
 import {
   type AttendeeAnswerSet,
@@ -395,7 +394,7 @@ export type ComparedLineRow = ComparedTextRow &
 
 const COMPARED_LINE_TEXTS = pickedColumns(COMPARED_TEXT_COLUMNS);
 
-export type LineAnswerScope = "all" | "booked" | "hidden";
+type LineAnswerScope = "all" | "hidden";
 
 const HAS_TEXT = sql`(booked.free_text IS NOT NULL OR given.string_id IS NOT NULL)`;
 
@@ -403,7 +402,6 @@ const HAS_TEXT = sql`(booked.free_text IS NOT NULL OR given.string_id IS NOT NUL
  * before the ticket stopped being booked. */
 const LINE_SCOPE: Record<LineAnswerScope, SqlStatement> = {
   all: HAS_TEXT,
-  booked: sql`(line.id IS NULL OR pair.unit_index < line.quantity) AND ${HAS_TEXT}`,
   hidden: sql`pair.unit_index >= line.quantity AND ${HAS_TEXT}`,
 };
 
@@ -462,7 +460,7 @@ const toBookedLineAnswer = async (
   unit: row.unit_index,
 });
 
-/** Keep the answer text sealed until the tab passes its access check. */
+/** Keep the answer text sealed until the page passes its access check. */
 export const sealedLineAnswersPart = (
   attendeeId: number,
   scope: LineAnswerScope,
@@ -470,15 +468,3 @@ export const sealedLineAnswersPart = (
 
 export const openBookedLineAnswers =
   openOwnerAnswerRowsWith(toBookedLineAnswer);
-
-/** Line or ticket answers for the attendee detail page. */
-export const getBookedLineAnswers = (
-  attendeeId: number,
-  privateKey: OwnerKeyReader,
-  scope: LineAnswerScope,
-): Promise<BookedLineAnswer[]> =>
-  readOwnerAnswers(
-    comparedLineAnswersStatement(attendeeId, scope),
-    privateKey,
-    toBookedLineAnswer,
-  );

@@ -8,7 +8,7 @@ import {
 } from "#db/payment-claim.ts";
 import {
   acknowledgeCurrentPaymentReview,
-  getPaymentReviewState,
+  paymentReviewPart,
 } from "#db/payment-review.ts";
 import { sql } from "#db/sql.ts";
 import type { PaymentReviewCase } from "#payment/review.ts";
@@ -30,6 +30,7 @@ import {
   finalizeProcessedPayment,
 } from "#test-utils/processed-payments.ts";
 import { addProviderRefundTestCase } from "#test-utils/provider-refund-cases.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 
 const LISTING_ID = 1;
 const REVIEW_ACTIVITY = "Payment review acknowledged by owner";
@@ -59,7 +60,7 @@ const reviewOf = async (
 };
 
 const currentReviewIdentity = async (attendeeId: number): Promise<string> => {
-  const state = await getPaymentReviewState(attendeeId);
+  const state = await readTestPart(paymentReviewPart(attendeeId));
   if (state.status !== "needs_review") {
     throw new Error(`Attendee ${attendeeId} has no current payment review`);
   }

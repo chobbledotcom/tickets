@@ -1,6 +1,10 @@
 /** Owner acknowledgement of the exact durable payment-review work they saw. */
 
-import { acknowledgeCurrentPaymentReview } from "#db/payment-review.ts";
+import { getFirstBooking } from "#db/attendees/queries.ts";
+import {
+  acknowledgeCurrentPaymentReview,
+  paymentReviewPart,
+} from "#db/payment-review.ts";
 import { t } from "#i18n";
 import type { PaymentWorkStatus } from "#payment/admit-move.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
@@ -33,11 +37,12 @@ const reviewError = (
 
 const handlePaymentReviewGet = attendeeActions[ACTION].page(
   "/admin/attendees/:attendeeId/payment-review",
-  ({ paymentReview }) => {
+  paymentReviewPart,
+  (_data, paymentReview) => {
     const messageKey = REVIEW_GUARD[paymentReview.status];
     return {
       reason: messageKey === null ? null : t(messageKey),
-      render: ({ attendee, paymentReview }, session, returnUrl, error) =>
+      render: ({ attendee }, session, returnUrl, error) =>
         adminPaymentReviewPage(
           {
             attendee,
@@ -57,10 +62,11 @@ const handlePaymentReviewGet = attendeeActions[ACTION].page(
 const handlePaymentReviewPost = attendeeActions[ACTION].verified(
   "/admin/attendees/:attendeeId/payment-review",
   "payment review",
-  async ({ attendee, listingId }, form) => {
+  async ({ attendee }, form) => {
+    const booking = await getFirstBooking(attendee.id);
     const result = await acknowledgeCurrentPaymentReview({
       attendeeId: attendee.id,
-      listingId,
+      listingId: booking?.listingId ?? null,
       reviewIdentity: form.getString("reviewIdentity"),
     });
     const returnUrl = form.getString("returnUrl");

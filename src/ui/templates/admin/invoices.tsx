@@ -5,7 +5,7 @@ import type { InvoiceRow, InvoiceSummary } from "#db/invoices.ts";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import type { AuthSession } from "#routes/auth.ts";
-import { adminPath } from "#shared/admin-surface.ts";
+import { adminDestinationAllowed, adminPath } from "#shared/admin-surface.ts";
 import { datetimeDayLabel } from "#shared/date-labels.ts";
 import type { FlashFields } from "#shared/flash-fields.ts";
 import {
@@ -13,6 +13,7 @@ import {
   type InvoiceStatus,
 } from "#shared/invoices/status.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { renderAdminPageSpec } from "#templates/admin/admin-page-spec.tsx";
 import type { DetailRow } from "#templates/admin/detail-rows.tsx";
@@ -94,7 +95,11 @@ export const adminInvoicesPage = ({
   session: AuthSession;
 }): string =>
   renderAdminPageSpec({
-    actions: (
+    actions: adminDestinationAllowed(
+      "invoiceNew",
+      session.adminLevel,
+      isReadOnly(),
+    ) && (
       <ActionButton href={adminPath("invoiceNew", {})}>
         {t("invoices.action.create")}
       </ActionButton>

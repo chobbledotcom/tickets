@@ -89,14 +89,15 @@ src/shared/db/attendees/select.ts::attendeeStatement~16aknr8  ?? → || audited:
 
 src/features/admin/api-keys.ts::apiKeyPage.load~0lkrqs4  ?? → || audited:069hc64 # entity-page load: find() returns a key row object or undefined — a row object is always truthy, so `?? null` and `|| null` agree on every input
 
-src/shared/db/activity-log.ts::logActivity~078kit2  Activity log row missing → "" audited:1938nnu # logActivities returns one row per activity it was given, so the single-activity call always has its row and requireValue never raises this message
+src/shared/db/activity-log.ts::logActivity~078kit2  Activity log row missing → "" audited:17dpc2v # logActivities returns one row per activity. The single-activity call always has its row, so requireValue never raises this message.
+src/shared/db/activity-log.ts::globalActivityReads.activity~09n095m  1 → 2 audited:17dpc2v # One or two extra rows give the same visible entries and the same overflow flag.
 
 # Refund-authority creation uses one SQLite INSERT ... ON CONFLICT DO UPDATE
 # ... RETURNING statement. SQLite either returns the inserted/existing row or
 # throws; successful execution cannot yield zero rows, so the last-resort error
 # label cannot be observed through any database state.
 
-src/shared/db/payment-claim.ts::paymentClaimRowsSql~1oy3usg  charge.→ "" audited:087nen1 # the work test reads refund_state_name and refund_local_state, which only payment_charges carries in this join, so the bare names resolve to the same columns
+src/shared/db/payment-claim.ts::paymentClaimRowsSql~1oy3usg  charge.→ "" audited:04nqizz # the work test reads refund_state_name and refund_local_state, which only payment_charges carries in this join, so the bare names resolve to the same columns
 
 # refund-all-candidates.ts — table aliases the reader needs and SQLite does
 # not: each column below is on exactly one table in its query, so dropping the
@@ -162,9 +163,9 @@ src/shared/db/listings/records.ts::withDayPrices~12esd4i  ?? → || audited:111f
 src/shared/db/listings/records.ts::withDayPrices~0jasiuh  ?? → || audited:111fbze # An image projection is an object. Only undefined selects the fetch.
 src/shared/db/listings/records.ts::getStoredListingWithCount~0s7oh7g  ?? → || audited:111fbze # The array element is a listing object or undefined. Every listing object is truthy.
 
-src/shared/db/listings/catalog.ts::getListingOfferFlags~1u79xgr  ?? → || audited:1y221e7 # readOneRow returns a row object or null. Each row object is truthy.
+src/shared/db/listings/catalog.ts::getListingOfferFlags~1u79xgr  ?? → || audited:0tbuehr # readOneRow returns a row object or null. Each row object is truthy.
 
-src/shared/db/attendees/queries.ts::getAttendeeRaw~10a7m9s  ?? → || audited:1nq8jrv # loadAttendeeRows answers an Attendee row object or undefined, and a row object is always truthy
+src/shared/db/attendees/queries.ts::rawAttendeePart~003jwqk  ?? → || audited:0p7b1s7 # The first result is a row object or undefined. Only undefined selects the fallback.
 
 # A booking event posts its legs once, together: the store rejects adding a
 # leg to an already-posted group (replay conflict), and mapBooking always
@@ -201,8 +202,8 @@ src/shared/db/capacity.ts::buildCapacityCondition.conditionFor.excludeAttendeeId
 src/shared/db/groups/statements.ts::memberQuantityStatement.quantity~0ajbifl ??→||  audited:1qszyws   # validated package quantities are positive integers, so zero never reaches this default
 src/shared/db/prune.ts::paymentStatement~1oy3usg  charge.→ "" audited:09a3gem # Both fragment columns belong to the inner charge table. SQLite resolves the unqualified names in that table.
 src/shared/db/prune.ts::paymentStatement~0tukn2g  charge.→ "" audited:09a3gem # Both fragment columns belong to the inner charge table. SQLite resolves the unqualified names in that table.
-src/shared/db/attendees/queries.ts::getAttendeeRawByToken~101nq7k  ?? → || audited:1nq8jrv # loadAttendeeRows answers an Attendee row object or undefined, and a row object is always truthy
-src/shared/db/select/expression.ts::and.tagged~0es27cz  1 → 0 audited:1icgy4z # With one needed condition, joinedBy returns that condition itself. The mutant records it as a list of itself, and the flatMap gives the same list for an unrecorded condition.
+src/shared/db/attendees/queries.ts::getAttendeeRawByToken~101nq7k  ?? → || audited:0p7b1s7 # loadAttendeeRows gives an Attendee row object or undefined. Only undefined selects the fallback.
+src/shared/db/select/expression.ts::and.tagged~0es27cz  1 → 0 audited:1dyvgs8 # With one needed condition, joinedBy returns that condition itself. The mutant records it as a list of itself, and the flatMap gives the same list for an unrecorded condition.
 src/shared/db/attributes.ts::attributeFromRows~0ce2746  ?? → || audited:0cgmug1 # the first grouped attribute is an object or undefined, and an object is never falsy
 src/shared/db/attendee-statuses.ts::writtenStatus~18ifnw3  The status write gave back no row → "" audited:1vaxsum # The insert and the update of an existing row both return the row in the same transaction.
 src/shared/db/notes/queries.ts::createSystemNote~09ifz39  ?? → || audited:0vku3hx # name: SystemNoteName|undefined — a SystemNoteName is an object, always truthy, so only undefined reaches null either way

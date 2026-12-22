@@ -1,14 +1,17 @@
 /** Single-attendee refund routes. */
 
 import { logActivity } from "#db/activity-log.ts";
-import { loadPaymentMoveSnapshot } from "#db/payment-admit-move.ts";
+import { combinePageParts, readPart } from "#db/fill-together.ts";
+import { paymentWorkPart } from "#db/payment-admit-move.ts";
+import type { PaymentReferenceRow } from "#db/payment-reference-rows.ts";
 import {
-  getRefundPaymentReferences,
+  customerPaymentRowsPart,
+  openCustomerReferences,
   type TaggedRefundPaymentReference,
 } from "#db/payment-references.ts";
-import { requiredMapValue } from "#fp";
+import { identity } from "#fp";
 import { t } from "#i18n";
-import type { PaymentWorkStatus } from "#payment/admit-move.ts";
+import type { PaymentWork, PaymentWorkStatus } from "#payment/admit-move.ts";
 import {
   type AttendeeWithBooking,
   attendeeActions,
@@ -31,11 +34,19 @@ type RefundableCharges =
   | { kind: "unsafe"; reason: string }
   | { kind: "refundable"; references: TaggedRefundPaymentReference[] };
 
+type RefundChecks = { payments: PaymentReferenceRow[]; work: PaymentWork };
+
+const refundChecks = (id: number) =>
+  combinePageParts(
+    { payments: customerPaymentRowsPart(id), work: paymentWorkPart(id) },
+    identity<RefundChecks>,
+  );
+
 /** What remains, shared by the page guard and submitted action. */
 const whatIsLeftToRefund = async (
   attendee: Attendee,
+  { payments, work }: RefundChecks,
 ): Promise<RefundableCharges> => {
-  const work = (await loadPaymentMoveSnapshot([attendee.id])).work.status;
   const workReason = {
     clear: null,
     moving: t("error.refund_pending"),
@@ -43,15 +54,12 @@ const whatIsLeftToRefund = async (
     needs_provider_recovery: t("error.refund_recovery_required"),
     needs_review: t("error.payment_needs_review"),
   } satisfies Record<PaymentWorkStatus, string | null>;
-  if (workReason[work] !== null) {
-    return { kind: "unsafe", reason: workReason[work] };
-  }
-  const referenceSet = requiredMapValue(
-    await getRefundPaymentReferences(
-      [{ currentPaymentId: attendee.payment_id, id: attendee.id }],
-      await requireRequestPrivateKey(),
-    ),
-    attendee.id,
+  const reason = workReason[work.status];
+  if (reason !== null) return { kind: "unsafe", reason };
+  const referenceSet = await openCustomerReferences(
+    attendee,
+    payments,
+    await requireRequestPrivateKey(),
   );
   if (referenceSet.kind !== "complete") {
     return {
@@ -77,6 +85,7 @@ interface RefundPageState {
 
 const getRefundPageState = async (
   data: AttendeeWithBooking,
+  checks: RefundChecks,
 ): Promise<RefundPageState> => {
   if (!data.activeBooking) {
     return {
@@ -84,7 +93,7 @@ const getRefundPageState = async (
       render: adminRefundAttendeePage,
     };
   }
-  const left = await whatIsLeftToRefund(data.attendee);
+  const left = await whatIsLeftToRefund(data.attendee, checks);
   return {
     reason: left.kind === "refundable" ? null : left.reason,
     render:
@@ -96,6 +105,7 @@ const getRefundPageState = async (
 
 const handleAdminAttendeeRefundGet = attendeeActions.refund.page(
   "/admin/attendees/:attendeeId/refund",
+  refundChecks,
   getRefundPageState,
 );
 
@@ -104,7 +114,7 @@ const handleAttendeeRefund = attendeeActions.refund.verified(
   "refund",
   async (data, form) => {
     const attendeeId = data.attendee.id;
-    const listingId = data.listing.id;
+    const listingId = data.listingId;
     const returnUrl = form.getString("returnUrl");
     // An attendee needs this exact live booking line before its payment can be
     // refunded from this listing.
@@ -115,7 +125,10 @@ const handleAttendeeRefund = attendeeActions.refund.verified(
         returnUrl,
       );
     }
-    const left = await whatIsLeftToRefund(data.attendee);
+    const left = await whatIsLeftToRefund(
+      data.attendee,
+      await readPart(refundChecks(attendeeId)),
+    );
     if (left.kind === "unsafe") {
       return refundError(attendeeId, left.reason, returnUrl, "actions");
     }

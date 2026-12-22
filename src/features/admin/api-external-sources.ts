@@ -68,6 +68,9 @@ const LINK_ID_PARAM = requiredSingle(
 );
 const EXTERNAL_ID_PARAM = requiredSingle(NonEmptyTextSchema, "is required");
 
+const readExternalId = (params: URLSearchParams) =>
+  readParam(params, "external_id", EXTERNAL_ID_PARAM);
+
 /** The one record a links read asks for. Both parts are required. */
 const parseRecordSearch = (
   params: URLSearchParams,
@@ -87,11 +90,17 @@ const parseRecordSearch = (
 const parseLinkFilter = (
   params: URLSearchParams,
 ): Result<ExternalLinkFilter> => {
-  const externalId = params.get("external_id");
-  if (externalId !== null) return okResult({ externalId, kind: "external" });
-  if (params.get("link_type") === null && params.get("link_id") === null) {
-    return okResult({ kind: "all" });
+  const byRecord = params.has("link_type") || params.has("link_id");
+  if (params.has("external_id")) {
+    if (byRecord) {
+      return errorResult("Use external_id or link_type and link_id, not both.");
+    }
+    const externalId = readExternalId(params);
+    return externalId.ok
+      ? okResult({ externalId: externalId.value, kind: "external" })
+      : errorResult(apiFaultText(externalId.error));
   }
+  if (!byRecord) return okResult({ kind: "all" });
   const target = parseRecordSearch(params);
   return target.ok
     ? okResult({
@@ -208,7 +217,7 @@ const handleLinkSearch = ownerRead((params) =>
 /** The record one external id names, in every source that holds it. The id is
  *  hashed once per source, so nothing is decrypted to find it. */
 const handleLinkLookup = ownerRead(async (params) => {
-  const externalId = readParam(params, "external_id", EXTERNAL_ID_PARAM);
+  const externalId = readExternalId(params);
   if (!externalId.ok) return apiErrorResponse(apiFaultText(externalId.error));
   const matches = await lookupExternalLinks(externalId.value);
   return jsonResponse({

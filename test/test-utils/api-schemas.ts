@@ -400,6 +400,7 @@ export const PackageBookRequestSchema: v.GenericSchema = v.strictObject({
  *  shape cannot fall behind the field list. */
 const groupEntries = {
   ...snakeCaseKeys(byFieldKey(GROUP_FIELDS, fieldValueSchema)),
+  category_ids: v.optional(v.array(AtLeastOne)),
   id: AtLeastOne,
   slug: Slug,
 };

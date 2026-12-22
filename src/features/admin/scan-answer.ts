@@ -15,7 +15,6 @@ import {
 } from "#db/attendees/pii.ts";
 import type { BrowsingAttendee } from "#db/attendees/queries.ts";
 import { getAttendeesByTokens } from "#db/attendees/tokens.ts";
-import { getListingsByGroupId } from "#db/groups.ts";
 import { getRosterAttendeesByListingIds } from "#db/listings/attendees.ts";
 import { scanOperationGuard } from "#db/processed-scan-operations.ts";
 import { requiredMapValue, sumOf, unique } from "#fp";
@@ -31,10 +30,8 @@ import {
   getRequestPrivateKey,
   requireRequestPrivateKey,
 } from "#shared/session-private-key.ts";
-import type { Group } from "#types";
 import {
   decideScan,
-  listingHasDoor,
   quantityAdmission,
   type ScanDecision,
   type ScanUnit,
@@ -87,19 +84,6 @@ export const scopeAttendees = async (
     await getRosterAttendeesByListingIds([...scope.listingIds]),
     await requireRequestPrivateKey(),
   );
-
-/** Load the scope one group's door admits: every member listing, minus the
- * members marked "No check-in" — they sell something that has no door.
- * Hidden and inactive members stay: hidden is a buyer-visibility fact, and a
- * hidden member carries genuine guest-list tickets. */
-export const groupScope = async (group: Group): Promise<ScanScope> => ({
-  checkInEveryListing: group.scanChecksInAllListings,
-  listingIds: new Set(
-    (await getListingsByGroupId(group.id))
-      .filter(listingHasDoor)
-      .map((listing) => listing.id),
-  ),
-});
 
 /** Perform one scan's whole admission as one transaction: every unit's
  * admit, and one activity row per listing that really admitted tickets.

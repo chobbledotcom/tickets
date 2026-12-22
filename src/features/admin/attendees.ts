@@ -7,6 +7,7 @@ import {
 } from "#db/attendees/notification-flags.ts";
 import { getAttendeeBookingRowsRaw } from "#db/attendees/queries.ts";
 import { storedBookingSource } from "#db/contact-tokens.ts";
+import { resendWebhookPart } from "#db/listings/catalog.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { hasAnyPaymentReference } from "#db/payment-references.ts";
 import {
@@ -239,25 +240,17 @@ const handleAdminResendNotificationGet = attendeeActions[
   "resend-notification"
 ].page(
   "/admin/attendees/:attendeeId/resend-notification",
-  async ({ attendee }) => {
-    // The send choice is part of the page: the webhook option exists only
-    // when a live line's listing carries a webhook address.
-    const entries = await bookingEntries(attendee.id);
-    const hasWebhook =
-      registrationWebhookUrls(
-        entries.filter((entry) => !entry.attendee.refunded),
-      ).length > 0;
-    return {
-      reason: null,
-      render: (data, session, returnUrl, error) =>
-        adminResendNotificationPage(
-          { ...data, hasWebhook },
-          session,
-          returnUrl,
-          error,
-        ),
-    };
-  },
+  resendWebhookPart,
+  (_data, hasWebhook) => ({
+    reason: null,
+    render: (data, session, returnUrl, error) =>
+      adminResendNotificationPage(
+        { ...data, hasWebhook },
+        session,
+        returnUrl,
+        error,
+      ),
+  }),
 );
 
 /** Every booking line the attendee holds, rebuilt as notification entries.
@@ -318,7 +311,7 @@ const resendNotification = async (
   // from the home listing, so it must not fire for a non-booking.
   const noLineRedirect = await redirectIfNoActiveBookingLine(
     attendeeId,
-    data.listing.id,
+    data.listingId,
     actionsTab,
     t("attendees.resend_refused_no_line"),
     { form },
@@ -394,7 +387,7 @@ const resendNotification = async (
     // release below never races a settle.
     await logActivity(
       `Notification re-sent for attendee '${data.attendee.name}'`,
-      data.listing.id,
+      data.listingId,
       attendeeId,
     );
     await logAndNotifyRegistration(notify, {

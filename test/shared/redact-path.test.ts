@@ -61,6 +61,12 @@ describe("redactPath", () => {
     expect(redactPath("/wallet/abc123.pkpass")).toBe("/wallet/[redacted]");
   });
 
+  it("redacts Google Wallet ticket tokens but keeps the route", () => {
+    expect(redactPath("/gwallet/9D5F57B232")).toBe("/gwallet/[redacted]");
+    expect(redactPath("/gwallet/1234567890")).toBe("/gwallet/[redacted]");
+    expect(redactPath("/gwallet")).toBe("/gwallet");
+  });
+
   it("redacts token in checkin paths", () => {
     expect(redactPath("/checkin/abc123")).toBe("/checkin/[redacted]");
   });

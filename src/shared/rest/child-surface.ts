@@ -1,5 +1,6 @@
 /** Admin API writes for nested child surfaces under a record. */
 import type * as v from "valibot";
+import { t } from "#i18n";
 import { verifyIdentifierOrJsonError } from "#routes/admin/confirmation.ts";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import type { AuthSession } from "#routes/auth.ts";
@@ -10,6 +11,8 @@ import {
   type AdminApiResource,
   adminApiIdParam,
 } from "#shared/admin-api-resources.ts";
+import { tooLongErrorOrNull } from "#shared/forms/text-cap.ts";
+import { MAX_INPUT_LENGTH } from "#shared/limits.ts";
 import type {
   CrudChildHandlers,
   ParentRowResponder,
@@ -161,9 +164,8 @@ export const recordTextChild = <
   childKey: ChildKey,
   config: {
     childLabel: string;
-    confirmLabel: string;
     refuseAdd?: (parent: Parent) => Response | null;
-    validateText?: (text: string) => string | null;
+    textLabelKey: string;
     writes: TextChildMutations<Parent, Child>;
   },
 ): ((respond: ParentRowResponder) => CrudChildHandlers) => {
@@ -172,13 +174,17 @@ export const recordTextChild = <
     text: string,
     run: () => Promise<Response>,
   ): Promise<Response> => {
-    const error = config.validateText?.(text);
+    const error = tooLongErrorOrNull([
+      { label: t(config.textLabelKey), max: MAX_INPUT_LENGTH, text },
+    ]);
     if (error) return apiErrorResponse(error);
     return run();
   };
   return recordChild(record, childKey, {
     childLabel: config.childLabel,
-    confirmLabel: config.confirmLabel,
+    get confirmLabel() {
+      return t(config.textLabelKey);
+    },
     confirmText: (child) => child.text,
     create: (parent, { text }, session, respond) =>
       withCheckedText(text, async () => {

@@ -6,6 +6,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { requireValue } from "#shared/required-value.ts";
+import { checkAdminPage } from "#test/blackbox/admin-reads/shop.ts";
 import {
   bookedThree,
   confirmDelete,
@@ -28,6 +29,7 @@ import {
 import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
+import { measureWarmRequest } from "#test-utils/record-queries.ts";
 import { createTestScannerSession } from "#test-utils/role-sessions.ts";
 import {
   createTestAgentSession,
@@ -333,16 +335,30 @@ describeWithEnv("the warnings about an attendee", { db: true }, () => {
     );
   });
 
-  it("the delete page of a booking with no answers for tickets that are no longer booked says so and offers no form", async () => {
+  it("the delete page offers no form until the order has hidden answers", async () => {
     const shop = await bookedThree();
+    const path = deletePath(shop.id);
+    const visit = () => shop.owner.get(path);
+    const { calls, result: page } = await measureWarmRequest(visit, visit);
 
-    const page = await shop.owner.get(deletePath(shop.id));
-
+    expect(calls).toBeLessThanOrEqual(2);
     expect(page.status).toBe(400);
     expect(textOf(page.html)).toContain(
       "This order has no answers for items that are no longer in the order.",
     );
     expect(page.html).not.toContain('name="answer_ids"');
+
+    await setQuantity(shop, 1);
+    const html = await checkAdminPage(shop.owner)(
+      path,
+      3,
+      "Delete answers for items that are no longer in the order",
+      'name="answer_ids"',
+    );
+    expect(textOf(html)).toContain(
+      "Pupil name (Disco A, item 2) Amy Pupil name (Disco A, item 3) Abe",
+    );
+    expect(html).not.toContain("Pupil name (Disco A, item 1)");
   });
 
   it("a delete that names a wrong attendee name deletes nothing", async () => {

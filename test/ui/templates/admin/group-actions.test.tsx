@@ -1,6 +1,7 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
+import { resetI18nForTest } from "#i18n";
 import { FormParams } from "#shared/form-data.ts";
 import { setSavedFormData } from "#shared/forms/saved-data.ts";
 import {
@@ -13,9 +14,11 @@ import {
   setupAdminPageTest,
 } from "#test-utils/admin-page-test.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
+import { withEnv } from "#test-utils/env.ts";
 import { testGroup, testListingWithCount } from "#test-utils/factories.ts";
 import { withRequestContext } from "#test-utils/request-context.ts";
 import { useSetting } from "#test-utils/settings.ts";
+import { pageRoot } from "#test-utils/test-browser/page.ts";
 
 const GROUP = testGroup({ id: 17, name: "Summer <Crew>" });
 const ACTIVE = testListingWithCount({ active: true, id: 4 });
@@ -232,6 +235,32 @@ describe("admin group action templates", () => {
     assertStringIncludes(html, "This group has no listings");
     assert(!html.includes("data-duplicate-preview-rows"));
     expect(embeddedListingsJson(html)).toBe("[]");
+  });
+
+  it("uses the current site words throughout both confirmations", () => {
+    using _env = withEnv({
+      I18N_REPLACEMENTS: "listing|event,group|team,warning|caution",
+    });
+    const submitText = (html: string) =>
+      pageRoot(html)
+        .querySelector('form[action^="/admin/groups/"] button[type="submit"]')
+        ?.textContent.trim();
+    resetI18nForTest();
+    try {
+      const off = adminDeactivateGroupPage(GROUP, [ACTIVE], OWNER_SESSION);
+      expectIncludesAll(off, [
+        "<strong>Caution:</strong>",
+        "1 active event",
+        "</strong>. For each deactivated event:",
+        "The public event page will return a 404 error",
+      ]);
+      expect(submitText(off)).toBe("Deactivate Team");
+      const on = adminReactivateGroupPage(GROUP, [INACTIVE], OWNER_SESSION);
+      expectIncludesAll(on, ["1 event in", "Their public event pages"]);
+      expect(submitText(on)).toBe("Reactivate Team");
+    } finally {
+      resetI18nForTest();
+    }
   });
 
   it("renders the deactivate confirmation for active listings as dangerous", () => {
