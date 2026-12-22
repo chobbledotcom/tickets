@@ -58,6 +58,7 @@ export type StockItemOverview = {
   readonly linkedListings: readonly StockItemListingMember[];
   readonly location: LocationPathRow;
   readonly movements: readonly StockMovement[];
+  readonly onHand: number;
   readonly parents: readonly StockItemKitMember[];
   readonly pool: LinkOptionChoice | null;
   readonly occupiedToday: number;
@@ -108,7 +109,7 @@ export const stockItemOverviewPart = (
     }) => {
       const items = kitAvailability(physicalItems, kitHolds);
       const itemById = byId(items);
-      const locationId = requiredMapValue(itemById, id).locationId;
+      const { locationId, quantity } = requiredMapValue(itemById, id);
       return {
         ...kitMembersOf(links, items, locations, id),
         attachableChoices: canAttach
@@ -129,6 +130,7 @@ export const stockItemOverviewPart = (
         location: requiredMapValue(byId(locations), locationId),
         movements: movements.map(shownMovement),
         occupiedToday: Number(readPeak(peaks).quantity),
+        onHand: quantity,
         pool: pools[0] ?? null,
         reservations,
         today,

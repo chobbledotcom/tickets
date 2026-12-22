@@ -178,7 +178,7 @@ describeWithEnv("Booking handover", { db: true, triggers: true }, () => {
     }
   });
 
-  it("refuses a different order, stale details and a handover of a batch", async () => {
+  it("refuses a different order or stale details for a unit or batch", async () => {
     const room = await reservedUnit();
     const { app, api, id, unit, listing } = room;
     const { path, fields } = await handoverForm(app, id, unit.sku);
@@ -206,7 +206,7 @@ describeWithEnv("Booking handover", { db: true, triggers: true }, () => {
         await app.postRaw(path, {
           ...batch.fields,
           action: "check_out",
-          itemRevision: "2",
+          itemRevision: "1",
         })
       ).status,
     ).toBe(409);

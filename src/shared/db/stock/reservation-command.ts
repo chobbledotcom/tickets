@@ -1,11 +1,6 @@
 import { hmacHashSync } from "#crypto/hashing.ts";
 import { logActivities } from "#db/activity-log.ts";
-import {
-  queryAllPrimary,
-  queryOnePrimary,
-  type TxScope,
-  withTransaction,
-} from "#db/client.ts";
+import { queryAllPrimary, type TxScope, withTransaction } from "#db/client.ts";
 import { hasRefundWork } from "#db/payment-admit-move.ts";
 import { columnsNamed } from "#db/picked-columns.ts";
 import { readBatchOn, readBatchPrimary } from "#db/read.ts";
@@ -18,9 +13,15 @@ import type { RowsStatement } from "#db/sql.ts";
 import { reservationReads } from "#db/stock/booking-availability.ts";
 import { liveHoldRows } from "#db/stock/hold-reads.ts";
 import { warehouseReads } from "#db/stock/holds.ts";
-import { activeStockOrders, canCheckOut } from "#db/stock/reservations.ts";
+import { type CustodyItem, unitWrites } from "#db/stock/movement-writes.ts";
+import {
+  activeStockOrders,
+  canCheckOut,
+  claimState,
+} from "#db/stock/reservations.ts";
 import { writtenRowOn } from "#db/stock/revision-writes.ts";
 import { insertInto, update, type Write } from "#db/write.ts";
+import { requiredMapValue } from "#fp";
 import { nowIso } from "#shared/now.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import { nameActivity } from "#shared/rest/record.ts";
@@ -37,7 +38,10 @@ import {
   stockWindowOrNull,
 } from "#shared/stock/booking-availability.ts";
 import { STOCK_ALLOCATION_MACHINE } from "#shared/stock/machines.ts";
-import { STOCK_ITEM_ACTIVITY_NAME } from "#shared/stock/primitives.ts";
+import {
+  STOCK_ITEM_ACTIVITY_NAME,
+  UNIT_TRACKING_MODE,
+} from "#shared/stock/primitives.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 
 type Slot = ReservationLine & { window: StockWindow };
@@ -145,19 +149,24 @@ export const listReservations = async (attendeeId: number) => {
   return { bookings, reservations };
 };
 
-/** A reservation changes the item revision, not its physical status. */
-const recordChange = async (
+/** A batch stays in place. Its loans account for the units off the shelf. */
+export const recordChange = async (
   tx: TxScope,
-  items: readonly { id: number; name: string }[],
+  items: readonly CustodyItem[],
   write: Write<"stock_allocations">,
   describe: (id: number) => string,
+  handover = false,
 ) => {
+  const units = handover
+    ? items.filter((item) => item.trackingMode === UNIT_TRACKING_MODE)
+    : [];
   const bump = update(tables.stock_items, (row) => ({
     revision: plus(row.revision, 1),
   }));
   const [rows] = await readBatchOn(tx, [
     write.returning(...reservationFields),
     bump.where({ id: items.map((item) => item.id) }),
+    ...units.flatMap(unitWrites),
   ]);
   const activities = items.map(({ id, name }) => ({
     message: nameActivity(STOCK_ITEM_ACTIVITY_NAME, name, describe(id)),
@@ -173,11 +182,11 @@ const recordChange = async (
 };
 
 /** A disabled warehouse cannot render the Stock tab for a retry. */
-const warehouseRow = async <Row>(tx: TxScope, read: RowsStatement<Row>) => {
+const warehouseRows = async <Row>(tx: TxScope, read: RowsStatement<Row>) => {
   const result = await warehouseReads(tx, [read]);
   if (!result.ok) return result.error;
-  const [[row = "refused" as const]] = result.value;
-  return row;
+  const [rows] = result.value;
+  return rows;
 };
 
 type ApiChoice = Extract<ReservationRequest, { includeKit: boolean }>;
@@ -212,9 +221,12 @@ const prepare = async (
   showRecipient = false,
 ) => {
   const read = liveBooking(attendeeId, command.bookingId);
-  const line = tx ? await warehouseRow(tx, read) : await queryOnePrimary(read);
+  const lines = tx
+    ? await warehouseRows(tx, read)
+    : await queryAllPrimary(read);
+  if (typeof lines === "string") return lines;
+  const [line] = lines;
   if (!line) return "refused";
-  if (typeof line === "string") return line;
   const timezone = settingsRead.timezone;
   const today = todayDateInTz(timezone);
   const window = stockWindowOrNull(today, timezone)(line);
@@ -237,14 +249,11 @@ const prepare = async (
 };
 
 /** A transfer key cannot reserve free stock or replace a different hold. */
-const reviewKey = (key: string, { includeKit, quantity, hold }: ApiChoice) =>
-  hmacHashSync(
-    JSON.stringify(
-      hold
-        ? ["transfer", key, quantity, includeKit, hold.id, hold.revision]
-        : ["reserve-api", key, quantity, includeKit],
-    ),
-  );
+const reviewKey = (key: string, request: ApiChoice) => {
+  const { includeKit, quantity, hold, checkout } = request;
+  const choice = [quantity, includeKit, Boolean(checkout)];
+  return hmacHashSync(JSON.stringify(["reserve-api", key, choice, hold]));
+};
 
 export const reviewReservation = async (
   attendeeId: number,
@@ -287,19 +296,28 @@ const reserve = async (tx: TxScope, attendeeId: number, command: Reserve) => {
     command.bookingId,
     plan.slot.window,
     nowIso(),
+    Boolean(command.checkout),
   );
   const write = insertInto(
     allocations,
     firstOf(rows, "Missing reservation item"),
   );
   const { hold } = plan;
-  const saved = await recordChange(tx, plan.targets, write, (id) => {
+  const event = command.checkout ? "checked out for" : "reserved for";
+  const describe = (id: number) => {
     const action =
       hold && id === command.stockItemId
         ? `hold #${hold.id} transferred to`
-        : "reserved for";
+        : event;
     return `${action} booking #${command.bookingId}`;
-  });
+  };
+  const saved = await recordChange(
+    tx,
+    plan.targets,
+    write,
+    describe,
+    Boolean(command.checkout),
+  );
   if (hold) {
     const transfer = update(tables.stock_holds, {
       allocationId: saved.root.id,
@@ -313,43 +331,71 @@ const reserve = async (tx: TxScope, attendeeId: number, command: Reserve) => {
 
 type Cancel = Extract<ReservationCommand, { action: "cancel" }>;
 
-export const planClaim = async <Fields extends Selection>(
+export const planClaims = async <
+  Fields extends Selection,
+  T extends Pick<Cancel, "reservationId" | "revision">,
+>(
   tx: TxScope,
   attendeeId: number,
-  { action, bookingId, reservationId, revision }: Cancel | HandoverCommand,
+  bookingId: number,
+  action: Cancel["action"] | HandoverCommand["action"],
+  targets: readonly T[],
   details: (row: Node<"stock_allocations", { stockItem: object }>) => Fields,
 ) => {
+  const ids = targets.map((target) => target.reservationId);
   const read = from(allocations, { listingAttendee: {}, stockItem: {} })
-    .where({ id: reservationId, listingAttendeeId: bookingId })
+    .where({ id: ids, listingAttendeeId: bookingId })
     .where(forCustomer(attendeeId))
-    .where((row) => action !== "check_out" || canCheckOut(row))
+    .where((row) => action !== "check_out" || canCheckOut(row, ids))
     .select((row) => ({
       ...details(row),
       id: row.stockItemId,
       name: row.stockItem.name,
-      revision: row.revision,
-      status: row.status,
+      reservationId: row.id,
+      ...claimState(row),
     }));
-  const claim = await warehouseRow(tx, read);
-  if (typeof claim === "string") return claim;
-  const plan = STOCK_ALLOCATION_MACHINE.plan(claim, {
-    event: action,
-    revision,
-  });
-  if (!plan.ok) return "refused" as const;
-  const write = update(allocations, {
-    ...plan.value,
+  const rows = await warehouseRows(tx, read);
+  if (typeof rows === "string") return rows;
+  // A duplicate, foreign or missing id leaves the query one row short.
+  if (rows.length !== ids.length) return "refused" as const;
+  const byClaim = new Map(
+    targets.map((target) => [target.reservationId, target]),
+  );
+  const claims = rows.map((row) => ({
+    ...row,
+    target: requiredMapValue(byClaim, row.reservationId),
+  }));
+  const [first] = firstOf(claims, "Missing reservation");
+  const status = STOCK_ALLOCATION_MACHINE.moveOrRefusal(first.status, action);
+  if (
+    status === "refused" ||
+    claims.some(
+      (row) =>
+        row.status !== first.status || row.revision !== row.target.revision,
+    )
+  )
+    return "refused" as const;
+  const write = update(allocations, (row) => ({
+    revision: plus(row.revision, 1),
+    status,
     updatedAt: nowIso(),
-  }).where({ id: reservationId, revision });
-  return { claim, write };
+  })).where({ id: ids });
+  return { claims, write };
 };
 
 const cancel = async (tx: TxScope, attendeeId: number, command: Cancel) => {
-  const plan = await planClaim(tx, attendeeId, command, () => ({}));
+  const plan = await planClaims(
+    tx,
+    attendeeId,
+    command.bookingId,
+    command.action,
+    [command],
+    () => ({}),
+  );
   if (typeof plan === "string") return plan;
   return recordChange(
     tx,
-    [plan.claim],
+    plan.claims,
     plan.write,
     () => `reservation cancelled for booking #${command.bookingId}`,
   );

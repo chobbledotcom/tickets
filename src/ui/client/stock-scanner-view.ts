@@ -9,7 +9,7 @@
 import type * as v from "valibot";
 import { compact } from "#fp";
 import { formatVolumeCm3, formatWeightG } from "#shared/stock/format.ts";
-import { isStockItemOnHand } from "#shared/stock/machines.ts";
+import { itemIsMovable } from "#shared/stock/items.ts";
 import type { AuditDiff, stockScannerWording } from "#shared/stock/scanner.ts";
 import {
   STOCK_TARGETS,
@@ -58,7 +58,7 @@ type MoveOverloadConflict = v.InferOutput<
 >;
 type WireLocationCapacity = v.InferOutput<typeof LocationCapacitySchema>;
 type AuditItem = InspectWireLocation["expected_items"][number];
-export type AuditWireItem = Omit<AuditItem, "location_path" | "quantity"> & {
+export type AuditWireItem = Omit<AuditItem, "location_path"> & {
   /** Move and status replies give the location ID but not its path. */
   readonly location_path: string | null;
 };
@@ -248,6 +248,7 @@ const itemCard = (
       `${data.location.path} (${data.location.name})`,
     ],
     [wording.word("quantityLabel"), String(data.item.quantity)],
+    [wording.word("onHand"), String(data.on_hand_quantity)],
     data.item.weight_g === null
       ? null
       : [wording.word("weightLabel"), formatWeightG(data.item.weight_g)],
@@ -311,7 +312,7 @@ const auditSection = (
   items: readonly AuditWireItem[],
   bin: InspectWireLocation["location"],
   wording: StockWording,
-  buildAction?: (item: AuditWireItem) => HTMLButtonElement,
+  buildAction?: (item: AuditWireItem) => HTMLButtonElement | null,
 ): HTMLElement => {
   const section = createElement("section");
   section.append(textElement("h3", heading));
@@ -330,8 +331,8 @@ const auditSection = (
         "li",
         `${stockOptionLabel({ code: item.sku, name: item.name })} (${path}, ${wording.word(`itemStatus_${item.status}`)}) `,
       );
-      if (buildAction !== undefined && isStockItemOnHand(item))
-        li.append(buildAction(item));
+      const action = itemIsMovable(item, item.quantity) && buildAction?.(item);
+      if (action) li.append(action);
       return li;
     }),
   );
@@ -386,11 +387,13 @@ export const renderAuditPanel = (
       bin,
       wording,
       (item) =>
-        auditActionButton(
-          wording.word("reportMissing"),
-          "data-audit-missing",
-          item,
-        ),
+        item.quantity === item.total_quantity
+          ? auditActionButton(
+              wording.word("reportMissing"),
+              "data-audit-missing",
+              item,
+            )
+          : null,
     ),
   );
 };

@@ -3,7 +3,7 @@ import { liveTicketLine } from "#db/attendees/ticket-lines.ts";
 import {
   among,
   and,
-  countAll,
+  atMost,
   equal,
   greaterThan,
   lessThan,
@@ -15,9 +15,9 @@ import { from } from "#db/select/query.ts";
 import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
+import { outQuantity } from "#db/stock/on-hand.ts";
 import {
   allocationOwners,
-  loansFor,
   peakQuantity,
 } from "#db/stock/reservations.ts";
 import { ACTIVE_ALLOCATION_STATUSES } from "#shared/stock/machines.ts";
@@ -26,13 +26,16 @@ import type { DateString } from "#shared/validation/date-string.ts";
 
 type Allocation = Node<"stock_allocations">;
 
-/** Closed rows keep their owners. Only live days consume stock. */
+/** A late return blocks new claims but does not invalidate a later promise. */
 const hasValidOwners = (allocation: Allocation, today: DateString) => {
   const day = valued<string>(
-    sql`MAX(COALESCE(${allocation.firstDay}, ${today}), ${today})`,
+    sql`CASE WHEN ${allocation.status} = 'checked_out' THEN ${today}
+        ELSE MAX(COALESCE(${allocation.firstDay}, ${today}), ${today}) END`,
   );
-  const peak = peakQuantity(allocation.stockItemId, day, allocation.lastDay);
-  const loans = loansFor(allocation.stockItemId).aggregate(countAll);
+  const peak = peakQuantity(allocation.stockItemId, day, allocation.lastDay, {
+    ignoreOverdue: true,
+  });
+  const out = outQuantity(allocation.stockItemId);
   return from(tables.stock_allocations, {
     ...allocationOwners,
     stockItem: {},
@@ -60,9 +63,15 @@ const hasValidOwners = (allocation: Allocation, today: DateString) => {
               ]),
             ),
             and(
+              equal(status, "checked_out"),
+              equal(stockItem.status, "available"),
+              equal(stockItem.trackingMode, "bulk"),
+              atMost(out, stockItem.quantity),
+            ),
+            and(
               equal(stockItem.status, "checked_out"),
               equal(stockItem.trackingMode, UNIT_TRACKING_MODE),
-              equal(loans, 1),
+              equal(out, 1),
             ),
           ),
         ),

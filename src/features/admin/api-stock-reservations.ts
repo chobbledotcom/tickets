@@ -1,4 +1,5 @@
 import type * as v from "valibot";
+import { handOver } from "#db/stock/handover.ts";
 import {
   changeReservation,
   currentReservations,
@@ -30,10 +31,12 @@ const {
   reviewReservation: review,
   reserve,
   cancelReservation,
+  handover,
 } = reservationApi;
 const wireList = serializeWire(reservations.responseSchema);
 const wireReview = serializeWire(review.responseSchema);
 const wireChange = serializeWire(reserve.responseSchema);
+const wireHandover = serializeWire(handover.responseSchema);
 const wireConflict = serializeWire(reserve.conflictSchema);
 const customer = requiredSingle(
   PositiveIntSchema,
@@ -68,7 +71,12 @@ const command = <Body extends Owner>(
     }),
   );
 
-const conflict = async (attendeeId: number, bookingId: number) => {
+const conflict = async (
+  attendeeId: number,
+  bookingId: number,
+  reason: "refused" | "warehouse_disabled",
+) => {
+  if (reason === "warehouse_disabled") return featureOffResponse("warehouse");
   const rows = await currentReservations(attendeeId, bookingId);
   const error = t("stock.booking.conflict");
   return jsonResponse(wireConflict({ error, reservations: rows }), 409);
@@ -87,19 +95,32 @@ const change = async (
       ? { ...request, action: "reserve" }
       : { ...request, action: "cancel" },
   );
-  if (result === "warehouse_disabled") return featureOffResponse("warehouse");
-  if (result === "refused") return conflict(attendeeId, request.bookingId);
+  if (typeof result === "string")
+    return conflict(attendeeId, request.bookingId, result);
   const status = create ? 201 : 200;
   return jsonResponse(wireChange({ reservations: result.rows }), status);
 };
 
 export const reservationHandlers = {
   cancelReservation: command(cancelReservation.bodySchema, change),
+  handover: command(handover.bodySchema, async (attendee, request) => {
+    const { action, bookingId, targets } = request;
+    const result = await handOver(
+      attendee,
+      bookingId,
+      action,
+      targets.map(camelCaseKeys),
+    );
+    if (typeof result === "string")
+      return conflict(attendee, bookingId, result);
+    const { rows: reservations, warnings } = result;
+    return jsonResponse(wireHandover({ reservations, warnings }));
+  }),
   reserve: command(reserve.bodySchema, change),
   reviewReservation: command(review.bodySchema, async (attendee, request) => {
     const result = await reviewReservation(attendee, request);
     if (typeof result === "string")
-      return conflict(attendee, request.bookingId);
+      return conflict(attendee, request.bookingId, result);
     const { hold: _, ...response } = result;
     return jsonResponse(wireReview(response));
   }),

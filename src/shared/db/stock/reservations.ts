@@ -1,6 +1,7 @@
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import { liveTicketLine } from "#db/attendees/ticket-lines.ts";
 import {
+  among,
   and,
   atLeast,
   atMost,
@@ -9,16 +10,19 @@ import {
   type Expr,
   equal,
   lessThan,
+  named,
+  not,
   or,
   valued,
   when,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
-import type { Node, Selection } from "#db/select/shape.ts";
+import type { Node, Query, Selection } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { type RowsStatement, sql, sqlList, typedSql } from "#db/sql.ts";
 import { heldUnits, liveHoldRows } from "#db/stock/hold-reads.ts";
+import { loansFor } from "#db/stock/on-hand.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { StockWindow } from "#shared/stock/booking-availability.ts";
 import type { StockPeak } from "#shared/stock/holds.ts";
@@ -27,7 +31,6 @@ import {
   STOCK_ALLOCATION_MACHINE,
   type StockItemStatus,
 } from "#shared/stock/machines.ts";
-import { UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
@@ -44,10 +47,8 @@ export const reservedUnits = () =>
   from(tables.stock_allocations).where(reserved);
 export const itemReservations = (stockItemId: number | Expr<number>) =>
   reservedUnits().where({ stockItemId });
-export const loansFor = (stockItemId: number | Expr<number>) =>
-  from(tables.stock_allocations)
-    .as("loan")
-    .where({ status: "checked_out", stockItemId });
+
+const today = () => todayDateInTz(settingsRead.timezone);
 
 /** Each start adds stock before any end on the same day takes stock away.
  * The zero row covers an empty calendar. The first day wins a tie. */
@@ -55,20 +56,29 @@ export const stockPeak = (
   stockItemId: number | Expr<number>,
   day: DateString | Expr<string>,
   lastDay: DateString | Expr<string | null> | null,
-  except?: { holdId?: number | undefined; checkoutId?: Expr<number> },
+  options?: {
+    checkout?: Expr<boolean>;
+    holdId?: number | undefined;
+    ignoreOverdue?: boolean;
+  },
 ): RowsStatement<StockPeak> =>
-  typedSql(sql`WITH claims(first_day, last_day, quantity) AS (
-    SELECT first_day, last_day, quantity FROM stock_allocations AS reservation
+  typedSql(sql`WITH periods(first_day, last_day, quantity) AS (
+    SELECT CASE WHEN status = 'checked_out' OR ${options?.checkout ?? false}
+                THEN NULL ELSE first_day END,
+           CASE WHEN status = 'checked_out' AND last_day < ${today()}
+                     AND NOT ${Boolean(options?.ignoreOverdue)}
+                THEN NULL ELSE last_day END, quantity
+    FROM stock_allocations AS reservation
     WHERE reservation.stock_item_id = ${stockItemId}
       AND reservation.status IN (${sqlList(reserved.status)})
-      ${except?.checkoutId ? sql`AND reservation.id <> ${except.checkoutId}` : sql``}
-      AND (last_day IS NULL OR last_day >= ${day})
-      AND (first_day IS NULL OR ${lastDay} IS NULL OR first_day <= ${lastDay})
     UNION ALL
     SELECT first_day, last_day, quantity FROM stock_holds AS hold
     WHERE hold.stock_item_id = ${stockItemId} AND hold.outcome = 'open'
-      ${except?.holdId === undefined ? sql`` : sql`AND hold.id <> ${except.holdId}`}
-      AND last_day >= ${day} AND (${lastDay} IS NULL OR first_day <= ${lastDay})
+      ${options?.holdId === undefined ? sql`` : sql`AND hold.id <> ${options.holdId}`}
+  ), claims AS (
+    SELECT first_day, last_day, quantity FROM periods
+    WHERE (last_day IS NULL OR last_day >= ${day})
+      AND (first_day IS NULL OR ${lastDay} IS NULL OR first_day <= ${lastDay})
   ), changes(day, phase, delta) AS (
     SELECT ${day}, 0, 0
     UNION ALL SELECT MAX(COALESCE(first_day, ${day}), ${day}), 0, quantity FROM claims
@@ -85,18 +95,18 @@ export const peakQuantity = (...args: Parameters<typeof stockPeak>) =>
 
 type Reservation = Node<"stock_allocations", { stockItem: object }>;
 
-/** Replace the promise with custody from today through the last day. */
-export const canCheckOut = (row: Reservation) => {
-  const day = todayDateInTz(settingsRead.timezone);
-  const other = peakQuantity(row.stockItemId, day, row.lastDay, {
-    checkoutId: row.id,
+/** Each selected promise starts today, once, even if several share an item. */
+export const canCheckOut = (row: Reservation, ids?: readonly number[]) => {
+  const day = today();
+  const id = named<number>("reservation.id");
+  const peak = peakQuantity(row.stockItemId, day, row.lastDay, {
+    checkout: ids ? among(id, ids) : equal(id, row.id),
   });
   return and(
     equal(row.status, STOCK_ALLOCATION_MACHINE.start),
-    equal(row.stockItem.trackingMode, UNIT_TRACKING_MODE),
     equal(row.stockItem.status, "available"),
     or(equal(row.lastDay, null), atLeast(row.lastDay, day)),
-    equal(other, 0),
+    atMost(peak, row.stockItem.quantity),
   );
 };
 
@@ -107,7 +117,7 @@ const statusForBooking = (
   borrower: Condition = false,
 ) => {
   const dueBack = loansFor(item.id).where((loan) => [
-    atLeast(loan.lastDay, todayDateInTz(settingsRead.timezone)),
+    atLeast(loan.lastDay, today()),
     lessThan(loan.lastDay, day),
   ]);
   const usable = and(
@@ -117,10 +127,15 @@ const statusForBooking = (
   return when<StockItemStatus>([[usable, "available"]], item.status);
 };
 
+const claimItems = from(tables.stock_allocations, { stockItem: {} });
+
 const claims =
-  <Fields extends Selection>(fields: (row: Reservation) => Fields) =>
+  <Row extends Reservation, Fields extends Selection>(
+    source: Query<Row, Node<"stock_allocations">>,
+    fields: (row: Row) => Fields,
+  ) =>
   (listingAttendeeId: number[]) =>
-    from(tables.stock_allocations, { stockItem: {} })
+    source
       .where(reserved)
       .where({ listingAttendeeId })
       .sortedBy("id")
@@ -131,14 +146,11 @@ const claims =
         ...fields(row),
       }));
 
-const labelledClaims = <Fields extends Selection>(
-  fields: (row: Reservation) => Fields,
-) =>
-  claims((row) => ({
-    name: row.stockItem.name,
-    sku: row.stockItem.sku,
-    ...fields(row),
-  }));
+const label = (row: Reservation) => ({
+  lastDay: row.lastDay,
+  name: row.stockItem.name,
+  sku: row.stockItem.sku,
+});
 
 const coverageFields = (row: Reservation) => ({
   id: row.id,
@@ -150,20 +162,26 @@ const coverageFields = (row: Reservation) => ({
   poolId: row.stockItem.poolId,
 });
 
-export const bookingClaims = claims(coverageFields);
-export const bookingReservations = labelledClaims((row) => ({
-  ...coverageFields(row),
-  canCheckOut: canCheckOut(row),
-  itemRevision: row.stockItem.revision,
-  lastDay: row.lastDay,
-  locationId: row.stockItem.locationId,
+export const claimState = (row: Reservation) => ({
   revision: row.revision,
   status: row.status,
   trackingMode: row.stockItem.trackingMode,
-}));
-export const customerReservations = labelledClaims((row) => ({
-  lastDay: row.lastDay,
-}));
+});
+
+export const bookingClaims = claims(claimItems, coverageFields);
+export const customerReservations = claims(claimItems, label);
+export const bookingReservations = claims(
+  from(tables.stock_allocations, { stockItem: { location: {} } }),
+  (row) => ({
+    ...coverageFields(row),
+    ...label(row),
+    canCheckOut: canCheckOut(row),
+    itemRevision: row.stockItem.revision,
+    locationId: row.stockItem.locationId,
+    locationPath: row.stockItem.location.path,
+    ...claimState(row),
+  }),
+);
 
 /** An undated check shows today. A reservation needs all future days free. */
 export const reservationFacts = (
@@ -171,11 +189,15 @@ export const reservationFacts = (
   replacedHoldId?: number,
 ) => {
   const holds = liveHoldRows(day).where((row) => atMost(row.firstDay, day));
+  const now = today();
+  const options = { holdId: replacedHoldId };
   return (item: Node<"stock_items">) => {
-    const peak = peakQuantity(item.id, day, lastDay, {
-      holdId: replacedHoldId,
-    });
+    const peak = peakQuantity(item.id, day, lastDay, options);
     return {
+      checkoutPeak:
+        day > now
+          ? peakQuantity(item.id, now, lastDay, options)
+          : valued<null>(sql`NULL`),
       held: holds.where({ stockItemId: item.id }).aggregate(heldUnits),
       occupied: lastDay === null ? peakQuantity(item.id, day, day) : peak,
       peak,

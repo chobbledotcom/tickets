@@ -124,7 +124,12 @@ type StatusRow<Status extends string> = {
 };
 
 type StatusPanelProps =
-  | { kind: "item"; row: StatusRow<StockItemStatus>; held: boolean }
+  | {
+      kind: "item";
+      row: StatusRow<StockItemStatus> & { quantity: number };
+      held: boolean;
+      onHand: number;
+    }
   | { kind: "location"; row: StatusRow<StockLocationStatus> };
 
 const STATUS_PANEL = {
@@ -147,7 +152,7 @@ export const StatusPanel = (props: StatusPanelProps): JSX.Element => {
   const route = STATUS_PANEL[kind].route;
   const events: readonly string[] =
     props.kind === "item"
-      ? STATUS_PANEL.item.eventsFrom(props.row.status, props.held)
+      ? STATUS_PANEL.item.eventsFrom(props.row, props.onHand, props.held)
       : STATUS_PANEL.location.eventsFrom(props.row.status);
   if (events.length === 0) return new SafeHtml("");
   return (

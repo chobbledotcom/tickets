@@ -205,7 +205,7 @@ describeWithEnv("hold transfers on the Stock tab", { db: true }, () => {
     expect((await app.postRaw(target.base, save)).status).toBe(302);
     const reserved = (await stockBooking(app, id)).section;
     expect(tableRows(reserved)).toEqual([
-      [item.name, item.sku, "2", "2", "Cancel reservation"],
+      [item.name, item.sku, "2", "2", "Check out Cancel reservation"],
     ]);
     const cancel = fieldsFor(reserved, "Cancel reservation", target.base);
     await cancelReservation(app, id, item.sku);

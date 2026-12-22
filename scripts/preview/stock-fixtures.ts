@@ -252,6 +252,11 @@ export const PREVIEW_RESERVATION = {
   sku: "MIC-04" satisfies PreviewItemSku,
 } as const;
 
+export const PREVIEW_CHECKOUT = {
+  quantity: 3,
+  sku: "CBL-XLR" satisfies PreviewItemSku,
+} as const;
+
 export type PreviewStockListing = {
   readonly itemSku: PreviewItemSku;
   readonly listingName: PreviewListingName;
@@ -287,7 +292,7 @@ export type PreviewStockAccessory = {
 };
 
 /** PA-01 needs two cables directly and eleven through the microphone.
- *  The twelve cables on hand leave the kit one short. */
+ *  The cables on the shelf do not cover the whole kit. */
 export const PREVIEW_STOCK_ACCESSORIES = [
   {
     accessorySku: "CBL-XLR",

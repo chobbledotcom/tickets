@@ -246,7 +246,7 @@ describeWithEnv("the warehouse stock review", { db: true }, () => {
     expect(detailRows(section)).toEqual([
       [item.name, item.sku, "3", "1", "2"],
       [pool.name, "1", "0", "1"],
-      [item.name, item.sku, "1", "0", "Cancel reservation"],
+      [item.name, item.sku, "1", "0", "Check out Cancel reservation"],
     ]);
   });
 

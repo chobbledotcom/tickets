@@ -189,6 +189,7 @@ describe("admin api resource table", () => {
       warehouse: declared("Warehouse", "warehouse", {
         custom: {
           cancelReservation: route("POST", "reservations/cancel"),
+          handover: route("POST", "reservations/handover"),
           inspect: route("GET", "inspect"),
           labels: route("GET", "labels"),
           reservations: route("GET", "reservations"),

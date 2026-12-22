@@ -394,8 +394,7 @@ statusMachineSuite({
 
 it("keeps a checked out unit under the control of its booking", () => {
   expect(ACTIVE_ALLOCATION_STATUSES).toEqual(["reserved", "checked_out"]);
-  expect(allowedItemEvents("checked_out", true)).toEqual([]);
-  expect(allowedItemEvents("checked_out", false)).toEqual(
-    ITEM_BUTTONS.checked_out,
-  );
+  const unit = { quantity: 1, status: "checked_out" } as const;
+  expect(allowedItemEvents(unit, 0, true)).toEqual([]);
+  expect(allowedItemEvents(unit, 0, false)).toEqual(ITEM_BUTTONS.checked_out);
 });

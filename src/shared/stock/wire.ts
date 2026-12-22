@@ -281,6 +281,14 @@ export type MovedAccessory = CamelCasedDeep<
   v.InferOutput<typeof MovedAccessoryWireSchema>
 >;
 
+const PartialMoveWireSchema = v.object({
+  count: PositiveWholeNumber,
+  out: PositiveWholeNumber,
+  sku: v.string(),
+});
+/** @unread-fields dynamic-read: moveMessage passes each field to the partialMove template in stock-scanner-api.ts. */
+export type PartialMove = v.InferOutput<typeof PartialMoveWireSchema>;
+
 /** One reachable accessory that stayed behind during a parent move. */
 export const SkippedAccessoryWireSchema = stockItemIdRefSchema({
   reason: SkippedAccessoryReasonSchema,
@@ -296,6 +304,7 @@ export const AuditItemWireSchema = stockItemIdRefSchema({
   quantity: NonNegativeWholeNumber,
   revision: RevisionSchema,
   status: StockItemStatusSchema,
+  total_quantity: NonNegativeWholeNumber,
 });
 export type AuditItemSummary = CamelCasedDeep<
   v.InferOutput<typeof AuditItemWireSchema>
@@ -334,6 +343,7 @@ export const InspectLocationRefWireSchema = v.object(LOCATION_REF_FIELDS);
 export const MOVE_RESPONSE_FIELDS = {
   location_capacity: LocationCapacitySchema,
   moved_accessories: v.array(MovedAccessoryWireSchema),
+  partial_moves: v.optional(v.array(PartialMoveWireSchema)),
   skipped_accessories: v.array(SkippedAccessoryWireSchema),
 };
 
@@ -363,6 +373,7 @@ export const inspectResponseSchema = <
       item: itemSchema,
       kit_summary: KitSummarySchema,
       location: InspectLocationRefWireSchema,
+      on_hand_quantity: NonNegativeWholeNumber,
     },
     {
       allowed_events: v.array(STOCK_LOCATION_MACHINE.EventSchema),

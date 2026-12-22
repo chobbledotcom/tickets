@@ -20,9 +20,9 @@ import {
   stockFilterHref,
 } from "#shared/stock/filters.ts";
 import { effectiveStockStatus } from "#shared/stock/holds.ts";
-import type { MovementPlace } from "#shared/stock/items.ts";
+import { itemIsMovable, type MovementPlace } from "#shared/stock/items.ts";
 import type { KitReadinessKind } from "#shared/stock/kit-rollup.ts";
-import { isStockItemOnHand } from "#shared/stock/machines.ts";
+import { hasBatchLoan } from "#shared/stock/machines.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
@@ -227,6 +227,16 @@ const movementTable = defineTable<StockMovement>([
   translatedTableColumn("stock.movement.to", movementEnd(1)),
 ]);
 
+const batchCounts = (item: StockItem, onHand: number) =>
+  hasBatchLoan(item, onHand) && (
+    <p>
+      {t("stock.physical.counts", {
+        count: onHand,
+        out: item.quantity - onHand,
+      })}
+    </p>
+  );
+
 export const StockItemEditPanel = ({
   choices,
   item,
@@ -235,16 +245,25 @@ export const StockItemEditPanel = ({
 }: {
   choices: StockItemChoices;
   item: StockItem;
-} & SubmittedValueProps): JSX.Element =>
-  revisionEditPanel("stockItemEdit")(
+} & SubmittedValueProps): JSX.Element => {
+  const movable = itemIsMovable(item, choices.onHand);
+  const locations = movable
+    ? choices.locations
+    : choices.locations.filter((location) => location.id === item.locationId);
+  return revisionEditPanel("stockItemEdit")(
     item,
     error,
     values,
-    itemSections(
-      choices,
-      values ?? entityToFieldValues(item, getStockItemForm().fields, {}),
-    ),
+    <>
+      {batchCounts(item, choices.onHand)}
+      {!movable && <p>{t("stock.item.error.not_movable")}</p>}
+      {itemSections(
+        { ...choices, locations },
+        values ?? entityToFieldValues(item, getStockItemForm().fields, {}),
+      )}
+    </>,
   );
+};
 
 export const StockItemOverviewPanel = (
   item: StockItem,
@@ -277,13 +296,11 @@ export const StockItemOverviewPanel = (
         ),
       },
       { label: t("stock.metrics.total_stock"), value: item.quantity },
-      {
-        label: t("stock.metrics.on_hand"),
-        value: isStockItemOnHand(item) ? item.quantity : 0,
-      },
+      { label: t("stock.metrics.on_hand"), value: overview.onHand },
     ]}
   >
     {errorFlash(holdError)}
+    {batchCounts(item, overview.onHand)}
     <KitSummaryPanel kitRollup={overview.kitRollup} />
     <StockHoldsPanel
       holds={overview.holds}
@@ -300,6 +317,7 @@ export const StockItemOverviewPanel = (
     <StatusPanel
       held={overview.reservations.length > 0 || overview.holds.length > 0}
       kind="item"
+      onHand={overview.onHand}
       row={item}
     />
     <StockItemKitPanel {...overview} itemId={item.id} />

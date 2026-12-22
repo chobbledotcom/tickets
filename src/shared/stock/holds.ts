@@ -57,7 +57,7 @@ type Supply = { readonly status: StockItemStatus; readonly quantity: number };
 
 export const freeStockQuantity = (item: Supply, held: number) =>
   item.status === "available" || item.status === "reserved"
-    ? item.quantity - held
+    ? Math.max(0, item.quantity - held)
     : 0;
 
 /** A database sum can be a bigint. The item quantity bounds the total. */
