@@ -67,18 +67,18 @@ describe("validateForm settings controls", () => {
 
     const lenient: readonly Field[] = [
       {
-        allowUnknown: true,
         label: "Group",
         name: "g",
         options: [{ label: "A", value: "a" }],
+        parse: () => "a",
         type: "select",
       },
     ];
     expect(check(lenient, { g: "bogus" })).toEqual({
       valid: true,
-      values: { g: "bogus" },
+      values: { g: "a" },
     });
-    expect(check(lenient, {})).toEqual({ valid: true, values: { g: "" } });
+    expect(check(lenient, {})).toEqual({ valid: true, values: { g: "a" } });
   });
 
   it("classifies secrets, reads raw and hidden fields, and orders cap checks", () => {

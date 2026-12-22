@@ -2,6 +2,7 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import type { App } from "#test/blackbox/driver.ts";
 import {
+  activityLog,
   boxTicked,
   followed,
   loggedIn,
@@ -41,7 +42,7 @@ const shownNow = async (app: App): Promise<Shown> => {
 const save = async (
   app: App,
   enabled: boolean,
-  groupBy: string,
+  groupBy: string | null,
 ): Promise<string> => {
   const sent = await send(app, CALENDAR_FEEDS, {
     calendarFeedsEnabled: enabled ? "true" : null,
@@ -81,15 +82,19 @@ describeWithEnv(
       expect(await shownNow(app)).toEqual(START);
     });
 
-    it("a grouping that the form does not offer saves as attendees", async () => {
-      const app = await loggedIn();
-      await save(app, true, "listings");
-      await save(app, true, "nonsense");
-      expect(await shownNow(app)).toEqual({
-        enabled: true,
-        groupBy: "attendees",
+    for (const value of [null, "", "nonsense"]) {
+      it(`saves and reports attendees for ${JSON.stringify(value)}`, async () => {
+        const app = await loggedIn();
+        await save(app, true, "listings");
+        const message = "Calendar feeds enabled (attendees)";
+        expect(await save(app, true, value)).toContain(message);
+        expect(await activityLog(app)).toContain(message);
+        expect(await shownNow(app)).toEqual({
+          enabled: true,
+          groupBy: "attendees",
+        });
       });
-    });
+    }
 
     testFormGuards(CALENDAR_FEEDS, "true", shownNow, START);
   },

@@ -70,6 +70,13 @@ export const choiceValues = <Key extends ChoiceSettingKey>(
   key: Key,
 ): readonly SettingChoice<Key>[] => CHOICE_VALUES[key];
 
+/** An absent or unknown choice takes the default from the same catalogue. */
+export const choiceOrDefault =
+  <Key extends ChoiceSettingKey>(key: Key) =>
+  (raw: string | undefined): SettingChoice<Key> =>
+    choiceValues(key).find((option) => option === raw) ??
+    VALUE_SETTING_DEFAULTS[key];
+
 /** A choice setting's options for a radio group or a dropdown: its values in
  *  the declared order, each with the label key that `labelKeys` gives it. */
 export const choiceSettingOptions = <Key extends ChoiceSettingKey>(

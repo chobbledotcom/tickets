@@ -24,7 +24,11 @@ import type {
   SingleSettingsFormConfig,
 } from "#shared/settings/form-schema.ts";
 import { CONFIG_KEYS } from "#shared/settings/keys.ts";
-import { choiceValues, type SettingChoice } from "#shared/settings/values.ts";
+import {
+  choiceOrDefault,
+  choiceValues,
+  type SettingChoice,
+} from "#shared/settings/values.ts";
 import { configurableTableLayouts } from "#shared/tables/configurable.ts";
 import { formattingHint } from "#templates/components/formatting-hint.ts";
 
@@ -218,13 +222,13 @@ export const SETTINGS_FORM_DEFINITIONS = [
           type: "checkbox",
         },
         {
-          allowUnknown: true,
           label: t("settings.calendar_feeds_group_by"),
           name: "calendarFeedsGroupBy",
           options: settingChoices(CONFIG_KEYS.CALENDAR_FEEDS_GROUP_BY)({
             attendees: "settings.calendar_feeds_group_by_attendees",
             listings: "settings.calendar_feeds_group_by_listings",
           }),
+          parse: choiceOrDefault(CONFIG_KEYS.CALENDAR_FEEDS_GROUP_BY),
           type: "select",
         },
       ] as const,
