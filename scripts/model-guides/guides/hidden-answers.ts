@@ -42,7 +42,7 @@ export const hiddenAnswers: ModelGuide = {
   ],
   module: "HiddenAnswers",
   safety:
-    "countHiddenLineAnswers and getBookedLineAnswers agree with IsHidden on every state. deleteHiddenLineAnswers removes rows only when qty is one and current matches snapshot. A matched delete clears both tables. A mismatched or booked delete changes neither table.",
+    "countHiddenLineAnswers and sealedLineAnswersPart agree with IsHidden on every state. deleteHiddenLineAnswers removes rows only when qty is one and current matches snapshot. A matched delete clears both tables. A mismatched or booked delete changes neither table.",
   steps: [
     {
       code: [
@@ -70,7 +70,7 @@ export const hiddenAnswers: ModelGuide = {
         },
         {
           path: "src/shared/db/questions/attendee-answers/at-booking.ts",
-          symbol: "getBookedLineAnswers",
+          symbol: "sealedLineAnswersPart",
         },
       ],
       rules: [
@@ -92,7 +92,7 @@ export const hiddenAnswers: ModelGuide = {
             "qty = 1, current = none, original = v1 -> hiddenCount = 1, inHidden = TRUE",
         },
       ],
-      what: "ObserveWarning checks the real SQLite warning count and booked/hidden reads against IsHidden. A cleared answer whose original remains still counts as hidden once qty drops to one.",
+      what: "ObserveWarning checks the warning count, the booked answers on Overview and the hidden answers on the delete page against IsHidden. A cleared answer whose original remains still counts as hidden once qty drops to one.",
     },
     {
       code: [

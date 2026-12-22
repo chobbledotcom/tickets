@@ -1,5 +1,6 @@
-/** Narrow listing reads for catalogs and site-page pickers. */
+/** Narrow listing reads for catalogs and admin pages. */
 
+import { liveTicketLine } from "#db/attendees/ticket-lines.ts";
 import {
   type FillableRead,
   type PagePart,
@@ -16,6 +17,7 @@ import {
   and,
   type Expr,
   equal,
+  inQuery,
   literal,
   not,
   notInQuery,
@@ -93,17 +95,38 @@ export const listingOptionsPart = () =>
     listingReadsNeedPrimary,
   );
 
+const listingDefaultsForPage = () => {
+  const defaults = settingsRead.listingDefaults;
+  const logistics = settingsRead.features.logistics;
+  return <Row extends ResolvableListing>(row: Row) =>
+    resolveListingDefaults(row, defaults, logistics);
+};
+
+/** A listing can supply several lines. Read its webhook only once. */
+export const resendWebhookPart = (attendeeId: number) => {
+  const ids = from(tables.listing_attendees)
+    .where((line) => [equal(line.attendeeId, attendeeId), liveTicketLine(line)])
+    .values((line) => line.listingId);
+  return projectPageRows(
+    from(tables.listings)
+      .where((listing) => inQuery(listing.id, ids))
+      .pick("useDefaults", "webhookUrl"),
+    (rows) => {
+      const resolve = listingDefaultsForPage();
+      return rows.some((row) => resolve(row).webhookUrl);
+    },
+    listingReadsNeedPrimary,
+  );
+};
+
 /** Both pickers sort daily listings by their effective bookable dates. */
 const effectiveListingChoices = <Row extends ResolvableListing>(
   rows: Row[],
 ): Omit<Row, "useDefaults">[] => {
-  const defaults = settingsRead.listingDefaults;
-  const logistics = settingsRead.features.logistics;
+  const resolve = listingDefaultsForPage();
   return rows.map((row) => {
-    const { useDefaults: _resolved, ...choice } = resolveListingDefaults(
+    const { useDefaults: _resolved, ...choice } = resolve(
       resolveListingDate(row),
-      defaults,
-      logistics,
     );
     return choice;
   });

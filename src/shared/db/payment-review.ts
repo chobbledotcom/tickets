@@ -3,8 +3,9 @@
 import { hmacHash } from "#crypto/hashing.ts";
 import { logActivity } from "#db/activity-log.ts";
 import { withTransaction } from "#db/client.ts";
+import { projectPart } from "#db/fill-together.ts";
 import {
-  loadAttendeeRowStates,
+  attendeeRowStatesPart,
   type PaymentRowRecord,
   paymentRowStateStatement,
   paymentRowsWith,
@@ -34,7 +35,7 @@ export type AcknowledgePaymentReviewResult = KindOnly<
   | "review_changed"
 >;
 
-export type PaymentReviewState =
+type PaymentReviewState =
   | {
       readonly identity: string;
       readonly status: "needs_review";
@@ -86,11 +87,9 @@ const stateFromRows = async (
   };
 };
 
-/** Read the exact review form state shared by link, GET, and POST admission. */
-export const getPaymentReviewState = async (
-  attendeeId: number,
-): Promise<PaymentReviewState> =>
-  stateFromRows(await loadAttendeeRowStates([attendeeId]));
+/** The form and the transaction must identify the same set of reviews. */
+export const paymentReviewPart = (attendeeId: number) =>
+  projectPart(attendeeRowStatesPart(attendeeId), stateFromRows);
 
 const acknowledgedState = (
   { review, row }: ReviewRow,

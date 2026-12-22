@@ -1,13 +1,7 @@
-import {
-  type BookedLineAnswer,
-  getBookedLineAnswers,
-  type LineAnswerScope,
-} from "#db/questions/attendee-answers/at-booking.ts";
-import { loadAnswerLineNames } from "#db/questions/attendee-answers/names.ts";
+import type { BookedLineAnswer } from "#db/questions/attendee-answers/at-booking.ts";
 import type { LineNames } from "#db/questions/line-answers.ts";
 import { t } from "#i18n";
 import { requireValue } from "#shared/required-value.ts";
-import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { answerNote, noteLines } from "#templates/admin/answer-rows.ts";
 import { datedTicketAnswerName } from "./attendee-answer-slots.ts";
 
@@ -61,18 +55,3 @@ export const buildLineAnswerRows = (
       unit: answer.unit,
     };
   });
-
-/** The answers of one scope: `booked` gives the answers on booked tickets and
- * the original answers of removed lines. `hidden` gives the answers on
- * tickets that the booking no longer holds. */
-export const loadLineAnswerRows = async (
-  attendeeId: number,
-  scope: LineAnswerScope,
-): Promise<KeyedLineAnswerRow[]> => {
-  const answers = await getBookedLineAnswers(
-    attendeeId,
-    requireRequestPrivateKey,
-    scope,
-  );
-  return buildLineAnswerRows(answers, await loadAnswerLineNames(answers));
-};

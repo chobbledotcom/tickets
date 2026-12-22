@@ -28,7 +28,7 @@ EXTENDS Apalache, ModelRules, HiddenAnswersData
 \* scripts/verify-models/hidden-answers.ts builds HiddenAnswersData. It runs
 \* the real production SQL in countHiddenLineAnswers and
 \* deleteHiddenLineAnswers (src/shared/db/questions/attendee-answers/hidden.ts)
-\* and getBookedLineAnswers (src/shared/db/questions/attendee-answers/at-booking.ts)
+\* and sealedLineAnswersPart (src/shared/db/questions/attendee-answers/at-booking.ts)
 \* against an isolated production-schema SQLite database.
 \*
 \* WarningFacts holds the observed warning count and booked/hidden readback
@@ -40,8 +40,8 @@ EXTENDS Apalache, ModelRules, HiddenAnswersData
 \* quantities one and two, current answers none/v1/v2, and original answers
 \* none/v1. Multiple lines, concurrent SQL transactions, authentication, and
 \* eventual deletion remain outside this model. Black-box tests in
-\* test/blackbox/attendee-warnings.test.ts and
-\* test/blackbox/cleared-hidden-answers.test.ts cover those boundaries.
+\* test/blackbox/bookings/attendee-warnings.test.ts and
+\* test/blackbox/answers/cleared-hidden.test.ts cover stale forms and cleared answers.
 
 VARIABLES
   \* Booked quantity of the line: 1 hides ticket one, 2 books ticket one.
@@ -80,8 +80,9 @@ HasText(curr, orig) == curr # "none" \/ orig # "none"
 IsHidden(q, curr, orig) == q = 1 /\ HasText(curr, orig)
 
 \* Independent check on one warning observation: countHiddenLineAnswers and
-\* getBookedLineAnswers("hidden") must report ticket one iff IsHidden holds,
-\* and getBookedLineAnswers("booked") must report it iff q = 2 and HasText.
+\* the "hidden" scope of sealedLineAnswersPart must report ticket one iff
+\* IsHidden holds. Overview must show it as booked in the "all" scope iff
+\* q = 2 and HasText.
 \* @type: ($warningFactsFact) => Bool;
 WarningAgrees(fact) ==
   /\ (fact.hiddenCount = 1) <=> IsHidden(fact.qty, fact.current, fact.original)

@@ -6,12 +6,13 @@
  * authenticated request.
  */
 
-import { projectPageRows, readPart } from "#db/fill-together.ts";
+import { pageRows, projectPageRows, readPart } from "#db/fill-together.ts";
 import { isAnchorSession } from "#db/payment-anchor/session.ts";
 import {
   loadSelectedPaymentReferenceRows,
   MAX_REFUND_REFERENCES_PER_ATTENDEE,
   type PaymentReferenceRow,
+  selectedPaymentReferenceRowsStatement,
 } from "#db/payment-reference-rows.ts";
 import {
   loadIndexedPaymentReference,
@@ -191,7 +192,7 @@ const providersAreKnown = (
 type RefundReferenceMap = Promise<Map<number, RefundPaymentReferenceSet>>;
 
 /** Resolve refundable provider references from already-fetched payment rows. */
-export const resolveRefundPaymentReferences = async <
+const resolveRefundPaymentReferences = async <
   Owner extends RefundPaymentReferenceOwner,
 >(
   attendees: readonly Owner[],
@@ -275,6 +276,23 @@ export const getRefundPaymentReferences = async <
   if (attendees.length === 0) return new Map();
   const rows = await loadSelectedPaymentReferenceRows(attendeeIdsOf(attendees));
   return resolveRefundPaymentReferences(attendees, rows, privateKey);
+};
+
+/** Keep the references sealed until the customer and the action are known. */
+export const customerPaymentRowsPart = (id: number) =>
+  pageRows(selectedPaymentReferenceRowsStatement([id]));
+
+export const openCustomerReferences = async (
+  attendee: RefundPaymentReferenceSource,
+  rows: readonly PaymentReferenceRow[],
+  privateKey: CryptoKey,
+): Promise<RefundPaymentReferenceSet> => {
+  const payments = await resolveRefundPaymentReferences(
+    [{ currentPaymentId: attendee.payment_id, id: attendee.id }],
+    rows,
+    privateKey,
+  );
+  return requiredMapValue(payments, attendee.id);
 };
 
 /** The complete refund set or old-history refusal for one attendee. */

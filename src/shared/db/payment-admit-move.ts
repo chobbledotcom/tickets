@@ -7,7 +7,7 @@
  */
 
 import type { TxScope } from "#db/client.ts";
-import { projectPart, readPart } from "#db/fill-together.ts";
+import { primaryPageRows, projectPart, readPart } from "#db/fill-together.ts";
 import { primaryBatchPart, readBatchOn } from "#db/read.ts";
 import { inQuery, valued } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -54,20 +54,22 @@ export interface PaymentMoveSnapshot {
   readonly work: PaymentWork;
 }
 
-/** Pages read the primary. Writers check again inside their transaction. */
-const moveReads = (attendeeIds: readonly number[]) => {
-  const lines = from(tables.listing_attendees)
-    .where({ attendeeId: attendeeIds })
-    .values((line) => line.id);
-  const work = typedSql<RowsStatement<StoredMoveWork>>(
+const workRows = (attendeeIds: readonly number[]) =>
+  typedSql<RowsStatement<StoredMoveWork>>(
     sql`SELECT DISTINCT payment.protected_state, charge.refund_state
           FROM processed_payments AS payment
           LEFT JOIN payment_charges AS charge
             ON charge.reference_index = payment.payment_reference_index
          WHERE payment.attendee_id IN (${sqlList(attendeeIds)})`,
   );
+
+/** Pages read the primary. Writers check again inside their transaction. */
+const moveReads = (attendeeIds: readonly number[]) => {
+  const lines = from(tables.listing_attendees)
+    .where({ attendeeId: attendeeIds })
+    .values((line) => line.id);
   return [
-    work,
+    workRows(attendeeIds),
     liveBookingOfAttendees(attendeeIds),
     reservedUnits()
       .where((row) => inQuery(row.listingAttendeeId, lines))
@@ -78,11 +80,7 @@ const moveReads = (attendeeIds: readonly number[]) => {
 const admissionFor = (reason: string | null): PaymentMoveAdmission =>
   reason === null ? { kind: "available" } : { kind: "blocked", reason };
 
-const moveSnapshot = ([rows, subscriptions, reservations]: [
-  StoredMoveWork[],
-  unknown[],
-  unknown[],
-]): PaymentMoveSnapshot => {
+const paymentFacts = (rows: StoredMoveWork[]) => {
   const mirrors = rows.map((row) => row.protected_state);
   const storedAuthorityStates = new Set(
     rows.flatMap((row) =>
@@ -94,6 +92,26 @@ const moveSnapshot = ([rows, subscriptions, reservations]: [
   ].map((state) =>
     readRefundAuthorityState(state, "payment_charges.refund_state"),
   );
+  const work = paymentWorkForMirrors(
+    mirrors,
+    authorityStates.some((state) => !refundLifecycleFor(state).prunable),
+  );
+  return { authorityStates, mirrors, work };
+};
+
+/** A refund needs the payment status but does not move stock or subscriptions. */
+export const paymentWorkPart = (attendeeId: number) =>
+  projectPart(
+    primaryPageRows(workRows([attendeeId])),
+    (rows) => paymentFacts(rows).work,
+  );
+
+const moveSnapshot = ([rows, subscriptions, reservations]: [
+  StoredMoveWork[],
+  unknown[],
+  unknown[],
+]): PaymentMoveSnapshot => {
+  const { authorityStates, mirrors, work } = paymentFacts(rows);
   // A merge copies the plan to the kept attendee. A delete loses it.
   const subscriptionRefusal =
     subscriptions.length > 0 ? t("error.subscription_live") : null;
@@ -109,10 +127,7 @@ const moveSnapshot = ([rows, subscriptions, reservations]: [
       delete: admissionFor(refusalFor("delete")),
       merge: admissionFor(refusalFor("merge")),
     },
-    work: paymentWorkForMirrors(
-      mirrors,
-      authorityStates.some((state) => !refundLifecycleFor(state).prunable),
-    ),
+    work,
   };
 };
 

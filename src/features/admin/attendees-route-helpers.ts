@@ -1,16 +1,20 @@
 import type { TicketPair } from "#booking/ticket-moves.ts";
 import { decryptAttendeeFields } from "#db/attendees/pii.ts";
-import { getAttendeeOrNull, getFirstBooking } from "#db/attendees/queries.ts";
+import {
+  firstBookingPart,
+  getAttendeeOrNull,
+  rawAttendeePart,
+} from "#db/attendees/queries.ts";
 import { getPairBookings } from "#db/attendees/ticket-lines.ts";
+import {
+  combinePageParts,
+  type PagePart,
+  projectPart,
+  readPage,
+  readPart,
+} from "#db/fill-together.ts";
 import { getListingWithAttendeeRaw } from "#db/listings/attendees.ts";
-import {
-  getListingWithCount,
-  requireListingWithCount,
-} from "#db/listings/records.ts";
-import {
-  getPaymentReviewState,
-  type PaymentReviewState,
-} from "#db/payment-review.ts";
+import { requireListingWithCount } from "#db/listings/records.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import type { PaymentRecoveryAction } from "#payment/admit-move.ts";
@@ -159,49 +163,35 @@ export const withDecryptedAttendee =
 /** One attendee-scoped action needs no booking to remain reachable. */
 type AttendeeActionData = { attendee: Attendee };
 
-type PaymentReviewActionData = AttendeeActionData & {
-  listingId: number | null;
-  paymentReview: PaymentReviewState;
-};
-
-const loadAttendeeActionData: (
-  attendeeId: number,
-) => Promise<AttendeeActionData | null> = withDecryptedAttendee((attendee) =>
-  Promise.resolve({ attendee }),
-);
-
-const loadPaymentReviewActionData: (
-  attendeeId: number,
-) => Promise<PaymentReviewActionData | null> = withDecryptedAttendee(
-  async (attendee) => ({
-    attendee,
-    listingId: (await getFirstBooking(attendee.id))?.listingId ?? null,
-    paymentReview: await getPaymentReviewState(attendee.id),
-  }),
-);
-
-export type AttendeeWithBooking = AttendeeWithListing & {
-  /** The selected booking row itself proves whether a live line remains. */
+export type AttendeeWithBooking = AttendeeActionData & {
   activeBooking: boolean;
+  listingId: number;
 };
 
-/** Load the first stored booking and its listing for a booking action. */
-const loadAttendeeWithBooking: (
-  attendeeId: number,
-) => Promise<AttendeeWithBooking | null> = withDecryptedAttendee(
-  async (attendee) => {
-    const booking = await getFirstBooking(attendee.id);
-    if (booking === null) return null;
-    const listing = await getListingWithCount(booking.listingId);
-    return listing === null
-      ? null
-      : {
-          activeBooking: booking.active,
-          attendee,
-          listing,
-        };
-  },
-);
+type ActionPart<Data> = (id: number) => PagePart<Data | null>;
+
+const customerPart: ActionPart<AttendeeActionData> = (id) =>
+  projectPart(rawAttendeePart(id), async (row) => {
+    if (!row) return null;
+    const attendee = await decryptAttendeeFields(
+      row,
+      await requireRequestPrivateKey(),
+    );
+    return { attendee };
+  });
+
+const bookedCustomerPart: ActionPart<AttendeeWithBooking> = (id) =>
+  combinePageParts(
+    { booking: firstBookingPart(id), customer: customerPart(id) },
+    ({ customer, booking }) =>
+      customer && booking
+        ? {
+            activeBooking: booking.active,
+            attendee: customer.attendee,
+            listingId: booking.listingId,
+          }
+        : null,
+  );
 
 export type ListingRouteParams = { id: number };
 
@@ -236,11 +226,18 @@ type AttendeeActionPage<Data> = {
   readonly render: AttendeeActionRenderer<Data>;
 };
 
-type AttendeeActionPagePreparation<Data> = (
+type AttendeeActionPagePreparation<Data, Extra> = (
   data: Data,
+  extra: Extra,
 ) => AttendeeActionPage<Data> | Promise<AttendeeActionPage<Data>>;
 
 type AttendeeActionRoute = ParamsRoute<AttendeeIdRouteParams>;
+
+type ConfirmationPage<Data> = <Extra>(
+  pattern: string,
+  details: (id: number) => PagePart<Extra>,
+  prepare: AttendeeActionPagePreparation<Data, Extra>,
+) => AttendeeActionRoute;
 
 type AttendeeActionDefinition<
   Data extends AttendeeActionData,
@@ -251,10 +248,7 @@ type AttendeeActionDefinition<
   load: (attendeeId: number) => Promise<Data | null>;
   /** The action's declared route gives both gates, so the audience is written
    * once, in the admin surface. */
-  page: (
-    pattern: string,
-    prepare: AttendeeActionPagePreparation<Data>,
-  ) => AttendeeActionRoute;
+  page: ConfirmationPage<Data>;
   verified: (
     pattern: string,
     actionLabel: string | undefined,
@@ -264,19 +258,40 @@ type AttendeeActionDefinition<
   readonly action: Action;
 };
 
-/** Give every attendee action the same loader, visibility, GET, and POST
- * interface. Its scope decides all four together, so a link cannot promise a
- * booking that the route then fails to load. Pin a scope to its loader once,
- * so a booking-scoped action can never be defined against the attendee-only
- * loader (or the reverse). */
+/** GET adds the page details to the same customer scope that POST checks again. */
+const confirmationPage =
+  <Data>(customer: ActionPart<Data>): ConfirmationPage<Data> =>
+  (pattern, details, prepare) => {
+    const load = async ({ attendeeId }: AttendeeIdRouteParams) => {
+      const { data, extra } = await readPage({
+        data: customer(attendeeId),
+        extra: details(attendeeId),
+      });
+      return data === null ? null : { data, extra };
+    };
+    return createEntityHandler(load)(pageGuardAt(pattern))(
+      async ({ data, extra }, session, request) => {
+        const returnUrl = getSearchParam(request, "return_url");
+        const page = await prepare(data, extra);
+        const error = page.reason ?? applyFlash(request).error;
+        return htmlResponse(
+          await page.render(data, session, returnUrl, error),
+          page.reason === null ? 200 : 400,
+        );
+      },
+    );
+  };
+
+/** Keep link visibility, the confirmation and the write on the same scope. */
 const scopedAction =
   <Data extends AttendeeActionData>(
     scope: "attendee" | "booking",
-    load: (attendeeId: number) => Promise<Data | null>,
+    customer: ActionPart<Data>,
   ) =>
   <Action extends string>(
     action: Action,
   ): AttendeeActionDefinition<Data, Action> => {
+    const load = (id: number) => readPart(customer(id));
     const actionHandler = createEntityHandler<AttendeeIdRouteParams, Data>(
       ({ attendeeId }) => load(attendeeId),
     );
@@ -284,21 +299,7 @@ const scopedAction =
       action,
       isAvailable: (hasBooking) => scope === "attendee" || hasBooking,
       load,
-      page: (pattern, prepare) =>
-        actionHandler(pageGuardAt(pattern))(async (data, session, request) => {
-          const returnUrl = getSearchParam(request, "return_url");
-          const page = await prepare(data);
-          if (page.reason !== null) {
-            return htmlResponse(
-              await page.render(data, session, returnUrl, page.reason),
-              400,
-            );
-          }
-          const flash = applyFlash(request);
-          return htmlResponse(
-            await page.render(data, session, returnUrl, flash.error),
-          );
-        }),
+      page: confirmationPage(customer),
       url: (attendeeId) => attendeeActionUrl(attendeeId, action),
       verified: (pattern, actionLabel, handler) =>
         actionHandler(formGuardAt(pattern))((data, _session, form) => {
@@ -319,8 +320,8 @@ const scopedAction =
     };
   };
 
-const attendeeAction = scopedAction("attendee", loadAttendeeActionData);
-const bookingAction = scopedAction("booking", loadAttendeeWithBooking);
+const attendeeAction = scopedAction("attendee", customerPart);
+const bookingAction = scopedAction("booking", bookedCustomerPart);
 
 /** Keep each action's map key and real route segment identical. */
 const defineAttendeeActions = <
@@ -338,10 +339,7 @@ const defineAttendeeActions = <
 export const attendeeActions = defineAttendeeActions({
   delete: attendeeAction("delete"),
   "delete-hidden-answers": attendeeAction("delete-hidden-answers"),
-  "payment-review": scopedAction(
-    "attendee",
-    loadPaymentReviewActionData,
-  )("payment-review"),
+  "payment-review": attendeeAction("payment-review"),
   "refresh-payment": attendeeAction("refresh-payment"),
   refund: bookingAction("refund"),
   "resend-notification": bookingAction("resend-notification"),

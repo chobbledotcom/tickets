@@ -22,12 +22,12 @@ import {
   refundedFromLedger,
   refundedRowOf,
 } from "#db/attendees/select.ts";
-import { queryOne } from "#db/client.ts";
-import { pageRows, projectPageRows } from "#db/fill-together.ts";
+import { pageRows, projectPageRows, readPart } from "#db/fill-together.ts";
 import { columnFrom } from "#db/query.ts";
 import { readExists } from "#db/read.ts";
 import { records } from "#db/record-table.ts";
 import {
+  desc,
   greaterThan,
   hasIdsToRead,
   type IdFilter,
@@ -41,6 +41,7 @@ import {
   sqlCommas,
   sqlList,
   sqlLiteral,
+  typedSql,
 } from "#db/sql.ts";
 import { fieldById, unique } from "#fp";
 import type { AttendeeSort } from "#shared/attendee-list-controls.ts";
@@ -259,28 +260,23 @@ export type FirstBooking = {
 /** The first real booking, or a no-quantity placeholder when no real one
  * remains. The returned row itself proves whether the action has a live
  * booking. Callers do not need a second existence query. */
-export const getFirstBooking = async (
-  attendeeId: number,
-): Promise<FirstBooking | null> => {
-  const row = await queryOne<{
-    listing_id: number;
-    quantity: number;
-  }>(
-    sql`SELECT listingAttendee.listing_id
-              , listingAttendee.quantity
-         FROM listing_attendees AS listingAttendee
-        WHERE listingAttendee.attendee_id = ${attendeeId}
-        ORDER BY (listingAttendee.quantity > 0) DESC,
-                 listingAttendee.start_at, listingAttendee.listing_id
-        LIMIT 1`,
+export const firstBookingPart = (attendeeId: number) => {
+  const first = from(tables.listing_attendees, { listing: {} })
+    .where({ attendeeId })
+    .orderBy((line) => [
+      desc(greaterThan(line.quantity, 0)),
+      line.startAt,
+      line.listingId,
+    ])
+    .limit(1)
+    .pick("listingId", "quantity");
+  return projectPageRows(first, ([line]): FirstBooking | null =>
+    line ? { active: line.quantity > 0, listingId: line.listingId } : null,
   );
-  return row === null
-    ? null
-    : {
-        active: Number(row.quantity) > 0,
-        listingId: Number(row.listing_id),
-      };
 };
+
+export const getFirstBooking = (attendeeId: number) =>
+  readPart(firstBookingPart(attendeeId));
 
 /**
  * True when any of the listings has a paid line for this attendee — a gross
@@ -311,9 +307,19 @@ export const hasPaidLine: LineTest<number[]> = (attendeeId, listingIds) =>
  * merge target and the attendee page. getAttendeeBookingRowsRaw and
  * attendeesByIdsPart opt in with `booking` for one row per booking.
  */
-export const getAttendeeRaw = async (id: number): Promise<Attendee | null> =>
-  (await loadAttendeeRows({ join: "left", where: { attendeeIds: [id] } }))[0] ??
-  null;
+export const rawAttendeePart = (id: number) => {
+  const rows = attendeeBatchStatement({
+    fields: ATTENDEE_FIELDS,
+    join: "left",
+    where: { attendeeIds: [id] },
+  });
+  return projectPageRows(
+    typedSql<RowsStatement<Attendee>>(sql`${rows} LIMIT 1`),
+    ([row]) => row ?? null,
+  );
+};
+
+export const getAttendeeRaw = (id: number) => readPart(rawAttendeePart(id));
 
 /**
  * Get an attendee by its plaintext ticket token, or null. Ticket tokens are

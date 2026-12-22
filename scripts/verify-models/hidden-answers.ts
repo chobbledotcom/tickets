@@ -1,7 +1,7 @@
 /** Observed facts for verification/HiddenAnswers.tla.
  *
  * Runs the real production SQL in countHiddenLineAnswers,
- * deleteHiddenLineAnswers, and getBookedLineAnswers against an isolated
+ * deleteHiddenLineAnswers, and sealedLineAnswersPart against an isolated
  * production-schema SQLite database for every reachable state of ticket one
  * (qty 1..2, current none/v1/v2, original none/v1) and every confirmation
  * snapshot (none/v1/v2). */
@@ -10,7 +10,10 @@ import { encrypt } from "#crypto/encryption.ts";
 import { generateKeyPair, importPrivateKey } from "#crypto/hybrid.ts";
 import { execute, queryOne } from "#db/client.ts";
 import { readPage } from "#db/fill-together.ts";
-import { getBookedLineAnswers } from "#db/questions/attendee-answers/at-booking.ts";
+import {
+  openBookedLineAnswers,
+  sealedLineAnswersPart,
+} from "#db/questions/attendee-answers/at-booking.ts";
 import {
   type ConfirmedAnswer,
   countHiddenLineAnswers,
@@ -233,23 +236,19 @@ export const observeHiddenAnswers = (): Promise<ObservedHiddenAnswers> =>
       ctx,
       STATES,
       async ({ current, original, qty }): Promise<WarningFact> => {
-        const { counts } = await readPage({
+        const { allRows, counts, hiddenRows } = await readPage({
+          allRows: sealedLineAnswersPart(ATTENDEE_ID, "all"),
           counts: countHiddenLineAnswers([ATTENDEE_ID]),
+          hiddenRows: sealedLineAnswersPart(ATTENDEE_ID, "hidden"),
         });
-        const booked = await getBookedLineAnswers(
-          ATTENDEE_ID,
-          readKey,
-          "booked",
-        );
-        const hidden = await getBookedLineAnswers(
-          ATTENDEE_ID,
-          readKey,
-          "hidden",
-        );
+        const [all, hidden] = await Promise.all([
+          openBookedLineAnswers(allRows, readKey),
+          openBookedLineAnswers(hiddenRows, readKey),
+        ]);
         return {
           current,
           hiddenCount: counts.get(ATTENDEE_ID) ?? 0,
-          inBooked: booked.some((row) => row.unit === UNIT_INDEX),
+          inBooked: all.some((row) => row.unit === UNIT_INDEX && !row.hidden),
           inHidden: hidden.some((row) => row.unit === UNIT_INDEX),
           original,
           qty,
