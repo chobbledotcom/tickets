@@ -6,23 +6,31 @@
  * `sms:received` events cannot create duplicate activity-log entries.
  */
 
-import { executeChangedRow } from "#db/guarded-writes.ts";
+import {
+  type ActivityToLog,
+  logActivities,
+  logClaimedActivity,
+} from "#db/activity-log.ts";
 import { pruneRowsBefore } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { insertInto } from "#db/write.ts";
 import { nowIso } from "#shared/now.ts";
 
-/** Claim an inbound webhook id. Returns false when it was already processed. */
+/** Only a gateway id can distinguish a replay from two identical replies. */
 export const claimProcessedSmsInbound = async (
   webhookId: string,
+  activity: ActivityToLog,
 ): Promise<boolean> => {
-  if (webhookId === "") return true;
+  if (webhookId === "") {
+    await logActivities([activity]);
+    return true;
+  }
   const stmt = insertInto(
     tables.processed_sms_inbound,
     { created: nowIso(), webhookId },
     { or: "IGNORE" },
   );
-  return executeChangedRow(stmt);
+  return logClaimedActivity(stmt, activity);
 };
 
 /** Prune rows older than the given ISO cutoff. */
