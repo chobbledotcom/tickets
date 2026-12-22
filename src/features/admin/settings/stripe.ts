@@ -5,9 +5,11 @@
 
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
-import { stripeConnectionAnswer } from "#routes/admin/settings/connection-lines.ts";
+import {
+  connectionTest,
+  stripeConnectionAnswer,
+} from "#routes/admin/settings/connection-lines.ts";
 import { defineProviderCredentialsRoute } from "#routes/admin/settings/provider-credentials.ts";
-import { isDemoMode } from "#shared/demo/mode.ts";
 import { getPaymentWebhookUrl } from "#shared/payment-webhook-url.ts";
 import { detectStripeKeyMode, stripeApi } from "#shared/stripe.ts";
 
@@ -30,7 +32,7 @@ export const stripeRoutes = defineProviderCredentialsRoute<undefined>({
       previousEndpointId,
     );
     if (!result.success) {
-      return `Failed to set up Stripe webhook: ${result.error}`;
+      return t("error.stripe_webhook_setup", { error: result.error });
     }
     await settings.update.stripe.configure({
       secretKey: value,
@@ -55,13 +57,12 @@ export const stripeRoutes = defineProviderCredentialsRoute<undefined>({
     );
     return null;
   },
-  secretRequiredError: t("error.stripe_key_required"),
-  successMessage: t("success.stripe_updated"),
-  testFn: async () =>
-    stripeConnectionAnswer(await stripeApi.testStripeConnection()),
-  unchangedMessage: t("success.stripe_unchanged"),
+  testFn: connectionTest(
+    () => stripeApi.testStripeConnection(),
+    stripeConnectionAnswer,
+  ),
+  unchangedKey: "success.stripe_unchanged",
   validate: (_fields, secret) => {
-    if (isDemoMode()) return t("error.stripe_demo_mode");
     if (secret.action === "provided" && !detectStripeKeyMode(secret.value)) {
       return t("error.stripe_key_format");
     }

@@ -5,6 +5,7 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
+import { t } from "#i18n";
 import {
   formTask,
   settingsPageRoute,
@@ -12,6 +13,7 @@ import {
   withSettingsFields,
 } from "#routes/admin/settings/helpers.ts";
 import { redirect } from "#routes/response.ts";
+import { isDemoMode } from "#shared/demo/mode.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import {
   processSecretField,
@@ -35,24 +37,16 @@ const PAYMENT_PATH = settingsPagePath("payment");
 type ProviderCredentialsConfig<T> = {
   /** Provider selected on a successful save. */
   provider: PaymentProviderType;
-  /** Error shown when the secret is cleared and none is stored. */
-  secretRequiredError: string;
-  /** Flash message + activity-log entry on a successful save. */
-  successMessage: string;
   logMessage: string;
   /** Flash for a secret-only provider (no extra fields) when the submission
    * carries no new secret — a genuine no-op. Set only by such providers.
    * Providers with extra fields always persist and never go "unchanged". */
-  unchangedMessage?: string;
+  unchangedKey?: string;
   /** Extract the non-secret fields (location, merchant code, …). */
   extraFields?: (form: FormParams) => T;
-  /** Provider-specific validation (demo-mode guard, field/format checks).
-   * Receives the extra fields and the classified secret. Every provider has at
-   * least a demo-mode guard, so this is required. */
-  validate: (
-    fields: T,
-    secret: SecretFieldResult,
-  ) => string | null | Promise<string | null>;
+  /** Provider-specific field and format checks.
+   * Receives the extra fields and the classified secret. */
+  validate: (fields: T, secret: SecretFieldResult) => string | null;
   /** Persist a newly provided secret and run any provider setup it needs.
    * Return an error string when the form must show an expected setup failure.
    * Thrown failures propagate. */
@@ -97,33 +91,40 @@ export const defineProviderCredentialsRoute = <T>(
   test: (request: Request) => Promise<Response>;
 } => {
   const formId = settingsFormId(cfg.provider);
+  const provider = PAYMENT_PROVIDERS[cfg.provider];
+  const credentialError = (
+    fields: T,
+    secret: SecretFieldResult,
+    missing: boolean,
+  ): string | null => {
+    if (isDemoMode()) {
+      return t("error.provider_demo_mode", { provider: provider.label });
+    }
+    const invalid = cfg.validate(fields, secret);
+    if (invalid) return invalid;
+    return secret.action === "cleared" && missing
+      ? t(provider.credentialRequiredKey)
+      : null;
+  };
   const save = settingsPageRoute("payment")(
     withSettingsFields(cfg.provider, async (form, errorPage) => {
       const activateFromMissing = !paymentProviderHasCredentials(cfg.provider);
-      const secret = processSecretField(
-        form,
-        PAYMENT_PROVIDERS[cfg.provider].secretField,
-      );
+      const secret = processSecretField(form, provider.secretField);
       // A provider without extra fields carries no fields: it declares
       // `T = undefined` (see stripeRoutes), so the assertion is exact there.
       const fields = cfg.extraFields ? cfg.extraFields(form) : (undefined as T);
 
-      const settingsFlash = (message: string): Response =>
-        redirect(PAYMENT_PATH, message, true, { formId });
+      const settingsFlash = (key: string): Response =>
+        redirect(PAYMENT_PATH, t(key, { provider: provider.label }), true, {
+          formId,
+        });
 
-      // Provider validation + the "secret required unless already stored" guard.
-      const invalid = await cfg.validate(fields, secret);
+      const invalid = credentialError(fields, secret, activateFromMissing);
       if (invalid) return errorPage(invalid, formId);
-      if (
-        secret.action === "cleared" &&
-        !paymentProviderHasCredentials(cfg.provider)
-      ) {
-        return errorPage(cfg.secretRequiredError, formId);
-      }
 
       // A secret-only provider with no new secret is a genuine no-op.
-      if (cfg.unchangedMessage && secret.action !== "provided") {
-        return settingsFlash(cfg.unchangedMessage);
+      if (cfg.unchangedKey && secret.action !== "provided") {
+        return settingsFlash(cfg.unchangedKey);
       }
 
       const task = await formTask(
@@ -138,7 +139,7 @@ export const defineProviderCredentialsRoute = <T>(
           );
           if (saveError) return errorPage(saveError, formId);
           await logActivity(cfg.logMessage);
-          return settingsFlash(cfg.successMessage);
+          return settingsFlash(provider.credentialsSavedKey);
         },
       );
       return task.ok ? task.value : errorPage(task.error, formId);

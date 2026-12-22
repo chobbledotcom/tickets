@@ -17,7 +17,7 @@ describeAdminSettings(() => {
       const { response } = await adminFormPost("/admin/settings/stripe", {
         stripeSecretKey: "sk_test_demo",
       });
-      expectFlash(response, "Cannot configure Stripe in demo mode", false);
+      expectFlash(response, "Cannot configure Stripe in demo mode.", false);
     } finally {
       setDemoModeForTest(false);
     }
