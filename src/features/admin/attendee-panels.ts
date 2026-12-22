@@ -12,6 +12,7 @@ import {
   type PanelBody,
   panelWithBanner,
 } from "#routes/admin/entity-pages.ts";
+import { ActivityLogTable } from "#templates/admin/activity-log.tsx";
 import { attendeeBanner } from "#templates/admin/attendee-page.tsx";
 import { AttendeeStockPanel } from "#templates/admin/attendee-stock.tsx";
 import { isOwnerRole } from "#types";
@@ -64,7 +65,7 @@ export const activityPanel = customerPanel(
       entity,
       attendeeActivityPart(entity.attendee.id, ATTENDEE_LOG_LIMIT),
     ),
-  (entries) => [{ entries, kind: "activity", viewAllHref: null }],
+  (entries) => ActivityLogTable({ entries }),
 );
 
 const stockData = async (entity: CustomerMoneyRecord, { query }: PageCtx) =>

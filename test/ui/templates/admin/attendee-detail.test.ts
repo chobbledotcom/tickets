@@ -1,7 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
-import type { ActivityLogEntry } from "#db/activity-log.ts";
 import type { InvoiceSummary } from "#db/invoices.ts";
 import {
   BookingStatusBadges,
@@ -203,50 +202,5 @@ describe("InactiveNote", () => {
     expect(String(InactiveNote({ active: false }))).toBe(
       '<span class="muted small">(Inactive)</span>',
     );
-  });
-});
-
-describe("attendee activity section", () => {
-  const entries: ActivityLogEntry[] = [
-    {
-      attendeeId: 7,
-      created: "2026-01-15T10:30:00Z",
-      listingId: 2,
-      message: "Attendee 'Jane Doe' updated",
-    },
-  ];
-
-  it("renders the log table with the same Time/Activity columns as /admin/log", () => {
-    const html = String(
-      renderSection({ entries, kind: "activity", viewAllHref: null }),
-    );
-    expectIncludesAll(html, [
-      "Attendee 'Jane Doe' updated",
-      "<th>Time</th>",
-      "<th>Activity</th>",
-    ]);
-    // The full tab has no preview link.
-    assert(!html.includes("View all activity"));
-  });
-
-  it("a preview links through to the full Activity tab", () => {
-    const html = String(
-      renderSection({
-        entries,
-        kind: "activity",
-        viewAllHref: "/admin/attendees/7/activity",
-      }),
-    );
-    expectIncludesAll(html, [
-      'href="/admin/attendees/7/activity"',
-      "View all activity",
-    ]);
-  });
-
-  it("shows the empty state when the attendee has no log entries", () => {
-    const html = String(
-      renderSection({ entries: [], kind: "activity", viewAllHref: null }),
-    );
-    assertStringIncludes(html, "No activity recorded yet");
   });
 });

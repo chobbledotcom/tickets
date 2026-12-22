@@ -12,11 +12,12 @@ import {
   type EntityPage,
   prepareOwnerFields,
   type TabDef,
+  visibleTab,
 } from "#routes/admin/entity-pages.ts";
-import { writeFormTab } from "#routes/admin/entity-write-tab.ts";
+import { panelTab, writeFormTab } from "#routes/admin/entity-write-tab.ts";
 import type { AuthSession } from "#routes/auth.ts";
-import type { AdminFeatureKey } from "#shared/admin-features.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import {
   CONTENT_ADMIN_LEVELS,
@@ -27,21 +28,22 @@ import {
 import { listingNoteFeature } from "./catalog-notes.ts";
 import { catalogTabs, staffOnly } from "./catalog-tabs.ts";
 import {
+  type ListingPanel,
   type LoadedListing,
   listingHasEmailableAttendees,
-  loadListingActivity,
   loadListingBanner,
   loadListingForPage,
   loadListingOverview,
   loadListingRoster,
 } from "./listing-page-data.ts";
 import {
-  loadListingAttributesPanel,
+  listingActivity,
+  listingAttributes,
+  listingImages,
+  listingQuestions,
+  listingStock,
   loadListingEditPanel,
-  loadListingImagesPanel,
   loadListingQrPanel,
-  loadListingQuestionsPanel,
-  loadListingStockPanel,
 } from "./listing-page-management-panels.ts";
 
 /** Staff-only, and only when the listing also passes an extra check: for
@@ -109,118 +111,137 @@ const LISTING_ACTIONS: readonly ActionDef<LoadedListing>[] = [
   },
 ];
 
-const ownerFeatureWriteTab = (
-  feature: AdminFeatureKey,
+/** The gate of a shared read must not depend on data from that read. */
+const sharedTab = (
   slug: string,
   labelKey: string,
-  load: (entity: LoadedListing) => Promise<JSX.Element>,
-): TabDef<LoadedListing> =>
-  writeFormTab(
-    slug,
-    labelKey,
-    load,
-    (_entity, session) =>
-      isOwnerRole(session.adminLevel) && settingsRead.features[feature],
-  );
+  part: ListingPanel,
+  visible: (entity: unknown, session: AuthSession) => boolean,
+  tab = writeFormTab,
+) => ({
+  ...tab<LoadedListing>(slug, labelKey, ({ panel }) =>
+    Promise.resolve(requireValue(panel, "Missing listing tab data")),
+  ),
+  part,
+  visible,
+});
 
-/** The tabbed listing page. */
+const ownerFeature =
+  (feature: "questions" | "attributes") =>
+  (_entity: unknown, session: AuthSession) =>
+    isOwnerRole(session.adminLevel) && settingsRead.features[feature];
+
+const tabs: (TabDef<LoadedListing> | ReturnType<typeof sharedTab>)[] = [
+  ...catalogTabs<LoadedListing>({
+    attendees: loadListingRoster,
+    overview: loadListingOverview,
+  }),
+  {
+    // The scanner is served by its own route (GET /admin/listing/:id/scanner,
+    // scanner.ts) rather than this tab framework's section loaders. The
+    // router tries literal paths before this page's /:tab wildcard. So that
+    // route always wins, and this tab renders no content of its own. Its
+    // entry here exists only to promote the link into the top-level
+    // tab strip (out of the Actions tab's action list). Same slug and same
+    // check-in gate the standalone route's link always used.
+    labelKey: "listings_table.scanner",
+    sections: [],
+    slug: "scanner",
+    visible: staffAnd((entity) => !entity.listing.purchaseOnly),
+  },
+  // Editors and above can edit, but not in read-only mode. In that mode the
+  // global guard redirects the edit route to /read-only. Hide the tab then
+  // rather than render a link that immediately bounces. Then an editor's
+  // bare-URL default cannot resolve onto an un-editable form.
+  writeFormTab("edit", "entity.tab.edit", (entity, ctx) =>
+    loadListingEditPanel(entity, ctx),
+  ),
+  sharedTab("images", "entity.tab.images", listingImages, () =>
+    isStorageEnabled(),
+  ),
+  sharedTab(
+    "attributes",
+    "entity.tab.attributes",
+    listingAttributes,
+    ownerFeature("attributes"),
+  ),
+  sharedTab(
+    "questions",
+    "entity.tab.questions",
+    listingQuestions,
+    ownerFeature("questions"),
+  ),
+  sharedTab(
+    "stock",
+    "entity.tab.stock",
+    listingStock,
+    (entity, session) =>
+      staffOnly(entity, session) && settingsRead.features.warehouse,
+  ),
+  // Staff-only, and only while the listing's public page serves. A child
+  // has no standalone page at all, and an inactive listing's page is off.
+  // Either tab links straight to a 404. Hidden in read-only mode too: the
+  // QR form posts to POST /admin/listing/:id/qr, which the read-only
+  // guard default-denies. A followable tab then carries an unsubmittable
+  // form.
+  writeFormTab(
+    "qr",
+    "entity.tab.qr",
+    (entity) => loadListingQrPanel(entity),
+    staffAnd((entity) => entity.publicPage === "available"),
+  ),
+  sharedTab(
+    "activity",
+    "entity.tab.activity",
+    listingActivity,
+    staffOnly,
+    panelTab,
+  ),
+  {
+    labelKey: "entity.tab.actions",
+    sections: [
+      {
+        actions: LISTING_ACTIONS,
+        kind: "actions",
+        // The Email action is the only one gating on hasEmailableAttendees,
+        // and its recipient check decrypts PII. So resolve it here, when the
+        // Actions tab renders, instead of on every tab's page load.
+        // Owner-only (the sole role that sees Email). Other staff skip the
+        // decrypt.
+        prepare: prepareOwnerFields<LoadedListing>(async (entity) => ({
+          hasEmailableAttendees: await listingHasEmailableAttendees(
+            entity.listing.id,
+          ),
+        })),
+        titleKey: "entity.tab.actions",
+      },
+    ],
+    slug: "actions",
+    // Open to editors too (unlike the other staff-only tabs). They can
+    // still only use Duplicate and Export, since every other action above
+    // carries its own `staffOnly` check.
+    visible: (_entity: unknown, session: AuthSession) =>
+      isContentRole(session.adminLevel),
+  },
+];
+
+const load = (id: number, session: AuthSession, requested: string) => {
+  const tab = tabs.find(({ slug }) => slug === requested);
+  if (tab && "part" in tab) {
+    if (!visibleTab(id, session)(tab)) return Promise.resolve(null);
+    return loadListingForPage(id, session, tab.part);
+  }
+  return loadListingForPage(id, session);
+};
+
 export const listingPage: EntityPage<LoadedListing> = defineEntityPage({
   audience: CONTENT_ADMIN_LEVELS,
   banner: loadListingBanner,
   destination: "listing",
-  load: loadListingForPage,
+  load,
   proseExtra: listingNoteFeature.page.noteLinkFor(
     ({ listing }: LoadedListing) => listing,
   ),
-  tabs: [
-    ...catalogTabs({
-      attendees: loadListingRoster,
-      overview: loadListingOverview,
-    }),
-    {
-      // The scanner is served by its own route (GET /admin/listing/:id/scanner,
-      // scanner.ts) rather than this tab framework's section loaders. The
-      // router tries literal paths before this page's /:tab wildcard. So that
-      // route always wins, and this tab renders no content of its own. Its
-      // entry here exists only to promote the link into the top-level
-      // tab strip (out of the Actions tab's action list). Same slug and same
-      // check-in gate the standalone route's link always used.
-      labelKey: "listings_table.scanner",
-      sections: [],
-      slug: "scanner",
-      visible: staffAnd((entity) => !entity.listing.purchaseOnly),
-    },
-    // Editors and above can edit, but not in read-only mode. In that mode the
-    // global guard redirects the edit route to /read-only. Hide the tab then
-    // rather than render a link that immediately bounces. Then an editor's
-    // bare-URL default cannot resolve onto an un-editable form.
-    writeFormTab("edit", "entity.tab.edit", (entity, ctx) =>
-      loadListingEditPanel(entity, ctx),
-    ),
-    writeFormTab("images", "entity.tab.images", loadListingImagesPanel, () =>
-      isStorageEnabled(),
-    ),
-    ownerFeatureWriteTab(
-      "attributes",
-      "attributes",
-      "entity.tab.attributes",
-      loadListingAttributesPanel,
-    ),
-    ownerFeatureWriteTab(
-      "questions",
-      "questions",
-      "entity.tab.questions",
-      loadListingQuestionsPanel,
-    ),
-    writeFormTab(
-      "stock",
-      "entity.tab.stock",
-      loadListingStockPanel,
-      staffAnd(() => settingsRead.features.warehouse),
-    ),
-    // Staff-only, and only while the listing's public page serves. A child
-    // has no standalone page at all, and an inactive listing's page is off.
-    // Either tab links straight to a 404. Hidden in read-only mode too: the
-    // QR form posts to POST /admin/listing/:id/qr, which the read-only
-    // guard default-denies. A followable tab then carries an unsubmittable
-    // form.
-    writeFormTab(
-      "qr",
-      "entity.tab.qr",
-      (entity) => loadListingQrPanel(entity),
-      staffAnd((entity) => entity.publicPage === "available"),
-    ),
-    {
-      labelKey: "entity.tab.activity",
-      sections: [{ kind: "activity", load: loadListingActivity }],
-      slug: "activity",
-      visible: staffOnly,
-    },
-    {
-      labelKey: "entity.tab.actions",
-      sections: [
-        {
-          actions: LISTING_ACTIONS,
-          kind: "actions",
-          // The Email action is the only one gating on hasEmailableAttendees,
-          // and its recipient check decrypts PII. So resolve it here, when the
-          // Actions tab renders, instead of on every tab's page load.
-          // Owner-only (the sole role that sees Email). Other staff skip the
-          // decrypt.
-          prepare: prepareOwnerFields<LoadedListing>(async (entity) => ({
-            hasEmailableAttendees: await listingHasEmailableAttendees(
-              entity.listing.id,
-            ),
-          })),
-          titleKey: "entity.tab.actions",
-        },
-      ],
-      slug: "actions",
-      // Open to editors too (unlike the other staff-only tabs). They can
-      // still only use Duplicate and Export, since every other action above
-      // carries its own `staffOnly` check.
-      visible: (_entity, session) => isContentRole(session.adminLevel),
-    },
-  ],
+  tabs,
   titleOf: ({ listing }) => listing.name,
 });

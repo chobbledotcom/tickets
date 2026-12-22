@@ -268,20 +268,19 @@ const decryptLogRows = async (
   );
 };
 
-const activityFor = (where: (id: number) => Matching<Node<"activity_log">>) => {
-  const part = (id: number, limit = 100) =>
+const activityFor =
+  (where: (id: number) => Matching<Node<"activity_log">>) =>
+  (id: number, limit = 100) =>
     projectPageRows(logRows(limit, where(id)), decryptLogRows);
-  return {
-    part,
-    read: (id: number, limit?: number) => readPart(part(id, limit)),
-  };
-};
 
-export const { part: listingActivityPart, read: getListingActivityLog } =
-  activityFor((listingId) => ({ listingId }));
+export const listingActivityPart = activityFor((listingId) => ({ listingId }));
 
-export const { part: attendeeActivityPart, read: getAttendeeActivityLog } =
-  activityFor((attendeeId) => ({ attendeeId }));
+export const attendeeActivityPart = activityFor((attendeeId) => ({
+  attendeeId,
+}));
+
+export const getAttendeeActivityLog = (attendeeId: number, limit?: number) =>
+  readPart(attendeeActivityPart(attendeeId, limit));
 
 /** The extra row signals more history. Never open its message or look up its names. */
 export const globalActivityReads = (limit: number) => {
