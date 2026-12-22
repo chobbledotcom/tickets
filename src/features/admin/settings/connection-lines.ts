@@ -17,6 +17,12 @@ import type {
 } from "#shared/stripe/endpoints.ts";
 import type { SumupConnectionTestResult } from "#shared/sumup.ts";
 
+/** Run the check on each request, then translate its result. */
+export const connectionTest =
+  <T>(check: () => Promise<T>, answer: (result: T) => ConnectionAnswer) =>
+  async (): Promise<ConnectionAnswer> =>
+    answer(await check());
+
 /** The line naming what a configured item carries. */
 const valueLine = (labelKey: string, value: string): string =>
   t("settings.connection.value", { label: t(labelKey), value });

@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { settings } from "#db/settings.ts";
+import { resetI18nForTest } from "#i18n";
 import { defineProviderCredentialsRoute } from "#routes/admin/settings/provider-credentials.ts";
 import { PAYMENT_PROVIDERS } from "#shared/payment-providers.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
@@ -9,9 +10,14 @@ import {
   expectRedirectWithFlash,
 } from "#test-utils/assertions/redirect.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withEnv } from "#test-utils/env.ts";
 import { mockFn } from "#test-utils/mock-fn.ts";
 import { mockFormRequest } from "#test-utils/request.ts";
-import { testCookie, testCsrfToken } from "#test-utils/session.ts";
+import {
+  adminFormPost,
+  testCookie,
+  testCsrfToken,
+} from "#test-utils/session.ts";
 
 type Fields = { merchant: string };
 
@@ -36,8 +42,6 @@ const makeProviderRoute = (overrides: Partial<Config> = {}) => {
     provider: "stripe",
     saveFields,
     saveSecret,
-    secretRequiredError: "Secret is required",
-    successMessage: "Test provider credentials saved",
     testFn: () => Promise.resolve({ ok: true }),
     validate: () => null,
     ...overrides,
@@ -94,7 +98,7 @@ describeWithEnv("provider credential route", { db: true }, () => {
 
     expectRedirectWithFlash(
       "/admin/settings/payment?form=settings-stripe#settings-stripe",
-      "Test provider credentials saved",
+      "Stripe key updated and webhook configured successfully",
     )(response);
     expect(saveSecret).toHaveBeenCalledWith("new-secret", true);
     expect(saveFields).toHaveBeenCalledWith({ merchant: "merchant-1" });
@@ -168,19 +172,47 @@ describeWithEnv("provider credential route", { db: true }, () => {
       [SECRET_FIELD]: "",
     });
 
-    expectFlash(response, "Test provider credentials saved");
+    expectFlash(
+      response,
+      "Stripe key updated and webhook configured successfully",
+    );
     expect(saveSecret).not.toHaveBeenCalled();
     expect(saveFields).toHaveBeenCalledWith({ merchant: "updated-merchant" });
   });
 
-  it("requires an empty secret when none is stored", async () => {
+  it("uses the site words for missing credentials after the routes load", async () => {
+    const stripe = () =>
+      adminFormPost("/admin/settings/stripe", { stripeSecretKey: "" });
+    const before = await stripe();
+    expectFlash(before.response, "Stripe secret key is required.", false);
+    using _env = withEnv({ I18N_REPLACEMENTS: "required|needed" });
+    resetI18nForTest();
+    try {
+      const after = await stripe();
+      expectFlash(after.response, "Stripe secret key is needed.", false);
+      const square = await adminFormPost("/admin/settings/square", {
+        squareAccessToken: "",
+        squareLocationId: "L_test_123",
+      });
+      expectFlash(square.response, "Square access token is needed.", false);
+      const sumup = await adminFormPost("/admin/settings/sumup", {
+        sumupApiKey: "",
+        sumupMerchantCode: "MC1",
+      });
+      expectFlash(sumup.response, "SumUp API key is needed.", false);
+    } finally {
+      resetI18nForTest();
+    }
+  });
+
+  it("refuses an empty secret when none is stored", async () => {
     const { routes, saveFields } = makeProviderRoute();
     const response = await post(routes.save, {
       merchant: "merchant-1",
       [SECRET_FIELD]: "",
     });
 
-    expectFlash(response, "Secret is required", false);
+    expectFlash(response, "Stripe secret key is required.", false);
     expect(saveFields).not.toHaveBeenCalled();
   });
 });

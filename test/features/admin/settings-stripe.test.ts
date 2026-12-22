@@ -237,7 +237,7 @@ describeAdminSettings(() => {
       expect(response.status).toBe(302);
       expectFlash(
         response,
-        expect.stringContaining("Failed to set up Stripe webhook"),
+        "Failed to set up Stripe webhook: Connection refused",
         false,
       );
     });
