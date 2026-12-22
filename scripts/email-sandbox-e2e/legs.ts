@@ -1,19 +1,16 @@
 /**
  * Which live email legs exist, and what each one needs from the environment.
  *
- * The record is keyed by the production provider union, so a provider added
- * to `src/shared/email.ts` refuses to compile until this harness says how to
- * reach its real API safely. A leg without its on-switch secret is skipped
- * and reported. A leg with the secret but a bad companion value is a failed
- * run, because the operator clearly meant it to run.
+ * Every provider must have a test target. If its key is absent, skip it.
+ * If the key is present but an address is invalid, fail the run.
  */
 
 import {
-  type EmailConfig,
   type EmailProvider,
+  EmailProviderSchema,
   isEmailProvider,
-  VALID_EMAIL_PROVIDERS,
-} from "#shared/email.ts";
+} from "#shared/email/providers.ts";
+import type { EmailConfig } from "#shared/email.ts";
 import { parseEmail, type ValidEmail } from "#shared/validation/email.ts";
 
 /** Where one address comes from: a secret, with an optional safe default. */
@@ -107,9 +104,9 @@ export const resolveEmailLeg = (provider: EmailProvider): EmailLegPlan => {
 /** The providers one CLI target selects: every leg, or a single named one. */
 export const parseEmailTarget = (raw: string | undefined): EmailProvider[] => {
   const target = (raw ?? "all").toLowerCase();
-  if (target === "all") return [...VALID_EMAIL_PROVIDERS];
+  if (target === "all") return [...EmailProviderSchema.options];
   if (isEmailProvider(target)) return [target];
   throw new Error(
-    `unknown target "${target}" (expected all|${VALID_EMAIL_PROVIDERS.join("|")})`,
+    `unknown target "${target}" (expected all|${EmailProviderSchema.options.join("|")})`,
   );
 };

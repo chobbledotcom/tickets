@@ -2,10 +2,13 @@
  * Email provider configuration and single-message delivery.
  */
 
-import * as v from "valibot";
 import { settingsRead } from "#db/settings/read.ts";
 import { t } from "#i18n";
 import { withPromotionFooter } from "#shared/email/footer.ts";
+import {
+  type EmailProvider,
+  isEmailProvider,
+} from "#shared/email/providers.ts";
 import { getEnv } from "#shared/env.ts";
 import { errorMessage } from "#shared/error-message.ts";
 import { apiErrorMessage, type FetchResult, fetchText } from "#shared/fetch.ts";
@@ -16,7 +19,6 @@ import {
   parseEmail,
   type ValidEmail,
 } from "#shared/validation/email.ts";
-import { guardFor } from "#shared/validation/guard.ts";
 import type { WebhookAttendee, WebhookListing } from "#shared/webhook.ts";
 import type { Attendee, ListingWithCount } from "#types";
 
@@ -236,25 +238,7 @@ const PROVIDERS = {
       subject: msg.subject,
     }),
   ),
-} as const satisfies Record<string, ProviderRequest>;
-
-export type EmailProvider = keyof typeof PROVIDERS;
-
-const EmailProviderSchema = v.picklist(
-  Object.keys(PROVIDERS) as [EmailProvider, ...EmailProvider[]],
-);
-
-export const VALID_EMAIL_PROVIDERS = EmailProviderSchema.options;
-
-export const isEmailProvider = guardFor(EmailProviderSchema);
-
-export const EMAIL_PROVIDER_LABELS: Record<EmailProvider, string> = {
-  "mailgun-eu": "Mailgun (EU)",
-  "mailgun-us": "Mailgun (US)",
-  postmark: "Postmark",
-  resend: "Resend",
-  sendgrid: "SendGrid",
-};
+} as const satisfies Record<EmailProvider, ProviderRequest>;
 
 const postBody = (
   url: string,

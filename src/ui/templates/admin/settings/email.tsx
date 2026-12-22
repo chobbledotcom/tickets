@@ -4,7 +4,10 @@
 
 import { MASK_SENTINEL } from "#db/settings/mask.ts";
 import { t } from "#i18n";
-import { EMAIL_PROVIDER_LABELS, VALID_EMAIL_PROVIDERS } from "#shared/email.ts";
+import {
+  EMAIL_PROVIDER_LABELS,
+  EmailProviderSchema,
+} from "#shared/email/providers.ts";
 import { settingsFormTarget } from "#shared/settings/endpoints.ts";
 import { settingsFormFieldAttributes } from "#shared/settings/forms.ts";
 import { guideHref } from "#templates/admin/guide-footer.tsx";
@@ -13,6 +16,12 @@ import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { SelectField } from "#templates/components/select-field.tsx";
 import { SettingsSection } from "#templates/components/settings-section.tsx";
 import { TextField } from "#templates/components/text-field.tsx";
+import { picklistOptions } from "#templates/fields/picklist-options.ts";
+
+const PROVIDER_OPTIONS = picklistOptions(
+  EmailProviderSchema,
+  (provider) => EMAIL_PROVIDER_LABELS[provider],
+);
 
 export const EmailNotificationsForm: AdvancedSettingsSection = (s) => (
   <>
@@ -36,10 +45,7 @@ export const EmailNotificationsForm: AdvancedSettingsSection = (s) => (
               label: s.hostEmailLabel || t("settings.advanced.email_none"),
               value: "",
             },
-            ...VALID_EMAIL_PROVIDERS.map((p) => ({
-              label: EMAIL_PROVIDER_LABELS[p],
-              value: p,
-            })),
+            ...PROVIDER_OPTIONS,
           ]}
           value={s.emailProvider}
         />

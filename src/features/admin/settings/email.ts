@@ -10,11 +10,8 @@ import {
   settingsHandler,
   settingsPageRoute,
 } from "#routes/admin/settings/helpers.ts";
-import {
-  getEmailConfig,
-  isEmailProvider,
-  sendTestEmail,
-} from "#shared/email.ts";
+import { isEmailProvider } from "#shared/email/providers.ts";
+import { getEmailConfig, sendTestEmail } from "#shared/email.ts";
 import {
   processSecretField,
   type SecretFieldResult,
