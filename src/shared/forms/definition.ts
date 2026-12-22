@@ -58,9 +58,7 @@ export type FormFieldValue<F extends FormFieldDefinition> = F extends {
   required: true;
 }
   ? Exclude<ParsedFieldValue<F>, null>
-  : F extends { defaultValue: string }
-    ? Exclude<ParsedFieldValue<F>, null>
-    : ParsedFieldValue<F>;
+  : ParsedFieldValue<F>;
 
 export type FormValuesFor<TFields extends FormFieldDefinitions> = {
   [F in TFields[number] as F["name"]]: FormFieldValue<F>;

@@ -35,6 +35,34 @@ describe("defineFieldsForm", () => {
     assertStringIncludes(getViewForm(3).render(), "Visitors 3");
   });
 
+  it("keeps optional numbers and choices nullable despite display defaults", () => {
+    const choice = {
+      defaultValue: "pay",
+      label: "Action",
+      options: [{ label: "Pay", value: "pay" }],
+    } as const;
+    const getForm = defineFieldsForm(
+      () =>
+        [
+          { ...choice, name: "action", type: "select" },
+          { ...choice, name: "method", type: "radio" },
+          { defaultValue: "2", label: "Count", name: "count", type: "number" },
+        ] as const,
+    );
+    const form = getForm();
+    const values: FormValues<typeof getForm> = {
+      action: null,
+      count: null,
+      method: null,
+    };
+    for (const data of ["", "action=&method=&count="]) {
+      expect(form.validate(new FormParams(data))).toEqual({
+        valid: true,
+        values,
+      });
+    }
+  });
+
   it("keeps the field types the FormValues type reads", () => {
     const getAgeForm = defineFieldsForm(
       () =>
