@@ -37,7 +37,7 @@ type ValidatedFieldValue = string | number | boolean | SecretFieldResult | null;
 const isStrictChoiceField = (
   field: Field,
 ): field is ChoiceField<"select" | "radio"> =>
-  field.type === "radio" || (field.type === "select" && !field.allowUnknown);
+  field.type === "radio" || (field.type === "select" && !field.parse);
 
 const parseFieldValue = (
   field: Field,

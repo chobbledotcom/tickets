@@ -114,11 +114,15 @@ export const prepareOrder = async (
   // Resolve the order's date and day-count *before* folding children, so the
   // child bookability filter and inherited durations evaluate against the real
   // values.
-  const dateResult = resolvePageDate(ctx.dates, form.getString("date"));
+  const pageSelected = listingsWithQuantity(ctx.listings, pageQuantities);
+  const dateResult = resolvePageDate(
+    ctx.dates,
+    form.getString("date"),
+    pageSelected,
+  );
   if (!dateResult.ok) return { error: dateResult.error, ok: false };
   const date = dateResult.date;
 
-  const pageSelected = listingsWithQuantity(ctx.listings, pageQuantities);
   const baseHasCustomisable = pageSelected.some(
     ({ listing }) => listing.customisableDays,
   );

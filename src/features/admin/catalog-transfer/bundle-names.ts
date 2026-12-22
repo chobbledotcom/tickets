@@ -6,7 +6,6 @@
 
 import {
   type CatalogNameIndex,
-  isNameTakenAnywhere,
   loadCatalogNameIndex,
 } from "#db/name-registry.ts";
 import { mapNotNullish } from "#fp";
@@ -90,9 +89,12 @@ export const checkItemNames = async (
   const siteIndex = await loadCatalogNameIndex();
   // The bundle inserts its rows directly, so the record's length check never
   // runs. The name phase reports a taken name before its length.
-  const nameProblem = async (name: string): Promise<string | null> =>
-    ((await isNameTakenAnywhere(name)) ? nameTakenError(name) : null) ??
-    fieldsTooLongErrorOrNull([NAME_FIELD], { name });
+  const nameProblem = (name: string): string | null => {
+    const key = matchKey(name);
+    return siteIndex.listing.has(key) || siteIndex.group.has(key)
+      ? nameTakenError(name)
+      : fieldsTooLongErrorOrNull([NAME_FIELD], { name });
+  };
   for (const body of bundle.listings) {
     // A built-site plan never imports, whatever its name — the same refusal
     // the single import raises before its name checks.
@@ -104,10 +106,10 @@ export const checkItemNames = async (
           })
         : null,
     );
-    fail.failIf(body.listing.name, await nameProblem(body.listing.name));
+    fail.failIf(body.listing.name, nameProblem(body.listing.name));
   }
   for (const body of bundle.groups) {
-    fail.failIf(body.group.name, await nameProblem(body.group.name));
+    fail.failIf(body.group.name, nameProblem(body.group.name));
   }
   return { groupIndexByName, listingIndexByName, siteIndex };
 };

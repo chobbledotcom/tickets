@@ -3,14 +3,12 @@
  * against, and the query string they are reached by. */
 
 import {
-  countAttendeesForListingDay,
-  countAttendeesForListings,
   getAttendeePiiBlobsForListingDay,
   getAttendeePiiBlobsForListings,
-  hasListingDayRecipientEmail,
-  hasListingRecipientEmail,
+  listingAudiencePart,
 } from "#db/attendees/pii.ts";
 import { dateToRange } from "#db/capacity.ts";
+import { projectPart } from "#db/fill-together.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { isIsoDate } from "#shared/validation/date-string.ts";
@@ -35,14 +33,13 @@ const listingTargetFromRaw = async (
   return listing ? { kind: "listing", listingId: id } : null;
 };
 
-/** How a listing-scoped target names itself: the listing's own name while it is
- * still there, and a plain fallback once it is gone. `narrowing` says which
- * part of it the target means, so one day reads as the listing plus its day. */
+/** A listing can disappear between the draft and the preview. */
 const describeListingAttendees = async (
-  listingId: number,
-  narrowing = "",
+  target: ListingTarget | ListingDayTarget,
 ): Promise<TargetDescription> => {
-  const listing = await getListingWithCount(listingId);
+  const listing = await getListingWithCount(target.listingId);
+  const narrowing =
+    target.kind === "listing-day" ? ` on ${formatDateLabel(target.day)}` : "";
   return {
     targetLabel: listing
       ? `Customers of ${listing.name}${narrowing}`
@@ -50,42 +47,41 @@ const describeListingAttendees = async (
   };
 };
 
-const listingScoped = {
-  logListingId: (target: { listingId: number }): number => target.listingId,
-  singleRecipient: false,
-} as const;
-
 /** The query a listing-scoped target is reached by. One day adds its own day to
  * this rather than spelling the listing part out again. */
 const listingQuery = (listingId: number): string => `?listing=${listingId}`;
 
 /** Build a compose summary when the scope has at least one emailable attendee. */
-const listingComposeSummary = async (
-  attendeeCount: number,
-  hasEmail: () => Promise<boolean>,
-  describe: () => Promise<TargetDescription>,
-): Promise<{ attendeeCount: number; targetLabel: string } | null> => {
-  if (attendeeCount === 0 || !(await hasEmail())) return null;
-  const { targetLabel } = await describe();
-  return { attendeeCount, targetLabel };
+const listingComposeSummary = (
+  target: ListingTarget | ListingDayTarget,
+  privateKey: CryptoKey,
+) => {
+  const day =
+    target.kind === "listing-day" ? dateToRange(target.day) : undefined;
+  const audience = listingAudiencePart(target.listingId, privateKey, day);
+  return projectPart(audience, async ({ attendeeCount, hasEmail }) => {
+    if (!hasEmail) return null;
+    const { targetLabel } = await describeListingAttendees(target);
+    return { attendeeCount, targetLabel };
+  });
 };
+
+const listingScoped = {
+  composeCopy: BULK_COMPOSE_COPY,
+  composeSummaryPart: listingComposeSummary,
+  describe: describeListingAttendees,
+  logListingId: (target: { listingId: number }): number => target.listingId,
+  singleRecipient: false,
+} as const;
 
 export const listingSpec: TargetSpec<ListingTarget> = {
   ...listingScoped,
   composeControl: (target) =>
     fixedControl("listingId", String(target.listingId)),
-  composeCopy: BULK_COMPOSE_COPY,
-  describe: (target) => describeListingAttendees(target.listingId),
   ...rawFieldReaders(listingTargetFromRaw, {
     form: "listingId",
     query: "listing",
   }),
-  loadComposeSummary: async (target, privateKey) =>
-    listingComposeSummary(
-      await countAttendeesForListings([target.listingId]),
-      () => hasListingRecipientEmail(target.listingId, privateKey),
-      () => describeListingAttendees(target.listingId),
-    ),
   loadPiiBlobs: (target) => getAttendeePiiBlobsForListings([target.listingId]),
   toQuery: (target) => listingQuery(target.listingId),
 };
@@ -124,30 +120,8 @@ export const listingDaySpec: TargetSpec<ListingDayTarget> = {
     ],
     mode: "fixed",
   }),
-  composeCopy: BULK_COMPOSE_COPY,
-  describe: (target) =>
-    describeListingAttendees(
-      target.listingId,
-      ` on ${formatDateLabel(target.day)}`,
-    ),
   fromForm: (form) => listingDayTargetFrom(form, "listingId"),
   fromQuery: (params) => listingDayTargetFrom(params, "listing"),
-  loadComposeSummary: async (target, privateKey) => {
-    const day = dateToRange(target.day);
-    return listingComposeSummary(
-      await countAttendeesForListingDay(target.listingId, day),
-      () =>
-        hasListingDayRecipientEmail(
-          { day, listingId: target.listingId },
-          privateKey,
-        ),
-      () =>
-        describeListingAttendees(
-          target.listingId,
-          ` on ${formatDateLabel(target.day)}`,
-        ),
-    );
-  },
   loadPiiBlobs: (target) =>
     getAttendeePiiBlobsForListingDay(target.listingId, dateToRange(target.day)),
   toQuery: (target) => `${listingQuery(target.listingId)}&day=${target.day}`,

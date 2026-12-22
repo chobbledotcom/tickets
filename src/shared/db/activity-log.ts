@@ -19,7 +19,12 @@ import {
 
 import type { EnvKeyEncrypted, OwnerKeyEncrypted } from "#crypto/sealed.ts";
 import { attendeeByToken } from "#db/attendees/create-batch.ts";
-import { requireOne, resultRows, type TxScope } from "#db/client.ts";
+import {
+  executeBatchWithResults,
+  requireOne,
+  resultRows,
+  type TxScope,
+} from "#db/client.ts";
 import { projectPageRows } from "#db/fill-together.ts";
 import { readRows } from "#db/read.ts";
 import { batchOnScope } from "#db/scope-batch.ts";
@@ -27,13 +32,15 @@ import { desc, valued } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Matching, Node } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import { CONFIG_KEYS, settings } from "#db/settings.ts";
+import { loadKeys } from "#db/settings/load.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { type RowsStatement, type SqlStatement, sql } from "#db/sql.ts";
-import { insertInto } from "#db/write.ts";
+import { type InsertOptions, insertInto } from "#db/write.ts";
 import { isNullish } from "#fp";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 
 /** A stored log message: owner-key ciphertext for rows written since the
  * keypair existed, env-key ciphertext for legacy rows not yet re-encrypted.
@@ -85,9 +92,9 @@ const decryptLogMessage = (
  * throws, which the error logger swallows).
  */
 const ownerPublicKey = async (): Promise<string> => {
-  if (settings.publicKey) return settings.publicKey;
-  await settings.loadKeys([CONFIG_KEYS.PUBLIC_KEY]);
-  if (settings.publicKey) return settings.publicKey;
+  if (settingsRead.publicKey) return settingsRead.publicKey;
+  await loadKeys([CONFIG_KEYS.PUBLIC_KEY]);
+  if (settingsRead.publicKey) return settingsRead.publicKey;
   // A concurrent cache reset can blank the snapshot during loadKeys. Read the
   // stored row into a local binding so that reset cannot lose it.
   const row = await requireOne<{ value: string }>(
@@ -115,6 +122,36 @@ export type ActivityToLog = {
   attendeeId?: number | null | undefined;
 };
 
+const activityInsert = async (
+  activity: ActivityToLog,
+  publicKey: string,
+  options?: InsertOptions<"activity_log">,
+) => {
+  const line = await sealedLine(activity, publicKey);
+  return insertInto(
+    tables.activity_log,
+    {
+      attendeeId: activity.attendeeId ?? null,
+      created: nowIso(),
+      listingId: line.listingId,
+      message: line.message,
+    },
+    options,
+  );
+};
+
+/** The claim and log commit together. A replay changes no row. */
+export const logClaimedActivity = async (
+  claim: SqlStatement,
+  activity: ActivityToLog,
+): Promise<boolean> => {
+  const insert = await activityInsert(activity, await ownerPublicKey(), {
+    when: valued<boolean>(sql`changes() = 1`),
+  });
+  const [, logged] = await executeBatchWithResults([claim, insert]);
+  return logged.rowsAffected > 0;
+};
+
 /**
  * Log several activities as ONE write. A booking with many lines records a
  * line apiece, and one insert per line eats the edge subrequest budget. A
@@ -131,13 +168,8 @@ export const logActivities = async (
   const publicKey = await ownerPublicKey();
   const statements = await Promise.all(
     activities.map(async (activity) => {
-      const line = await sealedLine(activity, publicKey);
-      return insertInto(tables.activity_log, {
-        attendeeId: activity.attendeeId ?? null,
-        created: nowIso(),
-        listingId: line.listingId,
-        message: line.message,
-      }).returning("id", "created", "attendeeId", "listingId");
+      const insert = await activityInsert(activity, publicKey);
+      return insert.returning("id", "created", "attendeeId", "listingId");
     }),
   );
   const results = await batchOnScope(statements, transaction);

@@ -1,19 +1,28 @@
 import { useListingById } from "./listing.ts";
-import { loadCapacitySnapshot, remainingFromSnapshot } from "./snapshot.ts";
+import {
+  type CapacitySnapshot,
+  loadCapacitySnapshot,
+  remainingFromSnapshot,
+} from "./snapshot.ts";
 import type { ListingCapacityRow } from "./types.ts";
 
 const remainingForListings = async (
   listings: ListingCapacityRow[],
-  date: string | null,
+  range: string | null | CapacitySnapshot,
   durationDays: number,
-): Promise<Map<number, number>> => {
-  // Every listing here shares one span, so the widest-span snapshot is that
-  // span and each listing reads all of its days.
-  const snapshot = await loadCapacitySnapshot(listings, date, durationDays);
-  return remainingFromSnapshot(snapshot, listings, () => durationDays);
+) => {
+  const snapshot =
+    range === null || typeof range === "string"
+      ? await loadCapacitySnapshot(listings, range, durationDays)
+      : range;
+  return remainingFromSnapshot(snapshot, listings, () => snapshot.days.length);
 };
 
-/** Remaining bookable units for each listing over a date range. */
+/** Each listing uses the full range. A page can supply its own snapshot. */
+export function getListingRemainingForRange(
+  listings: ListingCapacityRow[],
+  snapshot: CapacitySnapshot,
+): Promise<Map<number, number>>;
 export function getListingRemainingForRange(
   listings: ListingCapacityRow[],
   date: string | null,
@@ -26,15 +35,15 @@ export function getListingRemainingForRange(
 ): Promise<number | undefined>;
 export async function getListingRemainingForRange(
   listingsOrId: ListingCapacityRow[] | number,
-  date: string | null,
+  range: string | null | CapacitySnapshot,
   durationDays = 1,
 ): Promise<Map<number, number> | number | undefined> {
   if (typeof listingsOrId === "number") {
     return useListingById(listingsOrId, undefined, async (listing) =>
-      (await remainingForListings([listing], date, durationDays)).get(
+      (await remainingForListings([listing], range, durationDays)).get(
         listingsOrId,
       ),
     );
   }
-  return remainingForListings(listingsOrId, date, durationDays);
+  return remainingForListings(listingsOrId, range, durationDays);
 }

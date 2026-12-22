@@ -10,19 +10,13 @@
  */
 
 import * as v from "valibot";
-import { logActivity } from "#db/activity-log.ts";
 import { findAttendeeIdByPhoneIndex } from "#db/attendee-phone-index.ts";
 import {
   claimProcessedSmsInbound,
   pruneProcessedSmsInboundBefore,
 } from "#db/processed-sms-inbound.ts";
-import { records } from "#db/record-table.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import {
-  getSmsMessageByProviderId,
-  pruneSmsMessagesBefore,
-  type SmsMessageRow,
-} from "#db/sms-messages.ts";
+import { pruneSmsMessagesBefore, recordSmsStatus } from "#db/sms-messages.ts";
 import { asString } from "#fp";
 import { apiErrorResponse } from "#routes/api/cors.ts";
 import { jsonResponse } from "#routes/response.ts";
@@ -94,42 +88,22 @@ const tryDecrypt = async (
   }
 };
 
-/** Run `fn` with the row a status event refers to, if it exists. */
-const withReferencedRow = async (
-  payload: Record<string, unknown>,
-  fn: (row: SmsMessageRow) => Promise<void>,
-): Promise<void> => {
-  const row = await getSmsMessageByProviderId(
-    asString(payload.messageId) || asString(payload.id),
-  );
-  if (row) await fn(row);
-};
-
-/** Build a status-event handler: logs `note(payload)` against the referenced
- * message's attendee, then drops the row (its status is settled). The delivered
- * and failed events share this shape and differ only in the note they log. */
-const handleStatus =
-  (note: (payload: Record<string, unknown>) => string) =>
-  (payload: Record<string, unknown>): Promise<void> =>
-    withReferencedRow(payload, async (row) => {
-      await logActivity(note(payload), row.listing_id, row.attendee_id);
-      await records.sms_messages.remove(row.id);
-    });
-
-const inboundWebhookId = (payload: Record<string, unknown>): string =>
+const webhookId = (payload: Record<string, unknown>): string =>
   asString(payload.messageId) || asString(payload.id);
 
 const handleReceived = async (
   payload: Record<string, unknown>,
 ): Promise<void> => {
   const passphrase = settingsRead.smsGatewayPassphrase;
-  if (!(await claimProcessedSmsInbound(inboundWebhookId(payload)))) return;
   const message = await tryDecrypt(asString(payload.message), passphrase);
   const sender = await tryDecrypt(asString(payload.sender), passphrase);
   const attendeeId = await findAttendeeIdByPhoneIndex(
     await computePhoneIndex(sender),
   );
-  await logActivity(`SMS received: ${message}`, null, attendeeId);
+  await claimProcessedSmsInbound(webhookId(payload), {
+    attendeeId,
+    message: `SMS received: ${message}`,
+  });
 };
 
 /** What to do for each gateway event we track, keyed by the envelope's event
@@ -140,10 +114,13 @@ const smsEventHandlers: Record<
   string,
   (payload: Record<string, unknown>) => Promise<void>
 > = {
-  "sms:delivered": handleStatus(() => "SMS delivered"),
-  "sms:failed": handleStatus(
-    (payload) => `SMS failed: ${asString(payload.reason) || "unknown"}`,
-  ),
+  "sms:delivered": (payload) =>
+    recordSmsStatus(webhookId(payload), "SMS delivered"),
+  "sms:failed": (payload) =>
+    recordSmsStatus(
+      webhookId(payload),
+      `SMS failed: ${asString(payload.reason) || "unknown"}`,
+    ),
   "sms:received": handleReceived,
 };
 

@@ -85,7 +85,7 @@ const notBookedBy =
     excludeAttendeeId === null || notEqual(line.attendeeId, excludeAttendeeId);
 
 /** Keeps the rows that occupy some part of the day window. */
-const overlapping =
+export const overlapping =
   (dayRange: CountingDayRange) =>
   (line: BookedLine): Condition[] => [
     lessThan(line.startAt, dayRange.end),

@@ -19,7 +19,6 @@ import {
 } from "#db/settings/accessors.ts";
 import { type SettingsData, setSnapshotField } from "#db/settings/snapshot.ts";
 import { DEFAULT_COUNTRY, getCountry } from "#shared/countries.ts";
-import { bindFirst } from "#shared/fp-bind.ts";
 import {
   DEFAULT_ORPHAN_RETENTION,
   isOrphanRetentionValue,
@@ -32,6 +31,7 @@ import {
   type StringSettingKey,
 } from "#shared/settings/registry.ts";
 import {
+  choiceOrDefault,
   type ValueSettingDefinition,
   valueSettingTable,
 } from "#shared/settings/values.ts";
@@ -55,33 +55,14 @@ const storedSwitch = (fallback: boolean, raw: string | undefined): boolean => {
   return fallback;
 };
 
-/** A choice reads as the stored value when the setting knows it, and as its
- *  default otherwise. */
-const storedChoice = (
-  options: readonly string[],
-  fallback: string,
-  raw: string | undefined,
-): string => {
-  if (raw !== undefined && options.includes(raw)) return raw;
-  return fallback;
-};
-
-/** Write one switch or choice into the snapshot from its raw stored value. */
-const applyValue = (
-  definition: ValueSettingDefinition,
-  raw: string | undefined,
-): void => {
+const valueApplier = (definition: ValueSettingDefinition): Applier => {
   if (definition.kind === "bool") {
-    setSnapshotField(definition.key, storedSwitch(definition.default, raw));
-    return;
+    return (raw) =>
+      setSnapshotField(definition.key, storedSwitch(definition.default, raw));
   }
-  setSnapshotField(
-    definition.key,
-    storedChoice(definition.options, definition.default, raw) as never,
-  );
+  const resolve = choiceOrDefault(definition.key);
+  return (raw) => setSnapshotField(definition.key, resolve(raw));
 };
-
-const valueApplier = bindFirst(applyValue);
 
 /** One applier for each switch and choice, from its registry entry. */
 const VALUE_APPLIERS: Record<string, Applier> = valueSettingTable(valueApplier);

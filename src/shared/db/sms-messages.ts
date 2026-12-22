@@ -8,14 +8,15 @@
  * terminal status event and pruned by age as a backstop.
  */
 
-import { execute, queryOne } from "#db/client.ts";
+import { logClaimedActivity } from "#db/activity-log.ts";
+import { execute, queryOnePrimary } from "#db/client.ts";
 import { pruneRowsBefore } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
-import { insertInto } from "#db/write.ts";
+import { deleteFrom, insertInto } from "#db/write.ts";
 import { nowIso } from "#shared/now.ts";
 
-export interface SmsMessageRow {
+interface SmsMessageRow {
   attendee_id: number;
   id: number;
   listing_id: number;
@@ -45,11 +46,27 @@ export const getSmsMessageByProviderId = (
 ): Promise<SmsMessageRow | null> =>
   providerId === ""
     ? Promise.resolve(null)
-    : queryOne<SmsMessageRow>(
+    : queryOnePrimary<SmsMessageRow>(
         sql`SELECT ${COLUMNS} FROM sms_messages WHERE provider_id = ${providerId} LIMIT 1`,
       );
 
-/** Delete a row once its message reaches a terminal state. */
+/** Only the first terminal report can remove the message and record its status. */
+export const recordSmsStatus = async (
+  providerId: string,
+  message: string,
+): Promise<void> => {
+  const row = await getSmsMessageByProviderId(providerId);
+  if (!row) return;
+  const claim = deleteFrom(tables.sms_messages).where({
+    id: row.id,
+    providerId,
+  });
+  await logClaimedActivity(claim, {
+    attendeeId: row.attendee_id,
+    listing: row.listing_id,
+    message,
+  });
+};
 
 /** Prune rows older than the given ISO cutoff (backstop for missed webhooks). */
 export const pruneSmsMessagesBefore = pruneRowsBefore(tables.sms_messages);

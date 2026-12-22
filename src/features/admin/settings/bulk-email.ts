@@ -18,9 +18,9 @@ import {
   hashEmail,
   recordContacts,
 } from "#db/contact-preferences.ts";
-import { getTemplateSubjects } from "#db/email-templates.ts";
+import { composeTemplatesPart } from "#db/email-templates.ts";
+import { readPage } from "#db/fill-together.ts";
 import { imageUrlsFor, mergePageImageUrls } from "#db/image-urls.ts";
-import { records } from "#db/record-table.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import {
@@ -48,8 +48,8 @@ import {
   summarizeProviderResponse,
 } from "#shared/bulk-email.ts";
 import {
+  composeSummaryPart,
   describeTarget,
-  loadComposeSummary,
   targetComposeControl,
   targetComposeCopy,
   targetFromQuery,
@@ -192,23 +192,29 @@ const composeGetRoute = authResponsePageRoute(COMPOSE_PATH)(
     const target = await targetFromQuery(params);
     if (!target) return notFoundResponse();
     const privateKey = await requireRequestPrivateKey();
-    const summary = await loadComposeSummary(target, privateKey);
-    if (!summary) return notFoundResponse();
-    const { canBulkSend, disabledReason } = getBulkAvailability();
-    const templates = await getTemplateSubjects();
-
     const templateParam = params.get("template");
     const selectedTemplateId = templateParam
       ? parsePositiveInt(templateParam)
       : null;
-    const savedDraft = await parseSavedDraft(privateKey);
-    const selectedTemplate =
-      selectedTemplateId !== null
-        ? await records.email_templates.find(selectedTemplateId)
-        : null;
+    const { openTemplates, summary } = await readPage({
+      openTemplates: composeTemplatesPart(selectedTemplateId),
+      summary: await composeSummaryPart(target, privateKey),
+    });
+    if (!summary) return notFoundResponse();
+    const { canBulkSend, disabledReason } = getBulkAvailability();
+    const [templates, savedDraft] = await Promise.all([
+      openTemplates(),
+      parseSavedDraft(privateKey),
+    ]);
+    const selectedTemplate = templates.find(
+      ({ id }) => id === selectedTemplateId,
+    );
     const draft = selectedTemplate
       ? {
-          body: selectedTemplate.body,
+          body: requireValue(
+            selectedTemplate.body,
+            "Missing selected template body",
+          ),
           marketing: savedDraft?.marketing ?? false,
           subject: selectedTemplate.subject,
           target,

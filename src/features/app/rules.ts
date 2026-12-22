@@ -21,7 +21,7 @@ export const bufferRequestIfNeeded: RequestTransform = (request) =>
     ? bufferRequestBody(request)
     : Promise.resolve(request);
 
-/** Admin pages share the first database call and record SQL for the footer. */
+/** Only admin pages record SQL for the footer. */
 export const isAdminPageRequest = (method: string, prefix: string): boolean =>
   method === "GET" && prefix === "admin";
 
