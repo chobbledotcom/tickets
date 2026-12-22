@@ -1,5 +1,5 @@
 ---------------------------- MODULE ModelRules ----------------------------
-EXTENDS Apalache, Integers, FiniteSets, Sequences
+EXTENDS Apalache, Integers, Sequences
 
 \* A verdict states whether an observed step met its law. A later success
 \* must not erase an earlier failure. The caller supplies both the observation

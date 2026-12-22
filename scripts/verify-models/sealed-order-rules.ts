@@ -1,5 +1,5 @@
 import { deliveryFields } from "./sealed-order-deliveries.ts";
-import { retentionFields } from "./sealed-order-observed.ts";
+import { FAILURE_CUTOFF, retentionFields } from "./sealed-order-observed.ts";
 import { receiptFields } from "./sealed-order-receipts.ts";
 import { refundFields } from "./sealed-order-replay.ts";
 import {
@@ -36,12 +36,19 @@ import {
 const order = machine({
   // Milliseconds from checkout or the time that the Square link became payable.
   age: "Int",
+  // Places ever granted. An attendee delete does not reset this count.
   bookings: "Int",
+  // The sealed buyer details, a receipt without them, or no bundle.
   bundle: "Str",
+  // Money entries can name a live ticket, lack an owner, or be absent.
   ledger: "Str",
+  // Selects the cleanup clock, not the source of callback observations.
   provider: "Str",
+  // Provider refund requests so far, not the amount returned.
   refunds: "Int",
+  // A hold, a final result, a failure with a separate refund claim, or no row.
   row: "Str",
+  // Model evidence. A later success cannot erase a violation.
   safe: "Bool",
 });
 const { bundle, row, ledger, bookings, refunds, provider, age, safe } =
@@ -122,7 +129,8 @@ const clockCoverage = every(providers, (p) => {
     observed((t) => eq(t.age, 0)),
     observed((t) => eq(t.age, t.deadline)),
     observed((t) => t.removed),
-    observed((t) => t.removedFailure),
+    observed((t) => eq(t.age, FAILURE_CUTOFF)),
+    observed((t) => and(eq(t.age, FAILURE_CUTOFF + 1), t.removedFailure)),
   );
 });
 
@@ -132,6 +140,8 @@ export const orderCoverage = and(
   clockCoverage,
   every(receipts, (f) => inSet(f.rowBefore, finals)),
   every(finals, (r) => some(receipts, (f) => eq(f.rowBefore, r))),
+  // A settled writer can keep a receipt for a sale. A rejection cannot.
+  every(rejected, (f) => not(eq(f.rowBefore, "finalized"))),
   every(values("none", "failed"), (r) =>
     some(rejected, (f) => eq(f.rowBefore, r)),
   ),
@@ -219,6 +229,7 @@ export const deliveryLaw = (f: Delivery) => {
   );
   return and(
     f.linked,
+    eq(f.otherLegs, 0),
     eq(f.refunds, 0),
     select(
       eq(bundle, "gone"),
@@ -306,10 +317,11 @@ export const orderRules = order.rules({
     AdvanceTime: choose(retention, (t) =>
       order.step(and(onClock(t), gt(t.age, age)), { age: t.age }),
     ),
-    DeleteAttendee: order.step(
-      and(eq(ledger, "booked"), inSet(row, values("finalized", "none"))),
-      { ledger: "orphaned", row: "none" },
-    ),
+    // A reservation has no attendee id. Only a final row names the owner.
+    DeleteAttendee: order.step(eq(ledger, "booked"), {
+      ledger: "orphaned",
+      row: select(eq(row, "reserved"), "reserved", "none"),
+    }),
     DeliveryStep: deliveryStep,
     KeepReceipt: keepReceipt,
     LoseBookingRow: order.step(eq(row, "finalized"), { row: "none" }),
@@ -320,12 +332,16 @@ export const orderRules = order.rules({
       ),
       { bundle: "gone" },
     ),
+    // Only the unprotected refusal shares this clock. A pending refund
+    // includes a separate held claim. Its callback row can age separately.
+    // Without a receipt or ledger entry, the whole order can still book
+    // after the refusal expires, notably on the longer Square clock.
     PruneFailure: order.step(
       and(
         eq(row, "failed"),
         some(retention, (t) => and(current(t), t.removedFailure)),
       ),
-      { row: "none" },
+      { row: "none", safe: stillPass(safe, gt(age, FAILURE_CUTOFF)) },
     ),
     RefundStep: refundStep,
     ReleaseReserved: order.step(eq(row, "reserved"), { row: "none" }),

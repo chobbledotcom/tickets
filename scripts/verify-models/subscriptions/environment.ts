@@ -137,7 +137,7 @@ export type StoredBooking = {
 
 /** Read stored `listing_attendees` plan columns in id order. */
 export const readStoredBookings = (
-  where?: SqlStatement,
+  where: SqlStatement,
 ): Promise<StoredBooking[]> =>
   queryAll<StoredBooking>(
     sql`SELECT id, attendee_id AS attendeeId, listing_id AS listingId,
@@ -146,7 +146,7 @@ export const readStoredBookings = (
                recurring_interval AS recurringInterval,
                subscription_id AS subscriptionId,
                subscription_status AS subscriptionStatus
-          FROM listing_attendees ${where === undefined ? sql`` : sql`WHERE ${where}`}
+          FROM listing_attendees WHERE ${where}
           ORDER BY id`,
   );
 

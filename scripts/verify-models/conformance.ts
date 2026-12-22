@@ -1,8 +1,9 @@
 import { join } from "node:path";
 import { assert } from "@std/assert";
+import { once } from "#fp";
 import { projectRoot } from "#scripts/project-root.ts";
 import { examples } from "./conformance-cases.ts";
-import { type ModelCheck, writeVariant } from "./jobs.ts";
+import { prepareVariants, type VariantPlan, variantChecks } from "./jobs.ts";
 
 type Sample = (typeof examples)[number]["name"];
 type Fault = readonly [
@@ -12,20 +13,29 @@ type Fault = readonly [
   replacement: string,
 ];
 
-/** Alter one actual emitter result. A lost constraint permits every value of
- * that field, so the mutant remains a well-formed Apalache assignment. */
+/** Each fault changes one rule, not the independent expectation. */
+/* jscpd:ignore-start -- static data, not code */
 const faults: Record<Sample, readonly Fault[]> = {
   FiniteSample: [
+    ["Domain", "a missing level", "z \\in {-1, 0, 1}", "z \\in {-1, 0}"],
+    ["Domain", "an extra level", "z \\in {-1, 0, 1}", "z \\in {-1, 0, 1, 2}"],
+    [
+      "Law",
+      "an inverted prohibition",
+      "~(x = TRUE /\\ y = FALSE)",
+      "(x = TRUE /\\ y = FALSE)",
+    ],
     ["Advance", "a missing action", "Advance == Flip \\/ ", "Advance == "],
     [
       "Flip",
       "a missing frame",
       "x' := TRUE /\\ y' := y",
-      "x' := TRUE /\\ y' \\in BOOLEAN",
+      "x' := TRUE /\\ (y' := y \\/ y' := ~y)",
     ],
-    ["Start", "a missing initial constraint", "z := 0", "z \\in {-1,0,1}"],
+    ["Start", "a missing initial constraint", "z := 0", "(z := 0 \\/ z := 1)"],
   ],
   PageSample: [
+    ["Members", "a missing set page", "RowsPart1 \\cup RowsPart2", "RowsPart1"],
     [
       "Lookup",
       "a shifted page offset",
@@ -41,6 +51,54 @@ const faults: Record<Sample, readonly Fault[]> = {
     ["Count", "a wrong table count", "RowsCount == 65", "RowsCount == 64"],
   ],
   SymbolicSample: [
+    ["Domain", "an unbounded level", "(z \\in {-1, 0, 1})", "TRUE"],
+    [
+      "Start",
+      "a missing symbolic start",
+      "InitialValues == (\\E bound0 \\in {-1, 1}",
+      "InitialValues == (\\E bound0 \\in {1}",
+    ],
+    [
+      "Advance",
+      "a missing reset",
+      "Pick \\/ Reset \\/ Shift",
+      "Pick \\/ Shift",
+    ],
+    [
+      "Shift",
+      "a changed frame",
+      "THEN FALSE ELSE TRUE) ELSE FALSE)) /\\ (y' := y)",
+      "THEN FALSE ELSE TRUE) ELSE FALSE)) /\\ (y' := ~y)",
+    ],
+    ["Increment", "a forgotten failure", "ChecksStillPass(x, y)", "y"],
+    [
+      "Increment",
+      "a swapped branch",
+      "IF x THEN (~y) ELSE y",
+      "IF x THEN y ELSE (~y)",
+    ],
+    ["Increment", "a skipped increment", "(z + 1)", "(z + 0)"],
+    ["Indexed", "a wrong index", "(bound0 = 2)", "(bound0 = 1)"],
+    [
+      "Filtered",
+      "a wrong projection",
+      "{bound1.amount :",
+      "{bound1.position :",
+    ],
+    [
+      "Reset",
+      "a conjunction instead of a disjunction",
+      "(~x) \\/ (z > 0)",
+      "(~x) /\\ (z > 0)",
+    ],
+    ["Reset", "a missing negation", "(~x) \\/ (z > 0)", "x \\/ (z > 0)"],
+    ["Reset", "an inclusive lower bound", "(z > 0)", "(z > -1)"],
+    [
+      "Nested",
+      "a universal instead of an existential",
+      "\\E bound1",
+      "\\A bound1",
+    ],
     ["Pick", "disjunction instead of conjunction", "x /\\ y", "x \\/ y"],
     ["Implication", "a reversed implication", "x => y", "y => x"],
     [
@@ -57,8 +115,44 @@ const faults: Record<Sample, readonly Fault[]> = {
     ],
     ["Filtered", "an ignored record filter", "bound0.enabled", "TRUE"],
     ["Increment", "a strict upper bound", "z <= 0", "z < 0"],
+    ["Step", "a step outside the domain", "z <= 0", "z <= 1"],
+  ],
+  WordSample: [
+    ["Dispatch", "a constant inner domain", "{z, 1}", "{0, 1}"],
+    [
+      "Dispatch",
+      "a wrong number of decisions",
+      "DecisionsCount = 2",
+      "DecisionsCount = 1",
+    ],
+    [
+      "Match",
+      "a missing state filter",
+      "{bound0 \\in Decisions : (bound0.mode = x)}",
+      "{bound0 \\in Decisions : TRUE}",
+    ],
+    [
+      "Follow",
+      "a wrong decision",
+      "y' := bound0.enabled",
+      "y' := (~bound0.enabled)",
+    ],
+    [
+      "AnyEmpty",
+      "a nonempty named set",
+      "NoModes == {}",
+      'NoModes == {"idle"}',
+    ],
+    [
+      "Ready",
+      "a changed word",
+      "Ready == ((x = \"State := x'",
+      "Ready == ((x = \"State = x'",
+    ],
   ],
 };
+
+/* jscpd:ignore-end */
 
 export const replaceOnce = (
   source: string,
@@ -75,34 +169,35 @@ export const replaceOnce = (
   return source.replace(original, replacement);
 };
 
-type Trial = { check: ModelCheck; fault?: Fault };
-const trials = (work: string, module: Sample): Trial[] => {
-  const root = join(work, module);
-  const clean = (["initial", "step"] as const).map(
-    (phase) =>
-      ({
-        check: { directory: join(root, phase), kind: "proof", module, phase },
-      }) as const,
-  );
-  const controls = faults[module].map((fault, index): Trial => {
-    const [probe, name] = fault;
-    return {
-      check: {
-        directory: join(root, `fault-${index + 1}`),
-        kind: "control",
-        module,
+type Example = (typeof examples)[number];
+
+const plan = (example: Example): VariantPlan => {
+  const generated = once(example.data);
+  return {
+    controls: faults[example.name].map(
+      ([probe, name, original, replacement]) => ({
+        data: async () => replaceOnce(generated(), original, replacement),
         name,
-        phase: "initial",
-        witnesses: [[{ probe }]],
-      },
-      fault,
-    };
-  });
-  return [...clean, ...controls];
+        ...(probe === "Step"
+          ? {
+              phase: "step" as const,
+              witnesses: [
+                [
+                  { probe, z: 1 },
+                  { probe, z: 2 },
+                ],
+              ] as const,
+            }
+          : { phase: "initial" as const, witnesses: [[{ probe }]] as const }),
+      }),
+    ),
+    data: async () => generated(),
+    module: example.name,
+  };
 };
 
-export const conformanceChecks = (work: string): ModelCheck[] =>
-  examples.flatMap(({ name }) => trials(work, name).map(({ check }) => check));
+export const conformanceChecks = (work: string) =>
+  examples.flatMap((example) => variantChecks(plan(example), work));
 
 export const prepareConformance = async (work: string) => {
   const helper = {
@@ -113,18 +208,9 @@ export const prepareConformance = async (work: string) => {
   };
   for (const example of examples) {
     const module = example.name;
-    const generated = example.data();
-    for (const { check, fault } of trials(work, module)) {
-      const data = fault
-        ? replaceOnce(generated, fault[2], fault[3])
-        : generated;
-      const content = example.entry(module, data);
-      await writeVariant(
-        [helper, { content, module }],
-        check.directory,
-        module,
-        data,
-      );
-    }
+    await prepareVariants(plan(example), work, (data) => [
+      helper,
+      { content: example.entry(module, data), module },
+    ]);
   }
 };

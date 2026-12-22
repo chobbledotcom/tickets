@@ -1,5 +1,6 @@
-import { FakeTime } from "@std/testing/time";
-import { bookingEventGroup } from "#accounting/mappers.ts";
+import { assertArrayIncludes, assertEquals } from "@std/assert";
+import { bookingEventGroup, mapBooking } from "#accounting/mappers.ts";
+import { postTransfers } from "#accounting/store.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import { deleteAttendee } from "#db/attendees/delete.ts";
 import { openCheckoutBundle } from "#db/checkout-bundles.ts";
@@ -15,12 +16,14 @@ import {
 } from "#routes/api/payment-callback.ts";
 import { missingOrderCallback } from "#routes/api/payment-processing/missing-order.ts";
 import { requestSessionRefund } from "#routes/api/payment-processing/refunds.ts";
+import { sessionStanding } from "#routes/api/payment-processing/session-standing.ts";
 import type { TlaFact } from "#scripts/verify-models/data.ts";
 import {
   isReceiptBundle,
   observedRowState,
   paidSession,
   type RowState,
+  STRIPE_CLEANUP_AGE,
   seedRow,
   withSealedCheckout,
 } from "#scripts/verify-models/sealed-order-observed.ts";
@@ -31,10 +34,7 @@ import {
   seedHonouredCheckout,
 } from "#scripts/verify-models/subscriptions/cancellation-checkout-fixture.ts";
 import { MODEL_TIME } from "#scripts/verify-models/subscriptions/environment.ts";
-import {
-  CHECKOUT_BUNDLE_RETENTION_MS,
-  STALE_RESERVATION_MS,
-} from "#shared/limits.ts";
+import { STALE_RESERVATION_MS } from "#shared/limits.ts";
 import type { ValidatedPaymentSession } from "#shared/payments.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { BookingLedgerDisposition } from "#shared/session-ledger.ts";
@@ -76,6 +76,7 @@ export const deliveryFields = {
   ledgerAfter: "Str",
   ledgerBefore: "Str",
   linked: "Bool",
+  otherLegs: "Int",
   preserved: "Bool",
   refunds: "Int",
   rowAfter: "Str",
@@ -114,6 +115,7 @@ export const storedBundle = async (token: string): Promise<Bundle> => {
 type Stored = {
   legs: number;
   lines: number;
+  otherLegs: number;
   owner: number | null;
   line: number | null;
   payment: number;
@@ -126,6 +128,7 @@ const ticketSnapshot = async (group: string): Promise<Stored> =>
   requireValue(
     await queryOnePrimary<Stored>(sql`SELECT
       (SELECT COUNT(*) FROM transfers WHERE event_group = ${group}) AS legs,
+      (SELECT COUNT(*) FROM transfers WHERE event_group != ${group}) AS otherLegs,
       (SELECT COALESCE(SUM(amount), 0) FROM transfers
         WHERE event_group = ${group} AND kind = 'payment') AS payment,
       COUNT(*) AS lines, COALESCE(SUM(quantity), 0) AS places,
@@ -158,8 +161,13 @@ export const deliverySource = async (
   rowBefore: await observedRowState(session.id),
 });
 
-/** A fault runs before readback. Neither control edits the observed facts. */
-export type DeliveryFault = "duplicate" | "refund" | "open" | "recorded";
+/** Each fault runs before readback. No control edits the observed effects. */
+export type DeliveryFault =
+  | "duplicate"
+  | "refund"
+  | "open"
+  | "recorded"
+  | "stray";
 
 /** Observe both sides. A correct replay must preserve even the row identity
  * and cash of a ticket that the temporary payment row no longer names. */
@@ -188,6 +196,18 @@ const deliver = async (
       WHERE ledger_event_group = ${group}`);
   }
   if (fault === "refund") await requestSessionRefund(session);
+  if (fault === "stray") {
+    const extra = await mapBooking({
+      amountPaid: 600,
+      attendeeId: 1,
+      bookingFee: 0,
+      eventId: "other-checkout",
+      lines: [],
+      modifiers: [],
+      occurredAt: MODEL_TIME,
+    });
+    await postTransfers(extra);
+  }
   const after = await ticketSnapshot(group);
   const rowAfter = await observedRowState(session.id);
   const payment = await readSessionPaymentOrNull(session.id);
@@ -204,6 +224,7 @@ const deliver = async (
         payment?.attendeeId === after.owner &&
         after.lines === 1 &&
         after.payment === session.amountTotal),
+    otherLegs: after.otherLegs,
     preserved:
       before.line === after.line &&
       before.owner === after.owner &&
@@ -232,15 +253,19 @@ const observeDelivery = (
   spec: Spec,
   fault?: DeliveryFault,
 ) =>
-  withSealedCheckout(publicKey, async (probe) => {
-    using clock = new FakeTime(MODEL_TIME);
+  withSealedCheckout(publicKey, async (probe, clock) => {
     const session = await paidSession(spec.bundle === "receipt");
     if (spec.bundle === "gone") {
-      clock.tick(CHECKOUT_BUNDLE_RETENTION_MS + 1);
+      clock.tick(STRIPE_CLEANUP_AGE);
       await runDatabasePruning();
     }
     await seedDelivery(spec);
     if (spec.row === "reserved") {
+      if (spec.ledger === "unrecorded" && spec.bundle === "gone") {
+        assertEquals(await sessionStanding(session.id, false), {
+          kind: "reserved",
+        });
+      }
       clock.tick(STALE_RESERVATION_MS + Number(spec.stale));
     }
     return await deliver(session, probe, spec.stale, fault);
@@ -248,9 +273,13 @@ const observeDelivery = (
 
 export const observeDeliveries = once(async () => {
   const publicKey = await checkoutPublicKey();
-  return await mapSequential((spec: Spec) => observeDelivery(publicKey, spec))(
-    SPECS,
-  );
+  const rows = await mapSequential((spec: Spec) =>
+    observeDelivery(publicKey, spec),
+  )(SPECS);
+  // A continuous history must agree with the isolated observations. Keep
+  // one copy of each transition so a control changes exactly one fact.
+  assertArrayIncludes(rows, await observeTicketHistory());
+  return rows;
 });
 
 /** Replay the same checkout after the first receipt, then after deletion. */
@@ -268,20 +297,28 @@ export const observeTicketHistory = once(async () =>
   }),
 );
 
-/** A wrong standing still runs the real missing-order writer. The other
- * two faults act on a live ticket whose payment row is absent. */
+/** A wrong standing still runs the real missing-order writer. The stray
+ * payment accompanies a receipt replay. The other faults follow row loss. */
+const faultSource = (fault: DeliveryFault): Spec => {
+  if (fault === "stray") {
+    return {
+      bundle: "receipt",
+      ledger: "booked",
+      row: "finalized",
+      stale: false,
+    };
+  }
+  if (fault === "open" || fault === "recorded") {
+    return {
+      bundle: "gone",
+      ledger: "unrecorded",
+      row: fault === "open" ? "failed" : "none",
+      stale: false,
+    };
+  }
+  return { bundle: "order", ledger: "booked", row: "none", stale: false };
+};
 export const observeFaultyReplay = async (
   fault: DeliveryFault,
 ): Promise<Delivery> =>
-  observeDelivery(
-    await checkoutPublicKey(),
-    fault === "open" || fault === "recorded"
-      ? {
-          bundle: "gone",
-          ledger: "unrecorded",
-          row: fault === "open" ? "failed" : "none",
-          stale: false,
-        }
-      : { bundle: "order", ledger: "booked", row: "none", stale: false },
-    fault,
-  );
+  observeDelivery(await checkoutPublicKey(), faultSource(fault), fault);

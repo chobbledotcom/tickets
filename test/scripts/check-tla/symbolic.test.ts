@@ -18,10 +18,42 @@ it("distinguishes model expressions from ordinary values across imports and call
   const label = (value: string) => `const label = \`Count: \${${value}}\`;`;
   const valid = [
     'import { tickets, rows } from "./facts.ts";',
+    'import { identity, map } from "#fp";',
+    'import { assert } from "@std/assert";',
     'import { add, and, eq, every, not, select, values, type Value } from "#scripts/verify-models/symbolic.ts";',
     "const { closed, count } = tickets.state;",
     "const ready = eq(count, 0);",
     "const convert = Boolean;",
+    "const truthy = <T>(value: T) => Boolean(value);",
+    "const flags = [closed, ready] as const;",
+    "const byState = new Map<Value<boolean>, number>([[true, 1]]);",
+    "const states = new Set<Value<boolean>>([true, false]);",
+    "const invert = (value: typeof closed) => not(value);",
+    "const change = (values: readonly (typeof closed)[]) => values.map(invert);",
+    "change(flags).map(not);",
+    "flags.map(identity);",
+    "identity(ready);",
+    "const invertFlags = map(not); invertFlags(flags);",
+    "const transform = <T>(x: T) => x; flags.map(transform);",
+    "map(not)(flags);",
+    "flags['map'](flag => eq(flag, closed));",
+    "flags.flatMap(flag => [flag, not(flag)]);",
+    "const typed = closed satisfies Value<boolean>;",
+    "invert(typed);",
+    "assert(truthy(byState.get(false)));",
+    "states.add(false);",
+    "const copy = flags.slice(1).concat(flags);",
+    "copy.at(0);",
+    "const reverse = <T extends readonly (typeof ready)[]>(xs: T) => xs.toReversed();",
+    "reverse(copy);",
+    "const columns = Object.values(tickets.state);",
+    "columns.map(() => not(ready));",
+    "const all = (...tests: (typeof ready)[]) => tests.map(not);",
+    "all(ready, closed);",
+    "const wrapped = (flag: typeof ready): typeof ready => not(flag);",
+    "wrapped(closed);",
+    "const unchanged = (flag: typeof ready) => { return flag; };",
+    "unchanged(ready);",
     "const empty = new Set;",
     "const step = tickets.step(and(not(closed), ready), { count: add(count, 1) });",
     "const guard = every(rows, row => eq(row.closed, closed));",
@@ -29,6 +61,9 @@ it("distinguishes model expressions from ordinary values across imports and call
     "const update = (fast: boolean) => fast ? ready : guard;",
     "const real = [{ closed: false, count: 3 }];",
     "real.some(row => !row.closed && row.count + 1 === 4);",
+    "real.map(() => ready);",
+    "real.map(Boolean).every(identity);",
+    "map(Boolean)(real);",
     "if (convert(real.length) || Math.max(0, real.length) > 1) update(true);",
     "type Expression = { type: boolean };",
     "const inspect = (value: Expression) => !value || value.type;",
@@ -80,6 +115,64 @@ it("distinguishes model expressions from ordinary values across imports and call
     "const missing = ready === undefined;",
     "const marked = 'render' in closed;",
     "const fallback = count ?? 0;",
+    "[closed, guard].map(Boolean).every(Boolean);",
+    "flags.map(convert);",
+    "flags.map(truthy);",
+    "flags.map((value: unknown) => !!value);",
+    "flags['map'](Boolean);",
+    "(flags['map'])(Boolean);",
+    "(flags.some!)(identity);",
+    "(flags['map'] satisfies typeof flags.map)(Boolean);",
+    "(flags.map as typeof flags.map)(Boolean);",
+    "(<typeof flags.map>flags.map)(Boolean);",
+    "map(Boolean)(flags).every(Boolean);",
+    "const coerce = map(Boolean); coerce(flags);",
+    "[closed].some(identity);",
+    "flags['every'](identity);",
+    "real['filter'](() => closed);",
+    "flags.filter(() => ready as unknown as boolean);",
+    "real.filter(() => ready as unknown as boolean);",
+    "const hidden = closed as unknown; if (hidden) update(false);",
+    "const hidden: unknown = ready; if (hidden) update(false);",
+    "const hidden: unknown[] = [closed]; hidden.some(Boolean);",
+    "const hidden = <unknown>ready; if (hidden) update(false);",
+    "if ((ready as unknown) satisfies unknown) update(false);",
+    "const hidden = closed!; if (hidden) update(false);",
+    "truthy(ready);",
+    "truthy(ready satisfies Value<boolean>);",
+    "const hide = <T>(v: { flag: T }) => !!v.flag; hide({ flag: closed });",
+    "const check = <T>(f: () => T) => !!f(); check(() => closed);",
+    "assert(closed);",
+    "assert(eq(count, 1));",
+    "function ok(x: typeof ready): asserts x {} ok(ready);",
+    "closed['valueOf']();",
+    "byState.get(closed);",
+    "byState['set'](closed, 2);",
+    "byState.delete(ready);",
+    "states.add(closed);",
+    "states.has(ready);",
+    "states.delete(ready);",
+    "new Set(flags);",
+    "new Map([[closed, 1]]);",
+    "new Map([[1, closed]]);",
+    "JSON.stringify({ flags });",
+    "const hidden = (): unknown => ready; if (hidden()) update(false);",
+    "function hide(): unknown { return closed; } if (hide()) update(false);",
+    "let hidden: unknown; hidden = ready; if (hidden) update(false);",
+    "const cast = Boolean as (flag: typeof ready) => boolean; cast(ready);",
+    "const typed: (flag: typeof ready) => boolean = truthy; flags.map(typed);",
+    "const typed: (flag: typeof ready) => boolean = truthy; typed(ready);",
+    "flags.slice(0).every(Boolean);",
+    "const fn = (x: unknown) => x ? closed : ready; flags.map(fn);",
+    "const matches = (a: unknown, b: unknown) => a === b; matches(ready, closed);",
+    "const generic = <T>(x: T) => x ? x : x; generic(ready);",
+    "const hide = (value: { check: unknown }) => !!value.check; hide({ check: closed });",
+    "class Query<T> extends Array<T> { test() { return !!this[0]; } } const q = new Query<typeof ready>(); q[0] = ready; q.test();",
+    "flags.at(closed as unknown as number);",
+    "flags['some'](Boolean);",
+    "Boolean.call(null, closed);",
+    "new Set([{ flag: ready }]);",
+    "new Map([[closed, 1] as const]);",
   ];
   const cases = invalid.map((line) => `() => { ${line} };`);
   await Deno.writeTextFile(file, [...valid, ...cases].join("\n"));
@@ -91,4 +184,48 @@ it("distinguishes model expressions from ordinary values across imports and call
       ),
     ),
   );
+});
+
+it("checks the bodies of imported rules beyond the declared source list", async () => {
+  using dir = tempDir();
+  const helper = join(dir.path, "helper.ts");
+  const bridge = join(dir.path, "bridge.ts");
+  const indirect = join(dir.path, "indirect.ts");
+  const file = join(dir.path, "rule.ts");
+  await Deno.writeTextFile(
+    helper,
+    `import { not, type Condition } from "#scripts/verify-models/symbolic.ts";
+     export const safe = (flag: Condition) => not(flag);
+     export const unsafe = (flag: Condition) => !flag ? flag : not(flag);
+     export const generic = <T>(value: T) => !!value;`,
+  );
+  await Deno.writeTextFile(bridge, 'export * from "./helper.ts";');
+  // A static import alone cannot test the dynamic and type-only edges.
+  await Deno.writeTextFile(
+    indirect,
+    `type Flag = import("#scripts/verify-models/symbolic.ts").Condition;
+     export const wrong = (flag: Flag) => Boolean(flag);`,
+  );
+  await Deno.writeTextFile(
+    file,
+    `import { safe, unsafe, generic } from "./bridge.ts";
+     import { machine } from "#scripts/verify-models/symbolic.ts";
+     const { closed } = machine({ closed: "Bool" }).state;
+     safe(unsafe(closed));
+     generic(closed);
+     const { wrong } = await import("./indirect.ts");
+     wrong(closed);`,
+  );
+  expect((await symbolicFindings([file])).toSorted()).toEqual([
+    expect.stringContaining(`${rel(helper)}:3 [native-expression]`),
+    expect.stringContaining(`${rel(indirect)}:2 [native-expression]`),
+    expect.stringContaining(`${rel(file)}:5 [native-expression]`),
+  ]);
+});
+
+it("accepts plain facts without a symbolic translator in the program", async () => {
+  using dir = tempDir();
+  const file = join(dir.path, "facts.ts");
+  await Deno.writeTextFile(file, "export const ready = [false].some(Boolean);");
+  expect(await symbolicFindings([file])).toEqual([]);
 });

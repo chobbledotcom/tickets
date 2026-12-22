@@ -108,19 +108,19 @@ it("reads quoted delimiters in named domains and symbolic assignments", () => {
   expect(() => dropped("Clear")).toThrow("Clear is not in Advance.");
 });
 
+const account = machine({ balance: "Int" });
+const { balance } = account.state;
+const balanceData = tlaModule(
+  "Debt",
+  account.rules({
+    actions: { Spend: account.step(eq(balance, -1), { balance: -2 }) },
+    safety: inSet(balance, values(-1)),
+    start: account.start({ balance: -1 }),
+  }),
+);
+
 it("reads a singleton domain, one action, one field and signed integers", () => {
-  const model = machine({ balance: "Int" });
-  const { balance } = model.state;
-  const read = predicate(
-    tlaModule(
-      "Debt",
-      model.rules({
-        actions: { Spend: model.step(eq(balance, -1), { balance: -2 }) },
-        safety: inSet(balance, values(-1)),
-        start: model.start({ balance: -1 }),
-      }),
-    ),
-  );
+  const read = predicate(balanceData);
   const start = { balance: -1 };
   const next = { balance: -2 };
   expect(read("InitialValues")(start)).toBe(true);
@@ -156,6 +156,94 @@ it("reads the verdict from ModelRules and exposes a helper that erases failure",
     expect(advance(before, failure)).toBe(true);
     expect(advance(before, success)).toBe(false);
     expect(broken(before, success)).toBe(true);
+  }
+});
+
+const evaluate = (expression: string) => {
+  const data = balanceData.replace(
+    /^Allowed == .+$/m,
+    `Allowed == ${expression}`,
+  );
+  return predicate(data)("Allowed")({ balance: 0 });
+};
+
+it("rejects coercion in arithmetic, membership, guards and predicates", () => {
+  for (const text of ['("1" > 0)', "(TRUE <= 2)", "((1 + FALSE) = 1)"]) {
+    expect(() => evaluate(text)).toThrow("integer");
+  }
+  for (const text of [
+    "1",
+    "(~1)",
+    "(1 /\\ TRUE)",
+    "(FALSE \\/ 0)",
+    "(TRUE => 0)",
+    "(IF 1 THEN TRUE ELSE FALSE)",
+    "(\\A i \\in {1} : i)",
+    "(\\E i \\in {0} : i)",
+    "(1 \\in {v : v \\in {i \\in {1} : i}})",
+  ]) {
+    expect(() => evaluate(text)).toThrow("boolean");
+  }
+  expect(() => evaluate("(1 \\in 2)")).toThrow("set");
+});
+
+it("reads binary operators once and uses Euclidean remainders", () => {
+  for (const op of [
+    "=",
+    ">",
+    "<=",
+    "=>",
+    "\\in",
+    "..",
+    "-",
+    "+",
+    "\\div",
+    "%",
+  ]) {
+    expect(() => evaluate(`(1 ${op} 1 ${op} 1)`)).toThrow("Expected )");
+  }
+  expect(evaluate("((-5 % 3) = 1)")).toBe(true);
+  expect(evaluate("((-5 \\div 3) = -2)")).toBe(true);
+  expect(() => evaluate("((1 % 0) = 0)")).toThrow("divisor");
+});
+
+it("does not evaluate an unused operand or a disabled action", () => {
+  const bad = "((1 \\div 0) = 0)";
+  expect(evaluate(`(TRUE /\\ FALSE /\\ ${bad})`)).toBe(false);
+  expect(evaluate(`(FALSE \\/ TRUE \\/ ${bad})`)).toBe(true);
+  expect(evaluate(`(FALSE => ${bad})`)).toBe(true);
+  const disabled = balanceData.replace(
+    "balance' := -2",
+    "balance' := (1 \\div 0)",
+  );
+  const advance = predicate(disabled)("Advance");
+  expect(advance({ balance: 0 }, { balance: 0 })).toBe(false);
+  expect(() => advance({ balance: -1 }, { balance: 0 })).toThrow("divisor");
+});
+
+it("requires the declared State and one assignment per field in each relation", () => {
+  const state = { balance: -1 };
+  expect(() =>
+    predicate(balanceData.replace("<<balance>>", "<<other>>")),
+  ).toThrow("State");
+  expect(() => predicate(balanceData)("Allowed")({ other: 0 })).toThrow(
+    "state",
+  );
+  for (const start of ["balance = -1", "balance := -1) /\\ (balance := -1"]) {
+    const invalid = balanceData.replace("balance := -1", start);
+    expect(() => predicate(invalid)("InitialValues")(state)).toThrow(
+      "InitialValues",
+    );
+  }
+  for (const step of [
+    "balance' = -2",
+    "balance := -2",
+    "balance' := -2) /\\ (balance' := -2",
+  ]) {
+    const invalid = balanceData.replace("balance' := -2", step);
+    expect(() => predicate(invalid)("Spend")(state, { balance: -2 })).toThrow(
+      "Spend",
+    );
   }
 });
 

@@ -5,13 +5,13 @@ import type { CheckPhase } from "#scripts/verify-models/spec.ts";
 import { lifecycleFacts } from "#scripts/verify-models/subscriptions/lifecycle.ts";
 import type { LifecycleFacts } from "#scripts/verify-models/subscriptions/lifecycle-facts.ts";
 import { lifecycleTrace } from "#scripts/verify-models/subscriptions/lifecycle-run.ts";
-import { liveStatus } from "#scripts/verify-models/subscriptions/records-facts.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { factControls } from "#test/scripts/verify-models/control-history.ts";
 import {
   cleanFacts,
   registeredModel,
 } from "#test/scripts/verify-models/registered-model.ts";
+import { liveStatus } from "#test/shared/evidence/fixtures/subscriptions/records-facts.ts";
 import { records } from "#test-utils/tla-data.ts";
 
 /** One clean producer run serves every test in the first group. */

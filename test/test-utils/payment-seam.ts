@@ -31,6 +31,7 @@ export const observePaymentSeam = async (): Promise<() => Promise<void>> => {
     {
       columns: ["refund_state", "refund_state_name"],
       identity: sqlName("NEW.reference_index"),
+      // The replay deadline applies to send_armed and observing, not ready.
       legal: {
         INSERT: sql`0`,
         UPDATE: sql`NEW.refund_state_name = 'send_armed'

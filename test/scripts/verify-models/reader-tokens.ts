@@ -40,13 +40,50 @@ export const literal = (
   if (first.startsWith('"')) return JSON.parse(first);
   const text = first === "-" ? `-${take(tokens)}` : first;
   assert(/^-?\d+$/.test(text), text);
-  return Number(text);
+  const value = Number(text);
+  assert(Number.isSafeInteger(value), `Not a safe integer: ${text}`);
+  return value;
 };
 
 export const definition = (data: string, name: string): string => {
   const match = data.match(new RegExp(`^${name} == (.+)$`, "m"));
   assert(match?.[1], name);
   return match[1];
+};
+
+/** A frame, tuple or bound must name every declared variable exactly once. */
+export const checkFields = (
+  fields: readonly string[],
+  names: readonly string[],
+  label: string,
+) => {
+  const unique = new Set(names);
+  assert(
+    names.length === fields.length &&
+      unique.size === fields.length &&
+      fields.every((name) => unique.has(name)),
+    `Invalid fields in ${label}: ${names.join(", ")}`,
+  );
+};
+
+export const stateFields = (data: string) => {
+  const declarations = /^VARIABLES\n((?: {2}.*\n)+)/m.exec(data)?.[1];
+  assert(declarations, "Missing VARIABLES");
+  const fields = separated(words(declarations).values(), undefined, ",", take);
+  assert(new Set(fields).size === fields.length, "Duplicate VARIABLES");
+  const tokens = words(definition(data, "State")).values();
+  take(tokens, "<<");
+  checkFields(fields, separated(tokens, ">>", ",", take), "State");
+  assert(tokens.next().done, "Unexpected token after State");
+  return fields;
+};
+
+export const checkState = (fields: readonly string[], state: TlaRecord) => {
+  assert(
+    Object.keys(state).length === fields.length &&
+      fields.every((field) => Object.hasOwn(state, field)),
+    "The state does not match the declared variables.",
+  );
 };
 
 export const actionNames = (data: string): string[] => {

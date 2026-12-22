@@ -3,14 +3,20 @@ import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import type { CheckerResult } from "#scripts/verify-models/check.ts";
 import type { ModelCheck } from "#scripts/verify-models/jobs.ts";
-import { type PassStore, runChecks } from "#scripts/verify-models/run.ts";
+import {
+  type PassStore,
+  runChecks,
+  withProofDirectory,
+} from "#scripts/verify-models/run.ts";
+import { pathExists } from "#test-utils/files.ts";
 
-const proof = (module: string): ModelCheck => ({
-  directory: `/proof/${module}`,
-  kind: "proof",
-  module,
-  phase: "initial",
-});
+const proof = (module: string) =>
+  ({
+    directory: `/proof/${module}`,
+    kind: "proof",
+    module,
+    phase: "initial",
+  }) as const;
 
 const passed: CheckerResult = { code: 0, output: "NoError" };
 
@@ -174,32 +180,55 @@ describe("model check queue", () => {
     expect(lines).toContain(
       "Passed Known: initial state (same inputs as an earlier pass).",
     );
-  });
-
-  it("accepts a scope that the checker passes, under its own label", async () => {
-    const lines: string[] = [];
-    using _log = logTo(lines);
-    await runChecks(
-      [{ ...proof("Kept"), kind: "scope", name: "one wrong amount" }],
-      () => Promise.resolve(passed),
-      2,
-      noPasses,
+    expect(lines).toContain("Check Fresh: initial state.");
+    expect(lines.at(-1)).toMatch(
+      /^Passed Fresh: initial state \(\d+\.\d{3} seconds\)\.$/,
     );
-    expect(lines[0]).toBe("Check Kept: one wrong amount scope.");
   });
 
-  it("refuses a scope that the checker does not pass", async () => {
+  it("identifies the failed proof phase, its directory and the checker error", async () => {
     using _log = stub(console, "log", () => {});
     await expect(
       runChecks(
-        [{ ...proof("Kept"), kind: "scope", name: "one wrong amount" }],
-        () => Promise.resolve({ code: 12, output: "Invariant violated." }),
-        2,
+        [{ ...proof("Broken"), phase: "step" }],
+        async () => ({ code: 12, output: "Invariant violated." }),
+        1,
         noPasses,
       ),
     ).rejects.toThrow(
-      "Kept scope of one wrong amount failed. Read /proof/Kept.\nInvariant violated.",
+      "Broken: unrestricted safety step failed. Read /proof/Broken.\nInvariant violated.",
     );
+  });
+
+  it("retains the inputs and names the scratch directory on a producer failure", async () => {
+    const lines: string[] = [];
+    using _error = stub(console, "error", (line: string) => {
+      // single-assignment-ignore: Collect the failure diagnostics.
+      lines.push(line);
+    });
+    const directory = Promise.withResolvers<string>();
+    const failure = new Error("No model data.");
+    const run = withProofDirectory(async (work) => {
+      directory.resolve(work);
+      await Deno.writeTextFile(`${work}/inputs`, "evidence");
+      throw failure;
+    });
+    await expect(run).rejects.toBe(failure);
+    const work = await directory.promise;
+    try {
+      expect(lines).toContain(`Model checks failed. Read ${work}.`);
+      expect(await Deno.readTextFile(`${work}/inputs`)).toBe("evidence");
+    } finally {
+      await Deno.remove(work, { recursive: true });
+    }
+  });
+
+  it("removes successful proof inputs", async () => {
+    const directory = Promise.withResolvers<string>();
+    await withProofDirectory(async (work) => {
+      directory.resolve(work);
+    });
+    expect(await pathExists(await directory.promise)).toBe(false);
   });
 
   it("propagates a process failure and stops the queued work", async () => {

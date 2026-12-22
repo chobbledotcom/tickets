@@ -3,20 +3,62 @@ import type {
   TlaRecord,
 } from "#scripts/verify-models/data.ts";
 
-export type CheckPhase = "initial" | "step";
+export const TRANSLATOR = "Translator";
 
-/** Each state names the fields that distinguish this fault from another. */
-type Witness = readonly [TlaRecord] | readonly [TlaRecord, TlaRecord];
+type Witness = {
+  initial: readonly [TlaRecord];
+  step: readonly [TlaRecord, TlaRecord];
+};
 
-export type ModelControl = {
+export type CheckPhase = keyof Witness;
+
+export const CHECK_PHASES: Record<
+  CheckPhase,
+  { init: string; length: number; name: string }
+> = {
+  initial: { init: "Init", length: 0, name: "initial state" },
+  step: { init: "Safety", length: 1, name: "unrestricted safety step" },
+};
+
+type Witnesses<Phase extends CheckPhase> = readonly [
+  Witness[Phase],
+  ...Witness[Phase][],
+];
+
+export type ControlEvidence = {
+  [Phase in CheckPhase]: {
+    readonly name: string;
+    readonly phase: Phase;
+    readonly witnesses: Witnesses<Phase>;
+  };
+}[CheckPhase];
+
+export type ModelControl = ControlEvidence & {
+  readonly data: ModelDataSource;
+};
+
+type EvidenceInput = {
   readonly name: string;
   readonly phase: CheckPhase;
-  readonly witnesses: readonly [Witness, ...Witness[]];
-  readonly data: ModelDataSource;
-  /** The facts that a reduced control keeps, before its fault. The checker
-   *  must accept them, so the fault alone causes the counterexample. A control
-   *  on the complete clean facts has no scope. */
-  readonly scope?: ModelDataSource;
+  readonly witnesses: readonly (readonly TlaRecord[])[];
+};
+
+/** Every alternative must identify the fault in every state of its trace. */
+export const hasValidWitnesses = (
+  input: EvidenceInput,
+): input is ControlEvidence =>
+  input.witnesses.length > 0 &&
+  input.witnesses.every(
+    (states) =>
+      states.length === CHECK_PHASES[input.phase].length + 1 &&
+      states.every((state) => Object.keys(state).length > 0),
+  );
+
+export const controlEvidence = (input: EvidenceInput): ControlEvidence => {
+  if (!hasValidWitnesses(input)) {
+    throw new Error(`Invalid ${input.phase} witness for ${input.name}.`);
+  }
+  return input;
 };
 
 type ModuleContext = {
@@ -42,12 +84,14 @@ const dataFrom =
     select(await load())();
 
 /** A control names the producer export that supplies its facts. */
-type ControlDefinition<Name extends string> = readonly [
-  name: string,
-  phase: CheckPhase,
-  data: Name,
-  witnesses: ModelControl["witnesses"],
-];
+type ControlDefinition<Name extends string> = {
+  [Phase in CheckPhase]: readonly [
+    name: string,
+    phase: Phase,
+    data: Name,
+    witnesses: Witnesses<Phase>,
+  ];
+}[CheckPhase];
 
 type ModelDeclaration<ControlName extends string> = {
   readonly context: readonly string[];
@@ -68,14 +112,19 @@ export const modelFrom = <
   declaration: ModelDeclaration<Name> & { readonly data: Name },
 ): Extract<VerificationModule, { readonly kind: "model" }> => {
   const lazy = dataFrom(load);
+  const control = ([
+    name,
+    phase,
+    data,
+    witnesses,
+  ]: ControlDefinition<Name>): ModelControl => ({
+    ...controlEvidence({ name, phase, witnesses }),
+    data: lazy((producer) => producer[data]),
+  });
+  const [first, ...rest] = declaration.controls;
   return {
     context: declaration.context,
-    controls: declaration.controls.map(([name, phase, data, witnesses]) => ({
-      data: lazy((producer) => producer[data]),
-      name,
-      phase,
-      witnesses,
-    })) as [ModelControl, ...ModelControl[]],
+    controls: [control(first), ...rest.map(control)],
     data: lazy((producer) => producer[declaration.data]),
     kind: "model",
     module: declaration.module,

@@ -28,6 +28,15 @@ const storeInvoice = (
   bodyHtml = "<p>Frozen invoice</p>",
 ) => createInvoice({ attendeeId, bodyHtml, created: CREATED, id });
 
+const expectDuplicateRefused = async (attendeeId: number, id: number) => {
+  await assertRejects(
+    () => storeInvoice(attendeeId, id),
+    Error,
+    "UNIQUE constraint failed: invoices.attendee_id",
+  );
+  expect(await records.invoices.find(id)).toBe(null);
+};
+
 describeWithEnv("db > invoices", { db: true }, () => {
   it("seals the body under its share token and finds the row", async () => {
     const privateKey = await getTestPrivateKey();
@@ -86,16 +95,18 @@ describeWithEnv("db > invoices", { db: true }, () => {
     );
   });
 
-  it("reads one contact per billed customer, even after a replacement invoice", async () => {
+  it("keeps one contact and one open invoice after a replacement", async () => {
     const { attendeeId } = await createReservedAttendee(1500);
     await createReservedAttendee(500);
     await storeInvoice(attendeeId, 1);
-    await cancelInvoice(1);
-    await storeInvoice(attendeeId, 2);
+    expect(await cancelInvoice(1)).toBe(true);
+    const closed = await records.invoices.find(1);
+    const { invoice: replacement } = await storeInvoice(attendeeId, 2);
+    await expectDuplicateRefused(attendeeId, 3);
+    expect(await records.invoices.find(2)).toEqual(replacement);
     const { contacts, invoices } = await getInvoices();
     expect(contacts.map(({ id }) => id)).toEqual([attendeeId]);
     expect(invoices.map(({ status }) => status)).toEqual(["new", "cancelled"]);
-    const closed = await records.invoices.find(1);
     expect(await cancelInvoice(2)).toBe(true);
     expect((await records.invoices.find(2))?.status).toBe("cancelled");
     expect(await records.invoices.find(1)).toEqual(closed);
@@ -137,11 +148,7 @@ describeWithEnv("db > invoices", { db: true }, () => {
     const { attendeeId } = await createReservedAttendee(1500);
     await storeInvoice(attendeeId, 1);
 
-    await assertRejects(
-      () => storeInvoice(attendeeId, 2),
-      Error,
-      "UNIQUE constraint failed",
-    );
+    await expectDuplicateRefused(attendeeId, 2);
     expect((await getInvoices()).invoices.map((invoice) => invoice.id)).toEqual(
       [1],
     );

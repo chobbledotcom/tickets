@@ -1,20 +1,12 @@
 /** Check every declared model with the pinned Apalache package from devenv. */
 import { join } from "node:path";
 import { checkVerification } from "#scripts/check-tla/run.ts";
-import { removeTree } from "#scripts/process.ts";
 import { projectRoot } from "#scripts/project-root.ts";
-import { makeScratchDir } from "#scripts/scratch.ts";
-import {
-  conformanceChecks,
-  prepareConformance,
-} from "#scripts/verify-models/conformance.ts";
 import {
   CHECKER,
   checkArgs,
-  modulesFor,
-  plannedChecks,
   prepareArgs,
-  prepareModel,
+  type VerificationJob,
 } from "#scripts/verify-models/jobs.ts";
 import { forgetOldPasses, passStore } from "#scripts/verify-models/passes.ts";
 import { VERIFICATION_MODULES } from "#scripts/verify-models/registry.ts";
@@ -24,8 +16,9 @@ import {
   runChecks,
   runPool,
   secondsSince,
+  withProofDirectory,
 } from "#scripts/verify-models/run.ts";
-import { modelRuns } from "#scripts/verify-models/runners.ts";
+import { verificationCommand } from "#scripts/verify-models/runners.ts";
 import { workerCount } from "#scripts/verify-models/workers.ts";
 
 const sources = join(projectRoot, "verification");
@@ -34,42 +27,32 @@ const sources = join(projectRoot, "verification");
  *  hold their databases at the same time. */
 const prepareInProcess =
   (work: string) =>
-  async (module: string): Promise<void> => {
+  async ({ model }: VerificationJob): Promise<void> => {
+    console.log(`Prepare ${model}.`);
     const started = performance.now();
     const result = await outputOf(
       Deno.execPath(),
-      prepareArgs(module, work),
+      prepareArgs(model, work),
       projectRoot,
       COMMAND_TIMEOUT_MS.prepare,
+      work,
     );
     if (result.code !== 0) {
-      throw new Error(`The ${module} producer failed.\n${result.output}`);
+      throw new Error(
+        `The ${model} producer failed. Read ${work}.\n${result.output}`,
+      );
     }
-    console.log(`Prepared ${module} (${secondsSince(started)} seconds).`);
+    console.log(`Prepared ${model} (${secondsSince(started)} seconds).`);
   };
 
-const checkAll = async (only: string | undefined): Promise<void> => {
-  if ((await checkVerification()) !== 0) {
-    throw new Error(
-      "The TLA source declarations failed their standards check.",
-    );
-  }
-  const work = await makeScratchDir("machine-proofs-");
-  const models =
-    only === "Translator"
-      ? []
-      : plannedChecks(modulesFor(VERIFICATION_MODULES, only), work);
-  const conformance =
-    only === undefined || only === "Translator" ? conformanceChecks(work) : [];
-  if (conformance.length > 0) await prepareConformance(work);
-  const checks = [...conformance, ...models];
-  const cores = navigator.hardwareConcurrency;
-  const workers = workerCount(cores, Deno.systemMemoryInfo().available);
-  console.log(`Run ${workers} workers on ${cores} cores.`);
-  await runPool(
-    [...new Set(models.map((check) => check.module))],
-    workers,
-    prepareInProcess(work),
+const checkAll = async (
+  jobs: readonly VerificationJob[],
+  workers: number,
+  work: string,
+): Promise<void> => {
+  const checks = jobs.flatMap((job) => job.checks(work));
+  console.log(
+    `Run ${checks.length} checks with ${workers} workers. Work directory: ${work}.`,
   );
   const version = await outputOf(
     CHECKER,
@@ -80,6 +63,7 @@ const checkAll = async (only: string | undefined): Promise<void> => {
   if (version.code !== 0) {
     throw new Error(`The checker gave no version.\n${version.output}`);
   }
+  await runPool(jobs, workers, prepareInProcess(work));
   const passDirectory = join(projectRoot, ".verify-models-passes");
   await runChecks(
     checks,
@@ -94,23 +78,25 @@ const checkAll = async (only: string | undefined): Promise<void> => {
     await passStore(passDirectory, `${CHECKER} ${version.output.trim()}`),
   );
   await forgetOldPasses(passDirectory, Date.now());
-  await removeTree(work);
-  console.log(
-    "All selected checks passed. Every fault produced its expected counterexample.",
-  );
 };
 
-const [mode, module, work] = Deno.args;
-if (mode === undefined) {
-  await checkAll(undefined);
-} else if (mode === "--list") {
-  console.log(JSON.stringify(modelRuns(VERIFICATION_MODULES)));
-} else if (mode === "--model" && module !== undefined) {
-  await checkAll(module);
-} else if (mode === "--prepare" && module !== undefined && work !== undefined) {
-  await prepareModel(VERIFICATION_MODULES, module, sources, work);
+const command = verificationCommand(VERIFICATION_MODULES, sources, Deno.args);
+if (command.kind === "list") {
+  console.log(JSON.stringify(command.runs));
+} else if (command.kind === "prepare") {
+  await command.job.prepare(command.work);
 } else {
-  throw new Error(
-    "Usage: verify-models.ts [--list | --model <module> | --prepare <module> <directory>]",
+  if ((await checkVerification()) !== 0) {
+    throw new Error(
+      "The TLA source declarations failed their standards check.",
+    );
+  }
+  const workers = workerCount(
+    navigator.hardwareConcurrency,
+    Deno.systemMemoryInfo().available,
+  );
+  await withProofDirectory((work) => checkAll(command.jobs, workers, work));
+  console.log(
+    "All selected checks passed. Every fault produced its expected counterexample.",
   );
 }

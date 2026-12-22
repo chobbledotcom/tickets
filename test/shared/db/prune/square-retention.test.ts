@@ -19,7 +19,6 @@ import {
 import {
   CHECKOUT_WINDOW_MS,
   PRUNE_PAYMENTS_RETENTION_MS,
-  WEBHOOK_RETRY_WINDOW_DAYS,
 } from "#shared/limits.ts";
 import { nowMs } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -44,7 +43,7 @@ import { expectQueryRows } from "#test-utils/query-rows.ts";
 /** Square keeps an unpaid link payable for 180 days, and the webhook retries
  * follow. */
 const nativeLifetime = 180 * DAY_MS;
-const retryWindow = WEBHOOK_RETRY_WINDOW_DAYS * DAY_MS;
+const retryWindow = 3 * DAY_MS;
 const requiredSquareRetentionMs = nativeLifetime + retryWindow;
 
 const paidReply = theAnswer(
@@ -266,7 +265,7 @@ describeWithEnv(
       await squareRow("sq_last", at(requiredSquareRetentionMs));
       await squareRow("sq_past", at(requiredSquareRetentionMs + 1));
       await seedReleasedCheckoutText("sq_gone", { "7": "Gone" }, old, ended);
-      const seen = at(WEBHOOK_RETRY_WINDOW_DAYS * DAY_MS);
+      const seen = at(retryWindow);
       await seedReleasedCheckoutText("sq_seen", { "7": "Seen" }, old, seen);
       await seedReleasedCheckoutText("cs_old", { "7": "Old" }, old, ended);
       await seedReleasedCheckoutText("co_old", { "7": "SumUp" }, old);
@@ -284,37 +283,26 @@ describeWithEnv(
     });
 
     it("text that a released Square checkout staged waits through the webhook retries after a late payment takes its handle away", async () => {
-      const start = nowMs();
+      using clock = new FakeTime("2026-04-01T00:00:00Z");
       const index = await hmacHash("sq_late");
       const staged = sql`SELECT session_index FROM checkout_pending_answers WHERE session_index = ${index}`;
-      const pruneAt = async (clock: number) => {
-        using _clock = stub(Date, "now", () => clock);
-        await runDatabasePruning();
-      };
-      {
-        using _clock = stub(Date, "now", () => start);
-        const createdAt = new Date(
-          start - PRUNE_PAYMENTS_RETENTION_MS - 1,
-        ).toISOString();
-        // The released build projected the end one checkout window after
-        // the start. This payment lands long after that end.
-        const projectedEnd = new Date(
-          start - PRUNE_PAYMENTS_RETENTION_MS + DAY_MS,
-        ).toISOString();
-        await seedReleasedCheckoutText(
-          "sq_late",
-          { "7": "Late" },
-          createdAt,
-          projectedEnd,
-        );
-        await seedReleasedSquareHandle("sq_late", "link_sq_late", createdAt);
-        await forgetSquareLinkEnd("sq_late");
-      }
+      const created = clock.now - PRUNE_PAYMENTS_RETENTION_MS - 1;
+      const createdAt = new Date(created).toISOString();
+      const projectedEnd = new Date(created + DAY_MS).toISOString();
+      await seedReleasedCheckoutText(
+        "sq_late",
+        { "7": "Late" },
+        createdAt,
+        projectedEnd,
+      );
+      await seedReleasedSquareHandle("sq_late", "link_sq_late", createdAt);
+      await forgetSquareLinkEnd("sq_late");
 
-      await pruneAt(start + WEBHOOK_RETRY_WINDOW_DAYS * DAY_MS);
+      clock.tick(retryWindow);
+      await runDatabasePruning();
       await expectQueryRows(staged, [{ session_index: index }]);
-
-      await pruneAt(start + (WEBHOOK_RETRY_WINDOW_DAYS + 1) * DAY_MS);
+      clock.tick(1);
+      await runDatabasePruning();
       await expectQueryRows(staged, []);
     });
   },

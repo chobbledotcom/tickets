@@ -5,9 +5,12 @@ import { itemAt, requireValue } from "#shared/required-value.ts";
 import { members, recordPages, records } from "#test-utils/tla-data.ts";
 import {
   actionNames,
+  checkFields,
+  checkState,
   definition,
   literal,
   separated,
+  stateFields,
   type Tokens,
   take,
   words,
@@ -18,20 +21,53 @@ import {
 type Context = Readonly<Record<string, unknown>>;
 type Read = (scope: Context) => unknown;
 
+const integer = (value: unknown) => {
+  assert(
+    typeof value === "number" && Number.isSafeInteger(value),
+    "Expected a safe integer.",
+  );
+  return value;
+};
+
+const truth = (value: unknown) => {
+  assert(typeof value === "boolean", "Expected a boolean.");
+  return value;
+};
+
+const set = (value: unknown): readonly unknown[] => {
+  assert(Array.isArray(value), "Expected a set.");
+  return value;
+};
+
+const divisor = (value: unknown) => {
+  const n = integer(value);
+  assert(n > 0, "Expected a positive divisor.");
+  return n;
+};
+
+const equal = (a: unknown, b: unknown) => {
+  assert(
+    typeof a === typeof b && ["boolean", "number", "string"].includes(typeof a),
+    "Expected two scalars of the same type.",
+  );
+  return a === b;
+};
+
 const operators: Record<string, (a: unknown, b: unknown) => unknown> = {
-  "-": (a, b) => Number(a) - Number(b),
-  ":=": (a, b) => a === b,
-  "..": (a, b) => range(Number(a), Number(b) + 1),
-  "/\\": (a, b) => a && b,
-  "\\/": (a, b) => a || b,
-  "\\div": (a, b) => Math.floor(Number(a) / Number(b)),
-  "\\in": (a, b) => Array.isArray(b) && b.includes(a),
-  "%": (a, b) => Number(a) % Number(b),
-  "+": (a, b) => Number(a) + Number(b),
-  "<=": (a, b) => Number(a) <= Number(b),
-  "=": (a, b) => a === b,
-  "=>": (a, b) => !a || b,
-  ">": (a, b) => Number(a) > Number(b),
+  "-": (a, b) => integer(integer(a) - integer(b)),
+  ":=": equal,
+  "..": (a, b) => range(integer(a), integer(b) + 1),
+  "\\div": (a, b) => Math.floor(integer(a) / divisor(b)),
+  "\\in": (a, b) => set(b).some((item) => equal(item, a)),
+  "%": (a, b) => {
+    const modulus = divisor(b);
+    const remainder = integer(a) % modulus;
+    return remainder < 0 ? remainder + modulus : remainder;
+  },
+  "+": (a, b) => integer(integer(a) + integer(b)),
+  "<=": (a, b) => integer(a) <= integer(b),
+  "=": equal,
+  ">": (a, b) => integer(a) > integer(b),
 };
 
 const call = (tokens: Tokens, name: string): Read => {
@@ -54,9 +90,8 @@ const quantified = (tokens: Tokens, op: string): Read => {
   take(tokens, ":");
   const body = read(tokens);
   return (scope) => {
-    const values = domain(scope);
-    assert(Array.isArray(values));
-    const test = (item: unknown) => body({ ...scope, [key]: item });
+    const values = set(domain(scope));
+    const test = (item: unknown) => truth(body({ ...scope, [key]: item }));
     return op === "\\A" ? values.every(test) : values.some(test);
   };
 };
@@ -65,14 +100,14 @@ const special = (tokens: Tokens, first: string): Read => {
   if (first === "\\E" || first === "\\A") return quantified(tokens, first);
   if (first === "~") {
     const value = read(tokens);
-    return (scope) => !value(scope);
+    return (scope) => !truth(value(scope));
   }
   const condition = read(tokens);
   take(tokens, "THEN");
   const left = read(tokens);
   take(tokens, "ELSE");
   const right = read(tokens);
-  return (scope) => (condition(scope) ? left(scope) : right(scope));
+  return (scope) => (truth(condition(scope)) ? left(scope) : right(scope));
 };
 
 const group = (tokens: Tokens): Read => {
@@ -85,14 +120,20 @@ const group = (tokens: Tokens): Read => {
   const left = read(tokens, first);
   const operator = take(tokens);
   if (operator === ")") return left;
+  if (operator === "/\\" || operator === "\\/") {
+    const terms = [left, ...separated(tokens, ")", operator, read)];
+    return (scope) => {
+      const test = (term: Read) => truth(term(scope));
+      return operator === "/\\" ? terms.every(test) : terms.some(test);
+    };
+  }
+  const right = read(tokens);
+  take(tokens, ")");
+  if (operator === "=>")
+    return (scope) => !truth(left(scope)) || truth(right(scope));
   const apply = operators[operator];
-  assert(apply, operator);
-  const rest = separated(tokens, ")", operator, read);
-  return (scope) =>
-    rest.reduce<unknown>(
-      (value, next) => apply(value, next(scope)),
-      left(scope),
-    );
+  assert(Object.hasOwn(operators, operator) && apply, operator);
+  return (scope) => apply(left(scope), right(scope));
 };
 
 const lookup = (tokens: Tokens): Read => {
@@ -123,13 +164,10 @@ const setOf = (tokens: Tokens): Read => {
   const keep = read(tokens);
   take(tokens, "}");
   take(tokens, "}");
-  return (scope) => {
-    const rows = domain(scope);
-    assert(Array.isArray(rows));
-    return rows
-      .filter((row) => keep({ ...scope, [candidate]: row }))
+  return (scope) =>
+    set(domain(scope))
+      .filter((row) => truth(keep({ ...scope, [candidate]: row })))
       .map((row) => item({ ...scope, [result]: row }));
-  };
 };
 
 function read(tokens: Tokens, token = take(tokens)): Read {
@@ -157,16 +195,21 @@ function read(tokens: Tokens, token = take(tokens)): Read {
   };
 }
 
-const parse = (text: string) => {
+const parse = (
+  text: string,
+  targets: readonly string[] = [],
+  label = "predicate",
+) => {
   const raw = words(text);
-  const tokens = raw
-    .flatMap((token, i) => {
-      if (token === "'" || token === "." || raw[i - 1] === ".") return [];
-      if (raw[i + 1] === "'") return [`${token}'`];
-      if (raw[i + 1] === ".") return [`${token}.${raw[i + 2]}`];
-      return [token];
-    })
-    .values();
+  const parts = raw.flatMap((token, i) => {
+    if (token === "'" || token === "." || raw[i - 1] === ".") return [];
+    if (raw[i + 1] === "'") return [`${token}'`];
+    if (raw[i + 1] === ".") return [`${token}.${raw[i + 2]}`];
+    return [token];
+  });
+  const writes = parts.filter((_, i) => parts[i + 1] === ":=");
+  checkFields(targets, writes, label);
+  const tokens = parts.values();
   const clause = read(tokens);
   assert(tokens.next().done, text);
   return clause;
@@ -186,7 +229,8 @@ const verdict = (rules: string) => {
   const [, first, second, body] = match;
   assert(first && second && body);
   const evaluate = parse(`(${body})`);
-  return (a: unknown, b: unknown) => evaluate({ [first]: a, [second]: b });
+  return (a: unknown, b: unknown) =>
+    truth(evaluate({ [first]: truth(a), [second]: truth(b) }));
 };
 
 const element = <T>(items: readonly T[], index: unknown): T => {
@@ -227,28 +271,32 @@ const constantsOf = (data: string) => {
 };
 
 export const predicate = (data: string, rules = modelRules()) => {
-  const events = actionNames(data);
-  const clauses = new Map(
-    events.map((event) => [event, parse(definition(data, event))] as const),
+  const fields = stateFields(data);
+  const targets = fields.map((name) => `${name}'`);
+  const actions = actionNames(data).map(
+    (name) => [name, parse(definition(data, name), targets, name)] as const,
   );
+  const clauses = new Map(actions);
+  const advance = (scope: Context) =>
+    actions.some(([, action]) => truth(action(scope)));
   const constants = { ...constantsOf(data), ChecksStillPass: verdict(rules) };
   return (name: string) => {
-    const evaluate =
-      name === "Advance" || name === "InitialValues" || name === "Allowed"
-        ? parse(definition(data, name))
+    const start = name === "InitialValues";
+    const step = !start && name !== "Allowed";
+    const evaluate = !step
+      ? parse(definition(data, name), start ? fields : [], name)
+      : name === "Advance"
+        ? advance
         : requireValue(clauses.get(name), `${name} is not in Advance.`);
-    return (before: TlaRecord, after: TlaRecord = {}) => {
-      const next = Object.entries(after).map(([field, value]) => [
-        `${field}'`,
-        value,
-      ]);
-      const scope = { ...constants, ...before, ...Object.fromEntries(next) };
-      if (name !== "Advance") return evaluate(scope);
-      const actions = Array.from(clauses, ([event, clause]) => [
-        event,
-        clause(scope),
-      ]);
-      return evaluate({ ...scope, ...Object.fromEntries(actions) });
+    return (before: TlaRecord, after?: TlaRecord) => {
+      checkState(fields, before);
+      if (!step) return truth(evaluate({ ...constants, ...before }));
+      assert(after, `Missing next state for ${name}`);
+      checkState(fields, after);
+      const next = fields.map((field, i) => [targets[i], after[field]]);
+      return truth(
+        evaluate({ ...constants, ...before, ...Object.fromEntries(next) }),
+      );
     };
   };
 };

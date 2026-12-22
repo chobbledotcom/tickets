@@ -50,6 +50,8 @@ export const subscriptionLifecycle: ModelGuide = {
     "The examples use one row, one month plan of 600 with no tax, at most one renewal, and all eight statuses.",
     "The commands run one after another. Separate SQL tests check a status write from an old snapshot.",
     "Stripe replies are assumptions. The model does not prove provider truth or a provider network.",
+    "For a live subscription, Stripe either accepts the cancel or refuses both the cancel and the next status read. Separate tests cover a refused cancel when the next read still shows a live subscription.",
+    "Direct tests check all 1152 moves. Of these, 264 start with an ended row that differs from Stripe in status or paid renewals. Safety excludes those states.",
     "Each command starts from the previous result. SQL batch atomicity and the real scheduler need separate tests.",
     "The model checks safety. It does not prove that a check runs or that a retry finishes.",
   ],

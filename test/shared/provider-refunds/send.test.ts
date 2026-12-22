@@ -20,6 +20,7 @@ import {
 } from "#shared/subrequest-budget.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { checkPaymentSeam } from "#test-utils/payment-seam.ts";
 import {
   chargeMoney,
   foundCharge,
@@ -86,6 +87,8 @@ const expectKeylessOwnerChoice = async (
 };
 
 describeWithEnv("provider refund engine sends", { db: true }, () => {
+  checkPaymentSeam();
+
   for (const unfinished of ["send_armed", "observing"] as const) {
     it(`an observation-only check escalates a due keyless ${unfinished} generation`, async () => {
       const payment = refundReference(`txn-observe-due-${unfinished}`);

@@ -60,8 +60,13 @@ describe("maintained model inventory", () => {
     };
     const ambiguous = Object.assign({}, model, {
       controls: [
-        { data: fail, name: "same", phase: "initial" },
-        { data: fail, name: "same", phase: "step" },
+        { ...model.controls[0], data: fail, name: "same" },
+        {
+          data: fail,
+          name: "same",
+          phase: "step",
+          witnesses: [[{ cash: 1 }, { cash: 0 }]],
+        },
       ],
       data: fail,
     });
@@ -70,6 +75,42 @@ describe("maintained model inventory", () => {
         (issue) => issue.rule,
       ),
     ).toEqual(["control-name"]);
+  });
+
+  it("reserves the translator job name for generated samples", () => {
+    for (const declaration of [helper, model]) {
+      const issues = findRegistryIssues(
+        [{ ...declaration, module: "Translator" }],
+        ["verification/Translator.tla"],
+      );
+      expect(issues.map(({ rule }) => rule)).toEqual(["reserved-module"]);
+    }
+  });
+
+  it("requires evidence for every state in every alternative", () => {
+    for (const [phase, witnesses] of [
+      ["initial", []],
+      ["initial", [[{}]]],
+      ["initial", [[{ cash: 1 }, { cash: 0 }]]],
+      ["step", [[{ cash: 0 }]]],
+      [
+        "step",
+        [
+          [{ cash: 1 }, { cash: 0 }],
+          [{}, { cash: 0 }],
+        ],
+      ],
+    ] as const) {
+      const invalid = Object.assign({}, model, {
+        controls: [{ ...model.controls[0], phase, witnesses }],
+      });
+      const issues = findRegistryIssues(
+        [invalid],
+        ["verification/Example.tla"],
+      );
+      expect(issues.map(({ rule }) => rule)).toEqual(["control-witness"]);
+      expect(issues[0]!.problem).toContain("lost money");
+    }
   });
 
   it("refuses duplicate context paths", () => {

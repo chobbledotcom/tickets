@@ -18,17 +18,6 @@ export type TlaFact<Schema extends TlaRecordSchema> = {
 
 export type ModelDataSource = () => Promise<string>;
 
-/** Concatenate each named fact list across groups into one record of lists. */
-export const concatFactTables = <
-  Tables extends Readonly<Record<string, readonly unknown[]>>,
->(
-  keys: readonly (keyof Tables)[],
-  groups: readonly Tables[],
-): Tables =>
-  Object.fromEntries<readonly unknown[]>(
-    keys.map((key) => [key, groups.flatMap((group) => group[key])]),
-  ) as Tables;
-
 export const modelDataFor =
   (moduleFor: () => string): ModelDataSource =>
   async () =>
@@ -95,7 +84,7 @@ export const tlaSet = (
 ): Definition => ({
   provides: { name: modelName(name) },
   symbols: [name],
-  text: `${name} == {${values.map((value) => atom(value, "set member")).join(", ")}}`,
+  text: `\\* @type: Set(Str);\n${name} == {${values.map((value) => atom(value, "set member")).join(", ")}}`,
 });
 
 const record = (

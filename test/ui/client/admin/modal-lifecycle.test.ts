@@ -1,6 +1,5 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { discoverGraph } from "#scripts/fp.ts";
 import {
   dimmingFor,
   EMPTY_SCREEN,
@@ -93,32 +92,30 @@ const expectedScreen = (
 
 it("keeps one bright part, order and restore points through every reachable window history", () => {
   expect(EMPTY_SCREEN).toEqual({ focus: "page", windows: [] });
-  const { states } = discoverGraph(
-    EMPTY_SCREEN,
-    (screen) => JSON.stringify(screen),
-    (before, _id, resolve) => {
-      const { focus, windows } = before;
-      Object.freeze(before);
-      Object.freeze(windows);
-      for (const window of windows) {
-        Object.freeze(window);
-        Object.freeze(window.point);
-      }
-      const bright = focus === "page" ? "page" : windows.at(-1)?.key;
-      const dim = windows.map(({ key }) => key).filter((key) => key !== bright);
-      expect(dimmingFor(before)).toEqual({
-        page: bright !== "page",
-        windows: new Set(dim),
-      });
-      return events.map((event) => {
-        const expected = expectedScreen(before, event);
-        const next = transitionScreen(before, event);
-        expect(next).toEqual(expected);
-        return resolve(next);
-      });
-    },
-  );
+  const states = new Map([[JSON.stringify(EMPTY_SCREEN), EMPTY_SCREEN]]);
+  for (const before of states.values()) {
+    const { focus, windows } = before;
+    Object.freeze(before);
+    Object.freeze(windows);
+    for (const window of windows) {
+      Object.freeze(window);
+      Object.freeze(window.point);
+    }
+    const bright = focus === "page" ? "page" : windows.at(-1)?.key;
+    const dim = windows.map(({ key }) => key).filter((key) => key !== bright);
+    expect(dimmingFor(before)).toEqual({
+      page: bright !== "page",
+      windows: new Set(dim),
+    });
+    for (const event of events) {
+      const expected = expectedScreen(before, event);
+      const next = transitionScreen(before, event);
+      expect(next).toEqual(expected);
+      // single-assignment-ignore: Map iteration visits each new screen once.
+      states.set(JSON.stringify(next), next);
+    }
+  }
   // Four nonempty stacks omit a. Eleven contain a, with two positions and
   // three saved states each. Both focus holders occur on each nonempty stack.
-  expect(states).toHaveLength(1 + 2 * (4 + 11 * 2 * 3));
+  expect(states.size).toBe(1 + 2 * (4 + 11 * 2 * 3));
 });

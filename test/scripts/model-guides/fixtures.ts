@@ -1,3 +1,4 @@
+import { unreachable } from "@std/assert";
 import type { GuideAccess } from "#scripts/model-guides/access.ts";
 import { findModelGuideIssues } from "#scripts/model-guides/check.ts";
 import type { ModelGuide } from "#scripts/model-guides/types.ts";
@@ -50,13 +51,13 @@ export const declaration: VerificationModule = {
   context: ["src/fake.ts", "scripts/producer.ts"],
   controls: [
     {
-      data: () => Promise.resolve(""),
+      data: unreachable.bind(null, "Guide checks must not run a control"),
       name: "a bad fact",
       phase: "initial",
       witnesses: [[{ value: -1 }]],
     },
   ],
-  data: () => Promise.resolve(""),
+  data: unreachable.bind(null, "Guide checks must not run a producer"),
   kind: "model",
   module: "Sample",
 };
@@ -144,7 +145,7 @@ export type State = {
   };
 };
 
-export const state = async (): Promise<State> => {
+export const state = (): State => {
   const access = new MemoryAccess();
   access.files.set("verification/Sample.tla", SAMPLE_TLA);
   access.files.set("verification/SampleHelper.tla", HELPER_TLA);
@@ -155,17 +156,15 @@ export const state = async (): Promise<State> => {
     guides: [guide, helperGuide],
     modules: [declaration, helperDeclaration],
   };
-  await declaration.data();
-  for (const control of declaration.controls) await control.data();
   return { access, context };
 };
 
-export const issues = async (
-  change: (current: State) => void = () => {},
+export const issues = (
+  change?: (current: State) => void,
 ): Promise<string[]> => {
-  const current = await state();
-  change(current);
-  return await findModelGuideIssues(current.access, current.context);
+  const current = state();
+  change?.(current);
+  return findModelGuideIssues(current.access, current.context);
 };
 
 /** Replace the model guide under test, keeping the same state. */

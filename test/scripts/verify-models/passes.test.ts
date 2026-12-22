@@ -17,7 +17,7 @@ const writeCheck = async (
   root: string,
   name: string,
   data: string,
-): Promise<ModelCheck> => {
+): Promise<Extract<ModelCheck, { kind: "proof" }> & { phase: "initial" }> => {
   const directory = join(root, name);
   await Deno.mkdir(directory);
   await Deno.writeTextFile(join(directory, "Model.tla"), "model");
@@ -108,6 +108,8 @@ describe("recorded model check passes", () => {
       const store = await passStore(directory, "0.62.1");
       expect(await store.known(clean)).toBe(false);
       await store.record(clean);
+      expect(await store.known(clean)).toBe(true);
+      expect(await store.known(corrupted)).toBe(false);
       const names = await directoryNames(directory);
       expect(names.length).toBe(1);
       expect(names[0]).toMatch(/^[0-9a-f]{64}$/);
@@ -117,6 +119,23 @@ describe("recorded model check passes", () => {
       expect(await later.known(corrupted)).toBe(false);
       const newChecker = await passStore(directory, "0.63.0");
       expect(await newChecker.known(clean)).toBe(false);
+    }));
+
+  it("does not accept or expire a directory with the name of a pass", () =>
+    withTempDir(async (root) => {
+      const directory = join(root, "passes");
+      const now = Date.now();
+      const { check, pass } = await passUsed(root, "model", now, 0);
+      const path = join(directory, pass);
+      await Deno.remove(path);
+      await Deno.mkdir(path);
+      await Deno.writeTextFile(join(path, "notes"), "keep");
+      const old = new Date(now - 31 * DAY_MS);
+      await Deno.utime(path, old, old);
+      const store = await passStore(directory, "0.62.1");
+      expect(await store.known(check)).toBe(false);
+      await forgetOldPasses(directory, now);
+      expect(await Deno.readTextFile(join(path, "notes"))).toBe("keep");
     }));
 
   it("removes only a pass that no run used for more than 30 days", () =>

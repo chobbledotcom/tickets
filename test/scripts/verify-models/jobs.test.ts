@@ -2,12 +2,7 @@ import { join } from "node:path";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { ModelDataSource } from "#scripts/verify-models/data.ts";
-import {
-  modelNames,
-  modulesFor,
-  plannedChecks,
-  prepareModel,
-} from "#scripts/verify-models/jobs.ts";
+import { verificationCommand } from "#scripts/verify-models/runners.ts";
 import type {
   ModelControl,
   VerificationModule,
@@ -54,7 +49,6 @@ const modelWith = (
   module: string,
   data: ModelDataSource,
   controls: readonly [ModelDataSource, ...ModelDataSource[]],
-  reduced: readonly ModelControl[] = [],
 ): VerificationModule => {
   const control = (source: ModelDataSource, index: number): ModelControl => ({
     data: source,
@@ -68,12 +62,36 @@ const modelWith = (
     controls: [
       control(first, 0),
       ...rest.map((source, index) => control(source, index + 1)),
-      ...reduced,
     ],
     data,
     kind: "model",
     module,
   };
+};
+
+const checkJobs = (
+  modules: readonly VerificationModule[],
+  ...args: string[]
+) => {
+  const command = verificationCommand(modules, "/sources", args);
+  if (command.kind !== "check") throw new Error("Expected a check command.");
+  return command.jobs;
+};
+
+const prepare = async (
+  modules: readonly VerificationModule[],
+  model: string,
+  root: string,
+  work: string,
+): Promise<void> => {
+  const command = verificationCommand(modules, root, [
+    "--prepare",
+    model,
+    work,
+  ]);
+  if (command.kind !== "prepare")
+    throw new Error("Expected a producer command.");
+  await command.job.prepare(command.work);
 };
 
 describe("model fact preparation", () => {
@@ -99,12 +117,7 @@ describe("model fact preparation", () => {
         }, [corrupt("corrupt one"), corrupt("corrupt two")]),
       ];
       await writeSources(modules, root);
-      const complete = prepareModel(
-        modules,
-        "First",
-        root,
-        join(root, "checks"),
-      );
+      const complete = prepare(modules, "First", root, join(root, "checks"));
       await seeded.promise;
       expect(events).toEqual(["seed"]);
       release.resolve();
@@ -133,7 +146,9 @@ describe("model fact preparation", () => {
       ];
       await writeSources(modules, root);
       const work = join(root, "checks");
-      const checks = plannedChecks(modules, work);
+      const checks = ["First", "Second"].flatMap((model) =>
+        checkJobs(modules, "--model", model).flatMap((job) => job.checks(work)),
+      );
       expect(checks).toEqual(
         plannedIn(work, [
           ["First", "initial", "proof", "initial"],
@@ -147,7 +162,7 @@ describe("model fact preparation", () => {
       );
       expect([...reads]).toEqual([]);
 
-      await prepareModel(modules, "First", root, work);
+      await prepare(modules, "First", root, work);
       expect([...reads]).toEqual([["First", 1]]);
       const data = (variant: string): Promise<string> =>
         Deno.readTextFile(join(work, "First", variant, "FirstData.tla"));
@@ -173,38 +188,47 @@ describe("model fact preparation", () => {
       ]);
     }));
 
-  it("checks the scope of a reduced control before that control", () =>
+  it("does not overwrite a previous run or reuse its traces", () =>
     withTempDir(async (root) => {
-      const modules: VerificationModule[] = [
-        modelWith(
-          "First",
-          () => Promise.resolve("clean data"),
-          [() => Promise.resolve("whole control data")],
-          [
-            {
-              data: () => Promise.resolve("kept facts with the fault"),
-              name: "one wrong amount",
-              phase: "step",
-              scope: () => Promise.resolve("kept facts"),
-              witnesses: [[{ cash: 1 }, { cash: 0 }]],
-            },
-          ],
-        ),
+      const modules = [
+        modelWith("Payments", async () => "clean", [async () => "broken"]),
       ];
       await writeSources(modules, root);
       const work = join(root, "checks");
-      expect(plannedChecks(modules, work).slice(3)).toEqual(
-        plannedIn(work, [
-          ["First", "control-2-scope", "scope", "step", "one wrong amount"],
-          ["First", "control-2", "control", "step", "one wrong amount"],
+      const stale = join(work, "Payments", "initial", "artifacts");
+      await Deno.mkdir(stale, { recursive: true });
+      const file = join(stale, "violation1.itf.json");
+      await Deno.writeTextFile(file, "previous run");
+      await expect(
+        prepare(modules, "Payments", root, work),
+      ).rejects.toBeInstanceOf(Deno.errors.AlreadyExists);
+      expect(await Deno.readTextFile(file)).toBe("previous run");
+    }));
+
+  it("isolates a generated sample from a real model with the same module name", () =>
+    withTempDir(async (root) => {
+      const modules = [
+        modelWith("FiniteSample", async () => "application data", [
+          async () => "broken application data",
         ]),
+      ];
+      await writeSources(modules, root);
+      const work = join(root, "checks");
+      const all = checkJobs(modules);
+      const checks = all.flatMap((job) => job.checks(work));
+      expect(new Set(checks.map((check) => check.directory)).size).toBe(
+        checks.length,
       );
-      await prepareModel(modules, "First", root, work);
-      const data = (variant: string): Promise<string> =>
-        Deno.readTextFile(join(work, "First", variant, "FirstData.tla"));
+      for (const job of all) await prepare(modules, job.model, root, work);
+      const app = join(work, "FiniteSample", "initial");
+      const sample = join(work, "Translator", "FiniteSample", "initial");
+      expect(checks.map(({ directory }) => directory)).toContain(sample);
+      expect(await Deno.readTextFile(join(app, "FiniteSampleData.tla"))).toBe(
+        "application data",
+      );
       expect(
-        await Promise.all(["control-2-scope", "control-2"].map(data)),
-      ).toEqual(["kept facts", "kept facts with the fault"]);
+        await Deno.readTextFile(join(sample, "FiniteSampleData.tla")),
+      ).toContain("MODULE FiniteSampleData");
     }));
 
   it("propagates an extraction failure before any later producer runs", () =>
@@ -228,7 +252,7 @@ describe("model fact preparation", () => {
       ];
       await writeSources(modules, root);
       await expect(
-        prepareModel(modules, "First", root, join(root, "checks")),
+        prepare(modules, "First", root, join(root, "checks")),
       ).rejects.toBe(failure);
       expect(events).toEqual(["read", "corrupt one"]);
     }));
@@ -240,7 +264,7 @@ describe("model fact preparation", () => {
       ];
       await writeSources(modules, root);
       await expect(
-        prepareModel(modules, "SharedRules", root, join(root, "checks")),
+        prepare(modules, "SharedRules", root, join(root, "checks")),
       ).rejects.toThrow("No registered model has the name SharedRules.");
     }));
 });
@@ -259,20 +283,79 @@ describe("model selection", () => {
   ]);
   const modules = [helper, first, second];
 
-  it("lists the models and leaves out helpers", () => {
-    expect(modelNames(modules)).toEqual(["First", "Second"]);
+  it("runs precisely the listed jobs together or one at a time", () => {
+    const all = checkJobs(modules);
+    const names = all.map(({ model }) => model);
+    expect(names).toEqual(["First", "Second", "Translator"]);
+    const list = verificationCommand(modules, "/sources", ["--list"]);
+    if (list.kind !== "list") throw new Error("Expected the job list.");
+    expect(list.runs.map(({ model }) => model)).toEqual(names);
+    for (const job of all) {
+      const selected = checkJobs(modules, "--model", job.model);
+      expect(selected.map(({ model }) => model)).toEqual([job.model]);
+      expect(selected.flatMap((one) => one.checks("/work"))).toEqual(
+        job.checks("/work"),
+      );
+    }
   });
 
-  it("keeps every module when no model is named", () => {
-    expect(modulesFor(modules, undefined)).toEqual(modules);
+  it("plans the two states of a step control without reading the facts", () => {
+    const entry = {
+      context: [],
+      controls: [
+        {
+          data: firstData,
+          name: "lost cash",
+          phase: "step",
+          witnesses: [[{ cash: 1 }, { cash: 0 }]],
+        },
+      ],
+      data: firstData,
+      kind: "model",
+      module: "Payments",
+    } as const;
+    function firstData(): Promise<string> {
+      throw new Error("The plan ran a producer.");
+    }
+    const checks = checkJobs([entry], "--model", "Payments").flatMap((job) =>
+      job.checks("/work"),
+    );
+    expect(checks).toEqual(
+      plannedIn("/work", [
+        ["Payments", "initial", "proof", "initial"],
+        ["Payments", "step", "proof", "step"],
+        ["Payments", "control-1", "control", "step", "lost cash"],
+      ]),
+    );
   });
 
-  it("keeps the helpers and the one named model", () => {
-    expect(modulesFor(modules, "Second")).toEqual([helper, second]);
+  it("rejects a translator name collision before listing or selecting jobs", () => {
+    const collision = [...modules, { ...first, module: "Translator" }];
+    for (const args of [[], ["--list"], ["--model", "Translator"]]) {
+      expect(() => verificationCommand(collision, "/sources", args)).toThrow(
+        "Translator is reserved for the translator checks.",
+      );
+    }
+  });
+
+  it("rejects incomplete or ambiguous commands", () => {
+    for (const args of [
+      ["--prepare"],
+      ["--prepare", "First"],
+      ["--prepare", "First", "/work", "Second"],
+      ["--model"],
+      ["--list", "Second"],
+      ["--model", "First", "Second"],
+      ["--all"],
+    ]) {
+      expect(() => verificationCommand(modules, "/sources", args)).toThrow(
+        "Usage:",
+      );
+    }
   });
 
   it("rejects a name that no model has", () => {
-    expect(() => modulesFor(modules, "SharedRules")).toThrow(
+    expect(() => checkJobs(modules, "--model", "SharedRules")).toThrow(
       "No registered model has the name SharedRules.",
     );
   });

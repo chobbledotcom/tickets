@@ -59,6 +59,11 @@ const deliveries: readonly (readonly [
     lost,
     { answer: "settled" },
   ],
+  [
+    "a payment in another group on receipt replay",
+    source("receipt", "finalized", "booked"),
+    { otherLegs: 1 },
+  ],
   ["a duplicate ticket after row loss", replay, { ticketDelta: 1 }],
   ["a refund of a live ticket after row loss", replay, { refunds: 1 }],
   ["a missing replay edge", replay, null],
@@ -75,14 +80,24 @@ for (const [name, match, patch] of deliveries) {
   });
 }
 
-it("changes only the Stripe deadline, unfinished refund or rejected receipt", async () => {
+it("changes only one cleanup, unfinished refund or rejected receipt fact", async () => {
   expect(registeredModel("SealedOrder").controls).toHaveLength(
-    deliveries.length + 3,
+    deliveries.length + 5,
   );
   await expectChange("cleanup at the Stripe retry deadline", "RetentionFacts", {
     match: (fact) => fact.provider === "stripe" && fact.age === fact.deadline,
     patch: { removed: true },
   });
+  await expectChange("cleanup at the failed payment cutoff", "RetentionFacts", {
+    match: (fact) => fact.provider === "stripe" && fact.age === 7_776_000_000,
+    patch: { removedFailure: true },
+  });
+  await expectChange(
+    "a rejected charge receipt over a booked ticket",
+    "RejectedReceiptFacts",
+    { append: { rowBefore: "finalized" } },
+    "initial",
+  );
   await expectChange(
     "an acknowledgement of an unfinished refund",
     "RefundFacts",

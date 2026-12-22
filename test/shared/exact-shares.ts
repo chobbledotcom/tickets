@@ -23,8 +23,14 @@ export const exactShares = (
   priorities?: readonly number[],
 ): number[] => {
   const total = weights.reduce((n, weight) => n + BigInt(weight), 0n);
+  if (total <= 0n || amount < 0) {
+    throw new RangeError(
+      "Exact shares need a positive total weight and a non-negative amount.",
+    );
+  }
+  const units = BigInt(amount);
   const parts = weights.map((weight, index): Part => {
-    const numerator = BigInt(amount) * BigInt(weight);
+    const numerator = units * BigInt(weight);
     const floor = numerator / total;
     return {
       eligible: !caps || floor < BigInt(caps[index]!),
@@ -34,7 +40,7 @@ export const exactShares = (
       remainder: numerator % total,
     };
   });
-  const owed = parts.reduce((n, part) => n - part.floor, BigInt(amount));
+  const owed = parts.reduce((n, part) => n - part.floor, units);
   return parts.map((part) => {
     const rank = parts.reduce(
       (n, other) => (other.eligible && aheadOf(other, part) ? n + 1n : n),

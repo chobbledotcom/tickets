@@ -3,10 +3,6 @@ import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { once } from "#fp";
 import type { TlaRecord } from "#scripts/verify-models/data.ts";
-import {
-  CHECKOUT_BUNDLE_RETENTION_MS,
-  PRUNE_PAYMENTS_RETENTION_MS,
-} from "#shared/limits.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 import { records } from "#test-utils/tla-data.ts";
@@ -44,6 +40,7 @@ const checkout = {
   row: "none",
   safe: true,
 };
+const failureCutoff = 90 * DAY_MS;
 const reserved = { ...checkout, row: "reserved" };
 const failed = { ...checkout, row: "failed" };
 const booked = { ...checkout, bookings: 1, ledger: "booked", row: "finalized" };
@@ -61,6 +58,8 @@ it("reserves an open order, then releases it or records one outcome", async () =
   expect(start({ ...checkout, provider: "square" })).toBe(true);
   expect(start(sale)).toBe(false);
   expectEdge("ReserveStep", checkout, reserved);
+  expectEdge("DeliveryStep", reserved, reserved);
+  expectEdge("DeliveryStep", reserved, sale);
   expectBlocked("ReserveStep", failed, reserved);
   expectEdge("ReleaseReserved", reserved, checkout);
   expectBlocked("ReleaseReserved", failed, checkout);
@@ -81,6 +80,13 @@ it("distinguishes a sale, a lost row and a deleted attendee on replay", async ()
   expectEdge("DeliveryStep", lost, lost);
   expectBlocked("DeliveryStep", lost, sale);
   expectEdge("DeleteAttendee", sale, { ...lost, ledger: "orphaned" });
+  const legacy = { ...booked, row: "none" };
+  const held = { ...legacy, row: "reserved" };
+  const deleted = { ...held, ledger: "orphaned" };
+  expectEdge("LoseBookingRow", booked, legacy);
+  expectEdge("ReserveStep", legacy, held);
+  expectEdge("DeleteAttendee", held, deleted);
+  expectBlocked("DeleteAttendee", held, { ...deleted, row: "none" });
   expectBlocked("DeleteAttendee", checkout, {
     ...checkout,
     ledger: "orphaned",
@@ -93,9 +99,10 @@ it("keeps the refund claim through cleanup and pays only once", async () => {
   const { expectBlocked, expectEdge } = await orderHistory();
   const first = { ...checkout, age: 2 * DAY_MS };
   const pending = { ...first, row: "refund_pending" };
-  const old = { ...pending, age: CHECKOUT_BUNDLE_RETENTION_MS + 1 };
+  const old = { ...pending, age: 5 * DAY_MS + 1 };
   const gone = { ...old, bundle: "gone" };
   const returned = { ...gone, ledger: "orphaned", refunds: 1, row: "failed" };
+  expectBlocked("RefundStep", checkout, { ...pending, age: 0 });
   expectEdge("AdvanceTime", checkout, first);
   expectEdge("RefundStep", first, pending);
   expectBlocked(
@@ -106,6 +113,9 @@ it("keeps the refund claim through cleanup and pays only once", async () => {
   expectBlocked("PruneBundle", pending, { ...pending, bundle: "gone" });
   expectEdge("AdvanceTime", pending, old);
   expectEdge("PruneBundle", old, gone);
+  const overdue = { ...gone, age: failureCutoff + 1 };
+  expectEdge("AdvanceTime", gone, overdue);
+  expectBlocked("PruneFailure", overdue, { ...overdue, row: "none" });
   expectEdge("RefundStep", gone, gone);
   expectEdge("RefundStep", gone, returned);
   expectEdge("RefundStep", returned, returned);
@@ -114,12 +124,35 @@ it("keeps the refund claim through cleanup and pays only once", async () => {
 
 it("removes a failed payment only after its own cutoff", async () => {
   const { expectBlocked, expectEdge } = await orderHistory();
-  const cutoff = { ...failed, age: PRUNE_PAYMENTS_RETENTION_MS };
+  const cutoff = { ...failed, age: failureCutoff };
   const later = { ...cutoff, age: cutoff.age + 1 };
   expectEdge("AdvanceTime", failed, cutoff);
   expectBlocked("PruneFailure", cutoff, { ...cutoff, row: "none" });
   expectEdge("AdvanceTime", cutoff, later);
   expectEdge("PruneFailure", later, { ...later, row: "none" });
+});
+
+it("distinguishes a receipt from a whole order after a refusal expires on the Square clock", async () => {
+  const { expectBlocked, expectEdge, start } = await orderHistory();
+  const square = { ...checkout, provider: "square" };
+  const hold = { ...square, row: "reserved" };
+  const refused = { ...square, row: "failed" };
+  const old = { ...refused, age: failureCutoff + 1 };
+  const open = { ...old, row: "none" };
+  const receipt = { ...open, bundle: "receipt" };
+  const ticket = { ...sale, age: old.age, provider: "square" };
+  expect(start(square)).toBe(true);
+  expectEdge("ReserveStep", square, hold);
+  expectEdge("SettleFailed", hold, refused);
+  expectEdge("AdvanceTime", refused, old);
+  expectEdge("PruneFailure", old, open);
+  // Only the clock comes from Square. The abstract callback can still book.
+  expectEdge("DeliveryStep", open, ticket);
+  const kept = { ...old, bundle: "receipt" };
+  expectEdge("KeepReceipt", old, kept);
+  expectEdge("PruneFailure", kept, receipt);
+  expectEdge("DeliveryStep", receipt, receipt);
+  expectBlocked("DeliveryStep", receipt, ticket);
 });
 
 it("admits only the ages of the selected provider and refuses a deadline prune", async () => {
@@ -173,6 +206,7 @@ it("lets Stripe end a live plan but not reopen it, then records its last renewal
   expect(start(live)).toBe(true);
   expect(start(paid)).toBe(false);
   expectEdge("ProviderStep", live, paid);
+  expectBlocked("ProviderStep", paid, live);
   expectEdge("ProviderStep", live, behind);
   expectEdge("ProviderStep", paid, behind);
   expectBlocked("ProviderStep", behind, paid);
@@ -181,5 +215,6 @@ it("lets Stripe end a live plan but not reopen it, then records its last renewal
   expect(safe({ ...behind, stored: "canceled" })).toBe(false);
   expectBlocked("CommandStep", behind, { ...behind, stored: "canceled" });
   expectEdge("CommandStep", behind, done);
+  expectEdge("CommandStep", done, done);
   expectBlocked("CommandStep", done, behind);
 });

@@ -2,9 +2,12 @@ import { assert } from "@std/assert";
 import type { TlaRecord } from "#scripts/verify-models/data.ts";
 import {
   actionNames,
+  checkFields,
+  checkState,
   definition,
   literal,
   separated,
+  stateFields,
   type Tokens,
   take,
   words,
@@ -19,6 +22,11 @@ export const initialState = (data: string): TlaRecord => {
     take(tokens, ":=");
     return [key, literal(tokens)] as const;
   });
+  checkFields(
+    stateFields(data),
+    fields.map(([key]) => key),
+    "InitialValues",
+  );
   return Object.fromEntries(fields);
 };
 
@@ -29,20 +37,31 @@ const guard = (tokens: Tokens, key = take(tokens), op = take(tokens)) => {
 };
 
 export const allowed = (data: string, state: TlaRecord): boolean => {
+  const fields = stateFields(data);
+  checkState(fields, state);
   const bounds = conjunction(definition(data, "InDomain"), (tokens) => {
     const key = take(tokens);
     take(tokens, "\\in");
     take(tokens, "{");
     const domain = separated(tokens, "}", ",", literal);
-    return domain.some((item) => item === state[key]);
+    return { key, valid: domain.some((item) => item === state[key]) };
   });
+  checkFields(
+    fields,
+    bounds.map(({ key }) => key),
+    "InDomain",
+  );
   const bans = conjunction(definition(data, "Allowed"), (tokens) => {
     take(tokens, "~");
     take(tokens, "(");
     const tests = separated(tokens, ")", "/\\", guard);
+    assert(
+      tests.every(({ key }) => fields.includes(key)),
+      "Unknown field in Allowed",
+    );
     return tests.every(({ test }) => test(state));
   });
-  return bounds.every(Boolean) && !bans.some(Boolean);
+  return bounds.every(({ valid }) => valid) && !bans.some(Boolean);
 };
 
 const clause = (tokens: Tokens) => {
@@ -62,7 +81,7 @@ const clause = (tokens: Tokens) => {
   };
 };
 
-const move = (line: string) => {
+const move = (line: string, fields: string[], name: string) => {
   const tokens = words(line).values();
   take(tokens, "\\/");
   take(tokens, "(");
@@ -70,12 +89,16 @@ const move = (line: string) => {
   assert(tokens.next().done, line);
   const writes = terms.filter((term) => "write" in term);
   const guards = terms.filter((term) => "test" in term);
-  const keys = new Set(writes.map(({ key }) => key));
+  checkFields(
+    fields,
+    writes.map(({ key }) => key),
+    name,
+  );
   assert(
-    keys.size === writes.length && guards.every(({ key }) => keys.has(key)),
+    guards.every(({ key }) => fields.includes(key)),
+    name,
   );
   return (before: TlaRecord): TlaRecord[] => {
-    assert(keys.size === Object.keys(before).length);
     if (!guards.every(({ test }) => test(before))) return [];
     return [Object.fromEntries(writes.map(({ write }) => write(before)))];
   };
@@ -83,6 +106,7 @@ const move = (line: string) => {
 
 /** Compile only actions that Advance enables. Omit the separate pause. */
 export const readMoves = (data: string) => {
+  const fields = stateFields(data);
   const lines = data.split("\n");
   const actions = actionNames(data).map((name) => {
     const start = lines.indexOf(`${name} ==`);
@@ -90,14 +114,17 @@ export const readMoves = (data: string) => {
     const rest = lines.slice(start + 1);
     const end = rest.findIndex((line) => !line.startsWith("  \\/ ("));
     assert(end > 0, name);
-    return { moves: rest.slice(0, end).map(move), name };
+    const moves = rest.slice(0, end).map((line) => move(line, fields, name));
+    return { moves, name };
   });
-  return (before: TlaRecord, event?: string): TlaRecord[] =>
-    actions.flatMap(({ name, moves }) =>
+  return (before: TlaRecord, event?: string): TlaRecord[] => {
+    checkState(fields, before);
+    return actions.flatMap(({ name, moves }) =>
       event === undefined || event === name
         ? moves.flatMap((apply) => apply(before))
         : [],
     );
+  };
 };
 
 export const successors = (data: string, before: TlaRecord, event?: string) =>

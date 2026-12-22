@@ -103,8 +103,7 @@ const ledgerOf = async (row: number) => {
   };
 };
 
-/** The check reports its next checkpoint. The producer reads the row, not
- * the report. The check never reads the budget: no task gives no calls. */
+/** The result comes from the stored row, not the scheduler report. */
 const ignoreReport = (): undefined => undefined;
 
 /** The scheduled check, from the row before this one. Earlier rows belong to

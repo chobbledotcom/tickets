@@ -12,22 +12,11 @@ import {
 } from "#db/processed-payments.ts";
 import { loadRefundAuthorityByReference } from "#db/provider-refund-authority.ts";
 import { sql } from "#db/sql.ts";
-import { once } from "#fp";
+import { once, sumOf } from "#fp";
 import type { ProviderRead } from "#payment/provider-read.ts";
 import { taggedPaymentReference } from "#payment/provider-reference.ts";
 import { findHeldAnchor } from "#routes/api/payment-processing/placeholder-resume.ts";
 import { type RecordCell, recordCell } from "#scripts/fp.ts";
-import type {
-  CancellationFacts,
-  CancellationProbe,
-} from "#scripts/verify-models/subscriptions/cancellation-facts.ts";
-import {
-  type CancellationProvider,
-  cancellationLedgerSummary,
-  cancellationProbe,
-  observeCancellationRead,
-  withWrongReadTarget,
-} from "#scripts/verify-models/subscriptions/cancellation-support.ts";
 import {
   installPublicKey,
   MODEL_TIME,
@@ -37,7 +26,6 @@ import {
 } from "#scripts/verify-models/subscriptions/environment.ts";
 import { signPrice } from "#shared/payment-signature.ts";
 import type { SessionMetadata } from "#shared/payments.ts";
-import { requestProviderRefund } from "#shared/provider-refunds.ts";
 import { extractSessionMetadata } from "#shared/session-metadata.ts";
 import { stripeApi } from "#shared/stripe.ts";
 import {
@@ -120,6 +108,45 @@ export const seedHonouredCheckout = async (
   if (orphaned) await execute(sql`DELETE FROM listing_attendees WHERE id = 2`);
 };
 
+export type CancellationProbe = {
+  cancels: number;
+  requestId: string;
+  cancelIdentityKept: boolean;
+  reads: number;
+  readRequestId: string;
+  readIdentityKept: boolean;
+};
+
+export const cancellationProbe = (): CancellationProbe => ({
+  cancelIdentityKept: true,
+  cancels: 0,
+  readIdentityKept: true,
+  readRequestId: "",
+  reads: 0,
+  requestId: "",
+});
+
+/** A later request to the right subscription cannot hide an earlier mismatch. */
+export const cancellationRequest = (
+  current: CancellationProbe,
+  id: string,
+  expectedId: string,
+) => ({
+  cancelIdentityKept: current.cancelIdentityKept && id === expectedId,
+  cancels: current.cancels + 1,
+  requestId: id,
+});
+
+export const subscriptionRead = (
+  current: CancellationProbe,
+  id: string,
+  expectedId: string,
+) => ({
+  readIdentityKept: current.readIdentityKept && id === expectedId,
+  readRequestId: id,
+  reads: current.reads + 1,
+});
+
 export type CheckoutProbeState = CancellationProbe & {
   observedStatus: SubscriptionStart["status"];
   providerStatus: SubscriptionStart["status"];
@@ -141,10 +168,10 @@ export type CheckoutProbeState = CancellationProbe & {
 export type CheckoutProbe = RecordCell<CheckoutProbeState>;
 
 /** Provider calls are observed here. The supplied answers are assumptions. */
-export const withCheckoutProvider: CancellationProvider<
-  SubscriptionStart,
-  CheckoutProbe
-> = async (start, fault, run) => {
+export const withCheckoutProvider = async <Result>(
+  start: SubscriptionStart,
+  run: (probe: CheckoutProbe) => Promise<Result>,
+): Promise<Result> => {
   const probe = recordCell<CheckoutProbeState>({
     ...cancellationProbe(),
     cancelRefused: false,
@@ -196,27 +223,19 @@ export const withCheckoutProvider: CancellationProvider<
     );
     const current = probe.get();
     const updated = probe.patch({
-      cancels: current.cancels + 1,
+      ...cancellationRequest(current, id, start.id),
       heldAtCancel: held.held === null ? 0 : 1,
       order: current.order + 1,
       planAtCancel: planRows.length,
-      requestId: id,
     });
-    if (fault === "refund-before-confirmed-end") {
-      // Inject the missing ordering guard at the provider boundary. This sends
-      // through the real durable refund authority before cancellation answers.
-      await requestProviderRefund({
-        callbackSessionId: CHECKOUT_SESSION,
-        evidence: { kind: "read_provider" },
-        mode: "send",
-        reference: checkoutReference,
-      });
-    }
     return updated.cancelRefused ? updated.refusal : answer(id);
   };
   const readSubscription: typeof stripeApi.readSubscription = (id) => {
-    const updated = probe.patch({ order: probe.get().order + 1 });
-    observeCancellationRead(probe, "subscription", id, start.id);
+    const current = probe.get();
+    const updated = probe.patch({
+      ...subscriptionRead(current, id, start.id),
+      order: current.order + 1,
+    });
     return Promise.resolve(updated.readRefused ? updated.refusal : answer(id));
   };
   const refundCharge: typeof stripeApi.refundCharge = (request) => {
@@ -256,41 +275,12 @@ export const withCheckoutProvider: CancellationProvider<
       status: "found",
     }),
   );
-  using _read = stub(
-    stripeApi,
-    "readSubscription",
-    withWrongReadTarget(
-      fault === "wrong-checkout-subscription-read",
-      readSubscription,
-    ),
-  );
+  using _read = stub(stripeApi, "readSubscription", readSubscription);
   using _refund = stub(stripeApi, "refundCharge", refundCharge);
   return await run(probe);
 };
 
-type Readback = Pick<
-  CancellationFacts["checkouts"][number],
-  | "bookingId"
-  | "attendeeId"
-  | "listingId"
-  | "after"
-  | "quantity"
-  | "planRows"
-  | "planKept"
-  | "held"
-  | "authorityRows"
-  | "authorityReturned"
-  | "authorityLocal"
-  | "refundLegs"
-  | "refundCash"
-  | "paymentLegs"
-  | "durableRefunded"
-  | "failureStored"
->;
-
-export const checkoutReadback = async (
-  start: SubscriptionStart,
-): Promise<Readback> => {
+export const checkoutReadback = async (start: SubscriptionStart) => {
   const plans = await readStoredBookings(sql`subscription_id != ''`);
   const plan = plans[0];
   const anchors = await findHeldAnchor(checkoutReference, CHECKOUT_SESSION);
@@ -307,7 +297,7 @@ export const checkoutReadback = async (
   );
   const failure =
     callback === null ? null : await parseSessionFailure(callback.failureData);
-  const refund = cancellationLedgerSummary(legs, "refund_cash");
+  const refunds = legs.filter((leg) => leg.kind === "refund_cash");
   return {
     after: plan?.subscriptionStatus ?? "absent",
     attendeeId: plan?.attendeeId ?? -1,
@@ -331,7 +321,7 @@ export const checkoutReadback = async (
       plan.recurringInterval === start.interval,
     planRows: plans.length,
     quantity: plan?.quantity ?? -1,
-    refundCash: refund.cash,
-    refundLegs: refund.matching,
+    refundCash: sumOf((leg: { amount: number }) => leg.amount)(refunds),
+    refundLegs: refunds.length,
   };
 };

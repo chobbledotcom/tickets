@@ -1,14 +1,18 @@
+import { assertEquals } from "@std/assert";
 import { execute } from "#db/client.ts";
 import { deleteListing } from "#db/listings/delete.ts";
+import { runDatabasePruning } from "#db/prune.ts";
 import { sql } from "#db/sql.ts";
 import { mapSequential, once, unique } from "#fp";
 import type { MalformedRejection } from "#payment/validated-session.ts";
 import { settlePaymentCallback } from "#routes/api/payment-callback.ts";
+import { findHeldAnchor } from "#routes/api/payment-processing/placeholder-resume.ts";
 import { settleRejectedCharge } from "#routes/api/payment-processing/rejected-target.ts";
 import { tlaRecords } from "#scripts/verify-models/data.ts";
 import {
   bundleIsReceipt,
   deletedSubscriptionSession,
+  FAILURE_CUTOFF,
   type ObservedRowState,
   observedRowState,
   paidSession,
@@ -26,6 +30,7 @@ import {
   seedHonouredCheckout,
 } from "#scripts/verify-models/subscriptions/cancellation-checkout-fixture.ts";
 import { outcomeOf } from "#scripts/verify-models/subscriptions/environment.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { withRefundLedgerFault } from "#test-utils/refund-ledger-fault.ts";
 
 /** What one production run left in the payment row and sealed bundle. */
@@ -139,6 +144,11 @@ const observeSettledScenario =
       scenario.refuseRefund,
     );
 
+const heldClaim = async (sessionId: string) => {
+  const { held } = await findHeldAnchor(checkoutReference, sessionId);
+  return requireValue(held, "The failed checkout lost its refund claim.").claim;
+};
+
 /** An interrupted placeholder refund keeps its claim and leaves the order whole. */
 const observePendingSettledReceipt = (
   publicKey: string,
@@ -146,10 +156,25 @@ const observePendingSettledReceipt = (
   const start = checkoutStart();
   return withSealedCheckout(
     publicKey,
-    async (probe) => {
+    async (probe, clock) => {
       const session = await deletedSubscriptionSession(start);
-      await settleSubscriptionCallback(session, start, probe, true);
-      return await readReceiptState(session.id, session.metadata.bundle);
+      const answer = await settleSubscriptionCallback(
+        session,
+        start,
+        probe,
+        true,
+      );
+      assertEquals(answer, "retry");
+      const receipt = await readReceiptState(
+        session.id,
+        session.metadata.bundle,
+      );
+      // The claim belongs to the attendee, not the temporary callback row.
+      const claim = await heldClaim(session.id);
+      clock.tick(FAILURE_CUTOFF + 1);
+      await runDatabasePruning();
+      assertEquals(await heldClaim(session.id), claim);
+      return receipt;
     },
     start,
   );

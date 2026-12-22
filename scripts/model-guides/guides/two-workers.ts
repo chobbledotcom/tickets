@@ -2,7 +2,8 @@ import type { ModelGuide } from "#scripts/model-guides/types.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 export const twoWorkers: ModelGuide = {
-  badOutcome: "An old refund run returns and clears a replacement claim.",
+  badOutcome:
+    "An old refund run clears a replacement claim or settles after the replacement finishes.",
   cast: [
     {
       meaning:
@@ -18,16 +19,22 @@ export const twoWorkers: ModelGuide = {
       meaning: "A run that can still return with an old claim.",
       term: "replaced",
     },
+    {
+      meaning:
+        "A record that the model keeps if a displaced run settles the row. The database does not store this field.",
+      term: "staleRelease",
+    },
   ],
   claim:
     "The stored claim must agree with the active refund run, even if the first run pauses and returns after takeover.",
   limits: [
     "Two slots represent distinct runs for attendee 7. Only a completed slot can start afresh. A displaced run can still return with its old claim.",
-    "The model assumes distinct command ids. It uses an expiry event, not a lease duration.",
+    "The two slots use distinct sample command ids and write times. A new run in a completed slot reuses its sample. The model does not test how the app generates ids.",
     "The model tests the claim decisions. It assumes atomic writes. It does not establish SQL isolation, a lease duration, eventual progress or a single provider payout.",
   ],
   module: "TwoWorkers",
-  safety: "Only the active run owns the row. No owner means no active run.",
+  safety:
+    "Only the active run owns the row. No owner means no active run. A displaced run must never settle, even on an empty row.",
   steps: [
     {
       code: [
@@ -64,7 +71,7 @@ export const twoWorkers: ModelGuide = {
       ],
       rules: ["Safety"],
       title: "Let the old run return",
-      what: "A refusal keeps the claim. If the old run borrows the replacement's identity, the row clears while the new run stays active. The checker must reject that fault and a premature takeover.",
+      what: "A refusal changes nothing, even after the new run finishes. An empty row alone cannot show who settled it. The model records any success by a displaced run. The controls borrow the new run's identity or permit an early takeover.",
     },
   ],
   title: "A paused refund run cannot release a new claim",

@@ -1,3 +1,4 @@
+import type { FakeTime } from "@std/testing/time";
 import { hmacHash } from "#crypto/hashing.ts";
 import {
   type BundleRead,
@@ -15,10 +16,9 @@ import {
   rowHolding,
 } from "#db/processed-payments.ts";
 import { runDatabasePruning } from "#db/prune.ts";
-import { mapSequential, once } from "#fp";
+import { mapSequential, once, sortedNumbers } from "#fp";
 import { settlePaymentCallback } from "#routes/api/payment-callback.ts";
 import { findHeldAnchor } from "#routes/api/payment-processing/placeholder-resume.ts";
-import { sessionStanding } from "#routes/api/payment-processing/session-standing.ts";
 import type { TlaFact } from "#scripts/verify-models/data.ts";
 import {
   CHECKOUT_SESSION,
@@ -35,14 +35,7 @@ import {
   moveClockTo,
   outcomeOf,
   withModelClock,
-  withSubscriptionDb,
 } from "#scripts/verify-models/subscriptions/environment.ts";
-import {
-  CHECKOUT_BUNDLE_RETENTION_MS,
-  PRUNE_PAYMENTS_RETENTION_MS,
-  STALE_RESERVATION_MS,
-  WEBHOOK_RETRY_WINDOW_DAYS,
-} from "#shared/limits.ts";
 import { signPrice } from "#shared/payment-signature.ts";
 import type {
   SessionMetadata,
@@ -53,7 +46,6 @@ import {
   isReceiptRecord,
   receiptRecord,
 } from "#shared/session-metadata.ts";
-import { SQUARE_NATIVE_LIFETIME_MS } from "#shared/square/limits.ts";
 import type { SubscriptionStart } from "#shared/subscriptions/plan.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 import { testListingInput } from "#test-utils/factories.ts";
@@ -74,41 +66,35 @@ export const retentionFields = {
 
 type RetentionFact = TlaFact<typeof retentionFields>;
 
-/** How long a provider's checkout takes payment. Stripe ends a Checkout
- * Session at most one day after it starts (`STRIPE_MAX_EXPIRY_S` in
- * src/shared/stripe.ts). Square keeps an unpaid link payable for its native
- * lifetime. */
-const PAYMENT_WINDOWS = {
-  square: SQUARE_NATIVE_LIFETIME_MS,
-  stripe: DAY_MS,
-} as const;
-
-/** The last time a provider can deliver a payment: its payment window, then
- * its webhook retries. These are provider windows, not the retention that the
- * prune uses, so a retention that is too short fails RetentionSafe. */
+/** Stripe can take payment for one day and Square for 180 days. Allow
+ * three more days for retries. Neither limit comes from the cleanup job. */
 const RETRY_DEADLINES = {
-  square: PAYMENT_WINDOWS.square + WEBHOOK_RETRY_WINDOW_DAYS * DAY_MS,
-  stripe: PAYMENT_WINDOWS.stripe + WEBHOOK_RETRY_WINDOW_DAYS * DAY_MS,
+  square: 183 * DAY_MS,
+  stripe: 4 * DAY_MS,
 } as const;
 type CardProvider = keyof typeof RETRY_DEADLINES;
+
+/** This example uses the default site policy, not a custom retention period. */
+export const FAILURE_CUTOFF = 90 * DAY_MS;
+export const STRIPE_CLEANUP_AGE = 5 * DAY_MS + 1;
 
 /** Use independent provider bounds. Observe deletion through the real prune. */
 const retentionFor = (provider: CardProvider): Promise<RetentionFact[]> =>
   withModelClock(async (clock) => {
     const deadline = RETRY_DEADLINES[provider];
-    const ages = [
-      ...new Set([
-        0,
-        2 * DAY_MS,
-        CHECKOUT_BUNDLE_RETENTION_MS + 1,
-        3 * DAY_MS + 60 * 60 * 1000 + 1,
-        deadline - 1,
-        deadline,
-        deadline + 1,
-        PRUNE_PAYMENTS_RETENTION_MS,
-        PRUNE_PAYMENTS_RETENTION_MS + 1,
-      ]),
-    ].toSorted((left, right) => left - right);
+    const ages = sortedNumbers([
+      0,
+      2 * DAY_MS,
+      3 * DAY_MS + 60 * 60 * 1000 + 1,
+      deadline - 1,
+      deadline,
+      deadline + 1,
+      STRIPE_CLEANUP_AGE - 1,
+      STRIPE_CLEANUP_AGE,
+      FAILURE_CUTOFF - 1,
+      FAILURE_CUTOFF,
+      FAILURE_CUTOFF + 1,
+    ]);
     const token = await sealCheckoutBundle({});
     if (provider === "square") {
       // Seal before the provider creates the link.
@@ -165,17 +151,17 @@ export const paidSession = async (
  * the fake Stripe provider installed. */
 export const withSealedCheckout = <Result>(
   publicKey: string,
-  run: (probe: CheckoutProbe) => Promise<Result>,
+  run: (probe: CheckoutProbe, clock: FakeTime) => Promise<Result>,
   start: SubscriptionStart = checkoutStart(),
 ): Promise<Result> =>
-  withSubscriptionDb(async () => {
+  withModelClock(async (clock) => {
     await createListing({
       ...testListingInput({ name: "Model ticket 1", unitPrice: 600 }),
       slug: "model-ticket-1",
       slugIndex: await hmacHash("model-ticket-1"),
     });
     await seedCheckout(publicKey);
-    return await withCheckoutProvider(start, "none", run);
+    return await withCheckoutProvider(start, (probe) => run(probe, clock));
   });
 
 /** Build a paid subscription session whose listing was deleted after checkout. */
@@ -262,37 +248,8 @@ export const seedRow = async (
   });
 };
 
-/** Whether a reserved row still claims its session, read by the real
- * standing query at each sampled age: new, at the stale limit, and past it. */
-const observeReservationClaims = (): Promise<boolean[]> =>
-  withModelClock(async (clock) => {
-    await reserveSession(CHECKOUT_SESSION);
-    const start = clock.now;
-    const claimAt = async (age: number): Promise<boolean> => {
-      moveClockTo(clock, start + age);
-      return (
-        (await sessionStanding(CHECKOUT_SESSION, false)).kind === "reserved"
-      );
-    };
-    return await mapSequential(claimAt)([
-      0,
-      STALE_RESERVATION_MS,
-      STALE_RESERVATION_MS + 1,
-    ]);
-  });
-
-type Observations = {
-  reservationClaims: readonly boolean[];
-  retention: readonly RetentionFact[];
-};
-
-const observe = async (): Promise<Observations> => {
-  const stripe = await retentionFor("stripe");
-  const square = await retentionFor("square");
-  return {
-    reservationClaims: await observeReservationClaims(),
-    retention: [...stripe, ...square],
-  };
-};
-
-export const observeSealedOrder = once(observe);
+/** The unprotected failure starts at the same time as the provider clock. */
+export const observeSealedOrder = once(async () => [
+  ...(await retentionFor("stripe")),
+  ...(await retentionFor("square")),
+]);

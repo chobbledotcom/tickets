@@ -1,8 +1,15 @@
-import { tlaModule, tlaRecords } from "./data.ts";
+import {
+  bits,
+  levels,
+  type Relation,
+  relationModule,
+} from "./conformance-oracle.ts";
+import { tlaModule, tlaRecords, tlaSet } from "./data.ts";
 import { finiteData } from "./finite.ts";
 import {
   add,
   and,
+  type Columns,
   choose,
   eq,
   every,
@@ -13,6 +20,7 @@ import {
   lte,
   machine,
   matchingValues,
+  names,
   not,
   or,
   select,
@@ -20,22 +28,6 @@ import {
   stillPass,
   values,
 } from "./symbolic.ts";
-
-/** These examples have twelve states. Expectations enumerate the full relation,
- * including unsafe sources and every refused pair, without the emitter. */
-type State = { x: boolean; y: boolean; z: number };
-type Relation = (state: State) => readonly State[];
-const bits = [false, true];
-const levels = [-1, 0, 1];
-const states = bits.flatMap((x) =>
-  bits.flatMap((y) => levels.map((z) => ({ x, y, z }))),
-);
-const code = ({ x, y, z }: State) => Number(x) * 6 + Number(y) * 3 + z + 1;
-
-const truthTable = (relation: Relation) =>
-  states.flatMap((state) =>
-    relation(state).map((after) => 12 * code(state) + code(after)),
-  );
 
 const atLowestLevel: Relation = (s) => (s.z === -1 ? [s] : []);
 
@@ -81,12 +73,17 @@ const finiteSample = () =>
     initial: { x: false, y: false, z: 0 },
   });
 
+const inBounds = ({ y, z }: Columns<{ y: "Bool"; z: "Int" }>) =>
+  and(inSet(y, values(...bits)), inSet(z, values(...levels)));
+
+const enabled = { enabled: "Bool" } as const;
+
 const symbolicSample = () => {
   const m = machine({ x: "Bool", y: "Bool", z: "Int" });
   const { x, y, z } = m.state;
   const signs = values(-1, 1);
   const offsets = values(...levels);
-  const schema = { amount: "Int", enabled: "Bool", position: "Int" } as const;
+  const schema = { amount: "Int", ...enabled, position: "Int" } as const;
   const entries = facts("Entries", schema);
   const selected = matchingValues(
     entries,
@@ -125,107 +122,79 @@ const symbolicSample = () => {
           }),
         ),
       },
-      safety: and(
-        inSet(x, values(...bits)),
-        inSet(y, values(...bits)),
-        inSet(z, values(...levels)),
-        implies(y, x),
-      ),
+      safety: and(inSet(x, values(...bits)), inBounds(m.state), implies(y, x)),
       start: choose(signs, (n) => m.start({ x: false, y: false, z: n })),
     }),
   ]);
 };
 
-/** Read the actual emitted assignments as membership tests on a candidate
- * pair. Apalache defines x := e as x = e. Do not rebuild a guard or a frame. */
-const comparisons = (
-  raw: string,
-  actions: Record<string, Relation>,
-  initial: (s: State) => boolean,
-  safe: (s: State) => boolean,
-) => {
-  const events = Object.keys(actions);
-  const names = ["InitialValues", ...events, "Advance"];
-  const definitions = raw.slice(
-    raw.indexOf("InitialValues =="),
-    raw.lastIndexOf("===="),
-  );
-  const copy = definitions
-    .replaceAll(":=", "=")
-    .replace(/\b([xyz])'/g, "next$1")
-    .replace(
-      new RegExp(
-        `\\b(${[...names, "Allowed", "InDomain", "State"].join("|")})\\b`,
-        "g",
-      ),
-      "Observed$1",
-    );
-  const expected = (test: (s: State) => boolean) =>
-    states.filter(test).map(code).join(", ");
-  const checks: Record<string, string> = {
-    Law: `Allowed <=> (currentCode \\in {${expected(safe)}})`,
-    Start: `ObservedInitialValues <=> (currentCode \\in {${expected(initial)}})`,
-    ...Object.fromEntries(
-      Object.entries(actions).map(([name, action]) => [
-        name,
-        `Observed${name} <=> (pairCode \\in {${truthTable(action).join(", ")}})`,
-      ]),
+const words = {
+  AllEmpty: (s) => [s],
+  AnyEmpty: () => [],
+  ChooseEmpty: () => [],
+  Dispatch: (s) =>
+    bits.flatMap((x) =>
+      (s.z === 1 ? [1] : [s.z, 1]).map((z) => ({ ...s, x, z })),
     ),
-    Advance: `ObservedAdvance <=> (${events.map((event) => `Observed${event}`).join(" \\/ ")})`,
-  };
-  return { checks, copy };
-};
+  Follow: (s) => [{ ...s, y: s.x, z: s.x ? 1 : -1 }],
+  Match: (s) => (s.z === (s.x ? 1 : -1) ? [s] : []),
+  NoMatch: () => [],
+  Ready: (s) => (s.x ? [s] : []),
+} satisfies Record<string, Relation>;
 
-/** A selector identifies the failed comparison in the ITF trace. The clean
- * step also executes the original Advance, not its predicate copy. */
-const relationModule = (name: string, raw: string) => {
-  const { checks, copy } =
-    name === "FiniteSample"
-      ? comparisons(
-          raw,
-          finite,
-          (s) => !s.x && !s.y && s.z === 0,
-          (s) => !s.x || s.y,
-        )
-      : comparisons(
-          raw,
-          symbols,
-          (s) => !s.x && !s.y && s.z !== 0,
-          (s) => !s.y || s.x,
-        );
-  const probes = Object.keys(checks)
-    .map((key) => `"${key}"`)
-    .join(", ");
-  const laws = Object.entries(checks)
-    .map(([key, body]) => `  /\\ (probe = "${key}" => (${body}))`)
-    .join("\n");
-  return `---- MODULE ${name} ----
-EXTENDS ${name}Data
-VARIABLES
-  \\* @type: Bool;
-  nextx,
-  \\* @type: Bool;
-  nexty,
-  \\* @type: Int;
-  nextz,
-  \\* @type: Str;
-  probe
-${copy}
-\\* @type: (Bool, Bool, Int) => Int;
-Encode(a,b,c) == (IF a THEN 6 ELSE 0) + (IF b THEN 3 ELSE 0) + c + 1
-currentCode == Encode(x,y,z)
-pairCode == 12 * currentCode + Encode(nextx,nexty,nextz)
-Candidates ==
-  /\\ nextx \\in BOOLEAN /\\ nexty \\in BOOLEAN /\\ nextz \\in {-1,0,1}
-  /\\ probe \\in {${probes}}
-Universe == x \\in BOOLEAN /\\ y \\in BOOLEAN /\\ z \\in {-1,0,1}
-Init == (Universe \\/ InitialValues) /\\ Candidates
-Safety ==
-  /\\ Universe
-  /\\ Candidates
-${laws}
-Next == (Advance \\/ UNCHANGED State) /\\ UNCHANGED <<nextx,nexty,nextz,probe>>
-====\n`;
+const wordSample = () => {
+  const m = machine({ x: "Str", y: "Bool", z: "Int" });
+  const { x, z } = m.state;
+  const ready = `State := x' "ready"`;
+  const modes = names("Modes");
+  const schema = { ...enabled, mode: "Str", score: "Int" } as const;
+  const rows = facts("Decisions", schema);
+  const empty = facts("Vacant", schema);
+  const matching = matchingValues(
+    rows,
+    (row) => eq(row.mode, x),
+    (row) => row.score,
+  );
+  const absent = matchingValues(
+    rows,
+    (row) => eq(row.score, 0),
+    (row) => row.score,
+  );
+  return tlaModule("WordSampleData", [
+    tlaSet("Modes", ["idle", ready]),
+    tlaSet("NoModes", []),
+    tlaRecords("Vacant", schema, []),
+    tlaRecords("Decisions", schema, [
+      { enabled: false, mode: "idle", score: -1 },
+      { enabled: true, mode: ready, score: 1 },
+    ]),
+    ...m.rules({
+      actions: {
+        AllEmpty: m.step(
+          every(empty, (row) => row.enabled),
+          {},
+        ),
+        AnyEmpty: m.step(
+          some(names("NoModes"), (word) => eq(word, x)),
+          {},
+        ),
+        ChooseEmpty: choose(empty, (row) => m.step(row.enabled, {})),
+        Dispatch: choose(modes, (word) =>
+          choose(values(z, 1), (score) =>
+            m.step(eq(rows.count, 2), { x: word, z: score }),
+          ),
+        ),
+        Follow: choose(rows, (row) =>
+          m.step(eq(row.mode, x), { y: row.enabled, z: row.score }),
+        ),
+        Match: m.step(inSet(z, matching), {}),
+        NoMatch: m.step(inSet(z, absent), {}),
+        Ready: m.step(eq(x, ready), {}),
+      },
+      safety: and(inSet(x, modes), inBounds(m.state)),
+      start: m.start({ x: "idle", y: false, z: 0 }),
+    }),
+  ]);
 };
 
 /** Two full pages and one final record. The expected ordinal is the index,
@@ -245,17 +214,35 @@ VARIABLES
   ordinal,
   \\* @type: Str;
   probe
-Init == ordinal \\in 1..65 /\\ probe \\in {"Count", "Indices", "Lookup"}
+Init == ordinal \\in 1..65 /\\ probe \\in {"Count", "Indices", "Lookup", "Members"}
 Safety ==
   /\\ Init
   /\\ (probe = "Count" => RowsCount = 65)
   /\\ (probe = "Indices" => RowsIndices = 1..65)
   /\\ (probe = "Lookup" => RowsAt(ordinal).position = ordinal)
+  /\\ (probe = "Members" => ([position |-> ordinal] \\in Rows /\\ (\\A r \\in Rows : r.position \\in 1..65)))
 Next == UNCHANGED <<ordinal,probe>>
 ====\n`;
 
+const example = <Name extends string>(
+  name: Name,
+  data: () => string,
+  actions: Record<string, Relation>,
+  safe: Parameters<typeof relationModule>[0]["safe"],
+  startingLevel = 0,
+) => ({
+  data,
+  entry: relationModule({
+    actions,
+    initial: (s) => !s.x && !s.y && Math.abs(s.z) === startingLevel,
+    safe,
+  }),
+  name,
+});
+
 export const examples = [
-  { data: finiteSample, entry: relationModule, name: "FiniteSample" },
-  { data: symbolicSample, entry: relationModule, name: "SymbolicSample" },
+  example("FiniteSample", finiteSample, finite, (s) => !s.x || s.y),
+  example("SymbolicSample", symbolicSample, symbols, (s) => !s.y || s.x, 1),
+  example("WordSample", wordSample, words, () => true),
   { data: pages, entry: () => pageModule, name: "PageSample" },
 ] as const;

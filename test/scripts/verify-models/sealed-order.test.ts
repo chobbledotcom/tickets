@@ -5,19 +5,12 @@ import {
   observeDeliveries,
   observeTicketHistory,
 } from "#scripts/verify-models/sealed-order-deliveries.ts";
-import {
-  isReceiptBundle,
-  observeSealedOrder,
-} from "#scripts/verify-models/sealed-order-observed.ts";
+import { isReceiptBundle } from "#scripts/verify-models/sealed-order-observed.ts";
 import {
   observeReceipts,
   settledReceiptRowsFrom,
 } from "#scripts/verify-models/sealed-order-receipts.ts";
 import { observeRefunds } from "#scripts/verify-models/sealed-order-replay.ts";
-import {
-  CHECKOUT_BUNDLE_RETENTION_MS,
-  PRUNE_PAYMENTS_RETENTION_MS,
-} from "#shared/limits.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 import { members, records } from "#test-utils/tla-data.ts";
 import { registeredModel } from "./registered-model.ts";
@@ -56,6 +49,7 @@ const expectedSources = () =>
 const unchanged = {
   alarms: false,
   linked: true,
+  otherLegs: 0,
   preserved: true,
   refunds: 0,
   ticketDelta: 0,
@@ -63,7 +57,7 @@ const unchanged = {
 
 describe("sealed checkout replay evidence", () => {
   it("keeps the clock active through the prune between refund attempts", async () => {
-    const cleanup = CHECKOUT_BUNDLE_RETENTION_MS + 1;
+    const cleanup = 5 * DAY_MS + 1;
     expect((await observeRefunds()).map((f) => [f.age, f.bundle])).toEqual([
       [2 * DAY_MS, "order"],
       [cleanup, "gone"],
@@ -166,9 +160,11 @@ describe("sealed checkout replay evidence", () => {
       ledgerAfter: "orphaned",
       rowAfter: "failed",
     });
-    expect(facts.filter((f) => f.refunds !== 0 || f.linked !== true)).toEqual(
-      [],
-    );
+    expect(
+      facts.filter(
+        (f) => f.refunds !== 0 || f.linked !== true || f.otherLegs !== 0,
+      ),
+    ).toEqual([]);
     expect(
       facts
         .filter((f) => f.ticketDelta !== 0)
@@ -186,12 +182,17 @@ describe("sealed checkout replay evidence", () => {
   });
 
   it("holds through the stale limit and only alarms for an unclaimed missing order", async () => {
-    expect((await observeSealedOrder()).reservationClaims).toEqual([
-      true,
-      true,
-      false,
-    ]);
     const facts = await deliveries();
+    const holds = facts.filter(
+      (f) =>
+        f.bundle === "gone" &&
+        f.rowBefore === "reserved" &&
+        f.ledgerBefore === "unrecorded",
+    );
+    expect(holds.map((f) => [f.stale, f.answer, f.rowAfter])).toEqual([
+      [false, "held", "reserved"],
+      [true, "unreadable", "reserved"],
+    ]);
     expect(
       facts
         .filter((f) => f.alarms)
@@ -303,10 +304,21 @@ describe("sealed checkout replay evidence", () => {
       ["square", 0, false],
       ["square", 1, true],
     ]);
-    for (const fact of facts) {
-      expect(fact.removedFailure).toBe(
-        Number(fact.age) > PRUNE_PAYMENTS_RETENTION_MS,
-      );
+    for (const [provider, deadline, cleanup] of [
+      ["stripe", 345_600_000, 432_000_000],
+      ["square", 15_811_200_000, 15_811_200_000],
+    ] as const) {
+      const samples = facts.filter((fact) => fact.provider === provider);
+      const ages = samples.map((fact) => fact.age);
+      for (const cutoff of [cleanup, 7_776_000_000]) {
+        expect(ages).toContain(cutoff);
+        expect(ages).toContain(cutoff + 1);
+      }
+      for (const fact of samples) {
+        expect(fact.deadline).toBe(deadline);
+        expect(fact.removed).toBe(Number(fact.age) > cleanup);
+        expect(fact.removedFailure).toBe(Number(fact.age) > 7_776_000_000);
+      }
     }
   });
 

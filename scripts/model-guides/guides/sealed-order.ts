@@ -55,7 +55,10 @@ export const sealedOrder: ModelGuide = {
     "A paid checkout grants at most one place. After the temporary row goes, a replay respects the original sale. A refund claim survives loss of the order in the selected retry sequence.",
   limits: [
     "The TypeScript rules join observations on one checkout. Time advances only to the ages that the producer tested.",
-    "Only the cleanup observations use Square. Stripe callbacks use supplied provider answers. The model does not cover SumUp or the buyer's return page.",
+    "Both clocks use Stripe callback results and supplied provider answers. Only cleanup uses Square. The model excludes SumUp and the buyer's return page.",
+    "The clock starts the unprotected refusal at checkout or link creation. It does not track the age of a later refusal separately.",
+    "On the Square clock, a refusal can expire before the order. Without a receipt or ledger entry, the model permits a later sale. This is not a test of a Square callback.",
+    "The model treats a pending refund as one state. Cleanup cannot erase it in one step. The database check follows the separate refund claim, not the lifetime of the callback row.",
     "The model assumes an atomic sale. It permits a gap before the receipt write but does not prove SQL race safety.",
     "Legacy row loss is an input. The cleanup test does not say that a live payment reference can expire.",
     "The rejection observations check receipt writes, not the refund decision. The refund sequence covers one deleted listing and one charge.",
@@ -113,8 +116,8 @@ export const sealedOrder: ModelGuide = {
           path: "src/features/api/payment-callback.ts",
           symbol: "settlePaymentCallback",
         },
-        { path: PRODUCER, symbol: "duplicateTicketData" },
-        { path: PRODUCER, symbol: "liveRefundData" },
+        { path: PRODUCER, symbol: "replayControls" },
+        { path: PRODUCER, symbol: "replayWithFault" },
         { detail: "declaration", path: RULES, symbol: "deliveryStep" },
         { detail: "declaration", path: RULES, symbol: "deliveryLaw" },
         { detail: "declaration", path: RULES, symbol: "wholeOrder" },
@@ -126,7 +129,7 @@ export const sealedOrder: ModelGuide = {
         { name: "new price", value: "900 pence" },
         { name: "replay", value: "0 extra places, 0 refund requests" },
       ],
-      what: "The callback runs on an isolated database. The producer compares the place count, ticket identity and payment before and after it. A whole order can restore the row from a sale, even at a new price. A receipt alone cannot create a row. Two controls add a place to the same line or send a refund through the test provider before the producer reads the effects.",
+      what: "The callback runs on an isolated database. The producer compares the place count, ticket identity and payment before and after it. A whole order can restore the row from a sale, even at a new price. A receipt alone cannot create a row. The controls add a place, send a refund or post a payment outside the sale before the producer reads the effects.",
     },
     {
       code: [
@@ -137,11 +140,12 @@ export const sealedOrder: ModelGuide = {
           symbol: "observeReceipts",
         },
         { path: PRODUCER, symbol: "racingRejectedReceiptData" },
+        { path: PRODUCER, symbol: "bookedRejectedReceiptData" },
         { path: PRODUCER, symbol: "receiptBooksData" },
       ],
       rules: ["Next", "Safety"],
       title: "Keep the buyer details until the holder finishes",
-      what: "The receipt write is separate from the sale. A rejected order with unreadable items can leave a receipt and no payment row. A holder that still needs the buyer details must keep the whole order. The controls permit a premature receipt and a sale from a receipt.",
+      what: "The receipt write is separate from the sale. A rejected order with unreadable items can leave a receipt and no payment row. One control lets a rejection replace the order while a holder needs the buyer details. Another permits the same mistake after a sale. The initial check must catch that case because the sale itself can write a receipt.",
     },
     {
       code: [
@@ -151,12 +155,21 @@ export const sealedOrder: ModelGuide = {
           path: "scripts/verify-models/sealed-order-observed.ts",
           symbol: "observeSealedOrder",
         },
-        { path: PRODUCER, symbol: "earlyBundlePruneData" },
+        { path: PRODUCER, symbol: "pruneControls" },
+        { path: PRODUCER, symbol: "earlyCleanup" },
         { detail: "declaration", path: RULES, symbol: "orderRules" },
       ],
       rules: ["Next"],
       title: "Lose the order or the row in either order",
-      what: "The clock starts at checkout or when Square creates the link. Cleanup must keep the order through the payment window and the webhook retries. A separate observation checks an old, unprotected refusal. Loss of a legacy payment row leaves the ticket owner intact. An attendee delete removes the owner but not the sale or the count of places already granted.",
+      values: [
+        { name: "Stripe payment and retries", value: "4 days" },
+        { name: "Square payment and retries", value: "183 days" },
+        {
+          name: "unprotected refusal at the default site limit",
+          value: "90 days",
+        },
+      ],
+      what: "Cleanup must keep the order through the payment window and the webhook retries. An unprotected refusal must survive its own cutoff. Two controls remove the Stripe order at four days or the refusal at 90 days. Loss of a legacy payment row leaves the ticket owner intact. An attendee delete removes the owner but not the sale or the count of places already granted. A separate reservation stays because it names no owner.",
     },
     {
       code: [
@@ -168,8 +181,7 @@ export const sealedOrder: ModelGuide = {
           path: "src/features/api/payment-processing/missing-order.ts",
           symbol: "missingOrderCallback",
         },
-        { path: PRODUCER, symbol: "settledAlarmData" },
-        { path: PRODUCER, symbol: "missedAlarmData" },
+        { path: PRODUCER, symbol: "replayControls" },
         { path: PRODUCER, symbol: "lostOrderAckData" },
         { path: PRODUCER, symbol: "lostOrderRefundData" },
         { path: PRODUCER, symbol: "recordedOrderRefundData" },
@@ -203,7 +215,7 @@ export const sealedOrder: ModelGuide = {
           value: "one request in total, 600 pence back",
         },
       ],
-      what: "A deleted listing leaves a subscription that must end before the refund. The provider refuses cancellation twice. Cleanup removes the order between those refusals. A later delivery finishes the refund. A replay must find the completed row and the same count of provider requests.",
+      what: "A deleted listing leaves a subscription that must end before the refund. The provider refuses cancellation twice. The model permits the first attempt only after exactly two days. Cleanup removes the order just after five days. A later delivery finishes the refund. A replay must find the completed row and the same count of provider requests. A separate database check starts with a refusal at checkout and finds the same held claim after 90 days.",
     },
     {
       code: [{ detail: "declaration", path: RULES, symbol: "orderSafety" }],

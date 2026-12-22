@@ -2,7 +2,10 @@ import { basename, relative, resolve } from "node:path";
 import type { PerFileFinding } from "#scripts/check-runner.ts";
 import { readTlaSource } from "#scripts/tla/source.ts";
 import {
+  hasValidWitnesses,
   isReviewSourcePath,
+  type ModelControl,
+  TRANSLATOR,
   type VerificationModule,
 } from "#scripts/verify-models/spec.ts";
 
@@ -35,6 +38,30 @@ const contextIssues = (declaration: VerificationModule): PerFileFinding[] =>
       : []),
   ]);
 
+const witnessIssues = (
+  module: string,
+  control: ModelControl,
+): PerFileFinding[] => {
+  const { phase, name } = control;
+  if (phase !== "initial" && phase !== "step") {
+    return [
+      issue(
+        "control-phase",
+        `${module} has an invalid control phase.`,
+        "Use initial or step.",
+      ),
+    ];
+  }
+  if (hasValidWitnesses(control)) return [];
+  return [
+    issue(
+      "control-witness",
+      `${module} has an invalid ${phase} witness for ${name}.`,
+      "Give at least one witness. Name a field in each state of the required phase.",
+    ),
+  ];
+};
+
 const controlIssues = (declaration: VerificationModule): PerFileFinding[] => {
   if (declaration.kind === "helper") return [];
   const names = declaration.controls.map((control) => control.name);
@@ -58,15 +85,7 @@ const controlIssues = (declaration: VerificationModule): PerFileFinding[] => {
             ),
           ]
         : []),
-      ...(control.phase !== "initial" && control.phase !== "step"
-        ? [
-            issue(
-              "control-phase",
-              `${declaration.module} has an invalid control phase.`,
-              "Use initial or step.",
-            ),
-          ]
-        : []),
+      ...witnessIssues(declaration.module, control),
     ]),
   ];
 };
@@ -76,6 +95,15 @@ const declarationIssues = (
 ): PerFileFinding[] => [
   ...contextIssues(declaration),
   ...controlIssues(declaration),
+  ...(declaration.module === TRANSLATOR
+    ? [
+        issue(
+          "reserved-module",
+          `${TRANSLATOR} is reserved for the translator checks.`,
+          "Choose a different module name.",
+        ),
+      ]
+    : []),
   ...(/^[\p{L}_][\p{L}\p{M}\p{N}_]*$/u.test(declaration.module)
     ? []
     : [

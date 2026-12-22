@@ -17,6 +17,7 @@ import {
   type RefundNodeId,
   refundNodeOf,
 } from "#payment/refund-machine-spec.ts";
+import { DAY_MS } from "#shared/time-constants.ts";
 import { machineGraph } from "#test-utils/machine-graph.ts";
 
 type RefundMachineEvent = (typeof REFUND_EVENTS)[number];
@@ -97,8 +98,14 @@ const expectConditionChanged = (
         `${cell} then ${enter} must refuse`,
       ).toThrow();
     }
-  } else if (landed === "ready") {
+  } else if (result.kind === "ready") {
     expect(result.request.generation, cell).toBe(source.request.generation + 1);
+    // The keyed owner decision starts a fresh Stripe window.
+    if (source.request.capability === "keyed") {
+      expect(result.request, cell).toMatchObject({
+        replayUntil: result.readyAt + DAY_MS,
+      });
+    }
     expect(result.evidenceRevision, cell).toBeGreaterThan(
       source.evidenceRevision,
     );
@@ -115,8 +122,9 @@ const expectSendAuthority = (
 ): void => {
   const result = event.run(structuredClone(source));
   expect(result.kind === "send_armed", cell).toBe(event.movesMoney);
-  if (!event.movesMoney) return;
-  expect(result.request, cell).toEqual(source.request);
+  if (event.id !== "owner_confirms_not_sent") {
+    expect(result.request, cell).toEqual(source.request);
+  }
   if (event.id !== "replay") return;
   if (source.request.capability !== "keyed" || result.kind !== "send_armed") {
     throw new Error(`${cell} did not re-arm a keyed request`);
@@ -142,7 +150,7 @@ describe("the refund machine graph", () => {
     }
   });
 
-  it("only sends arm a refund and each send keeps the exact request", () => {
+  it("only sends arm a refund and only an owner confirmation can replace the request", () => {
     for (const node of REFUND_NODES) {
       for (const { event, source, tag } of declaredExits(node)) {
         expectSendAuthority(`${node.id} × ${event.id} [${tag}]`, event, source);
@@ -198,7 +206,7 @@ describe("the refund machine graph", () => {
           attentionId,
           `${attentionId} × ${event.id} [${tag}]`,
           source,
-          event.run(source),
+          event.run(structuredClone(source)),
         );
       }
     }

@@ -1,11 +1,26 @@
 import { lazyRef } from "#fp";
-import { stopProcess } from "#scripts/process.ts";
+import { removeTree, stopProcess } from "#scripts/process.ts";
+import { makeScratchDir } from "#scripts/scratch.ts";
 import {
-  CHECK_PHASES,
   type CheckerResult,
   requireCounterexample,
 } from "#scripts/verify-models/check.ts";
 import type { ModelCheck } from "#scripts/verify-models/jobs.ts";
+import { CHECK_PHASES } from "#scripts/verify-models/spec.ts";
+
+/** Keep all available inputs on failure, even if no checker could start. */
+export const withProofDirectory = async (
+  run: (work: string) => Promise<void>,
+): Promise<void> => {
+  const work = await makeScratchDir("machine-proofs-");
+  try {
+    await run(work);
+    await removeTree(work);
+  } catch (error) {
+    console.error(`Model checks failed. Read ${work}.`);
+    throw error;
+  }
+};
 
 /** A timeout is a failed run, not evidence of an unsafe transition. */
 export const COMMAND_TIMEOUT_MS = {
@@ -21,6 +36,7 @@ export const outputOf = async (
   args: string[],
   cwd: string,
   timeoutMs: number,
+  work = cwd,
 ): Promise<CheckerResult> => {
   const child = new Deno.Command(command, {
     args,
@@ -46,7 +62,7 @@ export const outputOf = async (
     const text = `${decoder.decode(result.stdout)}${decoder.decode(result.stderr)}`;
     if (stopping !== undefined) {
       throw new Error(
-        `${command} timed out after ${timeoutMs / 1000} seconds. Read ${cwd}.\n${text}`,
+        `${command} timed out after ${timeoutMs / 1000} seconds. Read ${work}.\n${text}`,
       );
     }
     return { code: result.code, output: text };
@@ -63,21 +79,16 @@ export type PassStore = {
   readonly record: (check: ModelCheck) => Promise<void>;
 };
 
-const checkName = (check: ModelCheck): string => {
-  if (check.kind === "proof") return CHECK_PHASES[check.phase].name;
-  return `${check.name} ${check.kind === "scope" ? "scope" : "counterexample"}`;
-};
-
-/** What the checker refused, for a check that must pass. */
-const refusedName = (check: ModelCheck): string =>
-  check.kind === "proof" ? "proof" : `scope of ${check.name}`;
-
 const checkOne = async (
   check: ModelCheck,
   run: CheckRunner,
   passes: PassStore,
 ): Promise<void> => {
-  const label = `${check.module}: ${checkName(check)}`;
+  const name =
+    check.kind === "proof"
+      ? CHECK_PHASES[check.phase].name
+      : `${check.name} counterexample`;
+  const label = `${check.module}: ${name}`;
   if (await passes.known(check)) {
     console.log(`Passed ${label} (same inputs as an earlier pass).`);
     return;
@@ -89,7 +100,7 @@ const checkOne = async (
     await requireCounterexample(result, check);
   } else if (result.code !== 0) {
     throw new Error(
-      `${check.module} ${refusedName(check)} failed. Read ${check.directory}.\n${result.output}`,
+      `${label} failed. Read ${check.directory}.\n${result.output}`,
     );
   }
   await passes.record(check);

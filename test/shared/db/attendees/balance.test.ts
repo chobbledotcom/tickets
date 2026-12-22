@@ -445,6 +445,7 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
       const second = 3 - first;
       const { invoice: neighbour } = await issue(3, other.attendeeId);
       const { invoice: original } = await issue(first);
+      expect(await cancelInvoice(second)).toBe(false);
       await expect(issue(second)).rejects.toThrow(
         "UNIQUE constraint failed: invoices.attendee_id",
       );

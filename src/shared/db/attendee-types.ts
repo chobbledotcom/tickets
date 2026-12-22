@@ -254,6 +254,7 @@ export type AttendeePii = ContactInfo & {
 
 /**
  * A desired final-state listing line for the atomic attendee edit path.
+ * Only an existing line can carry a parentListingId. A new line has no parent.
  * One per listing registration the operator wants the attendee to end up with.
  * Shared by the admin form model (which builds it) and the DB edit helper
  * (which applies it) so the shape is defined once.

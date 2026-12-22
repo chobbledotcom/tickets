@@ -1,17 +1,18 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { modelNames } from "#scripts/verify-models/jobs.ts";
 import { VERIFICATION_MODULES } from "#scripts/verify-models/registry.ts";
 import {
   DEFAULT_RUNNER,
   MODEL_RUNNERS,
-  modelRuns,
   runnerFor,
+  verificationCommand,
 } from "#scripts/verify-models/runners.ts";
 
 describe("model runners", () => {
   it("names only registered models, so a rename cannot leave a stale entry", () => {
-    const registered = modelNames(VERIFICATION_MODULES);
+    const registered = VERIFICATION_MODULES.filter(
+      (entry) => entry.kind === "model",
+    ).map((entry) => entry.module);
 
     expect(
       Object.keys(MODEL_RUNNERS).filter((name) => !registered.includes(name)),
@@ -34,12 +35,17 @@ describe("model runners", () => {
   });
 
   it("pairs every registered model with its runner, in registry order", () => {
-    expect(modelRuns(VERIFICATION_MODULES)).toEqual([
-      ...modelNames(VERIFICATION_MODULES).map((model) => ({
-        model,
-        runner: runnerFor(model),
-      })),
-      { model: "Translator", runner: DEFAULT_RUNNER },
-    ]);
+    expect(
+      verificationCommand(VERIFICATION_MODULES, "/sources", ["--list"]),
+    ).toEqual({
+      kind: "list",
+      runs: [
+        { model: "SealedOrder", runner: "RUNNER_2" },
+        { model: "TwoWorkers", runner: "RUNNER_2" },
+        { model: "NotificationFlagLease", runner: "RUNNER_2" },
+        { model: "SubscriptionLifecycle", runner: "RUNNER_8" },
+        { model: "Translator", runner: "RUNNER_2" },
+      ],
+    });
   });
 });

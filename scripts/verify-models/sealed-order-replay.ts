@@ -10,6 +10,7 @@ import {
 import {
   deletedSubscriptionSession,
   observedRowState,
+  STRIPE_CLEANUP_AGE,
   settleSubscriptionCallback,
 } from "#scripts/verify-models/sealed-order-observed.ts";
 import {
@@ -24,7 +25,6 @@ import {
   moveClockTo,
   withSubscriptionDb,
 } from "#scripts/verify-models/subscriptions/environment.ts";
-import { CHECKOUT_BUNDLE_RETENTION_MS } from "#shared/limits.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 
 /* jscpd:ignore-start -- static data, not code */
@@ -61,12 +61,12 @@ export const observeRefunds = once(async () =>
     const start = checkoutStart();
     const session = await deletedSubscriptionSession(start);
     clock.tick(2 * DAY_MS);
-    return await withCheckoutProvider(start, "none", async (probe) => {
+    return await withCheckoutProvider(start, async (probe) => {
       const attempt = async (
         pass: number,
       ): Promise<TlaFact<typeof refundFields>> => {
         if (pass === 2) {
-          moveClockTo(clock, createdAt + CHECKOUT_BUNDLE_RETENTION_MS + 1);
+          moveClockTo(clock, createdAt + STRIPE_CLEANUP_AGE);
           await runDatabasePruning();
         }
         const age = Date.now() - createdAt;

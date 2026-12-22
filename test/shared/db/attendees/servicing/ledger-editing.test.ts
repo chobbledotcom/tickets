@@ -217,7 +217,14 @@ describeWithEnv("servicing §22 - editing costs", { db: true }, () => {
     response.body?.cancel();
     const closed = await transfersOfKind(KIND.serviceCost);
     expect(closed).toHaveLength(4);
-    expect(await change(restored, 25)).toEqual({ kind: "reversed" });
+    const reversed = Math.max(...closed.map((leg) => leg.id));
+    expect(reversed).toBeGreaterThan(restored);
+    expect(await getServicingCosts(id)).toMatchObject([
+      { amount: 0, id: first.id, revision: reversed },
+    ]);
+    for (const revision of [restored, reversed]) {
+      expect(await change(revision, 25)).toEqual({ kind: "reversed" });
+    }
     const retry = { ...input, occurredAt: "2027-01-01T00:00:00.000Z" };
     expect(await recordServiceCost(retry)).toEqual({
       amount: 0,

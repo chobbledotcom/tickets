@@ -82,6 +82,22 @@ describe("model child commands", () => {
     });
   }
 
+  it("points a stalled producer at its scratch data, not the checkout", async () => {
+    using time = new FakeTime();
+    using _command = stubDenoCommand(stalledCommand(false).Command);
+    const rejected = expect(
+      outputOf(
+        "deno",
+        prepareArgs("Payments", "/scratch"),
+        "/project",
+        10,
+        "/scratch",
+      ),
+    ).rejects.toThrow("deno timed out after 0.01 seconds. Read /scratch.");
+    await time.tickAsync(10);
+    await rejected;
+  });
+
   it("force-stops a child that ignores the first signal", async () => {
     using time = new FakeTime();
     const command = stalledCommand(true);

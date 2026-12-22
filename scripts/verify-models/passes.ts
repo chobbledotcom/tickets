@@ -1,4 +1,5 @@
-import { basename, join } from "node:path";
+import { join } from "node:path";
+import { lstatOrNull } from "#scripts/not-found.ts";
 import { checkArgs, type ModelCheck } from "#scripts/verify-models/jobs.ts";
 import type { PassStore } from "#scripts/verify-models/run.ts";
 import { directoryEntries } from "#scripts/walk-files.ts";
@@ -12,6 +13,10 @@ const RULE_FILES = [
   "./run.ts",
   "./jobs.ts",
   "./passes.ts",
+  "./spec.ts",
+  "./runners.ts",
+  "../not-found.ts",
+  "../process.ts",
   "../verify-models.ts",
   "../walk-files.ts",
 ] as const;
@@ -69,14 +74,12 @@ export const passStore = async (
 ): Promise<PassStore> => {
   await Deno.mkdir(directory, { recursive: true });
   const rule = await runnerRule();
-  const entries = await directoryEntries(directory);
-  const recorded = new Set(entries.map((entry) => entry.name));
   const file = async (check: ModelCheck): Promise<string> =>
     join(directory, await checkKey(check, checker, rule));
   return {
     known: async (check) => {
       const pass = await file(check);
-      if (!recorded.has(basename(pass))) return false;
+      if (!(await lstatOrNull(pass))?.isFile) return false;
       const now = new Date();
       await Deno.utime(pass, now, now);
       return true;
@@ -93,6 +96,7 @@ export const forgetOldPasses = async (
   now: number,
 ): Promise<void> => {
   for (const entry of await directoryEntries(directory)) {
+    if (!entry.isFile) continue;
     const file = join(directory, entry.name);
     const { mtime } = await Deno.stat(file);
     const used = requireValue(mtime, `The pass ${file} has no change time.`);

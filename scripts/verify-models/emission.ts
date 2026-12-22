@@ -1,4 +1,5 @@
 import { assert } from "@std/assert";
+import { firstDuplicateBy } from "#scripts/fp.ts";
 import type { TlaRecordSchema } from "./data.ts";
 
 // TLA keywords, built-ins and operators from the modules that the models extend.
@@ -60,10 +61,8 @@ export const fieldsOf = (schema: TlaRecordSchema): string[] => {
 };
 
 const distinct = (names: readonly string[]) => {
-  if (new Set(names).size !== names.length) {
-    const duplicate = names.find(
-      (name, index) => names.indexOf(name) !== index,
-    );
+  const duplicate = firstDuplicateBy((name: string) => name)(names);
+  if (duplicate !== undefined) {
     throw new Error(`Conflicting model names: ${duplicate}`);
   }
 };

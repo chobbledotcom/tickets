@@ -64,7 +64,10 @@ describe("declared TLA source context", () => {
   });
 
   it("refuses forbidden context before attempting filesystem access", async () => {
+    using stats = spy(Deno, "lstat");
+    using reads = spy(Deno, "readTextFile");
     for (const path of [
+      "test/scripts/grade-code/tla-support.ts",
       "/unavailable/private-source.ts",
       "../private-source.ts",
       ".env",
@@ -76,6 +79,8 @@ describe("declared TLA source context", () => {
         `Forbidden TLA review context: ${path}`,
       );
     }
+    assertSpyCalls(stats, 0);
+    assertSpyCalls(reads, 0);
   });
 
   it("preserves maintained model, helper and production context as complete one-based source evidence", async () => {

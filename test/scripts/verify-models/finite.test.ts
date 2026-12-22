@@ -41,6 +41,38 @@ it("admits exactly the states with a valid owner and no open unowned latch", () 
   }
 });
 
+it("requires every state field once in the tuple, start, bounds and writes", () => {
+  const data = finiteData("Latch", latch);
+  const start = latch.initial;
+  for (const fields of ["open", "open, open", "owner, other"]) {
+    const invalid = data.replace("<<open, owner>>", `<<${fields}>>`);
+    expect(() => initialState(invalid)).toThrow("State");
+    expect(() => allowed(invalid, start)).toThrow("State");
+    expect(() => successors(invalid, start)).toThrow("State");
+  }
+  const incomplete = data.replace(' /\\ owner := "none"', "");
+  const duplicate = data.replace(
+    "open := FALSE",
+    "open := TRUE /\\ open := FALSE",
+  );
+  for (const invalid of [incomplete, duplicate]) {
+    expect(() => initialState(invalid)).toThrow("InitialValues");
+  }
+  const open = "open \\in {FALSE, TRUE}";
+  for (const term of [
+    "",
+    `${open} /\\ ${open} /\\ `,
+    "other \\in {TRUE} /\\ ",
+  ]) {
+    const invalid = data.replace(`${open} /\\ `, term);
+    expect(() => allowed(invalid, start)).toThrow("InDomain");
+  }
+  expect(() => allowed(data, { open: false })).toThrow("state");
+  expect(() =>
+    successors(data.replace(" /\\ owner' := owner", ""), start),
+  ).toThrow("Close");
+});
+
 it("refuses empty actions, missing domains and invalid evidence", () => {
   const bad = (changes: Partial<Parameters<typeof finiteData>[1]>) => () =>
     finiteData("Latch", { ...latch, ...changes });

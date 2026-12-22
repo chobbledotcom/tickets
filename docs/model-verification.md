@@ -61,7 +61,7 @@ Do not accept a proof on the strength of a green job or an assistant's report.
 
 ## Read a walkthrough before the formal model
 
-The generator writes one page for each registered model.
+The generator writes one page for each registered model and helper.
 A page uses everyday words.
 It names the model rules and the production TypeScript declarations that supply
 the facts.
@@ -264,6 +264,11 @@ For each control:
 3. Require the clean proof to pass and the faulty input to violate the invariant in the declared phase.
 4. Read the actual counterexample. For `initial`, identify the bad start. For `step`, match the safe source and the unsafe result to the fault.
 
+Give each control at least one witness. Each witness lists the fields that must match in each state.
+An `initial` witness has one nonempty record. A `step` witness has two, in time order.
+For example, `[{ ledger: "booked", row: "none" }, { bookings: 2, safe: false }]` identifies a duplicate after cleanup.
+If more than one outcome exposes the fault, give each alternative a complete witness.
+
 A report that names a trace is not a trace. Reject an absent, empty, unreadable or unrelated trace.
 A checker crash, parse error or timeout is never evidence of a violation.
 Two faults can give the same state values. The trace alone cannot distinguish them.
@@ -345,17 +350,20 @@ A successful run removes its temporary directories.
 
 Run `deno task verify:models --model Translator` to check the compiler alone.
 Both the required pull request matrix and the nightly jobs include this check.
-The translator job has three small examples:
+The translator job has four small examples:
 
-- `FiniteSample` checks partial updates, refusal and two choices for one source.
-- `SymbolicSample` checks guards, arithmetic, conditional updates, nested choices and table access.
-- `PageSample` checks the count, exact index set and all 65 lookups across three pages.
+- `FiniteSample` checks domain limits, forbidden states, partial updates, refusal and two choices for one source.
+- `SymbolicSample` checks guards, arithmetic, conditional updates, nested quantifiers and table access.
+- `WordSample` checks strings, empty sets and tables, record filters and nested choices that depend on state.
+- `PageSample` checks exact set membership, the count, legal indices and all 65 lookups across three pages.
 
-The first two examples each have 12 states.
+Each of the first three examples has 12 states.
 An independent TypeScript table lists the permitted pairs.
-Apalache checks equality with the emitted relations across all 144 candidate pairs per example.
-For this comparison, a copy reads `:=` as equality and replaces each primed field with its candidate value.
-The step check also executes the original `Advance`.
+Apalache checks all 144 pairs per example. It also tries candidate values outside the domain.
+A copy of each rule checks assignment syntax, then treats assignments as equalities against candidate fields.
+The copy leaves quoted text intact.
+The step check executes the original `Advance` and compares its result with the table.
+A separate check requires a pause to preserve the state.
 The job changes one emitted fragment per fault.
 Each fault must produce a trace that names the failed comparison.
 These finite examples do not establish equivalence for arbitrary specifications.
@@ -371,6 +379,7 @@ Use these rules for names and values:
 
 - Start a name with an ASCII letter. Use only ASCII letters, digits and underscores after it.
   Apply this rule to modules, tables, fields and actions. The translator reserves `bound` followed by a digit for local names.
+  Keep `index` free for table access. The job name `Translator` belongs to the conformance checks.
 - Do not use TLA keywords such as `IF` or `LET`, imported operators or generated names.
   Keep state fields and actions distinct from each other and from operators such as `Init`, `State` and `Advance`.
   A table called `Moves` also needs names such as `MovesCount`, `MovesIndices` and `MovesAt`.
@@ -476,7 +485,9 @@ The literal `true` sets a field. It does not decide whether the step can occur.
 The example shows the grammar only. The domain alone does not prove a business rule.
 Do not let JavaScript evaluate a symbolic expression, even through a local name or callback parameter.
 JavaScript treats an expression object as true. For example, `!closed` disables the step for both values of `closed`.
-The source check rejects native operations on symbolic values. Use the symbolic forms instead:
+The source check follows imports and checks the types of operands, arguments and callback results.
+Keep symbolic types at helper boundaries. Do not pass expressions to untyped or generic predicates.
+The check cannot prove the behaviour of arbitrary JavaScript. Use the symbolic forms instead:
 
 | Do not use | Use |
 | --- | --- |
@@ -539,11 +550,11 @@ Use these tests instead of a model that inspects one result at a time.
 | Largest remainder split | `test/shared/largest-remainder.test.ts` compares the allocator with exact arithmetic for selected inputs. |
 | Door scan | `test/features/admin/door-scan.test.ts` checks admissions, split rows and refusals. |
 | Modal focus and lifecycle | `test/ui/client/admin/modal-lifecycle.test.ts` explores reachable screens through the reducer. |
-| Hidden answers | `test/scripts/verify-models/hidden-answers.test.ts` checks stored answers and rollback. |
+| Hidden answers | `test/shared/evidence/hidden-answers.test.ts` checks stored answers and rollback. |
 | Payment review, SumUp recovery and joint payment state | The machine tests in `test/shared/payment/` check real transitions. `test/test-utils/payment-seam.test.ts` checks the write guards. |
 | Square link expiry | `test/shared/db/prune/square-retention.test.ts` checks both orders of cleanup and a paid reply. |
-| Subscription checkout, renewals, cancellation and records | `test/scripts/verify-models/subscriptions/` checks production commands, invoice amounts, record identities and stored results. |
-| Attendee and shared group capacity | `attendee-capacity.test.ts` and `shared-group-capacity.test.ts` under `test/scripts/verify-models/` check admission, stored totals, refused batches and rollback. |
+| Subscription checkout, renewals, cancellation and records | `test/shared/evidence/subscriptions/` checks production commands, invoice amounts, record identities and stored results. |
+| Attendee and shared group capacity | `test/shared/evidence/attendee-capacity.test.ts` and `test/shared/shared-group-capacity.test.ts` check admission, stored totals, refused batches and rollback. |
 | VAT and refund reversals | `test/shared/tax/ledger.test.ts` and `test/shared/refund-ledger/plan/` check tax transitions, signed amounts, reversals and replay. |
 | Service costs and invoices | `test/shared/db/attendees/servicing/service-cost-history.test.ts` checks correction plans with synthetic transfer IDs. `test/shared/db/attendees/balance.test.ts` checks invoice writes. |
 | Stock allocations, supply, kit reservations and catalogue impact | Direct tests check the stored effects of command sequences, including refusals. |
@@ -580,15 +591,18 @@ not detect all corrupt stored data and does not establish provider truth.
    Exercise each registered producer and control in direct tests.
    Assert the affected business facts. Do not rely on a model subprocess for coverage.
    Use isolated temporary directories for file fixtures. Keep fixtures outside maintained source roots.
-5. Use the pinned devenv environment and the check procedure in `CLAUDE.md`.
+5. Add a walkthrough to `scripts/model-guides/guides/`. Register it in `GUIDES` in `scripts/model-guides/registry.ts`.
+   Show a concrete history. Name the production calls, controls, limits and excluded cases.
+6. Use the pinned devenv environment and the check procedure in `CLAUDE.md`.
    Run the commands below. Inspect traces and artefacts, not
    only exit codes. Report the commands actually run and their results.
    If the owner delegates checks to CI, inspect the results for the exact pushed commit.
-6. Review independent oracles, domain bounds, identity loss, non-vacuity, SQL
+7. Review independent oracles, domain bounds, identity loss, non-vacuity, SQL
    boundaries, and model joins. State unresolved assumptions in the review.
 
 ```sh
 deno task check:tla
+deno task check:model-guides
 deno task verify:models
 deno task cpd:tla
 deno task grade:code verification/TwoWorkers.tla

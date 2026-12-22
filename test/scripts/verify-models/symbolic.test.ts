@@ -237,6 +237,36 @@ it("rejects accidental JavaScript conditions, but accepts scalar updates", () =>
   expect(() => example.step(ok, missing)).toThrow("key");
 });
 
+it("requires one scalar type across literals, expressions and bound choices", () => {
+  // @ts-expect-error A string and a number do not form one domain.
+  expect(() => values("x", 1)).toThrow("one type");
+  // @ts-expect-error A field and a computed choice must have the same type.
+  expect(() => values(key, add(count, 1))).toThrow("one type");
+  expect(() =>
+    choose(keys, (k) => {
+      // @ts-expect-error A bound string cannot share a domain with a flag.
+      return choose(values(k, ok), () => example.step(ok, {}));
+    }),
+  ).toThrow("one type");
+  // @ts-expect-error A choice cannot change its type with the condition.
+  expect(() => select(ok, key, count)).toThrow("one type");
+});
+
+it("rejects invalid conditions, operands and updates before emission", () => {
+  for (const invalid of [null, {}, count, example.start(initial)]) {
+    // @ts-expect-error Only a boolean expression can guard a step.
+    expect(() => example.step(invalid, {})).toThrow("condition");
+    // @ts-expect-error The key needs text or a symbolic string.
+    expect(() => example.step(ok, { key: invalid })).toThrow(/key|symbolic/);
+  }
+  // @ts-expect-error Implication is binary.
+  expect(() => implies(ok, ok, ok)).toThrow("two conditions");
+  for (const combine of [and, or]) {
+    // @ts-expect-error A connective needs at least two operands.
+    expect(() => combine(ok)).toThrow("two conditions");
+  }
+});
+
 it("requires an unconditional finite constraint for each state field", () => {
   const bound = inSet(count, values(0, 1));
   for (const missing of [
@@ -313,9 +343,26 @@ it("refuses to reuse a bound variable outside the choice that supplies it", () =
   );
 });
 
+it("keeps the filter variable out of the projection of a matching set", () => {
+  const [escaped, save] = lazyRef(() => key);
+  const filtered = matchingValues(
+    changes,
+    (row) => {
+      save(row.key);
+      return eq(row.delta, 1);
+    },
+    () => escaped(),
+  );
+  expect(() => rules(complete, undefined, inSet(key, filtered))).toThrow(
+    "escaped its scope",
+  );
+});
+
 it("accepts equivalent table schemas in a different field order", () => {
+  const reversed = Object.fromEntries(Object.entries(schema).toReversed());
+  expect(Object.keys(reversed)).not.toEqual(Object.keys(schema));
   const data = tlaModule("Example", [
-    tlaRecords("Changes", { delta: "Int", key: "Str", position: "Int" }, rows),
+    tlaRecords("Changes", reversed, rows),
     ...rules(complete, undefined, eq(changes.count, 3)),
   ]);
   expect(predicate(data)("Advance")(initial, initial)).toBe(true);

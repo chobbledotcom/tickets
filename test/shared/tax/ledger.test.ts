@@ -2,33 +2,17 @@ import { assertEquals, assertThrows, equal } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 import * as v from "valibot";
 import { assessTax } from "#shared/tax/assessment.ts";
-import {
-  ADDED_CHARGE_GROSS,
-  REVISED_CHARGE_GROSS,
-  TAX_BASES,
-  TAX_EVENTS,
-  TAX_NODES,
-  TAX_POLICIES,
-  type TaxMachineEvent,
-  type TaxMachineState,
-} from "#shared/tax/machine-spec.ts";
+import { TAX_EVENTS, TAX_NODES } from "#shared/tax/machine-spec.ts";
 import type { TaxAssessment, TaxBasis, TaxPolicy } from "#shared/tax/types.ts";
 import { exactShares } from "#test/shared/exact-shares.ts";
+import {
+  bases,
+  SETTINGS,
+  taxEvent,
+} from "#test/shared/tax/machine-spec/examples.ts";
 
-const assertCommand = (event: TaxMachineEvent) => {
-  assertEquals(event.movesMoney, false);
-  if (event.action !== "setting") {
-    assertEquals(
-      event.id,
-      event.stale ? `${event.action}_stale` : event.action,
-    );
-    return;
-  }
-  const choice = TAX_POLICIES.find(({ id }) => `setting_${id}` === event.id);
-  if (!choice) throw new Error(`No policy matches ${event.id}.`);
-  assertEquals(event.policy, choice.policy);
-  assertEquals(event.stale, false);
-};
+type TaxMachineEvent = (typeof TAX_EVENTS)[number];
+type TaxMachineState = Parameters<TaxMachineEvent["run"]>[0];
 
 /** A remainder of at least half a penny adds one penny to the bill. */
 const taxDue = (gross: bigint, policy: TaxPolicy): bigint => {
@@ -87,28 +71,47 @@ const assertAssessment = (
   );
 };
 
-const checkEvent = (state: TaxMachineState, event: TaxMachineEvent) => {
+const assertRefused = (
+  state: TaxMachineState,
+  event: TaxMachineEvent,
+  stale: boolean,
+) => {
+  const reload = event.id === "refund_stale" ? "refund" : "attendee";
+  const reason = stale
+    ? `The booking tax assessment changed. Reload the ${reload}.`
+    : "A refunded booking keeps its tax.";
+  const input = structuredClone(state);
+  const error = assertThrows(() => event.run(input), Error);
+  assertEquals(error.message, reason);
+  assertEquals(input, state);
+  return state;
+};
+
+const assertTaxEvent = (state: TaxMachineState, event: TaxMachineEvent) => {
   const { booking, setting } = state;
   const { assessment, kind, revision } = booking;
   const { basis, policy } = assessment;
-  const input = structuredClone(state);
-  const { action } = event;
-  const editsCharge = action === "charge" || action === "charge_add";
-  if (event.stale || (editsCharge && kind === "refunded")) {
-    const reason = event.stale
-      ? "The booking tax assessment changed."
-      : "A refunded booking keeps its tax.";
-    assertThrows(() => event.run(input), Error, reason);
-    assertEquals(input, state);
-    return state;
+  const { id } = event;
+  const stale =
+    id === "save_stale" ||
+    id === "refund_stale" ||
+    id === "charge_stale" ||
+    id === "charge_add_stale";
+  const editsCharge = id === "charge" || id === "charge_add";
+  if (stale || (editsCharge && kind === "refunded")) {
+    return assertRefused(state, event, stale);
   }
-  const after = event.run(input);
-  assertEquals(after.setting, action === "setting" ? event.policy : setting);
-  if (kind === "refunded" || action === "setting") {
+  const after = event.run(structuredClone(state));
+  if (!editsCharge && id !== "save" && id !== "refund") {
+    assertEquals(after, { booking, setting: SETTINGS[id] });
+    return after;
+  }
+  assertEquals(after.setting, setting);
+  if (kind === "refunded") {
     assertEquals(after.booking, booking);
     return after;
   }
-  if (action === "refund") {
+  if (id === "refund") {
     assertEquals(after.booking, {
       assessment,
       kind: "refunded",
@@ -117,11 +120,11 @@ const checkEvent = (state: TaxMachineState, event: TaxMachineEvent) => {
     return after;
   }
   const charges = {
-    charge: [{ gross: REVISED_CHARGE_GROSS }, ...basis.charges.slice(1)],
-    charge_add: [...basis.charges, { gross: ADDED_CHARGE_GROSS }],
+    charge: [{ gross: 7 }, ...basis.charges.slice(1)],
+    charge_add: [...basis.charges, { gross: 11 }],
     save: basis.charges,
-  }[action];
-  const saved = action === "save" ? setting : policy;
+  }[id];
+  const saved = id === "save" ? setting : policy;
   const changed = !equal(charges, basis.charges) || !equal(saved, policy);
   assertEquals(after.booking.kind, "active");
   assertEquals(after.booking.revision, revision + Number(changed));
@@ -131,13 +134,9 @@ const checkEvent = (state: TaxMachineState, event: TaxMachineEvent) => {
 
 describe("VAT on the original ticket, charge and modifier amounts", () => {
   it("allocates the exact pennies at each policy and at rounding boundaries", () => {
-    for (const { policy } of TAX_POLICIES) {
-      for (const { basis } of TAX_BASES) {
-        assertAssessment(
-          assessTax(basis, policy),
-          { ...basis, charges: basis.charges ?? [] },
-          policy,
-        );
+    for (const policy of Object.values(SETTINGS)) {
+      for (const basis of Object.values(bases)) {
+        assertAssessment(assessTax(basis, policy), basis, policy);
       }
     }
     for (const gross of [0, 1, 2, 3, 4, 2 ** 51]) {
@@ -162,11 +161,7 @@ describe("VAT on the original ticket, charge and modifier amounts", () => {
   });
 
   it("keeps both charges through a policy change, repeated save and refund", () => {
-    const basis = {
-      charges: [{ gross: 333 }],
-      lines: [{ gross: 1000, listingId: 1 }],
-      modifiers: [],
-    };
+    const basis = bases.charge;
     const policy = { mode: "none" } as const;
     const initial: TaxMachineState = {
       booking: {
@@ -191,11 +186,10 @@ describe("VAT on the original ticket, charge and modifier amounts", () => {
       "save",
       "refund",
     ] as const;
-    const final = sequence.reduce((state, id) => {
-      const event = TAX_EVENTS.find((candidate) => candidate.id === id);
-      if (!event) throw new Error(`No tax event has id ${id}.`);
-      return checkEvent(state, event);
-    }, initial);
+    const final = sequence.reduce(
+      (state, id) => assertTaxEvent(state, taxEvent(id)),
+      initial,
+    );
     assertEquals(final.booking.revision, 4);
     assertEquals(final.booking.kind, "refunded");
     assertAssessment(
@@ -207,9 +201,8 @@ describe("VAT on the original ticket, charge and modifier amounts", () => {
 
   for (const event of TAX_EVENTS) {
     it(`${event.id} keeps the right assessment, setting and revision`, () => {
-      assertCommand(event);
       for (const node of TAX_NODES) {
-        for (const { state } of node.reps) checkEvent(state, event);
+        for (const { state } of node.reps) assertTaxEvent(state, event);
       }
     });
   }

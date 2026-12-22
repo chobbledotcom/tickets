@@ -18,6 +18,7 @@ const sealedOrder = {
     "scripts/verify-models/sealed-order-receipts.ts",
     "scripts/verify-models/sealed-order-replay.ts",
     "src/shared/accounting/mappers.ts",
+    "src/shared/accounting/store.ts",
     "src/shared/db/listings/records.ts",
     "src/shared/provider-refunds.ts",
     "src/shared/session-ledger.ts",
@@ -36,8 +37,10 @@ const sealedOrder = {
     "src/shared/db/attendees/delete.ts",
     "src/shared/db/checkout-bundles.ts",
     "src/shared/db/listings/delete.ts",
+    "src/shared/db/payment-anchor/attendee.ts",
     "src/shared/db/processed-payments.ts",
     "src/shared/db/prune.ts",
+    "src/shared/limits.ts",
     "src/shared/square/limits.ts",
   ],
   controls: [
@@ -114,6 +117,17 @@ const sealedOrder = {
       [[{ age: 345600000, provider: "stripe" }, { bundle: "gone" }]],
     ],
     [
+      "cleanup at the failed payment cutoff",
+      "step",
+      "earlyFailurePruneData",
+      [
+        [
+          { age: 7776000000, provider: "stripe", row: "failed", safe: true },
+          { row: "none", safe: false },
+        ],
+      ],
+    ],
+    [
       "an acknowledgement of an unfinished refund",
       "step",
       "pendingRefundAckData",
@@ -132,6 +146,23 @@ const sealedOrder = {
         [
           { bundle: "order", row: "reserved" },
           { bundle: "receipt", row: "reserved" },
+        ],
+      ],
+    ],
+    [
+      "a rejected charge receipt over a booked ticket",
+      "initial",
+      "bookedRejectedReceiptData",
+      [[{ bundle: "order", row: "none", safe: false }]],
+    ],
+    [
+      "a payment in another group on receipt replay",
+      "step",
+      "strayPaymentData",
+      [
+        [
+          { bundle: "receipt", ledger: "booked", row: "finalized" },
+          { bookings: 1, ledger: "booked", row: "finalized", safe: false },
         ],
       ],
     ],
