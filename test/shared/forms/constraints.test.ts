@@ -38,6 +38,20 @@ describe("formFieldError", () => {
     ).toBeNull();
   });
 
+  it("applies the text limit to the mask unless the field is secret", () => {
+    const form = formFrom({ key: MASK_SENTINEL });
+    const field: Field = {
+      label: "Key",
+      maxlength: 5,
+      name: "key",
+      type: "text",
+    };
+    expect(formFieldError(form, [field])).toBe(
+      "Key must be 5 characters or fewer",
+    );
+    expect(formFieldError(form, [{ ...field, secret: true }])).toBeNull();
+  });
+
   it("refuses a number outside the field's declared range", () => {
     const field: Field = {
       label: "Fee",
@@ -57,9 +71,11 @@ describe("formFieldError", () => {
 
   it("refuses a value the declared number type turns down", () => {
     const field: Field = { label: "Fee", name: "fee", type: "number" };
-    expect(formFieldError(formFrom({ fee: "5abc" }), [field])).toBe(
-      "Fee is invalid.",
-    );
+    for (const fee of ["5abc", MASK_SENTINEL]) {
+      expect(formFieldError(formFrom({ fee }), [field])).toBe(
+        "Fee is invalid.",
+      );
+    }
   });
 
   it("leaves a blank number field to the caller", () => {
