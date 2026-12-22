@@ -137,11 +137,19 @@ export const SETTING_CATALOGUE = [
     ["default", "submenu", "categories", "hidden"],
     "default",
   ),
+  definition({
+    ...choiceSetting(
+      "address_lookup_provider",
+      ["none", "easypostcodes"],
+      "none",
+    ),
+    access: "none",
+  }),
+  choiceSetting("superuser_choice", ["", "self-managed", "enabled"], ""),
   choiceSetting("theme", ["light", "dark"], "light"),
   accessorSetting("plaintext", "terms", "terms_and_conditions"),
   accessorSetting("plaintext", "bulkEmailDraft", "bulk_email_draft"),
   stringSettingPlaintext("email_provider"),
-  stringSettingPlaintext("address_lookup_provider"),
   stringSettingEncrypted("address_lookup_api_key"),
   stringSettingPlaintext("enabled_features"),
   stringSettingPlaintext("tax"),
@@ -167,7 +175,6 @@ export const SETTING_CATALOGUE = [
   // in-flight completions of payments that already exist keep running against
   // the provider that captured them. The money does not get stranded.
   stringSettingPlaintext("last_active_payment_provider"),
-  stringSettingPlaintext("superuser_choice"),
   readOnlySetting("supportFormLastSubmitted", "support_form_last_submitted"),
   accessorSetting("plaintext", "listingColumnOrder", "listing_column_order"),
   accessorSetting("plaintext", "attendeeColumnOrder", "attendee_column_order"),

@@ -226,6 +226,7 @@ describeWithEnv("db > settings", { db: true }, () => {
       await expectStoredSetting(superuserChoice, "enabled");
       await settings.update.superuserChoice("");
       expect(settings.superuserChoice).toBe("");
+      expect(settings.getCachedRaw(CONFIG_KEYS.SUPERUSER_CHOICE)).toBeNull();
     });
   });
 

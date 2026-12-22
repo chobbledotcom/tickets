@@ -118,7 +118,6 @@ const EXPECTED_SETTING_ROWS = [
   ["TERMS_AND_CONDITIONS", "plaintext", "terms"],
   ["BULK_EMAIL_DRAFT", "plaintext", "bulkEmailDraft"],
   ["EMAIL_PROVIDER", "plaintext", null],
-  ["ADDRESS_LOOKUP_PROVIDER", "plaintext", null],
   ["ADDRESS_LOOKUP_API_KEY", "encrypted", null],
   ["ENABLED_FEATURES", "plaintext", null],
   ["TAX", "plaintext", null],
@@ -139,7 +138,6 @@ const EXPECTED_SETTING_ROWS = [
   ["STRIPE_WEBHOOK_ENDPOINT_ID", "plaintext", null],
   ["SUMUP_MERCHANT_CODE", "plaintext", null],
   ["LAST_ACTIVE_PAYMENT_PROVIDER", "plaintext", null],
-  ["SUPERUSER_CHOICE", "plaintext", null],
   [
     "SUPPORT_FORM_LAST_SUBMITTED",
     "plaintext",

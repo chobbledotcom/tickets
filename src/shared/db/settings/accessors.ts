@@ -115,7 +115,8 @@ const valueWriter = (
 ): AccessorEntry["write"] => {
   if ("access" in definition) return null;
   if (definition.kind === "bool") return boolUpdate(definition.key);
-  return rawUpdate(definition.key);
+  // An empty choice clears the stored row.
+  return plaintextUpdate(definition.key);
 };
 const stringEntry = ([name, spec]: [string, AccessorSpec]): AccessorEntry => ({
   key: spec.key,

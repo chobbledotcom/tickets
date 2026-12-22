@@ -11,21 +11,10 @@
 
 import * as v from "valibot";
 import type { Result } from "#shared/result.ts";
-import { guardFor } from "#shared/validation/guard.ts";
+import type { SettingChoice } from "#shared/settings/values.ts";
 
-/** Schema for the stored provider setting ("none" disables lookups). */
-export const AddressLookupSettingSchema = v.picklist(["none", "easypostcodes"]);
-
-/** The stored provider setting. */
-export type AddressLookupSetting = v.InferOutput<
-  typeof AddressLookupSettingSchema
->;
-
-/** All valid provider-setting values (runtime array matching the union). */
-export const ADDRESS_LOOKUP_SETTINGS = AddressLookupSettingSchema.options;
-
-/** Type guard: check if an arbitrary string is a valid provider setting. */
-export const isAddressLookupSetting = guardFor(AddressLookupSettingSchema);
+/** The setting "none" disables address lookup. */
+export type AddressLookupSetting = SettingChoice<"address_lookup_provider">;
 
 /** A provider that can actually search — every setting except "none". */
 export type AddressLookupProvider = Exclude<AddressLookupSetting, "none">;

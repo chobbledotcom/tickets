@@ -1,10 +1,7 @@
 // effects: pure
 import { t } from "#i18n";
 import { ADDRESS_LOOKUP_PROVIDER_META } from "#shared/address-lookup/meta.ts";
-import {
-  ADDRESS_LOOKUP_SETTINGS,
-  type AddressLookupSetting,
-} from "#shared/address-lookup/types.ts";
+import type { AddressLookupSetting } from "#shared/address-lookup/types.ts";
 import {
   type ChoiceOptions,
   type Field,
@@ -42,14 +39,17 @@ const availableTags = (layout: { keys: readonly string[] }): string =>
 /** Picklist options: "none" uses translated copy, real providers show their
  *  brand. */
 const addressLookupOptions = (): ChoiceOptions<AddressLookupSetting> => {
-  const [, ...providers] = ADDRESS_LOOKUP_SETTINGS;
-  return [
-    { label: t("address_lookup.settings.provider_none"), value: "none" },
-    ...providers.map((provider) => ({
-      label: ADDRESS_LOOKUP_PROVIDER_META[provider].label,
-      value: provider,
+  const key = CONFIG_KEYS.ADDRESS_LOOKUP_PROVIDER;
+  return requireChoiceOptions(
+    key,
+    choiceValues(key).map((value) => ({
+      label:
+        value === "none"
+          ? t("address_lookup.settings.provider_none")
+          : ADDRESS_LOOKUP_PROVIDER_META[value].label,
+      value,
     })),
-  ];
+  );
 };
 
 /** A single-field form whose page state uses its endpoint name. */
