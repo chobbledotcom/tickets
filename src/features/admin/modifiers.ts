@@ -60,7 +60,7 @@ import {
   getModifierForm,
   type ModifierFormValues,
 } from "#templates/fields/modifier.ts";
-import type { Modifier } from "#types";
+import type { AdminSession, Modifier } from "#types";
 import { withEntityLoader } from "./entity-handlers.ts";
 import { handleAnswerLinks, handleScopeLinks } from "./modifier-links.ts";
 import { makeMoneyAdjustHandler } from "./money-adjust.ts";
@@ -139,7 +139,7 @@ const scopeLinksFor = ({
 
 const loadModifierEditPanel = async (
   modifier: Modifier,
-  session: { adminLevel: string },
+  session: AdminSession,
   error?: string,
   values?: Record<string, string | number | null>,
 ): Promise<JSX.Element> => {
@@ -160,6 +160,7 @@ const loadModifierEditPanel = async (
     links: scopeLinksFor(modifier),
   });
   return ModifierEditPanel({
+    adminLevel: session.adminLevel,
     answerLinks,
     links,
     modifier,
