@@ -83,13 +83,11 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
       return notFoundResponse();
     }
     const [cards, nav] = await Promise.all([
-      loadCatalogRows("all").then((rows) =>
-        loadCatalogPageCards(
-          request,
-          rows,
-          settingsRead.listingsIntroText,
-          true,
-        ),
+      loadCatalogPageCards(
+        request,
+        loadCatalogRows("all"),
+        settingsRead.listingsIntroText,
+        true,
       ),
       publicNavProps(null),
     ]);

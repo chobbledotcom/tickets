@@ -395,19 +395,24 @@ export const startCatalog = async <T>(
     (rows) => rows,
   );
   const data = await readWithListingLinks(ids, ids, part);
-  const shared = classifyForDiscovery(all, data.blocked);
-  const kept = decideGroupIds(visibleGroups, membersByGroup, {
-    gate: "bookable",
-    pricesByGroup: data.pricesByGroup,
-    shared,
-  });
-  const decision = Promise.all([shared, kept]).then(
-    ([classification, groupIds]) => ({
+  const decide = async () => {
+    const shared = classifyForDiscovery(all, data.blocked);
+    const kept = decideGroupIds(visibleGroups, membersByGroup, {
+      gate: "bookable",
+      pricesByGroup: data.pricesByGroup,
+      shared,
+    });
+    const [classification, groupIds] = await Promise.all([shared, kept]);
+    return {
       classification,
       groups: decidedGroups(visibleGroups, groupIds, membersByGroup),
-    }),
-  );
-  return { decision, details: data.details, pricesByGroup: data.pricesByGroup };
+    };
+  };
+  return {
+    decision: decide(),
+    details: data.details,
+    pricesByGroup: data.pricesByGroup,
+  };
 };
 
 /** Packages a public surface can advertise as first-class products. */

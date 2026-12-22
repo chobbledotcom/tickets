@@ -76,10 +76,11 @@ const loadPublicDateFilter = async (
 /** The listings page and category pages show the same capacity, dates and images. */
 export const loadCatalogPageCards = async (
   request: Request,
-  contents: CatalogRows,
+  catalog: Promise<CatalogRows>,
   intro: string | null,
   interleaveGroups: boolean,
 ) => {
+  const contents = await catalog;
   const rows = contents.listings;
   const details = combinePageParts(
     {

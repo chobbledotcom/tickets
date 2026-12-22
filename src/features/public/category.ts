@@ -42,8 +42,11 @@ export const handlePublicCategory: TypedRouteHandler<
     const category = await getCategoryBySlug(slug);
     if (category === null) return notFoundResponse();
     const [cards, nav] = await Promise.all([
-      loadCategoryCandidates(category.id).then((rows) =>
-        loadCatalogPageCards(request, rows, category.description, false),
+      loadCatalogPageCards(
+        request,
+        loadCategoryCandidates(category.id),
+        category.description,
+        false,
       ),
       publicNavProps(null, { activeCategoryId: category.id }),
     ]);
