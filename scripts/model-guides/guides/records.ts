@@ -3,7 +3,7 @@ import type { ModelGuide } from "#scripts/model-guides/types.ts";
 /* jscpd:ignore-start -- static data, not code */
 export const invoiceFlow: ModelGuide = {
   badOutcome:
-    "Two open invoices for one attendee, a closed invoice that returns to open, or a status that does not match the action that caused it.",
+    "A bill for an old balance, two open invoices for one attendee, or a new bill under a number that another invoice already uses.",
   cast: [
     {
       meaning:
@@ -34,21 +34,20 @@ export const invoiceFlow: ModelGuide = {
     },
     {
       meaning:
-        "The result of one production statement on a fresh copy of the invoice table. It is not a live row.",
+        "The response from one production statement and the stored statuses before and after it.",
       term: "fact",
     },
   ],
   claim:
-    "This page follows one attendee with two invoice numbers. Every reachable state keeps at most one open invoice. Every accepted action reaches its own status, and no action changes the other invoice number.",
+    "One attendee has two possible invoice numbers. A draft needs a free number, no open invoice and a balance that still matches the draft. A refusal keeps both statuses.",
   limits: [
-    "The examples use one attendee and two invoice numbers. They do not prove every number, every amount, or a ledger balance that a later charge changes.",
-    "One step applies one fact. The model does not prove a concurrent create, a batch of actions, or SQL rollback.",
-    "A delete removes the row, so the model shows an absent number and gives the delete no separate step.",
-    "The model checks safety. It does not prove that an invoice eventually closes, that a provider accepts a payment, or that a share link delivers the body.",
+    "The examples assume one ordinary attendee with unchanged contact details. Separate tests must check deletion, contact edits and concurrent requests.",
+    "Each example has its own sale and payment. The model does not track money between steps or prove every amount.",
+    "Settlement checks only the change of invoice status. It does not prove rollback, a provider response or eventual payment.",
   ],
   module: "InvoiceFlow",
   safety:
-    "Every reachable state has at most one invoice with status new. Every applied fact agrees with its guard, reaches its own target status, and keeps the other invoice number unchanged.",
+    "At most one invoice stays open, and every response and both stored statuses must agree with the rule for the action.",
   steps: [
     {
       code: [
@@ -69,40 +68,48 @@ export const invoiceFlow: ModelGuide = {
         { name: "allAttemptsSafe", value: "TRUE" },
         { name: "OpenCount", value: "0" },
       ],
-      what: "The model starts with no row at invoice number 1 and no row at number 2. A real attendee can start with a closed invoice, and the facts supply that case as a step. TypeOK limits each status to absent, new, cancelled, or paid. The invoice table supplies the status column and the unique partial index that the facts exercise.",
+      what: "Both numbers are free. The examples start with an empty invoice table and also cover every pair of statuses with at most one open invoice. TypeOK permits absent, new, cancelled and paid.",
     },
     {
       code: [
-        { path: "src/shared/db/invoices.ts", symbol: "createInvoice" },
+        { path: "src/shared/db/invoices.ts", symbol: "createInvoiceStatement" },
         {
-          path: "src/shared/db/migrations/schema/tables-invoices.ts",
-          symbol: "invoiceTables",
+          path: "src/shared/accounting/projection-sql.ts",
+          symbol: "attendeeOwedSubquery",
         },
       ],
-      rules: ["AttemptStep", "SafeAttempt", "IsOpen", "OpenCount"],
-      title: "Create invoice 1",
+      rules: ["CanCreate", "ShouldAccept", "SafeAttempt", "AttemptStep"],
+      title: "Refuse an old draft",
       values: [
-        { name: "action", value: "create invoice 1" },
+        { name: "expectedAmount", value: "2" },
+        { name: "liveAmount", value: "1" },
+        { name: "accepted", value: "FALSE" },
+        { name: "statusAfter", value: "absent" },
+      ],
+      what: "A draft asks for two pence. The sale was three pence and the customer paid two. Only one penny remains due. The statement returns no row. The model compares that response with the balance from the stored sale less the payment. A zero balance also blocks a draft, even one for zero.",
+    },
+    {
+      code: [
+        { path: "src/shared/db/invoices.ts", symbol: "createInvoiceStatement" },
+      ],
+      rules: ["CanCreate", "AttemptStep", "SafeAttempt", "IsOpen", "OpenCount"],
+      title: "Create invoice 1 for the current balance",
+      values: [
+        { name: "expectedAmount", value: "1" },
+        { name: "liveAmount", value: "1" },
         { name: "statusBefore", value: "absent" },
-        { name: "otherNew", value: "FALSE" },
+        { name: "otherBefore", value: "absent" },
         { name: "accepted", value: "TRUE" },
         { name: "statusAfter", value: "new" },
         { name: "firstInvoice", value: "new" },
         { name: "secondInvoice", value: "absent" },
         { name: "OpenCount", value: "1" },
       ],
-      what: "The create form stores the row with status new. The unique partial index allows the row because this attendee has no open invoice. The fact records the accepted action and the target status new. AttemptStep writes new to the first number and leaves the second number absent. IsOpen reads new as open, so the open count becomes one.",
+      what: "The new draft asks for the one penny due. Both numbers are free. The statement returns the new row. The model checks the response and both stored statuses. Only invoice 1 is open.",
     },
     {
       code: [
-        {
-          path: "scripts/verify-models/invoice-flow.ts",
-          symbol: "isOpenInvoiceRefusal",
-        },
-        {
-          path: "src/shared/db/migrations/schema/tables-invoices.ts",
-          symbol: "invoiceTables",
-        },
+        { path: "src/shared/db/invoices.ts", symbol: "createInvoiceStatement" },
       ],
       rules: [
         "AttemptStep",
@@ -116,13 +123,13 @@ export const invoiceFlow: ModelGuide = {
       values: [
         { name: "action", value: "create invoice 2" },
         { name: "statusBefore", value: "absent" },
-        { name: "otherNew", value: "TRUE" },
+        { name: "otherBefore", value: "new" },
         { name: "accepted", value: "FALSE" },
         { name: "statusAfter", value: "absent" },
         { name: "secondInvoice", value: "absent" },
         { name: "OpenCount", value: "1" },
       ],
-      what: "Invoice 1 is still new. The insert for invoice 2 fails the partial unique index on the attendee. The producer recognises that failure as the open-invoice refusal and records a refused fact. StatusAt reads the number that the attempt names, and StatusElsewhere supplies the open invoice 1 to the create guard. The step keeps the absent status at number 2 and the open count stays one.",
+      what: "Number 2 is free but invoice 1 is still open. The statement returns no row. A database error stops the example. It does not count as a refusal. StatusAt and StatusElsewhere require both statuses to match the example before the step.",
     },
     {
       code: [
@@ -143,7 +150,9 @@ export const invoiceFlow: ModelGuide = {
       what: "The cancel statement moves one row from new to cancelled and matches no other row. The fact accepts the action because the stored status is new. StatusAt gives the current status at number 1. AttemptStep writes cancelled to that number, and SafeAttempt checks the target and the unchanged number 2. The open count falls to zero.",
     },
     {
-      code: [{ path: "src/shared/db/invoices.ts", symbol: "createInvoice" }],
+      code: [
+        { path: "src/shared/db/invoices.ts", symbol: "createInvoiceStatement" },
+      ],
       rules: [
         "AttemptStep",
         "SafeAttempt",
@@ -151,18 +160,18 @@ export const invoiceFlow: ModelGuide = {
         "StatusElsewhere",
         "OpenCount",
       ],
-      title: "Create invoice 2 after the cancel",
+      title: "Keep the cancelled number and use number 2",
       values: [
         { name: "action", value: "create invoice 2" },
         { name: "statusBefore", value: "absent" },
-        { name: "otherNew", value: "FALSE" },
+        { name: "otherBefore", value: "cancelled" },
         { name: "accepted", value: "TRUE" },
         { name: "statusAfter", value: "new" },
         { name: "firstInvoice", value: "cancelled" },
         { name: "secondInvoice", value: "new" },
         { name: "OpenCount", value: "1" },
       ],
-      what: "Number 1 is now cancelled. The create guard sees no open invoice on the other number, so the insert lands with status new. The fact matches the current absent status at number 2. AttemptStep writes new there and leaves number 1 cancelled. The open count returns to one, never two.",
+      what: "A cancelled or paid invoice keeps its number. A draft for number 1 still fails. A current draft for number 2 can now succeed because that number is free and no invoice is open.",
     },
     {
       code: [
@@ -189,7 +198,7 @@ export const invoiceFlow: ModelGuide = {
         { name: "pause", value: "Every value stays the same." },
         { name: "result", value: "At most one open invoice." },
       ],
-      what: "The settle statement marks the attendee's open invoices paid only when the ledger balance equals the amount that the settle clears. A matched guard closes the invoice. An unmatched guard leaves it open. The next-state relation also permits a pause with no change. Safety joins TypeOK, the open count at most one, and every retained verdict. A failed fact stays visible after a later good fact, so a good step cannot hide it.",
+      what: "The settlement statement marks the open invoice paid only if the balance matches the amount to settle. A pause changes nothing. Safety checks the initial state and each step from any safe state. A later success cannot hide a failed check.",
     },
   ],
   title: "Create, cancel, and settle one attendee's invoice",

@@ -413,13 +413,17 @@ export const VERIFICATION_MODULES = [
     context: [
       "verification/ModelRules.tla",
       "scripts/verify-models/invoice-flow.ts",
-      "scripts/verify-models/schema-client.ts",
+      "scripts/verify-models/subscriptions/environment.ts",
+      "src/shared/accounting/projection-sql.ts",
       "src/shared/db/invoices.ts",
+      "src/shared/db/record-table.ts",
       "src/shared/db/migrations/schema/tables-invoices.ts",
     ],
     controls: [
       ["a second open invoice", "step", "secondOpenInvoiceData"],
       ["a reopened invoice", "step", "reopenedInvoiceData"],
+      ["a stale invoice amount", "step", "staleInvoiceData"],
+      ["a taken invoice number", "step", "takenInvoiceData"],
     ],
     data: "invoiceFlowModelData",
     module: "InvoiceFlow",

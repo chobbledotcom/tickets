@@ -3,7 +3,6 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { createInvoice, nextInvoiceNumber } from "#db/invoices.ts";
 import { type SettingsData, settings } from "#db/settings.ts";
 import { canCreateInvoice } from "#routes/admin/attendee-invoice-link.ts";
 import {
@@ -16,20 +15,8 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { createReservedAttendee } from "#test-utils/balance.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
+import { storeInvoice } from "#test-utils/invoices.ts";
 import { bookAttendee, tabHtml } from "./helpers.ts";
-
-const CREATED = "2026-11-04T09:00:00.000Z";
-
-/** Store one invoice for the attendee, as a create would. */
-const addInvoice = async (attendeeId: number): Promise<number> => {
-  const { invoice } = await createInvoice({
-    attendeeId,
-    bodyHtml: "<h1>Invoice</h1>",
-    created: CREATED,
-    id: await nextInvoiceNumber(),
-  });
-  return invoice.id;
-};
 
 /** Set the Invoices switch for the case under test. */
 const setInvoicesSwitch = (enabled: boolean): void => {
@@ -52,15 +39,15 @@ describeWithEnv("the attendee page's invoices", { db: true }, () => {
 
   it("shows the invoice row with its status and date once one exists", async () => {
     setInvoicesSwitch(true);
-    const id = await bookAttendee();
-    const invoiceId = await addInvoice(id);
+    const { attendeeId } = await createReservedAttendee(1500);
+    const { invoice } = await storeInvoice(attendeeId);
 
-    const html = await tabHtml(id, "");
+    const html = await tabHtml(attendeeId, "");
 
     expectIncludesAll(html, [
-      `<a href="/admin/invoices/${invoiceId}">`,
+      `<a href="/admin/invoices/${invoice.id}">`,
       "New",
-      "4 Nov 26</a>",
+      "3 Nov 26</a>",
     ]);
   });
 
@@ -104,7 +91,7 @@ describeWithEnv("the attendee page's invoices", { db: true }, () => {
         option.attendeeBalance === 0
           ? await bookAttendee()
           : (await createReservedAttendee(option.attendeeBalance)).attendeeId;
-      if (option.newInvoice) await addInvoice(attendeeId);
+      if (option.newInvoice) await storeInvoice(attendeeId);
       const link = createLink(attendeeId);
 
       expect((await tabHtml(attendeeId, "actions")).includes(link)).toBe(
