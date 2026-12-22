@@ -9,10 +9,11 @@ import { attendeeNames, openStoredContact } from "#db/attendees/queries.ts";
 import { readPart } from "#db/fill-together.ts";
 import {
   cancelInvoice,
-  createInvoice,
+  createInvoiceOrNull,
   getAdminInvoiceOrNull,
   getInvoices,
   type InvoiceRow,
+  type InvoiceSnapshot,
   invoiceCustomerPart,
   nextInvoiceNumber,
 } from "#db/invoices.ts";
@@ -121,8 +122,7 @@ const handleInvoiceNewGet: TypedRouteHandler<"GET /admin/invoices/new"> =
 
 /** What a validated create form loaded: the booking, its money, and the
  *  number the invoice will take. */
-type InvoiceDraft = {
-  amountDue: number;
+type InvoiceDraft = InvoiceSnapshot & {
   attendee: { email: string; name: string };
   attendeeId: number;
   number: number;
@@ -169,6 +169,7 @@ const loadInvoiceDraft = async (
     attendee: { email, name },
     attendeeId,
     number,
+    piiBlob: customer.piiBlob,
     summary: await order.rows(),
   };
 };
@@ -254,22 +255,28 @@ const handleInvoiceNewPost: TypedRouteHandler<"POST /admin/invoices/new"> = (
   request,
 ) =>
   withAuth(request, formPolicyAt("invoiceNew"), async (_session, form) =>
-    // Clearing the text returns to the built-in template, and so does a
-    // template identical to it. The site keeps anything else for the next
-    // invoice.
     withInvoiceForm(form, INVOICE_BODY_TEMPLATE, async (draft, template) => {
-      await settings.update.invoiceBodyTemplate(
-        template === INVOICE_BODY_TEMPLATE ? "" : template,
-      );
       const bodyHtml = renderInvoiceBody(
         await renderInvoiceText(await draftBodyData(draft), template),
       );
-      const { invoice, shareToken } = await createInvoice({
+      const saved = await createInvoiceOrNull({
+        amountDue: draft.amountDue,
         attendeeId: draft.attendeeId,
         bodyHtml,
         created: nowIso(),
         id: draft.number,
+        piiBlob: draft.piiBlob,
       });
+      if (!saved) {
+        return errorRedirect(
+          adminPath("invoiceNew", {}),
+          t("invoices.error.out_of_date"),
+        );
+      }
+      await settings.update.invoiceBodyTemplate(
+        template === INVOICE_BODY_TEMPLATE ? "" : template,
+      );
+      const { invoice, shareToken } = saved;
       const shareUrl = invoiceShareUrl(shareToken);
       const email = parseEmail(draft.attendee.email);
       const delivered =

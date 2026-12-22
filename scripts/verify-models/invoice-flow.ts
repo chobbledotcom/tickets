@@ -1,17 +1,21 @@
-/** The invoice lifecycle machine: one attendee and two invoice numbers.
- *  Every fact comes from a production statement, run on an isolated in-memory
- *  copy of the production schema. See verification/InvoiceFlow.tla. */
-
-import type { Client } from "@libsql/client";
+/** One attendee and two invoice numbers on an isolated production schema.
+ * InvoiceFlow.tla decides which observed outcomes are correct. */
 import * as v from "valibot";
-
+import { attendeeOwedSubquery } from "#accounting/projection-sql.ts";
+import { encryptWithKey } from "#crypto/encryption.ts";
+import { hmacHash } from "#crypto/hashing.ts";
+import { encryptWithOwnerKey, generateKeyPair } from "#crypto/hybrid.ts";
+import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
+import { execute } from "#db/client.ts";
 import {
   cancelInvoiceStatement,
+  createInvoiceStatement,
+  type InvoiceRow,
   markOpenInvoicesPaidStatement,
 } from "#db/invoices.ts";
-import { literal } from "#db/select/expression.ts";
-import { type SqlStatement, sql } from "#db/sql.ts";
-import { mapSequential } from "#fp";
+import { records } from "#db/record-table.ts";
+import { sql } from "#db/sql.ts";
+import { mapSequential, once } from "#fp";
 import {
   corruptOneFact,
   type ModelDataSource,
@@ -20,357 +24,270 @@ import {
   tlaRecords,
   tlaSet,
 } from "#scripts/verify-models/data.ts";
-import { schemaClientWith } from "#scripts/verify-models/schema-client.ts";
+import {
+  MODEL_TIME,
+  withSubscriptionDb,
+} from "#scripts/verify-models/subscriptions/environment.ts";
+import { invoiceBodyKey } from "#shared/invoices/seal.ts";
 import {
   INVOICE_STATUSES,
   type InvoiceStatus,
   InvoiceStatusSchema,
 } from "#shared/invoices/status.ts";
+import { requireValue } from "#shared/required-value.ts";
 
-/** The attendee every scenario invoices. The model claims about one attendee. */
 const ATTENDEE_ID = 7;
-
-/** The stored creation time, which the model never reads. */
-const CREATED = "2026-11-03T09:00:00.000Z";
-
-/** The status of a free invoice number: the table stores no row for it. */
-const ABSENT = "absent";
-
-/** One invoice number's stored status, or absent when no row holds it. */
-type SlotStatus = InvoiceStatus | typeof ABSENT;
-
-/** One action the application offers on an invoice. */
-type AttemptKind = "cancel" | "create" | "settle";
-
-/** The two invoice numbers the model watches, as example identities. */
 const SLOTS = [1, 2] as const;
-
-/** One scenario: the stored status at each invoice number before the action. */
-type Scenario = readonly [SlotStatus, SlotStatus];
-
-/** One attempted action: which number it acts on, and the guard input. */
-type AttemptInput = {
-  /** Whether the settle's balance comparison held on this attempt. */
-  guardMatched: boolean;
-  kind: AttemptKind;
-  slot: 1 | 2;
-  statuses: Scenario;
+const STATUSES = ["absent", ...INVOICE_STATUSES] as const;
+type Slot = (typeof SLOTS)[number];
+type SlotStatus = (typeof STATUSES)[number];
+type State = { slot: Slot; status: SlotStatus; other: SlotStatus };
+type Attempt = {
+  kind: "cancel" | "create" | "settle";
+  expectedAmount: number;
+  payment: number;
 };
 
-/** The create form's insert is injectable so the tests can reach the
- *  unexpected-failure path. */
-export type InvoiceFlowDeps = {
-  run: (client: Client, statement: SqlStatement) => Promise<unknown>;
+/* jscpd:ignore-start -- static data, not code */
+const fields = {
+  accepted: "Bool",
+  expectedAmount: "Int",
+  kind: "Str",
+  liveAmount: "Int",
+  otherAfter: "Str",
+  otherBefore: "Str",
+  slot: "Int",
+  statusAfter: "Str",
+  statusBefore: "Str",
+} as const;
+/* jscpd:ignore-end */
+type InvoiceAttempt = TlaFact<typeof fields>;
+
+/** Keep the draft token distinct from both stored tokens. A taken number
+ * must refuse the draft even if no token index conflicts. */
+const sealedRow = async (publicKey: string, token: string, id: Slot) => ({
+  attendeeId: ATTENDEE_ID,
+  body: await encryptWithKey("Example bill", await invoiceBodyKey(token)),
+  created: MODEL_TIME,
+  id,
+  shareToken: await encryptWithOwnerKey(token, publicKey),
+  shareTokenIndex: await hmacHash(token),
+});
+
+type Fixture = {
+  draft: Omit<InvoiceRow, "status">;
+  existing: Record<Slot, Omit<InvoiceRow, "status">>;
+  piiBlob: OwnerKeyEncrypted;
 };
 
-const DEFAULT_DEPS: InvoiceFlowDeps = {
-  run: (client, statement) => client.execute(statement),
+const fixture = async (): Promise<Fixture> => {
+  const { publicKey } = await generateKeyPair();
+  const piiBlob = await encryptWithOwnerKey("{}", publicKey);
+  await execute(sql`INSERT INTO attendees (id, created, pii_blob)
+    VALUES (${ATTENDEE_ID}, ${MODEL_TIME}, ${piiBlob})`);
+  await execute(sql`INSERT INTO transfers
+    (source_type, source_id, dest_type, dest_id, amount, occurred_at, recorded_at, reference, event_group, kind)
+    VALUES ('attendee', ${String(ATTENDEE_ID)}, 'revenue', '12', 3, 1, 1, 'bill', 'order', 'sale'),
+           ('external', 'world', 'attendee', ${String(ATTENDEE_ID)}, 1, 2, 2, 'receipt', 'order', 'payment')`);
+  return {
+    draft: await sealedRow(publicKey, "draft", 1),
+    existing: {
+      1: await sealedRow(publicKey, "first", 1),
+      2: await sealedRow(publicKey, "second", 2),
+    },
+    piiBlob,
+  };
 };
 
-/** Whether an insert failure is the one open-invoice refusal. Any other
- *  failure is unexpected and must escape. */
-export const isOpenInvoiceRefusal = (error: unknown): boolean =>
-  error instanceof Error &&
-  /UNIQUE constraint failed: invoices\.attendee_id/.test(error.message);
+const otherSlot = (slot: Slot): Slot => (slot === 1 ? 2 : 1);
 
-/** One invoice row with one stored status. The seal holds placeholder
- *  ciphertext: this model reads the status column only. */
-const invoiceRow = (
-  slot: number,
-  status: InvoiceStatus,
-): SqlStatement => sql`INSERT INTO invoices
-          (id, attendee_id, body, status, share_token, share_token_index, created)
-        VALUES (${slot}, ${ATTENDEE_ID}, ${"enc:1:AQ==:AQ=="}, ${status}, ${"hyb:1:AQ==:AQ==:AQ=="}, ${`share-index-${slot}`}, ${CREATED})`;
-
-/** A fresh copy of the scenario: the production schema, then the rows the
- *  scenario names. */
-const seededClient = async (statuses: Scenario): Promise<Client> => {
-  const bySlot = statusMap(statuses);
-  const rows = SLOTS.flatMap((slot) => {
-    const status = storedStatus(bySlot, slot);
-    return status === ABSENT ? [] : [invoiceRow(slot, status)];
-  });
-  return schemaClientWith(rows);
+/** Reset both numbers before each attempt. Only the example sale and
+ * payment contribute to the balance, so their difference is an independent
+ * check on the account projection in the production statements. */
+const prepare = async (
+  { existing }: Fixture,
+  { slot, status, other }: State,
+  payment: number,
+): Promise<number> => {
+  await execute(sql`DELETE FROM invoices`);
+  const seed = async (id: Slot, value: SlotStatus) => {
+    if (value === "absent") return;
+    await execute(
+      await records.invoices.insertStatement({
+        ...existing[id],
+        status: value,
+      }),
+    );
+  };
+  await seed(slot, status);
+  await seed(otherSlot(slot), other);
+  await execute(
+    sql`UPDATE transfers SET amount = ${payment} WHERE reference = 'receipt'`,
+  );
+  const { rows } = await execute(sql`SELECT sale.amount - payment.amount AS due
+    FROM transfers AS sale JOIN transfers AS payment ON payment.reference = 'receipt'
+    WHERE sale.reference = 'bill'`);
+  const pair = requireValue(rows[0], "The invoice ledger pair is absent.");
+  return v.parse(v.number(), pair.due);
 };
 
-/** The statuses the table stores now, keyed by invoice number. An absent key
- *  means the number has no row. */
-const storedStatuses = async (
-  client: Client,
-): Promise<ReadonlyMap<number, SlotStatus>> =>
-  new Map(
-    (await client.execute(sql`SELECT id, status FROM invoices`)).rows.map(
+const storedStatuses = async (): Promise<
+  ReadonlyMap<number, InvoiceStatus>
+> => {
+  const { rows } = await execute(sql`SELECT id, status FROM invoices`);
+  return new Map(
+    rows.map(
       (row) =>
         [Number(row.id), v.parse(InvoiceStatusSchema, row.status)] as const,
     ),
   );
-
-/** The status at one number, or absent when no row stores it. */
-const storedStatus = (
-  statuses: ReadonlyMap<number, SlotStatus>,
-  slot: number,
-): SlotStatus => statuses.get(slot) ?? ABSENT;
-
-/** The other invoice number. */
-const otherSlot = (slot: 1 | 2): 1 | 2 => (slot === 1 ? 2 : 1);
-
-/** The status one accepted action reaches, keyed by action. */
-const TARGET: Record<AttemptKind, InvoiceStatus> = {
-  cancel: "cancelled",
-  create: "new",
-  settle: "paid",
 };
 
-/** The guard input each action's statement compares. */
-type GuardInput = {
-  guardMatched: boolean;
-  otherNew: boolean;
-  statusBefore: SlotStatus;
-};
-
-/** The acceptance rule each production statement applies. A create's rule is
- *  the unique index on the attendee's open invoice. */
-const ACCEPTANCE: Record<AttemptKind, (input: GuardInput) => boolean> = {
-  cancel: ({ statusBefore }) => statusBefore === "new",
-  create: ({ otherNew }) => !otherNew,
-  settle: ({ guardMatched, statusBefore }) =>
-    statusBefore === "new" && guardMatched,
-};
-
-/** The stored statuses before one attempt, keyed by number. */
-const statusMap = (statuses: Scenario): ReadonlyMap<number, SlotStatus> =>
-  new Map([
-    [1, statuses[0]],
-    [2, statuses[1]],
-  ]);
-
-/** One fact: the action's guard input, the stored result, and its verdicts. */
-const factFor = ({
-  accepted,
-  after,
-  before,
-  guardMatched,
-  kind,
-  slot,
-}: {
-  accepted: boolean;
-  after: ReadonlyMap<number, SlotStatus>;
-  before: ReadonlyMap<number, SlotStatus>;
-  guardMatched: boolean;
-  kind: AttemptKind;
-  slot: 1 | 2;
-}): InvoiceAttempt => {
-  const statusBefore = storedStatus(before, slot);
-  const otherNew = storedStatus(before, otherSlot(slot)) === "new";
-  const checks = {
-    acceptedCorrect:
-      accepted === ACCEPTANCE[kind]({ guardMatched, otherNew, statusBefore }),
-    otherKept:
-      storedStatus(after, otherSlot(slot)) ===
-      storedStatus(before, otherSlot(slot)),
-    statusAfterCorrect:
-      storedStatus(after, slot) === (accepted ? TARGET[kind] : statusBefore),
-  };
-  return {
-    ...checks,
-    accepted,
-    guardMatched,
-    kind,
-    otherNew,
-    safe: Object.values(checks).every(Boolean),
-    slot,
-    statusAfter: storedStatus(after, slot),
-    statusBefore,
-  };
-};
-
-/** Run one create's insert and report whether the row landed. */
-const createAccepted = async (
-  client: Client,
-  slot: 1 | 2,
-  deps: InvoiceFlowDeps,
+/** A create returns its new row or none. The updates report rows affected.
+ * A constraint error is not a refusal. */
+const accepted = async (
+  { draft, piiBlob }: Fixture,
+  id: Slot,
+  { kind, expectedAmount }: Attempt,
 ): Promise<boolean> => {
-  try {
-    await deps.run(client, invoiceRow(slot, "new"));
-    return true;
-  } catch (error) {
-    if (!isOpenInvoiceRefusal(error)) throw error;
-    return false;
+  switch (kind) {
+    case "create": {
+      const statement = await createInvoiceStatement(
+        { ...draft, id },
+        { amountDue: expectedAmount, piiBlob },
+      );
+      return (await execute(statement)).rows.length === 1;
+    }
+    case "cancel":
+      return (await execute(cancelInvoiceStatement(id))).rowsAffected === 1;
+    case "settle": {
+      const owed = attendeeOwedSubquery(String(ATTENDEE_ID));
+      const statement = markOpenInvoicesPaidStatement(
+        ATTENDEE_ID,
+        owed,
+        expectedAmount,
+      );
+      return (await execute(statement)).rowsAffected === 1;
+    }
   }
 };
 
-/** Run the statement one cancel or settle uses, and report whether it changed
- *  a row. */
-const updateAccepted = async (
-  client: Client,
-  { guardMatched, kind, slot }: AttemptInput,
-): Promise<boolean> =>
-  (
-    await client.execute(
-      kind === "cancel"
-        ? cancelInvoiceStatement(slot)
-        : markOpenInvoicesPaidStatement(
-            ATTENDEE_ID,
-            literal(1),
-            guardMatched ? 1 : 0,
-          ),
-    )
-  ).rowsAffected > 0;
-
-/** One attempt on a fresh copy of its scenario. */
-const attemptFact = async (
-  input: AttemptInput,
-  deps: InvoiceFlowDeps,
+const observe = async (
+  data: Fixture,
+  state: State,
+  attempt: Attempt,
 ): Promise<InvoiceAttempt> => {
-  const client = await seededClient(input.statuses);
-  try {
-    const accepted =
-      input.kind === "create"
-        ? await createAccepted(client, input.slot, deps)
-        : await updateAccepted(client, input);
-    return factFor({
-      accepted,
-      after: await storedStatuses(client),
-      before: statusMap(input.statuses),
-      guardMatched: input.guardMatched,
-      kind: input.kind,
-      slot: input.slot,
-    });
-  } finally {
-    client.close();
-  }
+  const { slot } = state;
+  const other = otherSlot(slot);
+  const liveAmount = await prepare(data, state, attempt.payment);
+  const before = await storedStatuses();
+  const result = await accepted(data, slot, attempt);
+  const after = await storedStatuses();
+  return {
+    accepted: result,
+    expectedAmount: attempt.expectedAmount,
+    kind: attempt.kind,
+    liveAmount,
+    otherAfter: after.get(other) ?? "absent",
+    otherBefore: before.get(other) ?? "absent",
+    slot,
+    statusAfter: after.get(slot) ?? "absent",
+    statusBefore: before.get(slot) ?? "absent",
+  };
 };
 
-/** One scenario's facts, run against one invoice number. */
-type SlotScope = {
-  deps: InvoiceFlowDeps;
-  slot: 1 | 2;
-  statuses: Scenario;
-};
+/** A bill for three leaves two or one after the payment. */
+const balanceCases = (kind: "create" | "settle"): Attempt[] =>
+  [1, 2].map((payment) => ({ expectedAmount: 2, kind, payment }));
 
-/** One attempt input for this scope. */
-const inputFor = (
-  { slot, statuses }: SlotScope,
-  kind: AttemptKind,
-  guardMatched = false,
-): AttemptInput => ({ guardMatched, kind, slot, statuses });
-
-/** The two settle attempts for one number: the balance guard matched, then
- *  unmatched. */
-const settleFacts = (scope: SlotScope): Promise<readonly InvoiceAttempt[]> =>
-  Promise.all(
-    [false, true].map((guardMatched) =>
-      attemptFact(inputFor(scope, "settle", guardMatched), scope.deps),
-    ),
-  );
-
-/** Every fact for one invoice number in one scenario. A free number gets one
- *  create. A stored number gets one cancel. An open number, or a scenario with
- *  no open invoice, also gets both settle attempts. A settle never runs beside
- *  a second open invoice, so one row changes and the other stays. */
-const slotFacts = async (
-  scope: SlotScope,
-): Promise<readonly InvoiceAttempt[]> => {
-  const status = storedStatus(statusMap(scope.statuses), scope.slot);
-  const primary = await attemptFact(
-    inputFor(scope, status === ABSENT ? "create" : "cancel"),
-    scope.deps,
-  );
-  const settles =
-    status !== ABSENT && (status === "new" || !scope.statuses.includes("new"))
-      ? await settleFacts(scope)
-      : [];
-  return [primary, ...settles];
-};
-
-/** The scenarios: the open invoice on either number, each closed status, and a
- *  closed invoice beside the open one. */
-const SCENARIOS: readonly Scenario[] = [
-  ["new", ABSENT],
-  [ABSENT, "new"],
-  ["cancelled", ABSENT],
-  [ABSENT, "cancelled"],
-  ["paid", ABSENT],
-  ["new", "cancelled"],
+const creates = balanceCases("create");
+const firstInvoices: Attempt[] = [
+  ...creates,
+  ...[2, 1].map((payment) => ({
+    expectedAmount: 1,
+    kind: "create" as const,
+    payment,
+  })),
+  ...[2, 0].map((expectedAmount) => ({
+    expectedAmount,
+    kind: "create" as const,
+    payment: 3,
+  })),
 ];
+const withCancel: Attempt[] = [
+  ...creates,
+  { expectedAmount: 2, kind: "cancel", payment: 1 },
+];
+const withSettlement = [...withCancel, ...balanceCases("settle")];
 
-/** Every fact the checker reads: each scenario's cancels and settles, and
- *  creates on each free number. */
-export const invoiceFlowFacts = async (
-  deps: InvoiceFlowDeps = DEFAULT_DEPS,
-): Promise<readonly InvoiceAttempt[]> => {
-  const scopes = SCENARIOS.flatMap((statuses) =>
-    SLOTS.map((slot) => ({ deps, slot, statuses })),
-  );
-  return (await mapSequential(slotFacts)(scopes)).flat();
+/** Settlement targets the attendee. When an open invoice exists, only
+ * that number can name the attempt. Otherwise both closed numbers must refuse. */
+const attemptsFor = ({ status, other }: State): Attempt[] => {
+  if (status === "absent") return other === "absent" ? firstInvoices : creates;
+  return other === "new" ? withCancel : withSettlement;
 };
 
-/* jscpd:ignore-start -- static TLA record field type table, not code */
-const fields = {
-  accepted: "Bool",
-  acceptedCorrect: "Bool",
-  guardMatched: "Bool",
-  kind: "Str",
-  otherKept: "Bool",
-  otherNew: "Bool",
-  safe: "Bool",
-  slot: "Int",
-  statusAfter: "Str",
-  statusAfterCorrect: "Bool",
-  statusBefore: "Str",
-} as const;
-
-export type InvoiceAttempt = TlaFact<typeof fields>;
-/* jscpd:ignore-end */
+/** The clean run and all controls share immutable observations, not a client. */
+const invoiceFlowFacts = once(() =>
+  withSubscriptionDb(async () => {
+    const data = await fixture();
+    const states = SLOTS.flatMap((slot) =>
+      STATUSES.flatMap((status) =>
+        STATUSES.filter((other) => status !== "new" || other !== "new").map(
+          (other) => ({ other, slot, status }),
+        ),
+      ),
+    );
+    const cases = states.flatMap((state) =>
+      attemptsFor(state).map((attempt) => ({ attempt, state })),
+    );
+    return mapSequential((item: (typeof cases)[number]) =>
+      observe(data, item.state, item.attempt),
+    )(cases);
+  }),
+);
 
 const moduleFor = (attempts: readonly InvoiceAttempt[]): string =>
   tlaModule("InvoiceFlowData", [
-    `InvoiceStatuses == ${tlaSet([ABSENT, ...INVOICE_STATUSES])}`,
+    `InvoiceStatuses == ${tlaSet(STATUSES)}`,
     tlaRecords("Attempts", fields, attempts),
   ]);
 
-/** The clean proof data. The check must pass. */
 export const invoiceFlowModelData: ModelDataSource = async () =>
   moduleFor(await invoiceFlowFacts());
 
-const corruptDataFor =
+/** Change only the observed outcome. The independent TLA law must reject
+ * the successful write without a supplied verdict flag. */
+const controlData =
   (
-    corrupt: (attempts: readonly InvoiceAttempt[]) => readonly InvoiceAttempt[],
+    kind: Attempt["kind"],
+    status: SlotStatus,
+    other: SlotStatus,
+    liveAmount: number,
   ): ModelDataSource =>
-  async () =>
-    moduleFor(corrupt(await invoiceFlowFacts()));
+  async () => {
+    const corrupted = corruptOneFact(
+      await invoiceFlowFacts(),
+      (fact) =>
+        fact.kind === kind &&
+        fact.slot === 1 &&
+        !fact.accepted &&
+        fact.statusBefore === status &&
+        fact.otherBefore === other &&
+        fact.expectedAmount === 2 &&
+        fact.liveAmount === liveAmount,
+      `No refused ${kind} on ${status} beside ${other} with balance ${liveAmount}.`,
+      (fact) => ({ ...fact, accepted: true, statusAfter: "new" }),
+    );
+    return moduleFor(corrupted);
+  };
 
-/** A corrupted fact claims its action succeeded and reopened the invoice. */
-const reopensAsNew = (attempt: InvoiceAttempt): InvoiceAttempt => ({
-  ...attempt,
-  accepted: true,
-  acceptedCorrect: false,
-  safe: false,
-  statusAfter: "new",
-  statusAfterCorrect: false,
-});
-
-/** One negative control's data: every fact the predicate names is corrupted. */
-const controlData = (
-  isVictim: (attempt: InvoiceAttempt) => boolean,
-  missingMessage: string,
-): ModelDataSource =>
-  corruptDataFor((attempts) =>
-    corruptOneFact(attempts, isVictim, missingMessage, reopensAsNew),
-  );
-
-/** The negative control for a second open invoice: the index lets the create
- *  land beside the open one. The checker must reject it. */
-export const secondOpenInvoiceData = controlData(
-  (attempt) =>
-    attempt.kind === "create" && !attempt.accepted && attempt.otherNew,
-  "No create attempt meets an open invoice.",
-);
-
-/** The negative control for a reopened invoice: a cancel turns a closed
- *  invoice back into a new one. The checker must reject it. */
+export const secondOpenInvoiceData = controlData("create", "absent", "new", 2);
 export const reopenedInvoiceData = controlData(
-  (attempt) =>
-    attempt.kind === "cancel" && attempt.statusBefore === "cancelled",
-  "No cancel attempt acts on a cancelled invoice.",
+  "cancel",
+  "cancelled",
+  "absent",
+  2,
 );
+export const staleInvoiceData = controlData("create", "absent", "absent", 1);
+export const takenInvoiceData = controlData("create", "paid", "absent", 2);

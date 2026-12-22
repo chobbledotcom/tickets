@@ -1,182 +1,164 @@
-/** The invoice lifecycle facts: the stored result of each production action,
- *  and the two negative controls the checker must reject. */
-
+// test-groups: run-alone
+/** The model database owns the application client and key for this file. */
 import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
-import {
-  invoiceFlowFacts,
-  isOpenInvoiceRefusal,
-} from "#scripts/verify-models/invoice-flow.ts";
+import { beforeAll, describe, it } from "@std/testing/bdd";
+import type { TlaRecord } from "#scripts/verify-models/data.ts";
 import { records } from "#test-utils/tla-data.ts";
-import { registeredModel } from "./registered-model.ts";
+import { cleanFacts, registeredModel } from "./registered-model.ts";
 
-type Fact = Record<string, string | boolean | number>;
+const model = registeredModel("InvoiceFlow");
+const [facts, setFacts] = cleanFacts<TlaRecord[]>("invoice");
+const statuses = ["absent", "new", "cancelled", "paid"];
 
-const { data: invoiceFlowModelData, controls } = registeredModel("InvoiceFlow");
-const secondOpenInvoiceData = controls[0].data;
-const reopenedInvoiceData = controls[1]!.data;
+/** Keep the two numbers distinct, even when both are free. */
+const states = statuses.flatMap((statusBefore) =>
+  statuses.flatMap((otherBefore) =>
+    statusBefore === "new" && otherBefore === "new"
+      ? []
+      : [1, 2].map((slot) => ({ otherBefore, slot, statusBefore })),
+  ),
+);
 
-const factsOf = async (
-  source: () => Promise<string>,
-): Promise<readonly Fact[]> => records(await source(), "Attempts");
-
-/** Every fact that runs the given action, with an optional extra condition. */
-const attempts = (
-  facts: readonly Fact[],
-  kind: string,
-  extra: (fact: Fact) => boolean = () => true,
-): readonly Fact[] => facts.filter((fact) => fact.kind === kind && extra(fact));
-
-const cleanFacts = (): Promise<readonly Fact[]> =>
-  factsOf(invoiceFlowModelData);
+const expectAttempt = (
+  input: Record<string, number | string>,
+  accepted: boolean,
+  statusAfter: string,
+) => {
+  const fields = Object.entries(input);
+  const matching = facts().filter((fact) =>
+    fields.every(([field, value]) => fact[field] === value),
+  );
+  expect(matching).toEqual([
+    { ...input, accepted, otherAfter: input.otherBefore, statusAfter },
+  ]);
+};
 
 describe("invoice flow checker data", () => {
-  it("every clean fact agrees with the action that made it", async () => {
-    const facts = await cleanFacts();
-
-    expect(facts.filter((fact) => fact.safe !== true)).toEqual([]);
-    expect(facts).toHaveLength(20);
+  beforeAll(async () => {
+    setFacts(records(await model.data(), "Attempts"));
   });
 
-  it("a create beside the open invoice is refused by the index", async () => {
-    const refused = attempts(
-      await cleanFacts(),
-      "create",
-      (fact) => fact.otherNew === true,
-    );
-
-    expect(refused.length).toBeGreaterThan(0);
-    expect(refused.every((fact) => fact.accepted === false)).toBe(true);
-    expect(refused.every((fact) => fact.statusAfter === "absent")).toBe(true);
+  it("only a current draft can use a free number with no open invoice", () => {
+    for (const state of states) {
+      const { statusBefore, otherBefore } = state;
+      const free = statusBefore === "absent" && otherBefore !== "new";
+      const create = { ...state, expectedAmount: 2, kind: "create" };
+      expectAttempt(
+        { ...create, liveAmount: 2 },
+        free,
+        free ? "new" : statusBefore,
+      );
+      expectAttempt({ ...create, liveAmount: 1 }, false, statusBefore);
+    }
   });
 
-  it("a create on a free number while the other is closed lands", async () => {
-    const accepted = attempts(
-      await cleanFacts(),
-      "create",
-      (fact) => fact.otherNew === false,
-    );
-
-    expect(accepted.length).toBeGreaterThan(0);
-    expect(accepted.every((fact) => fact.accepted === true)).toBe(true);
-    expect(accepted.every((fact) => fact.statusAfter === "new")).toBe(true);
-  });
-
-  it("a cancel closes only an open invoice", async () => {
-    const facts = await cleanFacts();
-    const open = attempts(
-      facts,
-      "cancel",
-      (fact) => fact.statusBefore === "new",
-    );
-    const closed = attempts(
-      facts,
-      "cancel",
-      (fact) => fact.statusBefore !== "new",
-    );
-
-    expect(open.every((fact) => fact.accepted === true)).toBe(true);
-    expect(open.every((fact) => fact.statusAfter === "cancelled")).toBe(true);
-    expectClosedRejected(closed);
-  });
-
-  const expectClosedRejected = (
-    closed: Awaited<ReturnType<typeof cleanFacts>>,
-  ) => {
-    expect(closed.every((fact) => fact.accepted === false)).toBe(true);
-    expect(closed.every((fact) => fact.statusAfter === fact.statusBefore)).toBe(
-      true,
-    );
-  };
-
-  it("a settle pays the open invoice only when its balance guard held", async () => {
-    const facts = attempts(
-      await cleanFacts(),
-      "settle",
-      (fact) => fact.statusBefore === "new",
-    );
-    const matched = facts.filter((fact) => fact.guardMatched === true);
-    const unmatched = facts.filter((fact) => fact.guardMatched === false);
-
-    expect(matched.every((fact) => fact.accepted === true)).toBe(true);
-    expect(matched.every((fact) => fact.statusAfter === "paid")).toBe(true);
-    expect(unmatched.every((fact) => fact.accepted === false)).toBe(true);
-    expect(unmatched.every((fact) => fact.statusAfter === "new")).toBe(true);
-  });
-
-  it("a settle leaves a closed invoice closed", async () => {
-    const closed = attempts(
-      await cleanFacts(),
-      "settle",
-      (fact) => fact.statusBefore !== "new",
-    );
-
-    expect(closed.length).toBeGreaterThan(0);
-    expectClosedRejected(closed);
-  });
-
-  const expectCorruptedControl = async (
-    dataFn: Parameters<typeof factsOf>[0],
-    isVictim: (fact: Awaited<ReturnType<typeof cleanFacts>>[number]) => boolean,
-    expectedUnsafe: Record<string, unknown>,
-  ) => {
-    const clean = await cleanFacts();
-    const victims = clean.filter(isVictim);
-    const corrupted = await factsOf(dataFn);
-    const unsafe = corrupted.filter((fact) => fact.safe !== true);
-
-    expect(victims.length).toBeGreaterThan(0);
-    expect(corrupted).toHaveLength(clean.length);
-    expect(unsafe).toHaveLength(victims.length);
-    for (const fact of unsafe) expect(fact).toMatchObject(expectedUnsafe);
-  };
-
-  it("the second-open control corrupts every create that met an open one", () =>
-    expectCorruptedControl(
-      secondOpenInvoiceData,
-      (fact) =>
-        fact.kind === "create" &&
-        fact.otherNew === true &&
-        fact.accepted === false,
-      {
-        accepted: true,
-        acceptedCorrect: false,
+  it("the first invoice needs a positive amount equal to the live balance", () => {
+    for (const slot of [1, 2]) {
+      const create = {
         kind: "create",
-        otherNew: true,
-        statusAfter: "new",
-        statusAfterCorrect: false,
-      },
-    ));
-
-  it("the reopened control corrupts every cancel on a cancelled invoice", () =>
-    expectCorruptedControl(
-      reopenedInvoiceData,
-      (fact) => fact.kind === "cancel" && fact.statusBefore === "cancelled",
-      {
-        accepted: true,
-        acceptedCorrect: false,
-        kind: "cancel",
-        statusAfter: "new",
-        statusAfterCorrect: false,
-        statusBefore: "cancelled",
-      },
-    ));
-
-  it("an unexpected insert failure escapes instead of refusing", async () => {
-    await expect(
-      invoiceFlowFacts({ run: () => Promise.reject(new Error("boom")) }),
-    ).rejects.toThrow("boom");
+        otherBefore: "absent",
+        slot,
+        statusBefore: "absent",
+      };
+      expectAttempt(
+        { ...create, expectedAmount: 1, liveAmount: 1 },
+        true,
+        "new",
+      );
+      expectAttempt(
+        { ...create, expectedAmount: 1, liveAmount: 2 },
+        false,
+        "absent",
+      );
+      expectAttempt(
+        { ...create, expectedAmount: 2, liveAmount: 0 },
+        false,
+        "absent",
+      );
+      expectAttempt(
+        { ...create, expectedAmount: 0, liveAmount: 0 },
+        false,
+        "absent",
+      );
+    }
   });
 
-  it("only the open-invoice index failure is a refusal", () => {
-    expect(
-      isOpenInvoiceRefusal(
-        new Error("UNIQUE constraint failed: invoices.attendee_id"),
-      ),
-    ).toBe(true);
-    expect(
-      isOpenInvoiceRefusal(new Error("UNIQUE constraint failed: x.y")),
-    ).toBe(false);
-    expect(isOpenInvoiceRefusal("SQLITE_CONSTRAINT")).toBe(false);
+  const stored = states.filter((state) => state.statusBefore !== "absent");
+
+  it("only an open invoice can be cancelled", () => {
+    for (const state of stored) {
+      const open = state.statusBefore === "new";
+      expectAttempt(
+        { ...state, expectedAmount: 2, kind: "cancel", liveAmount: 2 },
+        open,
+        open ? "cancelled" : state.statusBefore,
+      );
+    }
   });
+
+  it("settlement needs an open invoice and the exact balance", () => {
+    for (const state of stored) {
+      // Settlement targets the attendee's open invoice, not a chosen number.
+      if (state.otherBefore === "new") continue;
+      const open = state.statusBefore === "new";
+      const settle = { ...state, expectedAmount: 2, kind: "settle" };
+      expectAttempt(
+        { ...settle, liveAmount: 2 },
+        open,
+        open ? "paid" : state.statusBefore,
+      );
+      expectAttempt({ ...settle, liveAmount: 1 }, false, state.statusBefore);
+    }
+  });
+
+  const controls = [
+    {
+      kind: "create",
+      liveAmount: 2,
+      otherBefore: "new",
+      statusBefore: "absent",
+    },
+    {
+      kind: "cancel",
+      liveAmount: 2,
+      otherBefore: "absent",
+      statusBefore: "cancelled",
+    },
+    {
+      kind: "create",
+      liveAmount: 1,
+      otherBefore: "absent",
+      statusBefore: "absent",
+    },
+    {
+      kind: "create",
+      liveAmount: 2,
+      otherBefore: "absent",
+      statusBefore: "paid",
+    },
+  ];
+
+  for (const [index, input] of controls.entries()) {
+    const control = model.controls[index]!;
+    it(`the control for ${control.name} changes only the refused outcome`, async () => {
+      const victim = { ...input, expectedAmount: 2, slot: 1 };
+      const refused = {
+        ...victim,
+        accepted: false,
+        otherAfter: victim.otherBefore,
+        statusAfter: victim.statusBefore,
+      };
+      expect(facts()).toContainEqual(refused);
+      const corrupted = records(await control.data(), "Attempts");
+      const changed = corrupted.filter(
+        (fact, i) => fact.accepted !== facts()[i]!.accepted,
+      );
+      expect(changed).toEqual([
+        { ...refused, accepted: true, statusAfter: "new" },
+      ]);
+      expect(
+        corrupted.map((fact) => (fact === changed[0] ? refused : fact)),
+      ).toEqual(facts());
+    });
+  }
 });

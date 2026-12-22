@@ -1,131 +1,136 @@
 ---------------------------- MODULE InvoiceFlow ----------------------------
 EXTENDS Apalache, Integers, ModelRules, InvoiceFlowData
 
-\* An invoice is a bill for one attendee. An operator creates it from a Liquid
-\* template, and the rendered body is frozen. An invoice number identifies the
-\* invoice and is unique. A status is new, cancelled, or paid. A new invoice is
-\* also called open. An attendee owes money when the ledger balance is unpaid.
-\* A share link lets the buyer read one invoice without a session.
+\* An attendee is a customer who books places. An invoice is a bill for that
+\* customer. An operator previews a draft before the site stores the bill.
+\* If the draft asks for two pence and a payment leaves only one penny due,
+\* the site must refuse the draft. A different bill must not take a number
+\* that the site already used. At most one bill can be open at a time.
 \*
-\* The bad outcomes are two open invoices for one attendee, a closed invoice
-\* that returns to open, and a status that contradicts the action that caused
-\* it. For example, an operator cancels invoice 1 while invoice 2 is open, then
-\* creates invoice 3. That must not leave two open invoices. The first example
-\* number is 1 and the second is 2. They are two invoice identities for one
-\* attendee, not two attendees or two sites.
+\* EXTENDS imports integer rules, the shared verdict helper in ModelRules
+\* and the generated InvoiceFlowData. == defines a rule, not an assignment.
+\* A prime marks the value after a step. The checker explores possible steps,
+\* not a programme that performs the actions in a fixed order.
 \*
-\* This module names one model. EXTENDS imports integer rules, the shared
-\* verdict helper in ModelRules, and generated facts from the Data module.
-\* A fact records one production result for a finite example. It is not a live
-\* row or an amount. == defines a named expression, not an assignment. A prime
-\* marks the value after a step. The checker explores permitted steps, not a
-\* fixed workflow.
+\* scripts/verify-models/invoice-flow.ts supplies Attempts. Each fact records
+\* one statement from src/shared/db/invoices.ts on an isolated production
+\* schema. createInvoiceStatement returns a row for success and none for a
+\* refusal. cancelInvoiceStatement and markOpenInvoicesPaidStatement report
+\* the number of rows that changed. The producer reads both stored statuses
+\* before and after the write. A database error stops the producer.
 \*
-\* The claim: every reachable state keeps at most one open invoice for the
-\* attendee, and every applied fact agrees with the action that produced it.
-\* scripts/verify-models/invoice-flow.ts supplies Attempts. Each fact runs a
-\* production statement on a fresh copy of the production schema. A create
-\* runs the insert that the create form stores, so the partial unique index on
-\* an attendee's open invoice gives the refusal. A cancel runs
-\* cancelInvoiceStatement. A settle runs markOpenInvoicesPaidStatement, whose
-\* guard compares the ledger balance with the amount being settled. Both live
-\* in src/shared/db/invoices.ts. The schema comes from
-\* src/shared/db/migrations/schema/tables-invoices.ts.
-\* The facts cover an open invoice on either number, a cancelled invoice, a
-\* paid invoice, and a closed invoice beside the open one. They do not cover
-\* every amount, every number, or a balance that a later charge changes.
-\* The model assumes one attendee pays the whole balance and that the settle
-\* guard hides the ledger expression behind a constant. Concurrent creates,
-\* SQL rollback, provider truth, and eventual delivery stay outside it. The
-\* database tests at the unique index and the settle transaction own them.
+\* A ledger records money that the attendee owes or pays. expectedAmount is
+\* the draft or settlement amount in minor currency units. Cancel ignores it.
+\* liveAmount is the stored sale of three units less the stored payment of
+\* one, two or three units. This calculation does not use the account query
+\* that the production statements use. Amounts belong to individual examples,
+\* not to a history of payments between steps. A settlement here tests only
+\* the statement that closes invoices, not the payment that follows it.
+\*
+\* The examples assume one ordinary attendee with unchanged contact details.
+\* Numbers 1 and 2 distinguish an occupied number from a free one. The facts
+\* cover each pair of statuses with at most one open bill. They do not prove
+\* all amounts, concurrent schedules, deletion, contact edits or SQL rollback.
+\* Separate route and database tests must check those boundaries.
 
-\* The statuses are stored text. The first invoice number is 1 and the second
-\* is 2. Absent means the table holds no row for that number.
 VARIABLES
-  \* The status stored at invoice number 1. New is open, cancelled and paid
-  \* are closed. Absent means no row.
+  \* The stored status at number 1. New means open. Cancelled and paid mean
+  \* closed. Absent means that this number has no row.
   \* @type: Str;
   firstInvoice,
-  \* The status stored at invoice number 2, with the same meanings.
+  \* The stored status at number 2 for the same attendee.
   \* @type: Str;
   secondInvoice,
-  \* TRUE means every applied fact passed its verdicts. FALSE remembers one
-  \* failed fact so a later good fact cannot hide it. This is model-only
-  \* memory, not an application column.
+  \* Model evidence only. FALSE remembers one failed check so that a later
+  \* good action cannot hide the failure.
   \* @type: Bool;
   allAttemptsSafe
 
-\* Str permits any text. Safety below restricts each status to a listed value.
+\* \in means membership. Only the three stored statuses and absent are valid.
 TypeOK ==
   /\ firstInvoice \in InvoiceStatuses
   /\ secondInvoice \in InvoiceStatuses
   /\ allAttemptsSafe \in BOOLEAN
 
-\* A status of new is open. A later payment or cancel closes it.
+\* Only a new invoice can close or prevent a second open invoice.
 \* @type: (Str) => Bool;
 IsOpen(status) == status = "new"
 
-\* The current status at one invoice number.
+\* The number that the fact names.
 \* @type: (Int) => Str;
 StatusAt(slot) == IF slot = 1 THEN firstInvoice ELSE secondInvoice
 
-\* The current status at the other invoice number.
+\* The second status distinguishes the initial state from a closed bill.
 \* @type: (Int) => Str;
 StatusElsewhere(slot) == IF slot = 1 THEN secondInvoice ELSE firstInvoice
 
-\* The count of open invoices on the two numbers. The law allows at most one.
+\* Two open bills can ask the same customer for the same money twice.
 OpenCount ==
   (IF IsOpen(firstInvoice) THEN 1 ELSE 0) +
   (IF IsOpen(secondInvoice) THEN 1 ELSE 0)
 
-\* Each field is a true/false producer check, not a stored column. A refusal
-\* must keep the stored status. An accepted action must reach its own target.
-\* The other invoice number must keep its status. The action's acceptance must
-\* agree with its guard. safe retains the combined verdict.
+\* A draft must still match a positive balance. Even a paid or cancelled
+\* invoice keeps its number. An open invoice blocks every other number.
+\* /\ requires all conditions. ~ means not.
+\* @type: ($attemptsFact) => Bool;
+CanCreate(attempt) ==
+  /\ attempt.statusBefore = "absent"
+  /\ ~IsOpen(attempt.otherBefore)
+  /\ attempt.liveAmount > 0
+  /\ attempt.expectedAmount = attempt.liveAmount
+
+\* Only an open invoice can close. Settlement also needs the exact balance.
+\* \/ permits any of the alternatives. No result from SQL sets this verdict.
+\* @type: ($attemptsFact) => Bool;
+ShouldAccept(attempt) ==
+  \/ /\ attempt.kind = "create"
+     /\ CanCreate(attempt)
+  \/ /\ attempt.kind = "cancel"
+     /\ IsOpen(attempt.statusBefore)
+  \/ /\ attempt.kind = "settle"
+     /\ IsOpen(attempt.statusBefore)
+     /\ attempt.expectedAmount = attempt.liveAmount
+
+\* Compare the actual response and the two stored results with the law.
+\* A refusal keeps both statuses. A success changes only its own number.
 \* @type: ($attemptsFact) => Bool;
 SafeAttempt(attempt) ==
-  /\ attempt.acceptedCorrect
-  /\ attempt.otherKept
-  /\ attempt.statusAfterCorrect
-  /\ attempt.safe
+  /\ attempt.accepted = ShouldAccept(attempt)
+  /\ attempt.otherAfter = attempt.otherBefore
+  /\ attempt.statusAfter =
+       (IF ~attempt.accepted THEN attempt.statusBefore
+        ELSE IF attempt.kind = "create" THEN "new"
+        ELSE IF attempt.kind = "cancel" THEN "cancelled" ELSE "paid")
 
-\* Safety is the full set of conditions that must remain true. The first check
-\* asks whether Init satisfies Safety. The second asks whether one Next step
-\* from any abstract safe state preserves Safety. Together they cover any
-\* finite sequence of these abstract steps, not every production input.
+\* Check Init first. Next, check one step from every state that satisfies
+\* Safety. Together these checks cover every finite sequence of the selected
+\* examples. The retained evidence concerns applied facts, not future work.
 Safety ==
   /\ TypeOK
   /\ OpenCount <= 1
   /\ allAttemptsSafe
 
-\* Init is a fresh attendee with no invoice row, not a seed read. A real
-\* attendee can start with a closed invoice, which the facts supply as steps.
+\* The first draft meets two free numbers. The producer runs this case on
+\* an empty invoice table, not on a table with one closed bill.
 Init ==
   /\ firstInvoice := "absent"
   /\ secondInvoice := "absent"
   /\ allAttemptsSafe := TRUE
 
-\* \E selects any fact whose before status matches the current status at its
-\* number. A create fact also needs the other number's real state, so a stale
-\* refusal cannot hide a second open invoice. The named number takes the stored
-\* status after the attempt, and the other number stays as it was.
-\* ChecksStillPass keeps a failed verdict visible after a later good fact.
-\* One step applies one fact. It does not model a batch or two requests at once.
+\* \E permits any fact that matches both current statuses, not only the first.
+\* Use both observed results even on refusal. ChecksStillPass retains failure.
 AttemptStep ==
   \E attempt \in Attempts :
     /\ StatusAt(attempt.slot) = attempt.statusBefore
-    /\ (attempt.kind = "create" =>
-          attempt.otherNew = IsOpen(StatusElsewhere(attempt.slot)))
+    /\ StatusElsewhere(attempt.slot) = attempt.otherBefore
     /\ firstInvoice' :=
-         IF attempt.slot = 1 THEN attempt.statusAfter ELSE firstInvoice
+         IF attempt.slot = 1 THEN attempt.statusAfter ELSE attempt.otherAfter
     /\ secondInvoice' :=
-         IF attempt.slot = 2 THEN attempt.statusAfter ELSE secondInvoice
+         IF attempt.slot = 2 THEN attempt.statusAfter ELSE attempt.otherAfter
     /\ allAttemptsSafe' := ChecksStillPass(allAttemptsSafe, SafeAttempt(attempt))
 
-\* \/ means "or". Next permits a fact or a pause with no change. No rule
-\* requires a create, a cancel, a settle, or a delete. This checks safety, not
-\* that an invoice eventually closes. A delete removes a row, so the model
-\* represents it as absent and gives it no separate step.
+\* One step applies a fact or pauses without a change. Safety does not
+\* require an invoice to close or a payment to arrive.
 Next ==
   AttemptStep \/
   UNCHANGED <<firstInvoice, secondInvoice, allAttemptsSafe>>
