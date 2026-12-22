@@ -84,7 +84,7 @@ jobs:
         uses: actions/cache@v4.3.0
         with:
           path: .verify-models-passes
-          key: verify-models-${{ runner.os }}-${{ matrix.model }}-nightly-${{ github.run_id }}
+          key: verify-models-${{ runner.os }}-${{ matrix.model }}-nightly-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Run the model checks
         env:

@@ -1,6 +1,7 @@
 import { join } from "@std/path";
 import * as v from "valibot";
-import { tlaScalar } from "#scripts/verify-models/data.ts";
+import type { ModelCheck } from "#scripts/verify-models/jobs.ts";
+import { tlaScalar } from "#scripts/verify-models/scalars.ts";
 import {
   CHECK_PHASES,
   type ControlEvidence,
@@ -54,7 +55,7 @@ const readTrace = async (file: string, name: string) => {
 };
 
 /** The pinned Apalache release uses exit 12 for property violations, not just invariants. */
-export const requireCounterexample = async (
+const requireCounterexample = async (
   result: CheckerResult,
   check: ControlEvidence & { readonly directory: string },
 ): Promise<void> => {
@@ -92,5 +93,25 @@ export const requireCounterexample = async (
     )
   ) {
     throw new Error(`The trace does not show ${name}. Read ${file}.`);
+  }
+};
+
+export const checkLabel = (check: ModelCheck) => {
+  const name =
+    check.kind === "proof"
+      ? CHECK_PHASES[check.phase].name
+      : `${check.name} counterexample`;
+  return `${check.module}: ${name}`;
+};
+
+export const requireVerdict = async (
+  result: CheckerResult,
+  check: ModelCheck,
+): Promise<void> => {
+  if (check.kind === "control") return requireCounterexample(result, check);
+  if (result.code !== 0) {
+    throw new Error(
+      `${checkLabel(check)} failed. Read ${check.directory}.\n${result.output}`,
+    );
   }
 };

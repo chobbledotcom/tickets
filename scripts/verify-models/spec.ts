@@ -1,9 +1,9 @@
 import * as v from "valibot";
-import {
-  type ModelDataSource,
-  type TlaRecord,
-  tlaScalar,
+import type {
+  ModelDataSource,
+  TlaRecord,
 } from "#scripts/verify-models/data.ts";
+import { tlaScalar } from "#scripts/verify-models/scalars.ts";
 
 export const TRANSLATOR = "Translator";
 

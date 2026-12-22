@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { join } from "@std/path";
 import { describe, it } from "@std/testing/bdd";
-import { requireCounterexample } from "#scripts/verify-models/check.ts";
+import { requireVerdict } from "#scripts/verify-models/check.ts";
 import { checkArgs, type ModelCheck } from "#scripts/verify-models/jobs.ts";
 import { runChecks } from "#scripts/verify-models/run.ts";
 import { hasValidWitnesses, modelFrom } from "#scripts/verify-models/spec.ts";
@@ -36,7 +36,7 @@ const trace = (states: readonly object[], vars = ["cash", "paid"]) =>
 describe("negative control evidence", () => {
   it("rejects an accepted corruption", async () => {
     await expect(
-      requireCounterexample({ code: 0, output: "NoError" }, control("/proof")),
+      requireVerdict({ code: 0, output: "NoError" }, control("/proof")),
     ).rejects.toThrow(/accepted lost money/);
   });
 
@@ -50,9 +50,9 @@ describe("negative control evidence", () => {
         output: "Check the trace in: artifacts/violation1.itf.json",
       },
     ]) {
-      await expect(
-        requireCounterexample(result, control("/proof")),
-      ).rejects.toThrow(/no invariant violation and trace/);
+      await expect(requireVerdict(result, control("/proof"))).rejects.toThrow(
+        /no invariant violation and trace/,
+      );
     }
   });
 
@@ -124,7 +124,7 @@ describe("negative control evidence", () => {
         },
       ),
     ).toThrow("Invalid step witness for lost money.");
-    await expect(requireCounterexample(report, invalid)).rejects.toThrow(
+    await expect(requireVerdict(report, invalid)).rejects.toThrow(
       "Invalid step witness for lost money.",
     );
   });
@@ -144,7 +144,7 @@ describe("negative control evidence", () => {
     await Deno.mkdir(join(dir.path, "artifacts"));
     const balance = { "#bigint": "-1" };
     await Deno.writeTextFile(file, trace([{ cash: balance, paid: "paid" }]));
-    await expect(requireCounterexample(start, check)).rejects.toThrow(
+    await expect(requireVerdict(start, check)).rejects.toThrow(
       `The trace does not show lost money. Read ${file}.`,
     );
     await Deno.writeTextFile(file, trace([{ cash: balance, paid: "pending" }]));

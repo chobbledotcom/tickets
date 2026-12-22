@@ -321,14 +321,22 @@ The script checks each download against a SHA-256 hash. A test holds the Deno
 version and the Apalache release to the pins in `devenv.nix`.
 
 The runner records each pass in `.verify-models-passes/`.
-A pass applies only to the same check and inputs. These include the checker version,
-the command, the acceptance rules and the TLA files.
-A change to any of these requires a new result.
+Each job prepares its models before it checks the cache.
+A pass applies only when all these inputs match:
+
+- The Apalache version and command.
+- The names and contents of all TLA files for the check.
+- The kind of check and the expected counterexample for a fault.
+- The code that accepts a proof or counterexample and its dependencies.
+
+A change to any of these inputs requires a new result.
+A new runner size, a comment or a producer edit that leaves these inputs intact does not cancel a pass.
+The job keeps the verdict code in memory. The GitHub Actions cache holds only empty files that record passes.
 A cached pass records an earlier result, not a fresh execution or a copy of the trace.
 The runner removes a record that no run used for 30 days.
 The runner still plans both proof obligations and every declared negative control.
 
-The `Model checks` workflow runs the same task each night and restores no pass cache.
+The `Model checks` workflow runs the same task each night. Each attempt starts without cached passes, even on a rerun.
 It finds a change to the checker environment or the machine.
 It saves the passes of each model that passes, under a key that the pull request
 workflow restores. A cache that a branch saves is not visible to other branches.

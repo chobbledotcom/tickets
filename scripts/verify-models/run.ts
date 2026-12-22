@@ -4,10 +4,10 @@ import { removeTree, stopProcess } from "#scripts/process.ts";
 import { makeScratchDir } from "#scripts/scratch.ts";
 import {
   type CheckerResult,
-  requireCounterexample,
+  checkLabel,
+  requireVerdict,
 } from "#scripts/verify-models/check.ts";
 import type { ModelCheck } from "#scripts/verify-models/jobs.ts";
-import { CHECK_PHASES } from "#scripts/verify-models/spec.ts";
 
 /** Keep all available inputs on failure, even if no checker could start. */
 export const withProofDirectory = async (
@@ -84,11 +84,7 @@ const checkOne = async (
   run: CheckRunner,
   passes: PassStore,
 ): Promise<void> => {
-  const name =
-    check.kind === "proof"
-      ? CHECK_PHASES[check.phase].name
-      : `${check.name} counterexample`;
-  const label = `${check.module}: ${name}`;
+  const label = checkLabel(check);
   const record = await passes(check);
   if (record === "known") {
     console.log(`Passed ${label} (same inputs as an earlier pass).`);
@@ -96,14 +92,7 @@ const checkOne = async (
   }
   console.log(`Check ${label}.`);
   const started = performance.now();
-  const result = await run(check);
-  if (check.kind === "control") {
-    await requireCounterexample(result, check);
-  } else if (result.code !== 0) {
-    throw new Error(
-      `${label} failed. Read ${check.directory}.\n${result.output}`,
-    );
-  }
+  await requireVerdict(await run(check), check);
   await record();
   console.log(`Passed ${label} (${secondsSince(started)} seconds).`);
 };

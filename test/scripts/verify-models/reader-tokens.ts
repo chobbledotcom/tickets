@@ -2,7 +2,8 @@ import { assert } from "@std/assert";
 import * as v from "valibot";
 import { firstDuplicateBy, unfold } from "#scripts/fp.ts";
 import { tokenizeTla } from "#scripts/tla-cpd/lex.ts";
-import { type TlaRecord, tlaScalar } from "#scripts/verify-models/data.ts";
+import type { TlaRecord } from "#scripts/verify-models/data.ts";
+import { tlaScalar } from "#scripts/verify-models/scalars.ts";
 import { parseJson } from "#shared/validation/parse.ts";
 
 export type Tokens = ArrayIterator<string>;

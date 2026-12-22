@@ -1,5 +1,9 @@
-import { join } from "@std/path";
+import { fromFileUrl, join } from "@std/path";
+import * as esbuild from "esbuild";
+import { once } from "#fp";
+import { withCleanup } from "#scripts/cleanup.ts";
 import { lstatOrNull } from "#scripts/not-found.ts";
+import { denoLoaderPlugins } from "#scripts/static-assets/deno-loader.ts";
 import { checkArgs, type ModelCheck } from "#scripts/verify-models/jobs.ts";
 import type { PassStore } from "#scripts/verify-models/run.ts";
 import { controlEvidence } from "#scripts/verify-models/spec.ts";
@@ -7,35 +11,29 @@ import { directoryEntries } from "#scripts/walk-files.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { sha256Hex } from "#shared/sha256.ts";
 
-/** The source that decides a verdict. A change to any file invalidates every
- *  recorded pass. */
-const RULE_FILES = [
-  "./check.ts",
-  "./data.ts",
-  "./run.ts",
-  "./jobs.ts",
-  "./passes.ts",
-  "./spec.ts",
-  "./runners.ts",
-  "../not-found.ts",
-  "../process.ts",
-  "../verify-models.ts",
-  "../walk-files.ts",
-  "../../src/shared/validation/parse.ts",
-] as const;
-
 const PASS_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 
-/** One name for the rule that accepts a result and rejects a failure. */
-const runnerRule = async (): Promise<string> => {
-  const sources = await Promise.all(
-    RULE_FILES.map(async (name) => [
-      name,
-      await Deno.readTextFile(new URL(name, import.meta.url)),
-    ]),
-  );
-  return sha256Hex(JSON.stringify(sources));
-};
+/** Hash the verdict and its dependencies, not comments or unused exports.
+ * The bundle stays in memory. The runner never executes it. */
+export const verdictDigest = (entry: string): Promise<string> =>
+  withCleanup(async () => {
+    const { outputFiles } = await esbuild.build({
+      bundle: true,
+      entryPoints: [entry],
+      format: "esm",
+      legalComments: "none",
+      minifyWhitespace: true,
+      platform: "neutral",
+      plugins: denoLoaderPlugins(),
+      write: false,
+    });
+    const [bundle] = outputFiles;
+    return sha256Hex(requireValue(bundle, "Missing verdict bundle.").contents);
+  }, [() => esbuild.stop()]);
+
+const runnerRule = once(() =>
+  verdictDigest(fromFileUrl(new URL("./check.ts", import.meta.url))),
+);
 
 /** One name for everything that decides a verdict: the acceptance rule, the
  *  checker, the command, the kind of evidence, and each TLA file in the work
@@ -65,7 +63,7 @@ export const checkKey = async (
       check.kind,
       checkArgs(check),
       files,
-      evidence && [evidence.name, evidence.witnesses],
+      evidence?.witnesses,
     ]),
   );
 };

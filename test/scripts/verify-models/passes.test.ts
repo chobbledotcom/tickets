@@ -7,6 +7,7 @@ import {
   checkKey,
   forgetOldPasses,
   passStore,
+  verdictDigest,
 } from "#scripts/verify-models/passes.ts";
 import type { PassStore } from "#scripts/verify-models/run.ts";
 import { requireValue } from "#shared/required-value.ts";
@@ -71,6 +72,48 @@ describe("recorded model check passes", () => {
     const key = await checkKey(first, "0.62.1", "rule");
     expect(key).toMatch(/^[0-9a-f]{64}$/);
     expect(await checkKey(second, "0.62.1", "rule")).toBe(key);
+  });
+
+  it("reuses a verdict across producer and comment edits but not a new acceptance rule", async () => {
+    using dir = tempDir();
+    const entry = join(dir.path, "check.ts");
+    const dependency = join(dir.path, "rules.ts");
+    await Deno.writeTextFile(
+      entry,
+      `import { ok } from "./rules.ts";
+       export const accept = (code: number) => ok(code);`,
+    );
+    const digest = async (accept: number, allocation: number) => {
+      await Deno.writeTextFile(
+        dependency,
+        `// Worker count: ${allocation}
+         export const workers = ${allocation};
+         export const produce = () => "facts for ${allocation}";
+         export const ok = (code: number) => code === ${accept};`,
+      );
+      return verdictDigest(entry);
+    };
+    const first = await digest(0, 2);
+    expect(await digest(0, 8)).toBe(first);
+    expect(await digest(12, 8)).not.toBe(first);
+  });
+
+  it("reuses a renamed fault only when the expected trace still matches", async () => {
+    using dir = tempDir();
+    const { check, store } = await newPass(dir.path);
+    const fault = {
+      ...check,
+      kind: "control",
+      name: "lost money",
+      witnesses: [[{ cash: 0 }]],
+    } as const;
+    const record = await expectMiss(store, fault);
+    await record();
+    expect(await store({ ...fault, name: "cash lost" })).toBe("known");
+    expect(await store({ ...fault, witnesses: [[{ cash: 1 }]] })).not.toBe(
+      "known",
+    );
+    expect(await store(check)).not.toBe("known");
   });
 
   it("gives another name when any input that decides the verdict changes", async () => {
