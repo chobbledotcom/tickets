@@ -8,7 +8,7 @@ import {
 import {
   ADMIN_API_RESOURCES,
   type AdminApiAttribute,
-  type AdminApiGroup,
+  type GroupRowSchema,
 } from "#shared/admin-api-resources.ts";
 import { listingApiBody } from "#shared/catalog-transfer/listing-api-body.ts";
 import type { ListingData } from "#shared/catalog-transfer/schema.ts";
@@ -263,12 +263,17 @@ const syncAttributes = async (
   };
 };
 
+type ImportGroup = Pick<
+  v.InferOutput<typeof GroupRowSchema>,
+  "id" | "is_package" | "name"
+>;
+
 /** Create the groups the categories need; returns group id by slug. The
  * category names arrive preflighted, so no file is read here, and the group
  * list arrives from the same snapshot the namespace preflight read. */
 const syncGroups = async (
   transport: AdminApiTransport,
-  existing: readonly AdminApiGroup[],
+  existing: readonly ImportGroup[],
   entries: readonly CategoryEntry[],
   mode: ImportMode,
 ): Promise<{ groupIdsBySlug: Map<string, number>; report: ImportReport }> => {

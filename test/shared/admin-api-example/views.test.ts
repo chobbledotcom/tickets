@@ -148,6 +148,8 @@ describe("the docs one viewer sees", () => {
         routesUnder(ADMIN_API_ENDPOINTS, "/api/admin/listings"),
       );
       if (feature === "categories") {
+        const group = documented(admin, "GET", "/api/admin/groups/:groupId");
+        expect(JSON.parse(group.response).group).not.toHaveProperty(key);
         expect(shownAnywhere(admin, ["public_listings_mode"])).toEqual([]);
         expect(routesUnder(publicDocs, "/api/categories")).toEqual([]);
       }
