@@ -1,7 +1,11 @@
+// test-groups: run-alone
+// Another test's clock can extend the primary read window beyond this test.
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { FakeTime } from "@std/testing/time";
 import { addGroup, addListing } from "#test/blackbox/seed.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { laggingReplica } from "#test-utils/raw-db.ts";
 import { adminReadShop } from "./shop.ts";
 
 const warning = "Scanning a ticket in this group will check in ALL";
@@ -21,6 +25,10 @@ describeWithEnv("group scanner reads", { db: true, triggers: true }, () => {
       name: "Programme",
       purchase_only: true,
     });
+    // The group and its members have separate primary read windows.
+    using clock = new FakeTime();
+    clock.tick(60_000);
+    using _lag = laggingReplica();
     const single = await check(
       path,
       2,
@@ -39,6 +47,7 @@ describeWithEnv("group scanner reads", { db: true, triggers: true }, () => {
     expect(joined.status).toBe(200);
     await check(path, 2, "Scanner: Exhibition", warning);
 
+    clock.tick(60_000);
     const changed = await api.put(`/api/admin/groups/${group}`, {
       name: "Gallery",
       scan_checks_in_all_listings: false,
