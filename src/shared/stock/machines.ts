@@ -201,7 +201,7 @@ export type StockItemEvent = StockEvent<typeof STOCK_ITEM_MACHINE>;
 export const itemEventBlockedByHold = (event: StockItemEvent): boolean =>
   Object.hasOwn(MOVES_BLOCKED_BY_HOLD, event);
 
-type ItemStock = {
+export type ItemStock = {
   readonly status: StockItemStatus;
   readonly quantity: number;
 };

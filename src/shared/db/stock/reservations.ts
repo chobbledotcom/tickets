@@ -11,7 +11,6 @@ import {
   equal,
   lessThan,
   named,
-  not,
   or,
   valued,
   when,
