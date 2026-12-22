@@ -7,6 +7,7 @@
 
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { resetI18nForTest } from "#i18n";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import {
   ADMIN_QUESTIONS,
@@ -39,6 +40,37 @@ const DISPLAY_TYPE_ERROR =
   "Display as must be radio buttons, a select box, or free text";
 
 describeWithEnv("blackbox > admin questions", { db: true }, () => {
+  it("uses the site words for display choices on both question forms", async () => {
+    const app = await loggedIn();
+    const path = `${ADMIN_QUESTIONS}/new`;
+    const created = await app.submit(
+      path,
+      { displayType: "select", text: "Size?" },
+      ADMIN_QUESTIONS,
+    );
+    using _env = withEnv({
+      I18N_REPLACEMENTS:
+        "display as|show as,radio buttons|buttons,select box|menu,free text|written answer",
+    });
+    resetI18nForTest();
+    try {
+      const add = await app.get(path);
+      const edit = await followed(app, created);
+      for (const page of [add, edit]) {
+        expectIncludesAll(page.html, [
+          "Show as",
+          'value="radio">Buttons</option>',
+          'value="select">Menu</option>',
+        ]);
+      }
+      expect(add.html).toContain('value="free_text">Written answer</option>');
+      expect(edit.html).not.toContain('value="free_text"');
+      expect(selectedValue(edit, "displayType")).toBe("select");
+    } finally {
+      resetI18nForTest();
+    }
+  });
+
   it("runs HTML list, create with auto-enable, detail, edit, read-only filtering, and delete", async () => {
     const app = await loggedIn();
     const api = await openApi(app);
