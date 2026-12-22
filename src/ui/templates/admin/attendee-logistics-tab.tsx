@@ -20,6 +20,7 @@ import { formatDateRangeLabel } from "#shared/date-labels.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { LogisticsSection } from "#templates/admin/attendee-form/logistics.tsx";
 import { TitledSection } from "#templates/admin/entity-pages.tsx";
+import { CustomerReservations } from "#templates/admin/stock/customer-reservations.tsx";
 import { SaveActions } from "#templates/components/actions.tsx";
 import { AddressFieldWithLookup } from "#templates/components/address-field.tsx";
 import { AdminFieldset } from "#templates/components/admin-fieldset.tsx";
@@ -142,7 +143,7 @@ const OtherAttendees = ({
   );
 };
 
-/** The whole Logistics tab: the save form, then the other attendees. */
+/** Keep the reservation links outside the address form. */
 export const AttendeeLogisticsPanel = ({
   data,
 }: LogisticsTabProps): JSX.Element => (
@@ -169,6 +170,7 @@ export const AttendeeLogisticsPanel = ({
 
       <SaveActions>{t("attendee_logistics.save")}</SaveActions>
     </AdminPostForm>
+    <CustomerReservations rows={data.reservations} />
     <OtherAttendees others={data.others} />
   </>
 );

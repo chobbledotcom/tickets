@@ -1,14 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import {
-  affectedBookings,
-  itemChangesFor,
-} from "#shared/stock/catalogue-impact.ts";
-import {
-  bookingCoverageFor,
-  bookingNeedsFor,
-  kitPartsFor,
-} from "#shared/stock/kit-counts.ts";
+import { bookingCoverageFor, kitPartsFor } from "#shared/stock/kit-counts.ts";
 import { stockKitLink } from "#test/shared/stock/stock-measure-fixtures.ts";
 
 const item = (id: number) => ({ id, name: `Part ${id}`, sku: `P${id}` });
@@ -29,6 +21,12 @@ const needed = (id: number, quantity: number, assigned = 0) => ({
   quantity,
 });
 const items = [4, 2, 3, 1].map(item);
+
+const bookingNeedsFor = (...inputs: Parameters<typeof bookingCoverageFor>) => {
+  const coverage = bookingCoverageFor(...inputs);
+  return (listingId: number, booked: number) =>
+    coverage(listingId, booked, []).needs;
+};
 
 describe("Shared kit parts", () => {
   it("keeps optional units out of the required total through a shared part", () => {
@@ -118,49 +116,6 @@ describe("Stock needed for a booking", () => {
         kind: "items",
         pools: [],
       });
-    }
-  });
-
-  it("stops a proposed link when its nested kit count exceeds the safe integer limit", () => {
-    const chain = [1, 2, 3, 4, 5].map((id) => part(id, id + 1, 1_000));
-    const changes = itemChangesFor(
-      {
-        childId: 10,
-        parentId: 1,
-        quantityRequired: 10,
-        table: "stock_item_listings",
-      },
-      [[...items, item(5), item(6)], [], chain],
-    );
-    expect(changes(10)).toBe("count_overflow");
-  });
-
-  it("refuses an unsafe booking total on either side of a change", () => {
-    const booking = {
-      attendeeId: 2,
-      date: "",
-      endAt: null,
-      listingAttendeeId: 3,
-      listingId: 10,
-      listingName: "Tent",
-      quantity: 10,
-      startAt: null,
-    };
-    const large = 1_000 ** 5;
-    for (const [beforeRequired, afterRequired] of [
-      [large, 1],
-      [1, large],
-    ] as const) {
-      const changes = () => [
-        {
-          afterRequired,
-          beforeRequired,
-          resourceId: 4,
-          resourceKind: "item" as const,
-          resourceName: "Pins",
-        },
-      ];
-      expect(affectedBookings([booking], [10], changes)).toBe("count_overflow");
     }
   });
 

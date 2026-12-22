@@ -1,4 +1,5 @@
 // effects: pure
+import type { WarehouseBlockingOrders } from "#db/stock/reservation-orders.ts";
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
 import {
@@ -6,12 +7,14 @@ import {
   type AdminFeatureDefinition,
   type EnabledFeatures,
 } from "#shared/admin-features.ts";
+import { adminPath } from "#shared/admin-surface.ts";
 import { Flash } from "#shared/forms/flash.tsx";
 import { renderField } from "#shared/forms/rendering.tsx";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { settingsPage } from "#templates/admin/settings/page-shell.tsx";
+import { reservationCustomerColumn } from "#templates/admin/stock/booking-link.ts";
 import { AdminSaveForm } from "#templates/components/admin-form.tsx";
 import { ProseArticle } from "#templates/components/prose-article.tsx";
 import { renderTable } from "#templates/components/table.tsx";
@@ -63,6 +66,28 @@ export const featureInUseHelp = (feature: AdminFeatureDefinition): string =>
       : "features.in_use_help",
   );
 
+const orderTable = defineTable<WarehouseBlockingOrders["orders"][number]>([
+  reservationCustomerColumn,
+  translatedTableColumn("terms.ticket", ({ attendeeId }) => (
+    <a href={adminPath("attendeeStock", { attendeeId })}>#{attendeeId}</a>
+  )),
+]);
+
+const WarehouseUsage = ({
+  holdCount,
+  orders,
+  total,
+}: WarehouseBlockingOrders) => (
+  <>
+    <p>{t("features.warehouse.holds", { count: holdCount })}</p>
+    <p>{t("features.warehouse.orders", { count: total })}</p>
+    {orders.length > 0 && renderTable(orderTable, orders)}
+    {orders.length < total && (
+      <p>{t("features.warehouse.more", { count: total - orders.length })}</p>
+    )}
+  </>
+);
+
 export const adminFeaturePage = ({
   enabled,
   error,
@@ -71,6 +96,7 @@ export const adminFeaturePage = ({
   session,
   success,
   theme,
+  warehouse,
 }: {
   enabled: boolean;
   error?: string | undefined;
@@ -79,6 +105,7 @@ export const adminFeaturePage = ({
   session: AdminSession;
   success?: string | undefined;
   theme: Theme;
+  warehouse?: WarehouseBlockingOrders | null;
 }): string =>
   settingsPage(t(feature.labelKey), "settingsFeatures")(session, theme)(
     <>
@@ -99,6 +126,7 @@ export const adminFeaturePage = ({
             <>
               <p>{t("features.in_use")}</p>
               <p>{featureInUseHelp(feature)}</p>
+              {warehouse && <WarehouseUsage {...warehouse} />}
             </>
           )}
         </div>

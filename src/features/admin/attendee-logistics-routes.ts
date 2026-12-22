@@ -18,8 +18,7 @@ import {
   type LogisticsFormValues,
   parseLogisticsPlan,
 } from "#routes/admin/attendee-logistics.ts";
-import { buildLogisticsTabData } from "#routes/admin/attendee-logistics-tab.ts";
-import { attendeePage } from "#routes/admin/attendee-page.ts";
+import { attendeePage, logisticsPanel } from "#routes/admin/attendee-page.ts";
 import {
   type LoadedAttendee,
   loadAttendeeForEdit,
@@ -36,7 +35,6 @@ import {
 import type { FormParams } from "#shared/form-data.ts";
 import { idSet } from "#shared/fp-records.ts";
 import { parseCoordinatePair } from "#shared/validation/coordinates.ts";
-import { AttendeeLogisticsPanel } from "#templates/admin/attendee-logistics-tab.tsx";
 import { validateAddress } from "#templates/fields/validators.ts";
 
 /** Re-render the submitted form in place at 400 (validation failure). The
@@ -50,10 +48,7 @@ const renderSubmittedLogistics = (
   errors: LogisticsFormErrors,
 ): Promise<Response> =>
   attendeePage.renderPage(session, attendeeId, "logistics", {
-    panel: async (entity) =>
-      AttendeeLogisticsPanel({
-        data: await buildLogisticsTabData(entity, values, errors, form),
-      }),
+    panel: logisticsPanel({ errors, form, values }),
     status: 400,
   });
 

@@ -25,7 +25,11 @@ import {
   linkPoolListing,
   POOLS_PATH,
 } from "#test/blackbox/stock/pools.ts";
-import { detailRows } from "#test/blackbox/stock/reservations.ts";
+import {
+  detailRows,
+  reserve,
+  stockBooking,
+} from "#test/blackbox/stock/reservations.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { pageRoot } from "#test-utils/test-browser/page.ts";
 import { pageText } from "#test-utils/test-browser/parsing.ts";
@@ -38,20 +42,10 @@ const order = async (
   listingId: number,
   listingName = "Tent",
 ) => {
-  const page = await stock(app, attendeeId);
-  const sections = [
-    ...pageRoot(page).querySelectorAll("section[data-booking-id]"),
-  ];
-  const booking = sections.find((section) =>
-    pageText(section).includes(`${listingName} · Booking #`),
-  );
-  const id = requireValue(
-    booking?.getAttribute("data-booking-id"),
-    listingName,
-  );
+  const { booking } = await stockBooking(app, attendeeId, listingName);
   return {
     attendee_id: attendeeId,
-    listing_attendee_id: Number(id),
+    listing_attendee_id: Number(booking),
     listing_id: listingId,
     listing_name: listingName,
     quantity: 1,
@@ -62,8 +56,12 @@ const change = (
   resource: { id: number; name: string; sku?: string },
   before: number,
   after: number,
+  beforeAssigned = 0,
+  afterAssigned = 0,
 ) => ({
+  after_assigned: afterAssigned,
   after_required: after,
+  before_assigned: beforeAssigned,
   before_required: before,
   resource_id: resource.id,
   resource_kind: resource.sku ? "item" : "pool",
@@ -282,6 +280,53 @@ describeWithEnv("stock changes after a booking", { db: true }, () => {
       line.includes("updated listing 'Tent'"),
     );
     expect(edits).toEqual(["Stock item 'XLR Cables' updated listing 'Tent'"]);
+  });
+
+  it("moves reserved units from pools to kit parts only on their own booking", async () => {
+    const room = await stockRoom();
+    const { api, app, listing } = room;
+    const sound = await addPool(api, "Sound");
+    const lights = await addPool(api, "Lights");
+    const part = (sku: string, name: string, pool_id: number | null) =>
+      addBulkItem(room, { name, pool_id, sku });
+    const speaker = await part("SPK", "Speakers", sound.id);
+    const lamp = await part("LAMP", "Lamps", lights.id);
+    const cable = await part("CBL", "Cables", null);
+    const kit = await addItem(api, itemBody(room));
+    await attach(api, speaker, cable, 1);
+    await attach(api, kit, lamp, 1);
+    await attach(api, kit, speaker, 2);
+    await linkPoolListing(api, sound.id, listing.id);
+    await linkPoolListing(api, lights.id, listing.id);
+    const id = await addBooking(api, listing, { name: "Crew" });
+    const other = await addBooking(api, listing, { name: "Guest" });
+    await reserve(app, id, speaker.sku);
+    await reserve(app, id, lamp.sku);
+    const crew = await order(app, id, listing.id);
+    const guest = await order(app, other, listing.id);
+    const changes = [
+      change(speaker, 0, 2, 0, 1),
+      change(lamp, 0, 1, 0, 1),
+      change(cable, 1, 2),
+      change(kit, 0, 1),
+      change(sound, 1, 1, 1, 0),
+      change(lights, 1, 1, 1, 0),
+    ];
+    const path = `${PATH}/${kit.id}/listings`;
+    const fields = { listing_id: listing.id, quantity_required: 1 };
+    const token = preview(await api.post(path, fields), [
+      { ...crew, changes },
+      {
+        ...guest,
+        changes: [
+          change(speaker, 0, 2),
+          change(lamp, 0, 1),
+          change(cable, 0, 2),
+          change(kit, 0, 1),
+        ],
+      },
+    ]);
+    expect((await api.post(path, { ...fields, ...token })).status).toBe(201);
   });
 
   it("adds shared kit paths before the direct minimum and reports only the needs that change", async () => {

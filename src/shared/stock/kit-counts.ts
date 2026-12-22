@@ -137,7 +137,7 @@ const counted = <T extends object>(
 
 export const requiredLinks = filter((link: Part) => link.requiredInKit);
 
-type Claim = {
+export type Claim = {
   readonly id: number;
   readonly stockItemId: number;
   readonly quantity: number;
@@ -146,7 +146,6 @@ type Claim = {
 };
 
 type Coverage = { needs: BookingNeeds; extras: ReadonlyMap<number, number> };
-const noClaims: readonly Claim[] = [];
 const noCredit: Coverage = { extras: new Map(), needs: BROKEN };
 
 /** Reserve the named units first. Only the balance can fill a pool slot. */
@@ -259,12 +258,4 @@ export const bookingCoverageFor = (
       needs: { items: bySku(needs.value), kind: "items", pools: plan.pools },
     };
   };
-};
-
-export const bookingNeedsFor = (
-  ...inputs: Parameters<typeof bookingCoverageFor>
-) => {
-  const coverage = bookingCoverageFor(...inputs);
-  return (listingId: number, booked: number) =>
-    coverage(listingId, booked, noClaims).needs;
 };

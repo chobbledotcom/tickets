@@ -7,6 +7,7 @@ import {
 } from "#scripts/preview/fixtures.ts";
 import {
   PREVIEW_HOLDS,
+  PREVIEW_RESERVATION,
   PREVIEW_STOCK_ITEMS,
   PREVIEW_STOCK_LISTINGS,
   PREVIEW_STOCK_LOCATIONS,
@@ -20,9 +21,11 @@ import type { App } from "#test/blackbox/driver.ts";
 import { listRows, tableRows } from "#test/blackbox/record-pages.ts";
 import { LIST } from "#test/blackbox/stock/items.ts";
 import {
+  cancelReservation,
   detailRows,
   offerRows,
   RESULTS,
+  stockBooking,
 } from "#test/blackbox/stock/reservations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import {
@@ -195,7 +198,7 @@ export const expectPreviewStock = async (owner: App) => {
     "Available",
     "3",
     "1",
-    "MIC-CLIP: 1 per item, 2 free. Include required parts (max 1) Reserve",
+    "MIC-CLIP: 1 per item, 1 free. Include required parts (max 1) Reserve",
   ]);
   expect(offers).toContainEqual([
     "XLR Cable Pack",
@@ -212,9 +215,55 @@ export const expectPreviewStock = async (owner: App) => {
     ["PA-01", "Checked out", "1", "0"],
     ["MIC-01", "Reserved", "1", "0"],
     ["CBL-XLR", "Available", "13", "12"],
-    ["MIC-CLIP", "Reserved", "2", "2"],
+    ["MIC-CLIP", "Reserved", "2", "1"],
     ["MIC-02", "Available", "3", "1"],
     ["MIC-03", "Damaged", "2", "0"],
     ["MIC-04", "Available", "2", "1"],
   ]);
+};
+
+/** Follow the saved reservation from the item to the customer's booking. */
+export const cancelPreviewReservation = async (owner: App) => {
+  const { customer, sku } = PREVIEW_RESERVATION;
+  const customers = await owner.get("/admin/attendees");
+  const { href } = requireValue(
+    findLinkByText(customers, customer.name),
+    "Missing preview customer",
+  );
+  const id = Number(href.split("/").at(-1));
+  const { base, booking, section } = await stockBooking(owner, id);
+  expect(detailRows(section)).toContainEqual([
+    "Microphone Clips",
+    sku,
+    "1",
+    "0",
+    "Cancel reservation",
+  ]);
+  const deepLink = `${base}?booking=${booking}`;
+  const overview = await owner.get(href);
+  const feature = await owner.get("/admin/features/warehouse");
+  expectIncludesAll(feature.html, [
+    customer.name,
+    `href="${base}"`,
+    "Orders with stock reservations: 1.",
+  ]);
+  const item = requireValue(
+    findLinkByText(overview, "Microphone Clips"),
+    "Missing clip link",
+  );
+  for (const page of [overview, await owner.get(item.href)]) {
+    expectIncludesAll(page.html, ["Stock reservations", `href="${deepLink}"`]);
+  }
+  await cancelReservation(owner, id, sku);
+  return async () => {
+    const after = await stockBooking(owner, id);
+    expect(detailRows(after.section)).toContainEqual([
+      "Microphone Clips",
+      sku,
+      "2",
+      "0",
+      "2",
+    ]);
+    expect(pageText(after.section)).not.toContain("Cancel reservation");
+  };
 };

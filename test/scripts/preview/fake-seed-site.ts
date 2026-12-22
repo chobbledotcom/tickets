@@ -5,6 +5,7 @@ import {
   type FakeFormOptions,
   fakeAdminFormRoutes,
 } from "./fake-seed-forms.ts";
+import { fakeReservations } from "./fake-seed-reservations.ts";
 import {
   type AnyRow,
   EMPTY_KIT_SUMMARY,
@@ -120,6 +121,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
   const buildRow = seedRowBuilders(options.dropReviewGroupLink);
   const forms = fakeAdminFormRoutes(options);
   const service = fakeServiceCosts(options, takeId);
+  const stock = fakeReservations(rows.attendee, rows.item, takeId);
 
   const listRoute = (kind: ResourceKind, key: string, extra = {}) => ({
     kind,
@@ -409,6 +411,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
       poolLinks,
     ),
     rosterRoute,
+    stock.route,
     service.route,
   ];
 
@@ -472,6 +475,7 @@ export const fakeSeedSite = (options: FakeSeedOptions = {}) => {
     locations: rows.location,
     pageItems: forms.pageItems,
     pages: rows.page,
+    reservations: stock.reservations,
     reviews: rows.review,
     send,
     servicingCosts: service.costs,

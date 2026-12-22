@@ -133,6 +133,7 @@ export const operationsSections = (): GuideSection[] => [
     "warehouse_booking_stock",
     "warehouse_booking_availability",
     "warehouse_reservations",
+    "warehouse_reserved_orders",
     "warehouse_stock_changes",
     "warehouse_item_status",
     "warehouse_move_stock",

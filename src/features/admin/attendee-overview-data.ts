@@ -28,6 +28,7 @@ import {
 } from "./attendee-line-answers.ts";
 import { attendeeNoteFeature } from "./attendee-notes.ts";
 import { ATTENDEE_LOG_PREVIEW, withRefundOffer } from "./attendee-page-data.ts";
+import { customerReservationsPart } from "./attendee-reservation-data.ts";
 import {
   bookedPlanListingIds,
   buildAttendeePageWarnings,
@@ -112,12 +113,14 @@ export const loadAttendeeOverview = async (record: CustomerRecord) => {
     contactHashesForAttendee(attendee),
     requireRequestPrivateKey(),
   ]);
-  const { activity, atBooking, contacts, details } = await readPage({
-    activity: attendeeActivityPart(attendee.id, ATTENDEE_LOG_PREVIEW),
-    atBooking: bookedAnswersPart(attendee.id, () => Promise.resolve(key)),
-    contacts: contactPreferencesPart(presentContactHashes(hashes)),
-    details: attendeeBannerPart(record, key),
-  });
+  const { activity, atBooking, contacts, details, reservations } =
+    await readPage({
+      activity: attendeeActivityPart(attendee.id, ATTENDEE_LOG_PREVIEW),
+      atBooking: bookedAnswersPart(attendee.id, () => Promise.resolve(key)),
+      contacts: contactPreferencesPart(presentContactHashes(hashes)),
+      details: attendeeBannerPart(record, key),
+      reservations: customerReservationsPart(record),
+    });
   const [contactRecords, pastOrders] = await Promise.all([
     decodeContactRecordsFromRows(hashes, contacts, key),
     loadPreviousBookingsFromRows(
@@ -135,6 +138,7 @@ export const loadAttendeeOverview = async (record: CustomerRecord) => {
       atBooking,
       contactRecords,
       lineAnswers: details.lineAnswers,
+      reservations,
       ...pastOrders,
     },
   };

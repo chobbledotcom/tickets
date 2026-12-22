@@ -267,6 +267,7 @@ export const ensureWarehouse = async ({
   transport: AdminApiTransport;
 }): Promise<{
   readonly firstItemId: number;
+  readonly itemIdBySku: ReadonlyMap<string, number>;
   readonly lines: string[];
 }> => {
   const stockKind = stockKindFor(transport, seed);
@@ -353,6 +354,7 @@ export const ensureWarehouse = async ({
   return {
     firstItemId: requireValue(items[0], "Missing first preview stock item")
       .ensured.id,
+    itemIdBySku,
     lines: [
       attribute.line,
       ...locationLines,

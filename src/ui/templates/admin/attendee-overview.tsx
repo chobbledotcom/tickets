@@ -7,6 +7,7 @@ import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import type { AttendeeBooking } from "#routes/admin/attendee-form-dates.ts";
 import type { LineAnswerRow } from "#routes/admin/attendee-line-answers.ts";
+import type { CustomerReservation } from "#routes/admin/attendee-reservation-data.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { RecordActivityPanel } from "#templates/admin/activity-log.tsx";
 import { AttendeeCheckins } from "#templates/admin/attendee-checkins.tsx";
@@ -29,6 +30,7 @@ import {
   refundedOr,
 } from "#templates/admin/attendees.tsx";
 import type { SummaryRow } from "#templates/admin/entity-pages.tsx";
+import { CustomerReservations } from "#templates/admin/stock/customer-reservations.tsx";
 import {
   KeyValueList,
   Panel,
@@ -52,6 +54,7 @@ export interface AttendeeOverviewProps {
   readonly pastOrderValue: number;
   readonly paymentRefresh: PaymentRefreshControl;
   readonly previousBookings: PreviousBooking[];
+  readonly reservations: readonly CustomerReservation[];
 }
 
 const summaryItems = (rows: readonly SummaryRow[]) =>
@@ -164,12 +167,14 @@ export const AttendeeOverviewRecordSheet = ({
   pastOrderValue,
   customerRows,
   orderRows,
+  reservations,
 }: AttendeeOverviewProps): JSX.Element => (
   <RecordSheet
     className="attendee-record"
     document={
       <>
         <AttendeeBookingsTable bookings={bookings} />
+        <CustomerReservations rows={reservations} />
         {AttendeeLineAnswersTable(lineAnswers)}
         {AttendeeAnswersTable(atBooking)}
         <PaymentDetails

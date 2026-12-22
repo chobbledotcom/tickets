@@ -20,7 +20,10 @@ import {
   type CustomerMoneyRecord,
   loadAttendeeLedger,
 } from "#routes/admin/attendee-ledger-panel.ts";
-import { loadAttendeeLogistics } from "#routes/admin/attendee-logistics-tab.ts";
+import {
+  loadAttendeeLogistics,
+  type SubmittedLogistics,
+} from "#routes/admin/attendee-logistics-tab.ts";
 import {
   attendeeBannerPart,
   type CustomerRecord,
@@ -278,6 +281,13 @@ const loadOverview = customerPanel(
   },
 );
 
+export const logisticsPanel = (submitted?: SubmittedLogistics) => ({
+  loadPanel: customerPanel(
+    (entity) => loadAttendeeLogistics(entity, submitted),
+    (data) => AttendeeLogisticsPanel({ data }),
+  ),
+});
+
 const loadActions = async (entity: CustomerMoneyRecord, ctx: PageCtx) => {
   const { attendee } = entity;
   const [{ banner, details: paymentMove }, merge] = await Promise.all([
@@ -320,9 +330,7 @@ export const attendeePage: EntityPage<CustomerMoneyRecord> = defineEntityPage({
     {
       intent: "write-form",
       labelKey: "entity.tab.logistics",
-      loadPanel: customerPanel(loadAttendeeLogistics, (data) =>
-        AttendeeLogisticsPanel({ data }),
-      ),
+      ...logisticsPanel(),
       slug: "logistics",
     },
     panelTab<CustomerMoneyRecord>(

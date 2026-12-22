@@ -2,6 +2,8 @@ import { settingsRead } from "#db/settings/read.ts";
 import type { StockItem } from "#db/stock/items.ts";
 import { t } from "#i18n";
 import { adminPath } from "#shared/admin-surface.ts";
+import { calendarDaysLabel } from "#shared/booking-date-labels.ts";
+import { utcDay } from "#shared/booking-days.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
 import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import {
@@ -19,9 +21,11 @@ import {
   type StockHold,
 } from "#shared/stock/holds.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
+import { stockLinkTable } from "#templates/admin/stock/link-section.tsx";
 import {
   RevisionInput,
   StockQuantity,
+  stockCountColumn,
 } from "#templates/admin/stock/shared.tsx";
 import { SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
@@ -30,6 +34,8 @@ import {
   Panel,
   StatStrip,
 } from "#templates/components/dashboard.tsx";
+import { renderStackedTable } from "#templates/components/table.tsx";
+import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 
 type HoldFormProps = { item: StockItem; today: DateString };
 
@@ -77,15 +83,27 @@ const HoldForm = ({
   </AdminPostForm>
 );
 
-const holdFacts = (
-  hold: Pick<HoldRequest, "heldFor" | "lastDay" | "quantity">,
-  firstDay: DateString,
-) => [
-  { label: t("stock.hold.held_for"), value: hold.heldFor },
-  { label: t("stock.item.quantity"), value: hold.quantity },
-  { label: t("stock.hold.first_day"), value: formatDateLabel(firstDay) },
-  { label: t("stock.hold.last_day"), value: formatDateLabel(hold.lastDay) },
-];
+const holdsTable = stockLinkTable<StockHold>(
+  [
+    translatedTableColumn("stock.hold.held_for", (hold) => hold.heldFor),
+    stockCountColumn("stock.item.quantity", "quantity"),
+    translatedTableColumn("common.date", (hold) =>
+      calendarDaysLabel(utcDay(hold.firstDay), utcDay(hold.lastDay)),
+    ),
+  ],
+  translatedTableColumn("common.actions", (hold) => (
+    <AdminPostForm
+      action={adminPath("stockItemHoldRelease", { id: hold.stockItemId })}
+      layout="inline"
+    >
+      <RevisionInput revision={hold.revision} />
+      <input name="holdId" type="hidden" value={hold.id} />
+      <SubmitButton class="link-button" icon="x">
+        {t("stock.hold.release")}
+      </SubmitButton>
+    </AdminPostForm>
+  )),
+);
 
 const minimumDay = (day: DateString) => ({
   label: t("stock.hold.minimum_day"),
@@ -99,7 +117,13 @@ export const stockHoldReview = (
   <Panel title={t("stock.hold.review")}>
     <KeyValueList
       items={[
-        ...holdFacts(claim, firstDay),
+        { label: t("stock.hold.held_for"), value: claim.heldFor },
+        { label: t("stock.item.quantity"), value: claim.quantity },
+        { label: t("stock.hold.first_day"), value: formatDateLabel(firstDay) },
+        {
+          label: t("stock.hold.last_day"),
+          value: formatDateLabel(claim.lastDay),
+        },
         { label: t("stock.hold.before"), value: available },
         { label: t("stock.hold.after"), value: available - claim.quantity },
         minimumDay(conflictDay),
@@ -123,24 +147,6 @@ export const stockHoldReview = (
       </a>
     </AdminPostForm>
   </Panel>
-);
-
-const HoldDetails = ({ hold }: { hold: StockHold }) => (
-  <article aria-label={hold.heldFor}>
-    <KeyValueList items={holdFacts(hold, hold.firstDay)} />
-    {!isReadOnly() && (
-      <AdminPostForm
-        action={adminPath("stockItemHoldRelease", { id: hold.stockItemId })}
-        layout="inline"
-      >
-        <RevisionInput revision={hold.revision} />
-        <input name="holdId" type="hidden" value={hold.id} />
-        <SubmitButton class="secondary" icon="x">
-          {t("stock.hold.release")}
-        </SubmitButton>
-      </AdminPostForm>
-    )}
-  </article>
 );
 
 export const StockHoldsPanel = ({
@@ -171,9 +177,7 @@ export const StockHoldsPanel = ({
           minimumDay(today),
         ]}
       />
-      {holds.map((hold) => (
-        <HoldDetails hold={hold} />
-      ))}
+      {holds.length > 0 && renderStackedTable(holdsTable(), holds)}
     </Panel>
   );
 };

@@ -2,6 +2,7 @@ import { orderedNameRows, recordsOf } from "#db/record-table.ts";
 import { inQuery, notEqual, notInQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
+import { poolsForListings } from "#db/stock/kit-reads.ts";
 import { pairLinkOps } from "#db/stock/link-writes.ts";
 import {
   listingKeys,
@@ -78,17 +79,6 @@ export const totalsByPool = (items: readonly Member[]) => {
     return { memberCount: members.length, ...poolSupplyCounts(members) };
   };
 };
-
-export const poolsForListings = (listingId: number | number[]) =>
-  from(table, { pool: {} })
-    .where({ listingId })
-    .sortedBy("poolId")
-    .select((link) => ({
-      listingId: link.listingId,
-      poolId: link.poolId,
-      poolName: link.pool.name,
-      quantityRequired: link.quantityRequired,
-    }));
 
 export const listingPoolReads = (listingId: number) =>
   [

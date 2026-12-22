@@ -1,6 +1,7 @@
 /** The stock item Overview reads its kit, current claims and history together. */
 import {
   combinePageParts,
+  knownPart,
   type PagePart,
   primaryPageRows,
 } from "#db/fill-together.ts";
@@ -32,10 +33,10 @@ import type {
   LocationPathRow,
 } from "#db/stock/link-writes.ts";
 import {
-  itemReservations,
-  readPeak,
-  stockPeak,
-} from "#db/stock/reservations.ts";
+  type ItemReservation,
+  itemReservationPart,
+} from "#db/stock/reservation-orders.ts";
+import { readPeak, stockPeak } from "#db/stock/reservations.ts";
 import { byId, requiredMapValue } from "#fp";
 import { attachableAccessoryChoices } from "#shared/stock/accessories.ts";
 import type { StockHold } from "#shared/stock/holds.ts";
@@ -59,8 +60,8 @@ export type StockItemOverview = {
   readonly movements: readonly StockMovement[];
   readonly parents: readonly StockItemKitMember[];
   readonly pool: LinkOptionChoice | null;
-  readonly reserved: boolean;
   readonly occupiedToday: number;
+  readonly reservations: readonly ItemReservation[];
   readonly today: DateString;
 };
 
@@ -71,6 +72,7 @@ export const stockItemOverviewPart = (
 ): PagePart<StockItemOverview> => {
   const canAttach = writable && !STOCK_ITEM_MACHINE.deletable(item);
   const today = todayDateInTz(settingsRead.timezone);
+  const warehouse = settingsRead.features.warehouse;
   const { id } = item;
   const poolIds = recordsOf(tables.stock_items)
     .byId(id)
@@ -82,15 +84,13 @@ export const stockItemOverviewPart = (
     {
       ...itemKitReads(id, canAttach, today),
       choices: primaryPageRows(canAttach ? stockItemLinkRows : null),
-      holds: primaryPageRows(
-        liveHoldsQuery(today, settingsRead.features.warehouse ? [id] : []),
-      ),
+      holds: primaryPageRows(liveHoldsQuery(today, warehouse ? [id] : [])),
       linkedListings: primaryPageRows(itemListingsQuery(id)),
       listings: primaryPageRows(canAttach ? listingChoicesQuery() : null),
       movements: primaryPageRows(itemMovementsQuery(id)),
       peaks: primaryPageRows(stockPeak(id, today, today)),
       pools: primaryPageRows(pool),
-      reserved: primaryPageRows(itemReservations(id).limit(1).pick("id")),
+      reservations: warehouse ? itemReservationPart(id) : knownPart([]),
     },
     ({
       choices,
@@ -104,7 +104,7 @@ export const stockItemOverviewPart = (
       peaks,
       physicalItems,
       pools,
-      reserved,
+      reservations,
     }) => {
       const items = kitAvailability(physicalItems, kitHolds);
       const itemById = byId(items);
@@ -130,7 +130,7 @@ export const stockItemOverviewPart = (
         movements: movements.map(shownMovement),
         occupiedToday: Number(readPeak(peaks).quantity),
         pool: pools[0] ?? null,
-        reserved: reserved.length > 0,
+        reservations,
         today,
       };
     },

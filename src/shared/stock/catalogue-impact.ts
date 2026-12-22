@@ -1,19 +1,25 @@
 // effects: pure
-/** A link changes demand, not the items that can meet it. */
+/** Link edits can change what a reservation covers without moving any stock. */
 import type * as v from "valibot";
-import { byId, mapNotNullish, requiredMapValue } from "#fp";
+import {
+  byId,
+  mapNotNullish,
+  requiredMapValue,
+  sortedNumbers,
+  unique,
+} from "#fp";
 import type { BookingPeriod } from "#shared/booking-timing.ts";
 import type { CamelCasedDeep } from "#shared/column-names.ts";
 import { collectItemsWith } from "#shared/fp-cells.ts";
-import {
-  errorResult,
-  okResult,
-  parseEach,
-  type Result,
-} from "#shared/result.ts";
+import type { Result } from "#shared/result.ts";
 import { sha256Hex } from "#shared/sha256.ts";
 import type { ImpactConflictSchema } from "#shared/stock/impact-wire.ts";
-import { bookingNeedsFor } from "#shared/stock/kit-counts.ts";
+import {
+  bookingCoverageFor,
+  type Claim,
+  type NeededItem,
+  type NeededPool,
+} from "#shared/stock/kit-counts.ts";
 import { stockOptionLabel } from "#shared/stock/targets.ts";
 
 export type CatalogueEdit = {
@@ -68,109 +74,117 @@ export const reviewImpact = async (
       };
 };
 
-const scaleChanges = (quantity: number) =>
-  parseEach((change: Change) => {
-    const afterRequired = change.afterRequired * quantity;
-    const beforeRequired = change.beforeRequired * quantity;
-    return Number.isSafeInteger(afterRequired) &&
-      Number.isSafeInteger(beforeRequired)
-      ? okResult({ ...change, afterRequired, beforeRequired })
-      : errorResult("count_overflow" as const);
-  });
+type Catalogue = Parameters<typeof bookingCoverageFor>;
+type Need = NeededItem | NeededPool;
 
-/** Compare once per listing. Only the changed counts need the size of each booking. */
+const changesBetween = (
+  before: readonly Need[],
+  after: readonly Need[],
+): Change[] => {
+  const old = byId(before);
+  const next = byId(after);
+  const ids = unique([...old.keys(), ...next.keys()]);
+  return mapNotNullish((resourceId: number): Change | null => {
+    const previous = old.get(resourceId);
+    const current = next.get(resourceId);
+    if (
+      previous?.quantity === current?.quantity &&
+      previous?.assigned === current?.assigned
+    )
+      return null;
+    const row = previous ?? requiredMapValue(next, resourceId);
+    return {
+      afterAssigned: current?.assigned ?? 0,
+      afterRequired: current?.quantity ?? 0,
+      beforeAssigned: previous?.assigned ?? 0,
+      beforeRequired: previous?.quantity ?? 0,
+      resourceId,
+      resourceKind: "sku" in row ? "item" : "pool",
+      resourceName:
+        "sku" in row
+          ? stockOptionLabel({ code: row.sku, name: row.name })
+          : row.name,
+    };
+  })(sortedNumbers(ids));
+};
+
+const replaceLink = <Row extends { quantityRequired: number }>(
+  rows: readonly Row[],
+  parent: keyof Row,
+  child: keyof Row,
+  next: Row,
+) => {
+  const others = rows.filter(
+    (row) => row[parent] !== next[parent] || row[child] !== next[child],
+  );
+  return next.quantityRequired ? [...others, next] : others;
+};
+
+const proposedCatalogue = (
+  { table, parentId, childId, quantityRequired }: CatalogueEdit,
+  poolName: string,
+  [items, direct, parts, pools]: Catalogue,
+): Catalogue => {
+  switch (table) {
+    case "stock_item_listings": {
+      const links = replaceLink(direct, "stockItemId", "listingId", {
+        listingId: childId,
+        quantityRequired,
+        stockItemId: parentId,
+      });
+      return [items, links, parts, pools];
+    }
+    case "stock_pool_listings": {
+      const links = replaceLink(pools, "poolId", "listingId", {
+        listingId: childId,
+        poolId: parentId,
+        poolName,
+        quantityRequired,
+      });
+      return [items, direct, parts, links];
+    }
+    case "stock_item_accessories": {
+      const links = replaceLink(parts, "parentItemId", "accessoryItemId", {
+        accessoryItemId: childId,
+        parentItemId: parentId,
+        quantityRequired,
+        requiredInKit: true,
+      });
+      return [items, direct, links, pools];
+    }
+  }
+};
+
+/** Bookings on the same listing can cover different pool slots and kit parts. */
 export const affectedBookings = (
+  edit: CatalogueEdit,
+  itemName: string,
+  catalogue: Catalogue,
   bookings: readonly ImpactBooking[],
-  listingIds: readonly number[],
-  changesFor: (listingId: number) => readonly Change[] | "count_overflow",
+  claims: readonly (Claim & { bookingId: number })[],
 ): ImpactOrder[] | "count_overflow" => {
-  const perListing = new Map(listingIds.map((id) => [id, changesFor(id)]));
+  const before = bookingCoverageFor(...catalogue);
+  const after = bookingCoverageFor(
+    ...proposedCatalogue(edit, itemName, catalogue),
+  );
+  const reserved = Map.groupBy(claims, (row) => row.bookingId);
   const { items, result } = collectItemsWith<
     ImpactOrder,
     "count_overflow" | null
   >((emit) => {
     for (const line of bookings) {
-      const changes = requiredMapValue(perListing, line.listingId);
-      if (changes === "count_overflow") return changes;
-      if (!changes.length) continue;
-      const scaled = scaleChanges(line.quantity)(changes);
-      if (!scaled.ok) return scaled.error;
-      emit({ ...line, changes: scaled.value });
+      const rows = reserved.get(line.listingAttendeeId) ?? [];
+      const previous = before(line.listingId, line.quantity, rows).needs;
+      const current = after(line.listingId, line.quantity, rows).needs;
+      if (previous.kind === "broken" || current.kind === "broken")
+        return "count_overflow";
+      const changes = [
+        ...changesBetween(previous.items, current.items),
+        ...changesBetween(previous.pools, current.pools),
+      ];
+      if (changes.length) emit({ ...line, changes });
     }
     return null;
   });
   return result ?? items;
-};
-
-const replaceLink = <Row extends { quantityRequired: number }>(
-  rows: readonly Row[],
-  matches: (row: Row) => boolean,
-  next: Row,
-) => {
-  const others = rows.filter((row) => !matches(row));
-  return next.quantityRequired ? [...others, next] : others;
-};
-
-type NeedInputs = Parameters<typeof bookingNeedsFor>;
-
-/** Use the Stock tab totals on both sides. A direct item can cover a kit requirement. */
-export const itemChangesFor = (
-  { table, parentId, childId, quantityRequired }: CatalogueEdit,
-  [items, direct, parts]: readonly [
-    NeedInputs[0],
-    NeedInputs[1],
-    NeedInputs[2],
-  ],
-) => {
-  const before = bookingNeedsFor(items, direct, parts, []);
-  const after =
-    table === "stock_item_listings"
-      ? bookingNeedsFor(
-          items,
-          replaceLink(
-            direct,
-            (row) => row.stockItemId === parentId && row.listingId === childId,
-            { listingId: childId, quantityRequired, stockItemId: parentId },
-          ),
-          parts,
-          [],
-        )
-      : bookingNeedsFor(
-          items,
-          direct,
-          replaceLink(
-            parts,
-            (row) =>
-              row.parentItemId === parentId && row.accessoryItemId === childId,
-            {
-              accessoryItemId: childId,
-              parentItemId: parentId,
-              quantityRequired,
-              requiredInKit: true,
-            },
-          ),
-          [],
-        );
-  return (listingId: number): Change[] | "count_overflow" => {
-    const previousNeeds = before(listingId, 1);
-    const proposedNeeds = after(listingId, 1);
-    if (previousNeeds.kind === "broken" || proposedNeeds.kind === "broken")
-      return "count_overflow";
-    const old = byId(previousNeeds.items);
-    const next = byId(proposedNeeds.items);
-    const ids = new Set([...old.keys(), ...next.keys()]);
-    return mapNotNullish((id: number) => {
-      const previous = old.get(id);
-      const current = next.get(id);
-      if (previous?.quantity === current?.quantity) return null;
-      const { sku, name } = previous ?? requiredMapValue(next, id);
-      return {
-        afterRequired: current?.quantity ?? 0,
-        beforeRequired: previous?.quantity ?? 0,
-        resourceId: id,
-        resourceKind: "item" as const,
-        resourceName: stockOptionLabel({ code: sku, name }),
-      };
-    })(ids);
-  };
 };

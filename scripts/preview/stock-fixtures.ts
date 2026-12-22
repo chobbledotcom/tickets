@@ -246,6 +246,12 @@ export const PREVIEW_HOLDS = [
   sku: PreviewItemSku;
 }[];
 
+export const PREVIEW_RESERVATION = {
+  customer: PREVIEW_ATTENDEES[1],
+  quantity: 1,
+  sku: "MIC-CLIP" satisfies PreviewItemSku,
+} as const;
+
 export type PreviewStockListing = {
   readonly itemSku: PreviewItemSku;
   readonly listingName: PreviewListingName;

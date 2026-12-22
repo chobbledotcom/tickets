@@ -279,7 +279,7 @@ const baseStockItemDocs = stockDocs(
 );
 
 const withImpactRetry = (action: string) =>
-  `${action} On 409 ${IMPACT_CODE}, check before_required and after_required in affected_orders. To accept, repeat the same request with the returned confirm_impact. If the impact changes, check the new preview first.`;
+  `${action} On 409 ${IMPACT_CODE}, review each change in affected_orders. Compare before_required with after_required and before_assigned with after_assigned. A reservation can move from a pool to an item even if the pool needs the same quantity. To accept, repeat the same request with the returned confirm_impact. If the impact changes, check the new preview first.`;
 
 const stockChildEndpoints = <
   Child extends string,
