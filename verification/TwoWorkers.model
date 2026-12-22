@@ -1,0 +1,54 @@
+Model: TwoWorkers
+
+Assume: Two refund runs use distinct command ids and write times for the same payment row for attendee 7.
+Assume: Writes are atomic and only a completed run can reuse its id and time.
+Outside: This model does not check SQL races, lease duration, eventual completion or provider payouts.
+
+Domain: Two runs and one payment row
+  A run can be ready, active, replaced or done
+  The owner can be nobody, the first run or the second run
+  The lease can be current or expired
+  The stale release mark can be off or on
+
+Initially: Before either run takes the row
+  The first run is ready
+  The second run is ready
+  The owner is nobody
+  The lease is current
+  The stale release mark is off
+
+Action: Expire
+  If either run owns the row, change the lease from current to expired
+
+Action: Restart
+  Change a run from done to ready
+
+Action: Settle
+  Require the run to be active if it owns the row and replaced otherwise
+  Request settlement with the run's own claim
+  On refusal, keep every field
+  On success, read the new owner from the returned row
+  On success, make the run done and the lease current
+  If a run other than the owner succeeds, turn the stale release mark on
+
+Action: Take
+  Require a run that is ready
+  Try an unowned row when the lease is current
+  Try the other run's row when its lease is current or expired
+  If the lease is current, use the claim's write time as the cutoff
+  Otherwise use a later cutoff
+  On refusal, keep every field
+  On success, read the new owner from the stored claim
+  On success, make the run active and the lease current
+  If the old lease was expired, mark the previous owner as replaced on success
+
+Invariant: Only the active run owns the row
+  Forbid a stale release mark that is on
+  When the owner is nobody, the lease must not be expired
+  A run without the row must not be active
+  A run with the row must be active
+
+Fault: a stale worker releasing a replacement claim
+  Reject the step
+Fault: a worker taking a live claim
+  Reject the step

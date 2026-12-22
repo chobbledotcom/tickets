@@ -35,11 +35,12 @@ const assertContextRefusal = async (path: string) => {
 };
 
 describe("declared TLA source context", () => {
-  it("accepts declared TS, TSX and TLA paths from the approved roots", () => {
+  it("accepts declared source and top-level English model paths", () => {
     for (const path of [
       "src/shared/sample.ts",
       "src/ui/sample.tsx",
       "verification/Sample.tla",
+      "verification/Sample.model",
     ]) {
       expect(approvedContextPath(path)).toBe(path);
     }
@@ -55,6 +56,8 @@ describe("declared TLA source context", () => {
       "src/.private/file.ts",
       "src/file.sqlite",
       "src/file.json",
+      "src/private.model",
+      "verification/other/file.model",
       "scripts/file.js",
       "test/file.ts",
       "verification\\file.tla",

@@ -33,7 +33,8 @@ The [proof preservation audit](proof-preservation.md) gives the evidence for the
 
 ## Review the mechanics, not only the result
 
-Declare the state, events and laws in TypeScript.
+Start with the English specification in `verification/`.
+Read the TypeScript definitions to check how the words select states, events and laws.
 Use the production machine declaration when one exists.
 Keep the expected law independent of the decision under test.
 The author must show which step reads a fact from the previous step.
@@ -59,6 +60,75 @@ Compare the readable rules with the checker input.
 A guide check verifies names and coverage, not agreement between prose and mathematics.
 Do not accept a proof on the strength of a green job or an assistant's report.
 
+## Read the executable specification
+
+- [Subscription lifecycle](../verification/SubscriptionLifecycle.model)
+- [Sealed order](../verification/SealedOrder.model)
+- [Two refund runs](../verification/TwoWorkers.model)
+- [Notification recovery](../verification/NotificationFlagLease.model)
+
+A Cucumber scenario gives one path through the application.
+A model gives the choices that the checker can make at each step.
+The order of the actions in the file does not prescribe a sequence.
+For example, Stripe can take a payment before the next check.
+The ledger can lag until the booking ends.
+
+```text
+Invariant: Never invent money
+  Recorded renewals must not exceed paid renewals
+
+Invariant: Never lose a final payment
+  When the booking has ended
+  The booking status must match the Stripe status
+  Recorded renewals must equal paid renewals
+```
+
+Change `must not exceed` to `must equal` in the first rule.
+The model now rejects that gap even for a live subscription.
+The tests in `test/scripts/verify-models/subscriptions/english.test.ts` check this difference in the generated predicates.
+
+### Write a rule
+
+Start `verification/<Module>.model` with `Model: <Module>`.
+Write each heading at the left margin. Indent each instruction by two spaces.
+Use one instruction per line. Give each section a distinct title within its kind.
+
+| Heading | Purpose |
+| --- | --- |
+| `Assume` | State a premise such as serial commands. This note does not filter states. |
+| `Outside` | Name a limit or a separate test. This note does not change the proof. |
+| `Domain` | Name the possible values and their units. |
+| `Initially` | Give the starts and the evidence that they need. |
+| `Action` | Name the inputs, guard, possible results and changes. Unmentioned fields keep their values. |
+| `Invariant` | State what must hold at the start and after every permitted step. |
+| `Fault` | Name a deliberate error. Use `Reject the initial state` or `Reject the step`. |
+
+Use all eight kinds. Only `Assume` and `Outside` take no instructions.
+Keep expected results separate from the observations that supply the next state.
+Never omit an observation because it breaks the rule.
+
+The grammar in `scripts/verify-models/language.ts` uses exact phrases, not an interpreter for arbitrary English.
+Each model supplies a typed vocabulary. A slot selects one value from a finite list.
+For example, `must equal` selects equality for the two counts.
+The compiler rejects unknown, ambiguous, duplicate and absent rules.
+Each fault must select one registered producer with an independent trace pattern for the same phase.
+These checks precede the pass cache.
+
+To extend the vocabulary, define the phrase and its slots in the model's `-language.ts` file.
+Connect its values to a guard, update or comparison.
+Keep observation joins and exact witness fields in TypeScript.
+Test a change of words against an independent reader of the emitted model.
+Check that a prohibited step stays absent and that a permitted step stays possible.
+Keep the original history tests and fault witnesses independent of the vocabulary.
+
+### Read a counterexample
+
+The report translates the fields in the actual checker trace.
+An initial failure shows one state. A step failure compares two states.
+The first state of a step satisfies the safety law but can be unreachable from checkout.
+The trace does not establish a path to that state or identify a unique action.
+A fault name describes the deliberate change, not a diagnosis of an unexpected failure.
+
 ## Read a walkthrough before the formal model
 
 The generator writes one page for each registered model and helper.
@@ -68,7 +138,8 @@ the facts.
 It also shows the example values.
 
 Do not edit a generated page.
-The page comes from a guide under `scripts/model-guides/guides/`.
+The specification supplies the scope, actions, safety rules and faults.
+The guides under `scripts/model-guides/guides/` add examples and source links.
 Run `deno task model-guides` to write the pages to `docs-output/models/` for a
 local preview.
 The GitHub Pages build publishes the same pages at
@@ -111,8 +182,8 @@ review. It does not prove that a model matches that source.
 
 ## Explain the model beside its code
 
-A newcomer must understand the TypeScript specification without a separate guide.
-The TLA entry point must name that specification.
+A newcomer must understand the English rules without a separate guide.
+Give the English file and the TLA entry point the same module name.
 Put each explanation on or directly above the code that it explains.
 Use Simplified Technical English. Explain domain words before formal notation.
 Define the application nouns before you use them in a rule.
@@ -372,11 +443,13 @@ The copy leaves quoted text intact.
 The step check executes the original `Advance` and compares its result with the table.
 A step that keeps the same state must also occur in the table.
 One fault adds such a step inside the domain. Another sends the result outside the domain.
-The job changes one emitted fragment per fault.
+The finite example starts from English instructions.
+One fault changes the first level in English and keeps the independent table intact.
+Each other fault changes one emitted fragment.
 Each fault must produce a trace that names the failed comparison.
 These finite examples do not establish equivalence for arbitrary specifications.
 
-## Declare a model in TypeScript
+## Translate the English rules in TypeScript
 
 Use a finite machine for lists of concrete moves.
 Use symbolic rules for expressions over the current state or a choice of observations.
@@ -619,7 +692,8 @@ not detect all corrupt stored data and does not establish provider truth.
    owns its lazy data producer and nonempty named controls with `initial` or
    `step` phases. A helper has no invented machine or control obligations.
 3. Declare the generator, local helper, and production source needed for review.
-   Use only TypeScript or TLA source under `src/`, `scripts/` or `verification/`.
+   Include `verification/<Module>.model` and the TypeScript vocabulary.
+   Use only TypeScript or TLA for other sources under `src/`, `scripts/` or `verification/`.
    Do not use symlinks or paths outside those roots. Keep credentials, customer records and generated facts out of context.
    A registry read must not execute a producer or load application IO.
 4. Add deterministic generator and fault-injection tests for the evidence
@@ -646,6 +720,7 @@ deno task grade:code verification --no-jev
 ```
 
 `check:tla` checks registration, module identity, model and helper roles, control declarations and context paths.
+It checks each English instruction against its vocabulary and each fault against the registry.
 It also checks how TypeScript rules use symbolic expressions.
 It does not establish TLA semantics or prove that the model matches production.
 

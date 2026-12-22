@@ -1,3 +1,5 @@
+import type { ModelText } from "#scripts/verify-models/language.ts";
+
 /** One production declaration that supplies or writes the facts of a step. */
 export type CodeAnchor = {
   /** Repository path, such as `src/shared/payment/claim.ts`. */
@@ -37,8 +39,9 @@ export type ModelGuide = {
   readonly claim: string;
   /** The concrete failure that the rules refuse. */
   readonly badOutcome: string;
-  /** The safety rule in one sentence. */
+  /** The helper law or the safety clauses from the executable model. */
   readonly safety: string;
+  readonly specification?: ModelText;
   /** The words that the walkthrough uses. */
   readonly cast: readonly {
     readonly term: string;

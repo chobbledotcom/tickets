@@ -5,7 +5,7 @@ const RULES = "scripts/verify-models/subscriptions/lifecycle-rules.ts";
 /** The everyday story of one subscription row across the scheduled check and
  * the owner cancel. */
 /* jscpd:ignore-start -- static data, not code */
-export const subscriptionLifecycle: ModelGuide = {
+export const subscriptionLifecycle: Omit<ModelGuide, "safety"> = {
   badOutcome:
     "An ended row holds a paid renewal out of the ledger, or a refused read removes money that the row already holds.",
   cast: [
@@ -56,8 +56,6 @@ export const subscriptionLifecycle: ModelGuide = {
     "The model checks safety. It does not prove that a check runs or that a retry finishes.",
   ],
   module: "SubscriptionLifecycle",
-  safety:
-    "Every accepted step keeps recorded renewals at or below Stripe's paid renewals. A row that ends has an ended Stripe subscription and all its paid renewals. No command removes a recorded renewal or posts a leg for another row.",
   steps: [
     {
       code: [

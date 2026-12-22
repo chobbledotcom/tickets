@@ -1,7 +1,7 @@
 import type { ModelGuide } from "#scripts/model-guides/types.ts";
 
 /* jscpd:ignore-start -- static data, not code */
-export const twoWorkers: ModelGuide = {
+export const twoWorkers: Omit<ModelGuide, "safety"> = {
   badOutcome:
     "An old refund run clears a replacement claim or settles after the replacement finishes.",
   cast: [
@@ -33,8 +33,6 @@ export const twoWorkers: ModelGuide = {
     "The model tests the claim decisions. It assumes atomic writes. It does not establish SQL isolation, a lease duration, eventual progress or a single provider payout.",
   ],
   module: "TwoWorkers",
-  safety:
-    "Only the active run owns the row. No owner means no active run. A displaced run must never settle, even on an empty row.",
   steps: [
     {
       code: [

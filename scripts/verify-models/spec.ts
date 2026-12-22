@@ -90,7 +90,8 @@ type ControlDefinition<Name extends string> = {
   ];
 }[CheckPhase];
 
-type ModelDeclaration<ControlName extends string> = {
+export type ModelDeclaration<ControlName extends string> = {
+  readonly data: ControlName;
   readonly context: readonly string[];
   readonly controls: readonly [
     ControlDefinition<ControlName>,
@@ -106,7 +107,7 @@ export const modelFrom = <
   Producer extends Record<Name, ModelDataSource>,
 >(
   load: () => Promise<Producer>,
-  declaration: ModelDeclaration<Name> & { readonly data: Name },
+  declaration: ModelDeclaration<Name>,
 ): Extract<VerificationModule, { readonly kind: "model" }> => {
   const lazy =
     (name: Name): ModelDataSource =>
@@ -133,6 +134,7 @@ export const modelFrom = <
 
 /** Review context is source code under the declared repository roots. */
 export const isReviewSourcePath = (path: string): boolean =>
-  /^(?:src|scripts|verification)\/.+\.(?:[cm]?tsx?|tla)$/.test(path) &&
+  (/^verification\/[A-Za-z]\w*\.model$/.test(path) ||
+    /^(?:src|scripts|verification)\/.+\.(?:[cm]?tsx?|tla)$/.test(path)) &&
   !path.includes("\\") &&
   path.split("/").every((part) => part !== "" && !part.startsWith("."));

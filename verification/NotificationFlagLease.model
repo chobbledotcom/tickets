@@ -1,0 +1,45 @@
+Model: NotificationFlagLease
+
+Assume: Attendee 1 needs an email and a webhook.
+Assume: Transactions run in sequence, writes succeed and send results are true.
+Assume: The caller returns only sides that it still holds.
+Outside: This model excludes forced sends, crashes and normal sends already in flight at claim time.
+Outside: This model does not prove eventual delivery.
+
+Domain: Email and webhook debts
+  Each flag can be clear, online or admin
+  Each lease can be unclaimed, with the first recovery, with the second recovery or sent
+  Observe every combination of clear flags and their original colours
+
+Initially: Before the first recovery
+  The email flag is admin and its lease is unclaimed
+  The webhook flag is online and its lease is unclaimed
+
+Action: Claim
+  Let either recovery claim the outstanding flags
+  Require one capture for each flag above zero and no other captures
+  Require the original colour in each capture
+  Read both flags and give each captured lease to the recovery
+
+Action: Restore
+  Return at least one side from a claim, in any combination
+  Require a clear flag for each side in the return
+  Choose either recovery and require it to hold every lease in the return
+  Restore the captured colours and read both flags
+  Mark each returned lease as unclaimed
+
+Action: Send
+  Send one side at a time
+  If its flag is clear, require a lease with either recovery
+  Otherwise clear only that flag and read both flags
+  Mark the lease as sent
+
+Invariant: Keep each debt and its original colour until success
+  When a lease is unclaimed, its flag must not be clear
+  Forbid online for the email and admin for the webhook
+  Forbid the original colour unless the lease is unclaimed
+
+Fault: a claim without capture
+  Reject the step
+Fault: an invented restore colour
+  Reject the step

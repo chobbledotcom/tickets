@@ -38,8 +38,34 @@ it("shows the TypeScript laws and example failure in each published walkthrough"
     ],
   ] as const) {
     const text = pages.get(page);
-    expectIncludesAll(text ?? "", [declaration, law, "actions:", example]);
+    expectIncludesAll(text ?? "", [
+      declaration,
+      law,
+      "actions:",
+      example,
+      `../../verification/${page.slice(0, -3)}.model`,
+      "## The executable model",
+      "### [Initially:",
+      "### [Action:",
+      "### [Invariant:",
+      "## Faults the checker must detect",
+      "Reject the step",
+    ]);
   }
+});
+
+it("puts the English safety rules and fault phases before the technical evidence", async () => {
+  const pages = await generateModelGuidePages();
+  const page = pages.get("SubscriptionLifecycle.md")!;
+  const [rules] = page.split("## The walkthrough");
+  expectIncludesAll(rules!, [
+    "Commands run one at a time.",
+    "Keep the paid count or raise it to one",
+    "Recorded renewals must not exceed paid renewals",
+    "Recorded renewals must equal paid renewals",
+    "missing lifecycle move",
+    "Reject the initial state",
+  ]);
 });
 
 describe("findModelGuideIssues", () => {

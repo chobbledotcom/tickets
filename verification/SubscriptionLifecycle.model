@@ -1,0 +1,67 @@
+Model: SubscriptionLifecycle
+
+Assume: One booking has a monthly plan at 600 pence with no tax.
+Assume: Commands run one at a time. Stripe supplies the replies.
+Assume: If Stripe refuses a live cancellation it also refuses the next status read.
+Outside: A change from a stale copy of the booking or a partial database write.
+Outside: Whether Stripe tells the truth, a check runs or a retry finishes.
+Outside: More than one renewal, or a refused cancellation followed by a successful status read.
+
+Domain: One subscription
+  Live statuses are active, incomplete, past due, paused, on trial and unpaid
+  End statuses are cancelled and incomplete expired
+  Stripe and the ledger each count zero or one renewal
+
+Initially: First checkout
+  The booking and Stripe share any one status
+  Stripe has taken zero renewals
+  The ledger holds zero renewals
+  Require observations for both commands, all three replies and every status and payment pair
+
+Action: Stripe changes the subscription
+  When the Stripe status is live
+  Choose any Stripe status
+  Keep the paid count or raise it to one
+  Leave the booking and ledger alone
+
+Action: The scheduled check or the owner cancels
+  Choose any observed command and reply for the current statuses and renewal counts
+  Apply the observed Stripe status, booking status and ledger count even on refusal
+  For a live booking ask Stripe to cancel once on an owner request and never on a check
+  A successful cancellation of a live Stripe subscription sets its status to cancelled
+  For a live booking read the status once unless the cancellation just ended it
+  Read invoices once if a live booking gets a subscription reply and never otherwise
+  On a full reply to a live booking store the new Stripe status and the paid count
+  Otherwise keep the old booking status and the recorded count
+  Write zero entries for other bookings
+  A scheduled check returns normally
+  For an ended booking tell the owner it already ended
+  If Stripe refuses the subscription request tell the owner it did not cancel
+  If only the invoice read fails tell the owner the booking is behind
+  On a full reply tell the owner the subscription is cancelled
+
+Invariant: Keep every failure
+  A missing observation, wrong position or broken command rule must fail even after a later success
+
+Invariant: Never invent money
+  Recorded renewals must not exceed paid renewals
+
+Invariant: Never lose a final payment
+  When the booking has ended
+  The booking status must match the Stripe status
+  Recorded renewals must equal paid renewals
+
+Fault: cancelled answer without an end
+  Reject the step
+Fault: end before the last renewal
+  Reject the step
+Fault: ended row opened again
+  Reject the step
+Fault: local end before the Stripe end
+  Reject the step
+Fault: missing lifecycle move
+  Reject the initial state
+Fault: renewal recorded twice
+  Reject the step
+Fault: invoice refusal changed the row
+  Reject the step

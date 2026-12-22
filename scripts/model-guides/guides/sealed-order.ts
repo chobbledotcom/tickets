@@ -2,12 +2,13 @@ import type { ModelGuide } from "#scripts/model-guides/types.ts";
 
 const PRODUCER = "scripts/verify-models/sealed-order.ts";
 const RULES = "scripts/verify-models/sealed-order-rules.ts";
+const OUTCOMES = "scripts/verify-models/sealed-order-outcomes.ts";
 const DELIVERIES = "scripts/verify-models/sealed-order-deliveries.ts";
 const PAYMENT = "src/features/api/payment-processing/index.ts";
 const RECEIPT = "src/features/api/payment-processing/settled-order.ts";
 
 /* jscpd:ignore-start -- static data, not code */
-export const sealedOrder: ModelGuide = {
+export const sealedOrder: Omit<ModelGuide, "safety"> = {
   badOutcome:
     "The site sells a ticket for £6. The operator raises the price to £9. A second message refunds the £6 but leaves the ticket valid.",
   cast: [
@@ -65,8 +66,6 @@ export const sealedOrder: ModelGuide = {
     "If both temporary records go and no leg remains, a late delivery raises the alarm. No rule promises that a retry will arrive.",
   ],
   module: "SealedOrder",
-  safety:
-    "A sale keeps its money record, a lost order that nobody holds raises an alarm, and a repeat delivery cannot grant a second place.",
   steps: [
     {
       code: [
@@ -119,8 +118,8 @@ export const sealedOrder: ModelGuide = {
         { path: PRODUCER, symbol: "replayControls" },
         { path: PRODUCER, symbol: "replayWithFault" },
         { detail: "declaration", path: RULES, symbol: "deliveryStep" },
-        { detail: "declaration", path: RULES, symbol: "deliveryLaw" },
-        { detail: "declaration", path: RULES, symbol: "wholeOrder" },
+        { detail: "declaration", path: OUTCOMES, symbol: "deliveryLaw" },
+        { detail: "declaration", path: OUTCOMES, symbol: "wholeOrder" },
       ],
       rules: ["Next"],
       title: "Book once and recover the same owner",
@@ -158,6 +157,7 @@ export const sealedOrder: ModelGuide = {
         { path: PRODUCER, symbol: "pruneControls" },
         { path: PRODUCER, symbol: "earlyCleanup" },
         { detail: "declaration", path: RULES, symbol: "orderRules" },
+        { detail: "declaration", path: RULES, symbol: "compileOrder" },
       ],
       rules: ["Next"],
       title: "Lose the order or the row in either order",
@@ -185,8 +185,8 @@ export const sealedOrder: ModelGuide = {
         { path: PRODUCER, symbol: "lostOrderAckData" },
         { path: PRODUCER, symbol: "lostOrderRefundData" },
         { path: PRODUCER, symbol: "recordedOrderRefundData" },
-        { detail: "declaration", path: RULES, symbol: "missingAnswer" },
-        { detail: "declaration", path: RULES, symbol: "noWrite" },
+        { detail: "declaration", path: OUTCOMES, symbol: "missingAnswer" },
+        { detail: "declaration", path: OUTCOMES, symbol: "noWrite" },
       ],
       rules: ["Next"],
       title: "Check the alarm when the order is gone",
@@ -204,7 +204,7 @@ export const sealedOrder: ModelGuide = {
         },
         { path: PRODUCER, symbol: "pendingRefundAckData" },
         { detail: "declaration", path: RULES, symbol: "refundStep" },
-        { detail: "declaration", path: RULES, symbol: "refundLaw" },
+        { detail: "declaration", path: OUTCOMES, symbol: "refundLaw" },
       ],
       rules: ["Next"],
       title: "Finish a saved refund after cleanup",

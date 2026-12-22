@@ -22,6 +22,11 @@ import {
   finiteData,
   type Move,
 } from "#scripts/verify-models/finite.ts";
+import { readModel } from "#scripts/verify-models/language.ts";
+import {
+  bindNotificationFlagLease,
+  type NotificationRules,
+} from "#scripts/verify-models/notification-flag-lease-language.ts";
 import {
   MODEL_TIME,
   withSubscriptionDb,
@@ -33,21 +38,11 @@ import {
 } from "#shared/attendees/notification-flags.ts";
 import { requireValue } from "#shared/required-value.ts";
 
-const workers = ["w1", "w2"] as const;
-const leases = ["none", ...workers, "sent"] as const;
-// The two different origins expose a swap. Neither message has a lease yet.
-const initial = {
-  email: 2,
-  emailLease: "none",
-  webhooks: 1,
-  webhooksLease: "none",
-} as const;
-type Worker = (typeof workers)[number];
+type Lease = NotificationRules["domain"]["leases"]["values"][number];
 // SQL flags: 0 means clear, 1 means online, 2 means an admin added the person.
 type Stored = Record<PendingNotificationSide, PendingNotificationFlag>;
 // Each lease is model memory: no holder, recovery w1 or w2, or an accepted send.
-type State = Stored &
-  Record<`${PendingNotificationSide}Lease`, (typeof leases)[number]>;
+type State = Stored & Record<`${PendingNotificationSide}Lease`, Lease>;
 type Fault = "none" | "lost email" | "wrong colour";
 
 const store = ({ email, webhooks }: Stored) =>
@@ -77,7 +72,11 @@ const observeWrite = async <Result>(
 
 /** Check that the transaction captured each raised flag exactly once.
  * Keep the original result for Restore even when the Claim control loses it. */
-const claim = async (before: Stored, fault: Fault) => {
+const claim = async (
+  before: Stored,
+  rule: NotificationRules["claim"],
+  fault: Fault,
+) => {
   const { after, result: claimed } = await observeWrite(before, () =>
     claimOutstandingNotificationFlags(1),
   );
@@ -85,7 +84,7 @@ const claim = async (before: Stored, fault: Fault) => {
   assert(sides.size === claimed.length, "Duplicate notification claim.");
   for (const side of PENDING_NOTIFICATION_SIDES) {
     assert(
-      sides.has(side) === before[side] > 0,
+      sides.has(side) === before[side] > rule.captures.limit,
       "Incorrect notification claim.",
     );
   }
@@ -96,7 +95,7 @@ const claim = async (before: Stored, fault: Fault) => {
     fault === "lost email"
       ? claimed.filter(({ side }) => side !== "email")
       : claimed;
-  const moves = workers.map(
+  const moves = rule.request.workers.map(
     (worker): Move<State> => ({
       when: before,
       write: {
@@ -115,6 +114,7 @@ const claim = async (before: Stored, fault: Fault) => {
 const restore = async (
   before: Stored,
   claimed: readonly ClaimedNotificationSide[],
+  rule: NotificationRules["restore"],
   fault: Fault,
 ): Promise<Move<State>[]> => {
   const returned =
@@ -127,11 +127,12 @@ const restore = async (
   const { after } = await observeWrite(before, () =>
     restoreClaimedNotificationFlags(1, returned),
   );
-  const holders = (holder: Worker | "none") =>
+  const holders = (holder: Lease) =>
     Object.fromEntries(claimed.map(({ side }) => [leaseOf(side), holder]));
-  return workers.map((worker) => ({
+  const released = holders(rule.release.lease);
+  return rule.holders.workers.map((worker) => ({
     when: { ...before, ...holders(worker) },
-    write: { ...after, ...holders("none") },
+    write: { ...after, ...released },
   }));
 };
 
@@ -139,18 +140,20 @@ const restore = async (
 const send = async (
   before: Stored,
   side: PendingNotificationSide,
+  rule: NotificationRules["send"],
 ): Promise<Move<State>[]> => {
   const lease = leaseOf(side);
-  if (before[side] === 0) {
-    return workers.map((worker) => ({
+  const accepted = { [lease]: rule.accept.lease };
+  if (before[side] === rule.guard.flag) {
+    return rule.guard.workers.map((worker) => ({
       when: { ...before, [lease]: worker },
-      write: { [lease]: "sent" },
+      write: accepted,
     }));
   }
   const { after } = await observeWrite(before, () =>
     execute(clearPendingFlagStatement(side, [1])),
   );
-  return [{ when: before, write: { ...after, [lease]: "sent" } }];
+  return [{ when: before, write: { ...after, ...accepted } }];
 };
 
 /** Each side has one possible positive colour. The observed single-side
@@ -158,17 +161,18 @@ const send = async (
 const observe = async (
   before: Stored,
   captures: readonly ClaimedNotificationSide[][],
+  rules: NotificationRules,
   fault: Fault,
 ) => {
   const returns = captures.filter((claimed) =>
-    claimed.every(({ side }) => before[side] === 0),
+    claimed.every(({ side }) => before[side] === rules.restore.guard.flag),
   );
   const restored = await mapSequential((claimed: ClaimedNotificationSide[]) =>
-    restore(before, claimed, fault),
+    restore(before, claimed, rules.restore, fault),
   )(returns);
   const sent = await mapSequential((side: PendingNotificationSide) =>
-    send(before, side),
-  )(PENDING_NOTIFICATION_SIDES);
+    send(before, side, rules.send),
+  )(rules.send.select.sides);
   return { restore: restored.flat(), send: sent.flat() };
 };
 
@@ -176,22 +180,39 @@ const observe = async (
  * The SQL observations cover all four combinations of clear and original flags. */
 export const notificationMachine = async (
   fault: Fault,
+  text = readModel("NotificationFlagLease"),
 ): Promise<FiniteMachine<State>> => {
+  const rules = bindNotificationFlagLease(text);
+  const { domain, safety, start } = rules;
+  // Different origins expose a swap, even if both flags stay positive.
+  const initial = {
+    email: start.email.colour,
+    emailLease: start.email.lease,
+    webhooks: start.webhooks.colour,
+    webhooksLease: start.webhooks.lease,
+  };
   await execute(
     sql`INSERT INTO attendees (id, created) VALUES (1, ${MODEL_TIME})`,
   );
-  const inputs = ([0, initial.email] as const).flatMap((email) =>
-    ([0, initial.webhooks] as const).map((webhooks) => ({ email, webhooks })),
+  const { flag } = domain.inputs;
+  const inputs = ([flag, initial.email] as const).flatMap((email) =>
+    ([flag, initial.webhooks] as const).map((webhooks) => ({
+      email,
+      webhooks,
+    })),
   );
-  const claims = await mapSequential((before: Stored) => claim(before, fault))(
-    inputs,
-  );
+  const claims = await mapSequential((before: Stored) =>
+    claim(before, rules.claim, fault),
+  )(inputs);
   const captures = claims
     .map(({ claimed }) => claimed)
-    .filter((sides) => sides.length > 0);
+    .filter((sides) => sides.length >= rules.restore.size.minimum);
   const observations = await mapSequential((before: Stored) =>
-    observe(before, captures, fault),
+    observe(before, captures, rules, fault),
   )(inputs);
+  const occupied = domain.leases.values.filter(
+    (lease) => lease !== safety.duplicate.lease,
+  );
   return {
     actions: {
       Claim: claims.flatMap((row) => row.moves),
@@ -199,16 +220,16 @@ export const notificationMachine = async (
       Send: observations.flatMap((row) => row.send),
     },
     domains: {
-      email: [0, 1, 2],
-      emailLease: leases,
-      webhooks: [0, 1, 2],
-      webhooksLease: leases,
+      email: domain.flags.values,
+      emailLease: domain.leases.values,
+      webhooks: domain.flags.values,
+      webhooksLease: domain.leases.values,
     },
     // A debt must keep its original colour until a worker holds it or a send succeeds.
     forbidden: PENDING_NOTIFICATION_SIDES.flatMap((side) => [
-      { [side]: 0, [leaseOf(side)]: "none" },
-      { [side]: side === "email" ? 1 : 2 },
-      ...[...workers, "sent"].map((holder) => ({
+      { [side]: safety.missing.flag, [leaseOf(side)]: safety.missing.lease },
+      { [side]: safety.wrong[side] },
+      ...occupied.map((holder) => ({
         [side]: initial[side],
         [leaseOf(side)]: holder,
       })),

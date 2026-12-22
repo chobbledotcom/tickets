@@ -1,10 +1,18 @@
 import {
+  type ModelDeclaration,
   modelFrom,
   type VerificationModule,
 } from "#scripts/verify-models/spec.ts";
+import type { ModelDataSource } from "./data.ts";
+import { faultPlan, type ModelText, readModel } from "./language.ts";
+import { bindNotificationFlagLease } from "./notification-flag-lease-language.ts";
+import { sealedOrderLanguage } from "./sealed-order-language.ts";
+import { subscriptionLanguage } from "./subscriptions/lifecycle-language.ts";
+import { bindTwoWorkers } from "./two-workers-language.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 const emission = [
+  "scripts/verify-models/language.ts",
   "scripts/verify-models/data.ts",
   "scripts/verify-models/emission.ts",
 ];
@@ -18,6 +26,8 @@ const symbolic = [
 const sealedOrder = {
   context: [
     ...symbolic,
+    "scripts/verify-models/sealed-order-language.ts",
+    "scripts/verify-models/sealed-order-outcomes.ts",
     "scripts/verify-models/sealed-order-rules.ts",
     "scripts/verify-models/sealed-order.ts",
     "scripts/verify-models/sealed-order-deliveries.ts",
@@ -207,6 +217,7 @@ const sealedOrder = {
 const twoWorkers = {
   context: [
     ...finite,
+    "scripts/verify-models/two-workers-language.ts",
     "scripts/verify-models/two-workers.ts",
     "src/shared/db/payment-claim/take.ts",
     "src/shared/payment/claim.ts",
@@ -250,6 +261,7 @@ const twoWorkers = {
 const notificationFlagLease = {
   context: [
     ...finite,
+    "scripts/verify-models/notification-flag-lease-language.ts",
     "scripts/verify-models/notification-flag-lease.ts",
     "scripts/verify-models/subscriptions/environment.ts",
     "src/shared/attendees/notification-flags.ts",
@@ -275,6 +287,7 @@ const notificationFlagLease = {
 const lifecycle = {
   context: [
     ...symbolic,
+    "scripts/verify-models/subscriptions/lifecycle-language.ts",
     "scripts/verify-models/subscriptions/lifecycle-rules.ts",
     "scripts/verify-models/subscriptions/lifecycle.ts",
     "scripts/verify-models/subscriptions/lifecycle-facts.ts",
@@ -366,22 +379,43 @@ const lifecycle = {
 } as const;
 /* jscpd:ignore-end */
 
+const producers = {
+  NotificationFlagLease: () =>
+    import("#scripts/verify-models/notification-flag-lease.ts"),
+  SealedOrder: () => import("#scripts/verify-models/sealed-order.ts"),
+  SubscriptionLifecycle: () =>
+    import("#scripts/verify-models/subscriptions/lifecycle.ts"),
+  TwoWorkers: () => import("#scripts/verify-models/two-workers.ts"),
+};
+
+/** Validate the whole plan before a job can load a producer or reuse a pass. */
+const specified = <const Name extends string>(
+  declaration: ModelDeclaration<Name>,
+  bind: (text: ModelText) => unknown,
+  load: () => Promise<Record<Name, ModelDataSource>>,
+) => {
+  const model = modelFrom(load, declaration);
+  const text = readModel(model.module);
+  bind(text);
+  return {
+    ...model,
+    context: [...model.context, `verification/${model.module}.model`],
+    controls: faultPlan(text, model.controls),
+    text,
+  };
+};
+
 /** A single declaration supplies source context, observations and fault controls. */
 export const VERIFICATION_MODULES = [
   { context: [], kind: "helper", module: "ModelRules" },
-  modelFrom(
-    () => import("#scripts/verify-models/sealed-order.ts"),
-    sealedOrder,
-  ),
-  modelFrom(() => import("#scripts/verify-models/two-workers.ts"), twoWorkers),
-  modelFrom(
-    () => import("#scripts/verify-models/notification-flag-lease.ts"),
+  specified(sealedOrder, sealedOrderLanguage, producers.SealedOrder),
+  specified(twoWorkers, bindTwoWorkers, producers.TwoWorkers),
+  specified(
     notificationFlagLease,
+    bindNotificationFlagLease,
+    producers.NotificationFlagLease,
   ),
-  modelFrom(
-    () => import("#scripts/verify-models/subscriptions/lifecycle.ts"),
-    lifecycle,
-  ),
+  specified(lifecycle, subscriptionLanguage, producers.SubscriptionLifecycle),
 ] as const satisfies readonly VerificationModule[];
 
 /** A maintained source must declare its role before the tools can assess it. */

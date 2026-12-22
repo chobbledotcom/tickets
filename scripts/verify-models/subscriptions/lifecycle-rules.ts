@@ -22,6 +22,7 @@ import {
   values,
 } from "#scripts/verify-models/symbolic.ts";
 import { MOVE_FIELDS } from "./lifecycle-facts.ts";
+import type { SubscriptionRules } from "./lifecycle-language.ts";
 
 /** One monthly plan at 600 with no tax. A scheduled check and an owner
  * cancel can see different Stripe answers. An early local end can hide
@@ -38,26 +39,30 @@ const subscription = machine({
 const { stored, provider, paid, recorded, movesSafe } = subscription.state;
 const moves = facts("Moves", MOVE_FIELDS);
 const statuses = names("Statuses");
-const renewals = values(0, 1);
 
-// Independent of the production status groups. A new status needs a decision.
-const live = [
-  "active",
-  "incomplete",
-  "past_due",
-  "paused",
-  "trialing",
-  "unpaid",
-];
-const ended = ["canceled", "incomplete_expired"];
-const allStatuses = values(...live, ...ended);
-const liveStatuses = values(...live);
-const endedStatuses = values(...ended);
+const statusSets = ({ domain }: SubscriptionRules) => {
+  const live = Object.values(domain.live);
+  const ended = Object.values(domain.ended);
+  return {
+    all: statuses,
+    ended: values<string>(...ended),
+    expected: values<string>(...live, ...ended),
+    live: values<string>(...live),
+  };
+};
+type StatusSets = ReturnType<typeof statusSets>;
 
 const checkWitness = (result: (m: Columns<typeof MOVE_FIELDS>) => Condition) =>
   some(moves, (m) => and(eq(m.command, "check"), result(m)));
 
-const coverage = (expected: number) =>
+const coverage = (
+  expected: number,
+  {
+    expected: allStatuses,
+    live: liveStatuses,
+    ended: endedStatuses,
+  }: StatusSets,
+) =>
   and(
     every(statuses, (status) => inSet(status, allStatuses)),
     every(allStatuses, (status) => inSet(status, statuses)),
@@ -82,79 +87,114 @@ const coverage = (expected: number) =>
 
 /** A cancel can succeed at Stripe before the invoice read fails. The row
  * must stay live so the next check can see the last renewal. */
-const commandLaw = (m: Columns<typeof MOVE_FIELDS>) => {
-  const active = inSet(stored, liveStatuses);
+const commandLaw = (
+  m: Columns<typeof MOVE_FIELDS>,
+  rule: SubscriptionRules["command"],
+  groups: StatusSets,
+) => {
+  const active = inSet(stored, groups.live);
   const cancel = eq(m.command, "cancel");
   const replied = and(active, neq(m.reply, "subscription-refused"));
-  const endedNow = and(cancel, replied, inSet(provider, liveStatuses));
+  const endedNow = and(cancel, replied, inSet(provider, groups.live));
   const committed = and(replied, eq(m.reply, "answers"));
-  const result = select(committed, "cancelled", "behind");
+  const result = select(committed, rule.success.result, rule.behind.result);
   const cancelResult = select(
     active,
-    select(replied, result, "not_cancelled"),
-    "ended",
+    select(replied, result, rule.refused.result),
+    rule.ended.result,
   );
   return matches(m, {
-    cancels: select(and(active, cancel), 1, 0),
-    invoiceReads: select(replied, 1, 0),
-    otherLegs: 0,
+    cancels: select(
+      active,
+      select(cancel, rule.cancel.owner, rule.cancel.check),
+      0,
+    ),
+    invoiceReads: select(replied, rule.invoices.accepted, rule.invoices.other),
+    otherLegs: rule.unrelated.count,
     outcome: select(cancel, cancelResult, "returned"),
-    providerAfter: select(endedNow, "canceled", provider),
-    reads: select(and(active, not(endedNow)), 1, 0),
-    recordedAfter: select(committed, paid, recorded),
+    providerAfter: select(endedNow, rule.end.status, provider),
+    reads: select(and(active, not(endedNow)), rule.reads.count, 0),
+    recordedAfter: select(
+      committed,
+      subscription.state[rule.commit.total],
+      subscription.state[rule.refusal.total],
+    ),
     storedAfter: select(committed, m.providerAfter, stored),
   });
 };
 
 /** Only the inputs choose the command. Use its observed result even on refusal. */
-const commandStep = moves.indexed((m, index) => {
-  const here = matches(m, { paid, provider, recorded, stored });
-  return subscription.step(here, {
-    movesSafe: stillPass(movesSafe, and(eq(m.position, index), commandLaw(m))),
-    provider: m.providerAfter,
-    recorded: m.recordedAfter,
-    stored: m.storedAfter,
+const commandStep = (rules: SubscriptionRules, groups: StatusSets) =>
+  moves.indexed((m, index) => {
+    const here = matches(m, { paid, provider, recorded, stored });
+    return subscription.step(here, {
+      movesSafe: stillPass(
+        movesSafe,
+        and(eq(m.position, index), commandLaw(m, rules.command, groups)),
+      ),
+      provider: m.providerAfter,
+      recorded: m.recordedAfter,
+      stored: m.storedAfter,
+    });
   });
-});
 
 /** Stripe can change a live status and take one renewal independently. */
-const providerStep = choose(statuses, (nextStatus) =>
-  choose(values(paid, 1), (nextPaid) =>
-    subscription.step(inSet(provider, liveStatuses), {
-      paid: nextPaid,
-      provider: nextStatus,
-    }),
-  ),
-);
+const providerStep = (
+  { provider: rule }: SubscriptionRules,
+  groups: StatusSets,
+) =>
+  choose(groups[rule.next.scope], (nextStatus) =>
+    choose(values(paid, rule.payment.limit), (nextPaid) =>
+      subscription.step(inSet(provider, groups[rule.guard.group]), {
+        paid: nextPaid,
+        provider: nextStatus,
+      }),
+    ),
+  );
+
+const compareRenewals = (rule: SubscriptionRules["money"]["limit"]) =>
+  rule.comparison === "atMost" ? lte(recorded, paid) : eq(recorded, paid);
 
 /** An ended row receives no further checks. It must already hold all money. */
-const subscriptionSafety = and(
-  subscription.domains({
-    movesSafe: booleans,
-    paid: renewals,
-    provider: statuses,
-    recorded: renewals,
-    stored: statuses,
-  }),
-  movesSafe,
-  lte(recorded, paid),
-  implies(
-    inSet(stored, endedStatuses),
-    and(eq(provider, stored), eq(recorded, paid)),
-  ),
-);
+const subscriptionSafety = (rules: SubscriptionRules, groups: StatusSets) => {
+  const { first, last } = rules.domain.range;
+  const renewals = values(first, last);
+  return and(
+    subscription.domains({
+      movesSafe: booleans,
+      paid: renewals,
+      provider: statuses,
+      recorded: renewals,
+      stored: statuses,
+    }),
+    movesSafe,
+    compareRenewals(rules.money.limit),
+    implies(
+      inSet(stored, groups[rules.final.guard.state]),
+      and(eq(provider, stored), compareRenewals(rules.final.paid)),
+    ),
+  );
+};
 
-export const subscriptionRules = (expected: number) =>
-  subscription.rules({
-    actions: { CommandStep: commandStep, ProviderStep: providerStep },
-    safety: subscriptionSafety,
-    start: choose(allStatuses, (status) =>
+export const subscriptionRules = (
+  expected: number,
+  rules: SubscriptionRules,
+) => {
+  const groups = statusSets(rules);
+  return subscription.rules({
+    actions: {
+      CommandStep: commandStep(rules, groups),
+      ProviderStep: providerStep(rules, groups),
+    },
+    safety: subscriptionSafety(rules, groups),
+    start: choose(groups.expected, (status) =>
       subscription.start({
-        movesSafe: coverage(expected),
-        paid: 0,
+        movesSafe: coverage(expected, groups),
+        paid: rules.start.paid.count,
         provider: status,
-        recorded: 0,
+        recorded: rules.start.recorded.count,
         stored: status,
       }),
     ),
   });
+};

@@ -245,15 +245,19 @@ const evidence = (
   };
 };
 
-const plans = examples.map(({ name: module, data, entry }) => {
+const plans = examples.map((example) => {
+  const { name: module, data, entry } = example;
   const generated = once(data);
   const plan: VariantPlan = {
-    controls: Object.entries(faults[module]).flatMap(([probe, group]) =>
-      group.map(([name, original, replacement, trace]) => ({
-        ...evidence(probe, name, trace),
-        data: async () => replaceOnce(generated(), original, replacement),
-      })),
-    ),
+    controls: [
+      ...Object.entries(faults[module]).flatMap(([probe, group]) =>
+        group.map(([name, original, replacement, trace]) => ({
+          ...evidence(probe, name, trace),
+          data: async () => replaceOnce(generated(), original, replacement),
+        })),
+      ),
+      ...("languageFaults" in example ? example.languageFaults : []),
+    ],
     data: async () => generated(),
     module,
   };

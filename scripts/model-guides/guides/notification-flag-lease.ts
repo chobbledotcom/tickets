@@ -1,7 +1,7 @@
 import type { ModelGuide } from "#scripts/model-guides/types.ts";
 
 /* jscpd:ignore-start -- static data, not code */
-export const notificationFlagLease: ModelGuide = {
+export const notificationFlagLease: Omit<ModelGuide, "safety"> = {
   badOutcome:
     "A recovery loses a message or restores it with the wrong origin.",
   cast: [
@@ -26,8 +26,6 @@ export const notificationFlagLease: ModelGuide = {
     "The model assumes serial transactions, successful writes and truthful send results. It excludes forced sends, crashes and eventual delivery.",
   ],
   module: "NotificationFlagLease",
-  safety:
-    "Each debt keeps its original flag or belongs to a worker until a send succeeds.",
   steps: [
     {
       code: [
@@ -39,7 +37,7 @@ export const notificationFlagLease: ModelGuide = {
       ],
       rules: ["Init"],
       title: "Start with both flags up",
-      what: "The TypeScript declaration gives each flag its own colour. The producer uses a separate test database and reads both columns after each operation.",
+      what: "The initial state gives each flag its own colour. The producer uses a separate test database and reads both columns after each operation.",
     },
     {
       code: [

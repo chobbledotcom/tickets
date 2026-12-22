@@ -146,6 +146,19 @@ const prepared = async (root: string) => {
   };
 };
 
+it("changes the initial level through English, not a patch to TLA", async () => {
+  using root = tempDir();
+  const sample = await prepared(root.path);
+  const start = (fault?: string) =>
+    readFinite(sample("FiniteSample", fault)).initial;
+  expect(start()).toEqual({ x: false, y: false, z: 0 });
+  expect(start("a different first level in English")).toEqual({
+    x: false,
+    y: false,
+    z: 1,
+  });
+});
+
 it("checks an extra self-loop from a state with no legal pause in Advance", async () => {
   using root = tempDir();
   const sample = await prepared(root.path);

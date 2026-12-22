@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
+import { escapeHtml } from "#jsx/escape-html.ts";
 import type { SourceDefinition } from "#scripts/model-guides/source.ts";
 import type { TlaDefinition, TlaModule } from "#scripts/model-guides/tla.ts";
 import type { CodeAnchor, ModelGuide } from "#scripts/model-guides/types.ts";
+import type { ModelText } from "#scripts/verify-models/language.ts";
 
 /** Everything that a renderer needs, already read from the repository. */
 export type GuideSources = {
@@ -114,11 +116,52 @@ const stepLines = (
   ...step.code.flatMap((anchor) => [codeSection(sources.source(anchor)), ""]),
 ];
 
+export const ruleBlocks = (
+  model: ModelText,
+  ...kinds: ModelText["sections"][number]["kind"][]
+) =>
+  model.sections
+    .filter((s) => kinds.includes(s.kind))
+    .flatMap(({ kind, title, lines, line }) => [
+      `### [${kind}: ${escapeHtml(title)}](${sourceLink(`verification/${model.module}.model`, line)})`,
+      "",
+      ...lines.map(({ text }) => `- ${escapeHtml(text)}`),
+      "",
+    ]);
+
+const executable = (model: ModelText): string[] => [
+  "## The executable model",
+  "",
+  "These assumptions and exclusions describe the scope. They do not filter the states.",
+  "",
+  ...model.sections
+    .filter((s) => s.kind === "Assume" || s.kind === "Outside")
+    .map(({ kind, title }) => `- **${kind}:** ${escapeHtml(title)}`),
+  "",
+  ...ruleBlocks(model, "Domain", "Initially", "Action"),
+];
+
+const faults = (model: ModelText): string[] => [
+  "## Faults the checker must detect",
+  "",
+  "Each fault needs a counterexample with the expected values. A checker error does not count.",
+  "",
+  ...model.sections
+    .filter((s) => s.kind === "Fault")
+    .map(
+      ({ title, lines, line }) =>
+        `- [${escapeHtml(title)}](${sourceLink(`verification/${model.module}.model`, line)}): ${lines[0]!.text}.`,
+    ),
+  "",
+];
+
 const page = (guide: ModelGuide, sources: GuideSources): string =>
   [
     `# ${guide.title}`,
     "",
-    `[Read the model](../../verification/${guide.module}.tla).`,
+    guide.specification
+      ? `[Read the English model](../../verification/${guide.module}.model) · [TLA+ entry point](../../verification/${guide.module}.tla)`
+      : `[Read the model](../../verification/${guide.module}.tla).`,
     "",
     guide.claim,
     "",
@@ -134,11 +177,7 @@ const page = (guide: ModelGuide, sources: GuideSources): string =>
       (entry) => `| **${cell(entry.term)}** | ${cell(entry.meaning)} |`,
     ),
     "",
-    "## The walkthrough",
-    "",
-    ...guide.steps.flatMap((step, index) =>
-      stepLines(guide, sources, step, index),
-    ),
+    ...(guide.specification ? executable(guide.specification) : []),
     "## The safety claim",
     "",
     guide.safety,
@@ -150,10 +189,16 @@ const page = (guide: ModelGuide, sources: GuideSources): string =>
     "",
     "Together, these checks cover every finite run of the model.",
     "",
+    ...(guide.specification ? faults(guide.specification) : []),
     "## What this model does not prove",
     "",
     ...guide.limits.map((limit) => `- ${limit}`),
     "",
+    "## The walkthrough",
+    "",
+    ...guide.steps.flatMap((step, index) =>
+      stepLines(guide, sources, step, index),
+    ),
     "## How to read the model text",
     "",
     ...NOTATION_ROWS,
@@ -170,7 +215,7 @@ const INDEX_HEAD = [
   "Each page maps the model rules to the TypeScript code that supplies or",
   "writes the facts.",
   "",
-  "The pages are generated from `scripts/model-guides/guides/`.",
+  "The pages combine the `.model` files in `verification/` with examples from `scripts/model-guides/guides/`.",
   "Do not edit them by hand.",
   "",
   "## What keeps the pages honest",

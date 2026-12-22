@@ -1,4 +1,5 @@
 import { range } from "#fp";
+import { finiteSample, languageFaults } from "./conformance-language.ts";
 import {
   bits,
   levels,
@@ -6,7 +7,6 @@ import {
   type State,
 } from "./conformance-oracle.ts";
 import { tlaModule, tlaRecords, tlaSet } from "./data.ts";
-import { finiteData } from "./finite.ts";
 import {
   add,
   and,
@@ -47,21 +47,6 @@ const finite = relationModule({
   initial: zero,
   safe: (s) => (!s.x || s.y) && (!s.y || s.z !== -1),
 });
-
-const finiteSample = () =>
-  finiteData("FiniteSample", {
-    actions: {
-      Flip: [{ when: { x: false }, write: { x: true } }],
-      Refuse: [{ when: { z: -1 }, write: {} }],
-      SelectLevel: [0, 1].map((z) => ({ when: { y: true }, write: { z } })),
-    },
-    domains: { x: bits, y: bits, z: levels },
-    forbidden: [
-      { x: true, y: false },
-      { y: true, z: -1 },
-    ],
-    initial: { x: false, y: false, z: 0 },
-  });
 
 const symbols = relationModule({
   actions: {
@@ -259,7 +244,7 @@ Next == UNCHANGED <<ordinal,probe>>
 ====\n`;
 
 export const examples = [
-  { data: finiteSample, entry: finite, name: "FiniteSample" },
+  { data: finiteSample, entry: finite, languageFaults, name: "FiniteSample" },
   { data: symbolicSample, entry: symbols, name: "SymbolicSample" },
   { data: wordSample, entry: words, name: "WordSample" },
   { data: pages, entry: () => pageModule, name: "PageSample" },

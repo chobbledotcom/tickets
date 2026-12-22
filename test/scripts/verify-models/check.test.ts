@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import { join } from "@std/path";
 import { describe, it } from "@std/testing/bdd";
+import { stub } from "@std/testing/mock";
 import { requireVerdict } from "#scripts/verify-models/check.ts";
 import { checkArgs, type ModelCheck } from "#scripts/verify-models/jobs.ts";
 import { runChecks } from "#scripts/verify-models/run.ts";
@@ -21,8 +22,14 @@ const report = {
   output:
     "Check the trace in: artifacts/violation1.tla, artifacts/violation1.itf.json\nState 1: state invariant 3 violated.",
 };
-const before = { cash: { "#bigint": "1" }, paid: false };
-const after = { cash: { "#bigint": "0" }, paid: true };
+const initialReport = {
+  ...report,
+  output: report.output.replace("State 1", "State 0"),
+};
+const one = { "#bigint": "1" };
+const zero = { "#bigint": "0" };
+const before = { cash: one, paid: false };
+const after = { cash: zero, paid: true };
 const trace = (states: readonly object[], vars = ["cash", "paid"]) =>
   JSON.stringify({
     "#meta": { format: "ITF" },
@@ -32,6 +39,14 @@ const trace = (states: readonly object[], vars = ["cash", "paid"]) =>
     })),
     vars,
   });
+
+const saveTrace = async (dir: string, first: object, ...rest: object[]) => {
+  const artifacts = join(dir, "artifacts");
+  await Deno.mkdir(artifacts);
+  const file = join(artifacts, "violation1.itf.json");
+  await Deno.writeTextFile(file, trace([first, ...rest], Object.keys(first)));
+  return file;
+};
 
 describe("negative control evidence", () => {
   it("rejects an accepted corruption", async () => {
@@ -136,22 +151,16 @@ describe("negative control evidence", () => {
       phase: "initial",
       witnesses: [[{ cash: 0 }], [{ cash: -1, paid: "pending" }]],
     } as const;
-    const start = {
-      ...report,
-      output: report.output.replace("State 1", "State 0"),
-    };
-    const file = join(dir.path, "artifacts", "violation1.itf.json");
-    await Deno.mkdir(join(dir.path, "artifacts"));
     const balance = { "#bigint": "-1" };
-    await Deno.writeTextFile(file, trace([{ cash: balance, paid: "paid" }]));
-    await expect(requireVerdict(start, check)).rejects.toThrow(
+    const file = await saveTrace(dir.path, { cash: balance, paid: "paid" });
+    await expect(requireVerdict(initialReport, check)).rejects.toThrow(
       `The trace does not show lost money. Read ${file}.`,
     );
     await Deno.writeTextFile(file, trace([{ cash: balance, paid: "pending" }]));
     const recorded: string[] = [];
     await runChecks(
       [check],
-      async () => start,
+      async () => initialReport,
       1,
       async (entry) => async () => {
         // single-assignment-ignore: Collect the passes for this run.
@@ -204,6 +213,7 @@ describe("negative control evidence", () => {
       trace([after, after]),
       trace([before, after, after]),
       trace([before, after], ["cash"]),
+      trace([before, after], []),
       trace([before, after]).replace('"index":1', '"index":2'),
     ]) {
       await Deno.writeTextFile(file, content);
@@ -215,5 +225,174 @@ describe("negative control evidence", () => {
     await Deno.writeTextFile(file, trace([before, after]));
     await run();
     expect(passes).toEqual(["Payments"]);
+  });
+});
+
+const proof = (directory: string, module: string, phase: ModelCheck["phase"]) =>
+  ({ directory, kind: "proof", module, phase }) as const;
+
+const stepHeading =
+  "The step starts in an arbitrary safe state. The trace does not show a path from the initial state.\nBefore -> after one step (Safety fails):";
+
+describe("counterexamples in the checker report", () => {
+  it("explains a failed initial check without a fictitious step", async () => {
+    using dir = tempDir();
+    const check = proof(dir.path, "SubscriptionLifecycle", "initial");
+    await saveTrace(dir.path, {
+      movesSafe: false,
+      paid: zero,
+      provider: "past_due",
+      recorded: zero,
+      stored: "past_due",
+    });
+    await expect(requireVerdict(initialReport, check)).rejects.toThrow(
+      [
+        `SubscriptionLifecycle: initial state failed. Read ${dir.path}.`,
+        "The initial state violates Safety.",
+        "  Subscription checks that the model records: fail",
+        "  Renewals that Stripe marks as paid: 0",
+        "  Subscription status at Stripe: past due",
+        "  Renewal payments in the ledger: 0",
+        "  Subscription status on the local row: past due",
+        initialReport.output,
+      ].join("\n"),
+    );
+  });
+
+  it("shows the extra place and the unchanged sale without a claim of reachability", async () => {
+    using dir = tempDir();
+    const check = proof(dir.path, "SealedOrder", "step");
+    const sale = {
+      age: { "#bigint": "345600000" },
+      bookings: one,
+      bundle: "order",
+      ledger: "booked",
+      provider: "stripe",
+      refunds: zero,
+      row: "none",
+      safe: true,
+    };
+    await saveTrace(dir.path, sale, {
+      ...sale,
+      bookings: { "#bigint": "2" },
+      bundle: "receipt",
+      row: "finalized",
+      safe: false,
+    });
+    await expect(requireVerdict(report, check)).rejects.toThrow(
+      [
+        stepHeading,
+        "  Time on the cleanup clock (milliseconds): 345600000 (unchanged)",
+        "  Places ever granted: 1 -> 2",
+        "  Checkout details: sealed order with buyer details -> receipt without buyer details",
+        "  Payment in the ledger: entry for a live ticket (unchanged)",
+        "  Provider for the cleanup clock: Stripe (unchanged)",
+        "  Refund requests to the provider: 0 (unchanged)",
+        "  Temporary payment row: no row -> confirmed booking",
+        "  Order checks that the model records: pass -> fail",
+        report.output,
+      ].join("\n"),
+    );
+  });
+
+  it("reports the actual runs even if the expected fault differs", async () => {
+    using dir = tempDir();
+    const check = {
+      ...control(dir.path),
+      module: "TwoWorkers",
+      name: "a worker taking a live claim",
+      witnesses: [[{ owner: "w1" }, { owner: "w2" }]],
+    } as const;
+    const file = await saveTrace(
+      dir.path,
+      {
+        expired: false,
+        owner: "w1",
+        staleRelease: false,
+        w1: "active",
+        w2: "replaced",
+      },
+      {
+        expired: false,
+        owner: "none",
+        staleRelease: true,
+        w1: "active",
+        w2: "done",
+      },
+    );
+    await expect(requireVerdict(report, check)).rejects.toThrow(
+      [
+        `The trace does not show ${check.name}. Read ${file}.`,
+        stepHeading,
+        "  Claim expired: false (unchanged)",
+        "  Claim on the payment row: refund run w1 -> no owner",
+        "  The model records a release by a displaced run: false -> true",
+        "  Refund run w1: active (unchanged)",
+        "  Refund run w2: displaced, with the old claim -> finished",
+      ].join("\n"),
+    );
+  });
+
+  it("logs the stored flags and claims together on an expected violation", async () => {
+    using dir = tempDir();
+    const check = {
+      ...control(dir.path),
+      module: "NotificationFlagLease",
+      name: "a claim without capture",
+      witnesses: [[{ email: 2 }, { email: 0, emailLease: "none" }]],
+    } as const;
+    await saveTrace(
+      dir.path,
+      {
+        email: { "#bigint": "2" },
+        emailLease: "none",
+        webhooks: one,
+        webhooksLease: "none",
+      },
+      {
+        email: zero,
+        emailLease: "none",
+        webhooks: zero,
+        webhooksLease: "w2",
+      },
+    );
+    using log = stub(console, "log", () => {});
+    await requireVerdict(report, check);
+    const message = [
+      "Expected counterexample for NotificationFlagLease: a claim without capture.",
+      stepHeading,
+      "  Stored email flag: owed for a person an admin added (2, orange) -> clear (0)",
+      "  Email in the model: no claim or accepted send (unchanged)",
+      "  Stored webhook flag: owed for an online booking (1, red) -> clear (0)",
+      "  Webhook in the model: no claim or accepted send -> recovery run w2 holds the claim",
+    ].join("\n");
+    expect(log.calls.map(({ args }) => args)).toEqual([[message]]);
+  });
+
+  it("quotes unfamiliar values and fields without a guessed meaning", async () => {
+    using dir = tempDir();
+    await saveTrace(dir.path, { email: "2", extra: "bad\nvalue" });
+    const run = (module: string) =>
+      requireVerdict(initialReport, proof(dir.path, module, "initial"));
+    await expect(run("NotificationFlagLease")).rejects.toThrow(
+      '  Stored email flag: "2"\n  "extra": "bad\\nvalue"',
+    );
+    await expect(run("WordSample")).rejects.toThrow(
+      '  "email": "2", "extra": "bad\\nvalue"',
+    );
+  });
+
+  it("keeps the proof error and checker report if the trace is absent or incomplete", async () => {
+    using dir = tempDir();
+    const check = proof(dir.path, "TwoWorkers", "step");
+    const label = "TwoWorkers: unrestricted safety step";
+    const file = join(dir.path, "artifacts", "violation1.itf.json");
+    await expect(requireVerdict(report, check)).rejects.toThrow(
+      `${label} failed. Read ${dir.path}.\nCannot read the ITF trace for ${label}. Read ${file}.\n${report.output}`,
+    );
+    await saveTrace(dir.path, { owner: "w2" });
+    await expect(requireVerdict(report, check)).rejects.toThrow(
+      `${label} failed. Read ${dir.path}.\nThe trace does not match the step check.\n${report.output}`,
+    );
   });
 });

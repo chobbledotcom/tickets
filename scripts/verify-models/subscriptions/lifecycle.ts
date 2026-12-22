@@ -7,6 +7,7 @@ import {
   tlaRecords,
   tlaSet,
 } from "#scripts/verify-models/data.ts";
+import { readModel } from "#scripts/verify-models/language.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { SubscriptionStatusSchema } from "#shared/subscriptions/plan.ts";
 import {
@@ -15,10 +16,15 @@ import {
   lifecycleScenario,
   MOVE_FIELDS,
 } from "./lifecycle-facts.ts";
+import { subscriptionLanguage } from "./lifecycle-language.ts";
 import { subscriptionRules } from "./lifecycle-rules.ts";
 import { lifecycleMoves, lostCancelMove } from "./lifecycle-run.ts";
 
 const cases = lifecycleCases();
+const rules = subscriptionRules(
+  cases.length,
+  subscriptionLanguage(readModel("SubscriptionLifecycle")),
+);
 export const lifecycleFacts = once(
   async (): Promise<LifecycleFacts> => ({ moves: await lifecycleMoves(cases) }),
 );
@@ -29,7 +35,7 @@ const moduleFor = (moves: readonly Move[]): string =>
   tlaModule("SubscriptionLifecycleData", [
     tlaSet("Statuses", SubscriptionStatusSchema.options),
     tlaRecords("Moves", MOVE_FIELDS, moves),
-    ...subscriptionRules(cases.length),
+    ...rules,
   ]);
 
 export const modelData = async () => moduleFor((await lifecycleFacts()).moves);

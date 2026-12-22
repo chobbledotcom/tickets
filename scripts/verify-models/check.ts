@@ -4,9 +4,10 @@ import type { ModelCheck } from "#scripts/verify-models/jobs.ts";
 import { tlaScalar } from "#scripts/verify-models/scalars.ts";
 import {
   CHECK_PHASES,
-  type ControlEvidence,
+  type CheckPhase,
   controlEvidence,
 } from "#scripts/verify-models/spec.ts";
+import { explainTrace } from "#scripts/verify-models/trace.ts";
 import { parseJson } from "#shared/validation/parse.ts";
 
 export type CheckerResult = {
@@ -44,56 +45,17 @@ const traceSchema = v.pipe(
   ),
 );
 
-const readTrace = async (file: string, name: string) => {
-  try {
-    return parseJson(traceSchema, await Deno.readTextFile(file));
-  } catch (cause) {
-    throw new Error(`Cannot read the ITF trace for ${name}. Read ${file}.`, {
-      cause,
-    });
-  }
-};
-
 /** The pinned Apalache release uses exit 12 for property violations, not just invariants. */
-const requireCounterexample = async (
-  result: CheckerResult,
-  check: ControlEvidence & { readonly directory: string },
-): Promise<void> => {
-  const { directory } = check;
-  const { name, phase, witnesses } = controlEvidence(check);
-  if (result.code === 0) {
-    throw new Error(
-      `The checker accepted ${name}. Read the artifacts in ${directory}.`,
-    );
-  }
+const reportsViolation = (result: CheckerResult, phase: CheckPhase) => {
   const { length } = CHECK_PHASES[phase];
   const violated = new RegExp(
     `State ${length}: state invariant [0-9]+ violated\\.`,
   );
-  if (
-    result.code !== 12 ||
-    !violated.test(result.output) ||
-    !/Check the trace in: .*violation1\.itf\.json/.test(result.output)
-  ) {
-    throw new Error(
-      `The checker produced no invariant violation and trace for ${name}. Read ${directory}.\n${result.output}`,
-    );
-  }
-  const file = join(directory, "artifacts", "violation1.itf.json");
-  const { states, vars } = await readTrace(file, name);
-  if (
-    states.length !== length + 1 ||
-    !states.every((state, index) => state["#meta"].index === index) ||
-    !witnesses.some((expected) =>
-      expected.every((pattern, index) =>
-        Object.entries(pattern).every(
-          ([key, value]) => vars.includes(key) && states[index]![key] === value,
-        ),
-      ),
-    )
-  ) {
-    throw new Error(`The trace does not show ${name}. Read ${file}.`);
-  }
+  return (
+    result.code === 12 &&
+    violated.test(result.output) &&
+    /Check the trace in: .*violation1\.itf\.json/.test(result.output)
+  );
 };
 
 export const checkLabel = (check: ModelCheck) => {
@@ -104,14 +66,74 @@ export const checkLabel = (check: ModelCheck) => {
   return `${check.module}: ${name}`;
 };
 
+const proofFailure = (check: ModelCheck, result: CheckerResult, detail = "") =>
+  `${checkLabel(check)} failed. Read ${check.directory}.\n${detail}${result.output}`;
+
+const readTrace = async (
+  file: string,
+  check: ModelCheck,
+  result: CheckerResult,
+) => {
+  try {
+    return parseJson(traceSchema, await Deno.readTextFile(file));
+  } catch (cause) {
+    const name = check.kind === "control" ? check.name : checkLabel(check);
+    const message = `Cannot read the ITF trace for ${name}. Read ${file}.`;
+    throw new Error(
+      check.kind === "control"
+        ? message
+        : proofFailure(check, result, `${message}\n`),
+      { cause },
+    );
+  }
+};
+
 export const requireVerdict = async (
   result: CheckerResult,
   check: ModelCheck,
 ): Promise<void> => {
-  if (check.kind === "control") return requireCounterexample(result, check);
-  if (result.code !== 0) {
+  const { directory, module, phase } = check;
+  if (check.kind === "control") controlEvidence(check);
+  if (result.code === 0) {
+    if (check.kind === "proof") return;
     throw new Error(
-      `${checkLabel(check)} failed. Read ${check.directory}.\n${result.output}`,
+      `The checker accepted ${check.name}. Read the artifacts in ${directory}.`,
     );
   }
+  if (!reportsViolation(result, phase)) {
+    if (check.kind === "proof") throw new Error(proofFailure(check, result));
+    throw new Error(
+      `The checker produced no invariant violation and trace for ${check.name}. Read ${directory}.\n${result.output}`,
+    );
+  }
+  const file = join(directory, "artifacts", "violation1.itf.json");
+  const { states, vars } = await readTrace(file, check, result);
+  const complete =
+    vars.length > 0 &&
+    states.length === CHECK_PHASES[phase].length + 1 &&
+    states.every((state, index) => state["#meta"].index === index);
+  const valueAt = (index: number, key: string) => states[index]![key]!;
+  const detail = complete
+    ? explainTrace(module, phase, vars, valueAt)
+    : `The trace does not match the ${phase} check.`;
+  if (check.kind === "proof") {
+    throw new Error(proofFailure(check, result, `${detail}\n`));
+  }
+  if (
+    !complete ||
+    !check.witnesses.some((expected) =>
+      expected.every((pattern, index) =>
+        Object.entries(pattern).every(
+          ([key, value]) => vars.includes(key) && valueAt(index, key) === value,
+        ),
+      ),
+    )
+  ) {
+    throw new Error(
+      `The trace does not show ${check.name}. Read ${file}.\n${detail}`,
+    );
+  }
+  console.log(
+    `Expected counterexample for ${module}: ${check.name}.\n${detail}`,
+  );
 };

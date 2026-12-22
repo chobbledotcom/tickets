@@ -78,7 +78,7 @@ export const checkVerification = async (
   );
   const sources = new Set([...modelFiles.flat(), ...context]);
   const expressions = await symbolicFindings(
-    [...sources].filter((file) => !file.endsWith(".tla")),
+    [...sources].filter((file) => !/\.(tla|model)$/.test(file)),
   );
   return report(output, [...found, ...expressions]);
 };
