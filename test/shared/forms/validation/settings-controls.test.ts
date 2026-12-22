@@ -81,6 +81,36 @@ describe("validateForm settings controls", () => {
     expect(check(lenient, {})).toEqual({ valid: true, values: { g: "a" } });
   });
 
+  it("checks a replacement secret but keeps the saved value for a mask", () => {
+    const fields: Field[] = [
+      {
+        label: "Key",
+        maxlength: 5,
+        name: "key",
+        required: true,
+        requiredMessage: "Enter the key.",
+        secret: true,
+        type: "password",
+        validate: (value) => (value.startsWith("sk_") ? null : "Bad key."),
+      },
+    ];
+    for (const [key, error] of [
+      ["  ", "Enter the key."],
+      ["wrong", "Bad key."],
+      ["sk_123", "Key must be 5 characters or fewer"],
+    ] as const) {
+      expect(check(fields, { key })).toEqual({ error, valid: false });
+    }
+    expect(check(fields, { key: MASK_SENTINEL })).toEqual({
+      valid: true,
+      values: { key: { action: "unchanged" } },
+    });
+    expect(check(fields, { key: " sk_12 " })).toEqual({
+      valid: true,
+      values: { key: { action: "provided", value: "sk_12" } },
+    });
+  });
+
   it("classifies secrets, reads raw and hidden fields, and orders cap checks", () => {
     const secrets: readonly Field[] = [
       { label: "Key", maxlength: 5, name: "k", secret: true, type: "password" },
