@@ -13,8 +13,9 @@ import {
   tableRows,
 } from "#test/blackbox/record-pages.ts";
 import {
-  detailRows,
+  needRows,
   offerRows,
+  packingRows,
   RESULTS,
 } from "#test/blackbox/stock/reservations.ts";
 import { adminBrowser, scenarioBrowser } from "#test/specs/support/browser.ts";
@@ -188,7 +189,7 @@ const bookingSection = (world: TicketsWorld, listing: string) => {
 };
 
 const bookingRows = (world: TicketsWorld, listing: string) =>
-  detailRows(bookingSection(world, listing));
+  packingRows(bookingSection(world, listing));
 
 const onStock = (world: TicketsWorld) =>
   pageRegion(scenarioBrowser(world).page, RESULTS, "Stock availability");
@@ -197,12 +198,9 @@ Then(
   "{int} of {string} are still needed and only {int} are free",
   function (this: TicketsWorld, gap: number, item: string, free: number) {
     const panel = onStock(this);
-    const counts = offerRows(panel).map(([name, , , , needed, left]) => [
-      name,
-      needed,
-      left,
+    expect(packingRows(panel)).toMatchObject([
+      { free: String(free), gap: String(gap), name: item },
     ]);
-    expect(counts).toEqual([[item, String(gap), String(free)]]);
     const choice = selectForm(panel, "Reserve");
     expect(Object.fromEntries(selectedEntries(choice)).quantity).toBe(
       String(free),
@@ -235,9 +233,17 @@ When(
 Then(
   "the {string} booking has {string} with SKU {string} reserved",
   function (this: TicketsWorld, listing: string, item: string, sku: string) {
-    expect(bookingRows(this, listing)).toEqual([
-      [item, sku, "1", "1", "0"],
-      [item, sku, "1", "0", "Check out Cancel reservation"],
+    expect(bookingRows(this, listing)).toMatchObject([
+      {
+        actions: "Check out Cancel reservation",
+        extra: "",
+        gap: "",
+        name: item,
+        needed: "1",
+        out: "0",
+        reserved: "1",
+        sku,
+      },
     ]);
   },
 );
@@ -257,13 +263,26 @@ When(
   },
 );
 
+const availableUnit = (name: string, sku: string, location: string) => ({
+  actions: "Reserve Check out now",
+  free: "1",
+  gap: "1",
+  location,
+  name,
+  needed: "1",
+  out: "0",
+  reserved: "0",
+  sku,
+  status: "",
+});
+
 Then(
   "the speaker is back in bin {string}",
   function (this: TicketsWorld, path: string) {
     const browser = scenarioBrowser(this);
     expect(browser.pageText).toContain(`Speaker returned to ${path}.`);
-    expect(offerRows(onStock(this))).toEqual([
-      ["Speaker", "SPK", path, "Available", "1", "1", "Reserve Check out now"],
+    expect(packingRows(onStock(this))).toMatchObject([
+      availableUnit("Speaker", "SPK", path),
     ]);
   },
 );
@@ -276,22 +295,27 @@ When(
 );
 
 Then(
-  "the {string} booking has {int} of {string} with SKU {string} checked out for return to {string}",
+  "the {string} packing list shows {int} of {string} with SKU {string} checked out and {int} still needed",
   function (
     this: TicketsWorld,
     listing: string,
     quantity: number,
     item: string,
     sku: string,
-    path: string,
+    gap: number,
   ) {
-    expect(bookingRows(this, listing)).toContainEqual([
-      item,
-      sku,
-      String(quantity),
-      "0",
-      "Checked out",
-      `${path} Return`,
+    expect(bookingRows(this, listing)).toMatchObject([
+      {
+        actions: expect.stringContaining(`Return ${quantity} to B1`),
+        extra: "",
+        gap: String(gap),
+        location: "B1",
+        name: item,
+        needed: String(quantity + gap),
+        out: String(quantity),
+        reserved: "0",
+        sku,
+      },
     ]);
   },
 );
@@ -305,12 +329,18 @@ Then(
     item: string,
     sku: string,
   ) {
-    expect(bookingRows(this, listing)).toEqual([[item, sku, "1", "0", "1"]]);
-    const counts = view === "search" ? ["1", "0", "1"] : ["1", "1"];
+    const section = bookingSection(this, listing);
     const panel = onStock(this);
-    expect(offerRows(panel)).toEqual([
-      [item, sku, "B1", "Available", ...counts, "Reserve Check out now"],
-    ]);
+    const unit = availableUnit(item, sku, "B1");
+    if (view === "search") {
+      expect(needRows(section)).toEqual([[item, sku, "1", "0", "1"]]);
+      const confirmation = `${unit.actions} Reservation cancelled. ${item} × 1.`;
+      expect(offerRows(panel)).toEqual([
+        [item, sku, unit.location, "Available", "1", "0", "1", confirmation],
+      ]);
+    } else {
+      expect(packingRows(section)).toMatchObject([unit]);
+    }
     expect(pageText(panel)).toContain("Reservation cancelled.");
   },
 );
@@ -322,10 +352,11 @@ const reserveKit = async (
 ) => {
   const browser = scenarioBrowser(world);
   const choice = browser.selectForm("Reserve", ["quantity", "includeKit"]);
-  expect(choice.form.closest("tr")?.querySelector("td")?.textContent).toBe(
-    item,
-  );
+  expect(choice.form.closest("tr")?.querySelector("a")?.textContent).toBe(item);
   expect(pageText(choice.form)).toContain("Include required parts");
+  expect(choice.form.querySelector("summary")?.textContent).toBe(
+    "Required parts",
+  );
   await browser.sendSelectedForm(choice, {
     includeKit: ALL_CHECKBOXES,
     ...fields,
@@ -348,37 +379,37 @@ When(
 
 Then("Stock says {string}", function (this: TicketsWorld, message: string) {
   const panel = onStock(this);
-  expect(scenarioBrowser(this).pageText).toContain(message);
-  expect(offerRows(panel)).toEqual([]);
+  expect(pageText(panel)).toContain(message);
+  const buttons = Array.from(panel.querySelectorAll("button"), pageText);
+  expect(buttons).not.toContain("Reserve");
+  expect(buttons).not.toContain("Check out now");
 });
 
 Then(
-  "the {string} booking has {int} of {string} with SKU {string} assigned and still needs {int}",
+  "the {string} booking has {int} of {string} with SKU {string} in {int} reservation(s) and still needs {int}",
   function (
     this: TicketsWorld,
     listing: string,
-    assigned: number,
+    reserved: number,
     item: string,
     sku: string,
+    claims: number,
     gap: number,
   ) {
-    const rows = bookingRows(this, listing);
-    expect(rows).toContainEqual([
-      item,
-      sku,
-      String(assigned + gap),
-      String(assigned),
-      String(gap),
+    const rows = bookingRows(this, listing).filter((row) => row.sku === sku);
+    expect(rows).toMatchObject([
+      {
+        extra: "",
+        gap: gap === 0 ? "" : String(gap),
+        name: item,
+        needed: String(reserved + gap),
+        out: "0",
+        reserved: String(reserved),
+      },
     ]);
-    const reservations = rows.filter(
-      ([, code, , , action]) =>
-        code === sku && action === "Check out Cancel reservation",
-    );
-    for (const [name, , , extra] of reservations) {
-      expect([name, extra]).toEqual([item, "0"]);
-    }
-    const total = reservations.reduce((sum, row) => sum + Number(row[2]), 0);
-    expect(total).toBe(assigned);
+    const { actions } = requireValue(rows[0], `Missing ${sku}`);
+    expect(actions.match(/Check out(?! now)/g)).toHaveLength(claims);
+    expect(actions.match(/Cancel reservation/g)).toHaveLength(claims);
   },
 );
 
@@ -397,7 +428,7 @@ Then(
       "Available today",
     );
     expect(pageText(results)).toContain("Available today");
-    const counts = tableRows(results).map(([name, , , , , onHold, left]) => [
+    const counts = offerRows(results).map(([name, , , , , onHold, left]) => [
       name,
       onHold,
       left,
@@ -415,7 +446,7 @@ Then(
     item: string,
     before: number,
   ) {
-    expect(bookingRows(this, listing)).toEqual([
+    expect(tableRows(bookingSection(this, listing))).toEqual([
       ["Stock item", item, String(before), String(after), "0", "0"],
     ]);
   },
@@ -431,23 +462,34 @@ When(
 Then(
   "the {string} booking needs {int} from the {string} pool",
   function (this: TicketsWorld, listing: string, count: number, pool: string) {
-    expect(bookingRows(this, listing)).toEqual([
+    const section = bookingSection(this, listing);
+    expect(needRows(section)).toEqual([
       [pool, String(count), "0", String(count)],
     ]);
+    expect(packingRows(section)).toEqual([]);
   },
 );
 
 Then(
-  "the {string} booking needs {int} of {string} with SKU {string}",
+  "the {string} packing list needs {int} of {string} with SKU {string} and shows {int} free",
   function (
     this: TicketsWorld,
     listing: string,
     quantity: number,
     item: string,
     sku: string,
+    free: number,
   ) {
-    expect(bookingRows(this, listing)).toEqual([
-      [item, sku, String(quantity), "0", String(quantity)],
+    expect(bookingRows(this, listing)).toMatchObject([
+      {
+        free: String(free),
+        gap: String(quantity),
+        name: item,
+        needed: String(quantity),
+        out: "0",
+        reserved: "0",
+        sku,
+      },
     ]);
   },
 );

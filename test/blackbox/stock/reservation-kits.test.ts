@@ -23,8 +23,8 @@ import {
 } from "#test/blackbox/stock/pools.ts";
 import {
   cancelReservation,
-  detailRows,
-  offerRows,
+  needRows,
+  packingRows,
   pressStock,
   RESULTS,
   reserve,
@@ -56,7 +56,7 @@ const rig = async () => {
     return (quantity: string, includeKit = "1") =>
       app.postRaw(path, { ...fields, includeKit, quantity });
   };
-  const rows = async () => detailRows((await stockBooking(app, id)).section);
+  const rows = async () => packingRows((await stockBooking(app, id)).section);
   return { ...room, id, lamp, lead, request, rows, stand };
 };
 
@@ -72,12 +72,24 @@ describeWithEnv("reserve the required parts of a kit", { db: true }, () => {
     expect((await send("2")).status).toBe(302);
     expect((await send("1")).status).toBe(409);
     const saved = await rows();
-    expect(saved).toContainEqual(["Lamps", "LAMP", "3", "2", "1"]);
-    expect(saved).toContainEqual(["XLR Cables", "CBL-XLR", "9", "6", "3"]);
-    expect(saved).toContainEqual(["Stands", "STAND", "6", "4", "2"]);
     expect(
-      saved.filter((row) => row.includes("Check out Cancel reservation")),
-    ).toHaveLength(3);
+      saved
+        .map(({ name, sku, needed, reserved, gap }) => [
+          name,
+          sku,
+          needed,
+          reserved,
+          gap,
+        ])
+        .toSorted(),
+    ).toEqual([
+      ["Lamps", "LAMP", "3", "2", "1"],
+      ["Stands", "STAND", "6", "4", "2"],
+      ["XLR Cables", "CBL-XLR", "9", "6", "3"],
+    ]);
+    for (const row of saved) {
+      expect(row.actions).toContain("Check out Cancel reservation");
+    }
     expect(
       errorOf(
         await api.put(`${PATH}/${stand.id}/accessories/${lead.id}`, {
@@ -87,8 +99,18 @@ describeWithEnv("reserve the required parts of a kit", { db: true }, () => {
     ).toEqual(itemRefusal("has_reservation"));
     await cancelReservation(app, id, lead.sku);
     const after = await rows();
-    expect(after).toContainEqual(["XLR Cables", "CBL-XLR", "9", "0", "9"]);
-    expect(after).toContainEqual(["Lamps", "LAMP", "3", "2", "1"]);
+    expect(after.find((row) => row.sku === lead.sku)).toMatchObject({
+      gap: "9",
+      name: "XLR Cables",
+      needed: "9",
+      reserved: "0",
+    });
+    expect(after.find((row) => row.sku === "LAMP")).toMatchObject({
+      gap: "1",
+      name: "Lamps",
+      needed: "3",
+      reserved: "2",
+    });
   });
 
   it("refuses a changed child and a short cable without any row, revision or history change", async () => {
@@ -117,7 +139,7 @@ describeWithEnv("reserve the required parts of a kit", { db: true }, () => {
     expect((await (await request())("1")).status).toBe(409);
     expect(await listedItems(api)).toEqual(items);
     expect(await activityLogEntries(app)).toEqual(log);
-    expect(await rows()).toHaveLength(3);
+    expect((await rows()).map((row) => row.reserved)).toEqual(["0", "0", "0"]);
   });
 
   it("gives the final cables to either a kit or another booking, never both", async () => {
@@ -131,8 +153,8 @@ describeWithEnv("reserve the required parts of a kit", { db: true }, () => {
     ]);
     expect([kit.status, choice.status].toSorted()).toEqual([302, 409]);
     expect(
-      (await rows()).filter((row) =>
-        row.includes("Check out Cancel reservation"),
+      (await rows()).filter(({ actions }) =>
+        actions.includes("Check out Cancel reservation"),
       ),
     ).toHaveLength(kit.status === 302 ? 3 : 0);
   });
@@ -153,28 +175,42 @@ describeWithEnv("reserve the required parts of a kit", { db: true }, () => {
     await reserve(app, id, pa.sku);
     await reserve(app, id, extra.sku);
     const { base, booking, section } = await stockBooking(app, id);
-    const rows = detailRows(section);
-    expect(rows).toContainEqual(["Sound", "2", "1", "1"]);
-    expect(rows).toContainEqual([leads.name, leads.sku, "2", "0", "2"]);
-    expect(rows).toContainEqual([
-      extra.name,
-      extra.sku,
-      "1",
-      "1",
-      "Check out Cancel reservation",
+    expect(needRows(section)).toEqual([
+      [leads.name, leads.sku, "2", "0", "2"],
+      ["Sound", "2", "1", "1"],
     ]);
     const panel = pageRegion(section, RESULTS, "Sound");
-    expect(offerRows(panel)).toEqual([
-      [`${pa.name} ${pool.name}`, pa.sku, "B1", "Reserved", "1", "0", ""],
-      [
-        leads.name,
-        leads.sku,
-        "B1",
-        "Available",
-        "2",
-        "12",
-        "Quantity (max 12) Reserve Check out now",
-      ],
+    const claim = { actions: "Check out Cancel reservation", reserved: "1" };
+    const pooled = {
+      ...claim,
+      extra: "",
+      free: "0",
+      gap: "1",
+      location: "B1",
+      name: pa.name,
+      needed: "0",
+      sku: pa.sku,
+      status: "Reserved",
+    };
+    const spare = {
+      ...claim,
+      extra: "1",
+      name: extra.name,
+      needed: "0",
+      sku: extra.sku,
+    };
+    expect(packingRows(panel)).toMatchObject([
+      {
+        actions: "Quantity (max 12) Reserve Check out now",
+        free: "12",
+        gap: "2",
+        location: "B1",
+        reserved: "0",
+        sku: leads.sku,
+        status: "",
+      },
+      pooled,
+      spare,
     ]);
     const saved = await pressStock(
       app,
@@ -183,15 +219,14 @@ describeWithEnv("reserve the required parts of a kit", { db: true }, () => {
       "Reserve",
       `${base}?booking=${booking}`,
     );
-    expect(detailRows(saved.page)).toContainEqual([
-      leads.name,
-      leads.sku,
-      "2",
-      "2",
-      "0",
+    expect(needRows(saved.page)).toEqual([
+      [leads.name, leads.sku, "2", "2", "0"],
+      ["Sound", "2", "1", "1"],
     ]);
-    expect(offerRows(saved.panel)).toEqual([
-      [`${pa.name} ${pool.name}`, pa.sku, "B1", "Reserved", "1", "0"],
+    expect(packingRows(saved.panel)).toMatchObject([
+      { actions: claim.actions, reserved: "2", sku: leads.sku },
+      pooled,
+      spare,
     ]);
     const removed = await api.del(
       `${POOLS_PATH}/${pool.id}/listings/${listing.id}`,

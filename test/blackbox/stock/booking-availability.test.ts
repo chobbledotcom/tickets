@@ -12,7 +12,6 @@ import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
 import {
   activityLogEntries,
   expectAbsentAll,
-  tableRows,
 } from "#test/blackbox/record-pages.ts";
 import { addBooking, addListing } from "#test/blackbox/seed.ts";
 import {
@@ -40,7 +39,7 @@ import { addLocation } from "#test/blackbox/stock/locations.ts";
 import { linkPoolListing, tentInPool } from "#test/blackbox/stock/pools.ts";
 import {
   checkLink,
-  offerRows,
+  packingRows,
   RESULTS,
   results,
   skus,
@@ -72,16 +71,20 @@ const invalid = async (app: App, path: string) => {
   return page;
 };
 
-const cableOffer = (status: string, gap: string, free: string) => [
-  [
-    "XLR Cables",
-    "CBL-XLR",
-    "B1",
-    status,
-    gap,
+const cableOffer = (gap: string, free: string) => [
+  {
+    actions: `Quantity (max ${free}) Reserve Check out now`,
+    extra: "",
     free,
-    `Quantity (max ${free}) Reserve Check out now`,
-  ],
+    gap,
+    location: "B1",
+    name: "XLR Cables",
+    needed: gap,
+    out: "0",
+    reserved: "0",
+    sku: "CBL-XLR",
+    status: "",
+  },
 ];
 
 describeWithEnv("stock availability for a booking", { db: true }, () => {
@@ -106,27 +109,35 @@ describeWithEnv("stock availability for a booking", { db: true }, () => {
     const log = await activityLogEntries(app);
     const { path } = await checkLink(app, id);
     const panel = await results(app, path);
-    expect(offerRows(panel)).toEqual([
-      [
-        "Tent one Shelters",
-        "TENT-01",
-        "B1",
-        "Available",
-        "2",
-        "1",
-        "ROPE: 2 per item, 7 free. Include required parts (max 1) Reserve Check out now",
-      ],
-      [
-        "Ropes",
-        "ROPE",
-        "B1",
-        "Reserved",
-        "2",
-        "7",
-        "Quantity (max 7) Reserve Check out now",
-      ],
-      ["Spare Shelters", "TENT-02", "B1", "Damaged", "1", "0", ""],
+    expect(packingRows(panel)).toMatchObject([
+      {
+        actions: "Quantity (max 7) Reserve Check out now",
+        free: "7",
+        gap: "2",
+        location: "B1",
+        name: "Ropes",
+        sku: "ROPE",
+      },
+      {
+        actions:
+          "Required parts ROPE: 2 per item, 7 free. Include required parts (max 1) Reserve Check out now",
+        free: "1",
+        gap: "1",
+        location: "B1",
+        name: "Tent one",
+        sku: "TENT-01",
+      },
+      {
+        actions: "",
+        free: "0",
+        gap: "1",
+        location: "B1",
+        name: "Spare",
+        sku: "TENT-02",
+        status: "Damaged",
+      },
     ]);
+    expect(pageText(panel)).toContain("+ 1 from Shelters");
     const quantity = panel.querySelector(
       'input[type="number"][name="quantity"]',
     );
@@ -160,7 +171,7 @@ describeWithEnv("stock availability for a booking", { db: true }, () => {
     const panel = await results(app, `${path}&sku=LIGHT`);
     const choice = selectForm(panel, "Reserve", ["quantity", "includeKit"]);
     expect(pageText(choice.form)).toBe(
-      "Quantity (max 5) CBL-XLR: 3 per item, 8 free. Include required parts (max 2) Reserve Check out now",
+      "Quantity (max 5) Required parts CBL-XLR: 3 per item, 8 free. Include required parts (max 2) Reserve Check out now",
     );
   });
 
@@ -188,13 +199,13 @@ describeWithEnv("stock availability for a booking", { db: true }, () => {
       await placeHold(api, cables, "Stage", "2027-01-03", 6);
       const today = await results(app, undated);
       expect(pageText(today)).toContain("Available today");
-      expect(offerRows(today)).toEqual(cableOffer("Reserved", "3", "4"));
+      expect(packingRows(today)).toEqual(cableOffer("3", "4"));
       const tomorrow = await results(app, dated);
       expect(pageText(tomorrow)).toContain("Available for this booking");
-      const remaining = cableOffer("Reserved", "3", "6");
-      expect(offerRows(tomorrow)).toEqual(remaining);
+      const remaining = cableOffer("3", "6");
+      expect(packingRows(tomorrow)).toEqual(remaining);
       clock.tick(1);
-      expect(offerRows(await results(app, undated))).toEqual(remaining);
+      expect(packingRows(await results(app, undated))).toEqual(remaining);
     },
   );
 
@@ -211,18 +222,18 @@ describeWithEnv("stock availability for a booking", { db: true }, () => {
     clock.tick(48 * 3_600_000);
     const owner = await loggedIn();
     await placeHold(api, cables, "Crew", "2027-01-03", 9);
-    expect(offerRows(await results(owner, first.path))).toEqual(
-      cableOffer("Reserved", "2", "3"),
+    expect(packingRows(await results(owner, first.path))).toEqual(
+      cableOffer("2", "3"),
     );
-    expect(offerRows(await results(owner, next.path))).toEqual(
-      cableOffer("Available", "3", "12"),
+    expect(packingRows(await results(owner, next.path))).toEqual(
+      cableOffer("3", "12"),
     );
     clock.tick(1);
     const stale = await invalid(owner, first.path);
     expect(findLinkByText(stale, "Check availability")?.href).toBe(next.path);
     expect(stale.html).not.toContain(`href="${first.path}"`);
     const current = pageRegion(await owner.get(next.base), RESULTS, "4 Jan 27");
-    expect(offerRows(current)).toEqual(cableOffer("Available", "3", "12"));
+    expect(packingRows(current)).toEqual(cableOffer("3", "12"));
   });
 
   it("keeps a future check at zero until check-in and reads custody again on replay", async () => {
@@ -241,20 +252,13 @@ describeWithEnv("stock availability for a booking", { db: true }, () => {
     const out = savedItem(
       await moveItem(api, tent.id, "check_out", tent.revision),
     );
-    expect(tableRows(await results(app, path))).toEqual([
-      ["Tent one", "TENT-01", "B1", "Checked out", "1", "0"],
+    const row = { gap: "1", location: "B1", name: "Tent one", sku: "TENT-01" };
+    expect(packingRows(await results(app, path))).toMatchObject([
+      { ...row, actions: "", free: "0", status: "Checked out" },
     ]);
     await moveItem(api, tent.id, "check_in", out.revision);
-    expect(tableRows(await results(app, path))).toEqual([
-      [
-        "Tent one",
-        "TENT-01",
-        "B1",
-        "Available",
-        "1",
-        "1",
-        "Reserve Check out now",
-      ],
+    expect(packingRows(await results(app, path))).toMatchObject([
+      { ...row, actions: "Reserve Check out now", free: "1" },
     ]);
   });
 

@@ -1,7 +1,7 @@
 import { expect } from "@std/expect";
 import { requireValue } from "#shared/required-value.ts";
 import type { App, Page } from "#test/blackbox/driver.ts";
-import { recordRows, tableRows } from "#test/blackbox/record-pages.ts";
+import { recordRows } from "#test/blackbox/record-pages.ts";
 import { addBooking } from "#test/blackbox/seed.ts";
 import { followed, redirectOf } from "#test/blackbox/settings.ts";
 import {
@@ -12,7 +12,6 @@ import {
 } from "#test/blackbox/stock/items.ts";
 import { type PageScope, pageRoot } from "#test-utils/test-browser/page.ts";
 import {
-  cellText,
   findLinkByText,
   pageRegion,
   pageText,
@@ -53,7 +52,16 @@ export const stockBooking = async (app: App, attendee: number, label = "") => {
   return { base, booking, section };
 };
 
-export const skus = (panel: Element) => tableRows(panel).map(([, sku]) => sku);
+const skuOf = (row: Element) =>
+  (row.querySelector(".packing-sku") ?? row.children[1])?.textContent;
+
+export const skus = (panel: Element) =>
+  recordRows(panel)
+    .filter(
+      ({ row }) =>
+        !row.closest(".packing-list") || row.querySelector(".packing-free"),
+    )
+    .map(({ row }) => skuOf(row));
 
 export const checkLink = async (app: App, attendee: number, label = "") => {
   const { base, booking, section } = await stockBooking(app, attendee, label);
@@ -87,10 +95,47 @@ const selectedPanel = (page: Page, path: string) => {
 export const results = async (app: App, path: string) =>
   selectedPanel(await app.get(path), path);
 
-export const detailRows = (scope: PageScope) =>
+const textAt = (row: Element, selector: string) => {
+  const part = row.querySelector(selector);
+  return part ? pageText(part) : "";
+};
+
+export const packingRows = (scope: PageScope) =>
   recordRows(scope)
-    .filter(({ row }) => !row.closest(RESULTS))
-    .map(({ cells }) => cells.map(cellText));
+    .filter(({ row }) => row.closest(".packing-list"))
+    .map(({ row }) => ({
+      actions: textAt(row, ".packing-actions"),
+      extra: textAt(row, ".packing-extra span"),
+      free: textAt(row, ".packing-free"),
+      gap: textAt(row, ".packing-gap"),
+      location: textAt(row, ".packing-location"),
+      name: textAt(row, "a"),
+      needed: textAt(row, '[data-label="Quantity needed"]'),
+      out: textAt(row, '[data-label="Checked out"]'),
+      reserved: textAt(row, '[data-label="Reserved"]'),
+      sku: textAt(row, ".packing-sku"),
+      status: textAt(row, ".packing-status"),
+    }));
+
+export const needRows = (scope: PageScope) => {
+  const items = packingRows(scope)
+    .filter(({ needed }) => Number(needed) > 0)
+    .map(({ name, sku, needed, gap }) => [
+      name,
+      sku,
+      needed,
+      String(Number(needed) - Number(gap)),
+      gap || "0",
+    ]);
+  const pools = Array.from(
+    pageRoot(scope).querySelectorAll(".packing-pool"),
+    (pool) => [
+      textAt(pool, "a"),
+      ...Array.from(pool.querySelectorAll("strong"), pageText),
+    ],
+  );
+  return [...items, ...pools];
+};
 
 /** Separate the labels and buttons in the same cell. */
 export const offerRows = (panel: Element) =>
@@ -102,15 +147,20 @@ export interface ReservationForm {
 }
 
 export const stockAction = (scope: PageScope, sku: string, button: string) => {
-  const { row } = requireValue(
-    recordRows(scope).find(
-      ({ cells, row }) =>
-        cells[1]?.textContent === sku &&
-        Array.from(row.querySelectorAll("button"), pageText).includes(button),
-    ),
-    `No ${button} for ${sku}`,
+  const matches = (name: string) =>
+    name === button || (button === "Return" && name.startsWith("Return "));
+  const match = recordRows(scope).flatMap(({ row }) =>
+    skuOf(row) === sku
+      ? Array.from(row.querySelectorAll("button")).filter((control) =>
+          matches(pageText(control)),
+        )
+      : [],
   );
-  return selectForm(row, button);
+  const control = requireValue(match[0], `No ${button} for ${sku}`);
+  return selectForm(
+    requireValue(control.closest("td"), "Missing stock action"),
+    pageText(control),
+  );
 };
 
 const itemForm = (

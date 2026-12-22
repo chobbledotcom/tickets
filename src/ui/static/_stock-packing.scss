@@ -1,0 +1,216 @@
+/* Booking stock shares the action controls with the all-stock and SKU views. */
+.stock-work {
+  [data-stock-availability] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-s);
+    min-width: 0;
+
+    p {
+      margin: 0;
+    }
+  }
+
+  .stock-tools {
+    h5 {
+      font-size: 1rem;
+      margin: 0 auto 0 0;
+    }
+
+    .stock-search[open] {
+      flex-basis: 100%;
+    }
+  }
+
+  .packing-progress, .packing-pool, .packing-notice [role="alert"] {
+    margin: 0;
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .packing-notice {
+    scroll-margin-block-start: 10rem;
+    outline-offset: -2px;
+  }
+
+  .packing-sku, .packing-status, .packing-extra, .stock-pool {
+    display: block;
+  }
+
+  .stock-pool {
+    min-width: 6rem;
+  }
+
+  .packing-actions form.inline label:has(input[type="number"]) {
+    font-size: 0.75rem;
+    font-weight: normal;
+    letter-spacing: -0.015em;
+  }
+
+  .packing-actions > form ~ .packing-claim button:not(.link-button) {
+    background: transparent;
+    color: var(--color-link);
+    border-color: var(--color-bg-secondary);
+  }
+
+  .packing-pool {
+    background: var(--color-accent);
+    border-radius: var(--border-radius);
+    padding: 0.35rem var(--space-s);
+    color: var(--color-text);
+    font-weight: normal;
+
+    a, &::marker {
+      color: var(--color-link);
+      font-weight: bold;
+    }
+  }
+
+  .packing-notice [role="alert"] {
+    padding: 0.4rem var(--space-s);
+    line-height: 1.4;
+    text-align: left;
+  }
+
+  .packing-actions + .packing-notice {
+    margin-top: 0.35rem;
+  }
+
+  :is(.packing-list, [data-stock-availability]) {
+    --stock-control-height: 1.875rem;
+
+    :is(.small, small, th), .stacked-table td::before {
+      color: color-mix(in srgb, var(--color-text) 75%, var(--color-bg));
+    }
+
+    .packing-extra, .packing-status {
+      color: var(--color-text);
+      font-weight: 600;
+    }
+
+    table {
+      font-size: 0.9rem;
+    }
+
+    td, th {
+      padding: 0.35rem;
+      vertical-align: middle;
+    }
+
+    :is(td, th).col-quantity {
+      width: 1%;
+    }
+
+    .packing-actions, .packing-claim {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem;
+      min-width: 0;
+    }
+
+    .packing-claim, td form.inline > :is(div, details) {
+      min-width: 0;
+      flex-basis: 100%;
+    }
+
+    td form.inline {
+      width: auto;
+      gap: 0.35rem;
+
+      label {
+        font-size: 0.8rem;
+      }
+
+      label:has(select) {
+        flex-basis: 8rem;
+      }
+
+      input[type="number"] {
+        width: 5rem;
+      }
+
+      button, select, input[type="number"] {
+        min-height: var(--stock-control-height);
+        max-width: 100%;
+        font-size: 0.875rem;
+        line-height: 1.25;
+        padding: 0.2rem 0.45rem;
+      }
+
+      button {
+        white-space: normal;
+        overflow-wrap: anywhere;
+
+        .icon {
+          display: none;
+        }
+      }
+    }
+  }
+}
+
+@container stock-panel (width > 45rem) {
+  /* Reserve room for feedback even if the action needs only one button. */
+  .stock-work :is(.packing-list, [data-stock-availability]) td:last-child:not(.col-quantity) {
+    min-width: 15rem;
+    width: 36%;
+  }
+}
+
+@container stock-panel (max-width: 45rem) {
+  .stock-work :is(.packing-list, [data-stock-availability], summary.packing-pool) {
+    --stock-control-height: 2.625rem;
+
+    td form.inline :is(input[type="number"], select) {
+      font-size: 1rem;
+    }
+
+    &.packing-pool, summary, .stock-tools a, label:has(input[type="checkbox"]) {
+      min-height: var(--stock-control-height);
+      align-content: center;
+    }
+
+    .stacked-table tr {
+      --counts: 3;
+      grid-template-columns: repeat(calc(2 * var(--counts)), minmax(0, 1fr));
+      gap: 0.4rem;
+
+      td {
+        grid-column: span var(--counts);
+        min-width: 0;
+      }
+
+      td.col-quantity {
+        grid-column: span 2;
+        width: auto;
+
+        &::before {
+          min-height: 2.5em;
+          line-height: 1.25;
+        }
+      }
+
+      td:last-child:not(.col-quantity) {
+        grid-column: 1 / -1;
+      }
+
+      td:first-child::before,
+      td:last-child:not(.col-quantity):empty,
+      td:last-child:not(.col-quantity)::before {
+        display: none;
+      }
+    }
+  }
+}
+
+/* Each count gets two tracks. The item and location share the first line. */
+@container stock-panel (19rem < width <= 45rem) {
+  .stock-work .packing-list .stacked-table tr:has(td.col-quantity:nth-child(6)) {
+    --counts: 4;
+  }
+
+  .stock-work .packing-list .stacked-table tr:has(td.col-quantity:nth-child(7)) {
+    --counts: 5;
+  }
+}

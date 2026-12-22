@@ -1,3 +1,5 @@
+@use "stock-packing";
+
 /* Keep stock counts beside their labels, even in the narrow column of a record. */
 .stock-record,
 .stock-work {
@@ -16,7 +18,7 @@
   }
 
   .panel-footer form.inline:not(.actions),
-  .stock-handover form.inline,
+  .packing-list form.inline,
   form.inline:has([name="destination"]),
   [data-stock-availability] form.inline {
     margin: 0;
@@ -73,16 +75,6 @@
   td, th {
     padding-inline: 0.45rem;
   }
-
-  .stock-handover {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-
-    form.inline {
-      width: auto;
-    }
-  }
 }
 
 .stock-holds .stat-strip {
@@ -99,53 +91,6 @@
 }
 
 .stock-work {
-  .panel {
-    overflow: clip;
-  }
-
-  .stock-context {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    background: var(--color-bg);
-    padding-block: 0.4rem;
-
-    [role="alert"] {
-      margin: 0.5rem 0 0;
-      padding: 0.5rem 0.75rem;
-    }
-  }
-
-  .stock-tools {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.5rem 1rem;
-
-    h5 {
-      margin: 0 auto 0 0;
-    }
-
-    .stock-search[open] {
-      flex-basis: 100%;
-    }
-  }
-
-  .stock-pool {
-    display: block;
-  }
-
-  [data-stock-availability] :is(.small, small, th),
-  [data-stock-availability] .stacked-table td::before {
-    color: color-mix(in srgb, var(--color-text) 75%, var(--color-bg));
-  }
-
-  .panel-subsection > details {
-    margin-top: 0.75rem;
-    border-top: 1px solid var(--color-bg-secondary);
-    padding-top: 0.75rem;
-  }
-
   summary {
     cursor: pointer;
     color: var(--color-link);
@@ -156,16 +101,12 @@
     margin-bottom: 0.5rem;
   }
 
-  [id^="stock-handover-"], td:target {
-    scroll-margin-top: 9rem;
-  }
-
   .panel-subsection:not(:first-child) {
     border-top: 1px solid var(--color-bg-secondary);
     padding-top: 1rem;
   }
 
-  .stock-booking-heading {
+  .stock-booking-heading, .packing-progress, .stock-tools {
     display: flex;
     align-items: baseline;
     flex-wrap: wrap;
@@ -180,41 +121,6 @@
       width: auto;
       margin-inline-end: auto;
       font-size: 0.9rem;
-    }
-  }
-
-  [data-stock-availability] {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-s);
-    min-width: 0;
-
-    h5 {
-      font-size: 1rem;
-    }
-
-    p {
-      margin: 0;
-    }
-
-    td form.inline {
-      max-width: 27rem;
-      align-items: end;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-
-      input[type="number"] {
-        width: 7rem;
-      }
-
-      > div {
-        flex-basis: 100%;
-      }
-    }
-
-    th.col-quantity, td.col-quantity {
-      width: 1%;
-      white-space: nowrap;
     }
   }
 
@@ -300,10 +206,6 @@
 }
 
 @container stock-panel (max-width: 45rem) {
-  .stock-work details td:has(form) {
-    grid-column: 1 / -1;
-  }
-
   .panel:where(:not(.stock-holds)) {
     @include stack-stock-rows;
   }
@@ -325,7 +227,7 @@
 }
 
 @container stock-panel (max-width: 34rem) {
-  .stock-work .panel-subsection .stacked-table tr {
+  .stock-work .panel-subsection > .table-scroll tr {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -335,48 +237,5 @@
 
   .panel-body .stat-value {
     font-size: 1rem;
-  }
-}
-
-/* Keep the counts together and the action beside the quantity field. */
-@container stock-panel (max-width: 45rem) {
-  .stock-work [data-stock-availability] .stacked-table tr {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    column-gap: 0.4rem;
-
-    td {
-      grid-column: span 3;
-    }
-
-    td.col-quantity {
-      grid-column: span 4;
-      width: auto;
-      white-space: normal;
-    }
-
-    td:empty {
-      display: none;
-    }
-
-    td:last-child:has(form) {
-      grid-column: 1 / -1;
-
-      form.inline {
-        max-width: 100%;
-      }
-      &::before {
-        display: none;
-      }
-    }
-  }
-}
-
-@container stock-panel (max-width: 34rem) {
-  .stock-work [data-stock-availability] .stacked-table tr {
-    gap: 0.4rem;
-
-    td {
-      grid-column: span 6;
-    }
   }
 }

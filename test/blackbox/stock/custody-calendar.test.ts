@@ -32,7 +32,8 @@ import {
 } from "#test/blackbox/stock/items.ts";
 import { statusShown } from "#test/blackbox/stock/locations.ts";
 import {
-  detailRows,
+  needRows,
+  packingRows,
   RESULTS,
   reserve,
   reserveForm,
@@ -69,10 +70,25 @@ const noCheckout = async (app: App, id: number) => {
   expect(actions).not.toContain("Check out");
 };
 
-const unavailable = async (app: App, id: number) => {
+const unavailable = async (app: App, id: number, reserved = false) => {
   const { section } = await stockBooking(app, id);
-  expect(tableRows(pageRegion(section, RESULTS, "Stock choices"))).toEqual([
-    ["Tent one", "TENT-01", "B1", "Checked out", "1", "0"],
+  const panel = pageRegion(section, RESULTS, "Stock choices");
+  expect(packingRows(panel)).toEqual([
+    {
+      actions: reserved
+        ? "Not available for checkout today. Cancel reservation"
+        : "",
+      extra: reserved ? "1" : "",
+      free: "0",
+      gap: "1",
+      location: "B1",
+      name: "Tent one",
+      needed: "1",
+      out: "0",
+      reserved: reserved ? "1" : "0",
+      sku: "TENT-01",
+      status: "Checked out",
+    },
   ]);
 };
 
@@ -117,12 +133,9 @@ describeWithEnv("custody of a reserved unit", { db: true }, () => {
     await reserve(app, next, sku);
     for (const id of [saturday, next]) {
       const { section } = await stockBooking(app, id);
-      expect(detailRows(section)).toContainEqual([
-        unit.name,
-        sku,
-        "1",
-        "1",
-        "0",
+      expect(needRows(section)).toEqual([[unit.name, sku, "1", "1", "0"]]);
+      expect(packingRows(section)).toMatchObject([
+        { out: id === saturday ? "1" : "0", reserved: id === next ? "1" : "0" },
       ]);
     }
     await noCheckout(app, next);
@@ -141,7 +154,7 @@ describeWithEnv("custody of a reserved unit", { db: true }, () => {
       const reviewed = await reserveForm(app, monday, sku);
       clock.tick(1);
       await unavailable(app, monday);
-      await unavailable(app, sunday);
+      await unavailable(app, sunday, true);
       const stale = await app.postRaw(reviewed.path, reviewed.fields);
       expect(stale.status).toBe(409);
       const returned = await returnUnit(app, saturday, sku, bin.id);

@@ -118,7 +118,7 @@ Feature: The owner keeps stock in the warehouse
 
   @rule:warehouse.stock-needed-for-bookings
   @surface:admin
-  Rule: A customer's Stock tab shows what each booking needs
+  Rule: The Stock tab shows one packing list for each booking
     A hold for someone else does not change how much stock the booking needs.
 
     @case:warehouse.customer-needs-held-stock
@@ -130,7 +130,7 @@ Feature: The owner keeps stock in the warehouse
       And the batch has 5 on hand, 5 held and 0 free
       And the organiser adds "Alice Hart" as a customer for the Stage
       When the owner opens Stock on the customer record
-      Then the "Stage" booking needs 2 of "XLR Cables" with SKU "CBL-01"
+      Then the "Stage" packing list needs 2 of "XLR Cables" with SKU "CBL-01" and shows 0 free
 
     @case:warehouse.customer-needs-empty-pool
     Scenario: The owner sees what the booking needs before any microphones arrive
@@ -209,9 +209,9 @@ Feature: The owner keeps stock in the warehouse
       And the organiser adds "Alice Hart" as a customer for the Stage
       And the owner opens Stock on the customer record
       When the owner selects "Check out now" for 2 cables
-      Then the "Stage" booking has 2 of "XLR Cables" with SKU "CBL-01" checked out for return to "B1"
-      When the owner selects "Return" for the cables
-      Then the "Stage" booking needs 3 of "XLR Cables" with SKU "CBL-01"
+      Then the "Stage" packing list shows 2 of "XLR Cables" with SKU "CBL-01" checked out and 1 still needed
+      When the owner selects "Return 2 to B1" for the cables
+      Then the "Stage" packing list needs 3 of "XLR Cables" with SKU "CBL-01" and shows 5 free
       When the owner selects Browse all stock
       Then the "Stage" booking shows 0 held and 5 free today for "XLR Cables"
 
@@ -230,11 +230,11 @@ Feature: The owner keeps stock in the warehouse
       And the organiser adds "Alice Hart" as a customer for the Stage
       And the owner opens Stock on the customer record
       When the owner reserves 2 of "Microphones" with their required parts
-      Then the "Stage" booking has 2 of "Microphones" with SKU "MIC" assigned and still needs 1
-      And the "Stage" booking has 2 of "Clips" with SKU "CLIP" assigned and still needs 1
+      Then the "Stage" booking has 2 of "Microphones" with SKU "MIC" in 1 reservation and still needs 1
+      And the "Stage" booking has 2 of "Clips" with SKU "CLIP" in 1 reservation and still needs 1
       When the owner reserves the suggested quantity of "Microphones" with their required parts
-      Then the "Stage" booking has 3 of "Microphones" with SKU "MIC" assigned and still needs 0
-      And the "Stage" booking has 3 of "Clips" with SKU "CLIP" assigned and still needs 0
+      Then the "Stage" booking has 3 of "Microphones" with SKU "MIC" in 2 reservations and still needs 0
+      And the "Stage" booking has 3 of "Clips" with SKU "CLIP" in 2 reservations and still needs 0
       And Stock says "All stock reserved."
 
   @rule:warehouse.manual-hold-transfer
