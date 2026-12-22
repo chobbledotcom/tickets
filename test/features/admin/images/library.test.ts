@@ -13,18 +13,22 @@ import {
   adminGet,
   expectImageName,
   formRequest,
+  imageApiPath,
   imageNamesForItem,
   makeImage,
   postImageUpload,
+  putImage,
 } from "#test-utils/admin-images.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
-import { expectHtmlResponse } from "#test-utils/assertions.ts";
+import { assertJson, expectHtmlResponse } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { createTestNewsPost } from "#test-utils/db-helpers/misc.ts";
 import { withStorageDisabled, withStorageMock } from "#test-utils/mocks.ts";
+import { laggingReplica } from "#test-utils/raw-db.ts";
 import { mockMultipartRequest, mockRequest } from "#test-utils/request.ts";
 import {
+  apiRequest,
   createTestManagerSession,
   testCookie,
   testCsrfToken,
@@ -127,6 +131,48 @@ describeWithEnv(
       );
 
     describe("the edit page", () => {
+      it("keeps the saved name and links while the replica shows the old image", async () => {
+        const image = await makeImage("Before");
+        const listing = await createTestListing({ name: "Summer" });
+        const path = `/admin/images/${image.id}`;
+        const readImage = () =>
+          assertJson(apiRequest(imageApiPath(image.id)), 200);
+        using _lag = laggingReplica();
+        await expectHtmlResponse(
+          await adminGet(`${path}/edit`),
+          200,
+          "Edit Before",
+        );
+        expect((await readImage()).image.items).toEqual([]);
+
+        const items = [{ item_id: listing.id, item_type: "listing" }];
+        await assertJson(putImage(image.id, { items, name: "After" }), 200);
+        await expectHtmlResponse(
+          await adminGet(`${path}/edit?modal=1`),
+          200,
+          "Edit After",
+          `checked name="imageItems" type="checkbox" value="listing:${listing.id}"`,
+        );
+        await expectHtmlResponse(
+          await adminGet(`${path}/delete`),
+          200,
+          "Delete After",
+        );
+        expect((await readImage()).image).toMatchObject({
+          items,
+          name: "After",
+        });
+        const saved = await assertJson(
+          putImage(image.id, { alt_text: "Poster" }),
+          200,
+        );
+        expect(saved.image).toMatchObject({
+          alt_text: "Poster",
+          items,
+          name: "After",
+        });
+      });
+
       it("offers news posts to an owner, and not to a manager", async () => {
         const post = await createTestNewsPost("Linkable post");
         const listing = await createTestListing({ name: "Linkable listing" });
