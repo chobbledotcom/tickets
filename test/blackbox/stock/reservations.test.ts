@@ -60,7 +60,14 @@ import { pageRegion, pageText } from "#test-utils/test-browser/parsing.ts";
 
 const reserved = ["Tent one", "TENT-01", "B1", "Reserved", "1", "0"];
 const free = ["Tent one", "TENT-01", "B1", "Available", "1", "1"];
-const assigned = ["Tent one", "TENT-01", "1", "0", "Cancel reservation"];
+const reservedUnit = (name: string, sku: string, extra = "0") => [
+  name,
+  sku,
+  "1",
+  extra,
+  "Check out Cancel reservation",
+];
+const assigned = reservedUnit("Tent one", "TENT-01");
 const needed = ["Tent one", "TENT-01", "1", "0", "1"];
 
 const send = (
@@ -116,13 +123,9 @@ describeWithEnv("reservations on the Stock tab", { db: true }, () => {
     expect(swap.status).toBe(409);
     await reserve(app, id, "OTHER");
     const spare = await stockBooking(app, id);
-    expect(tableRows(spare.section)).toContainEqual([
-      "OTHER",
-      "OTHER",
-      "1",
-      "1",
-      "Cancel reservation",
-    ]);
+    expect(tableRows(spare.section)).toContainEqual(
+      reservedUnit("OTHER", "OTHER", "1"),
+    );
     expect(pageText(spare.section)).toContain(
       "Extra units do not count towards what this booking needs.",
     );
@@ -151,13 +154,7 @@ describeWithEnv("reservations on the Stock tab", { db: true }, () => {
     await reserve(app, id, kit.sku);
     const { section } = await stockBooking(app, id);
     expect(tableRows(section)).toContainEqual(["PART", "PART", "1", "0", "1"]);
-    expect(tableRows(section)).toContainEqual([
-      "KIT",
-      "KIT",
-      "1",
-      "0",
-      "Cancel reservation",
-    ]);
+    expect(tableRows(section)).toContainEqual(reservedUnit("KIT", "KIT"));
   });
 
   it("rejects malformed or swapped choices and a new SKU before it reserves the reviewed unit", async () => {
@@ -361,7 +358,13 @@ describeWithEnv("reservations on the Stock tab", { db: true }, () => {
     const owner = await loggedIn();
     const past = await stockBooking(owner, id, today);
     expect(pageText(past.section)).not.toContain("Check availability");
-    expect(tableRows(past.section)).toContainEqual(assigned);
+    expect(tableRows(past.section)).toContainEqual([
+      unit.name,
+      unit.sku,
+      "1",
+      "0",
+      "Cancel reservation",
+    ]);
     expect(tableRows(await results(owner, path))).toEqual([
       [...free, "Reserve"],
     ]);

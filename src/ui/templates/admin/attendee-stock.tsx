@@ -4,12 +4,10 @@ import { t } from "#i18n";
 import type { Child } from "#jsx/jsx-runtime.ts";
 import { getFlash, getFlashFormId } from "#shared/flash-context.ts";
 import { requestFlash } from "#shared/forms/flash.tsx";
-import { hiddenInputs } from "#shared/forms/hidden-inputs.tsx";
 import { isReadOnly } from "#shared/read-only-mode.ts";
 import { itemAt } from "#shared/required-value.ts";
 import {
   type BookingAvailability,
-  type ReservationCommand,
   stockView,
 } from "#shared/stock/booking-availability.ts";
 import type {
@@ -26,6 +24,10 @@ import {
   transferInputs,
 } from "#templates/admin/attendee-transfer.tsx";
 import { recordLinkColumn } from "#templates/admin/resource-pages.tsx";
+import {
+  reservationActions,
+  reservationForm,
+} from "#templates/admin/stock/booking-actions.tsx";
 import {
   type AvailabilityResults,
   bookingChoices,
@@ -76,6 +78,11 @@ const reservationColumns: readonly TableColumn<Reservation>[] = [
   ...reservedItemColumns,
   stockCountColumn("stock.booking.extra", "extra"),
 ];
+const statusColumn = wordColumn(
+  "stock.item.status",
+  "stock.item_status",
+  "status",
+);
 
 const availabilityColumns = (
   needed: boolean,
@@ -96,7 +103,7 @@ const availabilityColumns = (
   },
   itemSku,
   translatedTableColumn("stock.item.location", (item) => item.locationPath),
-  wordColumn("stock.item.status", "stock.item_status", "status"),
+  statusColumn,
   ...(needed
     ? [stockCountColumn("stock.booking.gap", "gap")]
     : [
@@ -174,60 +181,29 @@ const liveHolds = (
   );
 };
 
-type FixedFields =
-  | Extract<ReservationCommand, { action: "cancel" }>
-  | Omit<
-      Extract<ReservationCommand, { action: "reserve" }>,
-      "quantity" | "includeKit"
-    >;
-
-const reservationForm = (
-  path: string,
-  view: string,
-  command: FixedFields,
-  choice?: Choice,
-) => (
-  <AdminPostForm action={path} layout="inline">
-    {stockViewField(view)}
-    {hiddenInputs(
-      Object.entries(command).map(([key, value]) => [key, String(value)]),
-    )}
-    {choice ? (
-      <>
-        <StockQuantity
-          label={t("stock.booking.batch", { count: String(choice.limit) })}
-          limit={choice.limit}
-          trackingMode={choice.trackingMode}
-          value={
-            choice.gap > 0 ? String(Math.min(choice.gap, choice.limit)) : null
-          }
-        />
-        {kitOption(choice)}
-        <SubmitButton icon="plus">{t("stock.booking.reserve")}</SubmitButton>
-      </>
-    ) : (
-      <SubmitButton class="secondary" icon="x">
-        {t("stock.booking.cancel")}
-      </SubmitButton>
-    )}
-  </AdminPostForm>
+const reserveControls = (choice: Choice) => (
+  <>
+    <StockQuantity
+      label={t("stock.booking.batch", { count: String(choice.limit) })}
+      limit={choice.limit}
+      trackingMode={choice.trackingMode}
+      value={choice.gap > 0 ? String(Math.min(choice.gap, choice.limit)) : null}
+    />
+    {kitOption(choice)}
+    <SubmitButton icon="plus">{t("stock.booking.reserve")}</SubmitButton>
+  </>
 );
 
 const reservationRows = <Row extends Reservation | Choice>(
   columns: readonly TableColumn<Row>[],
   rows: readonly Row[],
   stockPath: string,
-  bookingId: number,
+  booking: BookingStock,
   view: string,
 ) => {
   const action = (row: Row) => {
     if ("stockItemId" in row) {
-      return reservationForm(stockPath, view, {
-        action: "cancel",
-        bookingId,
-        reservationId: row.id,
-        revision: row.revision,
-      });
+      return reservationActions(stockPath, view, booking, row);
     }
     return row.reserveKey === null
       ? null
@@ -236,11 +212,11 @@ const reservationRows = <Row extends Reservation | Choice>(
           view,
           {
             action: "reserve",
-            bookingId,
+            bookingId: booking.bookingId,
             reserveKey: row.reserveKey,
             stockItemId: row.id,
           },
-          row,
+          reserveControls(row),
         );
   };
   const writable =
@@ -255,10 +231,13 @@ const reservationRows = <Row extends Reservation | Choice>(
 const reservations = (
   stockPath: string,
   view: string,
-  { bookingId, reservations }: BookingStock,
-) =>
-  reservations.length > 0 && (
-    <details>
+  booking: BookingStock,
+) => {
+  const { reservations } = booking;
+  if (!reservations.length) return null;
+  const out = reservations.some((row) => row.status === "checked_out");
+  return (
+    <details open={out}>
       <summary>
         {t("stock.booking.assignments")} ({reservations.length})
       </summary>
@@ -266,14 +245,15 @@ const reservations = (
         <p class="small">{t("stock.booking.extra_hint")}</p>
       )}
       {reservationRows(
-        reservationColumns,
+        out ? [...reservationColumns, statusColumn] : reservationColumns,
         reservations,
         stockPath,
-        bookingId,
+        booking,
         view,
       )}
     </details>
   );
+};
 
 /** After a row disappears, land on the next item in the same list. */
 const nextChoice = ({ items, mode }: AvailabilityResults) => {
@@ -298,12 +278,12 @@ const picker = (
   const target = targeted ? nextChoice(results) : undefined;
   const columns = availabilityColumns(mode === "needed", target);
   const rows = items.length
-    ? reservationRows(columns, items, path, bookingId, view)
+    ? reservationRows(columns, items, path, booking, view)
     : null;
   const availability = (heading: Child) => (
     <section data-stock-availability={bookingId}>
       <div
-        autofocus={focus && !targeted}
+        autofocus={focus && !getFlashFormId()}
         class="stock-context"
         id={target ? undefined : "stock-result"}
         tabindex="-1"
@@ -367,6 +347,7 @@ export const AttendeeStockPanel = ({
         <p>{t("stock.booking.none")}</p>
       ) : (
         bookings.map((booking) => {
+          const handover = `stock-handover-${booking.bookingId}`;
           const active =
             availability.kind === "results" &&
             availability.bookingId === booking.bookingId
@@ -380,6 +361,11 @@ export const AttendeeStockPanel = ({
               bookingId={booking.bookingId}
             >
               {breakdown(booking.needs, active !== null)}
+              {getFlashFormId() === handover && (
+                <div id={handover} tabindex="-1">
+                  {requestFlash()}
+                </div>
+              )}
               {reservations(stockPath, active?.view ?? "", booking)}
             </StockBookingSection>
           );

@@ -66,6 +66,12 @@ const PLAN: SitePlan = {
   ],
 };
 
+const previewOwner = async () => {
+  const owner = createApp(inProcess);
+  await owner.logIn(PLAN.owner.username, PLAN.owner.password);
+  return owner;
+};
+
 const PACE: Pace = {
   attempts: 3,
   delayMs: 1000,
@@ -144,8 +150,7 @@ describeWithEnv(
       ).html;
       expectIncludesAll(workshops, [PREVIEW_CATEGORIES[1].description]);
 
-      const owner = createApp(inProcess);
-      await owner.logIn(PLAN.owner.username, PLAN.owner.password);
+      const owner = await previewOwner();
       await expectPreviewStock(owner);
 
       const [linked, unlinked] = serviceExamples(2);
@@ -216,6 +221,8 @@ describeWithEnv(
         PACE,
       );
       expect(firstRun.ok).toBe(true);
+      // The reservation must release its microphone before the pool can leave the listing.
+      await cancelPreviewReservation(await previewOwner());
 
       const client = createSiteClient(ORIGIN, inProcess);
       await client.submit("/admin/", PLAN.owner, "/admin/login");

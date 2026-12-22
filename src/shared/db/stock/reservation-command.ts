@@ -11,20 +11,21 @@ import { columnsNamed } from "#db/picked-columns.ts";
 import { readBatchOn, readBatchPrimary } from "#db/read.ts";
 import { equal, not, plus } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
-import type { Node } from "#db/select/shape.ts";
+import type { Node, Selection } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import type { RowsStatement } from "#db/sql.ts";
 import { reservationReads } from "#db/stock/booking-availability.ts";
 import { liveHoldRows } from "#db/stock/hold-reads.ts";
 import { warehouseReads } from "#db/stock/holds.ts";
-import { activeStockOrders } from "#db/stock/reservations.ts";
+import { activeStockOrders, canCheckOut } from "#db/stock/reservations.ts";
 import { writtenRowOn } from "#db/stock/revision-writes.ts";
 import { insertInto, update, type Write } from "#db/write.ts";
 import { nowIso } from "#shared/now.ts";
 import { firstOf, requireValue } from "#shared/required-value.ts";
 import { nameActivity } from "#shared/rest/record.ts";
 import {
+  type HandoverCommand,
   planReservation,
   RESERVE_ACTION,
   type ReservationCommand,
@@ -310,19 +311,20 @@ const reserve = async (tx: TxScope, attendeeId: number, command: Reserve) => {
   return saved;
 };
 
-const cancel = async (
+type Cancel = Extract<ReservationCommand, { action: "cancel" }>;
+
+export const planClaim = async <Fields extends Selection>(
   tx: TxScope,
   attendeeId: number,
-  {
-    bookingId,
-    reservationId,
-    revision,
-  }: Extract<ReservationCommand, { action: "cancel" }>,
+  { action, bookingId, reservationId, revision }: Cancel | HandoverCommand,
+  details: (row: Node<"stock_allocations", { stockItem: object }>) => Fields,
 ) => {
   const read = from(allocations, { listingAttendee: {}, stockItem: {} })
     .where({ id: reservationId, listingAttendeeId: bookingId })
     .where(forCustomer(attendeeId))
+    .where((row) => action !== "check_out" || canCheckOut(row))
     .select((row) => ({
+      ...details(row),
       id: row.stockItemId,
       name: row.stockItem.name,
       revision: row.revision,
@@ -331,19 +333,25 @@ const cancel = async (
   const claim = await warehouseRow(tx, read);
   if (typeof claim === "string") return claim;
   const plan = STOCK_ALLOCATION_MACHINE.plan(claim, {
-    event: "cancel",
+    event: action,
     revision,
   });
-  if (!plan.ok) return "refused";
+  if (!plan.ok) return "refused" as const;
   const write = update(allocations, {
     ...plan.value,
     updatedAt: nowIso(),
   }).where({ id: reservationId, revision });
+  return { claim, write };
+};
+
+const cancel = async (tx: TxScope, attendeeId: number, command: Cancel) => {
+  const plan = await planClaim(tx, attendeeId, command, () => ({}));
+  if (typeof plan === "string") return plan;
   return recordChange(
     tx,
-    [claim],
-    write,
-    () => `reservation cancelled for booking #${bookingId}`,
+    [plan.claim],
+    plan.write,
+    () => `reservation cancelled for booking #${command.bookingId}`,
   );
 };
 

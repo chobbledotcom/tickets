@@ -10,6 +10,7 @@ import {
   LIST,
   stockRoom,
 } from "#test/blackbox/stock/items.ts";
+import { reserve, unitBooking } from "#test/blackbox/stock/reservations.ts";
 import { describeWithBrowser } from "#test-utils/browser-contract.ts";
 
 describeWithBrowser("the warehouse record sheet", { db: true }, (contract) => {
@@ -90,6 +91,35 @@ describeWithBrowser("the warehouse record sheet", { db: true }, (contract) => {
       expect(await recipient("Ben").isVisible()).toBe(true);
       const quantity = page.getByLabel("Quantity", { exact: true });
       expect(await quantity.getAttribute("max")).toBe("4");
+    });
+  });
+
+  it("checks out a reservation and returns it to a chosen bin on a phone", async () => {
+    const { app, id, unit, bin } = await unitBooking();
+    await reserve(app, id, unit.sku);
+    await contract.withPage(async (page) => {
+      await page.setViewportSize({ height: 844, width: 390 });
+      await page.goto(`/admin/attendees/${id}/stock`);
+      const checkout = page.getByRole("button", {
+        exact: true,
+        name: "Check out",
+      });
+      if (!(await checkout.isVisible())) {
+        await page
+          .locator("summary")
+          .filter({ hasText: "Reserved for this booking" })
+          .click();
+      }
+      await checkout.click();
+      const select = page.getByLabel("Return bin");
+      await select.selectOption({ label: bin.path });
+      await page.getByRole("button", { exact: true, name: "Return" }).click();
+      const flash = page.locator('[id^="stock-handover-"]');
+      await flash.waitFor();
+      expect(await flash.innerText()).toContain(
+        `${unit.name} returned to ${bin.path}.`,
+      );
+      expect(await select.count()).toBe(0);
     });
   });
 

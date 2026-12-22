@@ -1,5 +1,6 @@
 import * as v from "valibot";
 import { settingsRead } from "#db/settings/read.ts";
+import { handOver } from "#db/stock/handover.ts";
 import {
   changeReservation,
   reviewReservation,
@@ -12,6 +13,7 @@ import { attendeeFormPost } from "#routes/admin/attendees-route-helpers.ts";
 import { singleFields } from "#routes/admin/stock-form-input.ts";
 import { notFoundResponse, plainResponse, redirect } from "#routes/response.ts";
 import {
+  type HandoverCommand,
   RESERVE_ACTION,
   ReservationForm,
   StockView,
@@ -47,7 +49,12 @@ const submission = (fields: ReturnType<typeof singleFields>) => {
   return { command, query, view: suffix };
 };
 
-const saveCommand = (command: Exclude<Submission, { action: "reviewHold" }>) =>
+type SaveCommand = Exclude<
+  Submission,
+  HandoverCommand | { action: "reviewHold" }
+>;
+
+const saveCommand = (command: SaveCommand) =>
   command.action === "transfer"
     ? ({
         ...transferRequest(command),
@@ -56,14 +63,49 @@ const saveCommand = (command: Exclude<Submission, { action: "reviewHold" }>) =>
       } as const)
     : command;
 
+const save = async (
+  id: number,
+  command: SaveCommand | HandoverCommand,
+  path: string,
+  back: string,
+) => {
+  if (command.action === "check_out" || command.action === "return") {
+    const outcome = await handOver(id, command);
+    if (typeof outcome === "string") return outcome;
+    const { name, bin, warnings, past } = outcome;
+    const confirmation =
+      bin === null
+        ? t("stock.custody.out", { name })
+        : t("stock.custody.back", { bin, name });
+    const message = warnings.length
+      ? `${confirmation} ${t("stock.custody.warning", { paths: warnings.join(", ") })}`
+      : confirmation;
+    return redirect(past ? path : back, message, true, {
+      formId: `stock-handover-${command.bookingId}`,
+    });
+  }
+  const outcome = await changeReservation(id, saveCommand(command));
+  if (typeof outcome === "string") return outcome;
+  const { name, root } = outcome;
+  return redirect(
+    back,
+    t(saved[command.action], { count: root.quantity, name }),
+    true,
+    {
+      formId: "stock-result",
+      result: String(root.stockItemId),
+    },
+  );
+};
+
 export const handleReservation = attendeeFormPost(
   "attendeeStock",
   async (id, session, form) => {
     if (!settingsRead.features.warehouse) return notFoundResponse();
     const input = submission(singleFields(form));
-    const reject = (status: number) =>
+    const reject = (status: number, message = t("stock.booking.conflict")) =>
       attendeePage.renderPage(session, id, "stock", {
-        panel: stockPanel(t("stock.booking.conflict")),
+        panel: stockPanel(message),
         query: new URLSearchParams(input?.query),
         status,
       });
@@ -90,16 +132,15 @@ export const handleReservation = attendeeFormPost(
         },
       });
     }
-    const outcome = await changeReservation(id, saveCommand(command));
+    const outcome = await save(id, command, path, back);
     if (outcome === "warehouse_disabled")
       return plainResponse(t("stock.hold.error.warehouse_disabled"), 409);
-    if (outcome === "refused") return reject(409);
-    const { name, root } = outcome;
-    const message = t(saved[command.action], { count: root.quantity, name });
-    return redirect(back, message, true, {
-      formId: "stock-result",
-      result: String(root.stockItemId),
-    });
+    if (outcome === "refused")
+      return reject(
+        409,
+        "itemRevision" in command ? t("stock.custody.conflict") : undefined,
+      );
+    return outcome;
   },
 );
 
@@ -107,4 +148,4 @@ const saved = {
   cancel: "stock.booking.cancelled",
   reserve: "stock.booking.reserved",
   transfer: "stock.transfer.saved",
-} satisfies Record<Exclude<Submission["action"], "reviewHold">, string>;
+} satisfies Record<SaveCommand["action"], string>;

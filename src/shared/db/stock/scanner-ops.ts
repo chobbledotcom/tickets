@@ -13,11 +13,7 @@ import { allKitLinksQuery } from "#db/stock/accessories.ts";
 import { stockSnapshotOn } from "#db/stock/attribute-snapshot.ts";
 import { replayStockItemByKeyOn, type StockItem } from "#db/stock/items.ts";
 import { recordMovement } from "#db/stock/movement-writes.ts";
-import {
-  capacityItemReads,
-  getLocationCapacityMap,
-  LOCATION_CAPACITY_COLUMNS,
-} from "#db/stock/query.ts";
+import { capacitySnapshotOn, getLocationCapacityMap } from "#db/stock/query.ts";
 import { firstRowOn, writtenRowOn } from "#db/stock/revision-writes.ts";
 import { byId, mapSequential, requiredMapValue } from "#fp";
 import { logNameActivity } from "#shared/rest/record.ts";
@@ -193,10 +189,7 @@ const applyPlannedMoveOn = async (
     ? await accessoryMovePlanOn(tx, stored, destination)
     : NO_ACCESSORY_MOVES;
   const { locationCapacity, overload } = findMoveOverload(
-    ...(await readBatchOn(tx, [
-      from(tables.stock_locations).pick(...LOCATION_CAPACITY_COLUMNS, "path"),
-      ...capacityItemReads(),
-    ])),
+    ...(await capacitySnapshotOn(tx)),
     [stored.id, ...accessoryPlan.toMove.map((acc) => acc.id)],
     destination.id,
   );

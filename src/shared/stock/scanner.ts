@@ -52,6 +52,38 @@ export type OverloadCheckLocation = StockCapacityLocation & {
   readonly path: string;
 };
 
+/** A return can exceed several limits. A scanner move asks about the first one. */
+export const destinationLoads = (
+  locations: readonly OverloadCheckLocation[],
+  packedLinks: readonly StockKitLink[],
+  loads: {
+    before: readonly StockPhysicalItem[];
+    after: readonly StockPhysicalItem[];
+  },
+  destinationId: number,
+) => {
+  const measure = locationLoadReader(locations, packedLinks);
+  const before = measure(loads.before);
+  const after = measure(loads.after);
+  const locationsById = byId(locations);
+
+  const chain = parentChain(
+    destinationId,
+    (id) => locationsById.get(id)?.parentId,
+  );
+  return chain.map((id) => {
+    const location = requiredMapValue(locationsById, id);
+    const initial = before(id);
+    const projected = after(id);
+    const capacity = locationCapacity(location, projected);
+    const worse =
+      (capacity.weightG.overloaded && projected.weightG > initial.weightG) ||
+      (capacity.volumeCm3.overloaded &&
+        projected.volumeMm3.loose > initial.volumeMm3.loose);
+    return { capacity, location, worse };
+  });
+};
+
 /** Check the destination first, then its parents. Compare the exact loads
  *  even when both values exceed the largest number that the API can send. */
 export const findMoveOverload = (
@@ -64,30 +96,16 @@ export const findMoveOverload = (
   readonly locationCapacity: LocationCapacity;
   readonly overload: StockLocationOverload | null;
 } => {
-  const measure = locationLoadReader(locations, packedLinks);
-  const before = measure(items);
   const moving = new Set(movingItemIds);
   const projectedItems = items.map((item) =>
     moving.has(item.id) ? { ...item, locationId: destinationId } : item,
   );
-  const after = measure(projectedItems);
-  const locationsById = byId(locations);
-
-  const chain = parentChain(
+  const checks = destinationLoads(
+    locations,
+    packedLinks,
+    { after: projectedItems, before: items },
     destinationId,
-    (id) => locationsById.get(id)?.parentId,
   );
-  const checks = chain.map((id) => {
-    const location = requiredMapValue(locationsById, id);
-    const initial = before(id);
-    const projected = after(id);
-    const capacity = locationCapacity(location, projected);
-    const worse =
-      (capacity.weightG.overloaded && projected.weightG > initial.weightG) ||
-      (capacity.volumeCm3.overloaded &&
-        projected.volumeMm3.loose > initial.volumeMm3.loose);
-    return { capacity, location, worse };
-  });
   const [destination] = firstOf(checks, "The move needs a destination");
   const exceeded = checks.find((check) => check.worse);
   if (exceeded === undefined) {

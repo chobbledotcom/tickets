@@ -320,7 +320,7 @@ export const stockTables = declaredTables([
     },
   ],
   [
-    // A reservation without dates holds the stock until cancellation.
+    // An undated reservation holds stock until cancellation or return.
     "stock_allocations",
     {
       columns: [

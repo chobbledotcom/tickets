@@ -46,6 +46,8 @@ export type MigrationBuilder = (context: MigrationContext) => Migration;
 /** One piece of migration work that takes no input. */
 export type MigrationStep = () => Promise<void>;
 
+export type RebuildOptions = { preserveSequence?: boolean };
+
 export type MigrationContext = {
   additive: (migration: AdditiveMigration) => Migration;
   applySchemaChanges: (scope?: SchemaApplyScope) => Promise<void>;
@@ -56,7 +58,7 @@ export type MigrationContext = {
   getDb: () => StatementClient;
   /** Rebuild a table from its SCHEMA definition, dropping any columns and
    * attached triggers no longer declared (preserving data for shared columns). */
-  recreateTable: (table: string) => Promise<void>;
+  recreateTable: (table: string, options?: RebuildOptions) => Promise<void>;
   renameEventsToListings: MigrationStep;
   syncCurrentSchema: MigrationStep;
   syncIndexes: MigrationStep;

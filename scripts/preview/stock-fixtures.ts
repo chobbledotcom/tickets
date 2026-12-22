@@ -249,7 +249,7 @@ export const PREVIEW_HOLDS = [
 export const PREVIEW_RESERVATION = {
   customer: PREVIEW_ATTENDEES[1],
   quantity: 1,
-  sku: "MIC-CLIP" satisfies PreviewItemSku,
+  sku: "MIC-04" satisfies PreviewItemSku,
 } as const;
 
 export type PreviewStockListing = {

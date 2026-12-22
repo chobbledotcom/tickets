@@ -101,12 +101,7 @@ export interface ReservationForm {
   path: string;
 }
 
-const itemForm = (
-  scope: PageScope,
-  sku: string,
-  button: string,
-  path: string,
-): ReservationForm => {
+export const stockAction = (scope: PageScope, sku: string, button: string) => {
   const { row } = requireValue(
     recordRows(scope).find(
       ({ cells, row }) =>
@@ -114,7 +109,16 @@ const itemForm = (
     ),
     `No ${button} for ${sku}`,
   );
-  const form = selectForm(row, button);
+  return selectForm(row, button);
+};
+
+const itemForm = (
+  scope: PageScope,
+  sku: string,
+  button: string,
+  path: string,
+): ReservationForm => {
+  const form = stockAction(scope, sku, button);
   expect([form.method, form.action]).toEqual(["post", path]);
   return { fields: Object.fromEntries(selectedEntries(form)), path };
 };
