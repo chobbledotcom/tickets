@@ -5,9 +5,14 @@
 
 import { t } from "#i18n";
 import { Raw } from "#jsx/jsx-runtime.ts";
-import { COUNTRIES, DEFAULT_COUNTRY } from "#shared/countries.ts";
+import {
+  COUNTRIES,
+  DEFAULT_COUNTRY,
+  isValidCountry,
+} from "#shared/countries.ts";
 import { CsrfForm } from "#shared/forms/csrf-form.tsx";
 import { Flash } from "#shared/forms/flash.tsx";
+import { savedFormValue } from "#shared/forms/saved-data.ts";
 import { ProseHeading } from "#templates/components/prose-heading.tsx";
 import { SuccessCompletePage } from "#templates/components/success-complete-page.tsx";
 import { getSetupForm } from "#templates/fields/admin.ts";
@@ -91,8 +96,10 @@ export const AuthFormPage = ({
 /**
  * Initial setup page
  */
-export const setupPage = (error?: string): string =>
-  AuthFormPage({
+export const setupPage = (error?: string): string => {
+  const country = savedFormValue("country").toUpperCase();
+  const selected = isValidCountry(country) ? country : DEFAULT_COUNTRY;
+  return AuthFormPage({
     action: "/setup/",
     children: [
       <div class="field">
@@ -100,7 +107,7 @@ export const setupPage = (error?: string): string =>
           {t("setup.country_label")}
           <select name="country" required>
             {Object.entries(COUNTRIES).map(([code, data]) => (
-              <option selected={code === DEFAULT_COUNTRY} value={code}>
+              <option selected={code === selected} value={code}>
                 {data.name} ({data.currency})
               </option>
             ))}
@@ -117,6 +124,7 @@ export const setupPage = (error?: string): string =>
     intro: t("setup.welcome"),
     title: t("setup.title"),
   });
+};
 
 /**
  * Setup complete page
