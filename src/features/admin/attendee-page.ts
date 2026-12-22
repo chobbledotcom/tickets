@@ -29,7 +29,6 @@ import {
   type CustomerRecord,
   loadAttendeeOverview,
   loadAttendeeRecord,
-  readWithBanner,
 } from "#routes/admin/attendee-overview-data.ts";
 import {
   buildEditFormFromAttendee,
@@ -43,7 +42,7 @@ import {
   stockPanel,
 } from "#routes/admin/attendee-panels.ts";
 import { questionsForExistingPart } from "#routes/admin/attendee-questions.ts";
-import { loadMergePanel } from "#routes/admin/attendees-merge.ts";
+import { mergePanelPart } from "#routes/admin/attendees-merge.ts";
 import {
   attendeeActions,
   paymentRecoveryAction,
@@ -290,11 +289,12 @@ export const logisticsPanel = (submitted?: SubmittedLogistics) => ({
 
 const loadActions = async (entity: CustomerMoneyRecord, ctx: PageCtx) => {
   const { attendee } = entity;
-  const [{ banner, details: paymentMove }, merge] = await Promise.all([
-    readWithBanner(entity, paymentMovePart([attendee.id])),
-    loadMergePanel(attendee, ctx.query.get("token") ?? ""),
-  ]);
-  return { banner, details: { merge, paymentMove } };
+  const { header, merge, paymentMove } = await readPage({
+    header: attendeeBannerPart(entity, await requireRequestPrivateKey()),
+    merge: mergePanelPart(attendee, entity.existing, ctx.query.get("token")),
+    paymentMove: paymentMovePart([attendee.id]),
+  });
+  return { banner: header.banner, details: { merge, paymentMove } };
 };
 
 const actionsPanel = customerPanel(

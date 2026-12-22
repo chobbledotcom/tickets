@@ -14,6 +14,7 @@ import {
 import { deleteAttendee } from "#db/attendees/delete.ts";
 import { attendeePiiWriteStatements } from "#db/attendees/pii-write.ts";
 import { executeBatch, type TxScope } from "#db/client.ts";
+import { knownPart } from "#db/fill-together.ts";
 import {
   loadPaymentMoveSnapshot,
   PaymentRowsBusyError,
@@ -186,7 +187,7 @@ const merge = async (input: RecordScenario, keys: Keys) => {
       targetId: 2,
       targetPii: pii,
     },
-    [],
+    knownPart([]),
   );
   const takeSource =
     input.operation === "merge-take-source" ||

@@ -1,7 +1,8 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { account } from "#shared/ledger/account.ts";
-import { legMatches, sumLegs } from "#shared/ledger/legs.ts";
+import { legMatches } from "#shared/ledger/legs.ts";
+import { sumLegs } from "#test-utils/ledger.ts";
 import { makeTransfer } from "#test-utils/transfer-factory.ts";
 
 const world = account("external", "world");

@@ -4,18 +4,22 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
+import type { ExistingLine } from "#db/attendees/atomic-update.ts";
 import { decryptAttendeeOrNull, decryptPiiBlob } from "#db/attendees/pii.ts";
-import {
-  getAttendeeRaw,
-  LISTING_ATTENDEE_ROW_COLS,
-} from "#db/attendees/queries.ts";
-import { getAttendeesByTokens } from "#db/attendees/tokens.ts";
+import { getAttendeeRaw, mergeBookingsPart } from "#db/attendees/queries.ts";
+import { mergeCustomerPart } from "#db/attendees/tokens.ts";
 import { updateAttendeePII } from "#db/attendees/update.ts";
-import { queryAll, type TxScope } from "#db/client.ts";
+import type { TxScope } from "#db/client.ts";
 import { syncAttendeeContactTokens } from "#db/contact-tokens.ts";
+import {
+  knownPart,
+  type PagePart,
+  projectPart,
+  readPage,
+  readPart,
+} from "#db/fill-together.ts";
 import { loadPaymentMoveSnapshot, orRefusal } from "#db/payment-admit-move.ts";
-import { getQuestionsWithListingIds } from "#db/questions/queries.ts";
-import { sql } from "#db/sql.ts";
+import { assignedQuestionsPart } from "#db/questions/queries.ts";
 import { filter, map, mapNotNullish, pipe, unique } from "#fp";
 import { t } from "#i18n";
 import { formGuard, formPolicyFor } from "#routes/auth.ts";
@@ -61,64 +65,42 @@ type MergeSourceLookup = ContactInfo &
     lng: string;
     payment_id: string;
     ticket_token: string;
-    bookings: ListingAttendeeRow[];
   };
 
-/** Look up and decrypt a source attendee by ticket token */
-const loadMergeSource = async (
-  token: string,
-): Promise<MergeSourceLookup | null> => {
-  const pk = await requireRequestPrivateKey();
-  const results = await getAttendeesByTokens([token]);
-  const raw = results[0];
-  if (!raw) return null;
-  // The token read selects only what the merge reads back: id, the queue
-  // counters, bookings and the PII blob. Opening the blob directly skips the
-  // attendee-shaped decrypt. That decrypt fabricates columns the read never
-  // selected. The default paidListing: false omits payment_id: no reader wants
-  // the source's payment pointer — the target keeps its own.
-  return {
-    bookings: raw.bookings,
-    email_owed: raw.email_owed,
-    email_pending: raw.email_pending,
-    id: raw.id,
-    webhooks_pending: raw.webhooks_pending,
-    ...(await decryptPiiBlob(raw.pii_blob, pk)),
-  };
-};
-
-/** Collect unique listing IDs from two sets of bookings */
-const collectListingIds = (
-  targetBookings: ListingAttendeeRow[],
-  sourceBookings: ListingAttendeeRow[],
-): number[] =>
-  unique([...targetBookings, ...sourceBookings].map((b) => b.listing_id));
+const mergeSourcePart = (token: string): PagePart<MergeSourceLookup | null> =>
+  projectPart(mergeCustomerPart(token), async (row) => {
+    if (!row) return null;
+    const { pii_blob, ...customer } = row;
+    const key = await requireRequestPrivateKey();
+    return { ...customer, ...(await decryptPiiBlob(pii_blob, key)) };
+  });
 
 type MergeSummary = Awaited<ReturnType<typeof applyAttendeeMerge>>["summary"];
 
-/** Build merge diff from source + target */
-const buildMergeDiffFor = async (
+const buildMergeDiffFor = (
   target: Attendee,
   source: MergeSourceLookup,
-  attendeeId: number,
+  {
+    targetBookings,
+    sourceBookings,
+  }: {
+    targetBookings: ListingAttendeeRow[];
+    sourceBookings: ListingAttendeeRow[];
+  },
 ): Promise<AttendeeMergeDiff> => {
-  const targetBookings = await queryAll<ListingAttendeeRow>(
-    sql`SELECT ${LISTING_ATTENDEE_ROW_COLS}
-     FROM listing_attendees WHERE attendee_id = ${attendeeId} ORDER BY start_at, listing_id`,
+  const ids = unique(
+    [...targetBookings, ...sourceBookings].map((row) => row.listing_id),
   );
-  const allListingIds = collectListingIds(targetBookings, source.bookings);
-  const { questions } = await getQuestionsWithListingIds(allListingIds);
-
   return buildAttendeeMergeDiff(
     {
-      sourceBookings: source.bookings,
+      sourceBookings,
       sourceId: source.id,
       sourcePii: pickContactInfo(source),
       targetBookings,
-      targetId: attendeeId,
+      targetId: target.id,
       targetPii: pickContactInfo(target),
     },
-    questions,
+    projectPart(assignedQuestionsPart(ids), (assigned) => assigned.questions),
   );
 };
 
@@ -242,7 +224,7 @@ const validateMergePostInput = async (
     };
   }
 
-  const source = await loadMergeSource(sourceToken);
+  const source = await readPart(mergeSourcePart(sourceToken));
   if (!source) {
     return {
       ok: false,
@@ -404,18 +386,23 @@ const mergeHandler = createEntityHandler<AttendeeRouteParams, Attendee>(
   ),
 );
 
-/**
- * Build the merge panel for the attendee page's Actions tab. It holds the
- * token search form alone. When a `?token=` search is in flight, it holds the
- * source preview and decision form. The message shows inline when the token
- * does not resolve.
- */
-export const loadMergePanel = async (
+export const mergePanelPart = (
   target: Attendee,
+  existing: readonly ExistingLine[],
+  token: string | null,
+): PagePart<JSX.Element> => {
+  if (!token) return knownPart(AttendeeMergePanel(target, null, null));
+  return projectPart(mergeSourcePart(token), (source) =>
+    mergePreview(target, existing, token, source),
+  );
+};
+
+const mergePreview = async (
+  target: Attendee,
+  existing: readonly ExistingLine[],
   token: string,
-): Promise<JSX.Element> => {
-  if (!token) return AttendeeMergePanel(target, null, null);
-  const source = await loadMergeSource(token);
+  source: MergeSourceLookup | null,
+) => {
   if (!source) {
     return AttendeeMergePanel(target, null, token, "Order token not found");
   }
@@ -427,12 +414,17 @@ export const loadMergePanel = async (
       "Cannot merge a customer with themselves",
     );
   }
-  const admission = (await loadPaymentMoveSnapshot([target.id, source.id]))
-    .admission.merge;
+  const bookings = mergeBookingsPart(source.id);
+  const {
+    admission: { merge: admission },
+  } = await loadPaymentMoveSnapshot([target.id, source.id], bookings.reads);
   if (admission.kind === "blocked") {
     return AttendeeMergePanel(target, source, token, admission.reason);
   }
-  const diff = await buildMergeDiffFor(target, source, target.id);
+  const diff = await buildMergeDiffFor(target, source, {
+    sourceBookings: bookings.rows(),
+    targetBookings: existing.map(({ booking }) => booking),
+  });
   return AttendeeMergePanel(target, source, token, undefined, diff);
 };
 
@@ -442,7 +434,11 @@ export const handleMergePost: ParamsRoute<AttendeeRouteParams> = mergeHandler(
     const input = await validateMergePostInput(target.id, form);
     if (!input.ok) return input.response;
     const { source, sourceToken } = input;
-    const diff = await buildMergeDiffFor(target, source, target.id);
+    const bookings = await readPage({
+      sourceBookings: mergeBookingsPart(source.id),
+      targetBookings: mergeBookingsPart(target.id),
+    });
+    const diff = await buildMergeDiffFor(target, source, bookings);
     const decision = parseMergeDecisionForm(form, diff);
     // Anything that stops the merge sends the operator back to the Actions
     // tab's merge panel. There the decision radios reset, as always, but the

@@ -1,4 +1,3 @@
-import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import { t } from "#i18n";
 import { Flash } from "#shared/forms/flash.tsx";
 import type { AttendeeMergeDiff } from "#shared/merge/attendee-merge-types.ts";
@@ -19,7 +18,6 @@ type MergeSourceInfo = {
   address: string;
   special_instructions: string;
   ticket_token: string;
-  bookings: ListingAttendeeRow[];
   email_owed?: number;
   email_pending?: number;
   webhooks_pending: number;

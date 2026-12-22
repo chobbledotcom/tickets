@@ -277,13 +277,6 @@ export const selectTransfers = async (
   return rows;
 };
 
-/** Every leg of one business event (booking, refund, …). */
-export const selectByEventGroup = (
-  read: BatchExecutor,
-  eventGroup: string,
-): Promise<Transfer[]> =>
-  selectTransfers(read, byColumnIn("eventGroup", [eventGroup]));
-
 /** The stored transfer with this id, or null when none exists. */
 export const selectById = async (
   read: BatchExecutor,

@@ -275,26 +275,7 @@ describeWithEnv("attendee merge service", { db: true }, () => {
       );
     });
 
-    it("bookingSaleAmount counts only `sale` legs of one event group", async () => {
-      // Source and target both sit on the same listing (a duplicate
-      // conflict), so its diff's `sourceSaleAmount` is loaded via the
-      // private `bookingSaleAmount` helper. The event group gets TWO legs:
-      //   - a real sale leg: `attendee:source → revenue:listing` (kind=sale)
-      //   - a phantom non-sale leg: `attendee:source → revenue:listing`
-      //     (kind=payment) — same source/dest, wrong kind.
-      // The filter rejects the phantom (its kind != KIND.sale), so the sale
-      // amount must equal exactly the sale leg's amount (5000) — not 6234
-      // (which it would be if any `&&` in the filter mutated to `||`) and
-      // not 5001 (which it would be if the reduce's initial `0` mutated to
-      // `1`). A single phantom covers all four `&& → ||` mutants because its
-      // source/dest both match the filter — every mutant that turns one
-      // `&&` into `||` lets it through.
-      // classifyBooking compares tb.price_paid vs sb.price_paid (both
-      // ledger-fed), so posting the source's sale leg shifts source's
-      // projected price_paid to 5000 while the target's stays 0 — that makes
-      // the conflict class `conflicting_metadata`. Either conflict class
-      // routes the booking through `bookingSaleAmount` (the moveable branch
-      // skips it), so the kill is independent of which one fires.
+    it("counts only sale legs even when a payment has the same accounts", async () => {
       await expectSourceLegsDiff({
         conflictClass: "conflicting_metadata",
         eventGroup: "evt-phantom-leg",
@@ -309,14 +290,6 @@ describeWithEnv("attendee merge service", { db: true }, () => {
     });
 
     it("a moveable booking's sale amounts stay 0 even when the source has a posted sale", async () => {
-      // A moveable booking (target has no twin at the source's key) carries
-      // its own money — its sale amount is hardcoded to 0 (line 350) and the
-      // target's to 0 (line 358) since `tb` is null. To verify the moveable
-      // short-circuit actually fires (and isn't accidentally bypassed —
-      // e.g. by mutating the `moveable` literal to `""`, which would route
-      // the moveable booking through `bookingSaleAmount` instead), post a
-      // real sale leg onto a MOVEABLE source booking's event group: the diff
-      // must STILL report 0 for both amounts.
       await expectSourceLegsDiff({
         conflictClass: "moveable",
         eventGroup: "evt-moveable-sale",
