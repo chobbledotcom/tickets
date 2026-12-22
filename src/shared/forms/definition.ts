@@ -28,16 +28,10 @@ type ChoiceOptionValue<F extends FormFieldDefinition> = F extends {
   ? Exclude<TValue, "">
   : never;
 
-type ChoiceFieldValue<F extends FormFieldDefinition> = F extends {
-  allowUnknown: true;
-}
-  ? string
-  : ChoiceOptionValue<F> | null;
-
 type ScalarFieldValue<F extends FormFieldDefinition> = F["type"] extends
   | "radio"
   | "select"
-  ? ChoiceFieldValue<F>
+  ? ChoiceOptionValue<F> | null
   : F["type"] extends "number"
     ? number | null
     : F["type"] extends "file"

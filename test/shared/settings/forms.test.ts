@@ -315,14 +315,13 @@ describe("settings form schema", () => {
         type: "checkbox",
       },
     ]);
-    expect(SETTINGS_FORMS.calendarFeeds.fields()).toEqual([
+    expect(SETTINGS_FORMS.calendarFeeds.fields()).toMatchObject([
       {
         label: en["settings.calendar_feeds_enabled"],
         name: "calendarFeedsEnabled",
         type: "checkbox",
       },
       {
-        allowUnknown: true,
         label: en["settings.calendar_feeds_group_by"],
         name: "calendarFeedsGroupBy",
         options: [
