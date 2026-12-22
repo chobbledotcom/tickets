@@ -95,20 +95,57 @@ describeWithEnv("listing tab reads", { db: true, triggers: true }, () => {
     const root = `/admin/listing/${day.id}`;
     const note = "Use the north gate";
     await saveNote(app, root, note);
-    await check(root, 4, "Day ticket", "Exhibition", note);
+    await check(root, 3, "Day ticket", "Exhibition", note);
     await check(
       `${root}/edit`,
-      3,
+      2,
       "Day ticket",
       "Exhibition",
       "Night ticket",
       note,
     );
-    await check(`${root}/attendees`, 4, "Day ticket", "Amy Visitor", note);
+    await check(`${root}/attendees`, 3, "Day ticket", "Amy Visitor", note);
+    await check(`${root}/actions`, 2, note, `/admin/emails?listing=${day.id}`);
     await check(`${root}/questions`, 2, "Day ticket", note);
     await check(`${root}/attributes`, 2, "Day ticket", note);
     await check("/admin/calendar", 4, "Calendar", "Select a date");
     expect((await app.get("/admin/listing/999999/duplicate")).status).toBe(404);
+  });
+
+  it("opens Edit for an editor and never fetches contacts for a hidden tab or action", async () => {
+    const { day } = await adminReadShop();
+    const root = `/admin/listing/${day.id}`;
+    const { cookie } = await createTestEditorSession();
+    const editor = createApp(inProcess, cookie);
+    const manager = createApp(inProcess, await createTestManagerSession());
+    const reads: string[] = [];
+    using _trace = { [Symbol.dispose]: recordQueries(reads) };
+    const edit = await checkAdminPage(editor)(root, 2, `action="${root}/edit"`);
+    expectAbsentAll(edit, ["Amy Visitor", `href="${root}/attendees"`]);
+    expect((await editor.get(`${root}/attendees`)).status).toBe(404);
+    for (const staff of [editor, manager]) {
+      const page = await checkAdminPage(staff)(
+        `${root}/actions`,
+        2,
+        "Day ticket",
+      );
+      expect(page).not.toContain("/admin/emails?");
+    }
+    for (const sql of reads) expect(sql).not.toMatch(/\bpii_blob\b/i);
+  });
+
+  it("reads new notes with the stored edit form when the replica lags", async () => {
+    const { app, check, day } = await adminReadShop();
+    const root = `/admin/listing/${day.id}`;
+    const path = `${root}/edit`;
+    using clock = new FakeTime();
+    clock.tick(60_000);
+    using _lag = laggingReplica();
+    const note = "Check the south entrance";
+    expect(await check(path, 2, "Day ticket")).not.toContain(note);
+    await saveNote(app, root, note);
+    clock.tick(60_000);
+    await check(path, 2, "Day ticket", note);
   });
 
   it("shows current Stock links and choices beside the note when the replica lags", async () => {
@@ -186,7 +223,7 @@ describeWithEnv("listing tab reads", { db: true, triggers: true }, () => {
     const check = checkAdminPage(shop.owner);
     const parent = await check(
       `/admin/listing/${shop.discoA.id}/edit`,
-      3,
+      2,
       "Glow Pack",
     );
     expect(checkboxValues(parent, "childListingIds").checked).toEqual([
@@ -194,7 +231,7 @@ describeWithEnv("listing tab reads", { db: true, triggers: true }, () => {
     ]);
     await check(
       `/admin/listing/${child.id}/edit`,
-      3,
+      2,
       "This listing is itself offered under: Disco A, Disco B.",
     );
     const root = `/admin/listing/${child.id}`;
@@ -233,7 +270,7 @@ describeWithEnv("listing tab reads", { db: true, triggers: true }, () => {
     }
     const overview = await check(
       `/admin/listing/${day.id}`,
-      4,
+      3,
       "Sandwich (1)",
       "Access needs?",
       "Alex Guest",
@@ -241,7 +278,7 @@ describeWithEnv("listing tab reads", { db: true, triggers: true }, () => {
       "Bring a map",
     );
     expect(overview).not.toContain("Private access details");
-    const other = await check(`/admin/listing/${night.id}`, 4, "Sandwich (0)");
+    const other = await check(`/admin/listing/${night.id}`, 3, "Sandwich (0)");
     expect(other).not.toContain("Meet at the gate");
     expect(other).not.toContain("Alex Guest");
   });
@@ -253,16 +290,16 @@ describeWithEnv("listing tab reads", { db: true, triggers: true }, () => {
     );
     const path = `/admin/listing/${fair.id}/attendees`;
     const check = checkAdminPage(owner);
-    await check(path, 3, "Daily Fair");
+    await check(path, 2, "Daily Fair");
     const response = await api.post(
       "/api/admin/attendees",
       datedBuyer(question, fair),
     );
     expect(response.status).toBe(201);
-    await check(path, 4, "Dated Buyer", "Day 1", "Day 2");
+    await check(path, 3, "Dated Buyer", "Day 1", "Day 2");
     const first = await check(
       `${path}?date=${FAIR_DATES[0]}`,
-      4,
+      3,
       "Dated Buyer",
       "Day 1",
     );
@@ -270,15 +307,17 @@ describeWithEnv("listing tab reads", { db: true, triggers: true }, () => {
       /href="\/admin\/listing\/\d+\/attendee\/\d+\/checkin/,
     );
     expect(first).not.toContain("Day 2");
-    const empty = await check(`${path}?date=2027-01-03`, 3, "Daily Fair");
+    const empty = await check(`${path}?date=2027-01-03`, 2, "Daily Fair");
     expect(empty).not.toContain("Dated Buyer");
   });
 
   it("skips attendee lookups on an empty roster", async () => {
     const { check, night } = await adminReadShop();
     const root = `/admin/listing/${night.id}`;
-    await check(root, 4, "Night ticket");
-    const html = await check(`${root}/attendees`, 3, "Night ticket");
+    await check(root, 3, "Night ticket");
+    const actions = await check(`${root}/actions`, 2, "Night ticket");
+    expect(actions).not.toContain("/admin/emails?");
+    const html = await check(`${root}/attendees`, 2, "Night ticket");
     expect(html).not.toContain("Amy Visitor");
   });
 });

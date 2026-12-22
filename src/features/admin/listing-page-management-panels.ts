@@ -21,16 +21,21 @@ import { ListingAttributesPanel } from "#templates/admin/settings/attributes.tsx
 import { ListingQuestionsPanel } from "#templates/admin/settings/questions.tsx";
 import { ListingStockPanel } from "#templates/admin/stock/item-listings.tsx";
 import type { ListingWithCount } from "#types";
-import type { ListingPanel, LoadedListing } from "./listing-page-data.ts";
+import type {
+  ListingPanel,
+  ListingRead,
+  LoadedListing,
+} from "./listing-page-data.ts";
 import { EMPTY_QR_VALUES, loadQrFormContext } from "./listing-qr.ts";
 import { loadListingEditData } from "./listings-parents.ts";
 
-/**
- * Build the Edit tab: the multipart edit form and its side panels. Reloads via
- * getListingAndGroups so the form reads the listing's *stored* values (not the
- * defaults-resolved view the page frame loaded). `error` is set only on a
- * rejected-save in-place re-render.
- */
+/** The form uses stored values, not the defaults on the public page. */
+export const listingEdit: ListingRead = async ({ listing, session, prime }) => {
+  const data = await loadListingEditData(listing.id, prime);
+  return { render: () => ListingEditPanel({ ...data, session }) };
+};
+
+/** A refused save must keep the submitted choices. */
 export const loadListingEditPanel = async (
   { listing }: LoadedListing,
   ctx: PageCtx,
