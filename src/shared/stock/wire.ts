@@ -286,7 +286,7 @@ const PartialMoveWireSchema = v.object({
   out: PositiveWholeNumber,
   sku: v.string(),
 });
-/** @unread-fields dynamic-read: moveMessage passes each field to the partialMove template in stock-scanner-api.ts. */
+/** @unread-fields dynamic-read: moveMessage fills the partialMove template. */
 export type PartialMove = v.InferOutput<typeof PartialMoveWireSchema>;
 
 /** One reachable accessory that stayed behind during a parent move. */
