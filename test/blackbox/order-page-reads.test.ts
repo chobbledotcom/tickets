@@ -22,13 +22,13 @@ import { enableFeature } from "#test-utils/settings.ts";
 describeWithEnv("order gallery reads", { db: true, triggers: true }, () => {
   enablePublicOrder();
 
-  it("shows the menu and selected attributes in nine calls", async () => {
+  it("shows the menu and selected attributes in six calls", async () => {
     const listing = await createTestListing({ name: "Print" });
     const size = await createTestAttributeWithOptions("Size", ["Large"]);
     await assignTestAttributeOptions(listing.id, size.options);
     await expectWarmPage(
       "/order",
-      9,
+      6,
       'href="/listings"',
       "Print",
       "Size",
@@ -48,9 +48,9 @@ describeWithEnv("order gallery reads", { db: true, triggers: true }, () => {
     await assertPublicHtml("/");
     const checkCards = async (names: string[]) => {
       using visits = countVisits();
-      await visits.check("/listings", 9, 9, names);
-      await visits.check("/order", 9, 9, names);
-      await visits.check(`/category/${category.slug}`, 10, 10, names);
+      await visits.check("/listings", 6, 6, names);
+      await visits.check("/order", 6, 6, names);
+      await visits.check(`/category/${category.slug}`, 7, 7, names);
     };
     await checkCards(["Morning show"]);
     await addCard("Afternoon show");

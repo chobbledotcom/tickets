@@ -25,18 +25,12 @@ export const sortListings = <T extends OrderedListing>(
 ): T[] =>
   sortByCatalogKey(listings, (listing) => listingSortKey(listing, holidays));
 
-/** Load all listings with holidays and return them sorted. With a filter,
- * only the listings it keeps are returned. Without one, every listing is
- * returned. */
-export const loadSortedListings = async (
-  keepListing: (listing: ListingWithCount) => boolean = () => true,
-): Promise<{ listings: ListingWithCount[]; holidays: Holiday[] }> => {
-  const [allListings, holidays] = await Promise.all([
+export const loadSortedListings = async (): Promise<ListingWithCount[]> => {
+  const [listings, holidays] = await Promise.all([
     getAllListings(),
     getActiveHolidays(),
   ]);
-  const listings = sortListings(allListings.filter(keepListing), holidays);
-  return { holidays, listings };
+  return sortListings(listings, holidays);
 };
 
 /** One group's member listing ids, inactive members included, as a set — the

@@ -90,10 +90,11 @@ const parentBookable = (
  */
 export const classifyForDiscovery = async (
   listings: readonly ListingWithCount[],
+  blocked?: ReadonlySet<number>,
 ): Promise<DiscoveryClassification> => {
   const ids = listings.map((l) => l.id);
   const [nonStandaloneChildIds, links] = await Promise.all([
-    getNonStandaloneChildIds(ids),
+    blocked ?? getNonStandaloneChildIds(ids),
     loadParentAndChildLinks(ids),
   ]);
   const { childrenByParent, parentIdsByChild, parentsByChild } = links;

@@ -11,11 +11,13 @@ import {
   getDatelessGroupRemaining,
   remainingByListingOverGroups,
 } from "#db/attendees/capacity/groups.ts";
+import { combinePageParts, type PagePart } from "#db/fill-together.ts";
 import { packageMemberMaps } from "#db/groups/statements.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import {
   getGroupPackagePricesByGroupIds,
   getListingsByGroupIds,
+  groupPackagePricesPart,
   groups,
 } from "#db/groups.ts";
 import { addPageImageUrls } from "#db/image-urls.ts";
@@ -25,6 +27,8 @@ import {
   listingChildren,
   listingIdsWithLinks,
   listingParents,
+  nonStandaloneChildIdsPart,
+  readWithListingLinks,
 } from "#db/listing-parents.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { partition, requiredMapValue, uniqueBy } from "#fp";
@@ -121,7 +125,8 @@ const publicMembersByGroup: LoadGroupMembers = async (groupList) => {
   );
 };
 
-const groupKinds = partition((group: Group) => group.isPackage);
+const isPackage = (group: Group) => group.isPackage;
+const groupKinds = partition(isPackage);
 
 const uniqueMembersFor = (
   groupList: readonly Group[],
@@ -341,7 +346,7 @@ const publicGroupMembers = async (
 
 /** Filter candidate groups down to non-hidden groups kept by `gate`, with
  *  their buyer-visible members loaded in one shared batch. */
-export const decidePublicGroups = async (
+const decidePublicGroups = async (
   candidates: readonly Group[],
   gate: GroupGate,
 ): Promise<GroupWithMembers[]> => {
@@ -359,56 +364,55 @@ export const loadDecidedGroups = async (
 ): Promise<GroupWithMembers[]> =>
   decidePublicGroups(await groups.getAll(), gate);
 
-/** One catalog surface's decided groups, with the classification its cards
- *  and feeds share. */
-type DecidedGroupsAndClassification = {
-  classification: Promise<DiscoveryClassification>;
-  groups: GroupWithMembers[];
+export type CatalogRows = {
+  candidates: Group[];
+  listings: ListingWithCount[];
 };
 
-/** Classify the page's listings and all visible group members once.
- * The group decision, cards and feeds each use their own subset. */
-export const decidePublicGroupsAndClassification = async ({
-  candidates,
-  listings,
-}: {
-  candidates: readonly Group[];
-  listings: readonly ListingWithCount[];
-}): Promise<DecidedGroupsAndClassification> => {
+export const packageCandidates = async () =>
+  (await groups.getAll()).filter(isPackage);
+
+/** One batch for the page and every visible member. The card capacity
+ * check can start as soon as the links arrive, beside the group decision. */
+export const startCatalog = async <T>(
+  { candidates, listings }: CatalogRows,
+  details: PagePart<T>,
+) => {
   const { membersByGroup, visibleGroups } =
     await publicGroupMembers(candidates);
-  const shared = classifyForDiscovery(
-    uniqueBy((listing: ListingWithCount) => listing.id)([
-      ...uniqueMembersFor(visibleGroups, membersByGroup),
-      ...listings,
-    ]),
+  const all = uniqueBy((listing: ListingWithCount) => listing.id)([
+    ...uniqueMembersFor(visibleGroups, membersByGroup),
+    ...listings,
+  ]);
+  const ids = all.map((listing) => listing.id);
+  const packages = visibleGroups.filter(isPackage);
+  const part = combinePageParts(
+    {
+      blocked: nonStandaloneChildIdsPart(ids),
+      details,
+      pricesByGroup: groupPackagePricesPart(packages.map((group) => group.id)),
+    },
+    (rows) => rows,
   );
-  const ids = await decideGroupIds(visibleGroups, membersByGroup, {
+  const data = await readWithListingLinks(ids, ids, part);
+  const shared = classifyForDiscovery(all, data.blocked);
+  const kept = decideGroupIds(visibleGroups, membersByGroup, {
     gate: "bookable",
+    pricesByGroup: data.pricesByGroup,
     shared,
   });
-  return {
-    classification: shared,
-    groups: decidedGroups(visibleGroups, ids, membersByGroup),
-  };
-};
-
-/** Every non-hidden bookable group, with the one discovery classification the
- *  calling page's cards and feeds share. The page's own catalog load runs
- *  beside the group read, and the classification starts when both resolve. */
-export const loadBookableGroupsAndClassification = async (
-  listingsLoad: Promise<{ listings: readonly ListingWithCount[] }>,
-): Promise<DecidedGroupsAndClassification> => {
-  const [candidates, { listings }] = await Promise.all([
-    groups.getAll(),
-    listingsLoad,
-  ]);
-  return decidePublicGroupsAndClassification({ candidates, listings });
+  const decision = Promise.all([shared, kept]).then(
+    ([classification, groupIds]) => ({
+      classification,
+      groups: decidedGroups(visibleGroups, groupIds, membersByGroup),
+    }),
+  );
+  return { decision, details: data.details, pricesByGroup: data.pricesByGroup };
 };
 
 /** Packages a public surface can advertise as first-class products. */
 export const loadBookablePackages = async (): Promise<GroupWithMembers[]> =>
-  (await loadDecidedGroups("bookable")).filter(({ group }) => group.isPackage);
+  decidePublicGroups(await packageCandidates(), "bookable");
 
 /** A package is bought as one whole bundle, so one member unavailable on the
  *  chosen date makes the whole bundle sold out for that date. */

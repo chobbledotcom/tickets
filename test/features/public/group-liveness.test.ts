@@ -18,7 +18,6 @@ import {
   createTestListing,
   deactivateTestListing,
 } from "#test-utils/db-helpers/listings.ts";
-import { aroundDbRead } from "#test-utils/db-helpers/row-check.ts";
 import { recordQueries } from "#test-utils/record-queries.ts";
 import { enablePublicSite } from "#test-utils/settings.ts";
 
@@ -41,6 +40,13 @@ const recordPublicPage = async (
 
 const recordListingsPage = (names: string[]): Promise<string[]> =>
   recordPublicPage("/listings", names);
+
+const packagePriceReads = (seen: readonly string[]) =>
+  seen
+    .join(" | ")
+    .match(
+      /SELECT groupListing\.group_id AS groupId, groupListing\.listing_id AS listingId,/g,
+    ) ?? [];
 
 const batchedMemberQueries = (seen: readonly string[]): string[] =>
   seen.filter((sql) =>
@@ -91,13 +97,9 @@ describeWithEnv(
       const first = await recordListingsPage(firstNames);
       const seen = await recordGroupPageQueries("group", 1, 3);
 
-      const edgeReads = seen.filter((sql) =>
-        sql.startsWith(
-          "SELECT parent_listing_id AS key_id, child_listing_id AS value_id",
-        ),
-      );
-      const reverseEdgeReads = seen.filter((sql) =>
-        sql.startsWith("SELECT child_listing_id AS key_id"),
+      const statements = seen.join(" | ");
+      const edgeReads = statements.match(
+        /SELECT parent_listing_id AS key_id, child_listing_id AS value_id/g,
       );
       const batchedMembers = batchedMemberQueries(seen);
       const singleGroupMembers = seen.filter((sql) =>
@@ -106,13 +108,8 @@ describeWithEnv(
         ),
       );
 
-      // One classification decides regular-group liveness; the other decides
-      // the individual listing cards. Adding groups must not add either query.
-      // Both classifications ask about the same listings, and one read answers
-      // a listing's children and its parents together, so the whole page reads
-      // the edge table once and never separately for the other direction.
-      expect(edgeReads.length).toBe(1);
-      expect(reverseEdgeReads).toEqual([]);
+      expect(edgeReads).toHaveLength(1);
+      expect(statements).not.toContain("SELECT child_listing_id AS key_id");
       expect(batchedMembers.length).toBe(1);
       expect(singleGroupMembers.length).toBe(0);
       expect(seen.length).toBe(first.length);
@@ -125,52 +122,21 @@ describeWithEnv(
       // One classification covers the regular members and the page's listing
       // cards together, so the child gate and the shared capacity read run
       // once for the whole page instead of once per surface.
-      const childGateReads = seen.filter((sql) =>
-        sql.startsWith("SELECT DISTINCT listingParent.child_listing_id"),
-      );
+      const childGateReads = seen
+        .join(" | ")
+        .match(/SELECT DISTINCT listingParent\.child_listing_id/g);
       const sharedCapacityReads = seen.filter((sql) =>
         sql.startsWith(
           "SELECT groupRow.id AS id, groupRow.max_attendees AS maxAttendees",
         ),
       );
-      expect(childGateReads.length).toBe(1);
+      expect(childGateReads).toHaveLength(1);
       expect(sharedCapacityReads.length).toBe(1);
       const membership = seen.filter((sql) =>
         sql.includes("SELECT listing_id AS key_id, group_id AS value_id"),
       );
       expect(membership.length).toBe(1);
       expect(membership[0]).toContain("attribute_option_links");
-    });
-    it("starts the card capacity reads beside the group decision", async () => {
-      const names = await addGroupPageFixtures("group", 60, 2);
-      await enablePublicSite();
-      groups.invalidate();
-      invalidateListingsCache();
-      const seen: string[] = [];
-      const restore = recordQueries(seen);
-      try {
-        using _gate = aroundDbRead(
-          (sql) =>
-            sql.startsWith("SELECT DISTINCT listingParent.child_listing_id"),
-          async (read) => {
-            const result = await read();
-            // The group decision waits on the child gate here. The cards'
-            // capacity read must already run: it starts beside the decision,
-            // not after the decision resolves.
-            expect(
-              seen.some((sql) =>
-                sql.startsWith(
-                  "SELECT groupRow.id AS id, groupRow.max_attendees AS maxAttendees",
-                ),
-              ),
-            ).toBe(true);
-            return result;
-          },
-        );
-        await assertPublicHtml("/listings", ...names);
-      } finally {
-        restore();
-      }
     });
 
     it("loads one group's members through the grouped query", async () => {
@@ -210,6 +176,7 @@ describeWithEnv(
       const seen = await recordPublicPage("/order", names);
 
       expect(batchedMemberQueries(seen).length).toBe(1);
+      expect(packagePriceReads(seen)).toHaveLength(1);
     });
 
     it("reuses package members for a date-filtered listings page", async () => {
@@ -252,11 +219,7 @@ describeWithEnv(
       const first = await recordListingsPage(firstNames);
       const seen = await recordGroupPageQueries("package", 1, 3);
 
-      const packageRows = seen.filter((sql) =>
-        sql.startsWith(
-          "SELECT groupListing.group_id AS groupId, groupListing.listing_id AS listingId,",
-        ),
-      );
+      const packageRows = packagePriceReads(seen);
       const onePackageIds = seen.filter((sql) =>
         sql.startsWith(
           "SELECT listing_id AS id FROM group_listings WHERE group_id = ?",

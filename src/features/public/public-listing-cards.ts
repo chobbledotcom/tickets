@@ -4,14 +4,9 @@
  * attributes. Both /listings and category pages read this shape.
  */
 
-import type { TicketListing } from "#booking/model.ts";
-import {
-  type ListingAttributesById,
-  listingAttributes,
-} from "#db/attributes.ts";
-import { readPart } from "#db/fill-together.ts";
-import { listingGroups } from "#db/groups/table.ts";
-import type { Holiday } from "#db/holidays.ts";
+import { listingAttributes } from "#db/attributes.ts";
+import { combinePageParts } from "#db/fill-together.ts";
+import { activeHolidaysPart, type Holiday } from "#db/holidays.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { partition } from "#fp";
 import {
@@ -28,55 +23,16 @@ import {
   type DailyDateFilter,
 } from "#templates/public/listing-cards.tsx";
 import type { GroupWithMembers, ListingWithCount } from "#types";
-import {
-  applyParentSoldOut,
-  type DiscoveryClassification,
-} from "./discovery.ts";
+import { applyParentSoldOut } from "./discovery.ts";
 import {
   addCatalogPageImageUrls,
+  type CatalogRows,
   loadGroupCardImages,
   soldOutPackageIds,
+  startCatalog,
 } from "./group-liveness.ts";
 import { loadDailyDateAvailability } from "./listing-date-availability.ts";
 import { buildTicketListingsWithGroupCapacity } from "./ticket-listings.ts";
-
-/** The card reads that need only the page's own listings: the capacity each
- *  card shows and the attributes the page selects. */
-type CardReads = {
-  attributesByListing: ListingAttributesById;
-  ticketListings: TicketListing[];
-};
-
-/** Start the capacity and attribute reads as soon as the page's own catalog
- *  load resolves, beside the group decision that still runs. Call this before
- *  the group decision, so both read sets run together. */
-export const startCardReads = async (
-  listingsLoad: Promise<{ listings: ListingWithCount[] }>,
-): Promise<CardReads> => {
-  const { listings } = await listingsLoad;
-  const ids = listings.map((listing) => listing.id);
-  const details = listingGroups.withLinks(ids, (links) =>
-    readPart(listingAttributes(ids), links),
-  );
-  const [attributesByListing, ticketListings] = await Promise.all([
-    details,
-    buildTicketListingsWithGroupCapacity(listings),
-  ]);
-  return { attributesByListing, ticketListings };
-};
-
-const buildPublicListingCards = async (
-  { attributesByListing, ticketListings }: CardReads,
-  classification: Promise<DiscoveryClassification>,
-) => {
-  const { addOnChildIds, nonStandaloneChildIds, soldOutParentIds } =
-    await classification;
-  return {
-    attributesByListing,
-    childStateOf: childCardState(nonStandaloneChildIds, addOnChildIds),
-    listings: applyParentSoldOut(ticketListings, { soldOutParentIds }),
-  };
-};
 
 /** Resolve the `?date=` availability snapshot for a public discovery page.
  *  Present whenever daily cards are on the page so the form renders and
@@ -120,18 +76,30 @@ const loadPublicDateFilter = async (
 /** The listings page and category pages show the same capacity, dates and images. */
 export const loadCatalogPageCards = async (
   request: Request,
-  cardReads: CardReads,
-  rows: ListingWithCount[],
-  publicGroups: readonly GroupWithMembers[],
-  holidays: Holiday[],
+  contents: CatalogRows,
   intro: string | null,
   interleaveGroups: boolean,
-  classification: Promise<DiscoveryClassification>,
 ) => {
+  const rows = contents.listings;
+  const details = combinePageParts(
+    {
+      attributesByListing: listingAttributes(rows.map((row) => row.id)),
+      holidays: activeHolidaysPart(),
+    },
+    (values) => values,
+  );
+  const {
+    decision,
+    details: { attributesByListing, holidays },
+  } = await startCatalog(contents, details);
+  const [{ groups: publicGroups, classification }, tickets] = await Promise.all(
+    [decision, buildTicketListingsWithGroupCapacity(rows)],
+  );
+  const { nonStandaloneChildIds, addOnChildIds } = classification;
+  const listings = applyParentSoldOut(tickets, classification);
   const groups = publicGroups.map(({ group }) => group);
   const galleryView = settingsRead.listingMode === "image";
-  const [cards, dates, images] = await Promise.all([
-    buildPublicListingCards(cardReads, classification),
+  const [dates, images] = await Promise.all([
     loadPublicDateFilter(request, rows, holidays, publicGroups),
     loadGroupCardImages(galleryView, groups),
     addCatalogPageImageUrls(rows, groups, intro),
@@ -148,7 +116,7 @@ export const loadCatalogPageCards = async (
           item: { group, kind: "group" as const },
           key: groupSortKey(group, members, holidays),
         })),
-        ...cards.listings.map((listing) => ({
+        ...listings.map((listing) => ({
           item: { kind: "listing" as const, listing },
           key: listingSortKey(listing.listing, holidays),
         })),
@@ -158,14 +126,14 @@ export const loadCatalogPageCards = async (
           group,
           kind: "group" as const,
         })),
-        ...cards.listings.map((listing) => ({
+        ...listings.map((listing) => ({
           kind: "listing" as const,
           listing,
         })),
       ];
   return {
-    attributesByListing: cards.attributesByListing,
-    childStateOf: cards.childStateOf,
+    attributesByListing,
+    childStateOf: childCardState(nonStandaloneChildIds, addOnChildIds),
     dateFilter: dates.dateFilter,
     entries,
     galleryView,

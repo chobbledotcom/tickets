@@ -14,21 +14,17 @@ import {
   widestAlternative,
 } from "#booking/option-demand.ts";
 import { packageMemberMaps } from "#db/groups/statements.ts";
-import { getGroupPackagePricesByGroupIds } from "#db/groups.ts";
 import type { Holiday } from "#db/holidays.ts";
 import { requiredMapValue, uniqueBy } from "#fp";
-import { sortGroups } from "#shared/catalog-order.ts";
-import { isPublicListing } from "#shared/listing-visibility.ts";
 import {
   listingOption,
   type OrderOption,
   packageOption,
 } from "#shared/order/options.ts";
-import { loadSortedListings } from "#shared/sort-listings.ts";
 import type { Group, ListingWithCount } from "#types";
+import { loadPackageCatalog } from "./catalog.ts";
 import { allChildListings, loadChildrenByParentId } from "./child-listings.ts";
-import { applyParentSoldOut, classifyForDiscovery } from "./discovery.ts";
-import { loadBookablePackages } from "./group-liveness.ts";
+import { applyParentSoldOut } from "./discovery.ts";
 import { buildTicketListingsWithGroupCapacity } from "./ticket-listings.ts";
 import type { ChildrenByParentId } from "./types.ts";
 
@@ -129,15 +125,8 @@ export const judgeOrderOptions = (
  * Reads are flat in the catalog's size: one hydration covers every parent's
  * children, and judging adds no reads. */
 export const loadOrderCatalog = async (): Promise<OrderCatalog> => {
-  const [{ listings, holidays }, rawPackages] = await Promise.all([
-    loadSortedListings(isPublicListing),
-    loadBookablePackages(),
-  ]);
-  const packageGroups = sortGroups(rawPackages, holidays);
-  const [classification, priceRowsByGroupId] = await Promise.all([
-    classifyForDiscovery(listings),
-    getGroupPackagePricesByGroupIds(packageGroups.map(({ group }) => group.id)),
-  ]);
+  const { classification, listings, holidays, packageGroups, pricesByGroup } =
+    await loadPackageCatalog();
   // Drop non-standalone children (not selectable). Then build the cards, and
   // project a parent to sold out when no child can be booked. A
   // `bookable_alone` child keeps its card and joins the cart like any listing.
@@ -156,9 +145,8 @@ export const loadOrderCatalog = async (): Promise<OrderCatalog> => {
     ({ group, members }): OrderPackage => ({
       group,
       members,
-      quantities: packageMemberMaps(
-        requiredMapValue(priceRowsByGroupId, group.id),
-      ).quantities,
+      quantities: packageMemberMaps(requiredMapValue(pricesByGroup, group.id))
+        .quantities,
     }),
   );
   // Every option's children load once here, so the judge can answer the

@@ -376,16 +376,15 @@ export const packagePathsPart = () =>
     },
   );
 
-/** Load package membership rows for several groups in one query. */
-export const getGroupPackagePricesByGroupIds = async (
-  groupIds: number[],
-): Promise<Map<number, GroupListing[]>> =>
-  groupIds.length === 0
-    ? new Map()
-    : Map.groupBy(
-        await queryAll(groupPackagePriceRows(groupIds)),
-        (row) => row.groupId,
-      );
+/** Package checks and order quantities use the same membership rows. */
+export const groupPackagePricesPart = (groupIds: readonly number[]) =>
+  projectPageRows(
+    groupIds.length ? groupPackagePriceRows(groupIds) : null,
+    (rows) => Map.groupBy(rows, (row) => row.groupId),
+  );
+
+export const getGroupPackagePricesByGroupIds = (groupIds: number[]) =>
+  readPart(groupPackagePricesPart(groupIds));
 
 const applyPackageMembers = async (
   groupId: number,
