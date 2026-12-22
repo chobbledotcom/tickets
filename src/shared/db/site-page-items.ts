@@ -21,7 +21,9 @@ import {
 import { fillCache } from "#db/fill-together.ts";
 import { clearItemLinkStatements } from "#db/item-link-cleanup.ts";
 import { defineOrderedCollection } from "#db/ordered-collection.ts";
-import { type Condition, whereTail } from "#db/select/expression.ts";
+import { existsOn } from "#db/record-table.ts";
+import type { Condition } from "#db/select/expression.ts";
+import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { existingSitePageIdsStatement } from "#db/site-pages.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
@@ -44,6 +46,16 @@ const SELECT_COLS = sql`page_id AS pageId, item_type AS itemType, item_id AS ite
 /** One item on one page — the composite key the edge table is unique on. */
 const itemOnPage = (pageId: number, target: SitePageItemTarget): Condition[] =>
   sitePageItemTargets.whereAlso(target, "page_id", pageId);
+
+export const pageHasItem = (
+  tx: TxScope,
+  pageId: number,
+  target: SitePageItemTarget,
+): Promise<boolean> =>
+  existsOn(
+    tx,
+    from(tables.site_page_items).where(() => itemOnPage(pageId, target)),
+  );
 
 /**
  * Build the statement that clears every edge pointing at one listing, group,
@@ -138,18 +150,8 @@ const addPageItemInTransaction: PageItemChangeInTransaction<boolean> = async (
     await tx.execute(existingSitePageIdsStatement(requiredIds)),
   );
   if (pageRows.length !== requiredIds.length) return false;
-  // Duplicate edge (the unique (page_id, item_type, item_id) key): checked
-  // in-transaction so a concurrent repeat cannot slip past to the raw index.
-  const onThisPage = itemOnPage(
-    pageId,
-    sitePageItemTargets.of(itemType)(itemId),
-  );
-  const duplicate = resultRows<SitePageItem>(
-    await tx.execute(
-      sql`SELECT ${SELECT_COLS} FROM site_page_items${whereTail(onThisPage)}`,
-    ),
-  );
-  if (duplicate.length > 0) return false;
+  const target = sitePageItemTargets.of(itemType)(itemId);
+  if (await pageHasItem(tx, pageId, target)) return false;
   if (itemType === "page") {
     // Read all page edges once and enforce both page invariants against the
     // same in-transaction snapshot, before inserting.
