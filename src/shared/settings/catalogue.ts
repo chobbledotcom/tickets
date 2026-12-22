@@ -85,8 +85,8 @@ const boolSetting = <const Key extends string>(key: Key, fallback: boolean) =>
   definition({ default: fallback, key, kind: "bool" });
 
 /** A switch stored by a separate writer. */
-const readOnlySwitch = <const Key extends string>(key: Key) =>
-  definition({ access: "readOnly", default: false, key, kind: "bool" });
+const readOnlySwitch = <const Key extends string>(key: Key, fallback = false) =>
+  definition({ ...boolSetting(key, fallback), access: "readOnly" });
 
 /** A setting that holds one value from a fixed list. The settings form shows
  *  the values in the list order. */
@@ -101,7 +101,7 @@ const choiceSetting = <
 
 /* jscpd:ignore-start -- static settings registry data, not code */
 export const SETTING_CATALOGUE = [
-  boolSetting("auto_purge_orphans", true),
+  readOnlySwitch("auto_purge_orphans", true),
   boolSetting("calendar_feeds_enabled", false),
   readOnlySwitch("chobble_credit_in_emails"),
   readOnlySwitch("chobble_credit_on_site"),

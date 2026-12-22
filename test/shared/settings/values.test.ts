@@ -19,7 +19,7 @@ const valueRow = (definition: (typeof VALUE_SETTING_DEFINITIONS)[number]) => [
 
 /* jscpd:ignore-start -- static data, not code */
 const EXPECTED_VALUE_ROWS = [
-  ["auto_purge_orphans", "bool", true, null, null],
+  ["auto_purge_orphans", "bool", true, null, "readOnly"],
   ["calendar_feeds_enabled", "bool", false, null, null],
   ["chobble_credit_in_emails", "bool", false, null, "readOnly"],
   ["chobble_credit_on_site", "bool", false, null, "readOnly"],
