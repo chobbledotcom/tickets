@@ -2,7 +2,10 @@ import { parseTaxPolicy } from "#db/settings/tax.ts";
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
 import type { SettingsFormValues } from "#routes/admin/settings/form-handler.ts";
-import { SETTINGS_FORMS } from "#shared/settings/forms.ts";
+import {
+  type SETTINGS_FORMS,
+  TAX_RATE_INPUT_PATTERN,
+} from "#shared/settings/forms.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";
 
 type TaxValues = SettingsFormValues<typeof SETTINGS_FORMS.tax>;
@@ -13,9 +16,7 @@ type TaxFormResult =
 
 /** The rate box's own `pattern`, matched against the whole text the way the
  *  browser matches it. */
-const TAX_RATE_PATTERN = new RegExp(
-  `^(?:${SETTINGS_FORMS.tax.fields()[1].pattern})$`,
-);
+const TAX_RATE_PATTERN = new RegExp(`^(?:${TAX_RATE_INPUT_PATTERN})$`);
 
 /** Reads the posted rate into basis points: "12" or "12.5" or "12.50". The
  * settings page shows one error for every bad rate, so the parser carries no

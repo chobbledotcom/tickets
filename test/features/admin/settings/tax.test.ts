@@ -61,15 +61,17 @@ describe("parseTaxSettings", () => {
     });
   });
 
-  it("refuses a rate that is not a number", () => {
-    const parsed = parseTaxSettings(
-      settingsForm({ taxMode: "add_to_total", taxRate: "twenty" }),
-    );
-    expect(parsed).toEqual({
-      error: "Enter a non-negative tax rate with at most two decimal places.",
-      ok: false,
+  for (const taxRate of ["twenty", "20.555", "-1", "20%"]) {
+    it(`refuses the rate ${taxRate}`, () => {
+      const parsed = parseTaxSettings(
+        settingsForm({ taxMode: "add_to_total", taxRate }),
+      );
+      expect(parsed).toEqual({
+        error: "Enter a non-negative tax rate with at most two decimal places.",
+        ok: false,
+      });
     });
-  });
+  }
 
   it("refuses an unreadable stored expected policy", () => {
     const parsed = parseTaxSettings(settingsForm({ expectedTax: "{" }));

@@ -125,6 +125,8 @@ const columnOrderForm = <
     routeLabel,
   });
 
+export const TAX_RATE_INPUT_PATTERN = "[0-9]+([.][0-9]{1,2})?";
+
 /* jscpd:ignore-start -- static settings form schema table, not code */
 export const SETTINGS_FORM_DEFINITIONS = [
   definition({
@@ -154,7 +156,7 @@ export const SETTINGS_FORM_DEFINITIONS = [
           inputmode: "decimal",
           label: t("settings.tax_rate"),
           name: "taxRate",
-          pattern: "[0-9]+([.][0-9]{1,2})?",
+          pattern: TAX_RATE_INPUT_PATTERN,
           raw: true,
           type: "text",
         },
