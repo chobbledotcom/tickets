@@ -299,7 +299,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
 
   describe("pruneOrphanAttendees", () => {
     it("keeps old orphans while automatic purging is off", async () => {
-      await settings.update.autoPurgeOrphans(false);
+      await settings.update.orphanPolicy("0", false);
       const id = await insertOrphanAttendee(oldOrphanIso());
 
       await runDatabasePruning();
@@ -308,7 +308,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
     });
 
     it("deletes orphans older than the configured retention", async () => {
-      await settings.update.orphanPurgeRetention("182");
+      await settings.update.orphanPolicy("182", true);
       const id = await insertOrphanAttendee(oldOrphanIso());
 
       await runDatabasePruning();
@@ -317,7 +317,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
     });
 
     it("keeps orphans newer than the configured retention", async () => {
-      await settings.update.orphanPurgeRetention("1825");
+      await settings.update.orphanPolicy("1825", true);
       const id = await insertOrphanAttendee(oldOrphanIso());
 
       await runDatabasePruning();
@@ -326,7 +326,7 @@ describeWithEnv("db > table pruning", { db: true }, () => {
     });
 
     it("keeps an orphan whose payment is still being worked on", async () => {
-      await settings.update.orphanPurgeRetention("182");
+      await settings.update.orphanPolicy("182", true);
       const id = await insertOrphanAttendee(oldOrphanIso());
       await insertClaimedPayment("ps-orphan-held", oldOrphanIso(), id);
 

@@ -286,8 +286,7 @@ const handleOrphansPost = formHandlerAt("/admin/privacy/orphans")(
     if (!isOrphanRetentionValue(retention)) {
       return privacyRedirect(t("privacy.orphans.error_retention"), false);
     }
-    await settings.update.orphanPurgeRetention(retention);
-    await settings.update.autoPurgeOrphans(form.has("autoPurge"));
+    await settings.update.orphanPolicy(retention, form.has("autoPurge"));
 
     if (form.getString("action") === "purge") {
       const deleted = await purgeOrphanedAttendees(

@@ -5,11 +5,7 @@
  * that every setting is a plain sync property, so a read needs no await.
  */
 
-import {
-  generatedUpdaters,
-  rawUpdate,
-  timestampUpdate,
-} from "#db/settings/accessors.ts";
+import { generatedUpdaters, timestampUpdate } from "#db/settings/accessors.ts";
 import { ALL_SETTINGS_KEYS, SNAPSHOT_KEYS } from "#db/settings/apply.ts";
 import {
   bumpSettingsVersion,
@@ -37,6 +33,7 @@ import {
   SetupAlreadyCompleteError,
 } from "#db/settings/setup.ts";
 import {
+  type BoolSettingKey,
   clearTestOverrides,
   dropTestOverrides,
   type SettingsData,
@@ -67,6 +64,19 @@ export {
   getCurrentSettingsVersion,
   SetupAlreadyCompleteError,
   SNAPSHOT_KEYS,
+};
+
+type PlainSetting =
+  | [BoolSettingKey, boolean]
+  | [
+      typeof CONFIG_KEYS.CUSTOM_CSS | typeof CONFIG_KEYS.ORPHAN_PURGE_RETENTION,
+      string,
+    ];
+
+/** Other requests must see one version for the whole set. */
+const saveTogether = async (...changes: PlainSetting[]): Promise<void> => {
+  await writeRawBatch(changes.map(([key, value]) => [key, String(value)]));
+  for (const [key, value] of changes) setSnapshotField(key, value);
 };
 
 const settingsIo = {
@@ -115,15 +125,11 @@ const settingsIo = {
       setSnapshotField("booking_fee", v || "0");
     },
     /** Save the stylesheet and the fonts flag it derives in one batch. */
-    customCss: async (v: string): Promise<void> => {
-      const bunnyFonts = cssUsesBunnyFonts(v);
-      await writeRawBatch([
+    customCss: (v: string) =>
+      saveTogether(
         [CONFIG_KEYS.CUSTOM_CSS, v],
-        [CONFIG_KEYS.CUSTOM_CSS_BUNNY_FONTS, bunnyFonts ? "true" : "false"],
-      ]);
-      setSnapshotField(CONFIG_KEYS.CUSTOM_CSS, v);
-      setSnapshotField(CONFIG_KEYS.CUSTOM_CSS_BUNNY_FONTS, bunnyFonts);
-    },
+        [CONFIG_KEYS.CUSTOM_CSS_BUNNY_FONTS, cssUsesBunnyFonts(v)],
+      ),
     customDomainLastValidated: timestampUpdate(
       CONFIG_KEYS.CUSTOM_DOMAIN_LAST_VALIDATED,
     ),
@@ -150,21 +156,22 @@ const settingsIo = {
       await writeEncrypted(CONFIG_KEYS.LISTING_DEFAULTS, json);
       setSnapshotField(CONFIG_KEYS.LISTING_DEFAULTS, json);
     },
-    orphanPurgeRetention: rawUpdate(CONFIG_KEYS.ORPHAN_PURGE_RETENTION),
-    promoteChobbleTickets: async ({
+    orphanPolicy: (retention: string, autoPurge: boolean) =>
+      saveTogether(
+        [CONFIG_KEYS.ORPHAN_PURGE_RETENTION, retention],
+        [CONFIG_KEYS.AUTO_PURGE_ORPHANS, autoPurge],
+      ),
+    promoteChobbleTickets: ({
       chobbleCreditInEmails,
       chobbleCreditOnSite,
     }: {
       chobbleCreditInEmails: boolean;
       chobbleCreditOnSite: boolean;
-    }): Promise<void> => {
-      const choices = [
+    }) =>
+      saveTogether(
         [CONFIG_KEYS.CHOBBLE_CREDIT_IN_EMAILS, chobbleCreditInEmails],
         [CONFIG_KEYS.CHOBBLE_CREDIT_ON_SITE, chobbleCreditOnSite],
-      ] as const;
-      await writeRawBatch(choices.map(([key, value]) => [key, String(value)]));
-      for (const [key, value] of choices) setSnapshotField(key, value);
-    },
+      ),
     superuserChoice: plaintextUpdate(CONFIG_KEYS.SUPERUSER_CHOICE) as (
       v: SuperuserChoice,
     ) => Promise<void>,
