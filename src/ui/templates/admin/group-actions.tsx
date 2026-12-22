@@ -68,7 +68,7 @@ const ImpactParagraph = ({
   group: Group;
   messageKey: string;
   lead?: JSX.Element | undefined;
-  trail?: JSX.Element | undefined;
+  trail?: string | undefined;
 }): JSX.Element => (
   <p>
     {lead}
@@ -293,29 +293,28 @@ type ActivateConfig = Omit<
   GroupActionConfirmConfig,
   "action" | "children" | "route"
 > & {
+  route: "groupDeactivate" | "groupReactivate";
   impactKey: string;
   impactLead?: JSX.Element;
-  impactTrail?: JSX.Element;
+  impactTrail?: string;
   body: JSX.Element;
   confirmPromptKey: string;
 };
 
 const activateConfirmPage =
-  (
-    destination: "groupDeactivate" | "groupReactivate",
-    {
+  (getConfig: () => ActivateConfig): GroupActionPage =>
+  (group, listings, session, error) => {
+    const {
       impactKey,
       impactLead,
       impactTrail,
       body,
       confirmPromptKey,
       ...confirmConfig
-    }: ActivateConfig,
-  ): GroupActionPage =>
-  (group, listings, session, error) =>
-    groupConfirmPage(group, listings, session, error, {
+    } = getConfig();
+    return groupConfirmPage(group, listings, session, error, {
       ...confirmConfig,
-      action: adminPath(destination, { id: group.id }),
+      action: adminPath(confirmConfig.route, { id: group.id }),
       children: (count, g) => (
         <>
           <ImpactParagraph
@@ -332,11 +331,10 @@ const activateConfirmPage =
           />
         </>
       ),
-      route: destination,
     });
+  };
 
-/** Admin deactivate-group confirmation page */
-export const adminDeactivateGroupPage = activateConfirmPage("groupDeactivate", {
+export const adminDeactivateGroupPage = activateConfirmPage(() => ({
   body: (
     <DeactivationEffects
       effect404={t("group_actions.deactivate_consequence_404")}
@@ -356,17 +354,18 @@ export const adminDeactivateGroupPage = activateConfirmPage("groupDeactivate", {
       <strong>{t("group_actions.deactivate_warning")}</strong>{" "}
     </>
   ),
-  impactTrail: <>{t("group_actions.deactivate_consequences_intro")}</>,
+  impactTrail: ` ${t("group_actions.deactivate_consequences_intro")}`,
+  route: "groupDeactivate",
   titleKey: "group_actions.title_deactivate",
-});
+}));
 
-/** Admin reactivate-group confirmation page */
-export const adminReactivateGroupPage = activateConfirmPage("groupReactivate", {
+export const adminReactivateGroupPage = activateConfirmPage(() => ({
   body: <p>{t("group_actions.reactivate_benefits")}</p>,
   buttonText: t("group_actions.reactivate_confirm_button"),
   confirmPromptKey: "group_actions.reactivate_confirm_prompt",
   countPredicate: (e) => !e.active,
   danger: false,
   impactKey: "group_actions.reactivate_impact",
+  route: "groupReactivate",
   titleKey: "group_actions.title_reactivate",
-});
+}));
