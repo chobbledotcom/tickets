@@ -125,6 +125,7 @@ const RECORD_CASES: RecordCase[] = [
       "Delete a group (requires name confirmation)",
     ],
     example: {
+      category_ids: [],
       description: "Workshops running through the summer.",
       hidden: false,
       hide_package_listings: false,

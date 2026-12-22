@@ -123,12 +123,13 @@ export const QuestionRowSchema = v.looseObject({
   ...IdTextRow,
 });
 
+const OptionalIdList = v.optional(v.array(v.number()));
+
 export const GroupRowSchema = v.looseObject({
   ...IdNameRow,
+  category_ids: OptionalIdList,
   is_package: v.boolean(),
 });
-
-export type AdminApiGroup = v.InferOutput<typeof GroupRowSchema>;
 
 /** One field list's API shapes from its wire views: its write bodies, and
  *  its row with the server-owned id. `rowView` names the view the row reads.
@@ -164,8 +165,6 @@ export const HolidayRowSchema = idRow(
 export type AdminApiHoliday = v.InferOutput<typeof HolidayRowSchema>;
 
 const redirectRow = idRow(fieldViews(apiFieldsOf(REDIRECT_FIELDS), "create"));
-
-const OptionalIdList = v.optional(v.array(v.number()));
 
 /** One listing as the admin API answers with it: the fields the client's
  *  callers read. The server owns the rest of the stored row. */
