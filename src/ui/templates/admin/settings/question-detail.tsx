@@ -88,9 +88,35 @@ const QuestionListingAssignment = ({
   );
 };
 
-/** The question's edit form: the text field and (for a choice question) the
- * display-type selector. The free-text type is locked because converting it
- * orphans any stored text answers. */
+/** A change to or from free text can orphan stored answers. */
+const questionEditFields = (
+  question: QuestionWithAnswers,
+  values: SubmittedValueProps["values"],
+): JSX.Element => {
+  const form = getQuestionTextForm();
+  const [, display] = form.fields;
+  return (
+    <>
+      <Raw html={form.renderField("text", values?.text ?? question.text)} />
+      <input name="answerLevel" type="hidden" value={question.answerLevel} />
+      {question.displayType === "free_text" ? (
+        <input name={display.name} type="hidden" value={question.displayType} />
+      ) : (
+        <label>
+          {display.label}
+          <SelectField
+            name={display.name}
+            options={display.options.filter(
+              ({ value }) => value !== "free_text",
+            )}
+            value={values?.displayType ?? question.displayType}
+          />
+        </label>
+      )}
+    </>
+  );
+};
+
 export const QuestionEditPanel = ({
   question,
   error,
@@ -106,30 +132,7 @@ export const QuestionEditPanel = ({
         legend={t("terms.question")}
         submitLabel={t("questions.edit.update")}
       >
-        <Raw
-          html={getQuestionTextForm().renderField(
-            "text",
-            values?.text ?? question.text,
-          )}
-        />
-        <input name="answerLevel" type="hidden" value={question.answerLevel} />
-        {question.displayType === "free_text" ? (
-          // Free-text questions cannot become choice questions (a conversion
-          // orphans any stored text answers), so lock the type.
-          <input name="displayType" type="hidden" value="free_text" />
-        ) : (
-          <label>
-            Display as
-            <SelectField
-              name="displayType"
-              options={[
-                { label: "Radio buttons", value: "radio" },
-                { label: "Select box", value: "select" },
-              ]}
-              value={values?.displayType ?? question.displayType}
-            />
-          </label>
-        )}
+        {questionEditFields(question, values)}
       </AdminSaveForm>
     </WritableOnly>
     {question.displayType === "free_text" && (
