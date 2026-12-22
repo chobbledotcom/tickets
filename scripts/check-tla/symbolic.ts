@@ -238,8 +238,7 @@ const expressionTests = ({ program, translator, checker }: ModelProgram) => {
     if (parameter.dotDotDotToken)
       return !scalarRest(checker.getTypeAtLocation(parameter));
     if (ts.isSpreadElement(arg)) return true;
-    if (callable(arg)) return !typedCallback(arg);
-    return loses(arg, parameter);
+    return (callable(arg) && !typedCallback(arg)) || loses(arg, parameter);
   };
 
   const carriesArgument = (arg: ts.Expression) =>
@@ -251,7 +250,15 @@ const expressionTests = ({ program, translator, checker }: ModelProgram) => {
     args: readonly ts.Expression[],
     result: ts.Type,
   ) => {
-    if (fpMap(fn)) return false;
+    if (fpMap(fn)) {
+      // A mapper can close over a term even if its input holds only concrete data.
+      const produced = typeOf(args[0]!).getCallSignatures()[0]!.getReturnType();
+      const items = result.getCallSignatures()[0]!.getReturnType();
+      return losesType(
+        fn.parent.name.getText() === "flatMap" ? element(produced) : produced,
+        element(items),
+      );
+    }
     if (ts.isArrowFunction(fn.parent) && fpMap(fn.parent)) {
       const item = typeOf(args[0]!).getNumberIndexType();
       return !item || !checkedMap(callee, fn.parent, item, element(result));
