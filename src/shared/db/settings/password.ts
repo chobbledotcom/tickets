@@ -1,10 +1,4 @@
-/**
- * Owner password change: unwrap the DATA_KEY with the account's current
- * scheme, then re-wrap under the v2 password-bound KEK. The scheme is v2 from
- * the raw password, or v1 from its stored hash. Updates the user row, drops
- * every existing session (force re-login), and returns false when the unwrap
- * fails (a wrong current password).
- */
+/** Change the owner password, end all sessions and record the change together. */
 
 import { encrypt } from "#crypto/encryption.ts";
 import { hashPassword } from "#crypto/hashing.ts";
@@ -15,7 +9,8 @@ import {
   wrapDataKeyForPassword,
 } from "#crypto/keys.ts";
 import type { PasswordHash, WrappedKey } from "#crypto/sealed.ts";
-import { execute } from "#db/client.ts";
+import { logActivity } from "#db/activity-log.ts";
+import { withTransaction } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
 import { deleteAllSessions } from "#db/sessions.ts";
 import { update } from "#db/write.ts";
@@ -56,13 +51,18 @@ export const updateUserPassword = async (
     opts.newPassword,
     newHash,
   );
-  await execute(
-    update(tables.users, {
-      kekVersion: 2,
-      passwordHash: encryptedNewHash,
-      wrappedDataKey: newWrappedDataKey,
-    }).where({ id: userId }),
-  );
-  await deleteAllSessions();
-  return true;
+  // Each password change replaces the key wrap. Only the first request can
+  // replace the wrap that both requests opened.
+  const change = update(tables.users, {
+    kekVersion: 2,
+    passwordHash: encryptedNewHash,
+    wrappedDataKey: newWrappedDataKey,
+  }).where({ id: userId, wrappedDataKey: opts.oldWrappedDataKey });
+  return withTransaction(async (tx) => {
+    const result = await tx.execute(change);
+    if (result.rowsAffected === 0) return false;
+    await deleteAllSessions(tx);
+    await logActivity("Password changed", undefined, undefined, tx);
+    return true;
+  });
 };

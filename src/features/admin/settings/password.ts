@@ -3,7 +3,6 @@
  * Owner-only access enforced via settingsRoute.
  */
 
-import { logActivity } from "#db/activity-log.ts";
 import { settings } from "#db/settings.ts";
 import { getUserById, verifyUserPassword } from "#db/users.ts";
 import { t } from "#i18n";
@@ -90,7 +89,6 @@ export const handleAdminSettingsPost = settingsPageRoute("account")(
       return errorPage(t("error.password_update_failed"), "settings-password");
     }
 
-    await logActivity("Password changed");
     return ok("/admin", t("success.password_changed"), {
       cookie: clearSessionCookie(),
     });

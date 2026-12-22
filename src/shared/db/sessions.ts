@@ -5,7 +5,7 @@
 import { pick } from "@std/collections/pick";
 import { hashSessionToken } from "#crypto/hashing.ts";
 import type { WrappedKey } from "#crypto/sealed.ts";
-import { execute, queryAll, queryOne } from "#db/client.ts";
+import { execute, queryAll, queryOne, type TxScope } from "#db/client.ts";
 import {
   type FillableRead,
   projectPageRows,
@@ -202,11 +202,8 @@ export const deleteSession = async (token: string): Promise<void> => {
   await execute(deleteFrom(tables.sessions).where({ token: tokenHash }));
 };
 
-/**
- * Delete all sessions (used when password is changed)
- */
-export const deleteAllSessions = async (): Promise<void> => {
-  await execute(deleteFrom(tables.sessions).everyRow());
+export const deleteAllSessions = async (tx: TxScope): Promise<void> => {
+  await tx.execute(deleteFrom(tables.sessions).everyRow());
 };
 
 /**
