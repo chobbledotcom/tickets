@@ -140,12 +140,18 @@ const activityInsert = async (
   );
 };
 
+/** Seal a log entry for the batch that owns the change. */
+export const activityStatement = async (
+  activity: ActivityToLog,
+  options?: InsertOptions<"activity_log">,
+) => activityInsert(activity, await ownerPublicKey(), options);
+
 /** The claim and log commit together. A replay changes no row. */
 export const logClaimedActivity = async (
   claim: SqlStatement,
   activity: ActivityToLog,
 ): Promise<boolean> => {
-  const insert = await activityInsert(activity, await ownerPublicKey(), {
+  const insert = await activityStatement(activity, {
     when: valued<boolean>(sql`changes() = 1`),
   });
   const [, logged] = await executeBatchWithResults([claim, insert]);
