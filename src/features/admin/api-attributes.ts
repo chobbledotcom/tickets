@@ -31,7 +31,7 @@ export const attributeApiRoutes = recordApi(attributeRecord, {
   childHandlers: {
     options: recordTextChild(attributeRecord, "options", {
       childLabel: "Attribute option",
-      confirmLabel: "Option text",
+      textLabelKey: "attributes.option_label",
       writes: attributeOptionWrites,
     }),
   },
