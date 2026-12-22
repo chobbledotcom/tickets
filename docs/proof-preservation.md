@@ -370,7 +370,7 @@ The examples assume that the provider returned the named references, not that co
 
 `vat.ts` checked initial arithmetic and each `VatStep`. Only the active or refunded label linked one attempt to the next.
 `tax/ledger.test.ts` keeps all 980 representatives: five bases, seven held policies, seven independent settings, revisions zero and two, and both states.
-`checkEvent` runs all 15 events per representative. The four sale actions each have a stale variant.
+`assertTaxEvent` runs all 15 events per representative. The four sale actions each have a stale variant.
 
 **Strengthened.** `assertAssessment` checks totals, tax, identities and income per line, charge and modifier with exact integer arithmetic.
 A change to the site policy leaves old sales alone. A save uses the current policy. Charge edits and additions keep the sale policy.
@@ -378,7 +378,7 @@ Only a real change or the first refund advances the revision. A refund retains t
 The two-charge sequence carries actual results through a repeat edit, stale save, policy changes, repeated save and refund.
 `tax/machine-spec.test.ts` checks a policy round trip. `movesMoney` is a declaration, not evidence about network calls or legal compliance.
 
-- `a changed historical assessment` — strengthened. `checkEvent` compares the complete sale. `refund-ledger/plan/tax-chains.test.ts` compares stored revisions across a policy change and refund.
+- `a changed historical assessment` — strengthened. `assertTaxEvent` compares the complete sale. `refund-ledger/plan/tax-chains.test.ts` compares stored revisions across a policy change and refund.
 - `a charge change on a refunded sale` — strengthened. Both charge actions must throw the correct error and preserve the input. The tax chain test also submits the edit form.
 
 ### ServiceCostLifecycle
@@ -407,6 +407,7 @@ It also checks one and the largest safe integer. The plans assume valid amounts 
 **Preserved.** `test/shared/evidence/invoice-flow.test.ts` checks the production writes on the same domain, with real balances of zero, one and two pence.
 It checks each response and both stored results directly. A database error fails the test. It does not count as a refusal.
 Settlement targets the open invoice for the customer, not a number of the operator’s choice.
+Cancellation of an absent number must fail. If neither invoice is open, settlement must change no rows.
 
 - `a second open invoice`: an open invoice blocks a draft for the other number.
 - `a reopened invoice`: a second cancellation fails. Paid and cancelled rows stay closed.
@@ -582,7 +583,7 @@ The last sample name did not affect the next decision. `test/blackbox/stock/impa
 
 ### StockRecordExtras
 
-`test/shared/evidence/stock-extras.test.ts` checks `observeRecordExtras` for one item and one location.
+`test/shared/evidence/stock-extras.test.ts` checks the links for one item and one location.
 Each observation spans a current save, stale clear, retirement, image and note writes, deletion and late writes.
 The model retained only the verdict flag between observations. It did not interleave transactions.
 

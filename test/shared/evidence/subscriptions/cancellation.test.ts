@@ -144,7 +144,12 @@ describe("subscription checkout cancellation", () => {
       const { probe, rejection, start, stored, invoiceReads } = delivery;
       checkRefundOrder(delivery);
       expect(invoiceReads).toBe(0);
-      expect(start.id).toBe("sub_failed");
+      expect(start).toMatchObject({
+        amount: 600,
+        id: "sub_failed",
+        interval: "month",
+        listingId: 1,
+      });
       expect(rejection.sessionId).toBe("cs_failed");
       expect(rejection.paymentReference).toBe(
         rejection.refundable ? "pi_failed" : "",
@@ -238,7 +243,15 @@ describe("subscription checkout cancellation", () => {
       expect(checkout(scenario)).toMatchObject({
         probe: { cancels: 0, reads: 0, refunds: 0 },
         result: { refunded: false, threw: false },
-        stored: { authorityRows: 0, refundLegs: 0 },
+        stored: {
+          authorityRows: 0,
+          durableRefunded: false,
+          failureStored: false,
+          held: 0,
+          paymentLegs: Number(scenario === "booked" || scenario === "orphaned"),
+          refundCash: 0,
+          refundLegs: 0,
+        },
       });
       if (scenario !== "booked")
         expect(checkout(scenario).stored.plans).toEqual([]);
@@ -246,7 +259,6 @@ describe("subscription checkout cancellation", () => {
     expect(checkout("booked").stored.plans).toEqual([
       expect.objectContaining({ quantity: 1 }),
     ]);
-    expect(checkout("orphaned").stored.paymentLegs).toBe(1);
   });
 
   it("leaves the refund due in Money when the order cannot name a booking", async () => {

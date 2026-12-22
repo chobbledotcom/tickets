@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 import { once, range } from "#fp";
-import { ownValue } from "#scripts/fp.ts";
+import { firstDuplicateBy, ownValue, unfold } from "#scripts/fp.ts";
 import type { TlaRecord } from "#scripts/verify-models/data.ts";
 import { itemAt, requireValue } from "#shared/required-value.ts";
 import {
@@ -14,11 +14,13 @@ import {
   actionNames,
   checkFields,
   checkState,
+  isWord,
   literal,
   separated,
   stateFields,
   type Tokens,
   take,
+  word,
   words,
 } from "./reader-tokens.ts";
 
@@ -34,15 +36,13 @@ const expectType =
     return value;
   };
 
-const integer = expectType(
-  (n): n is number => typeof n === "number" && Number.isSafeInteger(n),
-  "a safe integer",
-);
+const safeInteger = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value);
+const integer = expectType(safeInteger, "a safe integer");
 const truth = expectType((v) => typeof v === "boolean", "a boolean");
 const set = expectType<readonly unknown[]>(Array.isArray, "a set");
 const scalar = expectType(
-  (v) =>
-    typeof v === "string" || typeof v === "boolean" || typeof v === "number",
+  (v) => typeof v === "string" || typeof v === "boolean" || safeInteger(v),
   "a scalar",
 );
 
@@ -54,7 +54,7 @@ const divisor = (value: unknown) => {
 
 const equal = (a: unknown, b: unknown) => {
   assert(typeof a === typeof b, "Expected two scalars of the same type.");
-  return scalar(a) === b;
+  return scalar(a) === scalar(b);
 };
 
 const operators: Record<string, (a: unknown, b: unknown) => unknown> = {
@@ -81,7 +81,7 @@ const call = (tokens: Tokens, name: string): Read => {
   take(tokens, "(");
   const args = separated(tokens, ")", ",", read);
   return (scope) => {
-    const operator = scope[name];
+    const operator = ownValue(scope, name);
     assert(
       typeof operator === "function" && operator.length === args.length,
       name,
@@ -91,7 +91,7 @@ const call = (tokens: Tokens, name: string): Read => {
 };
 
 const quantified = (tokens: Tokens, op: string): Read => {
-  const key = take(tokens);
+  const key = word(tokens);
   take(tokens, "\\in");
   const domain = read(tokens);
   take(tokens, ":");
@@ -147,9 +147,9 @@ const group = (tokens: Tokens): Read => {
 };
 
 const lookup = (tokens: Tokens): Read => {
-  const local = take(tokens);
+  const local = word(tokens);
   take(tokens, "==");
-  const value = call(tokens, take(tokens));
+  const value = call(tokens, word(tokens));
   take(tokens, "IN");
   const body = read(tokens);
   return (scope) => body({ ...scope, [local]: value(scope) });
@@ -166,10 +166,10 @@ const setOf = (tokens: Tokens): Read => {
     return (scope) => [item(scope), ...rest.map((part) => part(scope))];
   }
   assert(separator === ":");
-  const result = take(tokens);
+  const result = word(tokens);
   take(tokens, "\\in");
   take(tokens, "{");
-  const candidate = take(tokens);
+  const candidate = word(tokens);
   take(tokens, "\\in");
   const domain = read(tokens);
   take(tokens, ":");
@@ -198,8 +198,12 @@ function read(tokens: Tokens, token = take(tokens)): Read {
     return () => value;
   }
   const [name, field] = token.split(".");
+  assert(
+    name && (name.endsWith("'") || isWord(name)),
+    `Invalid identifier: ${token}`,
+  );
   return (scope) => {
-    assert(name && Object.hasOwn(scope, name), token);
+    assert(Object.hasOwn(scope, name), token);
     const value = scope[name];
     if (!field) return value;
     assert(value && typeof value === "object" && Object.hasOwn(value, field));
@@ -213,20 +217,27 @@ const parse = (
   label = "predicate",
 ) => {
   const raw = words(text);
-  const parts = raw.flatMap((token, i) => {
-    if (token === ".") {
+  // Check every reference before a guard can skip its evaluation.
+  const parts = unfold(0, (i) => {
+    const token = raw[i];
+    if (token === undefined) return null;
+    const next = raw[i + 1];
+    assert(token !== "'", `Unexpected prime in ${label}.`);
+    assert(token !== ".", "Expected one record field.");
+    if (next === "'") {
       assert(
-        /^[A-Za-z]\w*$/.test(raw[i - 1] ?? "") &&
-          /^[A-Za-z]\w*$/.test(raw[i + 1] ?? "") &&
-          raw[i - 2] !== ".",
-        "Expected one record field.",
+        isWord(token) && raw[i + 2] === ":=",
+        `Invalid prime in ${label}: ${token}`,
       );
-      return [];
+      return { next: i + 2, value: `${token}'` };
     }
-    if (token === "'" || raw[i - 1] === ".") return [];
-    if (raw[i + 1] === "'") return [`${token}'`];
-    if (raw[i + 1] === ".") return [`${token}.${raw[i + 2]}`];
-    return [token];
+    if (label === "InitialValues" && next !== ":=") {
+      assert(!targets.includes(token), `InitialValues reads state: ${token}`);
+    }
+    if (next !== ".") return { next: i + 1, value: token };
+    const field = raw[i + 2];
+    assert(isWord(token) && isWord(field), "Expected one record field.");
+    return { next: i + 3, value: `${token}.${field}` };
   });
   const writes = parts.filter((_, i) => parts[i + 1] === ":=");
   checkFields(targets, writes, label);
@@ -249,6 +260,10 @@ const verdict = (rules: string) => {
   assert(match, "ChecksStillPass");
   const [, first, second, body] = match;
   assert(first && second && body);
+  assert(
+    isWord(first) && isWord(second) && first !== second,
+    "Invalid ChecksStillPass parameters.",
+  );
   const evaluate = parse(`(${body})`);
   return (a: unknown, b: unknown) =>
     truth(evaluate({ [first]: truth(a), [second]: truth(b) }));
@@ -260,13 +275,22 @@ const element = <T>(items: readonly T[], index: unknown): T =>
 /** The set and the indexed sequence can disagree. Read each independently. */
 const constantsOf = (data: string, definition: DefinitionReader) => {
   const sets = data.matchAll(/^\\\* @type: Set\(Str\);\n(\w+) == /gm);
-  const lookups = data.matchAll(
-    /^(\w+)At\((\w+)\) == (\w+)Pages\[(.+)\]\[(.+)\]$/gm,
+  const lookups = Array.from(data.matchAll(/^(\w+)At\(([^)\n]*)\) == (.*)$/gm));
+  const duplicate = firstDuplicateBy((match: RegExpExecArray) => match[1])(
+    lookups,
   );
-  const constants = Array.from(lookups).flatMap((match) => {
-    const [, name, argument, source, page, offset] = match;
-    assert(name && argument && source && page && offset);
-    const pages = recordPages(data, source);
+  assert(duplicate === undefined, `Duplicate lookup: ${duplicate}At`);
+  const constants = lookups.flatMap(([, name, argument, body]) => {
+    assert(name && argument && body);
+    const selection = /^(\w+)Pages\[(.+)\]\[(.+)\]$/.exec(body);
+    assert(selection, `Invalid lookup: ${name}At`);
+    const [, source, page, offset] = selection;
+    assert(source && page && offset);
+    assert(
+      isWord(name) && isWord(argument) && isWord(source),
+      `Invalid identifier in ${name}At.`,
+    );
+    const pages = recordPages(definition, source);
     const pageNumber = parse(`(${page})`);
     const rowNumber = parse(`(${offset})`);
     const at = (index: number) => {
@@ -276,15 +300,15 @@ const constantsOf = (data: string, definition: DefinitionReader) => {
     const count = `${name}Count`;
     const indices = `${name}Indices`;
     return [
-      [name, records(data, name)],
+      [name, records(definition, name)],
       [count, parse(definition(count))({})],
       [indices, parse(`(${definition(indices)})`)({})],
       [`${name}At`, at],
     ];
   });
   const names = Array.from(sets, ([, name]) => {
-    assert(name);
-    return [name, members(data, name)];
+    assert(name && isWord(name), `Invalid identifier: ${name}`);
+    return [name, members(definition, name)];
   });
   return Object.fromEntries([...names, ...constants]);
 };

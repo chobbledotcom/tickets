@@ -96,6 +96,30 @@ it("rejects a page index of the wrong type and chained field access", () => {
   );
 });
 
+it("rejects ambiguous lookups and invalid index parameters", () => {
+  const data = indexed();
+  for (const body of ["JumpsPages[1][other]", "FALSE"]) {
+    const duplicate = `${data}\nJumpsAt(other) == ${body}`;
+    expect(() => predicate(duplicate)).toThrow("Duplicate lookup: JumpsAt");
+  }
+  const invalid = data.replace(/^JumpsAt.+$/m, "JumpsAt(index) == 1");
+  expect(() => predicate(invalid)).toThrow("Invalid lookup: JumpsAt");
+  const bad = data.replace("JumpsAt(index)", "JumpsAt(_index)");
+  expect(() => predicate(bad)).toThrow("identifier");
+});
+
+it("distinguishes a record label from an initial read of the same name", () => {
+  const data = indexed()
+    .replaceAll("target", "position")
+    .replace(
+      "(position := 1)",
+      "(\\E row \\in Jumps : (position := row.position))",
+    );
+  const initial = predicate(data)("InitialValues");
+  expect(initial({ position: -1 })).toBe(true);
+  expect(initial({ position: 1 })).toBe(false);
+});
+
 it("rejects non-string names, non-scalar rows and ambiguous definitions", () => {
   expect(() => members("Labels == {1}", "Labels")).toThrow(/string/i);
   expect(() => members("Labels == <<>>", "Labels")).toThrow("Labels");
@@ -325,6 +349,8 @@ it("keeps delimiters and escaped quotes inside finite literals", () => {
   });
   const { initial, allowed, moves } = readFinite(data);
   expect(initial).toEqual(start);
+  const zero = data.replaceAll("-2", "-0");
+  expect(readFinite(zero).initial.amount).toBe(0);
   expect(allowed(start)).toBe(true);
   expect(allowed(next)).toBe(false);
   expect(allowed({ ...start, label: "a" })).toBe(false);
@@ -349,9 +375,15 @@ it("reads each grouped choice once and refuses malformed action tails", () => {
   });
   const choices = (text: string) =>
     readFinite(data.replace("Flip \\/ Stay", text));
+  for (const name of ["1", "_flag", "TRUE"]) {
+    expect(() => readFinite(data.replaceAll(/\bon\b/g, name))).toThrow(
+      "identifier",
+    );
+  }
   expect(choices("(Flip) \\/ (Stay)").moves(start)).toEqual([end, start]);
   expect(choices("(Flip \\/ Stay)").moves(start)).toEqual([end, start]);
   expect(() => choices("Flip \\/ Flip")).toThrow("Flip");
+  expect(() => choices("TRUE")).toThrow("Invalid action");
   expect(() => choices("(Flip \\/ Stay")).toThrow("Unexpected token");
   expect(() => choices("Flip) \\/ (Stay")).toThrow("Unexpected token");
   for (const tail of ["  \\/ broken", "dropped", "  /\\ FALSE"]) {

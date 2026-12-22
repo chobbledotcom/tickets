@@ -24,6 +24,7 @@ import {
   CHECKOUT_SESSION,
   type CheckoutProbe,
   checkoutMetadata,
+  checkoutPublicKey,
   checkoutReference,
   checkoutStart,
   seedCheckout,
@@ -46,7 +47,6 @@ import {
   isReceiptRecord,
   receiptRecord,
 } from "#shared/session-metadata.ts";
-import type { SubscriptionStart } from "#shared/subscriptions/plan.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
 import { testListingInput } from "#test-utils/factories.ts";
 
@@ -149,9 +149,7 @@ export const paidSession = async (
 /** Run an isolated checkout observation with a bookable 600-unit listing and
  * the fake Stripe provider installed. */
 export const withSealedCheckout = <Result>(
-  publicKey: string,
   run: (probe: CheckoutProbe, clock: FakeTime) => Promise<Result>,
-  start: SubscriptionStart = checkoutStart(),
 ): Promise<Result> =>
   withModelClock(async (clock) => {
     await createListing({
@@ -159,23 +157,22 @@ export const withSealedCheckout = <Result>(
       slug: "model-ticket-1",
       slugIndex: await hmacHash("model-ticket-1"),
     });
-    await seedCheckout(publicKey);
-    return await withCheckoutProvider(start, (probe) => run(probe, clock));
+    await seedCheckout(await checkoutPublicKey());
+    return await withCheckoutProvider(checkoutStart(), (probe) =>
+      run(probe, clock),
+    );
   });
 
 /** Build a paid subscription session whose listing was deleted after checkout. */
-export const deletedSubscriptionSession = async (
-  start: SubscriptionStart,
-): Promise<ValidatedPaymentSession> => {
+export const deletedSubscriptionSession = async () => {
   await deleteListing(1);
-  return { ...(await paidSession(false)), subscription: start };
+  return { ...(await paidSession(false)), subscription: checkoutStart() };
 };
 
 /** Run a subscription checkout callback with optional provider cancellation
  * refusal, mapping the expected cancellation refusal to "retry". */
 export const settleSubscriptionCallback = (
-  session: ValidatedPaymentSession,
-  start: SubscriptionStart,
+  session: Awaited<ReturnType<typeof deletedSubscriptionSession>>,
   probe: CheckoutProbe,
   refused: boolean,
 ): Promise<string> => {
@@ -187,7 +184,7 @@ export const settleSubscriptionCallback = (
     async (): Promise<string> => (await settlePaymentCallback(session)).kind,
     [
       [
-        `Failed checkout subscription ${start.id} did not end: ${JSON.stringify(updated.refusal)}`,
+        `Failed checkout subscription ${session.subscription.id} did not end: ${JSON.stringify(updated.refusal)}`,
         "retry",
       ],
     ],

@@ -24,9 +24,7 @@ import {
 } from "#scripts/verify-models/sealed-order-observed.ts";
 import {
   CHECKOUT_SESSION,
-  checkoutPublicKey,
   checkoutReference,
-  checkoutStart,
   seedHonouredCheckout,
 } from "#scripts/verify-models/subscriptions/cancellation-checkout-fixture.ts";
 import { outcomeOf } from "#scripts/verify-models/subscriptions/environment.ts";
@@ -83,11 +81,10 @@ const readReceiptState = async (
 
 /** Run one isolated receipt scenario, returning the bundle token to inspect. */
 const observeReceiptCase = (
-  publicKey: string,
   run: () => Promise<string>,
   refuseRefund = false,
 ): Promise<ReceiptObservation> =>
-  withSealedCheckout(publicKey, async (probe) => {
+  withSealedCheckout(async (probe) => {
     probe.patch({ refundRefused: refuseRefund });
     const token = await run();
     return await readReceiptState(CHECKOUT_SESSION, token);
@@ -124,19 +121,15 @@ const SETTLED_SCENARIOS: readonly SettledScenario[] = [
   { prepare: () => seedRow("reserved", CHECKOUT_SESSION) },
 ];
 
-const observeSettledScenario =
-  (publicKey: string) =>
-  (scenario: SettledScenario): Promise<ReceiptObservation> =>
-    observeReceiptCase(
-      publicKey,
-      async () => {
-        await scenario.prepare();
-        const session = await paidSession(false);
-        await settlePaymentCallback(session);
-        return session.metadata.bundle;
-      },
-      scenario.refuseRefund,
-    );
+const observeSettledScenario = (
+  scenario: SettledScenario,
+): Promise<ReceiptObservation> =>
+  observeReceiptCase(async () => {
+    await scenario.prepare();
+    const session = await paidSession(false);
+    await settlePaymentCallback(session);
+    return session.metadata.bundle;
+  }, scenario.refuseRefund);
 
 const heldClaim = async (sessionId: string) => {
   const { held } = await findHeldAnchor(checkoutReference, sessionId);
@@ -144,35 +137,19 @@ const heldClaim = async (sessionId: string) => {
 };
 
 /** An interrupted placeholder refund keeps its claim and leaves the order whole. */
-const observePendingSettledReceipt = (
-  publicKey: string,
-): Promise<ReceiptObservation> => {
-  const start = checkoutStart();
-  return withSealedCheckout(
-    publicKey,
-    async (probe, clock) => {
-      const session = await deletedSubscriptionSession(start);
-      const answer = await settleSubscriptionCallback(
-        session,
-        start,
-        probe,
-        true,
-      );
-      assertEquals(answer, "retry");
-      const receipt = await readReceiptState(
-        session.id,
-        session.metadata.bundle,
-      );
-      // The claim belongs to the attendee, not the temporary callback row.
-      const claim = await heldClaim(session.id);
-      clock.tick(FAILURE_CUTOFF + 1);
-      await runDatabasePruning();
-      assertEquals(await heldClaim(session.id), claim);
-      return receipt;
-    },
-    start,
-  );
-};
+const observePendingSettledReceipt = (): Promise<ReceiptObservation> =>
+  withSealedCheckout(async (probe, clock) => {
+    const session = await deletedSubscriptionSession();
+    const answer = await settleSubscriptionCallback(session, probe, true);
+    assertEquals(answer, "retry");
+    const receipt = await readReceiptState(session.id, session.metadata.bundle);
+    // The claim belongs to the attendee, not the temporary callback row.
+    const claim = await heldClaim(session.id);
+    clock.tick(FAILURE_CUTOFF + 1);
+    await runDatabasePruning();
+    assertEquals(await heldClaim(session.id), claim);
+    return receipt;
+  });
 
 const malformedRejection = async (
   shape: "valid" | "unreadable",
@@ -202,26 +179,22 @@ const REJECTED_SCENARIOS: readonly RejectedScenario[] = [
 ];
 /* jscpd:ignore-end */
 
-const observeRejectedScenario =
-  (publicKey: string) =>
-  (scenario: RejectedScenario): Promise<ReceiptObservation> =>
-    observeReceiptCase(
-      publicKey,
-      async () => {
-        await seedRow(scenario.rowBefore, CHECKOUT_SESSION);
-        const rejection = await malformedRejection(scenario.shape);
-        await settleRejectedCharge(rejection);
-        return rejection.metadata.bundle;
-      },
-      scenario.refuseRefund,
-    );
+const observeRejectedScenario = (
+  scenario: RejectedScenario,
+): Promise<ReceiptObservation> =>
+  observeReceiptCase(async () => {
+    await seedRow(scenario.rowBefore, CHECKOUT_SESSION);
+    const rejection = await malformedRejection(scenario.shape);
+    await settleRejectedCharge(rejection);
+    return rejection.metadata.bundle;
+  }, scenario.refuseRefund);
 
 /** A rejected charge whose money records fail keeps its order until a later
  * delivery finishes the ledger writes and releases the claim. */
-const observeInterruptedRejectedReceipt = (
-  publicKey: string,
-): Promise<readonly ReceiptObservation[]> =>
-  withSealedCheckout(publicKey, async () => {
+const observeInterruptedRejectedReceipt = (): Promise<
+  readonly ReceiptObservation[]
+> =>
+  withSealedCheckout(async () => {
     const rejection = await malformedRejection("valid");
     await outcomeOf<unknown>(
       () => withRefundLedgerFault(() => settleRejectedCharge(rejection)),
@@ -247,18 +220,13 @@ const observeInterruptedRejectedReceipt = (
 /** Observe both receipt writers by executing `settlePaymentCallback` and
  * `settleRejectedCharge` against isolated database fixtures. */
 export const observeReceipts = once(async (): Promise<ObservedReceipts> => {
-  const publicKey = await checkoutPublicKey();
   const settledCases = [
-    ...(await mapSequential(observeSettledScenario(publicKey))(
-      SETTLED_SCENARIOS,
-    )),
-    await observePendingSettledReceipt(publicKey),
+    ...(await mapSequential(observeSettledScenario)(SETTLED_SCENARIOS)),
+    await observePendingSettledReceipt(),
   ];
   const rejectedCases = [
-    ...(await mapSequential(observeRejectedScenario(publicKey))(
-      REJECTED_SCENARIOS,
-    )),
-    ...(await observeInterruptedRejectedReceipt(publicKey)),
+    ...(await mapSequential(observeRejectedScenario)(REJECTED_SCENARIOS)),
+    ...(await observeInterruptedRejectedReceipt()),
   ];
   return {
     rejected: unique(rowsWithReceipts(rejectedCases)),

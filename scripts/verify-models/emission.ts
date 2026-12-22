@@ -35,6 +35,9 @@ const identifier = (name: string): string => {
   return name;
 };
 
+export const isModelName = (name: string) =>
+  !fixed.has(name) && isIdentifier(name);
+
 /** A record label has local scope. A definition shares the module namespace. */
 export const modelName = (name: string): string => {
   assert(!fixed.has(name), `Conflicting model name: ${name}`);

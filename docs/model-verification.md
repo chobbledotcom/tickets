@@ -439,6 +439,7 @@ The TLA entry points connect `Init`, `Safety` and `Next` to these rules.
 Unlike a finite machine, a symbolic machine needs an explicit domain for every field in `safety`.
 Prefer `machine.domains` with one domain per field. TypeScript can then report an omitted field.
 Use `inSet(field, domain)` for a separate bound or `eq(field, constant)` for a fixed value.
+In an equality, only the field on the left supplies a bound. `eq(0, count)` tests a value but cannot initialise `count`.
 Put each bound at the top level of `safety`, alone or as a required term of `and`.
 A bound inside `or`, `not` or `implies` does not suffice. Neither does an inequality.
 Include boolean fields and verdict flags. Avoid circular bounds.
@@ -502,6 +503,9 @@ Apalache sees only the result of that mistake. It cannot restore the absent bran
 - Write a helper as a function with a visible body. Keep the symbolic type of each parameter, field and result.
 - Let TypeScript infer callback parameters from the rule. For an explicit type, use `Condition`, `Value` or `Columns` as appropriate.
 - Use `map` and `flatMap` only with a checked callback. Use `Object.values` or `Object.entries` only if the result retains the symbolic types.
+- Keep each symbolic field visible in the result. A helper can widen an ordinary label, but not a condition.
+- Use named parameters instead of `arguments`. For a loop over terms, bind each item with `const`.
+- Do not spread terms across fixed helper parameters. Pass them separately or use a rest parameter for symbolic terms.
 - Keep symbolic values out of mutable variables, class fields, default parameters and native predicates.
 - Do not hide a term behind `unknown`, `any`, an overload or a callable interface. A second typed field cannot protect the first.
 
@@ -513,7 +517,7 @@ The check does not prove arbitrary JavaScript correct. Review the emitted exampl
 | --- | --- |
 | `!a`, `a && b`, `a \|\| b` | `not(a)`, `and(a, b)`, `or(a, b)` |
 | `if (a)`, `a ? x : y` | `select(a, x, y)` for values, separate guards for actions |
-| `a === b`, `a !== b` | `eq(a, b)`, `not(eq(a, b))` |
+| `a === b`, `a !== b` | `eq(a, b)`, `neq(a, b)` |
 | `a > b`, `a <= b`, `a + b` | `gt(a, b)`, `lte(a, b)`, `add(a, b)` |
 
 If an operation has no symbolic form, extend the translator and its conformance tests first.

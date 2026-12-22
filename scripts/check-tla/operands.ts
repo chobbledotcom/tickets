@@ -1,5 +1,6 @@
 import ts from "typescript";
 import { follow } from "#scripts/fp.ts";
+import type { expressionTypes } from "./types.ts";
 
 export const calleeOf = (node: ts.CallExpression | ts.NewExpression) =>
   follow<ts.Expression>(node.expression, (part) =>
@@ -20,20 +21,19 @@ export const receiverOf = (callee: ts.Expression) =>
 export const constant = (binding: ts.VariableDeclaration) =>
   (binding.parent.flags & ts.NodeFlags.Const) !== 0;
 
-type Carries = (node: ts.Node) => boolean;
-type Loses = (value: ts.Node, target: ts.Node) => boolean;
+type Tests = ReturnType<typeof expressionTypes>;
 
 const variable = (
   node: ts.VariableDeclaration,
   value: ts.Expression,
-  holds: Carries,
-  loses: Loses,
+  { holds, loses }: Tests,
 ) =>
   (!constant(node) && holds(value)) || (!!node.type && loses(value, node.type));
 
-const declaration = (node: ts.Node, holds: Carries, loses: Loses) => {
+const declaration = (node: ts.Node, tests: Tests) => {
+  const { holds, loses, losesReturn } = tests;
   if (ts.isVariableDeclaration(node) && node.initializer)
-    return variable(node, node.initializer, holds, loses);
+    return variable(node, node.initializer, tests);
   if (
     ts.isParameter(node) ||
     ts.isBindingElement(node) ||
@@ -41,11 +41,15 @@ const declaration = (node: ts.Node, holds: Carries, loses: Loses) => {
   )
     return !!node.initializer && holds(node.initializer);
   if (ts.isReturnStatement(node) && node.expression) {
-    const fn = ts.findAncestor(node, ts.isFunctionLike);
-    return !!fn?.type && loses(node.expression, fn.type);
+    return (
+      holds(node.expression) &&
+      losesReturn(ts.findAncestor(node, ts.isFunctionLike)!, node.expression)
+    );
   }
   if (ts.isArrowFunction(node))
-    return !!node.type && !ts.isBlock(node.body) && loses(node.body, node.type);
+    return (
+      !ts.isBlock(node.body) && holds(node.body) && losesReturn(node, node.body)
+    );
   if (
     ts.isAsExpression(node) ||
     ts.isTypeAssertionExpression(node) ||
@@ -55,12 +59,10 @@ const declaration = (node: ts.Node, holds: Carries, loses: Loses) => {
   return;
 };
 
-const access = (node: ts.Node, holds: Carries, symbolic: Carries) => {
+const access = (node: ts.Node, { holds, symbolic }: Tests) => {
   if (ts.isPropertyAccessExpression(node)) return symbolic(node.expression);
   if (ts.isElementAccessExpression(node))
     return symbolic(node.expression) || holds(node.argumentExpression);
-  if (ts.isConditionalExpression(node)) return holds(node.condition);
-  if (ts.isForOfStatement(node)) return symbolic(node.expression);
   if (ts.isSpreadElement(node) || ts.isSpreadAssignment(node))
     return symbolic(node.expression);
   if (ts.isBinaryExpression(node)) return holds(node.left) || holds(node.right);
@@ -87,7 +89,6 @@ const nativeControl = new Set([
 const transparent = new Set([
   ts.SyntaxKind.ParenthesizedExpression,
   ts.SyntaxKind.NonNullExpression,
-  ts.SyntaxKind.ArrayLiteralExpression,
   ts.SyntaxKind.ObjectLiteralExpression,
   ts.SyntaxKind.FunctionExpression,
 ]);
@@ -95,6 +96,7 @@ const transparent = new Set([
 // Only the emitter can inspect metadata or copy a term into another term.
 const metadata = new Set([
   ts.SyntaxKind.TypeOfExpression,
+  ts.SyntaxKind.ArrayLiteralExpression,
   ts.SyntaxKind.SpreadAssignment,
   ts.SyntaxKind.PropertyAccessExpression,
   ts.SyntaxKind.ElementAccessExpression,
@@ -105,18 +107,40 @@ const metadata = new Set([
 ]);
 /* jscpd:ignore-end */
 
+const container = (
+  node: ts.Node,
+  { holds, symbolic, loses, losesItem }: Tests,
+) => {
+  if (ts.isArrayLiteralExpression(node)) return losesItem(node);
+  if (ts.isConditionalExpression(node))
+    return (
+      holds(node.condition) ||
+      loses(node.whenTrue, node) ||
+      loses(node.whenFalse, node)
+    );
+  if (ts.isForOfStatement(node))
+    return (
+      symbolic(node.expression) ||
+      (holds(node.expression) &&
+        !(
+          ts.isVariableDeclarationList(node.initializer) &&
+          node.initializer.flags & ts.NodeFlags.Const
+        ))
+    );
+  return;
+};
+
 /** Calls have a separate policy. Other expressions consume their operands natively. */
 export const unsafeUse = (
   node: ts.Node,
-  holds: Carries,
-  symbolic: Carries,
-  loses: Loses,
+  tests: Tests,
   internal: boolean,
 ): boolean => {
   if (transparent.has(node.kind) || (internal && metadata.has(node.kind)))
     return false;
+  const holds = internal ? tests.symbolic : tests.holds;
   const unsafe =
-    declaration(node, holds, loses) ?? access(node, holds, symbolic);
+    declaration(node, tests) ?? access(node, tests) ?? container(node, tests);
   if (unsafe !== undefined) return unsafe;
   if (!ts.isExpression(node) && !nativeControl.has(node.kind)) return false;
   return (

@@ -140,6 +140,13 @@ describe("maintained model inventory", () => {
   });
 
   it("uses the same identifier rules as the emitter", () => {
+    for (const module of ["Init", "Safety", "State", "Next", "Advance"]) {
+      const issues = findRegistryIssues(
+        [{ ...model, module }],
+        [`verification/${module}.tla`],
+      );
+      expect(issues.map(({ rule }) => rule)).toEqual(["module-name"]);
+    }
     for (const module of ["9Invalid", "_Risk", "Café", "IF", "bound1"]) {
       const invalid = { ...helper, module };
       const issues = findRegistryIssues(

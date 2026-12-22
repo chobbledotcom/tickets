@@ -171,7 +171,7 @@ const replayWithFault =
           facts,
           (fact) => sameSource(fact, replay),
           "No replay from this source.",
-          () => replay,
+          replay,
         ),
     });
   };

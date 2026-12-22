@@ -61,27 +61,28 @@ const checkPair = async (
     expect(await records.invoices.find(neighbour.id)).toEqual(beside);
   };
   await checkRows(before);
-  await checkDraft(draft, before, beside, 2);
-  if (!before) return;
-
   if (draft.amountDue === 2) {
     expect(await cancelInvoice(id)).toBe(status === "new");
-    await checkRows({
-      ...before,
-      status: status === "new" ? "cancelled" : before.status,
-    });
-    if (status === "new") {
+    if (before?.status === "new") {
+      await checkRows({ ...before, status: "cancelled" });
       await records.invoices.remove(id);
       await seed(target, status);
+    } else {
+      await checkRows(before);
     }
   }
+  await checkDraft(draft, before, beside, 2);
+  // Settlement starts from the original pair, not a successful draft.
+  if (!before) await records.invoices.remove(id);
   // Settlement targets the customer, not a number. Test the open row as the target.
   if (other === "new") return;
   const owed = attendeeOwedSubquery(String(attendeeId));
   const statement = markOpenInvoicesPaidStatement(attendeeId, owed, 2);
-  const paid = status === "new" && draft.amountDue === 2;
+  const paid = before?.status === "new" && draft.amountDue === 2;
   expect((await execute(statement)).rowsAffected).toBe(Number(paid));
-  const after: InvoiceRow = paid ? { ...before, status: "paid" } : before;
+  const after: InvoiceRow | null = paid
+    ? { ...before, status: "paid" }
+    : before;
   await checkRows(after);
   if (paid) {
     expect((await execute(statement)).rowsAffected).toBe(0);

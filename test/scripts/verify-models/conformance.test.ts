@@ -11,29 +11,46 @@ import { tempDir } from "#test-utils/files.ts";
 import { readFinite } from "./successors.ts";
 import { predicate } from "./symbolic-reader.ts";
 
-it("refuses a stale fault or an ambiguous mutation", () => {
+it("refuses a stale, ambiguous or unchanged fault", () => {
   for (const text of ["no anchor", "x x"])
     expect(() => replaceOnce(text, "x", "y")).toThrow(/exactly once/);
+  expect(() => replaceOnce("x", "x", "x")).toThrow(/exactly once/);
+});
+
+it("inserts dollar sequences in fault text literally", () => {
+  expect(replaceOnce("left x right", "x", "$& $$ $` $'")).toBe(
+    "left $& $$ $` $' right",
+  );
+});
+
+const [finite] = examples;
+const finiteEntry = (text: string) => finite.entry(finite.name, text);
+
+it("rejects a repeated action even when it replaces a missing action", () => {
+  const data = finite.data();
+  expect(() => finiteEntry(data.replace("Refuse ==", "Flip =="))).toThrow(
+    /Duplicate conformance definition: Flip/,
+  );
+  expect(() => finiteEntry(data.replace("Refuse ==", "Other =="))).toThrow(
+    /Missing conformance definition/,
+  );
 });
 
 it("rejects a missing start or an equality in place of a state assignment", () => {
-  const [finite] = examples;
   const data = finite.data();
-  const read = (text: string) => finite.entry(finite.name, text);
   for (const other of ["Other", "InitialValues(n)"]) {
-    expect(() => read(data.replace("InitialValues", other))).toThrow(
+    expect(() => finiteEntry(data.replace("InitialValues", other))).toThrow(
       /Missing conformance definition/,
     );
   }
   for (const target of ["x", "x'"]) {
-    expect(() => read(data.replace(`${target} :=`, `${target} =`))).toThrow(
-      /Expected an assignment to x/,
-    );
+    expect(() =>
+      finiteEntry(data.replace(`${target} :=`, `${target} =`)),
+    ).toThrow(/Expected an assignment to x/);
   }
 });
 
 it("refuses a prime or assignment outside a state write", () => {
-  const [finite] = examples;
   const data = finite.data();
   for (const [from, to] of [
     ["x := FALSE", "other := FALSE"],
@@ -45,21 +62,19 @@ it("refuses a prime or assignment outside a state write", () => {
     ["InDomain ==", "InDomain == x' := FALSE /\\ "],
     ["Advance ==", "Advance == x' := FALSE /\\ "],
   ] as const) {
-    expect(() => finite.entry(finite.name, data.replace(from, to))).toThrow(
+    expect(() => finiteEntry(data.replace(from, to))).toThrow(
       /Invalid state write/,
     );
   }
 });
 
 it("ends an observed rule at a declaration, a function or the end of input", () => {
-  const [finite] = examples;
   const data = finite.data();
-  const read = (text: string) => finite.entry(finite.name, text);
   const withoutEnd = data.slice(0, data.indexOf("===="));
-  const expected = read(data);
-  expect(read(withoutEnd)).toBe(expected);
+  const expected = finiteEntry(data);
+  expect(finiteEntry(withoutEnd)).toBe(expected);
   const extra = withoutEnd.replace("Advance ==", "Extra(n) == n\nAdvance ==");
-  expect(read(`${extra}VARIABLES\n  extra\n====\n`)).toBe(expected);
+  expect(finiteEntry(`${extra}VARIABLES\n  extra\n====\n`)).toBe(expected);
 });
 
 it("keeps x, y and z as record labels in the candidate law", () => {
@@ -70,8 +85,20 @@ it("keeps x, y and z as record labels in the candidate law", () => {
   }
 });
 
+it("rewrites values but not labels in an inline record", () => {
+  const data = finite
+    .data()
+    .replace(
+      "InDomain == ",
+      String.raw`InDomain == [x |-> x, Flip |-> y].x = x /\ `,
+    );
+  expect(finiteEntry(data)).toContain(
+    "ObservedInDomain == [x |-> nextx, Flip |-> nexty].x = nextx",
+  );
+});
+
 it("rejects either forbidden state even when the other rule permits it", () => {
-  const { allowed } = readFinite(examples[0].data());
+  const { allowed } = readFinite(finite.data());
   expect(allowed({ x: true, y: false, z: 0 })).toBe(false);
   expect(allowed({ x: true, y: true, z: -1 })).toBe(false);
   expect(allowed({ x: true, y: true, z: 0 })).toBe(true);
@@ -79,8 +106,12 @@ it("rejects either forbidden state even when the other rule permits it", () => {
 
 it("preserves identifier and assignment text inside a quoted value", () => {
   const words = examples[2];
-  const read = predicate(words.data());
+  const data = words.data();
+  const read = predicate(data);
   const state = { x: `State := x' "ready"`, y: false, z: 1 };
+  expect(words.entry(words.name, data)).toContain(
+    `ObservedReady == ((x = ${JSON.stringify(state.x)})`,
+  );
   expect(read("Ready")(state, state)).toBe(true);
   expect(read("Follow")(state, { ...state, y: true })).toBe(true);
   expect(read("Match")(state, state)).toBe(true);

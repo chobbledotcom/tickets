@@ -31,7 +31,6 @@ import {
 import {
   CHECKOUT_SESSION,
   type CheckoutProbe,
-  checkoutPublicKey,
   seedHonouredCheckout,
 } from "#scripts/verify-models/subscriptions/cancellation-checkout-fixture.ts";
 import { MODEL_TIME } from "#scripts/verify-models/subscriptions/environment.ts";
@@ -246,12 +245,8 @@ const seedDelivery = async (spec: Spec): Promise<void> => {
   if (spec.ledger === "booked") await updateListing(1, { unitPrice: 900 });
 };
 
-const observeDelivery = (
-  publicKey: string,
-  spec: Spec,
-  fault?: DeliveryFault,
-) =>
-  withSealedCheckout(publicKey, async (probe, clock) => {
+const observeDelivery = (spec: Spec, fault?: DeliveryFault) =>
+  withSealedCheckout(async (probe, clock) => {
     const session = await paidSession(spec.bundle === "receipt");
     if (spec.bundle === "gone") {
       clock.tick(STRIPE_CLEANUP_AGE);
@@ -270,10 +265,9 @@ const observeDelivery = (
   });
 
 export const observeDeliveries = once(async () => {
-  const publicKey = await checkoutPublicKey();
-  const rows = await mapSequential((spec: Spec) =>
-    observeDelivery(publicKey, spec),
-  )(SPECS);
+  const rows = await mapSequential((spec: Spec) => observeDelivery(spec))(
+    SPECS,
+  );
   // A continuous history must agree with the isolated observations. Keep
   // one copy of each transition so a control changes exactly one fact.
   assertArrayIncludes(rows, await observeTicketHistory());
@@ -282,7 +276,7 @@ export const observeDeliveries = once(async () => {
 
 /** Replay the same checkout after the first receipt, then after deletion. */
 export const observeTicketHistory = once(async () =>
-  withSealedCheckout(await checkoutPublicKey(), async (probe) => {
+  withSealedCheckout(async (probe) => {
     const session = await paidSession(false);
     const sale = await deliver(session, probe, false);
     await updateListing(1, { unitPrice: 900 });
@@ -316,7 +310,5 @@ const faultSource = (fault: DeliveryFault): Spec => {
   }
   return { bundle: "order", ledger: "booked", row: "none", stale: false };
 };
-export const observeFaultyReplay = async (
-  fault: DeliveryFault,
-): Promise<Delivery> =>
-  observeDelivery(await checkoutPublicKey(), faultSource(fault), fault);
+export const observeFaultyReplay = (fault: DeliveryFault): Promise<Delivery> =>
+  observeDelivery(faultSource(fault), fault);

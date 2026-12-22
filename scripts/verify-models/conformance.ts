@@ -13,10 +13,20 @@ type Fault = readonly [name: string, original: string, replacement: string];
 /* jscpd:ignore-start -- static data, not code */
 const faults: Record<Sample, Record<string, readonly Fault[]>> = {
   FiniteSample: {
-    Advance: [["a missing action", "Advance == Flip \\/ ", "Advance == "]],
+    Advance: [
+      ["a missing action", String.raw`Advance == Flip \/ `, "Advance == "],
+    ],
     Domain: [
-      ["a missing level", "z \\in {-1, 0, 1}", "z \\in {-1, 0}"],
-      ["an extra level", "z \\in {-1, 0, 1}", "z \\in {-1, 0, 1, 2}"],
+      [
+        "a missing level",
+        String.raw`z \in {-1, 0, 1}`,
+        String.raw`z \in {-1, 0}`,
+      ],
+      [
+        "an extra level",
+        String.raw`z \in {-1, 0, 1}`,
+        String.raw`z \in {-1, 0, 1, 2}`,
+      ],
     ],
     Flip: [
       [
@@ -27,9 +37,15 @@ const faults: Record<Sample, Record<string, readonly Fault[]>> = {
     ],
     Law: [
       ["an inverted prohibition", "~(x = TRUE", "(x = TRUE"],
-      ["alternative prohibitions", ") /\\ ~(y", ") \\/ ~(y"],
+      ["alternative prohibitions", String.raw`) /\ ~(y`, String.raw`) \/ ~(y`],
     ],
-    Start: [["a missing initial constraint", "z := 0", "(z := 0 \\/ z := 1)"]],
+    Start: [
+      [
+        "a missing initial constraint",
+        "z := 0",
+        String.raw`(z := 0 \/ z := 1)`,
+      ],
+    ],
   },
   PageSample: {
     Count: [["a wrong table count", "RowsCount == 65", "RowsCount == 64"]],
@@ -43,16 +59,28 @@ const faults: Record<Sample, Record<string, readonly Fault[]>> = {
         "IF index = 65 THEN 1 ELSE (index % 32) + 1",
       ],
     ],
-    Members: [["a missing set page", "RowsPart1 \\cup RowsPart2", "RowsPart1"]],
+    Members: [
+      ["a missing set page", String.raw`RowsPart1 \cup RowsPart2`, "RowsPart1"],
+    ],
   },
   SymbolicSample: {
-    Advance: [["a missing reset", "Pick \\/ Reset \\/ ", "Pick \\/ "]],
-    Allowed: [
-      ["a partial record match", "x) /\\ (bound0.y", "x) \\/ (bound0.y"],
-      ["an inverted inequality", "(~(bound0.z = z))", "(bound0.z = z)"],
-      ["a missing boolean", "x \\in {TRUE, FALSE}", "x \\in {TRUE}"],
+    Advance: [
+      ["a missing reset", String.raw`Pick \/ Reset \/ `, String.raw`Pick \/ `],
     ],
-    Domain: [["an unbounded level", "(z \\in {-1, 0, 1})", "TRUE"]],
+    Allowed: [
+      [
+        "a partial record match",
+        String.raw`x) /\ (bound0.y`,
+        String.raw`x) \/ (bound0.y`,
+      ],
+      ["an inverted inequality", "(~(bound0.z = z))", "(bound0.z = z)"],
+      [
+        "a missing boolean",
+        String.raw`x \in {TRUE, FALSE}`,
+        String.raw`x \in {TRUE}`,
+      ],
+    ],
+    Domain: [["an unbounded level", String.raw`(z \in {-1, 0, 1})`, "TRUE"]],
     Filtered: [
       ["a wrong projection", "{bound1.amount :", "{bound1.position :"],
       ["an ignored record filter", "bound0.enabled", "TRUE"],
@@ -78,10 +106,20 @@ const faults: Record<Sample, Record<string, readonly Fault[]>> = {
       ],
       ["a captured inner variable", "bound0 + bound1", "bound0 + bound0"],
     ],
-    Pick: [["disjunction instead of conjunction", "x /\\ y", "x \\/ y"]],
+    Pick: [
+      [
+        "disjunction instead of conjunction",
+        String.raw`x /\ y`,
+        String.raw`x \/ y`,
+      ],
+    ],
     Reset: [
-      ["a conjunction instead of a disjunction", "(~x) \\/", "(~x) /\\"],
-      ["a missing negation", "(~x) \\/", "x \\/"],
+      [
+        "a conjunction instead of a disjunction",
+        String.raw`(~x) \/ `,
+        String.raw`(~x) /\ `,
+      ],
+      ["a missing negation", String.raw`(~x) \/ `, String.raw`x \/ `],
       ["an inclusive lower bound", "(z > 0)", "(z > -1)"],
     ],
     ScopedFilter: [
@@ -119,7 +157,7 @@ const faults: Record<Sample, Record<string, readonly Fault[]>> = {
         "DecisionsCount = 1",
       ],
     ],
-    Domain: [["an unknown word", "(x \\in Modes)", "TRUE"]],
+    Domain: [["an unknown word", String.raw`(x \in Modes)`, "TRUE"]],
     Follow: [
       ["a wrong decision", "y' := bound0.enabled", "y' := (~bound0.enabled)"],
     ],
@@ -154,7 +192,9 @@ export const replaceOnce = (
       original !== replacement,
     `The fault must change ${original} exactly once.`,
   );
-  return source.replace(original, replacement);
+  return (
+    source.slice(0, pos) + replacement + source.slice(pos + original.length)
+  );
 };
 
 const evidence = (probe: string, name: string): ControlEvidence => {

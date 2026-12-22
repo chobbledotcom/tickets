@@ -3,7 +3,7 @@ import type { PerFileFinding } from "#scripts/check-runner.ts";
 import { claimUnique } from "#scripts/fp.ts";
 import { projectRoot, rel } from "#scripts/project-root.ts";
 import { readTlaSource } from "#scripts/tla/source.ts";
-import { isIdentifier } from "#scripts/verify-models/emission.ts";
+import { isIdentifier, isModelName } from "#scripts/verify-models/emission.ts";
 import {
   hasValidWitnesses,
   isReviewSourcePath,
@@ -102,7 +102,9 @@ const declarationIssues = (
       "Choose a different module name.",
     ),
     ...issueIf(
-      !(kind === "helper" && module === "ModelRules") && !isIdentifier(module),
+      kind === "model"
+        ? !isModelName(module)
+        : module !== "ModelRules" && !isIdentifier(module),
       "module-name",
       `Invalid module name: ${module}.`,
       "Start with an ASCII letter. Avoid reserved names.",

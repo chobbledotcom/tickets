@@ -92,7 +92,7 @@ export const eq = <T extends Scalar>(
   assert(scalarType(a) === scalarType(b), "Equality needs one type.");
   return {
     ...operation<boolean>("=", [a, b]),
-    bounds: [...bound(a, b), ...bound(b, a)],
+    bounds: bound(a, b),
   };
 };
 const numeric =
@@ -108,6 +108,8 @@ export const gt = numeric(">");
 export const lte = numeric("<=");
 export const add = numeric("+");
 
+const boundsOf = (test: Condition) => test.bounds ?? [];
+
 const connective =
   (operator: "/\\" | "\\/" | "=>") =>
   (...args: [Condition, Condition, ...Condition[]]): Condition => {
@@ -118,7 +120,7 @@ const connective =
     );
     return {
       ...operation<boolean>(operator, args.map(condition)),
-      bounds: operator === "/\\" ? args.flatMap((arg) => arg.bounds ?? []) : [],
+      bounds: operator === "/\\" ? args.flatMap(boundsOf) : [],
     };
   };
 export const and = connective("/\\");
@@ -325,8 +327,9 @@ const columns = <S extends TlaRecordSchema>(
 ): Columns<S> => associateWith(fields, (field) => read(field)) as Columns<S>;
 
 /** The index and the row must stay separate so a law can detect a wrong lookup. */
-export const facts = <S extends TlaRecordSchema>(table: string, schema: S) => {
+export const facts = <S extends TlaRecordSchema>(table: string, spec: S) => {
   const name = modelName(table);
+  const schema = { ...spec };
   const fields = fieldsOf(schema);
   const inputs = [{ name, schema }];
   const bind = (row: Source) =>
@@ -365,17 +368,25 @@ const independent = (inputs: readonly Input[]) => {
   }
 };
 
-/** Apalache reads Safety as an initial assignment for the induction step.
- * Emit a bound only after the fields that its domain reads. */
+const canBind = ({ inputs }: Bound, ready: ReadonlySet<string>) =>
+  inputs.every((input) => !("owner" in input) || ready.has(input.name));
+
+/** Apalache reads Safety as an initial assignment. Only earlier bounds can supply a field. */
+const checkBounds = (fields: readonly string[], bounds: readonly Bound[]) => {
+  const ready = new Set<string>();
+  for (const bound of bounds) {
+    // single-assignment-ignore: track available fields in one pass
+    if (canBind(bound, ready)) ready.add(bound.field);
+  }
+  const missing = fields.filter((field) => !ready.has(field));
+  assert(missing.length === 0, `Missing domain: ${missing.join(", ")}`);
+};
+
 const domainOrder = (fields: readonly string[], bounds: readonly Bound[]) => {
   const all = new Set(fields);
   return iterateUntil(new Set<string>(), (ready) => {
     const missing = all.difference(ready);
-    const resolved = bounds.filter((b) =>
-      b.inputs.every(
-        (input) => !("owner" in input) || !missing.has(input.name),
-      ),
-    );
+    const resolved = bounds.filter((b) => canBind(b, ready));
     const next = ready.union(new Set(resolved.map((b) => b.field)));
     assert(
       next.size > ready.size,
@@ -387,8 +398,14 @@ const domainOrder = (fields: readonly string[], bounds: readonly Bound[]) => {
   });
 };
 
-export const machine = <S extends TlaRecordSchema>(schema: S) => {
+export const machine = <S extends TlaRecordSchema>(fieldsSpec: S) => {
+  const schema = { ...fieldsSpec };
   const owner = Symbol();
+  const checkInput = (input: Input): input is DataSource => {
+    if (!("owner" in input)) return true;
+    assert(input.owner === owner, `Unknown state field: ${input.name}`);
+    return false;
+  };
   const fields = fieldsOf(schema).map(modelName);
   const state = columns<S>(fields, (field) => ({
     ...term<Scalar>(schema[field]!, () => field, [{ name: field, owner }]),
@@ -424,16 +441,15 @@ export const machine = <S extends TlaRecordSchema>(schema: S) => {
   return {
     domains: (spec: Domains) => {
       checkFields(fields, spec, "domain");
-      const tests = associateWith(fields, (field) => {
-        const domain = spec[field]!;
-        return {
-          field,
-          inputs: domain.inputs,
-          test: inSet(state[field]!, domain),
-        };
-      });
-      const order = domainOrder(fields, Object.values(tests));
-      return conjunction(order.map((key) => tests[key]!.test));
+      const tests = associateWith(fields, (field) =>
+        inSet(state[field]!, spec[field]!),
+      );
+      const bounds = Object.values(tests).flatMap(boundsOf);
+      for (const { inputs } of bounds) {
+        for (const input of inputs) checkInput(input);
+      }
+      const order = domainOrder(fields, bounds);
+      return conjunction(order.map((key) => tests[key]!));
     },
     rules: ({
       start,
@@ -453,13 +469,9 @@ export const machine = <S extends TlaRecordSchema>(schema: S) => {
         "Wrong machine for a relation.",
       );
       independent(start.inputs);
-      domainOrder(fields, condition(safety).bounds ?? []);
-      const inputs = inputsOf([start, safety, ...steps]);
-      const requires = inputs.filter((input): input is DataSource => {
-        if (!("owner" in input)) return true;
-        assert(input.owner === owner, `Unknown state field: ${input.name}`);
-        return false;
-      });
+      const bounds = boundsOf(condition(safety));
+      const requires = inputsOf([start, safety, ...steps]).filter(checkInput);
+      checkBounds(fields, bounds);
       return [
         modelBlock(
           schema,

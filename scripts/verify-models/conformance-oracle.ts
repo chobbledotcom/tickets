@@ -1,5 +1,6 @@
 import { assert } from "@std/assert";
 import { unique } from "#fp";
+import { uniqueMapBy } from "#scripts/fp.ts";
 import { type TlaToken, tokenizeTla } from "#scripts/tla-cpd/lex.ts";
 
 /** x selects the second word in the string example. */
@@ -39,23 +40,24 @@ const writeToken = (
 };
 
 const observedToken = (
+  text: string,
   terms: readonly TlaToken[],
   n: number,
   names: ReadonlySet<string>,
   name: string,
   domain: string,
 ) => {
-  const text = terms[n]!.text;
   const initial = name === "InitialValues";
   const previous = terms[n - 1]?.text;
   if (text === ":=" || text === "'") {
     const afterField = stateField(previous) && terms[n - 2]?.text !== ".";
     return writeToken(text, previous, afterField, name, domain);
   }
-  if (previous === ".") return text;
+  const next = terms[n + 1]?.text;
+  if (previous === "." || next === "|->") return text;
   if (names.has(text)) return `Observed${text}`;
   if (!stateField(text)) return text;
-  const primed = terms[n + 1]?.text === "'";
+  const primed = next === "'";
   if (primed || initial) {
     assert(
       terms[n + (primed ? 2 : 1)]?.text === ":=",
@@ -75,18 +77,27 @@ const observed = (raw: string, events: string[], domain: string) => {
   );
   const definitions = starts.flatMap(({ index, text: name }, i) => {
     if (!names.has(name) || tokens[index + 1]?.text !== "==") return [];
-    const terms = tokens.slice(index, starts[i + 1]?.index);
-    const copy = terms.map(({ start }, n) => {
+    return [{ end: starts[i + 1]?.index, index, name }];
+  });
+  const byName = uniqueMapBy(
+    definitions,
+    ({ name }) => name,
+    (name) => {
+      throw new Error(`Duplicate conformance definition: ${name}.`);
+    },
+  );
+  assert(byName.size === names.size, "Missing conformance definition.");
+  return Array.from(byName.values(), ({ index, name, end }) => {
+    const terms = tokens.slice(index, end);
+    const copy = terms.map(({ start, text }, n) => {
       const gap = raw.slice(
         terms[n - 1]?.end.position ?? start.position,
         start.position,
       );
-      return gap + observedToken(terms, n, names, name, domain);
+      return gap + observedToken(text, terms, n, names, name, domain);
     });
-    return [copy.join("")];
-  });
-  assert(definitions.length === names.size, "Missing conformance definition.");
-  return definitions.join("\n");
+    return copy.join("");
+  }).join("\n");
 };
 
 type Example = {

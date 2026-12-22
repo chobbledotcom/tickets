@@ -27,6 +27,18 @@ describe("the outcome of one production call", () => {
     expect(outcome).toBe("wrong type");
   });
 
+  it("requires an Error with the exact refusal message", async () => {
+    const refuse = (fault: unknown) =>
+      outcomeOf(() => Promise.reject(fault), [["payment refused", "retry"]]);
+    expect(await refuse(new Error("payment refused"))).toBe("retry");
+    for (const fault of [
+      new Error("payment refused twice"),
+      "payment refused",
+    ]) {
+      await expect(refuse(fault)).rejects.toBe(fault);
+    }
+  });
+
   it("lets an error escape when no expected refusal accepts it", async () => {
     const fault = new Error("an unexpected fault");
     await expect(outcomeOf(() => Promise.reject(fault), refusals)).rejects.toBe(

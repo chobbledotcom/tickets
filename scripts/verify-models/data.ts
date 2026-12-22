@@ -148,10 +148,11 @@ const numberedDefinitions = (
 /** One field declaration supplies both the fact type and the checker type. */
 export const tlaRecords = <const Schema extends TlaRecordSchema>(
   name: string,
-  schema: Schema,
+  fieldsSpec: Schema,
   values: readonly TlaFact<Schema>[],
 ): Definition => {
   modelName(name);
+  const schema = { ...fieldsSpec };
   const keys = fieldsOf(schema);
   const fields = keys.map((field) => `${field}: ${schema[field]}`).join(", ");
   const sorted = keys.toSorted((left, right) => left.localeCompare(right));
