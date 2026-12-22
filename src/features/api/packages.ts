@@ -299,12 +299,13 @@ const resolvePackageOrder = async (
     ]),
   );
 
-  const dateResult = resolvePageDate(ctx.dates, body.date);
-  if (!dateResult.ok) return apiError(dateResult.error);
+  const selected = listingsWithQuantity(ctx.listings, quantities);
+  const dateResult = resolvePageDate(ctx.dates, body.date, selected);
+  if (!dateResult.ok) return apiError(dateResult.error, dateResult.status);
   const date = dateResult.date;
 
   const dayResult = await resolveDayCount(
-    listingsWithQuantity(ctx.listings, quantities),
+    selected,
     rawBodyField(body.dayCount),
     date,
     standIns,
