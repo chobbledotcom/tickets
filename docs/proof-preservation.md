@@ -401,19 +401,24 @@ It also checks one and the largest safe integer. The plans assume valid amounts 
 
 ### InvoiceFlow
 
-`invoice-flow.ts` produced 20 attempts from six pairs of statuses for one attendee and numbers 1 and 2.
-`AttemptStep` matched the target status and, for a create, whether the other number was open.
-The invariant allowed at most one new invoice. Each refusal had to preserve both statuses. The producer used a constant instead of a ledger balance.
+`invoice-flow.ts` tested both invoice numbers for each of the 15 possible pairs of statuses with at most one open invoice.
+`AttemptStep` matched both statuses. Each refusal had to preserve both rows. A draft needed a free number and a current positive balance.
 
-**Strengthened.** `db/attendees/balance.test.ts` starts with absent rows and exercises both number orders plus a second attendee.
-`createInvoice` stores a new invoice. `cancelInvoice` cancels only an open one. A replacement can follow cancellation or payment.
+**Preserved.** `test/shared/evidence/invoice-flow.test.ts` checks the production writes on the same domain, with real balances of zero, one and two pence.
+It checks each response and both stored results directly. A database error fails the test. It does not count as a refusal.
+Settlement targets the open invoice for the customer, not a number of the operator’s choice.
+
+- `a second open invoice`: an open invoice blocks a draft for the other number.
+- `a reopened invoice`: a second cancellation fails. Paid and cancelled rows stay closed.
+- `a stale invoice amount`: the draft must match the positive balance. A change in either direction blocks the insert.
+- `a taken invoice number`: a paid or cancelled invoice keeps its number even when no invoice is open.
+
+**Strengthened.** `db/attendees/balance.test.ts` checks both number orders and a second customer.
+It tests a payment before the insert and a replacement after cancellation.
+Only the exact payment closes the replacement. A later charge permits another invoice without a change to either closed row.
 `db/invoices.test.ts` also cancels the replacement and checks that the first closed row stays intact.
-`markOpenInvoicesPaidStatement` checks affected rows for exact and stale amounts, also on closed invoices.
-`settleAttendeeBalance` checks an actual debt of 1500 against 1499 and then 1500. Only the exact payment closes the replacement.
-The final statement test uses a constant, not a second payment. These sequential tests do not prove race safety.
-
-- `a second open invoice` — strengthened. The test requires the specific unique index error, an absent second row and the intact first row.
-- `a reopened invoice` — strengthened. A second cancellation fails beside the replacement. Paid and cancelled rows stay closed. The other attendee keeps the original row.
+`test/blackbox/bookings/invoice-races.test.ts` checks conflicts at the request boundary.
+These cases do not prove all amounts or concurrent schedules.
 
 ## Ticket edits, admission and admin windows
 

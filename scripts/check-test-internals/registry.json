@@ -1183,6 +1183,7 @@
   "test/shared/evidence/fixtures/subscriptions/records-operations.ts": 8,
   "test/shared/evidence/fixtures/subscriptions/records-projection.ts": 3,
   "test/shared/evidence/fixtures/subscriptions/renewal-observations.ts": 7,
+  "test/shared/evidence/invoice-flow.test.ts": 4,
   "test/shared/evidence/stock-extras.test.ts": 8,
   "test/shared/existing-payment-provider.test.ts": 2,
   "test/shared/fetch.test.ts": 1,

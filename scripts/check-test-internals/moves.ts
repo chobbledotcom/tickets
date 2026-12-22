@@ -23,6 +23,7 @@ const DESTINATIONS = {
   "attendee-capacity": `${FIXTURES}/attendee-capacity.ts`,
   "attendee-capacity-service": `${FIXTURES}/attendee-capacity-service.ts`,
   "hidden-answers": `${FIXTURES}/hidden-answers.ts`,
+  "invoice-flow": `${EVIDENCE}/invoice-flow.test.ts`,
   "stock-allocations": RESERVATIONS,
   "stock-extras": `${EVIDENCE}/stock-extras.test.ts`,
   "stock-fixtures": `${FIXTURES}/stock-fixtures.ts`,
