@@ -207,8 +207,9 @@ export const applyAttendeeMerge = async (
       attendeeId: sourceId,
     }),
     ...repointAttendeeDependents(sourceId, targetId),
-    ...attendeesRemoval(sql`${sourceId}`),
+    // Source removal deletes any tax assessments that still name the source.
     ...repointAttendeeStatements(sourceId, targetId),
+    ...attendeesRemoval(sql`${sourceId}`),
   ];
 
   const adjustmentInserts = await writeoffAdjustmentInserts(
