@@ -42,7 +42,13 @@ export const loadAttendeeLedger = async (
   const [{ header, ledger, summary }, token] = await Promise.all([
     readPage({
       header: attendeeBannerPart(record, key),
-      ledger: accountLedgerPart(account),
+      ledger: accountLedgerPart(account, {
+        attendees: {
+          kinds: new Map([[attendee.id, attendee.kind]]),
+          names: new Map([[attendee.id, attendee.name]]),
+        },
+        listings: record.listingNames,
+      }),
       summary: attendeeOrderSummaryPart(record),
     }),
     signBalanceToken(attendee.id),

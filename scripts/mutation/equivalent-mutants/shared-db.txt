@@ -162,7 +162,7 @@ src/shared/db/listings/records.ts::withDayPrices~12esd4i  ?? → || audited:111f
 src/shared/db/listings/records.ts::withDayPrices~0jasiuh  ?? → || audited:111fbze # An image projection is an object. Only undefined selects the fetch.
 src/shared/db/listings/records.ts::getStoredListingWithCount~0s7oh7g  ?? → || audited:111fbze # The array element is a listing object or undefined. Every listing object is truthy.
 
-src/shared/db/listings/catalog.ts::getListingOfferFlags~1u79xgr  ?? → || audited:1gyw88m # readOneRow returns a row object or null. Each row object is truthy.
+src/shared/db/listings/catalog.ts::getListingOfferFlags~1u79xgr  ?? → || audited:1y221e7 # readOneRow returns a row object or null. Each row object is truthy.
 
 src/shared/db/attendees/queries.ts::getAttendeeRaw~10a7m9s  ?? → || audited:1nq8jrv # loadAttendeeRows answers an Attendee row object or undefined, and a row object is always truthy
 

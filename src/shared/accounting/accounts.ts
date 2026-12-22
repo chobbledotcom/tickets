@@ -43,6 +43,15 @@ export const RowAccountTypeSchema = v.picklist([
 export type RowAccountType = v.InferOutput<typeof RowAccountTypeSchema>;
 export const isRowAccountType = guardFor(RowAccountTypeSchema);
 
+/** The Ledger and backup restore must agree on which row owns each account. */
+export const ACCOUNT_TABLES = {
+  attendee: "attendees",
+  business_cost: "attendees",
+  cost: "listings",
+  modifier: "modifiers",
+  revenue: "listings",
+} as const satisfies Record<RowAccountType, string>;
+
 /** The singleton account types — one fixed account per type (see
  *  {@link SINGLETON_ACCOUNTS}). Same picklist pattern as the row-backed types. */
 export const SingletonAccountTypeSchema = v.picklist([

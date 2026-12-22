@@ -1,5 +1,6 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { expectApiDeleteOk } from "#test/blackbox/api.ts";
 import {
   addBooking,
   addGroup,
@@ -8,6 +9,7 @@ import {
 } from "#test/blackbox/seed.ts";
 import { seedModifier } from "#test/blackbox/shop-subjects.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { postModifierLeg } from "#test-utils/ledger.ts";
 import { checkAdminPage } from "./shop.ts";
 
 const workshopOrder = async () => {
@@ -39,12 +41,20 @@ describeWithEnv("Ledger reads", { db: true, triggers: true }, () => {
     const customer = `<a href="/admin/attendees/${buyer}">Bill Potter</a>`;
     await check(
       "/admin/ledger?view=dual",
-      4,
+      3,
       customer,
       `<a href="/admin/listing/${listing.id}">Clay workshop</a>`,
       `<a href="/admin/modifiers/${modifier}">Glaze charge</a>`,
       "Customer balances due",
     );
+    const costs = await check(
+      "/admin/ledger?scope=business_cost",
+      2,
+      "No money changes yet.",
+      "Clay workshop",
+      "Craft week",
+    );
+    expect(costs).not.toContain("Bill Potter");
     const selected = await check(
       `/admin/ledger?group=${group}&view=dual`,
       4,
@@ -63,8 +73,43 @@ describeWithEnv("Ledger reads", { db: true, triggers: true }, () => {
     expect(page).not.toContain("Bill Potter");
   });
 
-  it("keeps the part-paid statement but hides the invoice link once billed", async () => {
+  it("links both sides of a modifier charge and adds it to the balance", async () => {
     const { app, buyer, check } = await workshopOrder();
+    const modifierId = await seedModifier(app, "Clay tools");
+    await postModifierLeg({ attendeeId: buyer, delta: 200, modifierId });
+    const modifier = `/admin/modifiers/${modifierId}`;
+    const customer = `/admin/attendees/${buyer}`;
+    await check(`${modifier}/edit`, 4, `<a href="${customer}">Bill Potter</a>`);
+    const statement = await check(
+      `${customer}/ledger`,
+      4,
+      `<a href="${modifier}">Clay tools</a>`,
+      "Clay workshop",
+    );
+    expect(statement).toContain("Balance outstanding:</strong> £18");
+  });
+
+  it("keeps the original sale after a move and drops its link after deletion", async () => {
+    const { api, buyer, check, listing } = await workshopOrder();
+    const other = await addListing(api, { max_attendees: 8, name: "Drawing" });
+    const moved = await api.put(`/api/admin/attendees/${buyer}`, {
+      lines: [{ listingId: other.id, quantity: 1 }],
+    });
+    expect(moved.status).toBe(200);
+    const path = `/admin/attendees/${buyer}/ledger`;
+    const href = `href="/admin/listing/${listing.id}"`;
+    await check(path, 4, `<a ${href}>Clay workshop</a>`, "Bill Potter");
+    await expectApiDeleteOk(
+      api,
+      `/api/admin/listings/${listing.id}`,
+      "Clay workshop",
+    );
+    const deleted = await check(path, 4, `Listing #${listing.id}`);
+    expect(deleted).not.toContain(href);
+  });
+
+  it("keeps the part-paid statement but hides the invoice link once billed", async () => {
+    const { app, buyer, check, listing } = await workshopOrder();
     const path = `/admin/attendees/${buyer}/ledger`;
     const invoice = `/admin/invoices/new?attendee=${buyer}`;
     await app.submit(`/admin/attendee/${buyer}/note`, {
@@ -73,8 +118,9 @@ describeWithEnv("Ledger reads", { db: true, triggers: true }, () => {
     const statement = () =>
       check(
         path,
-        4,
-        "Clay workshop",
+        3,
+        `<a href="/admin/listing/${listing.id}">Clay workshop</a>`,
+        `<a href="/admin/attendees/${buyer}">Bill Potter</a>`,
         "Send a paper copy",
         "Full order price:</strong> £25",
         "Paid so far:</strong> £9",

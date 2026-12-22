@@ -118,10 +118,15 @@ export const listingChoicesPart = (where: Where<Node<"listings">>) =>
   );
 
 /** Each picker needs all group names but a different set of listing fields. */
+export const listingAndGroupParts = <T>(listings: PagePart<T>) => ({
+  groups: groupNamesPart(),
+  listings,
+});
+
 export const readListingAndGroupChoices = <T>(
   listings: PagePart<T>,
   prime?: readonly FillableRead[],
-) => readPage({ groups: groupNamesPart(), listings }, prime);
+) => readPage(listingAndGroupParts(listings), prime);
 
 /** Include inactive listings: their bookings still appear in the browser. */
 export const attendeeBrowserListingsPart = () =>

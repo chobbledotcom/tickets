@@ -14,11 +14,7 @@ import { logActivity } from "#db/activity-log.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { t } from "#i18n";
-import {
-  hasLedgerName,
-  loadLedgerNames,
-  loadLedgerNamesForAccounts,
-} from "#routes/admin/ledger/names.ts";
+import { hasLedgerName, loadLedgerNames } from "#routes/admin/ledger/names.ts";
 import {
   pageHtml,
   pageTypeRefHtml,
@@ -109,7 +105,7 @@ const loadAddableAccount = async (
   if (!account || !isRowAccountType(account.type)) return null;
   const options = addOptions(account);
   if (options.length === 0) return null;
-  const names = await loadLedgerNamesForAccounts([account]);
+  const names = await loadLedgerNames({ account });
   if (!hasLedgerName(account.type, account.id, names)) return null;
   // Only an attendee's booking orders hold stored tax that a charge can join.
   const taxOrders =
@@ -281,7 +277,7 @@ export const handleLedgerEntryEditGet: TypedRouteHandler<
         return adminLedgerEntryEditPage({
           amount: shownAmount(transfer, charge),
           error,
-          names: await loadLedgerNames([transfer]),
+          names: await loadLedgerNames({ transfers: [transfer] }),
           returnUrl,
           session,
           taxRevision: charge === null ? null : charge.record.state.revision,
