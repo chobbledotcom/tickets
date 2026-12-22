@@ -69,7 +69,8 @@ export const sitePageToggle = (
   name: SiteTogglePageName,
   enabled: boolean,
   intro?: Child,
-): JSX.Element => {
+): Child => {
+  if (isReadOnly()) return null;
   const { action, field, labelKey } = SITE_PAGE_FORMS[name].toggle;
   return (
     <AdminSaveForm
