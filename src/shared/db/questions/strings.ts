@@ -18,7 +18,7 @@ import { nowIso } from "#shared/now.ts";
 /** One free-text answer's encrypted text and blind index. */
 export type PreparedStringRow = {
   encrypted: OwnerKeyEncrypted;
-  /** @unread-fields dynamic-read: attendee-answers/save.ts uses mapBy("text", ...) to index each answer. */
+  /** @unread-fields dynamic-read: attendee-answers/save.ts uses mapBy("text", …). */
   text: string;
   textIndex: BlindIndex;
 };
