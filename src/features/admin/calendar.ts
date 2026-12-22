@@ -6,7 +6,8 @@ import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 
 import { linePair } from "#booking/ticket-moves.ts";
 import { logActivity } from "#db/activity-log.ts";
-import { listingRemainingPart } from "#db/attendees/capacity/remaining.ts";
+import { getListingRemainingForRange } from "#db/attendees/capacity/remaining.ts";
+import { capacitySnapshotPart } from "#db/attendees/capacity/snapshot.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { pairBookingsPart } from "#db/attendees/ticket-lines.ts";
 import {
@@ -330,15 +331,16 @@ const handleAdminCalendarGet = (request: Request) =>
         attendeeDates,
         holidays,
       );
-      const { questionData, pairBookings, remaining } = await readPage({
+      const { questionData, pairBookings, capacity } = await readPage({
+        capacity: capacitySnapshotPart(bookable, dateFilter, 1),
         pairBookings: pairBookingsPart(attendees.map(linePair)),
         questionData: attendeeQuestionDataPart(
           unique(attendees.map((a) => a.listingId)),
           attendeeIds(attendees),
           privateKey,
         ),
-        remaining: listingRemainingPart(bookable, dateFilter, 1),
       });
+      const remaining = await getListingRemainingForRange(bookable, capacity);
 
       return htmlResponse(
         adminCalendarPage(
