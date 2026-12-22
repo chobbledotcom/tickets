@@ -18,18 +18,12 @@ import {
   settleAttendeeBalance,
 } from "#db/attendees/balance.ts";
 import { getDb } from "#db/client.ts";
-import {
-  cancelInvoice,
-  createInvoice,
-  markOpenInvoicesPaidStatement,
-  nextInvoiceNumber,
-} from "#db/invoices.ts";
+import { cancelInvoice, createInvoiceOrNull } from "#db/invoices.ts";
 import { balanceFinalizeStatements } from "#db/payment-finalize.ts";
 import { reserveSession } from "#db/processed-payments.ts";
 import { enableQueryLog } from "#db/query-log.ts";
 import { getQueryLog } from "#db/query-log-read.ts";
 import { records } from "#db/record-table.ts";
-import { literal } from "#db/select/expression.ts";
 import { sql } from "#db/sql.ts";
 import { recordAttendeeRefund } from "#shared/refund-ledger/record.ts";
 import { getAttendeeActivityLog } from "#test-utils/activity-log.ts";
@@ -41,6 +35,7 @@ import {
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { historicalPaymentReferenceStorage } from "#test-utils/historical-payment-references.ts";
+import { invoiceInput, storeInvoice } from "#test-utils/invoices.ts";
 import { postListingSale } from "#test-utils/ledger.ts";
 import { expectRefundReferences } from "#test-utils/payment-references.ts";
 import {
@@ -72,6 +67,15 @@ const expectOrderSummary = async (
     totalQuantity: summary.totalQuantity,
   }).toMatchObject(expected);
 };
+
+const chargeAgain = (attendeeId: number) =>
+  postManualLedgerEntry({
+    account: attendeeAccount(attendeeId),
+    amount: 1500,
+    occurredAt: "2026-06-22T00:00:00.000Z",
+    postedBy: "owner",
+    type: MANUAL_ATTENDEE_CHARGE,
+  });
 
 describeWithEnv("db > settle attendee balance", { db: true }, () => {
   it("clears the balance, moves to the paid status and logs it", async () => {
@@ -374,13 +378,7 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
 
   it("order summary includes a later manual attendee charge", async () => {
     const { attendeeId } = await createReservedAttendee(0);
-    await postManualLedgerEntry({
-      account: attendeeAccount(attendeeId),
-      amount: 1500,
-      occurredAt: "2026-06-22T00:00:00.000Z",
-      postedBy: "owner",
-      type: MANUAL_ATTENDEE_CHARGE,
-    });
+    await chargeAgain(attendeeId);
 
     await expectOrderSummary(attendeeId, {
       depositPaid: 100,
@@ -431,66 +429,71 @@ describeWithEnv("db > settle attendee balance", { db: true }, () => {
     expect(multiple.queryCount).toBe(one.queryCount);
   });
 
+  it("refuses the invoice if the balance settles before the insert", async () => {
+    const { attendeeId } = await createReservedAttendee(1500);
+    const draft = await invoiceInput(attendeeId, 1);
+    const result = await settleAttendeeBalance(attendeeId, 1500, settle());
+    expect(result.settled).toBe(true);
+    expect(await createInvoiceOrNull(draft)).toBeNull();
+    expect(await records.invoices.find(draft.id)).toBeNull();
+  });
+
   for (const first of [1, 2]) {
     it(`settles only the open replacement after invoice ${first} closes`, async () => {
       const { attendeeId } = await createReservedAttendee(1500);
       const other = await createReservedAttendee(1500);
-      const issue = (id: number, customer = attendeeId) =>
-        createInvoice({
-          attendeeId: customer,
-          bodyHtml: "<p>Invoice</p>",
-          created: "2026-11-03T09:00:00.000Z",
-          id,
-        });
       const second = 3 - first;
-      const { invoice: neighbour } = await issue(3, other.attendeeId);
-      const { invoice: original } = await issue(first);
+      const { invoice: neighbour } = await storeInvoice(other.attendeeId, 3);
+      const { invoice: original } = await storeInvoice(attendeeId, first);
       expect(await cancelInvoice(second)).toBe(false);
-      await expect(issue(second)).rejects.toThrow(
-        "UNIQUE constraint failed: invoices.attendee_id",
-      );
-      expect(await records.invoices.find(second)).toBe(null);
+      const draft = await invoiceInput(attendeeId, second);
+      expect(await createInvoiceOrNull(draft)).toBeNull();
+      expect(await records.invoices.find(second)).toBeNull();
       expect(await records.invoices.find(first)).toEqual(original);
       expect(await cancelInvoice(first)).toBe(true);
       const cancelled = { ...original, status: "cancelled" };
-      const markPaid = async (expected: number) => {
-        const statement = markOpenInvoicesPaidStatement(
-          attendeeId,
-          literal(1500),
-          expected,
-        );
-        return (await getDb().execute(statement)).rowsAffected;
-      };
-      expect(await markPaid(1499)).toBe(0);
-      expect(await markPaid(1500)).toBe(0);
-      expect(await records.invoices.find(first)).toEqual(cancelled);
-      const { invoice: replacement } = await issue(second);
+      const { invoice: replacement } = await storeInvoice(attendeeId, second);
       expect(await cancelInvoice(first)).toBe(false);
       expect(await records.invoices.find(first)).toEqual(cancelled);
-      const mismatch = await settleAttendeeBalance(attendeeId, 1499, settle());
-      expect(mismatch).toEqual({ reason: "amount_mismatch", settled: false });
       for (const stale of [1499, 1501]) {
-        expect(await markPaid(stale)).toBe(0);
+        const result = await settleAttendeeBalance(attendeeId, stale, settle());
+        expect(result).toEqual({ reason: "amount_mismatch", settled: false });
         expect(await records.invoices.find(second)).toEqual(replacement);
       }
-
-      const result = await settleAttendeeBalance(attendeeId, 1500, settle());
-      expect(result).toEqual({ settled: true });
+      expect(await settleAttendeeBalance(attendeeId, 1500, settle())).toEqual({
+        settled: true,
+      });
       expect(await cancelInvoice(second)).toBe(false);
-      expect(await markPaid(1501)).toBe(0);
-      expect(await markPaid(1500)).toBe(0);
       const paid = { ...replacement, status: "paid" };
       expect(await records.invoices.find(second)).toEqual(paid);
-      const next = await nextInvoiceNumber();
-      const { invoice: latest } = await issue(next);
-      expect(await markPaid(1500)).toBe(1);
-      expect(await records.invoices.find(next)).toEqual({
+      await chargeAgain(attendeeId);
+      const { invoice: latest } = await storeInvoice(attendeeId, 4);
+      const next = settle("next");
+      const result = await settleAttendeeBalance(attendeeId, 1500, next);
+      expect(result).toEqual({ settled: true });
+      expect(await records.invoices.find(4)).toEqual({
         ...latest,
         status: "paid",
       });
       expect(await records.invoices.find(second)).toEqual(paid);
       expect(await records.invoices.find(first)).toEqual(cancelled);
       expect(await records.invoices.find(3)).toEqual(neighbour);
+    });
+  }
+
+  for (const [before, after] of [
+    ["new", "paid"],
+    ["cancelled", "cancelled"],
+  ] as const) {
+    it(`settles a ${before} invoice with status ${after}`, async () => {
+      const { attendeeId } = await createReservedAttendee(1500);
+      const { invoice } = await storeInvoice(attendeeId);
+      if (before === "cancelled") await cancelInvoice(invoice.id);
+
+      const result = await settleAttendeeBalance(attendeeId, 1500, settle());
+
+      expect(result.settled).toBe(true);
+      expect((await records.invoices.find(invoice.id))?.status).toBe(after);
     });
   }
 });

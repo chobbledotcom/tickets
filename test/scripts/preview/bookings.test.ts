@@ -71,7 +71,7 @@ describe("preview stock reservations", () => {
     const error = "Stock unavailable";
     expect(await run({ error, reservations: [] })).toEqual([
       ...kept,
-      `Warning: Cannot reserve ${sku} for ${customer.name}. Check availability in the warehouse.`,
+      `Warning: Cannot assign stock to ${customer.name}. Check availability in the warehouse.`,
     ]);
     await expect(run({ error })).rejects.toThrow(`${error} (status 409)`);
     await expect(run({ error, reservations: [] }, 500)).rejects.toThrow(

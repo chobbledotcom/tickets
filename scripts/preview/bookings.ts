@@ -3,7 +3,10 @@ import { requiredMapValue } from "#fp";
 import { PREVIEW_ATTENDEES } from "#scripts/preview/fixtures.ts";
 import { ensureRecords } from "#scripts/preview/records.ts";
 import { namedStep } from "#scripts/preview/steps.ts";
-import { PREVIEW_RESERVATION } from "#scripts/preview/stock-fixtures.ts";
+import {
+  PREVIEW_CHECKOUT,
+  PREVIEW_RESERVATION,
+} from "#scripts/preview/stock-fixtures.ts";
 import {
   AdminApiError,
   type AdminApiTransport,
@@ -16,7 +19,7 @@ import {
 } from "#shared/admin-api-resources.ts";
 
 const { attendees, listings, warehouse } = ADMIN_API_RESOURCES;
-const { customer, quantity, sku } = PREVIEW_RESERVATION;
+const { customer } = PREVIEW_RESERVATION;
 const rosterSchema = v.object({ attendees: v.array(AttendeeRowSchema) });
 
 const reserve = async (
@@ -41,37 +44,43 @@ const reserve = async (
   ) {
     return;
   }
-  const request = {
-    attendee_id,
-    include_kit: false,
-    listing_attendee_id: line.listing_attendee_id,
-    quantity,
-    stock_item_id: requiredMapValue(itemIds, sku),
-  } satisfies v.InferOutput<
-    typeof warehouse.custom.reviewReservation.bodySchema
-  >;
-  const { review_key } = v.parse(
-    warehouse.custom.reviewReservation.responseSchema,
+  for (const { sku, quantity, checkout } of [
+    { ...PREVIEW_RESERVATION, checkout: false },
+    { ...PREVIEW_CHECKOUT, checkout: true },
+  ]) {
+    const request = {
+      attendee_id,
+      checkout,
+      include_kit: false,
+      listing_attendee_id: line.listing_attendee_id,
+      quantity,
+      stock_item_id: requiredMapValue(itemIds, sku),
+    } satisfies v.InferOutput<
+      typeof warehouse.custom.reviewReservation.bodySchema
+    >;
+    const { review_key } = v.parse(
+      warehouse.custom.reviewReservation.responseSchema,
+      await adminApiCustomRoute(
+        transport,
+        warehouse,
+        "reviewReservation",
+        undefined,
+        {},
+        request,
+      ),
+    );
     await adminApiCustomRoute(
       transport,
       warehouse,
-      "reviewReservation",
+      "reserve",
       undefined,
       {},
-      request,
-    ),
-  );
-  await adminApiCustomRoute(
-    transport,
-    warehouse,
-    "reserve",
-    undefined,
-    {},
-    {
-      ...request,
-      review_key,
-    },
-  );
+      {
+        ...request,
+        review_key,
+      },
+    );
+  }
 };
 
 /** Seed each booking once. A change to the customer name keeps the same order. */
@@ -108,7 +117,7 @@ export const ensureAttendees = async (
     ({ row }) => row.name === customer.name && row.email === customer.email,
   );
   if (!order) return lines;
-  return namedStep(`${sku} for ${customer.name}`, async () => {
+  return namedStep(`Stock for ${customer.name}`, async () => {
     try {
       await reserve(transport, order.id, listingId, itemIds);
     } catch (error) {
@@ -119,7 +128,7 @@ export const ensureAttendees = async (
       ) {
         return [
           ...lines,
-          `Warning: Cannot reserve ${sku} for ${customer.name}. Check availability in the warehouse.`,
+          `Warning: Cannot assign stock to ${customer.name}. Check availability in the warehouse.`,
         ];
       }
       throw error;

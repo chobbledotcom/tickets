@@ -12,15 +12,18 @@ import {
   redirectResponse,
 } from "#routes/response.ts";
 import { createRouter, defineRoutes } from "#routes/router.ts";
-import { isValidCountry } from "#shared/countries.ts";
+import { DEFAULT_COUNTRY, isValidCountry } from "#shared/countries.ts";
 import { signCsrfToken, verifySignedCsrfToken } from "#shared/csrf.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import { setSavedFormData } from "#shared/forms/saved-data.ts";
 import { ErrorCode, logDbError, logDebug, logError } from "#shared/logger.ts";
 import { getSetupForm } from "#templates/fields/admin.ts";
 import { setupCompletePage, setupPage } from "#templates/setup.tsx";
 
-/** Response helper - renders setup page with current stored CSRF token */
-const setupResponse = (error?: string) => htmlResponse(setupPage(error));
+const setupResponse = async (error?: string, status = 200) => {
+  await signCsrfToken();
+  return htmlResponse(setupPage(error), status);
+};
 
 /**
  * Validate setup form data (uses form framework + custom validation)
@@ -49,7 +52,7 @@ const validateSetupForm = (form: FormParams): SetupValidation => {
     adminPassword: password,
     adminPasswordConfirm: passwordConfirm,
   } = validation.values;
-  const country = (form.get("country") || "GB").trim().toUpperCase();
+  const country = (form.get("country") || DEFAULT_COUNTRY).trim().toUpperCase();
 
   // Check Data Controller Agreement acceptance
   const acceptAgreement = form.get("acceptAgreement");
@@ -97,9 +100,7 @@ type SetupHandler = (
  */
 const handleSetupGet: SetupHandler = async (request, isSetupComplete) => {
   if (await isSetupComplete()) return redirectResponse("/");
-  await signCsrfToken();
-  const flash = applyFlash(request);
-  return setupResponse(flash.error);
+  return setupResponse(applyFlash(request).error);
 };
 
 /**
@@ -132,7 +133,8 @@ const handleSetupPost: SetupHandler = async (request, isSetupComplete) => {
 
   if (!validation.valid) {
     logError({ code: ErrorCode.VALIDATION_FORM, detail: "setup" });
-    return errorRedirect("/setup/", validation.error);
+    setSavedFormData(form);
+    return setupResponse(validation.error, 400);
   }
 
   logDebug("Setup", "Form validation passed, completing setup...");

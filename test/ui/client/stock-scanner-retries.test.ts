@@ -156,6 +156,30 @@ describe("warehouse scanner retries", () => {
     expect(postBodies(requests)).toHaveLength(1);
   });
 
+  it("keeps a part loan off Report missing and a full loan off Move here", async () => {
+    const bin = LOC_INSPECT();
+    const item = { ...ITEM_INSPECT().item, location_id: 2, quantity: 5 };
+    const expected_items = bin.expected_items.map((row) => ({
+      ...row,
+      total_quantity: 5,
+    }));
+    using _fetch = stubFetch(
+      Response.json(SCAN_B2),
+      Response.json({ ...bin, expected_items }),
+      Response.json(SCAN_SPK),
+      Response.json(
+        ITEM_INSPECT({ item, location: bin.location, on_hand_quantity: 0 }),
+      ),
+    );
+    button('[data-scan-mode="audit"]').click();
+    await submitCode("B2");
+    expect(text("panel")).toContain("auditMissingHeading:2");
+    expect(document.querySelector('[data-audit-missing="10"]')).toBeNull();
+    await submitCode("SPK-1");
+    expect(text("panel")).toContain("auditUnexpectedHeading:1");
+    expect(document.querySelector('[data-audit-move="10"]')).toBeNull();
+  });
+
   it("does not offer Move here for a checked-out item in the same bin", async () => {
     await scanBin("audit");
     using _fetch = stubFetch(
@@ -168,6 +192,7 @@ describe("warehouse scanner retries", () => {
             status: "checked_out",
           },
           location: LOC_INSPECT().location,
+          on_hand_quantity: 0,
         }),
       ),
     );

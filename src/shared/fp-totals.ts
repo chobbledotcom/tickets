@@ -20,3 +20,9 @@ export const sumByKey =
     for (const item of items) addToTotal(totals, keyOf(item), amountOf(item));
     return totals;
   };
+
+export const sumQuantityBy = <K extends string>(key: K) =>
+  sumByKey<Record<K, number> & { quantity: number }, number>(
+    (row) => row[key],
+    (row) => row.quantity,
+  );

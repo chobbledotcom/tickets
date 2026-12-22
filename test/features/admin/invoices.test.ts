@@ -4,7 +4,6 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { afterEach, describe, it } from "@std/testing/bdd";
 import { settleAttendeeBalance } from "#db/attendees/balance.ts";
-import { createInvoice, nextInvoiceNumber } from "#db/invoices.ts";
 import { settings } from "#db/settings.ts";
 import { formatCurrency } from "#shared/currency.ts";
 import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
@@ -18,6 +17,7 @@ import {
 } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { configureTestEmail, emailTestSandbox } from "#test-utils/email.ts";
+import { legacyInvoiceWithoutCustomer } from "#test-utils/invoices.ts";
 import {
   adminFormPost,
   adminGet,
@@ -351,13 +351,8 @@ describeWithEnv("server (admin invoices)", { db: true }, () => {
     ).toBe(404);
   });
 
-  it("an invoice whose attendee is gone is not found", async () => {
-    const { invoice } = await createInvoice({
-      attendeeId: 999_999,
-      bodyHtml: "<p>Orphan</p>",
-      created: CREATED,
-      id: await nextInvoiceNumber(),
-    });
+  it("a legacy invoice without a customer has no detail page", async () => {
+    const { invoice } = await legacyInvoiceWithoutCustomer();
 
     expect((await adminGet(`/admin/invoices/${invoice.id}`)).status).toBe(404);
 

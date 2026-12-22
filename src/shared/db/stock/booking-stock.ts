@@ -69,6 +69,9 @@ export type BookingStock = BookingPeriod & {
     stockItemId: number;
     revision: number;
     itemRevision: number;
+    locationId: number;
+    locationPath: string;
+    trackingMode: DecodedRowOf<"stock_items">["trackingMode"];
     status: DecodedRowOf<"stock_allocations">["status"];
     canCheckOut: boolean;
     name: string;

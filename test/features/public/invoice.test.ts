@@ -4,34 +4,18 @@ import { assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { settleAttendeeBalance } from "#db/attendees/balance.ts";
-import {
-  cancelInvoice,
-  createInvoice,
-  nextInvoiceNumber,
-} from "#db/invoices.ts";
 import { handleRequest } from "#routes";
 import { formatCurrency } from "#shared/currency.ts";
-import { insertBareAttendee } from "#test/integration/balance-helpers.ts";
+import { postAttendeePayment } from "#test/integration/server/ledger/helpers.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
-import { createReservedAttendee } from "#test-utils/balance.ts";
+import { createReservedAttendee, settle } from "#test-utils/balance.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import {
+  legacyInvoiceWithoutCustomer,
+  storeInvoice,
+} from "#test-utils/invoices.ts";
 import { mockRequest } from "#test-utils/request.ts";
-
-const CREATED = "2026-11-03T09:00:00.000Z";
-
-const shareInvoice = async (
-  attendeeId: number,
-  bodyHtml = "<p>Frozen body</p>",
-): Promise<{ id: number; shareToken: string }> => {
-  const id = await nextInvoiceNumber();
-  const { invoice, shareToken } = await createInvoice({
-    attendeeId,
-    bodyHtml,
-    created: CREATED,
-    id,
-  });
-  return { id: invoice.id, shareToken };
-};
+import { adminFormPost } from "#test-utils/session.ts";
 
 const getShare = (token: string): Promise<Response> =>
   handleRequest(mockRequest(`/invoice/${token}`));
@@ -39,7 +23,7 @@ const getShare = (token: string): Promise<Response> =>
 describeWithEnv("server (public invoice page)", { db: true }, () => {
   it("shows the frozen body, the status, and a pay form", async () => {
     const { attendeeId } = await createReservedAttendee(1500);
-    const { shareToken } = await shareInvoice(attendeeId);
+    const { shareToken } = await storeInvoice(attendeeId);
 
     const response = await getShare(shareToken);
 
@@ -47,7 +31,7 @@ describeWithEnv("server (public invoice page)", { db: true }, () => {
     expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
     const html = await response.text();
     expectIncludesAll(html, [
-      "Frozen body",
+      "Frozen invoice",
       "Status: New",
       // The same pay button the balance page renders, with the amount it charges.
       `Pay ${formatCurrency(1500)} now`,
@@ -60,11 +44,12 @@ describeWithEnv("server (public invoice page)", { db: true }, () => {
 
   it("stops offering payment once the balance is paid", async () => {
     const { attendeeId } = await createReservedAttendee(1500);
-    const { shareToken } = await shareInvoice(attendeeId);
-    await settleAttendeeBalance(attendeeId, 1500, {
-      id: "invoice-share-settle",
-      occurredAt: CREATED,
-    });
+    const { shareToken } = await storeInvoice(attendeeId);
+    await settleAttendeeBalance(
+      attendeeId,
+      1500,
+      settle("invoice-share-settle"),
+    );
 
     const html = await (await getShare(shareToken)).text();
 
@@ -74,8 +59,8 @@ describeWithEnv("server (public invoice page)", { db: true }, () => {
 
   it("shows a cancelled invoice without a pay form", async () => {
     const { attendeeId } = await createReservedAttendee(1500);
-    const { id, shareToken } = await shareInvoice(attendeeId);
-    await cancelInvoice(id);
+    const { invoice, shareToken } = await storeInvoice(attendeeId);
+    await adminFormPost(`/admin/invoices/${invoice.id}/cancel`, {});
 
     const html = await (await getShare(shareToken)).text();
 
@@ -84,8 +69,9 @@ describeWithEnv("server (public invoice page)", { db: true }, () => {
   });
 
   it("a new invoice with nothing owing offers no payment", async () => {
-    const attendeeId = await insertBareAttendee(null, 0);
-    const { shareToken } = await shareInvoice(attendeeId);
+    const { attendeeId } = await createReservedAttendee(1500);
+    const { shareToken } = await storeInvoice(attendeeId);
+    await postAttendeePayment(attendeeId, "15.00");
 
     const html = await (await getShare(shareToken)).text();
 
@@ -101,8 +87,8 @@ describeWithEnv("server (public invoice page)", { db: true }, () => {
     expect((await handleRequest(mockRequest("/invoice/"))).status).toBe(404);
   });
 
-  it("an invoice whose attendee is gone is not found", async () => {
-    const { shareToken } = await shareInvoice(999_999);
+  it("a legacy invoice without a customer has no share page", async () => {
+    const { shareToken } = await legacyInvoiceWithoutCustomer();
 
     expect((await getShare(shareToken)).status).toBe(404);
   });

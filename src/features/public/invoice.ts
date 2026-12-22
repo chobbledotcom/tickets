@@ -19,9 +19,7 @@ const handleInvoiceGet = async (token: string): Promise<Response> => {
     openInvoiceBody(invoice.body, token),
     getAttendeeBalanceState(invoice.attendeeId),
   ]);
-  // An attendee delete removes its invoices, so a row without its attendee can
-  // only come from a hand-edited database. The admin page answers not found for
-  // that row, so the share link answers the same.
+  // A customer delete can land between the invoice and balance reads.
   if (!state) return notFoundResponse();
   const payable = invoice.status === "new" && state.remainingBalance > 0;
   const payToken = payable ? await signBalanceToken(invoice.attendeeId) : null;

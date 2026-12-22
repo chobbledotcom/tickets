@@ -5,6 +5,7 @@
 
 import * as v from "valibot";
 import {
+  isStockItemOnHand,
   STOCK_ITEM_MACHINE,
   STOCK_LOCATION_MACHINE,
   type StockItemStatus,
@@ -99,12 +100,16 @@ export type StockItemFacts = {
   readonly location: (StockLocationState & { readonly id: number }) | null;
   readonly poolMissing: boolean;
   readonly quantity: number;
+  readonly quantityToMove: number;
   readonly status: StockItemStatus;
   readonly storedLocationId: number | null;
   readonly trackingMode: TrackingMode;
 };
 
-export const itemIsMovable = STOCK_ITEM_MACHINE.where((node) => node.movable);
+export const itemIsMovable = (
+  item: { readonly status: StockItemStatus },
+  count: number,
+): boolean => count > 0 && isStockItemOnHand(item);
 const itemIsOutOfUse = STOCK_ITEM_MACHINE.where((node) => node.outOfUse);
 const locationHoldsOutOfUse = STOCK_LOCATION_MACHINE.where(
   (node) => node.holdsOutOfUse,
@@ -129,7 +134,10 @@ const locationRefusalOrNull = (
   const { location, status, storedLocationId } = facts;
   if (location === null) return "location_missing";
   if (location.id === storedLocationId) return null;
-  if (storedLocationId !== null && !itemIsMovable({ status })) {
+  if (
+    storedLocationId !== null &&
+    !itemIsMovable(facts, facts.quantityToMove)
+  ) {
     return "not_movable";
   }
   return locationTakes(location, status) ? null : "location_closed";

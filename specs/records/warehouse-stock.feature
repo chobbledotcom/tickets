@@ -196,6 +196,25 @@ Feature: The owner keeps stock in the warehouse
       When the owner returns the speaker to bin "B2"
       Then the speaker is back in bin "B2"
 
+  @rule:warehouse.direct-batch-checkout
+  @surface:admin
+  Rule: Staff can check out part of a batch without a separate reservation
+    The whole quantity comes back to the same location as the rest of the batch.
+
+    @case:warehouse.return-two-cables
+    Scenario: The owner hands over two cables and puts them back with the other three
+      Given the site sells a Stage
+      And the owner adds bulk stock named "XLR Cables" with SKU "CBL-01" and quantity "5" to "B1"
+      And the owner links "XLR Cables" to listing "Stage" with needed quantity "3"
+      And the organiser adds "Alice Hart" as a customer for the Stage
+      And the owner opens Stock on the customer record
+      When the owner selects "Check out now" for 2 cables
+      Then the "Stage" booking has 2 of "XLR Cables" with SKU "CBL-01" checked out for return to "B1"
+      When the owner selects "Return" for the cables
+      Then the "Stage" booking needs 3 of "XLR Cables" with SKU "CBL-01"
+      When the owner selects Browse all stock
+      Then the "Stage" booking shows 0 held and 5 free today for "XLR Cables"
+
   @rule:warehouse.reserve-batch-with-parts
   @surface:admin
   Rule: The owner can reserve part of a batch with its required parts

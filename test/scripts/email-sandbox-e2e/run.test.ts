@@ -196,12 +196,15 @@ describe("runEmailLeg failure containment", () => {
     });
   });
 
-  it("reads a thrown single send as no response", async () => {
+  it("reports a single send exception without the address or table separators", async () => {
     using _env = withEnv(resendEnv);
     using _quiet = stub(console, "error");
-    using _fetched = stubFetch(new Error("connection refused"), okJson());
+    using _fetched = stubFetch(
+      new Error("connection refused |\nbuyer@example.com"),
+      okJson(),
+    );
     expect(await runEmailLeg("resend")).toEqual({
-      detail: "single no response, bulk 200",
+      detail: "single no response, bulk 200 — connection refused [redacted]",
       provider: "resend",
       state: "failed",
     });

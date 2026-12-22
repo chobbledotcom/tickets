@@ -98,6 +98,7 @@ const wireInspectedRecord = (
       kind: "stock_item",
       kitSummary: wireKitSummary(inspected.kitRollup),
       location: inspected.location,
+      onHandQuantity: inspected.onHandQuantity,
     });
   }
   const capacity = wireLocationCapacity(inspected.capacity);
@@ -147,6 +148,9 @@ export const handleStockItemMove: RouteHandlerFn = stockRowBodyRoute(
         item: recordWireRow(moved.value.item, STOCK_PRIVATE_KEYS.stock_item),
         locationCapacity: wireLocationCapacity(moved.value.locationCapacity),
         movedAccessories: moved.value.movedAccessories,
+        partialMoves: moved.value.partialMoves.length
+          ? moved.value.partialMoves
+          : undefined,
         replayed: moved.value.replayed,
         skippedAccessories: moved.value.skippedAccessories,
       }),

@@ -84,6 +84,7 @@ describeWithEnv("Warehouse reservation API", { db: true }, () => {
     });
     const request = { ...body, review_key };
     for (const edit of [
+      { checkout: true },
       { quantity: 1 },
       { include_kit: false },
       { stock_item_id: cable.id },
@@ -155,6 +156,7 @@ describeWithEnv("Warehouse reservation API", { db: true }, () => {
       { status: "reserved" },
       { first_day: null },
       { include_kit: "1" },
+      { checkout: "1" },
       { quantity: 0 },
       { quantity: 1.5 },
       { quantity: 1_000_001 },

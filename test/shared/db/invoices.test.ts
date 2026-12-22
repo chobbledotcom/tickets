@@ -9,7 +9,7 @@ import { decryptWithOwnerKey } from "#crypto/hybrid.ts";
 import { fromBase64Url, generateSecureToken } from "#crypto/utils.ts";
 import {
   cancelInvoice,
-  createInvoice,
+  createInvoiceOrNull,
   getInvoiceByShareToken,
   getInvoices,
   nextInvoiceNumber,
@@ -19,23 +19,7 @@ import { openInvoiceBody } from "#shared/invoices/seal.ts";
 import { createReservedAttendee } from "#test-utils/balance.ts";
 import { getTestPrivateKey } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
-
-const CREATED = "2026-11-03T09:00:00.000Z";
-
-const storeInvoice = (
-  attendeeId: number,
-  id: number,
-  bodyHtml = "<p>Frozen invoice</p>",
-) => createInvoice({ attendeeId, bodyHtml, created: CREATED, id });
-
-const expectDuplicateRefused = async (attendeeId: number, id: number) => {
-  await assertRejects(
-    () => storeInvoice(attendeeId, id),
-    Error,
-    "UNIQUE constraint failed: invoices.attendee_id",
-  );
-  expect(await records.invoices.find(id)).toBe(null);
-};
+import { invoiceInput, storeInvoice } from "#test-utils/invoices.ts";
 
 describeWithEnv("db > invoices", { db: true }, () => {
   it("seals the body under its share token and finds the row", async () => {
@@ -46,7 +30,7 @@ describeWithEnv("db > invoices", { db: true }, () => {
     expect(invoice.id).toBe(1);
     expect(invoice.attendeeId).toBe(attendeeId);
     expect(invoice.status).toBe("new");
-    expect(invoice.created).toBe(CREATED);
+    expect(invoice.created).toBe("2026-11-03T09:00:00.000Z");
     expect(invoice.body.startsWith("enc:1:")).toBe(true);
     expect(invoice.shareToken.startsWith("hyb:1:")).toBe(true);
 
@@ -102,7 +86,9 @@ describeWithEnv("db > invoices", { db: true }, () => {
     expect(await cancelInvoice(1)).toBe(true);
     const closed = await records.invoices.find(1);
     const { invoice: replacement } = await storeInvoice(attendeeId, 2);
-    await expectDuplicateRefused(attendeeId, 3);
+    const third = await invoiceInput(attendeeId, 3);
+    expect(await createInvoiceOrNull(third)).toBeNull();
+    expect(await records.invoices.find(3)).toBeNull();
     expect(await records.invoices.find(2)).toEqual(replacement);
     const { contacts, invoices } = await getInvoices();
     expect(contacts.map(({ id }) => id)).toEqual([attendeeId]);
@@ -146,12 +132,21 @@ describeWithEnv("db > invoices", { db: true }, () => {
 
   it("a second new invoice for one attendee is refused", async () => {
     const { attendeeId } = await createReservedAttendee(1500);
+    const second = await invoiceInput(attendeeId, 2);
     await storeInvoice(attendeeId, 1);
 
-    await expectDuplicateRefused(attendeeId, 2);
+    expect(await createInvoiceOrNull(second)).toBeNull();
     expect((await getInvoices()).invoices.map((invoice) => invoice.id)).toEqual(
       [1],
     );
+  });
+
+  it("refuses a matching zero balance even with a free number", async () => {
+    const { attendeeId } = await createReservedAttendee(0);
+    const input = await invoiceInput(attendeeId, 1);
+    expect(input.amountDue).toBe(0);
+    expect(await createInvoiceOrNull(input)).toBeNull();
+    expect(await nextInvoiceNumber()).toBe(1);
   });
 
   it("deletes one invoice", async () => {

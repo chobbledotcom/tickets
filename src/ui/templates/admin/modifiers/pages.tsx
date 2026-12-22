@@ -19,7 +19,7 @@ import {
 } from "#templates/admin/resource-pages.tsx";
 import { adminSaveFormComponent } from "#templates/components/admin-form.tsx";
 import { getModifierForm } from "#templates/fields/modifier.ts";
-import type { Modifier } from "#types";
+import type { AdminLevel, Modifier } from "#types";
 import {
   type AnswerLinks,
   AnswerLinksForm,
@@ -60,24 +60,6 @@ const renderModifierFormFields = (
     values ?? modifierToFieldValues(modifier, form.fields),
   );
 };
-
-const ModifierRevenueAdjustSection = ({
-  modifier,
-}: {
-  modifier: Modifier;
-}): JSX.Element => (
-  <MoneyAdjustSection
-    action={`/admin/modifiers/${modifier.id}/revenue`}
-    currentLabel={t("modifiers.adjust_revenue_current")}
-    currentValue={modifier.totalRevenue}
-    inputId="total_revenue"
-    inputLabel={t("modifiers.adjust_revenue_new_label")}
-    inputName="totalRevenue"
-    submitLabel={t("modifiers.adjust_revenue_submit")}
-    title={t("modifiers.adjust_revenue")}
-    warning={t("modifiers.adjust_revenue_warning")}
-  />
-);
 
 const ModifierLedgerSection = ({
   ledger,
@@ -159,6 +141,7 @@ export const modifierPages = defineRecordPages(modifierRecord, {
 });
 
 export const ModifierEditPanel = ({
+  adminLevel,
   answerLinks,
   error,
   ledger,
@@ -166,6 +149,7 @@ export const ModifierEditPanel = ({
   modifier,
   values,
 }: ModifierValuesProps & {
+  adminLevel: AdminLevel;
   answerLinks: AnswerLinks | null;
   error?: string;
   ledger?: AccountLedgerData;
@@ -178,7 +162,12 @@ export const ModifierEditPanel = ({
         modifier={modifier}
         {...submittedValues(values)}
       />
-      <ModifierRevenueAdjustSection modifier={modifier} />
+      <MoneyAdjustSection
+        adminLevel={adminLevel}
+        currentValue={modifier.totalRevenue}
+        destination="modifierRevenue"
+        id={modifier.id}
+      />
       {ledger && <ModifierLedgerSection ledger={ledger} />}
       {links && <ScopeLinksForm links={links} modifier={modifier} />}
       {answerLinks && (

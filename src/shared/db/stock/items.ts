@@ -22,7 +22,7 @@ import {
   findMovementByIdempotencyKey,
   recordMovement,
 } from "#db/stock/movement-writes.ts";
-import { loansFor } from "#db/stock/reservations.ts";
+import { loansFor, outQuantity } from "#db/stock/on-hand.ts";
 import {
   clearStockRecordLinks,
   deleteStoredRow,
@@ -106,7 +106,10 @@ const savedColumns = [
   "quantity",
   "trackingMode",
 ] as const;
-type StoredItem = Pick<StockItem, (typeof savedColumns)[number]>;
+const savedFields = columnsNamed(savedColumns);
+type StoredItem = Pick<StockItem, (typeof savedColumns)[number]> & {
+  readonly out: number;
+};
 
 /** The values of a save with a default for each one that it left out. */
 type SavedValues = ReturnType<typeof stockItemValues>;
@@ -137,6 +140,9 @@ const savedFacts = async (
     location: location ?? null,
     poolMissing: pool?.length === 0,
     quantity: values.quantity,
+    quantityToMove: stored
+      ? Math.min(stored.quantity, values.quantity) - stored.out
+      : values.quantity,
     status: stored?.status ?? STOCK_ITEM_MACHINE.start,
     storedLocationId: stored?.locationId ?? null,
     trackingMode: values.trackingMode,
@@ -251,7 +257,10 @@ export const stockItemWrites = revisionWrites({
             tx,
             recordsOf(table)
               .byId(id)
-              .pick(...savedColumns),
+              .select((item) => ({
+                ...savedFields(item),
+                out: outQuantity(item.id),
+              })),
           ),
   }),
   save: async (

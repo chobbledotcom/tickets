@@ -1,5 +1,6 @@
 // effects: pure
 import * as v from "valibot";
+import type { CamelCased } from "#shared/column-names.ts";
 import { StockAllocationStatusSchema } from "#shared/stock/machines.ts";
 import {
   MAX_STOCK_QUANTITY,
@@ -23,6 +24,7 @@ const days = {
 const request = v.strictObject({
   ...owner,
   ...item,
+  checkout: v.optional(v.boolean()),
   hold: v.optional(
     v.strictObject({ id: PositiveWholeNumber, revision: RevisionSchema }),
   ),
@@ -53,6 +55,19 @@ const rows = { reservations: v.array(reservation) };
 const changed = v.strictObject({
   reservations: v.pipe(rows.reservations, v.nonEmpty()),
 });
+export const ReturnDestination = v.strictTuple([
+  PositiveWholeNumber,
+  v.pipe(v.string(), v.nonEmpty()),
+]);
+const claim = { reservation_id: PositiveWholeNumber, revision: RevisionSchema };
+const target = v.strictObject({
+  ...claim,
+  destination: v.optional(ReturnDestination),
+  item_revision: RevisionSchema,
+});
+type Target = v.InferOutput<typeof target>;
+export type HandoverTarget = CamelCased<Omit<Target, "destination">> &
+  Pick<Target, "destination">;
 const command = {
   conflictSchema: v.strictObject({ ...rows, error: v.string() }),
   method: "POST",
@@ -61,13 +76,31 @@ const command = {
 export const reservationApi = {
   cancelReservation: {
     ...command,
-    bodySchema: v.strictObject({
-      ...owner,
-      reservation_id: PositiveWholeNumber,
-      revision: RevisionSchema,
-    }),
+    bodySchema: v.strictObject({ ...owner, ...claim }),
     responseSchema: changed,
     subpath: "reservations/cancel",
+  },
+  handover: {
+    ...command,
+    bodySchema: v.pipe(
+      v.strictObject({
+        ...owner,
+        action: v.picklist(["check_out", "return"]),
+        targets: v.pipe(v.array(target), v.nonEmpty(), v.maxLength(100)),
+      }),
+      v.check(
+        ({ action, targets }) =>
+          targets.every(
+            (row) => (row.destination !== undefined) === (action === "return"),
+          ),
+        "Supply a destination for each return and none for checkout.",
+      ),
+    ),
+    responseSchema: v.strictObject({
+      ...changed.entries,
+      warnings: v.array(v.string()),
+    }),
+    subpath: "reservations/handover",
   },
   reservations: {
     method: "GET",

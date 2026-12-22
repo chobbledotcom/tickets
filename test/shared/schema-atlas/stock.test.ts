@@ -75,11 +75,13 @@ const MACHINES: readonly (readonly [
 it("draws only the moves of an available item on hold from Reserved", () => {
   const reserved = stockItemAtlas.states.find(({ id }) => id === "reserved");
   expect(reserved?.edges).toEqual(
-    allowedItemEvents("available", true).map((event) => ({
-      actor: "owner",
-      labelKey: `schema.stock_items.edge.${event}`,
-      to: STOCK_ITEM_MACHINE.moveOrRefusal("available", event),
-    })),
+    allowedItemEvents({ quantity: 1, status: "available" }, 1, true).map(
+      (event) => ({
+        actor: "owner",
+        labelKey: `schema.stock_items.edge.${event}`,
+        to: STOCK_ITEM_MACHINE.moveOrRefusal("available", event),
+      }),
+    ),
   );
 });
 

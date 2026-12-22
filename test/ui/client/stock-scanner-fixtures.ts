@@ -172,6 +172,7 @@ export const ITEM_INSPECT = (overrides: Record<string, unknown> = {}) => ({
     },
   },
   location: { id: 1, name: "Bin A1", path: "A1", status: "active" },
+  on_hand_quantity: 1,
   ...overrides,
 });
 
@@ -188,6 +189,7 @@ export const LOC_INSPECT = (id = 2, path = "B2") => ({
       revision: 2,
       sku: "SPK-1",
       status: "available",
+      total_quantity: 1,
     },
     {
       id: 11,
@@ -198,6 +200,7 @@ export const LOC_INSPECT = (id = 2, path = "B2") => ({
       revision: 1,
       sku: "MIC-1",
       status: "available",
+      total_quantity: 1,
     },
   ],
   kind: "stock_location",

@@ -155,9 +155,17 @@ describeWithEnv("items still needed on Stock", { db: true }, () => {
       "Available",
       "3",
       "12",
-      "Quantity (max 12) Reserve",
+      "Quantity (max 12) Reserve Check out now",
     ];
-    const unit = [tent.name, tent.sku, "B1", "Available", "1", "1", "Reserve"];
+    const unit = [
+      tent.name,
+      tent.sku,
+      "B1",
+      "Available",
+      "1",
+      "1",
+      "Reserve Check out now",
+    ];
     expect(offerRows(start)).toEqual([cables, unit]);
     expect(quantity(start)).toBe("3");
     const first = await pressStock(app, start, batch.sku, "Reserve", address);
@@ -177,7 +185,7 @@ describeWithEnv("items still needed on Stock", { db: true }, () => {
       batch.sku,
       "3",
       "0",
-      "Cancel reservation",
+      "Check out Cancel reservation",
     ]);
     const released = await pressStock(
       app,
@@ -238,7 +246,7 @@ describeWithEnv("items still needed on Stock", { db: true }, () => {
         "Available",
         "1",
         "12",
-        "Quantity (max 12) Reserve",
+        "Quantity (max 12) Reserve Check out now",
       ],
     ]);
     expect(quantity(first.panel)).toBe("1");
@@ -260,7 +268,7 @@ describeWithEnv("items still needed on Stock", { db: true }, () => {
         "12",
         "0",
         "11",
-        "Quantity (max 11) Reserve",
+        "Quantity (max 11) Reserve Check out now",
       ]);
     }
     const extra = await pressStock(app, exact, spare.sku, "Reserve", sku);
@@ -274,7 +282,7 @@ describeWithEnv("items still needed on Stock", { db: true }, () => {
       "10",
     ]);
     const extras = detailRows(extra.page)
-      .filter((row) => row[4] === "Cancel reservation")
+      .filter((row) => row[4] === "Check out Cancel reservation")
       .map((row) => row[3]);
     expect(extras.toSorted()).toEqual(["0", "0", "1"]);
     complete(await results(app, path), path);

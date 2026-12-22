@@ -109,8 +109,7 @@ export const adminInvoicesPage = ({
       columns: invoiceListTable.columns,
       empty: t("invoices.empty"),
       items: invoices.map((invoice) => ({
-        // An invoice whose attendee row is gone (hand-edited data only) still
-        // lists, without a name, so an operator can find and delete it.
+        // A legacy invoice can outlive its customer.
         attendeeName: attendeeNames.get(invoice.attendeeId) ?? "",
         created: invoice.created,
         id: invoice.id,

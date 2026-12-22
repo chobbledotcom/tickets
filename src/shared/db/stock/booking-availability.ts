@@ -4,7 +4,6 @@ import {
   greaterThan,
   idAmong,
   inQuery,
-  inStatement,
   or,
   type ValuesStatement,
 } from "#db/select/expression.ts";
@@ -15,7 +14,7 @@ import { settingsRead } from "#db/settings/read.ts";
 import { sql, typedSql } from "#db/sql.ts";
 import { HOLD_COLUMNS, liveHoldRows } from "#db/stock/hold-reads.ts";
 import { itemAtLocation, locatedItems } from "#db/stock/item-choices.ts";
-import { kitIds, kitLinks, listingKit } from "#db/stock/kit-reads.ts";
+import { inKit, kitIds, kitLinks, listingKit } from "#db/stock/kit-reads.ts";
 import { linkedPoolIds } from "#db/stock/pool-listings.ts";
 import { reservationFacts } from "#db/stock/reservations.ts";
 import {
@@ -27,12 +26,11 @@ import {
 import { stockKeyText } from "#shared/stock/primitives.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 
-const neededFor = (listingId: number) => (item: Node<"stock_items">) =>
-  or(
-    inStatement(item.id, listingKit(listingId).ids),
-    inQuery(item.poolId, linkedPoolIds(listingId)),
-  );
-
+const neededFor = (listingId: number) => {
+  const needed = inKit(listingKit(listingId).ids);
+  return (item: Node<"stock_items">) =>
+    or(needed(item), inQuery(item.poolId, linkedPoolIds(listingId)));
+};
 const choices = async ({ selection }: StockCheck, gaps: StockGaps | null) => {
   const items = from(tables.stock_items).as("candidate");
   if (selection.mode === "sku") {
@@ -60,15 +58,13 @@ export const reservationReads = (
   const facts = reservationFacts(window, replacedHoldId);
   const needed = neededFor(listingId);
   return [
-    locatedItems
-      .where((item) => inStatement(item.id, ids))
-      .select((item) => ({
-        ...itemAtLocation(item),
-        ...facts(item),
-        needed: needed(item),
-        poolId: item.poolId,
-        root: idAmong(item.id, roots),
-      })),
+    locatedItems.where(inKit(ids)).select((item) => ({
+      ...itemAtLocation(item),
+      ...facts(item),
+      needed: needed(item),
+      poolId: item.poolId,
+      root: idAmong(item.id, roots),
+    })),
     kitLinks(ids),
   ] as const;
 };

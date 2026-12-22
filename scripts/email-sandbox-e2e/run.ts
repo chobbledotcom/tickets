@@ -103,8 +103,9 @@ const runReadyLeg = async (
   );
   const sent = single.delivered && bulk.failed === 0 && bulkUnconfirmed === 0;
   const refusals = [
-    // sendEmail already parses, redacts, and caps the single reply's reason.
-    ...(single.delivered ? [] : [oneLine(single.reason)]),
+    ...(single.delivered
+      ? []
+      : [oneLine(single.status === undefined ? single.detail : single.reason)]),
     ...bulk.responses
       .filter((response) => response.status < 200 || response.status >= 300)
       .map((response) => oneLine(response.body)),

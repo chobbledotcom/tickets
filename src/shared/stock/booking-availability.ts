@@ -23,9 +23,11 @@ import { STOCK_ALLOCATION_MACHINE } from "#shared/stock/machines.ts";
 import {
   MAX_STOCK_QUANTITY,
   MAX_STOCK_SKU_LENGTH,
-  PositiveWholeNumber,
 } from "#shared/stock/primitives.ts";
-import { ReservationReviewKey } from "#shared/stock/reservation-wire.ts";
+import {
+  ReservationReviewKey,
+  ReturnDestination,
+} from "#shared/stock/reservation-wire.ts";
 import { utcToLocalInput } from "#shared/timezone.ts";
 import {
   type DateString,
@@ -91,6 +93,7 @@ export const ReservationForm = v.pipe(
   v.variant("action", [
     actionForm(RESERVE_ACTION, {
       ...stockFields,
+      checkout: v.optional(v.literal("1")),
       includeKit: kitField,
       reserveKey: v.pipe(v.string(), v.minLength(1), v.maxLength(256)),
     }),
@@ -106,7 +109,7 @@ export const ReservationForm = v.pipe(
       destination: v.pipe(
         v.string(),
         v.transform(parseJsonOrNull),
-        v.strictTuple([PositiveWholeNumber, v.pipe(v.string(), v.nonEmpty())]),
+        ReturnDestination,
       ),
     }),
   ]),
@@ -238,6 +241,7 @@ type ReservationStock = Pick<
   "id" | "name" | "quantity" | "sku" | "status" | "trackingMode"
 > & {
   readonly locationPath: string;
+  readonly checkoutPeak: number | bigint | null;
   readonly held: number | bigint;
   readonly occupied: number | bigint;
   readonly peak: number | bigint;
@@ -248,12 +252,17 @@ type ReservationStock = Pick<
 };
 
 const target = (item: ReservationStock, quantity: number) => ({
+  checkoutLimit: freeStockQuantity(
+    item,
+    Number(item.checkoutPeak ?? item.peak),
+  ),
   free: freeStockQuantity(item, Number(item.peak)),
   id: item.id,
   name: item.name,
   quantity,
   revision: item.revision,
   sku: item.sku,
+  trackingMode: item.trackingMode,
 });
 
 export const reservationChoiceFor = (
@@ -287,6 +296,7 @@ export type ReservationRequest =
   | Extract<ReservationCommand, { action: "reserve" }>
   | {
       bookingId: number;
+      checkout?: boolean | undefined;
       hold?: Pick<StockHold, "id" | "revision"> | undefined;
       stockItemId: number;
       quantity: number;
@@ -295,16 +305,18 @@ export type ReservationRequest =
 
 export const planReservation = (
   choice: StockRow,
-  { quantity, includeKit }: ReservationRequest,
+  { quantity, includeKit, checkout }: ReservationRequest,
 ) => {
   if (quantity > (includeKit ? choice.kitLimit : choice.limit)) return null;
   const targets = includeKit ? choice.targets : [choice.targets[0]];
-  return targets.map(({ id, name, quantity: perItem, revision, sku }) => ({
-    id,
-    name,
-    quantity: perItem * quantity,
-    revision,
-    sku,
+  if (
+    checkout &&
+    targets.some((item) => item.quantity * quantity > item.checkoutLimit)
+  )
+    return null;
+  return targets.map((item) => ({
+    ...item,
+    quantity: item.quantity * quantity,
   }));
 };
 
@@ -313,6 +325,7 @@ export const reservationRows = (
   bookingId: number,
   { firstDay, lastDay }: StockWindow,
   created: string,
+  checkout: boolean,
 ) =>
   targets.map((item) => ({
     created,
@@ -322,7 +335,9 @@ export const reservationRows = (
     listingAttendeeId: bookingId,
     quantity: item.quantity,
     revision: 1,
-    status: STOCK_ALLOCATION_MACHINE.start,
+    status: checkout
+      ? ("checked_out" as const)
+      : STOCK_ALLOCATION_MACHINE.start,
     stockItemId: item.id,
     updatedAt: created,
   }));
@@ -352,7 +367,7 @@ const availableItem = (item: StockRow, gaps: StockGaps) => {
   const held = Number(item.held);
   return {
     ...item,
-    free: Math.max(0, freeStockQuantity(item, Number(item.occupied))),
+    free: freeStockQuantity(item, Number(item.occupied)),
     gap: (gaps.items.get(item.id)?.gap ?? 0) + (pool?.gap ?? 0),
     held,
     poolName: pool?.name ?? null,

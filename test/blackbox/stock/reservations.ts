@@ -105,7 +105,8 @@ export const stockAction = (scope: PageScope, sku: string, button: string) => {
   const { row } = requireValue(
     recordRows(scope).find(
       ({ cells, row }) =>
-        cells[1]?.textContent === sku && pageText(row).includes(button),
+        cells[1]?.textContent === sku &&
+        Array.from(row.querySelectorAll("button"), pageText).includes(button),
     ),
     `No ${button} for ${sku}`,
   );
@@ -171,10 +172,11 @@ export const reserveForm = async (
   attendee: number,
   sku: string,
   label = "",
+  button = "Reserve",
 ) => {
   const { base, path } = await checkLink(app, attendee, label);
   const panel = await results(app, `${path}&sku=${encodeURIComponent(sku)}`);
-  return itemForm(panel, sku, "Reserve", base);
+  return itemForm(panel, sku, button, base);
 };
 
 export const cancelForm = async (

@@ -16,7 +16,7 @@ type FixedFields =
   | Extract<ReservationCommand, { action: "cancel" }>
   | Omit<
       Extract<ReservationCommand, { action: "reserve" }>,
-      "quantity" | "includeKit"
+      "quantity" | "includeKit" | "checkout"
     >;
 
 export const reservationForm = (
@@ -34,8 +34,9 @@ export const reservationForm = (
   </AdminPostForm>
 );
 
-const returnControls = (bins: BookingStock["returnBins"]) => (
-  <>
+const returnBin = (bins: BookingStock["returnBins"]) => {
+  if (!bins.length) return null;
+  return (
     <label>
       {t("stock.booking.return_bin")}
       <select name="destination" required>
@@ -45,9 +46,8 @@ const returnControls = (bins: BookingStock["returnBins"]) => (
         ))}
       </select>
     </label>
-    <SubmitButton icon="arrow-left">{t("stock.booking.return")}</SubmitButton>
-  </>
-);
+  );
+};
 
 export const reservationActions = (
   path: string,
@@ -59,15 +59,38 @@ export const reservationActions = (
     itemRevision,
     status,
     canCheckOut,
+    trackingMode,
+    locationId,
+    locationPath,
   }: BookingStock["reservations"][number],
 ) => {
   const claim = { bookingId, reservationId: id, revision };
   const handover = (action: HandoverCommand["action"], controls: Child) =>
     reservationForm(path, view, { ...claim, action, itemRevision }, controls);
   if (status === "checked_out") {
-    return returnBins.length
-      ? handover("return", returnControls(returnBins))
-      : t("stock.booking.no_bins");
+    const destination =
+      trackingMode === "bulk" ? (
+        <>
+          <input
+            name="destination"
+            type="hidden"
+            value={JSON.stringify([locationId, locationPath])}
+          />
+          <span>{locationPath}</span>
+        </>
+      ) : (
+        returnBin(returnBins)
+      );
+    if (!destination) return t("stock.booking.no_bins");
+    return handover(
+      "return",
+      <>
+        {destination}{" "}
+        <SubmitButton icon="arrow-left">
+          {t("stock.booking.return")}
+        </SubmitButton>
+      </>,
+    );
   }
   const cancel = reservationForm(
     path,

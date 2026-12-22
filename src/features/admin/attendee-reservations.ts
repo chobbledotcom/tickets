@@ -70,13 +70,15 @@ const save = async (
   back: string,
 ) => {
   if (command.action === "check_out" || command.action === "return") {
-    const outcome = await handOver(id, command);
+    const outcome = await handOver(id, command.bookingId, command.action, [
+      command,
+    ]);
     if (typeof outcome === "string") return outcome;
-    const { name, bin, warnings, past } = outcome;
+    const { name, warnings, past } = outcome;
     const confirmation =
-      bin === null
+      command.action === "check_out"
         ? t("stock.custody.out", { name })
-        : t("stock.custody.back", { bin, name });
+        : t("stock.custody.back", { bin: command.destination[1], name });
     const message = warnings.length
       ? `${confirmation} ${t("stock.custody.warning", { paths: warnings.join(", ") })}`
       : confirmation;
@@ -89,7 +91,7 @@ const save = async (
   const { name, root } = outcome;
   return redirect(
     back,
-    t(saved[command.action], { count: root.quantity, name }),
+    t(confirmationKey(command), { count: root.quantity, name }),
     true,
     {
       formId: "stock-result",
@@ -149,3 +151,8 @@ const saved = {
   reserve: "stock.booking.reserved",
   transfer: "stock.transfer.saved",
 } satisfies Record<SaveCommand["action"], string>;
+
+const confirmationKey = (command: SaveCommand) =>
+  command.action === RESERVE_ACTION && command.checkout
+    ? "stock.custody.direct"
+    : saved[command.action];

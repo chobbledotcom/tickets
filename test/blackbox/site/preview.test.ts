@@ -34,8 +34,8 @@ import { expectJson } from "#test/blackbox/api.ts";
 import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import { listRows } from "#test/blackbox/record-pages.ts";
 import {
-  cancelPreviewReservation,
   expectPreviewStock,
+  releasePreviewStock,
 } from "#test/blackbox/site/preview-stock.ts";
 import { seedLines } from "#test/scripts/preview/seed-lines.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
@@ -178,7 +178,7 @@ describeWithEnv(
         await seedSite(createSiteClient(ORIGIN, inProcess), PLAN.owner, PACE),
       ).toEqual({ ok: true, value: seedLines("kept") });
 
-      const expectCancelled = await cancelPreviewReservation(owner);
+      const expectCancelled = await releasePreviewStock(owner);
 
       // Deleting an example service event and reseeding creates a fresh event
       // and records its cost without colliding on the deleted transfer key.
@@ -221,8 +221,8 @@ describeWithEnv(
         PACE,
       );
       expect(firstRun.ok).toBe(true);
-      // The reservation must release its microphone before the pool can leave the listing.
-      await cancelPreviewReservation(await previewOwner());
+      // The kit and pool links cannot change while the order still needs them.
+      await releasePreviewStock(await previewOwner());
 
       const client = createSiteClient(ORIGIN, inProcess);
       await client.submit("/admin/", PLAN.owner, "/admin/login");

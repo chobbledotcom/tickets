@@ -13,7 +13,13 @@ import { pageRows, readPage } from "#db/fill-together.ts";
 import { executeChangedRow } from "#db/guarded-writes.ts";
 import { readOneRow } from "#db/read.ts";
 import { records } from "#db/record-table.ts";
-import { type Counted, desc, type Expr, equal } from "#db/select/expression.ts";
+import {
+  type Counted,
+  desc,
+  type Expr,
+  equal,
+  not,
+} from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Matching, Node } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
@@ -38,8 +44,13 @@ export type InvoiceSummary = Pick<
   "attendeeId" | "created" | "id" | "status"
 >;
 
-/** A new invoice to store, in the domain's own words. */
-export type NewInvoice = {
+/** The balance and sealed contact that supplied the invoice text. */
+export type InvoiceSnapshot = {
+  amountDue: number;
+  piiBlob: DecodedRowOf<"attendees">["piiBlob"];
+};
+
+type NewInvoice = InvoiceSnapshot & {
   attendeeId: number;
   bodyHtml: string;
   created: string;
@@ -65,7 +76,7 @@ const billedCustomers = from(tables.invoices).values(
   (invoice) => invoice.attendeeId,
 );
 
-/** A missing customer must not hide an invoice on the list. */
+/** A legacy invoice can outlive its customer. */
 export const getInvoices = () =>
   readPage({
     contacts: pageRows(sealedContactsOf(billedCustomers)),
@@ -88,20 +99,28 @@ export const getAdminInvoiceOrNull = (id: number) => {
   );
 };
 
-/** A draft needs the customer's balance and contact, but no invoice body. */
-export const invoiceCustomerPart = (attendeeId: number, number: number) => {
-  const openInvoice = from(tables.invoices)
-    .as("openInvoice")
-    .where({ attendeeId, status: "new" });
-  const customer = from(tables.attendees).where({
+/** The draft and the insert must check the same customer and conflicts. */
+const invoiceChecks = (attendeeId: number, number: number) => ({
+  customer: from(tables.attendees).where({
     id: attendeeId,
     kind: ATTENDEE_KIND,
-  });
+  }),
+  hasOpenInvoice: from(tables.invoices)
+    .where({ attendeeId, status: "new" })
+    .exists(),
+  numberTaken: records.invoices.byId(number).exists(),
+});
+
+export const invoiceCustomerPart = (attendeeId: number, number: number) => {
+  const { customer, hasOpenInvoice, numberTaken } = invoiceChecks(
+    attendeeId,
+    number,
+  );
   return pageRows(
     customer.select((row) => ({
       amountDue: attendeeOwedSubquery(row.id),
-      hasOpenInvoice: openInvoice.exists(),
-      numberTaken: records.invoices.byId(number).exists(),
+      hasOpenInvoice,
+      numberTaken,
       piiBlob: row.piiBlob,
     })),
   );
@@ -123,16 +142,35 @@ export const nextInvoiceNumber = async (): Promise<number> => {
   );
 };
 
-export type CreatedInvoice = { invoice: InvoiceRow; shareToken: string };
+/** A payment or customer edit can land while the site renders and seals the body. */
+export const createInvoiceStatement = (
+  row: Omit<InvoiceRow, "status">,
+  expected: InvoiceSnapshot,
+) => {
+  const { customer, hasOpenInvoice, numberTaken } = invoiceChecks(
+    row.attendeeId,
+    row.id,
+  );
+  const current = customer.where((attendee) => [
+    expected.amountDue > 0,
+    equal(attendeeOwedSubquery(attendee.id), expected.amountDue),
+    equal(attendee.piiBlob, expected.piiBlob),
+    not(hasOpenInvoice),
+    not(numberTaken),
+  ]);
+  return records.invoices.insertStatement(
+    { ...row, status: "new" },
+    { when: current.exists() },
+  );
+};
 
-/** Seal the rendered body under the share token's key, and store the row with
- *  that token sealed under the owner key. */
-export const createInvoice = async ({
-  attendeeId,
-  bodyHtml,
-  created,
-  id,
-}: NewInvoice): Promise<CreatedInvoice> => {
+type CreatedInvoice = { invoice: InvoiceRow; shareToken: string };
+
+/** Null when the draft lost the race. Only the winner can send its share link. */
+export const createInvoiceOrNull = async (
+  input: NewInvoice,
+): Promise<CreatedInvoice | null> => {
+  const { attendeeId, bodyHtml, created, id } = input;
   const shareToken = generateSecureToken();
   const bodyKey = await invoiceBodyKey(shareToken);
   const [body, sealedToken, shareTokenIndex] = await Promise.all([
@@ -140,16 +178,12 @@ export const createInvoice = async ({
     encryptWithOwnerKey(shareToken, settingsRead.publicKey),
     hmacHash(shareToken),
   ]);
-  const invoice = await records.invoices.insert({
-    attendeeId: attendeeId,
-    body,
-    created,
-    id,
-    shareToken: sealedToken,
-    shareTokenIndex: shareTokenIndex,
-    status: "new",
-  });
-  return { invoice, shareToken };
+  const statement = await createInvoiceStatement(
+    { attendeeId, body, created, id, shareToken: sealedToken, shareTokenIndex },
+    input,
+  );
+  const invoice = await readOneRow(statement);
+  return invoice === null ? null : { invoice, shareToken };
 };
 
 /** The statement that moves one new invoice to cancelled, and no other
@@ -160,8 +194,6 @@ export const cancelInvoiceStatement = (id: number): SqlStatement =>
 /** Move one new invoice to cancelled. False when it was not new. */
 export const cancelInvoice = async (id: number): Promise<boolean> =>
   executeChangedRow(cancelInvoiceStatement(id));
-
-/** Remove one invoice. */
 
 /**
  * The statement that marks an attendee's open invoices paid, guarded on the

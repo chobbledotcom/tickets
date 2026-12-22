@@ -7,6 +7,7 @@
  * two parents.
  */
 
+import { pick } from "@std/collections/pick";
 import type { TxScope } from "#db/client.ts";
 import { primaryPageRows } from "#db/fill-together.ts";
 import { readBatchOn, readBatchPrimary } from "#db/read.ts";
@@ -19,6 +20,7 @@ import {
   type ValuesStatement,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
+import type { Node } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { sql } from "#db/sql.ts";
@@ -37,6 +39,7 @@ import {
   type StockMemberSummary,
   stockMemberResolver,
 } from "#db/stock/link-writes.ts";
+import { onHandQuantity } from "#db/stock/on-hand.ts";
 import { firstRowOn } from "#db/stock/revision-writes.ts";
 import { insertInto } from "#db/write.ts";
 import { byId } from "#fp";
@@ -96,6 +99,17 @@ export const STOCK_MEASURE_COLUMNS = [
   "trackingMode",
 ] as const;
 
+const kitStock = (item: Node<"stock_items">) => ({
+  id: item.id,
+  quantity: onHandQuantity(item),
+  status: item.status,
+});
+
+const kitMeasures = (item: Node<"stock_items">) => ({
+  ...pick(item, STOCK_MEASURE_COLUMNS),
+  ...kitStock(item),
+});
+
 /** A kit filter can exclude a required accessory from its own result rows. */
 export const kitAccessoryStatusQuery = () =>
   from(itemsTable)
@@ -105,13 +119,11 @@ export const kitAccessoryStatusQuery = () =>
         from(linksTable).values((link) => link.accessoryItemId),
       ),
     )
-    .pick("id", "quantity", "status");
+    .select(kitStock);
 
 /** Item measurements and labels for kit rollups. */
 export const kitItemChoicesQuery = () =>
-  from(itemsTable)
-    .sortedBy("id")
-    .pick(...STOCK_MEASURE_COLUMNS);
+  from(itemsTable).sortedBy("id").select(kitMeasures);
 
 export const kitHoldsQuery = (
   today: DateString,
@@ -155,7 +167,7 @@ export const itemKitReads = (
     ),
     links: primaryPageRows(links.everyColumn()),
     locations: primaryPageRows(locations.pick("id", "path")),
-    physicalItems: primaryPageRows(related.pick(...STOCK_MEASURE_COLUMNS)),
+    physicalItems: primaryPageRows(related.select(kitMeasures)),
   };
 };
 
