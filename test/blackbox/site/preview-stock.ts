@@ -24,8 +24,8 @@ import { returnUnit } from "#test/blackbox/stock/handover.ts";
 import { LIST } from "#test/blackbox/stock/items.ts";
 import {
   cancelReservation,
-  detailRows,
-  offerRows,
+  needRows,
+  packingRows,
   RESULTS,
   stockBooking,
 } from "#test/blackbox/stock/reservations.ts";
@@ -167,21 +167,18 @@ export const expectPreviewStock = async (owner: App) => {
     `href="${stockPath}"`,
   );
   const stock = await owner.get(stockPath);
+  expect(pageText(stock)).toContain("Packing list");
   const booking = pageRegion(stock, "section[data-booking-id]", "Booking");
   expect(pageText(booking)).toContain(PREVIEW_LISTING.name);
-  expect(detailRows(booking).toSorted()).toEqual([
-    ["Microphone Clips", "MIC-CLIP", "2", "0", "2"],
-    ["PA Speaker", "PA-01", "1", "0", "1"],
-    ["Stage Microphone", "MIC-01", "1", "0", "1"],
-    [PREVIEW_STOCK_POOL.name, "2", "0", "2"],
-    ["Vocal Microphone", "MIC-02", "1", "0", "1"],
-    ["XLR Cable Pack", "CBL-XLR", "13", "0", "13"],
-  ]);
-
   const results = pageRegion(booking, RESULTS, "Available today");
+  const pool = pageRegion(results, ".packing-pool", PREVIEW_STOCK_POOL.name);
+  expectIncludesAll(pageText(pool), [
+    PREVIEW_STOCK_POOL.name,
+    "Quantity needed: 2 · Assigned: 0 · Still needed: 2",
+  ]);
   expectIncludesAll(pageText(results), [
     "Available today",
-    PREVIEW_STOCK_POOL.name,
+    `+ 2 from ${PREVIEW_STOCK_POOL.name}`,
   ]);
   const bookingId = requireValue(
     booking.getAttribute("data-booking-id"),
@@ -192,36 +189,38 @@ export const expectPreviewStock = async (owner: App) => {
     `${stockPath}?booking=${bookingId}&sku=${unitHold.sku}`,
   );
   expectIncludesAll(transfer.html, [unitHold.heldFor, "Review transfer"]);
-  const offers = offerRows(results);
-  expect(offers).toContainEqual([
-    `Vocal Microphone ${PREVIEW_STOCK_POOL.name}`,
-    "MIC-02",
-    "WH1/A/S01",
-    "Available",
-    "3",
-    "1",
-    "MIC-CLIP: 1 per item, 2 free. Include required parts (max 1) Reserve Check out now",
-  ]);
-  expect(offers).toContainEqual([
-    "XLR Cable Pack",
-    "CBL-XLR",
-    "WH1/A/B01",
-    "Reserved",
-    "13",
-    "9",
-    "Quantity (max 9) Reserve Check out now",
-  ]);
+  const rows = packingRows(results);
   expect(
-    offers.map(([, sku, , status, gap, free]) => [sku, status, gap, free]),
+    rows
+      .map(({ name, sku, status, needed, reserved, out, gap, free }) => [
+        name,
+        sku,
+        status,
+        needed,
+        reserved,
+        out,
+        gap,
+        free,
+      ])
+      .toSorted(),
   ).toEqual([
-    ["PA-01", "Checked out", "1", "0"],
-    ["MIC-01", "Reserved", "1", "0"],
-    ["CBL-XLR", "Reserved", "13", "9"],
-    ["MIC-CLIP", "Reserved", "2", "2"],
-    ["MIC-02", "Available", "3", "1"],
-    ["MIC-03", "Damaged", "2", "0"],
-    ["MIC-04", "Reserved", "2", "0"],
+    ["Handheld Microphone", "MIC-04", "Reserved", "0", "0", "0", "2", "0"],
+    ["Microphone Clips", "MIC-CLIP", "", "2", "0", "0", "2", "2"],
+    ["PA Speaker", "PA-01", "Checked out", "1", "0", "0", "1", "0"],
+    ["Spare Microphone", "MIC-03", "Damaged", "0", "0", "0", "2", "0"],
+    ["Stage Microphone", "MIC-01", "Reserved", "1", "0", "0", "1", "0"],
+    ["Vocal Microphone", "MIC-02", "", "1", "0", "0", "1", "1"],
+    ["XLR Cable Pack", "CBL-XLR", "", "13", "0", "0", "13", "9"],
   ]);
+  expect(rows.find(({ sku }) => sku === "MIC-02")).toMatchObject({
+    actions:
+      "Required parts MIC-CLIP: 1 per item, 2 free. Include required parts (max 1) Reserve Check out now",
+    location: "WH1/A/S01",
+  });
+  expect(rows.find(({ sku }) => sku === "CBL-XLR")).toMatchObject({
+    actions: "Quantity (max 9) Reserve Check out now",
+    location: "WH1/A/B01",
+  });
 };
 
 /** Follow the saved reservation from the item to the customer's booking. */
@@ -234,15 +233,19 @@ export const releasePreviewStock = async (owner: App) => {
   );
   const id = Number(href.split("/").at(-1));
   const { base, booking, section } = await stockBooking(owner, id);
-  expect(detailRows(section)).toContainEqual([
-    "Handheld Microphone",
-    sku,
-    "1",
-    "0",
-    "Reserved",
-    "Check out Cancel reservation",
-  ]);
-  expectIncludesAll(pageText(section), ["CBL-XLR", "WH1/A/B01", "Return"]);
+  const rows = packingRows(section);
+  expect(rows.find((row) => row.sku === sku)).toMatchObject({
+    actions: "Check out Cancel reservation",
+    extra: "",
+    name: "Handheld Microphone",
+    out: "0",
+    reserved: "1",
+  });
+  expect(rows.find((row) => row.sku === PREVIEW_CHECKOUT.sku)).toMatchObject({
+    actions: expect.stringContaining("Return 3 to WH1/A/B01"),
+    location: "WH1/A/B01",
+    out: "3",
+  });
   const deepLink = `${base}?booking=${booking}`;
   const overview = await owner.get(href);
   const feature = await owner.get("/admin/features/warehouse");
@@ -263,19 +266,16 @@ export const releasePreviewStock = async (owner: App) => {
   expect(returned.status).toBe(302);
   return async () => {
     const after = await stockBooking(owner, id);
-    expect(detailRows(after.section)).toContainEqual([
-      PREVIEW_STOCK_POOL.name,
-      "2",
-      "0",
-      "2",
-    ]);
+    const needs = needRows(after.section);
+    expect(needs).toContainEqual([PREVIEW_STOCK_POOL.name, "2", "0", "2"]);
     expect(pageText(after.section)).not.toContain("Cancel reservation");
-    expect(detailRows(after.section)).toContainEqual([
+    expect(needs).toContainEqual([
       "XLR Cable Pack",
       PREVIEW_CHECKOUT.sku,
       "13",
       "0",
       "13",
     ]);
+    expect(pageText(after.section)).not.toContain("Return 3 to WH1/A/B01");
   };
 };

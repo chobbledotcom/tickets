@@ -6,6 +6,7 @@ import { account } from "#shared/ledger/account.ts";
 import type { TransferInput } from "#shared/ledger/types.ts";
 import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
+import { extractInputValue } from "#test-utils/csrf.ts";
 import { createTestAttendee } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { postListingSale, tx } from "#test-utils/ledger.ts";
@@ -20,6 +21,14 @@ export const ledgerPageHtml = async (path: string): Promise<string> => {
   assertStringIncludes(html, "Money");
   assert(!html.includes("Money history"));
   return html;
+};
+
+export const entryRevisionFor = async (legId: number): Promise<string> => {
+  const page = await adminGet(`/admin/ledger/entries/${legId}/edit`);
+  expect(page.status).toBe(200);
+  const revision = extractInputValue(await page.text(), "entryRevision");
+  assertExists(revision, "The money change has no entry revision.");
+  return revision;
 };
 
 /** Check the sale in the Activity cell, not the filter options or debug log. */

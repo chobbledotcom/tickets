@@ -52,12 +52,13 @@ const returnBin = (bins: BookingStock["returnBins"]) => {
 export const reservationActions = (
   path: string,
   view: string,
-  { bookingId, returnBins }: BookingStock,
+  { bookingId, checkDay, returnBins }: BookingStock,
   {
     id,
     revision,
     itemRevision,
     status,
+    quantity,
     canCheckOut,
     trackingMode,
     locationId,
@@ -68,26 +69,24 @@ export const reservationActions = (
   const handover = (action: HandoverCommand["action"], controls: Child) =>
     reservationForm(path, view, { ...claim, action, itemRevision }, controls);
   if (status === "checked_out") {
-    const destination =
-      trackingMode === "bulk" ? (
-        <>
-          <input
-            name="destination"
-            type="hidden"
-            value={JSON.stringify([locationId, locationPath])}
-          />
-          <span>{locationPath}</span>
-        </>
-      ) : (
-        returnBin(returnBins)
-      );
+    const bulk = trackingMode === "bulk";
+    const destination = bulk
+      ? hiddenInputs([
+          ["destination", JSON.stringify([locationId, locationPath])],
+        ])
+      : returnBin(returnBins);
     if (!destination) return t("stock.booking.no_bins");
     return handover(
       "return",
       <>
-        {destination}{" "}
+        {destination}
         <SubmitButton icon="arrow-left">
-          {t("stock.booking.return")}
+          {bulk
+            ? t("stock.booking.return_batch", {
+                bin: locationPath,
+                count: String(quantity),
+              })
+            : t("stock.booking.return")}
         </SubmitButton>
       </>,
     );
@@ -96,20 +95,27 @@ export const reservationActions = (
     path,
     view,
     { ...claim, action: "cancel" },
-    <SubmitButton class="secondary" icon="x">
+    <SubmitButton class="link-button" icon="x">
       {t("stock.booking.cancel")}
     </SubmitButton>,
   );
-  if (!canCheckOut) return cancel;
   return (
-    <div class="stock-handover">
-      {handover(
-        "check_out",
-        <SubmitButton icon="arrow-right">
-          {t("stock.item.event.check_out")}
-        </SubmitButton>,
+    <>
+      {canCheckOut ? (
+        handover(
+          "check_out",
+          <SubmitButton icon="arrow-right">
+            {t("stock.item.event.check_out")}
+          </SubmitButton>,
+        )
+      ) : (
+        <small>
+          {t(
+            checkDay === null ? "stock.booking.ended" : "stock.booking.blocked",
+          )}
+        </small>
       )}{" "}
       {cancel}
-    </div>
+    </>
   );
 };

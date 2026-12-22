@@ -2,7 +2,6 @@ import { type TxScope, withTransaction } from "#db/client.ts";
 import { readBatchOn } from "#db/read.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
-import { settingsRead } from "#db/settings/read.ts";
 import { capacitySnapshotOn } from "#db/stock/query.ts";
 import { planClaims, recordChange } from "#db/stock/reservation-command.ts";
 import { byId, requiredMapValue, sumQuantityBy, uniqueBy } from "#fp";
@@ -11,7 +10,6 @@ import type { HandoverCommand } from "#shared/stock/booking-availability.ts";
 import { UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
 import type { HandoverTarget } from "#shared/stock/reservation-wire.ts";
 import { destinationLoads } from "#shared/stock/scanner.ts";
-import { todayDateInTz } from "#shared/timezone.ts";
 
 const destination = ({ target }: { target: HandoverTarget }) =>
   requireValue(target.destination, "A return needs a destination");
@@ -70,7 +68,7 @@ export const handOver = (
       `${event} booking #${bookingId} × ${requiredMapValue(counts, id)}`;
     if (action === "check_out") {
       const saved = await recordChange(tx, items, write, describe, true);
-      return { ...saved, past: false, warnings: [] };
+      return { ...saved, warnings: [] };
     }
     const ids = items.map((item) => destination(item)[0]);
     const [rows] = await readBatchOn(tx, [
@@ -95,10 +93,8 @@ export const handOver = (
       move: { from: item.locationId, to: destination(item)[0] },
     }));
     const saved = await recordChange(tx, moves, write, describe, true);
-    const { lastDay } = saved.root;
     return {
       ...saved,
-      past: lastDay !== null && lastDay < todayDateInTz(settingsRead.timezone),
       warnings: await returnWarnings(tx, counts, ids),
     };
   });

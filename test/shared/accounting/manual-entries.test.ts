@@ -2,7 +2,6 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { stub } from "@std/testing/mock";
 import {
-  deleteManualLedgerEntry,
   MANUAL_ATTENDEE_CHARGE,
   MANUAL_ATTENDEE_PAYMENT,
   MANUAL_ATTENDEE_WRITEOFF,
@@ -13,9 +12,9 @@ import {
   type ManualLedgerEntryType,
   ManualLedgerEntryTypeSchema,
   manualEntrySpecByType,
+  manualLedgerEntryChange,
   manualLedgerEntryOptionsFor,
   postManualLedgerEntry,
-  updateManualLedgerEntry,
 } from "#accounting/manual-entries.ts";
 import { allTransfers } from "#accounting/queries.ts";
 import { eventGroup, legReference } from "#accounting/refs.ts";
@@ -25,6 +24,7 @@ import { account } from "#shared/ledger/account.ts";
 import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
 import { humanAmount } from "#templates/admin/ledger/formatting.tsx";
 import { tx, useTransactionalDb } from "#test-utils/ledger.ts";
+import { runWrite } from "#test-utils/raw-db.ts";
 
 const world = account("external", "world");
 const writeoff = account("writeoff", "default");
@@ -118,6 +118,12 @@ const postEveryEntryType = async (): Promise<Map<string, Transfer>> => {
   const stored = await allTransfers();
   return new Map(stored.map((transfer) => [transfer.kind ?? "", transfer]));
 };
+
+const updateEntry = (row: Transfer, amount: number, occurredAt: string) =>
+  manualLedgerEntryChange(row, { amount, occurredAt, verb: "updated" });
+
+const deleteEntry = (row: Transfer) =>
+  manualLedgerEntryChange(row, { verb: "deleted" });
 
 describe("db > accounting > manual ledger entries", () => {
   useTransactionalDb();
@@ -235,9 +241,9 @@ describe("db > accounting > manual ledger entries", () => {
     });
     const [transfer] = await allTransfers();
 
-    await expect(
-      updateManualLedgerEntry(transfer!, -1, transfer!.occurredAt),
-    ).rejects.toThrow("invalid transfer update");
+    expect(() => updateEntry(transfer!, -1, transfer!.occurredAt)).toThrow(
+      "invalid transfer update",
+    );
   });
 
   it("offers each account type ONLY its own entry options", () => {
@@ -266,7 +272,7 @@ describe("db > accounting > manual ledger entries", () => {
     });
     const [before] = await allTransfers();
 
-    await updateManualLedgerEntry(before!, 250, "2026-06-23T10:00:00.000Z");
+    await runWrite(updateEntry(before!, 250, "2026-06-23T10:00:00.000Z"));
 
     const [after] = await allTransfers();
     expect(after!.amount).toBe(250);
@@ -294,11 +300,8 @@ describe("db > accounting > manual ledger entries", () => {
     const findByKind = async (kind: string): Promise<Transfer> =>
       (await allTransfers()).find((transfer) => transfer.kind === kind)!;
 
-    await updateManualLedgerEntry(
-      await findByKind(MANUAL_ATTENDEE_PAYMENT),
-      777,
-      "2026-06-25T12:00:00.000Z",
-    );
+    const payment = await findByKind(MANUAL_ATTENDEE_PAYMENT);
+    await runWrite(updateEntry(payment, 777, "2026-06-25T12:00:00.000Z"));
 
     const untouched = await findByKind(MANUAL_ATTENDEE_CHARGE);
     expect(untouched.amount).toBe(100);
@@ -317,7 +320,7 @@ describe("db > accounting > manual ledger entries", () => {
       type: MANUAL_ATTENDEE_PAYMENT,
     });
     const [entry] = await allTransfers();
-    await deleteManualLedgerEntry(entry!);
+    await runWrite(deleteEntry(entry!));
     expect(await allTransfers()).toEqual([]);
   });
 
@@ -329,9 +332,9 @@ describe("db > accounting > manual ledger entries", () => {
 
   it("refuses to edit a checkout-event transfer, leaving it untouched", async () => {
     const sale = await storedSaleLeg();
-    await expect(
-      updateManualLedgerEntry(sale, 999, sale.occurredAt),
-    ).rejects.toThrow("not an owner-entered ledger entry");
+    expect(() => updateEntry(sale, 999, sale.occurredAt)).toThrow(
+      "not an owner-entered ledger entry",
+    );
     expect((await allTransfers())[0]!.amount).toBe(sale.amount);
   });
 
@@ -340,14 +343,14 @@ describe("db > accounting > manual ledger entries", () => {
     // it too and render the missing kind as "" in the error.
     await postTransfers([tx({ reference: "kindless-guard" })]);
     const [kindless] = await allTransfers();
-    await expect(
-      updateManualLedgerEntry(kindless!, 999, kindless!.occurredAt),
-    ).rejects.toThrow('not an owner-entered ledger entry (kind "")');
+    expect(() => updateEntry(kindless!, 999, kindless!.occurredAt)).toThrow(
+      'not an owner-entered ledger entry (kind "")',
+    );
   });
 
   it("refuses to delete a checkout-event transfer, leaving it stored", async () => {
     const sale = await storedSaleLeg();
-    await expect(deleteManualLedgerEntry(sale)).rejects.toThrow(
+    expect(() => deleteEntry(sale)).toThrow(
       "not an owner-entered ledger entry",
     );
     expect(await allTransfers()).toHaveLength(1);

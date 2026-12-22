@@ -6,7 +6,10 @@ import { settings } from "#db/settings.ts";
 import { account } from "#shared/ledger/account.ts";
 import { readTaxAssessments } from "#shared/tax/store.ts";
 import type { TaxPolicy } from "#shared/tax/types.ts";
-import { postAttendeePayment } from "#test/integration/server/ledger/helpers.ts";
+import {
+  entryRevisionFor,
+  postAttendeePayment,
+} from "#test/integration/server/ledger/helpers.ts";
 import { accountBalance } from "#test-utils/account-balance.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import {
@@ -273,7 +276,10 @@ describeWithEnv("Admin API booking tax", { db: true }, () => {
       [300, "4.00", 400],
     ] as const) {
       const leg = await chargeLeg(id, from);
-      await editCharge(leg.id, { amount: typed });
+      await editCharge(leg.id, {
+        amount: typed,
+        entryRevision: await entryRevisionFor(leg.id),
+      });
       expect((await chargeLeg(id, to)).id).toBe(leg.id);
     }
     await changeFromFirstPage((await chargeLeg(id, 1000)).id, "edit", {

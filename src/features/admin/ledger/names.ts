@@ -3,7 +3,11 @@ import {
   isRowAccountType,
   type RowAccountType,
 } from "#accounting/accounts.ts";
-import { readPage } from "#db/fill-together.ts";
+import {
+  combinePageParts,
+  type PagePart,
+  readPart,
+} from "#db/fill-together.ts";
 import { namesByIdsPart } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
 import { unique } from "#fp";
@@ -52,14 +56,14 @@ const completeNames = (
 };
 
 /** Past transfers can name records outside the current order. */
-export const loadLedgerNames = async (
+export const ledgerNamesPart = (
   source: LedgerSource,
-): Promise<LedgerNames> => {
+): PagePart<LedgerNames> => {
   const { known = {} } = source;
   const rows = Object.groupBy(accountsOf(source), ({ type }) =>
     isRowAccountType(type) ? ACCOUNT_TABLES[type] : "singleton",
   );
-  const { attendees, listings, modifiers } = await readPage({
+  const parts = {
     ...attendeeAndListingParts(
       missingIds(rows.attendees, known.attendees?.names),
       missingIds(rows.listings, known.listings),
@@ -68,13 +72,16 @@ export const loadLedgerNames = async (
       tables.modifiers,
       missingIds(rows.modifiers, known.modifiers),
     ),
-  });
-  return {
+  };
+  return combinePageParts(parts, ({ attendees, listings, modifiers }) => ({
     attendees: {
       kinds: completeNames(known.attendees?.kinds, attendees.kinds),
       names: completeNames(known.attendees?.names, attendees.names),
     },
     listings: completeNames(known.listings, listings),
     modifiers: completeNames(known.modifiers, modifiers),
-  };
+  }));
 };
+
+export const loadLedgerNames = (source: LedgerSource) =>
+  readPart(ledgerNamesPart(source));
