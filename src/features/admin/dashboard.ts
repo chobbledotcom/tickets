@@ -5,11 +5,7 @@ import type { TypedRouteHandler } from "#routes/router.ts";
  * Admin dashboard route
  */
 
-import {
-  type ActivityLogEntry,
-  getAllActivityLog,
-  logActivity,
-} from "#db/activity-log.ts";
+import { globalActivityReads, logActivity } from "#db/activity-log.ts";
 import { pendingNotificationsPart } from "#db/attendees/notification-flags.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { newestAttendeesPart } from "#db/attendees/queries.ts";
@@ -25,7 +21,7 @@ import { activeHolidaysPart } from "#db/holidays.ts";
 import { nonStandaloneChildIdsPart } from "#db/listing-parents.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { settings } from "#db/settings.ts";
-import { compact, mapNotNullish, unique } from "#fp";
+import { mapNotNullish } from "#fp";
 import { t } from "#i18n";
 import {
   attendeeAndListingParts,
@@ -60,10 +56,7 @@ import {
 } from "#shared/listing-filter.ts";
 import { groupMemberIds, sortListings } from "#shared/sort-listings.ts";
 import { todayInTz } from "#shared/timezone.ts";
-import {
-  type ActivityLogRefs,
-  adminGlobalActivityLogPage,
-} from "#templates/admin/activity-log.tsx";
+import { adminGlobalActivityLogPage } from "#templates/admin/activity-log.tsx";
 import {
   adminDashboardPage,
   adminListingsPage,
@@ -244,39 +237,16 @@ const handleListingsCsvExport: TypedRouteHandler<"GET /admin/listings/csv"> = (
 
 const LOG_DISPLAY_LIMIT = 200;
 
-/**
- * Resolve the attendee and listing display names referenced by a batch of log
- * entries. The global log then shows each entry's attendee and listing as a
- * link. Both are bounded id → name lookups over only the ids the entries
- * reference. Attendee names are decrypted with the current request's private
- * key. Listing names come from the listings table. The page never scans whole
- * tables to label a few rows. An attendee deleted since then has no entry
- * here. Its log rows keep the id but render without a link.
- */
-/** The distinct ids one field of the entries carries, missing ones left out. */
-const idsOf = (
-  entries: readonly ActivityLogEntry[],
-  field: (entry: ActivityLogEntry) => number | null,
-): number[] => unique(compact(entries.map(field)));
-
-const loadActivityLogRefs = (
-  entries: ActivityLogEntry[],
-): Promise<ActivityLogRefs> =>
-  readPage(
-    attendeeAndListingParts(
-      idsOf(entries, (entry) => entry.attendeeId),
-      idsOf(entries, (entry) => entry.listingId),
-    ),
-  );
-
 const handleAdminLog: TypedRouteHandler<"GET /admin/log"> = authPageAt(
   "/admin/log",
 )(async (session) => {
-  const entries = await getAllActivityLog(LOG_DISPLAY_LIMIT + 1);
-  const truncated = entries.length > LOG_DISPLAY_LIMIT;
-  const displayEntries = entries.slice(0, LOG_DISPLAY_LIMIT);
-  const refs = await loadActivityLogRefs(displayEntries);
-  return adminGlobalActivityLogPage(displayEntries, truncated, session, refs);
+  const { activity, attendeeIds, listingIds } =
+    globalActivityReads(LOG_DISPLAY_LIMIT);
+  const { activity: log, ...refs } = await readPage({
+    activity,
+    ...attendeeAndListingParts(attendeeIds, listingIds),
+  });
+  return adminGlobalActivityLogPage(log.entries, log.hasNext, session, refs);
 });
 
 /** The owner chose "Got it": store the welcome flag as off for the site, so no

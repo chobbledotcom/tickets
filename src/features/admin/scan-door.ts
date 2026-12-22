@@ -8,7 +8,7 @@ import { deriveDoorCacheKey } from "#crypto/hashing.ts";
 import { toBase64Url } from "#crypto/utils.ts";
 import type { DecryptedAttendeeRow } from "#db/attendees/pii.ts";
 import type { BrowsingAttendee } from "#db/attendees/queries.ts";
-import { getGroupById } from "#db/groups.ts";
+import { readGroupDoor } from "#db/groups/door.ts";
 import { getListingPickerNames } from "#db/listings/catalog.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { sumOf } from "#fp";
@@ -20,11 +20,12 @@ import {
   adminRecordPath,
 } from "#shared/admin-surface.ts";
 import { formatDateLabel } from "#shared/date-labels.ts";
+import { idSet } from "#shared/fp-records.ts";
 import { requireValue } from "#shared/required-value.ts";
 import type { RosterOption } from "#shared/roster-option.ts";
 import type { DoorPaths } from "#templates/admin/scanner.tsx";
 import { hasTicketQuantity } from "#types";
-import { groupScope, listingScope, type ScanScope } from "./scan-answer.ts";
+import { listingScope, type ScanScope } from "./scan-answer.ts";
 import { listingHasDoor, owingListings, scanAdmits } from "./scan-decision.ts";
 
 /** The name a door's cache key derives from: the door's kind and id. The
@@ -140,13 +141,19 @@ export const doorListingNames = async (
 /** The group door. A missing group answers 404 rather than an empty set, so
  * a broken link cannot pass every ticket off as absent. */
 export const loadGroupDoor: ScanDoorLoader = async (id) => {
-  const group = await getGroupById(id);
+  const {
+    groups: [group],
+    members,
+  } = await readGroupDoor(id);
   return group
     ? {
         door: doorCacheName("group", id),
         listingId: null,
         name: group.name,
-        scope: await groupScope(group),
+        scope: {
+          checkInEveryListing: group.scanChecksInAllListings,
+          listingIds: idSet(members.filter(listingHasDoor)),
+        },
       }
     : null;
 };

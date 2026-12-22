@@ -30,11 +30,12 @@ import { records } from "#db/record-table.ts";
 import {
   greaterThan,
   hasIdsToRead,
-  type SelectedIds,
+  type IdFilter,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import {
+  type RowsStatement,
   type SqlStatement,
   sql,
   sqlCommas,
@@ -376,34 +377,29 @@ export const attendeeNames = async (
     )(rows),
   );
 
-const namesWithKey = async (
-  rows: StoredContact[],
-  key: () => Promise<CryptoKey>,
-) =>
-  rows.length ? attendeeNames(rows, await key()) : new Map<number, string>();
+const contactPart =
+  <Ids extends IdFilter, Row extends StoredContact, Value>(
+    select: (ids: Ids) => RowsStatement<Row>,
+    project: (names: Map<number, string>, rows: Row[]) => Value,
+  ) =>
+  (ids: Ids, key: () => Promise<CryptoKey>) =>
+    projectPageRows(hasIdsToRead(ids) ? select(ids) : null, async (rows) => {
+      const names = rows.length
+        ? await attendeeNames(rows, await key())
+        : new Map<number, string>();
+      return project(names, rows);
+    });
 
-export const attendeeNamesPart = (
-  ids: SelectedIds,
-  key: () => Promise<CryptoKey>,
-) =>
-  projectPageRows(hasIdsToRead(ids) ? sealedContactsOf(ids) : null, (rows) =>
-    namesWithKey(rows, key),
-  );
+export const attendeeNamesPart = contactPart(
+  sealedContactsOf,
+  (names) => names,
+);
 
 /** The name and the link target must come from the same row. */
-export const attendeeLinksPart = (
-  ids: number[],
-  key: () => Promise<CryptoKey>,
-) =>
-  projectPageRows(
-    ids.length
-      ? records.attendees.byId(ids).pick("id", "kind", "piiBlob")
-      : null,
-    async (rows) => ({
-      kinds: fieldById("kind")(rows),
-      names: await namesWithKey(rows, key),
-    }),
-  );
+export const attendeeLinksPart = contactPart(
+  (ids: IdFilter) => records.attendees.byId(ids).pick("id", "kind", "piiBlob"),
+  (names, rows) => ({ kinds: fieldById("kind")(rows), names }),
+);
 
 /**
  * Get an attendee by ID (decrypted)

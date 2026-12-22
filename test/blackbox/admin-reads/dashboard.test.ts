@@ -9,8 +9,7 @@ describeWithEnv("admin catalogue reads", { db: true, triggers: true }, () => {
   it("shows new bookings on the dashboard without a call per attendee", async () => {
     const { api, check, night } = await adminReadShop();
     await check("/admin", 2, "Day ticket", "Night ticket", "Amy Visitor");
-    await check("/admin/log", 3, "Day ticket", "Amy Visitor");
-    await addBooking(api, night, {
+    const eve = await addBooking(api, night, {
       email: "eve@example.com",
       name: "Eve Visitor",
     });
@@ -25,6 +24,15 @@ describeWithEnv("admin catalogue reads", { db: true, triggers: true }, () => {
     expect(html.indexOf("Eve Visitor")).toBeLessThan(
       html.indexOf("Amy Visitor"),
     );
+    const log = await check(
+      "/admin/log",
+      2,
+      `<a href="/admin/attendees/${eve}">Eve Visitor</a>`,
+      `<a href="/admin/listing/${night.id}">Night ticket</a>`,
+      "Amy Visitor",
+      "Day ticket",
+    );
+    expect(log.indexOf("Eve Visitor")).toBeLessThan(log.indexOf("Amy Visitor"));
   });
 
   it("reads the group's listings with the filters on the page and in the CSV", async () => {

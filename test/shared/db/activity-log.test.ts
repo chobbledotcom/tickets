@@ -5,9 +5,9 @@ import { HYBRID_PREFIX } from "#crypto/hybrid.ts";
 
 import type { EnvKeyEncrypted } from "#crypto/sealed.ts";
 import {
-  getAllActivityLog,
   getAttendeeActivityLog,
   getListingActivityLog,
+  globalActivityReads,
   logActivities,
   logActivity,
 } from "#db/activity-log.ts";
@@ -15,8 +15,13 @@ import { execute, queryOne } from "#db/client.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { nowIso } from "#shared/now.ts";
+import {
+  getAllActivityLog,
+  insertLegacyActivity,
+} from "#test-utils/activity-log.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import { withTestSession } from "#test-utils/session.ts";
 import { countDatabaseCalls } from "#test-utils/subrequest-budget.ts";
 
@@ -79,9 +84,9 @@ describeWithEnv("db > activity log", { db: true }, () => {
   it("reading owner-key entries fails closed without a session", async () => {
     await logActivity("Owner-key entry");
 
-    await expect(getAllActivityLog()).rejects.toThrow(
-      "Private key unavailable for session",
-    );
+    await expect(
+      readTestPart(globalActivityReads(100).activity),
+    ).rejects.toThrow("Private key unavailable for session");
   });
 
   it("loads the public key on demand when the snapshot was reset", async () => {
@@ -112,9 +117,19 @@ describeWithEnv("db > activity log", { db: true }, () => {
       sql`INSERT INTO activity_log (message, created, listing_id, attendee_id) VALUES (${await encrypt("legacy entry")}, ${nowIso()}, NULL, NULL)`,
     );
 
-    const entries = await getAllActivityLog();
+    const { entries } = await readTestPart(globalActivityReads(100).activity);
     expect(entries).toHaveLength(1);
     expect(entries[0]!.message).toBe("legacy entry");
+  });
+
+  it("does not open an owner-only message beyond the visible page", async () => {
+    await logActivity("Older private entry");
+    await insertLegacyActivity("Latest entry");
+    const { entries, hasNext } = await readTestPart(
+      globalActivityReads(1).activity,
+    );
+    expect(entries.map((entry) => entry.message)).toEqual(["Latest entry"]);
+    expect(hasNext).toBe(true);
   });
 
   it("logActivity records attendee id 0 and getAttendeeActivityLog filters by it", async () => {
@@ -199,7 +214,7 @@ describeWithEnv("db > activity log", { db: true }, () => {
     await logActivity("Global action");
     await logActivity("Listing action", listing.id);
 
-    const entries = await withTestSession(() => getAllActivityLog());
+    const entries = await getAllActivityLog();
     // REST API logs listing creation, so we have 3 entries total
     expect(entries.length).toBe(3);
   });
@@ -209,7 +224,7 @@ describeWithEnv("db > activity log", { db: true }, () => {
     await logActivity("Second action");
     await logActivity("Third action");
 
-    const entries = await withTestSession(() => getAllActivityLog());
+    const entries = await getAllActivityLog();
     expect(entries[0]?.message).toBe("Third action");
     expect(entries[1]?.message).toBe("Second action");
     expect(entries[2]?.message).toBe("First action");
@@ -220,7 +235,10 @@ describeWithEnv("db > activity log", { db: true }, () => {
     await logActivity("Action 2");
     await logActivity("Action 3");
 
-    const entries = await withTestSession(() => getAllActivityLog(2));
-    expect(entries.length).toBe(2);
+    const entries = await getAllActivityLog(2);
+    expect(entries.map((entry) => entry.message)).toEqual([
+      "Action 3",
+      "Action 2",
+    ]);
   });
 });

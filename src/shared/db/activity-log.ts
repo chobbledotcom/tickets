@@ -25,8 +25,7 @@ import {
   resultRows,
   type TxScope,
 } from "#db/client.ts";
-import { projectPageRows } from "#db/fill-together.ts";
-import { readRows } from "#db/read.ts";
+import { projectPageRows, readPart } from "#db/fill-together.ts";
 import { batchOnScope } from "#db/scope-batch.ts";
 import { desc, valued } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -59,20 +58,21 @@ export interface ActivityLogEntry {
  * Its crypto cannot be a codec: the write key is resolved at runtime and the
  * read key is the per-request private key. {@link decryptLogRows} turns these
  * rows into plaintext {@link ActivityLogEntry}s. */
-type StoredActivityLogEntry = DecodedRowOf<"activity_log">;
+type StoredActivityLogEntry = Omit<DecodedRowOf<"activity_log">, "id">;
 
-/**
- * The newest entries that `where` keeps. Newest first, by id rather than by
- * created. Id is AUTOINCREMENT, so it rises with created (newest row = highest
- * id). Being the rowid, it is served straight from the primary key /
- * idx_activity_log_listing_id without a sort over the unbounded log table.
- */
-const newestEntries = (where: Matching<Node<"activity_log">>, limit: number) =>
-  from(tables.activity_log)
+/** The primary key orders entries even when their timestamps match. */
+const newestEntries = from(tables.activity_log).orderBy((entry) => [
+  desc(entry.id),
+]);
+
+const logRows = (
+  limit: number,
+  where: Matching<Node<"activity_log">> = {},
+): RowsStatement<StoredActivityLogEntry> =>
+  newestEntries
     .where(where)
-    .orderBy((entry) => [desc(entry.id)])
     .limit(limit)
-    .everyColumn();
+    .pick("attendeeId", "created", "listingId", "message");
 
 const decryptLogMessage = (
   message: StoredLogMessage,
@@ -268,16 +268,14 @@ const decryptLogRows = async (
   );
 };
 
-const readLog = async (statement: RowsStatement<StoredActivityLogEntry>) =>
-  decryptLogRows(await readRows(statement));
-
-const activityFor = (
-  where: (id: number) => Matching<Node<"activity_log">>,
-) => ({
-  part: (id: number, limit: number) =>
-    projectPageRows(newestEntries(where(id), limit), decryptLogRows),
-  read: (id: number, limit = 100) => readLog(newestEntries(where(id), limit)),
-});
+const activityFor = (where: (id: number) => Matching<Node<"activity_log">>) => {
+  const part = (id: number, limit = 100) =>
+    projectPageRows(logRows(limit, where(id)), decryptLogRows);
+  return {
+    part,
+    read: (id: number, limit?: number) => readPart(part(id, limit)),
+  };
+};
 
 export const { part: listingActivityPart, read: getListingActivityLog } =
   activityFor((listingId) => ({ listingId }));
@@ -285,5 +283,17 @@ export const { part: listingActivityPart, read: getListingActivityLog } =
 export const { part: attendeeActivityPart, read: getAttendeeActivityLog } =
   activityFor((attendeeId) => ({ attendeeId }));
 
-export const getAllActivityLog = (limit = 100) =>
-  readLog(newestEntries({}, limit));
+/** The extra row signals more history. Never open its message or look up its names. */
+export const globalActivityReads = (limit: number) => {
+  const visible = newestEntries.limit(limit);
+  const activity = projectPageRows(logRows(limit + 1), async (rows) => {
+    const hasNext = rows.length > limit;
+    const entries = await decryptLogRows(hasNext ? rows.slice(0, limit) : rows);
+    return { entries, hasNext };
+  });
+  return {
+    activity,
+    attendeeIds: visible.values((entry) => entry.attendeeId),
+    listingIds: visible.values((entry) => entry.listingId),
+  };
+};

@@ -1,4 +1,3 @@
-import { getGroupById } from "#db/groups.ts";
 import {
   listingPickerNamesPart,
   readListingAndGroupChoices,
@@ -18,9 +17,8 @@ import {
   adminScannerPage,
   type ScannerDoor,
 } from "#templates/admin/scanner.tsx";
-import type { Group } from "#types";
 import { listingWithCountHandler } from "./listing-entity.ts";
-import { groupScope, processScan } from "./scan-answer.ts";
+import { processScan } from "./scan-answer.ts";
 import { scanCacheRoutes } from "./scan-cache.ts";
 import { listingHasDoor } from "./scan-decision.ts";
 import {
@@ -53,23 +51,20 @@ const handleScannerGet: IdRouteHandler = listingWithCountHandler(
 });
 
 /** Handle GET /admin/groups/:id/scanner - render the group scanner page */
-const handleGroupScannerGet: IdRouteHandler = createIdEntityHandler<Group>(
-  getGroupById,
-)(pageGuardAt("groupScanner"))(async (group, session) => {
-  const scope = await groupScope(group);
-  return htmlResponse(
+const handleGroupScannerGet: IdRouteHandler = createIdEntityHandler(
+  loadGroupDoor,
+)(pageGuardAt("groupScanner"))((door, session, _request, { id }) =>
+  htmlResponse(
     adminScannerPage(
-      group,
-      doorPaths("group", group.id),
+      door,
+      doorPaths("group", id),
       session,
-      // One scan at this door spans listings only from a multi-listing
-      // group whose stored rule says to check in every listing.
-      scope.listingIds.size > 1 && scope.checkInEveryListing,
-      pageDoorCacheKey(doorCacheName("group", group.id)),
+      door.scope.listingIds.size > 1 && door.scope.checkInEveryListing,
+      pageDoorCacheKey(door.door),
       PRUNE_SCAN_OPERATIONS_RETENTION_DAYS,
     ),
-  );
-});
+  ),
+);
 
 /** Every door a scanner login can work: each listing that has a door (the
  * "No check-in" listings sell things with no door) and every group. Both are

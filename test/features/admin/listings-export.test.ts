@@ -1,7 +1,7 @@
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { it } from "@std/testing/bdd";
-import { getAllActivityLog } from "#db/activity-log.ts";
 import { moveTickets } from "#db/attendees/update.ts";
+import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { saveAttendeeAnswers } from "#test-utils/attendees/helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -14,7 +14,7 @@ import {
   freeTextQuestionsOn,
   seedQuestion,
 } from "#test-utils/db-helpers/question-seeds.ts";
-import { adminGet, withTestSession } from "#test-utils/session.ts";
+import { adminGet } from "#test-utils/session.ts";
 
 describeWithEnv("the listing CSV export", { db: true }, () => {
   /** A listing with one checked-in (AliceIn) and one not (BobOut). */
@@ -66,7 +66,7 @@ describeWithEnv("the listing CSV export", { db: true }, () => {
   it("notes the export in the record of what was done", async () => {
     const listing = await setup();
     await adminGet(`/admin/listing/${listing.id}/export`);
-    const entries = await withTestSession(() => getAllActivityLog(20));
+    const entries = await getAllActivityLog(20);
     assertArrayIncludes(
       entries.map((entry) => entry.message),
       ["CSV exported for 'Gala'"],
@@ -81,7 +81,7 @@ describeWithEnv("the listing CSV export", { db: true }, () => {
       { name: "Day Export" },
     );
     await adminGet(`/admin/listing/${listing.id}/export?date=2026-08-01`);
-    const entries = await withTestSession(() => getAllActivityLog(20));
+    const entries = await getAllActivityLog(20);
     assertArrayIncludes(
       entries.map((entry) => entry.message),
       ["CSV exported for 'Day Export' (date: 2026-08-01)"],

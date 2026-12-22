@@ -6,6 +6,7 @@ import { logActivity } from "#db/activity-log.ts";
 import { attendeeLinksPart } from "#db/attendees/queries.ts";
 import { getAllListings } from "#db/listings/records.ts";
 import { namesByIdsPart } from "#db/record-table.ts";
+import type { IdFilter } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import { type AuthPolicy, type AuthSession, withAuth } from "#routes/auth.ts";
 import {
@@ -45,8 +46,8 @@ export const csvResponse = (csv: string, filename: string): Response =>
 
 /** The activity log and ledger link only to records that still exist. */
 export const attendeeAndListingParts = (
-  attendeeIds: number[],
-  listingIds: number[],
+  attendeeIds: IdFilter,
+  listingIds: IdFilter,
 ) => ({
   attendees: attendeeLinksPart(attendeeIds, requireRequestPrivateKey),
   listings: namesByIdsPart(tables.listings, listingIds),
