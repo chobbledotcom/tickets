@@ -14,7 +14,14 @@ import type { TypedRouteHandler } from "#routes/router.ts";
  * can refresh the QR client-side (every minute) without a full reload.
  */
 
-import { getActiveHolidays } from "#db/holidays.ts";
+import {
+  knownPart,
+  type PagePart,
+  readPage,
+  readPart,
+} from "#db/fill-together.ts";
+import { activeHolidaysPart } from "#db/holidays.ts";
+import { listingChildren } from "#db/listing-parents.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
 import { withEntityLoader } from "#routes/admin/entity-handlers.ts";
 import { formPolicyFor, pageGuardFor } from "#routes/auth.ts";
@@ -34,7 +41,11 @@ import { getEffectiveDomain } from "#shared/config.ts";
 import { getBookableStartDates } from "#shared/dates.ts";
 import { FormParams } from "#shared/form-data.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
-import { generateQrSvg, listingSupportsDirectCheckout } from "#shared/qr.ts";
+import {
+  directCheckoutPart,
+  generateQrSvg,
+  listingSupportsDirectCheckout,
+} from "#shared/qr.ts";
 import { buildQrBookPayload, signQrBookToken } from "#shared/qr-token.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
@@ -61,23 +72,37 @@ export const EMPTY_QR_VALUES: AdminListingQrValues = {
   value: "",
 };
 
-/** Load bookable dates for daily listings (empty for standard listings).
- * Customisable listings use single-day availability — the visitor chooses the
- * day count on the booking form — so every individually-bookable start is offered.
- *
- * When the listing is a parent, keep only dates at least one required child can
- * serve. A daily listing with no children is returned unchanged. */
-export const loadBookableDates = async (
+/** Read the child links with the calendar. Resolve child capacity only
+ * after the batch supplies the links. */
+const loadQrOptions = async <Checkout>(
   listing: ListingWithCount,
-): Promise<string[]> => {
-  if (listing.listingType !== "daily") return [];
-  const holidays = await getActiveHolidays();
-  return keepParentDailyDatesChildrenCanServe(
+  checkout: PagePart<Checkout>,
+) => {
+  if (listing.listingType !== "daily") {
+    return { bookableDates: [], canDirectCheckout: await readPart(checkout) };
+  }
+  const { canDirectCheckout, holidays } = await listingChildren.withLinks(
+    [listing.id],
+    (links) =>
+      readPage(
+        { canDirectCheckout: checkout, holidays: activeHolidaysPart() },
+        links,
+      ),
+  );
+  const bookableDates = await keepParentDailyDatesChildrenCanServe(
     listing,
     getBookableStartDates(listing, holidays),
     holidays,
   );
+  return { bookableDates, canDirectCheckout };
 };
+
+export const loadQrFormContext = (listing: ListingWithCount) =>
+  loadQrOptions(listing, directCheckoutPart(listing));
+
+/** Token validation needs the dates but not the checkout message. */
+const loadBookableDates = async (listing: ListingWithCount) =>
+  (await loadQrOptions(listing, knownPart(undefined))).bookableDates;
 
 const withListing = withEntityLoader(getListingWithCount);
 
@@ -103,33 +128,19 @@ const loadQrContext = (id: number): Promise<QrContext | null> =>
     listing,
   }));
 
-/** The QR form's per-listing context: the child-constrained bookable dates it
- * offers and whether the listing can take a direct checkout. Shared by the
- * standalone POST render here and the entity page's QR tab loader. */
-export const loadQrFormContext = async (
-  listing: ListingWithCount,
-): Promise<{ bookableDates: string[]; canDirectCheckout: boolean }> => {
-  const [bookableDates, canDirectCheckout] = await Promise.all([
-    loadBookableDates(listing),
-    listingSupportsDirectCheckout(listing),
-  ]);
-  return { bookableDates, canDirectCheckout };
-};
-
-/** Render the QR admin page. 404 when the listing is missing */
+/** The result and any error show the same dates that the form checked. */
 const renderPage = (
-  listingId: number,
+  context: QrContext,
   session: AdminSession,
   values: AdminListingQrValues,
-  extras: { error?: string; result?: AdminListingQrResult } = {},
+  extras: { error?: string; result?: AdminListingQrResult },
 ): Promise<Response> =>
-  withListing(listingId)((listing) =>
+  withListing(context.listing.id)((listing) =>
     unlessChild(listing, async () => {
-      const { bookableDates, canDirectCheckout } =
-        await loadQrFormContext(listing);
+      const canDirectCheckout = await listingSupportsDirectCheckout(listing);
       return htmlResponse(
         adminListingQrPage({
-          bookableDates,
+          bookableDates: context.bookableDates,
           canDirectCheckout,
           listing,
           session,
@@ -272,14 +283,14 @@ const signAndRenderQr = async (
 
 /** Process a validated QR form submission and render the result panel */
 const generateAndRender = (
-  id: number,
+  context: QrContext,
   session: AdminSession,
-  listing: ListingWithCount,
   values: AdminListingQrValues,
 ): Promise<Response> =>
-  unlessChild(listing, async () => {
-    const result = await signAndRenderQr(listing, parsedFromValues(values));
-    return renderPage(id, session, values, { result });
+  unlessChild(context.listing, async () => {
+    const parsed = parsedFromValues(values);
+    const result = await signAndRenderQr(context.listing, parsed);
+    return renderPage(context, session, values, { result });
   });
 
 /** POST /admin/listing/:id/qr */
@@ -292,10 +303,10 @@ const handlePost = createAuthedFormRoute<
   form: ({ bookableDates, listing }) =>
     createQrFormValidator(listing, bookableDates),
   loadContext: ({ id }) => loadQrContext(id),
-  onInvalid: ({ error, form, params, session }) =>
-    renderPage(params.id, session, extractRawValues(form), { error }),
-  onValid: ({ context: { listing }, params, session, values }) =>
-    generateAndRender(params.id, session, listing, values),
+  onInvalid: ({ context, error, form, session }) =>
+    renderPage(context, session, extractRawValues(form), { error }),
+  onValid: ({ context, session, values }) =>
+    generateAndRender(context, session, values),
 });
 
 /**

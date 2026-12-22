@@ -13,21 +13,17 @@
 import { assert, assertArrayIncludes, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { getAllActivityLog } from "#db/activity-log.ts";
 import { attendeeStatuses, getAttendeeStatus } from "#db/attendee-statuses.ts";
 import { getDb } from "#db/client.ts";
 import { records } from "#db/record-table.ts";
 import { sql } from "#db/sql.ts";
 import { t } from "#i18n";
+import { activityMessages } from "#test-utils/activity-log.ts";
 import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { expectFormErrorPage } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
-import {
-  adminFormPost,
-  adminGet,
-  withTestSession,
-} from "#test-utils/session.ts";
+import { adminFormPost, adminGet } from "#test-utils/session.ts";
 
 const PATH = "/admin/settings/statuses";
 
@@ -58,11 +54,9 @@ describeWithEnv("server (admin attendee statuses)", { db: true }, () => {
     it("logs a created status with its full activity name", async () => {
       await adminFormPost(PATH, { name: "Invited" });
 
-      const entries = await withTestSession(() => getAllActivityLog());
-      assertArrayIncludes(
-        entries.map((entry) => entry.message),
-        ["Customer status 'Invited' created"],
-      );
+      assertArrayIncludes(await activityMessages(), [
+        "Customer status 'Invited' created",
+      ]);
     });
 
     // The only direct cover of the guard that refuses a status trying to be

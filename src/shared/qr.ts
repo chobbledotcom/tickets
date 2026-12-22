@@ -4,7 +4,8 @@
  */
 
 import { encode, renderSVG } from "uqr";
-import { getQuestionsForListing } from "#db/questions/queries.ts";
+import { knownPart, projectPart, readPart } from "#db/fill-together.ts";
+import { listingQuestionsPart } from "#db/questions/queries.ts";
 import { range } from "#fp";
 import type { RawImage } from "#shared/images/types.ts";
 import { parseListingFields } from "#shared/listing-fields.ts";
@@ -65,12 +66,16 @@ export const qrPng = async (text: string): Promise<Uint8Array> => {
   return encodePng(qrPixels(encode(text, { border: 1 }).data));
 };
 
-/** Whether this listing can send QR code scanners directly to checkout.
- * True when no extra contact fields or questions are required. */
-export const listingSupportsDirectCheckout = async (
-  listing: Pick<ListingWithCount, "id" | "fields">,
-): Promise<boolean> => {
-  if (parseListingFields(listing.fields).length > 0) return false;
-  const questions = await getQuestionsForListing(listing.id);
-  return questions.length === 0;
-};
+type CheckoutListing = Pick<ListingWithCount, "id" | "fields">;
+
+/** A contact field rules out direct checkout without a question check. */
+export const directCheckoutPart = (listing: CheckoutListing) =>
+  parseListingFields(listing.fields).length > 0
+    ? knownPart(false)
+    : projectPart(
+        listingQuestionsPart(listing.id),
+        (rows) => rows.length === 0,
+      );
+
+export const listingSupportsDirectCheckout = (listing: CheckoutListing) =>
+  readPart(directCheckoutPart(listing));

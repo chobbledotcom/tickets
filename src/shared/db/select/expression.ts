@@ -255,13 +255,17 @@ export const inQuery: RowsTest = inStatement;
 /** Ids that the caller has, or a query that selects them in the same batch. */
 export type SelectedIds = readonly number[] | ValuesStatement<number>;
 
-export const idAmong = (column: Expr<number>, ids: number | SelectedIds) => {
+/** In a positive IN filter, a null reference never selects a record. */
+export type IdFilter = SelectedIds | ValuesStatement<number | null>;
+
+export const idAmong = (column: Expr<number>, ids: number | IdFilter) => {
   if (typeof ids === "number") return equal(column, ids);
-  return "sql" in ids ? inQuery(column, ids) : among(column, ids);
+  return "sql" in ids
+    ? inQuery<number | null>(column, ids)
+    : among(column, ids);
 };
 
-export const hasIdsToRead = (ids: SelectedIds) =>
-  "sql" in ids || ids.length > 0;
+export const hasIdsToRead = (ids: IdFilter) => "sql" in ids || ids.length > 0;
 
 /** The value is none that the read gives. */
 export const notInQuery: RowsTest = (value, rows) =>

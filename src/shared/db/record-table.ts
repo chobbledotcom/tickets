@@ -20,10 +20,10 @@ import {
   type Condition,
   type Expr,
   hasIdsToRead,
+  type IdFilter,
   idAmong,
   lessThan,
   named,
-  type SelectedIds,
 } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Node, Query, Where } from "#db/select/shape.ts";
@@ -76,7 +76,7 @@ const givingRow = <Name extends TableName>(
   ) as RowsStatement<DecodedRowOf<Name>>;
 
 /** One id or a selection of ids. */
-type Ids = number | SelectedIds;
+type Ids = number | IdFilter;
 
 /** The condition that keeps the row with this id, or with one of these ids. A
  *  type parameter cannot name the `id` column of its node, so the condition
@@ -136,7 +136,7 @@ export const orderedNameRows = <
 
 export const nameRows = (
   table: TableHandle<TableWithColumn<"name", TableWithId>>,
-  ids: SelectedIds,
+  ids: IdFilter,
 ) => rowsById(table, ids).pick("id", "name");
 
 export const namesByIdsPart = (...[table, ids]: Parameters<typeof nameRows>) =>
