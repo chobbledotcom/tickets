@@ -1,10 +1,5 @@
 /**
- * The JSON API routes for one admin record. They are the five standard verbs,
- * the nested child surfaces, and the server-side custom routes, all over the
- * record's single write path.
- *
- * Every audience comes from the admin surface declaration of the record's page
- * routes. A record module never names a JSON policy.
+ * The JSON API takes each route's audience from the record's admin pages.
  */
 
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
@@ -204,9 +199,6 @@ export const recordApi = <
   const responseKey = singular.toLowerCase();
   const readPolicy = recordJsonPolicy(record.list);
   const deletePolicy = recordJsonPolicy(record.deleteDestination);
-  const nameField = record.nameField;
-  const lookup = (id: number, session: AuthSession) =>
-    record.load(id, { session });
   const stripKeys = config.stripKeys ?? [];
 
   const responseRow = (
@@ -263,16 +255,18 @@ export const recordApi = <
   /** The per-call plan a record write runs: the side effect's validation
    * before the row statement and its write inside the transaction. */
   const writePlan = (
-    makeCall: (input: InputOf<Shape>) => RecordSideEffectCall<Entry, Shape>,
+    makeCall: (
+      input: InputOf<Shape>,
+      existing: FullRowOf<Shape> | null,
+    ) => RecordSideEffectCall<Entry, Shape>,
   ):
     | WritePlan<Prepared, StateOf<Shape>, InputOf<Shape>, FullRowOf<Shape>>
     | undefined => {
     const { sideEffect } = config;
     return sideEffect
       ? {
-          persist: (tx, id, value, state) =>
-            sideEffect.persist(tx, id, value, state),
-          prepare: (input) => sideEffect.validate(makeCall(input)),
+          persist: sideEffect.persist,
+          prepare: (input, row) => sideEffect.validate(makeCall(input, row)),
         }
       : undefined;
   };
@@ -349,36 +343,40 @@ export const recordApi = <
   const paramName = adminApiIdParam(singular);
 
   const entityRoute = (
+    verb: "get" | "update" | "delete",
     handler: (
       row: FullRowOf<Shape>,
       session: AuthSession,
       body: Record<string, unknown>,
       id: number,
     ) => Promise<Response>,
-    routePolicy: AuthPolicy<"json"> = readPolicy,
   ): RouteHandlerFn => {
-    const getId = (
-      params: Record<string, string | number | undefined>,
-    ): number => params[paramName] as number;
-    return (request, params) =>
-      withApiEntity(
+    const lookup = (id: number, session: AuthSession) =>
+      verb === "get" ? record.load(id, { session }) : record.loadAfterWrite(id);
+    const route: RouteHandlerFn = (request, params) => {
+      const id = params[paramName] as number;
+      return withApiEntity(
         request,
         lookup,
-        getId(params),
+        id,
         singular,
-        (row, session, body) => handler(row, session, body, getId(params)),
-        routePolicy,
+        (row, session, body) => handler(row, session, body, id),
+        verb === "delete" ? deletePolicy : readPolicy,
       );
+    };
+    return verb === "get"
+      ? route
+      : (request, params) => runWithPrimaryReads(() => route(request, params));
   };
 
-  const handleGet = entityRoute(async (row, session) =>
+  const handleGet = entityRoute("get", async (row, session) =>
     jsonResponse({ [responseKey]: await toResponse(row, session) }),
   );
 
   const handleUpdate = (
     toUpdateInput: NonNullable<typeof config.toUpdateInput>,
   ) =>
-    entityRoute((existing, session, rawBody, id) =>
+    entityRoute("update", (existing, session, rawBody, id) =>
       runValidatedWrite(
         parseWrite("updateBodySchema", rawBody, (parsed) =>
           toUpdateInput(parsed, existing, session),
@@ -387,7 +385,11 @@ export const recordApi = <
           record.update(
             id,
             input,
-            writePlan((ruled) => ({ body, existing, input: ruled })),
+            writePlan((ruled, row) => ({
+              body,
+              existing: requireValue(row, "An update needs a stored row"),
+              input: ruled,
+            })),
             { session },
           ),
         200,
@@ -395,9 +397,9 @@ export const recordApi = <
       ),
     );
 
-  const handleDelete = entityRoute(async (existing, session, body, id) => {
+  const handleDelete = entityRoute("delete", async (row, session, body, id) => {
     const error = verifyIdentifierOrJsonError(
-      String(existing[nameField]),
+      String(row[record.nameField]),
       body.confirm_identifier,
       `${singular} name`,
     );
@@ -408,7 +410,7 @@ export const recordApi = <
     if (verdict.kind !== "deleted")
       return apiFailureResponse(singular, verdict);
     return jsonResponse({ status: "ok" });
-  }, deletePolicy);
+  });
 
   const respondWithParent: ParentRowResponder = async (
     id,

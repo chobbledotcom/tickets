@@ -36,6 +36,7 @@ import {
 } from "#test/blackbox/site/pages-support.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { laggingReplica } from "#test-utils/raw-db.ts";
 import { createTestEditorSession } from "#test-utils/session.ts";
 
 const FixedPageEnvelope = v.object({
@@ -54,6 +55,26 @@ const putPage = async (api: Api, id: number, body: Record<string, unknown>) =>
   ).page;
 
 describeWithEnv("blackbox > site pages api", { db: true }, () => {
+  it("keeps a recent rename on a partial edit and refuses the old name on delete", async () => {
+    const { api } = await openShop();
+    const page = await addSitePageApi(api, { name: "Old", slug: "visit" });
+    const path = `${API_SITE_PAGES}/${page.id}`;
+    using _lag = laggingReplica();
+    expect(await getPage(api, page.id)).toEqual(page);
+    await putPage(api, page.id, { name: "New" });
+    expect(await putPage(api, page.id, { content: "Welcome" })).toEqual({
+      ...page,
+      content: "Welcome",
+      name: "New",
+    });
+    expectApiError(
+      await api.del(path, { confirm_identifier: "Old" }),
+      400,
+      "Page name does not match. Please provide the exact page name in confirm_identifier.",
+    );
+    await expectApiDeleteOk(api, path, "New");
+  });
+
   it("supports content-page JSON CRUD, text cleaning, hidden toggle, parent moves, validation, and cookie+CSRF auth", async () => {
     const { api, app } = await openShop();
 
