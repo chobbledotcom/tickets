@@ -360,7 +360,7 @@ export const imageRecord = defineNamedRowRecord<
   api: ADMIN_API_RESOURCES.images,
   fields: IMAGE_FIELDS,
   getAll: async () => sortByName(await getAllImages(), byNameThenUpload),
-  load: records.images.find,
+  load: records.images.findPrimary,
   nameLabel: "images.delete.confirm_label",
   rule: imageRule,
   surface: { deleteDestination: "imageDelete", list: "images" },
