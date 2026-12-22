@@ -154,6 +154,42 @@ describe("sendEmail", () => {
     );
   });
 
+  it("keeps an accepted send when the reply stream breaks", async () => {
+    const body = new ReadableStream({
+      start(controller) {
+        controller.error(new TypeError("Connection lost"));
+      },
+    });
+    fetch.restubFetch(() =>
+      Promise.resolve(new Response(body, { status: 202 })),
+    );
+    expect(await sendEmail(testEmailConfig, minimalEmailMessage)).toEqual({
+      delivered: true,
+      status: 202,
+    });
+    expect(fetch.callCount()).toBe(1);
+  });
+
+  it("accepts a registration email with no reply body", async () => {
+    restubReply(null, 204);
+    expect(
+      await deliverRegistrationEmail(testEmailConfig, minimalEmailMessage),
+    ).toEqual({ delivered: true, status: 204 });
+  });
+
+  it("does not send the message again to a redirect address", async () => {
+    fetch.restubFetch(() =>
+      Promise.resolve(Response.redirect("https://other.example/send", 307)),
+    );
+    await expectSendEmailError(testEmailConfig, minimalEmailMessage, {
+      logged: 'detail="provider=resend status=307"',
+      reason: "",
+      status: 307,
+    });
+    const [, init] = fetch.getFetchArgs();
+    expect(init?.redirect).toBe("manual");
+  });
+
   it("returns no status on fetch failure", async () => {
     fetch.restubFetch(() => Promise.reject(new Error("Network error")));
 

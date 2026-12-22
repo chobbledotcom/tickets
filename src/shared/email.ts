@@ -11,7 +11,12 @@ import {
 } from "#shared/email/providers.ts";
 import { getEnv } from "#shared/env.ts";
 import { errorMessage } from "#shared/error-message.ts";
-import { apiErrorMessage, type FetchResult, fetchText } from "#shared/fetch.ts";
+import {
+  apiErrorMessage,
+  type FetchResult,
+  fetchErrorText,
+  fetchText,
+} from "#shared/fetch.ts";
 import { createHostConfigOverride } from "#shared/host-config.ts";
 import { ErrorCode, logError } from "#shared/logger.ts";
 import {
@@ -240,29 +245,24 @@ const PROVIDERS = {
   ),
 } as const satisfies Record<EmailProvider, ProviderRequest>;
 
-const postBody = (
-  url: string,
-  headers: Headers,
-  body: unknown,
-  signal: AbortSignal | null,
+/** A batch needs the full reply to identify each successful recipient. */
+export const sendEmailRequest = (
+  [url, headers, body]: EmailRequest,
+  signal: AbortSignal | null = null,
+  reply: "full" | "errors" = "full",
 ): Promise<FetchResult> => {
   const isFormData = body instanceof FormData;
-  return fetchText(url, {
+  const send = reply === "full" ? fetchText : fetchErrorText;
+  return send(url, {
     body: isFormData ? body : JSON.stringify(body),
     headers: isFormData
       ? headers
       : { ...headers, "Content-Type": "application/json" },
     method: "POST",
+    redirect: "manual",
     signal,
   });
 };
-
-/** `signal` cancels the request while it is in flight. `null` is the
- * everyday case: a send that nothing cancels. */
-export const sendEmailRequest = (
-  request: EmailRequest,
-  signal: AbortSignal | null = null,
-): Promise<FetchResult> => postBody(...request, signal);
 
 export type EmailDeliveryResult =
   | { delivered: true; status: number }
@@ -334,6 +334,7 @@ const emailDelivery =
       const { ok, status, text } = await sendEmailRequest(
         buildRequest(config, message),
         signal,
+        "errors",
       );
       if (ok) return { delivered: true, status };
       return {
