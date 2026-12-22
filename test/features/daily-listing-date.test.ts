@@ -175,7 +175,7 @@ describeWithEnv(
 
     it("the sort keys read an empty date", async () => {
       const listing = await dailyListingWithStoredDate();
-      const { listings } = await loadSortedListings();
+      const listings = await loadSortedListings();
       const sorted = listings.find((entry) => entry.id === listing.id)!;
       expect(sorted.date).toBe("");
     });

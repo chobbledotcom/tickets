@@ -20,23 +20,18 @@ import { signCsrfToken } from "#shared/csrf.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { getContactEmailForm } from "#shared/forms/contact.ts";
 import { MESSAGE_SEND_FAILED } from "#shared/inbound-message.ts";
-import { isPublicListing } from "#shared/listing-visibility.ts";
 import { publicListingsPageServes } from "#shared/public-listings-mode.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
-import { loadSortedListings } from "#shared/sort-listings.ts";
 import {
   contactPage,
   type PublicPageType,
   publicSitePage,
 } from "#templates/public/basic-pages.tsx";
 import { homepagePage } from "#templates/public/homepage.tsx";
-import { loadBookableGroupsAndClassification } from "./group-liveness.ts";
+import { loadCatalogRows } from "./catalog.ts";
 import { pageLayout } from "./page-media.ts";
-import {
-  loadCatalogPageCards,
-  startCardReads,
-} from "./public-listing-cards.ts";
+import { loadCatalogPageCards } from "./public-listing-cards.ts";
 import { publicNavProps } from "./site-nav.ts";
 import { definePageRead } from "./verified-page-read.ts";
 
@@ -87,25 +82,15 @@ export const handlePublicListings: ResponseHandler<[request: Request]> = (
     ) {
       return notFoundResponse();
     }
-    const listingsLoad = loadSortedListings(isPublicListing);
-    // Start the card reads first. Their continuation on the listings load
-    // registers ahead of the group decision's, so both read sets run together.
-    const [cardReads, loaded, { listings, holidays }, nav] = await Promise.all([
-      startCardReads(listingsLoad),
-      loadBookableGroupsAndClassification(listingsLoad),
-      listingsLoad,
+    const [cards, nav] = await Promise.all([
+      loadCatalogPageCards(
+        request,
+        loadCatalogRows("all"),
+        settingsRead.listingsIntroText,
+        true,
+      ),
       publicNavProps(null),
     ]);
-    const cards = await loadCatalogPageCards(
-      request,
-      cardReads,
-      listings,
-      loaded.groups,
-      holidays,
-      settingsRead.listingsIntroText,
-      true,
-      loaded.classification,
-    );
     return htmlResponse(
       homepagePage(
         cards.entries,

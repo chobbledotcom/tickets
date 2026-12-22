@@ -103,7 +103,7 @@ export const handleGetCategory = withPublicCategory(
       { listings: visibleListings, groups, classification },
     ] = await Promise.all([
       getAllCategories(),
-      publicCategoryReads(category.id).classified(),
+      publicCategoryReads(category.id),
     ]);
     const listings = await toPublicDiscoveryListings(
       visibleListings,

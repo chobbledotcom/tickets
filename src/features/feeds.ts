@@ -4,6 +4,7 @@
  */
 
 import { decryptAttendees } from "#db/attendees/pii.ts";
+import { activeHolidaysPart } from "#db/holidays.ts";
 import { imageUrlsFor } from "#db/image-urls.ts";
 import { getAttendeesByListingIds } from "#db/listings/attendees.ts";
 import { getAllListings } from "#db/listings/records.ts";
@@ -26,7 +27,8 @@ import {
   formatVEvent,
 } from "#routes/feeds/syndication.ts";
 import { isRegistrationClosed } from "#routes/format.ts";
-import { loadBookableGroupsAndClassification } from "#routes/public/group-liveness.ts";
+import { loadCatalogRows } from "#routes/public/catalog.ts";
+import { startCatalog } from "#routes/public/group-liveness.ts";
 import {
   icsResponse,
   notFoundResponse,
@@ -38,17 +40,13 @@ import {
   absoluteImageUrls,
   resolveImageReferences,
 } from "#shared/images/resolve-references.ts";
-import { isPublicListing } from "#shared/listing-visibility.ts";
 import { nowIso } from "#shared/now.ts";
 import { publicListingsPageServes } from "#shared/public-listings-mode.ts";
 import { PUBLIC_PAGES } from "#shared/public-pages.ts";
 import { requirePublicSite } from "#shared/public-site.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
-import {
-  type ListingWithCount,
-  loadSortedListings,
-} from "#shared/sort-listings.ts";
+import { type ListingWithCount, sortListings } from "#shared/sort-listings.ts";
 import type { Attendee } from "#types";
 
 /** Load feed data: open standalone listings plus public bookable groups. Each
@@ -58,14 +56,16 @@ import type { Attendee } from "#types";
  *  a booking. Embedded `img#N` references in descriptions resolve to absolute
  *  site URLs so external feed readers can load them. */
 const loadFeedData = async () => {
-  const listingsLoad = loadSortedListings(
-    (e) => isPublicListing(e) && !e.purchaseOnly && !isRegistrationClosed(e),
+  const rows = await loadCatalogRows("all");
+  const open = rows.listings.filter(
+    (listing) => !listing.purchaseOnly && !isRegistrationClosed(listing),
   );
-  const [{ listings, holidays }, loaded] = await Promise.all([
-    listingsLoad,
-    loadBookableGroupsAndClassification(listingsLoad),
-  ]);
-  const publicGroups = loaded.groups;
+  const { decision, details: holidays } = await startCatalog(
+    { ...rows, listings: open },
+    activeHolidaysPart(),
+  );
+  const { classification, groups: publicGroups } = await decision;
+  const listings = sortListings(open, holidays);
   const candidateGroups = publicGroups.map(({ group, members }) => ({
     group,
     members,
@@ -73,8 +73,7 @@ const loadFeedData = async () => {
       (member) => !member.purchaseOnly && !isRegistrationClosed(member),
     ),
   }));
-  const { childIds, nonStandaloneChildIds, soldOutParentIds } =
-    await loaded.classification;
+  const { childIds, nonStandaloneChildIds, soldOutParentIds } = classification;
   const domain = getEffectiveDomain();
   const rawItems = buildFeedItems({
     candidateGroups,
