@@ -1,16 +1,23 @@
 // effects: pure
 import { ATTENDEE } from "#accounting/accounts.ts";
 import { KIND } from "#accounting/kinds.ts";
-import { type SqlStatement, sql, sqlLiteral, sqlName } from "#db/sql.ts";
+import {
+  type SqlStatement,
+  sql,
+  sqlCommas,
+  sqlLiteral,
+  sqlName,
+} from "#db/sql.ts";
 import { BOOKING_STOCK_CONFLICT } from "#db/transaction-error.ts";
 import { CLAIM_MIRROR } from "#payment/admit-move.ts";
-import { STOCK_ALLOCATION_MACHINE } from "#shared/stock/machines.ts";
+import { ACTIVE_ALLOCATION_STATUSES } from "#shared/stock/machines.ts";
 import type { Trigger } from "./types.ts";
 
+const activeStatuses = sqlCommas(ACTIVE_ALLOCATION_STATUSES.map(sqlLiteral));
 const lineHasStock = (lineId: SqlStatement) =>
   sql`EXISTS (SELECT 1 FROM stock_allocations AS allocation
        WHERE allocation.listing_attendee_id = ${lineId}
-         AND allocation.status = ${sqlLiteral(STOCK_ALLOCATION_MACHINE.start)})`;
+         AND allocation.status IN (${activeStatuses}))`;
 
 const refuse = sql`RAISE(ABORT, ${sqlLiteral(BOOKING_STOCK_CONFLICT)})`;
 const lineId = sql`OLD.id`;
@@ -111,7 +118,7 @@ WHEN (NEW.kind = ${sqlLiteral(KIND.refundCash)} AND NEW.source_type = ${sqlLiter
   ),
 ];
 
-/** Cancellation keeps both records. Only deletion removes the link. */
+/** A return or cancellation keeps both records. Only deletion removes the link. */
 export const TRANSFERRED_HOLD_DELETE: Trigger = {
   name: "trg_stock_allocations_hold_delete",
   sql: sql`CREATE TRIGGER IF NOT EXISTS trg_stock_allocations_hold_delete

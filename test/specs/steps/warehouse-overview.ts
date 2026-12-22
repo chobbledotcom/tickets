@@ -237,7 +237,33 @@ Then(
   function (this: TicketsWorld, listing: string, item: string, sku: string) {
     expect(bookingRows(this, listing)).toEqual([
       [item, sku, "1", "1", "0"],
-      [item, sku, "1", "0", "Cancel reservation"],
+      [item, sku, "1", "0", "Check out Cancel reservation"],
+    ]);
+  },
+);
+
+When(
+  "the owner returns the speaker to bin {string}",
+  async function (this: TicketsWorld, path: string) {
+    const browser = scenarioBrowser(this);
+    const selected = browser.selectForm("Return", ["destination"]);
+    const bin = requireValue(
+      choicesOffered(selected.form, "destination").find(
+        ({ label }) => label === path,
+      ),
+      `Missing bin ${path}`,
+    );
+    await browser.sendSelectedForm(selected, { destination: bin.value });
+  },
+);
+
+Then(
+  "the speaker is back in bin {string}",
+  function (this: TicketsWorld, path: string) {
+    const browser = scenarioBrowser(this);
+    expect(browser.pageText).toContain(`Speaker returned to ${path}.`);
+    expect(offerRows(onStock(this))).toEqual([
+      ["Speaker", "SPK", path, "Available", "1", "1", "Reserve"],
     ]);
   },
 );
@@ -294,7 +320,7 @@ When(
 
 Then("Stock says {string}", function (this: TicketsWorld, message: string) {
   const panel = onStock(this);
-  expect(pageText(panel)).toContain(message);
+  expect(scenarioBrowser(this).pageText).toContain(message);
   expect(offerRows(panel)).toEqual([]);
 });
 

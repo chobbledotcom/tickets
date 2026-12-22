@@ -4,6 +4,7 @@ import { byId, requiredMapValue } from "#fp";
 import type { BookingPeriod } from "#shared/booking-timing.ts";
 import { dailyBookingSpan } from "#shared/dates.ts";
 import { mapDefinedBy } from "#shared/fp-records.ts";
+import { parseJsonOrNull } from "#shared/read-json.ts";
 import { itemAt } from "#shared/required-value.ts";
 import type { StockMeasureItem } from "#shared/stock/calculators.ts";
 import {
@@ -22,6 +23,7 @@ import { STOCK_ALLOCATION_MACHINE } from "#shared/stock/machines.ts";
 import {
   MAX_STOCK_QUANTITY,
   MAX_STOCK_SKU_LENGTH,
+  PositiveWholeNumber,
 } from "#shared/stock/primitives.ts";
 import { ReservationReviewKey } from "#shared/stock/reservation-wire.ts";
 import { utcToLocalInput } from "#shared/timezone.ts";
@@ -70,25 +72,42 @@ const transferFields = {
   holdRevision: PositiveIntSchema,
   includeKit: kitField,
 };
+const reservationFields = {
+  ...bookingFields,
+  reservationId: PositiveIntSchema,
+  revision: PositiveIntSchema,
+};
+const handoverFields = {
+  ...reservationFields,
+  itemRevision: PositiveIntSchema,
+};
+
+const actionForm = <Action extends string, Fields extends v.ObjectEntries>(
+  action: Action,
+  fields: Fields,
+) => v.strictObject({ ...fields, action: v.literal(action) });
+
 export const ReservationForm = v.pipe(
   v.variant("action", [
-    v.strictObject({
+    actionForm(RESERVE_ACTION, {
       ...stockFields,
-      action: v.literal(RESERVE_ACTION),
       includeKit: kitField,
       reserveKey: v.pipe(v.string(), v.minLength(1), v.maxLength(256)),
     }),
-    v.strictObject({ ...transferFields, action: v.literal("reviewHold") }),
-    v.strictObject({
+    actionForm("reviewHold", transferFields),
+    actionForm("transfer", {
       ...transferFields,
-      action: v.literal("transfer"),
       reviewKey: ReservationReviewKey,
     }),
-    v.strictObject({
-      ...bookingFields,
-      action: v.literal("cancel"),
-      reservationId: PositiveIntSchema,
-      revision: PositiveIntSchema,
+    actionForm("cancel", reservationFields),
+    actionForm("check_out", handoverFields),
+    actionForm("return", {
+      ...handoverFields,
+      destination: v.pipe(
+        v.string(),
+        v.transform(parseJsonOrNull),
+        v.strictTuple([PositiveWholeNumber, v.pipe(v.string(), v.nonEmpty())]),
+      ),
     }),
   ]),
   v.transform(({ csrfToken: _, ...command }) =>
@@ -100,6 +119,10 @@ export const ReservationForm = v.pipe(
 export type ReservationCommand = Extract<
   v.InferOutput<typeof ReservationForm>,
   { action: "reserve" | "cancel" }
+>;
+export type HandoverCommand = Extract<
+  v.InferOutput<typeof ReservationForm>,
+  { action: "check_out" | "return" }
 >;
 
 const ViewFields = v.object({

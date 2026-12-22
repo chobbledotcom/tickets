@@ -4,7 +4,7 @@
 import { resultRows, type TxScope } from "#db/client.ts";
 import { columnsNamed } from "#db/picked-columns.ts";
 import { readBatchOn } from "#db/read.ts";
-import { recordsOf } from "#db/record-table.ts";
+import { existsOn, recordsOf } from "#db/record-table.ts";
 import { desc } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
@@ -22,6 +22,7 @@ import {
   findMovementByIdempotencyKey,
   recordMovement,
 } from "#db/stock/movement-writes.ts";
+import { loansFor } from "#db/stock/reservations.ts";
 import {
   clearStockRecordLinks,
   deleteStoredRow,
@@ -54,6 +55,7 @@ import {
 } from "#shared/stock/items.ts";
 import {
   itemEventBlockedByHold,
+  STOCK_ALLOCATION_MACHINE,
   STOCK_ITEM_MACHINE,
   type StockItemStatus,
 } from "#shared/stock/machines.ts";
@@ -345,6 +347,8 @@ export const transitionStockItem: (
     if (itemEventBlockedByHold(command.event)) {
       const blocked = await stockUseRefusalOn(tx, id);
       if (blocked) return blocked;
+    } else if (await existsOn(tx, loansFor(id))) {
+      return "has_reservation";
     }
     if (!STOCK_ITEM_MACHINE.deletable(next)) return null;
     if (await hasKitLinks(tx, id)) return "has_kit_links";
@@ -367,7 +371,9 @@ export const deleteStockItem = deleteStoredRow({
       deleteFrom(tables.stock_holds).where(item),
       deleteFrom(tables.stock_allocations).where({
         ...item,
-        status: "cancelled",
+        status: STOCK_ALLOCATION_MACHINE.statusesWhere(
+          (node) => node.deletable,
+        ),
       }),
       ...clearStockRecordLinks("stock_item", stockItemId),
     ];

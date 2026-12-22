@@ -1,8 +1,7 @@
 // effects: pure
 /** Schema version label and the migrations bookkeeping table name. */
 
-export const LATEST_UPDATE =
-  "Link each transferred hold to its stock reservation.";
+export const LATEST_UPDATE = "Check out and return reserved stock units.";
 
 export const SCHEMA_MIGRATIONS_TABLE = "schema_migrations";
 export const LATEST_DB_UPDATE_KEY = "latest_db_update";

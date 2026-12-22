@@ -159,7 +159,7 @@ describeWithEnv("reserve the required parts of a kit", { db: true }, () => {
       extra.sku,
       "1",
       "1",
-      "Cancel reservation",
+      "Check out Cancel reservation",
     ]);
     const panel = pageRegion(section, RESULTS, "Sound");
     expect(offerRows(panel)).toEqual([

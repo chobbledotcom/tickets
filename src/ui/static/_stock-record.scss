@@ -16,6 +16,8 @@
   }
 
   .panel-footer form.inline:not(.actions),
+  .stock-handover form.inline,
+  form.inline:has([name="destination"]),
   [data-stock-availability] form.inline {
     margin: 0;
     width: 100%;
@@ -70,6 +72,16 @@
 
   td, th {
     padding-inline: 0.45rem;
+  }
+
+  .stock-handover {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+
+    form.inline {
+      width: auto;
+    }
   }
 }
 
@@ -144,7 +156,7 @@
     margin-bottom: 0.5rem;
   }
 
-  td:target {
+  [id^="stock-handover-"], td:target {
     scroll-margin-top: 9rem;
   }
 
@@ -288,6 +300,10 @@
 }
 
 @container stock-panel (max-width: 45rem) {
+  .stock-work details td:has(form) {
+    grid-column: 1 / -1;
+  }
+
   .panel:where(:not(.stock-holds)) {
     @include stack-stock-rows;
   }

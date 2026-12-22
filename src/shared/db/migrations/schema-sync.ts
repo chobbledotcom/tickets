@@ -36,7 +36,7 @@ import {
   scopedSchema,
   triggersDependingOn,
 } from "./schema-sql.ts";
-import type { SchemaApplyScope } from "./types.ts";
+import type { RebuildOptions, SchemaApplyScope } from "./types.ts";
 
 /** Run an idempotent migration — swallows expected "already done" errors. */
 export const runMigration = async (statement: SqlStatement): Promise<void> => {
@@ -126,7 +126,10 @@ export const rebuildTableWithColumns = async (
  * Rebuild one table along with its indexes and triggers in one transaction.
  * Tables holding foreign keys to this table must be recreated first.
  */
-export const recreateTable = async (tableName: string): Promise<void> => {
+export const recreateTable = async (
+  tableName: string,
+  options?: RebuildOptions,
+): Promise<void> => {
   const tableSchema = currentSchemaTable(tableName);
   const live = await snapshotLiveSchema();
   const copyColumns = currentSchemaColumnsPresentIn(
@@ -144,6 +147,7 @@ export const recreateTable = async (tableName: string): Promise<void> => {
       (trigger) => sql`DROP TRIGGER IF EXISTS ${sqlName(trigger.name)}`,
     ),
     ...rebuildStatements({
+      ...options,
       columns: tableSchema.columns,
       copyColumns,
       sourceExists: live.tables.has(tableName),

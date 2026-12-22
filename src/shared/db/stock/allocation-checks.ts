@@ -2,6 +2,7 @@ import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import {
   among,
   and,
+  countAll,
   equal,
   greaterThan,
   lessThan,
@@ -16,18 +17,22 @@ import { sql } from "#db/sql.ts";
 import {
   activeStockBooking,
   allocationOwners,
+  loansFor,
   peakQuantity,
 } from "#db/stock/reservations.ts";
+import { ACTIVE_ALLOCATION_STATUSES } from "#shared/stock/machines.ts";
+import { UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
 type Allocation = Node<"stock_allocations">;
 
-/** Cancelled rows still need their owners. Only live days consume stock. */
+/** Closed rows keep their owners. Only live days consume stock. */
 const hasValidOwners = (allocation: Allocation, today: DateString) => {
   const day = valued<string>(
     sql`MAX(COALESCE(${allocation.firstDay}, ${today}), ${today})`,
   );
   const peak = peakQuantity(allocation.stockItemId, day, allocation.lastDay);
+  const loans = loansFor(allocation.stockItemId).aggregate(countAll);
   return from(tables.stock_allocations, {
     ...allocationOwners,
     stockItem: {},
@@ -37,19 +42,29 @@ const hasValidOwners = (allocation: Allocation, today: DateString) => {
       equal(id, allocation.id),
       equal(line.attendee.kind, ATTENDEE_KIND),
       or(
-        equal(status, "cancelled"),
+        not(among(status, ACTIVE_ALLOCATION_STATUSES)),
         and(
           activeStockBooking(line),
           or(
             lessThan(allocation.lastDay, today),
             not(greaterThan(peak, stockItem.quantity)),
           ),
-          among(stockItem.status, [
-            "available",
-            "damaged",
-            "maintenance",
-            "missing",
-          ]),
+          or(
+            and(
+              equal(status, "reserved"),
+              among(stockItem.status, [
+                "available",
+                "damaged",
+                "maintenance",
+                "missing",
+              ]),
+            ),
+            and(
+              equal(stockItem.status, "checked_out"),
+              equal(stockItem.trackingMode, UNIT_TRACKING_MODE),
+              equal(loans, 1),
+            ),
+          ),
         ),
       ),
     ])

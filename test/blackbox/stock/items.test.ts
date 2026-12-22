@@ -130,7 +130,9 @@ describeWithEnv("stock items", { db: true }, () => {
         "Select <strong>Check availability</strong>",
         "The check does not set stock aside.",
         t("guide.q.warehouse_reservations"),
-        "Select <strong>Cancel reservation</strong>",
+        "select <strong>Check out</strong> next to its SKU",
+        "choose its <strong>Return bin</strong> and select <strong>Return</strong>",
+        "select <strong>Cancel reservation</strong> to free the whole quantity",
       ]);
     });
   });

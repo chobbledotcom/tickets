@@ -221,14 +221,14 @@ describe("seedSite", () => {
     });
     const secondRunCalls = site.calls.slice(callsAfterFirst);
     expect(secondRunCalls).not.toContain("POST /api/admin/stock-holds");
-    const clips = site.items.find(({ sku }) => sku === PREVIEW_RESERVATION.sku);
+    const unit = site.items.find(({ sku }) => sku === PREVIEW_RESERVATION.sku);
     const order = itemAt(site.attendees, 1, PREVIEW_RESERVATION.customer.name);
     expect(site.reservations).toEqual([
       expect.objectContaining({
         listing_attendee_id: order.id + 100,
         quantity: 1,
         status: "reserved",
-        stock_item_id: clips?.id,
+        stock_item_id: unit?.id,
       }),
     ]);
     expect(

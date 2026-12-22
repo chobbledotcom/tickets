@@ -7,7 +7,8 @@ import {
   getSelectedAttributesForTargets,
   selectableAttributes,
 } from "#db/attributes.ts";
-import { readBatch } from "#db/read.ts";
+import type { TxScope } from "#db/client.ts";
+import { readBatch, readBatchOn } from "#db/read.ts";
 import {
   among,
   and,
@@ -97,6 +98,12 @@ const onHandMeasureItemsQuery = () =>
 
 export const capacityItemReads = () =>
   [onHandMeasureItemsQuery(), packedKitLinksQuery()] as const;
+
+export const capacitySnapshotOn = (tx: TxScope) =>
+  readBatchOn(tx, [
+    from(tables.stock_locations).pick(...LOCATION_CAPACITY_COLUMNS, "path"),
+    ...capacityItemReads(),
+  ]);
 
 export const capacityReads = () =>
   [

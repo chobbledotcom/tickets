@@ -16,12 +16,13 @@ import { APP_SCHEMA, SCHEMA } from "./schema/index.ts";
 import { ticketCountPredicateFor } from "./schema/listing-aggregates.ts";
 import { TRIGGERS } from "./schema/triggers.ts";
 import type { Column, Index, Schema, Table, Trigger } from "./schema/types.ts";
+import type { RebuildOptions } from "./types.ts";
 
 /** Each table's live column names, keyed by table name. */
 export type LiveTables = Map<string, Set<string>>;
 
 /** Parameters for building table rebuild DDL statements. */
-export type RebuildParams = {
+export type RebuildParams = RebuildOptions & {
   columns: readonly Column[];
   copyColumns?: readonly Column[];
   sourceExists?: boolean;
@@ -92,6 +93,7 @@ const columnDefinitions = (columns: readonly Column[]): SqlStatement =>
 export const rebuildStatements = ({
   columns,
   copyColumns = columns,
+  preserveSequence,
   sourceExists = true,
   tableName,
   tmpName = `${tableName}_new`,
@@ -101,6 +103,13 @@ export const rebuildStatements = ({
   return [
     sql`DROP TABLE IF EXISTS ${staged}`,
     sql`CREATE TABLE ${staged} (${columnDefinitions(columns)})`,
+    // Reserve deleted ids before SQLite assigns any ids in the new table.
+    ...(preserveSequence
+      ? [
+          sql`INSERT INTO sqlite_sequence (name, seq)
+              SELECT ${tmpName}, seq FROM sqlite_sequence WHERE name = ${tableName}`,
+        ]
+      : []),
     ...(sourceExists && copyColumns.length > 0
       ? [
           sql`INSERT INTO ${staged} (${sqlNames(

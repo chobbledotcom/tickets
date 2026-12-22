@@ -2,13 +2,17 @@ import { uniqueListingIds } from "#booking/listing-ids.ts";
 import type { AttendeeCoreBundle } from "#db/attendees/page-read.ts";
 import { knownPart, type PagePart, projectPart } from "#db/fill-together.ts";
 import { primaryBatchPart, readBatchPrimary } from "#db/read.ts";
+import { from } from "#db/select/query.ts";
+import { type DecodedRowOf, tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import { availabilityReads } from "#db/stock/booking-availability.ts";
 import { bookingCoverageReads } from "#db/stock/kit-reads.ts";
+import type { LocationPathRow } from "#db/stock/link-writes.ts";
 import { reviewedChoices } from "#db/stock/reservation-command.ts";
 import { bookingReservations } from "#db/stock/reservations.ts";
 import { mapNotNullish, requiredMapValue } from "#fp";
 import type { BookingPeriod } from "#shared/booking-timing.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import { requireValue } from "#shared/required-value.ts";
 import {
   availabilityPage,
@@ -19,6 +23,7 @@ import {
   stockGaps,
   stockWindowOrNull,
 } from "#shared/stock/booking-availability.ts";
+import { inTreeOrder } from "#shared/stock/hierarchy.ts";
 import {
   type BookingNeeds,
   bookingCoverageFor,
@@ -58,10 +63,14 @@ export type BookingStock = BookingPeriod & {
   readonly listingName: string;
   readonly quantity: number;
   readonly needs: BookingNeeds;
+  readonly returnBins: readonly LocationPathRow[];
   readonly reservations: readonly {
     id: number;
     stockItemId: number;
     revision: number;
+    itemRevision: number;
+    status: DecodedRowOf<"stock_allocations">["status"];
+    canCheckOut: boolean;
     name: string;
     sku: string;
     quantity: number;
@@ -90,6 +99,9 @@ export const bookingStockPart = async (
     return knownPart({ availability: check, bookings: [] });
   const listingIds = uniqueListingIds(lines);
   const bookingIds = lines.map((line) => line.bookingId);
+  const out = from(tables.stock_allocations)
+    .where({ listingAttendeeId: bookingIds, status: "checked_out" })
+    .exists();
   const extra =
     check.kind === "check" && check.selection.mode !== "needed"
       ? await availabilityReads(check, null)
@@ -97,11 +109,16 @@ export const bookingStockPart = async (
   const stock = primaryBatchPart([
     ...bookingCoverageReads(listingIds, bookingIds),
     bookingReservations(bookingIds),
+    from(tables.stock_locations)
+      .where({ kind: "bin", status: "active" })
+      .where(() => !isReadOnly() && out)
+      .pick("id", "path"),
     ...extra,
   ]);
   return projectPart(
     stock,
-    async ([items, direct, parts, pools, claims, ...choices]) => {
+    async ([items, direct, parts, pools, claims, bins, ...choices]) => {
+      const returnBins = bins.length ? inTreeOrder(bins) : bins;
       const reservations = Map.groupBy(claims, (row) => row.bookingId);
       const coverageFor = bookingCoverageFor(items, direct, parts, pools);
       const bookings = lines.map(({ listingId, window, ...booking }) => {
@@ -119,6 +136,7 @@ export const bookingStockPart = async (
             ...row,
             extra: extras.get(row.id) ?? 0,
           })),
+          returnBins,
         };
       });
       if (check.kind !== "check") return { availability: check, bookings };

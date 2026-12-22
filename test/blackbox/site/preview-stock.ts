@@ -198,7 +198,7 @@ export const expectPreviewStock = async (owner: App) => {
     "Available",
     "3",
     "1",
-    "MIC-CLIP: 1 per item, 1 free. Include required parts (max 1) Reserve",
+    "MIC-CLIP: 1 per item, 2 free. Include required parts (max 1) Reserve",
   ]);
   expect(offers).toContainEqual([
     "XLR Cable Pack",
@@ -215,10 +215,10 @@ export const expectPreviewStock = async (owner: App) => {
     ["PA-01", "Checked out", "1", "0"],
     ["MIC-01", "Reserved", "1", "0"],
     ["CBL-XLR", "Available", "13", "12"],
-    ["MIC-CLIP", "Reserved", "2", "1"],
+    ["MIC-CLIP", "Reserved", "2", "2"],
     ["MIC-02", "Available", "3", "1"],
     ["MIC-03", "Damaged", "2", "0"],
-    ["MIC-04", "Available", "2", "1"],
+    ["MIC-04", "Reserved", "2", "0"],
   ]);
 };
 
@@ -233,11 +233,11 @@ export const cancelPreviewReservation = async (owner: App) => {
   const id = Number(href.split("/").at(-1));
   const { base, booking, section } = await stockBooking(owner, id);
   expect(detailRows(section)).toContainEqual([
-    "Microphone Clips",
+    "Handheld Microphone",
     sku,
     "1",
     "0",
-    "Cancel reservation",
+    "Check out Cancel reservation",
   ]);
   const deepLink = `${base}?booking=${booking}`;
   const overview = await owner.get(href);
@@ -248,8 +248,8 @@ export const cancelPreviewReservation = async (owner: App) => {
     "Orders with stock reservations: 1.",
   ]);
   const item = requireValue(
-    findLinkByText(overview, "Microphone Clips"),
-    "Missing clip link",
+    findLinkByText(overview, "Handheld Microphone"),
+    "Missing microphone link",
   );
   for (const page of [overview, await owner.get(item.href)]) {
     expectIncludesAll(page.html, ["Stock reservations", `href="${deepLink}"`]);
@@ -258,8 +258,7 @@ export const cancelPreviewReservation = async (owner: App) => {
   return async () => {
     const after = await stockBooking(owner, id);
     expect(detailRows(after.section)).toContainEqual([
-      "Microphone Clips",
-      sku,
+      PREVIEW_STOCK_POOL.name,
       "2",
       "0",
       "2",

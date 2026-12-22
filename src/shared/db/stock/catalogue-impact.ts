@@ -10,6 +10,7 @@ import { bookingCoverageReads, kitIds } from "#db/stock/kit-reads.ts";
 import {
   activeStockOrders,
   bookingClaims,
+  reserved,
   reservedUnits,
 } from "#db/stock/reservations.ts";
 import {
@@ -59,7 +60,7 @@ const blocksReservation = (tx: TxScope, edit: CatalogueEdit) => {
     listingAttendee: {},
     stockItem: {},
   })
-    .where({ status: "reserved" })
+    .where(reserved)
     .where((row) => [
       equal(row.listingAttendee.listingId, childId),
       equal(

@@ -11,6 +11,8 @@ import {
   movesIn,
 } from "#shared/schema-atlas/machine-spec.ts";
 import {
+  ACTIVE_ALLOCATION_STATUSES,
+  allowedItemEvents,
   STOCK_ALLOCATION_MACHINE,
   STOCK_ITEM_MACHINE,
   STOCK_LOCATION_EMPTY_STATUSES,
@@ -177,6 +179,10 @@ type Suite<Status extends string, Event extends string, Facts> = {
   readonly nodes: readonly StatusNode<Status, Facts>[];
   /** A move that the table permits: the source, the event, and the target. */
   readonly permitted: readonly [Status, Event, Status];
+  readonly reachable: (
+    from: Status,
+    all: readonly Status[],
+  ) => readonly Status[];
   /** An event that a terminal row refuses. */
   readonly refusedAtEnd: Event;
   readonly unknownEvent: string;
@@ -186,7 +192,8 @@ const statusMachineSuite = <Status extends string, Event extends string, Facts>(
   suite: Suite<Status, Event, Facts>,
 ): void => {
   const statuses = suite.nodes.map((node) => node.id);
-  const terminal = statuses.at(-1)!;
+  const terminals = statuses.filter((id) => suite.buttons[id].length === 0);
+  const terminal = terminals[0]!;
   const spec = {
     events: suite.events,
     moves: suite.moves,
@@ -214,7 +221,7 @@ const statusMachineSuite = <Status extends string, Event extends string, Facts>(
         suite.machine.StatusSchema.options,
         suite.machine.start,
         suite.machine.deletableStatuses,
-      ]).toEqual([statuses, statuses[0], [terminal]]);
+      ]).toEqual([statuses, statuses[0], terminals]);
     });
 
     it("offers the events of each status in button order", () => {
@@ -293,21 +300,17 @@ const statusMachineSuite = <Status extends string, Event extends string, Facts>(
       );
     });
 
-    it("each open status can reach all other statuses except Reserved", () => {
-      const open = statuses.filter((status) => status !== terminal);
-      expect(open.map((status) => graph.reachableFrom(status))).toEqual(
-        open.map(
-          (from) =>
-            new Set(statuses.filter((to) => to === from || to !== "reserved")),
-        ),
-      );
+    it("reaches only the permitted statuses from each open status", () => {
+      for (const from of statuses.filter((id) => !terminals.includes(id))) {
+        expect(graph.reachableFrom(from)).toEqual(
+          new Set(suite.reachable(from, statuses)),
+        );
+      }
     });
 
     it("a terminal row has no way back", () => {
-      expect([terminalNodeIds(spec), graph.successors(terminal)]).toEqual([
-        [terminal],
-        [],
-      ]);
+      expect(terminalNodeIds(spec)).toEqual(terminals);
+      for (const end of terminals) expect(graph.successors(end)).toEqual([]);
     });
   });
 };
@@ -329,6 +332,7 @@ statusMachineSuite({
   moves: STOCK_LOCATION_MACHINE.moves,
   nodes: STOCK_LOCATION_MACHINE.nodes,
   permitted: ["full", "reopen", "active"],
+  reachable: (_, all) => all,
   refusedAtEnd: "reopen",
   unknownEvent: "close",
 });
@@ -349,22 +353,49 @@ statusMachineSuite({
   moves: STOCK_ITEM_MACHINE.moves,
   nodes: STOCK_ITEM_MACHINE.nodes,
   permitted: ["missing", "check_in", "available"],
+  reachable: (from, all) =>
+    all.filter((to) => to === from || to !== "reserved"),
   refusedAtEnd: "check_in",
   unknownEvent: "lose",
 });
 
 statusMachineSuite({
-  buttons: { cancelled: [], reserved: ["cancel"] },
+  buttons: {
+    cancelled: [],
+    checked_out: ["return"],
+    reserved: ["check_out", "cancel"],
+    returned: [],
+  },
   declared: STOCK_SYSTEM.machines.allocation,
   events: STOCK_ALLOCATION_MACHINE.events,
-  expectedMoves: { cancelled: {}, reserved: { cancel: "cancelled" } },
-  facts: { cancelled: [true], reserved: [false] },
+  expectedMoves: {
+    cancelled: {},
+    checked_out: { return: "returned" },
+    reserved: { cancel: "cancelled", check_out: "checked_out" },
+    returned: {},
+  },
+  facts: {
+    cancelled: [true],
+    checked_out: [false],
+    reserved: [false],
+    returned: [true],
+  },
   factsOf: (state) => [STOCK_ALLOCATION_MACHINE.deletable(state)],
   label: "stock allocation",
   machine: STOCK_ALLOCATION_MACHINE,
   moves: STOCK_ALLOCATION_MACHINE.moves,
   nodes: STOCK_ALLOCATION_MACHINE.nodes,
   permitted: ["reserved", "cancel", "cancelled"],
+  reachable: (from, all) =>
+    from === "reserved" ? all : ["checked_out", "returned"],
   refusedAtEnd: "cancel",
-  unknownEvent: "check_out",
+  unknownEvent: "check_in",
+});
+
+it("keeps a checked out unit under the control of its booking", () => {
+  expect(ACTIVE_ALLOCATION_STATUSES).toEqual(["reserved", "checked_out"]);
+  expect(allowedItemEvents("checked_out", true)).toEqual([]);
+  expect(allowedItemEvents("checked_out", false)).toEqual(
+    ITEM_BUTTONS.checked_out,
+  );
 });

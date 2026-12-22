@@ -50,8 +50,10 @@ const MACHINES: readonly (readonly [
     stockAllocationAtlas,
     "stock_allocations",
     [
-      ["reserved", 140, 100, "no", 1],
-      ["cancelled", 420, 100, "yes", 0],
+      ["reserved", 140, 160, "no", 2],
+      ["checked_out", 420, 80, "no", 1],
+      ["returned", 700, 80, "yes", 0],
+      ["cancelled", 420, 240, "yes", 0],
     ],
     ["deletable"],
   ],

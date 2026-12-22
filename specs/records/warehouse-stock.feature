@@ -177,6 +177,25 @@ Feature: The owner keeps stock in the warehouse
       When the owner selects "Cancel reservation" for the speaker
       Then the "Stage" booking offers "Speaker" with SKU "SPK" again
 
+  @rule:warehouse.return-unit
+  @surface:admin
+  Rule: Staff return a checked out item to a bin on its booking
+    The return frees the item for another booking and records where staff put it.
+
+    @case:warehouse.return-speaker
+    Scenario: The speaker comes back to a different bin
+      Given the site sells a Stage
+      And the owner creates a warehouse bin named "B2"
+      And the owner adds stock named "Speaker" with SKU "SPK" to "B1"
+      And the owner links "Speaker" to listing "Stage" with needed quantity "1"
+      And the organiser adds "Alice Hart" as a customer for the Stage
+      And the owner opens Stock on the customer record
+      When the owner selects "Reserve" for the speaker
+      And the owner selects "Check out" for the speaker
+      Then Stock says "Speaker checked out."
+      When the owner returns the speaker to bin "B2"
+      Then the speaker is back in bin "B2"
+
   @rule:warehouse.reserve-batch-with-parts
   @surface:admin
   Rule: The owner can reserve part of a batch with its required parts

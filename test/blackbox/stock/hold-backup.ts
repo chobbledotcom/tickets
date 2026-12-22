@@ -8,7 +8,9 @@ import type { StockHoldRowSchema } from "#shared/stock/hold-wire.ts";
 import { unzipSync } from "#shared/zip.ts";
 import {
   bookingRequest,
+  cancelPath,
   holdRef,
+  list,
   path,
   reviewed,
   saved,
@@ -27,6 +29,7 @@ import {
 } from "#test/blackbox/stock/reservations.ts";
 import {
   appliedMigrationIds,
+  indexExists,
   runUpgradeFromRelease,
   simulateUpgradeFromRelease,
 } from "#test-utils/migrations.ts";
@@ -34,6 +37,12 @@ import { rawDbClient, runWrite, runWriteBatch } from "#test-utils/raw-db.ts";
 
 const PREVIOUS = "Store the quantity of each stock reservation.";
 const TRANSFER = "2026-12-26_named_hold_transfer";
+const HANDOVER = "2026-12-27_stock_handover";
+const upgradeHandover = () =>
+  runUpgradeFromRelease(
+    "Link each transferred hold to its stock reservation.",
+    HANDOVER,
+  );
 const columns = sql`id, stock_item_id, item_revision, held_for, quantity,
   first_day, last_day, revision, idempotency_key, outcome`;
 const stored = async () => {
@@ -98,6 +107,90 @@ export const holdBackupCases = (
   backup: () => Promise<Uint8Array>,
   restore: (zip: Uint8Array) => Promise<void>,
 ) => {
+  it("keeps transferred holds and replaces the old reservation check and booking guards", async () => {
+    const room = await unitBooking();
+    const { api, app, id, unit } = room;
+    const batch = await addBulkItem(room);
+    const old = await claim(api, batch, 3);
+    await transfer(api, id, old.hold);
+    await cancelReservation(app, id, batch.sku);
+    const hold = await placeHold(api, unit);
+    const reservation = await transfer(api, id, hold);
+    const before = await list(api, id);
+    const links = async () => {
+      const records = await rawDbClient().execute(sql`
+        SELECT id, allocation_id FROM stock_holds ORDER BY id`);
+      return records.rows;
+    };
+    const savedLinks = await links();
+    const checkout = sql`UPDATE stock_allocations SET status = 'checked_out'
+      WHERE id = ${reservation.id}`;
+    // Apply the old status check alongside the new one until the rebuild.
+    await runWriteBatch([
+      sql`ALTER TABLE stock_allocations ADD COLUMN old_rule INTEGER
+        CHECK (status IN ('reserved', 'cancelled'))`,
+      sql`DROP TRIGGER trg_listing_attendees_stock_update`,
+      sql`CREATE TRIGGER trg_listing_attendees_stock_update
+        BEFORE UPDATE OF quantity ON listing_attendees
+        WHEN NEW.quantity <= 0 AND EXISTS (SELECT 1 FROM stock_allocations
+          WHERE listing_attendee_id = OLD.id AND status = 'reserved')
+        BEGIN SELECT RAISE(ABORT, 'The booking has reserved stock'); END`,
+    ]);
+    await expect(runWrite(checkout)).rejects.toThrow("CHECK constraint failed");
+    await upgradeHandover();
+    expect(await appliedMigrationIds()).toContain(HANDOVER);
+    expect(await list(api, id)).toEqual(before);
+    expect(await links()).toEqual(savedLinks);
+    for (const name of ["item", "booking", "revision"]) {
+      expect(await indexExists(`idx_stock_allocations_${name}`)).toBe(true);
+    }
+    await runWriteBatch([
+      checkout,
+      sql`UPDATE stock_items SET status = 'checked_out' WHERE id = ${unit.id}`,
+    ]);
+    const remove = sql`DELETE FROM listing_attendees WHERE attendee_id = ${id}`;
+    const zero = sql`UPDATE listing_attendees SET quantity = 0 WHERE attendee_id = ${id}`;
+    for (const write of [zero, remove]) {
+      await expect(runWrite(write)).rejects.toThrow(
+        "The booking has reserved stock",
+      );
+    }
+    const zip = await backup();
+    await restore(zip);
+    await upgradeHandover();
+    expect((await list(api, id)).reservations).toContainEqual({
+      ...reservation,
+      status: "checked_out",
+    });
+    expect(await links()).toEqual(savedLinks);
+    await runWriteBatch([
+      sql`UPDATE stock_allocations SET status = 'returned' WHERE id = ${reservation.id}`,
+      sql`UPDATE stock_items SET status = 'available' WHERE id = ${unit.id}`,
+      remove,
+    ]);
+    expect(await links()).toEqual([]);
+  });
+
+  it("does not give a deleted reservation id to a new reservation after upgrade", async () => {
+    const room = await unitBooking();
+    const { api, app, id, unit } = room;
+    const item = await addBulkItem(room);
+    const old = await transfer(api, id, await placeHold(api, item));
+    await cancelReservation(app, id, item.sku);
+    await runWrite(sql`DELETE FROM stock_allocations WHERE id = ${old.id}`);
+    await upgradeHandover();
+    const next = await transfer(api, id, await placeHold(api, unit));
+    expect(next.id).toBeGreaterThan(old.id);
+    const stale = await api.post(cancelPath, {
+      attendee_id: id,
+      listing_attendee_id: old.listing_attendee_id,
+      reservation_id: old.id,
+      revision: old.revision,
+    });
+    expect(stale.status).toBe(409);
+    expect((await list(api, id)).reservations).toEqual([next]);
+  });
+
   it("keeps open, expired and released holds with the original seals, ids, revisions and retry keys on upgrade and restore", async () => {
     const room = await unitBooking();
     const { api, id } = room;
