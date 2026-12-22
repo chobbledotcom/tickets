@@ -6,7 +6,7 @@
  */
 
 import * as v from "valibot";
-import type { RowAccountType } from "#accounting/accounts.ts";
+import { ACCOUNT_TABLES } from "#accounting/accounts.ts";
 import { SCHEMA } from "#db/migrations/schema/index.ts";
 import { rowId } from "#db/migrations/schema/scalar-columns.ts";
 import { type SqlStatement, sql, sqlRows } from "#db/sql.ts";
@@ -52,14 +52,6 @@ const knownSequences = (
           SEQUENCE_TABLE_SET.has(table),
         ),
       );
-
-const ACCOUNT_TABLES: Record<RowAccountType, string> = {
-  attendee: "attendees",
-  business_cost: "attendees",
-  cost: "listings",
-  modifier: "modifiers",
-  revenue: "listings",
-};
 
 /** SQLite has no unique constraint on the table name. Combine `manifest.sequences`
  * with every id referenced by `transfers`, then replace the same row by rowid

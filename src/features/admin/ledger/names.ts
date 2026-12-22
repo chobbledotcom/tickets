@@ -1,15 +1,12 @@
 import {
-  ATTENDEE,
-  BUSINESS_COST,
-  COST,
-  MODIFIER,
-  REVENUE,
+  ACCOUNT_TABLES,
+  isRowAccountType,
   type RowAccountType,
 } from "#accounting/accounts.ts";
 import { readPage } from "#db/fill-together.ts";
 import { namesByIdsPart } from "#db/record-table.ts";
 import { tables } from "#db/select/tables.ts";
-import { isOneOf, keepAndTake, unique } from "#fp";
+import { unique } from "#fp";
 import { attendeeAndListingParts } from "#routes/admin/actions.ts";
 import type { AccountRef, Transfer } from "#shared/ledger/types.ts";
 import {
@@ -23,18 +20,27 @@ export const hasLedgerName = (
   names: LedgerNames,
 ): boolean => ledgerNameOrNull(type, Number(id), names) !== null;
 
+type LedgerSource = {
+  account?: AccountRef;
+  transfers?: readonly Transfer[];
+  known?: Partial<LedgerNames>;
+};
+
+/** A statement needs its own account even when it has no transfers. */
+function* accountsOf({ account, transfers = [] }: LedgerSource) {
+  if (account) yield account;
+  for (const { source, destination } of transfers) {
+    yield source;
+    yield destination;
+  }
+}
+
 const missingIds = (
-  accounts: AccountRef[],
-  known: Map<number, string> | undefined,
-  ...types: RowAccountType[]
+  accounts: AccountRef[] = [],
+  known?: Map<number, string>,
 ) => {
-  const matches = isOneOf(types);
-  const ids = keepAndTake(
-    (account: AccountRef) => matches(account.type),
-    (account) => Number(account.id),
-  )(accounts);
-  const distinct = unique(ids);
-  return known ? distinct.filter((id) => !known.has(id)) : distinct;
+  const ids = unique(accounts.map(({ id }) => Number(id)));
+  return known ? ids.filter((id) => !known.has(id)) : ids;
 };
 
 const completeNames = (
@@ -45,25 +51,23 @@ const completeNames = (
   return found.size ? new Map([...known, ...found]) : known;
 };
 
-export const accountsOf = (transfers: Transfer[]): AccountRef[] =>
-  transfers.flatMap((transfer) => [transfer.source, transfer.destination]);
-
 /** Past transfers can name records outside the current order. */
-export const loadLedgerNamesForAccounts = async (
-  accounts: AccountRef[],
-  known: Partial<LedgerNames> = {},
+export const loadLedgerNames = async (
+  source: LedgerSource,
 ): Promise<LedgerNames> => {
-  const attendeeIds = missingIds(
-    accounts,
-    known.attendees?.names,
-    ATTENDEE,
-    BUSINESS_COST,
+  const { known = {} } = source;
+  const rows = Object.groupBy(accountsOf(source), ({ type }) =>
+    isRowAccountType(type) ? ACCOUNT_TABLES[type] : "singleton",
   );
-  const listingIds = missingIds(accounts, known.listings, REVENUE, COST);
-  const modifierIds = missingIds(accounts, known.modifiers, MODIFIER);
   const { attendees, listings, modifiers } = await readPage({
-    ...attendeeAndListingParts(attendeeIds, listingIds),
-    modifiers: namesByIdsPart(tables.modifiers, modifierIds),
+    ...attendeeAndListingParts(
+      missingIds(rows.attendees, known.attendees?.names),
+      missingIds(rows.listings, known.listings),
+    ),
+    modifiers: namesByIdsPart(
+      tables.modifiers,
+      missingIds(rows.modifiers, known.modifiers),
+    ),
   });
   return {
     attendees: {
@@ -74,9 +78,3 @@ export const loadLedgerNamesForAccounts = async (
     modifiers: completeNames(known.modifiers, modifiers),
   };
 };
-
-export const loadLedgerNames = (
-  transfers: Transfer[],
-  known?: Partial<LedgerNames>,
-): Promise<LedgerNames> =>
-  loadLedgerNamesForAccounts(accountsOf(transfers), known);

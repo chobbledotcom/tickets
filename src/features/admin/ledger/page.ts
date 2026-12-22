@@ -26,7 +26,7 @@ import {
 import { settingsRead } from "#db/settings/read.ts";
 import { fieldById } from "#fp";
 import { t } from "#i18n";
-import { withGroupMembers } from "#routes/admin/group-filter.ts";
+import { withGroupMembersById } from "#routes/admin/group-filter.ts";
 import { loadLedgerNames } from "#routes/admin/ledger/names.ts";
 import { pickerDatesFromBounds } from "#routes/admin/ledger/picker-dates.ts";
 import { pageGuardFor } from "#routes/auth.ts";
@@ -36,10 +36,9 @@ import { adminDestinationAt } from "#shared/admin-surface.ts";
 import { formatSignedCurrency } from "#shared/currency.ts";
 import { addDays } from "#shared/dates.ts";
 import {
-  defaultLedgerScope,
   groupScopeOptions,
   type LedgerScope,
-  ledgerFilterId,
+  readLedgerFilter,
   resolveLedgerScope,
   transferScopeForLedgerScope,
 } from "#shared/ledger-scope.ts";
@@ -181,18 +180,16 @@ const ledgerScopeAndChoices = async (params: URLSearchParams) => {
       listings: sortByName(listings),
     }),
   );
-  if (
-    ledgerFilterId(params, "listing") === null &&
-    ledgerFilterId(params, "group") === null
-  ) {
-    return { choices, scope: defaultLedgerScope(params) };
+  const filter = readLedgerFilter(params);
+  if (filter.listingId === null && filter.groupId === null) {
+    return { choices, scope: filter.fallback };
   }
-  const options = await withGroupMembers(params, (links) =>
+  const options = await withGroupMembersById(filter.groupId, (links) =>
     readPart(choices, links),
   );
   return {
     choices: knownPart(options),
-    scope: resolveLedgerScope(params, options.listings, options.groups),
+    scope: resolveLedgerScope(filter, options),
   };
 };
 
@@ -227,8 +224,9 @@ export const handleLedgerGet: TypedRouteHandler<"GET /admin/ledger"> = (
       const transfers = truncated
         ? fetched.slice(0, LEDGER_DISPLAY_LIMIT)
         : fetched;
-      const names = await loadLedgerNames(transfers, {
-        listings: fieldById("name")(options.listings),
+      const names = await loadLedgerNames({
+        known: { listings: fieldById("name")(options.listings) },
+        transfers,
       });
       const dates = pickerDatesFromBounds(bounds, today, tz);
       const filters: LedgerFilterState = {
