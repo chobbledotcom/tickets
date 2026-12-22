@@ -7,9 +7,12 @@ import {
   addListing,
   openShop,
 } from "#test/blackbox/seed.ts";
+import { followTo, idFromRedirect } from "#test/blackbox/settings.ts";
 import { seedModifier } from "#test/blackbox/shop-subjects.ts";
+import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { postModifierLeg } from "#test-utils/ledger.ts";
+import { measureWarmRequest } from "#test-utils/record-queries.ts";
 import { checkAdminPage } from "./shop.ts";
 
 const workshopOrder = async () => {
@@ -106,6 +109,35 @@ describeWithEnv("Ledger reads", { db: true, triggers: true }, () => {
     );
     const deleted = await check(path, 4, `Listing #${listing.id}`);
     expect(deleted).not.toContain(href);
+  });
+
+  it("previews the part-paid order in two reads and rechecks it on create", async () => {
+    const { app, buyer } = await workshopOrder();
+    const path = "/admin/invoices/new";
+    const form = await app.get(`${path}?attendee=${buyer}`);
+    const preview = () => app.submitPage(form, "/admin/invoices/preview");
+    const { calls, result } = await measureWarmRequest(preview, preview);
+    expect(result.status).toBe(200);
+    expectIncludesAll(result.html, [
+      "<h1>Invoice 1</h1>",
+      "Bill Potter",
+      "buyer@example.com",
+      "Clay workshop",
+      "Total: £25",
+      "Paid: £9",
+      "Amount due: £16",
+    ]);
+    expect(calls).toBeLessThanOrEqual(2);
+
+    const created = await app.submitPage(result, path);
+    expect(idFromRedirect(created, "/admin/invoices")).toBe(1);
+    await followTo(
+      app,
+      await app.submitPage(result, path),
+      path,
+      "This customer has a new invoice. Cancel that invoice before you create another one.",
+      "error",
+    );
   });
 
   it("keeps the part-paid statement but hides the invoice link once billed", async () => {

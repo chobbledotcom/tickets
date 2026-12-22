@@ -20,11 +20,9 @@ import type {
   BulkEmailTarget,
   ComposeControl,
   ComposeCopy,
-  ComposeSummary,
   Parsed,
   TargetDescription,
   TargetPiiBlobs,
-  TargetReader,
   TargetSpec,
 } from "./types.ts";
 
@@ -67,11 +65,10 @@ export const loadTargetPiiBlobs = (
 ): TargetPiiBlobs => specOf(target).loadPiiBlobs(target, now);
 
 /** Fast count and label for the compose page, or null when empty is refused. */
-export const loadComposeSummary: TargetReader<ComposeSummary | null> = (
-  target,
-  privateKey,
-  now = nowMs(),
-) => specOf(target).loadComposeSummary(target, privateKey, now);
+export const composeSummaryPart = (
+  target: BulkEmailTarget,
+  privateKey: CryptoKey,
+) => specOf(target).composeSummaryPart(target, privateKey, nowMs());
 
 /** Human label (+ optional description) for a target, given its recipients. */
 export const describeTarget = (

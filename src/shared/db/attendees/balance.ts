@@ -206,13 +206,16 @@ export const attendeeOrderSummaryPart = ({
   return orderSummaryPart(attendee.id, knownPart(lines));
 };
 
-export const getAttendeeOrderSummary = (attendeeId: number) => {
+export const storedOrderSummaryPart = (attendeeId: number) => {
   const lines = projectPageRows(
     attendeeOrderLinesStatement(attendeeId),
     async (rows) => compact(await mapParallel(orderLineFromRow)(rows)),
   );
-  return readPart(orderSummaryPart(attendeeId, lines));
+  return orderSummaryPart(attendeeId, lines);
 };
+
+export const getAttendeeOrderSummary = (attendeeId: number) =>
+  readPart(storedOrderSummaryPart(attendeeId));
 
 /** Result of attempting to settle a balance. */
 export type SettleBalanceResult =

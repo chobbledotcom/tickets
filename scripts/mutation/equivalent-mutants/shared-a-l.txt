@@ -214,7 +214,7 @@ src/shared/listing-parents-rules.ts::describedDayCounts.sorted~1uom1op  - → / 
 
 # firstMatch only yields undefined | null | a target object; null fails both
 # arms of the coalescing the same way, so ?? and || read identically.
-src/shared/bulk-email-targets/registry.ts::firstTarget~0ltwke4  ?? → || audited:1gb8y05 # the awaited value is undefined, null, or an object: ?? and || agree on all three
+src/shared/bulk-email-targets/registry.ts::firstTarget~0ltwke4  ?? → || audited:199tuqx # The result is undefined, null, or an object. Both operators agree on all three.
 
 # The optional parameters are Record<string, unknown> | undefined: undefined
 # is the only absent value, so ?? and || read identically over the type.

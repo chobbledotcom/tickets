@@ -6,9 +6,20 @@
  * Run-sheet reads live next door in `logistics-run-sheet.ts`.
  */
 
+import { dateToRange, overlapping } from "#db/capacity.ts";
 import { executeBatch } from "#db/client.ts";
-import { projectPageRows } from "#db/fill-together.ts";
-import { readRows } from "#db/read.ts";
+import { pageRows, projectPageRows, readPart } from "#db/fill-together.ts";
+import {
+  among,
+  and,
+  equal,
+  greaterThan,
+  hasIdsToRead,
+  idAmong,
+  literal,
+  or,
+  type SelectedIds,
+} from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { update } from "#db/write.ts";
@@ -123,26 +134,45 @@ export const logisticsAssignmentsPart = (attendeeId: number) =>
       ),
   );
 
-/**
- * Read the logistics assignments for a set of attendees, one entry per booking
- * line. Used by the calendar agent filter, which matches on either the
- * drop-off or the collection agent. Empty input yields no query.
- */
+const assignmentsPart = (ids: SelectedIds) => {
+  const lines = from(tables.listing_attendees).where((line) =>
+    idAmong(line.attendeeId, ids),
+  );
+  return pageRows(
+    hasIdsToRead(ids)
+      ? lines.pick(
+          "attendeeId",
+          "listingId",
+          "startAgentId",
+          "endAgentId",
+          "startTime",
+          "endTime",
+        )
+      : null,
+  );
+};
+
 export const getLogisticsAssignmentsForAttendees = (
   attendeeIds: number[],
 ): Promise<BookingLogisticsAssignment[]> =>
-  readRows(
-    from(tables.listing_attendees)
-      .where({ attendeeId: attendeeIds })
-      .pick(
-        "attendeeId",
-        "listingId",
-        "startAgentId",
-        "endAgentId",
-        "startTime",
-        "endTime",
+  readPart(assignmentsPart(attendeeIds));
+
+/** The date selects people, not legs. An assignment belongs to the whole
+ * customer and listing pair, even across several dates or package paths. */
+export const calendarAssignmentsPart = (date: string, fixedIds: number[]) => {
+  const { startAt, endAt } = dateToRange(date);
+  const onDay = overlapping({ end: endAt, start: startAt });
+  const bookings = from(tables.listing_attendees, { listing: {} })
+    .as("booking")
+    .where((line) => [
+      greaterThan(line.quantity, literal(0)),
+      or(
+        among(line.listingId, fixedIds),
+        and(equal(line.listing.listingType, literal("daily")), ...onDay(line)),
       ),
-  );
+    ]);
+  return assignmentsPart(bookings.values((line) => line.attendeeId));
+};
 
 /** Clear every booking reference to an agent (used before deleting it). */
 export const clearLogisticsAgentReferences = async (

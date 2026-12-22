@@ -1,6 +1,7 @@
 /** Invoice storage: the frozen body, the status, and the share token. */
 
 import { pick } from "@std/collections/pick";
+import { attendeeOwedSubquery } from "#accounting/projection-sql.ts";
 import { encryptWithKey } from "#crypto/encryption.ts";
 import { hmacHash } from "#crypto/hashing.ts";
 import { encryptWithOwnerKey } from "#crypto/hybrid.ts";
@@ -87,11 +88,24 @@ export const getAdminInvoiceOrNull = (id: number) => {
   );
 };
 
-/** The open (new) invoice for one attendee, or null. */
-export const getOpenInvoice = (
-  attendeeId: number,
-): Promise<InvoiceRow | null> =>
-  records.invoices.findWhere({ attendeeId, status: "new" });
+/** A draft needs the customer's balance and contact, but no invoice body. */
+export const invoiceCustomerPart = (attendeeId: number, number: number) => {
+  const openInvoice = from(tables.invoices)
+    .as("openInvoice")
+    .where({ attendeeId, status: "new" });
+  const customer = from(tables.attendees).where({
+    id: attendeeId,
+    kind: ATTENDEE_KIND,
+  });
+  return pageRows(
+    customer.select((row) => ({
+      amountDue: attendeeOwedSubquery(row.id),
+      hasOpenInvoice: openInvoice.exists(),
+      numberTaken: records.invoices.byId(number).exists(),
+      piiBlob: row.piiBlob,
+    })),
+  );
+};
 
 /** The invoice a share link names, or null when the token matches none. */
 export const getInvoiceByShareToken = async (

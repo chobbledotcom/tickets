@@ -22,10 +22,26 @@ import type {
 } from "#db/attendee-types.ts";
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
 import type { DayRange } from "#db/capacity.ts";
-import { countRows, queryAll, queryOne } from "#db/client.ts";
+import { queryAll } from "#db/client.ts";
+import {
+  combinePageParts,
+  knownPart,
+  type PagePart,
+  pageRows,
+  projectPageRows,
+  projectPart,
+  readPart,
+} from "#db/fill-together.ts";
 import { readForIds } from "#db/rows-for-ids.ts";
 import { settingsRead } from "#db/settings/read.ts";
-import { type SqlStatement, sql, sqlList, sqlLiteral } from "#db/sql.ts";
+import {
+  type RowsStatement,
+  type SqlStatement,
+  sql,
+  sqlList,
+  sqlLiteral,
+  typedSql,
+} from "#db/sql.ts";
 import { iterateUntilAsync } from "#fp";
 import { CRYPTO_CONCURRENCY, mapConcurrent } from "#shared/concurrency.ts";
 import {
@@ -235,20 +251,24 @@ const HAS_REAL_LINE = sql`EXISTS (
        WHERE attendee_id = attendees.id AND quantity > 0
      )`;
 
+const audienceWhere = (scope: SqlStatement) =>
+  sql`kind = ${sqlLiteral(ATTENDEE_KIND)} AND ${scope}`;
+
 const selectAudiencePiiBlobs = async (
   extraWhere: SqlStatement,
 ): Promise<OwnerKeyEncrypted[]> => {
   const rows = await queryAll<{ pii_blob: OwnerKeyEncrypted }>(
-    sql`SELECT pii_blob FROM attendees
-     WHERE kind = ${sqlLiteral(ATTENDEE_KIND)} AND ${extraWhere}`,
+    sql`SELECT pii_blob FROM attendees WHERE ${audienceWhere(extraWhere)}`,
   );
   return rows.map((r) => r.pii_blob);
 };
 
-const countAudienceAttendees = (extraWhere: SqlStatement): Promise<number> =>
-  countRows(
-    "attendees",
-    sql`kind = ${sqlLiteral(ATTENDEE_KIND)} AND ${extraWhere}`,
+const attendeeCountPart = (scope: SqlStatement) =>
+  projectPageRows(
+    typedSql<RowsStatement<{ n: number }>>(
+      sql`SELECT COUNT(*) AS n FROM attendees WHERE ${audienceWhere(scope)}`,
+    ),
+    (rows) => Number(requireValue(rows[0], "Missing attendee count").n),
   );
 
 const hasRealLineOnListings = (listingIds: number[]): SqlStatement =>
@@ -270,129 +290,103 @@ const hasRealLineOnListingDay = (
 
 const EMAIL_CHECK_PAGE_SIZE = 100;
 
-/** Scan keyset-paged blobs and stop at the first non-blank email address. */
-const hasEmailInAudience = (
-  extraWhere: SqlStatement,
-  privateKey: CryptoKey,
-  pageSize: number = EMAIL_CHECK_PAGE_SIZE,
-): Promise<boolean> =>
-  iterateUntilAsync(0, async (afterId) => {
-    const rows = await queryAll<{ id: number; pii_blob: OwnerKeyEncrypted }>(
-      sql`SELECT id, pii_blob FROM attendees
-       WHERE kind = ${sqlLiteral(ATTENDEE_KIND)} AND id > ${afterId} AND ${extraWhere}
-       ORDER BY id ASC
-       LIMIT ${pageSize}`,
-    );
-    for (const row of rows) {
-      const pii = await decryptPiiBlob(row.pii_blob, privateKey, {
-        cache: false,
-      });
-      if (pii.email.trim() !== "") return { done: true, value: true };
-    }
-    if (rows.length < pageSize) return { done: true, value: false };
-    const last = requireValue(
-      rows.at(-1),
-      "Full audience page had no last row",
-    );
-    return { done: false, next: last.id };
-  });
+type AudienceContact = { id: number; pii_blob: OwnerKeyEncrypted };
 
-/**
- * Get every attendee's encrypted PII blob (one row per attendee).
- * Used to resolve bulk-email recipient lists, where only the email inside each
- * blob is needed. De-duplication of addresses happens after decryption.
- */
+/** Only a full page without an address needs another trip. */
+const recipientEmailPart = (scope: SqlStatement, privateKey: CryptoKey) => {
+  const where = audienceWhere(scope);
+  const page = (afterId: number) =>
+    typedSql<RowsStatement<AudienceContact>>(
+      sql`SELECT id, pii_blob FROM attendees
+          WHERE ${where} AND id > ${afterId}
+          ORDER BY id ASC LIMIT ${EMAIL_CHECK_PAGE_SIZE}`,
+    );
+  const hasAddress = (first: AudienceContact[]): Promise<boolean> =>
+    iterateUntilAsync(first, async (rows) => {
+      for (const row of rows) {
+        const pii = await decryptPiiBlob(row.pii_blob, privateKey, {
+          cache: false,
+        });
+        if (pii.email.trim() !== "") return { done: true, value: true };
+      }
+      if (rows.length < EMAIL_CHECK_PAGE_SIZE) {
+        return { done: true, value: false };
+      }
+      const last = requireValue(
+        rows.at(-1),
+        "Full audience page had no last row",
+      );
+      return { done: false, next: await queryAll(page(last.id)) };
+    });
+  return projectPart(pageRows(page(0)), hasAddress);
+};
+
+/** Deduplicate addresses only after decryption. */
 export const getAllAttendeePiiBlobs = (): Promise<OwnerKeyEncrypted[]> =>
   selectAudiencePiiBlobs(HAS_REAL_LINE);
 
-/** Count every attendee with at least one real booking line. */
-export const countAllAttendees = (): Promise<number> =>
-  countAudienceAttendees(HAS_REAL_LINE);
-
-/**
- * Get the encrypted PII blobs for attendees booked onto any of the given
- * listings (one row per attendee, even if booked onto several of them).
- * Returns an empty array when no listing IDs are supplied.
- */
+/** One row per customer, even if they booked several of these listings. */
 export const getAttendeePiiBlobsForListings = (
   listingIds: number[],
 ): Promise<OwnerKeyEncrypted[]> =>
-  // quantity > 0: only attendees with a real line on these listings. A
-  // no-quantity sentinel line does not make someone an attendee of the listing.
   readForIds(listingIds, () =>
     selectAudiencePiiBlobs(hasRealLineOnListings(listingIds)),
   );
 
-/** Count distinct attendees with a real booking line on any of the given listings. */
-export const countAttendeesForListings = (
-  listingIds: number[],
-): Promise<number> =>
-  listingIds.length === 0
-    ? Promise.resolve(0)
-    : countAudienceAttendees(hasRealLineOnListings(listingIds));
+/** A named audience needs only a count, never the contact details. */
+export const audienceCountPart = (listingIds: number[] | "all") => {
+  if (listingIds === "all") return attendeeCountPart(HAS_REAL_LINE);
+  return listingIds.length
+    ? attendeeCountPart(hasRealLineOnListings(listingIds))
+    : knownPart(0);
+};
 
-const emailCheckFor =
-  <Scope>(whereOf: (scope: Scope) => SqlStatement) =>
-  (
-    scope: Scope,
-    privateKey: CryptoKey,
-    pageSize: number = EMAIL_CHECK_PAGE_SIZE,
-  ): Promise<boolean> =>
-    hasEmailInAudience(whereOf(scope), privateKey, pageSize);
+/** The listing action uses the same address check as the compose page. */
+export const hasListingRecipientEmail = (
+  listingId: number,
+  privateKey: CryptoKey,
+): Promise<boolean> =>
+  readPart(recipientEmailPart(hasRealLineOnListings([listingId]), privateKey));
 
-/** True when at least one attendee on the listing has an email address. */
-export const hasListingRecipientEmail = emailCheckFor((listingId: number) =>
-  hasRealLineOnListings([listingId]),
-);
-
-/**
- * Get the encrypted PII blobs for attendees whose booking on one listing covers
- * a given day. A multi-day booking covers every day in its range. A Friday to
- * Sunday stay matches Saturday as well as Friday.
- * Uses the same half-open overlap predicate as the capacity checks, so the
- * people a day's message reaches are the people that day counts.
- */
+/** The same half-open range as capacity. A multi-day booking covers each day. */
 export const getAttendeePiiBlobsForListingDay = (
   listingId: number,
   day: DayRange,
 ): Promise<OwnerKeyEncrypted[]> =>
   selectAudiencePiiBlobs(hasRealLineOnListingDay(listingId, day));
 
-/** Count attendees whose booking on one listing covers a given day. */
-export const countAttendeesForListingDay = (
+/** Count every customer in scope, but open contacts only to the first address. */
+export const listingAudiencePart = (
   listingId: number,
-  day: DayRange,
-): Promise<number> =>
-  countAudienceAttendees(hasRealLineOnListingDay(listingId, day));
-
-/** True when at least one attendee booked for the day has an email address. */
-export const hasListingDayRecipientEmail = emailCheckFor(
-  ({ day, listingId }: { day: DayRange; listingId: number }) =>
-    hasRealLineOnListingDay(listingId, day),
-);
-
-/**
- * Get the encrypted PII blob for the attendee identified by a plaintext ticket
- * token. Used to resolve a single-attendee bulk-email recipient. Ticket tokens
- * are unique, so this matches at most one attendee. Returns null when unmatched
- * so stale or unknown tokens resolve to no recipient instead of failing.
- */
-export const getAttendeePiiBlobForToken = async (
-  token: string,
-): Promise<OwnerKeyEncrypted | null> => {
-  const tokenIndex = await hmacHash(token);
-  // Apply the real-line guard. A no-quantity-only attendee has no valid ticket
-  // URL, so single-attendee bulk email resolves to no recipient. Any one-off
-  // transactional mail belongs on a separate path.
-  const row = await queryOne<{ pii_blob: OwnerKeyEncrypted }>(
-    sql`SELECT pii_blob FROM attendees
-     WHERE ticket_token_index = ${tokenIndex}
-       AND kind = ${sqlLiteral(ATTENDEE_KIND)}
-       AND EXISTS (
-         SELECT 1 FROM listing_attendees
-         WHERE attendee_id = attendees.id AND quantity > 0
-       )
-     LIMIT 1`,
+  privateKey: CryptoKey,
+  day: DayRange | undefined,
+) => {
+  const scope = day
+    ? hasRealLineOnListingDay(listingId, day)
+    : hasRealLineOnListings([listingId]);
+  return combinePageParts(
+    {
+      attendeeCount: attendeeCountPart(scope),
+      hasEmail: recipientEmailPart(scope, privateKey),
+    },
+    (audience) => audience,
   );
-  return row ? row.pii_blob : null;
 };
+
+/** A stale ticket or one without a real booking resolves to no recipient. */
+export const attendeePiiBlobPart = async (
+  token: string,
+): Promise<PagePart<OwnerKeyEncrypted | null>> => {
+  const tokenIndex = await hmacHash(token);
+  return projectPageRows(
+    typedSql<RowsStatement<{ pii_blob: OwnerKeyEncrypted }>>(
+      sql`SELECT pii_blob FROM attendees
+          WHERE ticket_token_index = ${tokenIndex} AND ${audienceWhere(HAS_REAL_LINE)}
+          LIMIT 1`,
+    ),
+    ([row]) => (row ? row.pii_blob : null),
+  );
+};
+
+export const getAttendeePiiBlobForToken = async (token: string) =>
+  readPart(await attendeePiiBlobPart(token));

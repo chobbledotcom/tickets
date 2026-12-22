@@ -1,17 +1,21 @@
+import { projectPart, readPart } from "#db/fill-together.ts";
 import { useListingById } from "./listing.ts";
-import { loadCapacitySnapshot, remainingFromSnapshot } from "./snapshot.ts";
+import { capacitySnapshotPart, remainingFromSnapshot } from "./snapshot.ts";
 import type { ListingCapacityRow } from "./types.ts";
 
-const remainingForListings = async (
+/** Each listing on the page uses the same span. */
+export const listingRemainingPart = (
   listings: ListingCapacityRow[],
   date: string | null,
   durationDays: number,
-): Promise<Map<number, number>> => {
-  // Every listing here shares one span, so the widest-span snapshot is that
-  // span and each listing reads all of its days.
-  const snapshot = await loadCapacitySnapshot(listings, date, durationDays);
-  return remainingFromSnapshot(snapshot, listings, () => durationDays);
-};
+) =>
+  projectPart(capacitySnapshotPart(listings, date, durationDays), (snapshot) =>
+    remainingFromSnapshot(snapshot, listings, () => durationDays),
+  );
+
+const remainingForListings = (
+  ...args: Parameters<typeof listingRemainingPart>
+) => readPart(listingRemainingPart(...args));
 
 /** Remaining bookable units for each listing over a date range. */
 export function getListingRemainingForRange(
