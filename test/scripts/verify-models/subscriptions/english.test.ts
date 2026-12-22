@@ -5,7 +5,7 @@ import { parseModel } from "#scripts/verify-models/language.ts";
 import { MOVE_FIELDS } from "#scripts/verify-models/subscriptions/lifecycle-facts.ts";
 import { subscriptionLanguage } from "#scripts/verify-models/subscriptions/lifecycle-language.ts";
 import { subscriptionRules } from "#scripts/verify-models/subscriptions/lifecycle-rules.ts";
-import { predicate } from "../symbolic-reader.ts";
+import { predicate } from "#test/scripts/verify-models/symbolic-reader.ts";
 
 const source = Deno.readTextFileSync(
   new URL(

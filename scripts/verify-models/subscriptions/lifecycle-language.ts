@@ -5,7 +5,7 @@ import {
   type ModelText,
   phrase,
   section,
-} from "../language.ts";
+} from "#scripts/verify-models/language.ts";
 
 /* jscpd:ignore-start -- static data, not code */
 const statuses = {
