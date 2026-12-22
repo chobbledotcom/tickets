@@ -14,15 +14,16 @@
 import { listingMoneyTotalsPart } from "#accounting/listing-money-totals.ts";
 import { emptyRange } from "#accounting/range.ts";
 import { rosterBookings } from "#booking/ticket-moves.ts";
-import {
-  type ActivityLogEntry,
-  getListingActivityLog,
-  listingActivityPart,
-} from "#db/activity-log.ts";
+import { listingActivityPart } from "#db/activity-log.ts";
 import { listingGroupPart } from "#db/attendees/capacity/groups.ts";
 import { hasListingRecipientEmail } from "#db/attendees/pii.ts";
 import { categoryListingLinks } from "#db/categories.ts";
-import { type FillableRead, readPage } from "#db/fill-together.ts";
+import {
+  type FillableRead,
+  knownPart,
+  type PagePart,
+  readPage,
+} from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { groups } from "#db/groups.ts";
 import { listingOverviewStatsPart } from "#db/listing-overview-stats.ts";
@@ -139,28 +140,32 @@ export type LoadedListing = {
   listing: ListingWithCount;
   publicPage: ListingPublicPageState;
   notes: SystemNote[];
+  panel: JSX.Element | null;
   hasEmailableAttendees: boolean;
 };
 
-/** Load the listing and its cheap gating flags, or null when it is gone.
- *  `hasEmailableAttendees` defaults to false here — the decrypt behind it is
- *  deferred to the Actions tab, the only surface that reads it. */
+export type ListingPanel = (listing: ListingWithCount) => PagePart<JSX.Element>;
+
+/** Only tabs independent of the public page state can join its read. */
 export const loadListingForPage = (
   id: number,
   session: AuthSession,
+  panelFor?: ListingPanel,
 ): Promise<LoadedListing | null> =>
   loadListingOr(id, async (listing) => {
-    const { blocked, notes } = await readPage({
+    const { blocked, notes, panel } = await readPage({
       blocked: nonStandaloneChildIdsPart([id]),
       notes: listingNoteFeature.page.notesPartFor(
         listing,
         await getSessionPrivateKey(session),
       ),
+      panel: panelFor ? panelFor(listing) : knownPart(null),
     });
     return {
       hasEmailableAttendees: false,
       listing,
       notes,
+      panel,
       publicPage: listingPublicPageState(listing, blocked.has(id)),
     };
   });
@@ -305,9 +310,3 @@ const ACTIVITY_PREVIEW_LIMIT = 5;
 /** The Overview tab's short activity preview. */
 export const listingActivityPreviewPart = ({ listing }: LoadedListing) =>
   listingActivityPart(listing.id, ACTIVITY_PREVIEW_LIMIT);
-
-/** The full activity log for the Activity tab. */
-export const loadListingActivity = ({
-  listing,
-}: LoadedListing): Promise<ActivityLogEntry[]> =>
-  getListingActivityLog(listing.id);

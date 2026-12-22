@@ -5,8 +5,9 @@
  * quantity per booking. All link checks run inside `withTransaction`.
  */
 
+import { projectPart } from "#db/fill-together.ts";
 import { columnsNamed } from "#db/picked-columns.ts";
-import { readBatchPrimary } from "#db/read.ts";
+import { primaryBatchPart } from "#db/read.ts";
 import { recordsOf } from "#db/record-table.ts";
 import { among, not, notInQuery } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
@@ -105,32 +106,37 @@ const attachableStockItemsQuery = (listingId: number) => {
     .pick("id", "name", "sku");
 };
 
-/** Load both sets of links and their choices in one primary batch. */
-export const listingStockData = async (listingId: number) => {
-  const [
-    linkedItems,
-    attachableItems,
-    packedLinks,
-    pools,
-    attachablePools,
-    members,
-  ] = await readBatchPrimary([
+/** The stock links and their choices must come from the primary. */
+export const listingStockPart = (listingId: number) => {
+  const stock = primaryBatchPart([
     linkedStockItemsQuery(listingId),
     attachableStockItemsQuery(listingId),
     packedKitLinksQuery(),
     ...listingPoolReads(listingId),
   ]);
-  const totals = totalsByPool(members);
-  return {
-    attachableItems,
-    attachablePools,
-    linkedItems: linkedItems.map(({ held, ...item }) => ({
-      ...item,
-      status: effectiveStockStatus(item.status, Boolean(held)),
-    })),
-    linkedPools: pools.map((pool) => ({ ...pool, ...totals(pool.poolId) })),
-    summary: summarizeStockCollection(linkedItems, packedLinks),
-  };
+  return projectPart(
+    stock,
+    ([
+      linkedItems,
+      attachableItems,
+      packedLinks,
+      pools,
+      attachablePools,
+      members,
+    ]) => {
+      const totals = totalsByPool(members);
+      return {
+        attachableItems,
+        attachablePools,
+        linkedItems: linkedItems.map(({ held, ...item }) => ({
+          ...item,
+          status: effectiveStockStatus(item.status, Boolean(held)),
+        })),
+        linkedPools: pools.map((pool) => ({ ...pool, ...totals(pool.poolId) })),
+        summary: summarizeStockCollection(linkedItems, packedLinks),
+      };
+    },
+  );
 };
 
 const ops = pairLinkOps(

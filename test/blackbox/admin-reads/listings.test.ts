@@ -7,21 +7,90 @@ import {
   openDailyFair,
   openDiscos,
 } from "#test/blackbox/bookings/discos.ts";
+import { type App, createApp, inProcess } from "#test/blackbox/driver.ts";
 import {
   addAnswerApi,
   createQuestionApi,
 } from "#test/blackbox/questions/support.ts";
-import { checkboxValues } from "#test/blackbox/record-pages.ts";
-import { createdId } from "#test/blackbox/seed.ts";
+import {
+  checkboxValues,
+  expectAbsentAll,
+  tableRows,
+} from "#test/blackbox/record-pages.ts";
+import { createdId, uploadImage } from "#test/blackbox/seed.ts";
+import { READ_ONLY_ENV } from "#test/blackbox/settings.ts";
+import { LIST, link } from "#test/blackbox/stock/items.ts";
+import {
+  linkPoolListing,
+  POOLS_LIST,
+  tentInPool,
+} from "#test/blackbox/stock/pools.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withEnv } from "#test-utils/env.ts";
+import { recordQueries } from "#test-utils/record-queries.ts";
+import {
+  createTestEditorSession,
+  createTestManagerSession,
+} from "#test-utils/session.ts";
+import { extractFormEntries } from "#test-utils/test-browser/forms.ts";
 import { adminReadShop, checkAdminPage } from "./shop.ts";
 
+const saveNote = async (app: App, root: string, note: string) => {
+  const saved = await app.submit(`${root}/note`, { note });
+  expect(saved.status).toBe(302);
+};
+
+describeWithEnv(
+  "listing image reads",
+  { db: true, storage: "local", triggers: true },
+  () => {
+    it("shows the saved image order to an editor without access to notes or staff tabs", async () => {
+      const { api, app, check, day } = await adminReadShop();
+      const root = `/admin/listing/${day.id}`;
+      const path = `${root}/images`;
+      const note = "Collect keys at the desk";
+      await saveNote(app, root, note);
+      const hall = await uploadImage(api, "Exhibition hall");
+      const gate = await uploadImage(api, "South gate");
+      const imageIds = [String(gate.id), String(hall.id)];
+      expect((await app.submit(path, { imageIds })).status).toBe(302);
+      const expectImageOrder = (html: string) => {
+        const controls = new URLSearchParams(extractFormEntries(html));
+        expect(controls.getAll("imageIds")).toEqual(imageIds);
+      };
+      expectImageOrder(await check(path, 2, note));
+
+      const { cookie } = await createTestEditorSession();
+      const editor = createApp(inProcess, cookie);
+      const reads: string[] = [];
+      using _trace = { [Symbol.dispose]: recordQueries(reads) };
+      const images = await checkAdminPage(editor)(
+        path,
+        2,
+        `action="${path}"`,
+        "South gate",
+        "Exhibition hall",
+      );
+      expectImageOrder(images);
+      expectAbsentAll(images, [note, `href="${root}/note`]);
+      for (const tab of ["questions", "attributes", "stock", "activity"]) {
+        const url = `${root}/${tab}`;
+        expect(images).not.toContain(`href="${url}"`);
+        expect((await editor.get(url)).status, url).toBe(404);
+      }
+      const restricted =
+        /\b(?:FROM|JOIN)\s+"?(?:system_notes|questions|listing_questions|attributes|attribute_options|attribute_option_links|stock_\w+|activity_log)\b/i;
+      for (const read of reads) expect(read).not.toMatch(restricted);
+    });
+  },
+);
+
 describeWithEnv("listing tab reads", { db: true, triggers: true }, () => {
-  it("shows the listing and its group on the overview, edit form and roster", async () => {
+  it("keeps the listing note on Overview, Edit, Customers, Questions and Attributes", async () => {
     const { app, check, day } = await adminReadShop();
     const root = `/admin/listing/${day.id}`;
     const note = "Use the north gate";
-    expect((await app.submit(`${root}/note`, { note })).status).toBe(302);
+    await saveNote(app, root, note);
     await check(root, 4, "Day ticket", "Exhibition", note);
     await check(
       `${root}/edit`,
@@ -32,13 +101,68 @@ describeWithEnv("listing tab reads", { db: true, triggers: true }, () => {
       note,
     );
     await check(`${root}/attendees`, 4, "Day ticket", "Amy Visitor", note);
-    await check(`${root}/questions`, 3, "Day ticket");
-    await check(`${root}/attributes`, 3, "Day ticket");
+    await check(`${root}/questions`, 2, "Day ticket", note);
+    await check(`${root}/attributes`, 2, "Day ticket", note);
     await check("/admin/calendar", 4, "Calendar", "Select a date");
     expect((await app.get("/admin/listing/999999/duplicate")).status).toBe(404);
   });
 
-  it("shows the selected child and both listings that offer it", async () => {
+  it("shows the linked item, pool and remaining choice beside the listing note on Stock", async () => {
+    const { pegs, pool, room, tent } = await tentInPool();
+    const { api, app, listing } = room;
+    const root = `/admin/listing/${listing.id}`;
+    const note = "Pack spare pegs";
+    await saveNote(app, root, note);
+    await link(api, listing.id, pegs, 3);
+    await linkPoolListing(api, pool.id, listing.id);
+    const stock = await checkAdminPage(app)(
+      `${root}/stock`,
+      2,
+      note,
+      `href="${LIST}/${pegs.id}"`,
+      `href="${POOLS_LIST}/${pool.id}"`,
+      `${tent.sku} — ${tent.name}`,
+    );
+    const rows = tableRows(stock);
+    expect(rows).toContainEqual([
+      pegs.sku,
+      pegs.name,
+      "Available",
+      room.bin.path,
+      "3",
+      "Detach",
+    ]);
+    expect(rows).toContainEqual([pool.name, "1", "1", "0", "Detach"]);
+  });
+
+  it("keeps the listing note and its own Activity entries visible to staff in read-only mode", async () => {
+    const { api, app, check, night } = await adminReadShop();
+    const root = `/admin/listing/${night.id}`;
+    const path = `${root}/activity`;
+    const note = "Open the doors at dusk";
+    await saveNote(app, root, note);
+    const saved = await api.put(`/api/admin/listings/${night.id}`, {
+      name: "Evening ticket",
+    });
+    expect(saved.status).toBe(200);
+    const entries = [
+      note,
+      "Listing 'Night ticket' created",
+      "Listing 'Evening ticket' updated",
+    ];
+    await check(path, 2, ...entries, `href="${root}/qr"`);
+    const manager = createApp(inProcess, await createTestManagerSession());
+    using _readOnly = withEnv(READ_ONLY_ENV);
+    const activity = await checkAdminPage(manager)(path, 2, ...entries);
+    expectAbsentAll(activity, [
+      "Listing 'Day ticket' created",
+      `href="${root}/edit"`,
+      `href="${root}/stock"`,
+      `href="${root}/qr"`,
+    ]);
+  });
+
+  it("shows both parents on Edit but no Order QR on the child's Activity tab", async () => {
     const shop = await openDiscos();
     const child = await addGlowPack(shop, [shop.discoA, shop.discoB]);
     const check = checkAdminPage(shop.owner);
@@ -55,6 +179,13 @@ describeWithEnv("listing tab reads", { db: true, triggers: true }, () => {
       3,
       "This listing is itself offered under: Disco A, Disco B.",
     );
+    const root = `/admin/listing/${child.id}`;
+    const activity = await check(
+      `${root}/activity`,
+      2,
+      "Listing 'Glow Pack' created",
+    );
+    expect(activity).not.toContain(`href="${root}/qr"`);
   });
 
   it("shows notes and choice totals without the buyer's private answers", async () => {
@@ -80,8 +211,7 @@ describeWithEnv("listing tab reads", { db: true, triggers: true }, () => {
       name: "Alex Guest",
     });
     for (const note of ["Meet at the gate", "Bring a map"]) {
-      const saved = await app.submit(`/admin/attendee/${buyer}/note`, { note });
-      expect(saved.status).toBe(302);
+      await saveNote(app, `/admin/attendee/${buyer}`, note);
     }
     const overview = await check(
       `/admin/listing/${day.id}`,

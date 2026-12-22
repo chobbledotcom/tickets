@@ -1,17 +1,5 @@
 /**
- * Session-bound activity-log readers for tests.
- *
- * Activity-log messages are encrypted with the owner key, so reading them needs
- * the request's private key. In production those reads happen inside an
- * authenticated admin session; these wrappers reproduce that by running the
- * real reader inside the test owner's session context (see {@link
- * withTestSession}). A test that merely wants to assert "this action was
- * logged" can therefore call them exactly like the real functions — just
- * import from `#test-utils` instead of `#shared/db/activity-log.ts`.
- *
- * `logActivity` (a write) needs no session, so it is re-exported unchanged for
- * the convenience of files that both write and read the log.
- *
+ * Read owner-key messages in the test owner's session.
  * Tests without a session use readTestPart on the log directly.
  */
 
@@ -57,7 +45,8 @@ export const getAllActivityLog = withSession(async (limit: number = 100) => {
 });
 
 export const getListingActivityLog = withSession(
-  activityLogDb.getListingActivityLog,
+  (listingId: number, limit?: number) =>
+    readTestPart(activityLogDb.listingActivityPart(listingId, limit)),
 );
 
 export const getAttendeeActivityLog = withSession(

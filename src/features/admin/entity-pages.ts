@@ -9,7 +9,6 @@
  * and never depends on the best-effort form stash to reach the next GET.
  */
 
-import type { ActivityLogEntry } from "#db/activity-log.ts";
 import { type AuthSession, recordPageGuardFor } from "#routes/auth.ts";
 import { applyFlash } from "#routes/csrf.ts";
 import { htmlResponse, notFoundResponse } from "#routes/response.ts";
@@ -111,12 +110,6 @@ export type Section<E> =
   | {
       kind: "summary";
       rows: (entity: E, ctx: PageCtx) => Promise<SummaryRow[]>;
-    }
-  | {
-      kind: "activity";
-      load: (entity: E) => Promise<ActivityLogEntry[]>;
-      /** Link "view all" into this tab (an Overview preview sets it). */
-      viewAllTab?: string;
     }
   | {
       kind: "actions";
@@ -280,15 +273,6 @@ const loadSection = async <E>(
   switch (section.kind) {
     case "summary":
       return { kind: "summary", rows: await section.rows(entity, ctx) };
-    case "activity":
-      return {
-        entries: await section.load(entity),
-        kind: "activity",
-        viewAllHref:
-          section.viewAllTab === undefined
-            ? null
-            : ctx.tabHref(section.viewAllTab),
-      };
     case "actions": {
       const prepared = section.prepare
         ? await section.prepare(entity, ctx)
@@ -361,6 +345,14 @@ const loadTab = async <E>(
   return { banner: heading, sections };
 };
 
+/** A tab that can join the record read must pass the same gate as its link. */
+export const visibleTab = <E>(entity: E, session: AuthSession) => {
+  const readOnly = isReadOnly();
+  return (tab: AdminGatedItem<E>): boolean =>
+    !(readOnly && tab.intent === "write-form") &&
+    tab.visible?.(entity, session) !== false;
+};
+
 export const defineEntityPage = <E, Id extends EntityId = number>(
   def: EntityPageDef<E, Id>,
 ): EntityPage<E, Id> => {
@@ -378,12 +370,9 @@ export const defineEntityPage = <E, Id extends EntityId = number>(
     const entity = await def.load(id, session, requestedTab);
     if (!entity) return notFoundResponse();
     const base = basePath(id);
-    const readOnly = isReadOnly();
     const tab = resolveTabsOrNull(
       def.tabs,
-      (tab) =>
-        !(readOnly && tab.intent === "write-form") &&
-        tab.visible?.(entity, session) !== false,
+      visibleTab(entity, session),
       requestedTab,
       base,
     );

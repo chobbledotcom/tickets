@@ -42,7 +42,7 @@ describeWithEnv("assignment reads", { db: true, triggers: true }, () => {
     );
     const tab = await check(
       `/admin/listing/${day.id}/questions`,
-      3,
+      2,
       "Any allergies?",
       "Pasta",
     );
@@ -104,16 +104,16 @@ describeWithEnv("assignment reads", { db: true, triggers: true }, () => {
     const location = await addLocation(api, ["bin", "B2"], selected);
     await reselect(api, listing, [shared]);
     const check = checkAdminPage(app);
-    for (const path of [
-      `listing/${listing.id}`,
-      `stock/items/${item.id}`,
-      `stock/locations/${location.id}`,
-    ]) {
+    for (const [path, limit] of [
+      [`listing/${listing.id}`, 2],
+      [`stock/items/${item.id}`, 3],
+      [`stock/locations/${location.id}`, 3],
+    ] as const) {
       const note = `Handle with care: ${path}`;
       await app.submit(`/admin/${path}/note`, { note });
       const tab = await check(
         `/admin/${path}/attributes`,
-        3,
+        limit,
         "Priority",
         "High",
         note,

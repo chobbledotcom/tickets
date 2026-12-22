@@ -51,11 +51,27 @@ describe("activity log templates", () => {
         entries,
         title: "Recent activity",
       });
-      assertStringIncludes(String(panel), "<td>15 Jan 24, 05:30</td>");
-      const log = ActivityLogTable({ entries });
-      assertStringIncludes(String(log), "<td>2024-01-15 05:30</td>");
+      expectIncludesAll(String(panel), [
+        "<td>15 Jan 24, 05:30</td>",
+        'href="/admin/attendees/7/activity"',
+        "View all activity",
+      ]);
+      const log = String(ActivityLogTable({ entries }));
+      expectIncludesAll(log, [
+        "<td>2024-01-15 05:30</td>",
+        "<th>Time</th>",
+        "<th>Activity</th>",
+        "System started",
+      ]);
+      expect(log).not.toContain("View all activity");
     },
   );
+
+  it("shows the empty state without a link on the full Activity tab", () => {
+    const html = String(ActivityLogTable({ entries: [] }));
+    expect(html).toContain("No activity recorded yet");
+    expect(html).not.toContain("<a ");
+  });
 
   describe("adminGlobalActivityLogPage", () => {
     it("renders global activity log with entries", () =>
