@@ -4,6 +4,12 @@ import { requireValue } from "#shared/required-value.ts";
 import type { App } from "#test/blackbox/driver.ts";
 import { tableRows } from "#test/blackbox/record-pages.ts";
 import { addBooking } from "#test/blackbox/seed.ts";
+import { followed } from "#test/blackbox/settings.ts";
+import {
+  checkOut,
+  directCheckout,
+  returnUnit,
+} from "#test/blackbox/stock/handover.ts";
 import {
   addBulkItem,
   addItem,
@@ -16,8 +22,8 @@ import { inTurn } from "#test/blackbox/stock/locations.ts";
 import { addPool, linkPoolListing } from "#test/blackbox/stock/pools.ts";
 import {
   checkLink,
-  detailRows,
   offerRows,
+  packingRows,
   pressStock,
   RESULTS,
   reserve,
@@ -54,7 +60,7 @@ const quantity = (panel: Element) =>
   ).getAttribute("value");
 
 const complete = (panel: Element, address: string) => {
-  expect(offerRows(panel)).toEqual([]);
+  expect(panel.querySelector('[name="reserveKey"]')).toBeNull();
   expect(pageText(panel)).toContain("All stock reserved.");
   expect(findLinkByText(panel, "Browse all stock")?.href).toBe(
     `${address}&all=1`,
@@ -141,36 +147,54 @@ describeWithEnv("items still needed on Stock", { db: true }, () => {
     expect(findLinkByText(section, "Hide availability")).toBeNull();
     expect(Array.from(start.querySelectorAll("th"), pageText)).toEqual([
       "Stock item",
-      "SKU",
       "Location",
-      "Status",
+      "Quantity needed",
+      "Reserved",
+      "Checked out",
       "Still needed",
       "Free",
       "Actions",
     ]);
-    const cables = [
-      batch.name,
-      batch.sku,
-      "B1",
-      "Available",
-      "3",
-      "12",
-      "Quantity (max 12) Reserve Check out now",
-    ];
-    const unit = [
-      tent.name,
-      tent.sku,
-      "B1",
-      "Available",
-      "1",
-      "1",
-      "Reserve Check out now",
-    ];
-    expect(offerRows(start)).toEqual([cables, unit]);
+    const unit = {
+      actions: "Reserve Check out now",
+      extra: "",
+      free: "1",
+      gap: "1",
+      location: "B1",
+      name: tent.name,
+      needed: "1",
+      out: "0",
+      reserved: "0",
+      sku: tent.sku,
+      status: "",
+    };
+    const cables = {
+      ...unit,
+      actions: "Quantity (max 12) Reserve Check out now",
+      free: "12",
+      gap: "3",
+      name: batch.name,
+      needed: "3",
+      sku: batch.sku,
+    };
+    expect(packingRows(start)).toEqual([cables, unit]);
     expect(quantity(start)).toBe("3");
     const first = await pressStock(app, start, batch.sku, "Reserve", address);
     expect(pageText(first.panel)).toContain("Stock reserved. XLR Cables × 3.");
-    expect(offerRows(first.panel)).toEqual([unit]);
+    const packed = {
+      ...cables,
+      actions: "Check out Cancel reservation",
+      free: "",
+      gap: "0",
+      reserved: "3",
+    };
+    expect(packingRows(first.panel)).toEqual([packed, unit]);
+    const changed = requireValue(
+      pageRegion(first.panel, "#stock-result", "Stock change").closest("tr"),
+      "Missing changed row",
+    );
+    expect(pageText(changed)).toContain(batch.sku);
+    expect(pageText(changed)).toContain("Stock reserved. XLR Cables × 3.");
     const second = await pressStock(
       app,
       first.panel,
@@ -180,13 +204,7 @@ describeWithEnv("items still needed on Stock", { db: true }, () => {
     );
     complete(second.panel, address);
     expect(pageText(second.panel)).toContain("Stock reserved. Tent one × 1.");
-    expect(detailRows(second.page)).toContainEqual([
-      batch.name,
-      batch.sku,
-      "3",
-      "0",
-      "Check out Cancel reservation",
-    ]);
+    expect(packingRows(second.page)).toContainEqual({ ...packed, gap: "" });
     const released = await pressStock(
       app,
       second.page,
@@ -197,8 +215,70 @@ describeWithEnv("items still needed on Stock", { db: true }, () => {
     expect(pageText(released.panel)).toContain(
       "Reservation cancelled. XLR Cables × 3.",
     );
-    expect(offerRows(released.panel)).toEqual([cables]);
+    expect(packingRows(released.panel)).toContainEqual(cables);
     expect(quantity(released.panel)).toBe("3");
+  });
+
+  it("puts confirmation beside the next item when an extra disappears", async () => {
+    const room = await stockRoom();
+    const { api, app, listing } = room;
+    const cables = await addBulkItem(room);
+    const extra = await addItem(api, itemBody(room));
+    await link(api, listing.id, cables, 2);
+    const id = await addBooking(api, listing, { name: "Ray" });
+    await reserve(app, id, extra.sku);
+    const { path } = await checkLink(app, id);
+    const panel = await results(app, path);
+    const released = await pressStock(
+      app,
+      panel,
+      extra.sku,
+      "Cancel reservation",
+      path,
+    );
+    const message = pageRegion(released.panel, "#stock-result", "Cancellation");
+    const row = requireValue(message.closest("tr"), "No next item");
+    expect(pageText(row)).toContain(cables.sku);
+    expect(pageText(message)).toContain(extra.name);
+    expect(quantity(row)).toBe("2");
+  });
+
+  it("keeps separate handovers and the next action in the same batch row", async () => {
+    const room = await stockRoom();
+    const { api, app, listing } = room;
+    const batch = await addBulkItem(room);
+    await link(api, listing.id, batch, 5);
+    const id = await addBooking(api, listing, { name: "Mo" });
+    await followed(app, await directCheckout(app, id, batch.sku, 3));
+    const { path } = await checkLink(app, id);
+    const saved = await pressStock(
+      app,
+      await results(app, path),
+      batch.sku,
+      "Reserve",
+      path,
+    );
+    expect(pageText(saved.panel)).toContain("Some stock is checked out.");
+    expect(packingRows(saved.panel)).toMatchObject([
+      {
+        actions: "Return 3 to B1 × 2 Check out Cancel reservation",
+        needed: "5",
+        out: "3",
+        reserved: "2",
+      },
+    ]);
+    const out = await followed(app, await checkOut(app, id, batch.sku));
+    expect(pageText(out)).toContain("All stock checked out.");
+    const back = await followed(
+      app,
+      await returnUnit(app, id, batch.sku, "batch"),
+    );
+    expect(packingRows(back)).toMatchObject([
+      { gap: "3", out: "2", reserved: "0" },
+    ]);
+    expect(
+      pageText(pageRegion(back, "#stock-result", "Return confirmation")),
+    ).toContain("XLR Cables returned to B1.");
   });
 
   it("combines direct and pool needs, caps the default at free stock and still offers extras", async () => {
@@ -217,45 +297,37 @@ describeWithEnv("items still needed on Stock", { db: true }, () => {
     const { base, booking, section } = await stockBooking(app, id);
     const path = `${base}?booking=${booking}`;
     const start = pageRegion(section, RESULTS, "Stage cables");
-    expect(pageText(start)).toContain(
-      "Stage cables: choose 3 more from this pool.",
-    );
-    expect(offerRows(start).map(([, sku, , , gap]) => [sku, gap])).toEqual([
-      [cables.sku, "5"],
+    expect(pageText(start)).toContain("Still needed: 3");
+    expect(packingRows(start).map(({ sku, gap }) => [sku, gap])).toEqual([
+      [cables.sku, "2"],
       [spare.sku, "3"],
     ]);
+    expect(pageText(start)).toContain("+ 3 from Stage cables");
     expect(quantity(start)).toBe("4");
     const first = await pressStock(app, start, cables.sku, "Reserve", path);
-    expect(pageText(first.panel)).toContain(
-      "Stage cables: choose 1 more from this pool.",
-    );
-    expect(offerRows(first.panel)).toEqual([
-      [
-        `${cables.name} ${pool.name}`,
-        cables.sku,
-        "B1",
-        "Reserved",
-        "1",
-        "0",
-        "",
-      ],
-      [
-        `${spare.name} ${pool.name}`,
-        spare.sku,
-        "B1",
-        "Available",
-        "1",
-        "12",
-        "Quantity (max 12) Reserve Check out now",
-      ],
+    expect(pageText(first.panel)).toContain("Still needed: 1");
+    expect(packingRows(first.panel)).toMatchObject([
+      {
+        actions: "Check out Cancel reservation",
+        free: "0",
+        gap: "0",
+        reserved: "4",
+        sku: cables.sku,
+      },
+      {
+        actions: "Quantity (max 12) Reserve Check out now",
+        free: "12",
+        gap: "1",
+        sku: spare.sku,
+      },
     ]);
     expect(quantity(first.panel)).toBe("1");
-    expect(pageText(pageRegion(first.panel, "td[id]", "Next choice"))).toBe(
-      `${spare.name} ${pool.name}`,
-    );
+    expect(
+      pageText(pageRegion(first.panel, "#stock-result", "Stock change")),
+    ).toContain(cables.name);
     const last = await pressStock(app, first.panel, spare.sku, "Reserve", path);
     complete(last.panel, path);
-    expect(pageText(last.panel)).not.toContain(pool.name);
+    expect(pageText(last.panel)).toContain("Assigned: 3");
     const sku = `${path}&sku=${spare.sku}`;
     const exact = await results(app, sku);
     for (const panel of [await results(app, `${path}&all=1`), exact]) {
@@ -281,10 +353,10 @@ describeWithEnv("items still needed on Stock", { db: true }, () => {
       "0",
       "10",
     ]);
-    const extras = detailRows(extra.page)
-      .filter((row) => row[4] === "Check out Cancel reservation")
-      .map((row) => row[3]);
-    expect(extras.toSorted()).toEqual(["0", "0", "1"]);
+    const extras = packingRows(extra.page).filter((row) => row.extra);
+    expect(extras).toMatchObject([
+      { extra: "1", reserved: "2", sku: spare.sku },
+    ]);
     complete(await results(app, path), path);
   });
 
@@ -297,9 +369,7 @@ describeWithEnv("items still needed on Stock", { db: true }, () => {
     const path = `${base}?booking=${booking}`;
     const panel = pageRegion(section, RESULTS, pool.name);
     expect(offerRows(panel)).toEqual([]);
-    expect(pageText(panel)).toContain(
-      "Stage Microphones: choose 2 more from this pool.",
-    );
+    expect(pageText(panel)).toContain("Still needed: 2");
     expect(pageText(panel)).toContain(
       "No items match. Check the stock links for this booking.",
     );

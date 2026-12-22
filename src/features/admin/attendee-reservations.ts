@@ -18,6 +18,7 @@ import {
   ReservationForm,
   StockView,
 } from "#shared/stock/booking-availability.ts";
+import { todayDateInTz } from "#shared/timezone.ts";
 import { transferReview } from "#templates/admin/attendee-transfer.tsx";
 
 type Submission = v.InferOutput<typeof ReservationForm>;
@@ -69,12 +70,24 @@ const save = async (
   path: string,
   back: string,
 ) => {
+  const showChange = (
+    root: { lastDay: string | null; stockItemId: number },
+    message: string,
+  ) => {
+    const past =
+      root.lastDay !== null &&
+      root.lastDay < todayDateInTz(settingsRead.timezone);
+    return redirect(past ? path : back, message, true, {
+      formId: past ? `stock-handover-${command.bookingId}` : "stock-result",
+      result: String(root.stockItemId),
+    });
+  };
   if (command.action === "check_out" || command.action === "return") {
     const outcome = await handOver(id, command.bookingId, command.action, [
       command,
     ]);
     if (typeof outcome === "string") return outcome;
-    const { name, warnings, past } = outcome;
+    const { name, root, warnings } = outcome;
     const confirmation =
       command.action === "check_out"
         ? t("stock.custody.out", { name })
@@ -82,21 +95,14 @@ const save = async (
     const message = warnings.length
       ? `${confirmation} ${t("stock.custody.warning", { paths: warnings.join(", ") })}`
       : confirmation;
-    return redirect(past ? path : back, message, true, {
-      formId: `stock-handover-${command.bookingId}`,
-    });
+    return showChange(root, message);
   }
   const outcome = await changeReservation(id, saveCommand(command));
   if (typeof outcome === "string") return outcome;
   const { name, root } = outcome;
-  return redirect(
-    back,
+  return showChange(
+    root,
     t(confirmationKey(command), { count: root.quantity, name }),
-    true,
-    {
-      formId: "stock-result",
-      result: String(root.stockItemId),
-    },
   );
 };
 

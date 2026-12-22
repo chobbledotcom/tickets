@@ -7,7 +7,6 @@ import {
   checkboxValues,
   expectAbsentAll,
   recordPanel,
-  tableRows,
 } from "#test/blackbox/record-pages.ts";
 import { addBooking } from "#test/blackbox/seed.ts";
 import { followed, READ_ONLY_ENV } from "#test/blackbox/settings.ts";
@@ -23,7 +22,8 @@ import {
 import {
   cancelReservation,
   checkLink,
-  detailRows,
+  needRows,
+  packingRows,
   pressStock,
   results,
   savedStock,
@@ -151,9 +151,23 @@ describeWithEnv("hold transfers on the Stock tab", { db: true }, () => {
       sku,
       "Hold transferred to booking. Lamps × 2.",
     );
-    const rows = detailRows(saved.page);
-    expect(rows).toContainEqual(["Lamps", "LAMP", "2", "2", "0"]);
-    expect(rows).toContainEqual(["XLR Cables", "CBL-XLR", "4", "4", "0"]);
+    const selected = pageRegion(
+      saved.page,
+      `section[data-booking-id="${booking}"]`,
+      "Concert",
+    );
+    expect(needRows(selected).toSorted()).toEqual([
+      ["Lamps", "LAMP", "2", "2", "0"],
+      ["XLR Cables", "CBL-XLR", "4", "4", "0"],
+    ]);
+    const units = packingRows(selected).map(({ sku, reserved }) => [
+      sku,
+      reserved,
+    ]);
+    expect(units.toSorted()).toEqual([
+      [lead.sku, "4"],
+      [lamp.sku, "2"],
+    ]);
     const remaining = pageText(saved.panel);
     expect(remaining).toContain(other.held_for);
     expect(remaining).not.toContain(hold.held_for);
@@ -204,8 +218,15 @@ describeWithEnv("hold transfers on the Stock tab", { db: true }, () => {
     const save = confirmation(summary, target.base, fields);
     expect((await app.postRaw(target.base, save)).status).toBe(302);
     const reserved = (await stockBooking(app, id)).section;
-    expect(tableRows(reserved)).toEqual([
-      [item.name, item.sku, "2", "2", "Check out Cancel reservation"],
+    expect(packingRows(reserved)).toMatchObject([
+      {
+        actions: "Check out Cancel reservation",
+        extra: "2",
+        name: item.name,
+        needed: "0",
+        reserved: "2",
+        sku: item.sku,
+      },
     ]);
     const cancel = fieldsFor(reserved, "Cancel reservation", target.base);
     await cancelReservation(app, id, item.sku);

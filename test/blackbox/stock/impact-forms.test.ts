@@ -32,7 +32,8 @@ import {
 } from "#test/blackbox/stock/pools.ts";
 import {
   cancelReservation,
-  detailRows,
+  needRows,
+  packingRows,
   reserve,
   stockBooking,
 } from "#test/blackbox/stock/reservations.ts";
@@ -243,10 +244,18 @@ describeWithEnv("the warehouse stock review", { db: true }, () => {
     review(page, rows, [id]);
     await confirm(app, page, action, from);
     const { section } = await stockBooking(app, id);
-    expect(detailRows(section)).toEqual([
+    expect(needRows(section)).toEqual([
       [item.name, item.sku, "3", "1", "2"],
       [pool.name, "1", "0", "1"],
-      [item.name, item.sku, "1", "0", "Check out Cancel reservation"],
+    ]);
+    expect(pageText(section)).toContain(`+ 1 from ${pool.name}`);
+    expect(packingRows(section)).toMatchObject([
+      {
+        actions: expect.stringContaining("Check out Cancel reservation"),
+        extra: "",
+        reserved: "1",
+        sku: item.sku,
+      },
     ]);
   });
 

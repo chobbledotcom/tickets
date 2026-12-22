@@ -10,11 +10,6 @@ import {
   type BookingAvailability,
   stockView,
 } from "#shared/stock/booking-availability.ts";
-import type {
-  BookingNeeds,
-  NeededItem,
-  NeededPool,
-} from "#shared/stock/kit-counts.ts";
 import type { TableColumn } from "#shared/tables/column.ts";
 import { defineTable } from "#shared/tables/definition.ts";
 import { StockBookingSection } from "#templates/admin/attendee-detail.tsx";
@@ -23,19 +18,13 @@ import {
   stockViewField,
   transferInputs,
 } from "#templates/admin/attendee-transfer.tsx";
-import { recordLinkColumn } from "#templates/admin/resource-pages.tsx";
-import {
-  reservationActions,
-  reservationForm,
-} from "#templates/admin/stock/booking-actions.tsx";
+import { reservationForm } from "#templates/admin/stock/booking-actions.tsx";
 import {
   type AvailabilityResults,
   bookingChoices,
 } from "#templates/admin/stock/booking-choices.tsx";
-import {
-  itemColumns,
-  reservedItemColumns,
-} from "#templates/admin/stock/booking-columns.ts";
+import { itemColumns } from "#templates/admin/stock/booking-columns.ts";
+import { packingList } from "#templates/admin/stock/packing-list.tsx";
 import {
   StockQuantity,
   stockCountColumn,
@@ -44,72 +33,18 @@ import {
 import { ActionButton, SubmitButton } from "#templates/components/actions.tsx";
 import { AdminPostForm } from "#templates/components/admin-form.tsx";
 import { Panel } from "#templates/components/dashboard.tsx";
-import { ErrorAlert, ErrorNote } from "#templates/components/error.tsx";
+import { ErrorAlert } from "#templates/components/error.tsx";
 import { renderStackedTable } from "#templates/components/table.tsx";
-import {
-  quantityColumn,
-  translatedTableColumn,
-} from "#templates/components/translated-table-column.ts";
+import { translatedTableColumn } from "#templates/components/translated-table-column.ts";
 
-const needColumns: readonly TableColumn<NeededItem | NeededPool>[] = [
-  stockCountColumn("stock.booking.quantity", "quantity"),
-  stockCountColumn("stock.booking.assigned", "assigned"),
-  quantityColumn("stock.booking.gap", (row) => row.quantity - row.assigned),
-];
-
-const poolTable = defineTable<NeededPool>([
-  recordLinkColumn(
-    "stock.item.pool",
-    "stockPool",
-    (pool) => pool.id,
-    (pool) => pool.name,
-  ),
-  ...needColumns,
-]);
-
-type Reservation = BookingStock["reservations"][number];
 type Choice = AvailabilityResults["items"][number];
 
-const [itemLink, itemSku] = itemColumns;
-
-const stockTable = defineTable<NeededItem>([...itemColumns, ...needColumns]);
-
-const reservationColumns: readonly TableColumn<Reservation>[] = [
-  ...reservedItemColumns,
-  stockCountColumn("stock.booking.extra", "extra"),
-];
-const statusColumn = wordColumn(
-  "stock.item.status",
-  "stock.item_status",
-  "status",
-);
-
-const availabilityColumns = (
-  needed: boolean,
-  target: Choice | undefined,
-): readonly TableColumn<Choice>[] => [
-  {
-    ...itemLink,
-    cell: (item, ctx, index, rows) => (
-      <>
-        {itemLink.cell(item, ctx, index, rows)}
-        {needed && item.poolName && (
-          <small class="stock-pool"> {item.poolName}</small>
-        )}
-      </>
-    ),
-    cellAttrs: (item) =>
-      item === target ? { id: "stock-result", tabindex: -1 } : {},
-  },
-  itemSku,
+const catalogueColumns: readonly TableColumn<Choice>[] = [
+  ...itemColumns,
   translatedTableColumn("stock.item.location", (item) => item.locationPath),
-  statusColumn,
-  ...(needed
-    ? [stockCountColumn("stock.booking.gap", "gap")]
-    : [
-        stockCountColumn("stock.item.quantity", "quantity"),
-        stockCountColumn("stock.hold.held", "held"),
-      ]),
+  wordColumn("stock.item.status", "stock.item_status", "status"),
+  stockCountColumn("stock.item.quantity", "quantity"),
+  stockCountColumn("stock.hold.held", "held"),
   stockCountColumn("stock.hold.free", "free"),
 ];
 
@@ -120,7 +55,8 @@ const kitOption = ({ kit, kitLimit }: Choice, held?: number) => {
       ? kitLimit > 0
       : kit.every((part) => part.free >= part.quantity * held);
   return (
-    <div>
+    <details class="stock-kit">
+      <summary>{t("stock.booking.parts")}</summary>
       {kit.map(({ sku, quantity, free }) => (
         <div class="small">
           {t("stock.booking.part", {
@@ -140,7 +76,7 @@ const kitOption = ({ kit, kitLimit }: Choice, held?: number) => {
       ) : (
         <p class="small">{t("stock.booking.short")}</p>
       )}
-    </div>
+    </details>
   );
 };
 
@@ -195,7 +131,7 @@ const reserveControls = (choice: Choice) => (
       <>
         {" "}
         <SubmitButton
-          class="secondary"
+          class="btn outline"
           icon="arrow-right"
           name="checkout"
           value="1"
@@ -207,109 +143,111 @@ const reserveControls = (choice: Choice) => (
   </>
 );
 
-const reservationRows = <Row extends Reservation | Choice>(
-  columns: readonly TableColumn<Row>[],
-  rows: readonly Row[],
-  stockPath: string,
-  booking: BookingStock,
-  view: string,
+const noticeFor = (formId: string) => {
+  if (getFlashFormId() !== formId) return;
+  return {
+    content: (
+      <div class="packing-notice" id={formId} tabindex="-1">
+        {requestFlash()}
+      </div>
+    ),
+    id: Number(getFlash().result),
+  };
+};
+
+const catalogue = (
+  results: AvailabilityResults,
+  reserve: (choice: Choice) => Child,
+  notice: ReturnType<typeof noticeFor>,
 ) => {
-  const action = (row: Row) => {
-    if ("stockItemId" in row) {
-      return reservationActions(stockPath, view, booking, row);
-    }
-    return row.reserveKey === null
+  const { items } = results;
+  const target = items.find((item) => item.id === notice?.id);
+  const action = (item: Choice) => (
+    <>
+      {reserve(item)}
+      {target === item && notice?.content}
+    </>
+  );
+  const writable =
+    !isReadOnly() && items.some((item) => item.reserveKey !== null);
+  const columns = writable
+    ? [...catalogueColumns, translatedTableColumn("common.actions", action)]
+    : catalogueColumns;
+  return (
+    <>
+      {(!writable || !target) && notice?.content}
+      {items.length > 0 &&
+        renderStackedTable(defineTable<Choice>(columns), items)}
+    </>
+  );
+};
+
+const bookingWork = (
+  path: string,
+  booking: BookingStock,
+  results: AvailabilityResults | null,
+  focus: boolean,
+  error: string | undefined,
+) => {
+  const { bookingId } = booking;
+  const view = results ? stockView(results) : "";
+  const reserve = (row: Choice) =>
+    row.reserveKey === null
       ? null
       : reservationForm(
-          stockPath,
+          path,
           view,
           {
             action: "reserve",
-            bookingId: booking.bookingId,
+            bookingId,
             reserveKey: row.reserveKey,
             stockItemId: row.id,
           },
           reserveControls(row),
         );
-  };
-  const writable =
-    !isReadOnly() &&
-    rows.some((row) => !("reserveKey" in row) || row.reserveKey !== null);
-  const table = writable
-    ? [...columns, translatedTableColumn("common.actions", action)]
-    : columns;
-  return renderStackedTable(defineTable<Row>(table), rows);
-};
-
-const reservations = (
-  stockPath: string,
-  view: string,
-  booking: BookingStock,
-) => {
-  const { reservations } = booking;
-  if (!reservations.length) return null;
-  const out = reservations.some((row) => row.status === "checked_out");
+  const notice = noticeFor(
+    results ? "stock-result" : `stock-handover-${bookingId}`,
+  );
+  const needed = results?.mode === "needed";
+  const list = packingList(
+    booking,
+    path,
+    view,
+    needed ? results.items : [],
+    reserve,
+    !results || needed ? notice : undefined,
+  );
+  const availability =
+    results &&
+    ((heading: Child) => (
+      <section data-stock-availability={bookingId}>
+        <div
+          autofocus={focus && !getFlashFormId()}
+          class="stock-context"
+          tabindex="-1"
+        >
+          {heading}
+          {error && <ErrorAlert>{error}</ErrorAlert>}
+        </div>
+        {bookingChoices(
+          path,
+          booking,
+          results,
+          needed ? list : catalogue(results, reserve, notice),
+        )}
+        {liveHolds(path, view, results)}
+      </section>
+    ));
   return (
-    <details open={out}>
-      <summary>
-        {t("stock.booking.assignments")} ({reservations.length})
-      </summary>
-      {reservations.some((row) => row.extra > 0) && (
-        <p class="small">{t("stock.booking.extra_hint")}</p>
-      )}
-      {reservationRows(
-        out ? [...reservationColumns, statusColumn] : reservationColumns,
-        reservations,
-        stockPath,
-        booking,
-        view,
-      )}
-    </details>
+    <StockBookingSection
+      action={!results && chooser(path, booking)}
+      availability={availability ?? undefined}
+      booking={booking}
+      bookingId={bookingId}
+    >
+      {!needed && list}
+    </StockBookingSection>
   );
-};
-
-/** After a row disappears, land on the next item in the same list. */
-const nextChoice = ({ items, mode }: AvailabilityResults) => {
-  const id = Number(getFlash().result);
-  if (!id) return;
-  const next = items.find(
-    (item) => item.id >= id && (mode !== "needed" || item.reserveKey !== null),
-  );
-  return next === items[0] ? undefined : next;
-};
-
-const picker = (
-  path: string,
-  booking: BookingStock,
-  results: AvailabilityResults,
-  focus: boolean,
-  error: string | undefined,
-) => {
-  const { bookingId, items, mode } = results;
-  const view = stockView(results);
-  const targeted = getFlashFormId() === "stock-result";
-  const target = targeted ? nextChoice(results) : undefined;
-  const columns = availabilityColumns(mode === "needed", target);
-  const rows = items.length
-    ? reservationRows(columns, items, path, booking, view)
-    : null;
-  const availability = (heading: Child) => (
-    <section data-stock-availability={bookingId}>
-      <div
-        autofocus={focus && !getFlashFormId()}
-        class="stock-context"
-        id={target ? undefined : "stock-result"}
-        tabindex="-1"
-      >
-        {heading}
-        {targeted && requestFlash()}
-        {error && <ErrorAlert>{error}</ErrorAlert>}
-      </div>
-      {bookingChoices(path, booking, results, rows)}
-      {liveHolds(path, view, results)}
-    </section>
-  );
-  return { availability, view };
 };
 
 const chooser = (path: string, booking: BookingStock) =>
@@ -318,22 +256,6 @@ const chooser = (path: string, booking: BookingStock) =>
       {t("stock.booking.check")}
     </ActionButton>
   );
-
-const breakdown = (needs: BookingNeeds, active: boolean) => {
-  if (needs.kind === "broken") {
-    return !active && <ErrorNote>{t("stock.booking.broken")}</ErrorNote>;
-  }
-  if (!needs.items.length && !needs.pools.length) {
-    return !active && <p>{t("stock.booking.none")}</p>;
-  }
-  return (
-    <details>
-      <summary>{t("stock.booking.breakdown")}</summary>
-      {needs.items.length > 0 && renderStackedTable(stockTable, needs.items)}
-      {needs.pools.length > 0 && renderStackedTable(poolTable, needs.pools)}
-    </details>
-  );
-};
 
 export const AttendeeStockPanel = ({
   availability,
@@ -359,30 +281,18 @@ export const AttendeeStockPanel = ({
       {bookings.length === 0 ? (
         <p>{t("stock.booking.none")}</p>
       ) : (
-        bookings.map((booking) => {
-          const handover = `stock-handover-${booking.bookingId}`;
-          const active =
+        bookings.map((booking) =>
+          bookingWork(
+            stockPath,
+            booking,
             availability.kind === "results" &&
-            availability.bookingId === booking.bookingId
-              ? picker(stockPath, booking, availability, focus, error)
-              : null;
-          return (
-            <StockBookingSection
-              action={!active && chooser(stockPath, booking)}
-              availability={active?.availability}
-              booking={booking}
-              bookingId={booking.bookingId}
-            >
-              {breakdown(booking.needs, active !== null)}
-              {getFlashFormId() === handover && (
-                <div id={handover} tabindex="-1">
-                  {requestFlash()}
-                </div>
-              )}
-              {reservations(stockPath, active?.view ?? "", booking)}
-            </StockBookingSection>
-          );
-        })
+              availability.bookingId === booking.bookingId
+              ? availability
+              : null,
+            focus,
+            error,
+          ),
+        )
       )}
     </Panel>
   </div>

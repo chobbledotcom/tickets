@@ -85,7 +85,7 @@ describeWithEnv("Batch custody", { db: true }, () => {
     expect((await releaseHold(api, hold)).status).toBe(200);
     expect((await send()).status).toBe(302);
     const { section } = await stockBooking(app, order);
-    expect(pageText(section)).toContain("Checked out B1 Return");
+    expect(pageText(section)).toContain("Return 3 to B1");
     expect((await returnUnit(app, order, unit.sku, bin.id)).status).toBe(302);
   });
 

@@ -98,28 +98,36 @@ describeWithBrowser("the warehouse record sheet", { db: true }, (contract) => {
     const { app, id, unit, bin } = await unitBooking();
     await reserve(app, id, unit.sku);
     await contract.withPage(async (page) => {
-      await page.setViewportSize({ height: 844, width: 390 });
+      await page.setViewportSize({ height: 740, width: 320 });
       await page.goto(`/admin/attendees/${id}/stock`);
-      const checkout = page.getByRole("button", {
+      const list = page.locator(".packing-list");
+      const checkout = list.getByRole("button", {
         exact: true,
         name: "Check out",
       });
-      if (!(await checkout.isVisible())) {
-        await page
-          .locator("summary")
-          .filter({ hasText: "Reserved for this booking" })
-          .click();
-      }
+      const boxes = page.locator(
+        "html, .packing-list, .packing-list .table-scroll",
+      );
+      const overflow = () =>
+        boxes.evaluateAll((nodes) =>
+          nodes.map((box) => box.scrollWidth - box.clientWidth),
+        );
+      expect(await checkout.isVisible()).toBe(true);
+      expect(await overflow()).toEqual([0, 0, 0]);
       await checkout.click();
-      const select = page.getByLabel("Return bin");
-      await select.selectOption({ label: bin.path });
-      await page.getByRole("button", { exact: true, name: "Return" }).click();
-      const flash = page.locator('[id^="stock-handover-"]');
+      const flash = list.locator("#stock-result");
       await flash.waitFor();
+      expect(await flash.innerText()).toContain(`${unit.name} checked out.`);
+      const select = list.getByLabel("Return bin");
+      await select.selectOption({ label: bin.path });
+      expect(await overflow()).toEqual([0, 0, 0]);
+      await list.getByRole("button", { exact: true, name: "Return" }).click();
+      await select.waitFor({ state: "detached" });
       expect(await flash.innerText()).toContain(
         `${unit.name} returned to ${bin.path}.`,
       );
       expect(await select.count()).toBe(0);
+      expect(await overflow()).toEqual([0, 0, 0]);
     });
   });
 
