@@ -6,7 +6,7 @@ import {
   parseEmailTarget,
   resolveEmailLeg,
 } from "#scripts/email-sandbox-e2e/legs.ts";
-import { VALID_EMAIL_PROVIDERS } from "#shared/email.ts";
+import { EmailProviderSchema } from "#shared/email/providers.ts";
 import { withEnv } from "#test-utils/env.ts";
 
 describe("resolveEmailLeg", () => {
@@ -148,8 +148,8 @@ describe("resolveEmailLeg", () => {
 
 describe("parseEmailTarget", () => {
   it("selects every provider by default, in the production order", () => {
-    expect(parseEmailTarget(undefined)).toEqual([...VALID_EMAIL_PROVIDERS]);
-    expect(parseEmailTarget("all")).toEqual([...VALID_EMAIL_PROVIDERS]);
+    expect(parseEmailTarget(undefined)).toEqual(EmailProviderSchema.options);
+    expect(parseEmailTarget("all")).toEqual(EmailProviderSchema.options);
   });
 
   it("selects one named provider, case-insensitively", () => {
