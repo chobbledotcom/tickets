@@ -6,12 +6,11 @@
  * error.
  */
 
+import { mapNotNullish } from "#fp";
 import type { ExtraField } from "#shared/admin-api-example/field-docs.ts";
 import { listOfObjects, TEXT } from "#shared/admin-api-example/value-forms.ts";
 
-/** The write keys of an attendee. Every key is optional on an update. A key
- *  with `only` belongs to one verb: an update refuses `created` and
- *  `ticketToken`, because they name the booking. */
+/** A key with `only` belongs to one verb. All update keys are optional. */
 export const ATTENDEE_WRITE_FIELDS = {
   address: { value: TEXT },
   adjustments: {
@@ -43,6 +42,11 @@ export const ATTENDEE_WRITE_FIELDS = {
   status: { value: TEXT },
   ticketToken: { only: "create", value: TEXT },
 } as const satisfies Record<string, ExtraField>;
+
+export const ATTENDEE_CREATE_ONLY_FIELDS = mapNotNullish(
+  ([key, field]: [string, ExtraField]) =>
+    field.only === "create" ? key : null,
+)(Object.entries(ATTENDEE_WRITE_FIELDS));
 
 /**
  * A JSON body as the attendee parse files read it: only a declared key can

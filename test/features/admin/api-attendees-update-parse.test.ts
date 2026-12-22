@@ -38,6 +38,13 @@ describeWithEnv("Admin API - update body parsing", { db: true }, () => {
 
     const refusals: readonly (readonly [Record<string, unknown>, string])[] = [
       [{ created: "2026-09-01T09:00:00Z" }, "created cannot be changed"],
+      [{ external_id: "EXT-1" }, "external_id cannot be changed"],
+      [{ external_source_id: 1 }, "external_source_id cannot be changed"],
+      [{ notifications: false }, "notifications cannot be changed"],
+      [
+        { external_id: "EXT-1", external_source_id: 1, status: "VIP" },
+        "external_id cannot be changed",
+      ],
       [{ ticketToken: "new-token" }, "ticketToken cannot be changed"],
       [{ email: "not-an-email" }, "Please enter a valid email address"],
       [{ status: "" }, "status must be text"],
