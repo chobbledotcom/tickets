@@ -17,6 +17,43 @@ describe("largestRemainderAllocation", () => {
     ]);
   });
 
+  it("keeps the tie order when equal remainders have different floors", () => {
+    const weights = [1, 4, 1];
+    expect(largestRemainderAllocation(weights, 4)).toEqual([1, 3, 0]);
+    expect(
+      largestRemainderAllocation(weights, 4, { tieBreaker: (i) => -i }),
+    ).toEqual([0, 3, 1]);
+    expect(
+      largestRemainderAllocation(weights, 4, {
+        canReceive: (_, floor) => floor < 2,
+      }),
+    ).toEqual([1, 2, 1]);
+  });
+
+  it("keeps exact shares and gives zero to an item with no weight", () => {
+    expect(largestRemainderAllocation([0, 1, 3], 8)).toEqual([0, 2, 6]);
+  });
+
+  it("compares exact remainders even when the weight total is not safe", () => {
+    const max = Number.MAX_SAFE_INTEGER;
+    const half = (max - 1) / 2;
+    expect(largestRemainderAllocation([max, max, 1], max)).toEqual([
+      half,
+      half,
+      1,
+    ]);
+  });
+
+  it("preserves fractional weights and amounts", () => {
+    expect(largestRemainderAllocation([0.25, 0.75], 2)).toEqual([1, 1]);
+    expect(largestRemainderAllocation([1, 2], 2.5)).toEqual([1, 1]);
+    expect(largestRemainderAllocation([0, 0], 0.5)).toEqual([0, 0]);
+  });
+
+  it("uses the lower whole unit for a negative share", () => {
+    expect(largestRemainderAllocation([-2, 5], 1)).toEqual([-1, 2]);
+  });
+
   it("awards leftovers to the largest fractional remainders", () => {
     expect(largestRemainderAllocation([1, 1, 5], 2)).toEqual([0, 0, 2]);
   });
