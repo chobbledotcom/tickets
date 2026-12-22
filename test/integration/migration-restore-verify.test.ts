@@ -107,6 +107,8 @@ describeWithEnv(
       const covered = new Set([
         ...additiveMigrations,
         contentRevisionMigration,
+        // hold-backup.ts restores a checked out item and its transferred hold.
+        migrationById("2026-12-27_stock_handover"),
       ]);
       expect(covered.size).toBe(MIGRATIONS.length - 33);
     });
