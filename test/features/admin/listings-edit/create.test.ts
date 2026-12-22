@@ -24,6 +24,11 @@ import {
   createTestEditorSession,
   testCsrfToken,
 } from "#test-utils/session.ts";
+import {
+  featureSetting,
+  setupStripe,
+  withSetting,
+} from "#test-utils/settings.ts";
 
 const DATE_REQUIRED = "A date is required for one-off listings";
 
@@ -57,6 +62,26 @@ describeWithEnv("creating a one-off event", { db: true }, () => {
 
     expectRedirect(response);
     expect((await storedListing("With Date"))?.listingType).toBe("standard");
+  });
+
+  it("saves an undated subscription from the one-off form", async () => {
+    await setupStripe();
+    await withSetting(featureSetting("subscriptions"), async () => {
+      const { response } = await adminMultipartPost("/admin/listing", {
+        ...oneOffForm("Monthly", ""),
+        customise: "1",
+        recurringInterval: "month",
+        recurringPrice: "5.00",
+        unitPrice: "10.00",
+      });
+
+      expectRedirect(response);
+      expect(await storedListing("Monthly")).toMatchObject({
+        date: "",
+        recurringInterval: "month",
+        recurringPrice: 500,
+      });
+    });
   });
 
   it("does not ask a daily listing for a date", async () => {
