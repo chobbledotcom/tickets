@@ -270,7 +270,7 @@ describeWithEnv("the move of a stock item", { db: true }, () => {
       const page = await save(app, tent.id, { locationId: String(second.id) });
       expect([page.status, errorOn(page)]).toEqual([
         400,
-        "You cannot move a stock item with this status. Change its status first, then move it.",
+        "There is no stock on hand to move. Check the status and quantity first.",
       ]);
       expect(await listedItems(api)).toEqual([away]);
     });

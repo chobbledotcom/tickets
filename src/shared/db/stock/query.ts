@@ -3,6 +3,7 @@
  * item filtering (shared by the HTML pages and the JSON API).
  */
 
+import { pick } from "@std/collections/pick";
 import {
   getSelectedAttributesForTargets,
   selectableAttributes,
@@ -16,12 +17,13 @@ import {
   atMost,
   type Condition,
   equal,
+  greaterThan,
   inQuery,
   notEqual,
   or,
 } from "#db/select/expression.ts";
 import { from, tableNode } from "#db/select/query.ts";
-import type { Node, Query } from "#db/select/shape.ts";
+import type { Node, Query, Selection } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import type { RowsStatement } from "#db/sql.ts";
@@ -40,6 +42,7 @@ import type {
   LinkOptionChoice,
   LocationPathRow,
 } from "#db/stock/link-writes.ts";
+import { onHandQuantity, outQuantity } from "#db/stock/on-hand.ts";
 import { compact, fieldById, groupToMap, mapById, requiredMapValue } from "#fp";
 import {
   type AttributeFilterGroup,
@@ -88,13 +91,23 @@ export const LOCATION_CAPACITY_COLUMNS = [
   "parentId",
 ] as const;
 
+/** Keep a recorded empty batch, but omit one that is all out on loan. */
 export const onHandStock = (item: Node<"stock_items">) =>
-  among(item.status, STOCK_ITEM_ON_HAND_STATUSES);
+  and(
+    among(item.status, STOCK_ITEM_ON_HAND_STATUSES),
+    or(
+      equal(item.quantity, 0),
+      greaterThan(item.quantity, outQuantity(item.id)),
+    ),
+  );
 
 const onHandMeasureItemsQuery = () =>
   from(tables.stock_items)
     .where(onHandStock)
-    .pick(...STOCK_PHYSICAL_COLUMNS);
+    .select((item) => ({
+      ...pick(item, STOCK_PHYSICAL_COLUMNS),
+      quantity: onHandQuantity(item),
+    }));
 
 export const capacityItemReads = () =>
   [onHandMeasureItemsQuery(), packedKitLinksQuery()] as const;
@@ -212,14 +225,23 @@ const matchingStockItems = (
 
 type MatchingStockItems = Query<Node<"stock_items">>;
 
+const stockColumns =
+  <Fields extends Selection>(select: (item: Node<"stock_items">) => Fields) =>
+  (matching: MatchingStockItems, onHand: boolean) =>
+    matching.select((item) => ({
+      ...select(item),
+      quantity: onHand ? onHandQuantity(item) : item.quantity,
+    }));
+
 /** Every column of an item. The API list sends the whole record. */
-export const wholeStockItems = (matching: MatchingStockItems) =>
-  matching.everyColumn();
+export const wholeStockItems = stockColumns((item) => item);
 
 /** The columns that a list and its totals show. This read opens no scan
  *  token. */
-export const listedStockItems = (matching: MatchingStockItems) =>
-  matching.pick(...STOCK_MEASURE_COLUMNS, "itemKind");
+export const listedStockItems = stockColumns((item) => ({
+  ...pick(item, STOCK_MEASURE_COLUMNS),
+  itemKind: item.itemKind,
+}));
 
 const locationFilterSet = (
   locations: readonly {
@@ -269,7 +291,10 @@ export const getStockFilterChoices = async (): Promise<
 };
 
 type StockReads<Item> = {
-  readonly columns: (matching: MatchingStockItems) => RowsStatement<Item>;
+  readonly columns: (
+    matching: MatchingStockItems,
+    onHand: boolean,
+  ) => RowsStatement<Item>;
   readonly includeKitReadiness: boolean;
   readonly includeListMeta?: boolean;
   readonly includeSummary?: boolean;
@@ -288,7 +313,7 @@ const filterReads = <Item>(
   const today = todayDateInTz(settingsRead.timezone);
   const { ids, items } = matchingStockItems(filters, today);
   const base = [
-    columns(items),
+    columns(items, filters.quantity === "on_hand"),
     filterLocationsQuery(),
     includeKitReadiness && ids !== undefined
       ? kitHoldsQuery(today, ids)

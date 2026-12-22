@@ -76,7 +76,7 @@ describeWithEnv("reserve the required parts of a kit", { db: true }, () => {
     expect(saved).toContainEqual(["XLR Cables", "CBL-XLR", "9", "6", "3"]);
     expect(saved).toContainEqual(["Stands", "STAND", "6", "4", "2"]);
     expect(
-      saved.filter((row) => row.includes("Cancel reservation")),
+      saved.filter((row) => row.includes("Check out Cancel reservation")),
     ).toHaveLength(3);
     expect(
       errorOf(
@@ -131,7 +131,9 @@ describeWithEnv("reserve the required parts of a kit", { db: true }, () => {
     ]);
     expect([kit.status, choice.status].toSorted()).toEqual([302, 409]);
     expect(
-      (await rows()).filter((row) => row.includes("Cancel reservation")),
+      (await rows()).filter((row) =>
+        row.includes("Check out Cancel reservation"),
+      ),
     ).toHaveLength(kit.status === 302 ? 3 : 0);
   });
 
@@ -171,7 +173,7 @@ describeWithEnv("reserve the required parts of a kit", { db: true }, () => {
         "Available",
         "2",
         "12",
-        "Quantity (max 12) Reserve",
+        "Quantity (max 12) Reserve Check out now",
       ],
     ]);
     const saved = await pressStock(

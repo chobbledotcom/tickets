@@ -67,6 +67,7 @@ const item = { quantity: hold.quantity, stock_item_id: hold.stock_item_id };
 const request = {
   ...booking,
   ...item,
+  checkout: false,
   hold: { id: hold.id, revision: hold.revision },
   include_kit: false,
 };
@@ -107,7 +108,7 @@ const reservationDocs = ({ custom }: typeof WAREHOUSE_RESOURCE) => [
   ),
   warehouseDoc(
     custom.reviewReservation,
-    "Review the dates and quantity without a write. To transfer a live hold, send its id, revision and full quantity as shown. For free stock, omit hold. Set include_kit to true for all required parts. Check each total in items. Both days are inclusive. Two null dates mean until cancellation.",
+    "Review the dates and quantity without a write. To transfer a live hold, send its id, revision and full quantity as shown. For free stock, omit hold. Set include_kit to true for all required parts. To reserve and check out all items at once, set checkout to true here and on the reservation request. This also works for a hold transfer. Check each total in items. Both days are inclusive. Two null dates mean until cancellation.",
     review,
     request,
   ),
@@ -125,6 +126,21 @@ const reservationDocs = ({ custom }: typeof WAREHOUSE_RESOURCE) => [
       ...booking,
       reservation_id: reservation.id,
       revision: reservation.revision,
+    },
+  ),
+  warehouseDoc(
+    custom.handover,
+    "Check out or return 1 to 100 whole reservations on one booking line. Send each reservation_id once with its revision. For item_revision, use the current revision from GET /api/admin/stock-items/:itemId. For check_out, omit destination. For return, send [id, path] for each destination. Choose an active bin for a unit. Use the current location for a batch. A conflict returns 409 with the current rows for that line and changes nothing. A successful return lists overloaded paths in warnings.",
+    {
+      reservations: [{ ...reservation, revision: 2, status: "checked_out" }],
+      warnings: [],
+    },
+    {
+      ...booking,
+      action: "check_out",
+      targets: [
+        { item_revision: 2, reservation_id: reservation.id, revision: 1 },
+      ],
     },
   ),
 ];
@@ -159,6 +175,7 @@ const warehouseEndpointDocs = (view: DocsView): EndpointDoc[] =>
         kind: "stock_item",
         kit_summary: WAREHOUSE_DOC_FIXTURES.kitSummary,
         location: WAREHOUSE_DOC_FIXTURES.location,
+        on_hand_quantity: WAREHOUSE_DOC_FIXTURES.item.quantity,
       },
     ),
     warehouseDoc(

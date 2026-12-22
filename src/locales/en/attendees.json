@@ -163,6 +163,8 @@
   "stock.booking.conflict": "We could not change the reservation. Check availability again.",
   "stock.booking.reserved": "Stock reserved. {name} × {count}.",
   "stock.booking.cancelled": "Reservation cancelled. {name} × {count}.",
+  "stock.custody.now": "Check out now",
+  "stock.custody.direct": "Checked out {name} × {count}.",
   "stock.custody.out": "{name} checked out.",
   "stock.custody.back": "{name} returned to {bin}.",
   "stock.custody.warning": "Warning: Over the limit: {paths}. Move stock to another bin.",

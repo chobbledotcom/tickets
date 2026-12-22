@@ -7,7 +7,9 @@ import {
   PREVIEW_REVIEWS,
 } from "#scripts/preview/fixtures.ts";
 import {
+  PREVIEW_CHECKOUT,
   PREVIEW_POOL_LISTING,
+  PREVIEW_RESERVATION,
   PREVIEW_STOCK_ACCESSORIES,
   PREVIEW_STOCK_ATTRIBUTE,
   PREVIEW_STOCK_ITEMS,
@@ -25,8 +27,28 @@ import {
 } from "#scripts/preview/warehouse.ts";
 import { serviceExamples } from "#shared/admin-api-example/service-fixtures.ts";
 import { ADMIN_FEATURES } from "#shared/admin-features.ts";
+import { itemAt } from "#shared/required-value.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { AnyRow } from "./fake-seed-rows.ts";
+
+export const expectPreviewLoans = (site: {
+  attendees: AnyRow[];
+  items: AnyRow[];
+  reservations: readonly unknown[];
+}) => {
+  const order = itemAt(site.attendees, 1, PREVIEW_RESERVATION.customer.name);
+  const claim = (sku: string, quantity: number, status: string) =>
+    expect.objectContaining({
+      listing_attendee_id: order.id + 100,
+      quantity,
+      status,
+      stock_item_id: site.items.find((item) => item.sku === sku)?.id,
+    });
+  expect(site.reservations).toEqual([
+    claim(PREVIEW_RESERVATION.sku, 1, "reserved"),
+    claim(PREVIEW_CHECKOUT.sku, 3, "checked_out"),
+  ]);
+};
 
 /** Verify warehouse statuses, attribute scope/options, and item selections. */
 export const expectWarehouseStatuses = (site: {

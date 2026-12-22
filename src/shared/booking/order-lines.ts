@@ -4,7 +4,7 @@ import {
   type BookingTree,
   nodeFixedQuantity,
 } from "#booking/tree.ts";
-import { requiredMapValue, sumByKey, uniqueBy } from "#fp";
+import { requiredMapValue, sumQuantityBy, uniqueBy } from "#fp";
 import { type CheckoutItem, checkoutItem } from "#shared/payments.ts";
 import type { PurchaseContext } from "#shared/purchase-unit.ts";
 
@@ -45,10 +45,7 @@ export const nodeQuantitiesFor = (
     }),
   );
 
-const quantitiesByListingId = sumByKey(
-  (line: { listingId: number; quantity: number }) => line.listingId,
-  (line) => line.quantity,
-);
+const quantitiesByListingId = sumQuantityBy("listingId");
 
 /** Sum per-node quantities into the per-listing aggregate that capacity
  * checks, the child fold, and questions read. A listing booked through two

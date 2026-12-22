@@ -3,7 +3,7 @@
 import * as v from "valibot";
 import { sumOf } from "#fp";
 import { errorResult, okResult, type Result } from "#shared/result.ts";
-import type { StockItemStatus } from "#shared/stock/machines.ts";
+import type { ItemStock } from "#shared/stock/machines.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
 /* jscpd:ignore-start -- static data, not code */
@@ -53,11 +53,9 @@ export const holdState = (
 ) =>
   hold.outcome === "open" && hold.lastDay < today ? "expired" : hold.outcome;
 
-type Supply = { readonly status: StockItemStatus; readonly quantity: number };
-
-export const freeStockQuantity = (item: Supply, held: number) =>
+export const freeStockQuantity = (item: ItemStock, held: number) =>
   item.status === "available" || item.status === "reserved"
-    ? item.quantity - held
+    ? Math.max(0, item.quantity - held)
     : 0;
 
 /** A database sum can be a bigint. The item quantity bounds the total. */
@@ -89,7 +87,7 @@ export type HoldRequest = {
 
 export const checkStockHold = (
   request: HoldRequest,
-  item: Supply & { readonly revision: number },
+  item: ItemStock & { readonly revision: number },
   firstDay: DateString,
   peak: StockPeak,
 ): Result<HoldReview, StockHoldFailure> => {

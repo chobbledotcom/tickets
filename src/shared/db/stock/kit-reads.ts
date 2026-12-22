@@ -1,5 +1,6 @@
 import { inStatement, type ValuesStatement } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
+import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { type SqlStatement, sql, typedSql } from "#db/sql.ts";
 import { reservedUnits } from "#db/stock/reservations.ts";
@@ -51,6 +52,12 @@ export const listingKit = (
   return { ids, links };
 };
 
+export const inKit = (ids: SqlStatement) => (item: Node<"stock_items">) =>
+  inStatement(item.id, ids);
+
+export const kitItems = (ids: SqlStatement) =>
+  from(tables.stock_items).where(inKit(ids));
+
 export const kitLinks = (ids: SqlStatement) =>
   from(tables.stock_item_accessories)
     .where((part) => inStatement(part.parentItemId, ids))
@@ -80,9 +87,7 @@ export const bookingCoverageReads = (
 ) => {
   const { ids, links } = listingKit(listingIds, proposedItem, bookingIds);
   return [
-    from(tables.stock_items)
-      .where((item) => inStatement(item.id, ids))
-      .pick("id", "name", "sku"),
+    kitItems(ids).pick("id", "name", "sku"),
     links.pick("listingId", "stockItemId", "quantityRequired"),
     kitLinks(ids),
     poolsForListings(listingIds),

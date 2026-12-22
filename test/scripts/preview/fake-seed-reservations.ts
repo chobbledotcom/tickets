@@ -47,8 +47,13 @@ export const fakeReservations = (
         review_key: reviewKey,
       });
     }
-    const { listing_attendee_id, quantity, review_key, stock_item_id } =
-      v.parse(reservationApi.reserve.bodySchema, body);
+    const {
+      checkout,
+      listing_attendee_id,
+      quantity,
+      review_key,
+      stock_item_id,
+    } = v.parse(reservationApi.reserve.bodySchema, body);
     v.parse(v.literal(reviewKey), review_key);
     const row = {
       ...dates,
@@ -56,7 +61,7 @@ export const fakeReservations = (
       listing_attendee_id,
       quantity,
       revision: 1,
-      status: "reserved" as const,
+      status: checkout ? ("checked_out" as const) : ("reserved" as const),
       stock_item_id,
     };
     // single-assignment-ignore: the test site retains each reservation

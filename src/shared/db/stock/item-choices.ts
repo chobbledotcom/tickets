@@ -13,6 +13,8 @@ import type {
   LocationPathRow,
   StockMemberSummary,
 } from "#db/stock/link-writes.ts";
+import { onHandQuantity } from "#db/stock/on-hand.ts";
+import { requireValue } from "#shared/required-value.ts";
 import { inTreeOrder } from "#shared/stock/hierarchy.ts";
 import { attachableListingChoices } from "#shared/stock/item-listings.ts";
 
@@ -37,18 +39,34 @@ export const itemAtLocation = (
 
 export type StockItemChoices = {
   readonly locations: readonly LocationPathRow[];
+  readonly onHand: number;
   readonly pools: readonly LinkOptionChoice[];
 };
 
-export const stockItemChoicesPart = (): PagePart<StockItemChoices> =>
+export const stockItemChoicesPart = (item?: {
+  readonly id: number;
+}): PagePart<StockItemChoices> =>
   combinePageParts(
     {
       locations: primaryPageRows(
         from(tables.stock_locations).pick("id", "path"),
       ),
+      physical: primaryPageRows(
+        item
+          ? from(tables.stock_items)
+              .where({ id: item.id })
+              .select((row) => ({ quantity: onHandQuantity(row) }))
+          : null,
+      ),
       pools: primaryPageRows(orderedNameRows(from(tables.stock_pools))),
     },
-    ({ locations, pools }) => ({ locations: inTreeOrder(locations), pools }),
+    ({ locations, physical, pools }) => ({
+      locations: inTreeOrder(locations),
+      onHand: item
+        ? requireValue(physical[0], "Missing stock item").quantity
+        : 0,
+      pools,
+    }),
   );
 
 export const listingChoicesQuery = () => orderedNameRows(from(tables.listings));

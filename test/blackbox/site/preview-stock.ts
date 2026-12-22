@@ -6,6 +6,7 @@ import {
   PREVIEW_LISTINGS,
 } from "#scripts/preview/fixtures.ts";
 import {
+  PREVIEW_CHECKOUT,
   PREVIEW_HOLDS,
   PREVIEW_RESERVATION,
   PREVIEW_STOCK_ITEMS,
@@ -19,6 +20,7 @@ import { codeOf, depthOf, inTreeOrder } from "#shared/stock/hierarchy.ts";
 import { STOCK_SYSTEM } from "#shared/stock/system.ts";
 import type { App } from "#test/blackbox/driver.ts";
 import { listRows, tableRows } from "#test/blackbox/record-pages.ts";
+import { returnUnit } from "#test/blackbox/stock/handover.ts";
 import { LIST } from "#test/blackbox/stock/items.ts";
 import {
   cancelReservation,
@@ -108,7 +110,7 @@ export const expectPreviewStock = async (owner: App) => {
     t("stock.kit.accessories_heading"),
     "CBL-XLR",
     "MIC-01",
-    "12 available, 13 needed",
+    "9 available, 13 needed",
     "STND-01",
   ]);
 
@@ -198,23 +200,23 @@ export const expectPreviewStock = async (owner: App) => {
     "Available",
     "3",
     "1",
-    "MIC-CLIP: 1 per item, 2 free. Include required parts (max 1) Reserve",
+    "MIC-CLIP: 1 per item, 2 free. Include required parts (max 1) Reserve Check out now",
   ]);
   expect(offers).toContainEqual([
     "XLR Cable Pack",
     "CBL-XLR",
     "WH1/A/B01",
-    "Available",
+    "Reserved",
     "13",
-    "12",
-    "Quantity (max 12) Reserve",
+    "9",
+    "Quantity (max 9) Reserve Check out now",
   ]);
   expect(
     offers.map(([, sku, , status, gap, free]) => [sku, status, gap, free]),
   ).toEqual([
     ["PA-01", "Checked out", "1", "0"],
     ["MIC-01", "Reserved", "1", "0"],
-    ["CBL-XLR", "Available", "13", "12"],
+    ["CBL-XLR", "Reserved", "13", "9"],
     ["MIC-CLIP", "Reserved", "2", "2"],
     ["MIC-02", "Available", "3", "1"],
     ["MIC-03", "Damaged", "2", "0"],
@@ -223,7 +225,7 @@ export const expectPreviewStock = async (owner: App) => {
 };
 
 /** Follow the saved reservation from the item to the customer's booking. */
-export const cancelPreviewReservation = async (owner: App) => {
+export const releasePreviewStock = async (owner: App) => {
   const { customer, sku } = PREVIEW_RESERVATION;
   const customers = await owner.get("/admin/attendees");
   const { href } = requireValue(
@@ -237,8 +239,10 @@ export const cancelPreviewReservation = async (owner: App) => {
     sku,
     "1",
     "0",
+    "Reserved",
     "Check out Cancel reservation",
   ]);
+  expectIncludesAll(pageText(section), ["CBL-XLR", "WH1/A/B01", "Return"]);
   const deepLink = `${base}?booking=${booking}`;
   const overview = await owner.get(href);
   const feature = await owner.get("/admin/features/warehouse");
@@ -255,6 +259,8 @@ export const cancelPreviewReservation = async (owner: App) => {
     expectIncludesAll(page.html, ["Stock reservations", `href="${deepLink}"`]);
   }
   await cancelReservation(owner, id, sku);
+  const returned = await returnUnit(owner, id, PREVIEW_CHECKOUT.sku, "batch");
+  expect(returned.status).toBe(302);
   return async () => {
     const after = await stockBooking(owner, id);
     expect(detailRows(after.section)).toContainEqual([
@@ -264,5 +270,12 @@ export const cancelPreviewReservation = async (owner: App) => {
       "2",
     ]);
     expect(pageText(after.section)).not.toContain("Cancel reservation");
+    expect(detailRows(after.section)).toContainEqual([
+      "XLR Cable Pack",
+      PREVIEW_CHECKOUT.sku,
+      "13",
+      "0",
+      "13",
+    ]);
   };
 };

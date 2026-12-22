@@ -166,6 +166,9 @@ const moveMessage = (
           count: parsed.skipped_accessories.length,
         })
       : null,
+    ...(parsed.partial_moves?.map((move) =>
+      ctx.wording.format("partialMove", move),
+    ) ?? []),
   ]).join(" ");
 
 export const parseConflict =

@@ -142,6 +142,7 @@ it("adds the direct gap to the pool gap and counts parts from a pool kit", () =>
     { ...claim, id: 8, stockItemId: lamp.id },
   ]);
   const item = {
+    checkoutPeak: null,
     held: 0,
     locationPath: "A",
     needed: true,

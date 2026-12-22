@@ -22,6 +22,7 @@ import {
 } from "#db/stock/accessories.ts";
 import { liveHoldRows } from "#db/stock/hold-reads.ts";
 import type { StockItem } from "#db/stock/items.ts";
+import { onHandQuantity } from "#db/stock/on-hand.ts";
 import { capacityReads, onHandStock } from "#db/stock/query.ts";
 import { itemReservations } from "#db/stock/reservations.ts";
 import { byId, requiredMapValue } from "#fp";
@@ -68,6 +69,7 @@ export type InspectedStockItem = {
   readonly kind: "stock_item";
   readonly kitRollup: KitRollup;
   readonly location: Pick<StockLocationRow, "id" | "name" | "path" | "status">;
+  readonly onHandQuantity: number;
 };
 
 /**
@@ -120,7 +122,7 @@ const inspectStockItem = async (
   );
   const kitItems = kitAvailability(physicalItems, holds);
   const items = byId(kitItems);
-  const { heldQuantity, status } = requiredMapValue(items, id);
+  const { heldQuantity, quantity, status } = requiredMapValue(items, id);
   const { accessories } = kitMembersOf(links, kitItems, locations, id);
   return {
     accessories: accessories.map((acc) =>
@@ -136,7 +138,8 @@ const inspectStockItem = async (
       ]),
     ),
     allowedEvents: allowedItemEvents(
-      stored.status,
+      stored,
+      quantity,
       heldQuantity !== undefined || reserved.length > 0,
     ),
     attributes: options.map((option) =>
@@ -155,6 +158,7 @@ const inspectStockItem = async (
       settingsRead.warehouseReservedReady,
     ),
     location: requiredMapValue(byId(locations), stored.locationId),
+    onHandQuantity: quantity,
   };
 };
 
@@ -172,10 +176,11 @@ const inspectStockLocation = async (
           id: item.id,
           locationId: item.locationId,
           name: item.name,
-          quantity: item.quantity,
+          quantity: onHandQuantity(item),
           revision: item.revision,
           sku: item.sku,
           status: item.status,
+          totalQuantity: item.quantity,
         })),
       from(tables.attribute_option_links)
         .where((link) =>

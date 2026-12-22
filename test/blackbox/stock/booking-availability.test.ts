@@ -80,7 +80,7 @@ const cableOffer = (status: string, gap: string, free: string) => [
     status,
     gap,
     free,
-    `Quantity (max ${free}) Reserve`,
+    `Quantity (max ${free}) Reserve Check out now`,
   ],
 ];
 
@@ -114,9 +114,17 @@ describeWithEnv("stock availability for a booking", { db: true }, () => {
         "Available",
         "2",
         "1",
-        "ROPE: 2 per item, 7 free. Include required parts (max 1) Reserve",
+        "ROPE: 2 per item, 7 free. Include required parts (max 1) Reserve Check out now",
       ],
-      ["Ropes", "ROPE", "B1", "Reserved", "2", "7", "Quantity (max 7) Reserve"],
+      [
+        "Ropes",
+        "ROPE",
+        "B1",
+        "Reserved",
+        "2",
+        "7",
+        "Quantity (max 7) Reserve Check out now",
+      ],
       ["Spare Shelters", "TENT-02", "B1", "Damaged", "1", "0", ""],
     ]);
     const quantity = panel.querySelector(
@@ -152,7 +160,7 @@ describeWithEnv("stock availability for a booking", { db: true }, () => {
     const panel = await results(app, `${path}&sku=LIGHT`);
     const choice = selectForm(panel, "Reserve", ["quantity", "includeKit"]);
     expect(pageText(choice.form)).toBe(
-      "Quantity (max 5) CBL-XLR: 3 per item, 8 free. Include required parts (max 2) Reserve",
+      "Quantity (max 5) CBL-XLR: 3 per item, 8 free. Include required parts (max 2) Reserve Check out now",
     );
   });
 
@@ -238,7 +246,15 @@ describeWithEnv("stock availability for a booking", { db: true }, () => {
     ]);
     await moveItem(api, tent.id, "check_in", out.revision);
     expect(tableRows(await results(app, path))).toEqual([
-      ["Tent one", "TENT-01", "B1", "Available", "1", "1", "Reserve"],
+      [
+        "Tent one",
+        "TENT-01",
+        "B1",
+        "Available",
+        "1",
+        "1",
+        "Reserve Check out now",
+      ],
     ]);
   });
 

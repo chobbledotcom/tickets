@@ -191,6 +191,19 @@ const reserveControls = (choice: Choice) => (
     />
     {kitOption(choice)}
     <SubmitButton icon="plus">{t("stock.booking.reserve")}</SubmitButton>
+    {choice.targets[0].checkoutLimit > 0 && (
+      <>
+        {" "}
+        <SubmitButton
+          class="secondary"
+          icon="arrow-right"
+          name="checkout"
+          value="1"
+        >
+          {t("stock.custody.now")}
+        </SubmitButton>
+      </>
+    )}
   </>
 );
 

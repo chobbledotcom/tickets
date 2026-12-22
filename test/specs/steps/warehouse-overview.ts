@@ -226,7 +226,7 @@ When(
 );
 
 When(
-  "the owner selects {string} for the speaker",
+  "the owner selects {string} for the speaker/cables",
   async function (this: TicketsWorld, action: string) {
     await scenarioBrowser(this).submitForm({}, action);
   },
@@ -263,7 +263,35 @@ Then(
     const browser = scenarioBrowser(this);
     expect(browser.pageText).toContain(`Speaker returned to ${path}.`);
     expect(offerRows(onStock(this))).toEqual([
-      ["Speaker", "SPK", path, "Available", "1", "1", "Reserve"],
+      ["Speaker", "SPK", path, "Available", "1", "1", "Reserve Check out now"],
+    ]);
+  },
+);
+
+When(
+  "the owner selects {string} for {int} cables",
+  async function (this: TicketsWorld, action: string, count: number) {
+    await scenarioBrowser(this).submitForm({ quantity: String(count) }, action);
+  },
+);
+
+Then(
+  "the {string} booking has {int} of {string} with SKU {string} checked out for return to {string}",
+  function (
+    this: TicketsWorld,
+    listing: string,
+    quantity: number,
+    item: string,
+    sku: string,
+    path: string,
+  ) {
+    expect(bookingRows(this, listing)).toContainEqual([
+      item,
+      sku,
+      String(quantity),
+      "0",
+      "Checked out",
+      `${path} Return`,
     ]);
   },
 );
@@ -281,7 +309,7 @@ Then(
     const counts = view === "search" ? ["1", "0", "1"] : ["1", "1"];
     const panel = onStock(this);
     expect(offerRows(panel)).toEqual([
-      [item, sku, "B1", "Available", ...counts, "Reserve"],
+      [item, sku, "B1", "Available", ...counts, "Reserve Check out now"],
     ]);
     expect(pageText(panel)).toContain("Reservation cancelled.");
   },
@@ -343,7 +371,8 @@ Then(
       String(gap),
     ]);
     const reservations = rows.filter(
-      ([, code, , , action]) => code === sku && action === "Cancel reservation",
+      ([, code, , , action]) =>
+        code === sku && action === "Check out Cancel reservation",
     );
     for (const [name, , , extra] of reservations) {
       expect([name, extra]).toEqual([item, "0"]);

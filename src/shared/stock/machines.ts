@@ -201,11 +201,19 @@ export type StockItemEvent = StockEvent<typeof STOCK_ITEM_MACHINE>;
 export const itemEventBlockedByHold = (event: StockItemEvent): boolean =>
   Object.hasOwn(MOVES_BLOCKED_BY_HOLD, event);
 
+export type ItemStock = {
+  readonly status: StockItemStatus;
+  readonly quantity: number;
+};
+
 export const allowedItemEvents = (
-  status: StockItemStatus,
+  item: ItemStock,
+  onHand: number,
   held: boolean,
 ): readonly StockItemEvent[] => {
-  if (held && status === "checked_out") return [];
+  const { status } = item;
+  if (held && (status === "checked_out" || hasBatchLoan(item, onHand)))
+    return [];
   const events = STOCK_ITEM_MACHINE.eventsFrom(status);
   return held
     ? events.filter((event) => !itemEventBlockedByHold(event))
@@ -229,6 +237,10 @@ export const STOCK_ITEM_ON_HAND_STATUSES = STOCK_ITEM_MACHINE.statusesWhere(
 export const isStockItemOnHand = STOCK_ITEM_MACHINE.where(
   (node) => node.movable,
 );
+
+/** A batch keeps its status while the order has some or all of its stock. */
+export const hasBatchLoan = (item: ItemStock, onHand: number) =>
+  isStockItemOnHand(item) && item.quantity > onHand;
 
 const stockItemAlwaysKitReady = STOCK_ITEM_MACHINE.where(
   (node) => node.kitReady,
