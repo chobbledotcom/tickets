@@ -12,7 +12,8 @@ import { WORLD, WRITEOFF } from "#accounting/accounts.ts";
 import { eventGroup, legReference } from "#accounting/refs.ts";
 import { selectById } from "#accounting/rows.ts";
 import { postTransfers } from "#accounting/store.ts";
-import { queryBatch } from "#db/client.ts";
+import { queryBatchPrimary } from "#db/client.ts";
+import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { deleteFrom, update } from "#db/write.ts";
@@ -233,7 +234,7 @@ export const postManualLedgerEntry = async (
 };
 
 export const getTransferById = (id: number): Promise<Transfer | null> =>
-  selectById(queryBatch, id);
+  selectById(queryBatchPrimary, id);
 
 /** Only a customer merge can move a leg to another account. */
 const entryMatch = (transfer: Transfer) => ({
@@ -243,6 +244,10 @@ const entryMatch = (transfer: Transfer) => ({
   occurredAt: instantToEpochMs(transfer.occurredAt),
   sourceId: transfer.source.id,
 });
+
+/** A taxed deletion keeps the original transfer but must still match it. */
+export const entryStillMatches = (transfer: Transfer) =>
+  from(tables.transfers).where(entryMatch(transfer)).exists();
 
 export const ENTRY_REVISION_FIELD = "entryRevision";
 

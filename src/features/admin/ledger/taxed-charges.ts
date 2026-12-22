@@ -1,7 +1,9 @@
 import {
   type EntryChange,
+  entryStillMatches,
   manualLedgerEntryChange,
 } from "#accounting/manual-entries.ts";
+import { activityStatement } from "#db/activity-log.ts";
 import { executeBatch } from "#db/client.ts";
 import { type SqlStatement, sql } from "#db/sql.ts";
 import { t } from "#i18n";
@@ -25,7 +27,7 @@ export const TAX_REVISION_FIELD = "taxRevision";
 export const TAX_ORDER_FIELD = "taxOrder";
 
 const REFUSAL_KEYS: Record<TaxedChargeRefusal, string> = {
-  changed: "admin.ledger.taxed_charge.changed",
+  changed: "admin.ledger.edit.changed",
   refunded: "admin.ledger.taxed_charge.refunded",
 };
 
@@ -42,22 +44,29 @@ const nothingRefused = async (work: Promise<unknown>): Promise<null> => {
 export const saveTaxedCharge = async (
   charge: TaxedCharge,
   change: EntryChange,
-  form: FormParams,
   transfer: Transfer,
+  message: string,
 ): Promise<TaxedChargeRefusal | null> => {
   const statements = await taxedChargeRevision(
     charge,
     change.verb === "deleted" ? 0 : change.amount,
-    // A form without the field fails the fence, as an out-of-date page does.
-    form.getOptionalInt(TAX_REVISION_FIELD) ?? -1,
     nowIso(),
   );
   if (statements === "refunded") return statements;
-  if (change.verb === "deleted") return savedOrChanged(statements);
+  const claim =
+    change.verb === "deleted"
+      ? [taxAssessmentGuard(entryStillMatches(transfer))]
+      : [
+          manualLedgerEntryChange(transfer, {
+            ...change,
+            amount: transfer.amount,
+          }),
+          taxAssessmentGuard(sql`changes() = 1`),
+        ];
   return savedOrChanged([
     ...statements,
-    manualLedgerEntryChange(transfer, { ...change, amount: transfer.amount }),
-    taxAssessmentGuard(sql`changes() = 1`),
+    ...claim,
+    await activityStatement({ message }),
   ]);
 };
 

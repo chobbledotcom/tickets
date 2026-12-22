@@ -25,6 +25,7 @@ import {
   addTaxedCharge,
   saveTaxedCharge,
   TAX_ORDER_FIELD,
+  TAX_REVISION_FIELD,
   taxedChargeRefusalMessage,
 } from "#routes/admin/ledger/taxed-charges.ts";
 import { applyFlash } from "#routes/csrf.ts";
@@ -148,7 +149,7 @@ const editPostedTransfer = async (
 };
 
 type PostedTransferHandler = ResponseHandler<
-  [posted: PostedTransfer, form: FormParams]
+  [posted: PostedTransfer, form: FormParams, charge: TaxedCharge | null]
 >;
 
 /** Load the record an entry GET page is about, then render the page with the
@@ -180,7 +181,22 @@ const postedTransferRoute =
   (request: Request, params: IdParam): Promise<Response> =>
     formGuardAt(pattern)(request, async (_session, form) => {
       const posted = await editPostedTransfer(params.id, form);
-      return posted ? handler(posted, form) : notFoundResponse();
+      if (!posted) return notFoundResponse();
+      const { transfer, redirectUrl } = posted;
+      if (form.getString(ENTRY_REVISION_FIELD) !== entryRevision(transfer)) {
+        return errorRedirect(redirectUrl, t("admin.ledger.edit.changed"));
+      }
+      const charge = await taxedChargeOrNull(transfer);
+      if (
+        charge !== null &&
+        form.getOptionalInt(TAX_REVISION_FIELD) !== charge.record.state.revision
+      ) {
+        return errorRedirect(
+          redirectUrl,
+          t("admin.ledger.taxed_charge.changed"),
+        );
+      }
+      return handler(posted, form, charge);
     });
 
 export const handleLedgerEntryAddGet: TypedRouteHandler<"GET /admin/ledger/:type/:ref/add"> =
@@ -238,7 +254,7 @@ const addEntry = async (
     occurredAt,
     postedBy,
   );
-  return refusal === null ? null : taxedChargeRefusalMessage(refusal);
+  return refusal === null ? null : t("admin.ledger.taxed_charge.changed");
 };
 
 export const handleLedgerEntryAddPost: TypedRouteHandler<
@@ -310,33 +326,32 @@ const CHANGE_FLASH_KEYS = {
 const changeEntry = async (
   { transfer, redirectUrl, returnUrl }: PostedTransfer,
   charge: TaxedCharge | null,
-  form: FormParams,
   change: EntryChange,
 ): Promise<Response> => {
   const message = `Ledger entry #${transfer.id} ${change.verb}`;
   if (charge === null) {
-    if (form.getString(ENTRY_REVISION_FIELD) !== entryRevision(transfer)) {
-      return errorRedirect(redirectUrl, t("admin.ledger.edit.changed"));
-    }
     const statement = manualLedgerEntryChange(transfer, change);
     if (!(await logClaimedActivity(statement, { message }))) {
       // The entry can be gone, so do not link back to its edit page.
       return errorRedirect(returnUrl, t("admin.ledger.edit.changed"));
     }
   } else {
-    const refusal = await saveTaxedCharge(charge, change, form, transfer);
+    const refusal = await saveTaxedCharge(charge, change, transfer, message);
     if (refusal !== null) {
       return errorRedirect(redirectUrl, taxedChargeRefusalMessage(refusal));
     }
-    await logActivity(message);
   }
   return redirect(returnUrl, t(CHANGE_FLASH_KEYS[change.verb]), true);
 };
 
-const updatePostedTransfer: PostedTransferHandler = async (posted, form) => {
+const updatePostedTransfer: PostedTransferHandler = async (
+  posted,
+  form,
+  charge,
+) => {
   const parsed = ledgerEntryForm.validate(form);
   if (!parsed.valid) return errorRedirect(posted.redirectUrl, parsed.error);
-  return changeEntry(posted, await taxedChargeOrNull(posted.transfer), form, {
+  return changeEntry(posted, charge, {
     verb: "updated",
     ...parsed.values,
   });
@@ -344,8 +359,11 @@ const updatePostedTransfer: PostedTransferHandler = async (posted, form) => {
 
 /** A taxed charge is set to zero, so its place in the booking's tax stays.
  * Any other entry is removed. */
-const deletePostedTransfer: PostedTransferHandler = async (posted, form) => {
-  const charge = await taxedChargeOrNull(posted.transfer);
+const deletePostedTransfer: PostedTransferHandler = async (
+  posted,
+  form,
+  charge,
+) => {
   if (
     !verifyIdentifier(
       formatCurrency(shownAmount(posted.transfer, charge)),
@@ -357,7 +375,7 @@ const deletePostedTransfer: PostedTransferHandler = async (posted, form) => {
       t("admin.ledger.delete.amount_mismatch"),
     );
   }
-  return changeEntry(posted, charge, form, { verb: "deleted" });
+  return changeEntry(posted, charge, { verb: "deleted" });
 };
 
 export const handleLedgerEntryEditPost: TypedRouteHandler<"POST /admin/ledger/entries/:id/edit"> =

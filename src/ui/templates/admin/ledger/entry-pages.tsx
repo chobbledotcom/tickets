@@ -174,13 +174,13 @@ export const adminLedgerEntryNewPage = ({
     </LedgerEntryForm>,
   );
 
-const revisionInput = (
-  transfer: Transfer,
-  taxRevision: number | null,
-): Child =>
-  taxRevision === null
-    ? hiddenInputs([[ENTRY_REVISION_FIELD, entryRevision(transfer)]])
-    : hiddenInputs([[TAX_REVISION_FIELD, String(taxRevision)]]);
+const revisionInput = (transfer: Transfer, taxRevision: number | null): Child =>
+  hiddenInputs([
+    [ENTRY_REVISION_FIELD, entryRevision(transfer)],
+    ...(taxRevision === null
+      ? []
+      : [[TAX_REVISION_FIELD, String(taxRevision)] as const]),
+  ]);
 
 /** The edit page of one owner-entered entry. A taxed charge carries the tax
  * revision that the page shows, so a save from an old page is refused.

@@ -21,7 +21,6 @@ import { firstOf, requireValue } from "#shared/required-value.ts";
 import { reassessmentStatements } from "#shared/tax/corrections.ts";
 import {
   type StoredTaxAssessment,
-  taxAssessmentGuard,
   taxAssessmentsPart,
   taxRevisionFence,
   taxRevisionGroup,
@@ -87,16 +86,6 @@ export const taxedChargePart = (
 export const taxedChargeOrNull = (transfer: Transfer) =>
   readPart(taxedChargePart(transfer));
 
-/** The guard that aborts a batch unless the order's newest revision is
- * still `revision`. */
-const revisionFence = (
-  record: StoredTaxAssessment,
-  revision: number,
-): SqlStatement =>
-  taxAssessmentGuard(
-    taxRevisionFence(record.bookingGroup, revision, record.attendeeId),
-  );
-
 /** The transition that gives an order's newest tax the charges that `change`
  * makes from its current ones. */
 const chargesChanged = (
@@ -117,13 +106,11 @@ export type TaxedChargeRefusal = "changed" | "refunded";
 /**
  * The writes that set a taxed charge to `gross`, or the reason it cannot
  * change. The ledger stays append-only: a new tax revision posts the
- * difference. The fence holds the revision that the operator's page showed,
- * so the whole batch aborts when that page is out of date.
+ * difference. The form and the batch must match the same assessment.
  */
 export const taxedChargeRevision = async (
   charge: TaxedCharge,
   gross: number,
-  seenRevision: number,
   occurredAt: string,
 ): Promise<SqlStatement[] | "refunded"> => {
   const { record } = charge;
@@ -133,7 +120,7 @@ export const taxedChargeRevision = async (
       at === charge.position ? { gross } : current,
     ),
   );
-  const fence = revisionFence(record, seenRevision);
+  const fence = taxRevisionFence(record);
   return transition.kind === "unchanged"
     ? [fence]
     : [
@@ -187,7 +174,7 @@ export const addedTaxedChargeStatements = async (
   ).gross;
   const before = transition.before.assessment;
   return [
-    revisionFence(record, record.state.revision),
+    taxRevisionFence(record),
     insertStatement(
       {
         amount: charged,
