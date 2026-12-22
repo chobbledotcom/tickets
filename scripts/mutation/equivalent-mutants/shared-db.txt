@@ -5,8 +5,8 @@ src/shared/db/attendee-phone-index.ts::findAttendeeIdByPhoneIndex~0yjm3h8  ?? �
 
 # Attendee group-capacity lookups: Map values are arrays (always truthy), and
 # duration normalization clamps both a default of 0 and 1 to one day.
-src/shared/db/attendees/capacity/snapshot.ts::loadCapacitySnapshot.membership~0tc0opa  ?? → || audited:02fyfle # knownMembership is a Map or undefined; every Map, including an empty one, is truthy
-src/shared/db/attendees/capacity/remaining.ts::getListingRemainingForRange.durationDays~18guaiu  1 → 0 audited:0cs062o # daysOfSpan clamps the span back to one day, so a default of 0 reads the same single day
+src/shared/db/attendees/capacity/snapshot.ts::groupLimits.membership~0tc0opa  ?? → || audited:0jyavxj # knownMembership is a Map or undefined. Every Map, even an empty one, is truthy.
+src/shared/db/attendees/capacity/remaining.ts::getListingRemainingForRange.durationDays~18guaiu  1 → 0 audited:17yscyt # expandDailyRange clamps 0 to one day. A supplied snapshot uses its own span.
 
 # Listing relationship day prices are stored as plain objects. Existing objects
 # are truthy, while a missing Map entry is undefined, so `?? {}` and `|| {}` agree.
@@ -77,8 +77,8 @@ src/shared/db/groups/membership/package-writes.ts::packageGroupMembersErrorTx~1n
 src/shared/db/attendee-statuses.ts::publicDefaultStatusOf~134bvb3 No public default status is configured→""  audited:1vaxsum   # The seed inserts a public default status. Neither a save nor a delete can remove the last one.
 
 # Attendee PII (db/attendees/pii.ts) — provably-equivalent survivors.
-src/shared/db/attendees/pii.ts::buildPiiBlob~06cnp7l  attendees.pii_blob → "" audited:04hqesq # buildPiiBlob receives AttendeePii: every field is already a string, and it supplies the only literal/version fields itself, so the stored-JSON writer cannot reject any contract input; its error label is never observed
-src/shared/db/attendees/pii.ts::encryptAttendeeFields.created~0cgi26p  ?? → || audited:04hqesq # created is undefined or the business time that only the admin API create passes, which its parse builds with epochMsToIso, never an empty string, so `??` and `||` agree on every input
+src/shared/db/attendees/pii.ts::buildPiiBlob~06cnp7l  attendees.pii_blob → "" audited:08zxlj3 # Each AttendeePii field is a string. buildPiiBlob supplies the version itself. The writer accepts every valid input and never uses this error label.
+src/shared/db/attendees/pii.ts::encryptAttendeeFields.created~0cgi26p  ?? → || audited:08zxlj3 # Only the admin API supplies created. It uses epochMsToIso, never an empty string. Both operators select the default only for undefined.
 
 # getAttendees filter/query builder (src/shared/db/attendees/select.ts) — the
 # defaulted `kind`/`join`/`owedScope` operands are string unions that never

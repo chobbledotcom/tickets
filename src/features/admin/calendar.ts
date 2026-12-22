@@ -7,6 +7,7 @@ import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { linePair } from "#booking/ticket-moves.ts";
 import { logActivity } from "#db/activity-log.ts";
 import { getListingRemainingForRange } from "#db/attendees/capacity/remaining.ts";
+import { capacitySnapshotPart } from "#db/attendees/capacity/snapshot.ts";
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { pairBookingsPart } from "#db/attendees/ticket-lines.ts";
 import {
@@ -26,8 +27,8 @@ import {
 import {
   type BookingLogisticsAssignment,
   bookingAssignmentKey,
+  calendarAssignmentsPart,
   filterByMatchingAssignments,
-  getLogisticsAssignmentsForAttendees,
 } from "#db/logistics.ts";
 import { logisticsAgentsPart } from "#db/logistics-agents.ts";
 import { attendeeQuestionDataPart } from "#db/questions/attendee-answers/reads.ts";
@@ -151,23 +152,19 @@ type CalendarDay = {
   agents: LogisticsAgent[];
   agentFilter?: AgentFilter;
   attendees: CalendarAttendeeRow[];
-  assignments?: BookingLogisticsAssignment[];
+  assignments: BookingLogisticsAssignment[];
 };
 
 /** A filtered export uses the same assignments for its columns. */
-const filterAttendeesByAgent = async (
-  request: Request,
+const filterAttendeesByAgent = (
+  agent: string | null,
   agents: LogisticsAgent[],
   rows: CalendarAttendeeRow[],
-): Promise<CalendarDay> => {
-  const agentFilter = parseAgentFilter(
-    getSearchParam(request, "agent"),
-    idSet(agents),
-  );
-  if (agentFilter === "all") return { agentFilter, agents, attendees: rows };
-  const assignments = await getLogisticsAssignmentsForAttendees(
-    attendeeIds(rows),
-  );
+  assignments: BookingLogisticsAssignment[],
+): CalendarDay => {
+  const agentFilter = parseAgentFilter(agent, idSet(agents));
+  if (agentFilter === "all")
+    return { agentFilter, agents, assignments, attendees: rows };
   const attendees = filterByMatchingAssignments(
     rows,
     (a) => a.listingId,
@@ -181,22 +178,22 @@ const filterAttendeesByAgent = async (
 /** Build the logistics run-sheet context for the CSV export: the logistics
  * listing ids, an agent-name lookup, and each booking's assignment. Returns
  * undefined when logistics is off or no exported row is a logistics booking. */
-const buildLogisticsCsvContext = async (
+const buildLogisticsCsvContext = (
   listings: ListingWithCount[],
   { attendees, agents, assignments }: CalendarDay,
-): Promise<CalendarLogisticsCsv | undefined> => {
+): CalendarLogisticsCsv | undefined => {
   if (!settingsRead.features.logistics) return;
   const listingIds = new Set(
     listings.filter((l) => l.usesLogistics).map((l) => l.id),
   );
   if (!attendees.some((a) => listingIds.has(a.listing_id))) return;
-  const rows =
-    assignments ??
-    (await getLogisticsAssignmentsForAttendees(attendeeIds(attendees)));
   return {
     agentNames: fieldById("name")(agents),
     assignments: new Map(
-      rows.map((r) => [bookingAssignmentKey(r.attendeeId, r.listingId), r]),
+      assignments.map((r) => [
+        bookingAssignmentKey(r.attendeeId, r.listingId),
+        r,
+      ]),
     ),
     listingIds,
   };
@@ -243,56 +240,68 @@ const calendarDayPart = (
   if (!date)
     return knownPart<CalendarDay>({
       agents: [],
+      assignments: [],
       attendees: [],
     });
   const { privateKey } = listings;
   const matching = listings.standardByDate.get(date) ?? [];
+  const fixedIds = matching.map((listing) => listing.id);
+  const agent = getSearchParam(request, "agent");
+  const exportLegs = view === "csv" && settingsRead.features.logistics;
   const parts = {
     agents: settingsRead.features.logistics
       ? logisticsAgentsPart
       : knownPart<LogisticsAgent[]>([]),
+    assignments:
+      agent || exportLegs
+        ? calendarAssignmentsPart(date, fixedIds)
+        : knownPart<BookingLogisticsAssignment[]>([]),
     daily: dailyAttendeesPart(date),
-    standard: attendeesByListingIdsPart(
-      matching.map((listing) => listing.id),
-      { activeOnly: true, kindScope: "attendees-and-servicing" },
-    ),
+    standard: attendeesByListingIdsPart(fixedIds, {
+      activeOnly: true,
+      kindScope: "attendees-and-servicing",
+    }),
   };
-  return combinePageParts(parts, async ({ daily, standard, agents }) => {
-    const paidDaily =
-      view === "csv" || listings.dailyListings.some(isPaidListing);
-    const paidStandard = view === "csv" || matching.some(isPaidListing);
-    const [dailyRows, standardRows] = await Promise.all([
-      decryptAttendees(daily, privateKey, paidDaily),
-      decryptAttendees(standard, privateKey, paidStandard),
-    ]);
-    const sorted = sortAttendeesByCreatedDesc([...dailyRows, ...standardRows]);
-    return filterAttendeesByAgent(
-      request,
-      agents,
-      buildCalendarAttendees(listings.allListings, sorted),
-    );
-  });
+  return combinePageParts(
+    parts,
+    async ({ daily, standard, agents, assignments }) => {
+      const paidDaily =
+        view === "csv" || listings.dailyListings.some(isPaidListing);
+      const paidStandard = view === "csv" || matching.some(isPaidListing);
+      const [dailyRows, standardRows] = await Promise.all([
+        decryptAttendees(daily, privateKey, paidDaily),
+        decryptAttendees(standard, privateKey, paidStandard),
+      ]);
+      const sorted = sortAttendeesByCreatedDesc([
+        ...dailyRows,
+        ...standardRows,
+      ]);
+      return filterAttendeesByAgent(
+        agent,
+        agents,
+        buildCalendarAttendees(listings.allListings, sorted),
+        assignments,
+      );
+    },
+  );
 };
 
 /** Build availability-checker rows: every active listing with its remaining
  * capacity for the selected date (or overall, when no date is selected). */
-const buildAvailabilityRows = async (
+const buildAvailabilityRows = (
   bookable: ListingWithCount[],
-  dateFilter: string | null,
-): Promise<AvailabilityRow[]> => {
-  const remaining = await getListingRemainingForRange(bookable, dateFilter, 1);
-  return map(
+  remaining: ReadonlyMap<number, number>,
+): AvailabilityRow[] =>
+  map(
     (l: ListingWithCount): AvailabilityRow => ({
       canPayMore: l.canPayMore,
       id: l.id,
       name: l.name,
-      // getListingRemainingForRange returns an entry for every listing passed.
       remaining: requiredMapValue(remaining, l.id),
       total: l.maxAttendees,
       unitPrice: l.unitPrice,
     }),
   )(bookable);
-};
 
 /** Handle GET /admin/calendar. */
 const handleAdminCalendarGet = (request: Request) =>
@@ -303,7 +312,7 @@ const handleAdminCalendarGet = (request: Request) =>
       const context = await loadCalendarContext();
       const { allListings, privateKey } = context;
       const bookable = allListings.filter((listing) => listing.active);
-      const details = listingGroups.withLinks(
+      const { attendeeDates, holidays, day } = await listingGroups.withLinks(
         bookable.map((listing) => listing.id),
         (links) =>
           readPage(
@@ -315,11 +324,6 @@ const handleAdminCalendarGet = (request: Request) =>
             links,
           ),
       );
-      const [{ attendeeDates, holidays, day }, availabilityRows] =
-        await Promise.all([
-          details,
-          buildAvailabilityRows(bookable, dateFilter),
-        ]);
       const { agents, agentFilter, attendees } = day;
 
       const availableDates = compileDateOptions(
@@ -327,7 +331,8 @@ const handleAdminCalendarGet = (request: Request) =>
         attendeeDates,
         holidays,
       );
-      const { questionData, pairBookings } = await readPage({
+      const { questionData, pairBookings, capacity } = await readPage({
+        capacity: capacitySnapshotPart(bookable, dateFilter, 1),
         pairBookings: pairBookingsPart(attendees.map(linePair)),
         questionData: attendeeQuestionDataPart(
           unique(attendees.map((a) => a.listingId)),
@@ -335,6 +340,7 @@ const handleAdminCalendarGet = (request: Request) =>
           privateKey,
         ),
       });
+      const remaining = await getListingRemainingForRange(bookable, capacity);
 
       return htmlResponse(
         adminCalendarPage(
@@ -349,7 +355,7 @@ const handleAdminCalendarGet = (request: Request) =>
           settingsRead.phonePrefix,
           questionData,
           allListings.some(isPaidListing),
-          availabilityRows,
+          buildAvailabilityRows(bookable, remaining),
           agents,
           agentFilter,
         ),
@@ -377,13 +383,9 @@ const handleAdminCalendarExport = (request: Request) =>
       const day = await readPart(
         calendarDayPart(request, dateFilter, context, "csv"),
       );
-      const logisticsCsv = await buildLogisticsCsvContext(
-        context.allListings,
-        day,
-      );
       const csv = generateCalendarCsv(
         day.attendees,
-        logisticsCsv,
+        buildLogisticsCsvContext(context.allListings, day),
         settingsRead.timezone,
       );
       const filename = `calendar_${dateFilter}_attendees.csv`;

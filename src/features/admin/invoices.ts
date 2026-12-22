@@ -2,24 +2,18 @@
 
 import { decryptWithOwnerKey } from "#crypto/hybrid.ts";
 import {
-  getAttendeeBalanceState,
-  getAttendeeOrderSummary,
   type OrderSummary,
+  storedOrderSummaryPart,
 } from "#db/attendees/balance.ts";
-import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
-import { decryptAttendeeFields } from "#db/attendees/pii.ts";
-import {
-  attendeeNames,
-  getAttendeeRaw,
-  openStoredContact,
-} from "#db/attendees/queries.ts";
+import { attendeeNames, openStoredContact } from "#db/attendees/queries.ts";
+import { readPart } from "#db/fill-together.ts";
 import {
   cancelInvoice,
   createInvoice,
   getAdminInvoiceOrNull,
   getInvoices,
-  getOpenInvoice,
   type InvoiceRow,
+  invoiceCustomerPart,
   nextInvoiceNumber,
 } from "#db/invoices.ts";
 import { records } from "#db/record-table.ts";
@@ -59,7 +53,6 @@ import { MAX_TEXTAREA_LENGTH } from "#shared/limits.ts";
 import { markdownSource } from "#shared/markdown-source.ts";
 import { nowIso } from "#shared/now.ts";
 import { orderLineItems } from "#shared/order-line-items.ts";
-import { requireValue } from "#shared/required-value.ts";
 import type { ResponseHandler } from "#shared/response-steps.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import { parseEmail, type ValidEmail } from "#shared/validation/email.ts";
@@ -145,36 +138,38 @@ const loadInvoiceDraft = async (
   const checked = getInvoiceForm().validate(form);
   if (!checked.valid) return errorRedirect(newInvoicePath, checked.error);
   const { attendeeId, number } = checked.values;
-  const raw = await getAttendeeRaw(attendeeId);
-  if (!raw || raw.kind !== ATTENDEE_KIND) {
+  // Read the order now, but only decrypt its names if the draft is valid.
+  const order = storedOrderSummaryPart(attendeeId);
+  const [customer] = await readPart(
+    invoiceCustomerPart(attendeeId, number),
+    order.reads,
+  );
+  if (!customer) {
     return errorRedirect(newInvoicePath, t("invoices.error.attendee_missing"));
   }
-  const attendee = await decryptAttendeeFields(
-    raw,
-    await requireRequestPrivateKey(),
-  );
-  const state = requireValue(
-    await getAttendeeBalanceState(attendeeId),
-    "An invoice attendee has no balance state",
-  );
-  if (state.remainingBalance <= 0) {
+  const amountDue = Number(customer.amountDue);
+  if (amountDue <= 0) {
     return errorRedirect(newInvoicePath, t("invoices.error.nothing_due"));
   }
-  if ((await getOpenInvoice(attendeeId)) !== null) {
+  if (customer.hasOpenInvoice) {
     return errorRedirect(
       newInvoicePath,
       t("invoices.error.open_invoice_exists"),
     );
   }
-  if ((await records.invoices.find(number)) !== null) {
+  if (customer.numberTaken) {
     return errorRedirect(newInvoicePath, t("invoices.error.number_taken"));
   }
+  const { email, name } = await openStoredContact(
+    customer.piiBlob,
+    await requireRequestPrivateKey(),
+  );
   return {
-    amountDue: state.remainingBalance,
-    attendee,
+    amountDue,
+    attendee: { email, name },
     attendeeId,
     number,
-    summary: await getAttendeeOrderSummary(attendeeId),
+    summary: await order.rows(),
   };
 };
 

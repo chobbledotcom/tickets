@@ -129,8 +129,8 @@ src/features/admin/route-tables.ts::idParamOf.name~0rg3o3r   → "mutated" audit
 # Route ordering (router.ts) — two array fallbacks, and a replacement string
 # whose length cancels out of the only comparison that reads it.
 src/features/router.ts::routeSpecificity.literalLength~023pmbk   → "mutated" audited:11zvgo6 # The router compares literal lengths only for equal parameter counts. A fixed word adds the same length to both paths.
-src/features/admin/settings/bulk-email.ts::getBulkAvailability.disabledReason~0ah9p7f   → "mutated" audited:09bukdl # this reason belongs to the configured case, and both pages render disabledReason only when canBulkSend is false
-src/features/admin/settings/bulk-email.ts::previewGetRoute.providerLabel~0tea227    → "mutated" audited:09bukdl # this label belongs to the unavailable case, and the preview page renders providerLabel only inside its canBulkSend branch
+src/features/admin/settings/bulk-email.ts::getBulkAvailability.disabledReason~0ah9p7f   → "mutated" audited:1dpk8zw # This reason belongs to the configured case. Both pages render disabledReason only when canBulkSend is false.
+src/features/admin/settings/bulk-email.ts::previewGetRoute.providerLabel~0tea227    → "mutated" audited:1dpk8zw # This label belongs to the unavailable case. The preview page renders providerLabel only inside the canBulkSend branch.
 
 # Form-quantity fallbacks: the parser answers a whole number or null, and the
 # fallback for null is the same 0 that the literal "0" parses to, so no posted
@@ -212,7 +212,7 @@ src/features/admin/api-attendees-parse.ts::parseLine.durationDays~1aetpe1  1 →
 # null to the 404 response and agree on every object.
 src/features/admin/record-notes.ts::recordNoteFeature.loadRecordOr404~0v35mfs  ?? → || audited:1y0yawd # loadRecord answers Record | null; every Record is an object (truthy), null is not a value a 404-worthy call yields under ?? that || would not also send — both map null to notFoundResponse
 src/features/admin/attendees-csv.ts::formatPrice~1wguj7n  10 → 0 audited:0vatub4 # price_paid reaches the CSV only through String() of the ledger sale projection (a non-negative integer in minor units), a plain decimal string with no 0x/0o prefix, so parseInt with radix 0 reads it as base 10 exactly like radix 10
-src/features/admin/calendar.ts::buildAvailabilityRows.remaining~1dj41ac  1 → 0 audited:0yupj9v # Both expandDailyRange and daysOfSpan apply clampDurationDays. The minimum is one day, so 0 and 1 select the same date.
+src/features/admin/calendar.ts::handleAdminCalendarGet.capacity~0bg5ljh  1 → 0 audited:0yam12i # expandDailyRange applies clampDurationDays. The minimum is one day, so 0 and 1 select the same date.
 
 src/features/admin/listings-edit.ts::saveListingEdit.view~05pdzdo  ?? → || audited:0eba4ku # template?.id is a TemplateId or undefined, and a template id is never the empty string, so both operators give the same word
 src/features/admin/listings-edit.ts::saveListingEdit.view~05pdzdo  custom → "" audited:0eba4ku # listingCopyContext maps "custom" to the item vocabulary, and the empty word is no key, so it falls back to the same item vocabulary
@@ -220,8 +220,7 @@ src/features/admin/item-images.ts::createItemImageHandlers.set~0y9fwa8  ?? → |
 src/features/admin/item-images.ts::createItemImageHandlers.upload~0usvnng  ?? → || audited:0owbjts # config.auth?.multipart is a guard object or undefined, and an object is never falsy, so both operators keep the same guard
 src/features/admin/attendees.ts::resendNotification.source~108rkxt  ?? → || audited:1cfacww # storedBookingSource returns "admin", "public" or null. Only null selects the fallback.
 src/features/admin/attendees.ts::buildCreateAttendeeInput.durationDays~06v02xo  Day count missing → "" audited:1cfacww # A customisable daily listing always offers priced day counts. The required day count field supplies a positive number, so requireValue never throws.
-src/features/admin/invoices.ts::loadInvoiceDraft.state~1xnqqlx  An invoice attendee has no balance state → "" audited:0r0mp6t # the raw read already proved the row is an attendee kind, and getAttendeeBalanceState reads the same attendee kind by id, so it always finds the row
-src/features/admin/invoices.ts::withInvoiceForm.submitted~0wbopww   → "mutated" audited:0r0mp6t # the fallback applies only when the form has no body field, and then submitted feeds only the length check that a short word never trips; the template comes from missingText
+src/features/admin/invoices.ts::withInvoiceForm.submitted~0wbopww   → "mutated" audited:1vvjrw9 # The fallback applies only without a body field. Then only the length check uses submitted. The template comes from missingText.
 src/features/admin/settings/attributes.ts::renderAttributePage~1hfgugd  ?? → || audited:143b7rb # submitted.error is a refused edit's message or undefined, and a refusal message is never the empty string, so both operators pick the same text
 src/features/admin/built-sites.ts::extractBuiltSiteInput~027ez9p  && → || audited:052km2h # values.updates is null when the select is omitted and a tier otherwise, because validateUpdateTier refuses every other word, so both operators carry the key for the same inputs
 

@@ -101,6 +101,12 @@ describeWithEnv(
       }
 
       const fromSnapshot = await remainingPerOwnLength(listings, date);
+      const fullRange = await loadCapacitySnapshot(listings, date, 3);
+      const overThreeDays = await getListingRemainingForRange(
+        listings,
+        fullRange,
+      );
+      expect([...overThreeDays.values()]).toEqual([6, 6, 6]);
 
       for (const listing of listings) {
         const onItsOwn = await getListingRemainingForRange(

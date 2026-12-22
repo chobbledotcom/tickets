@@ -90,16 +90,24 @@ describeWithEnv("daily operations reads", { db: true, triggers: true }, () => {
     const day = `/admin/calendar?date=${today}`;
     const all = await check(
       day,
-      5,
+      4,
       "Kim Hill",
+      "5/6",
       ">Refunded<",
       "Gate for Sam Reed",
       "West van",
     );
     expect(all).not.toContain("Pat Lane");
-    const filtered = await check(`${day}&agent=${van}`, 6, "Gate for Sam Reed");
+    const filtered = await check(
+      `${day}&agent=${van}`,
+      4,
+      "Gate for Sam Reed",
+      "5/6",
+    );
     expect(filtered).not.toContain("Kim Hill");
     expect(filtered).not.toContain(">Refunded<");
+    const unassigned = await check(`${day}&agent=none`, 4, "Kim Hill", "5/6");
+    expect(unassigned).not.toContain("Gate for Sam Reed");
   });
 
   it("keeps drivers on their own dates and offers the date picker only to staff", async () => {

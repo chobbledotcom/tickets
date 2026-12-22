@@ -10,6 +10,7 @@
 
 import * as v from "valibot";
 import type { OwnerKeyEncrypted } from "#crypto/sealed.ts";
+import type { PagePart } from "#db/fill-together.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { IsoDateSchema } from "#shared/validation/date-string.ts";
@@ -200,11 +201,13 @@ export type TargetSpec<T extends BulkEmailTarget> = {
   /** Encrypted PII blobs for this target's recipients. */
   readonly loadPiiBlobs: (target: T, now: number) => TargetPiiBlobs;
   /** Fast count and label for the compose page without full PII decryption. */
-  readonly loadComposeSummary: (
+  readonly composeSummaryPart: (
     target: T,
     privateKey: CryptoKey,
     now: number,
-  ) => Promise<ComposeSummary | null>;
+  ) =>
+    | PagePart<ComposeSummary | null>
+    | Promise<PagePart<ComposeSummary | null>>;
   /** Human label (+ optional description) for the compose/preview pages. */
   readonly describe: (
     target: T,

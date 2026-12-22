@@ -14,18 +14,16 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import {
+  audienceCountPart,
   buildPiiBlob,
-  countAllAttendees,
-  countAttendeesForListingDay,
-  countAttendeesForListings,
   decryptAttendeeFields,
   decryptAttendeeOrNull,
   decryptAttendees,
   decryptPiiBlob,
   encryptAttendeeFields,
   encryptPiiBlob,
-  hasListingDayRecipientEmail,
   hasListingRecipientEmail,
+  listingAudiencePart,
   PII_BLOB_VERSION,
   parsePiiBlob,
 } from "#db/attendees/pii.ts";
@@ -41,6 +39,7 @@ import {
   createTestListing,
 } from "#test-utils/db-helpers/listings.ts";
 import { testAttendee } from "#test-utils/factories.ts";
+import { readTestPart } from "#test-utils/record-queries.ts";
 import type { Attendee } from "#types";
 
 describe("servicing §0 — buildPiiBlob with name only produces an all-empty-but-name blob", () => {
@@ -264,38 +263,41 @@ describeWithEnv("PII crypto", { db: true }, () => {
       "rachel@example.com",
     );
 
-    expect(await countAllAttendees()).toBe(2);
-    expect(await countAttendeesForListings([])).toBe(0);
-    expect(await countAttendeesForListings([listing.id])).toBe(1);
-    expect(await countAttendeesForListings([listing.id, daily.id])).toBe(2);
-    expect(
-      await countAttendeesForListingDay(daily.id, {
-        endAt: "2026-03-03T00:00:00.000Z",
-        startAt: "2026-03-02T00:00:00.000Z",
-      }),
-    ).toBe(1);
-    expect(
-      await countAttendeesForListingDay(daily.id, {
-        endAt: "2026-03-04T00:00:00.000Z",
-        startAt: "2026-03-03T00:00:00.000Z",
-      }),
-    ).toBe(0);
+    const count = (ids: number[] | "all") =>
+      readTestPart(audienceCountPart(ids));
+    expect(await count("all")).toBe(2);
+    expect(await count([])).toBe(0);
+    expect(await count([listing.id])).toBe(1);
+    expect(await count([listing.id, daily.id])).toBe(2);
+
+    const key = await getTestPrivateKey();
+    const audience = (startAt: string, endAt: string) =>
+      readTestPart(listingAudiencePart(daily.id, key, { endAt, startAt }));
+    const midnight = "2026-03-03T00:00:00.000Z";
+    expect(await audience("2026-03-02T00:00:00.000Z", midnight)).toEqual({
+      attendeeCount: 1,
+      hasEmail: true,
+    });
+    expect(await audience(midnight, "2026-03-04T00:00:00.000Z")).toEqual({
+      attendeeCount: 0,
+      hasEmail: false,
+    });
   });
 
-  it("hasListingRecipientEmail scans across keyset pages until an email is found", async () => {
+  it("hasListingRecipientEmail ignores blank addresses", async () => {
     const key = await getTestPrivateKey();
     const listing = await createTestListing({ maxAttendees: 10, name: "Scan" });
-    expect(await hasListingRecipientEmail(listing.id, key, 1)).toBe(false);
+    expect(await hasListingRecipientEmail(listing.id, key)).toBe(false);
 
     await createTestAttendeeDirect(listing.id, "Blank One", "");
     await createTestAttendeeDirect(listing.id, "Blank Two", "   ");
-    expect(await hasListingRecipientEmail(listing.id, key, 1)).toBe(false);
+    expect(await hasListingRecipientEmail(listing.id, key)).toBe(false);
 
     await createTestAttendeeDirect(listing.id, "Found", "found@example.com");
-    expect(await hasListingRecipientEmail(listing.id, key, 1)).toBe(true);
+    expect(await hasListingRecipientEmail(listing.id, key)).toBe(true);
   });
 
-  it("hasListingDayRecipientEmail checks emails booked onto the requested day", async () => {
+  it("counts bookings without an address but needs an address to email that day", async () => {
     const key = await getTestPrivateKey();
     const daily = await createDailyTestListing({ name: "DayScan" });
     const day = {
@@ -307,17 +309,14 @@ describeWithEnv("PII crypto", { db: true }, () => {
       "Blank",
       "",
     );
-    expect(
-      await hasListingDayRecipientEmail({ day, listingId: daily.id }, key),
-    ).toBe(false);
+    const reach = () => readTestPart(listingAudiencePart(daily.id, key, day));
+    expect(await reach()).toEqual({ attendeeCount: 1, hasEmail: false });
 
     await bookTestAttendee(
       [{ date: "2026-03-02", listingId: daily.id, quantity: 1 }],
       "Rachel",
       "rachel@example.com",
     );
-    expect(
-      await hasListingDayRecipientEmail({ day, listingId: daily.id }, key),
-    ).toBe(true);
+    expect(await reach()).toEqual({ attendeeCount: 2, hasEmail: true });
   });
 });

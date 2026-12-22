@@ -312,10 +312,14 @@ const runRequestPipeline: RequestStep<PipelineResult> = async (
   }
 
   const keys = settingsForPath(path);
-  const adminPage = isAdminPageRequest(method, getPrefix(path));
-  const adminLoader = adminPage
-    ? (await loadAdminOpener())(bufferedRequest, path)
-    : null;
+  const validContent = isValidContentType(bufferedRequest, path);
+  const prefix = getPrefix(path);
+  const adminPage = isAdminPageRequest(method, prefix);
+  const adminForm = method === "POST" && prefix === "admin" && validContent;
+  const adminLoader =
+    adminPage || adminForm
+      ? (await loadAdminOpener())(bufferedRequest, path)
+      : null;
   const boot = await initializeDatabaseForPath(
     path,
     keys,
@@ -327,7 +331,7 @@ const runRequestPipeline: RequestStep<PipelineResult> = async (
   await loadKeys(keys, boot);
   loadEffectiveDomain(url);
 
-  if (!isValidContentType(bufferedRequest, path)) {
+  if (!validContent) {
     return {
       maintain: false,
       response: contentTypeRejectionResponse(),

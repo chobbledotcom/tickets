@@ -12,7 +12,6 @@ import {
   createInvoice,
   getInvoiceByShareToken,
   getInvoices,
-  getOpenInvoice,
   nextInvoiceNumber,
 } from "#db/invoices.ts";
 import { records } from "#db/record-table.ts";
@@ -120,16 +119,13 @@ describeWithEnv("db > invoices", { db: true }, () => {
     expect((await getInvoices()).invoices.map((row) => row.id)).toEqual([7, 2]);
   });
 
-  it("the open invoice is the new one, and cancelling closes it", async () => {
+  it("cancels a new invoice only once", async () => {
     const { attendeeId } = await createReservedAttendee(1500);
     await storeInvoice(attendeeId, 1);
 
-    expect((await getOpenInvoice(attendeeId))?.id).toBe(1);
-    expect(await getOpenInvoice(attendeeId + 1000)).toBe(null);
-
+    expect((await records.invoices.find(1))?.status).toBe("new");
     expect(await cancelInvoice(1)).toBe(true);
     expect((await records.invoices.find(1))?.status).toBe("cancelled");
-    expect(await getOpenInvoice(attendeeId)).toBe(null);
     expect(await cancelInvoice(1)).toBe(false);
   });
 

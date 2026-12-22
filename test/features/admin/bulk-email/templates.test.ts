@@ -1,10 +1,8 @@
 import { assert } from "@std/assert";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import {
-  getTemplateSubjectOrNull,
-  getTemplateSubjects,
-} from "#db/email-templates.ts";
+import { FakeTime } from "@std/testing/time";
+import { getTemplateSubjectOrNull } from "#db/email-templates.ts";
 import { records } from "#db/record-table.ts";
 import { emailTemplateRecord } from "#shared/records/email-templates.ts";
 import {
@@ -15,6 +13,7 @@ import {
   expectHtmlResponse,
   expectIncludesAll,
 } from "#test-utils/assertions.ts";
+import { withRsaDecryptCount } from "#test-utils/crypto.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { adminGet, withTestSession } from "#test-utils/session.ts";
 
@@ -46,24 +45,37 @@ describeWithEnv("server bulk email > templates", { db: true }, () => {
         ),
       ).toEqual([null, { id: kept, subject: "stay-subject" }]);
     });
-
-    it("getTemplateSubjects lists every subject newest-first", async () => {
-      const first = await seedTemplate("first-subject", "first-body");
-      const second = await seedTemplate("second-subject", "second-body");
-      expect(await withTestSession(getTemplateSubjects)).toEqual([
-        { id: second, subject: "second-subject" },
-        { id: first, subject: "first-subject" },
-      ]);
-    });
   });
 
   describe("email templates", () => {
-    it("compose page lists saved templates", async () => {
-      await seedTemplate("My Newsletter", "Hello everyone");
-      const html = await (
-        await adminGet("/admin/emails?audience=active")
-      ).text();
-      expectIncludesAll(html, ["Load a template", "My Newsletter"]);
+    it("opens only the selected body and only for a valid recipient", async () => {
+      using clock = new FakeTime();
+      await adminGet("/admin/emails");
+      const first = await seedTemplate("First subject", "First body");
+      await seedTemplate("Second subject", "Second body");
+      // The save reads each template back. Let those decryptions expire.
+      clock.tick(61_000);
+      const path = `/admin/emails?template=${first}`;
+      const missing = await withRsaDecryptCount(() =>
+        adminGet(`${path}&attendee=gone`),
+      );
+      expect(missing.result.status).toBe(404);
+      expect(missing.rsaDecryptCount).toBe(0);
+
+      const loaded = await withRsaDecryptCount(() => adminGet(path));
+      expect(loaded.rsaDecryptCount).toBe(3);
+      const html = await expectHtmlResponse(
+        loaded.result,
+        200,
+        "Load a template",
+        "First subject",
+        "Second subject",
+        "First body",
+      );
+      expect(html.indexOf("Second subject")).toBeLessThan(
+        html.indexOf("First subject"),
+      );
+      expect(html).not.toContain("Second body");
     });
 
     it("?template=N pre-fills subject and body from the template", async () => {
@@ -82,10 +94,19 @@ describeWithEnv("server bulk email > templates", { db: true }, () => {
       assert(!html.includes('checked name="marketing"'));
     });
 
-    it("?template=N for an unknown id still renders the compose page", async () => {
-      expectHtmlResponse(
+    it("keeps the saved draft when the selected template is gone", async () => {
+      await seedDraft({
+        body: "Saved text",
+        marketing: true,
+        subject: "Saved title",
+        target: { audience: "active", kind: "audience" },
+      });
+      await expectHtmlResponse(
         await adminGet("/admin/emails?audience=active&template=9999"),
         200,
+        'value="Saved title"',
+        "Saved text",
+        'checked name="marketing"',
       );
     });
 
