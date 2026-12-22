@@ -244,7 +244,7 @@ describeWithEnv("Admin API - External source links", { db: true }, () => {
       const { sourceId } = await linkTwoRecords();
 
       await assertJson(
-        apiRequest(`${linksPath(sourceId)}?external_id=INV-2`),
+        apiRequest(`${linksPath(sourceId)}?external_id=%20INV-2%20`),
         200,
         (body) => {
           expect(externalIds(body.links)).toEqual(["INV-2"]);
@@ -266,9 +266,16 @@ describeWithEnv("Admin API - External source links", { db: true }, () => {
       );
     });
 
-    it("refuses a record filter it cannot read", async () => {
+    it("refuses invalid or mixed link filters", async () => {
       const base = linksPath(await newSourceId());
+      const mixed = "Use external_id or link_type and link_id, not both.";
       const cases: [string, string][] = [
+        ["external_id=", "external_id is required"],
+        ["external_id=%20", "external_id is required"],
+        ["external_id=A&external_id=B", "external_id must appear once"],
+        ["external_id=A&link_type=invoice", mixed],
+        ["external_id=A&link_id=seven", mixed],
+        ["link_type=listing&link_id=7&external_id=A", mixed],
         ["link_type=listing", "link_type and link_id go together"],
         [
           "link_type=invoice&link_id=7",
