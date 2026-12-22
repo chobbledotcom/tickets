@@ -43,7 +43,6 @@ describe("applyModifiers", () => {
         modifierId: 1,
         name: "Add-on",
         quantity: 1,
-        scopedSubtotal: 4500,
       },
     ]);
     expect(result.modifierTotal).toBe(450);
@@ -60,7 +59,6 @@ describe("applyModifiers", () => {
       modifierId: 1,
       name: "Add-on",
       quantity: 1,
-      scopedSubtotal: 2000,
     });
     expect(result.modifierTotal).toBe(200);
   });
@@ -75,7 +73,6 @@ describe("applyModifiers", () => {
       modifierId: 1,
       name: "Add-on",
       quantity: 1,
-      scopedSubtotal: 4500,
     });
     expect(result.modifierTotal).toBe(450);
   });
@@ -97,7 +94,6 @@ describe("applyModifiers", () => {
         modifierId: 1,
         name: "Add-on",
         quantity: 3,
-        scopedSubtotal: 4500,
       },
     ]);
     expect(result.modifierTotal).toBe(1500);
@@ -116,7 +112,6 @@ describe("applyModifiers", () => {
         modifierId: 1,
         name: "Add-on",
         quantity: 1,
-        scopedSubtotal: 4500,
       },
     ]);
     expect(result.modifierTotal).toBe(0);
@@ -141,7 +136,6 @@ describe("applyModifiers", () => {
         modifierId: 1,
         name: "Add-on",
         quantity: 1,
-        scopedSubtotal: 2000,
       },
     ]);
     expect(result.modifierTotal).toBe(-200);
@@ -162,7 +156,6 @@ describe("applyModifiers", () => {
         modifierId: 1,
         name: "Add-on",
         quantity: 1,
-        scopedSubtotal: 2000,
       },
     ]);
     expect(result.modifierTotal).toBe(-2000);

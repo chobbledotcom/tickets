@@ -165,7 +165,6 @@ describe("priceCheckout", () => {
           modifierId: 1,
           name: "Add-on",
           quantity: 3,
-          scopedSubtotal: 1000,
         },
       ]);
       expect(order.total).toBe(2500);

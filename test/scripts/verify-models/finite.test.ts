@@ -45,7 +45,7 @@ it("refuses empty actions, missing domains and invalid evidence", () => {
   const bad = (changes: Partial<Parameters<typeof finiteData>[1]>) => () =>
     finiteData("Latch", { ...latch, ...changes });
   expect(bad({ actions: { Skip: [] } })).toThrow("Skip");
-  for (const event of ["Advance", "open", "Init"]) {
+  for (const event of ["Advance", "open", "Init", "InDomain", "LatchData"]) {
     expect(bad({ actions: { [event]: latch.actions.Open } })).toThrow(
       "Conflicting",
     );
@@ -63,6 +63,10 @@ it("refuses empty actions, missing domains and invalid evidence", () => {
   expect(bad({ forbidden: [{ typo: "c" }] })).toThrow("typo");
   expect(bad({ forbidden: [{}] })).toThrow("empty guard");
   expect(bad({ domains: { "x'": [1] } })).toThrow("identifier");
+  expect(bad({ domains: {} })).toThrow("empty");
+  expect(bad({ domains: { TRUE: [false, true] } })).toThrow("TRUE");
+  expect(bad({ actions: { LET: latch.actions.Open } })).toThrow("LET");
+  expect(() => finiteData("MODULE", latch)).toThrow("MODULE");
   expect(bad({ domains: { n: [1.5] } })).toThrow("safe integer");
   expect(bad({ domains: { n: [1, true] } })).toThrow("one type");
 });

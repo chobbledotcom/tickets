@@ -1,4 +1,11 @@
+import { assert } from "@std/assert";
 import { chunk, unique } from "#fp";
+import {
+  type Definition,
+  emitModule,
+  fieldsOf,
+  modelName,
+} from "./emission.ts";
 
 type TlaAtom = string | boolean | number;
 
@@ -22,26 +29,48 @@ export const concatFactTables = <
     keys.map((key) => [key, groups.flatMap((group) => group[key])]),
   ) as Tables;
 
-/** A data source that builds one fixed data module. Every model generator
- *  uses it, so no generator re-declares the curried factory. */
 export const modelDataFor =
   (moduleFor: () => string): ModelDataSource =>
   async () =>
     moduleFor();
 
-/** Change the one fact the predicate names, or throw when no fact does. A
- *  negative control corrupts one fact of the clean proof data; a changed
- *  shape fails here instead of corrupting nothing. */
-export const corruptOneFact = <Fact>(
+type Victim<Fact> = [
   facts: readonly Fact[],
   isVictim: (fact: Fact) => boolean,
   missingMessage: string,
-  corrupt: (fact: Fact) => Fact,
+];
+
+/** Select one observation before the table discards equal rows. */
+const victimIndex = <Fact>(
+  ...[facts, isVictim, missingMessage]: Victim<Fact>
+): number => {
+  const index = facts.findIndex((fact) => isVictim(fact));
+  assert(index >= 0, missingMessage);
+  assert(
+    !facts.some((fact, i) => i > index && isVictim(fact)),
+    "Multiple facts match the negative control.",
+  );
+  return index;
+};
+
+export const corruptOneFact = <Fact>(
+  ...[facts, isVictim, missingMessage, corrupt]: [
+    ...Victim<Fact>,
+    corrupt: (fact: Fact) => Fact,
+  ]
 ): readonly Fact[] => {
-  if (!facts.some((fact) => isVictim(fact))) {
-    throw new Error(missingMessage);
-  }
-  return facts.map((fact) => (isVictim(fact) ? corrupt(fact) : fact));
+  const index = victimIndex(facts, isVictim, missingMessage);
+  return facts.with(index, corrupt(facts[index]!));
+};
+
+export const removeOneFact = <Fact>(...victim: Victim<Fact>): readonly Fact[] =>
+  victim[0].toSpliced(victimIndex(...victim), 1);
+
+export const atomType = (value: TlaAtom) => {
+  if (typeof value === "boolean") return "Bool";
+  if (typeof value === "number") return "Int";
+  assert(typeof value === "string", "Expected a TLA scalar.");
+  return "Str";
 };
 
 export const atom = (value: TlaAtom, field: string): string => {
@@ -52,17 +81,41 @@ export const atom = (value: TlaAtom, field: string): string => {
     }
     return String(value);
   }
+  // JSON can also emit backspace and Unicode escapes. TLA does not read them.
+  assert(
+    typeof value === "string" && !/(?![\t\n\f\r])[\p{Cc}\p{Cs}]/u.test(value),
+    `Invalid TLA string at ${field}.`,
+  );
   return JSON.stringify(value);
 };
 
-export const tlaSet = (values: readonly string[]): string =>
-  `{${values.map((value) => atom(value, "set member")).join(", ")}}`;
+export const tlaSet = (
+  name: string,
+  values: readonly string[],
+): Definition => ({
+  provides: { name: modelName(name) },
+  symbols: [name],
+  text: `${name} == {${values.map((value) => atom(value, "set member")).join(", ")}}`,
+});
 
-const record = (value: TlaRecord, name: string): string =>
-  `[${Object.entries(value)
-    .toSorted(([left], [right]) => left.localeCompare(right))
-    .map(([field, value]) => `${field} |-> ${atom(value, `${name}.${field}`)}`)
-    .join(", ")}]`;
+const record = (
+  row: TlaRecord,
+  name: string,
+  schema: TlaRecordSchema,
+  fields: readonly string[],
+): string => {
+  for (const field of Object.keys(row)) {
+    assert(Object.hasOwn(schema, field), `Unknown field: ${name}.${field}`);
+  }
+  const pairs = fields.map((field) => {
+    const path = `${name}.${field}`;
+    assert(Object.hasOwn(row, field), `Missing field: ${path}`);
+    const value = row[field]!;
+    assert(atomType(value) === schema[field], `Wrong type at ${path}`);
+    return `${field} |-> ${atom(value, path)}`;
+  });
+  return `[${pairs.join(", ")}]`;
+};
 
 // The type checker takes more than linear time over one long literal, so a
 // named operator carries each page of at most 32 rows. An indexed lookup
@@ -89,12 +142,11 @@ const pageOperators = (
   };
 };
 
-/** The definitions that one named list of values of one type renders. */
 type ListDefinitions = (
   name: string,
   type: string,
   values: readonly string[],
-) => string[];
+) => { definitions: string[]; names: string[] };
 
 const indexedDefinitions: ListDefinitions = (name, type, values) => {
   const pages = pageOperators(
@@ -103,14 +155,23 @@ const indexedDefinitions: ListDefinitions = (name, type, values) => {
     values,
     (members) => `<<${members}>>`,
   );
-  return [
-    ...pages.definitions,
-    `\\* @type: Seq(Seq(${type}));\n${name}Pages == <<${pages.names.join(", ")}>>`,
-    `${name}Count == ${values.length}`,
-    `${name}Indices == 1..${values.length}`,
-    `\\* ${name}At requires index \\in ${name}Indices; no value is defined outside that domain.`,
-    `\\* @type: (Int) => ${type};\n${name}At(index) == ${name}Pages[((index - 1) \\div ${RECORD_PAGE_SIZE}) + 1][((index - 1) % ${RECORD_PAGE_SIZE}) + 1]`,
-  ];
+  return {
+    definitions: [
+      ...pages.definitions,
+      `\\* @type: Seq(Seq(${type}));\n${name}Pages == <<${pages.names.join(", ")}>>`,
+      `${name}Count == ${values.length}`,
+      `${name}Indices == 1..${values.length}`,
+      `\\* ${name}At requires index \\in ${name}Indices; no value is defined outside that domain.`,
+      `\\* @type: (Int) => ${type};\n${name}At(index) == ${name}Pages[((index - 1) \\div ${RECORD_PAGE_SIZE}) + 1][((index - 1) % ${RECORD_PAGE_SIZE}) + 1]`,
+    ],
+    names: [
+      ...pages.names,
+      `${name}Pages`,
+      `${name}Count`,
+      `${name}Indices`,
+      `${name}At`,
+    ],
+  };
 };
 
 /** One small set for each page of rows, and the set of all rows as their
@@ -123,10 +184,13 @@ const pagedSet: ListDefinitions = (name, type, values) => {
     (members) => `{${members}}`,
   );
   const whole = parts.names.length === 0 ? "{}" : parts.names.join(" \\cup ");
-  return [
-    ...parts.definitions,
-    `\\* @type: Set(${type});\n${name} == ${whole}`,
-  ];
+  return {
+    definitions: [
+      ...parts.definitions,
+      `\\* @type: Set(${type});\n${name} == ${whole}`,
+    ],
+    names: [...parts.names, name],
+  };
 };
 
 /** The type alias and one named definition for each record row. */
@@ -153,24 +217,30 @@ export const tlaRecords = <const Schema extends TlaRecordSchema>(
   name: string,
   schema: Schema,
   values: readonly TlaFact<Schema>[],
-): string => {
-  const fields = Object.entries(schema)
-    .map(([field, type]) => `${field}: ${type}`)
-    .join(", ");
+): Definition => {
+  modelName(name);
+  const keys = fieldsOf(schema);
+  const fields = keys.map((field) => `${field}: ${schema[field]}`).join(", ");
+  const sorted = keys.toSorted((left, right) => left.localeCompare(right));
   const alias = `${name.charAt(0).toLowerCase()}${name.slice(1)}Fact`;
   const rendered = values.map((value, index) =>
-    record(value, `${name}[${index}]`),
+    record(value, `${name}[${index}]`, schema, sorted),
   );
   const named = namedRecordDefinitions(name, alias, fields, unique(rendered));
-  return [
-    ...named.definitions,
-    ...pagedSet(name, `$${alias}`, named.names),
-    ...indexedDefinitions(name, `$${alias}`, named.names),
-  ].join("\n");
+  const parts = pagedSet(name, `$${alias}`, named.names);
+  const index = indexedDefinitions(name, `$${alias}`, named.names);
+  return {
+    provides: { name, schema },
+    symbols: [`$${alias}`, ...named.names, ...parts.names, ...index.names],
+    text: [
+      ...named.definitions,
+      ...parts.definitions,
+      ...index.definitions,
+    ].join("\n"),
+  };
 };
 
 export const tlaModule = (
   name: string,
-  definitions: readonly string[],
-): string =>
-  `---- MODULE ${name} ----\nEXTENDS ModelRules\n${definitions.join("\n")}\n====\n`;
+  definitions: readonly Definition[],
+): string => emitModule(name, "ModelRules", definitions);

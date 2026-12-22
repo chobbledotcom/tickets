@@ -6,6 +6,7 @@ import {
   add,
   and,
   type Columns,
+  type Condition,
   choose,
   eq,
   every,
@@ -115,9 +116,8 @@ const refundCoverage = every(values(1, 2, 3, 4), (pass) =>
 
 const finals = values("finalized", "failed");
 const clockCoverage = every(providers, (p) => {
-  const observed = (
-    test: (t: Columns<typeof retentionFields>) => Value<boolean>,
-  ) => some(retention, (t) => and(eq(t.provider, p), test(t)));
+  const observed = (test: (t: Columns<typeof retentionFields>) => Condition) =>
+    some(retention, (t) => and(eq(t.provider, p), test(t)));
   return and(
     observed((t) => eq(t.age, 0)),
     observed((t) => eq(t.age, t.deadline)),

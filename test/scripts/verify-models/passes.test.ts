@@ -74,7 +74,22 @@ describe("recorded model check passes", () => {
         checkKey(check, "0.62.1", "other rule"),
         checkKey({ ...check, phase: "step" }, "0.62.1", "rule"),
         checkKey(
-          { ...check, kind: "control", name: "lost money" },
+          {
+            ...check,
+            kind: "control",
+            name: "lost money",
+            witnesses: [[{ cash: 0 }]],
+          },
+          "0.62.1",
+          "rule",
+        ),
+        checkKey(
+          {
+            ...check,
+            kind: "control",
+            name: "lost money",
+            witnesses: [[{ cash: 1 }]],
+          },
           "0.62.1",
           "rule",
         ),

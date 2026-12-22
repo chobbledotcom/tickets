@@ -5,6 +5,10 @@ import { removeTree } from "#scripts/process.ts";
 import { projectRoot } from "#scripts/project-root.ts";
 import { makeScratchDir } from "#scripts/scratch.ts";
 import {
+  conformanceChecks,
+  prepareConformance,
+} from "#scripts/verify-models/conformance.ts";
+import {
   CHECKER,
   checkArgs,
   modulesFor,
@@ -38,7 +42,7 @@ const prepareInProcess =
       projectRoot,
       COMMAND_TIMEOUT_MS.prepare,
     );
-    if (!result.success) {
+    if (result.code !== 0) {
       throw new Error(`The ${module} producer failed.\n${result.output}`);
     }
     console.log(`Prepared ${module} (${secondsSince(started)} seconds).`);
@@ -51,12 +55,19 @@ const checkAll = async (only: string | undefined): Promise<void> => {
     );
   }
   const work = await makeScratchDir("machine-proofs-");
-  const checks = plannedChecks(modulesFor(VERIFICATION_MODULES, only), work);
+  const models =
+    only === "Translator"
+      ? []
+      : plannedChecks(modulesFor(VERIFICATION_MODULES, only), work);
+  const conformance =
+    only === undefined || only === "Translator" ? conformanceChecks(work) : [];
+  if (conformance.length > 0) await prepareConformance(work);
+  const checks = [...conformance, ...models];
   const cores = navigator.hardwareConcurrency;
   const workers = workerCount(cores, Deno.systemMemoryInfo().available);
   console.log(`Run ${workers} workers on ${cores} cores.`);
   await runPool(
-    [...new Set(checks.map((check) => check.module))],
+    [...new Set(models.map((check) => check.module))],
     workers,
     prepareInProcess(work),
   );
@@ -66,7 +77,7 @@ const checkAll = async (only: string | undefined): Promise<void> => {
     work,
     COMMAND_TIMEOUT_MS.version,
   );
-  if (!version.success) {
+  if (version.code !== 0) {
     throw new Error(`The checker gave no version.\n${version.output}`);
   }
   const passDirectory = join(projectRoot, ".verify-models-passes");
@@ -85,7 +96,7 @@ const checkAll = async (only: string | undefined): Promise<void> => {
   await forgetOldPasses(passDirectory, Date.now());
   await removeTree(work);
   console.log(
-    "All model initial states and unrestricted steps passed. Every negative control produced a counterexample.",
+    "All selected checks passed. Every fault produced its expected counterexample.",
   );
 };
 

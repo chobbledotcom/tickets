@@ -1,27 +1,32 @@
 import { assert } from "@std/assert";
-import { tokenizeTla } from "#scripts/tla-cpd/lex.ts";
+import { once, range } from "#fp";
 import type { TlaRecord } from "#scripts/verify-models/data.ts";
+import { itemAt, requireValue } from "#shared/required-value.ts";
+import { members, recordPages, records } from "#test-utils/tla-data.ts";
+import {
+  actionNames,
+  definition,
+  literal,
+  separated,
+  type Tokens,
+  take,
+  words,
+} from "./reader-tokens.ts";
 
 /** Read the emitted subset as predicates on a pair of states. An assignment
  * compares a supplied candidate, rather than constructing the next state. */
 type Context = Readonly<Record<string, unknown>>;
 type Read = (scope: Context) => unknown;
-type Tokens = ArrayIterator<string>;
-
-const take = (tokens: Tokens, expected?: string) => {
-  const token = tokens.next().value;
-  assert(
-    token && (!expected || token === expected),
-    `Expected ${expected}, got ${token}`,
-  );
-  return token;
-};
 
 const operators: Record<string, (a: unknown, b: unknown) => unknown> = {
+  "-": (a, b) => Number(a) - Number(b),
   ":=": (a, b) => a === b,
+  "..": (a, b) => range(Number(a), Number(b) + 1),
   "/\\": (a, b) => a && b,
   "\\/": (a, b) => a || b,
+  "\\div": (a, b) => Math.floor(Number(a) / Number(b)),
   "\\in": (a, b) => Array.isArray(b) && b.includes(a),
+  "%": (a, b) => Number(a) % Number(b),
   "+": (a, b) => Number(a) + Number(b),
   "<=": (a, b) => Number(a) <= Number(b),
   "=": (a, b) => a === b,
@@ -29,12 +34,17 @@ const operators: Record<string, (a: unknown, b: unknown) => unknown> = {
   ">": (a, b) => Number(a) > Number(b),
 };
 
-const separated = (tokens: Tokens, end: string, separator: string): Read[] => {
-  const first = read(tokens);
-  const next = take(tokens);
-  if (next === end) return [first];
-  assert(next === separator);
-  return [first, ...separated(tokens, end, separator)];
+const call = (tokens: Tokens, name: string): Read => {
+  take(tokens, "(");
+  const args = separated(tokens, ")", ",", read);
+  return (scope) => {
+    const operator = scope[name];
+    assert(
+      typeof operator === "function" && operator.length === args.length,
+      name,
+    );
+    return operator(...args.map((arg) => arg(scope)));
+  };
 };
 
 const quantified = (tokens: Tokens, op: string): Read => {
@@ -74,9 +84,10 @@ const group = (tokens: Tokens): Read => {
   }
   const left = read(tokens, first);
   const operator = take(tokens);
+  if (operator === ")") return left;
   const apply = operators[operator];
   assert(apply, operator);
-  const rest = separated(tokens, ")", operator);
+  const rest = separated(tokens, ")", operator, read);
   return (scope) =>
     rest.reduce<unknown>(
       (value, next) => apply(value, next(scope)),
@@ -87,24 +98,18 @@ const group = (tokens: Tokens): Read => {
 const lookup = (tokens: Tokens): Read => {
   const local = take(tokens);
   take(tokens, "==");
-  const table = take(tokens).replace(/At$/, "");
-  take(tokens, "(");
-  const index = read(tokens);
-  take(tokens, ")");
+  const value = call(tokens, take(tokens));
   take(tokens, "IN");
   const body = read(tokens);
-  return (scope) => {
-    const rows = scope[table];
-    assert(Array.isArray(rows));
-    return body({ ...scope, [local]: rows[Number(index(scope)) - 1] });
-  };
+  return (scope) => body({ ...scope, [local]: value(scope) });
 };
 
 const setOf = (tokens: Tokens): Read => {
   const item = read(tokens);
   const separator = take(tokens);
+  if (separator === "}") return (scope) => [item(scope)];
   if (separator === ",") {
-    const rest = separated(tokens, "}", ",");
+    const rest = separated(tokens, "}", ",", read);
     return (scope) => [item(scope), ...rest.map((part) => part(scope))];
   }
   assert(separator === ":");
@@ -133,19 +138,15 @@ function read(tokens: Tokens, token = take(tokens)): Read {
       return group(tokens);
     case "{":
       return setOf(tokens);
-    case "ChecksStillPass": {
-      take(tokens, "(");
-      const checks = separated(tokens, ")", ",");
-      return (scope) => checks.every((check) => check(scope));
-    }
+    case "ChecksStillPass":
+      return call(tokens, token);
     case "LET":
       return lookup(tokens);
-    case "TRUE":
-      return () => true;
-    case "FALSE":
-      return () => false;
   }
-  if (/^[0-9"]/.test(token)) return () => JSON.parse(token);
+  if (/^[-0-9"]/.test(token) || token === "TRUE" || token === "FALSE") {
+    const value = literal(tokens, token);
+    return () => value;
+  }
   const [name, field] = token.split(".");
   return (scope) => {
     assert(name && Object.hasOwn(scope, name), token);
@@ -157,7 +158,7 @@ function read(tokens: Tokens, token = take(tokens)): Read {
 }
 
 const parse = (text: string) => {
-  const raw = tokenizeTla(text).map((token) => token.text);
+  const raw = words(text);
   const tokens = raw
     .flatMap((token, i) => {
       if (token === "'" || token === "." || raw[i - 1] === ".") return [];
@@ -171,27 +172,71 @@ const parse = (text: string) => {
   return clause;
 };
 
-export const predicate = (
-  data: string,
-  tables: Record<string, readonly TlaRecord[]>,
-  sets: Record<string, readonly string[]> = {},
-) => {
-  const indices = Object.entries(tables).flatMap(([name, rows]) => [
-    [`${name}Indices`, rows.map((_, i) => i + 1)],
-    [`${name}Count`, rows.length],
-  ]);
-  const definitions = (name: string) => {
-    const match = data.match(new RegExp(`^${name} == (.*)$`, "m"));
-    assert(match?.[1], name);
-    return match[1];
-  };
-  const events = definitions("Advance").slice(1, -1).split(" \\/ ");
-  const clauses = events.map(
-    (event) => [event, parse(definitions(event))] as const,
+const modelRules = once(() =>
+  Deno.readTextFileSync(
+    new URL("../../../verification/ModelRules.tla", import.meta.url),
+  ),
+);
+
+const verdict = (rules: string) => {
+  const match = /^ChecksStillPass\((\w+), (\w+)\) ==\s*([\s\S]+?)^={4,}/m.exec(
+    rules,
   );
-  const constants = { ...tables, ...sets, ...Object.fromEntries(indices) };
+  assert(match, "ChecksStillPass");
+  const [, first, second, body] = match;
+  assert(first && second && body);
+  const evaluate = parse(`(${body})`);
+  return (a: unknown, b: unknown) => evaluate({ [first]: a, [second]: b });
+};
+
+const element = <T>(items: readonly T[], index: unknown): T => {
+  assert(typeof index === "number");
+  return itemAt(items, index - 1, `Invalid sequence index: ${index}`);
+};
+
+/** The set and the indexed sequence can disagree. Read each independently. */
+const constantsOf = (data: string) => {
+  const sets = data.matchAll(/^(\w+) == \{(?:".*")?\}$/gm);
+  const lookups = data.matchAll(
+    /^(\w+)At\((\w+)\) == (\w+)Pages\[(.+)\]\[(.+)\]$/gm,
+  );
+  const constants = Array.from(lookups).flatMap((match) => {
+    const [, name, argument, source, page, offset] = match;
+    assert(name && argument && source && page && offset);
+    const pages = recordPages(data, source);
+    const pageNumber = parse(`(${page})`);
+    const rowNumber = parse(`(${offset})`);
+    const at = (index: number) => {
+      const scope = { [argument]: index };
+      return element(element(pages, pageNumber(scope)), rowNumber(scope));
+    };
+    const count = `${name}Count`;
+    const indices = `${name}Indices`;
+    return [
+      [name, records(data, name)],
+      [count, parse(definition(data, count))({})],
+      [indices, parse(`(${definition(data, indices)})`)({})],
+      [`${name}At`, at],
+    ];
+  });
+  const names = Array.from(sets, ([, name]) => {
+    assert(name);
+    return [name, members(data, name)];
+  });
+  return Object.fromEntries([...names, ...constants]);
+};
+
+export const predicate = (data: string, rules = modelRules()) => {
+  const events = actionNames(data);
+  const clauses = new Map(
+    events.map((event) => [event, parse(definition(data, event))] as const),
+  );
+  const constants = { ...constantsOf(data), ChecksStillPass: verdict(rules) };
   return (name: string) => {
-    const evaluate = parse(definitions(name));
+    const evaluate =
+      name === "Advance" || name === "InitialValues" || name === "Allowed"
+        ? parse(definition(data, name))
+        : requireValue(clauses.get(name), `${name} is not in Advance.`);
     return (before: TlaRecord, after: TlaRecord = {}) => {
       const next = Object.entries(after).map(([field, value]) => [
         `${field}'`,
@@ -199,7 +244,10 @@ export const predicate = (
       ]);
       const scope = { ...constants, ...before, ...Object.fromEntries(next) };
       if (name !== "Advance") return evaluate(scope);
-      const actions = clauses.map(([event, clause]) => [event, clause(scope)]);
+      const actions = Array.from(clauses, ([event, clause]) => [
+        event,
+        clause(scope),
+      ]);
       return evaluate({ ...scope, ...Object.fromEntries(actions) });
     };
   };

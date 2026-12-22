@@ -9,6 +9,7 @@ const sealedOrder = {
   context: [
     "verification/ModelRules.tla",
     "scripts/verify-models/data.ts",
+    "scripts/verify-models/emission.ts",
     "scripts/verify-models/symbolic.ts",
     "scripts/verify-models/sealed-order-rules.ts",
     "scripts/verify-models/sealed-order.ts",
@@ -40,42 +41,137 @@ const sealedOrder = {
     "src/shared/square/limits.ts",
   ],
   controls: [
-    ["a booking made from a receipt", "step", "receiptBooksData"],
-    ["a lost-order alarm for a settled session", "step", "settledAlarmData"],
-    ["a lost order that raises no alarm", "step", "missedAlarmData"],
-    ["a refund of a lost order", "step", "lostOrderRefundData"],
+    [
+      "a booking made from a receipt",
+      "step",
+      "receiptBooksData",
+      [
+        [
+          { bundle: "receipt", ledger: "unrecorded", row: "none" },
+          { bookings: 1, safe: false },
+        ],
+      ],
+    ],
+    [
+      "a lost-order alarm for a settled session",
+      "step",
+      "settledAlarmData",
+      [
+        [
+          { bundle: "gone", ledger: "unrecorded", row: "failed" },
+          { safe: false },
+        ],
+      ],
+    ],
+    [
+      "a lost order that raises no alarm",
+      "step",
+      "missedAlarmData",
+      [
+        [
+          { bundle: "gone", ledger: "unrecorded", row: "none" },
+          { refunds: 0, safe: false },
+        ],
+      ],
+    ],
+    [
+      "a refund of a lost order",
+      "step",
+      "lostOrderRefundData",
+      [
+        [
+          { bundle: "gone", ledger: "unrecorded", row: "none" },
+          { refunds: 1, safe: false },
+        ],
+      ],
+    ],
     [
       "a refund of a settled session with no order",
       "step",
       "recordedOrderRefundData",
+      [
+        [
+          { bundle: "gone", ledger: "booked", row: "none" },
+          { refunds: 1, safe: false },
+        ],
+      ],
     ],
     [
       "an acknowledgement of a lost order with an alarm",
       "step",
       "lostOrderAckData",
+      [
+        [
+          { bundle: "gone", ledger: "unrecorded", row: "none" },
+          { refunds: 0, safe: false },
+        ],
+      ],
     ],
-    ["cleanup at the Stripe retry deadline", "step", "earlyBundlePruneData"],
+    [
+      "cleanup at the Stripe retry deadline",
+      "step",
+      "earlyBundlePruneData",
+      [[{ age: 345600000, provider: "stripe" }, { bundle: "gone" }]],
+    ],
     [
       "an acknowledgement of an unfinished refund",
       "step",
       "pendingRefundAckData",
+      [
+        [
+          { bundle: "gone", row: "refund_pending" },
+          { row: "refund_pending", safe: false },
+        ],
+      ],
     ],
     [
       "a rejected charge receipt beside a racing hold",
       "step",
       "racingRejectedReceiptData",
+      [
+        [
+          { bundle: "order", row: "reserved" },
+          { bundle: "receipt", row: "reserved" },
+        ],
+      ],
     ],
-    ["a duplicate ticket after row loss", "step", "duplicateTicketData"],
-    ["a refund of a live ticket after row loss", "step", "liveRefundData"],
-    ["a missing replay edge", "initial", "missingReplayData"],
+    [
+      "a duplicate ticket after row loss",
+      "step",
+      "duplicateTicketData",
+      [
+        [
+          { bundle: "order", ledger: "booked", row: "none" },
+          { bookings: 2, safe: false },
+        ],
+      ],
+    ],
+    [
+      "a refund of a live ticket after row loss",
+      "step",
+      "liveRefundData",
+      [
+        [
+          { bundle: "order", ledger: "booked", row: "none" },
+          { refunds: 1, safe: false },
+        ],
+      ],
+    ],
+    [
+      "a missing replay edge",
+      "initial",
+      "missingReplayData",
+      [[{ bundle: "order", row: "none", safe: false }]],
+    ],
   ],
   data: "sealedOrderModelData",
   module: "SealedOrder",
 } as const;
 const twoWorkers = {
   context: [
+    "scripts/verify-models/data.ts",
+    "scripts/verify-models/emission.ts",
     "scripts/verify-models/finite.ts",
-    "scripts/verify-models/symbolic.ts",
     "scripts/verify-models/two-workers.ts",
     "src/shared/db/payment-claim/take.ts",
     "src/shared/payment/claim.ts",
@@ -86,24 +182,59 @@ const twoWorkers = {
       "a stale worker releasing a replacement claim",
       "step",
       "corruptSettleData",
+      [
+        [
+          { owner: "w1", w2: "replaced" },
+          { owner: "none", w1: "active", w2: "done" },
+        ],
+        [
+          { owner: "w2", w1: "replaced" },
+          { owner: "none", w1: "done", w2: "active" },
+        ],
+      ],
     ],
-    ["a worker taking a live claim", "step", "earlyExpiryData"],
+    [
+      "a worker taking a live claim",
+      "step",
+      "earlyExpiryData",
+      [
+        [
+          { expired: false, owner: "w1" },
+          { owner: "w2", w1: "active", w2: "active" },
+        ],
+        [
+          { expired: false, owner: "w2" },
+          { owner: "w1", w1: "active", w2: "active" },
+        ],
+      ],
+    ],
   ],
   data: "twoWorkersModelData",
   module: "TwoWorkers",
 } as const;
 const notificationFlagLease = {
   context: [
+    "scripts/verify-models/data.ts",
+    "scripts/verify-models/emission.ts",
     "scripts/verify-models/finite.ts",
-    "scripts/verify-models/symbolic.ts",
     "scripts/verify-models/notification-flag-lease.ts",
     "scripts/verify-models/subscriptions/environment.ts",
     "src/shared/attendees/notification-flags.ts",
     "src/shared/db/attendees/notification-flags.ts",
   ],
   controls: [
-    ["a claim without capture", "step", "corruptClaimWithoutCaptureData"],
-    ["an invented restore colour", "step", "corruptRestoreColourData"],
+    [
+      "a claim without capture",
+      "step",
+      "corruptClaimWithoutCaptureData",
+      [[{ email: 2 }, { email: 0, emailLease: "none" }]],
+    ],
+    [
+      "an invented restore colour",
+      "step",
+      "corruptRestoreColourData",
+      [[{ email: 0 }, { email: 1, emailLease: "none" }]],
+    ],
   ],
   data: "notificationFlagLeaseModelData",
   module: "NotificationFlagLease",

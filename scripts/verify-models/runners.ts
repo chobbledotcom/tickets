@@ -20,4 +20,7 @@ export const runnerFor = (model: string): string =>
 
 /** The model check jobs, in registry order, each with its runner. */
 export const modelRuns = (modules: readonly VerificationModule[]): ModelRun[] =>
-  modelNames(modules).map((model) => ({ model, runner: runnerFor(model) }));
+  [...modelNames(modules), "Translator"].map((model) => ({
+    model,
+    runner: runnerFor(model),
+  }));

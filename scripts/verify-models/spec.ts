@@ -1,10 +1,17 @@
-import type { ModelDataSource } from "#scripts/verify-models/data.ts";
+import type {
+  ModelDataSource,
+  TlaRecord,
+} from "#scripts/verify-models/data.ts";
 
 export type CheckPhase = "initial" | "step";
+
+/** Each state names the fields that distinguish this fault from another. */
+type Witness = readonly [TlaRecord] | readonly [TlaRecord, TlaRecord];
 
 export type ModelControl = {
   readonly name: string;
   readonly phase: CheckPhase;
+  readonly witnesses: readonly [Witness, ...Witness[]];
   readonly data: ModelDataSource;
   /** The facts that a reduced control keeps, before its fault. The checker
    *  must accept them, so the fault alone causes the counterexample. A control
@@ -39,6 +46,7 @@ type ControlDefinition<Name extends string> = readonly [
   name: string,
   phase: CheckPhase,
   data: Name,
+  witnesses: ModelControl["witnesses"],
 ];
 
 type ModelDeclaration<ControlName extends string> = {
@@ -62,10 +70,11 @@ export const modelFrom = <
   const lazy = dataFrom(load);
   return {
     context: declaration.context,
-    controls: declaration.controls.map(([name, phase, data]) => ({
+    controls: declaration.controls.map(([name, phase, data, witnesses]) => ({
       data: lazy((producer) => producer[data]),
       name,
       phase,
+      witnesses,
     })) as [ModelControl, ...ModelControl[]],
     data: lazy((producer) => producer[declaration.data]),
     kind: "model",

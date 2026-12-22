@@ -122,9 +122,9 @@ describe("model child commands", () => {
       });
       using _command = stubDenoCommand(() => ({ spawn: () => child }));
       expect(await outputOf("checker", [], "/work", 10)).toEqual({
+        code: success ? 0 : 1,
         output:
           "Safety violated. Check the trace in: trace.json\nchecker detail",
-        success,
       });
       await time.tickAsync(10);
       expect(signals).toEqual([]);

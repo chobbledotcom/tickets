@@ -51,6 +51,10 @@ export const TaxAssessmentSchema = v.strictObject({
   ...TaxEntriesSchema,
   policy: TaxPolicySchema,
   taxAmount: integerAtLeast(0),
+  /**
+   * @unread-fields persisted-format: The booking_tax_assessments.assessment
+   * codec validates the stored JSON through TaxAssessmentSchema.
+   */
   taxableTotal: integerAtLeast(0),
   total: integerAtLeast(0),
 });

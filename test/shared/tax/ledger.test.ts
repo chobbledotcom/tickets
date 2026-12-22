@@ -15,6 +15,21 @@ import {
 import type { TaxAssessment, TaxBasis, TaxPolicy } from "#shared/tax/types.ts";
 import { exactShares } from "#test/shared/exact-shares.ts";
 
+const assertCommand = (event: TaxMachineEvent) => {
+  assertEquals(event.movesMoney, false);
+  if (event.action !== "setting") {
+    assertEquals(
+      event.id,
+      event.stale ? `${event.action}_stale` : event.action,
+    );
+    return;
+  }
+  const choice = TAX_POLICIES.find(({ id }) => `setting_${id}` === event.id);
+  if (!choice) throw new Error(`No policy matches ${event.id}.`);
+  assertEquals(event.policy, choice.policy);
+  assertEquals(event.stale, false);
+};
+
 /** A remainder of at least half a penny adds one penny to the bill. */
 const taxDue = (gross: bigint, policy: TaxPolicy): bigint => {
   if (policy.mode === "none") return 0n;
@@ -192,7 +207,7 @@ describe("VAT on the original ticket, charge and modifier amounts", () => {
 
   for (const event of TAX_EVENTS) {
     it(`${event.id} keeps the right assessment, setting and revision`, () => {
-      assertEquals(event.movesMoney, false);
+      assertCommand(event);
       for (const node of TAX_NODES) {
         for (const { state } of node.reps) checkEvent(state, event);
       }

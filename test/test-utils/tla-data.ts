@@ -1,3 +1,4 @@
+import { requiredMapValue } from "#fp";
 import { requireValue } from "#shared/required-value.ts";
 
 const setBody = (data: string, name: string): string => {
@@ -18,19 +19,18 @@ const recordTokens: Record<string, string> = {
 };
 
 /** Both semantic sets and indexed pages name the same typed row definitions. */
-const recordBodies = (data: string, body: string): string => {
-  if (body.trim() === "") return "";
-  return body
-    .split(",")
-    .map((reference) => {
-      const row = reference.trim();
-      const match = requireValue(
-        data.match(new RegExp(`^${row} == (\\[.*\\])$`, "m")),
-        `Missing checker record ${row}`,
-      );
-      return requireValue(match[1], `Missing checker record body ${row}`);
-    })
-    .join(",");
+const recordBodies = (data: string) => {
+  const definitions = data.matchAll(/^(\w+) == (\[.*\])$/gm);
+  const bodies = new Map(
+    Array.from(definitions, ([, name, text]) => [name, text] as const),
+  );
+  return (body: string) => {
+    if (body.trim() === "") return "";
+    return body
+      .split(",")
+      .map((reference) => requiredMapValue(bodies, reference.trim()))
+      .join(",");
+  };
 };
 
 type DecodedRecord = Record<string, string | boolean | number>;
@@ -62,10 +62,12 @@ const partNames = (data: string, name: string): string[] => {
   return whole === "{}" ? [] : whole.split(" \\cup ");
 };
 
-export const records = (data: string, name: string): DecodedRecord[] =>
-  partNames(data, name).flatMap((part) =>
-    decodeRecords(recordBodies(data, setBody(data, part))),
+export const records = (data: string, name: string): DecodedRecord[] => {
+  const bodies = recordBodies(data);
+  return partNames(data, name).flatMap((part) =>
+    decodeRecords(bodies(setBody(data, part))),
   );
+};
 
 /** The row text of each page. A named operator holds one page, and the page
  *  list names those operators in order. */
@@ -86,5 +88,7 @@ const pageBodies = (data: string, name: string): string[] => {
 };
 
 /** Decode each physical page separately so tests can check the index bijection. */
-export const recordPages = (data: string, name: string): DecodedRecord[][] =>
-  pageBodies(data, name).map((page) => decodeRecords(recordBodies(data, page)));
+export const recordPages = (data: string, name: string): DecodedRecord[][] => {
+  const bodies = recordBodies(data);
+  return pageBodies(data, name).map((page) => decodeRecords(bodies(page)));
+};

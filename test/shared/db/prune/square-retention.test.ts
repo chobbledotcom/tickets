@@ -15,7 +15,6 @@ import {
   claimSquareLinkEnd,
   type DueSquareLinkEnd,
   forgetSquareLinkEnd,
-  stageSquareLinkEnd,
 } from "#db/square-link-ends.ts";
 import {
   CHECKOUT_WINDOW_MS,
@@ -30,7 +29,11 @@ import {
 } from "#shared/square/limits.ts";
 import { squareLinkEndEventOf } from "#shared/square/link-end.ts";
 import { DAY_MS } from "#shared/time-constants.ts";
-import { dueRows, theAnswer } from "#test/shared/square/link-end-helpers.ts";
+import {
+  dueRows,
+  seedSquareLink,
+  theAnswer,
+} from "#test/shared/square/link-end-helpers.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import {
   seedReleasedCheckoutText,
@@ -88,7 +91,7 @@ const stageCheckout = async (
   const session = `sq_boundary_${state}`;
   const token = await sealCheckoutBundle(order);
   await linkCheckoutBundleToSession(token, session);
-  await stageSquareLinkEnd(session, `link_${session}`, linkEndsAt);
+  await seedSquareLink(session, `link_${session}`, linkEndsAt);
   return { session, state, token };
 };
 
@@ -160,7 +163,7 @@ describeWithEnv(
         clock.tick(DAY_MS);
         const linked = clock.now;
         const due = new Date(linked + CHECKOUT_WINDOW_MS).toISOString();
-        await stageSquareLinkEnd(session, "link_paid_on_retry", due);
+        await seedSquareLink(session, "link_paid_on_retry", due);
         await linkCheckoutBundleToSession(token, session);
 
         // A delayed task starts just early enough for one lease and one retry.
@@ -218,7 +221,7 @@ describeWithEnv(
           created,
           projected,
         );
-        await stageSquareLinkEnd(session, "link_delayed_paid", projected);
+        await seedSquareLink(session, "link_delayed_paid", projected);
         clock.tick(delay);
         const held = await claimDueLink();
         const paid = squareLinkEndEventOf(paidReply);

@@ -34,11 +34,12 @@ describe("model runners", () => {
   });
 
   it("pairs every registered model with its runner, in registry order", () => {
-    expect(modelRuns(VERIFICATION_MODULES)).toEqual(
-      modelNames(VERIFICATION_MODULES).map((model) => ({
+    expect(modelRuns(VERIFICATION_MODULES)).toEqual([
+      ...modelNames(VERIFICATION_MODULES).map((model) => ({
         model,
         runner: runnerFor(model),
       })),
-    );
+      { model: "Translator", runner: DEFAULT_RUNNER },
+    ]);
   });
 });

@@ -14,7 +14,12 @@ const helper: VerificationModule = {
 const model: VerificationModule = {
   context: ["scripts/verify-models/sealed-order.ts"],
   controls: [
-    { data: async () => "control", name: "lost money", phase: "initial" },
+    {
+      data: async () => "control",
+      name: "lost money",
+      phase: "initial",
+      witnesses: [[{ cash: 0 }]],
+    },
   ],
   data: async () => "clean",
   kind: "model",

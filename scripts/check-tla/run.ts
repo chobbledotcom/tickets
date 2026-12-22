@@ -10,7 +10,9 @@ import {
   VERIFICATION_MODULES,
   verificationModuleFor,
 } from "#scripts/verify-models/registry.ts";
+import { collectSourceFiles } from "#scripts/walk-files.ts";
 import { findModuleIssues, findRegistryIssues } from "./rules.ts";
+import { symbolicFindings } from "./symbolic.ts";
 
 interface SourceFiles {
   collect: typeof collectTlaSources;
@@ -68,5 +70,12 @@ export const checkVerification = async (
       access.stat,
     );
   }
-  return report(output, found);
+  const modelFiles = await Promise.all(
+    ["scripts/verify-models", "verification"].map(collectSourceFiles),
+  );
+  const sources = new Set([...modelFiles.flat(), ...context]);
+  const expressions = await symbolicFindings(
+    [...sources].filter((file) => !file.endsWith(".tla")),
+  );
+  return report(output, [...found, ...expressions]);
 };

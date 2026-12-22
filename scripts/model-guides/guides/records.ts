@@ -20,6 +20,8 @@ export const notificationFlagLease: ModelGuide = {
     "One worker can restore the email and keep the webhook. Another worker can then take only the email.",
   limits: [
     "One attendee starts with an admin email and an online webhook. Two worker labels represent successive recoveries.",
+    "The model assumes that each caller returns only the sides that it still holds. The restore step has no separate caller identity.",
+    "For this attendee, the database checks only that the flag is zero before a return. It does not check who holds the lease.",
     "The model assumes serial transactions, successful writes and truthful send results. It excludes forced sends, crashes and eventual delivery.",
   ],
   module: "NotificationFlagLease",
@@ -47,7 +49,7 @@ export const notificationFlagLease: ModelGuide = {
       ],
       rules: ["Next"],
       title: "Take the outstanding sides",
-      what: "The transaction returns the captured sides and clears the stored flags. Another claim must not steal either lease. The first control drops the email from the result.",
+      what: "The transaction captures each positive flag and sets it to zero. Another claim finds no work on that side until a return. The first control drops the email from the result.",
     },
     {
       code: [
@@ -57,12 +59,16 @@ export const notificationFlagLease: ModelGuide = {
         },
         {
           path: "src/shared/db/attendees/notification-flags.ts",
+          symbol: "restorePendingFlagStatement",
+        },
+        {
+          path: "src/shared/db/attendees/notification-flags.ts",
           symbol: "clearPendingFlagStatement",
         },
       ],
       rules: ["Safety"],
       title: "Return a side or accept a send",
-      what: "A worker can return its own sides together or separately. The second control restores the wrong colour through SQL. An accepted recovery retires its lease. A normal send clears its own stored flag.",
+      what: "The model permits a return of both sides only if the same worker holds both. The second control gives the database the wrong email colour. A successful recovery ends the lease. A normal send clears its own stored flag.",
     },
   ],
   title: "A failed recovery keeps the original notification flags",

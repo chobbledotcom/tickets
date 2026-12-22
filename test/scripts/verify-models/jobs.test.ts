@@ -42,6 +42,12 @@ const plannedIn = (work: string, rows: readonly PlannedRow[]) =>
     module,
     phase,
     ...(name === undefined ? {} : { name }),
+    ...(kind === "control"
+      ? {
+          witnesses:
+            phase === "step" ? [[{ cash: 1 }, { cash: 0 }]] : [[{ cash: 0 }]],
+        }
+      : {}),
   }));
 
 const modelWith = (
@@ -54,6 +60,7 @@ const modelWith = (
     data: source,
     name: `corrupt state ${index + 1}`,
     phase: "initial",
+    witnesses: [[{ cash: 0 }]],
   });
   const [first, ...rest] = controls;
   return {
@@ -179,6 +186,7 @@ describe("model fact preparation", () => {
               name: "one wrong amount",
               phase: "step",
               scope: () => Promise.resolve("kept facts"),
+              witnesses: [[{ cash: 1 }, { cash: 0 }]],
             },
           ],
         ),

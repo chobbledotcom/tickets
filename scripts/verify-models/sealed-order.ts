@@ -1,6 +1,7 @@
 import {
   corruptOneFact,
   type ModelDataSource,
+  removeOneFact,
   type TlaFact,
   tlaModule,
   tlaRecords,
@@ -53,9 +54,9 @@ const moduleFor = async (changes: ModuleChanges = {}): Promise<string> => {
   const receipts = await observeReceipts();
   const refunds = await observeRefunds();
   return tlaModule("SealedOrderData", [
-    `BundleStates == ${tlaSet(BUNDLES)}`,
-    `RowStates == ${tlaSet([...ROW_STATES, "refund_pending"])}`,
-    `LedgerStates == ${tlaSet(LEDGER_STATES)}`,
+    tlaSet("BundleStates", BUNDLES),
+    tlaSet("RowStates", [...ROW_STATES, "refund_pending"]),
+    tlaSet("LedgerStates", LEDGER_STATES),
     tlaRecords(
       "DeliveryFacts",
       deliveryFields,
@@ -98,7 +99,7 @@ const corruptDelivery =
         ),
     });
 
-const lost = (fact: Delivery) => fact.alarms;
+const lost = (fact: Delivery) => fact.alarms && fact.rowBefore === "none";
 
 const ledgerOnly = (fact: Delivery) =>
   fact.rowBefore === "none" && fact.ledgerBefore === "booked";
@@ -184,5 +185,6 @@ export const liveRefundData = replayWithFault("refund");
 
 export const missingReplayData: ModelDataSource = () =>
   moduleFor({
-    deliveries: (facts) => facts.filter((fact) => !liveReplay(fact)),
+    deliveries: (facts) =>
+      removeOneFact(facts, liveReplay, "No live replay to remove."),
   });

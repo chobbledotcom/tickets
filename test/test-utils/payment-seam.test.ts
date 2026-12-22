@@ -73,6 +73,16 @@ const createReadyAuthority = async (reference: TaggedPaymentReference) => {
   });
 };
 
+const observeRefundCalls = (send: Parameters<typeof fakeRefundProvider>[2]) => {
+  const sends = spy(send);
+  const provider = fakeRefundProvider(
+    "stripe",
+    () => Promise.resolve(foundCharge()),
+    sends,
+  );
+  return { provider, sends };
+};
+
 describeWithEnv("payment write guards", { db: true }, () => {
   it("records a changed refund generation even after the authority leaves its armed state", async () => {
     const verify = await observePaymentSeam();
@@ -182,12 +192,9 @@ describeWithEnv("payment write guards", { db: true }, () => {
       const claim = await claimCurrentAttendeeRows([attendee]);
       if (claim.kind !== "claimed") throw new Error("The claim failed");
       expect(heldSessionIds(claim)).toEqual([session]);
-      const provider = fakeRefundProvider(
-        "stripe",
-        () => Promise.resolve(foundCharge()),
-        () => Promise.resolve({ kind: "uncertain", reason: "network_error" }),
+      const { provider, sends } = observeRefundCalls(() =>
+        Promise.resolve({ kind: "uncertain", reason: "network_error" }),
       );
-      using sends = spy(provider, "refundCharge");
       const target = sendRefundTarget(reference);
       const firstReply = await requestProviderRefund(
         target,
@@ -250,28 +257,23 @@ describeWithEnv("payment write guards", { db: true }, () => {
     const reference = taggedPaymentReference("pi_callback_before_booking");
     const index = await paymentReferenceIndex(reference);
     const sessionId = "sess_callback_before_booking";
-    const provider = fakeRefundProvider(
-      "stripe",
-      () => Promise.resolve(foundCharge()),
-      async (request) => {
-        const { capability, generation, identityIndex } = request.authorization;
-        expect(request.paymentReference).toBe(reference.reference);
-        expect(await loadRefundAuthorityByReference(index)).toMatchObject({
-          revision: 2,
-          state: {
-            kind: "send_armed",
-            request: { capability, generation, identityIndex },
-          },
-        });
-        expect(
-          await queryAll(
-            sql`SELECT payment_session_id FROM processed_payments WHERE payment_reference_index = ${index}`,
-          ),
-        ).toEqual([]);
-        return completedRefund(request.charge);
-      },
-    );
-    using sends = spy(provider, "refundCharge");
+    const { provider, sends } = observeRefundCalls(async (request) => {
+      const { capability, generation, identityIndex } = request.authorization;
+      expect(request.paymentReference).toBe(reference.reference);
+      expect(await loadRefundAuthorityByReference(index)).toMatchObject({
+        revision: 2,
+        state: {
+          kind: "send_armed",
+          request: { capability, generation, identityIndex },
+        },
+      });
+      expect(
+        await queryAll(
+          sql`SELECT payment_session_id FROM processed_payments WHERE payment_reference_index = ${index}`,
+        ),
+      ).toEqual([]);
+      return completedRefund(request.charge);
+    });
     const dependencies = refundDependencies(provider);
     const callback = sendRefundTarget(reference, sessionId);
     const result = await requestProviderRefund(callback, dependencies);

@@ -14,12 +14,12 @@ import {
   type DueSquareLinkEnd,
   forgetSquareLinkEnd,
   getDueSquareLinkEnds,
-  stageSquareLinkEnd,
 } from "#db/square-link-ends.ts";
 import {
   backdateAttempt,
   expectBackToQueue,
   PAST,
+  seedSquareLink,
   stageDue,
   storedRow,
   WINDOW_END,
@@ -28,7 +28,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 
 describeWithEnv("square link ends", { db: true }, () => {
   it("stages the handle sealed, keyed by the session hash, first due at the window", async () => {
-    await stageSquareLinkEnd("sq_stage", "link_sq_stage", WINDOW_END);
+    await seedSquareLink("sq_stage", "link_sq_stage", WINDOW_END);
 
     const row = await storedRow("sq_stage");
     expect(row?.state).toBe("pending");
@@ -173,7 +173,7 @@ describeWithEnv("square link ends", { db: true }, () => {
   });
 
   it("a row whose window has not closed is not due", async () => {
-    await stageSquareLinkEnd("sq_future", "link_future", WINDOW_END);
+    await seedSquareLink("sq_future", "link_future", WINDOW_END);
     const futureIndex = await hmacHash("sq_future");
 
     const due: DueSquareLinkEnd[] = await getDueSquareLinkEnds();

@@ -31,6 +31,7 @@ export const declaration = (
             data: unreachable.bind(null, "Grading must not execute a control"),
             name: "negative",
             phase: "initial",
+            witnesses: [[{ value: -1 }]],
           },
         ],
         data: unreachable.bind(null, "Grading must not execute a generator"),

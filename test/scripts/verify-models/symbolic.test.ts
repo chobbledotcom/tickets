@@ -1,9 +1,11 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { tlaModule, tlaRecords } from "#scripts/verify-models/data.ts";
+import { lazyRef } from "#fp";
+import { tlaModule, tlaRecords, tlaSet } from "#scripts/verify-models/data.ts";
 import {
   add,
   and,
+  type Condition,
   choose,
   eq,
   every,
@@ -13,6 +15,8 @@ import {
   inSet,
   lte,
   machine,
+  matchingValues,
+  names,
   not,
   or,
   select,
@@ -20,7 +24,6 @@ import {
   stillPass,
   values,
 } from "#scripts/verify-models/symbolic.ts";
-import { records } from "#test-utils/tla-data.ts";
 import { predicate } from "./symbolic-reader.ts";
 
 const schema = { delta: "Int", key: "Str", position: "Int" } as const;
@@ -54,6 +57,8 @@ const generated = (observations: typeof rows) => {
       },
       safety: and(
         ok,
+        inSet(ok, values(true, false)),
+        inSet(count, values(0, 1, 2, 3, 4)),
         inSet(key, keys),
         lte(count, 2),
         implies(eq(key, "y"), not(gt(count, 0))),
@@ -88,7 +93,7 @@ const expectedTargets = (before: (typeof states)[number]) => {
 };
 it("matches independent starts, verdicts and every successor, including unsafe results", () => {
   const data = generated(rows);
-  const read = predicate(data, { Changes: records(data, "Changes") });
+  const read = predicate(data);
   const initial = read("InitialValues");
   const safe = read("Allowed");
   const advance = read("Advance");
@@ -109,7 +114,7 @@ it("matches independent starts, verdicts and every successor, including unsafe r
 
 it("exposes a missing input and a misindexed observation instead of disabling the step", () => {
   const bad = [{ delta: 1, key: "x", position: 2 }];
-  const read = predicate(generated(bad), { Changes: bad });
+  const read = predicate(generated(bad));
   const first = { count: 0, key: "x", ok: true };
   expect(read("InitialValues")(first)).toBe(false);
   expect(read("InitialValues")({ ...first, ok: false })).toBe(true);
@@ -129,9 +134,189 @@ it("rejects invalid names, lost state fields and empty choice domains", () => {
     "initial",
   );
   const start = example.start({ count: 1, key: "x", ok: true });
-  const event = example.step(true, {});
+  const event = example.step(ok, {});
   const compile = (actions: Record<string, typeof event>) =>
-    example.rules({ actions, safety: ok, start });
+    example.rules({ actions, safety: complete, start });
   expect(() => compile({})).toThrow("actions");
   expect(() => compile({ count: event })).toThrow("Conflicting");
+});
+
+const initial = { count: 0, key: "x", ok: false };
+const complete = and(
+  inSet(count, values(0, 1)),
+  and(inSet(key, keys), inSet(ok, values(true, false))),
+);
+const rules = (
+  safety: Condition,
+  start = example.start(initial),
+  when: Condition = ok,
+) =>
+  example.rules({ actions: { Keep: example.step(when, {}) }, safety, start });
+
+it("refuses a single flag in place of a bounded state space", () => {
+  expect(() => rules(ok)).toThrow(/Missing domain: .*count.*key.*ok/);
+});
+
+it("refuses reserved words, bound names and conflicting sources", () => {
+  for (const word of ["IF", "LET", "TRUE", "ChecksStillPass", "Cardinality"]) {
+    expect(() => machine({ [word]: "Str" })).toThrow(word);
+  }
+  expect(() => machine({})).toThrow("empty");
+  expect(() => facts("State", schema)).toThrow("State");
+  expect(() => facts("Rows", { ELSE: "Int" })).toThrow("ELSE");
+  expect(() => names("bound2")).toThrow("bound2");
+  expect(() => rules(and(complete, inSet(key, names("Keep"))))).toThrow("Keep");
+  expect(() =>
+    rules(complete, undefined, eq(facts("count", schema).count, 1)),
+  ).toThrow("count");
+  const missing = rules(
+    complete,
+    undefined,
+    some(changes, (r) => eq(r.key, key)),
+  );
+  expect(() => tlaModule("Example", missing)).toThrow("Changes");
+  expect(() =>
+    tlaModule("Example", [
+      tlaRecords("Changes", { key: "Str" }, []),
+      ...missing,
+    ]),
+  ).toThrow("Changes");
+  expect(() =>
+    tlaModule("Example", [tlaSet("Changes", ["x"]), ...missing]),
+  ).toThrow("Changes");
+});
+
+it("rejects reads from another machine even when the column names match", () => {
+  const other = machine({ ok: "Bool" });
+  expect(() => rules(complete, undefined, other.state.ok)).toThrow("ok");
+  expect(() => rules(complete, other.start({ ok: false }))).toThrow("machine");
+  expect(() =>
+    example.rules({
+      actions: { Keep: other.step(other.state.ok, {}) },
+      safety: complete,
+      start: example.start(initial),
+    }),
+  ).toThrow("machine");
+});
+
+it("refuses current state in a start, even through nested choices and filters", () => {
+  expect(() => example.start({ ...example.state, count: 0 })).toThrow(
+    "initial",
+  );
+  expect(() => example.start({ ...initial, count: add(1, count) })).toThrow(
+    "count",
+  );
+  expect(() =>
+    example.start({ ...initial, ok: every(keys, (k) => eq(key, k)) }),
+  ).toThrow("key");
+  const filtered = matchingValues(
+    changes,
+    (r) => eq(r.key, key),
+    (r) => r.delta,
+  );
+  for (const domain of [values(count, 2), filtered]) {
+    const start = choose(keys, (k) =>
+      choose(domain, (n) => example.start({ count: n, key: k, ok: true })),
+    );
+    expect(() => rules(complete, start)).toThrow("initial");
+  }
+});
+
+it("rejects accidental JavaScript conditions, but accepts scalar updates", () => {
+  const accidental = false as boolean & Condition;
+  expect(() => example.step(accidental, {})).toThrow("condition");
+  expect(() => rules(accidental)).toThrow("condition");
+  expect(() => and(ok, accidental)).toThrow("condition");
+  expect(() => some(keys, () => accidental)).toThrow("condition");
+  expect(() => select(accidental, 1, 0)).toThrow("condition");
+  expect(() => stillPass(ok, accidental)).toThrow("condition");
+  expect(() =>
+    example.step(ok, { ...initial, typo: 1 } as typeof initial),
+  ).toThrow("typo");
+  const missing: Record<string, undefined> = { key: undefined };
+  expect(() => example.step(ok, missing)).toThrow("key");
+});
+
+it("requires an unconditional finite constraint for each state field", () => {
+  const bound = inSet(count, values(0, 1));
+  for (const missing of [
+    lte(count, 2),
+    inSet(add(count, 0), values(0)),
+    or(ok, bound),
+    not(bound),
+    implies(ok, bound),
+    some(keys, () => bound),
+    inSet(count, values(count)),
+    eq(count, add(count, 1)),
+  ]) {
+    expect(() =>
+      rules(and(inSet(key, keys), inSet(ok, values(true, false)), missing)),
+    ).toThrow("count");
+  }
+  expect(() =>
+    rules(and(eq(key, "x"), eq(ok, gt(count, 0)), eq(count, select(ok, 1, 0)))),
+  ).toThrow("domain");
+});
+
+it("keeps only matching values through nested filters and a named domain", () => {
+  const matching = matchingValues(
+    changes,
+    (r) => eq(r.key, key),
+    (r) => r.delta,
+  );
+  const projected = matchingValues(
+    matching,
+    (n) => lte(n, 1),
+    (n) => add(n, 1),
+  );
+  const data = tlaModule("Example", [
+    tlaSet("Keys", ["x", "y"]),
+    tlaRecords("Changes", schema, [
+      ...rows,
+      { delta: 0, key: "z", position: 4 },
+    ]),
+    ...rules(
+      and(inSet(count, projected), inSet(key, names("Keys")), eq(ok, true)),
+    ),
+  ]);
+  const allowed = predicate(data)("Allowed");
+  expect(states.filter((s) => allowed(s))).toEqual([
+    { count: 2, key: "x", ok: true },
+    { count: 1, key: "y", ok: true },
+  ]);
+});
+
+it("does not treat a quantified flag as a constraint on the flag itself", () => {
+  expect(() =>
+    rules(
+      and(
+        eq(count, 0),
+        eq(key, "x"),
+        eq(
+          some(keys, () => ok),
+          true,
+        ),
+      ),
+    ),
+  ).toThrow("ok");
+});
+
+it("refuses to reuse a bound variable outside the choice that supplies it", () => {
+  const [captured, save] = lazyRef(() => ok);
+  const capture = some(keys, (k) => {
+    const match = eq(key, k);
+    save(match);
+    return match;
+  });
+  expect(() => rules(complete, undefined, and(capture, captured()))).toThrow(
+    "scope",
+  );
+});
+
+it("accepts equivalent table schemas in a different field order", () => {
+  const data = tlaModule("Example", [
+    tlaRecords("Changes", { delta: "Int", key: "Str", position: "Int" }, rows),
+    ...rules(complete, undefined, eq(changes.count, 3)),
+  ]);
+  expect(predicate(data)("Advance")(initial, initial)).toBe(true);
 });

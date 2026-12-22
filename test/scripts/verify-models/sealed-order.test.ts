@@ -22,24 +22,9 @@ import { DAY_MS } from "#shared/time-constants.ts";
 import { members, records } from "#test-utils/tla-data.ts";
 import { registeredModel } from "./registered-model.ts";
 
-const { data: sealedOrderModelData, controls } = registeredModel("SealedOrder");
-const [
-  receiptBooksData,
-  settledAlarmData,
-  missedAlarmData,
-  lostOrderRefundData,
-  recordedOrderRefundData,
-  lostOrderAckData,
-  earlyBundlePruneData,
-  pendingRefundAckData,
-  racingRejectedReceiptData,
-  duplicateTicketData,
-  liveRefundData,
-  missingReplayData,
-] = controls.map((control) => control.data);
-
-const deliveries = async (data = sealedOrderModelData) =>
-  records(await data(), "DeliveryFacts");
+const { data: sealedOrderModelData } = registeredModel("SealedOrder");
+const deliveries = async () =>
+  records(await sealedOrderModelData(), "DeliveryFacts");
 
 type Fields = Record<string, string | number | boolean>;
 const liveReplay = (f: Fields) =>
@@ -323,10 +308,6 @@ describe("sealed checkout replay evidence", () => {
         Number(fact.age) > PRUNE_PAYMENTS_RETENTION_MS,
       );
     }
-    const early = records(await earlyBundlePruneData!(), "RetentionFacts");
-    expect(
-      early.filter((f) => f.age === f.deadline).map((f) => f.removed),
-    ).toEqual([true, false]);
   });
 
   it("retries the held refund across cleanup, returns 600 pence and does not send again", async () => {
@@ -373,88 +354,5 @@ describe("sealed checkout replay evidence", () => {
         referenceMatches: f.answer === "settled",
       });
     }
-    expect(records(await pendingRefundAckData!(), "RefundFacts")[1]).toEqual({
-      ...facts[1],
-      answer: "settled",
-    });
-  });
-
-  it("exposes the extra place and the actual provider request before projection", async () => {
-    const clean = await deliveries();
-    const replay = clean.filter(liveReplay);
-    expect(replay).toHaveLength(1);
-    expect((await deliveries(duplicateTicketData)).filter(liveReplay)).toEqual([
-      { ...replay[0], ticketDelta: 1 },
-    ]);
-    expect((await deliveries(liveRefundData)).filter(liveReplay)).toEqual([
-      { ...replay[0], refunds: 1 },
-    ]);
-    expect(await deliveries(missingReplayData)).toEqual(
-      clean.filter((f) => !liveReplay(f)),
-    );
-  });
-
-  it("corrupts the selected receipt, alarm and refund effects only", async () => {
-    const clean = await deliveries();
-    const altered = async (
-      data: () => Promise<string>,
-      match: (fact: Fields) => boolean,
-      changes: Fields,
-    ) => {
-      expect(await deliveries(data)).toEqual(
-        clean.map((fact) => (match(fact) ? { ...fact, ...changes } : fact)),
-      );
-    };
-    await altered(
-      receiptBooksData!,
-      (f) =>
-        f.bundle === "receipt" &&
-        f.rowBefore === "none" &&
-        f.ledgerBefore === "unrecorded",
-      {
-        answer: "booked",
-        ledgerAfter: "booked",
-        rowAfter: "finalized",
-        ticketDelta: 1,
-      },
-    );
-    const missing = (f: Fields) =>
-      f.bundle === "gone" && f.ledgerBefore === "unrecorded";
-    await altered(
-      settledAlarmData!,
-      (f) => missing(f) && f.rowBefore === "failed",
-      {
-        alarms: true,
-        answer: "unreadable",
-      },
-    );
-    const lost = (f: Fields) => f.alarms === true;
-    await altered(
-      missedAlarmData!,
-      (f) => missing(f) && f.rowBefore === "none",
-      {
-        alarms: false,
-        answer: "settled",
-      },
-    );
-    await altered(lostOrderRefundData!, lost, { refunds: 1 });
-    await altered(lostOrderAckData!, lost, { answer: "settled" });
-    await altered(
-      recordedOrderRefundData!,
-      (f) =>
-        f.bundle === "gone" &&
-        f.rowBefore === "none" &&
-        f.ledgerBefore === "booked",
-      { refunds: 1 },
-    );
-    const data = await racingRejectedReceiptData!();
-    expect(records(data, "RejectedReceiptFacts")).toEqual([
-      { rowBefore: "failed" },
-      { rowBefore: "none" },
-      { rowBefore: "reserved" },
-    ]);
-    expect(records(data, "ReceiptFacts")).toEqual(
-      records(await sealedOrderModelData(), "ReceiptFacts"),
-    );
   });
 });

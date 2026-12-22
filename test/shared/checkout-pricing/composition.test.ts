@@ -51,14 +51,24 @@ const expectCharge = (
     units.map(sum),
   );
   expect(order.modifierApplications).toEqual(
-    effects.map(({ basis, delta, spec }) => ({
+    effects.map(({ delta, spec }) => ({
       amountApplied: Math.abs(delta),
       delta,
       modifierId: spec.id,
       name: spec.name,
       quantity: spec.quantity,
-      scopedSubtotal: basis,
     })),
+  );
+  // A 100% charge before each rule exposes its basis after earlier discounts.
+  const scopes = priceCheckout({
+    ...intent,
+    modifiers: effects.flatMap<ModifierSpec>(({ spec }) => [
+      { ...spec, id: spec.id + 100, kind: "percent", quantity: 1, value: 100 },
+      spec,
+    ]),
+  });
+  expect(scopes.modifierApplications.map((item) => item.delta)).toEqual(
+    effects.flatMap(({ basis, delta }) => [basis, delta]),
   );
   const extras: ExtraLine[] = intent.reservationAmount
     ? []

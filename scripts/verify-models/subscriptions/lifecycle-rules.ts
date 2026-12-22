@@ -1,6 +1,7 @@
 import {
   and,
   type Columns,
+  type Condition,
   choose,
   eq,
   every,
@@ -15,9 +16,8 @@ import {
   select,
   some,
   stillPass,
-  type Value,
   values,
-} from "../symbolic.ts";
+} from "#scripts/verify-models/symbolic.ts";
 import { MOVE_FIELDS } from "./lifecycle-facts.ts";
 
 /** One monthly plan at 600 with no tax. A scheduled check and an owner
@@ -50,9 +50,8 @@ const allStatuses = values(...live, ...ended);
 const liveStatuses = values(...live);
 const endedStatuses = values(...ended);
 
-const checkWitness = (
-  result: (m: Columns<typeof MOVE_FIELDS>) => Value<boolean>,
-) => some(moves, (m) => and(eq(m.command, "check"), result(m)));
+const checkWitness = (result: (m: Columns<typeof MOVE_FIELDS>) => Condition) =>
+  some(moves, (m) => and(eq(m.command, "check"), result(m)));
 
 const coverage = (expected: number) =>
   and(

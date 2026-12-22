@@ -254,17 +254,14 @@ export const observeReceipts = once(async (): Promise<ObservedReceipts> => {
 
 export const receiptFields = { rowBefore: "Str" } as const;
 
-const receiptTable = (
-  name: string,
-  rows: readonly ObservedRowState[],
-): string =>
+const receiptTable = (name: string, rows: readonly ObservedRowState[]) =>
   tlaRecords(
     name,
     receiptFields,
     rows.map((rowBefore) => ({ rowBefore })),
   );
 
-export const receiptTables = (receipts: Receipts): string[] => [
+export const receiptTables = (receipts: Receipts) => [
   receiptTable("ReceiptFacts", receipts.settled),
   receiptTable("RejectedReceiptFacts", receipts.rejected),
 ];

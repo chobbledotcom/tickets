@@ -1,11 +1,13 @@
 // test-groups: run-alone
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
+import type { CheckPhase } from "#scripts/verify-models/spec.ts";
 import { lifecycleFacts } from "#scripts/verify-models/subscriptions/lifecycle.ts";
 import type { LifecycleFacts } from "#scripts/verify-models/subscriptions/lifecycle-facts.ts";
 import { lifecycleTrace } from "#scripts/verify-models/subscriptions/lifecycle-run.ts";
 import { liveStatus } from "#scripts/verify-models/subscriptions/records-facts.ts";
 import { requireValue } from "#shared/required-value.ts";
+import { factControls } from "#test/scripts/verify-models/control-history.ts";
 import {
   cleanFacts,
   registeredModel,
@@ -81,55 +83,54 @@ const MOVE_CASES: readonly (readonly [
   ],
 ];
 
-/** Each row names a registered control, its phase, the move it changes, and
- * the fields that the changed move must hold. Null means the move is gone. */
+/** Each control changes only these fields. Null removes one move. */
 const CONTROL_CASES: readonly (readonly [
   name: string,
-  phase: string,
+  phase: CheckPhase,
   scenario: string,
-  expected: string,
+  patch: Partial<LifecycleFacts["moves"][number]> | null,
 ])[] = [
   [
     "local end before the Stripe end",
     "step",
     "check/answers/active/active/0/0",
-    '{"providerAfter":"active","storedAfter":"canceled"}',
+    { storedAfter: "canceled" },
   ],
   [
     "renewal recorded twice",
     "step",
     "check/answers/active/active/1/1",
-    '{"paid":1,"recordedAfter":2}',
+    { recordedAfter: 2 },
   ],
   [
     "ended row opened again",
     "step",
     "check/answers/canceled/canceled/0/0",
-    '{"stored":"canceled","storedAfter":"active"}',
+    { storedAfter: "active" },
   ],
   [
     "cancelled answer without an end",
     "step",
     "cancel/answers/active/active/0/0",
-    '{"outcome":"cancelled","storedAfter":"active","providerAfter":"canceled"}',
+    { storedAfter: "active" },
   ],
   [
     "invoice refusal changed the row",
     "step",
     "check/invoices-refused/active/paused/1/0",
-    '{"stored":"active","storedAfter":"paused","recordedAfter":0}',
+    { storedAfter: "paused" },
   ],
   [
     "end before the last renewal",
     "step",
     "check/answers/active/canceled/1/0",
-    '{"paid":1,"recordedAfter":0,"storedAfter":"canceled"}',
+    { recordedAfter: 0 },
   ],
   [
     "missing lifecycle move",
     "initial",
     "check/answers/active/active/0/0",
-    "null",
+    null,
   ],
 ];
 /* jscpd:ignore-end */
@@ -219,6 +220,7 @@ describe("SubscriptionLifecycle production evidence", () => {
   it("matches the checker moves to both real command orders across a refused invoice read", async () => {
     const data = await registeredModel("SubscriptionLifecycle").data();
     const moves = records(data, "Moves");
+    expect(moves).toEqual(clean().moves);
     const check = { command: "check", reply: "answers" } as const;
     const cancel = { command: "cancel", reply: "invoices-refused" } as const;
     const start = {
@@ -276,19 +278,18 @@ describe("SubscriptionLifecycle negative controls", () => {
     );
   });
 
-  for (const [name, phase, scenario, expected] of CONTROL_CASES) {
+  const expectChange = factControls(
+    "SubscriptionLifecycle",
+    ["Moves"],
+    ["Statuses"],
+  );
+  for (const [name, phase, scenario, patch] of CONTROL_CASES) {
     it(`changes its own move: ${name}`, async () => {
-      const control = requireValue(
-        controls.find((entry) => entry.name === name),
-        `Missing registered lifecycle control: ${name}`,
-      );
-      expect(control.phase).toBe(phase);
-      const changed = records(await control.data(), "Moves").filter(
-        (fact) => fact.scenario === scenario,
-      );
-      const wanted = JSON.parse(expected);
-      expect(changed).toEqual(
-        wanted === null ? [] : [expect.objectContaining(wanted)],
+      await expectChange(
+        name,
+        "Moves",
+        { match: (fact) => fact.scenario === scenario, patch },
+        phase,
       );
     });
   }

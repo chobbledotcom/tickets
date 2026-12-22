@@ -49,7 +49,7 @@ export const outputOf = async (
         `${command} timed out after ${timeoutMs / 1000} seconds. Read ${cwd}.\n${text}`,
       );
     }
-    return { output: text, success: result.success };
+    return { code: result.code, output: text };
   } finally {
     clearTimeout(timer);
   }
@@ -86,8 +86,8 @@ const checkOne = async (
   const started = performance.now();
   const result = await run(check);
   if (check.kind === "control") {
-    requireCounterexample(result, check.name, check.directory);
-  } else if (!result.success) {
+    await requireCounterexample(result, check);
+  } else if (result.code !== 0) {
     throw new Error(
       `${check.module} ${refusedName(check)} failed. Read ${check.directory}.\n${result.output}`,
     );

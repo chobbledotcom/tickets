@@ -53,6 +53,7 @@ export const declaration: VerificationModule = {
       data: () => Promise.resolve(""),
       name: "a bad fact",
       phase: "initial",
+      witnesses: [[{ value: -1 }]],
     },
   ],
   data: () => Promise.resolve(""),

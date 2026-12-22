@@ -1,9 +1,13 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
+import { tokenizeTla } from "#scripts/tla-cpd/lex.ts";
 import {
   corruptOneFact,
+  removeOneFact,
+  type TlaRecord,
   tlaModule,
   tlaRecords,
+  tlaSet,
 } from "#scripts/verify-models/data.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { recordPages, records } from "#test-utils/tla-data.ts";
@@ -19,6 +23,74 @@ it("rejects a control that misses the intended delivery", () => {
       (row) => ({ ...row, places: 2 }),
     ),
   ).toThrow("Missing replay.");
+});
+
+it("changes or removes just one observation and refuses ambiguous controls", () => {
+  const facts = [1, 2, 3];
+  const change = (matches: (fact: number) => boolean) =>
+    corruptOneFact(facts, matches, "Missing pass.", (pass) => pass * 10);
+  expect(change((pass) => pass === 2)).toEqual([1, 20, 3]);
+  expect(removeOneFact(facts, (pass) => pass === 2, "Missing pass.")).toEqual([
+    1, 3,
+  ]);
+  expect(() => change((pass) => pass > 1)).toThrow("Multiple");
+  expect(() =>
+    removeOneFact([1, 1], (pass) => pass === 1, "Missing pass."),
+  ).toThrow("Multiple");
+});
+
+it("checks each name and type before it emits a table", () => {
+  const record = (row: TlaRecord) =>
+    tlaRecords("Amounts", amountFields, [row as typeof example]);
+  const example = { amount: 1, held: false, label: "paid" };
+  expect(() => record({ amount: 1, held: false })).toThrow("label");
+  expect(() => record({ ...example, total: 1 })).toThrow("total");
+  expect(() => record({ ...example, held: "true" })).toThrow("held");
+  expect(() => tlaRecords("IF", amountFields, [])).toThrow("IF");
+  expect(() => tlaRecords("Rows", { "a]": "Str" }, [])).toThrow("a]");
+  expect(() => tlaRecords("Rows", {}, [])).toThrow("empty");
+  expect(() => tlaRecords("Rows", { value: "Float" as "Int" }, [])).toThrow(
+    "value",
+  );
+  expect(() => tlaSet("UNION", [])).toThrow("UNION");
+  expect(() => tlaModule("Injected ----", [])).toThrow("identifier");
+});
+
+it("rejects a second definition of a generated table operator or type", () => {
+  const table = tlaRecords("Amounts", amountFields, [
+    { amount: 1, held: false, label: "paid" },
+  ]);
+  for (const duplicate of [
+    "Amounts",
+    "AmountsAt",
+    "AmountsCount",
+    "AmountsIndices",
+    "AmountsPages",
+    "AmountsPage0",
+    "AmountsPart0",
+    "AmountsRecord0",
+  ]) {
+    expect(() =>
+      tlaModule("Example", [table, tlaSet(duplicate, ["other"])]),
+    ).toThrow(duplicate);
+  }
+  expect(() =>
+    tlaModule("Example", [table, tlaRecords("amounts", amountFields, [])]),
+  ).toThrow("amountsFact");
+});
+
+it("emits only string escapes that the TLA lexer can read", () => {
+  const data = (label: string) =>
+    tlaModule("Labels", [tlaSet("Words", [label])]);
+  const text = 'line\n\t"abc"\\\r\f\\u0001';
+  expect(
+    tokenizeTla(data(text))
+      .filter((token) => token.kind === "string")
+      .map((token) => token.text),
+  ).toEqual([JSON.stringify(text)]);
+  for (const unsupported of ["\b", "\u0001", "\ud800"]) {
+    expect(() => data(unsupported)).toThrow("set member");
+  }
 });
 
 describe("TLA integer facts", () => {

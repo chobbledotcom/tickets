@@ -18,7 +18,7 @@ type CheckInput = {
 export type ModelCheck = CheckInput &
   (
     | { readonly kind: "proof" }
-    | { readonly kind: "control"; readonly name: string }
+    | ({ readonly kind: "control" } & Pick<ModelControl, "name" | "witnesses">)
     | { readonly kind: "scope"; readonly name: string }
   );
 
@@ -44,6 +44,7 @@ export const checkArgs = (check: ModelCheck): string[] => {
     `--init=${phase.init}`,
     "--next=Next",
     "--inv=Safety",
+    "--run-dir=artifacts",
     `--length=${phase.length}`,
     `${check.module}.tla`,
   ];
@@ -54,7 +55,7 @@ type ModuleSource = {
   readonly module: string;
 };
 
-const writeVariant = async (
+export const writeVariant = async (
   sources: readonly ModuleSource[],
   directory: string,
   module: string,
@@ -105,7 +106,10 @@ const controlVariants = (
         ];
   return [
     ...scope,
-    { check: { ...check, kind: "control" }, data: control.data },
+    {
+      check: { ...check, kind: "control", witnesses: control.witnesses },
+      data: control.data,
+    },
   ];
 };
 

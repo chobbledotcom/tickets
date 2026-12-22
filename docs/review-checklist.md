@@ -182,10 +182,14 @@ Apply the [model verification standard](model-verification.md) to each changed c
 - What event order or history makes a model necessary?
 - Which production call supplies each observation? What independent law can reject it?
 - Which real defect breaks the check before a fact reaches the model?
-- Can each important action occur? Can a refusal lose state?
-- Does the translation preserve the choices and results of the readable rules?
-- Does an independent test compare the emitted relation with expected starts, successors and unsafe states?
-- If a model goes, where does each law, event order and negative control now have evidence?
+- Does each field have an explicit domain? Can a start read the state that it must create?
+- Does a guard test only the inputs? Can a bad result still reach the law?
+- For each named action, does `Advance` permit the exact successor from a safe source and reject a close alternative?
+- Does each refusal preserve the required fields? Can a pause hide an absent action?
+- Which facts does each control change? Which facts stay the same? Does the actual trace show the expected violation?
+- Does Apalache agree with independent expectations for the emitted starts, successors, safety laws and table lookups?
+- Does the required solver check reject each deliberate translator fault for the expected reason?
+- If a model changes or goes, which laws, event orders and controls lose evidence? Who approved each loss?
 - Which input bounds, identities, clock assumptions and atomic writes limit the claim?
 - Which tests cover the omitted cases and the joins between models?
 

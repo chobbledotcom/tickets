@@ -49,7 +49,14 @@ export const checkKey = async (
       ]),
   );
   return sha256Hex(
-    JSON.stringify([rule, checker, check.kind, checkArgs(check), files]),
+    JSON.stringify([
+      rule,
+      checker,
+      check.kind,
+      checkArgs(check),
+      files,
+      check.kind === "control" ? [check.name, check.witnesses] : null,
+    ]),
   );
 };
 

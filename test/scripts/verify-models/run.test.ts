@@ -12,7 +12,7 @@ const proof = (module: string): ModelCheck => ({
   phase: "initial",
 });
 
-const passed: CheckerResult = { output: "NoError", success: true };
+const passed: CheckerResult = { code: 0, output: "NoError" };
 
 /** A store that holds no pass and keeps none. */
 const noPasses: PassStore = {
@@ -30,17 +30,27 @@ const invalidOutcomes = [
   {
     check: proof("Broken"),
     name: "a failed clean proof",
-    result: { output: "Invariant violated.", success: false },
+    result: { code: 12, output: "Invariant violated." },
   },
   {
-    check: { ...proof("Broken"), kind: "control", name: "lost money" } as const,
+    check: {
+      ...proof("Broken"),
+      kind: "control",
+      name: "lost money",
+      witnesses: [[{ cash: 0 }]],
+    } as const,
     name: "an accepted corruption",
     result: passed,
   },
   {
-    check: { ...proof("Broken"), kind: "control", name: "lost money" } as const,
+    check: {
+      ...proof("Broken"),
+      kind: "control",
+      name: "lost money",
+      witnesses: [[{ cash: 0 }]],
+    } as const,
     name: "a crashed negative control",
-    result: { output: "Parser error.", success: false },
+    result: { code: 150, output: "Parser error." },
   },
 ];
 
@@ -51,7 +61,7 @@ describe("model check queue", () => {
       proof("First"),
       proof("Slow"),
       proof("Third"),
-      { ...proof("Last"), kind: "control", name: "unsafe move" },
+      proof("Last"),
     ];
     const releases = checks.map(() => Promise.withResolvers<CheckerResult>());
     const starts = checks.map(() => Promise.withResolvers<void>());
@@ -78,11 +88,7 @@ describe("model check queue", () => {
     await starts[3]!.promise;
     expect(events).toEqual(["First", "Slow", "Third", "Last"]);
     releases[1]!.resolve(passed);
-    releases[3]!.resolve({
-      output:
-        "Safety violated. Check the trace in: /proof/Last/violation.itf.json",
-      success: false,
-    });
+    releases[3]!.resolve(passed);
     await complete;
   });
 
@@ -187,8 +193,7 @@ describe("model check queue", () => {
     await expect(
       runChecks(
         [{ ...proof("Kept"), kind: "scope", name: "one wrong amount" }],
-        () =>
-          Promise.resolve({ output: "Invariant violated.", success: false }),
+        () => Promise.resolve({ code: 12, output: "Invariant violated." }),
         2,
         noPasses,
       ),

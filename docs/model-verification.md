@@ -61,7 +61,7 @@ Do not accept a proof on the strength of a green job or an assistant's report.
 
 ## Read a walkthrough before the formal model
 
-The generator writes one page for each maintained module.
+The generator writes one page for each registered model.
 A page uses everyday words.
 It names the model rules and the production TypeScript declarations that supply
 the facts.
@@ -121,8 +121,8 @@ Explain what an attendee, slot, payment row, or ledger leg represents in that fi
 Do not assume that a newcomer knows the data model.
 
 Explain example identities as well as their types.
-For example, slot one and slot two name separate listings in the capacity model.
-State their limits and explain why the model needs two listings.
+For example, `w1` and `w2` in `TwoWorkers` represent two refund runs, not two payment rows.
+One run can return after the other takes its expired claim.
 Distinguish people, places, line rows, and stored totals.
 Define each state label in application terms.
 Use a small numerical example when it makes a quantity or law clear.
@@ -231,48 +231,48 @@ of the supplied abstract system, when the obligations succeed. A bounded run
 from `Init` alone establishes only the checked bound. Neither form expands the
 generated production domain or proves that production implements the model.
 
-Check that the initial states and important actions exist. An empty fact set, an
-impossible guard, or an invariant that excludes the bad input can make a check
-vacuous. Check source and target coverage, refused edges, and reachable examples
-in generator tests. A clean checker result alone does not establish non-vacuity.
+### Show that each action can occur
 
-Every model declaration needs named negative controls. Each control must produce
-an invariant violation and a trace. A parser error, checker crash, timeout, or
-missing trace is an execution failure, not a successful control. A control that
-changes no fact must fail the run.
+A safety proof can pass if a rule excludes every start or drops a dangerous choice.
+Compare `Init` with independent examples. Require at least one start.
+For **each named action**, test the emitted relation:
 
-Use an initial control for corrupted domain or accounting facts. For example,
-negative outstanding units must violate initial safety. They must not disappear
-because the induction premise excludes them. Use step controls for an unsafe
-transition. Model-level fact corruption checks whether the invariant detects a
-bad fact. Producer-level fault injection checks whether a production defect
-reaches the facts at all. Use both where that boundary matters.
+1. Give a concrete source that satisfies `Safety`. Show a path from `Init` for a claim about a reachable history.
+2. Check that the action permits the exact successor. Include the fields that must stay the same.
+3. Check that `Advance` includes the action and permits that step. A pause in `Next` can hide an absent refusal.
+4. Reject a close alternative. Change only the fact that distinguishes the two cases.
+5. For a refusal, check both the decision and the complete state after it.
 
-### Reduce a step control to the facts that its law reads
+For example, `ProviderStep` must permit a change from `active` to `canceled`.
+To test that an ended provider cannot reopen, change only the provider status.
+A different local status can cause a refusal even without the guard under test.
+For a clock, try an age that only the other provider permits.
 
-The work of the checker grows with every fact in its input. A step law reads
-few facts. A step control on the complete facts uses most of its time on facts
-that the law does not read. A reduced control keeps only these facts:
+### Show why each control fails
 
-- the facts that the fault changes
-- the facts in other tables that the law of those facts reads
-- the facts that give the step a start state
+Each model needs named controls. For each safety claim, choose a fault that exposes the bad outcome.
+Use the full model input. The registry declares no separate reduced scope.
+Use `initial` for a broken start, such as a missing observation that the initial law requires.
+Use `step` for a bad transition from a safe state.
+A step check cannot expose a fault that its own safety premise excludes.
 
-A reduced control has two checks:
+For each control:
 
-- The scope check gives the checker the kept facts before the fault. The
-  checker must accept them.
-- The control check gives the checker the same facts with the fault. The checker
-  must produce an invariant violation and a trace.
+1. Name the rule or observation to change and the law that must fail.
+2. Compare the complete affected data with the clean data. Assert the exact difference and preserve unrelated facts.
+   `corruptOneFact` requires exactly one match. For a fault across several moves, specify the whole affected set.
+3. Require the clean proof to pass and the faulty input to violate the invariant in the declared phase.
+4. Read the actual counterexample. For `initial`, identify the bad start. For `step`, match the safe source and the unsafe result to the fault.
 
-The scope check shows that the reduction breaks no law. Thus the fault is the
-cause of the violation. If the kept facts give the step no start state, the
-control check finds no violation, and the run fails.
+A report that names a trace is not a trace. Reject an absent, empty, unreadable or unrelated trace.
+A checker crash, parse error or timeout is never evidence of a violation.
+Two faults can give the same state values. The trace alone cannot distinguish them.
+The independent check of the input difference ties that result to the named control.
 
-A reduced control shows that the law refuses the fault. It does not show that
-the checker finds the fault among the complete facts. Keep one step control on
-the complete facts in each model for that evidence. Do not reduce an initial
-control or a control that removes a fact. Coverage reads the complete facts.
+For example, a duplicate ticket control must affect the replay after the temporary payment row goes.
+Look for the live sale at the start and a second place after the step.
+A control that edits an observation tests the law, not the producer.
+Inject a fault before the production read as well when the claim covers extraction.
 
 These checks concern safety: something bad does not happen. They do not establish
 liveness: work eventually runs, retries eventually finish, or a provider replies.
@@ -286,7 +286,6 @@ The runner prepares the facts of each model in a separate process with
 Inside one model, the producers run in registry order and never overlap.
 Some producers replace shared database state.
 Each proof phase and each negative control has a separate work directory.
-The scope check of a reduced control has a separate work directory also.
 The two proof phases read equal copies of the clean input.
 No check shares a work directory with another check.
 
@@ -297,16 +296,15 @@ The runner fails before it starts a producer if less than 6 GiB is free.
 When one process completes, the next queued check starts.
 Each completed check reports its duration.
 
-Each producer has a 15-minute limit. Each checker command has a 30-minute
+Preparation of one model has a 15-minute limit. Each checker command has a 30-minute
 limit. The checker version command has a one-minute limit.
 At the limit, the runner sends a stop signal. It allows five seconds for exit,
 then sends a forced stop signal and allows five more seconds for exit.
 A timeout is a failure, even if the output contains a counterexample.
 The error retains the command output and names the work directory.
 The pull request workflow runs one `model-checks` job for each model, with a
-30-minute limit. A `model-plan` job lists the models
-from the registry. The required `checks` job runs last. It fails unless the
-`static` job and every model job passed.
+30-minute limit. A `model-plan` job lists the models from the registry.
+The required `checks` job needs the static checks, the model plan, every model and the translator checks to pass.
 Each model job reads its runner from the Actions variable that `scripts/verify-models/runners.ts` names.
 When that variable is unset, the job runs on `ubuntu-latest`.
 A model that the file does not name uses `RUNNER_2`.
@@ -319,10 +317,10 @@ The script checks each download against a SHA-256 hash. A test holds the Deno
 version and the Apalache release to the pins in `devenv.nix`.
 
 The runner records each pass in `.verify-models-passes/`.
-The name of a record is a hash of the checker name and version, the command,
-the runner source that accepts a result, and the TLA files of the check.
-A change to one of these runs the check again.
-The checker gives one verdict for one input, so a check with a record does not run again.
+A pass applies only to the same check and inputs. These include the checker version,
+the command, the acceptance rules and the TLA files.
+A change to any of these requires a new result.
+A cached pass records an earlier result, not a fresh execution or a copy of the trace.
 The runner removes a record that no run used for 30 days.
 The runner still plans both proof obligations and every declared negative control.
 
@@ -331,9 +329,11 @@ It finds a change to the checker environment or the machine.
 It saves the passes of each model that passes, under a key that the pull request
 workflow restores. A cache that a branch saves is not visible to other branches.
 A cache that the default branch saves is visible to all branches and to the merge queue.
-A new branch and a merge queue run therefore skip every model that has the same inputs as `main`.
-A plan job runs `deno task verify:models --list`, which prints the model names
-as JSON. The workflow starts one job for each name. Each job runs on its own
+A new branch or merge queue run can reuse a pass after it prepares the same inputs.
+A plan job runs `deno task verify:models --list`.
+The JSON array contains one entry per application model and one for `Translator`.
+Each entry names the `model` and `runner`.
+The workflow starts one job for each model. Each job runs on its own
 runner and runs `deno task verify:models --model <name>`. The jobs run in
 parallel, and one failed model does not stop the others.
 
@@ -341,7 +341,41 @@ If a check fails, the runner stops new work and awaits the active processes.
 It propagates the failure and retains the input and checker artifacts.
 A successful run removes its temporary directories.
 
-## Where each claim belongs
+## Check the translator
+
+Run `deno task verify:models --model Translator` to check the compiler alone.
+Both the required pull request matrix and the nightly jobs include this check.
+The translator job has three small examples:
+
+- `FiniteSample` checks partial updates, refusal and two choices for one source.
+- `SymbolicSample` checks guards, arithmetic, conditional updates, nested choices and table access.
+- `PageSample` checks the count, exact index set and all 65 lookups across three pages.
+
+The first two examples each have 12 states.
+An independent TypeScript table lists the permitted pairs.
+Apalache checks equality with the emitted relations across all 144 candidate pairs per example.
+For this comparison, a copy reads `:=` as equality and replaces each primed field with its candidate value.
+The step check also executes the original `Advance`.
+The job changes one emitted fragment per fault.
+Each fault must produce a trace that names the failed comparison.
+These finite examples do not establish equivalence for arbitrary specifications.
+
+## Declare a model in TypeScript
+
+Use a finite machine for lists of concrete moves.
+Use symbolic rules for expressions over the current state or a choice of observations.
+Both forms need state fields, a complete start, at least one action and a safety law.
+Both forms preserve each field that a step omits.
+
+Use these rules for names and values:
+
+- Start a name with an ASCII letter. Use only ASCII letters, digits and underscores after it.
+  Apply this rule to modules, tables, fields and actions. The translator reserves `bound` followed by a digit for local names.
+- Do not use TLA keywords such as `IF` or `LET`, imported operators or generated names.
+  Keep state fields and actions distinct from each other and from operators such as `Init`, `State` and `Advance`.
+  A table called `Moves` also needs names such as `MovesCount`, `MovesIndices` and `MovesAt`.
+- Use strings, booleans or safe integers. A string is a literal, not a fragment of TLA.
+  Match each record to its schema. Supply every declared field, no extra fields and no implicit defaults.
 
 ### Finite moves in TypeScript
 
@@ -355,16 +389,20 @@ If it can release the row, the new run stays active without a stored claim.
 `notificationMachine` in `scripts/verify-models/notification-flag-lease.ts`
 runs the claim, restore and clear operations against an isolated database.
 It reads both flags after each write.
-A worker can return just one side.
-The other worker can take that side but cannot return the first worker's other side.
+One worker can return just the email. Another worker can then claim it.
+The model permits a combined return only when one worker holds both sides.
+It assumes that the caller returns only sides that it still holds. It does not compare a separate caller identity.
+For the selected attendee, `restorePendingFlagStatement` tests only that the flag is zero, not who holds it.
 
-For these models, `scripts/verify-models/finite.ts` accepts only finite scalar domains.
-A move names the values it needs in `when` and the changes in `write`.
-Omit a field from `when` to permit any value.
-Omit it from `write` to preserve it. An empty write represents a refusal.
-Two moves with the same guard give the checker two choices.
-Each entry in `forbidden` names a combination that must never hold.
-For example, a stored owner of `none` must not coexist with an active worker.
+In `scripts/verify-models/finite.ts`, `domains` gives each field a non-empty list of values of one type.
+`initial` assigns one value from each domain. Use only declared fields and values throughout the machine.
+
+- Give each action at least one move. Two moves with the same guard give the checker two choices.
+- In `when`, name at least one field. Each named field must equal its specified value.
+  An omitted field permits any value in its domain. The empty guard `when: {}` is invalid.
+- In `write`, name only the fields to change. `write: {}` preserves the whole state, for example on refusal.
+- Give `forbidden` at least one non-empty combination. No state can match all the fields of any one combination.
+  For example, `{ owner: "none", w1: "active" }` rules out an active first worker without a stored claim.
 
 The translator writes the following operators into the data module:
 
@@ -388,31 +426,109 @@ The producers supply observations, not an order of execution.
 The declarations in `scripts/verify-models/symbolic.ts` translate the laws into the same data module as the observations.
 The TLA entry points connect `Init`, `Safety` and `Next` to these rules.
 
-- `machine` declares the state fields and their types. `start` needs a value for every field.
-- `step` takes a guard and the fields to change. Each expression reads the state before the step.
-- `choose` permits any member of a domain. Nested choices have separate names.
-- `facts` describes an observation table. `indexed` selects a row by its position in the table.
-- `every` requires all members to pass. `some` needs at least one witness.
-- `matchingValues` extracts a field from the rows that meet a condition.
-- `select` gives a symbolic choice between two values. Do not use a JavaScript conditional on a symbolic value.
-- `stillPass` uses `ModelRules` to retain an earlier failure.
+`machine` declares types, not bounds. Use `Str`, `Bool` or `Int` for each field.
+Unlike a finite machine, a symbolic machine needs an explicit domain for every field in `safety`.
+Use `inSet(field, domain)` or `eq(field, constant)` for a fixed value.
+Put each bound at the top level of `safety`, alone or as a required term of `and`.
+A bound inside `or`, `not` or `implies` does not suffice. Neither does an inequality.
+Include boolean fields and verdict flags. Avoid circular bounds.
+For example, the provider can restrict the ages, but the ages cannot then supply the only bound on the provider.
+
+| Construct | Meaning |
+| --- | --- |
+| `values(...)` | A non-empty set of scalar choices of one type. |
+| `names("Statuses")` | The string set that `tlaSet("Statuses", statuses)` declares in the data module, not the literal word. |
+| `facts(name, schema)` | A table of distinct records. `count` counts those records. `indexed` binds a record and its one-based index for a step. |
+| `matchingValues(table, keep, value)` | The values that `value` selects from rows that pass `keep`. For example, select ages for the current provider only. |
+| `inSet`, `eq` | Membership and equality. |
+| `gt`, `lte`, `add` | Greater than, less than or equal to, and integer addition. |
+| `and`, `or`, `not`, `implies` | All, any, negation and implication. Give `and` and `or` at least two conditions. |
+| `select(test, yes, no)` | A value from one of two branches of the same type. |
+| `every`, `some` | All members must pass, or at least one must pass. On an empty set, `every` succeeds and `some` fails. |
+| `stillPass(previous, law)` | Both verdicts must hold. A later success cannot erase a failure. |
+| `choose(domain, action)` | Any member can supply a start or step. Each nested choice binds its own member. An empty domain permits no choice. |
+
+`start` must assign every field without a read of the state that it creates.
+Use literals, facts or independent choices. This restriction includes nested expressions, filters and the domains of initial choices.
+Do not spread `machine.state` into a start.
+Test required coverage as a law, not a filter that can remove all starts.
+
+`step(guard, write)` reads the state before the step. All assignments take effect together.
+Use the guard to select inputs, not to reject an observed result that breaks the law.
+For example, match a command to the stored status. Check its reply in the law.
+Do not assume that the reply is correct in the guard.
+
+Guards and laws require a symbolic `Condition`, not a plain JavaScript boolean.
+A state field of type `Bool` is already a symbolic condition. For an unconditional step, use `eq(true, true)`.
+For example, this machine permits a close only while the record is open:
+
+```typescript
+const m = machine({ closed: "Bool" });
+const closed = m.state.closed;
+const rules = m.rules({
+  start: m.start({ closed: false }),
+  safety: inSet(closed, values(false, true)),
+  actions: { Close: m.step(not(closed), { closed: true }) },
+});
+```
+
+The literal `true` sets a field. It does not decide whether the step can occur.
+The example shows the grammar only. The domain alone does not prove a business rule.
+Do not let JavaScript evaluate a symbolic expression, even through a local name or callback parameter.
+JavaScript treats an expression object as true. For example, `!closed` disables the step for both values of `closed`.
+The source check rejects native operations on symbolic values. Use the symbolic forms instead:
+
+| Do not use | Use |
+| --- | --- |
+| `!a`, `a && b`, `a \|\| b` | `not(a)`, `and(a, b)`, `or(a, b)` |
+| `if (a)`, `a ? x : y` | `select(a, x, y)` for values, separate guards for actions |
+| `a === b`, `a !== b` | `eq(a, b)`, `not(eq(a, b))` |
+| `a > b`, `a <= b`, `a + b` | `gt(a, b)`, `lte(a, b)`, `add(a, b)` |
+
+If an operation has no symbolic form, extend the translator and its conformance tests first.
 
 For example, `SealedOrder` joins a callback to the bundle, row and ledger that the previous step left.
 It adds the observed ticket change to the cumulative count.
 A duplicate ticket must reach the safety check. Do not exclude it with a guard.
-A separate provider clock permits either cleanup job at the same age.
+Each provider has its own set of ages. The two cleanup jobs can run at the same age.
+The model uses Stripe delivery observations with either clock. It does not verify Square callbacks.
+`RefundStep` observes `none` to `refund_pending` in one callback.
+It does not check a separate `reserved` to `refund_pending` step or the possible events inside that callback.
+See the [proof preservation audit](proof-preservation.md#bookingreplay) for the exact sequence.
 `SubscriptionLifecycle` joins a command to both status words and both renewal counts.
 A failed invoice read can leave Stripe ahead of the local row.
 A later check must see that gap.
 
-`test/scripts/verify-models/symbolic.test.ts` compares a small independent state table with the emitted predicates.
-The reader in `symbolic-reader.ts` treats an assignment as a comparison against a candidate successor.
-It does not call the translator to calculate the answer.
-`model-histories.test.ts` also checks real joins and deadlines in the generated relations.
-These checks cover selected expressions and histories. They do not prove that the translator preserves all specifications.
-Run Apalache on the actual output, with the negative controls, after each translator change.
+## Check the translator with Apalache
 
-### Direct TypeScript evidence
+A correct safety proof can use an incorrect translation.
+The translator needs its own required check, separate from the four application models.
+Use small examples with independent expected results. Keep the test readers independent of the emitter.
+Read the actual output, not the original rows or an index that the test reconstructs.
+`test/scripts/verify-models/symbolic.test.ts` compares emitted predicates with examples.
+The history tests check joins and deadlines in the application models.
+
+Give Apalache the actual generated modules. Check both directions: no extra result and no absent result.
+For each small domain, require:
+
+- The exact starts, safe and unsafe states, and all permitted successors. Include choices with identical guards, a refusal and fields that must not change.
+- Complete truth tables, equal and unequal operands, negative values, zero and both branches of nested conditions.
+- Single and multiple choices, nested names, quantifiers and filters with distinct results.
+- Exact record membership, count and legal indices. Check every lookup, including the first and last rows and both sides of each page boundary.
+
+### Require deliberate translator faults
+
+A mutant is a deliberate change to one translation rule.
+The pull request must pass the clean conformance checks and detect every required mutant.
+Keep the expectations fixed. Change the translation, not the expected result or the application facts.
+For example, reverse an implication, omit a choice from `Advance` or shift a page offset by one.
+Require a genuine difference in the result for the intended case.
+An unchanged translation, a parser error, a timeout or a crash does not count as detection.
+If a mutant survives, block the change and add a case that distinguishes the two meanings.
+Give each new operation an independent example and a deliberate fault.
+These checks cover the selected examples and faults. They do not prove equivalence for every possible model.
+
+## Direct TypeScript evidence
 
 Use these tests instead of a model that inspects one result at a time.
 
@@ -456,17 +572,16 @@ not detect all corrupt stored data and does not establish provider truth.
    owns its lazy data producer and nonempty named controls with `initial` or
    `step` phases. A helper has no invented machine or control obligations.
 3. Declare the generator, local helper, and production source needed for review.
-   Context is limited to TS, JS, and TLA source under `src/`, `scripts/`, and
-   `verification/`. Do not use escaping paths, symlinks, environment files,
-   credentials, databases, customer records, or generated facts as context.
-   Reading registry metadata must not execute a producer or load application IO.
+   Use only TypeScript or TLA source under `src/`, `scripts/` or `verification/`.
+   Do not use symlinks or paths outside those roots. Keep credentials, customer records and generated facts out of context.
+   A registry read must not execute a producer or load application IO.
 4. Add deterministic generator and fault-injection tests for the evidence
    boundary. Add real negative controls for the claimed laws.
    Exercise each registered producer and control in direct tests.
    Assert the affected business facts. Do not rely on a model subprocess for coverage.
    Use isolated temporary directories for file fixtures. Keep fixtures outside maintained source roots.
-5. Use the pinned devenv environment and the repository's check-run procedure
-   from `AGENTS.md`. Run the commands below. Inspect traces and artifacts, not
+5. Use the pinned devenv environment and the check procedure in `CLAUDE.md`.
+   Run the commands below. Inspect traces and artefacts, not
    only exit codes. Report the commands actually run and their results.
    If the owner delegates checks to CI, inspect the results for the exact pushed commit.
 6. Review independent oracles, domain bounds, identity loss, non-vacuity, SQL
@@ -480,9 +595,9 @@ deno task grade:code verification/TwoWorkers.tla
 deno task grade:code verification --no-jev
 ```
 
-`check:tla` checks registration, module identity, model/helper classification,
-control declarations, and allowed context paths and files. It has no baseline or
-ignore list. It does not parse all TLA semantics or prove production fidelity.
+`check:tla` checks registration, module identity, model and helper roles, control declarations and context paths.
+It also checks how TypeScript rules use symbolic expressions.
+It does not establish TLA semantics or prove that the model matches production.
 
 `verify:models` runs the Apalache obligations and declared controls. A checker
 error must fail the run. Use the artifact paths in its output to inspect a

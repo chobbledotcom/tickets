@@ -7,7 +7,7 @@ import { sql } from "#db/sql.ts";
 import {
   type DueSquareLinkEnd,
   getDueSquareLinkEnds,
-  stageSquareLinkEnd,
+  stageSquareLinkEndStatement,
 } from "#db/square-link-ends.ts";
 import type { FetchResult } from "#shared/fetch.ts";
 import { nowIso } from "#shared/now.ts";
@@ -26,12 +26,18 @@ export const storedRow = async (sessionId: string): Promise<StoredRow | null> =>
     sql`SELECT state, sealed_handle, next_attempt_at FROM square_link_ends WHERE session_index = ${await hmacHash(sessionId)}`,
   );
 
+export const seedSquareLink = async (
+  ...args: Parameters<typeof stageSquareLinkEndStatement>
+): Promise<void> => {
+  await execute(await stageSquareLinkEndStatement(...args));
+};
+
 /** Stage a row and make it due now. */
 export const stageDue = async (
   sessionId: string,
   linkId = `link_${sessionId}`,
 ): Promise<void> => {
-  await stageSquareLinkEnd(sessionId, linkId, WINDOW_END);
+  await seedSquareLink(sessionId, linkId, WINDOW_END);
   await backdateAttempt(sessionId);
 };
 

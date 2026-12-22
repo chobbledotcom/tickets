@@ -2,6 +2,7 @@
 import { once } from "#fp";
 import {
   corruptOneFact,
+  removeOneFact,
   tlaModule,
   tlaRecords,
   tlaSet,
@@ -26,7 +27,7 @@ type Move = LifecycleFacts["moves"][number];
 
 const moduleFor = (moves: readonly Move[]): string =>
   tlaModule("SubscriptionLifecycleData", [
-    `Statuses == ${tlaSet(SubscriptionStatusSchema.options)}`,
+    tlaSet("Statuses", SubscriptionStatusSchema.options),
     tlaRecords("Moves", MOVE_FIELDS, moves),
     ...subscriptionRules(cases.length),
   ]);
@@ -34,7 +35,13 @@ const moduleFor = (moves: readonly Move[]): string =>
 export const modelData = async () => moduleFor((await lifecycleFacts()).moves);
 
 export const missingMove = async () =>
-  moduleFor((await lifecycleFacts()).moves.slice(1));
+  moduleFor(
+    removeOneFact(
+      (await lifecycleFacts()).moves,
+      (move) => move.scenario === "check/answers/active/active/0/0",
+      "No initial active check to remove.",
+    ),
+  );
 
 const changedMove = (scenario: string, patch: Partial<Move>) => async () => {
   const { moves } = await lifecycleFacts();

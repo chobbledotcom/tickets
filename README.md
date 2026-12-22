@@ -193,11 +193,11 @@ request. Repeat with a cookie. The request with a cookie must bypass the cached 
 - Refunds reverse the original entries and every tax correction. The existing
   review rules still apply to unsettled payments and operator money.
 
-`deno task verify:models` checks the production-derived VAT machine with
-Apalache. It checks the initial state and an unrestricted inductive step.
-The arithmetic domain uses representative minor-unit amounts. These checks do
-not prove database atomicity or provider behaviour. They do not establish legal
-tax compliance.
+Direct TypeScript tests check VAT, not an Apalache model.
+[`ledger.test.ts`](test/shared/tax/ledger.test.ts) compares selected bills with
+exact integer calculations. It also checks changes to charges, policy changes and refunds.
+The [refund tests](test/shared/refund-ledger/plan/) check reversals and replay.
+These examples do not establish legal tax compliance.
 
 For model authors and reviewers, the
 [model verification guide](docs/model-verification.md) explains the commands,

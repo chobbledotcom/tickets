@@ -16,7 +16,9 @@ The [verification standard](model-verification.md) gives the requirements for ne
 ## Changes to the four active models
 
 - `SealedOrder` keeps the cumulative ticket and refund counts after either temporary record goes.
-  See the payment section for the replay evidence. Stripe supplies the callback cases. Only the retention tests also use Square.
+  The callback examples use Stripe fixtures. `DeliveryStep` uses those observations with either provider clock.
+  Only the retention observations also cover Square. The model does not establish Square callback behaviour.
+  The [replay evidence](#bookingreplay) explains which refund steps the model combines.
 - `SubscriptionLifecycle` checks each command at its own source state. The subscription section explains the separate checks on every observation.
 - `TwoWorkers` uses two slots for concurrent refund runs. A completed slot can start again while a displaced run retains its old claim.
   `claimAttendeeRows` in `src/shared/db/payment-claim/take.ts` allocates a new command id on each call.
@@ -24,8 +26,9 @@ The [verification standard](model-verification.md) gives the requirements for ne
   `test/scripts/verify-models/two-workers.test.ts` checks repeated acquisition and the command, time and phase separately.
 - `NotificationFlagLease` checks real writes for email colour 2 and webhook colour 1.
   `test/scripts/verify-models/notification-flag-lease.test.ts` checks claims, returns and accepted sends.
-  The two workers can hold different sides. A combined return needs the same holder for both sides.
-  The caller knows the holder. The SQL flags alone do not prove ownership.
+  The two workers can hold different sides. The model permits a combined return only for one holder.
+  It assumes that the caller returns only sides that it still holds. The restore action has no separate caller identity.
+  For the selected attendee, `restorePendingFlagStatement` tests only that the flag is zero. It does not check ownership.
 
 ## Payments and checkout recovery
 
@@ -135,13 +138,26 @@ It includes a price rise to 900 pence, the exact hold limit and one millisecond 
 `wholeOrder` and `orderSafety` relate the sale to its history across reservation, release, settlement, row loss and attendee deletion.
 It assumes an atomic sale. `test/shared/db/processed-payments/staleness.test.ts` checks actual stale cleanup.
 
+**Different refund boundary.** The former `StartRefund` action took `reserved` to `refund_pending`.
+`observeRefunds` in `scripts/verify-models/sealed-order-replay.ts` observes four callbacks on one failed checkout.
+`test/scripts/verify-models/sealed-order.test.ts` checks the results:
+
+1. The first refusal takes `none` to `refund_pending` with a held claim.
+2. After cleanup removes the order, another refusal leaves that claim intact.
+3. Completion takes `refund_pending` to `failed` with one refund of 600 pence.
+4. Replay leaves the refund count at one.
+
+`RefundStep` matches the observed inputs. It does not expose `reserved` as a separate step within the first callback.
+`ReserveStep` still permits a reservation, but the model cannot insert another event on the former `reserved` → `refund_pending` path.
+Induction checks the pending state. It does not establish that both versions permit the same histories.
+
 **Strengthened for legacy orders.** `test/integration/webhook-price-signature-trusted-and-mismatch.test.ts` checks the owner and unchanged sale and payment legs after cleanup and another delivery.
 A fresh hold returns 409. A stale hold permits repair despite a price change.
 A deleted listing leaves no ticket to recreate. The handler records a terminal refusal, which the old model omitted.
 
 Controls `a duplicate booking` and `a refund after temporary-row deletion` — **strengthened**.
 `observeFaultyReplay` adds a place or requests a refund before readback.
-`test/scripts/verify-models/sealed-order.test.ts` checks both effects on a live sale without its temporary row.
+`test/scripts/verify-models/sealed-order-control-history.test.ts` checks both effects on a live sale without its temporary row.
 The legacy webhook tests count tickets and refund calls independently.
 
 ## Subscriptions
