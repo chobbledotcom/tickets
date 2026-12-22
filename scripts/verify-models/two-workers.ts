@@ -15,7 +15,6 @@ import {
   grantClaim,
   settledRowState,
 } from "#payment/row-transitions.ts";
-import { modelDataFor } from "#scripts/verify-models/data.ts";
 import {
   type FiniteMachine,
   finiteData,
@@ -179,8 +178,8 @@ export const refundMachine = (
   },
 });
 
-const workerData = (fault: Parameters<typeof refundMachine>[0]) =>
-  modelDataFor(() => finiteData("TwoWorkers", refundMachine(fault)));
+const workerData = (fault: Parameters<typeof refundMachine>[0]) => async () =>
+  finiteData("TwoWorkers", refundMachine(fault));
 
 export const twoWorkersModelData = workerData("none");
 export const corruptSettleData = workerData("borrow fence");

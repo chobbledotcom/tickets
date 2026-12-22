@@ -32,11 +32,6 @@ export type TlaFact<Schema extends TlaRecordSchema> = {
 
 export type ModelDataSource = () => Promise<string>;
 
-export const modelDataFor =
-  (moduleFor: () => string): ModelDataSource =>
-  async () =>
-    moduleFor();
-
 type Victim<Fact> = [
   facts: readonly Fact[],
   isVictim: (fact: Fact) => boolean,
@@ -155,7 +150,7 @@ export const tlaRecords = <const Schema extends TlaRecordSchema>(
   const schema = { ...fieldsSpec };
   const keys = fieldsOf(schema);
   const fields = keys.map((field) => `${field}: ${schema[field]}`).join(", ");
-  const sorted = keys.toSorted((left, right) => left.localeCompare(right));
+  const sorted = keys.toSorted();
   const alias = `${name.charAt(0).toLowerCase()}${name.slice(1)}Fact`;
   const rendered = values.map((value, index) =>
     record(value, `${name}[${index}]`, schema, sorted),

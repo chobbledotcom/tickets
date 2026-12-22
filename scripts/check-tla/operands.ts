@@ -30,16 +30,21 @@ const variable = (
 ) =>
   (!constant(node) && holds(value)) || (!!node.type && loses(value, node.type));
 
-const declaration = (node: ts.Node, tests: Tests) => {
-  const { holds, loses, losesReturn } = tests;
+const binding = (node: ts.Node, tests: Tests) => {
+  if (ts.isObjectBindingPattern(node)) return tests.symbolic(node);
   if (ts.isVariableDeclaration(node) && node.initializer)
     return variable(node, node.initializer, tests);
-  if (
-    ts.isParameter(node) ||
-    ts.isBindingElement(node) ||
-    ts.isPropertyDeclaration(node)
-  )
-    return !!node.initializer && holds(node.initializer);
+  if (ts.isBindingElement(node))
+    return (
+      !!node.initializer &&
+      (tests.holds(node.parent) || tests.holds(node.initializer))
+    );
+  if (ts.isParameter(node) || ts.isPropertyDeclaration(node))
+    return !!node.initializer && tests.holds(node.initializer);
+  return;
+};
+
+const conversion = (node: ts.Node, { holds, loses, losesReturn }: Tests) => {
   if (ts.isReturnStatement(node) && node.expression) {
     return (
       holds(node.expression) &&
@@ -59,10 +64,19 @@ const declaration = (node: ts.Node, tests: Tests) => {
   return;
 };
 
-const access = (node: ts.Node, { holds, symbolic }: Tests) => {
+const access = (
+  node: ts.Node,
+  { holds, symbolic, typeOf, losesMember }: Tests,
+) => {
   if (ts.isPropertyAccessExpression(node)) return symbolic(node.expression);
   if (ts.isElementAccessExpression(node))
-    return symbolic(node.expression) || holds(node.argumentExpression);
+    return (
+      symbolic(node.expression) ||
+      holds(node.argumentExpression) ||
+      (holds(node.expression) &&
+        !typeOf(node.argumentExpression).isLiteral() &&
+        losesMember(typeOf(node.expression), typeOf(node)))
+    );
   if (ts.isSpreadElement(node) || ts.isSpreadAssignment(node))
     return symbolic(node.expression);
   if (ts.isBinaryExpression(node)) return holds(node.left) || holds(node.right);
@@ -89,13 +103,13 @@ const nativeControl = new Set([
 const transparent = new Set([
   ts.SyntaxKind.ParenthesizedExpression,
   ts.SyntaxKind.NonNullExpression,
-  ts.SyntaxKind.ObjectLiteralExpression,
   ts.SyntaxKind.FunctionExpression,
 ]);
 
 // Only the emitter can inspect metadata or copy a term into another term.
 const metadata = new Set([
   ts.SyntaxKind.TypeOfExpression,
+  ts.SyntaxKind.ObjectLiteralExpression,
   ts.SyntaxKind.ArrayLiteralExpression,
   ts.SyntaxKind.SpreadAssignment,
   ts.SyntaxKind.PropertyAccessExpression,
@@ -109,9 +123,20 @@ const metadata = new Set([
 
 const container = (
   node: ts.Node,
-  { holds, symbolic, loses, losesItem }: Tests,
+  { holds, symbolic, loses, losesItem, losesMember, typeOf }: Tests,
 ) => {
   if (ts.isArrayLiteralExpression(node)) return losesItem(node);
+  if (ts.isObjectLiteralExpression(node)) {
+    if (!node.properties.some(ts.isSpreadAssignment)) return false;
+    return node.properties.some((part) => {
+      if (ts.isSpreadAssignment(part)) return loses(part.expression, node);
+      return (
+        (ts.isPropertyAssignment(part) ||
+          ts.isShorthandPropertyAssignment(part)) &&
+        loses(part, node)
+      );
+    });
+  }
   if (ts.isConditionalExpression(node))
     return (
       holds(node.condition) ||
@@ -122,10 +147,12 @@ const container = (
     return (
       symbolic(node.expression) ||
       (holds(node.expression) &&
-        !(
-          ts.isVariableDeclarationList(node.initializer) &&
-          node.initializer.flags & ts.NodeFlags.Const
-        ))
+        (!ts.isVariableDeclarationList(node.initializer) ||
+          !(node.initializer.flags & ts.NodeFlags.Const) ||
+          losesMember(
+            typeOf(node.expression),
+            typeOf(node.initializer.declarations[0]!),
+          )))
     );
   return;
 };
@@ -140,7 +167,10 @@ export const unsafeUse = (
     return false;
   const holds = internal ? tests.symbolic : tests.holds;
   const unsafe =
-    declaration(node, tests) ?? access(node, tests) ?? container(node, tests);
+    binding(node, tests) ??
+    conversion(node, tests) ??
+    access(node, tests) ??
+    container(node, tests);
   if (unsafe !== undefined) return unsafe;
   if (!ts.isExpression(node) && !nativeControl.has(node.kind)) return false;
   return (

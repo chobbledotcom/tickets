@@ -27,7 +27,12 @@ import {
 /** Read the emitted subset as predicates on a pair of states. An assignment
  * compares a supplied candidate, rather than constructing the next state. */
 type Context = Readonly<Record<string, unknown>>;
-type Read = (scope: Context) => unknown;
+type Read = ((scope: Context) => unknown) & { writes?: number };
+
+// Only a conjunction, an existential or a local binding can carry a write.
+const relation = (evaluate: Read, writes: number): Read =>
+  Object.assign(evaluate, { writes });
+const writeCount = (read: Read) => read.writes ?? 0;
 
 const expectType =
   <T>(test: (value: unknown) => value is T, type: string) =>
@@ -96,11 +101,14 @@ const quantified = (tokens: Tokens, op: string): Read => {
   const domain = read(tokens);
   take(tokens, ":");
   const body = read(tokens);
-  return (scope) => {
-    const values = set(domain(scope));
-    const test = (item: unknown) => truth(body({ ...scope, [key]: item }));
-    return op === "\\A" ? values.every(test) : values.some(test);
-  };
+  return relation(
+    (scope) => {
+      const values = set(domain(scope));
+      const test = (item: unknown) => truth(body({ ...scope, [key]: item }));
+      return op === "\\A" ? values.every(test) : values.some(test);
+    },
+    op === "\\E" ? writeCount(body) : 0,
+  );
 };
 
 const prefix: Record<string, (tokens: Tokens, op: string) => Read> = {
@@ -133,17 +141,22 @@ const group = (tokens: Tokens): Read => {
   if (operator === ")") return left;
   if (operator === "/\\" || operator === "\\/") {
     const terms = [left, ...separated(tokens, ")", operator, read)];
-    return (scope) => {
-      const test = (term: Read) => truth(term(scope));
-      return operator === "/\\" ? terms.every(test) : terms.some(test);
-    };
+    const all = operator === "/\\";
+    return relation(
+      (scope) => {
+        const test = (term: Read) => truth(term(scope));
+        return all ? terms.every(test) : terms.some(test);
+      },
+      all ? terms.reduce((total, term) => total + writeCount(term), 0) : 0,
+    );
   }
   const right = read(tokens);
   take(tokens, ")");
   if (operator === "=>")
     return (scope) => !truth(left(scope)) || truth(right(scope));
   const apply = requireValue(ownValue(operators, operator), operator);
-  return (scope) => apply(left(scope), right(scope));
+  const evaluate: Read = (scope) => apply(left(scope), right(scope));
+  return operator === ":=" ? relation(evaluate, 1) : evaluate;
 };
 
 const lookup = (tokens: Tokens): Read => {
@@ -152,7 +165,10 @@ const lookup = (tokens: Tokens): Read => {
   const value = call(tokens, word(tokens));
   take(tokens, "IN");
   const body = read(tokens);
-  return (scope) => body({ ...scope, [local]: value(scope) });
+  return relation(
+    (scope) => body({ ...scope, [local]: value(scope) }),
+    writeCount(body),
+  );
 };
 
 const setOf = (tokens: Tokens): Read => {
@@ -206,7 +222,13 @@ function read(tokens: Tokens, token = take(tokens)): Read {
     assert(Object.hasOwn(scope, name), token);
     const value = scope[name];
     if (!field) return value;
-    assert(value && typeof value === "object" && Object.hasOwn(value, field));
+    assert(
+      value &&
+        typeof value === "object" &&
+        !Array.isArray(value) &&
+        Object.hasOwn(value, field),
+      `Expected a record with field ${field}.`,
+    );
     return Reflect.get(value, field);
   };
 }
@@ -243,6 +265,10 @@ const parse = (
   checkFields(targets, writes, label);
   const tokens = parts.values();
   const clause = read(tokens);
+  assert(
+    writeCount(clause) === writes.length,
+    `Invalid assignment in ${label}.`,
+  );
   assert(tokens.next().done, text);
   return clause;
 };

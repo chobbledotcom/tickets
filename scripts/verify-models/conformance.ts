@@ -7,7 +7,16 @@ import { prepareVariants, type VariantPlan, variantChecks } from "./jobs.ts";
 import type { ControlEvidence } from "./spec.ts";
 
 type Sample = (typeof examples)[number]["name"];
-type Fault = readonly [name: string, original: string, replacement: string];
+type StepTrace = Extract<
+  ControlEvidence,
+  { phase: "step" }
+>["witnesses"][number];
+type Fault = readonly [
+  name: string,
+  original: string,
+  replacement: string,
+  trace?: StepTrace,
+];
 
 /** Each fault changes one rule, not the independent expectation. */
 /* jscpd:ignore-start -- static data, not code */
@@ -44,6 +53,18 @@ const faults: Record<Sample, Record<string, readonly Fault[]>> = {
         "a missing initial constraint",
         "z := 0",
         String.raw`(z := 0 \/ z := 1)`,
+      ],
+    ],
+    Step: [
+      [
+        "an unlisted self-loop",
+        "Refuse ==",
+        String.raw`Refuse ==
+  \/ (x = FALSE /\ y = FALSE /\ z = 0 /\ x' := x /\ y' := y /\ z' := z)`,
+        [
+          { probe: "Advance", x: false, y: false, z: 0 },
+          { probe: "Step", x: false, y: false, z: 0 },
+        ],
       ],
     ],
   },
@@ -143,7 +164,17 @@ const faults: Record<Sample, Record<string, readonly Fault[]>> = {
         String.raw`InitialValues == (\E bound0 \in {1}`,
       ],
     ],
-    Step: [["a step outside the domain", "z <= 0", "z <= 1"]],
+    Step: [
+      [
+        "a step outside the domain",
+        "z <= 0",
+        "z <= 1",
+        [
+          { probe: "Advance", z: 1 },
+          { probe: "Step", z: 2 },
+        ],
+      ],
+    ],
   },
   WordSample: {
     AnyEmpty: [
@@ -197,19 +228,12 @@ export const replaceOnce = (
   );
 };
 
-const evidence = (probe: string, name: string): ControlEvidence => {
-  if (probe === "Step") {
-    return {
-      name,
-      phase: "step",
-      witnesses: [
-        [
-          { probe, z: 1 },
-          { probe, z: 2 },
-        ],
-      ],
-    };
-  }
+const evidence = (
+  probe: string,
+  name: string,
+  trace?: StepTrace,
+): ControlEvidence => {
+  if (trace) return { name, phase: "step", witnesses: [trace] };
   // Allowed applies both to the current state and to the candidate.
   return {
     name,
@@ -225,8 +249,8 @@ const plans = examples.map(({ name: module, data, entry }) => {
   const generated = once(data);
   const plan: VariantPlan = {
     controls: Object.entries(faults[module]).flatMap(([probe, group]) =>
-      group.map(([name, original, replacement]) => ({
-        ...evidence(probe, name),
+      group.map(([name, original, replacement, trace]) => ({
+        ...evidence(probe, name, trace),
         data: async () => replaceOnce(generated(), original, replacement),
       })),
     ),

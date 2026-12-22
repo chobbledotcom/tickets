@@ -5,11 +5,11 @@ import type { TlaRecordSchema } from "./data.ts";
 // TLA keywords, built-ins and operators from the modules that the models extend.
 const reserved = new Set(
   `ACTION ASSUME ASSUMPTION AXIOM BOOLEAN BY CASE CHOOSE CONSTANT CONSTANTS
-   COROLLARY DEF DEFINE DOMAIN ELSE ENABLED EXCEPT EXTENDS FALSE HAVE HIDE IF
+   COROLLARY DEF DEFS DEFINE DOMAIN ELSE ENABLED EXCEPT EXTENDS FALSE HAVE HIDE IF
    IN INSTANCE LAMBDA LEMMA LET LOCAL MODULE NEW OBVIOUS OMITTED ONLY OTHER
    PICK PROOF PROPOSITION PROVE QED RECURSIVE STATE STRING SUBSET SUFFICES
    TAKE TEMPORAL THEN THEOREM TRUE UNCHANGED UNION USE VARIABLE VARIABLES
-   WF_ SF_ WITH WITNESS
+   WITH WITNESS
    ModelRules ChecksStillPass Integers Naturals Nat Int FiniteSets IsFiniteSet
    Cardinality Sequences Seq Len BoundedSeq Append Head Tail SubSeq SelectSeq
    Apalache ApaFoldSet ApaFoldSeqLeft ApaRepeat ApaMkSeq ApaFunAsSeq
@@ -27,7 +27,7 @@ const fixed = new Set(
 
 export const isIdentifier = (name: string): boolean =>
   /^[A-Za-z][A-Za-z0-9_]*$/.test(name) &&
-  !/^bound\d/.test(name) &&
+  !/^(?:bound\d|[WS]F_)/.test(name) &&
   !reserved.has(name);
 
 const identifier = (name: string): string => {

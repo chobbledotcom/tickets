@@ -79,7 +79,14 @@ export const expressionTypes = ({
     const match = type
       .getProperties()
       .find((item) => item.escapedName === field.escapedName);
-    return match ? fieldType(match) : type.getStringIndexType();
+    if (match) return fieldType(match);
+    if (field.name.startsWith("__@"))
+      return indexed(type).find(
+        ({ keyType }) => keyType.flags & ts.TypeFlags.ESSymbol,
+      )?.type;
+    if (/^\d+$/.test(field.name) && type.getNumberIndexType())
+      return type.getNumberIndexType();
+    return type.getStringIndexType();
   };
 
   const results = (source: ts.Type, visit: Position) => {
@@ -143,9 +150,16 @@ export const expressionTypes = ({
       if (input.isUnionOrIntersection())
         return input.types.some((part) => visit(part, output));
       const shape = checker.getBaseConstraintOfType(input) ?? input;
-      return positions(shape, (child, read) =>
-        visit(child, read(output.getNonNullableType())),
-      );
+      const dest = (
+        checker.getBaseConstraintOfType(output) ?? output
+      ).getNonNullableType();
+      if (dest.isUnion()) {
+        const matches = dest.types.filter((part) =>
+          checker.isTypeAssignableTo(shape, part),
+        );
+        return !matches.length || matches.some((part) => visit(shape, part));
+      }
+      return positions(shape, (child, read) => visit(child, read(dest)));
     };
     const visit = (input: ts.Type, output: ts.Type | undefined): boolean => {
       if (input === output || !carries(input)) return false;
@@ -158,18 +172,49 @@ export const expressionTypes = ({
 
   const holds = (node: ts.Node) => carries(typeOf(node));
   const symbolic = (node: ts.Node) => symbolicType(typeOf(node));
-  const loses = (value: ts.Node, target: ts.Node) =>
-    losesType(typeOf(value), typeOf(target));
-  const losesMember = (source: ts.Type, target: ts.Type) =>
-    positions(source, (part) => losesType(part, target));
+  const loses = (value: ts.Node, target: ts.Node) => {
+    const dest = typeOf(target);
+    if (
+      ts.isPropertyAssignment(value) ||
+      ts.isShorthandPropertyAssignment(value)
+    ) {
+      const input = ts.isPropertyAssignment(value)
+        ? value.initializer
+        : value.name;
+      if (!holds(input)) return false;
+      const field = checker.getSymbolAtLocation(value.name);
+      return losesType(typeOf(input), field && member(dest, field));
+    }
+    const source = typeOf(value);
+    if (losesType(source, dest)) return true;
+    // A function annotation can expose a term to a native callback.
+    const actual = source.getCallSignatures()[0];
+    return (
+      !!actual &&
+      dest.getCallSignatures().some((signature) =>
+        signature.parameters.some((parameter, i) => {
+          const input = actual.parameters[i];
+          return !!input && losesType(fieldType(parameter), fieldType(input));
+        }),
+      )
+    );
+  };
+  const losesMember = (source: ts.Type, target: ts.Type): boolean => {
+    const shape = checker.getBaseConstraintOfType(source) ?? source;
+    if (shape.isUnionOrIntersection())
+      return shape.types.some((part) => losesMember(part, target));
+    return positions(shape, (part) => losesType(part, target));
+  };
   const losesItem = (node: ts.ArrayLiteralExpression) => {
     const array = typeOf(node);
-    return node.elements.some((item, i) => {
-      const value = ts.isSpreadElement(item)
-        ? element(typeOf(item.expression))
-        : typeOf(item);
-      return losesType(value, slot(array, i));
+    const items = node.elements.flatMap((item) => {
+      if (!ts.isSpreadElement(item)) return typeOf(item);
+      const source = typeOf(item.expression);
+      return checker.isTupleType(source)
+        ? checker.getTypeArguments(source as ts.TypeReference)
+        : element(source);
     });
+    return items.some((item, i) => losesType(item, slot(array, i)));
   };
   const losesReturn = (fn: ts.SignatureDeclaration, value: ts.Expression) => {
     const returned = checker.getSignatureFromDeclaration(fn)!.getReturnType();

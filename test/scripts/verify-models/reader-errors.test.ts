@@ -22,6 +22,28 @@ it("rejects initial reads of the same field and of another field", () => {
   }
 });
 
+it("requires each write on the same unconditional path through the relation", () => {
+  for (const transfer of [
+    "((debit' := 0) \\/ (credit' := 0))",
+    "((~(debit' := 0)) /\\ (credit' := 0))",
+    "(debit' := (credit' := 0))",
+    "((debit' := 0) => (credit' := 0))",
+    "(\\A n \\in {} : ((debit' := n) /\\ (credit' := 0)))",
+    "((IF TRUE THEN (debit' := 0) ELSE TRUE) /\\ (credit' := 0))",
+  ]) {
+    const invalid = data.replace(
+      /^Transfer == .*$/m,
+      `Transfer == ${transfer}`,
+    );
+    expect(() => predicate(invalid)).toThrow("assignment");
+  }
+  const nested = data.replace(
+    /^InitialValues == .*$/m,
+    "InitialValues == (debit := (credit := 0))",
+  );
+  expect(() => predicate(nested)("InitialValues")).toThrow("assignment");
+});
+
 it("permits a prime only on the target of a step assignment", () => {
   for (const replacement of [
     "'debit = 1",

@@ -74,13 +74,16 @@ const expressionTests = ({ program, translator, checker }: ModelProgram) => {
   const identity = (fn: ts.SignatureDeclaration) => {
     if (
       !ts.isArrowFunction(fn) ||
-      !fn.typeParameters ||
+      fn.typeParameters?.length !== 1 ||
       fn.parameters.length !== 1
     )
       return false;
     const parameter = fn.parameters[0]!;
     const type = fn.typeParameters[0]!.name.text;
     return (
+      !parameter.dotDotDotToken &&
+      !parameter.questionToken &&
+      !parameter.initializer &&
       ts.isIdentifier(fn.body) &&
       ts.isIdentifier(parameter.name) &&
       fn.body.text === parameter.name.text &&
@@ -115,13 +118,11 @@ const expressionTests = ({ program, translator, checker }: ModelProgram) => {
       .getContextualType(callback)
       ?.getCallSignatures()[0];
     return fn.parameters.every((parameter, index) => {
-      if (!holds(parameter)) return false;
-      if (input) return index === 0 && !losesType(input, typeOf(parameter));
       const slot = expected?.parameters[index];
-      if (!slot) return false;
-      const actual = checker.getTypeAtLocation(parameter);
-      const required = checker.getTypeOfSymbolAtLocation(slot, callback);
-      return !losesType(required, actual);
+      const required = input
+        ? index === 0 && input
+        : slot && checker.getTypeOfSymbolAtLocation(slot, callback);
+      return !!required && !losesType(required, typeOf(parameter));
     });
   };
 
@@ -132,6 +133,11 @@ const expressionTests = ({ program, translator, checker }: ModelProgram) => {
     declaration.getSourceFile().fileName === fp &&
     ts.isVariableDeclaration(declaration.parent) &&
     transforms.includes(declaration.parent.name.getText());
+
+  const losesOutput = (output: ts.Type, result: ts.Type, flat: boolean) =>
+    flat && checker.isTupleType(output)
+      ? types.losesMember(output, result)
+      : losesType(flat ? element(output) : output, result);
 
   const mapped = (
     callback: ts.Expression,
@@ -144,7 +150,7 @@ const expressionTests = ({ program, translator, checker }: ModelProgram) => {
     const returned = identity(signature.getDeclaration())
       ? item
       : signature.getReturnType();
-    return !losesType(flat ? element(returned) : returned, result);
+    return !losesOutput(returned, result, flat);
   };
 
   const checkedMap = (
@@ -177,8 +183,10 @@ const expressionTests = ({ program, translator, checker }: ModelProgram) => {
     receiver: ts.Expression,
   ) => {
     const args = node.arguments!;
-    const item = typeOf(receiver).getNumberIndexType()!;
-    const result = element(typeOf(node));
+    const source = typeOf(receiver).getNonNullableType();
+    const item = source.getNumberIndexType()!;
+    if (types.losesMember(source, item)) return false;
+    const result = element(typeOf(node).getNonNullableType());
     if (transforms.includes(method))
       return (
         args.length === 1 &&
@@ -187,9 +195,10 @@ const expressionTests = ({ program, translator, checker }: ModelProgram) => {
     if (method === "concat")
       return (
         !losesType(item, result) &&
-        !args.some((arg) => losesType(element(typeOf(arg)), result))
+        !args.some((arg) => losesOutput(typeOf(arg), result, true))
       );
     return (
+      !node.typeArguments &&
       ["slice", "at", "flat", "toReversed"].includes(method) &&
       !args.some(holds)
     );
@@ -230,19 +239,22 @@ const expressionTests = ({ program, translator, checker }: ModelProgram) => {
     checker.getTypeAtLocation(arg).getCallSignatures().length > 0;
   const scalarRest = (rest: ts.Type) =>
     checker.isArrayType(rest) && symbolicType(rest.getNumberIndexType()!);
-  const unsafeArgument = (
-    arg: ts.Expression,
-    parameter?: ts.ParameterDeclaration,
-  ) => {
-    if (!parameter || !holds(parameter)) return true;
-    if (parameter.dotDotDotToken)
-      return !scalarRest(checker.getTypeAtLocation(parameter));
-    if (ts.isSpreadElement(arg)) return true;
-    return (callable(arg) && !typedCallback(arg)) || loses(arg, parameter);
+  const carriesArgument = (arg: ts.Expression) => {
+    if (ts.isSpreadElement(arg)) return holds(arg.expression);
+    if (holds(arg)) return true;
+    // A native callback carries no term, but the helper can pass it one.
+    return (
+      callable(arg) &&
+      checker
+        .getContextualType(arg)
+        ?.getCallSignatures()
+        .some((signature) =>
+          signature.parameters.some((slot) =>
+            carries(checker.getTypeOfSymbolAtLocation(slot, arg)),
+          ),
+        ) === true
+    );
   };
-
-  const carriesArgument = (arg: ts.Expression) =>
-    holds(ts.isSpreadElement(arg) ? arg.expression : arg);
 
   const unsafeHelper = (
     fn: ts.SignatureDeclaration,
@@ -254,22 +266,30 @@ const expressionTests = ({ program, translator, checker }: ModelProgram) => {
       // A mapper can close over a term even if its input holds only concrete data.
       const produced = typeOf(args[0]!).getCallSignatures()[0]!.getReturnType();
       const items = result.getCallSignatures()[0]!.getReturnType();
-      return losesType(
-        fn.parent.name.getText() === "flatMap" ? element(produced) : produced,
+      return losesOutput(
+        produced,
         element(items),
+        fn.parent.name.getText() === "flatMap",
       );
     }
     if (ts.isArrowFunction(fn.parent) && fpMap(fn.parent)) {
-      const item = typeOf(args[0]!).getNumberIndexType();
-      return !item || !checkedMap(callee, fn.parent, item, element(result));
+      const source = typeOf(args[0]!);
+      const item = source.getNumberIndexType();
+      return (
+        !item ||
+        types.losesMember(source, item) ||
+        !checkedMap(callee, fn.parent, item, element(result))
+      );
     }
     return (
       !checked(fn) ||
-      args.some(
-        (arg, index) =>
-          carriesArgument(arg) &&
-          unsafeArgument(arg, fn.parameters[index] ?? fn.parameters.at(-1)),
-      )
+      args.some((arg, index) => {
+        if (!carriesArgument(arg)) return false;
+        const parameter = fn.parameters[index] ?? fn.parameters.at(-1);
+        if (!parameter || !holds(parameter)) return true;
+        if (parameter.dotDotDotToken) return !scalarRest(typeOf(parameter));
+        return unsafeCallback(arg) || loses(arg, parameter);
+      })
     );
   };
 
@@ -294,16 +314,34 @@ const expressionTests = ({ program, translator, checker }: ModelProgram) => {
     if (receiver && holds(receiver)) return true;
     return unsafeHelper(fn, callee, args, typeOf(node));
   };
+
+  const unsafeSpread = (
+    fn: ts.SignatureDeclaration,
+    args: readonly ts.Expression[],
+  ) =>
+    args.some(
+      (arg, i) =>
+        ts.isSpreadElement(arg) &&
+        (program.isSourceFileDefaultLibrary(fn.getSourceFile()) ||
+          !(fn.parameters[i] ?? fn.parameters.at(-1))?.dotDotDotToken),
+    );
+
   const unsafeCall = (node: ts.CallExpression | ts.NewExpression): boolean => {
     const fn = checker.getResolvedSignature(node)?.getDeclaration();
     const args = node.arguments ?? [];
     const callee = calleeOf(node);
     const receiver = receiverOf(callee);
-    if (fn?.getSourceFile() === translator) return args.some(unsafeCallback);
-    if (receiver && symbolic(receiver)) return true;
-    if (!(receiver && holds(receiver)) && !args.some(carriesArgument))
+    const translatorCall = fn?.getSourceFile() === translator;
+    if (!translatorCall && receiver && symbolic(receiver)) return true;
+    if (
+      !translatorCall &&
+      !(receiver && holds(receiver)) &&
+      !args.some(carriesArgument)
+    )
       return false;
-    return !inspectable(fn) || unsafeTarget(fn, node, callee, receiver, args);
+    if (!inspectable(fn) || unsafeSpread(fn, args)) return true;
+    if (translatorCall) return args.some(unsafeCallback);
+    return unsafeTarget(fn, node, callee, receiver, args);
   };
 
   return (node: ts.Node): boolean => {

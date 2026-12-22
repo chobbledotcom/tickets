@@ -196,7 +196,7 @@ const observeInterruptedRejectedReceipt = (): Promise<
 > =>
   withSealedCheckout(async () => {
     const rejection = await malformedRejection("valid");
-    await outcomeOf<unknown>(
+    const answer = await outcomeOf<unknown>(
       () => withRefundLedgerFault(() => settleRejectedCharge(rejection)),
       [
         [
@@ -205,16 +205,12 @@ const observeInterruptedRejectedReceipt = (): Promise<
         ],
       ],
     );
-    const interrupted = await readReceiptState(
-      rejection.sessionId,
-      rejection.metadata.bundle,
-    );
+    assertEquals(answer, "retry");
+    const read = () =>
+      readReceiptState(rejection.sessionId, rejection.metadata.bundle);
+    const interrupted = await read();
     await settleRejectedCharge(rejection);
-    const resumed = await readReceiptState(
-      rejection.sessionId,
-      rejection.metadata.bundle,
-    );
-    return [interrupted, resumed];
+    return [interrupted, await read()];
   });
 
 /** Observe both receipt writers by executing `settlePaymentCallback` and

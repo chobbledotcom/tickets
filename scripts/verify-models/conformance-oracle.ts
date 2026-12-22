@@ -134,8 +134,7 @@ export const relationModule =
         ]),
       ),
       Advance: `ObservedAdvance <=> (${events.map((event) => `Observed${event}`).join(" \\/ ")})`,
-      Pause: "Same",
-      Step: `Same \\/ (NextInDomain /\\ (12 * candidateCode + currentCode) \\in {${pairs.join(", ")}})`,
+      Step: `NextInDomain /\\ (12 * candidateCode + currentCode) \\in {${pairs.join(", ")}}`,
     };
     const probes = Object.keys(checks)
       .map((key) => `"${key}"`)
@@ -168,16 +167,17 @@ Candidates ==
   /\\ probe \\in {${probes}}
 Universe == x \\in ${first} /\\ y \\in BOOLEAN /\\ z \\in {-1,0,1}
 NextInDomain == nextx \\in ${first} /\\ nexty \\in BOOLEAN /\\ nextz \\in {-1,0,1}
-Same == <<nextx,nexty,nextz>> = <<x,y,z>>
-Init == (Universe \\/ InitialValues) /\\ Candidates /\\ (probe \\in {"Pause", "Step"} => Same)
+Init == (Universe \\/ InitialValues) /\\ Candidates /\\ probe /= "Step"
 Safety ==
   /\\ Universe
   /\\ Candidates
   /\\ State = <<x,y,z>>
 ${laws}
 Next ==
-  /\\ ((probe = "Step" /\\ Advance) \\/ UNCHANGED State)
-  /\\ nextx' := x /\\ nexty' := y /\\ nextz' := z
-  /\\ UNCHANGED probe
+  \\/ /\\ probe = "Advance"
+     /\\ Advance
+     /\\ nextx' := x /\\ nexty' := y /\\ nextz' := z
+     /\\ probe' := "Step"
+  \\/ UNCHANGED <<x,y,z,nextx,nexty,nextz,probe>>
 ====\n`;
   };

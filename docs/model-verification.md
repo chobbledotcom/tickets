@@ -313,8 +313,7 @@ The required `checks` job needs the static checks, the model plan, every model a
 Each model job reads its runner from the Actions variable that `scripts/verify-models/runners.ts` names.
 When that variable is unset, the job runs on `ubuntu-latest`.
 A model that the file does not name uses `RUNNER_2`.
-A runner costs per minute in proportion to its cores. A larger runner pays only
-when the model finishes at least twice as fast. `SubscriptionLifecycle` uses that runner.
+`SubscriptionLifecycle` uses `RUNNER_8`. Compare the cost per check, not only the time per check.
 A test fails when the file names a model that the registry does not hold.
 The model jobs do not use devenv. The `setup-model-tools` action runs
 `scripts/ci/setup-model-tools.sh`, which installs Deno, Java, and Apalache.
@@ -363,7 +362,8 @@ Apalache checks all 144 pairs per example. It also tries candidate values outsid
 A copy of each rule checks assignment syntax, then treats assignments as equalities against candidate fields.
 The copy leaves quoted text intact.
 The step check executes the original `Advance` and compares its result with the table.
-A separate check requires a pause to preserve the state.
+A step that keeps the same state must also occur in the table.
+One fault adds such a step inside the domain. Another sends the result outside the domain.
 The job changes one emitted fragment per fault.
 Each fault must produce a trace that names the failed comparison.
 These finite examples do not establish equivalence for arbitrary specifications.
@@ -506,6 +506,8 @@ Apalache sees only the result of that mistake. It cannot restore the absent bran
 - Keep each symbolic field visible in the result. A helper can widen an ordinary label, but not a condition.
 - Use named parameters instead of `arguments`. For a loop over terms, bind each item with `const`.
 - Do not spread terms across fixed helper parameters. Pass them separately or use a rest parameter for symbolic terms.
+- Keep each callback visible. Do not pass a tuple of arguments to a callback operator.
+- Do not use a default or an optional field to hide a term. Keep a tuple slot with an unknown type separate from a list of terms.
 - Keep symbolic values out of mutable variables, class fields, default parameters and native predicates.
 - Do not hide a term behind `unknown`, `any`, an overload or a callable interface. A second typed field cannot protect the first.
 
@@ -534,7 +536,7 @@ See the [proof preservation audit](proof-preservation.md#bookingreplay) for the 
 A failed invoice read can leave Stripe ahead of the local row.
 A later check must see that gap.
 
-## Check the translator with Apalache
+## Extend the translator checks
 
 A correct safety proof can use an incorrect translation.
 The translator needs its own required check, separate from the four application models.
@@ -582,7 +584,7 @@ Use these tests instead of a model that inspects one result at a time.
 | Subscription checkout, renewals, cancellation and records | `test/shared/evidence/subscriptions/` checks production commands, invoice amounts, record identities and stored results. |
 | Attendee and shared group capacity | `test/shared/evidence/attendee-capacity.test.ts` and `test/shared/shared-group-capacity.test.ts` check admission, stored totals, refused batches and rollback. |
 | VAT and refund reversals | `test/shared/tax/ledger.test.ts` and `test/shared/refund-ledger/plan/` check tax transitions, signed amounts, reversals and replay. |
-| Service costs and invoices | `test/shared/db/attendees/servicing/service-cost-history.test.ts` checks correction plans with synthetic transfer IDs. `test/shared/db/attendees/balance.test.ts` checks invoice writes. |
+| Service costs and invoices | `test/shared/db/attendees/servicing/service-cost-history.test.ts` checks correction plans with synthetic transfer IDs. `test/shared/db/attendees/balance.test.ts` and `test/shared/db/invoices.test.ts` check invoice writes. `test/shared/evidence/invoice-flow.test.ts` checks the invoice life cycle. |
 | Stock allocations, supply, kit reservations and catalogue impact | Direct tests check the stored effects of command sequences, including refusals. |
 | Stock item and location commands, kit and listing links, record extras | Direct tests compare the complete affected records and their identities. |
 

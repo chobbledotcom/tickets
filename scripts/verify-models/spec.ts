@@ -80,13 +80,6 @@ export type VerificationModule = ModuleContext &
       }
   );
 
-/** Load a producer only when the checker requests its data. */
-const dataFrom =
-  <Module>(load: () => Promise<Module>) =>
-  (select: (module: Module) => ModelDataSource): ModelDataSource =>
-  async () =>
-    select(await load())();
-
 /** A control names the producer export that supplies its facts. */
 type ControlDefinition<Name extends string> = {
   [Phase in CheckPhase]: readonly [
@@ -115,7 +108,10 @@ export const modelFrom = <
   load: () => Promise<Producer>,
   declaration: ModelDeclaration<Name> & { readonly data: Name },
 ): Extract<VerificationModule, { readonly kind: "model" }> => {
-  const lazy = dataFrom(load);
+  const lazy =
+    (name: Name): ModelDataSource =>
+    async () =>
+      (await load())[name]();
   const control = ([
     name,
     phase,
@@ -123,13 +119,13 @@ export const modelFrom = <
     witnesses,
   ]: ControlDefinition<Name>): ModelControl => ({
     ...controlEvidence({ name, phase, witnesses }),
-    data: lazy((producer) => producer[data]),
+    data: lazy(data),
   });
   const [first, ...rest] = declaration.controls;
   return {
     context: declaration.context,
     controls: [control(first), ...rest.map(control)],
-    data: lazy((producer) => producer[declaration.data]),
+    data: lazy(declaration.data),
     kind: "model",
     module: declaration.module,
   };

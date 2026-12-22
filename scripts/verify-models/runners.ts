@@ -15,8 +15,7 @@ import { requireValue } from "#shared/required-value.ts";
  *  `MODEL_RUNNERS`. */
 export const DEFAULT_RUNNER = "RUNNER_2";
 
-/** Slow models get more cores. A runner costs per minute in proportion to its
- *  cores, so a larger runner pays only when it finishes twice as fast. */
+/** Compare the total cost per check before you change the runner. */
 export const MODEL_RUNNERS: Readonly<Record<string, string>> = {
   SubscriptionLifecycle: "RUNNER_8",
 };

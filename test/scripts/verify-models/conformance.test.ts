@@ -142,14 +142,25 @@ const prepared = async (root: string) => {
   return (module: string, name = "clean") => {
     const sample = samples.find((s) => s.module === module && s.name === name);
     if (!sample) throw new Error(`Missing example: ${module} ${name}`);
-    return predicate(sample.data);
+    return sample.data;
   };
 };
+
+it("checks an extra self-loop from a state with no legal pause in Advance", async () => {
+  using root = tempDir();
+  const sample = await prepared(root.path);
+  const state = { x: false, y: false, z: 0 };
+  const moves = (name?: string) =>
+    readFinite(sample("FiniteSample", name)).moves(state);
+  const flip = { ...state, x: true };
+  expect(moves()).toEqual([flip]);
+  expect(moves("an unlisted self-loop")).toEqual([flip, state]);
+});
 
 it("detects changed choices, frames, domains and record filters", async () => {
   using root = tempDir();
   const sample = await prepared(root.path);
-  const example = (name?: string) => sample("SymbolicSample", name);
+  const example = (name?: string) => predicate(sample("SymbolicSample", name));
   const read = example();
   const state = { x: true, y: true, z: 0 };
   const pick = read("Pick");
@@ -194,7 +205,7 @@ it("detects changed choices, frames, domains and record filters", async () => {
   }
   expect(example("an inverted inequality")("Allowed")(one)).toBe(true);
 
-  const words = (name?: string) => sample("WordSample", name);
+  const words = (name?: string) => predicate(sample("WordSample", name));
   const outsider = { ...off, x: "unknown" };
   const idle = { ...swapped, x: "idle" };
   const clean = words();

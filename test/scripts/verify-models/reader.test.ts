@@ -78,6 +78,11 @@ it("reads the declared index range and count independently of the row set", () =
   expect(wrong("Allowed")(last)).toBe(false);
 });
 
+it("does not expose array properties as fields of a set", () => {
+  const data = indexed().replace("(JumpsCount = 65)", "(Jumps.length = 65)");
+  expect(() => predicate(data)("Allowed")({ position: 1 })).toThrow("record");
+});
+
 it("fails when an index selects a row outside its physical page", () => {
   const data = indexed().replace("1..65", "1..66");
   const advance = predicate(data)("Advance");

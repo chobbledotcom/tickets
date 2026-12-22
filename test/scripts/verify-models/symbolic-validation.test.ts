@@ -88,7 +88,16 @@ it("refuses a single flag in place of a bounded state space", () => {
 });
 
 it("refuses reserved words, bound names and conflicting sources", () => {
-  for (const word of ["IF", "LET", "TRUE", "ChecksStillPass", "Cardinality"]) {
+  for (const word of [
+    "IF",
+    "LET",
+    "DEFS",
+    "WF_flag",
+    "SF_step",
+    "TRUE",
+    "ChecksStillPass",
+    "Cardinality",
+  ]) {
     expect(() => machine({ [word]: "Str" })).toThrow(word);
   }
   expect(() => machine({})).toThrow("empty");
