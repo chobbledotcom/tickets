@@ -17,7 +17,7 @@ import {
   CheckboxLabel,
   StackDetails,
 } from "#templates/components/aggregate-sections.tsx";
-import type { ListingWithCount } from "#types";
+import { isStaffRole, type ListingWithCount } from "#types";
 import { AssignUndatedDayCard } from "./assign-day-card.tsx";
 import {
   advancedSectionHasValues,
@@ -119,7 +119,7 @@ export const ListingEditPanel = ({
   const builderEnabled = isBuilderEnabled();
   const durationWarning = String(<DurationWarning listing={listing} />);
   const template = inferTemplate(listing);
-  const showFinancials = session.adminLevel !== "editor";
+  const showFinancials = isStaffRole(session.adminLevel);
   const form = listingFormState(
     session,
     groups,
@@ -185,19 +185,10 @@ export const ListingEditPanel = ({
       </AdminPostForm>
       {showFinancials && (
         <MoneyAdjustSection
-          action={`/admin/listing/${listing.id}/income`}
-          currentLabel={t("listings_table.adjust_income_current")}
+          adminLevel={session.adminLevel}
           currentValue={listing.income}
-          inputId="income"
-          inputLabel={t("listings_table.adjust_income_new_label")}
-          inputMin="0"
-          link={{
-            href: `/admin/listing/${listing.id}#income-ledger`,
-            label: t("listings_table.income_ledger_link"),
-          }}
-          submitLabel={t("listings_table.adjust_income_submit")}
-          title={t("listings_table.adjust_income")}
-          warning={t("listings_table.adjust_income_warning")}
+          destination="listingIncome"
+          id={listing.id}
         />
       )}
       {storageEnabled && listing.attachmentName && (

@@ -1,6 +1,7 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
 import { expectApiDeleteOk } from "#test/blackbox/api.ts";
+import { createApp, inProcess } from "#test/blackbox/driver.ts";
 import {
   addBooking,
   addGroup,
@@ -13,6 +14,10 @@ import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { postModifierLeg } from "#test-utils/ledger.ts";
 import { measureWarmRequest } from "#test-utils/record-queries.ts";
+import {
+  createTestEditorSession,
+  createTestManagerSession,
+} from "#test-utils/session.ts";
 import { checkAdminPage } from "./shop.ts";
 
 const workshopOrder = async () => {
@@ -29,6 +34,13 @@ const workshopOrder = async () => {
     payments: [{ amount: 900 }],
   });
   return { api, app, buyer, check: checkAdminPage(app), group, listing };
+};
+
+const workshopWithTools = async () => {
+  const order = await workshopOrder();
+  const modifierId = await seedModifier(order.app, "Clay tools");
+  await postModifierLeg({ attendeeId: order.buyer, delta: 200, modifierId });
+  return { ...order, modifier: `/admin/modifiers/${modifierId}` };
 };
 
 describeWithEnv("Ledger reads", { db: true, triggers: true }, () => {
@@ -76,11 +88,38 @@ describeWithEnv("Ledger reads", { db: true, triggers: true }, () => {
     expect(page).not.toContain("Bill Potter");
   });
 
+  it("shows managers the amounts but only offers corrections to owners", async () => {
+    const { app, listing, modifier } = await workshopWithTools();
+    const manager = createApp(inProcess, await createTestManagerSession());
+    const item = `/admin/listing/${listing.id}`;
+    const breakdown = `href="${item}#income-ledger"`;
+    const edit = await manager.get(`${item}/edit`);
+    expectIncludesAll(edit.html, [
+      "Current income</strong> £25",
+      "Running totals",
+      breakdown,
+    ]);
+    expect(edit.html).not.toContain(`${item}/income`);
+    expect((await manager.get(item)).html).toContain('id="income-ledger"');
+    const rule = await manager.get(`${modifier}/edit`);
+    expect(rule.html).toContain("Current revenue</strong> £2");
+    expect(rule.html).not.toContain(`${modifier}/revenue`);
+
+    const { cookie } = await createTestEditorSession();
+    const editor = createApp(inProcess, cookie);
+    const content = await editor.get(`${item}/edit`);
+    expect(content.html).toContain("Clay workshop");
+    expect(content.html).not.toContain("Current income");
+    expect(content.html).not.toContain(breakdown);
+
+    const owner = await app.get(`${item}/edit`);
+    expectIncludesAll(owner.html, [`action="${item}/income"`, breakdown]);
+    const pricing = await app.get(`${modifier}/edit`);
+    expect(pricing.html).toContain(`action="${modifier}/revenue"`);
+  });
+
   it("links both sides of a modifier charge and adds it to the balance", async () => {
-    const { app, buyer, check } = await workshopOrder();
-    const modifierId = await seedModifier(app, "Clay tools");
-    await postModifierLeg({ attendeeId: buyer, delta: 200, modifierId });
-    const modifier = `/admin/modifiers/${modifierId}`;
+    const { buyer, check, modifier } = await workshopWithTools();
     const customer = `/admin/attendees/${buyer}`;
     await check(`${modifier}/edit`, 4, `<a href="${customer}">Bill Potter</a>`);
     const statement = await check(
