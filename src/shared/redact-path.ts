@@ -10,7 +10,14 @@
 import { replacing } from "#shared/replacements.ts";
 
 /** Routes that put a secret in the segment straight after the route name. */
-const SECRET_AFTER_ROUTE = ["t", "ticket", "wallet", "checkin", "join"];
+const SECRET_AFTER_ROUTE = [
+  "t",
+  "ticket",
+  "wallet",
+  "gwallet",
+  "checkin",
+  "join",
+];
 
 /**
  * Each rule replaces one dynamic part of a path. Order matters: the numeric-id
