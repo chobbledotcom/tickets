@@ -7,6 +7,7 @@
  */
 
 import { requireOnePrimary } from "#db/client.ts";
+import { STORED_VERSION_TEXT } from "#db/settings/version.ts";
 import { sql } from "#db/sql.ts";
 import { encodeBody } from "#routes/response.ts";
 import { PUBLIC_IMMUTABLE } from "#shared/cache-headers.ts";
@@ -15,7 +16,7 @@ import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 export const CSS_CONTENT_TYPE = "text/css; charset=utf-8";
 
 const stylesheet = sql`SELECT
-  COALESCE((SELECT value FROM settings WHERE key = ${CONFIG_KEYS.SETTINGS_VERSION}), '0') AS version,
+  ${STORED_VERSION_TEXT} AS version,
   COALESCE((SELECT value FROM settings WHERE key = ${CONFIG_KEYS.CUSTOM_CSS}), '') AS css`;
 
 export const handleCustomCss = async (request: Request): Promise<Response> => {

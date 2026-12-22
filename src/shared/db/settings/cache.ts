@@ -20,6 +20,7 @@ import {
   getCacheState,
   setCacheState,
 } from "#db/settings/cache-state.ts";
+import { VERSION_QUERY } from "#db/settings/version.ts";
 import { isSqlStatement, type SqlStatement, sql, sqlList } from "#db/sql.ts";
 import { insertInto, type Write } from "#db/write.ts";
 import { mapNotNullish } from "#fp";
@@ -63,8 +64,6 @@ export const readSettingEntries = async (query: SqlStatement) => {
 
 const versionNumber = (value: string | undefined): number =>
   Number.parseInt(value ?? "0", 10);
-
-const VERSION_QUERY = sql`SELECT value FROM settings WHERE key = ${CONFIG_KEYS.SETTINGS_VERSION}`;
 
 /**
  * Read the current `settings_version` counter straight from the DB (bypassing

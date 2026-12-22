@@ -169,20 +169,27 @@ describeWithEnv("db > settings > cache", { db: true }, () => {
   });
 
   describe("settings version probe", () => {
-    it("treats a missing settings_version row as version 0", async () => {
-      await getDb().execute(
-        sql`DELETE FROM settings WHERE key = ${CONFIG_KEYS.SETTINGS_VERSION}`,
-      );
-      expect(await getCurrentSettingsVersion()).toBe(0);
-      await bumpSettingsVersion();
-      expect(await settingValue(CONFIG_KEYS.SETTINGS_VERSION)).toBe("1");
-    });
+    for (const [name, write] of [
+      ["a version increment", bumpSettingsVersion],
+      ["a provider change", () => settings.update.paymentProvider("stripe")],
+    ] as const) {
+      it(`${name} starts at zero when the version row is absent`, async () => {
+        await getDb().execute(
+          sql`DELETE FROM settings WHERE key = ${CONFIG_KEYS.SETTINGS_VERSION}`,
+        );
+        expect(await getCurrentSettingsVersion()).toBe(0);
+        await write();
+        expect(await settingValue(CONFIG_KEYS.SETTINGS_VERSION)).toBe("1");
+      });
+    }
 
-    it("reads multi-digit versions in decimal", async () => {
+    it("advances a multi-digit version once per provider change", async () => {
       await getDb().execute(
         sql`UPDATE settings SET value = ${"19"} WHERE key = ${CONFIG_KEYS.SETTINGS_VERSION}`,
       );
       expect(await getCurrentSettingsVersion()).toBe(19);
+      await settings.update.paymentProvider("square");
+      expect(await getCurrentSettingsVersion()).toBe(20);
     });
 
     it("does not bump the version for a repeated feature choice", async () => {
