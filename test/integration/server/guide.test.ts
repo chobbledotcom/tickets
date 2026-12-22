@@ -59,6 +59,8 @@ const guideChecks: readonly GuideCheck[] = [
   [
     "contains test vs live credentials guidance",
     "Should I use test or live details?",
+    "Production access token and Location ID",
+    "Production webhook",
     "sandbox merchant account",
   ],
   [
