@@ -79,7 +79,10 @@ describeWithBrowser("the warehouse record sheet", { db: true }, (contract) => {
       await review("Ben", "1");
       await place.click();
       expect(await release.count()).toBe(2);
-      const recipient = (name: string) => page.getByRole("article", { name });
+      const recipient = (name: string) =>
+        page
+          .getByRole("row")
+          .filter({ has: page.getByText(name, { exact: true }) });
       await recipient("Ada")
         .getByRole("button", { name: "Release hold" })
         .click();

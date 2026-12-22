@@ -35,6 +35,7 @@ import {
   PATH,
   stockRoom,
 } from "#test/blackbox/stock/items.ts";
+import { offerRows } from "#test/blackbox/stock/reservations.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
@@ -96,12 +97,22 @@ describeWithEnv("warehouse hold forms", { db: true }, () => {
       "On hand": "5",
       Status: "Reserved",
     });
-    expectIncludesAll(pageText(recordPanel(both, "Holds")), [
+    const holds = recordPanel(both, "Holds");
+    expectIncludesAll(pageText(holds), [
       "Held 3 Free 2",
       "First day with the least free stock Saturday 19 December 2026",
-      "Held for Alex & Pat Quantity 2",
-      "Held for Ben Quantity 1",
     ]);
+    expect(offerRows(holds)).toEqual(
+      expect.arrayContaining([
+        [
+          "Alex & Pat",
+          "2",
+          "19 December 2026 – 1 January 2099",
+          "Release hold",
+        ],
+        ["Ben", "1", "Saturday 19 December 2026", "Release hold"],
+      ]),
+    );
   });
 
   it("refuses both review and confirmation after staff delete the item", async () => {

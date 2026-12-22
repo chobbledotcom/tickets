@@ -38,6 +38,12 @@ const compactRange = (start: Date, end: Date): string => {
   return `${start.getUTCDate()}–${last}`;
 };
 
+/** Both days count. A one-day hold or booking shows its weekday. */
+export const calendarDaysLabel = (first: Date, lastDay: Date | null): string =>
+  lastDay && lastDay > first
+    ? compactRange(first, lastDay)
+    : weekdayDateLabel(first);
+
 /** Only rows without a stored end use the fixed duration. */
 export const bookedRangeLabel = (
   date: string | null,
@@ -50,7 +56,5 @@ export const bookedRangeLabel = (
   const lastDay =
     storedLastDay ??
     (fallbackDurationDays > 1 ? utcDay(start, fallbackDurationDays - 1) : null);
-  return lastDay && lastDay > first
-    ? compactRange(first, lastDay)
-    : weekdayDateLabel(first);
+  return calendarDaysLabel(first, lastDay);
 };

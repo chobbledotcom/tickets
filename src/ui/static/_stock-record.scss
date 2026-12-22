@@ -73,24 +73,16 @@
   }
 }
 
-.stock-holds {
-  .stat-strip {
-    grid-template-columns: 1fr 1fr 3fr;
-  }
+.stock-holds .stat-strip {
+  grid-template-columns: 1fr 1fr 3fr;
+}
 
-  article {
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-s);
-    align-items: center;
-    border-top: 1px solid var(--color-bg-secondary);
-    padding-top: 0.75rem;
-  }
+.stock-holds .panel-footer label:has(input[name="heldFor"]) {
+  flex: 1 1 12rem;
 
-  .kv-list {
-    flex: 1 1 22rem;
+  input {
+    width: 100%;
+    min-width: 0;
   }
 }
 
@@ -248,8 +240,8 @@
   }
 }
 
-@container stock-panel (max-width: 45rem) {
-  .panel .stacked-table {
+@mixin stack-stock-rows {
+  .stacked-table {
     display: block;
     thead {
       position: absolute;
@@ -291,6 +283,27 @@
       color: var(--color-text-secondary);
       font-size: 0.75rem;
       font-weight: 600;
+    }
+  }
+}
+
+@container stock-panel (max-width: 45rem) {
+  .panel:where(:not(.stock-holds)) {
+    @include stack-stock-rows;
+  }
+}
+
+@container stock-panel (max-width: 30rem) {
+  .stock-holds {
+    @include stack-stock-rows;
+
+    .stacked-table tr {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+    }
+
+    .stacked-table td:has(form)::before {
+      display: none;
     }
   }
 }
