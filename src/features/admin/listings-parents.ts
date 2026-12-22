@@ -5,6 +5,7 @@
 
 import { logActivity } from "#db/activity-log.ts";
 import { type TxScope, withTransaction } from "#db/client.ts";
+import type { FillableRead } from "#db/fill-together.ts";
 import { listingGroups } from "#db/groups/table.ts";
 import { copyGroupChildSetsTx } from "#db/listing-edge-copy.ts";
 import {
@@ -56,12 +57,15 @@ import { listingWithCountHandler } from "./listing-entity.ts";
 import { getListingAndGroups } from "./listing-page-data.ts";
 
 /** Both directions of each link share the read for the stored form values. */
-export const loadListingEditData = async (listingId: number) => {
+export const loadListingEditData = async (
+  listingId: number,
+  prime: readonly FillableRead[] = [],
+) => {
   const others = (await getAllListings()).filter(({ id }) => id !== listingId);
   const ids = [listingId, ...others.map(({ id }) => id)];
   const form = requireValue(
     await listingChildren.withLinks(ids, (links) =>
-      getListingAndGroups(listingId, links),
+      getListingAndGroups(listingId, [...prime, ...links]),
     ),
     `Missing listing ${listingId}`,
   );

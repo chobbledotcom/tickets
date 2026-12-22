@@ -5,18 +5,22 @@
  * this file owns only the GET surface.
  */
 
+import { readPart } from "#db/fill-together.ts";
 import { settingsRead } from "#db/settings/read.ts";
 import {
   type ActionDef,
+  customSection,
   defineEntityPage,
   type EntityPage,
-  prepareOwnerFields,
+  type RenderPageOpts,
   type TabDef,
   visibleTab,
 } from "#routes/admin/entity-pages.ts";
-import { panelTab, writeFormTab } from "#routes/admin/entity-write-tab.ts";
+import { writeFormTab } from "#routes/admin/entity-write-tab.ts";
 import type { AuthSession } from "#routes/auth.ts";
+import { adminDestinationAllowed } from "#shared/admin-surface.ts";
 import { targetQuery } from "#shared/bulk-email-targets/registry.ts";
+import { isReadOnly } from "#shared/read-only-mode.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { isStorageEnabled } from "#shared/storage/config.ts";
 import {
@@ -29,6 +33,7 @@ import { listingNoteFeature } from "./catalog-notes.ts";
 import { catalogTabs, staffOnly } from "./catalog-tabs.ts";
 import {
   type ListingPanel,
+  type ListingRead,
   type LoadedListing,
   listingHasEmailableAttendees,
   loadListingBanner,
@@ -39,10 +44,10 @@ import {
 import {
   listingActivity,
   listingAttributes,
+  listingEdit,
   listingImages,
   listingQuestions,
   listingStock,
-  loadListingEditPanel,
   loadListingQrPanel,
 } from "./listing-page-management-panels.ts";
 
@@ -111,30 +116,59 @@ const LISTING_ACTIONS: readonly ActionDef<LoadedListing>[] = [
   },
 ];
 
+const sharedPanel = (read: ListingRead) => ({
+  read,
+  sections: [
+    customSection<LoadedListing>(({ panel }) =>
+      Promise.resolve(requireValue(panel, "Missing listing tab data")),
+    ),
+  ],
+});
+
 /** The gate of a shared read must not depend on data from that read. */
 const sharedTab = (
   slug: string,
   labelKey: string,
   part: ListingPanel,
   visible: (entity: unknown, session: AuthSession) => boolean,
-  tab = writeFormTab,
+  intent: "view" | "write-form" = "write-form",
 ) => ({
-  ...tab<LoadedListing>(slug, labelKey, ({ panel }) =>
-    Promise.resolve(requireValue(panel, "Missing listing tab data")),
-  ),
-  part,
+  intent,
+  labelKey,
+  slug,
   visible,
+  ...sharedPanel(async ({ listing, prime }) => {
+    const html = await readPart(part(listing), prime);
+    return { render: () => html };
+  }),
 });
+
+const actionRead: ListingRead = async ({ listing, prime, session }) => {
+  if (!adminDestinationAllowed("emails", session.adminLevel, isReadOnly())) {
+    return null;
+  }
+  return {
+    hasEmailableAttendees: await listingHasEmailableAttendees(
+      listing.id,
+      prime,
+    ),
+  };
+};
 
 const ownerFeature =
   (feature: "questions" | "attributes") =>
   (_entity: unknown, session: AuthSession) =>
     isOwnerRole(session.adminLevel) && settingsRead.features[feature];
 
-const tabs: (TabDef<LoadedListing> | ReturnType<typeof sharedTab>)[] = [
-  ...catalogTabs<LoadedListing>({
-    attendees: loadListingRoster,
-    overview: loadListingOverview,
+type SharedTab = TabDef<LoadedListing> & {
+  read: ListingRead;
+  visible?: (entity: unknown, session: AuthSession) => boolean;
+};
+
+const tabs: (TabDef<LoadedListing> | SharedTab)[] = [
+  ...catalogTabs({
+    attendees: sharedPanel(loadListingRoster),
+    overview: sharedPanel(loadListingOverview),
   }),
   {
     // The scanner is served by its own route (GET /admin/listing/:id/scanner,
@@ -153,9 +187,12 @@ const tabs: (TabDef<LoadedListing> | ReturnType<typeof sharedTab>)[] = [
   // global guard redirects the edit route to /read-only. Hide the tab then
   // rather than render a link that immediately bounces. Then an editor's
   // bare-URL default cannot resolve onto an un-editable form.
-  writeFormTab("edit", "entity.tab.edit", (entity, ctx) =>
-    loadListingEditPanel(entity, ctx),
-  ),
+  {
+    ...sharedPanel(listingEdit),
+    intent: "write-form",
+    labelKey: "entity.tab.edit",
+    slug: "edit",
+  },
   sharedTab("images", "entity.tab.images", listingImages, () =>
     isStorageEnabled(),
   ),
@@ -195,24 +232,15 @@ const tabs: (TabDef<LoadedListing> | ReturnType<typeof sharedTab>)[] = [
     "entity.tab.activity",
     listingActivity,
     staffOnly,
-    panelTab,
+    "view",
   ),
   {
     labelKey: "entity.tab.actions",
+    read: actionRead,
     sections: [
       {
         actions: LISTING_ACTIONS,
         kind: "actions",
-        // The Email action is the only one gating on hasEmailableAttendees,
-        // and its recipient check decrypts PII. So resolve it here, when the
-        // Actions tab renders, instead of on every tab's page load.
-        // Owner-only (the sole role that sees Email). Other staff skip the
-        // decrypt.
-        prepare: prepareOwnerFields<LoadedListing>(async (entity) => ({
-          hasEmailableAttendees: await listingHasEmailableAttendees(
-            entity.listing.id,
-          ),
-        })),
         titleKey: "entity.tab.actions",
       },
     ],
@@ -225,13 +253,25 @@ const tabs: (TabDef<LoadedListing> | ReturnType<typeof sharedTab>)[] = [
   },
 ];
 
-const load = (id: number, session: AuthSession, requested: string) => {
-  const tab = tabs.find(({ slug }) => slug === requested);
-  if (tab && "part" in tab) {
-    if (!visibleTab(id, session)(tab)) return Promise.resolve(null);
-    return loadListingForPage(id, session, tab.part);
-  }
-  return loadListingForPage(id, session);
+const load = (
+  id: number,
+  session: AuthSession,
+  requested: string,
+  opts: RenderPageOpts<LoadedListing>,
+) => {
+  const visible = visibleTab(id, session);
+  const tab = tabs.find(
+    (item): item is SharedTab =>
+      "read" in item &&
+      (!requested || item.slug === requested) &&
+      visible(item),
+  );
+  return loadListingForPage(
+    id,
+    session,
+    opts.panel ? undefined : tab?.read,
+    opts.query,
+  );
 };
 
 export const listingPage: EntityPage<LoadedListing> = defineEntityPage({

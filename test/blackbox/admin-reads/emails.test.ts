@@ -90,13 +90,12 @@ describeWithEnv("email compose reads", { db: true, triggers: true }, () => {
     const next = await addListing(api, { max_attendees: 5, name: "Music" });
     await addBooking(api, next, { name: "Other customer" });
     const path = `/admin/emails?listing=${course.id}`;
+    const actions = `/admin/listing/${course.id}/actions`;
+    const check = checkAdminPage(app);
     expect((await app.get(path)).status).toBe(404);
+    expect(await check(actions, 3, "Art")).not.toContain(path);
     await addBooking(api, course, { name: "First address" });
-    await checkAdminPage(app)(
-      path,
-      3,
-      "Customers of Art",
-      "<strong>101</strong> customers.",
-    );
+    await check(actions, 3, `href="${path}"`);
+    await check(path, 3, "Customers of Art", "<strong>101</strong> customers.");
   });
 });

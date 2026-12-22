@@ -25,6 +25,7 @@ import type { DayRange } from "#db/capacity.ts";
 import { queryAll } from "#db/client.ts";
 import {
   combinePageParts,
+  type FillableRead,
   knownPart,
   type PagePart,
   pageRows,
@@ -345,8 +346,12 @@ export const audienceCountPart = (listingIds: number[] | "all") => {
 export const hasListingRecipientEmail = (
   listingId: number,
   privateKey: CryptoKey,
+  prime?: readonly FillableRead[],
 ): Promise<boolean> =>
-  readPart(recipientEmailPart(hasRealLineOnListings([listingId]), privateKey));
+  readPart(
+    recipientEmailPart(hasRealLineOnListings([listingId]), privateKey),
+    prime,
+  );
 
 /** The same half-open range as capacity. A multi-day booking covers each day. */
 export const getAttendeePiiBlobsForListingDay = (
