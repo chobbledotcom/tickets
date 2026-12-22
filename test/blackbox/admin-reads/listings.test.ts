@@ -1,5 +1,8 @@
+// test-groups: run-alone
+// A clock from another test can keep Stock inside the primary read window.
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
+import { FakeTime } from "@std/testing/time";
 import {
   addGlowPack,
   datedBuyer,
@@ -27,6 +30,7 @@ import {
 } from "#test/blackbox/stock/pools.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { withEnv } from "#test-utils/env.ts";
+import { laggingReplica } from "#test-utils/raw-db.ts";
 import { recordQueries } from "#test-utils/record-queries.ts";
 import {
   createTestEditorSession,
@@ -107,22 +111,36 @@ describeWithEnv("listing tab reads", { db: true, triggers: true }, () => {
     expect((await app.get("/admin/listing/999999/duplicate")).status).toBe(404);
   });
 
-  it("shows the linked item, pool and remaining choice beside the listing note on Stock", async () => {
+  it("shows current Stock links and choices beside the note when the replica lags", async () => {
     const { pegs, pool, room, tent } = await tentInPool();
     const { api, app, listing } = room;
     const root = `/admin/listing/${listing.id}`;
+    const path = `${root}/stock`;
     const note = "Pack spare pegs";
     await saveNote(app, root, note);
+
+    using clock = new FakeTime();
+    clock.tick(60_000);
+    using _lag = laggingReplica();
+    const choice = `${pegs.sku} — ${pegs.name}`;
+    const itemLink = `href="${LIST}/${pegs.id}"`;
+    const poolLink = `href="${POOLS_LIST}/${pool.id}"`;
+    const check = checkAdminPage(app);
+    const before = await check(path, 2, note, choice);
+    expectAbsentAll(before, [itemLink, poolLink]);
+
     await link(api, listing.id, pegs, 3);
     await linkPoolListing(api, pool.id, listing.id);
-    const stock = await checkAdminPage(app)(
-      `${root}/stock`,
+    clock.tick(60_000);
+    const stock = await check(
+      path,
       2,
       note,
-      `href="${LIST}/${pegs.id}"`,
-      `href="${POOLS_LIST}/${pool.id}"`,
+      itemLink,
+      poolLink,
       `${tent.sku} — ${tent.name}`,
     );
+    expect(stock).not.toContain(choice);
     const rows = tableRows(stock);
     expect(rows).toContainEqual([
       pegs.sku,
