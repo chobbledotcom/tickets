@@ -1,7 +1,7 @@
-import { attendeeAccount, revenueAccount } from "#accounting/accounts.ts";
+import { ATTENDEE, REVENUE } from "#accounting/accounts.ts";
 import { writeoffAdjustmentInserts } from "#accounting/adjustments.ts";
 import { KIND } from "#accounting/kinds.ts";
-import { transfersByEventGroup } from "#accounting/queries.ts";
+import { ledgerLegs, ofKind, sideAmong } from "#accounting/projection-sql.ts";
 import { repointAttendeeStatements } from "#accounting/repoint.ts";
 import type { ListingAttendeeRow } from "#db/attendee-types.ts";
 import {
@@ -10,22 +10,23 @@ import {
   repointAttendeeDependents,
 } from "#db/attendees/delete.ts";
 import { withTransaction } from "#db/client.ts";
+import { type PagePart, projectPageRows, readPage } from "#db/fill-together.ts";
 import { assertRowsFreeToMove } from "#db/payment-admit-move.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import type { QuestionWithAnswers } from "#db/question-types.ts";
-import { getAttendeeAnswersByQuestion } from "#db/questions/attendee-answers/reads.ts";
+import { attendeeAnswersByQuestionPart } from "#db/questions/attendee-answers/reads.ts";
 import {
   prepareAttendeeAnswerSave,
   saveAttendeeAnswersTx,
 } from "#db/questions/attendee-answers/save.ts";
-import { equal } from "#db/select/expression.ts";
+import { among, equal, literal, sum } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import { update } from "#db/write.ts";
-import { map, mapParallel } from "#fp";
+import { unique } from "#fp";
 import { CONTACT_INFO_KEYS } from "#shared/contact-info.ts";
 import { bindFirst } from "#shared/fp-bind.ts";
-import { legMatches, sumLegs } from "#shared/ledger/legs.ts";
 import {
   mergedFreeTexts,
   targetLineAnswersDelete,
@@ -51,97 +52,105 @@ import {
 } from "#shared/merge/diff-rules.ts";
 import { nowIso } from "#shared/now.ts";
 
-/**
- * Load the recognised sale amount for one booking from the ledger.
- * Returns 0 for a free or pre-ledger booking.
- */
-const bookingSaleAmount = async (
-  attendeeId: number,
-  listingId: number,
-  eventGroup: string,
-): Promise<number> => {
-  if (!eventGroup) return 0;
-  const legs = await transfersByEventGroup(eventGroup);
-  return sumLegs(
-    legMatches({
-      from: attendeeAccount(attendeeId),
-      kind: KIND.sale,
-      to: revenueAccount(listingId),
-    }),
-  )(legs);
+const bookingPairs = ({
+  sourceBookings,
+  targetBookings,
+}: BuildAttendeeMergeDiffInput) => {
+  const targets = new Map(
+    targetBookings.map((row) => [rowBookingKey(row), row]),
+  );
+  return sourceBookings.map((source) => ({
+    source,
+    target: targets.get(rowBookingKey(source)) ?? null,
+  }));
 };
 
-/** Compare source bookings against target bookings and load conflict sale totals. */
-const buildBookingDiffItems = (
-  targetId: number,
-  sourceId: number,
-  targetBookings: ListingAttendeeRow[],
-  sourceBookings: ListingAttendeeRow[],
-): Promise<AttendeeMergeDiffBookingItem[]> => {
-  const targetByKey = new Map(
-    map((b: ListingAttendeeRow) => [rowBookingKey(b), b] as const)(
-      targetBookings,
-    ),
-  );
+const saleKey = (customer: string, listing: string, eventGroup: string) =>
+  JSON.stringify([customer, listing, eventGroup]);
 
-  return mapParallel(
-    async (sb: ListingAttendeeRow): Promise<AttendeeMergeDiffBookingItem> => {
-      const tb = targetByKey.get(rowBookingKey(sb)) ?? null;
-      const conflictClass = classifyBooking(sb, tb);
-      const sourceSaleAmount =
-        conflictClass === "moveable"
-          ? 0
-          : await bookingSaleAmount(
-              sourceId,
-              sb.listing_id,
-              sb.ledger_event_group,
-            );
-      const targetSaleAmount =
-        tb === null
-          ? 0
-          : await bookingSaleAmount(
-              targetId,
-              tb.listing_id,
-              tb.ledger_event_group,
-            );
-      return {
-        conflictClass,
-        listingId: sb.listing_id,
-        packageGroupId: sb.package_group_id,
-        parentListingId: sb.parent_listing_id,
-        sourceBooking: sb,
-        sourceSaleAmount,
-        startAt: sb.start_at,
-        targetBooking: tb,
-        targetSaleAmount,
-      };
-    },
-  )(sourceBookings);
+/** A move keeps its own sale. Only a conflict can discard one. */
+const bookingDiffPart = (input: BuildAttendeeMergeDiffInput) => {
+  const pairs = bookingPairs(input);
+  const customers = [String(input.sourceId), String(input.targetId)];
+  const conflicts = pairs.flatMap(({ source, target }) =>
+    target ? [source, target] : [],
+  );
+  const groups = unique(
+    conflicts.map((row) => row.ledger_event_group).filter(Boolean),
+  );
+  const listings = unique(conflicts.map((row) => String(row.listing_id)));
+  const sales = ledgerLegs()
+    .where((leg) => [
+      ofKind(KIND.sale)(leg),
+      sideAmong("source", literal(ATTENDEE), customers)(leg),
+      sideAmong("dest", literal(REVENUE), listings)(leg),
+      among(leg.eventGroup, groups),
+    ])
+    .groupBy((leg) => [leg.sourceId, leg.destId, leg.eventGroup])
+    .select((leg) => ({
+      amount: sum(leg.amount),
+      customer: leg.sourceId,
+      eventGroup: leg.eventGroup,
+      listing: leg.destId,
+    }));
+  return projectPageRows(groups.length ? sales : null, (rows) => {
+    const totals = new Map(
+      rows.map(({ customer, listing, eventGroup, amount }) => [
+        saleKey(customer, listing, eventGroup),
+        Number(amount),
+      ]),
+    );
+    return bookingDiff(input, pairs, totals);
+  });
+};
+
+const bookingDiff = (
+  input: BuildAttendeeMergeDiffInput,
+  pairs: ReturnType<typeof bookingPairs>,
+  totals: ReadonlyMap<string, number>,
+): AttendeeMergeDiffBookingItem[] => {
+  const amountFor = (customer: number, row: ListingAttendeeRow) => {
+    const key = saleKey(
+      String(customer),
+      String(row.listing_id),
+      row.ledger_event_group,
+    );
+    return totals.get(key) ?? 0;
+  };
+  return pairs.map(({ source, target }) => ({
+    conflictClass: classifyBooking(source, target),
+    listingId: source.listing_id,
+    packageGroupId: source.package_group_id,
+    parentListingId: source.parent_listing_id,
+    sourceBooking: source,
+    sourceSaleAmount: target ? amountFor(input.sourceId, source) : 0,
+    startAt: source.start_at,
+    targetBooking: target,
+    targetSaleAmount: target ? amountFor(input.targetId, target) : 0,
+  }));
 };
 
 /** Build a merge diff between target and source attendees. */
 export const buildAttendeeMergeDiff = async (
   input: BuildAttendeeMergeDiffInput,
-  questions: QuestionWithAnswers[],
+  assigned: PagePart<QuestionWithAnswers[]>,
 ): Promise<AttendeeMergeDiff> => {
   const { targetId, sourceId, targetBookings, sourceBookings } = input;
   const piiFields = CONTACT_INFO_KEYS.map(bindFirst(contactFieldDiff)(input));
 
-  const [targetAnswers, sourceAnswers] = await Promise.all([
-    getAttendeeAnswersByQuestion(targetId),
-    getAttendeeAnswersByQuestion(sourceId),
-  ]);
+  const parts = {
+    bookingItems: bookingDiffPart(input),
+    questions: assigned,
+    sourceAnswers: attendeeAnswersByQuestionPart(sourceId),
+    targetAnswers: attendeeAnswersByQuestionPart(targetId),
+  };
+  const { questions, targetAnswers, sourceAnswers, bookingItems } =
+    await runWithPrimaryReads(() => readPage(parts));
 
   const answerItems = buildAnswerDiffItems(
     questions,
     targetAnswers,
     sourceAnswers,
-  );
-  const bookingItems = await buildBookingDiffItems(
-    targetId,
-    sourceId,
-    targetBookings,
-    sourceBookings,
   );
   const version = computeVersion(
     targetId,

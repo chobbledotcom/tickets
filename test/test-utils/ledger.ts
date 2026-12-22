@@ -1,17 +1,28 @@
 import { assert } from "@std/assert";
 import { postWriteoffAdjustmentTx } from "#accounting/adjustments.ts";
 import { asOrderLegs, mapBooking, mapRefund } from "#accounting/mappers.ts";
-import { transfersByEventGroup } from "#accounting/queries.ts";
 import type { RefPart } from "#accounting/refs.ts";
+import { byColumnIn, selectTransfers } from "#accounting/rows.ts";
 import { postTransfers } from "#accounting/store.ts";
-import { getDb, queryOne, withTransaction } from "#db/client.ts";
+import { getDb, queryBatch, queryOne, withTransaction } from "#db/client.ts";
 import { sql } from "#db/sql.ts";
+import { sumOf } from "#fp";
 import { account } from "#shared/ledger/account.ts";
-import type { AccountRef, TransferInput } from "#shared/ledger/types.ts";
+import type {
+  AccountRef,
+  Transfer,
+  TransferInput,
+} from "#shared/ledger/types.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { useEachCleanup } from "#test-utils/bdd.ts";
 import { setupTransactionalTestDb } from "#test-utils/db.ts";
 import { tx } from "#test-utils/transfer-factory.ts";
+
+export const transfersByEventGroup = (eventGroup: string) =>
+  selectTransfers(queryBatch, byColumnIn("eventGroup", [eventGroup]));
+
+export const sumLegs = (matches: (leg: Transfer) => boolean) =>
+  sumOf((leg: Transfer) => (matches(leg) ? leg.amount : 0));
 
 /** Post a standalone `writeoff` adjustment in its own transaction — the test-side
  *  convenience over `postWriteoffAdjustmentTx` (production always posts a
