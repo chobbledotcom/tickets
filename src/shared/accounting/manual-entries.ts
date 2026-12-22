@@ -12,7 +12,7 @@ import { WORLD, WRITEOFF } from "#accounting/accounts.ts";
 import { eventGroup, legReference } from "#accounting/refs.ts";
 import { selectById } from "#accounting/rows.ts";
 import { postTransfers } from "#accounting/store.ts";
-import { execute, queryBatch } from "#db/client.ts";
+import { queryBatch } from "#db/client.ts";
 import { tables } from "#db/select/tables.ts";
 import type { SqlStatement } from "#db/sql.ts";
 import { deleteFrom, update } from "#db/write.ts";
@@ -235,13 +235,26 @@ export const postManualLedgerEntry = async (
 export const getTransferById = (id: number): Promise<Transfer | null> =>
   selectById(queryBatch, id);
 
-/**
- * The ledger is append-only except for owner-entered rows, and this module IS
- * the narrow maintenance surface. The mutators below therefore enforce that
- * boundary themselves rather than trusting every caller to pre-filter. A transfer's
- * `kind` is immutable (only amount/time are ever updated), so checking the
- * loaded row cannot race a concurrent change.
- */
+/** Only a customer merge can move a leg to another account. */
+const entryMatch = (transfer: Transfer) => ({
+  amount: transfer.amount,
+  destId: transfer.destination.id,
+  id: transfer.id,
+  occurredAt: instantToEpochMs(transfer.occurredAt),
+  sourceId: transfer.source.id,
+});
+
+export const ENTRY_REVISION_FIELD = "entryRevision";
+
+/** Match the same facts on the form and in the write, before any date rounding. */
+export const entryRevision = (transfer: Transfer): string =>
+  Object.values(entryMatch(transfer)).join(":");
+
+export type EntryChange =
+  | { verb: "updated"; amount: number; occurredAt: string }
+  | { verb: "deleted" };
+
+/** A transfer's kind cannot change. Checkout and refund rows stay immutable. */
 const assertManualLedgerTransfer = (transfer: Transfer): void => {
   if (isManualLedgerTransfer(transfer)) return;
   const kind = transfer.kind ?? "";
@@ -249,37 +262,22 @@ const assertManualLedgerTransfer = (transfer: Transfer): void => {
   throw new Error(detail);
 };
 
-/** The statement that moves an owner-entered entry to a new amount and
- *  business time. Throws on any other kind of transfer — checkout/refund
- *  history is never edited. */
-export const manualLedgerEntryUpdate = (
+/** Only the entry that the owner saw can change. */
+export const manualLedgerEntryChange = (
   transfer: Transfer,
-  amount: number,
-  occurredAt: string,
+  change: EntryChange,
 ): SqlStatement => {
   assertManualLedgerTransfer(transfer);
-  const next: TransferInput = { ...transfer, amount, occurredAt };
-  assertValidTransfer(next, "invalid transfer update");
+  const match = entryMatch(transfer);
+  if (change.verb === "deleted")
+    return deleteFrom(tables.transfers).where(match);
+  const { amount, occurredAt } = change;
+  assertValidTransfer(
+    { ...transfer, amount, occurredAt },
+    "invalid transfer update",
+  );
   return update(tables.transfers, {
     amount,
     occurredAt: instantToEpochMs(occurredAt),
-  }).where({ id: transfer.id });
-};
-
-/** Update an owner-entered entry's amount and business time. */
-export const updateManualLedgerEntry = async (
-  transfer: Transfer,
-  amount: number,
-  occurredAt: string,
-): Promise<void> => {
-  await execute(manualLedgerEntryUpdate(transfer, amount, occurredAt));
-};
-
-/** Delete an owner-entered entry. Throws on any other kind of transfer —
- *  checkout/refund history is never deleted. */
-export const deleteManualLedgerEntry = async (
-  transfer: Transfer,
-): Promise<void> => {
-  assertManualLedgerTransfer(transfer);
-  await execute(deleteFrom(tables.transfers).where({ id: transfer.id }));
+  }).where(match);
 };

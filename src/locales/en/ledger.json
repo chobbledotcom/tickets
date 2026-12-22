@@ -130,6 +130,7 @@
   "admin.ledger.flash.updated": "Money change updated.",
   "admin.ledger.flash.deleted": "Money change deleted.",
   "admin.ledger.edit.heading": "Edit money change",
+  "admin.ledger.edit.changed": "This money change is out of date. Check the latest entry and try again.",
   "admin.ledger.delete.heading": "Delete money change",
   "admin.ledger.delete.label": "Amount",
   "admin.ledger.delete.submit": "Delete money change",
