@@ -1,3 +1,7 @@
+import {
+  ENTRY_REVISION_FIELD,
+  entryRevision,
+} from "#accounting/manual-entries.ts";
 import { t } from "#i18n";
 import { type Child, Raw } from "#jsx/jsx-runtime.ts";
 import {
@@ -170,11 +174,12 @@ export const adminLedgerEntryNewPage = ({
     </LedgerEntryForm>,
   );
 
-/** The hidden tax revision of a taxed charge's forms, and nothing for any
- * other entry. */
-const taxRevisionInput = (taxRevision: number | null): Child =>
+const revisionInput = (
+  transfer: Transfer,
+  taxRevision: number | null,
+): Child =>
   taxRevision === null
-    ? null
+    ? hiddenInputs([[ENTRY_REVISION_FIELD, entryRevision(transfer)]])
     : hiddenInputs([[TAX_REVISION_FIELD, String(taxRevision)]]);
 
 /** The edit page of one owner-entered entry. A taxed charge carries the tax
@@ -213,7 +218,7 @@ export const adminLedgerEntryEditPage = ({
         legend={t("admin.ledger.edit.heading")}
         returnUrl={returnUrl}
       >
-        {taxRevisionInput(taxRevision)}
+        {revisionInput(transfer, taxRevision)}
       </LedgerEntryForm>
       <ConfirmForm
         action={`/admin/ledger/entries/${transfer.id}/delete`}
@@ -223,7 +228,7 @@ export const adminLedgerEntryEditPage = ({
         name={formatCurrency(amount)}
         returnUrl={returnUrl}
       >
-        {taxRevisionInput(taxRevision)}
+        {revisionInput(transfer, taxRevision)}
         <p>
           {t(
             taxRevision === null
