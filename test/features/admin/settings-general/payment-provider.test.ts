@@ -7,6 +7,7 @@ import { getAllActivityLog } from "#test-utils/activity-log.ts";
 import { expectFlash } from "#test-utils/assertions/redirect.ts";
 import { redirectFormId } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { laggingReplica } from "#test-utils/raw-db.ts";
 import { adminFormPost } from "#test-utils/session.ts";
 
 describeWithEnv("server (admin settings)", { db: true }, () => {
@@ -115,19 +116,30 @@ describeWithEnv("server (admin settings)", { db: true }, () => {
       expect(settings.paymentProvider).toBeNull();
     });
 
-    it("does not change the provider while another settings task runs", async () => {
+    it("distinguishes a busy task from a stale retry before replication", async () => {
       await settings.update.currentTask("custom-domain");
+      const settingsVersion = String(await getCurrentSettingsVersion());
+      const save = () =>
+        adminFormPost("/admin/settings/payment-provider", {
+          paymentProvider: "stripe",
+          settingsVersion,
+        });
+      using _lag = laggingReplica();
       try {
-        const { response } = await adminFormPost(
-          "/admin/settings/payment-provider",
-          { paymentProvider: "stripe" },
-        );
-
+        const { response } = await save();
         expectFlash(response, "Another task is already in progress", false);
         expect(settings.paymentProvider).toBeNull();
       } finally {
         await settings.update.currentTask("");
       }
+
+      const retry = await save();
+      expectFlash(
+        retry.response,
+        "Settings changed. Reload the page and try again.",
+        false,
+      );
+      expect(settings.paymentProvider).toBeNull();
     });
 
     it("does not apply a provider choice from a stale settings page", async () => {

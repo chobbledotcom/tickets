@@ -6,7 +6,10 @@
  * edge isolate or process), not cross-isolate.
  */
 
-import { executeWithoutCacheInvalidation } from "#db/client.ts";
+import {
+  executeWithoutCacheInvalidation,
+  requireOnePrimary,
+} from "#db/client.ts";
 import { equal, equalIf } from "#db/select/expression.ts";
 import { tables } from "#db/select/tables.ts";
 import {
@@ -57,13 +60,13 @@ export const withCurrentTask = async <T>(
     ]),
   );
   if (claim.rowsAffected === 0) {
-    const version = await executeWithoutCacheInvalidation(
-      sql`SELECT ${STORED_VERSION} AS value`,
-    );
-    const currentVersion = Number(version.rows[0]?.value);
-    return expectedVersion !== undefined && expectedVersion !== currentVersion
-      ? staleTask()
-      : { error: "Another task is already in progress", ok: false };
+    if (expectedVersion !== undefined) {
+      const { value } = await requireOnePrimary<{ value: number }>(
+        sql`SELECT ${STORED_VERSION} AS value`,
+      );
+      if (value !== expectedVersion) return staleTask();
+    }
+    return { error: "Another task is already in progress", ok: false };
   }
   publishStoredSetting(CONFIG_KEYS.CURRENT_TASK, taskName);
   try {
