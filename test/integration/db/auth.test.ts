@@ -9,13 +9,14 @@ import { getAttendeeOrNull } from "#db/attendees/queries.ts";
 import { getDb } from "#db/client.ts";
 import { clearLoginAttempts, loginLimiter } from "#db/login-attempts.ts";
 import { tables } from "#db/select/tables.ts";
-import { getSession } from "#db/sessions.ts";
+import { getAllSessions, getSession } from "#db/sessions.ts";
 import { settings } from "#db/settings.ts";
 import { sql } from "#db/sql.ts";
 import { getUserByUsername, verifyUserPassword } from "#db/users.ts";
 import { insertInto } from "#db/write.ts";
 import { MAX_LOGIN_ATTEMPTS } from "#shared/limits.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
+import { withDbFault } from "#test-utils/db-fault.ts";
 import {
   bookAttendee,
   bookedAttendee,
@@ -33,26 +34,24 @@ import { createLiveSessions } from "#test-utils/live-sessions.ts";
 import type { User } from "#types";
 
 describeWithEnv("db > auth", { db: true }, () => {
-  /** Change the admin password the way the settings screen does: verify the
-   *  stored hash of the old password, hand it to `updateUserPassword`, and
-   *  assert the change took. Both rows come back so a caller can compare the
-   *  re-wrapped DATA_KEY or derive the new KEK. */
+  const changeFrom = async (user: User, newPassword: string) => {
+    const oldHash = await verifyUserPassword(user, TEST_ADMIN_PASSWORD);
+    expect(oldHash).toMatch(/^pbkdf2:/);
+    return settings.updateUserPassword(user.id, {
+      newPassword,
+      oldKekVersion: user.kekVersion,
+      oldPassword: TEST_ADMIN_PASSWORD,
+      oldPasswordHash: oldHash!,
+      oldWrappedDataKey: user.wrappedDataKey!,
+    });
+  };
+
   const changeAdminPassword = async (
     newPassword: string,
   ): Promise<{ after: User; before: User }> => {
     const before = await getUserByUsername(TEST_ADMIN_USERNAME);
     expect(before).not.toBeNull();
-    const oldHash = await verifyUserPassword(before!, TEST_ADMIN_PASSWORD);
-    expect(oldHash).toMatch(/^pbkdf2:/);
-
-    const changed = await settings.updateUserPassword(before!.id, {
-      newPassword,
-      oldKekVersion: before!.kekVersion,
-      oldPassword: TEST_ADMIN_PASSWORD,
-      oldPasswordHash: oldHash!,
-      oldWrappedDataKey: before!.wrappedDataKey!,
-    });
-    expect(changed).toBe(true);
+    expect(await changeFrom(before!, newPassword)).toBe(true);
 
     const after = await getUserByUsername(TEST_ADMIN_USERNAME);
     expect(after).not.toBeNull();
@@ -192,6 +191,34 @@ describeWithEnv("db > auth", { db: true }, () => {
   });
 
   describe("updateUserPassword invalidates sessions", () => {
+    it("keeps the password and sessions if the activity write fails", async () => {
+      await createLiveSessions(["existing-session"]);
+      const user = await getUserByUsername(TEST_ADMIN_USERNAME);
+      const sessions = await getAllSessions();
+      await withDbFault(
+        sql`CREATE TRIGGER reject_password_activity BEFORE INSERT ON activity_log
+          BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END`,
+        "reject_password_activity",
+        async () => {
+          await expect(changeFrom(user!, "not-saved-456")).rejects.toThrow(
+            "audit unavailable",
+          );
+        },
+      );
+      expect(await getUserByUsername(TEST_ADMIN_USERNAME)).toEqual(user);
+      expect(await getAllSessions()).toEqual(sessions);
+    });
+
+    it("refuses a stale change and keeps the new session", async () => {
+      const { before, after } = await changeAdminPassword("first-change-123");
+      await createLiveSessions(["new-session"]);
+      expect(await changeFrom(before, "second-change-456")).toBe(false);
+      expect(await getUserByUsername(TEST_ADMIN_USERNAME)).toEqual(after);
+      expect(await getAllSessions()).toMatchObject([
+        { csrfToken: "new-session-csrf" },
+      ]);
+    });
+
     it("updates password and invalidates all sessions", async () => {
       await createLiveSessions(["session1", "session2"]);
 

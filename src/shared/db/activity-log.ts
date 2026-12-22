@@ -32,13 +32,15 @@ import { desc, valued } from "#db/select/expression.ts";
 import { from } from "#db/select/query.ts";
 import type { Matching, Node } from "#db/select/shape.ts";
 import { type DecodedRowOf, tables } from "#db/select/tables.ts";
-import { CONFIG_KEYS, settings } from "#db/settings.ts";
+import { loadKeys } from "#db/settings/load.ts";
+import { settingsRead } from "#db/settings/read.ts";
 import { type RowsStatement, type SqlStatement, sql } from "#db/sql.ts";
 import { type InsertOptions, insertInto } from "#db/write.ts";
 import { isNullish } from "#fp";
 import { nowIso } from "#shared/now.ts";
 import { requireValue } from "#shared/required-value.ts";
 import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
+import { CONFIG_KEYS } from "#shared/settings/keys.ts";
 
 /** A stored log message: owner-key ciphertext for rows written since the
  * keypair existed, env-key ciphertext for legacy rows not yet re-encrypted.
@@ -90,9 +92,9 @@ const decryptLogMessage = (
  * throws, which the error logger swallows).
  */
 const ownerPublicKey = async (): Promise<string> => {
-  if (settings.publicKey) return settings.publicKey;
-  await settings.loadKeys([CONFIG_KEYS.PUBLIC_KEY]);
-  if (settings.publicKey) return settings.publicKey;
+  if (settingsRead.publicKey) return settingsRead.publicKey;
+  await loadKeys([CONFIG_KEYS.PUBLIC_KEY]);
+  if (settingsRead.publicKey) return settingsRead.publicKey;
   // A concurrent cache reset can blank the snapshot during loadKeys. Read the
   // stored row into a local binding so that reset cannot lose it.
   const row = await requireOne<{ value: string }>(

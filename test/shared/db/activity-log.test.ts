@@ -1,6 +1,5 @@
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { stub } from "@std/testing/mock";
 import { decrypt, ENCRYPTION_PREFIX, encrypt } from "#crypto/encryption.ts";
 import { HYBRID_PREFIX } from "#crypto/hybrid.ts";
 
@@ -96,13 +95,10 @@ describeWithEnv("db > activity log", { db: true }, () => {
     expect((await latestRawMessage()).startsWith(HYBRID_PREFIX)).toBe(true);
   });
 
-  it("still seals the entry when a concurrent cache reset clears the snapshot during reload", async () => {
+  it("uses the stored public key when the snapshot stays empty after reload", async () => {
     settings.invalidateCache();
-    const realLoadKeys = settings.loadKeys;
-    using _load = stub(settings, "loadKeys", async (keys) => {
-      await realLoadKeys(keys);
-      settings.invalidateCache();
-    });
+    // A concurrent reset leaves the key absent on both snapshot reads.
+    settings.setForTest({ public_key: "" });
 
     await logActivity("during a concurrent cache reset");
 
