@@ -118,7 +118,7 @@ describeWithEnv("daily operations reads", { db: true, triggers: true }, () => {
     const picker = "Select a delivery date";
     const selected = await check(
       future,
-      4,
+      3,
       picker,
       "Pat Lane",
       "Stage hire",
@@ -128,13 +128,13 @@ describeWithEnv("daily operations reads", { db: true, triggers: true }, () => {
     expect(selected).not.toContain("Sam Reed");
     await check(
       "/admin/deliveries?date=2027-01-06",
-      3,
+      2,
       picker,
       "No deliveries scheduled",
     );
     const { cookie } = await createTestAgentSession({ agentIds: [van] });
     const driver = checkAdminPage(createApp(inProcess, cookie));
-    const pinned = await driver(future, 4, "Sam Reed", "Collection");
+    const pinned = await driver(future, 3, "Sam Reed", "Collection");
     expect(pinned).not.toContain("Pat Lane");
     expect(pinned).not.toContain(picker);
   });

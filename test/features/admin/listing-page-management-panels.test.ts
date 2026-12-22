@@ -13,10 +13,7 @@ import {
   type LoadedListing,
   loadListingForPage,
 } from "#routes/admin/listing-page-data.ts";
-import {
-  loadListingEditPanel,
-  loadListingQrPanel,
-} from "#routes/admin/listing-page-management-panels.ts";
+import { loadListingEditPanel } from "#routes/admin/listing-page-management-panels.ts";
 import type { AuthSession } from "#routes/auth.ts";
 import { expectIncludesAll } from "#test-utils/assertions.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
@@ -228,9 +225,7 @@ describeWithEnv(
     describe("the QR tab", () => {
       it("offers the booking-QR form for the listing", async () => {
         const listing = await createTestListing({ name: "Autumn Fair" });
-        const html = await withTestSession(async () =>
-          String(await loadListingQrPanel(await loaded(listing.id))),
-        );
+        const html = await tabHtml(listing.id, "qr");
         assertStringIncludes(html, `/admin/listing/${listing.id}/qr`);
       });
     });

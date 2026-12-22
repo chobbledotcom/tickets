@@ -14,11 +14,10 @@ import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 
 import { decryptAttendees } from "#db/attendees/pii.ts";
 import { attendeesByIdsPart } from "#db/attendees/queries.ts";
-import { knownPart, readPage } from "#db/fill-together.ts";
+import { readPage } from "#db/fill-together.ts";
 import {
   type AgentRunLeg,
-  agentRunSheetDatesPart,
-  agentRunSheetPart,
+  readUserRunSheet,
   setLegDone,
 } from "#db/logistics-run-sheet.ts";
 import { runWithPrimaryReads } from "#db/primary-reads.ts";
@@ -155,21 +154,6 @@ const loadLegLookups = async (
 const handleDeliveriesGet = deliveryPage(async (session, request) => {
   const flash = getFlash();
   const staff = isStaffRole(session.adminLevel);
-  const agentIds = await userAgents.getIds(session.userId);
-  if (agentIds.length === 0) {
-    return agentDeliveriesPage(
-      [],
-      {
-        editTemplateHref: editTemplateHref(session),
-        error: flash.error,
-        noAgents: true,
-        success: flash.success,
-      },
-      session,
-      null,
-    );
-  }
-
   const today = todayDateInTz(settingsRead.timezone);
   // Only staff can open a different date. An agent's date and month params
   // are ignored, so a driver always sees just today and tomorrow.
@@ -180,11 +164,25 @@ const handleDeliveriesGet = deliveryPage(async (session, request) => {
   const baseDate = selected
     ? parseDateStringOrThrow(selected, "the deliveries date filter")
     : today;
-  const runDates = [baseDate, addDays(baseDate, 1)];
-  const { legs, dates } = await readPage({
-    dates: staff ? agentRunSheetDatesPart(agentIds) : knownPart(null),
-    legs: agentRunSheetPart(agentIds, runDates),
-  });
+  const runDates = [baseDate, addDays(baseDate, 1)] as const;
+  const { legs, dates, noAgents } = await readUserRunSheet(
+    session.userId,
+    runDates,
+    staff,
+  );
+  if (noAgents) {
+    return agentDeliveriesPage(
+      [],
+      {
+        editTemplateHref: editTemplateHref(session),
+        error: flash.error,
+        noAgents,
+        success: flash.success,
+      },
+      session,
+      null,
+    );
+  }
 
   const privateKey = await requireRequestPrivateKey();
   const lookups = legs.length ? await loadLegLookups(legs, privateKey) : null;

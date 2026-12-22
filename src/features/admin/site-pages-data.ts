@@ -6,11 +6,11 @@
  */
 
 import { readPage } from "#db/fill-together.ts";
-import { getNonStandaloneChildIds } from "#db/listing-parents.ts";
+import { nonStandaloneChildIdsPart } from "#db/listing-parents.ts";
 import {
   type ListingOfferFlags,
+  listingAndGroupParts,
   listingPickerNamesPart,
-  readListingAndGroupChoices,
 } from "#db/listings/catalog.ts";
 import { allPageItemsRead } from "#db/site-page-items.ts";
 import { sitePagesNavRead } from "#db/site-pages.ts";
@@ -64,8 +64,17 @@ export const loadPageList = async (): Promise<ListModel> => {
 
 /** Resolve a page's items to display rows + the add-item picker options. */
 export const buildEditModel = async (page: SitePage): Promise<EditModel> => {
-  const { listings: listingNames, groups: groupNames } =
-    await readListingAndGroupChoices(listingPickerNamesPart(), pageTreeReads);
+  const {
+    listings: listingNames,
+    groups: groupNames,
+    childIds,
+  } = await readPage(
+    {
+      ...listingAndGroupParts(listingPickerNamesPart()),
+      childIds: nonStandaloneChildIdsPart("all"),
+    },
+    pageTreeReads,
+  );
   const { forest, navRows, items: allItems } = await loadPageForest();
   const pageItems = allItems.filter((i) => i.pageId === page.id);
   const pageById = fieldById("name")(navRows);
@@ -109,7 +118,6 @@ export const buildEditModel = async (page: SitePage): Promise<EditModel> => {
   // Not a non-standalone child: its public page 404s by construction. A
   // `bookable_alone` child keeps its page, so it stays offerable. Labels
   // above still read the full map.
-  const childIds = await getNonStandaloneChildIds([...listingNames.keys()]);
   const activeListingNames = new Map(
     [...listingNames]
       .filter(([id, l]) => offerableListing(id, l, childIds))

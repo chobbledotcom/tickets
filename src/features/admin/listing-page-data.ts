@@ -112,24 +112,28 @@ export const getListingAndGroups = async (
     : null;
 };
 
+type RenderListingPanel = (
+  publicPage: ListingPublicPageState,
+) => JSX.Element | Promise<JSX.Element>;
+
 export type LoadedListing = {
   listing: ListingWithCount;
   publicPage: ListingPublicPageState;
   notes: SystemNote[];
-  panel: JSX.Element | null;
+  panel: RenderListingPanel | null;
   hasEmailableAttendees: boolean;
 };
 
 export type ListingPanel = (listing: ListingWithCount) => PagePart<JSX.Element>;
 
-/** The overview can render its links once the batch gives the public state. */
+/** The active tab can finish its panel after the public page check. */
 export type ListingRead = (input: {
   listing: ListingWithCount;
   session: AuthSession;
   query: URLSearchParams;
   prime: readonly FillableRead[];
 }) => Promise<{
-  render?: (publicPage: ListingPublicPageState) => JSX.Element;
+  render?: RenderListingPanel;
   hasEmailableAttendees?: boolean;
 } | null>;
 
@@ -159,7 +163,7 @@ export const loadListingForPage = (
     return {
       ...frame,
       hasEmailableAttendees: tab?.hasEmailableAttendees ?? false,
-      panel: tab?.render?.(frame.publicPage) ?? null,
+      panel: tab?.render ?? null,
     };
   });
 

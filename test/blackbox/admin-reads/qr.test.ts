@@ -40,11 +40,11 @@ describeWithEnv("Order QR code reads", { db: true, triggers: true }, () => {
     await seedHoliday(api, "Winter break");
     const path = `/admin/listing/${daily.id}/qr`;
     const available = ["", ...january];
-    const plain = await check(path, 3, "No fields", direct);
+    const plain = await check(path, 2, "No fields", direct);
     expect(dates(plain)).toEqual(available);
     const email = await check(
       `/admin/listing/${contact.id}/qr`,
-      3,
+      2,
       "Ask email",
       indirect,
     );
@@ -62,9 +62,9 @@ describeWithEnv("Order QR code reads", { db: true, triggers: true }, () => {
       display_type: "radio",
       text: "Which room?",
     });
-    await check(path, 3, direct);
+    await check(path, 2, direct);
     await addAnswerApi(api, question.id, "Gallery");
-    await check(path, 3, indirect);
+    await check(path, 2, indirect);
   });
 
   it("keeps only the workshop dates when the other child's group fills", async () => {
@@ -90,7 +90,7 @@ describeWithEnv("Order QR code reads", { db: true, triggers: true }, () => {
       max_attendees: 1,
     });
     expect(saved.status).toBe(200);
-    const page = await check(path, 6, "Day pass", direct);
+    const page = await check(path, 5, "Day pass", direct);
     const available = ["", "2030-12-25", ...january];
     expect(dates(page)).toEqual(available);
     const refused = await app.submit(path, { date: friday, quantity: "1" });

@@ -15,6 +15,7 @@ import type { TypedRouteHandler } from "#routes/router.ts";
  */
 
 import {
+  type FillableRead,
   knownPart,
   type PagePart,
   readPage,
@@ -72,37 +73,45 @@ export const EMPTY_QR_VALUES: AdminListingQrValues = {
   value: "",
 };
 
-/** Read the child links with the calendar. Resolve child capacity only
- * after the batch supplies the links. */
+/** Defer child capacity until the tab passes the public page check. */
 const loadQrOptions = async <Checkout>(
   listing: ListingWithCount,
   checkout: PagePart<Checkout>,
+  prime: readonly FillableRead[],
 ) => {
   if (listing.listingType !== "daily") {
-    return { bookableDates: [], canDirectCheckout: await readPart(checkout) };
+    return {
+      bookableDates: () => [],
+      canDirectCheckout: await readPart(checkout, prime),
+    };
   }
   const { canDirectCheckout, holidays } = await listingChildren.withLinks(
     [listing.id],
     (links) =>
       readPage(
         { canDirectCheckout: checkout, holidays: activeHolidaysPart() },
-        links,
+        [...prime, ...links],
       ),
   );
-  const bookableDates = await keepParentDailyDatesChildrenCanServe(
-    listing,
-    getBookableStartDates(listing, holidays),
-    holidays,
-  );
+  const bookableDates = () =>
+    keepParentDailyDatesChildrenCanServe(
+      listing,
+      getBookableStartDates(listing, holidays),
+      holidays,
+    );
   return { bookableDates, canDirectCheckout };
 };
 
-export const loadQrFormContext = (listing: ListingWithCount) =>
-  loadQrOptions(listing, directCheckoutPart(listing));
+export const loadQrFormContext = (
+  listing: ListingWithCount,
+  prime: readonly FillableRead[],
+) => loadQrOptions(listing, directCheckoutPart(listing), prime);
 
 /** Token validation needs the dates but not the checkout message. */
-const loadBookableDates = async (listing: ListingWithCount) =>
-  (await loadQrOptions(listing, knownPart(undefined))).bookableDates;
+const loadBookableDates = async (listing: ListingWithCount) => {
+  const options = await loadQrOptions(listing, knownPart(undefined), []);
+  return options.bookableDates();
+};
 
 const withListing = withEntityLoader(getListingWithCount);
 
