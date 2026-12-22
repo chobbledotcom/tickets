@@ -1,7 +1,6 @@
 import { assert, assertStringIncludes } from "@std/assert";
 import { expect } from "@std/expect";
 import { it } from "@std/testing/bdd";
-import { getDb } from "#db/client.ts";
 import { deleteListing } from "#db/listings/delete.ts";
 import { handleRequest } from "#routes";
 import type { AttendeeFormLine } from "#routes/admin/attendee-form-model.ts";
@@ -21,7 +20,6 @@ import { expectFlashRedirect } from "#test-utils/assertions/requests.ts";
 import { attendeeFormLine } from "#test-utils/attendee-form-factories.ts";
 import { describeWithEnv } from "#test-utils/db.ts";
 import { claimCurrentAttendeeRows } from "#test-utils/payment-claim.ts";
-import { wrapDbClient } from "#test-utils/record-queries.ts";
 import { refundUrl } from "#test-utils/refund-routes.ts";
 import { mockFormRequest } from "#test-utils/request.ts";
 import { withTestSession } from "#test-utils/session.ts";
@@ -44,37 +42,21 @@ describeWithEnv("admin attendee action loaders", { db: true }, () => {
     ).toBe("/admin/calendar");
   });
 
-  it("returns 404 when the chosen listing disappears during the load", async () => {
-    const ctx = await setupRefundTest("pi_listing_deleted_during_load");
-    const realDb = getDb();
-    let removed = false;
-    const restoreDb = wrapDbClient({
-      batch: () => {},
-      execute: (statement) => {
-        if (
-          removed ||
-          !statement.sql.includes("SELECT listingAttendee.listing_id")
-        ) {
-          return null;
-        }
-        removed = true;
-        return (async () => {
-          const selected = await realDb.execute(statement);
-          await deleteListing(ctx.listing.id);
-          return selected;
-        })();
-      },
-    });
-
-    try {
-      const response = await awaitTestRequest(refundUrl(ctx.attendee.id), {
-        cookie: ctx.cookie,
-      });
-      expect(response.status).toBe(404);
-    } finally {
-      restoreDb();
-    }
-    expect(removed).toBe(true);
+  it("refuses an open refund form after its listing disappears", async () => {
+    const ctx = await setupRefundTest("pi_listing_deleted_before_refund");
+    const path = refundUrl(ctx.attendee.id);
+    const form = await awaitTestRequest(path, { cookie: ctx.cookie });
+    expect(form.status).toBe(200);
+    await deleteListing(ctx.listing.id);
+    const submitted = mockFormRequest(
+      path,
+      { confirmIdentifier: ctx.attendee.name, csrfToken: ctx.csrfToken },
+      ctx.cookie,
+    );
+    expect((await handleRequest(submitted)).status).toBe(404);
+    expect((await awaitTestRequest(path, { cookie: ctx.cookie })).status).toBe(
+      404,
+    );
   });
 
   it("renders a guarded attendee action as a bad request", async () => {

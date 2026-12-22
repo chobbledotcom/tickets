@@ -1,4 +1,5 @@
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
+import { liveTicketLine } from "#db/attendees/ticket-lines.ts";
 import {
   among,
   and,
@@ -15,7 +16,6 @@ import type { Node } from "#db/select/shape.ts";
 import { tables } from "#db/select/tables.ts";
 import { sql } from "#db/sql.ts";
 import {
-  activeStockBooking,
   allocationOwners,
   loansFor,
   peakQuantity,
@@ -44,7 +44,7 @@ const hasValidOwners = (allocation: Allocation, today: DateString) => {
       or(
         not(among(status, ACTIVE_ALLOCATION_STATUSES)),
         and(
-          activeStockBooking(line),
+          liveTicketLine(line),
           or(
             lessThan(allocation.lastDay, today),
             not(greaterThan(peak, stockItem.quantity)),

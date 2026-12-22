@@ -2,16 +2,20 @@
  * saw and are still hidden. */
 
 import { logActivity } from "#db/activity-log.ts";
+import { readPart } from "#db/fill-together.ts";
+import { sealedLineAnswersPart } from "#db/questions/attendee-answers/at-booking.ts";
 import {
   type ConfirmedAnswer,
   deleteHiddenLineAnswers,
 } from "#db/questions/attendee-answers/hidden.ts";
+import { namedLineAnswersPart } from "#db/questions/attendee-answers/names.ts";
 import { isNotNullish } from "#fp";
 import { t } from "#i18n";
-import { loadLineAnswerRows } from "#routes/admin/attendee-line-answers.ts";
+import { buildLineAnswerRows } from "#routes/admin/attendee-line-answers.ts";
 import { defineAdminRoutes } from "#routes/admin/route-tables.ts";
 import { adminRedirect, errorRedirect } from "#routes/response.ts";
 import type { FormParams } from "#shared/form-data.ts";
+import { requireRequestPrivateKey } from "#shared/session-private-key.ts";
 import {
   adminHiddenAnswersPage,
   adminNoHiddenAnswersPage,
@@ -58,18 +62,24 @@ const confirmedAnswersOrNull = (form: FormParams): ConfirmedAnswer[] | null => {
  * the page sent. */
 const handleHiddenAnswersGet = attendeeActions[ACTION].page(
   PATTERN,
-  async ({ attendee }) => {
-    const hiddenAnswers = await loadLineAnswerRows(attendee.id, "hidden");
-    return hiddenAnswers.length === 0
-      ? {
-          reason: t("attendee_warnings.no_hidden_answers"),
-          render: adminNoHiddenAnswersPage,
-        }
-      : {
-          reason: null,
-          render: (data, ...page) =>
-            adminHiddenAnswersPage({ ...data, hiddenAnswers }, ...page),
-        };
+  (id) => sealedLineAnswersPart(id, "hidden"),
+  async (_data, rows) => {
+    if (!rows.length) {
+      return {
+        reason: t("attendee_warnings.no_hidden_answers"),
+        render: adminNoHiddenAnswersPage,
+      };
+    }
+    const key = await requireRequestPrivateKey();
+    const { answers, names } = await readPart(
+      namedLineAnswersPart(rows, new Map(), key),
+    );
+    const hiddenAnswers = buildLineAnswerRows(answers, names);
+    return {
+      reason: null,
+      render: (data, ...page) =>
+        adminHiddenAnswersPage({ ...data, hiddenAnswers }, ...page),
+    };
   },
 );
 

@@ -30,6 +30,13 @@ describeWithEnv("attendee browser reads", { db: true, triggers: true }, () => {
     const actions = `${root}/actions`;
     const remove = `${root}/delete`;
     await check(actions, 3, note, remove);
+    await check(
+      remove,
+      2,
+      "Delete Customer",
+      "Ali Khan",
+      'name="releaseBookings"',
+    );
     const { path, base } = await checkLink(app, id);
     await check(base, 4, note, unit.sku, "Browse all stock");
     await check(`${path}&all=1`, 3, note, unit.sku);
@@ -37,6 +44,9 @@ describeWithEnv("attendee browser reads", { db: true, triggers: true }, () => {
     await reserve(app, id, unit.sku);
     await check(path, 3, note, "All stock reserved.");
     expect(await check(actions, 3, note)).not.toContain(remove);
+    const blocked = await app.get(remove);
+    expect(blocked.status).toBe(400);
+    expect(blocked.html).not.toContain('name="confirmIdentifier"');
     await check(`${root}/activity`, 3, note, "Ali Khan");
   });
 

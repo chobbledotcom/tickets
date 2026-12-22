@@ -1,5 +1,5 @@
 import { ATTENDEE_KIND } from "#db/attendees/kind.ts";
-import { refundedForBooking, refundedRowOf } from "#db/attendees/select.ts";
+import { liveTicketLine } from "#db/attendees/ticket-lines.ts";
 import {
   and,
   atLeast,
@@ -8,9 +8,7 @@ import {
   type Counted,
   type Expr,
   equal,
-  greaterThan,
   lessThan,
-  not,
   or,
   valued,
   when,
@@ -33,14 +31,9 @@ import { UNIT_TRACKING_MODE } from "#shared/stock/primitives.ts";
 import { todayDateInTz } from "#shared/timezone.ts";
 import type { DateString } from "#shared/validation/date-string.ts";
 
-export const activeStockBooking = (line: Node<"listing_attendees">) => {
-  const refunded = refundedForBooking(refundedRowOf(line));
-  return and(greaterThan(line.quantity, 0), not(refunded));
-};
-
 export const activeStockOrders = () =>
   from(tables.listing_attendees, { attendee: {}, listing: {} })
-    .where(activeStockBooking)
+    .where(liveTicketLine)
     .where((line) => equal(line.attendee.kind, ATTENDEE_KIND));
 
 export const reserved = { status: ACTIVE_ALLOCATION_STATUSES };

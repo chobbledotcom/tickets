@@ -10,15 +10,21 @@ import {
 } from "#booking/ticket-moves.ts";
 import {
   BOOKING_ROW,
+  type BookingRow,
   refundedForBooking,
   refundedRowOf,
 } from "#db/attendees/select.ts";
 import { projectPageRows, readPart } from "#db/fill-together.ts";
+import { and, greaterThan, not } from "#db/select/expression.ts";
 import { type RowsStatement, sql, sqlList, typedSql } from "#db/sql.ts";
 import { unique } from "#fp";
 
-/** Read the pairs' ticket lines. A no-quantity (quantity 0) line and a
- * refunded line are not tickets, so they never appear. */
+/** Neither a no-quantity line nor a refunded line holds tickets. */
+export const liveTicketLine = (line: BookingRow) => {
+  const refunded = refundedForBooking(refundedRowOf(line));
+  return and(greaterThan(line.quantity, 0), not(refunded));
+};
+
 export const ticketLinesQuery = (
   pairs: readonly TicketPair[],
 ): RowsStatement<StoredTicketLine> => {
@@ -28,8 +34,7 @@ export const ticketLinesQuery = (
           FROM listing_attendees AS listingAttendee
           WHERE listingAttendee.attendee_id IN (${sqlList(attendeeIds)})
             AND listingAttendee.listing_id IN (${sqlList(listingIds)})
-            AND listingAttendee.quantity > 0
-            AND NOT (${refundedForBooking(refundedRowOf(BOOKING_ROW))})
+            AND ${liveTicketLine(BOOKING_ROW)}
           ORDER BY listingAttendee.start_at, listingAttendee.id`);
 };
 

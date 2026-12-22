@@ -3,7 +3,7 @@
 import { logActivity } from "#db/activity-log.ts";
 import { deleteAttendee } from "#db/attendees/delete.ts";
 import { getListingWithCount } from "#db/listings/records.ts";
-import { loadPaymentMoveSnapshot, orRefusal } from "#db/payment-admit-move.ts";
+import { orRefusal, paymentMovePart } from "#db/payment-admit-move.ts";
 import { t } from "#i18n";
 import { notFoundResponse, redirect } from "#routes/response.ts";
 import {
@@ -15,9 +15,9 @@ import { attendeeActions } from "./attendees-route-helpers.ts";
 /** The delete URL renders no destructive form while payment work blocks it. */
 export const handleAdminAttendeeDeleteGet = attendeeActions.delete.page(
   "/admin/attendees/:attendeeId/delete",
-  async ({ attendee }) => {
-    const admission = (await loadPaymentMoveSnapshot([attendee.id])).admission
-      .delete;
+  (id) => paymentMovePart([id]),
+  (_data, snapshot) => {
+    const admission = snapshot.admission.delete;
     return admission.kind === "available"
       ? { reason: null, render: adminAttendeeDeletePage }
       : { reason: admission.reason, render: adminBlockedAttendeeDeletePage };
