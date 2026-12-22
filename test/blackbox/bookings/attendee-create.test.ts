@@ -15,6 +15,7 @@ import { describeWithEnv } from "#test-utils/db.ts";
 import { withDbFault } from "#test-utils/db-fault.ts";
 import { stubFetch } from "#test-utils/fetch-stub.ts";
 import { withExpectedError } from "#test-utils/mocks.ts";
+import { laggingReplica } from "#test-utils/raw-db.ts";
 import { apiRequest } from "#test-utils/session.ts";
 
 const HOOK_URL = "https://hooks.example.test/attendee-create";
@@ -225,6 +226,7 @@ describeWithEnv(
         name: "Racer",
         ticketToken: "race-blackbox-token",
       };
+      using _lag = laggingReplica();
       const [first, second] = await Promise.all([
         api.post("/api/admin/attendees", body),
         api.post("/api/admin/attendees", body),
@@ -233,6 +235,10 @@ describeWithEnv(
       const firstId = v.parse(AttendeeResponse, first.body).attendee.id;
       const secondId = v.parse(AttendeeResponse, second.body).attendee.id;
       expect(secondId).toBe(firstId);
+      expect(await api.post("/api/admin/attendees", body)).toMatchObject({
+        body: { attendee: { id: firstId, name: "Racer" } },
+        status: 200,
+      });
 
       await withExpectedError(async () => {
         await withDbFault(

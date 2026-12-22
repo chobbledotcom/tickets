@@ -1,10 +1,6 @@
 import type { TicketPair } from "#booking/ticket-moves.ts";
 import { decryptAttendeeFields } from "#db/attendees/pii.ts";
-import {
-  firstBookingPart,
-  getAttendeeOrNull,
-  rawAttendeePart,
-} from "#db/attendees/queries.ts";
+import { firstBookingPart, rawAttendeePart } from "#db/attendees/queries.ts";
 import { getPairBookings } from "#db/attendees/ticket-lines.ts";
 import {
   combinePageParts,
@@ -15,6 +11,7 @@ import {
 } from "#db/fill-together.ts";
 import { getListingWithAttendeeRaw } from "#db/listings/attendees.ts";
 import { requireListingWithCount } from "#db/listings/records.ts";
+import { runWithPrimaryReads } from "#db/primary-reads.ts";
 import { requiredMapValue } from "#fp";
 import { t } from "#i18n";
 import type { PaymentRecoveryAction } from "#payment/admit-move.ts";
@@ -39,7 +36,6 @@ import {
   PENDING_NOTIFICATION,
   type PendingNotificationFlag,
 } from "#shared/attendees/notification-flags.ts";
-import { findByIdThen } from "#shared/find-by-id.ts";
 import type { FormParams } from "#shared/form-data.ts";
 import { pairKey } from "#shared/keys.ts";
 import { parseListingFields } from "#shared/listing-fields.ts";
@@ -148,18 +144,6 @@ export const withAttendee = withEntityLoader(loadAttendeeForListing);
 
 export const withAttendeeBooking = withEntityLoader(loadAttendeeBooking);
 
-const getDecryptedAttendee = async (
-  attendeeId: number,
-): Promise<Attendee | null> =>
-  getAttendeeOrNull(attendeeId, await requireRequestPrivateKey());
-
-/** Curried loader: decrypt the attendee (null → 404), then complete the
- * load with whatever else the caller needs alongside it. */
-export const withDecryptedAttendee =
-  <T>(complete: (attendee: Attendee) => Promise<T | null>) =>
-  (attendeeId: number): Promise<T | null> =>
-    findByIdThen(getDecryptedAttendee)(attendeeId, complete);
-
 /** One attendee-scoped action needs no booking to remain reachable. */
 type AttendeeActionData = { attendee: Attendee };
 
@@ -179,6 +163,10 @@ const customerPart: ActionPart<AttendeeActionData> = (id) =>
     );
     return { attendee };
   });
+
+/** A partial edit must keep the latest values for fields it omits. */
+export const loadCurrentCustomerOrNull = (id: number) =>
+  runWithPrimaryReads(() => readPart(customerPart(id)));
 
 const bookedCustomerPart: ActionPart<AttendeeWithBooking> = (id) =>
   combinePageParts(

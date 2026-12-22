@@ -16,6 +16,7 @@ import {
 } from "#test-utils/db-helpers/attendees.ts";
 import { createTestListing } from "#test-utils/db-helpers/listings.ts";
 import { MONTHLY, subscribe } from "#test-utils/db-helpers/subscriptions.ts";
+import { laggingReplica } from "#test-utils/raw-db.ts";
 import { apiRequest } from "#test-utils/session.ts";
 
 /** One PUT update request for an attendee. */
@@ -79,7 +80,7 @@ describeWithEnv(
   "Admin API - PUT /api/admin/attendees",
   { db: true, triggers: true },
   () => {
-    it("updates the fields a body names and keeps the rest", async () => {
+    it("keeps the latest omitted fields even when the replica lags", async () => {
       const { attendeeId, listing } = await bookOne();
       const vip = await records.attendee_statuses.insert({ name: "VIP" });
       const steps: Step<Record<string, unknown>>[] = [
@@ -91,6 +92,7 @@ describeWithEnv(
         // The same status again changes nothing and still answers.
         [{ status: "VIP" }, { name: "Ada King", status_id: vip.id }],
       ];
+      using _lag = laggingReplica();
       await runSteps(attendeeId, steps, hasFields);
       await expectListingActivityLogContains(listing.id, "updated via API");
     });
