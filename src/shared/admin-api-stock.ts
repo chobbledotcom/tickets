@@ -16,6 +16,7 @@ import {
   fieldViews,
   idListField,
   idRow,
+  sameViews,
 } from "#shared/rest/api-body-fields.ts";
 import type { FieldSpecs } from "#shared/rest/field-specs.ts";
 import { apiFieldsOf } from "#shared/rest/field-values.ts";
@@ -303,10 +304,7 @@ const FORBIDDEN_LISTING_ID_MESSAGE =
 
 const itemResource = stockResource({
   extraBodyFields: {
-    listing_id: {
-      create: v.optional(v.never(FORBIDDEN_LISTING_ID_MESSAGE)),
-      update: v.never(FORBIDDEN_LISTING_ID_MESSAGE),
-    },
+    listing_id: sameViews(v.optional(v.never(FORBIDDEN_LISTING_ID_MESSAGE))),
   },
   // The entry limit does not apply to batches already in stock.
   extraRow: { quantity: v.optional(integerAtLeast(0)) },
