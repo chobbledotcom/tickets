@@ -225,7 +225,6 @@ const IS_ATTENDEE_KIND = sql`attendee.kind = ${sqlLiteral(ATTENDEE_KIND)}`;
 const notificationColumns = sqlCommas([
   sql`attendee.email_pending`,
   sql`attendee.webhooks_pending`,
-  emailOwedColumn(),
 ]);
 
 const ATTENDEE_SCAN_COLUMNS = sqlCommas([
@@ -236,13 +235,13 @@ const ATTENDEE_SCAN_COLUMNS = sqlCommas([
 
 type MergeCustomer = Pick<
   AttendeeWithBookings,
-  "id" | "pii_blob" | "email_pending" | "email_owed" | "webhooks_pending"
->;
+  "id" | "pii_blob" | "email_pending" | "webhooks_pending"
+> & { email_owed: number };
 
 /** A merge needs the contact and badges, not the balance or the scan data. */
 export const mergeCustomerPart = (token: string) => {
   const read = typedSql<RowsStatement<MergeCustomer>>(
-    sql`SELECT attendee.id, attendee.pii_blob, ${notificationColumns}
+    sql`SELECT attendee.id, attendee.pii_blob, ${notificationColumns}, ${emailOwedColumn()}
         FROM attendees AS attendee
         WHERE attendee.ticket_token_index = ${hmacHashSync(token)} AND ${IS_ATTENDEE_KIND}`,
   );
