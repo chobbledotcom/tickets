@@ -37,18 +37,6 @@ const quoteId = (name: string): string => `"${name}"`;
 
 const EXISTING_TABLES_SQL = sql`SELECT name FROM sqlite_master WHERE type = 'table'`;
 
-/**
- * The supported tables that exist, in dependency order. The list and the rows
- * come from the same snapshot.
- */
-const existingSchemaTables = async (snapshot: TxScope): Promise<string[]> => {
-  const existing = stringColumnSet(
-    resultRows<Row>(await snapshot.execute(EXISTING_TABLES_SQL)),
-    "name",
-  );
-  return BACKUP_TABLE_NAMES.filter((table) => existing.has(table));
-};
-
 /** Escape a SQL string value (single quotes doubled) */
 const escapeSql = (value: unknown): string => {
   if (value === null || value === undefined) return "NULL";
@@ -81,6 +69,31 @@ const tablePageStatement = (
   pageSize: number,
 ): SqlStatement =>
   sql`SELECT rowid AS ${sqlName(ROWID_ALIAS)}, * FROM ${sqlName(table)} WHERE rowid > ${cursor} ORDER BY rowid LIMIT ${pageSize}`;
+
+const readBackupStart = async (snapshot: TxScope, pageSize: number) => {
+  const existing = stringColumnSet(
+    resultRows<Row>(await snapshot.execute(EXISTING_TABLES_SQL)),
+    "name",
+  );
+  const tables = BACKUP_TABLE_NAMES.filter((table) => existing.has(table));
+  const pages = tables.map((table) => tablePageStatement(table, 0, pageSize));
+
+  // SQLite creates sqlite_sequence with the first AUTOINCREMENT table.
+  if (!existing.has("sqlite_sequence")) {
+    const firstPages = pages.length === 0 ? [] : await snapshot.batch(pages);
+    return { firstPages, sequences: {}, tables };
+  }
+
+  const [sequenceResult, ...firstPages] = await snapshot.batch([
+    sql`SELECT name, seq FROM sqlite_sequence WHERE name IN (${sqlList(SEQUENCE_TABLES)})`,
+    ...pages,
+  ]);
+  const rows = resultRows<{ name: string; seq: number }>(sequenceResult);
+  const sequences = Object.fromEntries(
+    rows.map(({ name, seq }) => [name, seq]),
+  );
+  return { firstPages, sequences, tables };
+};
 
 /** The snapshot-scoped page reader a dump's keyset loop reads through. */
 export type SnapshotReader = (statement: SqlStatement) => Promise<BackupRow[]>;
@@ -194,13 +207,11 @@ export const backupDumpDatabaseCalls = (
  *  to be created by a migration). */
 export const createBackup = async (): Promise<DatabaseBackup> =>
   withReadSnapshot(async (snapshot) => {
-    const tables = await existingSchemaTables(snapshot);
     const pageSize = readLimit("BACKUP_PAGE_SIZE", DEFAULT_BACKUP_PAGE_SIZE);
-    const [sequenceResult, ...firstPages] = await snapshot.batch([
-      sql`SELECT name, seq FROM sqlite_sequence WHERE name IN (${sqlList(SEQUENCE_TABLES)})`,
-      ...tables.map((table) => tablePageStatement(table, 0, pageSize)),
-    ]);
-    const sequences = resultRows<{ name: string; seq: number }>(sequenceResult);
+    const { firstPages, sequences, tables } = await readBackupStart(
+      snapshot,
+      pageSize,
+    );
     const read = snapshotReader(snapshot);
     // The snapshot is one stream: its statements run one at a time.
     const backups = await mapSequential(
@@ -219,10 +230,5 @@ export const createBackup = async (): Promise<DatabaseBackup> =>
         )),
       }),
     )([...tables.entries()]);
-    return {
-      sequences: Object.fromEntries(
-        sequences.map(({ name, seq }) => [name, seq]),
-      ),
-      tables: backups,
-    };
+    return { sequences, tables: backups };
   });
