@@ -32,6 +32,8 @@ type PaymentProviderMeta = {
   };
   /** The settings key where this provider stores its secret credential. */
   readonly credentialKey: string;
+  readonly credentialRequiredKey: string;
+  readonly credentialsSavedKey: string;
   /** Human-readable display name — radio label and prose. */
   readonly label: string;
   readonly refundCapability: RefundProviderCapability;
@@ -83,6 +85,8 @@ export const PAYMENT_PROVIDERS = {
     },
     /* jscpd:ignore-start -- static payment provider config table */
     credentialKey: CONFIG_KEYS.SQUARE_ACCESS_TOKEN,
+    credentialRequiredKey: "error.square_token_required",
+    credentialsSavedKey: "success.provider_credentials_updated",
     currencies: null,
     label: "Square",
     orderCarrier: "sealed-bundle",
@@ -97,6 +101,8 @@ export const PAYMENT_PROVIDERS = {
     checkoutCompletedEventTypes: STRIPE_CHECKOUT_EVENTS,
     checkoutFormOrigins: { live: ["https://checkout.stripe.com"] },
     credentialKey: CONFIG_KEYS.STRIPE_SECRET_KEY,
+    credentialRequiredKey: "error.stripe_key_required",
+    credentialsSavedKey: "success.stripe_updated",
     currencies: null,
     label: "Stripe",
     orderCarrier: "sealed-bundle",
@@ -116,6 +122,8 @@ export const PAYMENT_PROVIDERS = {
       live: ["https://checkout.sumup.com", "https://pay.sumup.com"],
     },
     credentialKey: CONFIG_KEYS.SUMUP_API_KEY,
+    credentialRequiredKey: "error.sumup_key_required",
+    credentialsSavedKey: "success.provider_credentials_updated",
     // Mirrors the SumUp SDK's Currency union.
     currencies: new Set([
       "BGN",

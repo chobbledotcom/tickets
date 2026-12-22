@@ -6,10 +6,12 @@
 
 import { settings } from "#db/settings.ts";
 import { t } from "#i18n";
-import { squareConnectionAnswer } from "#routes/admin/settings/connection-lines.ts";
+import {
+  connectionTest,
+  squareConnectionAnswer,
+} from "#routes/admin/settings/connection-lines.ts";
 import { settingsSecret } from "#routes/admin/settings/helpers.ts";
 import { defineProviderCredentialsRoute } from "#routes/admin/settings/provider-credentials.ts";
-import { isDemoMode } from "#shared/demo/mode.ts";
 import { squareApi } from "#shared/square/api.ts";
 import {
   validateSquareAccessToken,
@@ -33,15 +35,12 @@ export const squareRoutes = defineProviderCredentialsRoute<SquareFields>({
     await settings.update.square.locationId(locationId);
     await settings.update.square.sandbox(sandbox);
   },
-  saveSecret: (value) => settings.update.square.accessToken(value),
-  secretRequiredError: t("error.square_token_required"),
-  successMessage: "Square credentials updated",
-  // A lambda, not the member itself: the config is built once at module
-  // load, and resolving the member per call keeps test stubs live.
-  testFn: async () =>
-    squareConnectionAnswer(await squareApi.testSquareConnection()),
+  saveSecret: settings.update.square.accessToken,
+  testFn: connectionTest(
+    () => squareApi.testSquareConnection(),
+    squareConnectionAnswer,
+  ),
   validate: ({ locationId }, secret) => {
-    if (isDemoMode()) return t("error.square_demo_mode");
     if (!locationId) return t("error.square_location_required");
     const locationError = validateSquareLocationId(locationId);
     if (locationError) return locationError;
