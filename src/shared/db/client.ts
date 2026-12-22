@@ -158,16 +158,10 @@ export const queryIdColumn = async (
   return rows.map((r) => r.id);
 };
 
-/** Count rows in a table, optionally filtered by a WHERE predicate. */
-export const countRows = async (
-  table: string,
-  where?: SqlStatement,
-): Promise<number> => {
-  // COUNT(*) always returns one row.
+/** Count all rows in a table. */
+export const countRows = async (table: string): Promise<number> => {
   const row = await requireOne<{ n: number }>(
-    where === undefined
-      ? sql`SELECT COUNT(*) AS n FROM ${sqlName(table)}`
-      : sql`SELECT COUNT(*) AS n FROM ${sqlName(table)} WHERE ${where}`,
+    sql`SELECT COUNT(*) AS n FROM ${sqlName(table)}`,
   );
   return Number(row.n);
 };
