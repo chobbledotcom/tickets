@@ -7,7 +7,10 @@
  */
 
 import { toAdminListing } from "#routes/admin/api.ts";
-import { ATTENDEE_WRITE_FIELDS } from "#routes/admin/api-attendee-body.ts";
+import {
+  ATTENDEE_CREATE_ONLY_FIELDS,
+  ATTENDEE_WRITE_FIELDS,
+} from "#routes/admin/api-attendee-body.ts";
 import type { AdminApiAttendee } from "#routes/admin/api-attendees.ts";
 import { ADMIN_API_RESOURCES } from "#shared/admin-api-resources.ts";
 import { API_EXAMPLE_LISTING } from "#shared/api-example.ts";
@@ -301,8 +304,7 @@ const adminApiEndpoints = (view: DocsView): EndpointDoc[] => {
       response: attendeeAnswer(access),
     },
     {
-      description:
-        "Update a booking. Every field is optional, and a field the body leaves out keeps its stored value. Listing and ticket answers change only the rows and tickets named in answers. An empty freeText clears that answer. If you send booking answers, they replace the answers to questions the booking asks now. An empty answers list clears those booking answers only. lines is the complete set of booking lines, and a stored line that no line names is removed. A removed line takes its answers with it, so the update refuses to remove a line that holds answers unless deleteRemovedAnswers is true. payments and adjustments are the complete lists, in the create's shape: a receipt that is already stored adds nothing, and a receipt already stored as different money is refused. A line change moves no money. The ticketToken and created fields name the booking, so an update refuses both.",
+      description: `Update a booking. Every field is optional, and a field the body leaves out keeps its stored value. Listing and ticket answers change only the rows and tickets named in answers. An empty freeText clears that answer. If you send booking answers, they replace the answers to questions the booking asks now. An empty answers list clears those booking answers only. lines is the complete set of booking lines, and a stored line that no line names is removed. A removed line takes its answers with it, so the update refuses to remove a line that holds answers unless deleteRemovedAnswers is true. payments and adjustments are the complete lists, in the create's shape: a receipt that is already stored adds nothing, and a receipt already stored as different money is refused. A line change moves no money. An update refuses these fields: ${ATTENDEE_CREATE_ONLY_FIELDS.join(", ")}.`,
       fields: ATTENDEE_FIELD_DOCS.update,
       method: "PUT",
       path: "/api/admin/attendees/:attendeeId",
