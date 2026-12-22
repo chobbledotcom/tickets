@@ -48,12 +48,13 @@ const submitLast = async (
   const db = rawDbClient();
   const restore = wrapDbClient({
     batch: () => {},
-    execute: (statement) => {
-      if (!/^\s*INSERT INTO "?invoices"?\s*\(/i.test(statement.sql))
-        return null;
-      // The other request can itself create an invoice.
-      restore();
-      return first().then(() => db.execute(statement));
+    execute: async (statement) => {
+      if (/^\s*INSERT INTO "?invoices"?\s*\(/i.test(statement.sql)) {
+        // The other request can itself create an invoice.
+        restore();
+        await first();
+      }
+      return db.execute(statement);
     },
   });
   try {
